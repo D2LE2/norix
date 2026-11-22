@@ -444,6 +444,7 @@ jobs:
           workspaces: |
             agent
             cli
+            mcp
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@v2
@@ -456,6 +457,10 @@ jobs:
 
       - name: cargo audit (cli)
         working-directory: cli
+        run: cargo audit
+
+      - name: cargo audit (mcp)
+        working-directory: mcp
         run: cargo audit
 
   railpack-examples:
