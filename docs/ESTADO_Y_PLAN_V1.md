@@ -117,6 +117,11 @@ Ver [`ISSUES.md`](../ISSUES.md): #4–#6, #8, #10, #13 y vecinos — **no** bloq
 
 Stage 0 cerrado · E2E multi-nodo CI (#37) · upgrade N-1→N (#38) · docs upgrade probadas.
 
+### Stage 4 (ecosystem) — en curso hacia `1.0.0`
+
+- [x] MCP server (`mcp/`, `norix-mcp`) deploy/status/logs/rollback/scale + PAT + docs AI (#53)
+- [ ] App catalog (#54), SAML (#55), quotas (#56), Terraform (#57) — siguientes
+
 ---
 
 ## 5. Smoke local

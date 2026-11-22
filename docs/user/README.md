@@ -27,6 +27,7 @@ Official documentation for **people who run apps on Norix** — after the contro
 5b. [Docker socket](./docker-socket.md) — who mounts `docker.sock`, proxy/rootless
 5c. [Agent authentication](./agent-auth.md) — rotate/revoke node token, optional mTLS
 5d. [CLI (`norix`)](./cli.md) — Rust CLI: deploy, logs, nodes, rollback
+5e. [MCP server](./mcp.md) — AI clients (Cursor / Claude): deploy, status, logs, rollback, scale (#53)
 6. [Domains & TLS](./domains.md)
 7. [Production TLS](./production-tls.md) — domain → DNS → certs → HTTPS panel + apps
 8. [Databases](./databases.md)

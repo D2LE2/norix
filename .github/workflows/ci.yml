@@ -369,6 +369,35 @@ jobs:
           cargo test
           cargo build --release
 
+  build-mcp:
+    name: Build Rust MCP server
+    runs-on: ubuntu-latest
+    needs: validate-protos
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: mcp
+
+      - name: Check, test, and build MCP
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+          cargo build --release
+
   security-audit:
     name: Security vulnerability scans
     runs-on: ubuntu-latest
@@ -415,6 +444,7 @@ jobs:
           workspaces: |
             agent
             cli
+            mcp
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@v2
@@ -427,6 +457,10 @@ jobs:
 
       - name: cargo audit (cli)
         working-directory: cli
+        run: cargo audit
+
+      - name: cargo audit (mcp)
+        working-directory: mcp
         run: cargo audit
 
   railpack-examples:
