@@ -6,6 +6,7 @@ import { GetCurrentUserRequestSchema, LoginRequestSchema } from '../../../gen/v1
 import { sessionStore, type SessionUser } from '../services/session'
 import { Button } from '../../../shared/ui/Button'
 import { FormField } from '../../../shared/ui/FormField'
+import { useLocale } from '../../../shared/i18n'
 
 interface LoginFormProps {
   onAuthenticated: (user: SessionUser) => void
@@ -26,6 +27,7 @@ function apiOrigin() {
 }
 
 export function LoginForm({ onAuthenticated }: LoginFormProps) {
+  const { t, apiError } = useLocale()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [needsTotp, setNeedsTotp] = useState(false)
@@ -75,7 +77,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
       onAuthenticated(user)
     } catch (cause) {
       sessionStore.clear()
-      setError(cause instanceof Error ? cause.message : 'SSO sign-in failed')
+      setError(cause instanceof Error ? apiError(cause.message) : t('auth.ssoFailed'))
     } finally {
       setLoading(false)
     }
@@ -101,15 +103,15 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
       sessionStore.save(response.token, user)
       onAuthenticated(user)
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Could not sign in'
+      const message = cause instanceof Error ? cause.message : t('auth.signInFailed')
       const isTotpRequired =
         message.includes('TOTP_REQUIRED') ||
         (cause instanceof ConnectError && cause.code === Code.FailedPrecondition && message.includes('TOTP'))
       if (isTotpRequired) {
         setNeedsTotp(true)
-        setError('Enter the 6-digit code from your authenticator app')
+        setError(t('auth.totpHint'))
       } else {
-        setError(message)
+        setError(apiError(message))
       }
     } finally {
       setLoading(false)
@@ -128,7 +130,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
       <FormField
         id="login-email"
         name="email"
-        label="Email"
+        label={t('auth.email')}
         type="email"
         required
         autoComplete="email"
@@ -138,7 +140,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
       <FormField
         id="login-password"
         name="password"
-        label="Password"
+        label={t('auth.password')}
         type="password"
         required
         autoComplete="current-password"
@@ -149,7 +151,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
         <FormField
           id="login-totp"
           name="totp"
-          label="Authenticator code"
+          label={t('auth.totp')}
           inputMode="numeric"
           autoComplete="one-time-code"
           required
@@ -158,10 +160,10 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
           placeholder="123456"
         />
       ) : null}
-      <Button type="submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</Button>
+      <Button type="submit" disabled={loading}>{loading ? t('auth.signingIn') : t('auth.signIn')}</Button>
       {providers.length > 0 ? (
         <div style={{ marginTop: 16, display: 'grid', gap: 8 }}>
-          <p className="muted" style={{ margin: 0 }}>Or continue with SSO</p>
+          <p className="muted" style={{ margin: 0 }}>{t('auth.orSso')}</p>
           {providers.map((provider) => (
             <Button
               key={`${provider.kind}-${provider.id}`}
@@ -170,7 +172,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
               disabled={loading}
               onClick={() => startSSO(provider)}
             >
-              Sign in with {provider.name}
+              {t('auth.signInWith', { name: provider.name })}
             </Button>
           ))}
         </div>

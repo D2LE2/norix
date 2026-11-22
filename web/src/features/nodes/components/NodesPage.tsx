@@ -26,8 +26,10 @@ import {
   updateNodeAgent,
   updateNodeSchedule,
 } from '../services/nodes-api'
+import { useLocale } from '../../../shared/i18n'
 
 export function NodesPage() {
+  const { t, apiError } = useLocale()
   const [nodes, setNodes] = useState<Node[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [error, setError] = useState('')
@@ -67,7 +69,7 @@ export function NodesPage() {
           if (ver) setControlPlaneVersion(ver)
         }
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load nodes')
+        if (!cancelled) setError(cause instanceof Error ? apiError(cause.message) : t('nodes.loadFailed'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -110,7 +112,7 @@ export function NodesPage() {
       const items = await listNodes()
       setNodes(items)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create join token')
+      setError(cause instanceof Error ? apiError(cause.message) : t('nodes.joinFailed'))
     } finally {
       setCreating(false)
     }
@@ -274,11 +276,11 @@ export function NodesPage() {
   return (
     <section className="compass-page">
       <PageHero
-        title="Nodes"
-        subtitle="Online agents (heartbeat &lt; ~45s) before Deploy"
+        title={t('nodes.title')}
+        subtitle={t('nodes.subtitle')}
         actions={(
           <Button type="button" onClick={() => setModalOpen(true)}>
-            <Plus size={14} /> Join token
+            <Plus size={14} /> {t('nodes.joinToken')}
           </Button>
         )}
       />
@@ -292,7 +294,7 @@ export function NodesPage() {
             <strong>Fleet offline</strong>
             <p>
               {nodes.length === 0
-                ? 'Create a join token or wait for the control-plane local node.'
+                ? t('nodes.emptyHint')
                 : 'Enrolled agents offline. Start norix-agent on the host.'}
             </p>
           </div>
@@ -302,8 +304,8 @@ export function NodesPage() {
       {joinToken ? (
         <div className="compass-notice" role="status">
           <div>
-            <strong>Join token</strong>
-            <span className="muted"> · expires {formatWhen(joinToken.expiresAt)}</span>
+            <strong>{t('nodes.joinToken')}</strong>
+            <span className="muted"> · {t('nodes.expires', { when: formatWhen(joinToken.expiresAt) })}</span>
             <p className="muted" style={{ marginTop: 8 }}>
               Run on each worker (needs curl; Docker for container workloads). Control plane URL must be
               reachable from the worker — not <code>127.0.0.1</code> unless the agent is on the same host.
@@ -313,7 +315,7 @@ export function NodesPage() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <Button type="button" variant="secondary" onClick={() => void copyText('token', joinToken.token)}>
-              {copied === 'token' ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy token</>}
+              {copied === 'token' ? <><Check size={14} /> {t('nodes.copied')}</> : <><Copy size={14} /> {t('nodes.copyToken')}</>}
             </Button>
             <Button type="button" variant="secondary" onClick={() => void copyText('cmd', installCommand)}>
               {copied === 'cmd' ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy install</>}
@@ -342,7 +344,7 @@ export function NodesPage() {
             rows={rows}
             selectedId={selectedId}
             onSelect={(row) => selectNode(row.id)}
-            empty="No agents. Create a join token and start norix-agent."
+            empty={t('nodes.empty')}
             leadingHeader="Node"
           />
           <aside className="compass-side-panel">
@@ -452,14 +454,14 @@ export function NodesPage() {
 
       <CreateModal
         open={modalOpen}
-        title="Create join token"
-        submitLabel="Create token"
+        title={t('nodes.createJoin')}
+        submitLabel={t('nodes.createToken')}
         busy={creating}
         onClose={() => setModalOpen(false)}
         onSubmit={(event) => void onCreateToken(event)}
       >
         <FormField id="node-name" name="name" label="Suggested name" placeholder="edge-1" />
-        <p className="muted">Single-use token (~1h). After enroll, credentials in agent/.agent/node-state.json.</p>
+        <p className="muted">{t('nodes.joinHelp')}</p>
       </CreateModal>
     </section>
   )

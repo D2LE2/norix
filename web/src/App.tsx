@@ -10,6 +10,7 @@ import { LoginForm } from './features/auth/components/LoginForm'
 import { sessionStore, type SessionUser } from './features/auth/services/session'
 import { logoutSession } from './features/auth/services/auth-api'
 import { AuthenticatedRoutes } from './app/routes'
+import { LanguageToggle, useLocale } from './shared/i18n'
 
 function applyStoredTheme() {
   const stored = window.localStorage.getItem('norix-theme')
@@ -19,7 +20,8 @@ function applyStoredTheme() {
   document.documentElement.classList.toggle('dark', dark)
 }
 
-function App() {
+function AuthGate() {
+  const { t, apiError } = useLocale()
   const [configured, setConfigured] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const [user, setUser] = useState<SessionUser | null>(() => sessionStore.getUser())
@@ -28,8 +30,8 @@ function App() {
     applyStoredTheme()
     void authClient.getBootstrapStatus(create(GetBootstrapStatusRequestSchema, {}))
       .then((response) => setConfigured(response.configured))
-      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not reach Norix'))
-  }, [])
+      .catch((cause) => setError(cause instanceof Error ? apiError(cause.message) : t('auth.reachError')))
+  }, [apiError, t])
 
   async function signOut() {
     const token = sessionStore.getToken()
@@ -40,49 +42,56 @@ function App() {
     setUser(null)
   }
 
+  if (user) {
+    return <AuthenticatedRoutes user={user} onSignOut={() => void signOut()} />
+  }
+
+  return (
+    <Routes>
+      <Route
+        path="*"
+        element={(
+          <main className="norix-shell">
+            <section className="auth-card">
+              <div className="auth-card-locale">
+                <LanguageToggle />
+              </div>
+              {configured === null ? (
+                <div className="loading-row"><span className="spinner" aria-hidden /><span>{t('auth.checking')}</span></div>
+              ) : (
+                <>
+                  <div className="auth-brand">
+                    <div className="brand-mark" aria-hidden>
+                      <PanelsTopLeft />
+                    </div>
+                    <span className="eyebrow">{t('auth.eyebrow')}</span>
+                  </div>
+                  <h1>{configured ? t('auth.welcome') : t('auth.createAdmin')}</h1>
+                  <p>
+                    {configured ? t('auth.welcomeBody') : t('auth.setupBody')}
+                  </p>
+                  {error && <div className="error" role="alert">{error}</div>}
+                  {configured
+                    ? <LoginForm onAuthenticated={setUser} />
+                    : <BootstrapForm onConfigured={(createdUser) => {
+                        setConfigured(true)
+                        setUser(createdUser)
+                      }} />}
+                </>
+              )}
+            </section>
+          </main>
+        )}
+      />
+      <Route path="/" element={<Navigate to="/login" replace />} />
+    </Routes>
+  )
+}
+
+function App() {
   return (
     <BrowserRouter>
-      {user ? (
-        <AuthenticatedRoutes user={user} onSignOut={() => void signOut()} />
-      ) : (
-        <Routes>
-          <Route
-            path="*"
-            element={(
-              <main className="norix-shell">
-                <section className="auth-card">
-                  {configured === null ? (
-                    <div className="loading-row"><span className="spinner" aria-hidden /><span>Checking Norix installation…</span></div>
-                  ) : (
-                    <>
-                      <div className="auth-brand">
-                        <div className="brand-mark" aria-hidden>
-                          <PanelsTopLeft />
-                        </div>
-                        <span className="eyebrow">norix / control plane</span>
-                      </div>
-                      <h1>{configured ? 'Welcome' : 'Create administrator'}</h1>
-                      <p>
-                        {configured
-                          ? 'Sign in to manage applications, workloads, and the platform.'
-                          : 'One-time setup: first organization and owner account.'}
-                      </p>
-                      {error && <div className="error" role="alert">{error}</div>}
-                      {configured
-                        ? <LoginForm onAuthenticated={setUser} />
-                        : <BootstrapForm onConfigured={(createdUser) => {
-                            setConfigured(true)
-                            setUser(createdUser)
-                          }} />}
-                    </>
-                  )}
-                </section>
-              </main>
-            )}
-          />
-          <Route path="/" element={<Navigate to="/login" replace />} />
-        </Routes>
-      )}
+      <AuthGate />
     </BrowserRouter>
   )
 }

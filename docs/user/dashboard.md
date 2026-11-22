@@ -18,3 +18,7 @@ After login you land on **Overview**. The left sidebar is the primary map of the
 | **Access / Settings** | Teams, members, SSO-related settings |
 
 The top bar shows your user and organization context. The version under the logo is the **control plane** version (`GET /status`), not each agent’s version (agents are listed under Nodes).
+
+## Language (#65)
+
+Use the **language** control on the login card or in the top bar to switch between English and Spanish. The choice is stored in `localStorage` (`norix-locale`). Critical onboarding paths (auth, projects, node join, common deploy errors) are translated; other ops screens may remain English in this release.
