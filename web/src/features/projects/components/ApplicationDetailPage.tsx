@@ -76,11 +76,15 @@ function needsStart(workload: Workload) {
   return status === 'failed' || status === 'stopped' || status === 'pending'
 }
 
-function deployLabel(workload: Workload, busy: boolean) {
-  if (busy) return '…'
-  if (needsStart(workload)) return 'Start'
-  if (workload.status === 'deploying' || workload.status === 'running') return 'Redeploy'
-  return 'Deploy'
+function deployLabel(
+  workload: Workload,
+  busy: boolean,
+  t: ReturnType<typeof useLocale>['t'],
+) {
+  if (busy) return t('common.ellipsis')
+  if (needsStart(workload)) return t('appDetail.action.start')
+  if (workload.status === 'deploying' || workload.status === 'running') return t('appDetail.action.redeploy')
+  return t('appDetail.action.deploy')
 }
 
 export function ApplicationDetailPage() {
@@ -471,9 +475,9 @@ export function ApplicationDetailPage() {
       <section className="flex flex-col gap-4">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           {loading ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
-          <span>{loading ? 'Loading application…' : (error || 'Application not found')}</span>
+          <span>{loading ? t('appDetail.loading') : (error || t('appDetail.notFound'))}</span>
         </div>
-        <Button variant="outline" type="button" onClick={() => navigate('/projects')}>Back to projects</Button>
+        <Button variant="outline" type="button" onClick={() => navigate('/projects')}>{t('appDetail.backToProjects')}</Button>
       </section>
     )
   }
@@ -484,7 +488,7 @@ export function ApplicationDetailPage() {
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
         <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
-          <Link className="hover:text-foreground" to="/projects">Projects</Link>
+          <Link className="hover:text-foreground" to="/projects">{t('nav.projects')}</Link>
           <ChevronRight className="size-3.5" aria-hidden />
           <Link className="hover:text-foreground" to={`/projects/${project.id}`}>{project.name}</Link>
           <ChevronRight className="size-3.5" aria-hidden />
@@ -494,22 +498,27 @@ export function ApplicationDetailPage() {
           <div className="flex flex-col gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{workload.name}</h1>
             <p className="text-sm text-muted-foreground">
-              {workload.sourceKind || 'image'} · {shortId(workload.id, 12)} · agents {onlineNodes}/{totalNodes}
+              {t('appDetail.subtitle', {
+                source: workload.sourceKind || 'image',
+                id: shortId(workload.id, 12),
+                online: onlineNodes,
+                total: totalNodes,
+              })}
             </p>
             <Badge variant={workloadStatusBadgeVariant(workloadStatus)}>{workloadStatus}</Badge>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => navigate(`/projects/${project.id}`)}>
-              Project
+              {t('appDetail.projectBtn')}
             </Button>
             {(workload.sourceKind === 'git' || workload.gitUrl) ? (
               <Button type="button" variant="outline" size="sm" disabled={!hasOnlineNode || gitBusy} onClick={() => void onRebuildGit()}>
-                Rebuild
+                {t('appDetail.rebuild')}
               </Button>
             ) : null}
             {['running', 'deploying', 'failed'].includes(workload.status || '') ? (
               <Button type="button" variant="outline" size="sm" disabled={busy || gitBusy} onClick={() => setStopConfirmOpen(true)}>
-                Stop
+                {t('appDetail.stop')}
               </Button>
             ) : null}
             {workload.status === 'running' ? (
@@ -520,7 +529,7 @@ export function ApplicationDetailPage() {
                 disabled={!hasOnlineNode || deployLocked || !canDeployImage(workload)}
                 onClick={() => void onDeploy()}
               >
-                Restart
+                {t('appDetail.restart')}
               </Button>
             ) : null}
             <Button
@@ -530,7 +539,7 @@ export function ApplicationDetailPage() {
               onClick={() => void onDeploy()}
             >
               <Rocket data-icon="inline-start" className="size-3.5" />
-              {deployLabel(workload, busy)}
+              {deployLabel(workload, busy, t)}
             </Button>
           </div>
         </div>
@@ -558,10 +567,10 @@ export function ApplicationDetailPage() {
         <Alert>
           <AlertTitle>
             {workload.status === 'building'
-              ? 'Build in progress — logs stream below'
+              ? t('appDetail.progress.build')
               : workload.status === 'deploying' || busy
-                ? 'Deploy in progress'
-                : 'Action in progress'}
+                ? t('appDetail.progress.deploy')
+                : t('appDetail.progress.action')}
           </AlertTitle>
           <AlertDescription>
             {workloadHint(workload.status, workload.observedGeneration, workload.desiredGeneration, hasOnlineNode)}
@@ -572,28 +581,28 @@ export function ApplicationDetailPage() {
       {workload.lastError ? (
         <Alert variant="destructive">
           <TriangleAlert className="size-4" />
-          <AlertTitle>Last error</AlertTitle>
+          <AlertTitle>{t('appDetail.lastError')}</AlertTitle>
           <AlertDescription className="font-mono whitespace-pre-wrap">{workload.lastError}</AlertDescription>
         </Alert>
       ) : null}
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as DetailTab)}>
-        <TabsList aria-label="Application sections">
-          <TabsTrigger value="summary">Summary</TabsTrigger>
-          <TabsTrigger value="build">Build logs</TabsTrigger>
-          <TabsTrigger value="releases">Releases</TabsTrigger>
-          <TabsTrigger value="edit">Edit</TabsTrigger>
+        <TabsList aria-label={t('appDetail.sectionsAria')}>
+          <TabsTrigger value="summary">{t('appDetail.tab.summary')}</TabsTrigger>
+          <TabsTrigger value="build">{t('appDetail.tab.build')}</TabsTrigger>
+          <TabsTrigger value="releases">{t('appDetail.tab.releases')}</TabsTrigger>
+          <TabsTrigger value="edit">{t('appDetail.tab.edit')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="summary" className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
-              { label: 'Replicas', value: String(workload.replicaCount || 1) },
-              { label: 'Host port', value: workload.hostPort ? `:${workload.hostPort}` : '—' },
-              { label: 'Generation', value: `${String(workload.observedGeneration)}/${String(workload.desiredGeneration)}` },
-              { label: 'Region', value: workload.preferredZone || 'default' },
-              { label: 'Ready', value: workload.ready === false || workload.status === 'unready' ? 'no' : 'yes' },
-              { label: 'Autoscaler', value: parseAutoscaleForm(workload.envVars).enabled ? 'on' : 'off' },
+              { label: t('appDetail.field.replicas'), value: String(workload.replicaCount || 1) },
+              { label: t('appDetail.field.hostPort'), value: workload.hostPort ? `:${workload.hostPort}` : '—' },
+              { label: t('appDetail.field.generation'), value: `${String(workload.observedGeneration)}/${String(workload.desiredGeneration)}` },
+              { label: t('appDetail.field.region'), value: workload.preferredZone || 'default' },
+              { label: t('appDetail.field.ready'), value: workload.ready === false || workload.status === 'unready' ? 'no' : 'yes' },
+              { label: t('appDetail.field.autoscaler'), value: parseAutoscaleForm(workload.envVars).enabled ? 'on' : 'off' },
             ].map((item) => (
               <Card key={item.label} size="sm">
                 <CardHeader className="pb-2">
@@ -609,7 +618,7 @@ export function ApplicationDetailPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Application summary</CardTitle>
+              <CardTitle>{t('appDetail.summaryTitle')}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-6">
             <dl className="grid gap-4 sm:grid-cols-2">
@@ -711,7 +720,7 @@ export function ApplicationDetailPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="inline-flex items-center gap-1.5 text-sm">
                   <ScrollText className="size-3.5" />
-                  Recent runtime logs
+                  {t('appDetail.recentRuntimeLogs')}
                 </strong>
                 <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setTab('build')}>
                   Build logs →
@@ -727,11 +736,11 @@ export function ApplicationDetailPage() {
 
             <div className="compass-danger-zone flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <strong className="text-sm">Delete application</strong>
-                <p className="text-sm text-muted-foreground">Stops the container and removes this workload. Named Docker volumes are kept until you Delete them explicitly on Summary.</p>
+                <strong className="text-sm">{t('appDetail.deleteAppTitle')}</strong>
+                <p className="text-sm text-muted-foreground">{t('appDetail.deleteAppDesc')}</p>
               </div>
               <Button type="button" variant="destructive" disabled={busy} onClick={() => setDeleteConfirmOpen(true)}>
-                Delete
+                {t('common.delete')}
               </Button>
             </div>
             </CardContent>

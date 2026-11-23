@@ -60,6 +60,7 @@ import { parseDomainLines, parseServiceList, parseVariableLines } from '../servi
 import { EnvVarsEditor, envRowsToMap, type EnvRow } from './EnvVarsEditor'
 import { ComposeStacksPanel } from './ComposeStacksPanel'
 import { NotificationsPanel } from './NotificationsPanel'
+import { useLocale } from '../../../shared/i18n'
 
 function artifactLabel(workload: Workload) {
   if (workload.sourceKind === 'git' || workload.gitUrl) {
@@ -76,6 +77,7 @@ function workloadStatusBadgeVariant(status: string): 'default' | 'secondary' | '
 }
 
 export function ProjectDetailPage() {
+  const { t } = useLocale()
   const { projectId = '' } = useParams()
   const navigate = useNavigate()
   const [project, setProject] = useState<Project | null>(null)
@@ -331,11 +333,11 @@ export function ProjectDetailPage() {
   const hasOnlineNode = onlineNodes > 0
 
   const metricCards = useMemo(() => [
-    { label: 'Applications', value: loading ? null : String(workloads.length) },
-    { label: 'Active', value: loading ? null : String(running) },
-    { label: 'In progress', value: loading ? null : String(deploying + building) },
-    { label: 'Agents', value: loading ? null : `${onlineNodes}/${totalNodes}` },
-  ], [loading, workloads.length, running, deploying, building, onlineNodes, totalNodes])
+    { label: t('projectDetail.metric.apps'), value: loading ? null : String(workloads.length) },
+    { label: t('projectDetail.metric.active'), value: loading ? null : String(running) },
+    { label: t('projectDetail.metric.inProgress'), value: loading ? null : String(deploying + building) },
+    { label: t('projectDetail.metric.agents'), value: loading ? null : `${onlineNodes}/${totalNodes}` },
+  ], [t, loading, workloads.length, running, deploying, building, onlineNodes, totalNodes])
 
   function openImageModal() {
     setCreateEnvRows([])
@@ -364,9 +366,9 @@ export function ProjectDetailPage() {
       <section className="flex flex-col gap-4">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           {loading ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
-          <span>{loading ? 'Loading project…' : (error || 'Project not found')}</span>
+          <span>{loading ? t('projectDetail.loading') : (error || t('projectDetail.notFound'))}</span>
         </div>
-        <Button type="button" variant="outline" onClick={() => navigate('/projects')}>Back</Button>
+        <Button type="button" variant="outline" onClick={() => navigate('/projects')}>{t('common.back')}</Button>
       </section>
     )
   }
@@ -375,7 +377,7 @@ export function ProjectDetailPage() {
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
         <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
-          <Link className="hover:text-foreground" to="/projects">Projects</Link>
+          <Link className="hover:text-foreground" to="/projects">{t('nav.projects')}</Link>
           <ChevronRight className="size-3.5" aria-hidden />
           <span className="text-foreground font-medium">{project.name}</span>
         </nav>
@@ -383,7 +385,11 @@ export function ProjectDetailPage() {
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
             <p className="text-sm text-muted-foreground">
-              Applications (workloads) · {shortId(project.id, 12)} · agents {onlineNodes}/{totalNodes}
+              {t('projectDetail.subtitle', {
+                id: shortId(project.id, 12),
+                online: onlineNodes,
+                total: totalNodes,
+              })}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -402,7 +408,7 @@ export function ProjectDetailPage() {
               }}
             >
               <Layers data-icon="inline-start" className="size-3.5" />
-              Compose stack
+              {t('projectDetail.composeStack')}
             </Button>
             <Button
               type="button"
@@ -413,11 +419,11 @@ export function ProjectDetailPage() {
                 setModalMode('git')
               }}
             >
-              From git
+              {t('projectDetail.fromGit')}
             </Button>
             <Button type="button" size="sm" onClick={openImageModal}>
               <Plus data-icon="inline-start" />
-              New application
+              {t('projectDetail.newApplication')}
             </Button>
           </div>
         </div>
@@ -437,32 +443,42 @@ export function ProjectDetailPage() {
       {down > 0 ? (
         <Alert>
           <TriangleAlert className="size-4" />
-          <AlertTitle>{down} application{down === 1 ? '' : 's'} down</AlertTitle>
-          <AlertDescription>Open an application and use Start to bring the container up.</AlertDescription>
+          <AlertTitle>
+            {down === 1
+              ? t('projectDetail.alert.downOne', { count: down })
+              : t('projectDetail.alert.downMany', { count: down })}
+          </AlertTitle>
+          <AlertDescription>{t('projectDetail.alert.downDesc')}</AlertDescription>
         </Alert>
       ) : null}
       {building > 0 ? (
         <Alert>
-          <AlertTitle>Building {building} application{building === 1 ? '' : 's'} from git</AlertTitle>
-          <AlertDescription>Clone → Dockerfile → tag → automatic deploy.</AlertDescription>
+          <AlertTitle>
+            {building === 1
+              ? t('projectDetail.alert.buildingOne', { count: building })
+              : t('projectDetail.alert.buildingMany', { count: building })}
+          </AlertTitle>
+          <AlertDescription>{t('projectDetail.alert.buildingDesc')}</AlertDescription>
         </Alert>
       ) : null}
       {deploying > 0 ? (
         <Alert>
-          <AlertTitle>Deploying {deploying} application{deploying === 1 ? '' : 's'}</AlertTitle>
-          <AlertDescription>
-            Desired state queued. A worker with Docker reconciles on the next heartbeat (~10s). The inventory node does not.
-          </AlertDescription>
+          <AlertTitle>
+            {deploying === 1
+              ? t('projectDetail.alert.deployingOne', { count: deploying })
+              : t('projectDetail.alert.deployingMany', { count: deploying })}
+          </AlertTitle>
+          <AlertDescription>{t('projectDetail.alert.deployingDesc')}</AlertDescription>
         </Alert>
       ) : null}
       {!hasOnlineNode ? (
         <Alert>
           <TriangleAlert className="size-4" />
-          <AlertTitle>No online agent</AlertTitle>
+          <AlertTitle>{t('projectDetail.alert.noAgent')}</AlertTitle>
           <AlertDescription>
             {totalNodes === 0
-              ? 'Enroll a node from Nodes (join token → norix-agent + Docker).'
-              : `${totalNodes} node(s) enrolled but offline. Start the agent.`}
+              ? t('projectDetail.alert.noAgentEmpty')
+              : t('projectDetail.alert.noAgentOffline', { count: totalNodes })}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -486,11 +502,15 @@ export function ProjectDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Applications</CardTitle>
+          <CardTitle>{t('projectDetail.metric.apps')}</CardTitle>
           <CardDescription>
-            {loading ? 'Loading…' : `${workloads.length} result${workloads.length === 1 ? '' : 's'}`}
+            {loading
+              ? t('common.loading')
+              : workloads.length === 1
+                ? t('common.oneResult', { count: workloads.length })
+                : t('common.manyResults', { count: workloads.length })}
             {' · '}
-            Open a row for Summary · Build logs · Edit
+            {t('projectDetail.appsDescHint')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -502,13 +522,13 @@ export function ProjectDetailPage() {
           ) : workloads.length === 0 ? (
             <Empty className="border border-dashed py-10">
               <EmptyHeader>
-                <EmptyTitle>No applications yet</EmptyTitle>
-                <EmptyDescription>Create one from an image or git.</EmptyDescription>
+                <EmptyTitle>{t('projectDetail.noAppsTitle')}</EmptyTitle>
+                <EmptyDescription>{t('projectDetail.noAppsDesc')}</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button type="button" size="sm" onClick={openImageModal}>
                   <Plus data-icon="inline-start" />
-                  New application
+                  {t('projectDetail.newApplication')}
                 </Button>
               </EmptyContent>
             </Empty>
@@ -517,12 +537,12 @@ export function ProjectDetailPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Application</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Gen</TableHead>
-                    <TableHead>Port</TableHead>
-                    <TableHead>Replicas</TableHead>
-                    <TableHead className="w-10"><span className="sr-only">Open</span></TableHead>
+                    <TableHead>{t('projectDetail.table.application')}</TableHead>
+                    <TableHead>{t('projectDetail.table.status')}</TableHead>
+                    <TableHead>{t('projectDetail.table.gen')}</TableHead>
+                    <TableHead>{t('projectDetail.table.port')}</TableHead>
+                    <TableHead>{t('projectDetail.table.replicas')}</TableHead>
+                    <TableHead className="w-10"><span className="sr-only">{t('projectDetail.table.openSr')}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -582,10 +602,8 @@ export function ProjectDetailPage() {
       <Card className="border-destructive/30 bg-destructive/5">
         <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-medium">Delete project</p>
-            <p className="text-sm text-muted-foreground">
-              Removes this project and its workloads, compose stacks, and notification channels. This cannot be undone.
-            </p>
+            <p className="text-sm font-medium">{t('projectDetail.deleteZoneTitle')}</p>
+            <p className="text-sm text-muted-foreground">{t('projectDetail.deleteZoneDesc')}</p>
           </div>
           <Button
             type="button"
@@ -594,7 +612,7 @@ export function ProjectDetailPage() {
             disabled={deleting}
             onClick={() => setDeleteConfirmOpen(true)}
           >
-            Delete project
+            {t('projectDetail.deleteTitle')}
           </Button>
         </CardContent>
       </Card>
@@ -602,15 +620,15 @@ export function ProjectDetailPage() {
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete project</AlertDialogTitle>
+            <AlertDialogTitle>{t('projectDetail.deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete project “{project.name}” and all applications in it? This cannot be undone.
+              {t('projectDetail.deleteBody', { name: project.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={deleting} onClick={() => void onDeleteProject()}>
-              Delete
+              {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

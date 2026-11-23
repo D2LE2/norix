@@ -46,6 +46,7 @@ import { domainPublicUrl } from '../../../shared/lib/edge'
 import type { DomainRoute, Project, Workload } from '../../../gen/v1/workload_pb'
 import { listProjects, listWorkloads } from '../../projects/services/projects-api'
 import { assignDomain, listDomains, unassignDomain } from '../services/domains-api'
+import { useLocale } from '../../../shared/i18n'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
@@ -59,6 +60,7 @@ function routeStatusVariant(status: string): 'default' | 'secondary' | 'outline'
 }
 
 export function DomainsPage() {
+  const { t } = useLocale()
   const [routes, setRoutes] = useState<DomainRoute[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [workloads, setWorkloads] = useState<Workload[]>([])
@@ -171,22 +173,22 @@ export function DomainsPage() {
   }
 
   const metrics = [
-    { label: 'Domains', value: loading ? null : String(routes.length) },
-    { label: 'TLS active', value: loading ? null : String(active) },
-    { label: 'Pending', value: loading ? null : String(pending) },
-    { label: 'Failed', value: loading ? null : String(failed) },
+    { label: t('domains.metric.count'), value: loading ? null : String(routes.length) },
+    { label: t('domains.metric.tlsActive'), value: loading ? null : String(active) },
+    { label: t('domains.metric.pending'), value: loading ? null : String(pending) },
+    { label: t('domains.metric.failed'), value: loading ? null : String(failed) },
   ]
 
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Domains</h1>
-          <p className="text-sm text-muted-foreground">Public routing and TLS certificates</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('domains.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('domains.subtitle')}</p>
         </div>
         <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
           <Plus data-icon="inline-start" />
-          Add domain
+          {t('domains.add')}
         </Button>
       </header>
 
@@ -215,9 +217,13 @@ export function DomainsPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
         <Card>
           <CardHeader>
-            <CardTitle>Domains</CardTitle>
+            <CardTitle>{t('domains.title')}</CardTitle>
             <CardDescription>
-              {loading ? '…' : `${routes.length} result${routes.length === 1 ? '' : 's'}`}
+              {loading
+                ? t('common.ellipsis')
+                : routes.length === 1
+                  ? t('common.oneResult', { count: routes.length })
+                  : t('common.manyResults', { count: routes.length })}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -231,13 +237,13 @@ export function DomainsPage() {
               <Empty className="border border-dashed py-10">
                 <EmptyHeader>
                   <EmptyMedia variant="icon"><Globe /></EmptyMedia>
-                  <EmptyTitle>No domains</EmptyTitle>
-                  <EmptyDescription>Add a hostname to publish a workload.</EmptyDescription>
+                  <EmptyTitle>{t('domains.emptyTitle')}</EmptyTitle>
+                  <EmptyDescription>{t('domains.emptyDesc')}</EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
                   <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
                     <Plus data-icon="inline-start" />
-                    Add domain
+                    {t('domains.add')}
                   </Button>
                 </EmptyContent>
               </Empty>
@@ -246,11 +252,11 @@ export function DomainsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Domain</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>TLS</TableHead>
-                      <TableHead>Generation</TableHead>
-                      <TableHead>Endpoint</TableHead>
+                      <TableHead>{t('domains.table.domain')}</TableHead>
+                      <TableHead>{t('domains.table.status')}</TableHead>
+                      <TableHead>{t('domains.table.tls')}</TableHead>
+                      <TableHead>{t('domains.table.generation')}</TableHead>
+                      <TableHead>{t('domains.table.endpoint')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -291,7 +297,7 @@ export function DomainsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Detail</CardTitle>
+            <CardTitle className="text-base">{t('domains.detail')}</CardTitle>
             <CardDescription>
               {selected ? selected.hostname : 'Select a domain to view TLS, errors, and actions.'}
             </CardDescription>

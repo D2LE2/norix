@@ -49,6 +49,7 @@ import {
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useLocale } from '../../shared/i18n'
 
 interface OverviewPageProps {
   user: SessionUser
@@ -128,6 +129,7 @@ function buildAgentSeries(samples: MetricSample[]): ChartPoint[] {
 }
 
 export function OverviewPage({ user }: OverviewPageProps) {
+  const { t } = useLocale()
   const navigate = useNavigate()
   const [projects, setProjects] = useState<Project[]>([])
   const [nodes, setNodes] = useState<Node[]>([])
@@ -245,31 +247,46 @@ export function OverviewPage({ user }: OverviewPageProps) {
   const hasChart = chart.length > 0
   const needsOnboarding = !loading && (online === 0 || projects.length === 0 || apps.length === 0)
 
+  const regionLine =
+    displayZones.length === 1
+      ? t('overview.regionsOne', { count: displayZones.length })
+      : t('overview.regionsMany', { count: displayZones.length })
+
   const metrics = [
     {
       icon: Server,
-      label: 'Nodes online',
+      label: t('overview.metric.nodesOnline'),
       value: loading ? null : `${online}/${nodes.length}`,
-      hint: 'agent heartbeats',
+      hint: t('overview.metric.nodesOnlineHint'),
     },
     {
       icon: Activity,
-      label: 'Avg CPU',
+      label: t('overview.metric.avgCpu'),
       value: loading || !online ? null : `${Math.round(avgCpu)}%`,
       hint: 'cpu_usage_percent',
     },
     {
       icon: MemoryStick,
-      label: 'Memory',
+      label: t('overview.metric.memory'),
       value: loading ? null : memLabel,
-      hint: memTotals.totalMb > 0 ? 'used / total from agent' : 'waiting for agent',
+      hint: memTotals.totalMb > 0 ? t('overview.metric.memoryUsedHint') : t('overview.metric.memoryWaitHint'),
     },
     {
       icon: Gauge,
-      label: 'Apps running',
+      label: t('overview.metric.appsRunning'),
       value: loading ? null : String(runningApps),
-      hint: `${apps.length} total workloads`,
+      hint: t('overview.metric.appsTotalHint', { count: apps.length }),
     },
+  ]
+
+  const appTableHeaders = [
+    t('overview.table.name'),
+    t('overview.table.status'),
+    t('overview.table.region'),
+    t('overview.table.instances'),
+    t('overview.table.nodeCpu'),
+    t('overview.table.nodeRam'),
+    t('overview.table.lastDeploy'),
   ]
 
   return (
@@ -278,12 +295,10 @@ export function OverviewPage({ user }: OverviewPageProps) {
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
-            Multi-node cluster · {displayZones.length} region{displayZones.length === 1 ? '' : 's'}
+            {regionLine}
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
-          <p className="text-sm text-muted-foreground">
-            Live metrics from node agents · Docker · KVM · WASM
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('overview.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('overview.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="gap-1 font-normal">
@@ -297,7 +312,7 @@ export function OverviewPage({ user }: OverviewPageProps) {
           <Button asChild size="sm">
             <Link to="/projects">
               <Plus data-icon="inline-start" />
-              New project
+              {t('projects.new')}
             </Link>
           </Button>
         </div>
@@ -306,40 +321,46 @@ export function OverviewPage({ user }: OverviewPageProps) {
       {needsOnboarding ? (
         <Card>
           <CardHeader>
-            <CardTitle>Get started</CardTitle>
+            <CardTitle>{t('overview.getStarted')}</CardTitle>
             <CardDescription>
-              Finish these steps once after bootstrap.{' '}
+              {t('overview.getStartedBody')}{' '}
               <a
                 className="underline underline-offset-4"
                 href="https://github.com/xiron902224/norix/blob/main/docs/user/getting-started.md"
                 target="_blank"
                 rel="noreferrer"
               >
-                Getting started
+                {t('overview.gettingStarted')}
               </a>
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-3">
             <OnboardingStep
               done={online > 0}
-              title="1. Add a node"
-              body="Create a join token and enroll an agent with Docker."
+              title={t('overview.onboard.nodeTitle')}
+              body={t('overview.onboard.nodeBody')}
               to="/nodes"
-              cta="Regions & nodes"
+              cta={t('nav.nodes')}
+              doneLabel={t('common.done')}
+              todoLabel={t('common.todo')}
             />
             <OnboardingStep
               done={apps.length > 0}
-              title="2. Deploy a sample app"
-              body="Create a project, then deploy an image (e.g. nginx:alpine) or Git."
+              title={t('overview.onboard.deployTitle')}
+              body={t('overview.onboard.deployBody')}
               to="/projects"
-              cta="Projects"
+              cta={t('nav.projects')}
+              doneLabel={t('common.done')}
+              todoLabel={t('common.todo')}
             />
             <OnboardingStep
               done={false}
-              title="3. Attach a domain"
-              body="Publish a hostname once the app is running."
+              title={t('overview.onboard.domainTitle')}
+              body={t('overview.onboard.domainBody')}
               to="/domains"
-              cta="Domains"
+              cta={t('nav.domains')}
+              doneLabel={t('common.done')}
+              todoLabel={t('common.todo')}
             />
           </CardContent>
         </Card>
@@ -351,20 +372,20 @@ export function OverviewPage({ user }: OverviewPageProps) {
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search apps"
-            placeholder="Search apps…"
+            aria-label={t('overview.searchApps')}
+            placeholder={t('overview.searchAppsPlaceholder')}
             className="pl-8"
           />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">
-            <Link to="/nodes"><Server data-icon="inline-start" /> Nodes</Link>
+            <Link to="/nodes"><Server data-icon="inline-start" /> {t('overview.link.nodes')}</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link to="/projects"><FolderKanban data-icon="inline-start" /> Projects</Link>
+            <Link to="/projects"><FolderKanban data-icon="inline-start" /> {t('nav.projects')}</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link to="/domains"><Globe data-icon="inline-start" /> Domains</Link>
+            <Link to="/domains"><Globe data-icon="inline-start" /> {t('nav.domains')}</Link>
           </Button>
         </div>
       </div>
@@ -392,15 +413,15 @@ export function OverviewPage({ user }: OverviewPageProps) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div>
-              <CardTitle>Agent metrics</CardTitle>
-              <CardDescription>CPU % and free RAM from heartbeats</CardDescription>
+              <CardTitle>{t('overview.agentMetrics')}</CardTitle>
+              <CardDescription>{t('overview.agentMetricsDesc')}</CardDescription>
             </div>
             <div className="flex gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-chart-1" aria-hidden /> CPU
+                <span className="size-2 rounded-full bg-chart-1" aria-hidden /> {t('overview.chart.cpu')}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-chart-4" aria-hidden /> Free RAM
+                <span className="size-2 rounded-full bg-chart-4" aria-hidden /> {t('overview.chart.freeRam')}
               </span>
             </div>
           </CardHeader>
@@ -425,8 +446,8 @@ export function OverviewPage({ user }: OverviewPageProps) {
                         fontSize: 12,
                       }}
                     />
-                    <Area type="monotone" dataKey="cpu" name="CPU %" stroke="var(--chart-1)" strokeWidth={2} fill="url(#ovCpuFill)" />
-                    <Area type="monotone" dataKey="memFreeGb" name="Free RAM GB" stroke="var(--chart-4)" strokeWidth={1.5} fill="transparent" />
+                    <Area type="monotone" dataKey="cpu" name={t('overview.chart.cpuPct')} stroke="var(--chart-1)" strokeWidth={2} fill="url(#ovCpuFill)" />
+                    <Area type="monotone" dataKey="memFreeGb" name={t('overview.chart.freeRamGb')} stroke="var(--chart-4)" strokeWidth={1.5} fill="transparent" />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : loading ? (
@@ -438,8 +459,8 @@ export function OverviewPage({ user }: OverviewPageProps) {
                 <Empty className="h-full border border-dashed">
                   <EmptyHeader>
                     <EmptyMedia variant="icon"><Activity /></EmptyMedia>
-                    <EmptyTitle>No metric samples yet</EmptyTitle>
-                    <EmptyDescription>Keep an agent online — heartbeats write CPU/RAM samples.</EmptyDescription>
+                    <EmptyTitle>{t('overview.noMetricsTitle')}</EmptyTitle>
+                    <EmptyDescription>{t('overview.noMetricsDesc')}</EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               )}
@@ -449,8 +470,8 @@ export function OverviewPage({ user }: OverviewPageProps) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Regions & health</CardTitle>
-            <CardDescription>Zone distribution and incidents</CardDescription>
+            <CardTitle>{t('overview.regionsHealth')}</CardTitle>
+            <CardDescription>{t('overview.regionsHealthDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <ul className="flex flex-col gap-3">
@@ -468,7 +489,7 @@ export function OverviewPage({ user }: OverviewPageProps) {
             </ul>
             {incident ? (
               <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm" role="status">
-                <div className="font-medium text-destructive">Active incident</div>
+                <div className="font-medium text-destructive">{t('overview.incidentActive')}</div>
                 <p className="mt-1 text-muted-foreground">
                   <button
                     type="button"
@@ -478,14 +499,19 @@ export function OverviewPage({ user }: OverviewPageProps) {
                     {incident.name}
                   </button>
                   {' '}
-                  {incident.error || `is failing health checks in ${incident.zone}.`}
+                  {incident.error || t('overview.incidentFailing', { zone: incident.zone })}
                 </p>
               </div>
             ) : (
               <div className="rounded-lg border bg-muted/40 p-3 text-sm" role="status">
-                <div className="font-medium">No active incidents</div>
+                <div className="font-medium">{t('overview.noIncidents')}</div>
                 <p className="mt-1 text-muted-foreground">
-                  {online}/{nodes.length || 0} nodes online · {projects.length} projects · {user.name || user.email}
+                  {t('overview.noIncidentsMeta', {
+                    online,
+                    total: nodes.length || 0,
+                    projects: projects.length,
+                    user: user.name || user.email,
+                  })}
                 </p>
               </div>
             )}
@@ -496,9 +522,13 @@ export function OverviewPage({ user }: OverviewPageProps) {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <div>
-            <CardTitle>Applications</CardTitle>
+            <CardTitle>{t('overview.applications')}</CardTitle>
             <CardDescription>
-              {loading ? 'Loading…' : `${filteredApps.length} result${filteredApps.length === 1 ? '' : 's'}`}
+              {loading
+                ? t('common.loading')
+                : filteredApps.length === 1
+                  ? t('common.oneResult', { count: filteredApps.length })
+                  : t('common.manyResults', { count: filteredApps.length })}
             </CardDescription>
           </div>
         </CardHeader>
@@ -513,12 +543,12 @@ export function OverviewPage({ user }: OverviewPageProps) {
             <Empty className="border border-dashed py-10">
               <EmptyHeader>
                 <EmptyMedia variant="icon"><FolderKanban /></EmptyMedia>
-                <EmptyTitle>No applications yet</EmptyTitle>
-                <EmptyDescription>Create a project and deploy a workload to populate this list.</EmptyDescription>
+                <EmptyTitle>{t('overview.noAppsTitle')}</EmptyTitle>
+                <EmptyDescription>{t('overview.noAppsDesc')}</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button asChild size="sm">
-                  <Link to="/projects">New project</Link>
+                  <Link to="/projects">{t('projects.new')}</Link>
                 </Button>
               </EmptyContent>
             </Empty>
@@ -527,7 +557,7 @@ export function OverviewPage({ user }: OverviewPageProps) {
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
                   <tr>
-                    {['Name', 'Status', 'Region', 'Instances', 'Node CPU', 'Node RAM', 'Last deploy'].map((header) => (
+                    {appTableHeaders.map((header) => (
                       <th key={header} className="px-3 py-2 font-medium">{header}</th>
                     ))}
                   </tr>
@@ -573,13 +603,13 @@ export function OverviewPage({ user }: OverviewPageProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Terminal className="size-4" aria-hidden />
-            Live events
+            {t('overview.liveEvents')}
           </CardTitle>
-          <CardDescription>Alerts, deploys, and node status</CardDescription>
+          <CardDescription>{t('overview.liveEventsDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           {liveEvents.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No events yet — deploy an app to populate this feed.</p>
+            <p className="text-sm text-muted-foreground">{t('overview.noEvents')}</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {liveEvents.map((event) => (
@@ -614,18 +644,22 @@ function OnboardingStep({
   body,
   to,
   cta,
+  doneLabel,
+  todoLabel,
 }: {
   done: boolean
   title: string
   body: string
   to: string
   cta: string
+  doneLabel: string
+  todoLabel: string
 }) {
   return (
     <div className={`rounded-lg border p-3 ${done ? 'border-emerald-500/30 bg-emerald-500/5' : 'bg-muted/20'}`}>
       <div className="flex items-center justify-between gap-2">
         <strong className="text-sm">{title}</strong>
-        {done ? <Badge variant="default">Done</Badge> : <Badge variant="outline">Todo</Badge>}
+        {done ? <Badge variant="default">{doneLabel}</Badge> : <Badge variant="outline">{todoLabel}</Badge>}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">{body}</p>
       <Link className="mt-2 inline-block text-xs font-medium underline underline-offset-4" to={to}>
