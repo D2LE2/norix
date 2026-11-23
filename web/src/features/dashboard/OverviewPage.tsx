@@ -15,6 +15,8 @@ import {
 import {
   Area,
   AreaChart,
+  CartesianGrid,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -23,10 +25,16 @@ import {
 import type { SessionUser } from '../auth/services/session'
 import type { Project, Workload } from '../../gen/v1/workload_pb'
 import type { Node } from '../../gen/v1/agent_pb'
-import type { MetricSample, ObservabilityAlertEvent } from '../../gen/v1/metrics_pb'
+import type { ObservabilityAlertEvent } from '../../gen/v1/metrics_pb'
 import { listProjects, listWorkloads } from '../projects/services/projects-api'
 import { listNodes } from '../nodes/services/nodes-api'
 import { getClusterMetrics, listAlerts } from '../observability/services/observability-api'
+import {
+  buildAgentSeries,
+  ensureReadableSeries,
+  liveGaugePoint,
+  type AgentChartPoint,
+} from './lib/agent-metrics-series'
 import { relativeAge, shortId } from '../../shared/lib/format'
 import { statusLabel } from '../../shared/ui/StatusPill'
 import { statusBadgeVariant } from '../../shared/ui/status-badge'
@@ -72,12 +80,6 @@ interface AppRow {
   ago: string
 }
 
-interface ChartPoint {
-  h: string
-  cpu: number
-  memFreeGb: number
-}
-
 function mbToGb(mb: number) {
   return mb / 1024
 }
@@ -93,41 +95,6 @@ function nodeMem(node: Node) {
   return { totalMb, freeMb, usedMb: totalMb > 0 ? Math.max(0, totalMb - freeMb) : 0 }
 }
 
-function buildAgentSeries(samples: MetricSample[]): ChartPoint[] {
-  const cpuByTs = new Map<number, number[]>()
-  const memByTs = new Map<number, number[]>()
-
-  for (const sample of samples) {
-    const ts = Number(sample.timestamp || 0)
-    if (!ts) continue
-    const bucket = Math.floor(ts / 60) * 60
-    if (sample.name === 'node_cpu_usage_percent') {
-      const list = cpuByTs.get(bucket) ?? []
-      list.push(sample.value)
-      cpuByTs.set(bucket, list)
-    }
-    if (sample.name === 'node_memory_free_mb') {
-      const list = memByTs.get(bucket) ?? []
-      list.push(sample.value)
-      memByTs.set(bucket, list)
-    }
-  }
-
-  const buckets = [...new Set([...cpuByTs.keys(), ...memByTs.keys()])].sort((a, b) => a - b).slice(-24)
-  return buckets.map((bucket) => {
-    const cpuVals = cpuByTs.get(bucket) ?? []
-    const memVals = memByTs.get(bucket) ?? []
-    const cpu = cpuVals.length ? cpuVals.reduce((a, b) => a + b, 0) / cpuVals.length : 0
-    const memFree = memVals.length ? memVals.reduce((a, b) => a + b, 0) / memVals.length : 0
-    const date = new Date(bucket * (bucket > 1e12 ? 1 : 1000))
-    return {
-      h: date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      cpu: Math.round(cpu * 10) / 10,
-      memFreeGb: Math.round(mbToGb(memFree) * 10) / 10,
-    }
-  })
-}
-
 export function OverviewPage({ user }: OverviewPageProps) {
   const { t } = useLocale()
   const navigate = useNavigate()
@@ -135,7 +102,7 @@ export function OverviewPage({ user }: OverviewPageProps) {
   const [nodes, setNodes] = useState<Node[]>([])
   const [apps, setApps] = useState<AppRow[]>([])
   const [alerts, setAlerts] = useState<ObservabilityAlertEvent[]>([])
-  const [chart, setChart] = useState<ChartPoint[]>([])
+  const [chart, setChart] = useState<AgentChartPoint[]>([])
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -161,15 +128,10 @@ export function OverviewPage({ user }: OverviewPageProps) {
           if (live.length > 0) {
             const cpu = live.reduce((sum, node) => sum + (node.cpuUsagePercent || 0), 0) / live.length
             const memFree = live.reduce((sum, node) => sum + Number(node.memoryFreeMb || 0), 0) / live.length
-            const now = new Date()
-            series = [{
-              h: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              cpu: Math.round(cpu * 10) / 10,
-              memFreeGb: Math.round(mbToGb(memFree) * 10) / 10,
-            }]
+            series = [liveGaugePoint({ cpuPercent: cpu, memFreeMb: memFree })]
           }
         }
-        setChart(series)
+        setChart(ensureReadableSeries(series))
 
         const rows: AppRow[] = []
         await Promise.all(projectItems.map(async (project) => {
@@ -426,33 +388,67 @@ export function OverviewPage({ user }: OverviewPageProps) {
 
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div>
               <CardTitle>{t('overview.agentMetrics')}</CardTitle>
               <CardDescription>{t('overview.agentMetricsDesc')}</CardDescription>
             </div>
-            <div className="flex gap-3 text-xs text-muted-foreground">
+            <div className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-3">
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-chart-1" aria-hidden /> {t('overview.chart.cpu')}
+                <span className="size-2 rounded-full bg-chart-1" aria-hidden /> {t('overview.chart.cpuPct')}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-chart-4" aria-hidden /> {t('overview.chart.freeRam')}
+                <span className="size-2 rounded-full bg-chart-4" aria-hidden /> {t('overview.chart.freeRamGb')}
               </span>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="h-56 w-full">
+            <div className="h-64 w-full min-h-[16rem]">
               {hasChart ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chart} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" minHeight={240}>
+                  <AreaChart data={chart} margin={{ top: 12, right: 12, left: 4, bottom: 8 }}>
                     <defs>
                       <linearGradient id="ovCpuFill" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.35} />
                         <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
                       </linearGradient>
+                      <linearGradient id="ovMemFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--chart-4)" stopOpacity={0.2} />
+                        <stop offset="100%" stopColor="var(--chart-4)" stopOpacity={0} />
+                      </linearGradient>
                     </defs>
-                    <XAxis dataKey="h" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-                    <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={40} />
+                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="h"
+                      stroke="var(--muted-foreground)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      interval="preserveStartEnd"
+                      minTickGap={28}
+                    />
+                    <YAxis
+                      yAxisId="cpu"
+                      domain={[0, 100]}
+                      ticks={[0, 25, 50, 75, 100]}
+                      stroke="var(--muted-foreground)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      width={44}
+                      tickFormatter={(value: number) => `${value}%`}
+                    />
+                    <YAxis
+                      yAxisId="mem"
+                      orientation="right"
+                      domain={[0, (dataMax: number) => Math.max(1, Math.ceil(Number(dataMax) || 0))]}
+                      stroke="var(--muted-foreground)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      width={48}
+                      tickFormatter={(value: number) => `${value} GB`}
+                    />
                     <Tooltip
                       contentStyle={{
                         background: 'var(--card)',
@@ -460,23 +456,69 @@ export function OverviewPage({ user }: OverviewPageProps) {
                         borderRadius: 8,
                         fontSize: 12,
                       }}
+                      formatter={(value, name) => {
+                        const n = typeof value === 'number' ? value : Number(value)
+                        if (!Number.isFinite(n)) return ['—', String(name)]
+                        if (name === t('overview.chart.cpuPct')) return [`${n}%`, String(name)]
+                        return [`${n} GB`, String(name)]
+                      }}
                     />
-                    <Area type="monotone" dataKey="cpu" name={t('overview.chart.cpuPct')} stroke="var(--chart-1)" strokeWidth={2} fill="url(#ovCpuFill)" />
-                    <Area type="monotone" dataKey="memFreeGb" name={t('overview.chart.freeRamGb')} stroke="var(--chart-4)" strokeWidth={1.5} fill="transparent" />
+                    <Legend
+                      verticalAlign="bottom"
+                      height={28}
+                      wrapperStyle={{ fontSize: 12, color: 'var(--muted-foreground)' }}
+                    />
+                    <Area
+                      yAxisId="cpu"
+                      type="monotone"
+                      dataKey="cpu"
+                      name={t('overview.chart.cpuPct')}
+                      stroke="var(--chart-1)"
+                      strokeWidth={2}
+                      fill="url(#ovCpuFill)"
+                      connectNulls
+                      dot={{ r: 3, strokeWidth: 0, fill: 'var(--chart-1)' }}
+                      activeDot={{ r: 5 }}
+                      isAnimationActive={false}
+                    />
+                    <Area
+                      yAxisId="mem"
+                      type="monotone"
+                      dataKey="memFreeGb"
+                      name={t('overview.chart.freeRamGb')}
+                      stroke="var(--chart-4)"
+                      strokeWidth={2}
+                      fill="url(#ovMemFill)"
+                      connectNulls
+                      dot={{ r: 3, strokeWidth: 0, fill: 'var(--chart-4)' }}
+                      activeDot={{ r: 5 }}
+                      isAnimationActive={false}
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : loading ? (
                 <div className="flex h-full flex-col justify-end gap-2">
-                  <Skeleton className="h-24 w-full" />
+                  <Skeleton className="h-36 w-full" />
                   <Skeleton className="h-3 w-1/3" />
                 </div>
               ) : (
-                <Empty className="h-full border border-dashed">
+                <Empty className="h-full min-h-[16rem] border border-dashed">
                   <EmptyHeader>
                     <EmptyMedia variant="icon"><Activity /></EmptyMedia>
-                    <EmptyTitle>{t('overview.noMetricsTitle')}</EmptyTitle>
-                    <EmptyDescription>{t('overview.noMetricsDesc')}</EmptyDescription>
+                    <EmptyTitle>
+                      {online === 0 ? t('overview.noMetricsOfflineTitle') : t('overview.noMetricsTitle')}
+                    </EmptyTitle>
+                    <EmptyDescription>
+                      {online === 0 ? t('overview.noMetricsOfflineDesc') : t('overview.noMetricsDesc')}
+                    </EmptyDescription>
                   </EmptyHeader>
+                  {online === 0 ? (
+                    <EmptyContent>
+                      <Button asChild size="sm" variant="outline">
+                        <Link to="/nodes">{t('overview.link.nodes')}</Link>
+                      </Button>
+                    </EmptyContent>
+                  ) : null}
                 </Empty>
               )}
             </div>
