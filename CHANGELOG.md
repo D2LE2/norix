@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Auth screens on shadcn Card/Field/Alert (#175 / epic #172): login + bootstrap first-admin keep ConnectRPC/i18n/SSO/TOTP; skeleton while checking bootstrap; destructive Alert for errors.
 - Web app shell on shadcn Sidebar (#174 / epic #172): grouped nav (Apps / Infrastructure / Platform / Access), breadcrumbs, user menu, mobile Sheet via `SidebarProvider`, collapse persistence (`norix-sidebar`), primary New app CTA; removed duplicate Settings nav entry.
 - Web design-system foundation (#173 / epic #172): Tailwind CSS v4, shadcn/ui (`radix-nova`) with `components.json`, core primitives (`button`, `card`, `badge`, `separator`, `skeleton`, `sonner`, `tooltip`), `@/` alias, and global `Toaster` + `TooltipProvider`. Legacy `shared/ui` remains until page migrations.
 - Firecracker backend (#51): agent `NORIX_MICROVM_HYPERVISOR=firecracker|auto`, JSON `--config-file` lifecycle (same create/stop/logs/TAP as CH), optional jailer, sandbox one-shot FC path, `fetch-firecracker-kernel.sh` + smoke.

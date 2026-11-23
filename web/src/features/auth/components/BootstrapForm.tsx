@@ -1,10 +1,13 @@
 import { create } from '@bufbuild/protobuf'
 import { useState, type FormEvent } from 'react'
+import { Loader2Icon } from 'lucide-react'
 import { authClient } from '../../../auth-client'
 import { CreateInitialAdminRequestSchema } from '../../../gen/v1/auth_pb'
 import { sessionStore, type SessionUser } from '../services/session'
-import { Button } from '../../../shared/ui/Button'
-import { FormField } from '../../../shared/ui/FormField'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { useLocale } from '../../../shared/i18n'
 
 interface BootstrapFormProps {
@@ -56,14 +59,54 @@ export function BootstrapForm({ onConfigured }: BootstrapFormProps) {
   }
 
   return (
-    <form onSubmit={submit}>
-      {error && <div className="error" role="alert">{error}</div>}
-      <FormField id="setup-organization" name="organization" label={t('auth.org')} required autoComplete="organization" />
-      <FormField id="setup-name" name="name" label={t('auth.adminName')} required autoComplete="name" />
-      <FormField id="setup-email" name="email" label={t('auth.email')} type="email" required autoComplete="email" />
-      <FormField id="setup-password" name="password" label={t('auth.password')} type="password" required minLength={12} autoComplete="new-password" />
-      <FormField id="setup-confirmation" name="confirmation" label={t('auth.confirmPassword')} type="password" required minLength={12} autoComplete="new-password" />
-      <Button type="submit" disabled={loading}>{loading ? t('auth.creating') : t('auth.createAdminBtn')}</Button>
+    <form className="flex flex-col gap-4" onSubmit={submit}>
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="setup-organization">{t('auth.org')}</FieldLabel>
+          <Input id="setup-organization" name="organization" required autoComplete="organization" />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="setup-name">{t('auth.adminName')}</FieldLabel>
+          <Input id="setup-name" name="name" required autoComplete="name" />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="setup-email">{t('auth.email')}</FieldLabel>
+          <Input id="setup-email" name="email" type="email" required autoComplete="email" />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="setup-password">{t('auth.password')}</FieldLabel>
+          <Input
+            id="setup-password"
+            name="password"
+            type="password"
+            required
+            minLength={12}
+            autoComplete="new-password"
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="setup-confirmation">{t('auth.confirmPassword')}</FieldLabel>
+          <Input
+            id="setup-confirmation"
+            name="confirmation"
+            type="password"
+            required
+            minLength={12}
+            autoComplete="new-password"
+          />
+        </Field>
+      </FieldGroup>
+
+      <Button type="submit" className="w-full" disabled={loading}>
+        {loading ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
+        {loading ? t('auth.creating') : t('auth.createAdminBtn')}
+      </Button>
     </form>
   )
 }

@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { create } from '@bufbuild/protobuf'
 import { ConnectError, Code } from '@connectrpc/connect'
+import { Loader2Icon } from 'lucide-react'
 import { authClient } from '../../../auth-client'
 import { GetCurrentUserRequestSchema, LoginRequestSchema } from '../../../gen/v1/auth_pb'
 import { sessionStore, type SessionUser } from '../services/session'
-import { Button } from '../../../shared/ui/Button'
-import { FormField } from '../../../shared/ui/FormField'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { useLocale } from '../../../shared/i18n'
 
 interface LoginFormProps {
@@ -125,50 +128,69 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
   }
 
   return (
-    <form onSubmit={submit}>
-      {error && <div className="error" role="alert">{error}</div>}
-      <FormField
-        id="login-email"
-        name="email"
-        label={t('auth.email')}
-        type="email"
-        required
-        autoComplete="email"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-      />
-      <FormField
-        id="login-password"
-        name="password"
-        label={t('auth.password')}
-        type="password"
-        required
-        autoComplete="current-password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-      />
-      {needsTotp ? (
-        <FormField
-          id="login-totp"
-          name="totp"
-          label={t('auth.totp')}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          required
-          value={totpCode}
-          onChange={(event) => setTotpCode(event.target.value)}
-          placeholder="123456"
-        />
+    <form className="flex flex-col gap-4" onSubmit={submit}>
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
-      <Button type="submit" disabled={loading}>{loading ? t('auth.signingIn') : t('auth.signIn')}</Button>
+
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="login-email">{t('auth.email')}</FieldLabel>
+          <Input
+            id="login-email"
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            aria-invalid={Boolean(error) && !needsTotp}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="login-password">{t('auth.password')}</FieldLabel>
+          <Input
+            id="login-password"
+            name="password"
+            type="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </Field>
+        {needsTotp ? (
+          <Field>
+            <FieldLabel htmlFor="login-totp">{t('auth.totp')}</FieldLabel>
+            <Input
+              id="login-totp"
+              name="totp"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              value={totpCode}
+              onChange={(event) => setTotpCode(event.target.value)}
+              placeholder="123456"
+            />
+          </Field>
+        ) : null}
+      </FieldGroup>
+
+      <Button type="submit" className="w-full" disabled={loading}>
+        {loading ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
+        {loading ? t('auth.signingIn') : t('auth.signIn')}
+      </Button>
+
       {providers.length > 0 ? (
-        <div style={{ marginTop: 16, display: 'grid', gap: 8 }}>
-          <p className="muted" style={{ margin: 0 }}>{t('auth.orSso')}</p>
+        <div className="flex flex-col gap-2">
+          <p className="text-center text-xs text-muted-foreground">{t('auth.orSso')}</p>
           {providers.map((provider) => (
             <Button
               key={`${provider.kind}-${provider.id}`}
               type="button"
-              variant="secondary"
+              variant="outline"
               disabled={loading}
               onClick={() => startSSO(provider)}
             >
