@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Host port allocation no longer starts at `18080` (collided with multinode lab CP publish and leftover `:18081` binds). Workloads / managed DBs / compose now use **20000–28999**, excluding surge + managed DB ports; multinode smoke prunes orphan `norix-*` containers and re-resolves agent names before kill (#239).
+
 ### Added
 - ADR-006 + threat-model notes for secure node web shell (#196): browser⇄CP⇄agent proxy, role gate, no SSRF, host shell opt-in; feature off until implementation PR.
 - Web list → detail for remaining sidebar resources (#213): `/sandboxes/:id`, `/previews/:id`, `/network/policies/:id`, `/network/nodes/:id`, `/ops/backups/:id` (teams already via #202). Lists drop side panels; Destroy/Restore stay AlertDialog-gated on detail.

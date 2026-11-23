@@ -416,17 +416,28 @@ func listReplicaIDsOnNodes(ctx context.Context, tx pgx.Tx, workloadID string) (m
 	return out, rows.Err()
 }
 
+// Host publish ports for workloads / managed DBs / compose.
+// Kept above the multinode lab CP publish (18080) and the Wasm listen band (19000–19999).
+const (
+	HostPortMin int32 = 20000
+	HostPortMax int32 = 28999
+)
+
 func allocateHostPortTx(ctx context.Context, tx pgx.Tx) (int32, error) {
 	var port int32
 	err := tx.QueryRow(ctx, `
 		SELECT COALESCE(
 			(SELECT MIN(candidate)
-			 FROM generate_series(18080, 18999) candidate
+			 FROM generate_series($1::int, $2::int) candidate
 			 WHERE candidate NOT IN (
 				SELECT host_port FROM workloads WHERE host_port IS NOT NULL
 				UNION
 				SELECT host_port FROM workload_replicas WHERE host_port IS NOT NULL
-			 )), 18080)`).Scan(&port)
+				UNION
+				SELECT surge_host_port FROM workload_replicas WHERE surge_host_port IS NOT NULL AND surge_host_port > 0
+				UNION
+				SELECT host_port FROM managed_databases WHERE host_port IS NOT NULL AND host_port > 0
+			 )), $1::int)`, HostPortMin, HostPortMax).Scan(&port)
 	if err != nil {
 		return 0, fmt.Errorf("allocate host port: %w", err)
 	}

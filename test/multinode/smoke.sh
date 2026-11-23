@@ -121,8 +121,25 @@ set -a
 source "$DIR/.env"
 set +a
 
+# Drop leftover published workload containers from prior runs on this docker host.
+# Agents share the host sock, so stale norix-<id> binds (e.g. :18081) break Deploy.
+prune_orphan_workload_containers() {
+  local name
+  while IFS= read -r name; do
+    [[ -z "$name" ]] && continue
+    case "$name" in
+      norix-mn-*|norix-multinode*|norix_mn_*) ;;
+      norix-*)
+        log "removing orphan container $name"
+        docker rm -f "$name" >/dev/null 2>&1 || true
+        ;;
+    esac
+  done < <(docker ps -aq --format '{{.Names}}' 2>/dev/null || true)
+}
+
 log "starting postgres + control-plane"
 "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+prune_orphan_workload_containers
 "${COMPOSE[@]}" up -d --build postgres control-plane
 wait_http_ok "${NORIX_CP_URL}/healthz" 180
 log "control-plane healthy"
@@ -147,6 +164,11 @@ if ! NODES_JSON="$(wait_nodes_online "$SESSION" 3 180)"; then
   done
   fail "expected 3 online nodes"
 fi
+# Require the three expected names (avoids "agent-2 node id missing" when a stray node counts toward 3).
+for want in agent-1 agent-2 agent-3; do
+  id="$(echo "$NODES_JSON" | jq -r --arg n "$want" '.nodes[]? | select(.name==$n and .status=="online") | .id' | head -1)"
+  [[ -n "$id" && "$id" != "null" ]] || fail "online node named $want missing (got: $(echo "$NODES_JSON" | jq -c '[.nodes[]? | {name,status}]'))"
+done
 log "3 nodes online"
 echo "$NODES_JSON" | jq -r '.nodes[] | "\(.name)\t\(.status)\t\(.id)"'
 
@@ -208,8 +230,10 @@ CORDONED="$(norix_rpc_ok "v1.AgentService/ListNodes" "{}" "$SESSION" \
 log "cordon/drain asserted"
 
 KILL_NAME="agent-2"
+# Refresh list so we do not rely on a stale snapshot from enroll time.
+NODES_JSON="$(norix_rpc_ok "v1.AgentService/ListNodes" "{}" "$SESSION")"
 KILL_ID="$(echo "$NODES_JSON" | jq -r --arg n "$KILL_NAME" '.nodes[] | select(.name==$n) | .id' | head -1)"
-[[ -n "$KILL_ID" && "$KILL_ID" != "null" ]] || fail "agent-2 node id missing"
+[[ -n "$KILL_ID" && "$KILL_ID" != "null" ]] || fail "agent-2 node id missing (nodes=$(echo "$NODES_JSON" | jq -c '[.nodes[]? | {name,status,id}]'))"
 
 log "killing agent container norix-mn-agent-2"
 docker kill norix-mn-agent-2 >/dev/null
