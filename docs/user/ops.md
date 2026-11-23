@@ -1,11 +1,13 @@
 # Ops & backups
 
-**Deployments / Ops** covers operational actions for the platform:
+The sidebar **Backups** item (`/ops`) covers operational actions for the platform:
 
-- list / create **backups**
-- download / restore (when enabled)
+- list / create **backups** of the **control-plane Postgres** only (orgs, workloads, config — not managed app databases or Docker volumes)
+- download / restore those dumps into `NORIX_BACKUP_DIR` (default under the process temp dir, or `/var/lib/norix/backups` in prod compose)
 - alert events
 - related audit / usage exports (API)
+
+Set `NORIX_PG_DOCKER` if Postgres runs in a container whose name is not `norix-postgres` / `norix-postgres-1`. Prefer `MIGRATION_DATABASE_URL` (superuser) for restore so `DROP SCHEMA` succeeds.
 
 ## Project notifications
 

@@ -144,7 +144,7 @@ export function BackupDetailPage() {
       <header className="flex flex-col gap-3">
         <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
           <Link className="hover:text-foreground" to="/ops">
-            Operations
+            {t('ops.breadcrumb')}
           </Link>
           <ChevronRight className="size-3.5" aria-hidden />
           <span className="font-medium text-foreground">{backup.Filename}</span>
@@ -192,7 +192,7 @@ export function BackupDetailPage() {
                 onClick={() => void onDownload()}
               >
                 <Download data-icon="inline-start" />
-                {busy === `dl-${backup.ID}` ? '…' : 'Download'}
+                {busy === `dl-${backup.ID}` ? '…' : t('ops.download')}
               </Button>
             ) : null}
             <Button
@@ -205,10 +205,10 @@ export function BackupDetailPage() {
               {busy === backup.ID ? (
                 <>
                   <Loader2Icon className="size-4 animate-spin" />
-                  Restoring…
+                  {t('ops.restoring')}
                 </>
               ) : (
-                'Restore'
+                t('ops.restore')
               )}
             </Button>
           </div>
@@ -218,9 +218,9 @@ export function BackupDetailPage() {
       <AlertDialog open={restoreConfirmOpen} onOpenChange={setRestoreConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Restore backup?</AlertDialogTitle>
+            <AlertDialogTitle>{t('ops.restoreTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Restore {backup.Filename}? SQL will be applied to the current database.
+              {t('ops.restoreDesc', { file: backup.Filename })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -233,7 +233,7 @@ export function BackupDetailPage() {
                 void onRestore()
               }}
             >
-              Restore
+              {t('ops.restore')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

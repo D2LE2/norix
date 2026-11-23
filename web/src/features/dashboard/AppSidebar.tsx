@@ -9,7 +9,7 @@ import {
   LayoutDashboard,
   LineChart,
   Network,
-  Rocket,
+  DatabaseBackup,
   Server,
   Users,
 } from 'lucide-react'
@@ -65,7 +65,7 @@ export function AppSidebar({
       icon: FolderKanban,
       badge: projectCount > 0 ? String(projectCount) : undefined,
     },
-    { to: '/ops', labelKey: 'nav.deployments', icon: Rocket },
+    { to: '/ops', labelKey: 'nav.backups', icon: DatabaseBackup },
   ]
 
   const infrastructure: NavItemDef[] = [
