@@ -3,11 +3,10 @@
 ## Unreleased
 
 ### Fixed
-<<<<<<< HEAD
+- Tabs spacing: taller list, more padding/gap between triggers and content (#230).
+- Nodes sidebar: replace ambiguous green dot with `online/total` badge + tooltip (#231).
 - Ops nav labeled **Backups** (was Deployments); restore discovers `norix-postgres` / `NORIX_PG_DOCKER`, requires dump on disk, prefers `MIGRATION_DATABASE_URL`, and docs clarify control-plane Postgres scope only (#232).
-=======
 - Host port allocation no longer starts at `18080` (collided with multinode lab CP publish and leftover `:18081` binds). Workloads / managed DBs / compose now use **20000–28999**, excluding surge + managed DB ports; multinode smoke prunes orphan `norix-*` containers and re-resolves agent names before kill (#239).
->>>>>>> origin/main
 
 ### Added
 - Secure node web shell (#196): `NORIX_WEB_SHELL=1` enables Nodes → Shell (xterm); browser⇄CP⇄agent WebSocket hub; workload `docker exec` default; host shell opt-in (`NORIX_NODE_HOST_SHELL`); owner/admin + audit; docs EN/ES + ADR-006 accepted.

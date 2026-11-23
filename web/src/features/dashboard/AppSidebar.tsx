@@ -37,7 +37,8 @@ type NavItemDef = {
   icon: typeof LayoutDashboard
   end?: boolean
   badge?: string
-  showDot?: boolean
+  /** Accessible hint for the badge (e.g. nodes online). */
+  badgeTitle?: string
 }
 
 export function AppSidebar({
@@ -69,7 +70,13 @@ export function AppSidebar({
   ]
 
   const infrastructure: NavItemDef[] = [
-    { to: '/nodes', labelKey: 'nav.nodes', icon: Server, showDot: nodesOnline > 0 },
+    {
+      to: '/nodes',
+      labelKey: 'nav.nodes',
+      icon: Server,
+      badge: nodesTotal > 0 ? `${nodesOnline}/${nodesTotal}` : undefined,
+      badgeTitle: t('nav.nodesOnline', { online: nodesOnline, total: nodesTotal }),
+    },
     { to: '/databases', labelKey: 'nav.databases', icon: Database },
     { to: '/domains', labelKey: 'nav.domains', icon: Globe },
     { to: '/network', labelKey: 'nav.networks', icon: Network },
@@ -179,10 +186,9 @@ function NavGroup({
                     <span>{label}</span>
                   </NavLink>
                 </SidebarMenuButton>
-                {item.badge ? <SidebarMenuBadge>{item.badge}</SidebarMenuBadge> : null}
-                {item.showDot ? (
-                  <SidebarMenuBadge className="bg-transparent">
-                    <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
+                {item.badge ? (
+                  <SidebarMenuBadge title={item.badgeTitle || item.badge} aria-label={item.badgeTitle || item.badge}>
+                    {item.badge}
                   </SidebarMenuBadge>
                 ) : null}
               </SidebarMenuItem>
