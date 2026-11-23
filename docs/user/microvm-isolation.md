@@ -1,0 +1,60 @@
+# Micro-VM isolation model (#46)
+
+Norix can place workloads in a **Cloud Hypervisor** guest when the agent has KVM and boot assets. Containers remain the default runtime; micro-VM is opt-in via workload `runtime=microvm` / isolation mode.
+
+## Threat model (short)
+
+| Boundary | Container | Micro-VM |
+|---|---|---|
+| Shared host kernel | Yes | **No** — guest has its own kernel |
+| Escape via kernel bug | High blast radius | Limited to guest + VMM |
+| Needs hardware | cgroup/namespace | **KVM** (`/dev/kvm`) |
+| Cold start | Seconds (pull) | Hundreds of ms–seconds (boot + rootfs) |
+
+Use micro-VM when tenants run untrusted code, need stronger isolation than cgroups, or you want a clear “VM grade” story. Prefer containers for dense trusted apps.
+
+## Boot assets
+
+| Asset | How to get it |
+|---|---|
+| Kernel | `scripts/microvm/fetch-kernel.sh` (pinned Firecracker CI `vmlinux`) or set `NORIX_MICROVM_KERNEL` |
+| Rootfs | `scripts/microvm/oci-to-rootfs.sh <image> out.ext4` or let the agent convert the workload image |
+| Hypervisor | `cloud-hypervisor` on `PATH` (override `NORIX_CLOUD_HYPERVISOR`) |
+
+`images/kernel/**/vmlinux` is gitignored (large binary). CI and operators fetch via the script.
+
+## OCI → rootfs
+
+```bash
+./scripts/microvm/oci-to-rootfs.sh alpine:3.20 /var/lib/norix/rootfs.ext4 512
+```
+
+Requires docker/nerdctl + e2fsprogs + loop-mount (root/sudo). The script injects `/sbin/init` when the image has no PID 1 so the guest stays up for reconcile/logs.
+
+At runtime, if `NORIX_MICROVM_ROOTFS` is unset, the agent runs the same conversion for the workload’s OCI image into `workdir/microvm/<id>/rootfs.ext4`.
+
+## Networking & logs
+
+- **TAP**: agent creates `nx…` tap and passes it to Cloud Hypervisor when `ip tuntap` succeeds (`CAP_NET_ADMIN`).
+- **host_port**: best-effort `iptables` DNAT to `NORIX_MICROVM_GUEST_IP`:`NORIX_MICROVM_GUEST_PORT` (defaults `192.168.249.2:80`). You must bridge the tap into that subnet (or change the env).
+- **Logs**: `ch.log` under the workload micro-VM dir is tailed into observed `log_lines` / UI logs.
+
+Without TAP privileges the guest still boots; the agent records that `host_port` was not published.
+
+## Scheduler
+
+`isolation_mode=microvm_required` / `require_kvm` rejects nodes without KVM (see Sprint 11). Soft preference can fall back to containers at the platform layer; sandboxes use “prefer micro-VM when available” (`#50`).
+
+## Smoke / CI
+
+```bash
+./test/microvm/smoke.sh
+```
+
+Always builds rootfs + fetches kernel. Boots Cloud Hypervisor only when `/dev/kvm` and the binary exist. Skip with `SKIP_MICROVM_E2E=1`.
+
+## Related
+
+- Firecracker GA path: `#51`
+- Sandboxes one-shot: `#50` / `docs/user/sandboxes.md`
+- Agent README micro-VM env table
