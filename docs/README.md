@@ -13,7 +13,7 @@ Where to read / write docs in this repo. Collaborators: start at [`CONTRIBUTING.
 | **Upgrade / uninstall** | [`UPDATE_AND_UNINSTALL.md`](./UPDATE_AND_UNINSTALL.md) · [`UPGRADE.md`](./UPGRADE.md) |
 | **Component READMEs** | [`agent/`](../agent/README.md) · [`cli/`](../cli/README.md) (Rust) · [`control-plane/`](../control-plane/README.md) · [`web/`](../web/README.md) |
 | **Sprint history** | `SPRINT_*_CIERRE.md` (archive; prefer VISION / ESTADO) |
-| **ADRs** | [`adr/`](./adr/) |
+| **ADRs** | [`adr/`](./adr/) (incl. [ADR-006 node web shell](./adr/ADR-006-node-web-shell.md) / #196) |
 
 ## Language
 
