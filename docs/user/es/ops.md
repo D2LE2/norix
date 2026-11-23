@@ -1,6 +1,12 @@
 # Ops y backups
 
-Backups, restore, alertas y exports. Haz backup **antes** de actualizar ([guía](../../UPDATE_AND_UNINSTALL.md)). Verifica `/healthz` y agents online después.
+El ítem del sidebar **Backups** (`/ops`) cubre:
+
+- listar / crear **backups** del **Postgres del control plane** (orgs, workloads, config — no bases gestionadas ni volúmenes Docker)
+- descargar / restaurar esos dumps en `NORIX_BACKUP_DIR`
+- alertas y exports de auditoría / usage (API)
+
+Haz backup **antes** de actualizar ([guía](../../UPDATE_AND_UNINSTALL.md)). Verifica `/healthz` y agents online después. Si Postgres va en Docker con otro nombre, usa `NORIX_PG_DOCKER`. Prefiere `MIGRATION_DATABASE_URL` para el restore.
 
 ## Notificaciones de proyecto
 

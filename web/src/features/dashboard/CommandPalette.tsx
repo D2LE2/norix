@@ -10,7 +10,7 @@ import {
   LayoutDashboard,
   LineChart,
   Network,
-  Rocket,
+  DatabaseBackup,
   Server,
   Users,
 } from 'lucide-react'
@@ -28,7 +28,7 @@ import { useLocale } from '../../shared/i18n'
 const ROUTES = [
   { to: '/overview', labelKey: 'nav.overview' as const, icon: LayoutDashboard },
   { to: '/projects', labelKey: 'nav.projects' as const, icon: FolderKanban },
-  { to: '/ops', labelKey: 'nav.deployments' as const, icon: Rocket },
+  { to: '/ops', labelKey: 'nav.backups' as const, icon: DatabaseBackup },
   { to: '/nodes', labelKey: 'nav.nodes' as const, icon: Server },
   { to: '/databases', labelKey: 'nav.databases' as const, icon: Database },
   { to: '/domains', labelKey: 'nav.domains' as const, icon: Globe },

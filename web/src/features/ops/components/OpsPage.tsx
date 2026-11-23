@@ -28,6 +28,7 @@ import {
   listBackups,
   type AlertItem,
 } from '../services/ops-api'
+import { useLocale } from '../../../shared/i18n'
 
 function formatBytes(value: number) {
   if (!value) return '0 B'
@@ -53,6 +54,7 @@ function alertSeverityVariant(severity: string): 'default' | 'destructive' | 'se
 }
 
 export function OpsPage() {
+  const { t } = useLocale()
   const navigate = useNavigate()
   const [backups, setBackups] = useState<Awaited<ReturnType<typeof listBackups>>>([])
   const [alerts, setAlerts] = useState<AlertItem[]>([])
@@ -68,7 +70,7 @@ export function OpsPage() {
       setAlerts(alertItems)
       setError('')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load operations')
+      setError(cause instanceof Error ? cause.message : 'Could not load backups')
     } finally {
       setLoading(false)
     }
@@ -103,27 +105,27 @@ export function OpsPage() {
   const tableBackups = useMemo(() => backups, [backups])
 
   const metrics = [
-    { label: 'Backups', value: loading ? null : String(completed.length) },
-    { label: 'Last size', value: lastBackup ? formatBytes(lastBackup.SizeBytes) : '—' },
-    { label: 'Open alerts', value: loading ? null : String(alerts.length) },
-    { label: 'Total files', value: loading ? null : String(backups.length) },
+    { label: t('ops.metric.backups'), value: loading ? null : String(completed.length) },
+    { label: t('ops.metric.lastSize'), value: lastBackup ? formatBytes(lastBackup.SizeBytes) : '—' },
+    { label: t('ops.metric.openAlerts'), value: loading ? null : String(alerts.length) },
+    { label: t('ops.metric.totalFiles'), value: loading ? null : String(backups.length) },
   ]
 
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Operations</h1>
-          <p className="text-sm text-muted-foreground">PostgreSQL snapshots, alerts, and restore path</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('ops.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('ops.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" type="button" onClick={() => void refresh()}>
             <RefreshCw data-icon="inline-start" />
-            Refresh
+            {t('ops.refresh')}
           </Button>
           <Button type="button" size="sm" disabled={busy === 'backup'} onClick={() => void onBackup()}>
             {busy === 'backup' ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <DatabaseBackup data-icon="inline-start" />}
-            {busy === 'backup' ? 'Creating…' : 'Create backup'}
+            {busy === 'backup' ? t('ops.creatingBackup') : t('ops.createBackup')}
           </Button>
         </div>
       </header>
@@ -135,10 +137,15 @@ export function OpsPage() {
       ) : null}
       {notice ? <p className="text-sm text-muted-foreground" role="status">{notice}</p> : null}
 
+      <Alert>
+        <AlertTitle>{t('ops.title')}</AlertTitle>
+        <AlertDescription>{t('ops.scopeNote')}</AlertDescription>
+      </Alert>
+
       {busy === 'backup' ? (
         <Alert>
-          <AlertTitle>Creating Postgres backup</AlertTitle>
-          <AlertDescription>Running pg_dump in NORIX_BACKUP_DIR.</AlertDescription>
+          <AlertTitle>{t('ops.backupAlertTitle')}</AlertTitle>
+          <AlertDescription>{t('ops.backupAlertDesc')}</AlertDescription>
         </Alert>
       ) : null}
 

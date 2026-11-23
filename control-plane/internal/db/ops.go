@@ -67,8 +67,15 @@ func postgresDockerContainer() string {
 	if value := strings.TrimSpace(os.Getenv("NORIX_PG_DOCKER")); value != "" {
 		return value
 	}
-	// Local compose default.
-	return "norix-postgres-1"
+	// deploy/postgresql uses container_name norix-postgres; plain compose may use …-1.
+	for _, name := range []string{"norix-postgres", "norix-postgres-1"} {
+		cmd := exec.Command("docker", "inspect", "-f", "{{.State.Running}}", name)
+		out, err := cmd.CombinedOutput()
+		if err == nil && strings.EqualFold(strings.TrimSpace(string(out)), "true") {
+			return name
+		}
+	}
+	return "norix-postgres"
 }
 
 func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, createdBy string) (Backup, error) {
@@ -225,10 +232,20 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 		return Backup{}, err
 	}
 
+	if backup.Status == "failed" || backup.Filename == "" {
+		return backup, fmt.Errorf("backup file is not available (status=%s)", backup.Status)
+	}
 	path := filepath.Join(BackupDir(), backup.Filename)
-	dsn := os.Getenv("MIGRATION_DATABASE_URL")
+	if _, statErr := os.Stat(path); statErr != nil {
+		return backup, fmt.Errorf("backup file missing on disk at %s (set NORIX_BACKUP_DIR to the directory used when the dump was created): %w", path, statErr)
+	}
+	// Prefer the migration (superuser) DSN so DROP SCHEMA / restore can succeed.
+	dsn := strings.TrimSpace(os.Getenv("MIGRATION_DATABASE_URL"))
 	if dsn == "" {
-		dsn = os.Getenv("DATABASE_URL")
+		dsn = strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	}
+	if dsn == "" {
+		return backup, fmt.Errorf("MIGRATION_DATABASE_URL or DATABASE_URL required for restore")
 	}
 
 	status := "restored"
@@ -241,24 +258,22 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 		message = strings.TrimSpace(string(output))
 		restoreErr = err
 	} else {
+		lookPathErr := err
 		container := postgresDockerContainer()
 		// Copy dump into the container then restore.
 		remote := "/tmp/" + filepath.Base(path)
 		copyCmd := exec.CommandContext(ctx, "docker", "cp", path, container+":"+remote)
 		if out, copyErr := copyCmd.CombinedOutput(); copyErr != nil {
-			restoreErr = copyErr
-			message = strings.TrimSpace(string(out))
+			restoreErr = fmt.Errorf("docker cp to %s failed (set NORIX_PG_DOCKER to your Postgres container, or install psql / NORIX_PSQL): %w (%s); also: %v", container, copyErr, strings.TrimSpace(string(out)), lookPathErr)
+			message = restoreErr.Error()
 		} else {
 			cmd := exec.CommandContext(ctx, "docker", "exec", "-i", container, "psql", "-U", "norix", "-d", "norix", "-v", "ON_ERROR_STOP=1", "-c", publicSchemaResetSQL(), "-f", remote)
-			output, err := cmd.CombinedOutput()
+			output, runErr := cmd.CombinedOutput()
 			message = strings.TrimSpace(string(output))
-			restoreErr = err
+			restoreErr = runErr
 			if restoreErr == nil && message == "" {
 				message = fmt.Sprintf("restored via docker container %s", container)
 			}
-		}
-		if restoreErr != nil && message == "" {
-			message = err.Error()
 		}
 	}
 

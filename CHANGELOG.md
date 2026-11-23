@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Ops nav labeled **Backups** (was Deployments); restore discovers `norix-postgres` / `NORIX_PG_DOCKER`, requires dump on disk, prefers `MIGRATION_DATABASE_URL`, and docs clarify control-plane Postgres scope only (#232).
+
 ### Added
 - Secure node web shell (#196): `NORIX_WEB_SHELL=1` enables Nodes → Shell (xterm); browser⇄CP⇄agent WebSocket hub; workload `docker exec` default; host shell opt-in (`NORIX_NODE_HOST_SHELL`); owner/admin + audit; docs EN/ES + ADR-006 accepted.
 - ADR-006 + threat-model notes for secure node web shell (#196): browser⇄CP⇄agent proxy, role gate, no SSRF, host shell opt-in; feature off until implementation PR.
