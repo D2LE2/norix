@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Terraform provider (`terraform-provider-norix/`): `norix_project` / `norix_workload` / `norix_domain` / `norix_join_token` / `norix_node` + `data.norix_nodes` over Connect JSON + PAT; unit + TF_ACC tests; docs EN/ES; local install / Registry notes (#57).
 - MCP server (`mcp/`, binary `norix-mcp`) for AI clients (#53): stdio + PAT (`NORIX_TOKEN` / `~/.norix/token`), tools `norix_deploy` / `norix_status` / `norix_logs` / `norix_rollback` / `norix_scale` over Connect JSON; docs EN/ES `docs/user/mcp.md`.
 - Wasm runtime GA (#47): OCI materialization (oras/docker, no silent `.ref` stub), Wasmtime fuel/memory limits, default `wasmtime serve` (opt-out `NORIX_WASM_SERVE=0`), listen_port + hostname + edge routes, migration 000036, docs EN/ES.
 - WireGuard mesh safe default-on (#48): apply unless `NORIX_APPLY_WIREGUARD=0`; skip when tools missing; rollback previous wg/nft on failure; `RotateNodeWireGuardKeys` RPC; connectivity contract tests + `test/mesh/connectivity.sh`; docs EN/ES.

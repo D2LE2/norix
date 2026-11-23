@@ -27,6 +27,7 @@ Documentación oficial para quien **usa la plataforma** (dashboard), no para ins
 5c. [Autenticación del agent](./agent-auth.md) — rotar/revocar token, mTLS opcional
 5d. [CLI (`norix`)](./cli.md) — CLI en Rust: deploy, logs, nodes, rollback
 5e. [Servidor MCP](./mcp.md) — clientes AI (Cursor / Claude): deploy, status, logs, rollback, scale (#53)
+5f. [Proveedor Terraform](./terraform.md) — proyectos, workloads, dominios, nodos (#57)
 6. [Dominios y TLS](./domains.md)
 7. [Bases de datos](./databases.md)
 8. [Red y edge](./network.md)

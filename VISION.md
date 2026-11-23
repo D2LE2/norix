@@ -92,6 +92,7 @@ Competitor data comes from their public docs and third-party reviews (Coolify's 
 | RBAC / SSO | ✅ RBAC, OIDC, TOTP | ◐ team-wide roles | ◐ custom roles are Enterprise | ◐ 2FA in Pro | ❌ | ❌ |
 | Isolation beyond containers | ◐ experimental micro-VM / Wasm | ❌ | ❌ | ❌ | ❌ | ❌ |
 | MCP server for AI agents | ✅ (#53) | ✅ | — | — | — | — |
+| Terraform provider | ✅ (#57) | ◐ | — | — | — | — |
 | Typed API shared with the agent | ✅ protobuf | REST | REST | REST | CLI | CLI |
 | Persistent volumes / backups UX | ❌ apps · ◐ DB backups | ✅ | ✅ | ◐ | ✅ plugins | ◐ accessories |
 | Community / maturity | New (beta) | Very large (60K+ stars) | Large | Medium | Very large | Large |
