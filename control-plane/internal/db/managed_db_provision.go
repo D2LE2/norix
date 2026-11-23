@@ -206,7 +206,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 			continue
 		}
 		hostPort := row.HostPort
-		if hostPort <= 0 {
+		if HostPortNeedsRealloc(hostPort) {
 			hostPort, err = AllocateHostPort(ctx, pool, tenantID)
 			if err != nil {
 				continue
