@@ -10,12 +10,17 @@ import { NodeDetailPage } from '../features/nodes/components/NodeDetailPage'
 import { DomainsPage } from '../features/domains/components/DomainsPage'
 import { DomainDetailPage } from '../features/domains/components/DomainDetailPage'
 import { NetworkPage } from '../features/network/components/NetworkPage'
+import { NetworkPolicyDetailPage } from '../features/network/components/NetworkPolicyDetailPage'
+import { NetworkNodeDetailPage } from '../features/network/components/NetworkNodeDetailPage'
 import { OpsPage } from '../features/ops/components/OpsPage'
+import { BackupDetailPage } from '../features/ops/components/BackupDetailPage'
 import { ObservabilityPage } from '../features/observability/components/ObservabilityPage'
 import { DatabasesPage } from '../features/databases/components/DatabasesPage'
 import { DatabaseDetailPage } from '../features/databases/components/DatabaseDetailPage'
 import { SandboxesPage } from '../features/sandboxes/components/SandboxesPage'
+import { SandboxDetailPage } from '../features/sandboxes/components/SandboxDetailPage'
 import { PreviewsPage } from '../features/previews/components/PreviewsPage'
+import { PreviewDetailPage } from '../features/previews/components/PreviewDetailPage'
 import { WasmPage } from '../features/wasm/components/WasmPage'
 import { TeamsPage } from '../features/teams/components/TeamsPage'
 import { TeamDetailPage } from '../features/teams/components/TeamDetailPage'
@@ -40,13 +45,18 @@ export function AuthenticatedRoutes({
         <Route path="domains" element={<DomainsPage />} />
         <Route path="domains/:domainId" element={<DomainDetailPage />} />
         <Route path="network" element={<NetworkPage />} />
+        <Route path="network/policies/:policyId" element={<NetworkPolicyDetailPage />} />
+        <Route path="network/nodes/:nodeId" element={<NetworkNodeDetailPage />} />
         <Route path="observability" element={<ObservabilityPage />} />
         <Route path="databases" element={<DatabasesPage />} />
         <Route path="databases/:databaseId" element={<DatabaseDetailPage />} />
         <Route path="sandboxes" element={<SandboxesPage />} />
+        <Route path="sandboxes/:sandboxId" element={<SandboxDetailPage />} />
         <Route path="previews" element={<PreviewsPage />} />
+        <Route path="previews/:previewId" element={<PreviewDetailPage />} />
         <Route path="wasm" element={<WasmPage />} />
         <Route path="ops" element={<OpsPage />} />
+        <Route path="ops/backups/:backupId" element={<BackupDetailPage />} />
         <Route path="teams" element={<TeamsPage />} />
         <Route path="teams/:teamId" element={<TeamDetailPage />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
