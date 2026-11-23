@@ -23,6 +23,6 @@ La barra superior tiene breadcrumbs, **New app**, idioma, tema y menú de usuari
 
 En la tarjeta de login o en la barra superior puedes cambiar entre **English** y **Español**. Se guarda en `localStorage` (`norix-locale`). Están traducidos auth, navegación, proyectos, join de nodos y errores frecuentes de deploy; otras pantallas de ops pueden seguir en inglés en esta versión.
 
-## Design system (#173–#176)
+## Design system (#173–#177)
 
-El panel migra a [shadcn/ui](https://ui.shadcn.com) (Tailwind CSS v4, `radix-nova`). El modo oscuro sigue con la clase `dark` en `<html>`. Los primitivos nuevos están en `web/src/components/ui/`; el rediseño por página es el epic [#172](https://github.com/xiron902224/norix/issues/172). Login / crear administrador usan Card + Field + Alert (#175). Overview usa métricas en Card, skeletons y empty states (#176). Ver [`web/README.md`](../../../web/README.md).
+El panel migra a [shadcn/ui](https://ui.shadcn.com) (Tailwind CSS v4, `radix-nova`). El modo oscuro sigue con la clase `dark` en `<html>`. Los primitivos nuevos están en `web/src/components/ui/`; el rediseño por página es el epic [#172](https://github.com/xiron902224/norix/issues/172). Login / crear administrador usan Card + Field + Alert (#175). Overview usa métricas en Card, skeletons y empty states (#176). **Proyectos** usa Table + Badge de estado, Dialog de creación y Empty con CTA (#177); listas grandes usan búsqueda en cliente por ahora (paginación más adelante). Ver [`web/README.md`](../../../web/README.md).

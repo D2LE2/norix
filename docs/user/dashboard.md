@@ -23,6 +23,6 @@ The top bar has breadcrumbs, **New app**, locale, theme, and a user menu. The ve
 
 Use the **language** control on the login card or in the top bar to switch between English and Spanish. The choice is stored in `localStorage` (`norix-locale`). Critical onboarding paths (auth, projects, node join, common deploy errors) are translated; other ops screens may remain English in this release.
 
-## Design system (#173–#176)
+## Design system (#173–#177)
 
-The dashboard is migrating to [shadcn/ui](https://ui.shadcn.com) (Tailwind CSS v4, `radix-nova`). Dark mode still toggles the `dark` class on `<html>` (existing theme control). New shared primitives live under `web/src/components/ui/`; page-by-page redesign tracks epic [#172](https://github.com/xiron902224/norix/issues/172). Login / create-administrator use Card + Field + Alert (#175). Overview uses Card metrics, skeletons, and empty states (#176). See [`web/README.md`](../../web/README.md).
+The dashboard is migrating to [shadcn/ui](https://ui.shadcn.com) (Tailwind CSS v4, `radix-nova`). Dark mode still toggles the `dark` class on `<html>` (existing theme control). New shared primitives live under `web/src/components/ui/`; page-by-page redesign tracks epic [#172](https://github.com/xiron902224/norix/issues/172). Login / create-administrator use Card + Field + Alert (#175). Overview uses Card metrics, skeletons, and empty states (#176). **Projects** uses Table + Badge status, Dialog create flow, and Empty CTAs (#177); large lists use client-side search for now (pagination later). See [`web/README.md`](../../web/README.md).
