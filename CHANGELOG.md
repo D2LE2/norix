@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Web design-system foundation (#173 / epic #172): Tailwind CSS v4, shadcn/ui (`radix-nova`) with `components.json`, core primitives (`button`, `card`, `badge`, `separator`, `skeleton`, `sonner`, `tooltip`), `@/` alias, and global `Toaster` + `TooltipProvider`. Legacy `shared/ui` remains until page migrations.
 - Firecracker backend (#51): agent `NORIX_MICROVM_HYPERVISOR=firecracker|auto`, JSON `--config-file` lifecycle (same create/stop/logs/TAP as CH), optional jailer, sandbox one-shot FC path, `fetch-firecracker-kernel.sh` + smoke.
 - Micro-VM runtime GA (#46): `scripts/microvm/oci-to-rootfs.sh` + `fetch-kernel.sh`, agent OCI→ext4 materialization, TAP/DNAT + `ch.log` tails, isolation docs EN/ES, CI `microvm-smoke` (KVM boot when available).
 - Sandboxes API + CLI (#50): `norix sandbox {list,create,exec,destroy,run}`, Connect `RunSandbox` / `ExecSandbox.timeout_seconds`, container default with micro-VM preference when KVM + `NORIX_MICROVM_*` + cloud-hypervisor; quotas/TTL/cleanup; docs EN/ES.
