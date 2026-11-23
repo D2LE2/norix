@@ -1,16 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ExternalLink, Globe, Loader2Icon, Plus } from 'lucide-react'
-import { cn } from 'cn'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { useNavigate } from 'react-router-dom'
+import { Globe, Loader2Icon, Plus } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -45,7 +35,7 @@ import {
 import { domainPublicUrl } from '../../../shared/lib/edge'
 import type { DomainRoute, Project, Workload } from '../../../gen/v1/workload_pb'
 import { listProjects, listWorkloads } from '../../projects/services/projects-api'
-import { assignDomain, listDomains, unassignDomain } from '../services/domains-api'
+import { assignDomain, listDomains } from '../services/domains-api'
 import { useLocale } from '../../../shared/i18n'
 
 const selectClass =
@@ -61,19 +51,17 @@ function routeStatusVariant(status: string): 'default' | 'secondary' | 'outline'
 
 export function DomainsPage() {
   const { t } = useLocale()
+  const navigate = useNavigate()
   const [routes, setRoutes] = useState<DomainRoute[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [workloads, setWorkloads] = useState<Workload[]>([])
   const [projectId, setProjectId] = useState('')
   const [workloadId, setWorkloadId] = useState('')
-  const [selectedId, setSelectedId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [actionBusy, setActionBusy] = useState('')
-  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
 
   async function refresh() {
     try {
@@ -81,7 +69,6 @@ export function DomainsPage() {
       setRoutes(domainRoutes)
       setProjects(projectItems)
       if (!projectId && projectItems[0]) setProjectId(projectItems[0].id)
-      if (selectedId && !domainRoutes.some((route) => route.id === selectedId)) setSelectedId('')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load domains')
     } finally {
@@ -106,12 +93,13 @@ export function DomainsPage() {
     void listWorkloads(projectId)
       .then((items) => {
         setWorkloads(items)
-        setWorkloadId((current) => current && items.some((item) => item.id === current) ? current : (items[0]?.id ?? ''))
+        setWorkloadId((current) =>
+          current && items.some((item) => item.id === current) ? current : (items[0]?.id ?? ''),
+        )
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load workloads'))
   }, [projectId])
 
-  const selected = routes.find((route) => route.id === selectedId) ?? null
   const active = routes.filter((route) => route.status === 'active').length
   const failed = routes.filter((route) => route.status === 'failed').length
   const pending = routes.filter((route) => route.status === 'pending' || route.status === 'provisioning').length
@@ -131,44 +119,11 @@ export function DomainsPage() {
       setNotice(`Domain ${route.hostname} queued (${route.tlsMode}).`)
       setModalOpen(false)
       await refresh()
-      setSelectedId(route.id)
+      navigate(`/domains/${route.id}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not assign domain')
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function onRetry(route: DomainRoute) {
-    setActionBusy(route.id)
-    setError('')
-    try {
-      await assignDomain({
-        workloadId: route.workloadId,
-        hostname: route.hostname,
-        tlsMode: route.tlsMode || 'internal',
-      })
-      setNotice(`Retry queued for ${route.hostname}`)
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not retry')
-    } finally {
-      setActionBusy('')
-    }
-  }
-
-  async function onRemove(route: DomainRoute) {
-    setActionBusy(route.id)
-    setError('')
-    try {
-      await unassignDomain(route.id)
-      setSelectedId('')
-      setRemoveConfirmOpen(false)
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not delete')
-    } finally {
-      setActionBusy('')
     }
   }
 
@@ -198,7 +153,9 @@ export function DomainsPage() {
         </Alert>
       ) : null}
       {notice ? (
-        <p className="text-sm text-muted-foreground" role="status">{notice}</p>
+        <p className="text-sm text-muted-foreground" role="status">
+          {notice}
+        </p>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -214,40 +171,43 @@ export function DomainsPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('domains.title')}</CardTitle>
-            <CardDescription>
-              {loading
-                ? t('common.ellipsis')
-                : routes.length === 1
-                  ? t('common.oneResult', { count: routes.length })
-                  : t('common.manyResults', { count: routes.length })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-3/4" />
-              </div>
-            ) : routes.length === 0 ? (
-              <Empty className="border border-dashed py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><Globe /></EmptyMedia>
-                  <EmptyTitle>{t('domains.emptyTitle')}</EmptyTitle>
-                  <EmptyDescription>{t('domains.emptyDesc')}</EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                    <Plus data-icon="inline-start" />
-                    {t('domains.add')}
-                  </Button>
-                </EmptyContent>
-              </Empty>
-            ) : (
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('domains.title')}</CardTitle>
+          <CardDescription>
+            {loading
+              ? t('common.ellipsis')
+              : routes.length === 1
+                ? t('common.oneResult', { count: routes.length })
+                : t('common.manyResults', { count: routes.length })}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-3/4" />
+            </div>
+          ) : routes.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Globe />
+                </EmptyMedia>
+                <EmptyTitle>{t('domains.emptyTitle')}</EmptyTitle>
+                <EmptyDescription>{t('domains.emptyDesc')}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+                  <Plus data-icon="inline-start" />
+                  {t('domains.add')}
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-muted-foreground">{t('common.openResourceHint')}</p>
               <div className="overflow-x-auto rounded-lg border">
                 <Table>
                   <TableHeader>
@@ -262,14 +222,15 @@ export function DomainsPage() {
                   <TableBody>
                     {routes.map((route) => {
                       const https = domainPublicUrl(route.hostname, route.httpsUrl)
-                      const endpoint = route.status === 'active'
-                        ? https.replace(/^https?:\/\//, '')
-                        : (route.lastError || '—')
+                      const endpoint =
+                        route.status === 'active'
+                          ? https.replace(/^https?:\/\//, '')
+                          : route.lastError || '—'
                       return (
                         <TableRow
                           key={route.id}
-                          className={cn('cursor-pointer', selectedId === route.id && 'bg-muted')}
-                          onClick={() => setSelectedId(route.id)}
+                          className="cursor-pointer"
+                          onClick={() => navigate(`/domains/${route.id}`)}
                         >
                           <TableCell>
                             <div className="flex flex-col gap-0.5">
@@ -291,81 +252,10 @@ export function DomainsPage() {
                   </TableBody>
                 </Table>
               </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t('domains.detail')}</CardTitle>
-            <CardDescription>
-              {selected ? selected.hostname : 'Select a domain to view TLS, errors, and actions.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {!selected ? (
-              <p className="text-sm text-muted-foreground">Select a row in the table.</p>
-            ) : (
-              <>
-                <Badge variant={routeStatusVariant(selected.status || 'pending')}>
-                  {selected.status || 'pending'}
-                </Badge>
-                <dl className="grid grid-cols-1 gap-2 text-sm">
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-muted-foreground">TLS</dt>
-                    <dd>{selected.tlsMode || 'auto'}</dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-muted-foreground">Generation</dt>
-                    <dd>{String(selected.edgeGeneration)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-muted-foreground">Workload</dt>
-                    <dd className="font-mono text-xs">{selected.workloadId}</dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-muted-foreground">Error</dt>
-                    <dd className="text-right">{selected.lastError || '—'}</dd>
-                  </div>
-                </dl>
-                <div className="flex flex-wrap gap-2">
-                  {selected.status === 'active' ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => window.open(domainPublicUrl(selected.hostname, selected.httpsUrl), '_blank', 'noopener,noreferrer')}
-                    >
-                      <ExternalLink data-icon="inline-start" />
-                      Open HTTPS
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={actionBusy === selected.id}
-                      onClick={() => void onRetry(selected)}
-                    >
-                      {actionBusy === selected.id ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                      Retry
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    disabled={actionBusy === selected.id}
-                    onClick={() => setRemoveConfirmOpen(true)}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
@@ -384,9 +274,13 @@ export function DomainsPage() {
                   onChange={(e) => setProjectId(e.target.value)}
                   required
                 >
-                  <option value="" disabled>Select</option>
+                  <option value="" disabled>
+                    Select
+                  </option>
                   {projects.map((project) => (
-                    <option key={project.id} value={project.id}>{project.name}</option>
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
                   ))}
                 </select>
               </Field>
@@ -400,10 +294,13 @@ export function DomainsPage() {
                   onChange={(e) => setWorkloadId(e.target.value)}
                   required
                 >
-                  <option value="" disabled>Select</option>
+                  <option value="" disabled>
+                    Select
+                  </option>
                   {workloads.map((workload) => (
                     <option key={workload.id} value={workload.id}>
-                      {workload.name} · {workload.status || 'pending'}{workload.hostPort ? ` · :${workload.hostPort}` : ''}
+                      {workload.name} · {workload.status || 'pending'}
+                      {workload.hostPort ? ` · :${workload.hostPort}` : ''}
                     </option>
                   ))}
                 </select>
@@ -433,29 +330,6 @@ export function DomainsPage() {
           </form>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={removeConfirmOpen} onOpenChange={setRemoveConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove domain?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {selected ? `Unassign ${selected.hostname} from its workload. TLS routes will be torn down.` : 'Remove this domain route.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!actionBusy}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!selected || !!actionBusy}
-              onClick={(event) => {
-                event.preventDefault()
-                if (selected) void onRemove(selected)
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </section>
   )
 }

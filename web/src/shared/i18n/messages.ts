@@ -80,6 +80,7 @@ const en = {
   'common.disable': 'Disable',
   'common.ellipsis': '…',
   'common.copied': 'Copied',
+  'common.openResourceHint': 'Open a resource — click a row to view details.',
 
   'command.title': 'Jump to',
   'command.description': 'Navigate Norix pages',
@@ -247,6 +248,7 @@ const en = {
   'nodes.selectRowHint': 'Select a row in the table to manage cordon, drain, and agent updates.',
   'nodes.localHost': 'Control-plane host',
   'nodes.remoteAgent': 'Remote agent',
+  'nodes.notFound': 'Node not found',
 
   'domains.title': 'Domains',
   'domains.subtitle': 'Public routing and TLS certificates',
@@ -263,6 +265,7 @@ const en = {
   'domains.table.generation': 'Generation',
   'domains.table.endpoint': 'Endpoint',
   'domains.detail': 'Detail',
+  'domains.notFound': 'Domain not found',
 
   'databases.title': 'Databases',
   'databases.subtitle': 'Data services, volumes, and backups',
@@ -275,6 +278,7 @@ const en = {
   'databases.searchPlaceholder': 'Search by name…',
   'databases.backupsTitle': 'Backups',
   'databases.volumesTitle': 'Persistent volumes',
+  'databases.notFound': 'Database not found',
 
   'ops.title': 'Operations',
   'ops.subtitle': 'PostgreSQL snapshots, alerts, and restore path',
@@ -467,6 +471,7 @@ const es: Record<MessageKey, string> = {
   'common.disable': 'Desactivar',
   'common.ellipsis': '…',
   'common.copied': 'Copiado',
+  'common.openResourceHint': 'Abre un recurso — haz clic en una fila para ver el detalle.',
 
   'command.title': 'Ir a',
   'command.description': 'Navegar por las páginas de Norix',
@@ -634,6 +639,7 @@ const es: Record<MessageKey, string> = {
   'nodes.selectRowHint': 'Selecciona una fila para cordon, drain y actualizaciones del agente.',
   'nodes.localHost': 'Host del control plane',
   'nodes.remoteAgent': 'Agente remoto',
+  'nodes.notFound': 'Nodo no encontrado',
 
   'domains.title': 'Dominios',
   'domains.subtitle': 'Enrutado público y certificados TLS',
@@ -650,6 +656,7 @@ const es: Record<MessageKey, string> = {
   'domains.table.generation': 'Generación',
   'domains.table.endpoint': 'Endpoint',
   'domains.detail': 'Detalle',
+  'domains.notFound': 'Dominio no encontrado',
 
   'databases.title': 'Bases de datos',
   'databases.subtitle': 'Servicios de datos, volúmenes y backups',
@@ -662,6 +669,7 @@ const es: Record<MessageKey, string> = {
   'databases.searchPlaceholder': 'Buscar por nombre…',
   'databases.backupsTitle': 'Backups',
   'databases.volumesTitle': 'Volúmenes persistentes',
+  'databases.notFound': 'Base de datos no encontrada',
 
   'ops.title': 'Operaciones',
   'ops.subtitle': 'Snapshots PostgreSQL, alertas y ruta de restore',

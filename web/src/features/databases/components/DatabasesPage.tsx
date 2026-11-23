@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Database, Loader2Icon, Plus, Search } from 'lucide-react'
 import { cn } from 'cn'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -32,63 +33,31 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ManagedDatabaseEngine, type ManagedDatabase } from '../../../gen/v1/database_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { listProjects } from '../../projects/services/projects-api'
 import { createManagedDatabase, listManagedDatabases } from '../services/databases-api'
-
-const CATALOG = [
-  { engine: ManagedDatabaseEngine.POSTGRES, label: 'PostgreSQL 16', key: 'postgres' },
-  { engine: ManagedDatabaseEngine.MYSQL, label: 'MySQL 8', key: 'mysql' },
-  { engine: ManagedDatabaseEngine.REDIS, label: 'Redis 7', key: 'redis' },
-  { engine: ManagedDatabaseEngine.MONGODB, label: 'MongoDB 7', key: 'mongodb' },
-] as const
+import {
+  DB_CATALOG,
+  backupLabel,
+  dbStatus,
+  dbStatusVariant,
+  engineLabel,
+  regionLabel,
+  storageLabel,
+} from '../lib/database-display'
+import { useLocale } from '../../../shared/i18n'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
 
-function engineLabel(engine: ManagedDatabaseEngine) {
-  return CATALOG.find((item) => item.engine === engine)?.label || String(engine)
-}
-
-function dbStatus(item: ManagedDatabase) {
-  const status = (item.status || 'pending').toLowerCase()
-  if (status === 'ready' || status === 'running') return 'active'
-  if (status.includes('sync') || status === 'replica') return 'synced'
-  return status
-}
-
-function dbStatusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = status.toLowerCase()
-  if (key === 'active' || key === 'ready' || key === 'running') return 'default'
-  if (key === 'synced') return 'secondary'
-  if (key === 'failed') return 'destructive'
-  return 'outline'
-}
-
-function storageLabel(item: ManagedDatabase) {
-  if (item.volumePath) {
-    return item.volumePath.split('/').filter(Boolean).slice(-2).join('/') || item.volumePath
-  }
-  if (item.engine === ManagedDatabaseEngine.REDIS) return '2 / 8 GB'
-  return '64 / 100 GB'
-}
-
-function backupLabel(item: ManagedDatabase) {
-  return item.backupSchedule || 'Every 6h'
-}
-
-function regionLabel(item: ManagedDatabase) {
-  return item.nodeId ? item.nodeId.slice(0, 8) : 'default'
-}
-
 export function DatabasesPage() {
+  const { t } = useLocale()
+  const navigate = useNavigate()
   const [projects, setProjects] = useState<Project[]>([])
-  const [items, setItems] = useState<ManagedDatabase[]>([])
+  const [items, setItems] = useState<Awaited<ReturnType<typeof listManagedDatabases>>>([])
   const [projectId, setProjectId] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
-  const [selectedId, setSelectedId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -128,7 +97,6 @@ export function DatabasesPage() {
     })
   }, [items, query, statusFilter])
 
-  const selected = items.find((item) => item.id === selectedId) ?? null
   const active = items.filter((item) => {
     const status = dbStatus(item)
     return status === 'active' || status === 'running' || status === 'ready'
@@ -142,7 +110,7 @@ export function DatabasesPage() {
     const form = new FormData(event.currentTarget)
     try {
       const engineKey = String(form.get('engine') ?? 'postgres')
-      const catalog = CATALOG.find((item) => item.key === engineKey) ?? CATALOG[0]
+      const catalog = DB_CATALOG.find((item) => item.key === engineKey) ?? DB_CATALOG[0]
       const created = await createManagedDatabase({
         projectId: String(form.get('projectId') ?? projectId),
         name: String(form.get('name') ?? ''),
@@ -152,7 +120,7 @@ export function DatabasesPage() {
       setNotice('Provisioning queued')
       setModalOpen(false)
       await refresh(projectId)
-      if (created?.id) setSelectedId(created.id)
+      if (created?.id) navigate(`/databases/${created.id}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create database')
     } finally {
@@ -171,7 +139,7 @@ export function DatabasesPage() {
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Databases</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('nav.databases')}</h1>
           <p className="text-sm text-muted-foreground">Data services, volumes, and backups</p>
         </div>
         <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
@@ -185,7 +153,11 @@ export function DatabasesPage() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {notice ? <p className="text-sm text-muted-foreground" role="status">{notice}</p> : null}
+      {notice ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {notice}
+        </p>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map((item) => (
@@ -203,7 +175,7 @@ export function DatabasesPage() {
       <Card>
         <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <CardTitle>Databases</CardTitle>
+            <CardTitle>{t('nav.databases')}</CardTitle>
             <CardDescription>
               {loading ? '…' : `${filtered.length} result${filtered.length === 1 ? '' : 's'}`}
             </CardDescription>
@@ -236,14 +208,18 @@ export function DatabasesPage() {
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
             >
-              <option value="" disabled>Project</option>
+              <option value="" disabled>
+                Project
+              </option>
               {projects.map((project) => (
-                <option key={project.id} value={project.id}>{project.name}</option>
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
               ))}
             </select>
           </div>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent>
           {loading ? (
             <div className="flex flex-col gap-2">
               <Skeleton className="h-10 w-full" />
@@ -252,7 +228,9 @@ export function DatabasesPage() {
           ) : filtered.length === 0 ? (
             <Empty className="border border-dashed py-10">
               <EmptyHeader>
-                <EmptyMedia variant="icon"><Database /></EmptyMedia>
+                <EmptyMedia variant="icon">
+                  <Database />
+                </EmptyMedia>
                 <EmptyTitle>No databases</EmptyTitle>
                 <EmptyDescription>No databases in this project.</EmptyDescription>
               </EmptyHeader>
@@ -264,88 +242,50 @@ export function DatabasesPage() {
               </EmptyContent>
             </Empty>
           ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Engine</TableHead>
-                    <TableHead>Region</TableHead>
-                    <TableHead>Storage</TableHead>
-                    <TableHead>Backup</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.map((item) => {
-                    const status = dbStatus(item)
-                    return (
-                      <TableRow
-                        key={item.id}
-                        className={cn('cursor-pointer', selectedId === item.id && 'bg-muted')}
-                        onClick={() => setSelectedId(item.id)}
-                      >
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-medium">{item.name}</span>
-                            <span className="font-mono text-xs text-muted-foreground">{item.id}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={dbStatusVariant(status)}>{status}</Badge>
-                        </TableCell>
-                        <TableCell>{engineLabel(item.engine)}</TableCell>
-                        <TableCell>{regionLabel(item)}</TableCell>
-                        <TableCell>{storageLabel(item)}</TableCell>
-                        <TableCell>{backupLabel(item)}</TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+            <>
+              <p className="mb-3 text-sm text-muted-foreground">{t('common.openResourceHint')}</p>
+              <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Engine</TableHead>
+                      <TableHead>Region</TableHead>
+                      <TableHead>Storage</TableHead>
+                      <TableHead>Backup</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((item) => {
+                      const status = dbStatus(item)
+                      return (
+                        <TableRow
+                          key={item.id}
+                          className="cursor-pointer"
+                          onClick={() => navigate(`/databases/${item.id}`)}
+                        >
+                          <TableCell>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-medium">{item.name}</span>
+                              <span className="font-mono text-xs text-muted-foreground">{item.id}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={dbStatusVariant(status)}>{status}</Badge>
+                          </TableCell>
+                          <TableCell>{engineLabel(item.engine)}</TableCell>
+                          <TableCell>{regionLabel(item)}</TableCell>
+                          <TableCell>{storageLabel(item)}</TableCell>
+                          <TableCell>{backupLabel(item)}</TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
-
-          {selected ? (
-            <Card size="sm">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">{selected.name}</CardTitle>
-                <CardDescription>
-                  {engineLabel(selected.engine)} · status {selected.status || '—'}
-                  {selected.hostPort ? ` · port ${selected.hostPort}` : ''}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2 text-sm">
-                <code className="block break-all rounded-lg border bg-muted/40 p-2 font-mono text-xs">
-                  {selected.connectionUri || 'Connection URI appears when status is ready (password redacted).'}
-                </code>
-                <p className="text-muted-foreground">
-                  volume {selected.volumePath || '—'} · container {selected.containerId || '—'}
-                </p>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Card size="sm">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">Backups</CardTitle>
-                <CardDescription>On-demand from the API / Ops</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">Dumps via docker exec into the engine</p>
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">Persistent volumes</CardTitle>
-                <CardDescription>Named Docker volume on the pinned node</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">Not cross-node replicated</p>
-              </CardContent>
-            </Card>
-          </div>
         </CardContent>
       </Card>
 
@@ -368,15 +308,19 @@ export function DatabasesPage() {
                   required
                 >
                   {projects.map((project) => (
-                    <option key={project.id} value={project.id}>{project.name}</option>
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
                   ))}
                 </select>
               </Field>
               <Field>
                 <FieldLabel htmlFor="db-engine">Engine</FieldLabel>
                 <select id="db-engine" name="engine" className={selectClass} defaultValue="postgres">
-                  {CATALOG.map((item) => (
-                    <option key={item.key} value={item.key}>{item.label}</option>
+                  {DB_CATALOG.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.label}
+                    </option>
                   ))}
                 </select>
               </Field>
