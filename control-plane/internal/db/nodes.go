@@ -396,6 +396,13 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit heartbeat: %w", err)
 	}
+	// Best-effort time series for Overview / GetClusterMetrics (#200).
+	// Gauges already live on `nodes`; samples feed the dashboard chart.
+	_ = InsertMetricSample(ctx, pool, organizationID, nodeID, "node_cpu_usage_percent", nil, cpuUsage)
+	_ = InsertMetricSample(ctx, pool, organizationID, nodeID, "node_memory_free_mb", nil, float64(memoryFreeMB))
+	if diskFreeMB > 0 {
+		_ = InsertMetricSample(ctx, pool, organizationID, nodeID, "node_disk_free_mb", nil, float64(diskFreeMB))
+	}
 	return nil
 }
 

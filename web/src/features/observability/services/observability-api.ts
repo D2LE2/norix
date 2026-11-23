@@ -10,7 +10,8 @@ import {
 } from '../../../gen/v1/metrics_pb'
 
 export async function getClusterMetrics(): Promise<GetClusterMetricsResponse> {
-  return metricsClient.getClusterMetrics(create(GetClusterMetricsRequestSchema, { limit: 100 }))
+  // Heartbeats write cpu + memory samples; raise limit so Overview charts cover ~hours.
+  return metricsClient.getClusterMetrics(create(GetClusterMetricsRequestSchema, { limit: 500 }))
 }
 
 export async function queryLogs(opts?: {

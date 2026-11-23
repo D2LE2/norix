@@ -154,7 +154,22 @@ export function OverviewPage({ user }: OverviewPageProps) {
         setProjects(projectItems)
         setNodes(nodeItems)
         if (alertResp?.events) setAlerts(alertResp.events.slice(0, 12))
-        setChart(buildAgentSeries(metrics?.samples ?? []))
+        let series = buildAgentSeries(metrics?.samples ?? [])
+        // Fallback: gauges on nodes update every heartbeat even before metric_samples history exists (#200).
+        if (series.length === 0) {
+          const live = nodeItems.filter((node) => node.status === 'online')
+          if (live.length > 0) {
+            const cpu = live.reduce((sum, node) => sum + (node.cpuUsagePercent || 0), 0) / live.length
+            const memFree = live.reduce((sum, node) => sum + Number(node.memoryFreeMb || 0), 0) / live.length
+            const now = new Date()
+            series = [{
+              h: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              cpu: Math.round(cpu * 10) / 10,
+              memFreeGb: Math.round(mbToGb(memFree) * 10) / 10,
+            }]
+          }
+        }
+        setChart(series)
 
         const rows: AppRow[] = []
         await Promise.all(projectItems.map(async (project) => {
