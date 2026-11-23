@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  FolderKanban,
   Gauge,
   GitBranch,
+  Globe,
   MemoryStick,
+  Plus,
   Search,
   Server,
   Terminal,
@@ -26,6 +29,25 @@ import { listNodes } from '../nodes/services/nodes-api'
 import { getClusterMetrics, listAlerts } from '../observability/services/observability-api'
 import { relativeAge, shortId } from '../../shared/lib/format'
 import { statusLabel } from '../../shared/ui/StatusPill'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 
 interface OverviewPageProps {
   user: SessionUser
@@ -54,13 +76,11 @@ interface ChartPoint {
   memFreeGb: number
 }
 
-const STATUS_META: Record<string, { label: string; tone: string }> = {
-  running: { label: 'Active', tone: 'ok' },
-  building: { label: 'Building', tone: 'info' },
-  deploying: { label: 'Deploying', tone: 'info' },
-  failed: { label: 'Failed', tone: 'danger' },
-  stopped: { label: 'Idle', tone: 'muted' },
-  pending: { label: 'Pending', tone: 'warn' },
+function statusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
+  if (status === 'running' || status === 'online') return 'default'
+  if (status === 'failed') return 'destructive'
+  if (status === 'building' || status === 'deploying' || status === 'pending') return 'secondary'
+  return 'outline'
 }
 
 function mbToGb(mb: number) {
@@ -202,12 +222,6 @@ export function OverviewPage({ user }: OverviewPageProps) {
     return '—'
   })()
 
-  const memHint = memTotals.totalMb > 0
-    ? 'used / total from agent'
-    : memTotals.freeMb > 0
-      ? 'MemAvailable from agent'
-      : 'waiting for agent'
-
   const runningApps = apps.filter((app) => app.status === 'running').length
   const failedApps = apps.filter((app) => app.status === 'failed')
   const filteredApps = apps.filter((app) => app.name.toLowerCase().includes(query.toLowerCase()))
@@ -235,276 +249,408 @@ export function OverviewPage({ user }: OverviewPageProps) {
   const liveEvents = useMemo(() => buildEvents(apps, alerts, nodes), [apps, alerts, nodes])
   const incident = failedApps[0] ?? null
   const hasChart = chart.length > 0
-
   const needsOnboarding = !loading && (online === 0 || projects.length === 0 || apps.length === 0)
 
+  const metrics = [
+    {
+      icon: Server,
+      label: 'Nodes online',
+      value: loading ? null : `${online}/${nodes.length}`,
+      hint: 'agent heartbeats',
+    },
+    {
+      icon: Activity,
+      label: 'Avg CPU',
+      value: loading || !online ? null : `${Math.round(avgCpu)}%`,
+      hint: 'cpu_usage_percent',
+    },
+    {
+      icon: MemoryStick,
+      label: 'Memory',
+      value: loading ? null : memLabel,
+      hint: memTotals.totalMb > 0 ? 'used / total from agent' : 'waiting for agent',
+    },
+    {
+      icon: Gauge,
+      label: 'Apps running',
+      value: loading ? null : String(runningApps),
+      hint: `${apps.length} total workloads`,
+    },
+  ]
+
   return (
-    <section className="compass-overview-exact">
-      <header className="compass-ov-hero">
-        <div>
-          <div className="compass-ov-pulse">
-            <span className="compass-ov-pulse-dot" aria-hidden />
+    <section className="flex flex-col gap-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
             Multi-node cluster · {displayZones.length} region{displayZones.length === 1 ? '' : 's'}
           </div>
-          <h1>Norix · Overview</h1>
-          <p>Live metrics from node agents · Docker · KVM · WASM</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+          <p className="text-sm text-muted-foreground">
+            Live metrics from node agents · Docker · KVM · WASM
+          </p>
         </div>
-        <div className="compass-ov-cli">
-          <span><Terminal size={14} aria-hidden /> norix deploy</span>
-          <span><GitBranch size={14} aria-hidden /> main</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="gap-1 font-normal">
+            <Terminal data-icon="inline-start" />
+            norix deploy
+          </Badge>
+          <Badge variant="secondary" className="gap-1 font-normal">
+            <GitBranch data-icon="inline-start" />
+            main
+          </Badge>
+          <Button asChild size="sm">
+            <Link to="/projects">
+              <Plus data-icon="inline-start" />
+              New project
+            </Link>
+          </Button>
         </div>
       </header>
 
       {needsOnboarding ? (
-        <div className="onboarding-card" role="region" aria-label="First-run setup">
-          <div>
-            <h2>Get started</h2>
-            <p className="muted">
-              Finish these steps once after bootstrap. Docs:{' '}
-              <a href="https://github.com/xiron902224/norix/blob/main/docs/user/getting-started.md" target="_blank" rel="noreferrer">
+        <Card>
+          <CardHeader>
+            <CardTitle>Get started</CardTitle>
+            <CardDescription>
+              Finish these steps once after bootstrap.{' '}
+              <a
+                className="underline underline-offset-4"
+                href="https://github.com/xiron902224/norix/blob/main/docs/user/getting-started.md"
+                target="_blank"
+                rel="noreferrer"
+              >
                 Getting started
               </a>
-              .
-            </p>
-          </div>
-          <ol className="onboarding-steps">
-            <li className={online > 0 ? 'is-done' : 'is-todo'}>
-              <strong>1. Add a node</strong>
-              <p className="muted">Create a join token and enroll an agent with Docker.</p>
-              <Link to="/nodes">Regions & nodes →</Link>
-              {' · '}
-              <a href="https://github.com/xiron902224/norix/blob/main/docs/user/nodes-agents.md" target="_blank" rel="noreferrer">
-                Nodes guide
-              </a>
-            </li>
-            <li className={apps.length > 0 ? 'is-done' : 'is-todo'}>
-              <strong>2. Deploy a sample app</strong>
-              <p className="muted">Create a project, then deploy an image (e.g. <code>nginx:alpine</code>) or Git.</p>
-              <Link to="/projects">Projects →</Link>
-              {' · '}
-              <a href="https://github.com/xiron902224/norix/blob/main/docs/user/deploying.md" target="_blank" rel="noreferrer">
-                Deploying
-              </a>
-            </li>
-            <li className={apps.some((app) => !!app.image) ? undefined : undefined}>
-              <strong>3. Attach a domain</strong>
-              <p className="muted">Publish a hostname once the app is running.</p>
-              <Link to="/domains">Domains →</Link>
-              {' · '}
-              <a href="https://github.com/xiron902224/norix/blob/main/docs/user/production-tls.md" target="_blank" rel="noreferrer">
-                Production TLS
-              </a>
-            </li>
-          </ol>
-        </div>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-3">
+            <OnboardingStep
+              done={online > 0}
+              title="1. Add a node"
+              body="Create a join token and enroll an agent with Docker."
+              to="/nodes"
+              cta="Regions & nodes"
+            />
+            <OnboardingStep
+              done={apps.length > 0}
+              title="2. Deploy a sample app"
+              body="Create a project, then deploy an image (e.g. nginx:alpine) or Git."
+              to="/projects"
+              cta="Projects"
+            />
+            <OnboardingStep
+              done={false}
+              title="3. Attach a domain"
+              body="Publish a hostname once the app is running."
+              to="/domains"
+              cta="Domains"
+            />
+          </CardContent>
+        </Card>
       ) : null}
 
-      <label className="compass-ov-search">
-        <Search size={16} aria-hidden />
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label="Search apps"
-          placeholder="Search apps…"
-        />
-      </label>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative max-w-md flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Search apps"
+            placeholder="Search apps…"
+            className="pl-8"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/nodes"><Server data-icon="inline-start" /> Nodes</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/projects"><FolderKanban data-icon="inline-start" /> Projects</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/domains"><Globe data-icon="inline-start" /> Domains</Link>
+          </Button>
+        </div>
+      </div>
 
-      <div className="compass-ov-metrics">
-        {[
-          {
-            icon: Server,
-            label: 'Nodes online',
-            value: loading ? '—' : `${online}/${nodes.length}`,
-            hint: 'agent heartbeats',
-          },
-          {
-            icon: Activity,
-            label: 'Avg CPU',
-            value: loading || !online ? '—' : `${Math.round(avgCpu)}%`,
-            hint: 'cpu_usage_percent',
-          },
-          {
-            icon: MemoryStick,
-            label: 'Memory',
-            value: memLabel,
-            hint: memHint,
-          },
-          {
-            icon: Gauge,
-            label: 'Apps running',
-            value: loading ? '—' : String(runningApps),
-            hint: `${apps.length} total workloads`,
-          },
-        ].map((item) => (
-          <article key={item.label} className="compass-ov-metric-card">
-            <div className="compass-ov-metric-head">
-              <span>{item.label}</span>
-              <item.icon size={16} aria-hidden />
-            </div>
-            <div className="compass-ov-metric-value">{item.value}</div>
-            <div className="compass-ov-metric-delta muted">{item.hint}</div>
-          </article>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {metrics.map((item) => (
+          <Card key={item.label} size="sm">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-0">
+              <CardDescription>{item.label}</CardDescription>
+              <item.icon className="size-4 text-muted-foreground" aria-hidden />
+            </CardHeader>
+            <CardContent>
+              {item.value == null ? (
+                <Skeleton className="h-8 w-20" />
+              ) : (
+                <div className="text-2xl font-semibold tracking-tight">{item.value}</div>
+              )}
+              <p className="mt-1 text-xs text-muted-foreground">{item.hint}</p>
+            </CardContent>
+          </Card>
         ))}
       </div>
 
-      <div className="compass-ov-mid">
-        <article className="compass-ov-card compass-ov-traffic">
-          <div className="compass-ov-card-head">
-            <h2>Agent metrics</h2>
-            <div className="compass-ov-legend">
-              <span><i className="swatch swatch-req" /> CPU %</span>
-              <span><i className="swatch swatch-err" /> Free RAM (GB)</span>
+      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle>Agent metrics</CardTitle>
+              <CardDescription>CPU % and free RAM from heartbeats</CardDescription>
             </div>
-          </div>
-          <div className="compass-ov-chart">
-            {hasChart ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chart} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="ovCpuFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="h" stroke="var(--muted-fg)" fontSize={11} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-                  <YAxis stroke="var(--muted-fg)" fontSize={11} tickLine={false} axisLine={false} width={40} />
-                  <Tooltip
-                    contentStyle={{
-                      background: 'var(--card)',
-                      border: '1px solid var(--border)',
-                      borderRadius: 6,
-                      fontSize: 12,
-                    }}
-                  />
-                  <Area type="monotone" dataKey="cpu" name="CPU %" stroke="var(--chart-1)" strokeWidth={2} fill="url(#ovCpuFill)" />
-                  <Area type="monotone" dataKey="memFreeGb" name="Free RAM GB" stroke="var(--chart-4)" strokeWidth={1.5} fill="transparent" />
-                </AreaChart>
-              </ResponsiveContainer>
+            <div className="flex gap-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-chart-1" aria-hidden /> CPU
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-chart-4" aria-hidden /> Free RAM
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="h-56 w-full">
+              {hasChart ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chart} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="ovCpuFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.35} />
+                        <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="h" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+                    <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={40} />
+                    <Tooltip
+                      contentStyle={{
+                        background: 'var(--card)',
+                        border: '1px solid var(--border)',
+                        borderRadius: 8,
+                        fontSize: 12,
+                      }}
+                    />
+                    <Area type="monotone" dataKey="cpu" name="CPU %" stroke="var(--chart-1)" strokeWidth={2} fill="url(#ovCpuFill)" />
+                    <Area type="monotone" dataKey="memFreeGb" name="Free RAM GB" stroke="var(--chart-4)" strokeWidth={1.5} fill="transparent" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : loading ? (
+                <div className="flex h-full flex-col justify-end gap-2">
+                  <Skeleton className="h-24 w-full" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+              ) : (
+                <Empty className="h-full border border-dashed">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon"><Activity /></EmptyMedia>
+                    <EmptyTitle>No metric samples yet</EmptyTitle>
+                    <EmptyDescription>Keep an agent online — heartbeats write CPU/RAM samples.</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Regions & health</CardTitle>
+            <CardDescription>Zone distribution and incidents</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <ul className="flex flex-col gap-3">
+              {displayZones.map((zone) => (
+                <li key={zone.name} className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-mono text-xs text-muted-foreground">{zone.name}</span>
+                    <span className="font-mono text-xs">{zone.pct}%</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${zone.pct}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {incident ? (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm" role="status">
+                <div className="font-medium text-destructive">Active incident</div>
+                <p className="mt-1 text-muted-foreground">
+                  <button
+                    type="button"
+                    className="font-medium text-foreground underline underline-offset-4"
+                    onClick={() => navigate(`/projects/${incident.projectId}`)}
+                  >
+                    {incident.name}
+                  </button>
+                  {' '}
+                  {incident.error || `is failing health checks in ${incident.zone}.`}
+                </p>
+              </div>
             ) : (
-              <div className="compass-empty" style={{ border: 0, height: '100%', display: 'grid', placeItems: 'center' }}>
-                {loading ? 'Loading agent samples…' : 'No metric samples yet. Keep an agent online — heartbeats write CPU/RAM samples.'}
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm" role="status">
+                <div className="font-medium">No active incidents</div>
+                <p className="mt-1 text-muted-foreground">
+                  {online}/{nodes.length || 0} nodes online · {projects.length} projects · {user.name || user.email}
+                </p>
               </div>
             )}
-          </div>
-        </article>
-
-        <article className="compass-ov-card">
-          <h2 className="compass-ov-card-title">Regions</h2>
-          <ul className="compass-ov-regions">
-            {displayZones.map((zone) => (
-              <li key={zone.name}>
-                <div className="compass-ov-region-row">
-                  <span><span className="mono muted">{zone.name}</span> · {zone.label}</span>
-                  <span className="mono">{zone.pct}%</span>
-                </div>
-                <div className="compass-ov-region-track">
-                  <span style={{ width: `${zone.pct}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          {incident ? (
-            <div className="compass-ov-incident" role="status">
-              <strong>Active incident</strong>
-              <p>
-                <button type="button" className="linkish" onClick={() => navigate(`/projects/${incident.projectId}`)}>
-                  {incident.name}
-                </button>
-                {' '}
-                {incident.error || `is failing health checks in ${incident.zone}.`}
-              </p>
-            </div>
-          ) : (
-            <div className="compass-ov-incident is-ok" role="status">
-              <strong>No active incidents</strong>
-              <p>{online}/{nodes.length || 0} nodes online · {projects.length} projects · signed in as {user.name || user.email}</p>
-            </div>
-          )}
-        </article>
+          </CardContent>
+        </Card>
       </div>
 
-      <article className="compass-ov-card compass-ov-apps">
-        <div className="compass-ov-apps-head">
-          <h2>Applications</h2>
-          <span className="muted">{loading ? 'Loading…' : `${filteredApps.length} result${filteredApps.length === 1 ? '' : 's'}`}</span>
-        </div>
-        {filteredApps.length === 0 ? (
-          <div className="compass-empty" style={{ border: 0 }}>
-            {loading ? 'Loading applications…' : 'No applications yet. Create a project and deploy a workload.'}
-            {!loading ? <div style={{ marginTop: 12 }}><Link to="/projects" className="primary-button">New project</Link></div> : null}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle>Applications</CardTitle>
+            <CardDescription>
+              {loading ? 'Loading…' : `${filteredApps.length} result${filteredApps.length === 1 ? '' : 's'}`}
+            </CardDescription>
           </div>
-        ) : (
-          <div className="table-scroll">
-            <table className="compass-data-table">
-              <thead>
-                <tr>
-                  {['Name', 'Status', 'Region', 'Instances', 'Node CPU', 'Node RAM', 'Last deploy'].map((header) => (
-                    <th key={header}>{header}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredApps.slice(0, 8).map((app) => {
-                  const meta = STATUS_META[app.status] || STATUS_META.pending
-                  return (
-                    <tr key={app.id} onClick={() => navigate(`/projects/${app.projectId}/workloads/${app.id}`)}>
-                      <td>
-                        <button type="button" className="compass-table-link" onClick={(event) => { event.stopPropagation(); navigate(`/projects/${app.projectId}/workloads/${app.id}`) }}>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-3/4" />
+            </div>
+          ) : filteredApps.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><FolderKanban /></EmptyMedia>
+                <EmptyTitle>No applications yet</EmptyTitle>
+                <EmptyDescription>Create a project and deploy a workload to populate this list.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button asChild size="sm">
+                  <Link to="/projects">New project</Link>
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
+                  <tr>
+                    {['Name', 'Status', 'Region', 'Instances', 'Node CPU', 'Node RAM', 'Last deploy'].map((header) => (
+                      <th key={header} className="px-3 py-2 font-medium">{header}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredApps.slice(0, 8).map((app) => (
+                    <tr
+                      key={app.id}
+                      className="cursor-pointer border-b last:border-0 hover:bg-muted/30"
+                      onClick={() => navigate(`/projects/${app.projectId}/workloads/${app.id}`)}
+                    >
+                      <td className="px-3 py-2.5">
+                        <button
+                          type="button"
+                          className="font-medium underline-offset-4 hover:underline"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            navigate(`/projects/${app.projectId}/workloads/${app.id}`)
+                          }}
+                        >
                           {app.name}
                         </button>
-                        <div className="table-sub">{app.projectName} · {app.runtime}</div>
+                        <div className="text-xs text-muted-foreground">{app.projectName} · {app.runtime}</div>
                       </td>
-                      <td>
-                        <span className={`compass-status-inline tone-${meta.tone}`}>
-                          <span className={`status-dot ${app.status === 'building' || app.status === 'deploying' ? 'pulse-dot' : ''}`} aria-hidden />
-                          {meta.label}
-                        </span>
+                      <td className="px-3 py-2.5">
+                        <Badge variant={statusBadgeVariant(app.status)}>{statusLabel(app.status)}</Badge>
                       </td>
-                      <td className="mono">{app.zone}</td>
-                      <td className="mono">{app.replicas}</td>
-                      <td>{app.cpu == null ? <span className="muted">—</span> : <UsageBar value={app.cpu} />}</td>
-                      <td>{app.memory == null ? <span className="muted">—</span> : <UsageBar value={app.memory} />}</td>
-                      <td className="mono muted">{app.commit} · {app.ago}</td>
+                      <td className="px-3 py-2.5 font-mono text-xs">{app.zone}</td>
+                      <td className="px-3 py-2.5 font-mono text-xs">{app.replicas}</td>
+                      <td className="px-3 py-2.5">{app.cpu == null ? <span className="text-muted-foreground">—</span> : <UsageBar value={app.cpu} />}</td>
+                      <td className="px-3 py-2.5">{app.memory == null ? <span className="text-muted-foreground">—</span> : <UsageBar value={app.memory} />}</td>
+                      <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{app.commit} · {app.ago}</td>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </article>
-
-      <article className="compass-ov-events">
-        <div className="compass-ov-events-head">
-          <Terminal size={16} aria-hidden />
-          Live events
-        </div>
-        <div className="compass-ov-events-body">
-          {liveEvents.length === 0 ? (
-            <p className="muted">No events yet — deploy an app to populate this feed.</p>
-          ) : (
-            liveEvents.map((event) => (
-              <div key={event.id} className="compass-ov-event-row">
-                <span className="muted">{event.time}</span>
-                <span className={`event-level-text tone-${event.tone}`}>{event.level}</span>
-                <span className="event-subject">{event.subject}</span>
-                <span>{event.detail}</span>
-              </div>
-            ))
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        </div>
-      </article>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Terminal className="size-4" aria-hidden />
+            Live events
+          </CardTitle>
+          <CardDescription>Alerts, deploys, and node status</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {liveEvents.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No events yet — deploy an app to populate this feed.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {liveEvents.map((event) => (
+                <li
+                  key={event.id}
+                  className="grid gap-1 rounded-lg border px-3 py-2 text-sm sm:grid-cols-[5.5rem_4.5rem_1fr] sm:items-center sm:gap-3"
+                >
+                  <span className="font-mono text-xs text-muted-foreground">{event.time}</span>
+                  <Badge
+                    variant={event.tone === 'danger' ? 'destructive' : event.tone === 'warn' ? 'secondary' : 'outline'}
+                    className="w-fit"
+                  >
+                    {event.level}
+                  </Badge>
+                  <div className="min-w-0">
+                    <span className="font-medium">{event.subject}</span>
+                    <span className="text-muted-foreground"> — {event.detail}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </section>
+  )
+}
+
+function OnboardingStep({
+  done,
+  title,
+  body,
+  to,
+  cta,
+}: {
+  done: boolean
+  title: string
+  body: string
+  to: string
+  cta: string
+}) {
+  return (
+    <div className={`rounded-lg border p-3 ${done ? 'border-emerald-500/30 bg-emerald-500/5' : 'bg-muted/20'}`}>
+      <div className="flex items-center justify-between gap-2">
+        <strong className="text-sm">{title}</strong>
+        {done ? <Badge variant="default">Done</Badge> : <Badge variant="outline">Todo</Badge>}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">{body}</p>
+      <Link className="mt-2 inline-block text-xs font-medium underline underline-offset-4" to={to}>
+        {cta} →
+      </Link>
+    </div>
   )
 }
 
 function UsageBar({ value }: { value: number }) {
   return (
-    <div className="compass-usage">
-      <div className="compass-usage-track">
-        <span className={value > 70 ? 'is-warn' : ''} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
+    <div className="flex items-center gap-2">
+      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
+        <div
+          className={`h-full rounded-full ${value > 70 ? 'bg-amber-500' : 'bg-primary'}`}
+          style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
+        />
       </div>
-      <span className="mono muted">{value}%</span>
+      <span className="font-mono text-xs text-muted-foreground">{value}%</span>
     </div>
   )
 }
