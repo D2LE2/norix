@@ -35,6 +35,8 @@ const (
 	SandboxServiceDestroySandboxProcedure = "/v1.SandboxService/DestroySandbox"
 	// SandboxServiceExecSandboxProcedure is the procedure name of the SandboxService's ExecSandbox RPC.
 	SandboxServiceExecSandboxProcedure = "/v1.SandboxService/ExecSandbox"
+	// SandboxServiceRunSandboxProcedure is the procedure name of the SandboxService's RunSandbox RPC.
+	SandboxServiceRunSandboxProcedure = "/v1.SandboxService/RunSandbox"
 )
 
 var (
@@ -66,6 +68,13 @@ var (
 			Procedure:  SandboxServiceExecSandboxProcedure,
 		}
 	})
+	sandboxServiceRunSandboxSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("RunSandbox"),
+			Procedure:  SandboxServiceRunSandboxProcedure,
+		}
+	})
 )
 
 // SandboxServiceClient is a client for the v1.SandboxService service.
@@ -74,6 +83,7 @@ type SandboxServiceClient interface {
 	CreateSandbox(context.Context, *v1.CreateSandboxRequest) (*v1.CreateSandboxResponse, error)
 	DestroySandbox(context.Context, *v1.DestroySandboxRequest) (*v1.DestroySandboxResponse, error)
 	ExecSandbox(context.Context, *v1.ExecSandboxRequest) (*v1.ExecSandboxResponse, error)
+	RunSandbox(context.Context, *v1.RunSandboxRequest) (*v1.RunSandboxResponse, error)
 }
 
 // NewSandboxServiceClient constructs a client for the v1.SandboxService service. Multiple service
@@ -88,6 +98,7 @@ type SandboxServiceHandler interface {
 	CreateSandbox(context.Context, *v1.CreateSandboxRequest) (*v1.CreateSandboxResponse, error)
 	DestroySandbox(context.Context, *v1.DestroySandboxRequest) (*v1.DestroySandboxResponse, error)
 	ExecSandbox(context.Context, *v1.ExecSandboxRequest) (*v1.ExecSandboxResponse, error)
+	RunSandbox(context.Context, *v1.RunSandboxRequest) (*v1.RunSandboxResponse, error)
 }
 
 // RegisterSandboxServiceHandler registers svc as the v1.SandboxService implementation on server.
@@ -98,6 +109,7 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceCreateSandboxSpec(), Handler: adapter.createSandbox},
 		connect.Method{Spec: sandboxServiceDestroySandboxSpec(), Handler: adapter.destroySandbox},
 		connect.Method{Spec: sandboxServiceExecSandboxSpec(), Handler: adapter.execSandbox},
+		connect.Method{Spec: sandboxServiceRunSandboxSpec(), Handler: adapter.runSandbox},
 	)
 }
 
@@ -118,6 +130,10 @@ func (UnimplementedSandboxServiceHandler) DestroySandbox(context.Context, *v1.De
 
 func (UnimplementedSandboxServiceHandler) ExecSandbox(context.Context, *v1.ExecSandboxRequest) (*v1.ExecSandboxResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ExecSandbox is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) RunSandbox(context.Context, *v1.RunSandboxRequest) (*v1.RunSandboxResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.RunSandbox is not implemented")
 }
 
 type sandboxServiceClient struct {
@@ -151,6 +167,14 @@ func (c *sandboxServiceClient) DestroySandbox(ctx context.Context, req *v1.Destr
 func (c *sandboxServiceClient) ExecSandbox(ctx context.Context, req *v1.ExecSandboxRequest) (*v1.ExecSandboxResponse, error) {
 	var res v1.ExecSandboxResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceExecSandboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) RunSandbox(ctx context.Context, req *v1.RunSandboxRequest) (*v1.RunSandboxResponse, error) {
+	var res v1.RunSandboxResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceRunSandboxSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -200,6 +224,18 @@ func (h sandboxServiceHandler) execSandbox(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.ExecSandbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) runSandbox(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RunSandboxRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RunSandbox(ctx, &req)
 	if err != nil {
 		return err
 	}

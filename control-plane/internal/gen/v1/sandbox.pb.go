@@ -450,11 +450,13 @@ func (*DestroySandboxResponse) Descriptor() ([]byte, []int) {
 }
 
 type ExecSandboxRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Command       []string               `protobuf:"bytes,2,rep,name=command,proto3" json:"command,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Command []string               `protobuf:"bytes,2,rep,name=command,proto3" json:"command,omitempty"`
+	// Soft cap for a single exec (default 60s, max 600s).
+	TimeoutSeconds int32 `protobuf:"varint,3,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ExecSandboxRequest) Reset() {
@@ -501,10 +503,19 @@ func (x *ExecSandboxRequest) GetCommand() []string {
 	return nil
 }
 
+func (x *ExecSandboxRequest) GetTimeoutSeconds() int32 {
+	if x != nil {
+		return x.TimeoutSeconds
+	}
+	return 0
+}
+
 type ExecSandboxResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Output        string                 `protobuf:"bytes,1,opt,name=output,proto3" json:"output,omitempty"`
-	ExitCode      int32                  `protobuf:"varint,2,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Output   string                 `protobuf:"bytes,1,opt,name=output,proto3" json:"output,omitempty"`
+	ExitCode int32                  `protobuf:"varint,2,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	// container | microvm — which runtime actually ran the command.
+	Runtime       string `protobuf:"bytes,3,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -553,6 +564,199 @@ func (x *ExecSandboxResponse) GetExitCode() int32 {
 	return 0
 }
 
+func (x *ExecSandboxResponse) GetRuntime() string {
+	if x != nil {
+		return x.Runtime
+	}
+	return ""
+}
+
+// RunSandbox is the one-shot CLI path: create → exec → destroy.
+type RunSandboxRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId      string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Template       string                 `protobuf:"bytes,3,opt,name=template,proto3" json:"template,omitempty"`
+	TtlSeconds     int32                  `protobuf:"varint,4,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	Cpu            int32                  `protobuf:"varint,5,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	MemoryMb       int32                  `protobuf:"varint,6,opt,name=memory_mb,json=memoryMb,proto3" json:"memory_mb,omitempty"`
+	EgressMode     string                 `protobuf:"bytes,7,opt,name=egress_mode,json=egressMode,proto3" json:"egress_mode,omitempty"`
+	Command        []string               `protobuf:"bytes,8,rep,name=command,proto3" json:"command,omitempty"`
+	TimeoutSeconds int32                  `protobuf:"varint,9,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
+	// When true (default), prefer micro-VM if KVM + kernel/rootfs are available.
+	PreferMicrovm bool `protobuf:"varint,10,opt,name=prefer_microvm,json=preferMicrovm,proto3" json:"prefer_microvm,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunSandboxRequest) Reset() {
+	*x = RunSandboxRequest{}
+	mi := &file_v1_sandbox_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunSandboxRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunSandboxRequest) ProtoMessage() {}
+
+func (x *RunSandboxRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunSandboxRequest.ProtoReflect.Descriptor instead.
+func (*RunSandboxRequest) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RunSandboxRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *RunSandboxRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RunSandboxRequest) GetTemplate() string {
+	if x != nil {
+		return x.Template
+	}
+	return ""
+}
+
+func (x *RunSandboxRequest) GetTtlSeconds() int32 {
+	if x != nil {
+		return x.TtlSeconds
+	}
+	return 0
+}
+
+func (x *RunSandboxRequest) GetCpu() int32 {
+	if x != nil {
+		return x.Cpu
+	}
+	return 0
+}
+
+func (x *RunSandboxRequest) GetMemoryMb() int32 {
+	if x != nil {
+		return x.MemoryMb
+	}
+	return 0
+}
+
+func (x *RunSandboxRequest) GetEgressMode() string {
+	if x != nil {
+		return x.EgressMode
+	}
+	return ""
+}
+
+func (x *RunSandboxRequest) GetCommand() []string {
+	if x != nil {
+		return x.Command
+	}
+	return nil
+}
+
+func (x *RunSandboxRequest) GetTimeoutSeconds() int32 {
+	if x != nil {
+		return x.TimeoutSeconds
+	}
+	return 0
+}
+
+func (x *RunSandboxRequest) GetPreferMicrovm() bool {
+	if x != nil {
+		return x.PreferMicrovm
+	}
+	return false
+}
+
+type RunSandboxResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sandbox       *Sandbox               `protobuf:"bytes,1,opt,name=sandbox,proto3" json:"sandbox,omitempty"`
+	Output        string                 `protobuf:"bytes,2,opt,name=output,proto3" json:"output,omitempty"`
+	ExitCode      int32                  `protobuf:"varint,3,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	Runtime       string                 `protobuf:"bytes,4,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunSandboxResponse) Reset() {
+	*x = RunSandboxResponse{}
+	mi := &file_v1_sandbox_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunSandboxResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunSandboxResponse) ProtoMessage() {}
+
+func (x *RunSandboxResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunSandboxResponse.ProtoReflect.Descriptor instead.
+func (*RunSandboxResponse) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RunSandboxResponse) GetSandbox() *Sandbox {
+	if x != nil {
+		return x.Sandbox
+	}
+	return nil
+}
+
+func (x *RunSandboxResponse) GetOutput() string {
+	if x != nil {
+		return x.Output
+	}
+	return ""
+}
+
+func (x *RunSandboxResponse) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *RunSandboxResponse) GetRuntime() string {
+	if x != nil {
+		return x.Runtime
+	}
+	return ""
+}
+
 var File_v1_sandbox_proto protoreflect.FileDescriptor
 
 const file_v1_sandbox_proto_rawDesc = "" +
@@ -596,18 +800,42 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\asandbox\x18\x01 \x01(\v2\v.v1.SandboxR\asandbox\"'\n" +
 	"\x15DestroySandboxRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
-	"\x16DestroySandboxResponse\">\n" +
+	"\x16DestroySandboxResponse\"g\n" +
 	"\x12ExecSandboxRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-	"\acommand\x18\x02 \x03(\tR\acommand\"J\n" +
+	"\acommand\x18\x02 \x03(\tR\acommand\x12'\n" +
+	"\x0ftimeout_seconds\x18\x03 \x01(\x05R\x0etimeoutSeconds\"d\n" +
 	"\x13ExecSandboxResponse\x12\x16\n" +
 	"\x06output\x18\x01 \x01(\tR\x06output\x12\x1b\n" +
-	"\texit_code\x18\x02 \x01(\x05R\bexitCode2\xa5\x02\n" +
+	"\texit_code\x18\x02 \x01(\x05R\bexitCode\x12\x18\n" +
+	"\aruntime\x18\x03 \x01(\tR\aruntime\"\xbd\x02\n" +
+	"\x11RunSandboxRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
+	"\btemplate\x18\x03 \x01(\tR\btemplate\x12\x1f\n" +
+	"\vttl_seconds\x18\x04 \x01(\x05R\n" +
+	"ttlSeconds\x12\x10\n" +
+	"\x03cpu\x18\x05 \x01(\x05R\x03cpu\x12\x1b\n" +
+	"\tmemory_mb\x18\x06 \x01(\x05R\bmemoryMb\x12\x1f\n" +
+	"\vegress_mode\x18\a \x01(\tR\n" +
+	"egressMode\x12\x18\n" +
+	"\acommand\x18\b \x03(\tR\acommand\x12'\n" +
+	"\x0ftimeout_seconds\x18\t \x01(\x05R\x0etimeoutSeconds\x12%\n" +
+	"\x0eprefer_microvm\x18\n" +
+	" \x01(\bR\rpreferMicrovm\"\x8a\x01\n" +
+	"\x12RunSandboxResponse\x12%\n" +
+	"\asandbox\x18\x01 \x01(\v2\v.v1.SandboxR\asandbox\x12\x16\n" +
+	"\x06output\x18\x02 \x01(\tR\x06output\x12\x1b\n" +
+	"\texit_code\x18\x03 \x01(\x05R\bexitCode\x12\x18\n" +
+	"\aruntime\x18\x04 \x01(\tR\aruntime2\xe2\x02\n" +
 	"\x0eSandboxService\x12D\n" +
 	"\rListSandboxes\x12\x18.v1.ListSandboxesRequest\x1a\x19.v1.ListSandboxesResponse\x12D\n" +
 	"\rCreateSandbox\x12\x18.v1.CreateSandboxRequest\x1a\x19.v1.CreateSandboxResponse\x12G\n" +
 	"\x0eDestroySandbox\x12\x19.v1.DestroySandboxRequest\x1a\x1a.v1.DestroySandboxResponse\x12>\n" +
-	"\vExecSandbox\x12\x16.v1.ExecSandboxRequest\x1a\x17.v1.ExecSandboxResponseB\x81\x01\n" +
+	"\vExecSandbox\x12\x16.v1.ExecSandboxRequest\x1a\x17.v1.ExecSandboxResponse\x12;\n" +
+	"\n" +
+	"RunSandbox\x12\x15.v1.RunSandboxRequest\x1a\x16.v1.RunSandboxResponseB\x81\x01\n" +
 	"\x06com.v1B\fSandboxProtoP\x01ZAgithub.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
@@ -622,7 +850,7 @@ func file_v1_sandbox_proto_rawDescGZIP() []byte {
 	return file_v1_sandbox_proto_rawDescData
 }
 
-var file_v1_sandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_v1_sandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_v1_sandbox_proto_goTypes = []any{
 	(*Sandbox)(nil),                // 0: v1.Sandbox
 	(*ListSandboxesRequest)(nil),   // 1: v1.ListSandboxesRequest
@@ -633,23 +861,28 @@ var file_v1_sandbox_proto_goTypes = []any{
 	(*DestroySandboxResponse)(nil), // 6: v1.DestroySandboxResponse
 	(*ExecSandboxRequest)(nil),     // 7: v1.ExecSandboxRequest
 	(*ExecSandboxResponse)(nil),    // 8: v1.ExecSandboxResponse
+	(*RunSandboxRequest)(nil),      // 9: v1.RunSandboxRequest
+	(*RunSandboxResponse)(nil),     // 10: v1.RunSandboxResponse
 }
 var file_v1_sandbox_proto_depIdxs = []int32{
-	0, // 0: v1.ListSandboxesResponse.sandboxes:type_name -> v1.Sandbox
-	0, // 1: v1.CreateSandboxResponse.sandbox:type_name -> v1.Sandbox
-	1, // 2: v1.SandboxService.ListSandboxes:input_type -> v1.ListSandboxesRequest
-	3, // 3: v1.SandboxService.CreateSandbox:input_type -> v1.CreateSandboxRequest
-	5, // 4: v1.SandboxService.DestroySandbox:input_type -> v1.DestroySandboxRequest
-	7, // 5: v1.SandboxService.ExecSandbox:input_type -> v1.ExecSandboxRequest
-	2, // 6: v1.SandboxService.ListSandboxes:output_type -> v1.ListSandboxesResponse
-	4, // 7: v1.SandboxService.CreateSandbox:output_type -> v1.CreateSandboxResponse
-	6, // 8: v1.SandboxService.DestroySandbox:output_type -> v1.DestroySandboxResponse
-	8, // 9: v1.SandboxService.ExecSandbox:output_type -> v1.ExecSandboxResponse
-	6, // [6:10] is the sub-list for method output_type
-	2, // [2:6] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0,  // 0: v1.ListSandboxesResponse.sandboxes:type_name -> v1.Sandbox
+	0,  // 1: v1.CreateSandboxResponse.sandbox:type_name -> v1.Sandbox
+	0,  // 2: v1.RunSandboxResponse.sandbox:type_name -> v1.Sandbox
+	1,  // 3: v1.SandboxService.ListSandboxes:input_type -> v1.ListSandboxesRequest
+	3,  // 4: v1.SandboxService.CreateSandbox:input_type -> v1.CreateSandboxRequest
+	5,  // 5: v1.SandboxService.DestroySandbox:input_type -> v1.DestroySandboxRequest
+	7,  // 6: v1.SandboxService.ExecSandbox:input_type -> v1.ExecSandboxRequest
+	9,  // 7: v1.SandboxService.RunSandbox:input_type -> v1.RunSandboxRequest
+	2,  // 8: v1.SandboxService.ListSandboxes:output_type -> v1.ListSandboxesResponse
+	4,  // 9: v1.SandboxService.CreateSandbox:output_type -> v1.CreateSandboxResponse
+	6,  // 10: v1.SandboxService.DestroySandbox:output_type -> v1.DestroySandboxResponse
+	8,  // 11: v1.SandboxService.ExecSandbox:output_type -> v1.ExecSandboxResponse
+	10, // 12: v1.SandboxService.RunSandbox:output_type -> v1.RunSandboxResponse
+	8,  // [8:13] is the sub-list for method output_type
+	3,  // [3:8] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_v1_sandbox_proto_init() }
@@ -663,7 +896,7 @@ func file_v1_sandbox_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_sandbox_proto_rawDesc), len(file_v1_sandbox_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

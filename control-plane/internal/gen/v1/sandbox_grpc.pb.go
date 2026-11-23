@@ -23,6 +23,7 @@ const (
 	SandboxService_CreateSandbox_FullMethodName  = "/v1.SandboxService/CreateSandbox"
 	SandboxService_DestroySandbox_FullMethodName = "/v1.SandboxService/DestroySandbox"
 	SandboxService_ExecSandbox_FullMethodName    = "/v1.SandboxService/ExecSandbox"
+	SandboxService_RunSandbox_FullMethodName     = "/v1.SandboxService/RunSandbox"
 )
 
 // SandboxServiceClient is the client API for SandboxService service.
@@ -33,6 +34,7 @@ type SandboxServiceClient interface {
 	CreateSandbox(ctx context.Context, in *CreateSandboxRequest, opts ...grpc.CallOption) (*CreateSandboxResponse, error)
 	DestroySandbox(ctx context.Context, in *DestroySandboxRequest, opts ...grpc.CallOption) (*DestroySandboxResponse, error)
 	ExecSandbox(ctx context.Context, in *ExecSandboxRequest, opts ...grpc.CallOption) (*ExecSandboxResponse, error)
+	RunSandbox(ctx context.Context, in *RunSandboxRequest, opts ...grpc.CallOption) (*RunSandboxResponse, error)
 }
 
 type sandboxServiceClient struct {
@@ -83,6 +85,16 @@ func (c *sandboxServiceClient) ExecSandbox(ctx context.Context, in *ExecSandboxR
 	return out, nil
 }
 
+func (c *sandboxServiceClient) RunSandbox(ctx context.Context, in *RunSandboxRequest, opts ...grpc.CallOption) (*RunSandboxResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RunSandboxResponse)
+	err := c.cc.Invoke(ctx, SandboxService_RunSandbox_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SandboxServiceServer is the server API for SandboxService service.
 // All implementations must embed UnimplementedSandboxServiceServer
 // for forward compatibility.
@@ -91,6 +103,7 @@ type SandboxServiceServer interface {
 	CreateSandbox(context.Context, *CreateSandboxRequest) (*CreateSandboxResponse, error)
 	DestroySandbox(context.Context, *DestroySandboxRequest) (*DestroySandboxResponse, error)
 	ExecSandbox(context.Context, *ExecSandboxRequest) (*ExecSandboxResponse, error)
+	RunSandbox(context.Context, *RunSandboxRequest) (*RunSandboxResponse, error)
 	mustEmbedUnimplementedSandboxServiceServer()
 }
 
@@ -112,6 +125,9 @@ func (UnimplementedSandboxServiceServer) DestroySandbox(context.Context, *Destro
 }
 func (UnimplementedSandboxServiceServer) ExecSandbox(context.Context, *ExecSandboxRequest) (*ExecSandboxResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ExecSandbox not implemented")
+}
+func (UnimplementedSandboxServiceServer) RunSandbox(context.Context, *RunSandboxRequest) (*RunSandboxResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RunSandbox not implemented")
 }
 func (UnimplementedSandboxServiceServer) mustEmbedUnimplementedSandboxServiceServer() {}
 func (UnimplementedSandboxServiceServer) testEmbeddedByValue()                        {}
@@ -206,6 +222,24 @@ func _SandboxService_ExecSandbox_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SandboxService_RunSandbox_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RunSandboxRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).RunSandbox(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_RunSandbox_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).RunSandbox(ctx, req.(*RunSandboxRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SandboxService_ServiceDesc is the grpc.ServiceDesc for SandboxService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -228,6 +262,10 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ExecSandbox",
 			Handler:    _SandboxService_ExecSandbox_Handler,
+		},
+		{
+			MethodName: "RunSandbox",
+			Handler:    _SandboxService_RunSandbox_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

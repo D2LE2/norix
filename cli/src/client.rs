@@ -44,6 +44,16 @@ impl ApiClient {
     }
 
     pub fn connect_json<T: Serialize>(&self, procedure: &str, body: &T) -> Result<Value> {
+        self.connect_json_timeout(procedure, body, None)
+    }
+
+    /// Same as connect_json but with an optional per-request timeout (sandbox run/exec).
+    pub fn connect_json_timeout<T: Serialize>(
+        &self,
+        procedure: &str,
+        body: &T,
+        timeout: Option<Duration>,
+    ) -> Result<Value> {
         let path = if procedure.starts_with('/') {
             procedure.to_string()
         } else {
@@ -60,6 +70,9 @@ impl ApiClient {
             if !token.is_empty() {
                 req = req.header(AUTHORIZATION, format!("Bearer {token}"));
             }
+        }
+        if let Some(timeout) = timeout {
+            req = req.timeout(timeout);
         }
         let resp = req.send().with_context(|| format!("POST {procedure}"))?;
         let status = resp.status();

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Sandboxes API + CLI (#50): `norix sandbox {list,create,exec,destroy,run}`, Connect `RunSandbox` / `ExecSandbox.timeout_seconds`, container default with micro-VM preference when KVM + `NORIX_MICROVM_*` + cloud-hypervisor; quotas/TTL/cleanup; docs EN/ES.
 - Dashboard i18n (#65): `en`/`es` LocaleProvider, language toggle (localStorage `norix-locale`), translated auth/onboarding, nav, projects, nodes join, and common deploy errors.
 - SAML SSO (#55): `crewjam/saml` SP with metadata import (URL + XML paste), `/auth/saml/{providers,start,acs,metadata}`, Teams UI + login buttons, TestShib + Keycloak-shaped fixture tests; SP cert via `NORIX_SAML_SP_*_PEM` (ephemeral fallback for local).
 - Team quota enforcement (#56): `max_workloads` / `max_replicas` on `team_quotas` (migration 000037), CPU/RAM counted per replica, Create/UpdateWorkload + autoscaler scale-up return `FailedPrecondition` when over cap; `GetTeamUsage` exposes workloads/replicas used; Teams UI form + docs EN/ES.

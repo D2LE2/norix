@@ -111,6 +111,7 @@ func isAuthenticatedMutateProcedure(procedure string) bool {
 		"/v1.SandboxService/CreateSandbox",
 		"/v1.SandboxService/DestroySandbox",
 		"/v1.SandboxService/ExecSandbox",
+		"/v1.SandboxService/RunSandbox",
 		"/v1.PreviewService/UpsertPreview",
 		"/v1.WasmService/CreateWasmFunction",
 		"/v1.TeamService/CreateTeam",

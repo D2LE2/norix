@@ -12,7 +12,7 @@ After login you land on **Overview**. The left sidebar is the primary map of the
 | **Regions & nodes** | Agents, join tokens, cordon/drain, **Update agent** |
 | **Runtimes** | Wasm / alternate runtimes |
 | **Networks** | Overlay / network status |
-| **Sandboxes** | Ephemeral environments |
+| **Sandboxes** | Ephemeral environments — [user guide](./sandboxes.md) |
 | **Previews** | PR preview deployments |
 | **Observability** | Metrics / signals |
 | **Access / Settings** | Teams, members, SSO-related settings |
