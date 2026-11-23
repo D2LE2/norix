@@ -171,9 +171,9 @@ export function NodesPage() {
     }
   }
 
-  async function copyText(kind: 'token' | 'cmd', value: string) {
+  async function copyText(_kind: 'token' | 'cmd', value: string) {
     await navigator.clipboard.writeText(value)
-    toast.success(kind === 'token' ? t('nodes.copied') : 'Copied')
+    toast.success(t('common.copied'))
   }
 
   async function refreshNodes(preferId?: string) {
@@ -339,11 +339,11 @@ export function NodesPage() {
       {online === 0 ? (
         <Alert variant="destructive">
           <TriangleAlert />
-          <AlertTitle>Fleet offline</AlertTitle>
+          <AlertTitle>{t('nodes.fleetOffline')}</AlertTitle>
           <AlertDescription>
             {nodes.length === 0
               ? t('nodes.emptyHint')
-              : 'Enrolled agents offline. Start norix-agent on the host.'}
+              : t('nodes.agentsOffline')}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -364,15 +364,12 @@ export function NodesPage() {
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => void copyText('cmd', installCommand)}>
                 <Copy data-icon="inline-start" />
-                Copy install
+                {t('nodes.copyInstall')}
               </Button>
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
-              Run on each worker (needs curl; Docker for container workloads). Control plane URL must be
-              reachable from the worker — not <code className="rounded bg-muted px-1">127.0.0.1</code> unless the agent is on the same host.
-            </p>
+            <p className="text-sm text-muted-foreground">{t('nodes.installHelp')}</p>
             <code className="block break-all rounded-lg border bg-muted/40 p-3 font-mono text-xs">{joinToken.token}</code>
             <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">{installCommand}</pre>
           </CardContent>
@@ -381,10 +378,10 @@ export function NodesPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'Enrolled', value: loading ? null : String(nodes.length) },
-          { label: 'Online', value: loading ? null : String(online) },
-          { label: 'Offline', value: loading ? null : String(nodes.length - online) },
-          { label: 'Runtime', value: 'docker' },
+          { label: t('nodes.metric.enrolled'), value: loading ? null : String(nodes.length) },
+          { label: t('nodes.metric.online'), value: loading ? null : String(online) },
+          { label: t('nodes.metric.offline'), value: loading ? null : String(nodes.length - online) },
+          { label: t('nodes.metric.runtime'), value: 'docker' },
         ].map((item) => (
           <Card key={item.label} size="sm">
             <CardHeader className="pb-2">
@@ -403,9 +400,13 @@ export function NodesPage() {
             <div>
               <CardTitle>{t('nodes.title')}</CardTitle>
               <CardDescription>
-                {loading ? '…' : `${nodes.length} result${nodes.length === 1 ? '' : 's'}`}
+                {loading
+                  ? t('common.ellipsis')
+                  : nodes.length === 1
+                    ? t('common.oneResult', { count: nodes.length })
+                    : t('common.manyResults', { count: nodes.length })}
                 {' · '}
-                <span className="text-muted-foreground">Poll every 3s</span>
+                <span className="text-muted-foreground">{t('nodes.pollEvery')}</span>
               </CardDescription>
             </div>
           </CardHeader>
@@ -435,12 +436,12 @@ export function NodesPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Role / zone</TableHead>
-                      <TableHead>Seen</TableHead>
-                      <TableHead>Schedule</TableHead>
-                      <TableHead className="text-right">Workloads</TableHead>
+                      <TableHead>{t('nodes.table.name')}</TableHead>
+                      <TableHead>{t('nodes.table.status')}</TableHead>
+                      <TableHead>{t('nodes.table.roleZone')}</TableHead>
+                      <TableHead>{t('nodes.table.seen')}</TableHead>
+                      <TableHead>{t('nodes.table.schedule')}</TableHead>
+                      <TableHead className="text-right">{t('nodes.table.workloads')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -489,14 +490,14 @@ export function NodesPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Detail</CardTitle>
+            <CardTitle className="text-base">{t('common.detail')}</CardTitle>
             <CardDescription>
-              {selected ? selected.name : 'Select a node to view hardware and schedule.'}
+              {selected ? selected.name : t('nodes.selectNodeHint')}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {!selected ? (
-              <p className="text-sm text-muted-foreground">Select a row in the table to manage cordon, drain, and agent updates.</p>
+              <p className="text-sm text-muted-foreground">{t('nodes.selectRowHint')}</p>
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
@@ -504,7 +505,7 @@ export function NodesPage() {
                     {selected.status || 'offline'}
                   </Badge>
                   <span className="text-sm text-muted-foreground">
-                    {selected.isLocal ? 'Control-plane host' : 'Remote agent'}
+                    {selected.isLocal ? t('nodes.localHost') : t('nodes.remoteAgent')}
                   </span>
                 </div>
 

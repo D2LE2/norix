@@ -65,11 +65,11 @@ export function CommandPalette({
   }, [open, setOpen])
 
   return (
-    <CommandDialog open={open} onOpenChange={setOpen} title="Jump to" description="Navigate Norix pages">
-      <CommandInput placeholder="Jump to page…" />
+    <CommandDialog open={open} onOpenChange={setOpen} title={t('command.title')} description={t('command.description')}>
+      <CommandInput placeholder={t('command.placeholder')} />
       <CommandList>
-        <CommandEmpty>No matching pages.</CommandEmpty>
-        <CommandGroup heading="Navigate">
+        <CommandEmpty>{t('command.empty')}</CommandEmpty>
+        <CommandGroup heading={t('command.navigate')}>
           {ROUTES.map((route) => {
             const Icon = route.icon
             return (
@@ -88,7 +88,7 @@ export function CommandPalette({
           })}
         </CommandGroup>
         <CommandSeparator />
-        <CommandGroup heading="Actions">
+        <CommandGroup heading={t('command.actions')}>
           <CommandItem
             value="new project"
             onSelect={() => {
