@@ -277,6 +277,35 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Migrate pre-#239 publish ports (e.g. 18080) so agents stop binding lab/CP ports (#243).
+	for i := range result {
+		if !HostPortNeedsRealloc(result[i].HostPort) {
+			continue
+		}
+		port, allocErr := allocateHostPortTx(ctx, tx)
+		if allocErr != nil {
+			return nil, allocErr
+		}
+		var nextGen int64
+		if err := tx.QueryRow(ctx, `
+			UPDATE workload_replicas SET
+				host_port = $2,
+				desired_generation = desired_generation + 1,
+				desired_action = 'run',
+				status = 'deploying',
+				last_error = '',
+				updated_at = NOW()
+			WHERE id = $1::uuid
+			RETURNING desired_generation`, result[i].ID, port).Scan(&nextGen); err != nil {
+			return nil, err
+		}
+		if result[i].WorkloadID != "" {
+			_ = syncParentFromPrimary(ctx, tx, result[i].WorkloadID)
+		}
+		result[i].HostPort = port
+		result[i].DesiredGeneration = nextGen
+		result[i].Action = "run"
+	}
 	for _, need := range needsSurge {
 		port, allocErr := allocateHostPortTx(ctx, tx)
 		if allocErr != nil {

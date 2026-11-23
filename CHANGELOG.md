@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- Stale publish ports below 20000 (e.g. leftover `18080`) are reassigned on Deploy and when emitting desired state, so agents stop binding lab/CP ports (#243).
 - Tabs spacing: taller list, more padding/gap between triggers and content (#230).
 - Nodes sidebar: replace ambiguous green dot with `online/total` badge + tooltip (#231).
 - Ops nav labeled **Backups** (was Deployments); restore discovers `norix-postgres` / `NORIX_PG_DOCKER`, requires dump on disk, prefers `MIGRATION_DATABASE_URL`, and docs clarify control-plane Postgres scope only (#232).
