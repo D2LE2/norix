@@ -18,12 +18,18 @@ type Component struct {
 	Detail string `json:"detail,omitempty"`
 }
 
+type Features struct {
+	WebShell   bool `json:"web_shell"`
+	HostShell  bool `json:"host_shell"`
+}
+
 type Report struct {
 	Status     string      `json:"status"`
 	Version    string      `json:"version"`
 	PublicURL  string      `json:"public_url,omitempty"`
 	CheckedAt  time.Time   `json:"checked_at"`
 	Components []Component `json:"components"`
+	Features   Features    `json:"features"`
 }
 
 // Handler returns a public JSON status page at GET /status.
@@ -77,11 +83,21 @@ func Build(ctx context.Context, pool *pgxpool.Pool, version string) Report {
 			overall = "degraded"
 		}
 	}
+	webShell := envOn("NORIX_WEB_SHELL")
 	return Report{
 		Status:     overall,
 		Version:    version,
 		PublicURL:  strings.TrimRight(strings.TrimSpace(os.Getenv("NORIX_PUBLIC_URL")), "/"),
 		CheckedAt:  time.Now().UTC(),
 		Components: components,
+		Features: Features{
+			WebShell:  webShell,
+			HostShell: webShell && envOn("NORIX_NODE_HOST_SHELL"),
+		},
 	}
+}
+
+func envOn(key string) bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	return v == "1" || v == "true" || v == "yes" || v == "on"
 }

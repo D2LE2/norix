@@ -900,6 +900,11 @@ fn container_name(workload_id: &str) -> String {
     format!("norix-{}", &compact[..compact.len().min(12)])
 }
 
+/// Public name used by the web-shell bridge (#196).
+pub fn container_name_for_shell(workload_id: &str) -> String {
+    container_name(workload_id)
+}
+
 fn label_generation(info: &serde_json::Value) -> i64 {
     info.get("Config")
         .and_then(|cfg| cfg.get("Labels"))

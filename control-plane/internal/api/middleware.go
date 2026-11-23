@@ -81,6 +81,7 @@ func isPublicProcedure(procedure string) bool {
 func isAgentProcedure(procedure string) bool {
 	switch procedure {
 	case "/v1.AgentService/Heartbeat",
+		"/v1.AgentService/WatchDesired",
 		"/v1.AgentService/ReportObserved",
 		"/v1.AgentService/ReportBuild",
 		"/v1.AgentService/ReportEdge",

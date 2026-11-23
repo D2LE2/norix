@@ -555,6 +555,41 @@ message ConnectStreamResponse {
   string command = 3;
 }
 
+// --- Node web shell (#196 / ADR-006) ---
+
+message GetNodeShellFeaturesRequest {}
+
+message GetNodeShellFeaturesResponse {
+  bool enabled = 1;
+  bool host_shell_enabled = 2;
+  int32 idle_ttl_seconds = 3;
+  int32 max_sessions_per_node = 4;
+}
+
+// mode: "workload" (default, docker exec) | "host" (opt-in NORIX_NODE_HOST_SHELL)
+message OpenNodeShellRequest {
+  string node_id = 1;
+  string workload_id = 2;
+  string mode = 3;
+  string shell = 4; // allowlisted; empty = /bin/sh
+  uint32 cols = 5;
+  uint32 rows = 6;
+}
+
+message OpenNodeShellResponse {
+  string session_id = 1;
+  // Browser attaches via authenticated WebSocket at this path (under /api).
+  string websocket_path = 2;
+  string expires_at = 3;
+  string mode = 4;
+}
+
+message CloseNodeShellRequest {
+  string session_id = 1;
+}
+
+message CloseNodeShellResponse {}
+
 service AgentService {
   rpc CreateJoinToken(CreateJoinTokenRequest) returns (CreateJoinTokenResponse);
   rpc EnrollNode(EnrollNodeRequest) returns (EnrollNodeResponse);
@@ -580,4 +615,8 @@ service AgentService {
   rpc RevokeNodeToken(RevokeNodeTokenRequest) returns (RevokeNodeTokenResponse);
   rpc SetNodeClientCert(SetNodeClientCertRequest) returns (SetNodeClientCertResponse);
   rpc ConnectStream(stream ConnectStreamRequest) returns (stream ConnectStreamResponse);
+  // Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
+  rpc GetNodeShellFeatures(GetNodeShellFeaturesRequest) returns (GetNodeShellFeaturesResponse);
+  rpc OpenNodeShell(OpenNodeShellRequest) returns (OpenNodeShellResponse);
+  rpc CloseNodeShell(CloseNodeShellRequest) returns (CloseNodeShellResponse);
 }

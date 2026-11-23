@@ -80,6 +80,8 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /metrics", api.PrometheusMetricsHandler(pool))
 		mux.HandleFunc("GET /api/ops/audit/export", api.OpsAuditExportHandler(pool))
 		mux.HandleFunc("GET /api/ops/usage/export", api.OpsUsageExportHandler(pool))
+		mux.HandleFunc("GET /api/shell/ws", api.ShellBrowserWSHandler(pool))
+		mux.HandleFunc("GET /api/agent/shell-ws", api.ShellAgentWSHandler(pool))
 		mux.HandleFunc("GET /auth/oidc/providers", api.OIDCProvidersHandler(pool))
 		mux.HandleFunc("GET /auth/oidc/start", api.OIDCStartHandler(pool))
 		mux.HandleFunc("GET /auth/oidc/callback", api.OIDCCallbackHandler(pool))

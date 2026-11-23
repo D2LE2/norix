@@ -5123,6 +5123,344 @@ func (x *ConnectStreamResponse) GetCommand() string {
 	return ""
 }
 
+type GetNodeShellFeaturesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetNodeShellFeaturesRequest) Reset() {
+	*x = GetNodeShellFeaturesRequest{}
+	mi := &file_v1_agent_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetNodeShellFeaturesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetNodeShellFeaturesRequest) ProtoMessage() {}
+
+func (x *GetNodeShellFeaturesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetNodeShellFeaturesRequest.ProtoReflect.Descriptor instead.
+func (*GetNodeShellFeaturesRequest) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{73}
+}
+
+type GetNodeShellFeaturesResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Enabled            bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	HostShellEnabled   bool                   `protobuf:"varint,2,opt,name=host_shell_enabled,json=hostShellEnabled,proto3" json:"host_shell_enabled,omitempty"`
+	IdleTtlSeconds     int32                  `protobuf:"varint,3,opt,name=idle_ttl_seconds,json=idleTtlSeconds,proto3" json:"idle_ttl_seconds,omitempty"`
+	MaxSessionsPerNode int32                  `protobuf:"varint,4,opt,name=max_sessions_per_node,json=maxSessionsPerNode,proto3" json:"max_sessions_per_node,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GetNodeShellFeaturesResponse) Reset() {
+	*x = GetNodeShellFeaturesResponse{}
+	mi := &file_v1_agent_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetNodeShellFeaturesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetNodeShellFeaturesResponse) ProtoMessage() {}
+
+func (x *GetNodeShellFeaturesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetNodeShellFeaturesResponse.ProtoReflect.Descriptor instead.
+func (*GetNodeShellFeaturesResponse) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *GetNodeShellFeaturesResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *GetNodeShellFeaturesResponse) GetHostShellEnabled() bool {
+	if x != nil {
+		return x.HostShellEnabled
+	}
+	return false
+}
+
+func (x *GetNodeShellFeaturesResponse) GetIdleTtlSeconds() int32 {
+	if x != nil {
+		return x.IdleTtlSeconds
+	}
+	return 0
+}
+
+func (x *GetNodeShellFeaturesResponse) GetMaxSessionsPerNode() int32 {
+	if x != nil {
+		return x.MaxSessionsPerNode
+	}
+	return 0
+}
+
+// mode: "workload" (default, docker exec) | "host" (opt-in NORIX_NODE_HOST_SHELL)
+type OpenNodeShellRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	WorkloadId    string                 `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	Mode          string                 `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	Shell         string                 `protobuf:"bytes,4,opt,name=shell,proto3" json:"shell,omitempty"` // allowlisted; empty = /bin/sh
+	Cols          uint32                 `protobuf:"varint,5,opt,name=cols,proto3" json:"cols,omitempty"`
+	Rows          uint32                 `protobuf:"varint,6,opt,name=rows,proto3" json:"rows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenNodeShellRequest) Reset() {
+	*x = OpenNodeShellRequest{}
+	mi := &file_v1_agent_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenNodeShellRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenNodeShellRequest) ProtoMessage() {}
+
+func (x *OpenNodeShellRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenNodeShellRequest.ProtoReflect.Descriptor instead.
+func (*OpenNodeShellRequest) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *OpenNodeShellRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *OpenNodeShellRequest) GetWorkloadId() string {
+	if x != nil {
+		return x.WorkloadId
+	}
+	return ""
+}
+
+func (x *OpenNodeShellRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *OpenNodeShellRequest) GetShell() string {
+	if x != nil {
+		return x.Shell
+	}
+	return ""
+}
+
+func (x *OpenNodeShellRequest) GetCols() uint32 {
+	if x != nil {
+		return x.Cols
+	}
+	return 0
+}
+
+func (x *OpenNodeShellRequest) GetRows() uint32 {
+	if x != nil {
+		return x.Rows
+	}
+	return 0
+}
+
+type OpenNodeShellResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Browser attaches via authenticated WebSocket at this path (under /api).
+	WebsocketPath string `protobuf:"bytes,2,opt,name=websocket_path,json=websocketPath,proto3" json:"websocket_path,omitempty"`
+	ExpiresAt     string `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Mode          string `protobuf:"bytes,4,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenNodeShellResponse) Reset() {
+	*x = OpenNodeShellResponse{}
+	mi := &file_v1_agent_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenNodeShellResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenNodeShellResponse) ProtoMessage() {}
+
+func (x *OpenNodeShellResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenNodeShellResponse.ProtoReflect.Descriptor instead.
+func (*OpenNodeShellResponse) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *OpenNodeShellResponse) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *OpenNodeShellResponse) GetWebsocketPath() string {
+	if x != nil {
+		return x.WebsocketPath
+	}
+	return ""
+}
+
+func (x *OpenNodeShellResponse) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+func (x *OpenNodeShellResponse) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+type CloseNodeShellRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseNodeShellRequest) Reset() {
+	*x = CloseNodeShellRequest{}
+	mi := &file_v1_agent_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseNodeShellRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseNodeShellRequest) ProtoMessage() {}
+
+func (x *CloseNodeShellRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseNodeShellRequest.ProtoReflect.Descriptor instead.
+func (*CloseNodeShellRequest) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *CloseNodeShellRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type CloseNodeShellResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseNodeShellResponse) Reset() {
+	*x = CloseNodeShellResponse{}
+	mi := &file_v1_agent_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseNodeShellResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseNodeShellResponse) ProtoMessage() {}
+
+func (x *CloseNodeShellResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseNodeShellResponse.ProtoReflect.Descriptor instead.
+func (*CloseNodeShellResponse) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{78}
+}
+
 var File_v1_agent_proto protoreflect.FileDescriptor
 
 const file_v1_agent_proto_rawDesc = "" +
@@ -5590,7 +5928,32 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x15ConnectStreamResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12@\n" +
 	"\x11desired_workloads\x18\x02 \x03(\v2\x13.v1.DesiredWorkloadR\x10desiredWorkloads\x12\x18\n" +
-	"\acommand\x18\x03 \x01(\tR\acommand2\x95\r\n" +
+	"\acommand\x18\x03 \x01(\tR\acommand\"\x1d\n" +
+	"\x1bGetNodeShellFeaturesRequest\"\xc3\x01\n" +
+	"\x1cGetNodeShellFeaturesResponse\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12,\n" +
+	"\x12host_shell_enabled\x18\x02 \x01(\bR\x10hostShellEnabled\x12(\n" +
+	"\x10idle_ttl_seconds\x18\x03 \x01(\x05R\x0eidleTtlSeconds\x121\n" +
+	"\x15max_sessions_per_node\x18\x04 \x01(\x05R\x12maxSessionsPerNode\"\xa2\x01\n" +
+	"\x14OpenNodeShellRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1f\n" +
+	"\vworkload_id\x18\x02 \x01(\tR\n" +
+	"workloadId\x12\x12\n" +
+	"\x04mode\x18\x03 \x01(\tR\x04mode\x12\x14\n" +
+	"\x05shell\x18\x04 \x01(\tR\x05shell\x12\x12\n" +
+	"\x04cols\x18\x05 \x01(\rR\x04cols\x12\x12\n" +
+	"\x04rows\x18\x06 \x01(\rR\x04rows\"\x90\x01\n" +
+	"\x15OpenNodeShellResponse\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12%\n" +
+	"\x0ewebsocket_path\x18\x02 \x01(\tR\rwebsocketPath\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\tR\texpiresAt\x12\x12\n" +
+	"\x04mode\x18\x04 \x01(\tR\x04mode\"6\n" +
+	"\x15CloseNodeShellRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"\x18\n" +
+	"\x16CloseNodeShellResponse2\xff\x0e\n" +
 	"\fAgentService\x12J\n" +
 	"\x0fCreateJoinToken\x12\x1a.v1.CreateJoinTokenRequest\x1a\x1b.v1.CreateJoinTokenResponse\x12;\n" +
 	"\n" +
@@ -5618,7 +5981,10 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x17RotateNodeWireGuardKeys\x12\".v1.RotateNodeWireGuardKeysRequest\x1a#.v1.RotateNodeWireGuardKeysResponse\x12J\n" +
 	"\x0fRevokeNodeToken\x12\x1a.v1.RevokeNodeTokenRequest\x1a\x1b.v1.RevokeNodeTokenResponse\x12P\n" +
 	"\x11SetNodeClientCert\x12\x1c.v1.SetNodeClientCertRequest\x1a\x1d.v1.SetNodeClientCertResponse\x12H\n" +
-	"\rConnectStream\x12\x18.v1.ConnectStreamRequest\x1a\x19.v1.ConnectStreamResponse(\x010\x01B\x7f\n" +
+	"\rConnectStream\x12\x18.v1.ConnectStreamRequest\x1a\x19.v1.ConnectStreamResponse(\x010\x01\x12Y\n" +
+	"\x14GetNodeShellFeatures\x12\x1f.v1.GetNodeShellFeaturesRequest\x1a .v1.GetNodeShellFeaturesResponse\x12D\n" +
+	"\rOpenNodeShell\x12\x18.v1.OpenNodeShellRequest\x1a\x19.v1.OpenNodeShellResponse\x12G\n" +
+	"\x0eCloseNodeShell\x12\x19.v1.CloseNodeShellRequest\x1a\x1a.v1.CloseNodeShellResponseB\x7f\n" +
 	"\x06com.v1B\n" +
 	"AgentProtoP\x01ZAgithub.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
@@ -5634,7 +6000,7 @@ func file_v1_agent_proto_rawDescGZIP() []byte {
 	return file_v1_agent_proto_rawDescData
 }
 
-var file_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 82)
+var file_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 88)
 var file_v1_agent_proto_goTypes = []any{
 	(*NodeCapabilities)(nil),                // 0: v1.NodeCapabilities
 	(*NodeHeartbeat)(nil),                   // 1: v1.NodeHeartbeat
@@ -5709,44 +6075,50 @@ var file_v1_agent_proto_goTypes = []any{
 	(*ListNodesResponse)(nil),               // 70: v1.ListNodesResponse
 	(*ConnectStreamRequest)(nil),            // 71: v1.ConnectStreamRequest
 	(*ConnectStreamResponse)(nil),           // 72: v1.ConnectStreamResponse
-	nil,                                     // 73: v1.Node.LabelsEntry
-	nil,                                     // 74: v1.UpdateNodeScheduleRequest.LabelsEntry
-	nil,                                     // 75: v1.DesiredWorkload.EnvVarsEntry
-	nil,                                     // 76: v1.DesiredManagedDatabase.EnvVarsEntry
-	nil,                                     // 77: v1.DesiredBuild.BuildArgsEntry
-	nil,                                     // 78: v1.ObservedEdge.RouteStatusesEntry
-	nil,                                     // 79: v1.DesiredComposeStack.EnvEntry
-	nil,                                     // 80: v1.DesiredComposeStack.DomainsEntry
-	nil,                                     // 81: v1.ObservedComposeStack.GeneratedEnvEntry
-	(*ComposeVolume)(nil),                   // 82: v1.ComposeVolume
+	(*GetNodeShellFeaturesRequest)(nil),     // 73: v1.GetNodeShellFeaturesRequest
+	(*GetNodeShellFeaturesResponse)(nil),    // 74: v1.GetNodeShellFeaturesResponse
+	(*OpenNodeShellRequest)(nil),            // 75: v1.OpenNodeShellRequest
+	(*OpenNodeShellResponse)(nil),           // 76: v1.OpenNodeShellResponse
+	(*CloseNodeShellRequest)(nil),           // 77: v1.CloseNodeShellRequest
+	(*CloseNodeShellResponse)(nil),          // 78: v1.CloseNodeShellResponse
+	nil,                                     // 79: v1.Node.LabelsEntry
+	nil,                                     // 80: v1.UpdateNodeScheduleRequest.LabelsEntry
+	nil,                                     // 81: v1.DesiredWorkload.EnvVarsEntry
+	nil,                                     // 82: v1.DesiredManagedDatabase.EnvVarsEntry
+	nil,                                     // 83: v1.DesiredBuild.BuildArgsEntry
+	nil,                                     // 84: v1.ObservedEdge.RouteStatusesEntry
+	nil,                                     // 85: v1.DesiredComposeStack.EnvEntry
+	nil,                                     // 86: v1.DesiredComposeStack.DomainsEntry
+	nil,                                     // 87: v1.ObservedComposeStack.GeneratedEnvEntry
+	(*ComposeVolume)(nil),                   // 88: v1.ComposeVolume
 }
 var file_v1_agent_proto_depIdxs = []int32{
 	0,  // 0: v1.Node.capabilities:type_name -> v1.NodeCapabilities
-	73, // 1: v1.Node.labels:type_name -> v1.Node.LabelsEntry
+	79, // 1: v1.Node.labels:type_name -> v1.Node.LabelsEntry
 	2,  // 2: v1.CordonNodeResponse.node:type_name -> v1.Node
 	2,  // 3: v1.DrainNodeResponse.node:type_name -> v1.Node
-	74, // 4: v1.UpdateNodeScheduleRequest.labels:type_name -> v1.UpdateNodeScheduleRequest.LabelsEntry
+	80, // 4: v1.UpdateNodeScheduleRequest.labels:type_name -> v1.UpdateNodeScheduleRequest.LabelsEntry
 	2,  // 5: v1.UpdateNodeScheduleResponse.node:type_name -> v1.Node
 	0,  // 6: v1.EnrollNodeRequest.capabilities:type_name -> v1.NodeCapabilities
-	75, // 7: v1.DesiredWorkload.env_vars:type_name -> v1.DesiredWorkload.EnvVarsEntry
+	81, // 7: v1.DesiredWorkload.env_vars:type_name -> v1.DesiredWorkload.EnvVarsEntry
 	14, // 8: v1.DesiredWasmPlan.functions:type_name -> v1.DesiredWasmFunction
 	16, // 9: v1.ObservedWasm.functions:type_name -> v1.ObservedWasmFunction
 	17, // 10: v1.ReportWasmRequest.wasm:type_name -> v1.ObservedWasm
 	0,  // 11: v1.HeartbeatRequest.capabilities:type_name -> v1.NodeCapabilities
 	23, // 12: v1.HeartbeatRequest.observed_managed_databases:type_name -> v1.ObservedManagedDatabase
-	76, // 13: v1.DesiredManagedDatabase.env_vars:type_name -> v1.DesiredManagedDatabase.EnvVarsEntry
-	77, // 14: v1.DesiredBuild.build_args:type_name -> v1.DesiredBuild.BuildArgsEntry
+	82, // 13: v1.DesiredManagedDatabase.env_vars:type_name -> v1.DesiredManagedDatabase.EnvVarsEntry
+	83, // 14: v1.DesiredBuild.build_args:type_name -> v1.DesiredBuild.BuildArgsEntry
 	26, // 15: v1.DesiredEdgePlan.routes:type_name -> v1.DesiredEdgeRoute
-	78, // 16: v1.ObservedEdge.route_statuses:type_name -> v1.ObservedEdge.RouteStatusesEntry
+	84, // 16: v1.ObservedEdge.route_statuses:type_name -> v1.ObservedEdge.RouteStatusesEntry
 	29, // 17: v1.DesiredNetworkPlan.peers:type_name -> v1.DesiredNetworkPeer
 	30, // 18: v1.DesiredNetworkPlan.dns_records:type_name -> v1.DesiredNetworkDNSRecord
 	31, // 19: v1.DesiredNetworkPlan.certificates:type_name -> v1.DesiredNetworkCertificate
-	79, // 20: v1.DesiredComposeStack.env:type_name -> v1.DesiredComposeStack.EnvEntry
-	80, // 21: v1.DesiredComposeStack.domains:type_name -> v1.DesiredComposeStack.DomainsEntry
+	85, // 20: v1.DesiredComposeStack.env:type_name -> v1.DesiredComposeStack.EnvEntry
+	86, // 21: v1.DesiredComposeStack.domains:type_name -> v1.DesiredComposeStack.DomainsEntry
 	35, // 22: v1.ObservedComposeStack.services:type_name -> v1.ObservedComposeService
 	36, // 23: v1.ObservedComposeStack.log_lines:type_name -> v1.ObservedComposeLogLine
-	81, // 24: v1.ObservedComposeStack.generated_env:type_name -> v1.ObservedComposeStack.GeneratedEnvEntry
-	82, // 25: v1.ObservedComposeStack.volumes:type_name -> v1.ComposeVolume
+	87, // 24: v1.ObservedComposeStack.generated_env:type_name -> v1.ObservedComposeStack.GeneratedEnvEntry
+	88, // 25: v1.ObservedComposeStack.volumes:type_name -> v1.ComposeVolume
 	37, // 26: v1.ReportComposeStackRequest.stack:type_name -> v1.ObservedComposeStack
 	13, // 27: v1.HeartbeatResponse.desired_workloads:type_name -> v1.DesiredWorkload
 	24, // 28: v1.HeartbeatResponse.desired_builds:type_name -> v1.DesiredBuild
@@ -5800,31 +6172,37 @@ var file_v1_agent_proto_depIdxs = []int32{
 	47, // 76: v1.AgentService.RevokeNodeToken:input_type -> v1.RevokeNodeTokenRequest
 	49, // 77: v1.AgentService.SetNodeClientCert:input_type -> v1.SetNodeClientCertRequest
 	71, // 78: v1.AgentService.ConnectStream:input_type -> v1.ConnectStreamRequest
-	10, // 79: v1.AgentService.CreateJoinToken:output_type -> v1.CreateJoinTokenResponse
-	12, // 80: v1.AgentService.EnrollNode:output_type -> v1.EnrollNodeResponse
-	40, // 81: v1.AgentService.Heartbeat:output_type -> v1.HeartbeatResponse
-	42, // 82: v1.AgentService.WatchDesired:output_type -> v1.WatchDesiredResponse
-	54, // 83: v1.AgentService.ReportObserved:output_type -> v1.ReportObservedResponse
-	56, // 84: v1.AgentService.ReportBuild:output_type -> v1.ReportBuildResponse
-	58, // 85: v1.AgentService.ReportEdge:output_type -> v1.ReportEdgeResponse
-	60, // 86: v1.AgentService.ReportNetwork:output_type -> v1.ReportNetworkResponse
-	19, // 87: v1.AgentService.ReportWasm:output_type -> v1.ReportWasmResponse
-	39, // 88: v1.AgentService.ReportComposeStack:output_type -> v1.ReportComposeStackResponse
-	63, // 89: v1.AgentService.GetNetworkStatus:output_type -> v1.GetNetworkStatusResponse
-	65, // 90: v1.AgentService.UpsertEgressPolicy:output_type -> v1.UpsertEgressPolicyResponse
-	68, // 91: v1.AgentService.ListEgressPolicies:output_type -> v1.ListEgressPoliciesResponse
-	70, // 92: v1.AgentService.ListNodes:output_type -> v1.ListNodesResponse
-	4,  // 93: v1.AgentService.CordonNode:output_type -> v1.CordonNodeResponse
-	6,  // 94: v1.AgentService.DrainNode:output_type -> v1.DrainNodeResponse
-	8,  // 95: v1.AgentService.UpdateNodeSchedule:output_type -> v1.UpdateNodeScheduleResponse
-	52, // 96: v1.AgentService.UpdateNodeAgent:output_type -> v1.UpdateNodeAgentResponse
-	44, // 97: v1.AgentService.RotateNodeToken:output_type -> v1.RotateNodeTokenResponse
-	46, // 98: v1.AgentService.RotateNodeWireGuardKeys:output_type -> v1.RotateNodeWireGuardKeysResponse
-	48, // 99: v1.AgentService.RevokeNodeToken:output_type -> v1.RevokeNodeTokenResponse
-	50, // 100: v1.AgentService.SetNodeClientCert:output_type -> v1.SetNodeClientCertResponse
-	72, // 101: v1.AgentService.ConnectStream:output_type -> v1.ConnectStreamResponse
-	79, // [79:102] is the sub-list for method output_type
-	56, // [56:79] is the sub-list for method input_type
+	73, // 79: v1.AgentService.GetNodeShellFeatures:input_type -> v1.GetNodeShellFeaturesRequest
+	75, // 80: v1.AgentService.OpenNodeShell:input_type -> v1.OpenNodeShellRequest
+	77, // 81: v1.AgentService.CloseNodeShell:input_type -> v1.CloseNodeShellRequest
+	10, // 82: v1.AgentService.CreateJoinToken:output_type -> v1.CreateJoinTokenResponse
+	12, // 83: v1.AgentService.EnrollNode:output_type -> v1.EnrollNodeResponse
+	40, // 84: v1.AgentService.Heartbeat:output_type -> v1.HeartbeatResponse
+	42, // 85: v1.AgentService.WatchDesired:output_type -> v1.WatchDesiredResponse
+	54, // 86: v1.AgentService.ReportObserved:output_type -> v1.ReportObservedResponse
+	56, // 87: v1.AgentService.ReportBuild:output_type -> v1.ReportBuildResponse
+	58, // 88: v1.AgentService.ReportEdge:output_type -> v1.ReportEdgeResponse
+	60, // 89: v1.AgentService.ReportNetwork:output_type -> v1.ReportNetworkResponse
+	19, // 90: v1.AgentService.ReportWasm:output_type -> v1.ReportWasmResponse
+	39, // 91: v1.AgentService.ReportComposeStack:output_type -> v1.ReportComposeStackResponse
+	63, // 92: v1.AgentService.GetNetworkStatus:output_type -> v1.GetNetworkStatusResponse
+	65, // 93: v1.AgentService.UpsertEgressPolicy:output_type -> v1.UpsertEgressPolicyResponse
+	68, // 94: v1.AgentService.ListEgressPolicies:output_type -> v1.ListEgressPoliciesResponse
+	70, // 95: v1.AgentService.ListNodes:output_type -> v1.ListNodesResponse
+	4,  // 96: v1.AgentService.CordonNode:output_type -> v1.CordonNodeResponse
+	6,  // 97: v1.AgentService.DrainNode:output_type -> v1.DrainNodeResponse
+	8,  // 98: v1.AgentService.UpdateNodeSchedule:output_type -> v1.UpdateNodeScheduleResponse
+	52, // 99: v1.AgentService.UpdateNodeAgent:output_type -> v1.UpdateNodeAgentResponse
+	44, // 100: v1.AgentService.RotateNodeToken:output_type -> v1.RotateNodeTokenResponse
+	46, // 101: v1.AgentService.RotateNodeWireGuardKeys:output_type -> v1.RotateNodeWireGuardKeysResponse
+	48, // 102: v1.AgentService.RevokeNodeToken:output_type -> v1.RevokeNodeTokenResponse
+	50, // 103: v1.AgentService.SetNodeClientCert:output_type -> v1.SetNodeClientCertResponse
+	72, // 104: v1.AgentService.ConnectStream:output_type -> v1.ConnectStreamResponse
+	74, // 105: v1.AgentService.GetNodeShellFeatures:output_type -> v1.GetNodeShellFeaturesResponse
+	76, // 106: v1.AgentService.OpenNodeShell:output_type -> v1.OpenNodeShellResponse
+	78, // 107: v1.AgentService.CloseNodeShell:output_type -> v1.CloseNodeShellResponse
+	82, // [82:108] is the sub-list for method output_type
+	56, // [56:82] is the sub-list for method input_type
 	56, // [56:56] is the sub-list for extension type_name
 	56, // [56:56] is the sub-list for extension extendee
 	0,  // [0:56] is the sub-list for field type_name
@@ -5842,7 +6220,7 @@ func file_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_agent_proto_rawDesc), len(file_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   82,
+			NumMessages:   88,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
