@@ -33,6 +33,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { shortId } from '../../../shared/lib/format'
+import { statusBadgeVariant } from '../../../shared/ui/status-badge'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { createProject, listProjects, listWorkloads } from '../services/projects-api'
 import { useLocale } from '../../../shared/i18n'
@@ -48,19 +49,6 @@ function healthStatus(project: ProjectSummary) {
   if (project.runningCount > 0) return 'running'
   if (project.workloadCount > 0) return 'stopped'
   return 'pending'
-}
-
-function statusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  switch (status) {
-    case 'running':
-      return 'default'
-    case 'failed':
-      return 'destructive'
-    case 'stopped':
-      return 'secondary'
-    default:
-      return 'outline'
-  }
 }
 
 function statusLabel(

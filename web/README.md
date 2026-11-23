@@ -15,6 +15,14 @@ Foundation for epic [#172](https://github.com/xiron902224/norix/issues/172) / [#
 
 **App shell (#174):** `DashboardShell` + `AppSidebar` use shadcn `SidebarProvider` (icon collapse, mobile Sheet), breadcrumbs, and user `DropdownMenu`.
 
+**Shared patterns (#181):**
+- Status → Badge: `src/shared/ui/status-badge.ts` (`statusBadgeVariant`) — used by Overview, Projects, Nodes
+- Toasts: global `<Toaster />` in `main.tsx` (Sonner)
+- Empty / Skeleton: prefer `@/components/ui/empty` + `skeleton` inside Card content
+- Command palette: `CommandPalette` — **Ctrl/Cmd+K** (or header search) jumps to sidebar routes
+
+**A11y (#182):** skip link to `#main-content`, `prefers-reduced-motion` in `index.css`, dark-mode `select/option` contrast, green `--sidebar-primary`.
+
 ### CLI note
 
 Prefer the **local** binary (npx cache may break on some Node versions):
