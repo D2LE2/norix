@@ -1,16 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Box, Loader2Icon, Plus } from 'lucide-react'
-import { cn } from 'cn'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -42,10 +32,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import type { Sandbox } from '../../../gen/v1/sandbox_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { listProjects } from '../../projects/services/projects-api'
-import { createSandbox, destroySandbox, listSandboxes } from '../services/sandboxes-api'
+import { createSandbox, listSandboxes } from '../services/sandboxes-api'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
@@ -59,17 +48,15 @@ function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'd
 }
 
 export function SandboxesPage() {
+  const navigate = useNavigate()
   const [projects, setProjects] = useState<Project[]>([])
-  const [items, setItems] = useState<Sandbox[]>([])
+  const [items, setItems] = useState<Awaited<ReturnType<typeof listSandboxes>>>([])
   const [projectId, setProjectId] = useState('')
-  const [selectedId, setSelectedId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [actionBusy, setActionBusy] = useState('')
-  const [destroyConfirmOpen, setDestroyConfirmOpen] = useState(false)
 
   async function refresh(selectedProject = projectId) {
     const [projectItems, sandboxes] = await Promise.all([
@@ -79,7 +66,6 @@ export function SandboxesPage() {
     setProjects(projectItems)
     setItems(sandboxes)
     if (!selectedProject && projectItems[0]) setProjectId(projectItems[0].id)
-    if (selectedId && !sandboxes.some((item) => item.id === selectedId)) setSelectedId('')
     setLoading(false)
   }
 
@@ -92,13 +78,9 @@ export function SandboxesPage() {
 
   useEffect(() => {
     if (!projectId) return
-    void listSandboxes(projectId).then((sandboxes) => {
-      setItems(sandboxes)
-      if (selectedId && !sandboxes.some((item) => item.id === selectedId)) setSelectedId('')
-    }).catch(() => { /* keep */ })
+    void listSandboxes(projectId).then(setItems).catch(() => { /* keep */ })
   }, [projectId])
 
-  const selected = items.find((item) => item.id === selectedId) ?? null
   const poolReady = items.filter((item) => item.poolReady).length
   const running = items.filter((item) => item.status === 'running' || item.status === 'ready').length
   const failed = items.filter((item) => item.status === 'failed').length
@@ -122,27 +104,11 @@ export function SandboxesPage() {
       setNotice('Sandbox provisioning queued')
       setModalOpen(false)
       await refresh(projectId)
-      if (created?.id) setSelectedId(created.id)
+      if (created?.id) navigate(`/sandboxes/${created.id}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create sandbox')
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function onDestroy(item: Sandbox) {
-    setActionBusy(item.id)
-    setError('')
-    try {
-      await destroySandbox(item.id)
-      setNotice('Sandbox destruction requested')
-      setSelectedId('')
-      setDestroyConfirmOpen(false)
-      await refresh(projectId)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not destroy sandbox')
-    } finally {
-      setActionBusy('')
     }
   }
 
@@ -186,122 +152,83 @@ export function SandboxesPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
-        <Card>
-          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle>Sandboxes</CardTitle>
-              <CardDescription>Project-scoped ephemeral environments</CardDescription>
-            </div>
-            <Field className="w-full sm:w-48">
-              <FieldLabel htmlFor="sb-project-filter" className="sr-only">Project</FieldLabel>
-              <select
-                id="sb-project-filter"
-                className={selectClass}
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-              >
-                <option value="" disabled>Select project</option>
-                {projects.map((project) => (
-                  <option key={project.id} value={project.id}>{project.name}</option>
-                ))}
-              </select>
-            </Field>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <Skeleton className="h-24 w-full" />
-            ) : items.length === 0 ? (
-              <Empty className="border border-dashed py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><Box /></EmptyMedia>
-                  <EmptyTitle>No sandboxes</EmptyTitle>
-                  <EmptyDescription>No sandboxes in this project.</EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                    <Plus data-icon="inline-start" />
-                    New sandbox
-                  </Button>
-                </EmptyContent>
-              </Empty>
-            ) : (
-              <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Template</TableHead>
-                      <TableHead>TTL</TableHead>
-                      <TableHead>Pool</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.map((item) => (
-                      <TableRow
-                        key={item.id}
-                        className={cn('cursor-pointer', selectedId === item.id && 'bg-muted')}
-                        onClick={() => setSelectedId(item.id)}
-                      >
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-medium">{item.name}</span>
-                            <span className="font-mono text-xs text-muted-foreground">{item.id}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={statusVariant(item.status || 'pending')}>{item.status || 'pending'}</Badge>
-                        </TableCell>
-                        <TableCell>{item.template || '—'}</TableCell>
-                        <TableCell>{item.ttlSeconds}s</TableCell>
-                        <TableCell>{item.poolReady ? 'ready' : '—'}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Detail</CardTitle>
-            <CardDescription>
-              {selected ? selected.name : 'Select a sandbox to view resources, egress, and actions.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {!selected ? (
-              <p className="text-sm text-muted-foreground">Select a row in the table.</p>
-            ) : (
-              <>
-                <Badge variant={statusVariant(selected.status || 'pending')}>{selected.status || 'pending'}</Badge>
-                <dl className="grid grid-cols-1 gap-2 text-sm">
-                  <DetailRow label="Template" value={selected.template || '—'} />
-                  <DetailRow label="TTL" value={`${selected.ttlSeconds}s`} />
-                  <DetailRow label="CPU" value={`${selected.cpu} vCPU`} />
-                  <DetailRow label="Memory" value={`${selected.memoryMb} MB`} />
-                  <DetailRow label="Egress" value={selected.egressMode || '—'} />
-                  <DetailRow label="Pool" value={selected.poolReady ? 'ready' : 'no'} />
-                  <DetailRow label="ID" value={selected.id} mono />
-                </dl>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  disabled={actionBusy === selected.id}
-                  onClick={() => setDestroyConfirmOpen(true)}
-                >
-                  {actionBusy === selected.id ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                  Destroy
+      <Card>
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Sandboxes</CardTitle>
+            <CardDescription>Project-scoped ephemeral environments · click a row for detail</CardDescription>
+          </div>
+          <Field className="w-full sm:w-48">
+            <FieldLabel htmlFor="sb-project-filter" className="sr-only">Project</FieldLabel>
+            <select
+              id="sb-project-filter"
+              className={selectClass}
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+            >
+              <option value="" disabled>Select project</option>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>{project.name}</option>
+              ))}
+            </select>
+          </Field>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : items.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><Box /></EmptyMedia>
+                <EmptyTitle>No sandboxes</EmptyTitle>
+                <EmptyDescription>No sandboxes in this project.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+                  <Plus data-icon="inline-start" />
+                  New sandbox
                 </Button>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Template</TableHead>
+                    <TableHead>TTL</TableHead>
+                    <TableHead>Pool</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((item) => (
+                    <TableRow
+                      key={item.id}
+                      className="cursor-pointer"
+                      onClick={() => navigate(`/sandboxes/${item.id}`)}
+                    >
+                      <TableCell>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-medium">{item.name}</span>
+                          <span className="font-mono text-xs text-muted-foreground">{item.id}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={statusVariant(item.status || 'pending')}>{item.status || 'pending'}</Badge>
+                      </TableCell>
+                      <TableCell>{item.template || '—'}</TableCell>
+                      <TableCell>{item.ttlSeconds}s</TableCell>
+                      <TableCell>{item.poolReady ? 'ready' : '—'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
@@ -359,37 +286,6 @@ export function SandboxesPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={destroyConfirmOpen} onOpenChange={setDestroyConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Destroy sandbox?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {selected ? `Tear down ${selected.name}. This cannot be undone.` : 'Destroy this sandbox.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!actionBusy}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!selected || !!actionBusy}
-              onClick={(event) => {
-                event.preventDefault()
-                if (selected) void onDestroy(selected)
-              }}
-            >
-              Destroy
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </section>
-  )
-}
-
-function DetailRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="flex justify-between gap-2">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className={mono ? 'font-mono text-xs' : undefined}>{value}</dd>
-    </div>
   )
 }

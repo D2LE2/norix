@@ -1,16 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ExternalLink, GitPullRequest, Loader2Icon, Plus } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { GitPullRequest, Loader2Icon, Plus } from 'lucide-react'
 import { cn } from 'cn'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -42,10 +33,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import type { PRPreview } from '../../../gen/v1/preview_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { listProjects } from '../../projects/services/projects-api'
-import { destroyPreview, listPreviews, upsertPreview } from '../services/previews-api'
+import { listPreviews, upsertPreview } from '../services/previews-api'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
@@ -60,17 +50,15 @@ function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'd
 }
 
 export function PreviewsPage() {
+  const navigate = useNavigate()
   const [projects, setProjects] = useState<Project[]>([])
-  const [items, setItems] = useState<PRPreview[]>([])
+  const [items, setItems] = useState<Awaited<ReturnType<typeof listPreviews>>>([])
   const [projectId, setProjectId] = useState('')
-  const [selectedId, setSelectedId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [actionBusy, setActionBusy] = useState('')
-  const [destroyConfirmOpen, setDestroyConfirmOpen] = useState(false)
 
   async function refresh(selectedProject = projectId) {
     const [projectItems, previews] = await Promise.all([
@@ -80,7 +68,6 @@ export function PreviewsPage() {
     setProjects(projectItems)
     setItems(previews)
     if (!selectedProject && projectItems[0]) setProjectId(projectItems[0].id)
-    if (selectedId && !previews.some((item) => item.id === selectedId)) setSelectedId('')
     setLoading(false)
   }
 
@@ -93,13 +80,9 @@ export function PreviewsPage() {
 
   useEffect(() => {
     if (!projectId) return
-    void listPreviews(projectId).then((previews) => {
-      setItems(previews)
-      if (selectedId && !previews.some((item) => item.id === selectedId)) setSelectedId('')
-    }).catch(() => { /* keep */ })
+    void listPreviews(projectId).then(setItems).catch(() => { /* keep */ })
   }, [projectId])
 
-  const selected = items.find((item) => item.id === selectedId) ?? null
   const active = items.filter((item) => item.status !== 'destroyed').length
   const building = items.filter((item) => item.status === 'building' || item.status === 'pending').length
   const destroyed = items.filter((item) => item.status === 'destroyed').length
@@ -121,26 +104,11 @@ export function PreviewsPage() {
       setNotice('Preview registered')
       setModalOpen(false)
       await refresh(projectId)
-      if (created?.id) setSelectedId(created.id)
+      if (created?.id) navigate(`/previews/${created.id}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not register preview')
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function onDestroy(item: PRPreview) {
-    setActionBusy(item.id)
-    setError('')
-    try {
-      await destroyPreview(item)
-      setNotice('Preview marked as destroyed')
-      setDestroyConfirmOpen(false)
-      await refresh(projectId)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not destroy preview')
-    } finally {
-      setActionBusy('')
     }
   }
 
@@ -184,126 +152,80 @@ export function PreviewsPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
-        <Card>
-          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <Card>
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
             <CardTitle>Previews</CardTitle>
-            <select
-              aria-label="Project"
-              className={cn(selectClass, 'sm:w-48')}
-              value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-            >
-              <option value="" disabled>Select project</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>{project.name}</option>
-              ))}
-            </select>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <Skeleton className="h-24 w-full" />
-            ) : items.length === 0 ? (
-              <Empty className="border border-dashed py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><GitPullRequest /></EmptyMedia>
-                  <EmptyTitle>No previews</EmptyTitle>
-                  <EmptyDescription>No previews in this project.</EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                    <Plus data-icon="inline-start" />
-                    Register preview
-                  </Button>
-                </EmptyContent>
-              </Empty>
-            ) : (
-              <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Repository</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>PR</TableHead>
-                      <TableHead>URL</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.map((item) => (
-                      <TableRow
-                        key={item.id}
-                        className={cn('cursor-pointer', selectedId === item.id && 'bg-muted')}
-                        onClick={() => setSelectedId(item.id)}
-                      >
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-medium">{item.repo}</span>
-                            <span className="text-xs text-muted-foreground">PR #{item.prNumber}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={statusVariant(item.status || 'pending')}>{item.status || 'pending'}</Badge>
-                        </TableCell>
-                        <TableCell>#{item.prNumber}</TableCell>
-                        <TableCell className="max-w-[180px] truncate text-muted-foreground">
-                          {item.previewUrl ? item.previewUrl.replace(/^https?:\/\//, '') : '—'}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Detail</CardTitle>
-            <CardDescription>
-              {selected ? selected.repo : 'Select a preview to view URL and actions.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {!selected ? (
-              <p className="text-sm text-muted-foreground">Select a row in the table.</p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  PR #{selected.prNumber} · {selected.status}
-                </p>
-                <dl className="grid grid-cols-1 gap-2 text-sm">
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Status</dt><dd>{selected.status || '—'}</dd></div>
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">URL</dt><dd className="truncate">{selected.previewUrl || '—'}</dd></div>
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">ID</dt><dd className="font-mono text-xs">{selected.id}</dd></div>
-                </dl>
-                <div className="flex flex-wrap gap-2">
-                  {selected.previewUrl ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => window.open(selected.previewUrl, '_blank', 'noopener,noreferrer')}
+            <CardDescription>Click a row to open detail</CardDescription>
+          </div>
+          <select
+            aria-label="Project"
+            className={cn(selectClass, 'sm:w-48')}
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+          >
+            <option value="" disabled>Select project</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>{project.name}</option>
+            ))}
+          </select>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : items.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><GitPullRequest /></EmptyMedia>
+                <EmptyTitle>No previews</EmptyTitle>
+                <EmptyDescription>No previews in this project.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+                  <Plus data-icon="inline-start" />
+                  Register preview
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Repository</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>PR</TableHead>
+                    <TableHead>URL</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((item) => (
+                    <TableRow
+                      key={item.id}
+                      className="cursor-pointer"
+                      onClick={() => navigate(`/previews/${item.id}`)}
                     >
-                      <ExternalLink data-icon="inline-start" />
-                      Open URL
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    disabled={actionBusy === selected.id || selected.status === 'destroyed'}
-                    onClick={() => setDestroyConfirmOpen(true)}
-                  >
-                    Destroy
-                  </Button>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                      <TableCell>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-medium">{item.repo}</span>
+                          <span className="text-xs text-muted-foreground">PR #{item.prNumber}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={statusVariant(item.status || 'pending')}>{item.status || 'pending'}</Badge>
+                      </TableCell>
+                      <TableCell>#{item.prNumber}</TableCell>
+                      <TableCell className="max-w-[180px] truncate text-muted-foreground">
+                        {item.previewUrl ? item.previewUrl.replace(/^https?:\/\//, '') : '—'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
@@ -344,29 +266,6 @@ export function PreviewsPage() {
           </form>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={destroyConfirmOpen} onOpenChange={setDestroyConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Destroy preview?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {selected ? `Mark ${selected.repo} PR #${selected.prNumber} as destroyed.` : 'Destroy this preview.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!actionBusy}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!selected || !!actionBusy}
-              onClick={(event) => {
-                event.preventDefault()
-                if (selected) void onDestroy(selected)
-              }}
-            >
-              Destroy
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </section>
   )
 }

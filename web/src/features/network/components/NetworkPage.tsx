@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Loader2Icon, Network, Plus, TriangleAlert } from 'lucide-react'
-import { cn } from 'cn'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -32,7 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import type { EgressPolicy, GetNetworkStatusResponse, NodeNetworkStatus } from '../../../gen/v1/agent_pb'
+import type { EgressPolicy, GetNetworkStatusResponse } from '../../../gen/v1/agent_pb'
 import type { Project, Workload } from '../../../gen/v1/workload_pb'
 import { listProjects, listWorkloads } from '../../projects/services/projects-api'
 import { getNetworkStatus, listEgressPolicies, upsertEgressPolicy } from '../services/network-api'
@@ -49,13 +49,13 @@ function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'd
 }
 
 export function NetworkPage() {
+  const navigate = useNavigate()
   const [status, setStatus] = useState<GetNetworkStatusResponse | null>(null)
   const [policies, setPolicies] = useState<EgressPolicy[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [workloads, setWorkloads] = useState<Workload[]>([])
   const [projectId, setProjectId] = useState('')
   const [workloadId, setWorkloadId] = useState('')
-  const [selectedId, setSelectedId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
@@ -73,10 +73,6 @@ export function NetworkPage() {
       setPolicies(egress)
       setProjects(projectItems)
       if (!projectId && projectItems[0]) setProjectId(projectItems[0].id)
-      if (selectedId && !egress.some((policy) => (policy.id || policy.workloadId) === selectedId)
-        && !networkStatus?.nodes?.some((node) => node.nodeId === selectedId)) {
-        setSelectedId('')
-      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load network status')
     } finally {
@@ -130,7 +126,7 @@ export function NetworkPage() {
       setNotice(`Egress policy: ${mode}`)
       setModalOpen(false)
       await refresh()
-      setSelectedId(targetWorkload)
+      navigate(`/network/policies/${encodeURIComponent(targetWorkload)}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update egress policy')
     } finally {
@@ -141,10 +137,6 @@ export function NetworkPage() {
   const nodes = status?.nodes ?? []
   const records = status?.records ?? []
   const pending = nodes.filter((node) => node.networkStatus === 'pending' || node.networkStatus === 'degraded').length
-  const selected = policies.find((policy) => (policy.id || policy.workloadId) === selectedId) ?? null
-  const selectedNode = selected
-    ? null
-    : nodes.find((node) => node.nodeId === selectedId) ?? null
 
   const metrics = [
     { label: 'Nodes ready', value: loading ? null : `${status?.nodesReady ?? 0}/${status?.nodesTotal ?? 0}` },
@@ -200,162 +192,123 @@ export function NetworkPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Egress & mesh</CardTitle>
-            <CardDescription>
-              {loading ? '…' : `${policies.length} polic${policies.length === 1 ? 'y' : 'ies'}`}
-              {' · '}
-              {records.length} DNS record{records.length === 1 ? '' : 's'} · poll 5s
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {loading ? (
-              <Skeleton className="h-24 w-full" />
-            ) : policies.length === 0 && nodes.length === 0 ? (
-              <Empty className="border border-dashed py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><Network /></EmptyMedia>
-                  <EmptyTitle>No network data</EmptyTitle>
-                  <EmptyDescription>No egress policies. Create one for allow / deny / allowlist.</EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                    <Plus data-icon="inline-start" />
-                    Egress policy
-                  </Button>
-                </EmptyContent>
-              </Empty>
-            ) : (
-              <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Egress & mesh</CardTitle>
+          <CardDescription>
+            {loading ? '…' : `${policies.length} polic${policies.length === 1 ? 'y' : 'ies'}`}
+            {' · '}
+            {records.length} DNS record{records.length === 1 ? '' : 's'} · click a row for detail · poll 5s
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {loading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : policies.length === 0 && nodes.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><Network /></EmptyMedia>
+                <EmptyTitle>No network data</EmptyTitle>
+                <EmptyDescription>No egress policies. Create one for allow / deny / allowlist.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+                  <Plus data-icon="inline-start" />
+                  Egress policy
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Workload</TableHead>
+                      <TableHead>Mode</TableHead>
+                      <TableHead>Allowlist</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {policies.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={3} className="text-muted-foreground">No egress policies.</TableCell>
+                      </TableRow>
+                    ) : (
+                      policies.map((policy) => {
+                        const id = policy.id || policy.workloadId
+                        return (
+                          <TableRow
+                            key={id}
+                            className="cursor-pointer"
+                            onClick={() => navigate(`/network/policies/${encodeURIComponent(id)}`)}
+                          >
+                            <TableCell className="font-mono text-xs">{policy.workloadId}</TableCell>
+                            <TableCell>
+                              <Badge variant={statusVariant(policy.mode || 'allow')}>{policy.mode || 'allow'}</Badge>
+                            </TableCell>
+                            <TableCell className="max-w-[200px] truncate font-mono text-xs">
+                              {policy.allowlist.length > 0 ? policy.allowlist.join(', ') : '—'}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              {nodes.length > 0 ? (
                 <div className="overflow-x-auto rounded-lg border">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Workload</TableHead>
-                        <TableHead>Mode</TableHead>
-                        <TableHead>Allowlist</TableHead>
+                        <TableHead>Mesh node</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>WG</TableHead>
+                        <TableHead>Error</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {policies.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={3} className="text-muted-foreground">No egress policies.</TableCell>
+                      {nodes.map((node) => (
+                        <TableRow
+                          key={node.nodeId}
+                          className="cursor-pointer"
+                          onClick={() => navigate(`/network/nodes/${encodeURIComponent(node.nodeId)}`)}
+                        >
+                          <TableCell className="font-medium">{node.name}</TableCell>
+                          <TableCell>
+                            <Badge variant={statusVariant(node.networkStatus || 'pending')}>
+                              {node.networkStatus || 'pending'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">{node.wgAddress || '—'}</TableCell>
+                          <TableCell>{node.lastError || '—'}</TableCell>
                         </TableRow>
-                      ) : (
-                        policies.map((policy) => {
-                          const id = policy.id || policy.workloadId
-                          return (
-                            <TableRow
-                              key={id}
-                              className={cn('cursor-pointer', selectedId === id && 'bg-muted')}
-                              onClick={() => setSelectedId(id)}
-                            >
-                              <TableCell className="font-mono text-xs">{policy.workloadId}</TableCell>
-                              <TableCell>
-                                <Badge variant={statusVariant(policy.mode || 'allow')}>{policy.mode || 'allow'}</Badge>
-                              </TableCell>
-                              <TableCell className="max-w-[200px] truncate font-mono text-xs">
-                                {policy.allowlist.length > 0 ? policy.allowlist.join(', ') : '—'}
-                              </TableCell>
-                            </TableRow>
-                          )
-                        })
-                      )}
+                      ))}
                     </TableBody>
                   </Table>
                 </div>
-                {nodes.length > 0 ? (
-                  <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Mesh node</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>WG</TableHead>
-                          <TableHead>Error</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {nodes.map((node) => (
-                          <TableRow
-                            key={node.nodeId}
-                            className={cn('cursor-pointer', selectedId === node.nodeId && 'bg-muted')}
-                            onClick={() => setSelectedId(node.nodeId)}
-                          >
-                            <TableCell className="font-medium">{node.name}</TableCell>
-                            <TableCell>
-                              <Badge variant={statusVariant(node.networkStatus || 'pending')}>
-                                {node.networkStatus || 'pending'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="font-mono text-xs">{node.wgAddress || '—'}</TableCell>
-                            <TableCell>{node.lastError || '—'}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                ) : null}
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Detail</CardTitle>
-            <CardDescription>
-              {selected ? 'Egress policy' : selectedNode ? selectedNode.name : 'Select a policy or mesh node.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {selected ? (
-              <>
-                <p className="font-mono text-sm">{selected.workloadId}</p>
-                <dl className="grid grid-cols-1 gap-2 text-sm">
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Mode</dt><dd>{selected.mode || 'allow'}</dd></div>
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">ID</dt><dd className="font-mono text-xs">{selected.id || '—'}</dd></div>
-                  <div className="flex flex-col gap-1">
-                    <dt className="text-muted-foreground">Allowlist</dt>
-                    <dd className="font-mono text-xs break-all">
-                      {selected.allowlist.length > 0 ? selected.allowlist.join(', ') : '—'}
-                    </dd>
-                  </div>
-                </dl>
-                <p className="text-sm text-muted-foreground">Applied in nftables when apply is active.</p>
-              </>
-            ) : selectedNode ? (
-              <NodeDetail node={selectedNode} />
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">Select a policy or a mesh node.</p>
-                {records.length > 0 ? (
-                  <div className="flex flex-col gap-2">
-                    <h4 className="text-sm font-medium">Internal DNS</h4>
-                    <ul className="flex flex-col gap-2 text-sm">
-                      {records.slice(0, 8).map((record) => (
-                        <li key={`${record.name}-${record.type}`}>
-                          <span className="font-mono font-medium">{record.name}</span>
-                          <p className="text-xs text-muted-foreground">{record.type} → {record.value}</p>
-                        </li>
-                      ))}
-                    </ul>
-                    {records.length > 8 ? (
-                      <p className="text-xs text-muted-foreground">+{records.length - 8} more</p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    Deploy a workload to publish DNS (name.project.norix.internal).
-                  </p>
-                )}
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+              ) : null}
+              {records.length > 0 ? (
+                <div className="flex flex-col gap-2 rounded-lg border p-3">
+                  <h4 className="text-sm font-medium">Internal DNS</h4>
+                  <ul className="flex flex-col gap-2 text-sm">
+                    {records.slice(0, 8).map((record) => (
+                      <li key={`${record.name}-${record.type}`}>
+                        <span className="font-mono font-medium">{record.name}</span>
+                        <p className="text-xs text-muted-foreground">{record.type} → {record.value}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  {records.length > 8 ? (
+                    <p className="text-xs text-muted-foreground">+{records.length - 8} more</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
@@ -420,28 +373,5 @@ export function NetworkPage() {
         </DialogContent>
       </Dialog>
     </section>
-  )
-}
-
-function NodeDetail({ node }: { node: NodeNetworkStatus }) {
-  return (
-    <>
-      <h3 className="font-semibold">{node.name}</h3>
-      <p className="text-sm text-muted-foreground">WireGuard mesh node</p>
-      <dl className="mt-3 grid grid-cols-1 gap-2 text-sm">
-        <div className="flex justify-between gap-2">
-          <dt className="text-muted-foreground">Status</dt>
-          <dd>{node.networkStatus || 'pending'}</dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt className="text-muted-foreground">WG</dt>
-          <dd className="font-mono text-xs">{node.wgAddress || '—'}</dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt className="text-muted-foreground">Error</dt>
-          <dd>{node.lastError || '—'}</dd>
-        </div>
-      </dl>
-    </>
   )
 }

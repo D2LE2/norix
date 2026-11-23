@@ -1,16 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { DatabaseBackup, Download, Loader2Icon, RefreshCw } from 'lucide-react'
-import { cn } from 'cn'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { useNavigate } from 'react-router-dom'
+import { DatabaseBackup, Loader2Icon, RefreshCw } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -34,12 +24,9 @@ import {
 } from '@/components/ui/table'
 import {
   createBackup,
-  downloadBackup,
   listAlerts,
   listBackups,
-  restoreBackup,
   type AlertItem,
-  type BackupItem,
 } from '../services/ops-api'
 
 function formatBytes(value: number) {
@@ -66,21 +53,19 @@ function alertSeverityVariant(severity: string): 'default' | 'destructive' | 'se
 }
 
 export function OpsPage() {
-  const [backups, setBackups] = useState<BackupItem[]>([])
+  const navigate = useNavigate()
+  const [backups, setBackups] = useState<Awaited<ReturnType<typeof listBackups>>>([])
   const [alerts, setAlerts] = useState<AlertItem[]>([])
-  const [selectedId, setSelectedId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
-  const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false)
 
   async function refresh() {
     try {
       const [backupItems, alertItems] = await Promise.all([listBackups(), listAlerts()])
       setBackups(backupItems)
       setAlerts(alertItems)
-      if (selectedId && !backupItems.some((item) => item.ID === selectedId)) setSelectedId('')
       setError('')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load operations')
@@ -105,7 +90,7 @@ export function OpsPage() {
         ? `Backup with issues: ${result.error}`
         : `Backup created: ${result.backup.Filename}`)
       await refresh()
-      if (result.backup?.ID) setSelectedId(result.backup.ID)
+      if (result.backup?.ID) navigate(`/ops/backups/${encodeURIComponent(result.backup.ID)}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Backup failed')
     } finally {
@@ -113,42 +98,8 @@ export function OpsPage() {
     }
   }
 
-  async function onRestore(backup: BackupItem) {
-    setBusy(backup.ID)
-    setNotice('')
-    setError('')
-    try {
-      const result = await restoreBackup(backup.ID)
-      setNotice(result.error ? `Restore issues: ${result.error}` : `Restored ${backup.Filename}`)
-      setRestoreConfirmOpen(false)
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Restore failed')
-    } finally {
-      setBusy('')
-    }
-  }
-
-  async function onDownload(backup: BackupItem) {
-    setBusy(`dl-${backup.ID}`)
-    setError('')
-    try {
-      await downloadBackup(backup)
-      setNotice(`Downloading ${backup.Filename}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Download failed')
-    } finally {
-      setBusy('')
-    }
-  }
-
   const completed = backups.filter((item) => item.Status === 'completed' || item.Status === 'restored')
   const lastBackup = completed[0]
-  const selected = backups.find((item) => item.ID === selectedId) ?? null
-  const canDownloadSelected = selected
-    ? selected.Status === 'completed' || selected.Status === 'restored'
-    : false
-
   const tableBackups = useMemo(() => backups, [backups])
 
   const metrics = [
@@ -171,7 +122,7 @@ export function OpsPage() {
             Refresh
           </Button>
           <Button type="button" size="sm" disabled={busy === 'backup'} onClick={() => void onBackup()}>
-            <DatabaseBackup data-icon="inline-start" />
+            {busy === 'backup' ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <DatabaseBackup data-icon="inline-start" />}
             {busy === 'backup' ? 'Creating…' : 'Create backup'}
           </Button>
         </div>
@@ -211,7 +162,7 @@ export function OpsPage() {
             <CardDescription>
               {loading ? '…' : `${backups.length} result${backups.length === 1 ? '' : 's'}`}
               {' · '}
-              Poll every 8s
+              Click a row for download / restore · poll 8s
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -249,8 +200,8 @@ export function OpsPage() {
                       return (
                         <TableRow
                           key={backup.ID}
-                          className={cn('cursor-pointer', selectedId === backup.ID && 'bg-muted')}
-                          onClick={() => setSelectedId(backup.ID)}
+                          className="cursor-pointer"
+                          onClick={() => navigate(`/ops/backups/${encodeURIComponent(backup.ID)}`)}
                         >
                           <TableCell>
                             <div className="flex flex-col gap-0.5">
@@ -277,119 +228,41 @@ export function OpsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              {selected ? selected.Filename : 'Alerts'}
-            </CardTitle>
+            <CardTitle className="text-base">Alerts</CardTitle>
             <CardDescription>
-              {selected
-                ? selected.Status
-                : 'Node down and failed deploy. Optional: NORIX_ALERT_WEBHOOK_URL.'}
+              Node down and failed deploy. Optional: NORIX_ALERT_WEBHOOK_URL.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            {selected ? (
-              <>
-                <dl className="grid grid-cols-1 gap-2 text-sm">
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Size</dt><dd>{formatBytes(selected.SizeBytes)}</dd></div>
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Created</dt><dd>{new Date(selected.CreatedAt).toLocaleString()}</dd></div>
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Message</dt><dd>{selected.Message || '—'}</dd></div>
-                </dl>
-                <div className="flex flex-wrap gap-2">
-                  {canDownloadSelected ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={busy === `dl-${selected.ID}`}
-                      onClick={() => void onDownload(selected)}
-                    >
-                      <Download data-icon="inline-start" />
-                      {busy === `dl-${selected.ID}` ? '…' : 'Download'}
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={busy === selected.ID || selected.Status === 'failed'}
-                    onClick={() => setRestoreConfirmOpen(true)}
-                  >
-                    {busy === selected.ID ? (
-                      <>
-                        <Loader2Icon className="size-4 animate-spin" />
-                        Restoring…
-                      </>
-                    ) : (
-                      'Restore'
-                    )}
-                  </Button>
-                </div>
-                {alerts.length > 0 ? (
-                  <AlertsList alerts={alerts.slice(0, 5)} title="Recent alerts" />
-                ) : null}
-              </>
+            {alerts.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No alerts. For a node.down, stop an agent ~45s.
+              </p>
             ) : (
-              <>
-                {alerts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No alerts. For a node.down, stop an agent ~45s.
-                  </p>
-                ) : (
-                  <AlertsList alerts={alerts} />
-                )}
-                <p className="text-sm text-muted-foreground">Select a backup to download or restore.</p>
-              </>
+              <AlertsList alerts={alerts} />
             )}
           </CardContent>
         </Card>
       </div>
-
-      <AlertDialog open={restoreConfirmOpen} onOpenChange={setRestoreConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Restore backup?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {selected
-                ? `Restore ${selected.Filename}? SQL will be applied to the current database.`
-                : 'Restore this backup to the current database.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!busy}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!selected || !!busy}
-              onClick={(event) => {
-                event.preventDefault()
-                if (selected) void onRestore(selected)
-              }}
-            >
-              Restore
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </section>
   )
 }
 
-function AlertsList({ alerts, title }: { alerts: AlertItem[]; title?: string }) {
+function AlertsList({ alerts }: { alerts: AlertItem[] }) {
   return (
-    <div className="flex flex-col gap-2 border-t pt-4">
-      {title ? <h4 className="text-sm font-medium">{title}</h4> : null}
-      <ul className="flex flex-col gap-3 text-sm">
-        {alerts.map((alert) => (
-          <li key={alert.ID}>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{alert.Kind}</span>
-              <Badge variant={alertSeverityVariant(alert.Severity)}>{alert.Severity}</Badge>
-              <Badge variant="outline">{alert.ResourceType || 'system'}</Badge>
-            </div>
-            <p className="text-muted-foreground">
-              {alert.Message} · {new Date(alert.CreatedAt).toLocaleString()}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="flex flex-col gap-3 text-sm">
+      {alerts.map((alert) => (
+        <li key={alert.ID}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{alert.Kind}</span>
+            <Badge variant={alertSeverityVariant(alert.Severity)}>{alert.Severity}</Badge>
+            <Badge variant="outline">{alert.ResourceType || 'system'}</Badge>
+          </div>
+          <p className="text-muted-foreground">
+            {alert.Message} · {new Date(alert.CreatedAt).toLocaleString()}
+          </p>
+        </li>
+      ))}
+    </ul>
   )
 }
