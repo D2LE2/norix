@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- ADR-006 + threat-model notes for secure node web shell (#196): browser⇄CP⇄agent proxy, role gate, no SSRF, host shell opt-in; feature off until implementation PR.
 - Web list → detail for remaining sidebar resources (#213): `/sandboxes/:id`, `/previews/:id`, `/network/policies/:id`, `/network/nodes/:id`, `/ops/backups/:id` (teams already via #202). Lists drop side panels; Destroy/Restore stay AlertDialog-gated on detail.
 - Web Nodes fleet density (#203): Coolify-*inspired* (not a clone) resource cards with CPU/RAM meters, schedule badges, and one-click Open / Cordon; Drain stays AlertDialog-gated. Empty → Create join token CTA unchanged.
 - Access / Teams UX (#202): sectioned Access page (Teams, Members, PATs, SSO), `/teams/:teamId` detail with invite dialog (email + role), member table with badges, Sonner toasts, `ListTeamMembers` RPC; docs note that add-member requires an existing Norix account (no email invite).
