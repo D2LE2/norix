@@ -638,6 +638,35 @@ jobs:
           chmod +x test/patroni/failover.sh
           ./test/patroni/failover.sh
 
+  microvm-smoke:
+    name: Micro-VM rootfs + smoke (#46)
+    runs-on: ubuntu-latest
+    needs: validate-protos
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Possibly skip
+        id: skip
+        run: |
+          if [[ "${SKIP_MICROVM_E2E:-}" == "1" || "${{ vars.SKIP_MICROVM_E2E }}" == "1" ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Skipping micro-VM smoke (SKIP_MICROVM_E2E=1)"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install e2fsprogs
+        if: steps.skip.outputs.skip != 'true'
+        run: sudo apt-get update && sudo apt-get install -y e2fsprogs rsync
+
+      - name: OCI → rootfs + kernel fetch (+ boot if KVM)
+        if: steps.skip.outputs.skip != 'true'
+        run: |
+          chmod +x scripts/microvm/*.sh test/microvm/smoke.sh
+          ./test/microvm/smoke.sh
+
   footprint:
     name: Binary footprint (#43)
     runs-on: ubuntu-latest
@@ -702,7 +731,7 @@ jobs:
   build-control-plane:
     name: Build Control Plane (Go)
     runs-on: ubuntu-latest
-    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke]
+    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
