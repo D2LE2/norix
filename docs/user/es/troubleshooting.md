@@ -14,7 +14,7 @@ Guía completa (EN): [`../troubleshooting.md`](../troubleshooting.md).
 | Versiones de agent distintas | **Update agent** o `norix-agent update` |
 | Badge de versión vacío (Vite local) | Proxy `/status` |
 | Antes de instalar | `norix doctor` o `scripts/install.sh preflight` (#34) |
-| `Bind for 0.0.0.0:18xxx … port is already allocated` | Conflicto de puerto host (rango viejo vs CP lab `18080`, o contenedores `norix-*` huérfanos) | Actualiza el CP (puertos host **20000–28999**, #239). Limpia `norix-<id>` con `docker rm -f` (no `norix-mn-*`). |
+| `Bind for 0.0.0.0:18xxx … port is already allocated` | `host_port` viejo en DB (pre-#239) o contenedor `norix-*` huérfano | Actualiza+reinicia el CP (#239/#243): desired migra puertos &lt;20000. O Redeploy. `docker rm -f` leftovers `norix-<id>` (no `norix-mn-*`). |
 
 ```bash
 norix-control-plane check

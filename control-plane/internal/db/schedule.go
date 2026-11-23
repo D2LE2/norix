@@ -423,6 +423,12 @@ const (
 	HostPortMax int32 = 28999
 )
 
+// HostPortNeedsRealloc is true when the stored publish port is unset or outside
+// the current allocation window (e.g. pre-#239 values like 18080 still in DB).
+func HostPortNeedsRealloc(port int32) bool {
+	return port <= 0 || port < HostPortMin || port > HostPortMax
+}
+
 func allocateHostPortTx(ctx context.Context, tx pgx.Tx) (int32, error) {
 	var port int32
 	err := tx.QueryRow(ctx, `
@@ -670,7 +676,7 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		return err
 	}
 	hostPort := replica.HostPort
-	if hostPort <= 0 {
+	if HostPortNeedsRealloc(hostPort) {
 		hostPort, err = AllocateHostPort(ctx, pool, tenantID)
 		if err != nil {
 			return err
