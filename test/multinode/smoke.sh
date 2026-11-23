@@ -157,19 +157,39 @@ set +a
 
 log "starting 3 agents"
 "${COMPOSE[@]}" up -d --build agent-1 agent-2 agent-3
-if ! NODES_JSON="$(wait_nodes_online "$SESSION" 3 180)"; then
-  log "dumping agent containers (glibc mismatch?)"
-  for c in norix-mn-agent-1 norix-mn-agent-2 norix-mn-agent-3; do
-    docker logs "$c" 2>&1 | tail -20 >&2 || true
+# Wait until agent-1/2/3 are online by name — a stray node (e.g. leftover "control-plane")
+# can satisfy count>=3 before the real agents finish enroll (#239).
+wait_named_agents_online() {
+  local token="$1"
+  local timeout_s="${2:-180}"
+  local i=0 resp missing
+  while (( i < timeout_s )); do
+    resp="$(norix_rpc_ok "v1.AgentService/ListNodes" "{}" "$token")" || true
+    missing=""
+    for want in agent-1 agent-2 agent-3; do
+      id="$(echo "$resp" | jq -r --arg n "$want" '.nodes[]? | select(.name==$n and .status=="online") | .id' | head -1)"
+      if [[ -z "$id" || "$id" == "null" ]]; then
+        missing="${missing}${want} "
+      fi
+    done
+    if [[ -z "$missing" ]]; then
+      echo "$resp"
+      return 0
+    fi
+    sleep 2
+    i=$((i + 2))
   done
-  fail "expected 3 online nodes"
+  echo "error: timed out waiting for agent-1/2/3 online (missing: ${missing}; got: $(echo "$resp" | jq -c '[.nodes[]? | {name,status}]'))" >&2
+  return 1
+}
+if ! NODES_JSON="$(wait_named_agents_online "$SESSION" 180)"; then
+  log "dumping agent containers (glibc mismatch / join token?)"
+  for c in norix-mn-agent-1 norix-mn-agent-2 norix-mn-agent-3; do
+    docker logs "$c" 2>&1 | tail -30 >&2 || true
+  done
+  fail "expected online nodes named agent-1, agent-2, agent-3"
 fi
-# Require the three expected names (avoids "agent-2 node id missing" when a stray node counts toward 3).
-for want in agent-1 agent-2 agent-3; do
-  id="$(echo "$NODES_JSON" | jq -r --arg n "$want" '.nodes[]? | select(.name==$n and .status=="online") | .id' | head -1)"
-  [[ -n "$id" && "$id" != "null" ]] || fail "online node named $want missing (got: $(echo "$NODES_JSON" | jq -c '[.nodes[]? | {name,status}]'))"
-done
-log "3 nodes online"
+log "3 named agents online"
 echo "$NODES_JSON" | jq -r '.nodes[] | "\(.name)\t\(.status)\t\(.id)"'
 
 log "create project + workload replica_count=2"
