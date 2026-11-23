@@ -53,6 +53,11 @@ export function TeamsPage() {
     clientId: 'norix-local',
     clientSecret: '',
   })
+  const [samlForm, setSamlForm] = useState({
+    name: 'Keycloak SAML',
+    metadataUrl: '',
+    metadataXml: '',
+  })
   const [quotaForm, setQuotaForm] = useState({
     maxCpu: '4',
     maxMemoryMb: '8192',
@@ -184,6 +189,43 @@ export function TeamsPage() {
       await refresh(selectedId)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update SSO')
+    } finally {
+      setActionBusy('')
+    }
+  }
+
+  async function onUpsertSAML() {
+    setActionBusy('saml')
+    setNotice('')
+    setError('')
+    const metadataUrl = samlForm.metadataUrl.trim()
+    const metadataXml = samlForm.metadataXml.trim()
+    if (!metadataUrl && !metadataXml) {
+      setError('SAML needs a metadata URL or pasted IdP metadata XML')
+      return
+    }
+    try {
+      const metadata: Record<string, string> = {}
+      if (metadataXml) metadata.idp_metadata_xml = metadataXml
+      if (metadataUrl) metadata.idp_metadata_url = metadataUrl
+      const saved = await upsertSSOProvider({
+        name: samlForm.name.trim() || 'SAML',
+        kind: 'saml',
+        issuerUrl: metadataUrl,
+        clientId: '',
+        enabled: true,
+        metadata,
+      })
+      const entity = saved?.metadata?.idp_entity_id || saved?.issuerUrl || ''
+      setNotice(
+        entity
+          ? `SAML provider saved (entity ${entity}). Register SP metadata URL from docs /auth/saml/metadata?provider_id=…`
+          : 'SAML provider saved — use Sign in with SSO on the login page',
+      )
+      setSamlForm((prev) => ({ ...prev, metadataXml: '' }))
+      await refresh(selectedId)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save SAML provider')
     } finally {
       setActionBusy('')
     }
@@ -432,6 +474,43 @@ export function TeamsPage() {
                       onClick={() => void onUpsertOIDC()}
                     >
                       {actionBusy === 'sso' ? '…' : 'Save OIDC provider'}
+                    </Button>
+                  </div>
+                  <div className="compass-create-form" style={{ marginTop: 16 }}>
+                    <FormField
+                      id="saml-name"
+                      label="SAML name"
+                      value={samlForm.name}
+                      onChange={(e) => setSamlForm((prev) => ({ ...prev, name: e.target.value }))}
+                    />
+                    <FormField
+                      id="saml-metadata-url"
+                      label="IdP metadata URL"
+                      value={samlForm.metadataUrl}
+                      onChange={(e) => setSamlForm((prev) => ({ ...prev, metadataUrl: e.target.value }))}
+                      placeholder="https://idp.example/realms/norix/protocol/saml/descriptor"
+                    />
+                    <label className="form-field" htmlFor="saml-metadata-xml">
+                      <span>IdP metadata XML (paste)</span>
+                      <textarea
+                        id="saml-metadata-xml"
+                        rows={4}
+                        value={samlForm.metadataXml}
+                        onChange={(e) => setSamlForm((prev) => ({ ...prev, metadataXml: e.target.value }))}
+                        placeholder="<EntityDescriptor …>"
+                        style={{ width: '100%', fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}
+                      />
+                    </label>
+                    <p className="muted">Import tested against Keycloak-shaped and TestShib metadata. Private metadata hosts need NORIX_GIT_SSRF_ALLOWLIST.</p>
+                  </div>
+                  <div className="page-actions" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+                    <Button
+                      variant="secondary"
+                      type="button"
+                      disabled={actionBusy === 'saml' || (!samlForm.metadataUrl.trim() && !samlForm.metadataXml.trim())}
+                      onClick={() => void onUpsertSAML()}
+                    >
+                      {actionBusy === 'saml' ? '…' : 'Save SAML provider'}
                     </Button>
                     <Button
                       variant="secondary"

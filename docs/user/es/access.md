@@ -1,6 +1,6 @@
 # Acceso y equipos
 
-**Access / Settings**: miembros, roles, SSO/OIDC, TOTP, PAT y **cuotas de equipo** (#56). Detalle operador: [`AUTH_OIDC_TOTP.md`](../../AUTH_OIDC_TOTP.md).
+**Access / Settings**: miembros, roles, SSO/OIDC, **SAML** (#55), TOTP, PAT y **cuotas de equipo** (#56). Detalle operador (OIDC + SAML + TOTP): [`AUTH_OIDC_TOTP.md`](../../AUTH_OIDC_TOTP.md).
 
 ## Cuotas de equipo
 

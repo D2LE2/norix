@@ -172,16 +172,28 @@ func (service TeamService) ListSSOProviders(ctx context.Context, _ *paasv1.ListS
 	}
 	out := make([]*paasv1.SSOProvider, 0, len(items))
 	for _, item := range items {
-		out = append(out, &paasv1.SSOProvider{
-			Id:        item.ID,
-			Name:      item.Name,
-			Kind:      item.Kind,
-			IssuerUrl: item.IssuerURL,
-			ClientId:  item.ClientID,
-			Enabled:   item.Enabled,
-		})
+		out = append(out, ssoProviderToProto(item))
 	}
 	return &paasv1.ListSSOProvidersResponse{Providers: out}, nil
+}
+
+func ssoProviderToProto(item db.SSOProvider) *paasv1.SSOProvider {
+	meta := map[string]string{}
+	for k, v := range item.Metadata {
+		if k == "idp_metadata_xml" {
+			continue
+		}
+		meta[k] = v
+	}
+	return &paasv1.SSOProvider{
+		Id:        item.ID,
+		Name:      item.Name,
+		Kind:      item.Kind,
+		IssuerUrl: item.IssuerURL,
+		ClientId:  item.ClientID,
+		Enabled:   item.Enabled,
+		Metadata:  meta,
+	}
 }
 
 func (service TeamService) UpsertSSOProvider(ctx context.Context, request *paasv1.UpsertSSOProviderRequest) (*paasv1.UpsertSSOProviderResponse, error) {
@@ -203,21 +215,18 @@ func (service TeamService) UpsertSSOProvider(ctx context.Context, request *paasv
 		IssuerURL: p.GetIssuerUrl(),
 		ClientID:  p.GetClientId(),
 		Enabled:   p.GetEnabled(),
+		Metadata:  p.GetMetadata(),
 	}, request.GetClientSecret())
 	if err != nil {
-		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "must be") {
-			return nil, invalidArgument(err.Error())
+		msg := err.Error()
+		if strings.Contains(msg, "required") || strings.Contains(msg, "must be") ||
+			strings.Contains(msg, "metadata") || strings.Contains(msg, "parse idp") ||
+			strings.Contains(msg, "rejected") {
+			return nil, invalidArgument(msg)
 		}
 		return nil, internalError("upsert sso provider", err)
 	}
-	return &paasv1.UpsertSSOProviderResponse{Provider: &paasv1.SSOProvider{
-		Id:        stored.ID,
-		Name:      stored.Name,
-		Kind:      stored.Kind,
-		IssuerUrl: stored.IssuerURL,
-		ClientId:  stored.ClientID,
-		Enabled:   stored.Enabled,
-	}}, nil
+	return &paasv1.UpsertSSOProviderResponse{Provider: ssoProviderToProto(stored)}, nil
 }
 
 func (service TeamService) EnableTOTP(ctx context.Context, _ *paasv1.EnableTOTPRequest) (*paasv1.EnableTOTPResponse, error) {

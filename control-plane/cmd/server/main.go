@@ -83,6 +83,10 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /auth/oidc/providers", api.OIDCProvidersHandler(pool))
 		mux.HandleFunc("GET /auth/oidc/start", api.OIDCStartHandler(pool))
 		mux.HandleFunc("GET /auth/oidc/callback", api.OIDCCallbackHandler(pool))
+		mux.HandleFunc("GET /auth/saml/providers", api.SAMLProvidersHandler(pool))
+		mux.HandleFunc("GET /auth/saml/start", api.SAMLStartHandler(pool))
+		mux.HandleFunc("GET /auth/saml/metadata", api.SAMLMetadataHandler(pool))
+		mux.HandleFunc("POST /auth/saml/acs", api.SAMLACSHandler(pool))
 	}
 	mux.Handle("/", webui.Handler())
 

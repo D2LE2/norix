@@ -80,4 +80,44 @@ In Norix Teams SSO form:
 
 Then open the login page → **Sign in with …** → Dex → lands on `/login?sso_token=…` and the session is stored.
 
-SAML providers can still be stored via `UpsertSSOProvider`; only OIDC has a login redirect flow.
+## SAML SSO (#55)
+
+HTTP endpoints:
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/auth/saml/providers` | Public list of enabled SAML providers `{id,name,kind}` |
+| GET | `/auth/saml/start?provider_id=` | Redirect (or POST form) to IdP |
+| POST | `/auth/saml/acs?provider_id=` | Assertion Consumer Service → session → web UI |
+| GET | `/auth/saml/metadata?provider_id=` | SP metadata XML to register at the IdP |
+
+### Configure
+
+Teams → SSO → **SAML**: paste IdP metadata XML and/or set an IdP metadata URL → **Save SAML provider**.
+
+- Metadata URL fetch uses the same SSRF denylist as webhooks (`NORIX_GIT_SSRF_ALLOWLIST` for private IdPs such as Keycloak on loopback).
+- After save, `issuer_url` becomes the IdP `entityID`; SP ACS/EntityID are derived from `NORIX_PUBLIC_URL`.
+
+Register at the IdP:
+
+- **ACS URL:** `{NORIX_PUBLIC_URL}/auth/saml/acs?provider_id=<id>`
+- **SP Entity ID / metadata:** `{NORIX_PUBLIC_URL}/auth/saml/metadata?provider_id=<id>`
+
+### SP signing certificate
+
+```bash
+# Production: persistent PEM (RSA)
+# NORIX_SAML_SP_KEY_PEM="$(cat sp-key.pem)"
+# NORIX_SAML_SP_CERT_PEM="$(cat sp-cert.pem)"
+```
+
+If unset, the control plane generates an ephemeral RSA keypair in memory (OK for local smoke; IdP trust breaks on CP restart).
+
+### Tested metadata shapes
+
+Unit tests import two fixtures:
+
+1. **TestShib**-style IdP metadata (`testdata/testshib_idp_metadata.xml`)
+2. **Keycloak**-shaped realm metadata (`testdata/keycloak_idp_metadata.xml`)
+
+Live login: Keycloak SAML client + a second IdP (e.g. [mocksaml.com](https://mocksaml.com) or Azure AD) using paste/import of their metadata XML, then Sign in with SSO on the login page (same `sso_token` handoff as OIDC).

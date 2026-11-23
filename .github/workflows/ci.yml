@@ -422,7 +422,23 @@ jobs:
         working-directory: control-plane
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
-          govulncheck ./...
+          # GO-2026-6909: fixed in crewjam/saml >=v0.5.2 (maintainer confirmed,
+          # crewjam/saml#693) but golang/vulndb still has Fixed:N/A, so every
+          # release including our v0.6.3 pin is flagged. Ignore only that ID.
+          set +e
+          out=$(govulncheck ./... 2>&1)
+          code=$?
+          set -e
+          printf '%s\n' "$out"
+          if [ "$code" -eq 0 ]; then
+            exit 0
+          fi
+          ids=$(printf '%s\n' "$out" | sed -n 's/^Vulnerability #[0-9]*: //p' | sort -u | tr '\n' ' ' | sed 's/[[:space:]]*$//')
+          if [ "$ids" = "GO-2026-6909" ]; then
+            echo "::warning::Ignoring GO-2026-6909 until vulndb records fixed:0.5.2 (crewjam/saml#693); pinned >=v0.6.3"
+            exit 0
+          fi
+          exit "$code"
 
       - name: Set up Node
         uses: actions/setup-node@v4

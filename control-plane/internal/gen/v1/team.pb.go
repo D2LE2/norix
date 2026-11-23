@@ -359,13 +359,16 @@ func (x *TeamUsage) GetReplicasUsed() int32 {
 }
 
 type SSOProvider struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
-	IssuerUrl     string                 `protobuf:"bytes,4,opt,name=issuer_url,json=issuerUrl,proto3" json:"issuer_url,omitempty"`
-	ClientId      string                 `protobuf:"bytes,5,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
-	Enabled       bool                   `protobuf:"varint,6,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Kind      string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	IssuerUrl string                 `protobuf:"bytes,4,opt,name=issuer_url,json=issuerUrl,proto3" json:"issuer_url,omitempty"`
+	ClientId  string                 `protobuf:"bytes,5,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	Enabled   bool                   `protobuf:"varint,6,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// SAML (#55): idp_metadata_xml (paste), idp_metadata_url (optional),
+	// idp_entity_id / idp_sso_url filled after import. OIDC ignores these.
+	Metadata      map[string]string `protobuf:"bytes,7,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -440,6 +443,13 @@ func (x *SSOProvider) GetEnabled() bool {
 		return x.Enabled
 	}
 	return false
+}
+
+func (x *SSOProvider) GetMetadata() map[string]string {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
 }
 
 type ListTeamsRequest struct {
@@ -1293,7 +1303,7 @@ const file_v1_team_proto_rawDesc = "" +
 	"\x0esandboxes_used\x18\x05 \x01(\x05R\rsandboxesUsed\x12#\n" +
 	"\rpreviews_used\x18\x06 \x01(\x05R\fpreviewsUsed\x12%\n" +
 	"\x0eworkloads_used\x18\a \x01(\x05R\rworkloadsUsed\x12#\n" +
-	"\rreplicas_used\x18\b \x01(\x05R\freplicasUsed\"\x9b\x01\n" +
+	"\rreplicas_used\x18\b \x01(\x05R\freplicasUsed\"\x93\x02\n" +
 	"\vSSOProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -1301,7 +1311,11 @@ const file_v1_team_proto_rawDesc = "" +
 	"\n" +
 	"issuer_url\x18\x04 \x01(\tR\tissuerUrl\x12\x1b\n" +
 	"\tclient_id\x18\x05 \x01(\tR\bclientId\x12\x18\n" +
-	"\aenabled\x18\x06 \x01(\bR\aenabled\"\x12\n" +
+	"\aenabled\x18\x06 \x01(\bR\aenabled\x129\n" +
+	"\bmetadata\x18\a \x03(\v2\x1d.v1.SSOProvider.MetadataEntryR\bmetadata\x1a;\n" +
+	"\rMetadataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x12\n" +
 	"\x10ListTeamsRequest\"3\n" +
 	"\x11ListTeamsResponse\x12\x1e\n" +
 	"\x05teams\x18\x01 \x03(\v2\b.v1.TeamR\x05teams\";\n" +
@@ -1370,7 +1384,7 @@ func file_v1_team_proto_rawDescGZIP() []byte {
 	return file_v1_team_proto_rawDescData
 }
 
-var file_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_v1_team_proto_goTypes = []any{
 	(*Team)(nil),                      // 0: v1.Team
 	(*TeamMember)(nil),                // 1: v1.TeamMember
@@ -1395,41 +1409,43 @@ var file_v1_team_proto_goTypes = []any{
 	(*EnableTOTPResponse)(nil),        // 20: v1.EnableTOTPResponse
 	(*VerifyTOTPRequest)(nil),         // 21: v1.VerifyTOTPRequest
 	(*VerifyTOTPResponse)(nil),        // 22: v1.VerifyTOTPResponse
+	nil,                               // 23: v1.SSOProvider.MetadataEntry
 }
 var file_v1_team_proto_depIdxs = []int32{
-	0,  // 0: v1.ListTeamsResponse.teams:type_name -> v1.Team
-	0,  // 1: v1.CreateTeamResponse.team:type_name -> v1.Team
-	1,  // 2: v1.AddTeamMemberResponse.member:type_name -> v1.TeamMember
-	2,  // 3: v1.SetTeamQuotaRequest.quota:type_name -> v1.TeamQuota
-	2,  // 4: v1.SetTeamQuotaResponse.quota:type_name -> v1.TeamQuota
-	3,  // 5: v1.GetTeamUsageResponse.usage:type_name -> v1.TeamUsage
-	2,  // 6: v1.GetTeamUsageResponse.quota:type_name -> v1.TeamQuota
-	4,  // 7: v1.ListSSOProvidersResponse.providers:type_name -> v1.SSOProvider
-	4,  // 8: v1.UpsertSSOProviderRequest.provider:type_name -> v1.SSOProvider
-	4,  // 9: v1.UpsertSSOProviderResponse.provider:type_name -> v1.SSOProvider
-	5,  // 10: v1.TeamService.ListTeams:input_type -> v1.ListTeamsRequest
-	7,  // 11: v1.TeamService.CreateTeam:input_type -> v1.CreateTeamRequest
-	9,  // 12: v1.TeamService.AddTeamMember:input_type -> v1.AddTeamMemberRequest
-	11, // 13: v1.TeamService.SetTeamQuota:input_type -> v1.SetTeamQuotaRequest
-	13, // 14: v1.TeamService.GetTeamUsage:input_type -> v1.GetTeamUsageRequest
-	15, // 15: v1.TeamService.ListSSOProviders:input_type -> v1.ListSSOProvidersRequest
-	17, // 16: v1.TeamService.UpsertSSOProvider:input_type -> v1.UpsertSSOProviderRequest
-	19, // 17: v1.TeamService.EnableTOTP:input_type -> v1.EnableTOTPRequest
-	21, // 18: v1.TeamService.VerifyTOTP:input_type -> v1.VerifyTOTPRequest
-	6,  // 19: v1.TeamService.ListTeams:output_type -> v1.ListTeamsResponse
-	8,  // 20: v1.TeamService.CreateTeam:output_type -> v1.CreateTeamResponse
-	10, // 21: v1.TeamService.AddTeamMember:output_type -> v1.AddTeamMemberResponse
-	12, // 22: v1.TeamService.SetTeamQuota:output_type -> v1.SetTeamQuotaResponse
-	14, // 23: v1.TeamService.GetTeamUsage:output_type -> v1.GetTeamUsageResponse
-	16, // 24: v1.TeamService.ListSSOProviders:output_type -> v1.ListSSOProvidersResponse
-	18, // 25: v1.TeamService.UpsertSSOProvider:output_type -> v1.UpsertSSOProviderResponse
-	20, // 26: v1.TeamService.EnableTOTP:output_type -> v1.EnableTOTPResponse
-	22, // 27: v1.TeamService.VerifyTOTP:output_type -> v1.VerifyTOTPResponse
-	19, // [19:28] is the sub-list for method output_type
-	10, // [10:19] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	23, // 0: v1.SSOProvider.metadata:type_name -> v1.SSOProvider.MetadataEntry
+	0,  // 1: v1.ListTeamsResponse.teams:type_name -> v1.Team
+	0,  // 2: v1.CreateTeamResponse.team:type_name -> v1.Team
+	1,  // 3: v1.AddTeamMemberResponse.member:type_name -> v1.TeamMember
+	2,  // 4: v1.SetTeamQuotaRequest.quota:type_name -> v1.TeamQuota
+	2,  // 5: v1.SetTeamQuotaResponse.quota:type_name -> v1.TeamQuota
+	3,  // 6: v1.GetTeamUsageResponse.usage:type_name -> v1.TeamUsage
+	2,  // 7: v1.GetTeamUsageResponse.quota:type_name -> v1.TeamQuota
+	4,  // 8: v1.ListSSOProvidersResponse.providers:type_name -> v1.SSOProvider
+	4,  // 9: v1.UpsertSSOProviderRequest.provider:type_name -> v1.SSOProvider
+	4,  // 10: v1.UpsertSSOProviderResponse.provider:type_name -> v1.SSOProvider
+	5,  // 11: v1.TeamService.ListTeams:input_type -> v1.ListTeamsRequest
+	7,  // 12: v1.TeamService.CreateTeam:input_type -> v1.CreateTeamRequest
+	9,  // 13: v1.TeamService.AddTeamMember:input_type -> v1.AddTeamMemberRequest
+	11, // 14: v1.TeamService.SetTeamQuota:input_type -> v1.SetTeamQuotaRequest
+	13, // 15: v1.TeamService.GetTeamUsage:input_type -> v1.GetTeamUsageRequest
+	15, // 16: v1.TeamService.ListSSOProviders:input_type -> v1.ListSSOProvidersRequest
+	17, // 17: v1.TeamService.UpsertSSOProvider:input_type -> v1.UpsertSSOProviderRequest
+	19, // 18: v1.TeamService.EnableTOTP:input_type -> v1.EnableTOTPRequest
+	21, // 19: v1.TeamService.VerifyTOTP:input_type -> v1.VerifyTOTPRequest
+	6,  // 20: v1.TeamService.ListTeams:output_type -> v1.ListTeamsResponse
+	8,  // 21: v1.TeamService.CreateTeam:output_type -> v1.CreateTeamResponse
+	10, // 22: v1.TeamService.AddTeamMember:output_type -> v1.AddTeamMemberResponse
+	12, // 23: v1.TeamService.SetTeamQuota:output_type -> v1.SetTeamQuotaResponse
+	14, // 24: v1.TeamService.GetTeamUsage:output_type -> v1.GetTeamUsageResponse
+	16, // 25: v1.TeamService.ListSSOProviders:output_type -> v1.ListSSOProvidersResponse
+	18, // 26: v1.TeamService.UpsertSSOProvider:output_type -> v1.UpsertSSOProviderResponse
+	20, // 27: v1.TeamService.EnableTOTP:output_type -> v1.EnableTOTPResponse
+	22, // 28: v1.TeamService.VerifyTOTP:output_type -> v1.VerifyTOTPResponse
+	20, // [20:29] is the sub-list for method output_type
+	11, // [11:20] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_v1_team_proto_init() }
@@ -1443,7 +1459,7 @@ func file_v1_team_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_team_proto_rawDesc), len(file_v1_team_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
