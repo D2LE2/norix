@@ -514,10 +514,8 @@ fn run() -> Result<()> {
             }
             SandboxCmd::Destroy { id } => {
                 client.require_token()?;
-                let body = client.connect_json(
-                    "/v1.SandboxService/DestroySandbox",
-                    &json!({ "id": id }),
-                )?;
+                let body = client
+                    .connect_json("/v1.SandboxService/DestroySandbox", &json!({ "id": id }))?;
                 print_value(cli.output, &body)?;
             }
             SandboxCmd::Run {
