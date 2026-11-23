@@ -263,6 +263,21 @@ const en = {
     'Drain workloads from “{name}”? New placements skip this node until you stop drain or uncordon.',
   'nodes.card.stopDrainDesc': 'Stop draining “{name}” and allow new placements again?',
   'nodes.card.actionFailed': 'Could not update node schedule',
+  'nodes.shell.tabOverview': 'Overview',
+  'nodes.shell.tabShell': 'Shell',
+  'nodes.shell.disabledTitle': 'Web shell disabled',
+  'nodes.shell.disabledDesc':
+    'Set NORIX_WEB_SHELL=1 on the control plane and restart. Prefer workload docker exec; host shell needs NORIX_NODE_HOST_SHELL=1.',
+  'nodes.shell.warning':
+    'Owner/admin only. Traffic is browser → control plane → agent (no direct agent URL). Prefer workload mode over host shell.',
+  'nodes.shell.mode': 'Mode',
+  'nodes.shell.modeWorkload': 'Workload (docker exec)',
+  'nodes.shell.modeHost': 'Host',
+  'nodes.shell.workloadId': 'Workload ID',
+  'nodes.shell.connect': 'Connect',
+  'nodes.shell.disconnect': 'Disconnect',
+  'nodes.shell.openFailed': 'Could not open shell session',
+  'nodes.shell.wsError': 'WebSocket error',
 
   'domains.title': 'Domains',
   'domains.subtitle': 'Public routing and TLS certificates',
@@ -762,6 +777,21 @@ const es: Record<MessageKey, string> = {
     '¿Drenar workloads de “{name}”? Los nuevos placements saltan este nodo hasta que pares el drain o hagas uncordon.',
   'nodes.card.stopDrainDesc': '¿Parar el drain de “{name}” y permitir placements de nuevo?',
   'nodes.card.actionFailed': 'No se pudo actualizar el schedule del nodo',
+  'nodes.shell.tabOverview': 'Resumen',
+  'nodes.shell.tabShell': 'Shell',
+  'nodes.shell.disabledTitle': 'Web shell deshabilitado',
+  'nodes.shell.disabledDesc':
+    'Pon NORIX_WEB_SHELL=1 en el control plane y reinicia. Preferir docker exec al workload; host shell requiere NORIX_NODE_HOST_SHELL=1.',
+  'nodes.shell.warning':
+    'Solo owner/admin. Tráfico browser → control plane → agente (sin URL directa al agente). Preferir modo workload.',
+  'nodes.shell.mode': 'Modo',
+  'nodes.shell.modeWorkload': 'Workload (docker exec)',
+  'nodes.shell.modeHost': 'Host',
+  'nodes.shell.workloadId': 'ID de workload',
+  'nodes.shell.connect': 'Conectar',
+  'nodes.shell.disconnect': 'Desconectar',
+  'nodes.shell.openFailed': 'No se pudo abrir la sesión de shell',
+  'nodes.shell.wsError': 'Error de WebSocket',
 
   'domains.title': 'Dominios',
   'domains.subtitle': 'Enrutado público y certificados TLS',

@@ -42,6 +42,9 @@ const (
 	AgentService_RevokeNodeToken_FullMethodName         = "/v1.AgentService/RevokeNodeToken"
 	AgentService_SetNodeClientCert_FullMethodName       = "/v1.AgentService/SetNodeClientCert"
 	AgentService_ConnectStream_FullMethodName           = "/v1.AgentService/ConnectStream"
+	AgentService_GetNodeShellFeatures_FullMethodName    = "/v1.AgentService/GetNodeShellFeatures"
+	AgentService_OpenNodeShell_FullMethodName           = "/v1.AgentService/OpenNodeShell"
+	AgentService_CloseNodeShell_FullMethodName          = "/v1.AgentService/CloseNodeShell"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -72,6 +75,10 @@ type AgentServiceClient interface {
 	RevokeNodeToken(ctx context.Context, in *RevokeNodeTokenRequest, opts ...grpc.CallOption) (*RevokeNodeTokenResponse, error)
 	SetNodeClientCert(ctx context.Context, in *SetNodeClientCertRequest, opts ...grpc.CallOption) (*SetNodeClientCertResponse, error)
 	ConnectStream(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ConnectStreamRequest, ConnectStreamResponse], error)
+	// Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
+	GetNodeShellFeatures(ctx context.Context, in *GetNodeShellFeaturesRequest, opts ...grpc.CallOption) (*GetNodeShellFeaturesResponse, error)
+	OpenNodeShell(ctx context.Context, in *OpenNodeShellRequest, opts ...grpc.CallOption) (*OpenNodeShellResponse, error)
+	CloseNodeShell(ctx context.Context, in *CloseNodeShellRequest, opts ...grpc.CallOption) (*CloseNodeShellResponse, error)
 }
 
 type agentServiceClient struct {
@@ -315,6 +322,36 @@ func (c *agentServiceClient) ConnectStream(ctx context.Context, opts ...grpc.Cal
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_ConnectStreamClient = grpc.BidiStreamingClient[ConnectStreamRequest, ConnectStreamResponse]
 
+func (c *agentServiceClient) GetNodeShellFeatures(ctx context.Context, in *GetNodeShellFeaturesRequest, opts ...grpc.CallOption) (*GetNodeShellFeaturesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetNodeShellFeaturesResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetNodeShellFeatures_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) OpenNodeShell(ctx context.Context, in *OpenNodeShellRequest, opts ...grpc.CallOption) (*OpenNodeShellResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OpenNodeShellResponse)
+	err := c.cc.Invoke(ctx, AgentService_OpenNodeShell_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CloseNodeShell(ctx context.Context, in *CloseNodeShellRequest, opts ...grpc.CallOption) (*CloseNodeShellResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CloseNodeShellResponse)
+	err := c.cc.Invoke(ctx, AgentService_CloseNodeShell_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -343,6 +380,10 @@ type AgentServiceServer interface {
 	RevokeNodeToken(context.Context, *RevokeNodeTokenRequest) (*RevokeNodeTokenResponse, error)
 	SetNodeClientCert(context.Context, *SetNodeClientCertRequest) (*SetNodeClientCertResponse, error)
 	ConnectStream(grpc.BidiStreamingServer[ConnectStreamRequest, ConnectStreamResponse]) error
+	// Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
+	GetNodeShellFeatures(context.Context, *GetNodeShellFeaturesRequest) (*GetNodeShellFeaturesResponse, error)
+	OpenNodeShell(context.Context, *OpenNodeShellRequest) (*OpenNodeShellResponse, error)
+	CloseNodeShell(context.Context, *CloseNodeShellRequest) (*CloseNodeShellResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -421,6 +462,15 @@ func (UnimplementedAgentServiceServer) SetNodeClientCert(context.Context, *SetNo
 }
 func (UnimplementedAgentServiceServer) ConnectStream(grpc.BidiStreamingServer[ConnectStreamRequest, ConnectStreamResponse]) error {
 	return status.Error(codes.Unimplemented, "method ConnectStream not implemented")
+}
+func (UnimplementedAgentServiceServer) GetNodeShellFeatures(context.Context, *GetNodeShellFeaturesRequest) (*GetNodeShellFeaturesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetNodeShellFeatures not implemented")
+}
+func (UnimplementedAgentServiceServer) OpenNodeShell(context.Context, *OpenNodeShellRequest) (*OpenNodeShellResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method OpenNodeShell not implemented")
+}
+func (UnimplementedAgentServiceServer) CloseNodeShell(context.Context, *CloseNodeShellRequest) (*CloseNodeShellResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CloseNodeShell not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -846,6 +896,60 @@ func _AgentService_ConnectStream_Handler(srv interface{}, stream grpc.ServerStre
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_ConnectStreamServer = grpc.BidiStreamingServer[ConnectStreamRequest, ConnectStreamResponse]
 
+func _AgentService_GetNodeShellFeatures_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetNodeShellFeaturesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetNodeShellFeatures(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetNodeShellFeatures_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetNodeShellFeatures(ctx, req.(*GetNodeShellFeaturesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_OpenNodeShell_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OpenNodeShellRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).OpenNodeShell(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_OpenNodeShell_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).OpenNodeShell(ctx, req.(*OpenNodeShellRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CloseNodeShell_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CloseNodeShellRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CloseNodeShell(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CloseNodeShell_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CloseNodeShell(ctx, req.(*CloseNodeShellRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -940,6 +1044,18 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetNodeClientCert",
 			Handler:    _AgentService_SetNodeClientCert_Handler,
+		},
+		{
+			MethodName: "GetNodeShellFeatures",
+			Handler:    _AgentService_GetNodeShellFeatures_Handler,
+		},
+		{
+			MethodName: "OpenNodeShell",
+			Handler:    _AgentService_OpenNodeShell_Handler,
+		},
+		{
+			MethodName: "CloseNodeShell",
+			Handler:    _AgentService_CloseNodeShell_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

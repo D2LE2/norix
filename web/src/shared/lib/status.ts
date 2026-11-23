@@ -3,6 +3,10 @@ export type ControlPlaneStatus = {
   status?: string
   version?: string
   public_url?: string
+  features?: {
+    web_shell?: boolean
+    host_shell?: boolean
+  }
 }
 
 /**
