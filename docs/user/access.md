@@ -2,7 +2,7 @@
 
 **Access / Settings** manages who can use the organization:
 
-- team members and roles (owner / admin / member as exposed in UI)
+- team members and roles (owner / admin / member as exposed in UI). **Add member** links an **existing** Norix user by email (`TeamService.AddTeamMember`); there is no invite email, pending invite list, or accept link yet (#202 follow-up).
 - SSO / OIDC and **SAML** (#55) providers when configured
 - TOTP for accounts when enabled
 - **Personal access tokens (PAT)** (#22) for CLI / API / MCP

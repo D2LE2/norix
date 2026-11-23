@@ -121,6 +121,43 @@ func CreateTeam(ctx context.Context, pool *pgxpool.Pool, organizationID, name, s
 	return team, nil
 }
 
+func ListTeamMembers(ctx context.Context, pool *pgxpool.Pool, organizationID, teamID string) ([]TeamMember, error) {
+	teamID = strings.TrimSpace(teamID)
+	if teamID == "" {
+		return nil, fmt.Errorf("team_id is required")
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin list team members: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, organizationID); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT u.id::text, u.email, u.name, tm.role
+		FROM team_members tm
+		JOIN users u ON u.id = tm.user_id AND u.organization_id = tm.organization_id
+		WHERE tm.organization_id = $1::uuid AND tm.team_id = $2::uuid
+		ORDER BY tm.role, u.email`, organizationID, teamID)
+	if err != nil {
+		return nil, fmt.Errorf("list team members: %w", err)
+	}
+	defer rows.Close()
+	out := make([]TeamMember, 0)
+	for rows.Next() {
+		var item TeamMember
+		if err := rows.Scan(&item.UserID, &item.Email, &item.Name, &item.Role); err != nil {
+			return nil, fmt.Errorf("scan team member: %w", err)
+		}
+		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func AddTeamMember(ctx context.Context, pool *pgxpool.Pool, organizationID, teamID, userEmail, role string) (TeamMember, error) {
 	userEmail = strings.TrimSpace(strings.ToLower(userEmail))
 	role = strings.TrimSpace(role)

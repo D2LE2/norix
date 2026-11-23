@@ -18,6 +18,7 @@ import { SandboxesPage } from '../features/sandboxes/components/SandboxesPage'
 import { PreviewsPage } from '../features/previews/components/PreviewsPage'
 import { WasmPage } from '../features/wasm/components/WasmPage'
 import { TeamsPage } from '../features/teams/components/TeamsPage'
+import { TeamDetailPage } from '../features/teams/components/TeamDetailPage'
 
 export function AuthenticatedRoutes({
   user,
@@ -47,6 +48,7 @@ export function AuthenticatedRoutes({
         <Route path="wasm" element={<WasmPage />} />
         <Route path="ops" element={<OpsPage />} />
         <Route path="teams" element={<TeamsPage />} />
+        <Route path="teams/:teamId" element={<TeamDetailPage />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </Route>
     </Routes>

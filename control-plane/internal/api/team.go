@@ -109,6 +109,38 @@ func (service TeamService) AddTeamMember(ctx context.Context, request *paasv1.Ad
 	}}, nil
 }
 
+func teamMemberToProto(item db.TeamMember) *paasv1.TeamMember {
+	return &paasv1.TeamMember{
+		UserId: item.UserID,
+		Email:  item.Email,
+		Name:   item.Name,
+		Role:   item.Role,
+	}
+}
+
+func (service TeamService) ListTeamMembers(ctx context.Context, request *paasv1.ListTeamMembersRequest) (*paasv1.ListTeamMembersResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	teamID := strings.TrimSpace(request.GetTeamId())
+	if teamID == "" {
+		return nil, invalidArgument("team_id is required")
+	}
+	items, err := db.ListTeamMembers(ctx, service.pool, identity.OrganizationID, teamID)
+	if err != nil {
+		if strings.Contains(err.Error(), "required") {
+			return nil, invalidArgument(err.Error())
+		}
+		return nil, internalError("list team members", err)
+	}
+	out := make([]*paasv1.TeamMember, 0, len(items))
+	for _, item := range items {
+		out = append(out, teamMemberToProto(item))
+	}
+	return &paasv1.ListTeamMembersResponse{Members: out}, nil
+}
+
 func (service TeamService) SetTeamQuota(ctx context.Context, request *paasv1.SetTeamQuotaRequest) (*paasv1.SetTeamQuotaResponse, error) {
 	identity, ok := SessionFromContext(ctx)
 	if err := requireSession(identity, ok); err != nil {

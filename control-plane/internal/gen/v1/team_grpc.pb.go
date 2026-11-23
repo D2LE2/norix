@@ -22,6 +22,7 @@ const (
 	TeamService_ListTeams_FullMethodName         = "/v1.TeamService/ListTeams"
 	TeamService_CreateTeam_FullMethodName        = "/v1.TeamService/CreateTeam"
 	TeamService_AddTeamMember_FullMethodName     = "/v1.TeamService/AddTeamMember"
+	TeamService_ListTeamMembers_FullMethodName   = "/v1.TeamService/ListTeamMembers"
 	TeamService_SetTeamQuota_FullMethodName      = "/v1.TeamService/SetTeamQuota"
 	TeamService_GetTeamUsage_FullMethodName      = "/v1.TeamService/GetTeamUsage"
 	TeamService_ListSSOProviders_FullMethodName  = "/v1.TeamService/ListSSOProviders"
@@ -37,6 +38,7 @@ type TeamServiceClient interface {
 	ListTeams(ctx context.Context, in *ListTeamsRequest, opts ...grpc.CallOption) (*ListTeamsResponse, error)
 	CreateTeam(ctx context.Context, in *CreateTeamRequest, opts ...grpc.CallOption) (*CreateTeamResponse, error)
 	AddTeamMember(ctx context.Context, in *AddTeamMemberRequest, opts ...grpc.CallOption) (*AddTeamMemberResponse, error)
+	ListTeamMembers(ctx context.Context, in *ListTeamMembersRequest, opts ...grpc.CallOption) (*ListTeamMembersResponse, error)
 	SetTeamQuota(ctx context.Context, in *SetTeamQuotaRequest, opts ...grpc.CallOption) (*SetTeamQuotaResponse, error)
 	GetTeamUsage(ctx context.Context, in *GetTeamUsageRequest, opts ...grpc.CallOption) (*GetTeamUsageResponse, error)
 	ListSSOProviders(ctx context.Context, in *ListSSOProvidersRequest, opts ...grpc.CallOption) (*ListSSOProvidersResponse, error)
@@ -77,6 +79,16 @@ func (c *teamServiceClient) AddTeamMember(ctx context.Context, in *AddTeamMember
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AddTeamMemberResponse)
 	err := c.cc.Invoke(ctx, TeamService_AddTeamMember_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) ListTeamMembers(ctx context.Context, in *ListTeamMembersRequest, opts ...grpc.CallOption) (*ListTeamMembersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTeamMembersResponse)
+	err := c.cc.Invoke(ctx, TeamService_ListTeamMembers_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -150,6 +162,7 @@ type TeamServiceServer interface {
 	ListTeams(context.Context, *ListTeamsRequest) (*ListTeamsResponse, error)
 	CreateTeam(context.Context, *CreateTeamRequest) (*CreateTeamResponse, error)
 	AddTeamMember(context.Context, *AddTeamMemberRequest) (*AddTeamMemberResponse, error)
+	ListTeamMembers(context.Context, *ListTeamMembersRequest) (*ListTeamMembersResponse, error)
 	SetTeamQuota(context.Context, *SetTeamQuotaRequest) (*SetTeamQuotaResponse, error)
 	GetTeamUsage(context.Context, *GetTeamUsageRequest) (*GetTeamUsageResponse, error)
 	ListSSOProviders(context.Context, *ListSSOProvidersRequest) (*ListSSOProvidersResponse, error)
@@ -174,6 +187,9 @@ func (UnimplementedTeamServiceServer) CreateTeam(context.Context, *CreateTeamReq
 }
 func (UnimplementedTeamServiceServer) AddTeamMember(context.Context, *AddTeamMemberRequest) (*AddTeamMemberResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AddTeamMember not implemented")
+}
+func (UnimplementedTeamServiceServer) ListTeamMembers(context.Context, *ListTeamMembersRequest) (*ListTeamMembersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTeamMembers not implemented")
 }
 func (UnimplementedTeamServiceServer) SetTeamQuota(context.Context, *SetTeamQuotaRequest) (*SetTeamQuotaResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetTeamQuota not implemented")
@@ -264,6 +280,24 @@ func _TeamService_AddTeamMember_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(TeamServiceServer).AddTeamMember(ctx, req.(*AddTeamMemberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_ListTeamMembers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTeamMembersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).ListTeamMembers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_ListTeamMembers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).ListTeamMembers(ctx, req.(*ListTeamMembersRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -394,6 +428,10 @@ var TeamService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AddTeamMember",
 			Handler:    _TeamService_AddTeamMember_Handler,
+		},
+		{
+			MethodName: "ListTeamMembers",
+			Handler:    _TeamService_ListTeamMembers_Handler,
 		},
 		{
 			MethodName: "SetTeamQuota",

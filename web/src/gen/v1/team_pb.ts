@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/team.proto.
  */
 export const file_v1_team: GenFile = /*@__PURE__*/
-  fileDesc("Cg12MS90ZWFtLnByb3RvEgJ2MSJCCgRUZWFtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2x1ZxgDIAEoCRISCgppc19kZWZhdWx0GAQgASgIIkgKClRlYW1NZW1iZXISDwoHdXNlcl9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHJvbGUYBCABKAkiswEKCVRlYW1RdW90YRIPCgd0ZWFtX2lkGAEgASgJEg8KB21heF9jcHUYAiABKAUSFQoNbWF4X21lbW9yeV9tYhgDIAEoAxITCgttYXhfZGlza19nYhgEIAEoAxIVCg1tYXhfc2FuZGJveGVzGAUgASgFEhQKDG1heF9wcmV2aWV3cxgGIAEoBRIVCg1tYXhfd29ya2xvYWRzGAcgASgFEhQKDG1heF9yZXBsaWNhcxgIIAEoBSK6AQoJVGVhbVVzYWdlEg8KB3RlYW1faWQYASABKAkSEAoIY3B1X3VzZWQYAiABKAUSFgoObWVtb3J5X21iX3VzZWQYAyABKAMSFAoMZGlza19nYl91c2VkGAQgASgDEhYKDnNhbmRib3hlc191c2VkGAUgASgFEhUKDXByZXZpZXdzX3VzZWQYBiABKAUSFgoOd29ya2xvYWRzX3VzZWQYByABKAUSFQoNcmVwbGljYXNfdXNlZBgIIAEoBSLPAQoLU1NPUHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEhIKCmlzc3Vlcl91cmwYBCABKAkSEQoJY2xpZW50X2lkGAUgASgJEg8KB2VuYWJsZWQYBiABKAgSLwoIbWV0YWRhdGEYByADKAsyHS52MS5TU09Qcm92aWRlci5NZXRhZGF0YUVudHJ5Gi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASISChBMaXN0VGVhbXNSZXF1ZXN0IiwKEUxpc3RUZWFtc1Jlc3BvbnNlEhcKBXRlYW1zGAEgAygLMggudjEuVGVhbSIvChFDcmVhdGVUZWFtUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBHNsdWcYAiABKAkiLAoSQ3JlYXRlVGVhbVJlc3BvbnNlEhYKBHRlYW0YASABKAsyCC52MS5UZWFtIkkKFEFkZFRlYW1NZW1iZXJSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSEgoKdXNlcl9lbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIjcKFUFkZFRlYW1NZW1iZXJSZXNwb25zZRIeCgZtZW1iZXIYASABKAsyDi52MS5UZWFtTWVtYmVyIjMKE1NldFRlYW1RdW90YVJlcXVlc3QSHAoFcXVvdGEYASABKAsyDS52MS5UZWFtUXVvdGEiNAoUU2V0VGVhbVF1b3RhUmVzcG9uc2USHAoFcXVvdGEYASABKAsyDS52MS5UZWFtUXVvdGEiJgoTR2V0VGVhbVVzYWdlUmVxdWVzdBIPCgd0ZWFtX2lkGAEgASgJIlIKFEdldFRlYW1Vc2FnZVJlc3BvbnNlEhwKBXVzYWdlGAEgASgLMg0udjEuVGVhbVVzYWdlEhwKBXF1b3RhGAIgASgLMg0udjEuVGVhbVF1b3RhIhkKF0xpc3RTU09Qcm92aWRlcnNSZXF1ZXN0Ij4KGExpc3RTU09Qcm92aWRlcnNSZXNwb25zZRIiCglwcm92aWRlcnMYASADKAsyDy52MS5TU09Qcm92aWRlciJUChhVcHNlcnRTU09Qcm92aWRlclJlcXVlc3QSIQoIcHJvdmlkZXIYASABKAsyDy52MS5TU09Qcm92aWRlchIVCg1jbGllbnRfc2VjcmV0GAIgASgJIj4KGVVwc2VydFNTT1Byb3ZpZGVyUmVzcG9uc2USIQoIcHJvdmlkZXIYASABKAsyDy52MS5TU09Qcm92aWRlciITChFFbmFibGVUT1RQUmVxdWVzdCI5ChJFbmFibGVUT1RQUmVzcG9uc2USDgoGc2VjcmV0GAEgASgJEhMKC290cGF1dGhfdXJsGAIgASgJIiEKEVZlcmlmeVRPVFBSZXF1ZXN0EgwKBGNvZGUYASABKAkiJgoSVmVyaWZ5VE9UUFJlc3BvbnNlEhAKCHZlcmlmaWVkGAEgASgIMusECgtUZWFtU2VydmljZRI4CglMaXN0VGVhbXMSFC52MS5MaXN0VGVhbXNSZXF1ZXN0GhUudjEuTGlzdFRlYW1zUmVzcG9uc2USOwoKQ3JlYXRlVGVhbRIVLnYxLkNyZWF0ZVRlYW1SZXF1ZXN0GhYudjEuQ3JlYXRlVGVhbVJlc3BvbnNlEkQKDUFkZFRlYW1NZW1iZXISGC52MS5BZGRUZWFtTWVtYmVyUmVxdWVzdBoZLnYxLkFkZFRlYW1NZW1iZXJSZXNwb25zZRJBCgxTZXRUZWFtUXVvdGESFy52MS5TZXRUZWFtUXVvdGFSZXF1ZXN0GhgudjEuU2V0VGVhbVF1b3RhUmVzcG9uc2USQQoMR2V0VGVhbVVzYWdlEhcudjEuR2V0VGVhbVVzYWdlUmVxdWVzdBoYLnYxLkdldFRlYW1Vc2FnZVJlc3BvbnNlEk0KEExpc3RTU09Qcm92aWRlcnMSGy52MS5MaXN0U1NPUHJvdmlkZXJzUmVxdWVzdBocLnYxLkxpc3RTU09Qcm92aWRlcnNSZXNwb25zZRJQChFVcHNlcnRTU09Qcm92aWRlchIcLnYxLlVwc2VydFNTT1Byb3ZpZGVyUmVxdWVzdBodLnYxLlVwc2VydFNTT1Byb3ZpZGVyUmVzcG9uc2USOwoKRW5hYmxlVE9UUBIVLnYxLkVuYWJsZVRPVFBSZXF1ZXN0GhYudjEuRW5hYmxlVE9UUFJlc3BvbnNlEjsKClZlcmlmeVRPVFASFS52MS5WZXJpZnlUT1RQUmVxdWVzdBoWLnYxLlZlcmlmeVRPVFBSZXNwb25zZUJ+CgZjb20udjFCCVRlYW1Qcm90b1ABWkFnaXRodWIuY29tL3hpcm9uOTAyMjI0L25vcml4L2NvbnRyb2wtcGxhbmUvaW50ZXJuYWwvZ2VuL3YxO3BhYXN2MaICA1ZYWKoCAlYxygICVjHiAg5WMVxHUEJNZXRhZGF0YeoCAlYxYgZwcm90bzM");
+  fileDesc("Cg12MS90ZWFtLnByb3RvEgJ2MSJCCgRUZWFtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2x1ZxgDIAEoCRISCgppc19kZWZhdWx0GAQgASgIIkgKClRlYW1NZW1iZXISDwoHdXNlcl9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHJvbGUYBCABKAkiswEKCVRlYW1RdW90YRIPCgd0ZWFtX2lkGAEgASgJEg8KB21heF9jcHUYAiABKAUSFQoNbWF4X21lbW9yeV9tYhgDIAEoAxITCgttYXhfZGlza19nYhgEIAEoAxIVCg1tYXhfc2FuZGJveGVzGAUgASgFEhQKDG1heF9wcmV2aWV3cxgGIAEoBRIVCg1tYXhfd29ya2xvYWRzGAcgASgFEhQKDG1heF9yZXBsaWNhcxgIIAEoBSK6AQoJVGVhbVVzYWdlEg8KB3RlYW1faWQYASABKAkSEAoIY3B1X3VzZWQYAiABKAUSFgoObWVtb3J5X21iX3VzZWQYAyABKAMSFAoMZGlza19nYl91c2VkGAQgASgDEhYKDnNhbmRib3hlc191c2VkGAUgASgFEhUKDXByZXZpZXdzX3VzZWQYBiABKAUSFgoOd29ya2xvYWRzX3VzZWQYByABKAUSFQoNcmVwbGljYXNfdXNlZBgIIAEoBSLPAQoLU1NPUHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEhIKCmlzc3Vlcl91cmwYBCABKAkSEQoJY2xpZW50X2lkGAUgASgJEg8KB2VuYWJsZWQYBiABKAgSLwoIbWV0YWRhdGEYByADKAsyHS52MS5TU09Qcm92aWRlci5NZXRhZGF0YUVudHJ5Gi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASISChBMaXN0VGVhbXNSZXF1ZXN0IiwKEUxpc3RUZWFtc1Jlc3BvbnNlEhcKBXRlYW1zGAEgAygLMggudjEuVGVhbSIvChFDcmVhdGVUZWFtUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBHNsdWcYAiABKAkiLAoSQ3JlYXRlVGVhbVJlc3BvbnNlEhYKBHRlYW0YASABKAsyCC52MS5UZWFtIkkKFEFkZFRlYW1NZW1iZXJSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSEgoKdXNlcl9lbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIjcKFUFkZFRlYW1NZW1iZXJSZXNwb25zZRIeCgZtZW1iZXIYASABKAsyDi52MS5UZWFtTWVtYmVyIikKFkxpc3RUZWFtTWVtYmVyc1JlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSI6ChdMaXN0VGVhbU1lbWJlcnNSZXNwb25zZRIfCgdtZW1iZXJzGAEgAygLMg4udjEuVGVhbU1lbWJlciIzChNTZXRUZWFtUXVvdGFSZXF1ZXN0EhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIjQKFFNldFRlYW1RdW90YVJlc3BvbnNlEhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIiYKE0dldFRlYW1Vc2FnZVJlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSJSChRHZXRUZWFtVXNhZ2VSZXNwb25zZRIcCgV1c2FnZRgBIAEoCzINLnYxLlRlYW1Vc2FnZRIcCgVxdW90YRgCIAEoCzINLnYxLlRlYW1RdW90YSIZChdMaXN0U1NPUHJvdmlkZXJzUmVxdWVzdCI+ChhMaXN0U1NPUHJvdmlkZXJzUmVzcG9uc2USIgoJcHJvdmlkZXJzGAEgAygLMg8udjEuU1NPUHJvdmlkZXIiVAoYVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0EiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXISFQoNY2xpZW50X3NlY3JldBgCIAEoCSI+ChlVcHNlcnRTU09Qcm92aWRlclJlc3BvbnNlEiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXIiEwoRRW5hYmxlVE9UUFJlcXVlc3QiOQoSRW5hYmxlVE9UUFJlc3BvbnNlEg4KBnNlY3JldBgBIAEoCRITCgtvdHBhdXRoX3VybBgCIAEoCSIhChFWZXJpZnlUT1RQUmVxdWVzdBIMCgRjb2RlGAEgASgJIiYKElZlcmlmeVRPVFBSZXNwb25zZRIQCgh2ZXJpZmllZBgBIAEoCDK3BQoLVGVhbVNlcnZpY2USOAoJTGlzdFRlYW1zEhQudjEuTGlzdFRlYW1zUmVxdWVzdBoVLnYxLkxpc3RUZWFtc1Jlc3BvbnNlEjsKCkNyZWF0ZVRlYW0SFS52MS5DcmVhdGVUZWFtUmVxdWVzdBoWLnYxLkNyZWF0ZVRlYW1SZXNwb25zZRJECg1BZGRUZWFtTWVtYmVyEhgudjEuQWRkVGVhbU1lbWJlclJlcXVlc3QaGS52MS5BZGRUZWFtTWVtYmVyUmVzcG9uc2USSgoPTGlzdFRlYW1NZW1iZXJzEhoudjEuTGlzdFRlYW1NZW1iZXJzUmVxdWVzdBobLnYxLkxpc3RUZWFtTWVtYmVyc1Jlc3BvbnNlEkEKDFNldFRlYW1RdW90YRIXLnYxLlNldFRlYW1RdW90YVJlcXVlc3QaGC52MS5TZXRUZWFtUXVvdGFSZXNwb25zZRJBCgxHZXRUZWFtVXNhZ2USFy52MS5HZXRUZWFtVXNhZ2VSZXF1ZXN0GhgudjEuR2V0VGVhbVVzYWdlUmVzcG9uc2USTQoQTGlzdFNTT1Byb3ZpZGVycxIbLnYxLkxpc3RTU09Qcm92aWRlcnNSZXF1ZXN0GhwudjEuTGlzdFNTT1Byb3ZpZGVyc1Jlc3BvbnNlElAKEVVwc2VydFNTT1Byb3ZpZGVyEhwudjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0Gh0udjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXNwb25zZRI7CgpFbmFibGVUT1RQEhUudjEuRW5hYmxlVE9UUFJlcXVlc3QaFi52MS5FbmFibGVUT1RQUmVzcG9uc2USOwoKVmVyaWZ5VE9UUBIVLnYxLlZlcmlmeVRPVFBSZXF1ZXN0GhYudjEuVmVyaWZ5VE9UUFJlc3BvbnNlQn4KBmNvbS52MUIJVGVhbVByb3RvUAFaQWdpdGh1Yi5jb20veGlyb245MDIyMjQvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
 
 /**
  * @generated from message v1.Team
@@ -346,6 +346,40 @@ export const AddTeamMemberResponseSchema: GenMessage<AddTeamMemberResponse> = /*
   messageDesc(file_v1_team, 10);
 
 /**
+ * @generated from message v1.ListTeamMembersRequest
+ */
+export type ListTeamMembersRequest = Message<"v1.ListTeamMembersRequest"> & {
+  /**
+   * @generated from field: string team_id = 1;
+   */
+  teamId: string;
+};
+
+/**
+ * Describes the message v1.ListTeamMembersRequest.
+ * Use `create(ListTeamMembersRequestSchema)` to create a new message.
+ */
+export const ListTeamMembersRequestSchema: GenMessage<ListTeamMembersRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 11);
+
+/**
+ * @generated from message v1.ListTeamMembersResponse
+ */
+export type ListTeamMembersResponse = Message<"v1.ListTeamMembersResponse"> & {
+  /**
+   * @generated from field: repeated v1.TeamMember members = 1;
+   */
+  members: TeamMember[];
+};
+
+/**
+ * Describes the message v1.ListTeamMembersResponse.
+ * Use `create(ListTeamMembersResponseSchema)` to create a new message.
+ */
+export const ListTeamMembersResponseSchema: GenMessage<ListTeamMembersResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 12);
+
+/**
  * @generated from message v1.SetTeamQuotaRequest
  */
 export type SetTeamQuotaRequest = Message<"v1.SetTeamQuotaRequest"> & {
@@ -360,7 +394,7 @@ export type SetTeamQuotaRequest = Message<"v1.SetTeamQuotaRequest"> & {
  * Use `create(SetTeamQuotaRequestSchema)` to create a new message.
  */
 export const SetTeamQuotaRequestSchema: GenMessage<SetTeamQuotaRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 11);
+  messageDesc(file_v1_team, 13);
 
 /**
  * @generated from message v1.SetTeamQuotaResponse
@@ -377,7 +411,7 @@ export type SetTeamQuotaResponse = Message<"v1.SetTeamQuotaResponse"> & {
  * Use `create(SetTeamQuotaResponseSchema)` to create a new message.
  */
 export const SetTeamQuotaResponseSchema: GenMessage<SetTeamQuotaResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 12);
+  messageDesc(file_v1_team, 14);
 
 /**
  * @generated from message v1.GetTeamUsageRequest
@@ -394,7 +428,7 @@ export type GetTeamUsageRequest = Message<"v1.GetTeamUsageRequest"> & {
  * Use `create(GetTeamUsageRequestSchema)` to create a new message.
  */
 export const GetTeamUsageRequestSchema: GenMessage<GetTeamUsageRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 13);
+  messageDesc(file_v1_team, 15);
 
 /**
  * @generated from message v1.GetTeamUsageResponse
@@ -416,7 +450,7 @@ export type GetTeamUsageResponse = Message<"v1.GetTeamUsageResponse"> & {
  * Use `create(GetTeamUsageResponseSchema)` to create a new message.
  */
 export const GetTeamUsageResponseSchema: GenMessage<GetTeamUsageResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 14);
+  messageDesc(file_v1_team, 16);
 
 /**
  * @generated from message v1.ListSSOProvidersRequest
@@ -429,7 +463,7 @@ export type ListSSOProvidersRequest = Message<"v1.ListSSOProvidersRequest"> & {
  * Use `create(ListSSOProvidersRequestSchema)` to create a new message.
  */
 export const ListSSOProvidersRequestSchema: GenMessage<ListSSOProvidersRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 15);
+  messageDesc(file_v1_team, 17);
 
 /**
  * @generated from message v1.ListSSOProvidersResponse
@@ -446,7 +480,7 @@ export type ListSSOProvidersResponse = Message<"v1.ListSSOProvidersResponse"> & 
  * Use `create(ListSSOProvidersResponseSchema)` to create a new message.
  */
 export const ListSSOProvidersResponseSchema: GenMessage<ListSSOProvidersResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 16);
+  messageDesc(file_v1_team, 18);
 
 /**
  * @generated from message v1.UpsertSSOProviderRequest
@@ -468,7 +502,7 @@ export type UpsertSSOProviderRequest = Message<"v1.UpsertSSOProviderRequest"> & 
  * Use `create(UpsertSSOProviderRequestSchema)` to create a new message.
  */
 export const UpsertSSOProviderRequestSchema: GenMessage<UpsertSSOProviderRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 17);
+  messageDesc(file_v1_team, 19);
 
 /**
  * @generated from message v1.UpsertSSOProviderResponse
@@ -485,7 +519,7 @@ export type UpsertSSOProviderResponse = Message<"v1.UpsertSSOProviderResponse"> 
  * Use `create(UpsertSSOProviderResponseSchema)` to create a new message.
  */
 export const UpsertSSOProviderResponseSchema: GenMessage<UpsertSSOProviderResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 18);
+  messageDesc(file_v1_team, 20);
 
 /**
  * @generated from message v1.EnableTOTPRequest
@@ -498,7 +532,7 @@ export type EnableTOTPRequest = Message<"v1.EnableTOTPRequest"> & {
  * Use `create(EnableTOTPRequestSchema)` to create a new message.
  */
 export const EnableTOTPRequestSchema: GenMessage<EnableTOTPRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 19);
+  messageDesc(file_v1_team, 21);
 
 /**
  * @generated from message v1.EnableTOTPResponse
@@ -520,7 +554,7 @@ export type EnableTOTPResponse = Message<"v1.EnableTOTPResponse"> & {
  * Use `create(EnableTOTPResponseSchema)` to create a new message.
  */
 export const EnableTOTPResponseSchema: GenMessage<EnableTOTPResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 20);
+  messageDesc(file_v1_team, 22);
 
 /**
  * @generated from message v1.VerifyTOTPRequest
@@ -537,7 +571,7 @@ export type VerifyTOTPRequest = Message<"v1.VerifyTOTPRequest"> & {
  * Use `create(VerifyTOTPRequestSchema)` to create a new message.
  */
 export const VerifyTOTPRequestSchema: GenMessage<VerifyTOTPRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 21);
+  messageDesc(file_v1_team, 23);
 
 /**
  * @generated from message v1.VerifyTOTPResponse
@@ -554,7 +588,7 @@ export type VerifyTOTPResponse = Message<"v1.VerifyTOTPResponse"> & {
  * Use `create(VerifyTOTPResponseSchema)` to create a new message.
  */
 export const VerifyTOTPResponseSchema: GenMessage<VerifyTOTPResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 22);
+  messageDesc(file_v1_team, 24);
 
 /**
  * @generated from service v1.TeamService
@@ -583,6 +617,14 @@ export const TeamService: GenService<{
     methodKind: "unary";
     input: typeof AddTeamMemberRequestSchema;
     output: typeof AddTeamMemberResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.ListTeamMembers
+   */
+  listTeamMembers: {
+    methodKind: "unary";
+    input: typeof ListTeamMembersRequestSchema;
+    output: typeof ListTeamMembersResponseSchema;
   },
   /**
    * @generated from rpc v1.TeamService.SetTeamQuota
