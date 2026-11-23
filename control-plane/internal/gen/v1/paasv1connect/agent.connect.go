@@ -82,6 +82,14 @@ const (
 	AgentServiceSetNodeClientCertProcedure = "/v1.AgentService/SetNodeClientCert"
 	// AgentServiceConnectStreamProcedure is the procedure name of the AgentService's ConnectStream RPC.
 	AgentServiceConnectStreamProcedure = "/v1.AgentService/ConnectStream"
+	// AgentServiceGetNodeShellFeaturesProcedure is the procedure name of the AgentService's
+	// GetNodeShellFeatures RPC.
+	AgentServiceGetNodeShellFeaturesProcedure = "/v1.AgentService/GetNodeShellFeatures"
+	// AgentServiceOpenNodeShellProcedure is the procedure name of the AgentService's OpenNodeShell RPC.
+	AgentServiceOpenNodeShellProcedure = "/v1.AgentService/OpenNodeShell"
+	// AgentServiceCloseNodeShellProcedure is the procedure name of the AgentService's CloseNodeShell
+	// RPC.
+	AgentServiceCloseNodeShellProcedure = "/v1.AgentService/CloseNodeShell"
 )
 
 var (
@@ -246,6 +254,27 @@ var (
 			Procedure:  AgentServiceConnectStreamProcedure,
 		}
 	})
+	agentServiceGetNodeShellFeaturesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("GetNodeShellFeatures"),
+			Procedure:  AgentServiceGetNodeShellFeaturesProcedure,
+		}
+	})
+	agentServiceOpenNodeShellSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("OpenNodeShell"),
+			Procedure:  AgentServiceOpenNodeShellProcedure,
+		}
+	})
+	agentServiceCloseNodeShellSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("CloseNodeShell"),
+			Procedure:  AgentServiceCloseNodeShellProcedure,
+		}
+	})
 )
 
 // AgentServiceClient is a client for the v1.AgentService service.
@@ -274,6 +303,10 @@ type AgentServiceClient interface {
 	RevokeNodeToken(context.Context, *v1.RevokeNodeTokenRequest) (*v1.RevokeNodeTokenResponse, error)
 	SetNodeClientCert(context.Context, *v1.SetNodeClientCertRequest) (*v1.SetNodeClientCertResponse, error)
 	ConnectStream(context.Context) (AgentServiceConnectStreamClientStream, error)
+	// Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
+	GetNodeShellFeatures(context.Context, *v1.GetNodeShellFeaturesRequest) (*v1.GetNodeShellFeaturesResponse, error)
+	OpenNodeShell(context.Context, *v1.OpenNodeShellRequest) (*v1.OpenNodeShellResponse, error)
+	CloseNodeShell(context.Context, *v1.CloseNodeShellRequest) (*v1.CloseNodeShellResponse, error)
 }
 
 // NewAgentServiceClient constructs a client for the v1.AgentService service. Multiple service
@@ -345,6 +378,10 @@ type AgentServiceHandler interface {
 	RevokeNodeToken(context.Context, *v1.RevokeNodeTokenRequest) (*v1.RevokeNodeTokenResponse, error)
 	SetNodeClientCert(context.Context, *v1.SetNodeClientCertRequest) (*v1.SetNodeClientCertResponse, error)
 	ConnectStream(context.Context, AgentServiceConnectStreamServerStream) error
+	// Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
+	GetNodeShellFeatures(context.Context, *v1.GetNodeShellFeaturesRequest) (*v1.GetNodeShellFeaturesResponse, error)
+	OpenNodeShell(context.Context, *v1.OpenNodeShellRequest) (*v1.OpenNodeShellResponse, error)
+	CloseNodeShell(context.Context, *v1.CloseNodeShellRequest) (*v1.CloseNodeShellResponse, error)
 }
 
 // RegisterAgentServiceHandler registers svc as the v1.AgentService implementation on server.
@@ -374,6 +411,9 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceRevokeNodeTokenSpec(), Handler: adapter.revokeNodeToken},
 		connect.Method{Spec: agentServiceSetNodeClientCertSpec(), Handler: adapter.setNodeClientCert},
 		connect.Method{Spec: agentServiceConnectStreamSpec(), Handler: adapter.connectStream},
+		connect.Method{Spec: agentServiceGetNodeShellFeaturesSpec(), Handler: adapter.getNodeShellFeatures},
+		connect.Method{Spec: agentServiceOpenNodeShellSpec(), Handler: adapter.openNodeShell},
+		connect.Method{Spec: agentServiceCloseNodeShellSpec(), Handler: adapter.closeNodeShell},
 	)
 }
 
@@ -495,6 +535,18 @@ func (UnimplementedAgentServiceHandler) SetNodeClientCert(context.Context, *v1.S
 
 func (UnimplementedAgentServiceHandler) ConnectStream(context.Context, AgentServiceConnectStreamServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "v1.AgentService.ConnectStream is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) GetNodeShellFeatures(context.Context, *v1.GetNodeShellFeaturesRequest) (*v1.GetNodeShellFeaturesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.GetNodeShellFeatures is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) OpenNodeShell(context.Context, *v1.OpenNodeShellRequest) (*v1.OpenNodeShellResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.OpenNodeShell is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) CloseNodeShell(context.Context, *v1.CloseNodeShellRequest) (*v1.CloseNodeShellResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.CloseNodeShell is not implemented")
 }
 
 type agentServiceClient struct {
@@ -683,6 +735,30 @@ func (c *agentServiceClient) ConnectStream(ctx context.Context) (AgentServiceCon
 		return AgentServiceConnectStreamClientStream{}, err
 	}
 	return AgentServiceConnectStreamClientStream{stream: stream}, nil
+}
+
+func (c *agentServiceClient) GetNodeShellFeatures(ctx context.Context, req *v1.GetNodeShellFeaturesRequest) (*v1.GetNodeShellFeaturesResponse, error) {
+	var res v1.GetNodeShellFeaturesResponse
+	if err := c.client.CallUnary(ctx, agentServiceGetNodeShellFeaturesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) OpenNodeShell(ctx context.Context, req *v1.OpenNodeShellRequest) (*v1.OpenNodeShellResponse, error) {
+	var res v1.OpenNodeShellResponse
+	if err := c.client.CallUnary(ctx, agentServiceOpenNodeShellSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) CloseNodeShell(ctx context.Context, req *v1.CloseNodeShellRequest) (*v1.CloseNodeShellResponse, error) {
+	var res v1.CloseNodeShellResponse
+	if err := c.client.CallUnary(ctx, agentServiceCloseNodeShellSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 type agentServiceHandler struct{ svc AgentServiceHandler }
@@ -953,4 +1029,40 @@ func (h agentServiceHandler) setNodeClientCert(ctx context.Context, _ connect.Sp
 
 func (h agentServiceHandler) connectStream(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	return h.svc.ConnectStream(ctx, AgentServiceConnectStreamServerStream{stream: stream})
+}
+
+func (h agentServiceHandler) getNodeShellFeatures(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetNodeShellFeaturesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetNodeShellFeatures(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) openNodeShell(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenNodeShellRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenNodeShell(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) closeNodeShell(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CloseNodeShellRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CloseNodeShell(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

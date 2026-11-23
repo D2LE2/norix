@@ -1,6 +1,6 @@
 # ADR-006 — Secure node web shell (agent-backed)
 
-Estado: **proposed** (docs gate for [#196](https://github.com/xiron902224/norix/issues/196))  
+Estado: **accepted** (implemented in [#196](https://github.com/xiron902224/norix/issues/196))  
 Issue: [#196](https://github.com/xiron902224/norix/issues/196)
 
 ## Contexto

@@ -12,6 +12,7 @@ mod network;
 mod probes;
 mod proto_num;
 mod runtime;
+mod shell;
 mod update;
 mod wasm;
 
@@ -183,6 +184,15 @@ async fn main() -> Result<()> {
     {
         let guard = state.lock().await;
         info!(node_id = %guard.node_id, "agent enrolled");
+    }
+
+    // Web shell bridge (#196) — reconnects when NORIX_WEB_SHELL is enabled on CP.
+    {
+        let cp = config.control_plane_url.clone();
+        let state_shell = Arc::clone(&state);
+        tokio::spawn(async move {
+            shell::run_bridge(cp, state_shell).await;
+        });
     }
 
     let mut backoff = Duration::from_secs(1);

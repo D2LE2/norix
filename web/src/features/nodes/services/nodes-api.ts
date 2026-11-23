@@ -1,10 +1,13 @@
 import { create } from '@bufbuild/protobuf'
 import { agentClient } from '../../../api/clients'
 import {
+  CloseNodeShellRequestSchema,
   CordonNodeRequestSchema,
   CreateJoinTokenRequestSchema,
   DrainNodeRequestSchema,
+  GetNodeShellFeaturesRequestSchema,
   ListNodesRequestSchema,
+  OpenNodeShellRequestSchema,
   RevokeNodeTokenRequestSchema,
   RotateNodeTokenRequestSchema,
   SetNodeClientCertRequestSchema,
@@ -91,4 +94,47 @@ export async function setNodeClientCert(nodeId: string, certificateSha256: strin
   }))
   if (!response.node) throw new Error('Node was not returned')
   return response.node
+}
+
+export async function getNodeShellFeatures(): Promise<{
+  enabled: boolean
+  hostShellEnabled: boolean
+  idleTtlSeconds: number
+  maxSessionsPerNode: number
+}> {
+  const response = await agentClient.getNodeShellFeatures(create(GetNodeShellFeaturesRequestSchema, {}))
+  return {
+    enabled: response.enabled,
+    hostShellEnabled: response.hostShellEnabled,
+    idleTtlSeconds: response.idleTtlSeconds,
+    maxSessionsPerNode: response.maxSessionsPerNode,
+  }
+}
+
+export async function openNodeShell(input: {
+  nodeId: string
+  workloadId?: string
+  mode?: string
+  shell?: string
+  cols?: number
+  rows?: number
+}): Promise<{ sessionId: string; websocketPath: string; expiresAt: string; mode: string }> {
+  const response = await agentClient.openNodeShell(create(OpenNodeShellRequestSchema, {
+    nodeId: input.nodeId,
+    workloadId: input.workloadId ?? '',
+    mode: input.mode ?? 'workload',
+    shell: input.shell ?? '',
+    cols: input.cols ?? 80,
+    rows: input.rows ?? 24,
+  }))
+  return {
+    sessionId: response.sessionId,
+    websocketPath: response.websocketPath,
+    expiresAt: response.expiresAt,
+    mode: response.mode,
+  }
+}
+
+export async function closeNodeShell(sessionId: string): Promise<void> {
+  await agentClient.closeNodeShell(create(CloseNodeShellRequestSchema, { sessionId }))
 }

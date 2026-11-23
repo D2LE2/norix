@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Node } from '../../../gen/v1/agent_pb'
 import { fetchControlPlaneStatus } from '../../../shared/lib/status'
 import {
@@ -31,6 +32,7 @@ import {
 } from '../services/nodes-api'
 import { useLocale } from '../../../shared/i18n'
 import { NodeDetailFields, nodeStatusVariant } from '../lib/node-display'
+import { NodeShellPanel } from './NodeShellPanel'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
@@ -259,6 +261,12 @@ export function NodeDetailPage() {
         </Alert>
       ) : null}
 
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">{t('nodes.shell.tabOverview')}</TabsTrigger>
+          <TabsTrigger value="shell">{t('nodes.shell.tabShell')}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="mt-4">
       <Card>
         <CardContent className="flex flex-col gap-4 pt-6">
           {node.capabilities && !node.capabilities.dockerSocket ? (
@@ -406,6 +414,18 @@ export function NodeDetailPage() {
           </form>
         </CardContent>
       </Card>
+        </TabsContent>
+        <TabsContent value="shell" className="mt-4">
+          <Card>
+            <CardContent className="pt-6">
+              <NodeShellPanel
+                nodeId={node.id}
+                reportedWorkloadIds={node.reportedWorkloadIds ?? []}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <AlertDialog open={drainConfirmOpen} onOpenChange={setDrainConfirmOpen}>
         <AlertDialogContent>
