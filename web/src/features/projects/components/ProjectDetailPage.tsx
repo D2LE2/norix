@@ -1,13 +1,36 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, Layers, Plus, TriangleAlert } from 'lucide-react'
-import { Button } from '../../../shared/ui/Button'
-import { FormField } from '../../../shared/ui/FormField'
-import { PageHero } from '../../../shared/ui/PageHero'
-import { MetricStrip } from '../../../shared/ui/MetricStrip'
-import { ResourceTable, type ResourceRow } from '../../../shared/ui/ResourceTable'
-import { CreateModal, Modal } from '../../../shared/ui/Modal'
-import { ActivityBanner } from '../../../shared/ui/ActivityBanner'
+import { ChevronRight, Layers, Loader2Icon, Plus, TriangleAlert } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { nodeCanRunContainers, shortId } from '../../../shared/lib/format'
 import type { ComposeServiceSpec, Project, Workload } from '../../../gen/v1/workload_pb'
 import { listNodes } from '../../nodes/services/nodes-api'
@@ -32,6 +55,13 @@ function artifactLabel(workload: Workload) {
     return workload.gitUrl || workload.imageOrSource || 'git'
   }
   return workload.imageOrSource || '—'
+}
+
+function workloadStatusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
+  if (status === 'running') return 'default'
+  if (status === 'failed') return 'destructive'
+  if (status === 'building' || status === 'deploying' || status === 'pending') return 'secondary'
+  return 'outline'
 }
 
 export function ProjectDetailPage() {
@@ -287,348 +317,530 @@ export function ProjectDetailPage() {
   }).length
   const hasOnlineNode = onlineNodes > 0
 
-  const rows: ResourceRow[] = useMemo(() => workloads.map((workload) => ({
-    id: workload.id,
-    name: workload.name,
-    subtitle: workload.composeService
-      ? `compose · ${workload.composeService}${workload.stackId ? ` · stack ${shortId(workload.stackId, 8)}` : ''}`
-      : shortId(artifactLabel(workload), 36),
-    status: workload.status || 'pending',
-    values: [
-      `${String(workload.observedGeneration)}/${String(workload.desiredGeneration)}`,
-      workload.hostPort ? `:${workload.hostPort}` : '—',
-      String(workload.replicaCount || 1),
-    ],
-    action: (
-      <button
-        type="button"
-        className="compass-row-chevron"
-        aria-label={`Open ${workload.name}`}
-        onClick={() => navigate(`/projects/${projectId}/workloads/${workload.id}`)}
-      >
-        <ChevronRight size={16} />
-      </button>
-    ),
-  })), [workloads, navigate, projectId])
+  const metricCards = useMemo(() => [
+    { label: 'Applications', value: loading ? null : String(workloads.length) },
+    { label: 'Active', value: loading ? null : String(running) },
+    { label: 'In progress', value: loading ? null : String(deploying + building) },
+    { label: 'Agents', value: loading ? null : `${onlineNodes}/${totalNodes}` },
+  ], [loading, workloads.length, running, deploying, building, onlineNodes, totalNodes])
+
+  function openImageModal() {
+    setCreateEnvRows([])
+    setModalMode('image')
+  }
 
   if (!project) {
     return (
-      <section className="compass-page">
-        <div className="loading-row">
-          <span className="spinner" aria-hidden />
+      <section className="flex flex-col gap-4">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          {loading ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
           <span>{loading ? 'Loading project…' : (error || 'Project not found')}</span>
         </div>
-        <Button variant="secondary" type="button" onClick={() => navigate('/projects')}>Back</Button>
+        <Button type="button" variant="outline" onClick={() => navigate('/projects')}>Back</Button>
       </section>
     )
   }
 
   return (
-    <section className="compass-page">
-      <PageHero
-        eyebrow={(
-          <span className="breadcrumb" aria-label="Breadcrumb">
-            <Link to="/projects">Projects</Link>
-            <ChevronRight size={14} aria-hidden />
-            <strong>{project.name}</strong>
-          </span>
-        )}
-        title={project.name}
-        subtitle={`Applications (workloads) · ${shortId(project.id, 12)} · agents ${onlineNodes}/${totalNodes}`}
-        actions={(
-          <>
-            <Button type="button" variant="secondary" onClick={() => {
-              setComposeStep('repo')
-              setComposeServices([])
-              setComposeFile('docker-compose.yml')
-              setComposeGitUrl('')
-              setComposeGitRef('main')
-              setComposeStackName('')
-              setModalMode('compose')
-            }}>
-              <Layers size={14} /> Compose stack
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => {
-              setCreateEnvRows([])
-              setModalMode('git')
-            }}>From git</Button>
-            <Button type="button" onClick={() => {
-              setCreateEnvRows([])
-              setModalMode('image')
-            }}>
-              <Plus size={14} /> New application
-            </Button>
-          </>
-        )}
-      />
-
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      {notice ? <div className="compass-notice" role="status">{notice}</div> : null}
-
-      {down > 0 ? (
-        <div className="callout callout-warn" role="status">
-          <TriangleAlert size={18} />
-          <div>
-            <strong>{down} application{down === 1 ? '' : 's'} down</strong>
-            <p>Open an application and use Start to bring the container up.</p>
-          </div>
-        </div>
-      ) : null}
-      {building > 0 ? (
-        <ActivityBanner
-          title={`Building ${building} application${building === 1 ? '' : 's'} from git`}
-          detail="Clone → Dockerfile → tag → automatic deploy."
-        />
-      ) : null}
-      {deploying > 0 ? (
-        <ActivityBanner
-          title={`Deploying ${deploying} application${deploying === 1 ? '' : 's'}`}
-          detail="Desired state queued. A worker with Docker reconciles on the next heartbeat (~10s). The inventory node does not."
-        />
-      ) : null}
-      {!hasOnlineNode ? (
-        <div className="callout callout-warn" role="status">
-          <TriangleAlert size={18} />
-          <div>
-            <strong>No online agent</strong>
-            <p>
-              {totalNodes === 0
-                ? 'Enroll a node from Nodes (join token → norix-agent + Docker).'
-                : `${totalNodes} node(s) enrolled but offline. Start the agent.`}
+    <section className="flex flex-col gap-4">
+      <header className="flex flex-col gap-3">
+        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
+          <Link className="hover:text-foreground" to="/projects">Projects</Link>
+          <ChevronRight className="size-3.5" aria-hidden />
+          <span className="text-foreground font-medium">{project.name}</span>
+        </nav>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+            <p className="text-sm text-muted-foreground">
+              Applications (workloads) · {shortId(project.id, 12)} · agents {onlineNodes}/{totalNodes}
             </p>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setComposeStep('repo')
+                setComposeServices([])
+                setComposeFile('docker-compose.yml')
+                setComposeGitUrl('')
+                setComposeGitRef('main')
+                setComposeStackName('')
+                setModalMode('compose')
+              }}
+            >
+              <Layers data-icon="inline-start" className="size-3.5" />
+              Compose stack
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCreateEnvRows([])
+                setModalMode('git')
+              }}
+            >
+              From git
+            </Button>
+            <Button type="button" size="sm" onClick={openImageModal}>
+              <Plus data-icon="inline-start" />
+              New application
+            </Button>
+          </div>
         </div>
+      </header>
+
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {notice ? (
+        <Alert>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
       ) : null}
 
-      <MetricStrip
-        items={[
-          { label: 'Applications', value: loading ? '—' : workloads.length },
-          { label: 'Active', value: loading ? '—' : running },
-          { label: 'In progress', value: loading ? '—' : deploying + building },
-          { label: 'Agents', value: loading ? '—' : `${onlineNodes}/${totalNodes}` },
-        ]}
-      />
+      {down > 0 ? (
+        <Alert>
+          <TriangleAlert className="size-4" />
+          <AlertTitle>{down} application{down === 1 ? '' : 's'} down</AlertTitle>
+          <AlertDescription>Open an application and use Start to bring the container up.</AlertDescription>
+        </Alert>
+      ) : null}
+      {building > 0 ? (
+        <Alert>
+          <AlertTitle>Building {building} application{building === 1 ? '' : 's'} from git</AlertTitle>
+          <AlertDescription>Clone → Dockerfile → tag → automatic deploy.</AlertDescription>
+        </Alert>
+      ) : null}
+      {deploying > 0 ? (
+        <Alert>
+          <AlertTitle>Deploying {deploying} application{deploying === 1 ? '' : 's'}</AlertTitle>
+          <AlertDescription>
+            Desired state queued. A worker with Docker reconciles on the next heartbeat (~10s). The inventory node does not.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {!hasOnlineNode ? (
+        <Alert>
+          <TriangleAlert className="size-4" />
+          <AlertTitle>No online agent</AlertTitle>
+          <AlertDescription>
+            {totalNodes === 0
+              ? 'Enroll a node from Nodes (join token → norix-agent + Docker).'
+              : `${totalNodes} node(s) enrolled but offline. Start the agent.`}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {metricCards.map((item) => (
+          <Card key={item.label} size="sm">
+            <CardHeader className="pb-2">
+              <CardDescription>{item.label}</CardDescription>
+              <CardTitle className="text-2xl tabular-nums">
+                {item.value === null ? <Skeleton className="h-7 w-10" /> : item.value}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+        ))}
+      </div>
 
       <ComposeStacksPanel projectId={projectId} refreshKey={stackRefresh} />
 
       <NotificationsPanel projectId={projectId} />
 
-      <div className="compass-resource-section">
-        <div className="compass-toolbar">
-          <strong>{loading ? 'Loading…' : `${workloads.length} result${workloads.length === 1 ? '' : 's'}`}</strong>
-          <span className="muted">Open a row for Summary · Build logs · Edit</span>
-        </div>
-        <ResourceTable
-          headers={['Gen', 'Port', 'Replicas']}
-          rows={rows}
-          onSelect={(row) => navigate(`/projects/${projectId}/workloads/${row.id}`)}
-          empty="No applications yet. Create one from an image or git."
-          leadingHeader="Application"
-        />
-      </div>
-
-      <CreateModal
-        open={modalMode === 'image'}
-        title="New application · image"
-        submitLabel="Create"
-        busy={creating}
-        onClose={() => setModalMode(null)}
-        onSubmit={(event) => void onCreateImage(event)}
-      >
-        <FormField id="workload-name" name="name" label="Name" required placeholder="web" />
-        <FormField id="workload-image" name="image" label="Image" required placeholder="nginx:alpine" />
-        <FormField id="workload-port" name="port" label="Container port" type="number" placeholder="80" defaultValue={80} />
-        <FormField id="workload-replicas" name="replicas" label="Replicas" type="number" placeholder="1" defaultValue={1} min={1} max={32} />
-        <label htmlFor="workload-strategy">
-          Strategy
-          <select id="workload-strategy" name="strategy" defaultValue="spread">
-            <option value="spread">spread</option>
-            <option value="binpack">binpack</option>
-          </select>
-        </label>
-        <FormField id="workload-zone" name="zone" label="Zone" placeholder="default" defaultValue="default" />
-        <label htmlFor="workload-kvm" className="checkbox-row">
-          <input id="workload-kvm" name="requireKvm" type="checkbox" />
-          Requires KVM
-        </label>
-        <label htmlFor="workload-volumes" style={{ display: 'grid', gap: 6 }}>
-          Volumes (JSON, optional)
-          <textarea
-            id="workload-volumes"
-            className="mono"
-            name="volumes"
-            rows={3}
-            value={createVolumesJson}
-            onChange={(e) => setCreateVolumesJson(e.target.value)}
-            spellCheck={false}
-          />
-          <span className="muted">{'Named Docker volumes, node-local. Example: [{"name":"data","mount_path":"/data"}]'}</span>
-        </label>
-        <EnvVarsEditor
-          idPrefix="create-image-env"
-          rows={createEnvRows}
-          onChange={setCreateEnvRows}
-          hint="Stored encrypted at rest. Values are never shown again after save."
-        />
-      </CreateModal>
-
-      <CreateModal
-        open={modalMode === 'git'}
-        title="Build & deploy from git"
-        submitLabel="Build & deploy"
-        busy={creating}
-        onClose={() => setModalMode(null)}
-        onSubmit={(event) => void onCreateGit(event)}
-      >
-        <FormField id="git-name" name="name" label="Name" required placeholder="hello-go" />
-        <FormField id="git-url" name="gitUrl" label="Git URL" required placeholder="https://github.com/org/repo.git" />
-        <FormField id="git-ref" name="gitRef" label="Ref" placeholder="main" defaultValue="main" />
-        <FormField id="git-dockerfile" name="dockerfile" label="Dockerfile / compose" placeholder="Dockerfile or docker-compose.yml" defaultValue="Dockerfile" />
-        <FormField id="git-port" name="port" label="Container port" type="number" placeholder="80" defaultValue={80} />
-        <EnvVarsEditor
-          idPrefix="create-git-env"
-          rows={createEnvRows}
-          onChange={setCreateEnvRows}
-          hint="Stored encrypted at rest. Values are never shown again after save."
-        />
-        <p className="muted">Single Dockerfile apps. For multi-service compose, use <strong>Compose stack</strong>.</p>
-        {!hasOnlineNode ? <p className="muted">You need an online agent (or local runtime) to build.</p> : null}
-      </CreateModal>
-
-      <Modal
-        open={modalMode === 'compose'}
-        title={composeStep === 'repo' ? 'Compose stack · analyze' : `Compose services · ${composeFile}`}
-        onClose={() => setModalMode(null)}
-        footer={composeStep === 'services' ? (
-          <>
-            <Button type="button" variant="secondary" onClick={() => setComposeStep('repo')}>Back</Button>
-            <Button type="button" variant="secondary" disabled={creating || !composeServices.some((s) => s.enabled)} onClick={() => void onDeployCompose()}>
-              Split into workloads (legacy)
-            </Button>
-            <Button
-              type="button"
-              disabled={creating}
-              onClick={() => void onCreateStack({ name: composeStackName, gitUrl: composeGitUrl, gitRef: composeGitRef, composePath: composeFile }, composeSettings)}
-            >
-              {creating ? 'Deploying…' : 'Deploy stack'}
-            </Button>
-          </>
-        ) : undefined}
-      >
-        {composeStep === 'repo' ? (
-          <form className="compass-edit-form" onSubmit={(event) => void onAnalyzeCompose(event)}>
-            <p className="muted">
-              The agent clones the repository and runs <code>docker compose up -d --build</code> exactly as the file says:
-              volumes, commands, healthchecks, depends_on and one-shot jobs included. Analyze first to preview the services,
-              or deploy directly (private repositories that only the agent can clone over SSH).
-            </p>
-            <FormField id="compose-name" name="stackName" label="Stack name" required placeholder="todo" />
-            <FormField id="compose-url" name="gitUrl" label="Git URL" required placeholder="https://github.com/ajeetraina/todo-app-nodejs-docker.git" />
-            <FormField id="compose-ref" name="gitRef" label="Ref" defaultValue="main" />
-            <FormField id="compose-path" name="composePath" label="Compose file" defaultValue="docker-compose.yml" placeholder="docker-compose.yml" />
-            <FormField id="compose-public" name="publicServices" label="Public services (host ports; comma-separated, optional)" placeholder="web" />
-            <label htmlFor="compose-domains">
-              Domains (one service=hostname per line, optional)
-              <textarea id="compose-domains" name="domains" rows={2} placeholder="web=app.example.com" />
-            </label>
-            <label htmlFor="compose-variables">
-              Variables (NAME=value per line, optional; values are stored encrypted and never shown again)
-              <textarea id="compose-variables" name="variables" rows={3} placeholder="DATABASE_PASSWORD=change-me" />
-            </label>
-            <div className="page-actions">
-              <Button type="submit" variant="secondary" value="analyze" disabled={composeAnalyzing || creating}>{composeAnalyzing ? 'Analyzing…' : 'Analyze compose'}</Button>
-              <Button type="submit" value="deploy" disabled={composeAnalyzing || creating}>{creating ? 'Deploying…' : 'Deploy stack'}</Button>
+      <Card>
+        <CardHeader>
+          <CardTitle>Applications</CardTitle>
+          <CardDescription>
+            {loading ? 'Loading…' : `${workloads.length} result${workloads.length === 1 ? '' : 's'}`}
+            {' · '}
+            Open a row for Summary · Build logs · Edit
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
             </div>
+          ) : workloads.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyTitle>No applications yet</EmptyTitle>
+                <EmptyDescription>Create one from an image or git.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={openImageModal}>
+                  <Plus data-icon="inline-start" />
+                  New application
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Application</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Gen</TableHead>
+                    <TableHead>Port</TableHead>
+                    <TableHead>Replicas</TableHead>
+                    <TableHead className="w-10"><span className="sr-only">Open</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {workloads.map((workload) => {
+                    const status = workload.status || 'pending'
+                    const subtitle = workload.composeService
+                      ? `compose · ${workload.composeService}${workload.stackId ? ` · stack ${shortId(workload.stackId, 8)}` : ''}`
+                      : shortId(artifactLabel(workload), 36)
+                    return (
+                      <TableRow
+                        key={workload.id}
+                        className="cursor-pointer"
+                        onClick={() => navigate(`/projects/${projectId}/workloads/${workload.id}`)}
+                      >
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-medium">{workload.name}</span>
+                            <span className="font-mono text-xs text-muted-foreground">{subtitle}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={workloadStatusBadgeVariant(status)}>{status}</Badge>
+                        </TableCell>
+                        <TableCell className="tabular-nums text-muted-foreground">
+                          {String(workload.observedGeneration)}/{String(workload.desiredGeneration)}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-muted-foreground">
+                          {workload.hostPort ? `:${workload.hostPort}` : '—'}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-muted-foreground">
+                          {String(workload.replicaCount || 1)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Open ${workload.name}`}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              navigate(`/projects/${projectId}/workloads/${workload.id}`)
+                            }}
+                          >
+                            <ChevronRight />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={modalMode === 'image'} onOpenChange={(open) => { if (!open) setModalMode(null) }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateImage(event)}>
+            <DialogHeader>
+              <DialogTitle>New application</DialogTitle>
+              <DialogDescription>Deploy a container image on an online agent.</DialogDescription>
+            </DialogHeader>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="workload-name">Name</FieldLabel>
+                <Input id="workload-name" name="name" required placeholder="web" disabled={creating} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="workload-image">Image</FieldLabel>
+                <Input id="workload-image" name="image" required placeholder="nginx:alpine" disabled={creating} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="workload-port">Container port</FieldLabel>
+                <Input id="workload-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
+                <Input id="workload-replicas" name="replicas" type="number" placeholder="1" defaultValue={1} min={1} max={32} disabled={creating} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="workload-strategy">Strategy</FieldLabel>
+                <select id="workload-strategy" name="strategy" defaultValue="spread" className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm" disabled={creating}>
+                  <option value="spread">spread</option>
+                  <option value="binpack">binpack</option>
+                </select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="workload-zone">Zone</FieldLabel>
+                <Input id="workload-zone" name="zone" placeholder="default" defaultValue="default" disabled={creating} />
+              </Field>
+              <Field orientation="horizontal">
+                <input id="workload-kvm" name="requireKvm" type="checkbox" disabled={creating} />
+                <FieldLabel htmlFor="workload-kvm" className="font-normal">Requires KVM</FieldLabel>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="workload-volumes">Volumes (JSON, optional)</FieldLabel>
+                <textarea
+                  id="workload-volumes"
+                  className="min-h-[4.5rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-sm"
+                  name="volumes"
+                  rows={3}
+                  value={createVolumesJson}
+                  onChange={(e) => setCreateVolumesJson(e.target.value)}
+                  spellCheck={false}
+                  disabled={creating}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Named Docker volumes, node-local. Example: [{'{'}"name":"data","mount_path":"/data"{'}'}]
+                </p>
+              </Field>
+            </FieldGroup>
+            <EnvVarsEditor
+              idPrefix="create-image-env"
+              rows={createEnvRows}
+              onChange={setCreateEnvRows}
+              hint="Stored encrypted at rest. Values are never shown again after save."
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setModalMode(null)} disabled={creating}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={creating}>
+                {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
+                {creating ? 'Creating…' : 'Create'}
+              </Button>
+            </DialogFooter>
           </form>
-        ) : (
-          <div className="compose-services-editor">
-            <p className="muted">
-              <strong>Deploy stack</strong> runs the whole file with docker compose; the table is a preview.
-              The toggles and ports below only apply to <strong>Split into workloads (legacy)</strong>, which turns each
-              service into a separate Norix workload and ignores volumes, commands and healthchecks.
-            </p>
-            <div className="table-scroll">
-              <table className="compass-data-table">
-                <thead>
-                  <tr>
-                    <th>On</th>
-                    <th>Service</th>
-                    <th>Build / image</th>
-                    <th>Depends</th>
-                    <th>Public</th>
-                    <th>Host</th>
-                    <th>Container</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {composeServices.map((svc, index) => (
-                    <tr key={svc.name}>
-                      <td>
-                        <input
-                          type="checkbox"
-                          checked={svc.enabled}
-                          onChange={(event) => {
-                            const next = [...composeServices]
-                            next[index] = { ...svc, enabled: event.target.checked }
-                            setComposeServices(next)
-                          }}
-                        />
-                      </td>
-                      <td>
-                        <strong>{svc.name}</strong>
-                      </td>
-                      <td className="mono muted">
-                        {svc.hasBuild
-                          ? `${svc.buildContext || '.'}/${svc.dockerfile || 'Dockerfile'}`
-                          : (svc.image || '—')}
-                      </td>
-                      <td className="mono muted">{svc.dependsOn?.length ? svc.dependsOn.join(', ') : '—'}</td>
-                      <td>
-                        <input
-                          type="checkbox"
-                          checked={svc.exposePublic}
-                          onChange={(event) => {
-                            const next = [...composeServices]
-                            next[index] = { ...svc, exposePublic: event.target.checked }
-                            setComposeServices(next)
-                          }}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          className="compose-port-input"
-                          type="number"
-                          min={0}
-                          value={svc.hostPort || ''}
-                          disabled={!svc.exposePublic}
-                          onChange={(event) => {
-                            const next = [...composeServices]
-                            next[index] = { ...svc, hostPort: Number(event.target.value || 0) }
-                            setComposeServices(next)
-                          }}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          className="compose-port-input"
-                          type="number"
-                          min={1}
-                          value={svc.containerPort || 80}
-                          onChange={(event) => {
-                            const next = [...composeServices]
-                            next[index] = { ...svc, containerPort: Number(event.target.value || 80) }
-                            setComposeServices(next)
-                          }}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={modalMode === 'git'} onOpenChange={(open) => { if (!open) setModalMode(null) }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateGit(event)}>
+            <DialogHeader>
+              <DialogTitle>Build &amp; deploy from git</DialogTitle>
+              <DialogDescription>Single Dockerfile apps. For multi-service compose, use Compose stack.</DialogDescription>
+            </DialogHeader>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="git-name">Name</FieldLabel>
+                <Input id="git-name" name="name" required placeholder="hello-go" disabled={creating} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="git-url">Git URL</FieldLabel>
+                <Input id="git-url" name="gitUrl" required placeholder="https://github.com/org/repo.git" disabled={creating} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="git-ref">Ref</FieldLabel>
+                <Input id="git-ref" name="gitRef" placeholder="main" defaultValue="main" disabled={creating} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="git-dockerfile">Dockerfile / compose</FieldLabel>
+                <Input id="git-dockerfile" name="dockerfile" placeholder="Dockerfile or docker-compose.yml" defaultValue="Dockerfile" disabled={creating} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="git-port">Container port</FieldLabel>
+                <Input id="git-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
+              </Field>
+            </FieldGroup>
+            <EnvVarsEditor
+              idPrefix="create-git-env"
+              rows={createEnvRows}
+              onChange={setCreateEnvRows}
+              hint="Stored encrypted at rest. Values are never shown again after save."
+            />
+            {!hasOnlineNode ? (
+              <p className="text-sm text-muted-foreground">You need an online agent (or local runtime) to build.</p>
+            ) : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setModalMode(null)} disabled={creating}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={creating}>
+                {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
+                {creating ? 'Building…' : 'Build & deploy'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={modalMode === 'compose'}
+        onOpenChange={(open) => { if (!open) setModalMode(null) }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {composeStep === 'repo' ? 'Compose stack · analyze' : `Compose services · ${composeFile}`}
+            </DialogTitle>
+          </DialogHeader>
+          {composeStep === 'repo' ? (
+            <form className="flex flex-col gap-4" onSubmit={(event) => void onAnalyzeCompose(event)}>
+              <DialogDescription asChild>
+                <p className="text-sm text-muted-foreground">
+                  The agent clones the repository and runs <code className="font-mono text-xs">docker compose up -d --build</code> exactly as the file says:
+                  volumes, commands, healthchecks, depends_on and one-shot jobs included. Analyze first to preview the services,
+                  or deploy directly (private repositories that only the agent can clone over SSH).
+                </p>
+              </DialogDescription>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="compose-name">Stack name</FieldLabel>
+                  <Input id="compose-name" name="stackName" required placeholder="todo" disabled={composeAnalyzing || creating} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="compose-url">Git URL</FieldLabel>
+                  <Input id="compose-url" name="gitUrl" required placeholder="https://github.com/ajeetraina/todo-app-nodejs-docker.git" disabled={composeAnalyzing || creating} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="compose-ref">Ref</FieldLabel>
+                  <Input id="compose-ref" name="gitRef" defaultValue="main" disabled={composeAnalyzing || creating} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="compose-path">Compose file</FieldLabel>
+                  <Input id="compose-path" name="composePath" defaultValue="docker-compose.yml" placeholder="docker-compose.yml" disabled={composeAnalyzing || creating} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="compose-public">Public services (host ports; comma-separated, optional)</FieldLabel>
+                  <Input id="compose-public" name="publicServices" placeholder="web" disabled={composeAnalyzing || creating} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="compose-domains">Domains (one service=hostname per line, optional)</FieldLabel>
+                  <textarea id="compose-domains" name="domains" rows={2} placeholder="web=app.example.com" className="min-h-[2.5rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm" disabled={composeAnalyzing || creating} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="compose-variables">Variables (NAME=value per line, optional; values are stored encrypted and never shown again)</FieldLabel>
+                  <textarea id="compose-variables" name="variables" rows={3} placeholder="DATABASE_PASSWORD=change-me" className="min-h-[4rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm" disabled={composeAnalyzing || creating} />
+                </Field>
+              </FieldGroup>
+              <DialogFooter className="flex-col gap-2 sm:flex-row">
+                <Button type="submit" variant="outline" value="analyze" disabled={composeAnalyzing || creating}>
+                  {composeAnalyzing ? 'Analyzing…' : 'Analyze compose'}
+                </Button>
+                <Button type="submit" value="deploy" disabled={composeAnalyzing || creating}>
+                  {creating ? 'Deploying…' : 'Deploy stack'}
+                </Button>
+              </DialogFooter>
+            </form>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-muted-foreground">
+                <strong>Deploy stack</strong> runs the whole file with docker compose; the table is a preview.
+                The toggles and ports below only apply to <strong>Split into workloads (legacy)</strong>, which turns each
+                service into a separate Norix workload and ignores volumes, commands and healthchecks.
+              </p>
+              <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>On</TableHead>
+                      <TableHead>Service</TableHead>
+                      <TableHead>Build / image</TableHead>
+                      <TableHead>Depends</TableHead>
+                      <TableHead>Public</TableHead>
+                      <TableHead>Host</TableHead>
+                      <TableHead>Container</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {composeServices.map((svc, index) => (
+                      <TableRow key={svc.name}>
+                        <TableCell>
+                          <input
+                            type="checkbox"
+                            checked={svc.enabled}
+                            onChange={(event) => {
+                              const next = [...composeServices]
+                              next[index] = { ...svc, enabled: event.target.checked }
+                              setComposeServices(next)
+                            }}
+                          />
+                        </TableCell>
+                        <TableCell className="font-medium">{svc.name}</TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {svc.hasBuild
+                            ? `${svc.buildContext || '.'}/${svc.dockerfile || 'Dockerfile'}`
+                            : (svc.image || '—')}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {svc.dependsOn?.length ? svc.dependsOn.join(', ') : '—'}
+                        </TableCell>
+                        <TableCell>
+                          <input
+                            type="checkbox"
+                            checked={svc.exposePublic}
+                            onChange={(event) => {
+                              const next = [...composeServices]
+                              next[index] = { ...svc, exposePublic: event.target.checked }
+                              setComposeServices(next)
+                            }}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            className="h-7 w-20"
+                            type="number"
+                            min={0}
+                            value={svc.hostPort || ''}
+                            disabled={!svc.exposePublic}
+                            onChange={(event) => {
+                              const next = [...composeServices]
+                              next[index] = { ...svc, hostPort: Number(event.target.value || 0) }
+                              setComposeServices(next)
+                            }}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            className="h-7 w-20"
+                            type="number"
+                            min={1}
+                            value={svc.containerPort || 80}
+                            onChange={(event) => {
+                              const next = [...composeServices]
+                              next[index] = { ...svc, containerPort: Number(event.target.value || 80) }
+                              setComposeServices(next)
+                            }}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setComposeStep('repo')}>Back</Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={creating || !composeServices.some((s) => s.enabled)}
+                  onClick={() => void onDeployCompose()}
+                >
+                  Split into workloads (legacy)
+                </Button>
+                <Button
+                  type="button"
+                  disabled={creating}
+                  onClick={() => void onCreateStack({ name: composeStackName, gitUrl: composeGitUrl, gitRef: composeGitRef, composePath: composeFile }, composeSettings)}
+                >
+                  {creating ? 'Deploying…' : 'Deploy stack'}
+                </Button>
+              </DialogFooter>
             </div>
-          </div>
-        )}
-      </Modal>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }
