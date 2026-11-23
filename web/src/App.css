@@ -702,6 +702,23 @@ button:disabled {
     color-mix(in oklab, var(--card) 78%, transparent);
 }
 
+.locale-toggle select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--card) 78%, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.auth-card-locale {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
 .icon-button svg {
   width: 18px;
   height: 18px;

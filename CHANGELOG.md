@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Dashboard i18n (#65): `en`/`es` LocaleProvider, language toggle (localStorage `norix-locale`), translated auth/onboarding, nav, projects, nodes join, and common deploy errors.
 - SAML SSO (#55): `crewjam/saml` SP with metadata import (URL + XML paste), `/auth/saml/{providers,start,acs,metadata}`, Teams UI + login buttons, TestShib + Keycloak-shaped fixture tests; SP cert via `NORIX_SAML_SP_*_PEM` (ephemeral fallback for local).
 - Team quota enforcement (#56): `max_workloads` / `max_replicas` on `team_quotas` (migration 000037), CPU/RAM counted per replica, Create/UpdateWorkload + autoscaler scale-up return `FailedPrecondition` when over cap; `GetTeamUsage` exposes workloads/replicas used; Teams UI form + docs EN/ES.
 - Terraform provider (`terraform-provider-norix/`): `norix_project` / `norix_workload` / `norix_domain` / `norix_join_token` / `norix_node` + `data.norix_nodes` over Connect JSON + PAT; unit + TF_ACC tests; docs EN/ES; local install / Registry notes (#57).

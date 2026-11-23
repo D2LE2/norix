@@ -43,6 +43,7 @@ import {
   type AutoscaleForm,
 } from '../lib/autoscale-env'
 import type { WorkloadRelease } from '../../../gen/v1/workload_pb'
+import { useLocale } from '../../../shared/i18n'
 
 type DetailTab = 'summary' | 'build' | 'releases' | 'edit'
 
@@ -64,6 +65,7 @@ function deployLabel(workload: Workload, busy: boolean) {
 }
 
 export function ApplicationDetailPage() {
+  const { t, apiError } = useLocale()
   const { projectId = '', workloadId = '' } = useParams()
   const navigate = useNavigate()
   const [project, setProject] = useState<Project | null>(null)
@@ -270,16 +272,19 @@ export function ApplicationDetailPage() {
     setError('')
     setNotice('')
     if (!canDeployImage(workload)) {
-      setError('Image not ready yet. Wait for the build, then Deploy.')
+      setError(t('deploy.imageNotReady'))
       return
     }
     setBusy(true)
     try {
       const result = await deployWorkload(workload.id, workload.containerPort || 80)
-      setNotice(`Deploy queued on node ${shortId(result.assignedNodeId)} → host port ${result.hostPort}.`)
+      setNotice(t('deploy.queued', {
+        node: shortId(result.assignedNodeId),
+        port: result.hostPort,
+      }))
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not deploy')
+      setError(cause instanceof Error ? apiError(cause.message) : t('deploy.failed'))
     } finally {
       setBusy(false)
     }

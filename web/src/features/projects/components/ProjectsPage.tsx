@@ -10,6 +10,7 @@ import { CreateModal } from '../../../shared/ui/Modal'
 import { shortId } from '../../../shared/lib/format'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { createProject, listProjects, listWorkloads } from '../services/projects-api'
+import { useLocale } from '../../../shared/i18n'
 
 interface ProjectSummary extends Project {
   workloadCount: number
@@ -25,6 +26,7 @@ function healthStatus(project: ProjectSummary) {
 }
 
 export function ProjectsPage() {
+  const { t, apiError } = useLocale()
   const navigate = useNavigate()
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [query, setQuery] = useState('')
@@ -58,7 +60,7 @@ export function ProjectsPage() {
       try {
         await load()
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'Could not load projects')
+        setError(cause instanceof Error ? apiError(cause.message) : t('projects.loadFailed'))
       } finally {
         setLoading(false)
       }
@@ -89,13 +91,13 @@ export function ProjectsPage() {
       <button
         type="button"
         className="compass-row-chevron"
-        aria-label={`Open ${project.name}`}
+        aria-label={t('projects.open', { name: project.name })}
         onClick={() => navigate(`/projects/${project.id}`)}
       >
         <ChevronRight size={16} />
       </button>
     ),
-  })), [filtered, navigate])
+  })), [filtered, navigate, t])
 
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -108,7 +110,7 @@ export function ProjectsPage() {
       await load()
       navigate(`/projects/${created.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create project')
+      setError(cause instanceof Error ? apiError(cause.message) : t('projects.createFailed'))
     } finally {
       setCreating(false)
     }
@@ -117,11 +119,11 @@ export function ProjectsPage() {
   return (
     <section className="compass-page compass-resource-page">
       <PageHero
-        title="Projects"
-        subtitle="Projects contain applications (workloads)"
+        title={t('projects.title')}
+        subtitle={t('projects.subtitle')}
         actions={(
           <Button type="button" onClick={() => setModalOpen(true)}>
-            <Plus size={14} /> New project
+            <Plus size={14} /> {t('projects.new')}
           </Button>
         )}
       />
@@ -130,10 +132,10 @@ export function ProjectsPage() {
 
       <MetricStrip
         items={[
-          { label: 'Projects', value: loading ? '—' : projects.length },
-          { label: 'Applications', value: loading ? '—' : totalWorkloads },
-          { label: 'Running', value: loading ? '—' : totalRunning },
-          { label: 'Failed', value: loading ? '—' : totalFailed },
+          { label: t('projects.title'), value: loading ? '—' : projects.length },
+          { label: t('projects.workloads'), value: loading ? '—' : totalWorkloads },
+          { label: t('projects.running'), value: loading ? '—' : totalRunning },
+          { label: t('projects.failed'), value: loading ? '—' : totalFailed },
         ]}
       />
 
@@ -144,34 +146,33 @@ export function ProjectsPage() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              aria-label="Search projects"
-              placeholder="Search by name…"
+              aria-label={t('projects.search')}
+              placeholder={t('projects.search')}
             />
           </label>
           <div className="compass-toolbar-right">
-            <span className="muted">{loading ? 'Loading…' : `${filtered.length} result${filtered.length === 1 ? '' : 's'}`}</span>
+            <span className="muted">{loading ? '…' : String(filtered.length)}</span>
           </div>
         </div>
 
         <ResourceTable
-          headers={['Applications', 'Running', 'Failed']}
+          headers={[t('projects.workloads'), t('projects.running'), t('projects.failed')]}
           rows={rows}
           onSelect={(row) => navigate(`/projects/${row.id}`)}
-          empty={loading ? 'Loading projects…' : 'No projects yet. Create one to deploy applications. See docs/user/getting-started.md'}
-          leadingHeader="Project"
+          empty={loading ? '…' : t('projects.empty')}
+          leadingHeader={t('projects.title')}
         />
       </section>
 
       <CreateModal
         open={modalOpen}
-        title="New project"
-        submitLabel="Create project"
+        title={t('projects.new')}
+        submitLabel={t('projects.create')}
         busy={creating}
         onClose={() => setModalOpen(false)}
         onSubmit={(event) => void onCreate(event)}
       >
-        <FormField id="project-name" name="name" label="Name" required placeholder="api-platform" />
-        <p className="muted">After creating the project, add applications (workloads) from image or git.</p>
+        <FormField id="project-name" name="name" label={t('projects.name')} required placeholder="api-platform" />
       </CreateModal>
     </section>
   )

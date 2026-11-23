@@ -32,17 +32,19 @@ import { sessionStore } from '../auth/services/session'
 import { listNodes } from '../nodes/services/nodes-api'
 import { listProjects } from '../projects/services/projects-api'
 import { fetchControlPlaneStatus } from '../../shared/lib/status'
+import { LanguageToggle, useLocale } from '../../shared/i18n'
+import type { MessageKey } from '../../shared/i18n'
 
 interface DashboardShellProps {
   user: SessionUser
   onSignOut: () => void
 }
 
-function roleLabel(role: number) {
-  if (role === 1) return 'owner'
-  if (role === 2) return 'admin'
-  if (role === 3) return 'member'
-  return 'user'
+function roleKey(role: number): MessageKey {
+  if (role === 1) return 'nav.role.owner'
+  if (role === 2) return 'nav.role.admin'
+  if (role === 3) return 'nav.role.member'
+  return 'nav.role.user'
 }
 
 function initials(user: SessionUser) {
@@ -65,6 +67,7 @@ function readCollapsed() {
 }
 
 export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
+  const { t } = useLocale()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && readCollapsed())
@@ -138,7 +141,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   return (
     <div className={shellClass}>
       {sidebarOpen ? (
-        <button type="button" className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />
+        <button type="button" className="sidebar-backdrop" aria-label={t('nav.close')} onClick={() => setSidebarOpen(false)} />
       ) : null}
 
       <aside className="sidebar" aria-label="Primary">
@@ -156,50 +159,52 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
           </div>
         </div>
 
-        <div className="workspace-switcher compass-org" aria-label="Organization">
+        <div className="workspace-switcher compass-org" aria-label={t('nav.organization')}>
           <div className="compass-org-head">
             <span className="compass-org-avatar">{org.slice(0, 2).toUpperCase()}</span>
             <div className="compass-org-copy">
-              <div className="workspace-switcher-sub">Organization</div>
+              <div className="workspace-switcher-sub">{t('nav.organization')}</div>
               <div className="workspace-switcher-title">{org}</div>
             </div>
           </div>
           <div className="compass-plan">
             <div className="compass-plan-row">
-              <span>Plan</span>
+              <span>{t('nav.plan')}</span>
               <strong>{capacityPct}%</strong>
             </div>
             <div className="compass-plan-track" aria-hidden>
               <span style={{ width: `${Math.min(100, Math.max(capacityPct, 4))}%` }} />
             </div>
-            <div className="compass-plan-meta mono">{nodesOnline}/{nodesTotal || 0} nodes online</div>
+            <div className="compass-plan-meta mono">
+              {t('nav.nodesOnline', { online: nodesOnline, total: nodesTotal || 0 })}
+            </div>
           </div>
         </div>
 
         <nav className="sidebar-nav">
-          <NavItem to="/overview" icon={<LayoutDashboard />} label="Overview" end />
-          <NavItem to="/projects" icon={<FolderKanban />} label="Projects" badge={projectCount > 0 ? String(projectCount) : undefined} />
-          <NavItem to="/ops" icon={<Rocket />} label="Deployments" />
-          <NavItem to="/databases" icon={<Database />} label="Databases" />
-          <NavItem to="/domains" icon={<Globe />} label="Domains" />
-          <NavItem to="/nodes" icon={<Server />} label="Regions & nodes" dot={nodesOnline > 0 ? 'ok' : undefined} />
-          <NavItem to="/wasm" icon={<Box />} label="Runtimes" />
-          <NavItem to="/network" icon={<Network />} label="Networks" />
-          <NavItem to="/sandboxes" icon={<Boxes />} label="Sandboxes" />
-          <NavItem to="/previews" icon={<GitPullRequest />} label="Previews" />
-          <NavItem to="/observability" icon={<LineChart />} label="Observability" />
-          <NavItem to="/teams" icon={<Users />} label="Access" />
-          <NavItem to="/teams" icon={<Settings />} label="Settings" />
+          <NavItem to="/overview" icon={<LayoutDashboard />} label={t('nav.overview')} end />
+          <NavItem to="/projects" icon={<FolderKanban />} label={t('nav.projects')} badge={projectCount > 0 ? String(projectCount) : undefined} />
+          <NavItem to="/ops" icon={<Rocket />} label={t('nav.deployments')} />
+          <NavItem to="/databases" icon={<Database />} label={t('nav.databases')} />
+          <NavItem to="/domains" icon={<Globe />} label={t('nav.domains')} />
+          <NavItem to="/nodes" icon={<Server />} label={t('nav.nodes')} dot={nodesOnline > 0 ? 'ok' : undefined} />
+          <NavItem to="/wasm" icon={<Box />} label={t('nav.runtimes')} />
+          <NavItem to="/network" icon={<Network />} label={t('nav.networks')} />
+          <NavItem to="/sandboxes" icon={<Boxes />} label={t('nav.sandboxes')} />
+          <NavItem to="/previews" icon={<GitPullRequest />} label={t('nav.previews')} />
+          <NavItem to="/observability" icon={<LineChart />} label={t('nav.observability')} />
+          <NavItem to="/teams" icon={<Users />} label={t('nav.access')} />
+          <NavItem to="/teams" icon={<Settings />} label={t('nav.settings')} />
         </nav>
 
         <div className="sidebar-footer">
           <button type="button" className="nav-item collapse-toggle" onClick={() => setCollapsed((v) => !v)}>
             {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            <span className="nav-label">{collapsed ? 'Expand' : 'Collapse'}</span>
+            <span className="nav-label">{collapsed ? t('nav.expand') : t('nav.collapse')}</span>
           </button>
           <button type="button" className="nav-item signout-mobile" onClick={onSignOut}>
             <LogOut />
-            <span className="nav-label">Sign out</span>
+            <span className="nav-label">{t('nav.signOut')}</span>
           </button>
         </div>
       </aside>
@@ -207,7 +212,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
       <div className="shell-main">
         <header className="topbar">
           <div className="topbar-left">
-            <button type="button" className="icon-button mobile-only" aria-label="Open navigation" onClick={() => setSidebarOpen(true)}>
+            <button type="button" className="icon-button mobile-only" aria-label={t('nav.open')} onClick={() => setSidebarOpen(true)}>
               {sidebarOpen ? <X /> : <Menu />}
             </button>
             <div className="env-strip" aria-label="Environment">
@@ -219,21 +224,22 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
             </div>
             <label className="topbar-search" aria-label="Search">
               <Search size={14} aria-hidden />
-              <input type="search" placeholder="Search apps, domains, nodes…" disabled title="Coming soon" />
+              <input type="search" placeholder={t('nav.search')} disabled title="Coming soon" />
               <kbd>⌘K</kbd>
             </label>
           </div>
           <div className="topbar-actions">
             <NavLink to="/projects" className="primary-button topbar-cta">
-              <Plus size={14} /> New app
+              <Plus size={14} /> {t('nav.newApp')}
             </NavLink>
-            <button type="button" className="icon-button" aria-label="Alerts" title="Observability">
+            <LanguageToggle className="locale-toggle topbar-locale" />
+            <button type="button" className="icon-button" aria-label={t('nav.alerts')} title={t('nav.observability')}>
               <Bell size={16} />
             </button>
             <button
               type="button"
               className="icon-button theme-toggle"
-              aria-label={dark ? 'Light mode' : 'Dark mode'}
+              aria-label={dark ? t('nav.lightMode') : t('nav.darkMode')}
               onClick={() => setDark((value) => !value)}
             >
               {dark ? <Sun /> : <Moon />}
@@ -242,11 +248,11 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
               <span className="user-avatar">{initials(user)}</span>
               <div className="user-meta">
                 <strong>{user.name || user.email}</strong>
-                <span>{roleLabel(user.role)}</span>
+                <span>{t(roleKey(user.role))}</span>
               </div>
             </div>
             <Button variant="secondary" type="button" className="signout-desktop" onClick={onSignOut}>
-              Sign out
+              {t('nav.signOut')}
             </Button>
           </div>
         </header>
