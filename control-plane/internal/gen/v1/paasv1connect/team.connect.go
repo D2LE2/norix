@@ -30,6 +30,9 @@ const (
 	TeamServiceCreateTeamProcedure = "/v1.TeamService/CreateTeam"
 	// TeamServiceAddTeamMemberProcedure is the procedure name of the TeamService's AddTeamMember RPC.
 	TeamServiceAddTeamMemberProcedure = "/v1.TeamService/AddTeamMember"
+	// TeamServiceListTeamMembersProcedure is the procedure name of the TeamService's ListTeamMembers
+	// RPC.
+	TeamServiceListTeamMembersProcedure = "/v1.TeamService/ListTeamMembers"
 	// TeamServiceSetTeamQuotaProcedure is the procedure name of the TeamService's SetTeamQuota RPC.
 	TeamServiceSetTeamQuotaProcedure = "/v1.TeamService/SetTeamQuota"
 	// TeamServiceGetTeamUsageProcedure is the procedure name of the TeamService's GetTeamUsage RPC.
@@ -66,6 +69,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("AddTeamMember"),
 			Procedure:  TeamServiceAddTeamMemberProcedure,
+		}
+	})
+	teamServiceListTeamMembersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("ListTeamMembers"),
+			Procedure:  TeamServiceListTeamMembersProcedure,
 		}
 	})
 	teamServiceSetTeamQuotaSpec = sync.OnceValue(func() connect.Spec {
@@ -117,6 +127,7 @@ type TeamServiceClient interface {
 	ListTeams(context.Context, *v1.ListTeamsRequest) (*v1.ListTeamsResponse, error)
 	CreateTeam(context.Context, *v1.CreateTeamRequest) (*v1.CreateTeamResponse, error)
 	AddTeamMember(context.Context, *v1.AddTeamMemberRequest) (*v1.AddTeamMemberResponse, error)
+	ListTeamMembers(context.Context, *v1.ListTeamMembersRequest) (*v1.ListTeamMembersResponse, error)
 	SetTeamQuota(context.Context, *v1.SetTeamQuotaRequest) (*v1.SetTeamQuotaResponse, error)
 	GetTeamUsage(context.Context, *v1.GetTeamUsageRequest) (*v1.GetTeamUsageResponse, error)
 	ListSSOProviders(context.Context, *v1.ListSSOProvidersRequest) (*v1.ListSSOProvidersResponse, error)
@@ -136,6 +147,7 @@ type TeamServiceHandler interface {
 	ListTeams(context.Context, *v1.ListTeamsRequest) (*v1.ListTeamsResponse, error)
 	CreateTeam(context.Context, *v1.CreateTeamRequest) (*v1.CreateTeamResponse, error)
 	AddTeamMember(context.Context, *v1.AddTeamMemberRequest) (*v1.AddTeamMemberResponse, error)
+	ListTeamMembers(context.Context, *v1.ListTeamMembersRequest) (*v1.ListTeamMembersResponse, error)
 	SetTeamQuota(context.Context, *v1.SetTeamQuotaRequest) (*v1.SetTeamQuotaResponse, error)
 	GetTeamUsage(context.Context, *v1.GetTeamUsageRequest) (*v1.GetTeamUsageResponse, error)
 	ListSSOProviders(context.Context, *v1.ListSSOProvidersRequest) (*v1.ListSSOProvidersResponse, error)
@@ -151,6 +163,7 @@ func RegisterTeamServiceHandler(server *connect.Server, svc TeamServiceHandler) 
 		connect.Method{Spec: teamServiceListTeamsSpec(), Handler: adapter.listTeams},
 		connect.Method{Spec: teamServiceCreateTeamSpec(), Handler: adapter.createTeam},
 		connect.Method{Spec: teamServiceAddTeamMemberSpec(), Handler: adapter.addTeamMember},
+		connect.Method{Spec: teamServiceListTeamMembersSpec(), Handler: adapter.listTeamMembers},
 		connect.Method{Spec: teamServiceSetTeamQuotaSpec(), Handler: adapter.setTeamQuota},
 		connect.Method{Spec: teamServiceGetTeamUsageSpec(), Handler: adapter.getTeamUsage},
 		connect.Method{Spec: teamServiceListSSOProvidersSpec(), Handler: adapter.listSSOProviders},
@@ -173,6 +186,10 @@ func (UnimplementedTeamServiceHandler) CreateTeam(context.Context, *v1.CreateTea
 
 func (UnimplementedTeamServiceHandler) AddTeamMember(context.Context, *v1.AddTeamMemberRequest) (*v1.AddTeamMemberResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.AddTeamMember is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) ListTeamMembers(context.Context, *v1.ListTeamMembersRequest) (*v1.ListTeamMembersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.ListTeamMembers is not implemented")
 }
 
 func (UnimplementedTeamServiceHandler) SetTeamQuota(context.Context, *v1.SetTeamQuotaRequest) (*v1.SetTeamQuotaResponse, error) {
@@ -222,6 +239,14 @@ func (c *teamServiceClient) CreateTeam(ctx context.Context, req *v1.CreateTeamRe
 func (c *teamServiceClient) AddTeamMember(ctx context.Context, req *v1.AddTeamMemberRequest) (*v1.AddTeamMemberResponse, error) {
 	var res v1.AddTeamMemberResponse
 	if err := c.client.CallUnary(ctx, teamServiceAddTeamMemberSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) ListTeamMembers(ctx context.Context, req *v1.ListTeamMembersRequest) (*v1.ListTeamMembersResponse, error) {
+	var res v1.ListTeamMembersResponse
+	if err := c.client.CallUnary(ctx, teamServiceListTeamMembersSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -307,6 +332,18 @@ func (h teamServiceHandler) addTeamMember(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.AddTeamMember(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) listTeamMembers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListTeamMembersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListTeamMembers(ctx, &req)
 	if err != nil {
 		return err
 	}

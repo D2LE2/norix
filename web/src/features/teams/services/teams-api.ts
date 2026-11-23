@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { teamClient } from '../../../api/clients'
 import {
   AddTeamMemberRequestSchema,
+  ListTeamMembersRequestSchema,
   CreateTeamRequestSchema,
   GetTeamUsageRequestSchema,
   ListSSOProvidersRequestSchema,
@@ -33,6 +34,13 @@ export type TeamQuotaItem = {
   maxReplicas: number
 }
 
+export type TeamMemberItem = {
+  userId: string
+  email: string
+  name: string
+  role: string
+}
+
 export type TeamUsageItem = {
   teamId: string
   cpuUsed: number
@@ -62,6 +70,16 @@ export async function createTeam(name: string, slug: string) {
 export async function addTeamMember(teamId: string, userEmail: string, role: string) {
   const response = await teamClient.addTeamMember(create(AddTeamMemberRequestSchema, { teamId, userEmail, role }))
   return response.member
+}
+
+export async function listTeamMembers(teamId: string): Promise<TeamMemberItem[]> {
+  const response = await teamClient.listTeamMembers(create(ListTeamMembersRequestSchema, { teamId }))
+  return response.members.map((member) => ({
+    userId: member.userId,
+    email: member.email,
+    name: member.name,
+    role: member.role,
+  }))
 }
 
 export async function setTeamQuota(quota: TeamQuotaItem) {

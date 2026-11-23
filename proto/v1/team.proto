@@ -78,6 +78,14 @@ message AddTeamMemberResponse {
   TeamMember member = 1;
 }
 
+message ListTeamMembersRequest {
+  string team_id = 1;
+}
+
+message ListTeamMembersResponse {
+  repeated TeamMember members = 1;
+}
+
 message SetTeamQuotaRequest {
   TeamQuota quota = 1;
 }
@@ -129,6 +137,7 @@ service TeamService {
   rpc ListTeams(ListTeamsRequest) returns (ListTeamsResponse);
   rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
   rpc AddTeamMember(AddTeamMemberRequest) returns (AddTeamMemberResponse);
+  rpc ListTeamMembers(ListTeamMembersRequest) returns (ListTeamMembersResponse);
   rpc SetTeamQuota(SetTeamQuotaRequest) returns (SetTeamQuotaResponse);
   rpc GetTeamUsage(GetTeamUsageRequest) returns (GetTeamUsageResponse);
   rpc ListSSOProviders(ListSSOProvidersRequest) returns (ListSSOProvidersResponse);

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Access / Teams UX (#202): sectioned Access page (Teams, Members, PATs, SSO), `/teams/:teamId` detail with invite dialog (email + role), member table with badges, Sonner toasts, `ListTeamMembers` RPC; docs note that add-member requires an existing Norix account (no email invite).
 - Web list → detail routes for nodes, domains, and databases (#195): row click navigates to `/resource/:id`; detail pages reuse former side-panel actions with breadcrumbs.
 - Project detail: single primary **New application** CTA with smart deploy wizard (image vs git inference from Source field, Compose stack secondary) (#201).
 - Project detail “New application” wizard (#201): unified Image/Git dialog with smart source inference, ES i18n, and compose hand-off.

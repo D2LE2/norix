@@ -2,6 +2,8 @@
 
 **Access / Settings**: miembros, roles, SSO/OIDC, **SAML** (#55), TOTP, PAT y **cuotas de equipo** (#56). Detalle operador (OIDC + SAML + TOTP): [`AUTH_OIDC_TOTP.md`](../../AUTH_OIDC_TOTP.md).
 
+**Añadir miembro** enlaza un usuario Norix **ya existente** por correo (`TeamService.AddTeamMember`). No hay email de invitación, lista de invitaciones pendientes ni enlace de aceptación (#202).
+
 ## Cuotas de equipo
 
 En **Teams / Access**, elige un equipo para ver uso y fijar topes blandos:

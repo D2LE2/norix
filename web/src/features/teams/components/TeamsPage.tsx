@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Download, KeyRound, Loader2Icon, Plus, Users } from 'lucide-react'
-import { cn } from 'cn'
+import { Link, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,20 +43,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useLocale } from '../../../shared/i18n'
 import {
-  addTeamMember,
   auditExportUrl,
   createTeam,
   enableTOTP,
   getTeamUsage,
   listSSOProviders,
   listTeams,
-  setTeamQuota,
   upsertSSOProvider,
   usageExportUrl,
   verifyTOTP,
   type TeamItem,
-  type TeamUsageItem,
 } from '../services/teams-api'
 import {
   createPersonalAccessToken,
@@ -64,26 +63,20 @@ import {
 } from '../../auth/services/auth-api'
 import type { PersonalAccessToken } from '../../../gen/v1/auth_pb'
 
-function bigintInput(value: bigint) {
-  const n = Number(value)
-  return Number.isFinite(n) ? String(n) : '0'
-}
-
 const textareaClass =
   'flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 font-mono'
 
 export function TeamsPage() {
+  const { t } = useLocale()
+  const navigate = useNavigate()
   const [teams, setTeams] = useState<TeamItem[]>([])
-  const [selectedId, setSelectedId] = useState('')
-  const [usage, setUsage] = useState<TeamUsageItem | null>(null)
+  const [cpuUsed, setCpuUsed] = useState<string>('—')
   const [ssoProviders, setSsoProviders] = useState<{ id: string; name: string; kind: string; enabled: boolean }[]>([])
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionBusy, setActionBusy] = useState('')
-  const [memberEmail, setMemberEmail] = useState('')
   const [totpSecret, setTotpSecret] = useState('')
   const [totpCode, setTotpCode] = useState('')
   const [oidcForm, setOidcForm] = useState({
@@ -97,56 +90,39 @@ export function TeamsPage() {
     metadataUrl: '',
     metadataXml: '',
   })
-  const [quotaForm, setQuotaForm] = useState({
-    maxCpu: '4',
-    maxMemoryMb: '8192',
-    maxSandboxes: '5',
-    maxPreviews: '10',
-    maxDiskGb: '50',
-    maxWorkloads: '0',
-    maxReplicas: '0',
-  })
   const [pats, setPats] = useState<PersonalAccessToken[]>([])
   const [patError, setPatError] = useState('')
   const [patName, setPatName] = useState('cli')
   const [patPlaintext, setPatPlaintext] = useState('')
   const [revokePatId, setRevokePatId] = useState('')
 
-  async function refresh(teamId = selectedId) {
+  async function refresh() {
     try {
       const [teamList, providers] = await Promise.all([listTeams(), listSSOProviders()])
       setTeams(teamList)
       setSsoProviders(providers.map((p) => ({ id: p.id, name: p.name, kind: p.kind, enabled: p.enabled })))
+      const active = teamList.find((item) => item.isDefault) ?? teamList[0]
+      if (active) {
+        try {
+          const snapshot = await getTeamUsage(active.id)
+          setCpuUsed(String(snapshot.usage.cpuUsed))
+        } catch {
+          setCpuUsed('—')
+        }
+      } else {
+        setCpuUsed('—')
+      }
       try {
         const tokens = await listPersonalAccessTokens()
         setPats(tokens)
         setPatError('')
       } catch (cause) {
         setPats([])
-        setPatError(cause instanceof Error ? cause.message : 'Could not load personal access tokens')
-      }
-      const active = teamId && teamList.some((t) => t.id === teamId)
-        ? teamId
-        : (teamList[0]?.id || '')
-      setSelectedId(active)
-      if (active) {
-        const snapshot = await getTeamUsage(active)
-        setUsage(snapshot.usage)
-        setQuotaForm({
-          maxCpu: String(snapshot.quota.maxCpu || 0),
-          maxMemoryMb: bigintInput(snapshot.quota.maxMemoryMb),
-          maxSandboxes: String(snapshot.quota.maxSandboxes || 0),
-          maxPreviews: String(snapshot.quota.maxPreviews || 0),
-          maxDiskGb: bigintInput(snapshot.quota.maxDiskGb),
-          maxWorkloads: String(snapshot.quota.maxWorkloads || 0),
-          maxReplicas: String(snapshot.quota.maxReplicas || 0),
-        })
-      } else {
-        setUsage(null)
+        setPatError(cause instanceof Error ? cause.message : t('teams.patLoadFailed'))
       }
       setError('')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load teams')
+      setError(cause instanceof Error ? cause.message : t('teams.loadFailed'))
     } finally {
       setLoading(false)
     }
@@ -154,7 +130,7 @@ export function TeamsPage() {
 
   useEffect(() => {
     void refresh()
-  }, [])
+  }, [t])
 
   async function onCreateTeam(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -162,66 +138,22 @@ export function TeamsPage() {
     const name = String(form.get('name') ?? '').trim()
     if (!name) return
     setBusy(true)
-    setNotice('')
     setError('')
     try {
       const created = await createTeam(name, '')
       setModalOpen(false)
-      setNotice('Team created')
-      await refresh(created?.id)
+      toast.success(t('teams.created'))
+      await refresh()
+      if (created?.id) navigate(`/teams/${created.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create team')
+      setError(cause instanceof Error ? cause.message : t('teams.createFailed'))
     } finally {
       setBusy(false)
     }
   }
 
-  async function onSaveQuota(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selectedId) return
-    setActionBusy('quota')
-    setNotice('')
-    setError('')
-    try {
-      await setTeamQuota({
-        teamId: selectedId,
-        maxCpu: Number(quotaForm.maxCpu) || 0,
-        maxMemoryMb: BigInt(quotaForm.maxMemoryMb || '0'),
-        maxDiskGb: BigInt(quotaForm.maxDiskGb || '0'),
-        maxSandboxes: Number(quotaForm.maxSandboxes) || 0,
-        maxPreviews: Number(quotaForm.maxPreviews) || 0,
-        maxWorkloads: Number(quotaForm.maxWorkloads) || 0,
-        maxReplicas: Number(quotaForm.maxReplicas) || 0,
-      })
-      setNotice('Quota updated')
-      await refresh(selectedId)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save quota')
-    } finally {
-      setActionBusy('')
-    }
-  }
-
-  async function onAddMember(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selectedId || !memberEmail.trim()) return
-    setActionBusy('member')
-    setNotice('')
-    setError('')
-    try {
-      await addTeamMember(selectedId, memberEmail.trim(), 'member')
-      setMemberEmail('')
-      setNotice('Member added')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not add member')
-    } finally {
-      setActionBusy('')
-    }
-  }
-
   async function onUpsertOIDC() {
     setActionBusy('sso')
-    setNotice('')
     setError('')
     try {
       await upsertSSOProvider({
@@ -232,11 +164,11 @@ export function TeamsPage() {
         clientSecret: oidcForm.clientSecret.trim() || undefined,
         enabled: true,
       })
-      setNotice('OIDC provider saved — use Sign in with SSO on the login page')
+      toast.success(t('teams.oidcSaved'))
       setOidcForm((prev) => ({ ...prev, clientSecret: '' }))
-      await refresh(selectedId)
+      await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update SSO')
+      setError(cause instanceof Error ? cause.message : t('teams.ssoSaveFailed'))
     } finally {
       setActionBusy('')
     }
@@ -244,19 +176,18 @@ export function TeamsPage() {
 
   async function onUpsertSAML() {
     setActionBusy('saml')
-    setNotice('')
     setError('')
     const metadataUrl = samlForm.metadataUrl.trim()
     const metadataXml = samlForm.metadataXml.trim()
     if (!metadataUrl && !metadataXml) {
-      setError('SAML needs a metadata URL or pasted IdP metadata XML')
+      setError(t('teams.samlNeedsMetadata'))
       return
     }
     try {
       const metadata: Record<string, string> = {}
       if (metadataXml) metadata.idp_metadata_xml = metadataXml
       if (metadataUrl) metadata.idp_metadata_url = metadataUrl
-      const saved = await upsertSSOProvider({
+      await upsertSSOProvider({
         name: samlForm.name.trim() || 'SAML',
         kind: 'saml',
         issuerUrl: metadataUrl,
@@ -264,16 +195,11 @@ export function TeamsPage() {
         enabled: true,
         metadata,
       })
-      const entity = saved?.metadata?.idp_entity_id || saved?.issuerUrl || ''
-      setNotice(
-        entity
-          ? `SAML provider saved (entity ${entity}). Register SP metadata URL from docs /auth/saml/metadata?provider_id=…`
-          : 'SAML provider saved — use Sign in with SSO on the login page',
-      )
+      toast.success(t('teams.samlSaved'))
       setSamlForm((prev) => ({ ...prev, metadataXml: '' }))
-      await refresh(selectedId)
+      await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save SAML provider')
+      setError(cause instanceof Error ? cause.message : t('teams.ssoSaveFailed'))
     } finally {
       setActionBusy('')
     }
@@ -281,14 +207,13 @@ export function TeamsPage() {
 
   async function onEnableTOTP() {
     setActionBusy('totp')
-    setNotice('')
     setError('')
     try {
       const result = await enableTOTP()
       setTotpSecret(result.secret)
-      setNotice('Scan or copy the TOTP secret and verify with a 6-digit code')
+      toast.message(t('teams.totpEnrollHint'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not enable TOTP')
+      setError(cause instanceof Error ? cause.message : t('teams.totpEnableFailed'))
     } finally {
       setActionBusy('')
     }
@@ -296,13 +221,13 @@ export function TeamsPage() {
 
   async function onVerifyTOTP() {
     setActionBusy('verify')
-    setNotice('')
     setError('')
     try {
       const result = await verifyTOTP(totpCode)
-      setNotice(result.verified ? '2FA enabled' : 'Verification failed')
+      if (result.verified) toast.success(t('teams.totpVerified'))
+      else setError(t('teams.totpVerifyFailed'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not verify TOTP')
+      setError(cause instanceof Error ? cause.message : t('teams.totpVerifyFailed'))
     } finally {
       setActionBusy('')
     }
@@ -323,16 +248,10 @@ export function TeamsPage() {
       anchor.download = `${kind}-export.${format}`
       anchor.click()
       URL.revokeObjectURL(href)
-      setNotice(`Export ${kind} (${format}) downloaded`)
+      toast.success(t('teams.exportDownloaded', { kind, format }))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Export failed')
+      setError(cause instanceof Error ? cause.message : t('teams.exportFailed'))
     }
-  }
-
-  async function selectTeam(id: string) {
-    setSelectedId(id)
-    setLoading(true)
-    await refresh(id)
   }
 
   async function confirmRevokePat() {
@@ -340,48 +259,47 @@ export function TeamsPage() {
     setActionBusy(`rev-${revokePatId}`)
     try {
       await revokePersonalAccessToken(revokePatId)
-      setNotice('Token revoked.')
+      toast.success(t('teams.patRevoked'))
       setRevokePatId('')
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not revoke')
+      setError(cause instanceof Error ? cause.message : t('teams.patRevokeFailed'))
     } finally {
       setActionBusy('')
     }
   }
 
-  const selected = teams.find((team) => team.id === selectedId)
   const defaults = teams.filter((team) => team.isDefault).length
-  const revokePat = pats.find((t) => t.id === revokePatId)
-
+  const revokePat = pats.find((tok) => tok.id === revokePatId)
   const tableTeams = useMemo(() => teams, [teams])
+  const primaryTeam = teams.find((item) => item.isDefault) ?? teams[0]
 
   const metrics = [
-    { label: 'Teams', value: loading ? null : String(teams.length) },
-    { label: 'Default', value: loading ? null : String(defaults) },
-    { label: 'SSO', value: loading ? null : String(ssoProviders.length) },
-    { label: 'CPU used', value: usage ? String(usage.cpuUsed) : '—' },
+    { label: t('teams.metric.teams'), value: loading ? null : String(teams.length) },
+    { label: t('teams.metric.default'), value: loading ? null : String(defaults) },
+    { label: t('teams.metric.sso'), value: loading ? null : String(ssoProviders.length) },
+    { label: t('teams.metric.cpuUsed'), value: loading ? null : cpuUsed },
   ]
 
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Teams</h1>
-          <p className="text-sm text-muted-foreground">Teams, quotas, SSO, and usage export</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('nav.access')}</h1>
+          <p className="text-sm text-muted-foreground">{t('teams.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" type="button" onClick={() => void downloadExport('audit', 'json')}>
             <Download data-icon="inline-start" />
-            Audit JSON
+            {t('teams.auditJson')}
           </Button>
           <Button variant="outline" size="sm" type="button" onClick={() => void downloadExport('usage', 'csv')}>
             <Download data-icon="inline-start" />
-            Usage CSV
+            {t('teams.usageCsv')}
           </Button>
           <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
             <Plus data-icon="inline-start" />
-            New team
+            {t('teams.new')}
           </Button>
         </div>
       </header>
@@ -391,7 +309,6 @@ export function TeamsPage() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {notice ? <p className="text-sm text-muted-foreground" role="status">{notice}</p> : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map((item) => (
@@ -406,227 +323,178 @@ export function TeamsPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Teams</CardTitle>
-            <CardDescription>
-              {loading ? '…' : `${teams.length} result${teams.length === 1 ? '' : 's'}`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <Skeleton className="h-24 w-full" />
-            ) : teams.length === 0 ? (
-              <Empty className="border border-dashed py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><Users /></EmptyMedia>
-                  <EmptyTitle>No teams</EmptyTitle>
-                  <EmptyDescription>Create one to manage quotas and members.</EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                    <Plus data-icon="inline-start" />
-                    New team
-                  </Button>
-                </EmptyContent>
-              </Empty>
-            ) : (
-              <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Team</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Default</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tableTeams.map((team) => (
-                      <TableRow
-                        key={team.id}
-                        className={cn('cursor-pointer', selectedId === team.id && 'bg-muted')}
-                        onClick={() => void selectTeam(team.id)}
-                      >
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-medium">{team.name}</span>
-                            <span className="text-xs text-muted-foreground">{team.slug}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell><Badge variant="default">active</Badge></TableCell>
-                        <TableCell>{team.isDefault ? 'yes' : '—'}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Detail</CardTitle>
-            <CardDescription>
-              {selected ? selected.name : 'Select a team for quota, members, and SSO.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto">
-            {!selected ? (
-              <p className="text-sm text-muted-foreground">Select a team from the table.</p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  {selected.slug}{selected.isDefault ? ' · default' : ''}
-                </p>
-
-                {usage ? (
-                  <dl className="grid grid-cols-2 gap-2 text-sm">
-                    <div><dt className="text-muted-foreground">CPU used</dt><dd>{usage.cpuUsed}</dd></div>
-                    <div><dt className="text-muted-foreground">RAM MB</dt><dd>{String(usage.memoryMbUsed)}</dd></div>
-                    <div><dt className="text-muted-foreground">Workloads</dt><dd>{usage.workloadsUsed}</dd></div>
-                    <div><dt className="text-muted-foreground">Replicas</dt><dd>{usage.replicasUsed}</dd></div>
-                    <div><dt className="text-muted-foreground">Sandboxes</dt><dd>{usage.sandboxesUsed}</dd></div>
-                    <div><dt className="text-muted-foreground">Previews</dt><dd>{usage.previewsUsed}</dd></div>
-                    <div><dt className="text-muted-foreground">Disk GB</dt><dd>{String(usage.diskGbUsed)}</dd></div>
-                  </dl>
-                ) : null}
-
-                <form className="flex flex-col gap-3 border-t pt-4" onSubmit={(event) => void onSaveQuota(event)}>
-                  <h4 className="text-sm font-medium">Quota</h4>
-                  <FieldGroup className="gap-3">
-                    <QuotaField id="quota-cpu" label="Max vCPU" value={quotaForm.maxCpu} onChange={(v) => setQuotaForm((s) => ({ ...s, maxCpu: v }))} />
-                    <QuotaField id="quota-ram" label="Max RAM MB" value={quotaForm.maxMemoryMb} onChange={(v) => setQuotaForm((s) => ({ ...s, maxMemoryMb: v }))} />
-                    <QuotaField id="quota-workloads" label="Max workloads" value={quotaForm.maxWorkloads} onChange={(v) => setQuotaForm((s) => ({ ...s, maxWorkloads: v }))} />
-                    <QuotaField id="quota-replicas" label="Max replicas" value={quotaForm.maxReplicas} onChange={(v) => setQuotaForm((s) => ({ ...s, maxReplicas: v }))} />
-                    <QuotaField id="quota-sandboxes" label="Max sandboxes" value={quotaForm.maxSandboxes} onChange={(v) => setQuotaForm((s) => ({ ...s, maxSandboxes: v }))} />
-                    <QuotaField id="quota-previews" label="Max previews" value={quotaForm.maxPreviews} onChange={(v) => setQuotaForm((s) => ({ ...s, maxPreviews: v }))} />
-                    <QuotaField id="quota-disk" label="Max disk GB" value={quotaForm.maxDiskGb} onChange={(v) => setQuotaForm((s) => ({ ...s, maxDiskGb: v }))} />
-                  </FieldGroup>
-                  <p className="text-xs text-muted-foreground">
-                    0 = unlimited. Exceeding quota → FailedPrecondition without affecting other teams.
-                  </p>
-                  <Button type="submit" size="sm" disabled={actionBusy === 'quota'}>
-                    {actionBusy === 'quota' ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                    {actionBusy === 'quota' ? 'Saving…' : 'Save quota'}
-                  </Button>
-                </form>
-
-                <form className="flex flex-col gap-3 border-t pt-4" onSubmit={(event) => void onAddMember(event)}>
-                  <h4 className="text-sm font-medium">Members</h4>
-                  <Field>
-                    <FieldLabel htmlFor="team-member">Email</FieldLabel>
-                    <Input
-                      id="team-member"
-                      value={memberEmail}
-                      onChange={(e) => setMemberEmail(e.target.value)}
-                      placeholder="user@example.com"
-                    />
-                  </Field>
-                  <Button type="submit" size="sm" disabled={actionBusy === 'member' || !memberEmail.trim()}>
-                    {actionBusy === 'member' ? '…' : 'Add member'}
-                  </Button>
-                </form>
-
-                <div className="flex flex-col gap-3 border-t pt-4">
-                  <h4 className="text-sm font-medium">SSO and 2FA</h4>
-                  <p className="text-xs text-muted-foreground">
-                    Providers: {ssoProviders.length
-                      ? ssoProviders.map((p) => `${p.name} (${p.kind}${p.enabled ? '' : ', off'})`).join(', ')
-                      : 'none'}
-                  </p>
-                  <FieldGroup className="gap-3">
-                    <Field>
-                      <FieldLabel htmlFor="oidc-name">OIDC name</FieldLabel>
-                      <Input id="oidc-name" value={oidcForm.name} onChange={(e) => setOidcForm((prev) => ({ ...prev, name: e.target.value }))} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="oidc-issuer">Issuer URL</FieldLabel>
-                      <Input id="oidc-issuer" value={oidcForm.issuerUrl} onChange={(e) => setOidcForm((prev) => ({ ...prev, issuerUrl: e.target.value }))} placeholder="http://127.0.0.1:5556/dex" />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="oidc-client-id">Client ID</FieldLabel>
-                      <Input id="oidc-client-id" value={oidcForm.clientId} onChange={(e) => setOidcForm((prev) => ({ ...prev, clientId: e.target.value }))} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="oidc-client-secret">Client secret</FieldLabel>
-                      <Input id="oidc-client-secret" type="password" value={oidcForm.clientSecret} onChange={(e) => setOidcForm((prev) => ({ ...prev, clientSecret: e.target.value }))} placeholder="leave blank to keep existing" />
-                    </Field>
-                  </FieldGroup>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={actionBusy === 'sso' || !oidcForm.issuerUrl.trim() || !oidcForm.clientId.trim()}
-                    onClick={() => void onUpsertOIDC()}
-                  >
-                    {actionBusy === 'sso' ? '…' : 'Save OIDC provider'}
-                  </Button>
-
-                  <FieldGroup className="gap-3">
-                    <Field>
-                      <FieldLabel htmlFor="saml-name">SAML name</FieldLabel>
-                      <Input id="saml-name" value={samlForm.name} onChange={(e) => setSamlForm((prev) => ({ ...prev, name: e.target.value }))} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="saml-metadata-url">IdP metadata URL</FieldLabel>
-                      <Input id="saml-metadata-url" value={samlForm.metadataUrl} onChange={(e) => setSamlForm((prev) => ({ ...prev, metadataUrl: e.target.value }))} placeholder="https://idp.example/realms/norix/protocol/saml/descriptor" />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="saml-metadata-xml">IdP metadata XML (paste)</FieldLabel>
-                      <textarea
-                        id="saml-metadata-xml"
-                        className={textareaClass}
-                        rows={4}
-                        value={samlForm.metadataXml}
-                        onChange={(e) => setSamlForm((prev) => ({ ...prev, metadataXml: e.target.value }))}
-                        placeholder="<EntityDescriptor …>"
-                      />
-                    </Field>
-                  </FieldGroup>
-                  <p className="text-xs text-muted-foreground">
-                    Import tested against Keycloak-shaped and TestShib metadata. Private metadata hosts need NORIX_GIT_SSRF_ALLOWLIST.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={actionBusy === 'saml' || (!samlForm.metadataUrl.trim() && !samlForm.metadataXml.trim())}
-                      onClick={() => void onUpsertSAML()}
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('teams.section.teams')}</CardTitle>
+          <CardDescription>
+            {loading ? '…' : t('teams.teamsResultCount', { count: teams.length })}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : teams.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><Users /></EmptyMedia>
+                <EmptyTitle>{t('teams.emptyTeamsTitle')}</EmptyTitle>
+                <EmptyDescription>{t('teams.emptyTeamsDesc')}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+                  <Plus data-icon="inline-start" />
+                  {t('teams.new')}
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('teams.col.team')}</TableHead>
+                    <TableHead>{t('teams.col.status')}</TableHead>
+                    <TableHead>{t('teams.col.default')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tableTeams.map((team) => (
+                    <TableRow
+                      key={team.id}
+                      className="cursor-pointer"
+                      onClick={() => navigate(`/teams/${team.id}`)}
                     >
-                      {actionBusy === 'saml' ? '…' : 'Save SAML provider'}
-                    </Button>
-                    <Button type="button" size="sm" variant="outline" disabled={actionBusy === 'totp'} onClick={() => void onEnableTOTP()}>
-                      <KeyRound data-icon="inline-start" />
-                      {actionBusy === 'totp' ? '…' : 'Enable TOTP'}
-                    </Button>
-                  </div>
-                  {totpSecret ? (
-                    <code className="block break-all rounded-lg border bg-muted/40 p-2 font-mono text-xs">{totpSecret}</code>
-                  ) : null}
-                  <Field>
-                    <FieldLabel htmlFor="totp-code">TOTP code</FieldLabel>
-                    <Input id="totp-code" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} placeholder="123456" />
-                  </Field>
-                  <Button type="button" size="sm" variant="outline" disabled={actionBusy === 'verify' || !totpCode.trim()} onClick={() => void onVerifyTOTP()}>
-                    {actionBusy === 'verify' ? '…' : 'Verify'}
-                  </Button>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                      <TableCell>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-medium">{team.name}</span>
+                          <span className="text-xs text-muted-foreground">{team.slug}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell><Badge variant="default">{t('teams.status.active')}</Badge></TableCell>
+                      <TableCell>{team.isDefault ? t('teams.col.defaultYes') : '—'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Personal access tokens</CardTitle>
+          <CardTitle>{t('teams.section.members')}</CardTitle>
+          <CardDescription>{t('teams.membersOverviewDesc')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {teams.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('teams.membersNeedTeam')}</p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-muted-foreground flex-1 min-w-[200px]">
+                {t('teams.inviteRequiresAccount')}
+              </p>
+              <Button type="button" size="sm" variant="outline" asChild>
+                <Link to={primaryTeam ? `/teams/${primaryTeam.id}` : '/teams'}>
+                  {t('teams.manageMembers')}
+                </Link>
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('teams.section.sso')}</CardTitle>
           <CardDescription>
-            Use as <code className="rounded bg-muted px-1 text-xs">Authorization: Bearer norix_pat_…</code> for CLI/API.
-            Hashed at rest; plaintext shown once.
+            {ssoProviders.length
+              ? ssoProviders.map((p) => `${p.name} (${p.kind}${p.enabled ? '' : ', off'})`).join(', ')
+              : t('teams.ssoNone')}
           </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <FieldGroup className="gap-3">
+            <Field>
+              <FieldLabel htmlFor="oidc-name">{t('teams.oidcName')}</FieldLabel>
+              <Input id="oidc-name" value={oidcForm.name} onChange={(e) => setOidcForm((prev) => ({ ...prev, name: e.target.value }))} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="oidc-issuer">{t('teams.oidcIssuer')}</FieldLabel>
+              <Input id="oidc-issuer" value={oidcForm.issuerUrl} onChange={(e) => setOidcForm((prev) => ({ ...prev, issuerUrl: e.target.value }))} placeholder="http://127.0.0.1:5556/dex" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="oidc-client-id">{t('teams.oidcClientId')}</FieldLabel>
+              <Input id="oidc-client-id" value={oidcForm.clientId} onChange={(e) => setOidcForm((prev) => ({ ...prev, clientId: e.target.value }))} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="oidc-client-secret">{t('teams.oidcClientSecret')}</FieldLabel>
+              <Input id="oidc-client-secret" type="password" value={oidcForm.clientSecret} onChange={(e) => setOidcForm((prev) => ({ ...prev, clientSecret: e.target.value }))} placeholder={t('teams.secretKeepBlank')} />
+            </Field>
+          </FieldGroup>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="w-fit"
+            disabled={actionBusy === 'sso' || !oidcForm.issuerUrl.trim() || !oidcForm.clientId.trim()}
+            onClick={() => void onUpsertOIDC()}
+          >
+            {actionBusy === 'sso' ? '…' : t('teams.saveOidc')}
+          </Button>
+
+          <FieldGroup className="gap-3 border-t pt-4">
+            <Field>
+              <FieldLabel htmlFor="saml-name">{t('teams.samlName')}</FieldLabel>
+              <Input id="saml-name" value={samlForm.name} onChange={(e) => setSamlForm((prev) => ({ ...prev, name: e.target.value }))} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="saml-metadata-url">{t('teams.samlMetadataUrl')}</FieldLabel>
+              <Input id="saml-metadata-url" value={samlForm.metadataUrl} onChange={(e) => setSamlForm((prev) => ({ ...prev, metadataUrl: e.target.value }))} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="saml-metadata-xml">{t('teams.samlMetadataXml')}</FieldLabel>
+              <textarea
+                id="saml-metadata-xml"
+                className={textareaClass}
+                rows={4}
+                value={samlForm.metadataXml}
+                onChange={(e) => setSamlForm((prev) => ({ ...prev, metadataXml: e.target.value }))}
+              />
+            </Field>
+          </FieldGroup>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={actionBusy === 'saml' || (!samlForm.metadataUrl.trim() && !samlForm.metadataXml.trim())}
+              onClick={() => void onUpsertSAML()}
+            >
+              {actionBusy === 'saml' ? '…' : t('teams.saveSaml')}
+            </Button>
+            <Button type="button" size="sm" variant="outline" disabled={actionBusy === 'totp'} onClick={() => void onEnableTOTP()}>
+              <KeyRound data-icon="inline-start" />
+              {actionBusy === 'totp' ? '…' : t('teams.enableTotp')}
+            </Button>
+          </form>
+          {totpSecret ? (
+            <code className="block break-all rounded-lg border bg-muted/40 p-2 font-mono text-xs">{totpSecret}</code>
+          ) : null}
+          <Field>
+            <FieldLabel htmlFor="totp-code">{t('teams.totpCode')}</FieldLabel>
+            <Input id="totp-code" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} placeholder="123456" />
+          </Field>
+          <Button type="button" size="sm" variant="outline" className="w-fit" disabled={actionBusy === 'verify' || !totpCode.trim()} onClick={() => void onVerifyTOTP()}>
+            {actionBusy === 'verify' ? '…' : t('teams.verifyTotp')}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('teams.section.pat')}</CardTitle>
+          <CardDescription>{t('teams.patDesc')}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {patError ? (
@@ -636,7 +504,7 @@ export function TeamsPage() {
           ) : null}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Field className="flex-1">
-              <FieldLabel htmlFor="pat-name">Name</FieldLabel>
+              <FieldLabel htmlFor="pat-name">{t('teams.patName')}</FieldLabel>
               <Input id="pat-name" value={patName} onChange={(e) => setPatName(e.target.value)} />
             </Field>
             <Button
@@ -651,17 +519,17 @@ export function TeamsPage() {
                   try {
                     const result = await createPersonalAccessToken(patName.trim())
                     setPatPlaintext(result.plaintext)
-                    setNotice('Copy the token now — it will not be shown again.')
+                    toast.success(t('teams.patCreatedOnce'))
                     await refresh()
                   } catch (cause) {
-                    setError(cause instanceof Error ? cause.message : 'Could not create token')
+                    setError(cause instanceof Error ? cause.message : t('teams.patCreateFailed'))
                   } finally {
                     setActionBusy('')
                   }
                 })()
               }}
             >
-              {actionBusy === 'pat' ? '…' : 'Create token'}
+              {actionBusy === 'pat' ? '…' : t('teams.patCreate')}
             </Button>
           </div>
           {patPlaintext ? (
@@ -669,16 +537,22 @@ export function TeamsPage() {
               {patPlaintext}
             </code>
           ) : null}
-          {pats.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No tokens yet.</p>
-          ) : (
+          {pats.length === 0 && !patError ? (
+            <Empty className="border border-dashed py-8">
+              <EmptyHeader>
+                <EmptyTitle>{t('teams.patEmpty')}</EmptyTitle>
+                <EmptyDescription>{t('teams.patEmptyDesc')}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : null}
+          {pats.length > 0 ? (
             <div className="overflow-x-auto rounded-lg border">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Prefix</TableHead>
-                    <TableHead className="w-[100px]">Actions</TableHead>
+                    <TableHead>{t('teams.patName')}</TableHead>
+                    <TableHead>{t('teams.patPrefix')}</TableHead>
+                    <TableHead className="w-[100px]">{t('teams.col.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -687,7 +561,7 @@ export function TeamsPage() {
                       <TableCell className="font-medium">{tok.name}</TableCell>
                       <TableCell>
                         <span className="font-mono text-xs text-muted-foreground">{tok.tokenPrefix}…</span>
-                        {tok.revokedAt ? <Badge variant="secondary" className="ml-2">revoked</Badge> : null}
+                        {tok.revokedAt ? <Badge variant="secondary" className="ml-2">{t('teams.patRevokedBadge')}</Badge> : null}
                       </TableCell>
                       <TableCell>
                         <Button
@@ -697,7 +571,7 @@ export function TeamsPage() {
                           disabled={!!tok.revokedAt || actionBusy === `rev-${tok.id}`}
                           onClick={() => setRevokePatId(tok.id)}
                         >
-                          Revoke
+                          {t('teams.patRevoke')}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -705,7 +579,7 @@ export function TeamsPage() {
                 </TableBody>
               </Table>
             </div>
-          )}
+          ) : null}
         </CardContent>
       </Card>
 
@@ -713,20 +587,22 @@ export function TeamsPage() {
         <DialogContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateTeam(event)}>
             <DialogHeader>
-              <DialogTitle>New team</DialogTitle>
-              <DialogDescription>Create a team for quotas and members.</DialogDescription>
+              <DialogTitle>{t('teams.newDialogTitle')}</DialogTitle>
+              <DialogDescription>{t('teams.newDialogDesc')}</DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="team-name">Name</FieldLabel>
+                <FieldLabel htmlFor="team-name">{t('teams.teamName')}</FieldLabel>
                 <Input id="team-name" name="name" required placeholder="Engineering" disabled={busy} />
               </Field>
             </FieldGroup>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>
+                {t('common.cancel')}
+              </Button>
               <Button type="submit" disabled={busy}>
                 {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {busy ? 'Creating…' : 'Create team'}
+                {busy ? t('teams.creating') : t('teams.new')}
               </Button>
             </DialogFooter>
           </form>
@@ -736,13 +612,13 @@ export function TeamsPage() {
       <AlertDialog open={!!revokePatId} onOpenChange={(open) => { if (!open) setRevokePatId('') }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Revoke token?</AlertDialogTitle>
+            <AlertDialogTitle>{t('teams.patRevokeTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {revokePat ? `Revoke PAT "${revokePat.name}" (${revokePat.tokenPrefix}…)? CLI sessions using it will fail.` : 'Revoke this token.'}
+              {revokePat ? t('teams.patRevokeConfirm', { name: revokePat.name, prefix: revokePat.tokenPrefix }) : t('teams.patRevokeGeneric')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!actionBusy}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={!!actionBusy}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={!revokePatId || !!actionBusy}
               onClick={(event) => {
@@ -750,30 +626,11 @@ export function TeamsPage() {
                 void confirmRevokePat()
               }}
             >
-              Revoke
+              {t('teams.patRevoke')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </section>
-  )
-}
-
-function QuotaField({
-  id,
-  label,
-  value,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  onChange: (value: string) => void
-}) {
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} />
-    </Field>
   )
 }

@@ -732,6 +732,94 @@ func (x *AddTeamMemberResponse) GetMember() *TeamMember {
 	return nil
 }
 
+type ListTeamMembersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TeamId        string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTeamMembersRequest) Reset() {
+	*x = ListTeamMembersRequest{}
+	mi := &file_v1_team_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTeamMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTeamMembersRequest) ProtoMessage() {}
+
+func (x *ListTeamMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTeamMembersRequest.ProtoReflect.Descriptor instead.
+func (*ListTeamMembersRequest) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListTeamMembersRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+type ListTeamMembersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Members       []*TeamMember          `protobuf:"bytes,1,rep,name=members,proto3" json:"members,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTeamMembersResponse) Reset() {
+	*x = ListTeamMembersResponse{}
+	mi := &file_v1_team_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTeamMembersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTeamMembersResponse) ProtoMessage() {}
+
+func (x *ListTeamMembersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTeamMembersResponse.ProtoReflect.Descriptor instead.
+func (*ListTeamMembersResponse) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ListTeamMembersResponse) GetMembers() []*TeamMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
 type SetTeamQuotaRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Quota         *TeamQuota             `protobuf:"bytes,1,opt,name=quota,proto3" json:"quota,omitempty"`
@@ -741,7 +829,7 @@ type SetTeamQuotaRequest struct {
 
 func (x *SetTeamQuotaRequest) Reset() {
 	*x = SetTeamQuotaRequest{}
-	mi := &file_v1_team_proto_msgTypes[11]
+	mi := &file_v1_team_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -753,7 +841,7 @@ func (x *SetTeamQuotaRequest) String() string {
 func (*SetTeamQuotaRequest) ProtoMessage() {}
 
 func (x *SetTeamQuotaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[11]
+	mi := &file_v1_team_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -766,7 +854,7 @@ func (x *SetTeamQuotaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTeamQuotaRequest.ProtoReflect.Descriptor instead.
 func (*SetTeamQuotaRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{11}
+	return file_v1_team_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetTeamQuotaRequest) GetQuota() *TeamQuota {
@@ -785,7 +873,7 @@ type SetTeamQuotaResponse struct {
 
 func (x *SetTeamQuotaResponse) Reset() {
 	*x = SetTeamQuotaResponse{}
-	mi := &file_v1_team_proto_msgTypes[12]
+	mi := &file_v1_team_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -797,7 +885,7 @@ func (x *SetTeamQuotaResponse) String() string {
 func (*SetTeamQuotaResponse) ProtoMessage() {}
 
 func (x *SetTeamQuotaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[12]
+	mi := &file_v1_team_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -810,7 +898,7 @@ func (x *SetTeamQuotaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTeamQuotaResponse.ProtoReflect.Descriptor instead.
 func (*SetTeamQuotaResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{12}
+	return file_v1_team_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetTeamQuotaResponse) GetQuota() *TeamQuota {
@@ -829,7 +917,7 @@ type GetTeamUsageRequest struct {
 
 func (x *GetTeamUsageRequest) Reset() {
 	*x = GetTeamUsageRequest{}
-	mi := &file_v1_team_proto_msgTypes[13]
+	mi := &file_v1_team_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -841,7 +929,7 @@ func (x *GetTeamUsageRequest) String() string {
 func (*GetTeamUsageRequest) ProtoMessage() {}
 
 func (x *GetTeamUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[13]
+	mi := &file_v1_team_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -854,7 +942,7 @@ func (x *GetTeamUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTeamUsageRequest.ProtoReflect.Descriptor instead.
 func (*GetTeamUsageRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{13}
+	return file_v1_team_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetTeamUsageRequest) GetTeamId() string {
@@ -874,7 +962,7 @@ type GetTeamUsageResponse struct {
 
 func (x *GetTeamUsageResponse) Reset() {
 	*x = GetTeamUsageResponse{}
-	mi := &file_v1_team_proto_msgTypes[14]
+	mi := &file_v1_team_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -886,7 +974,7 @@ func (x *GetTeamUsageResponse) String() string {
 func (*GetTeamUsageResponse) ProtoMessage() {}
 
 func (x *GetTeamUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[14]
+	mi := &file_v1_team_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -899,7 +987,7 @@ func (x *GetTeamUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTeamUsageResponse.ProtoReflect.Descriptor instead.
 func (*GetTeamUsageResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{14}
+	return file_v1_team_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetTeamUsageResponse) GetUsage() *TeamUsage {
@@ -924,7 +1012,7 @@ type ListSSOProvidersRequest struct {
 
 func (x *ListSSOProvidersRequest) Reset() {
 	*x = ListSSOProvidersRequest{}
-	mi := &file_v1_team_proto_msgTypes[15]
+	mi := &file_v1_team_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -936,7 +1024,7 @@ func (x *ListSSOProvidersRequest) String() string {
 func (*ListSSOProvidersRequest) ProtoMessage() {}
 
 func (x *ListSSOProvidersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[15]
+	mi := &file_v1_team_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -949,7 +1037,7 @@ func (x *ListSSOProvidersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSSOProvidersRequest.ProtoReflect.Descriptor instead.
 func (*ListSSOProvidersRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{15}
+	return file_v1_team_proto_rawDescGZIP(), []int{17}
 }
 
 type ListSSOProvidersResponse struct {
@@ -961,7 +1049,7 @@ type ListSSOProvidersResponse struct {
 
 func (x *ListSSOProvidersResponse) Reset() {
 	*x = ListSSOProvidersResponse{}
-	mi := &file_v1_team_proto_msgTypes[16]
+	mi := &file_v1_team_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -973,7 +1061,7 @@ func (x *ListSSOProvidersResponse) String() string {
 func (*ListSSOProvidersResponse) ProtoMessage() {}
 
 func (x *ListSSOProvidersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[16]
+	mi := &file_v1_team_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -986,7 +1074,7 @@ func (x *ListSSOProvidersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSSOProvidersResponse.ProtoReflect.Descriptor instead.
 func (*ListSSOProvidersResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{16}
+	return file_v1_team_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListSSOProvidersResponse) GetProviders() []*SSOProvider {
@@ -1006,7 +1094,7 @@ type UpsertSSOProviderRequest struct {
 
 func (x *UpsertSSOProviderRequest) Reset() {
 	*x = UpsertSSOProviderRequest{}
-	mi := &file_v1_team_proto_msgTypes[17]
+	mi := &file_v1_team_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1018,7 +1106,7 @@ func (x *UpsertSSOProviderRequest) String() string {
 func (*UpsertSSOProviderRequest) ProtoMessage() {}
 
 func (x *UpsertSSOProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[17]
+	mi := &file_v1_team_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1031,7 +1119,7 @@ func (x *UpsertSSOProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertSSOProviderRequest.ProtoReflect.Descriptor instead.
 func (*UpsertSSOProviderRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{17}
+	return file_v1_team_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UpsertSSOProviderRequest) GetProvider() *SSOProvider {
@@ -1057,7 +1145,7 @@ type UpsertSSOProviderResponse struct {
 
 func (x *UpsertSSOProviderResponse) Reset() {
 	*x = UpsertSSOProviderResponse{}
-	mi := &file_v1_team_proto_msgTypes[18]
+	mi := &file_v1_team_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1069,7 +1157,7 @@ func (x *UpsertSSOProviderResponse) String() string {
 func (*UpsertSSOProviderResponse) ProtoMessage() {}
 
 func (x *UpsertSSOProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[18]
+	mi := &file_v1_team_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1082,7 +1170,7 @@ func (x *UpsertSSOProviderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertSSOProviderResponse.ProtoReflect.Descriptor instead.
 func (*UpsertSSOProviderResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{18}
+	return file_v1_team_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpsertSSOProviderResponse) GetProvider() *SSOProvider {
@@ -1100,7 +1188,7 @@ type EnableTOTPRequest struct {
 
 func (x *EnableTOTPRequest) Reset() {
 	*x = EnableTOTPRequest{}
-	mi := &file_v1_team_proto_msgTypes[19]
+	mi := &file_v1_team_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1112,7 +1200,7 @@ func (x *EnableTOTPRequest) String() string {
 func (*EnableTOTPRequest) ProtoMessage() {}
 
 func (x *EnableTOTPRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[19]
+	mi := &file_v1_team_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1125,7 +1213,7 @@ func (x *EnableTOTPRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnableTOTPRequest.ProtoReflect.Descriptor instead.
 func (*EnableTOTPRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{19}
+	return file_v1_team_proto_rawDescGZIP(), []int{21}
 }
 
 type EnableTOTPResponse struct {
@@ -1138,7 +1226,7 @@ type EnableTOTPResponse struct {
 
 func (x *EnableTOTPResponse) Reset() {
 	*x = EnableTOTPResponse{}
-	mi := &file_v1_team_proto_msgTypes[20]
+	mi := &file_v1_team_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1150,7 +1238,7 @@ func (x *EnableTOTPResponse) String() string {
 func (*EnableTOTPResponse) ProtoMessage() {}
 
 func (x *EnableTOTPResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[20]
+	mi := &file_v1_team_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1163,7 +1251,7 @@ func (x *EnableTOTPResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnableTOTPResponse.ProtoReflect.Descriptor instead.
 func (*EnableTOTPResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{20}
+	return file_v1_team_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *EnableTOTPResponse) GetSecret() string {
@@ -1189,7 +1277,7 @@ type VerifyTOTPRequest struct {
 
 func (x *VerifyTOTPRequest) Reset() {
 	*x = VerifyTOTPRequest{}
-	mi := &file_v1_team_proto_msgTypes[21]
+	mi := &file_v1_team_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1201,7 +1289,7 @@ func (x *VerifyTOTPRequest) String() string {
 func (*VerifyTOTPRequest) ProtoMessage() {}
 
 func (x *VerifyTOTPRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[21]
+	mi := &file_v1_team_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1214,7 +1302,7 @@ func (x *VerifyTOTPRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyTOTPRequest.ProtoReflect.Descriptor instead.
 func (*VerifyTOTPRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{21}
+	return file_v1_team_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *VerifyTOTPRequest) GetCode() string {
@@ -1233,7 +1321,7 @@ type VerifyTOTPResponse struct {
 
 func (x *VerifyTOTPResponse) Reset() {
 	*x = VerifyTOTPResponse{}
-	mi := &file_v1_team_proto_msgTypes[22]
+	mi := &file_v1_team_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1245,7 +1333,7 @@ func (x *VerifyTOTPResponse) String() string {
 func (*VerifyTOTPResponse) ProtoMessage() {}
 
 func (x *VerifyTOTPResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[22]
+	mi := &file_v1_team_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1258,7 +1346,7 @@ func (x *VerifyTOTPResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyTOTPResponse.ProtoReflect.Descriptor instead.
 func (*VerifyTOTPResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{22}
+	return file_v1_team_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *VerifyTOTPResponse) GetVerified() bool {
@@ -1330,7 +1418,11 @@ const file_v1_team_proto_rawDesc = "" +
 	"user_email\x18\x02 \x01(\tR\tuserEmail\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\"?\n" +
 	"\x15AddTeamMemberResponse\x12&\n" +
-	"\x06member\x18\x01 \x01(\v2\x0e.v1.TeamMemberR\x06member\":\n" +
+	"\x06member\x18\x01 \x01(\v2\x0e.v1.TeamMemberR\x06member\"1\n" +
+	"\x16ListTeamMembersRequest\x12\x17\n" +
+	"\ateam_id\x18\x01 \x01(\tR\x06teamId\"C\n" +
+	"\x17ListTeamMembersResponse\x12(\n" +
+	"\amembers\x18\x01 \x03(\v2\x0e.v1.TeamMemberR\amembers\":\n" +
 	"\x13SetTeamQuotaRequest\x12#\n" +
 	"\x05quota\x18\x01 \x01(\v2\r.v1.TeamQuotaR\x05quota\";\n" +
 	"\x14SetTeamQuotaResponse\x12#\n" +
@@ -1356,12 +1448,13 @@ const file_v1_team_proto_rawDesc = "" +
 	"\x11VerifyTOTPRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\"0\n" +
 	"\x12VerifyTOTPResponse\x12\x1a\n" +
-	"\bverified\x18\x01 \x01(\bR\bverified2\xeb\x04\n" +
+	"\bverified\x18\x01 \x01(\bR\bverified2\xb7\x05\n" +
 	"\vTeamService\x128\n" +
 	"\tListTeams\x12\x14.v1.ListTeamsRequest\x1a\x15.v1.ListTeamsResponse\x12;\n" +
 	"\n" +
 	"CreateTeam\x12\x15.v1.CreateTeamRequest\x1a\x16.v1.CreateTeamResponse\x12D\n" +
-	"\rAddTeamMember\x12\x18.v1.AddTeamMemberRequest\x1a\x19.v1.AddTeamMemberResponse\x12A\n" +
+	"\rAddTeamMember\x12\x18.v1.AddTeamMemberRequest\x1a\x19.v1.AddTeamMemberResponse\x12J\n" +
+	"\x0fListTeamMembers\x12\x1a.v1.ListTeamMembersRequest\x1a\x1b.v1.ListTeamMembersResponse\x12A\n" +
 	"\fSetTeamQuota\x12\x17.v1.SetTeamQuotaRequest\x1a\x18.v1.SetTeamQuotaResponse\x12A\n" +
 	"\fGetTeamUsage\x12\x17.v1.GetTeamUsageRequest\x1a\x18.v1.GetTeamUsageResponse\x12M\n" +
 	"\x10ListSSOProviders\x12\x1b.v1.ListSSOProvidersRequest\x1a\x1c.v1.ListSSOProvidersResponse\x12P\n" +
@@ -1384,7 +1477,7 @@ func file_v1_team_proto_rawDescGZIP() []byte {
 	return file_v1_team_proto_rawDescData
 }
 
-var file_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_v1_team_proto_goTypes = []any{
 	(*Team)(nil),                      // 0: v1.Team
 	(*TeamMember)(nil),                // 1: v1.TeamMember
@@ -1397,55 +1490,60 @@ var file_v1_team_proto_goTypes = []any{
 	(*CreateTeamResponse)(nil),        // 8: v1.CreateTeamResponse
 	(*AddTeamMemberRequest)(nil),      // 9: v1.AddTeamMemberRequest
 	(*AddTeamMemberResponse)(nil),     // 10: v1.AddTeamMemberResponse
-	(*SetTeamQuotaRequest)(nil),       // 11: v1.SetTeamQuotaRequest
-	(*SetTeamQuotaResponse)(nil),      // 12: v1.SetTeamQuotaResponse
-	(*GetTeamUsageRequest)(nil),       // 13: v1.GetTeamUsageRequest
-	(*GetTeamUsageResponse)(nil),      // 14: v1.GetTeamUsageResponse
-	(*ListSSOProvidersRequest)(nil),   // 15: v1.ListSSOProvidersRequest
-	(*ListSSOProvidersResponse)(nil),  // 16: v1.ListSSOProvidersResponse
-	(*UpsertSSOProviderRequest)(nil),  // 17: v1.UpsertSSOProviderRequest
-	(*UpsertSSOProviderResponse)(nil), // 18: v1.UpsertSSOProviderResponse
-	(*EnableTOTPRequest)(nil),         // 19: v1.EnableTOTPRequest
-	(*EnableTOTPResponse)(nil),        // 20: v1.EnableTOTPResponse
-	(*VerifyTOTPRequest)(nil),         // 21: v1.VerifyTOTPRequest
-	(*VerifyTOTPResponse)(nil),        // 22: v1.VerifyTOTPResponse
-	nil,                               // 23: v1.SSOProvider.MetadataEntry
+	(*ListTeamMembersRequest)(nil),    // 11: v1.ListTeamMembersRequest
+	(*ListTeamMembersResponse)(nil),   // 12: v1.ListTeamMembersResponse
+	(*SetTeamQuotaRequest)(nil),       // 13: v1.SetTeamQuotaRequest
+	(*SetTeamQuotaResponse)(nil),      // 14: v1.SetTeamQuotaResponse
+	(*GetTeamUsageRequest)(nil),       // 15: v1.GetTeamUsageRequest
+	(*GetTeamUsageResponse)(nil),      // 16: v1.GetTeamUsageResponse
+	(*ListSSOProvidersRequest)(nil),   // 17: v1.ListSSOProvidersRequest
+	(*ListSSOProvidersResponse)(nil),  // 18: v1.ListSSOProvidersResponse
+	(*UpsertSSOProviderRequest)(nil),  // 19: v1.UpsertSSOProviderRequest
+	(*UpsertSSOProviderResponse)(nil), // 20: v1.UpsertSSOProviderResponse
+	(*EnableTOTPRequest)(nil),         // 21: v1.EnableTOTPRequest
+	(*EnableTOTPResponse)(nil),        // 22: v1.EnableTOTPResponse
+	(*VerifyTOTPRequest)(nil),         // 23: v1.VerifyTOTPRequest
+	(*VerifyTOTPResponse)(nil),        // 24: v1.VerifyTOTPResponse
+	nil,                               // 25: v1.SSOProvider.MetadataEntry
 }
 var file_v1_team_proto_depIdxs = []int32{
-	23, // 0: v1.SSOProvider.metadata:type_name -> v1.SSOProvider.MetadataEntry
+	25, // 0: v1.SSOProvider.metadata:type_name -> v1.SSOProvider.MetadataEntry
 	0,  // 1: v1.ListTeamsResponse.teams:type_name -> v1.Team
 	0,  // 2: v1.CreateTeamResponse.team:type_name -> v1.Team
 	1,  // 3: v1.AddTeamMemberResponse.member:type_name -> v1.TeamMember
-	2,  // 4: v1.SetTeamQuotaRequest.quota:type_name -> v1.TeamQuota
-	2,  // 5: v1.SetTeamQuotaResponse.quota:type_name -> v1.TeamQuota
-	3,  // 6: v1.GetTeamUsageResponse.usage:type_name -> v1.TeamUsage
-	2,  // 7: v1.GetTeamUsageResponse.quota:type_name -> v1.TeamQuota
-	4,  // 8: v1.ListSSOProvidersResponse.providers:type_name -> v1.SSOProvider
-	4,  // 9: v1.UpsertSSOProviderRequest.provider:type_name -> v1.SSOProvider
-	4,  // 10: v1.UpsertSSOProviderResponse.provider:type_name -> v1.SSOProvider
-	5,  // 11: v1.TeamService.ListTeams:input_type -> v1.ListTeamsRequest
-	7,  // 12: v1.TeamService.CreateTeam:input_type -> v1.CreateTeamRequest
-	9,  // 13: v1.TeamService.AddTeamMember:input_type -> v1.AddTeamMemberRequest
-	11, // 14: v1.TeamService.SetTeamQuota:input_type -> v1.SetTeamQuotaRequest
-	13, // 15: v1.TeamService.GetTeamUsage:input_type -> v1.GetTeamUsageRequest
-	15, // 16: v1.TeamService.ListSSOProviders:input_type -> v1.ListSSOProvidersRequest
-	17, // 17: v1.TeamService.UpsertSSOProvider:input_type -> v1.UpsertSSOProviderRequest
-	19, // 18: v1.TeamService.EnableTOTP:input_type -> v1.EnableTOTPRequest
-	21, // 19: v1.TeamService.VerifyTOTP:input_type -> v1.VerifyTOTPRequest
-	6,  // 20: v1.TeamService.ListTeams:output_type -> v1.ListTeamsResponse
-	8,  // 21: v1.TeamService.CreateTeam:output_type -> v1.CreateTeamResponse
-	10, // 22: v1.TeamService.AddTeamMember:output_type -> v1.AddTeamMemberResponse
-	12, // 23: v1.TeamService.SetTeamQuota:output_type -> v1.SetTeamQuotaResponse
-	14, // 24: v1.TeamService.GetTeamUsage:output_type -> v1.GetTeamUsageResponse
-	16, // 25: v1.TeamService.ListSSOProviders:output_type -> v1.ListSSOProvidersResponse
-	18, // 26: v1.TeamService.UpsertSSOProvider:output_type -> v1.UpsertSSOProviderResponse
-	20, // 27: v1.TeamService.EnableTOTP:output_type -> v1.EnableTOTPResponse
-	22, // 28: v1.TeamService.VerifyTOTP:output_type -> v1.VerifyTOTPResponse
-	20, // [20:29] is the sub-list for method output_type
-	11, // [11:20] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	1,  // 4: v1.ListTeamMembersResponse.members:type_name -> v1.TeamMember
+	2,  // 5: v1.SetTeamQuotaRequest.quota:type_name -> v1.TeamQuota
+	2,  // 6: v1.SetTeamQuotaResponse.quota:type_name -> v1.TeamQuota
+	3,  // 7: v1.GetTeamUsageResponse.usage:type_name -> v1.TeamUsage
+	2,  // 8: v1.GetTeamUsageResponse.quota:type_name -> v1.TeamQuota
+	4,  // 9: v1.ListSSOProvidersResponse.providers:type_name -> v1.SSOProvider
+	4,  // 10: v1.UpsertSSOProviderRequest.provider:type_name -> v1.SSOProvider
+	4,  // 11: v1.UpsertSSOProviderResponse.provider:type_name -> v1.SSOProvider
+	5,  // 12: v1.TeamService.ListTeams:input_type -> v1.ListTeamsRequest
+	7,  // 13: v1.TeamService.CreateTeam:input_type -> v1.CreateTeamRequest
+	9,  // 14: v1.TeamService.AddTeamMember:input_type -> v1.AddTeamMemberRequest
+	11, // 15: v1.TeamService.ListTeamMembers:input_type -> v1.ListTeamMembersRequest
+	13, // 16: v1.TeamService.SetTeamQuota:input_type -> v1.SetTeamQuotaRequest
+	15, // 17: v1.TeamService.GetTeamUsage:input_type -> v1.GetTeamUsageRequest
+	17, // 18: v1.TeamService.ListSSOProviders:input_type -> v1.ListSSOProvidersRequest
+	19, // 19: v1.TeamService.UpsertSSOProvider:input_type -> v1.UpsertSSOProviderRequest
+	21, // 20: v1.TeamService.EnableTOTP:input_type -> v1.EnableTOTPRequest
+	23, // 21: v1.TeamService.VerifyTOTP:input_type -> v1.VerifyTOTPRequest
+	6,  // 22: v1.TeamService.ListTeams:output_type -> v1.ListTeamsResponse
+	8,  // 23: v1.TeamService.CreateTeam:output_type -> v1.CreateTeamResponse
+	10, // 24: v1.TeamService.AddTeamMember:output_type -> v1.AddTeamMemberResponse
+	12, // 25: v1.TeamService.ListTeamMembers:output_type -> v1.ListTeamMembersResponse
+	14, // 26: v1.TeamService.SetTeamQuota:output_type -> v1.SetTeamQuotaResponse
+	16, // 27: v1.TeamService.GetTeamUsage:output_type -> v1.GetTeamUsageResponse
+	18, // 28: v1.TeamService.ListSSOProviders:output_type -> v1.ListSSOProvidersResponse
+	20, // 29: v1.TeamService.UpsertSSOProvider:output_type -> v1.UpsertSSOProviderResponse
+	22, // 30: v1.TeamService.EnableTOTP:output_type -> v1.EnableTOTPResponse
+	24, // 31: v1.TeamService.VerifyTOTP:output_type -> v1.VerifyTOTPResponse
+	22, // [22:32] is the sub-list for method output_type
+	12, // [12:22] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_v1_team_proto_init() }
@@ -1459,7 +1557,7 @@ func file_v1_team_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_team_proto_rawDesc), len(file_v1_team_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
