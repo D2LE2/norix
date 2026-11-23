@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Bell, Trash2 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '../../../shared/ui/Button'
 import { FormField } from '../../../shared/ui/FormField'
 import type { NotificationChannel } from '../../../gen/v1/workload_pb'
@@ -127,115 +129,123 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="compass-resource-section" style={{ marginTop: 28 }}>
-      <div className="compass-toolbar">
-        <strong>
-          <Bell size={14} style={{ marginRight: 6, verticalAlign: '-2px' }} />
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Bell className="size-4" aria-hidden />
           Notifications
-        </strong>
-        <span className="muted">Webhook, Slack, Discord, or email · per project</span>
-      </div>
+        </CardTitle>
+        <CardDescription>
+          Webhook, Slack, Discord, or email · per project. Events use an outbox with retries; webhook URLs follow the same SSRF rules as Git clones.
+          Email needs <code className="rounded bg-muted px-1 text-xs">NORIX_SMTP_ADDR</code> and{' '}
+          <code className="rounded bg-muted px-1 text-xs">NORIX_SMTP_FROM</code> on the control plane.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        {notice ? (
+          <Alert>
+            <AlertDescription>{notice}</AlertDescription>
+          </Alert>
+        ) : null}
 
-      <p className="muted" style={{ marginTop: 0 }}>
-        Events go through an outbox with retries. Webhook URLs are checked against the same SSRF rules as Git clones.
-        Email needs <code>NORIX_SMTP_ADDR</code> and <code>NORIX_SMTP_FROM</code> on the control plane.
-      </p>
-
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      {notice ? <div className="compass-notice" role="status">{notice}</div> : null}
-
-      <form className="compass-create-form" onSubmit={(event) => void onCreate(event)} style={{ marginBottom: 16 }}>
-        <FormField
-          id="notify-name"
-          label="Name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="ops-slack"
-          required
-        />
-        <label htmlFor="notify-kind">
-          Kind
-          <select id="notify-kind" value={kind} onChange={(event) => setKind(event.target.value)}>
-            {KIND_OPTIONS.map((option) => (
-              <option key={option.id} value={option.id}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-        <FormField
-          id="notify-target"
-          label={kind === 'email' ? 'Email address' : 'Webhook URL'}
-          value={target}
-          onChange={(event) => setTarget(event.target.value)}
-          placeholder={targetPlaceholder(kind)}
-          required
-        />
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="muted" style={{ marginBottom: 6 }}>Events</legend>
-          {EVENT_OPTIONS.map((option) => (
-            <label key={option.id} htmlFor={`notify-event-${option.id}`} className="checkbox-row">
-              <input
-                id={`notify-event-${option.id}`}
-                type="checkbox"
-                checked={events.includes(option.id)}
-                onChange={() => toggleEvent(option.id)}
-              />
-              {option.label}
-            </label>
-          ))}
-        </fieldset>
-        <label htmlFor="notify-enabled" className="checkbox-row">
-          <input
-            id="notify-enabled"
-            type="checkbox"
-            checked={enabled}
-            onChange={(event) => setEnabled(event.target.checked)}
+        <form className="compass-create-form" onSubmit={(event) => void onCreate(event)}>
+          <FormField
+            id="notify-name"
+            label="Name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="ops-slack"
+            required
           />
-          Enabled
-        </label>
-        <Button type="submit" disabled={busy || !name.trim() || !target.trim() || events.length === 0}>
-          {busy ? '…' : 'Add channel'}
-        </Button>
-      </form>
+          <label htmlFor="notify-kind">
+            Kind
+            <select id="notify-kind" value={kind} onChange={(event) => setKind(event.target.value)}>
+              {KIND_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <FormField
+            id="notify-target"
+            label={kind === 'email' ? 'Email address' : 'Webhook URL'}
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+            placeholder={targetPlaceholder(kind)}
+            required
+          />
+          <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="muted" style={{ marginBottom: 6 }}>Events</legend>
+            {EVENT_OPTIONS.map((option) => (
+              <label key={option.id} htmlFor={`notify-event-${option.id}`} className="checkbox-row">
+                <input
+                  id={`notify-event-${option.id}`}
+                  type="checkbox"
+                  checked={events.includes(option.id)}
+                  onChange={() => toggleEvent(option.id)}
+                />
+                {option.label}
+              </label>
+            ))}
+          </fieldset>
+          <label htmlFor="notify-enabled" className="checkbox-row">
+            <input
+              id="notify-enabled"
+              type="checkbox"
+              checked={enabled}
+              onChange={(event) => setEnabled(event.target.checked)}
+            />
+            Enabled
+          </label>
+          <Button type="submit" disabled={busy || !name.trim() || !target.trim() || events.length === 0}>
+            {busy ? '…' : 'Add channel'}
+          </Button>
+        </form>
 
-      {loading ? (
-        <p className="muted">Loading channels…</p>
-      ) : channels.length === 0 ? (
-        <p className="muted">No channels yet. Add Slack, Discord, a generic webhook, or email.</p>
-      ) : (
-        <ul className="release-list">
-          {channels.map((channel) => (
-            <li key={channel.id} className="release-row">
-              <div className="release-meta">
-                <strong>{channel.name}</strong>
-                <span className="muted">
-                  {kindLabel(channel.kind)} · {channel.targetHint || 'configured'}
-                  {channel.enabled ? '' : ' · disabled'}
-                </span>
-                <span className="muted mono">{channel.events.join(', ')}</span>
-              </div>
-              <div className="release-actions">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => void onToggleEnabled(channel)}
-                >
-                  {channel.enabled ? 'Disable' : 'Enable'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy}
-                  aria-label={`Delete ${channel.name}`}
-                  onClick={() => void onDelete(channel.id)}
-                >
-                  <Trash2 size={14} />
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading channels…</p>
+        ) : channels.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No channels yet. Add Slack, Discord, a generic webhook, or email.</p>
+        ) : (
+          <ul className="release-list">
+            {channels.map((channel) => (
+              <li key={channel.id} className="release-row">
+                <div className="release-meta">
+                  <strong>{channel.name}</strong>
+                  <span className="muted">
+                    {kindLabel(channel.kind)} · {channel.targetHint || 'configured'}
+                    {channel.enabled ? '' : ' · disabled'}
+                  </span>
+                  <span className="muted mono">{channel.events.join(', ')}</span>
+                </div>
+                <div className="release-actions">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => void onToggleEnabled(channel)}
+                  >
+                    {channel.enabled ? 'Disable' : 'Enable'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    aria-label={`Delete ${channel.name}`}
+                    onClick={() => void onDelete(channel.id)}
+                  >
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   )
 }

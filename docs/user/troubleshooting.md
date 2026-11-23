@@ -104,6 +104,25 @@ curl -sf http://127.0.0.1:8080/status | jq .
 NORIX_CONTROL_PLANE_URL=https://YOUR_CP norix-agent check
 ```
 
+## Personal access tokens (PAT) — list API (#198)
+
+**Teams / Access** loads teams and SSO first; a failing `ListPersonalAccessTokens` call shows an error only in the PAT card (the rest of the page still loads).
+
+To debug the control plane directly, call Connect through the **same `/api` prefix** the Vite dev server proxies to the CP. Hitting the UI host without `/api` returns SPA HTML, not JSON.
+
+```bash
+# Session cookie from the browser, or a valid norix_pat_… token:
+export NORIX_TOKEN='norix_pat_…'   # never commit real tokens
+
+curl -sS 'http://127.0.0.1:8080/api/v1.AuthService/ListPersonalAccessTokens' \
+  -H 'content-type: application/json' \
+  -H 'connect-protocol-version: 1' \
+  -H "authorization: Bearer $NORIX_TOKEN" \
+  --data-raw '{}'
+```
+
+Expect HTTP 200 and a JSON body with a `tokens` array. `401` → missing or expired auth; `403` → role/permission; non-JSON body → wrong host/path (often missing `/api` or wrong port).
+
 ## Get help
 
 - GitHub Issues: https://github.com/xiron902224/norix/issues  
