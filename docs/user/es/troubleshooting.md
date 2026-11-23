@@ -21,4 +21,18 @@ curl -sf http://127.0.0.1:8080/status | jq .
 NORIX_CONTROL_PLANE_URL=https://TU_CP norix-agent check
 ```
 
+## PAT — listar por API (#198)
+
+La UI carga equipos/SSO aunque falle el listado de PAT. Para probar el CP, usa el prefijo **`/api`** (como el proxy de Vite); sin `/api` obtienes HTML del SPA.
+
+```bash
+export NORIX_TOKEN='norix_pat_…'   # no pegues tokens reales en issues/docs
+
+curl -sS 'http://127.0.0.1:8080/api/v1.AuthService/ListPersonalAccessTokens' \
+  -H 'content-type: application/json' \
+  -H 'connect-protocol-version: 1' \
+  -H "authorization: Bearer $NORIX_TOKEN" \
+  --data-raw '{}'
+```
+
 Issues: https://github.com/xiron902224/norix/issues · Seguridad: [`SECURITY.md`](../../../SECURITY.md)

@@ -107,16 +107,24 @@ export function TeamsPage() {
     maxReplicas: '0',
   })
   const [pats, setPats] = useState<PersonalAccessToken[]>([])
+  const [patError, setPatError] = useState('')
   const [patName, setPatName] = useState('cli')
   const [patPlaintext, setPatPlaintext] = useState('')
   const [revokePatId, setRevokePatId] = useState('')
 
   async function refresh(teamId = selectedId) {
     try {
-      const [teamList, providers, tokens] = await Promise.all([listTeams(), listSSOProviders(), listPersonalAccessTokens()])
-      setPats(tokens)
+      const [teamList, providers] = await Promise.all([listTeams(), listSSOProviders()])
       setTeams(teamList)
       setSsoProviders(providers.map((p) => ({ id: p.id, name: p.name, kind: p.kind, enabled: p.enabled })))
+      try {
+        const tokens = await listPersonalAccessTokens()
+        setPats(tokens)
+        setPatError('')
+      } catch (cause) {
+        setPats([])
+        setPatError(cause instanceof Error ? cause.message : 'Could not load personal access tokens')
+      }
       const active = teamId && teamList.some((t) => t.id === teamId)
         ? teamId
         : (teamList[0]?.id || '')
@@ -621,6 +629,11 @@ export function TeamsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          {patError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{patError}</AlertDescription>
+            </Alert>
+          ) : null}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Field className="flex-1">
               <FieldLabel htmlFor="pat-name">Name</FieldLabel>

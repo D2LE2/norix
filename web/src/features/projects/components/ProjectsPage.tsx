@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, FolderKanban, Loader2Icon, Plus, Search } from 'lucide-react'
+import { ChevronRight, FolderKanban, Loader2Icon, Plus, Search, Trash2 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -35,7 +45,7 @@ import {
 import { shortId } from '../../../shared/lib/format'
 import { statusBadgeVariant } from '../../../shared/ui/status-badge'
 import type { Project } from '../../../gen/v1/workload_pb'
-import { createProject, listProjects, listWorkloads } from '../services/projects-api'
+import { createProject, deleteProject, listProjects, listWorkloads } from '../services/projects-api'
 import { useLocale } from '../../../shared/i18n'
 
 interface ProjectSummary extends Project {
@@ -76,6 +86,8 @@ export function ProjectsPage() {
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   async function load() {
     const items = await listProjects()
@@ -133,6 +145,22 @@ export function ProjectsPage() {
       setError(cause instanceof Error ? apiError(cause.message) : t('projects.createFailed'))
     } finally {
       setCreating(false)
+    }
+  }
+
+  async function onConfirmDeleteProject() {
+    if (!deleteTarget) return
+    setDeleting(true)
+    setError('')
+    try {
+      await deleteProject(deleteTarget.id)
+      setDeleteTarget(null)
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? apiError(cause.message) : t('projects.loadFailed'))
+      setDeleteTarget(null)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -239,7 +267,7 @@ export function ProjectsPage() {
                     <TableHead className="text-right">{t('projects.workloads')}</TableHead>
                     <TableHead className="text-right">{t('projects.running')}</TableHead>
                     <TableHead className="text-right">{t('projects.failed')}</TableHead>
-                    <TableHead className="w-10"><span className="sr-only">{t('projects.openCol')}</span></TableHead>
+                    <TableHead className="w-20"><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -268,18 +296,32 @@ export function ProjectsPage() {
                         <TableCell className="text-right tabular-nums">{project.runningCount}</TableCell>
                         <TableCell className="text-right tabular-nums">{project.failedCount}</TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t('projects.open', { name: project.name })}
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              navigate(`/projects/${project.id}`)
-                            }}
-                          >
-                            <ChevronRight />
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Delete ${project.name}`}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                setDeleteTarget(project)
+                              }}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t('projects.open', { name: project.name })}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                navigate(`/projects/${project.id}`)
+                              }}
+                            >
+                              <ChevronRight />
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     )
@@ -290,6 +332,25 @@ export function ProjectsPage() {
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete project</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget
+                ? `Delete project “${deleteTarget.name}” and all applications in it? This cannot be undone.`
+                : 'Delete this project.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={deleting} onClick={() => void onConfirmDeleteProject()}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>

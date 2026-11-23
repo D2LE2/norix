@@ -6,6 +6,16 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -38,6 +48,7 @@ import {
   analyzeComposeFromGit,
   createComposeStack,
   createWorkload,
+  deleteProject,
   parseVolumeMountsJson,
   deployComposeStack,
   deployFromGit,
@@ -87,6 +98,8 @@ export function ProjectDetailPage() {
   const [stackRefresh, setStackRefresh] = useState(0)
   const [createEnvRows, setCreateEnvRows] = useState<EnvRow[]>([])
   const [createVolumesJson, setCreateVolumesJson] = useState('[]')
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   function visibleWorkloads(items: Workload[]) {
     return items.filter((item) => item.status !== 'deleting')
@@ -329,6 +342,23 @@ export function ProjectDetailPage() {
     setModalMode('image')
   }
 
+  async function onDeleteProject() {
+    if (!projectId) return
+    setDeleting(true)
+    setError('')
+    setNotice('')
+    try {
+      await deleteProject(projectId)
+      setDeleteConfirmOpen(false)
+      navigate('/projects')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not delete project')
+      setDeleteConfirmOpen(false)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   if (!project) {
     return (
       <section className="flex flex-col gap-4">
@@ -548,6 +578,43 @@ export function ProjectDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <Card className="border-destructive/30 bg-destructive/5">
+        <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium">Delete project</p>
+            <p className="text-sm text-muted-foreground">
+              Removes this project and its workloads, compose stacks, and notification channels. This cannot be undone.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={deleting}
+            onClick={() => setDeleteConfirmOpen(true)}
+          >
+            Delete project
+          </Button>
+        </CardContent>
+      </Card>
+
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete project</AlertDialogTitle>
+            <AlertDialogDescription>
+              Delete project “{project.name}” and all applications in it? This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={deleting} onClick={() => void onDeleteProject()}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={modalMode === 'image'} onOpenChange={(open) => { if (!open) setModalMode(null) }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
