@@ -5,7 +5,7 @@ Guía completa (EN): [`../troubleshooting.md`](../troubleshooting.md).
 | Síntoma | Qué hacer |
 |---|---|
 | Deploy / `no online node with Docker or containerd` | Docker en un worker + agent online |
-| Agent offline | `norix-agent check`; URL del CP; firewall |
+| Agent offline | `norix-agent check`; URL del CP; firewall; skew de reloj CP↔DB (`last_seen_at` usa `NOW()` de Postgres, #236; `NORIX_NODE_STALE_SECS`) |
 | Installer / CP no arranca | `NORIX_BUILD_SECRETS_KEY` (64 hex) o docs de bare/docker |
 | Env muestra `********` | Normal (#8): cifrado en reposo; el agent recibe el valor al aplicar |
 | Webhook 401 | Secret de GitHub = token del path; firma HMAC |

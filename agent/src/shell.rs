@@ -93,7 +93,15 @@ pub async fn run_bridge(control_plane_url: String, state: Arc<Mutex<NodeState>>)
             Ok(()) => backoff = std::time::Duration::from_secs(2),
             Err(err) => {
                 let msg = format!("{err:#}");
-                if msg.contains("412") || msg.contains("Precondition") || msg.contains("disabled") {
+                // Feature off / not routed: stay quiet (operator enables NORIX_WEB_SHELL=1).
+                let quiet = msg.contains("412")
+                    || msg.contains("Precondition")
+                    || msg.contains("disabled")
+                    || msg.contains("404")
+                    || msg.contains("403")
+                    || msg.contains("connect shell ws");
+                if quiet {
+                    tracing::debug!(%err, "shell bridge unavailable; backing off");
                     backoff = std::time::Duration::from_secs(30);
                 } else {
                     warn!(%err, "shell bridge disconnected");

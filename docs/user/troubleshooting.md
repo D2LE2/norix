@@ -6,7 +6,7 @@
 |---|---|---|
 | Deploy / DeployFromGit fails with `no online node with Docker or containerd` | Agents online but no runtime socket | Install Docker on a worker; restart agent; Nodes → Docker = yes |
 | Opaque “internal error” on deploy | Older CP hid scheduler reasons | Upgrade control plane; check cordon/drain / runtime |
-| Agent offline | Process dead, wrong URL, firewall | `norix-agent check`; agent logs; allow worker → CP |
+| Agent offline | Process dead, wrong URL, firewall, or CP↔DB clock skew on `last_seen_at` | `norix-agent check`; agent logs; allow worker → CP. CP uses Postgres `NOW()` for heartbeats (#236); raise `NORIX_NODE_STALE_SECS` (default 45) if needed. |
 | UI version badge missing (local Vite) | `/status` not proxied | Vite must proxy `/status` |
 | Agents on different versions | Partial upgrades | Nodes → **Update agent**, or `norix-agent update --version …` |
 | Dashboard login loop | Wrong `NORIX_WEB_ORIGIN` / cookies / HTTPS mismatch | Align public URL and CORS with how you open the UI |

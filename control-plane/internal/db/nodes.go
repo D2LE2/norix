@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -342,33 +344,34 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 		return err
 	}
 
-	now := time.Now().UTC()
+	// Use Postgres NOW() for last_seen_at so stale checks (also NOW()-based) are not
+	// skewed by CP process clock vs database clock (#236).
 	var affected int64
 	if caps != nil {
 		commandTag, execErr := tx.Exec(ctx, `
 			UPDATE nodes SET
 				status = $3,
-				last_seen_at = $4,
-				updated_at = $4,
-				cpu_cores = $5,
-				memory_total_mb = $6,
-				docker_socket = $7,
-				containerd_socket = $8,
-				kvm_level = $9,
-				hostname = CASE WHEN $10 = '' THEN hostname ELSE $10 END,
-				agent_version = CASE WHEN $11 = '' THEN agent_version ELSE $11 END,
-				cpu_usage_percent = $12,
-				memory_free_mb = $13,
-				disk_free_mb = $14,
-				reported_workload_ids = $15,
+				last_seen_at = NOW(),
+				updated_at = NOW(),
+				cpu_cores = $4,
+				memory_total_mb = $5,
+				docker_socket = $6,
+				containerd_socket = $7,
+				kvm_level = $8,
+				hostname = CASE WHEN $9 = '' THEN hostname ELSE $9 END,
+				agent_version = CASE WHEN $10 = '' THEN agent_version ELSE $10 END,
+				cpu_usage_percent = $11,
+				memory_free_mb = $12,
+				disk_free_mb = $13,
+				reported_workload_ids = $14,
 				desired_agent_version = CASE
-					WHEN $11 <> '' AND desired_agent_version <> ''
-						AND regexp_replace(lower($11), '^v', '') = regexp_replace(lower(desired_agent_version), '^v', '')
+					WHEN $10 <> '' AND desired_agent_version <> ''
+						AND regexp_replace(lower($10), '^v', '') = regexp_replace(lower(desired_agent_version), '^v', '')
 					THEN ''
 					ELSE desired_agent_version
 				END
 			WHERE id = $1::uuid AND organization_id = $2::uuid`,
-			nodeID, organizationID, status, now,
+			nodeID, organizationID, status,
 			caps.CPUCores, caps.MemoryTotalMB, caps.DockerSocket, caps.ContainerdSocket,
 			int32(caps.KVMLevel), caps.Hostname, caps.AgentVersion,
 			cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs,
@@ -379,11 +382,11 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 		affected = commandTag.RowsAffected()
 	} else {
 		commandTag, execErr := tx.Exec(ctx, `
-			UPDATE nodes SET status = $3, last_seen_at = $4, updated_at = $4,
-				cpu_usage_percent = $5, memory_free_mb = $6, disk_free_mb = $7,
-				reported_workload_ids = $8
+			UPDATE nodes SET status = $3, last_seen_at = NOW(), updated_at = NOW(),
+				cpu_usage_percent = $4, memory_free_mb = $5, disk_free_mb = $6,
+				reported_workload_ids = $7
 			WHERE id = $1::uuid AND organization_id = $2::uuid`,
-			nodeID, organizationID, status, now, cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs,
+			nodeID, organizationID, status, cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs,
 		)
 		if execErr != nil {
 			return fmt.Errorf("update heartbeat: %w", execErr)
@@ -406,13 +409,31 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 	return nil
 }
 
+// NodeStaleAfter is how long after last_seen_at a node is marked offline.
+// Override with NORIX_NODE_STALE_SECS (default 45).
+func NodeStaleAfter() time.Duration {
+	const defaultSecs = 45
+	raw := strings.TrimSpace(os.Getenv("NORIX_NODE_STALE_SECS"))
+	if raw == "" {
+		return defaultSecs * time.Second
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 5 {
+		return defaultSecs * time.Second
+	}
+	if n > 600 {
+		n = 600
+	}
+	return time.Duration(n) * time.Second
+}
+
 func MarkStaleNodesOffline(ctx context.Context, pool *pgxpool.Pool, staleAfter time.Duration) (int64, error) {
 	if staleAfter <= 0 {
-		staleAfter = 30 * time.Second
+		staleAfter = NodeStaleAfter()
 	}
 	seconds := int64(staleAfter.Seconds())
 	if seconds < 1 {
-		seconds = 30
+		seconds = 45
 	}
 	tag, err := pool.Exec(ctx, `
 		UPDATE nodes

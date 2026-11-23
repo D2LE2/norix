@@ -287,7 +287,7 @@ func runLeaderCleanup(ctx context.Context, appPool, bootstrapPool *pgxpool.Pool,
 		logger.Info("session cleanup completed", "removed", removed)
 	}
 	cleanupNodes := func() {
-		marked, err := norixdb.MarkStaleNodesOffline(context.Background(), bootstrapPool, 30*time.Second)
+		marked, err := norixdb.MarkStaleNodesOffline(context.Background(), bootstrapPool, norixdb.NodeStaleAfter())
 		if err != nil {
 			logger.Error("stale node cleanup failed", "error", err)
 			return
