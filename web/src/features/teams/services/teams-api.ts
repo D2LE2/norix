@@ -29,6 +29,8 @@ export type TeamQuotaItem = {
   maxDiskGb: bigint
   maxSandboxes: number
   maxPreviews: number
+  maxWorkloads: number
+  maxReplicas: number
 }
 
 export type TeamUsageItem = {
@@ -38,6 +40,8 @@ export type TeamUsageItem = {
   diskGbUsed: bigint
   sandboxesUsed: number
   previewsUsed: number
+  workloadsUsed: number
+  replicasUsed: number
 }
 
 export async function listTeams(): Promise<TeamItem[]> {
@@ -69,6 +73,8 @@ export async function setTeamQuota(quota: TeamQuotaItem) {
       maxDiskGb: quota.maxDiskGb,
       maxSandboxes: quota.maxSandboxes,
       maxPreviews: quota.maxPreviews,
+      maxWorkloads: quota.maxWorkloads,
+      maxReplicas: quota.maxReplicas,
     }),
   }))
   return response.quota
@@ -86,6 +92,8 @@ export async function getTeamUsage(teamId: string): Promise<{ usage: TeamUsageIt
       diskGbUsed: usage.diskGbUsed,
       sandboxesUsed: usage.sandboxesUsed,
       previewsUsed: usage.previewsUsed,
+      workloadsUsed: usage.workloadsUsed,
+      replicasUsed: usage.replicasUsed,
     },
     quota: {
       teamId: quota.teamId,
@@ -94,6 +102,8 @@ export async function getTeamUsage(teamId: string): Promise<{ usage: TeamUsageIt
       maxDiskGb: quota.maxDiskGb,
       maxSandboxes: quota.maxSandboxes,
       maxPreviews: quota.maxPreviews,
+      maxWorkloads: quota.maxWorkloads,
+      maxReplicas: quota.maxReplicas,
     },
   }
 }

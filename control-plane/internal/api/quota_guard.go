@@ -13,6 +13,20 @@ func failedPrecondition(message string) error {
 	return connect.NewError(connect.CodeFailedPrecondition, message)
 }
 
+func maxInt32(a, b int32) int32 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func maxInt64(a, b int64) int64 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
 func enforceProjectQuota(ctx context.Context, pool *pgxpool.Pool, organizationID, projectID string, delta db.QuotaDelta) error {
 	if projectID == "" {
 		return invalidArgument("project id is required")

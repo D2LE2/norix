@@ -116,8 +116,14 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 36 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=36 dirty=false';
+            IF NOT (SELECT version = 37 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=37 dirty=false';
+            END IF;
+            -- 000037: team quota max_workloads / max_replicas (#56).
+            IF (SELECT count(*) FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'team_quotas'
+                    AND column_name IN ('max_workloads', 'max_replicas')) <> 2 THEN
+              RAISE EXCEPTION 'team_quotas max_workloads/max_replicas missing (000037)';
             END IF;
             -- 000033: compose stacks applied as a unit (#143).
             -- 000034: stack variables (encrypted) plus public services / domains / volumes.

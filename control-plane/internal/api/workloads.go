@@ -185,16 +185,16 @@ func (service WorkloadService) CreateWorkload(ctx context.Context, request *paas
 	if err := db.EnsureScaleRoom(ctx, service.pool, identity.OrganizationID, workload.ProjectID, "workload"); err != nil {
 		return nil, invalidArgument(err.Error())
 	}
-	cpu := int32(1)
-	if workload.CPUShares > 0 {
-		cpu = int32(workload.CPUShares / 1024)
-		if cpu < 1 {
-			cpu = 1
-		}
+	replicas := workload.ReplicaCount
+	if replicas <= 0 {
+		replicas = 1
 	}
+	cpu := db.ApproxVCPU(workload.CPUShares)
 	if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, workload.ProjectID, db.QuotaDelta{
-		AdditionalCPU:      cpu,
-		AdditionalMemoryMB: workload.MemoryLimitMB,
+		AdditionalCPU:       cpu * replicas,
+		AdditionalMemoryMB:  workload.MemoryLimitMB * int64(replicas),
+		AdditionalWorkloads: 1,
+		AdditionalReplicas:  replicas,
 	}); err != nil {
 		return nil, err
 	}
@@ -248,6 +248,28 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 		return nil, internalError("load workload", err)
 	}
 	workload.Environment = db.MergeEnvironmentUpdate(existing.Environment, workload.Environment)
+	oldReplicas := existing.ReplicaCount
+	if oldReplicas <= 0 {
+		oldReplicas = 1
+	}
+	newReplicas := workload.ReplicaCount
+	if newReplicas <= 0 {
+		newReplicas = 1
+	}
+	oldCPU := db.ApproxVCPU(existing.CPUShares)
+	newCPU := db.ApproxVCPU(workload.CPUShares)
+	deltaCPU := newCPU*newReplicas - oldCPU*oldReplicas
+	deltaMem := workload.MemoryLimitMB*int64(newReplicas) - existing.MemoryLimitMB*int64(oldReplicas)
+	deltaReplicas := newReplicas - oldReplicas
+	if deltaCPU > 0 || deltaMem > 0 || deltaReplicas > 0 {
+		if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, existing.ProjectID, db.QuotaDelta{
+			AdditionalCPU:      maxInt32(0, deltaCPU),
+			AdditionalMemoryMB: maxInt64(0, deltaMem),
+			AdditionalReplicas: maxInt32(0, deltaReplicas),
+		}); err != nil {
+			return nil, err
+		}
+	}
 	updated, err := db.UpdateWorkload(ctx, service.pool, identity.OrganizationID, workload, db.AuditActor{
 		UserID: identity.UserID,
 		Email:  identity.Email,

@@ -25,6 +25,9 @@ message TeamQuota {
   int64 max_disk_gb = 4;
   int32 max_sandboxes = 5;
   int32 max_previews = 6;
+  // 0 = unlimited. Enforced on CreateWorkload / UpdateWorkload (#56).
+  int32 max_workloads = 7;
+  int32 max_replicas = 8;
 }
 
 message TeamUsage {
@@ -34,6 +37,8 @@ message TeamUsage {
   int64 disk_gb_used = 4;
   int32 sandboxes_used = 5;
   int32 previews_used = 6;
+  int32 workloads_used = 7;
+  int32 replicas_used = 8;
 }
 
 message SSOProvider {

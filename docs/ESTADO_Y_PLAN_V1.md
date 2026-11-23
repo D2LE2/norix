@@ -121,7 +121,8 @@ Stage 0 cerrado · E2E multi-nodo CI (#37) · upgrade N-1→N (#38) · docs upgr
 
 - [x] MCP server (`mcp/`, `norix-mcp`) deploy/status/logs/rollback/scale + PAT + docs AI (#53)
 - [x] Terraform provider (`terraform-provider-norix/`, projects/workloads/domains/nodes + TF_ACC) (#57)
-- [ ] App catalog (#54), SAML (#55), quotas (#56) — siguientes / PRs en vuelo
+- [x] Team quotas + usage metering (`max_workloads` / `max_replicas`, enforce create/update/autoscale, GetTeamUsage) (#56)
+- [ ] App catalog (#54), SAML (#55) — siguientes / PRs en vuelo
 
 ---
 
