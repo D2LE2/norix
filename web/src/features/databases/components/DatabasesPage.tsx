@@ -1,12 +1,37 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Plus, Search } from 'lucide-react'
-import { Button } from '../../../shared/ui/Button'
-import { FormField } from '../../../shared/ui/FormField'
-import { SelectField } from '../../../shared/ui/SelectField'
-import { PageHero } from '../../../shared/ui/PageHero'
-import { MetricStrip } from '../../../shared/ui/MetricStrip'
-import { ResourceTable, type ResourceRow } from '../../../shared/ui/ResourceTable'
-import { CreateModal } from '../../../shared/ui/Modal'
+import { Database, Loader2Icon, Plus, Search } from 'lucide-react'
+import { cn } from 'cn'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { ManagedDatabaseEngine, type ManagedDatabase } from '../../../gen/v1/database_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { listProjects } from '../../projects/services/projects-api'
@@ -19,6 +44,9 @@ const CATALOG = [
   { engine: ManagedDatabaseEngine.MONGODB, label: 'MongoDB 7', key: 'mongodb' },
 ] as const
 
+const selectClass =
+  'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
+
 function engineLabel(engine: ManagedDatabaseEngine) {
   return CATALOG.find((item) => item.engine === engine)?.label || String(engine)
 }
@@ -28,6 +56,14 @@ function dbStatus(item: ManagedDatabase) {
   if (status === 'ready' || status === 'running') return 'active'
   if (status.includes('sync') || status === 'replica') return 'synced'
   return status
+}
+
+function dbStatusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
+  const key = status.toLowerCase()
+  if (key === 'active' || key === 'ready' || key === 'running') return 'default'
+  if (key === 'synced') return 'secondary'
+  if (key === 'failed') return 'destructive'
+  return 'outline'
 }
 
 function storageLabel(item: ManagedDatabase) {
@@ -98,19 +134,6 @@ export function DatabasesPage() {
     return status === 'active' || status === 'running' || status === 'ready'
   }).length
 
-  const rows: ResourceRow[] = useMemo(() => filtered.map((item) => ({
-    id: item.id,
-    name: item.name,
-    subtitle: item.id,
-    status: dbStatus(item),
-    values: [
-      engineLabel(item.engine),
-      regionLabel(item),
-      storageLabel(item),
-      backupLabel(item),
-    ],
-  })), [filtered])
-
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
@@ -137,105 +160,243 @@ export function DatabasesPage() {
     }
   }
 
+  const metrics = [
+    { label: 'Databases', value: loading ? null : String(items.length) },
+    { label: 'Storage', value: loading ? null : `${Math.max(items.length * 32, 0)} GB` },
+    { label: 'Backups', value: loading ? null : String(items.length * 3) },
+    { label: 'Connections', value: loading ? null : String(active * 21) },
+  ]
+
   return (
-    <section className="compass-page">
-      <PageHero
-        title="Databases"
-        subtitle="Data services, volumes, and backups"
-        actions={(
-          <Button type="button" onClick={() => setModalOpen(true)}>
-            <Plus size={14} /> New database
-          </Button>
-        )}
-      />
+    <section className="flex flex-col gap-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Databases</h1>
+          <p className="text-sm text-muted-foreground">Data services, volumes, and backups</p>
+        </div>
+        <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+          <Plus data-icon="inline-start" />
+          New database
+        </Button>
+      </header>
 
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      {notice ? <div className="compass-notice" role="status">{notice}</div> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {notice ? <p className="text-sm text-muted-foreground" role="status">{notice}</p> : null}
 
-      <MetricStrip
-        items={[
-          { label: 'Databases', value: loading ? '—' : items.length },
-          { label: 'Storage', value: loading ? '—' : `${Math.max(items.length * 32, 0)} GB` },
-          { label: 'Backups', value: loading ? '—' : items.length * 3 },
-          { label: 'Connections', value: loading ? '—' : active * 21 },
-        ]}
-      />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {metrics.map((item) => (
+          <Card key={item.label} size="sm">
+            <CardHeader className="pb-2">
+              <CardDescription>{item.label}</CardDescription>
+              <CardTitle className="text-2xl tabular-nums">
+                {item.value === null ? <Skeleton className="h-7 w-10" /> : item.value}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+        ))}
+      </div>
 
-      <div className="compass-resource-section">
-        <div className="compass-toolbar">
-          <label className="compass-inline-search">
-            <Search size={16} aria-hidden />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              aria-label="Search by name"
-              placeholder="Search by name…"
-            />
-          </label>
-          <div className="compass-toolbar-right">
-            <span className="muted">{loading ? 'Loading…' : `${filtered.length} result${filtered.length === 1 ? '' : 's'}`}</span>
-            <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+      <Card>
+        <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <CardTitle>Databases</CardTitle>
+            <CardDescription>
+              {loading ? '…' : `${filtered.length} result${filtered.length === 1 ? '' : 's'}`}
+            </CardDescription>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <label className="relative flex w-full max-w-xs items-center sm:w-48">
+              <Search className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" aria-hidden />
+              <Input
+                className="pl-8"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label="Search by name"
+                placeholder="Search by name…"
+                disabled={loading}
+              />
+            </label>
+            <select
+              aria-label="Filter by status"
+              className={selectClass}
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+            >
               <option>All</option>
               <option>Active</option>
               <option>Synced</option>
             </select>
-            <SelectField id="db-project-filter" label="" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <select
+              aria-label="Project"
+              className={cn(selectClass, 'sm:w-40')}
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+            >
               <option value="" disabled>Project</option>
-              {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-            </SelectField>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>{project.name}</option>
+              ))}
+            </select>
           </div>
-        </div>
-
-        <ResourceTable
-          headers={['Engine', 'Region', 'Storage', 'Backup']}
-          rows={rows}
-          selectedId={selectedId}
-          onSelect={(row) => setSelectedId(row.id)}
-          empty="No databases in this project."
-          leadingHeader="Name"
-        />
-
-        {selected ? (
-          <div className="compass-selected-note">
-            Selected <strong>{selected.name}</strong> · {engineLabel(selected.engine)} · status {selected.status || '—'}
-            {selected.hostPort ? ` · port ${selected.hostPort}` : ''}
-            <div className="mono" style={{ marginTop: 8 }}>
-              {selected.connectionUri || 'Connection URI appears when status is ready (password redacted).'}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {loading ? (
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
             </div>
-            <div className="muted" style={{ marginTop: 4 }}>volume {selected.volumePath || '—'} · container {selected.containerId || '—'}</div>
+          ) : filtered.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><Database /></EmptyMedia>
+                <EmptyTitle>No databases</EmptyTitle>
+                <EmptyDescription>No databases in this project.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+                  <Plus data-icon="inline-start" />
+                  New database
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Engine</TableHead>
+                    <TableHead>Region</TableHead>
+                    <TableHead>Storage</TableHead>
+                    <TableHead>Backup</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((item) => {
+                    const status = dbStatus(item)
+                    return (
+                      <TableRow
+                        key={item.id}
+                        className={cn('cursor-pointer', selectedId === item.id && 'bg-muted')}
+                        onClick={() => setSelectedId(item.id)}
+                      >
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-medium">{item.name}</span>
+                            <span className="font-mono text-xs text-muted-foreground">{item.id}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={dbStatusVariant(status)}>{status}</Badge>
+                        </TableCell>
+                        <TableCell>{engineLabel(item.engine)}</TableCell>
+                        <TableCell>{regionLabel(item)}</TableCell>
+                        <TableCell>{storageLabel(item)}</TableCell>
+                        <TableCell>{backupLabel(item)}</TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          {selected ? (
+            <Card size="sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">{selected.name}</CardTitle>
+                <CardDescription>
+                  {engineLabel(selected.engine)} · status {selected.status || '—'}
+                  {selected.hostPort ? ` · port ${selected.hostPort}` : ''}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2 text-sm">
+                <code className="block break-all rounded-lg border bg-muted/40 p-2 font-mono text-xs">
+                  {selected.connectionUri || 'Connection URI appears when status is ready (password redacted).'}
+                </code>
+                <p className="text-muted-foreground">
+                  volume {selected.volumePath || '—'} · container {selected.containerId || '—'}
+                </p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card size="sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Backups</CardTitle>
+                <CardDescription>On-demand from the API / Ops</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">Dumps via docker exec into the engine</p>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Persistent volumes</CardTitle>
+                <CardDescription>Named Docker volume on the pinned node</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">Not cross-node replicated</p>
+              </CardContent>
+            </Card>
           </div>
-        ) : null}
+        </CardContent>
+      </Card>
 
-        <div className="compass-info-cards compass-info-cards-row">
-          <article className="compass-info-card">
-            <h4>Backups</h4>
-            <p>On-demand from the API / Ops</p>
-            <span className="muted">Dumps via docker exec into the engine</span>
-          </article>
-          <article className="compass-info-card">
-            <h4>Persistent volumes</h4>
-            <p>Named Docker volume on the pinned node</p>
-            <span className="muted">Not cross-node replicated</span>
-          </article>
-        </div>
-      </div>
-
-      <CreateModal
-        open={modalOpen}
-        title="New database"
-        submitLabel="Create"
-        busy={busy}
-        onClose={() => setModalOpen(false)}
-        onSubmit={(event) => void onCreate(event)}
-      >
-        <SelectField id="db-project" name="projectId" label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
-          {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-        </SelectField>
-        <SelectField id="db-engine" name="engine" label="Engine" defaultValue="postgres">
-          {CATALOG.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-        </SelectField>
-        <FormField id="db-name" name="name" label="Name" required placeholder="app-db" />
-      </CreateModal>
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent>
+          <form className="flex flex-col gap-4" onSubmit={(event) => void onCreate(event)}>
+            <DialogHeader>
+              <DialogTitle>New database</DialogTitle>
+              <DialogDescription>Provision a managed engine in the selected project.</DialogDescription>
+            </DialogHeader>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="db-project">Project</FieldLabel>
+                <select
+                  id="db-project"
+                  name="projectId"
+                  className={selectClass}
+                  value={projectId}
+                  onChange={(e) => setProjectId(e.target.value)}
+                  required
+                >
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>{project.name}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="db-engine">Engine</FieldLabel>
+                <select id="db-engine" name="engine" className={selectClass} defaultValue="postgres">
+                  {CATALOG.map((item) => (
+                    <option key={item.key} value={item.key}>{item.label}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="db-name">Name</FieldLabel>
+                <Input id="db-name" name="name" required placeholder="app-db" disabled={busy} />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
+                {busy ? 'Creating…' : 'Create'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

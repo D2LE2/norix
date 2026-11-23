@@ -1,11 +1,47 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Download, KeyRound, Plus } from 'lucide-react'
-import { Button } from '../../../shared/ui/Button'
-import { FormField } from '../../../shared/ui/FormField'
-import { PageHero } from '../../../shared/ui/PageHero'
-import { MetricStrip } from '../../../shared/ui/MetricStrip'
-import { ResourceTable, type ResourceRow } from '../../../shared/ui/ResourceTable'
-import { CreateModal } from '../../../shared/ui/Modal'
+import { Download, KeyRound, Loader2Icon, Plus, Users } from 'lucide-react'
+import { cn } from 'cn'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import {
   addTeamMember,
   auditExportUrl,
@@ -32,6 +68,9 @@ function bigintInput(value: bigint) {
   const n = Number(value)
   return Number.isFinite(n) ? String(n) : '0'
 }
+
+const textareaClass =
+  'flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 font-mono'
 
 export function TeamsPage() {
   const [teams, setTeams] = useState<TeamItem[]>([])
@@ -70,6 +109,7 @@ export function TeamsPage() {
   const [pats, setPats] = useState<PersonalAccessToken[]>([])
   const [patName, setPatName] = useState('cli')
   const [patPlaintext, setPatPlaintext] = useState('')
+  const [revokePatId, setRevokePatId] = useState('')
 
   async function refresh(teamId = selectedId) {
     try {
@@ -287,346 +327,440 @@ export function TeamsPage() {
     await refresh(id)
   }
 
+  async function confirmRevokePat() {
+    if (!revokePatId) return
+    setActionBusy(`rev-${revokePatId}`)
+    try {
+      await revokePersonalAccessToken(revokePatId)
+      setNotice('Token revoked.')
+      setRevokePatId('')
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not revoke')
+    } finally {
+      setActionBusy('')
+    }
+  }
+
   const selected = teams.find((team) => team.id === selectedId)
   const defaults = teams.filter((team) => team.isDefault).length
+  const revokePat = pats.find((t) => t.id === revokePatId)
 
-  const rows: ResourceRow[] = useMemo(() => teams.map((team) => ({
-    id: team.id,
-    name: team.name,
-    subtitle: team.slug,
-    status: 'active',
-    values: [team.isDefault ? 'yes' : '—'],
-  })), [teams])
+  const tableTeams = useMemo(() => teams, [teams])
+
+  const metrics = [
+    { label: 'Teams', value: loading ? null : String(teams.length) },
+    { label: 'Default', value: loading ? null : String(defaults) },
+    { label: 'SSO', value: loading ? null : String(ssoProviders.length) },
+    { label: 'CPU used', value: usage ? String(usage.cpuUsed) : '—' },
+  ]
 
   return (
-    <section className="compass-page">
-      <PageHero
-        title="Teams"
-        subtitle="Teams, quotas, SSO, and usage export"
-        actions={(
-          <>
-            <Button variant="secondary" type="button" onClick={() => void downloadExport('audit', 'json')}>
-              <Download size={14} /> Audit JSON
-            </Button>
-            <Button variant="secondary" type="button" onClick={() => void downloadExport('usage', 'csv')}>
-              <Download size={14} /> Usage CSV
-            </Button>
-            <Button type="button" onClick={() => setModalOpen(true)}>
-              <Plus size={14} /> New team
-            </Button>
-          </>
-        )}
-      />
-
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      {notice ? <div className="compass-notice" role="status">{notice}</div> : null}
-
-      <MetricStrip
-        items={[
-          { label: 'Teams', value: loading ? '—' : teams.length },
-          { label: 'Default', value: loading ? '—' : defaults },
-          { label: 'SSO', value: loading ? '—' : ssoProviders.length },
-          { label: 'CPU used', value: usage ? String(usage.cpuUsed) : '—' },
-        ]}
-      />
-
-      <div className="compass-panel">
-        <div className="compass-toolbar">
-          <strong>{loading ? 'Loading…' : `${teams.length} result${teams.length === 1 ? '' : 's'}`}</strong>
+    <section className="flex flex-col gap-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Teams</h1>
+          <p className="text-sm text-muted-foreground">Teams, quotas, SSO, and usage export</p>
         </div>
-        <div className="compass-split">
-          <ResourceTable
-            leadingHeader="Team"
-            headers={['Default']}
-            rows={rows}
-            selectedId={selectedId}
-            onSelect={(row) => void selectTeam(row.id)}
-            empty="No teams. Create one to manage quotas and members."
-          />
-          <aside className="compass-side-panel">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" type="button" onClick={() => void downloadExport('audit', 'json')}>
+            <Download data-icon="inline-start" />
+            Audit JSON
+          </Button>
+          <Button variant="outline" size="sm" type="button" onClick={() => void downloadExport('usage', 'csv')}>
+            <Download data-icon="inline-start" />
+            Usage CSV
+          </Button>
+          <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+            <Plus data-icon="inline-start" />
+            New team
+          </Button>
+        </div>
+      </header>
+
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {notice ? <p className="text-sm text-muted-foreground" role="status">{notice}</p> : null}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {metrics.map((item) => (
+          <Card key={item.label} size="sm">
+            <CardHeader className="pb-2">
+              <CardDescription>{item.label}</CardDescription>
+              <CardTitle className="text-2xl tabular-nums">
+                {item.value === null ? <Skeleton className="h-7 w-10" /> : item.value}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Teams</CardTitle>
+            <CardDescription>
+              {loading ? '…' : `${teams.length} result${teams.length === 1 ? '' : 's'}`}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <Skeleton className="h-24 w-full" />
+            ) : teams.length === 0 ? (
+              <Empty className="border border-dashed py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon"><Users /></EmptyMedia>
+                  <EmptyTitle>No teams</EmptyTitle>
+                  <EmptyDescription>Create one to manage quotas and members.</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+                    <Plus data-icon="inline-start" />
+                    New team
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Team</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Default</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tableTeams.map((team) => (
+                      <TableRow
+                        key={team.id}
+                        className={cn('cursor-pointer', selectedId === team.id && 'bg-muted')}
+                        onClick={() => void selectTeam(team.id)}
+                      >
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-medium">{team.name}</span>
+                            <span className="text-xs text-muted-foreground">{team.slug}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell><Badge variant="default">active</Badge></TableCell>
+                        <TableCell>{team.isDefault ? 'yes' : '—'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Detail</CardTitle>
+            <CardDescription>
+              {selected ? selected.name : 'Select a team for quota, members, and SSO.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto">
             {!selected ? (
-              <>
-                <h3>Detail</h3>
-                <p className="muted">Select a team for quota, members, and SSO.</p>
-              </>
+              <p className="text-sm text-muted-foreground">Select a team from the table.</p>
             ) : (
               <>
-                <h3>{selected.name}</h3>
-                <p className="muted">{selected.slug}{selected.isDefault ? ' · default' : ''}</p>
+                <p className="text-sm text-muted-foreground">
+                  {selected.slug}{selected.isDefault ? ' · default' : ''}
+                </p>
 
                 {usage ? (
-                  <dl className="compass-detail-grid" style={{ marginTop: 12 }}>
-                    <div><dt>CPU used</dt><dd>{usage.cpuUsed}</dd></div>
-                    <div><dt>RAM MB</dt><dd>{String(usage.memoryMbUsed)}</dd></div>
-                    <div><dt>Workloads</dt><dd>{usage.workloadsUsed}</dd></div>
-                    <div><dt>Replicas</dt><dd>{usage.replicasUsed}</dd></div>
-                    <div><dt>Sandboxes</dt><dd>{usage.sandboxesUsed}</dd></div>
-                    <div><dt>Previews</dt><dd>{usage.previewsUsed}</dd></div>
-                    <div><dt>Disk GB</dt><dd>{String(usage.diskGbUsed)}</dd></div>
+                  <dl className="grid grid-cols-2 gap-2 text-sm">
+                    <div><dt className="text-muted-foreground">CPU used</dt><dd>{usage.cpuUsed}</dd></div>
+                    <div><dt className="text-muted-foreground">RAM MB</dt><dd>{String(usage.memoryMbUsed)}</dd></div>
+                    <div><dt className="text-muted-foreground">Workloads</dt><dd>{usage.workloadsUsed}</dd></div>
+                    <div><dt className="text-muted-foreground">Replicas</dt><dd>{usage.replicasUsed}</dd></div>
+                    <div><dt className="text-muted-foreground">Sandboxes</dt><dd>{usage.sandboxesUsed}</dd></div>
+                    <div><dt className="text-muted-foreground">Previews</dt><dd>{usage.previewsUsed}</dd></div>
+                    <div><dt className="text-muted-foreground">Disk GB</dt><dd>{String(usage.diskGbUsed)}</dd></div>
                   </dl>
                 ) : null}
 
-                <form className="compass-create-form" style={{ marginTop: 16 }} onSubmit={(event) => void onSaveQuota(event)}>
-                  <h4>Quota</h4>
-                  <FormField
-                    id="quota-cpu"
-                    label="Max vCPU"
-                    value={quotaForm.maxCpu}
-                    onChange={(e) => setQuotaForm((v) => ({ ...v, maxCpu: e.target.value }))}
-                  />
-                  <FormField
-                    id="quota-ram"
-                    label="Max RAM MB"
-                    value={quotaForm.maxMemoryMb}
-                    onChange={(e) => setQuotaForm((v) => ({ ...v, maxMemoryMb: e.target.value }))}
-                  />
-                  <FormField
-                    id="quota-workloads"
-                    label="Max workloads"
-                    value={quotaForm.maxWorkloads}
-                    onChange={(e) => setQuotaForm((v) => ({ ...v, maxWorkloads: e.target.value }))}
-                  />
-                  <FormField
-                    id="quota-replicas"
-                    label="Max replicas"
-                    value={quotaForm.maxReplicas}
-                    onChange={(e) => setQuotaForm((v) => ({ ...v, maxReplicas: e.target.value }))}
-                  />
-                  <FormField
-                    id="quota-sandboxes"
-                    label="Max sandboxes"
-                    value={quotaForm.maxSandboxes}
-                    onChange={(e) => setQuotaForm((v) => ({ ...v, maxSandboxes: e.target.value }))}
-                  />
-                  <FormField
-                    id="quota-previews"
-                    label="Max previews"
-                    value={quotaForm.maxPreviews}
-                    onChange={(e) => setQuotaForm((v) => ({ ...v, maxPreviews: e.target.value }))}
-                  />
-                  <FormField
-                    id="quota-disk"
-                    label="Max disk GB"
-                    value={quotaForm.maxDiskGb}
-                    onChange={(e) => setQuotaForm((v) => ({ ...v, maxDiskGb: e.target.value }))}
-                  />
-                  <p className="muted">0 = unlimited. Exceeding quota → FailedPrecondition without affecting other teams. CPU/RAM count per replica.</p>
-                  <Button type="submit" disabled={actionBusy === 'quota'}>
+                <form className="flex flex-col gap-3 border-t pt-4" onSubmit={(event) => void onSaveQuota(event)}>
+                  <h4 className="text-sm font-medium">Quota</h4>
+                  <FieldGroup className="gap-3">
+                    <QuotaField id="quota-cpu" label="Max vCPU" value={quotaForm.maxCpu} onChange={(v) => setQuotaForm((s) => ({ ...s, maxCpu: v }))} />
+                    <QuotaField id="quota-ram" label="Max RAM MB" value={quotaForm.maxMemoryMb} onChange={(v) => setQuotaForm((s) => ({ ...s, maxMemoryMb: v }))} />
+                    <QuotaField id="quota-workloads" label="Max workloads" value={quotaForm.maxWorkloads} onChange={(v) => setQuotaForm((s) => ({ ...s, maxWorkloads: v }))} />
+                    <QuotaField id="quota-replicas" label="Max replicas" value={quotaForm.maxReplicas} onChange={(v) => setQuotaForm((s) => ({ ...s, maxReplicas: v }))} />
+                    <QuotaField id="quota-sandboxes" label="Max sandboxes" value={quotaForm.maxSandboxes} onChange={(v) => setQuotaForm((s) => ({ ...s, maxSandboxes: v }))} />
+                    <QuotaField id="quota-previews" label="Max previews" value={quotaForm.maxPreviews} onChange={(v) => setQuotaForm((s) => ({ ...s, maxPreviews: v }))} />
+                    <QuotaField id="quota-disk" label="Max disk GB" value={quotaForm.maxDiskGb} onChange={(v) => setQuotaForm((s) => ({ ...s, maxDiskGb: v }))} />
+                  </FieldGroup>
+                  <p className="text-xs text-muted-foreground">
+                    0 = unlimited. Exceeding quota → FailedPrecondition without affecting other teams.
+                  </p>
+                  <Button type="submit" size="sm" disabled={actionBusy === 'quota'}>
+                    {actionBusy === 'quota' ? <Loader2Icon className="size-4 animate-spin" /> : null}
                     {actionBusy === 'quota' ? 'Saving…' : 'Save quota'}
                   </Button>
                 </form>
 
-                <form className="compass-create-form" style={{ marginTop: 16 }} onSubmit={(event) => void onAddMember(event)}>
-                  <h4>Members</h4>
-                  <FormField
-                    id="team-member"
-                    label="Email"
-                    value={memberEmail}
-                    onChange={(e) => setMemberEmail(e.target.value)}
-                    placeholder="user@example.com"
-                  />
-                  <Button type="submit" disabled={actionBusy === 'member' || !memberEmail.trim()}>
+                <form className="flex flex-col gap-3 border-t pt-4" onSubmit={(event) => void onAddMember(event)}>
+                  <h4 className="text-sm font-medium">Members</h4>
+                  <Field>
+                    <FieldLabel htmlFor="team-member">Email</FieldLabel>
+                    <Input
+                      id="team-member"
+                      value={memberEmail}
+                      onChange={(e) => setMemberEmail(e.target.value)}
+                      placeholder="user@example.com"
+                    />
+                  </Field>
+                  <Button type="submit" size="sm" disabled={actionBusy === 'member' || !memberEmail.trim()}>
                     {actionBusy === 'member' ? '…' : 'Add member'}
                   </Button>
                 </form>
 
-                <div style={{ marginTop: 16 }}>
-                  <h4>SSO and 2FA</h4>
-                  <p className="muted">
+                <div className="flex flex-col gap-3 border-t pt-4">
+                  <h4 className="text-sm font-medium">SSO and 2FA</h4>
+                  <p className="text-xs text-muted-foreground">
                     Providers: {ssoProviders.length
                       ? ssoProviders.map((p) => `${p.name} (${p.kind}${p.enabled ? '' : ', off'})`).join(', ')
                       : 'none'}
                   </p>
-                  <div className="compass-create-form" style={{ marginTop: 8 }}>
-                    <FormField
-                      id="oidc-name"
-                      label="OIDC name"
-                      value={oidcForm.name}
-                      onChange={(e) => setOidcForm((prev) => ({ ...prev, name: e.target.value }))}
-                    />
-                    <FormField
-                      id="oidc-issuer"
-                      label="Issuer URL"
-                      value={oidcForm.issuerUrl}
-                      onChange={(e) => setOidcForm((prev) => ({ ...prev, issuerUrl: e.target.value }))}
-                      placeholder="http://127.0.0.1:5556/dex"
-                    />
-                    <FormField
-                      id="oidc-client-id"
-                      label="Client ID"
-                      value={oidcForm.clientId}
-                      onChange={(e) => setOidcForm((prev) => ({ ...prev, clientId: e.target.value }))}
-                    />
-                    <FormField
-                      id="oidc-client-secret"
-                      label="Client secret"
-                      type="password"
-                      value={oidcForm.clientSecret}
-                      onChange={(e) => setOidcForm((prev) => ({ ...prev, clientSecret: e.target.value }))}
-                      placeholder="leave blank to keep existing"
-                    />
-                  </div>
-                  <div className="page-actions" style={{ marginTop: 8, flexWrap: 'wrap' }}>
-                    <Button
-                      variant="secondary"
-                      type="button"
-                      disabled={actionBusy === 'sso' || !oidcForm.issuerUrl.trim() || !oidcForm.clientId.trim()}
-                      onClick={() => void onUpsertOIDC()}
-                    >
-                      {actionBusy === 'sso' ? '…' : 'Save OIDC provider'}
-                    </Button>
-                  </div>
-                  <div className="compass-create-form" style={{ marginTop: 16 }}>
-                    <FormField
-                      id="saml-name"
-                      label="SAML name"
-                      value={samlForm.name}
-                      onChange={(e) => setSamlForm((prev) => ({ ...prev, name: e.target.value }))}
-                    />
-                    <FormField
-                      id="saml-metadata-url"
-                      label="IdP metadata URL"
-                      value={samlForm.metadataUrl}
-                      onChange={(e) => setSamlForm((prev) => ({ ...prev, metadataUrl: e.target.value }))}
-                      placeholder="https://idp.example/realms/norix/protocol/saml/descriptor"
-                    />
-                    <label className="form-field" htmlFor="saml-metadata-xml">
-                      <span>IdP metadata XML (paste)</span>
+                  <FieldGroup className="gap-3">
+                    <Field>
+                      <FieldLabel htmlFor="oidc-name">OIDC name</FieldLabel>
+                      <Input id="oidc-name" value={oidcForm.name} onChange={(e) => setOidcForm((prev) => ({ ...prev, name: e.target.value }))} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="oidc-issuer">Issuer URL</FieldLabel>
+                      <Input id="oidc-issuer" value={oidcForm.issuerUrl} onChange={(e) => setOidcForm((prev) => ({ ...prev, issuerUrl: e.target.value }))} placeholder="http://127.0.0.1:5556/dex" />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="oidc-client-id">Client ID</FieldLabel>
+                      <Input id="oidc-client-id" value={oidcForm.clientId} onChange={(e) => setOidcForm((prev) => ({ ...prev, clientId: e.target.value }))} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="oidc-client-secret">Client secret</FieldLabel>
+                      <Input id="oidc-client-secret" type="password" value={oidcForm.clientSecret} onChange={(e) => setOidcForm((prev) => ({ ...prev, clientSecret: e.target.value }))} placeholder="leave blank to keep existing" />
+                    </Field>
+                  </FieldGroup>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={actionBusy === 'sso' || !oidcForm.issuerUrl.trim() || !oidcForm.clientId.trim()}
+                    onClick={() => void onUpsertOIDC()}
+                  >
+                    {actionBusy === 'sso' ? '…' : 'Save OIDC provider'}
+                  </Button>
+
+                  <FieldGroup className="gap-3">
+                    <Field>
+                      <FieldLabel htmlFor="saml-name">SAML name</FieldLabel>
+                      <Input id="saml-name" value={samlForm.name} onChange={(e) => setSamlForm((prev) => ({ ...prev, name: e.target.value }))} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="saml-metadata-url">IdP metadata URL</FieldLabel>
+                      <Input id="saml-metadata-url" value={samlForm.metadataUrl} onChange={(e) => setSamlForm((prev) => ({ ...prev, metadataUrl: e.target.value }))} placeholder="https://idp.example/realms/norix/protocol/saml/descriptor" />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="saml-metadata-xml">IdP metadata XML (paste)</FieldLabel>
                       <textarea
                         id="saml-metadata-xml"
+                        className={textareaClass}
                         rows={4}
                         value={samlForm.metadataXml}
                         onChange={(e) => setSamlForm((prev) => ({ ...prev, metadataXml: e.target.value }))}
                         placeholder="<EntityDescriptor …>"
-                        style={{ width: '100%', fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}
                       />
-                    </label>
-                    <p className="muted">Import tested against Keycloak-shaped and TestShib metadata. Private metadata hosts need NORIX_GIT_SSRF_ALLOWLIST.</p>
-                  </div>
-                  <div className="page-actions" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+                    </Field>
+                  </FieldGroup>
+                  <p className="text-xs text-muted-foreground">
+                    Import tested against Keycloak-shaped and TestShib metadata. Private metadata hosts need NORIX_GIT_SSRF_ALLOWLIST.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
                     <Button
-                      variant="secondary"
                       type="button"
+                      size="sm"
+                      variant="outline"
                       disabled={actionBusy === 'saml' || (!samlForm.metadataUrl.trim() && !samlForm.metadataXml.trim())}
                       onClick={() => void onUpsertSAML()}
                     >
                       {actionBusy === 'saml' ? '…' : 'Save SAML provider'}
                     </Button>
-                    <Button
-                      variant="secondary"
-                      type="button"
-                      disabled={actionBusy === 'totp'}
-                      onClick={() => void onEnableTOTP()}
-                    >
-                      <KeyRound size={14} /> {actionBusy === 'totp' ? '…' : 'Enable TOTP'}
+                    <Button type="button" size="sm" variant="outline" disabled={actionBusy === 'totp'} onClick={() => void onEnableTOTP()}>
+                      <KeyRound data-icon="inline-start" />
+                      {actionBusy === 'totp' ? '…' : 'Enable TOTP'}
                     </Button>
                   </div>
                   {totpSecret ? (
-                    <p className="mono" style={{ marginTop: 8, wordBreak: 'break-all' }}>{totpSecret}</p>
+                    <code className="block break-all rounded-lg border bg-muted/40 p-2 font-mono text-xs">{totpSecret}</code>
                   ) : null}
-                  <div className="compass-create-form" style={{ marginTop: 8 }}>
-                    <FormField
-                      id="totp-code"
-                      label="TOTP code"
-                      value={totpCode}
-                      onChange={(e) => setTotpCode(e.target.value)}
-                      placeholder="123456"
-                    />
-                    <Button
-                      type="button"
-                      disabled={actionBusy === 'verify' || !totpCode.trim()}
-                      onClick={() => void onVerifyTOTP()}
-                    >
-                      {actionBusy === 'verify' ? '…' : 'Verify'}
-                    </Button>
-                  </div>
+                  <Field>
+                    <FieldLabel htmlFor="totp-code">TOTP code</FieldLabel>
+                    <Input id="totp-code" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} placeholder="123456" />
+                  </Field>
+                  <Button type="button" size="sm" variant="outline" disabled={actionBusy === 'verify' || !totpCode.trim()} onClick={() => void onVerifyTOTP()}>
+                    {actionBusy === 'verify' ? '…' : 'Verify'}
+                  </Button>
                 </div>
               </>
             )}
-          </aside>
-        </div>
+          </CardContent>
+        </Card>
       </div>
 
-      <div className="compass-ov-card" style={{ marginTop: 24 }}>
-        <h2 className="compass-ov-card-title">Personal access tokens</h2>
-        <p className="muted">
-          Use as <code>Authorization: Bearer norix_pat_…</code> for CLI/API. Hashed at rest; plaintext shown once.
-        </p>
-        <div className="compass-create-form" style={{ marginBottom: 12 }}>
-          <FormField id="pat-name" label="Name" value={patName} onChange={(e) => setPatName(e.target.value)} />
-          <Button
-            type="button"
-            disabled={actionBusy === 'pat' || !patName.trim()}
-            onClick={() => {
-              void (async () => {
-                setActionBusy('pat')
-                setError('')
-                setPatPlaintext('')
-                try {
-                  const result = await createPersonalAccessToken(patName.trim())
-                  setPatPlaintext(result.plaintext)
-                  setNotice('Copy the token now — it will not be shown again.')
-                  await refresh()
-                } catch (cause) {
-                  setError(cause instanceof Error ? cause.message : 'Could not create token')
-                } finally {
-                  setActionBusy('')
-                }
-              })()
-            }}
-          >
-            {actionBusy === 'pat' ? '…' : 'Create token'}
-          </Button>
-        </div>
-        {patPlaintext ? (
-          <p className="mono" style={{ wordBreak: 'break-all' }} role="status">{patPlaintext}</p>
-        ) : null}
-        <ul className="release-list">
-          {pats.map((tok) => (
-            <li key={tok.id} className="release-row">
-              <div className="release-meta">
-                <strong>{tok.name}</strong>
-                <span className="muted mono">{tok.tokenPrefix}…</span>
-                {tok.revokedAt ? <span className="muted">revoked</span> : null}
-              </div>
-              <div className="release-actions">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={!!tok.revokedAt || actionBusy === `rev-${tok.id}`}
-                  onClick={() => {
-                    void (async () => {
-                      setActionBusy(`rev-${tok.id}`)
-                      try {
-                        await revokePersonalAccessToken(tok.id)
-                        setNotice('Token revoked.')
-                        await refresh()
-                      } catch (cause) {
-                        setError(cause instanceof Error ? cause.message : 'Could not revoke')
-                      } finally {
-                        setActionBusy('')
-                      }
-                    })()
-                  }}
-                >
-                  Revoke
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Personal access tokens</CardTitle>
+          <CardDescription>
+            Use as <code className="rounded bg-muted px-1 text-xs">Authorization: Bearer norix_pat_…</code> for CLI/API.
+            Hashed at rest; plaintext shown once.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <Field className="flex-1">
+              <FieldLabel htmlFor="pat-name">Name</FieldLabel>
+              <Input id="pat-name" value={patName} onChange={(e) => setPatName(e.target.value)} />
+            </Field>
+            <Button
+              type="button"
+              size="sm"
+              disabled={actionBusy === 'pat' || !patName.trim()}
+              onClick={() => {
+                void (async () => {
+                  setActionBusy('pat')
+                  setError('')
+                  setPatPlaintext('')
+                  try {
+                    const result = await createPersonalAccessToken(patName.trim())
+                    setPatPlaintext(result.plaintext)
+                    setNotice('Copy the token now — it will not be shown again.')
+                    await refresh()
+                  } catch (cause) {
+                    setError(cause instanceof Error ? cause.message : 'Could not create token')
+                  } finally {
+                    setActionBusy('')
+                  }
+                })()
+              }}
+            >
+              {actionBusy === 'pat' ? '…' : 'Create token'}
+            </Button>
+          </div>
+          {patPlaintext ? (
+            <code className="block break-all rounded-lg border bg-muted/40 p-3 font-mono text-xs" role="status">
+              {patPlaintext}
+            </code>
+          ) : null}
+          {pats.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No tokens yet.</p>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Prefix</TableHead>
+                    <TableHead className="w-[100px]">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pats.map((tok) => (
+                    <TableRow key={tok.id}>
+                      <TableCell className="font-medium">{tok.name}</TableCell>
+                      <TableCell>
+                        <span className="font-mono text-xs text-muted-foreground">{tok.tokenPrefix}…</span>
+                        {tok.revokedAt ? <Badge variant="secondary" className="ml-2">revoked</Badge> : null}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={!!tok.revokedAt || actionBusy === `rev-${tok.id}`}
+                          onClick={() => setRevokePatId(tok.id)}
+                        >
+                          Revoke
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
-      <CreateModal
-        open={modalOpen}
-        title="New team"
-        submitLabel="Create team"
-        busy={busy}
-        onClose={() => setModalOpen(false)}
-        onSubmit={(event) => void onCreateTeam(event)}
-      >
-        <FormField id="team-name" name="name" label="Name" required placeholder="Engineering" />
-      </CreateModal>
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent>
+          <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateTeam(event)}>
+            <DialogHeader>
+              <DialogTitle>New team</DialogTitle>
+              <DialogDescription>Create a team for quotas and members.</DialogDescription>
+            </DialogHeader>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="team-name">Name</FieldLabel>
+                <Input id="team-name" name="name" required placeholder="Engineering" disabled={busy} />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>Cancel</Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
+                {busy ? 'Creating…' : 'Create team'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!revokePatId} onOpenChange={(open) => { if (!open) setRevokePatId('') }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Revoke token?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {revokePat ? `Revoke PAT "${revokePat.name}" (${revokePat.tokenPrefix}…)? CLI sessions using it will fail.` : 'Revoke this token.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={!!actionBusy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!revokePatId || !!actionBusy}
+              onClick={(event) => {
+                event.preventDefault()
+                void confirmRevokePat()
+              }}
+            >
+              Revoke
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
+  )
+}
+
+function QuotaField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} />
+    </Field>
   )
 }
