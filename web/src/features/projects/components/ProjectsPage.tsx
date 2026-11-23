@@ -1,12 +1,37 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, Plus, Search } from 'lucide-react'
-import { Button } from '../../../shared/ui/Button'
-import { FormField } from '../../../shared/ui/FormField'
-import { PageHero } from '../../../shared/ui/PageHero'
-import { MetricStrip } from '../../../shared/ui/MetricStrip'
-import { ResourceTable, type ResourceRow } from '../../../shared/ui/ResourceTable'
-import { CreateModal } from '../../../shared/ui/Modal'
+import { ChevronRight, FolderKanban, Loader2Icon, Plus, Search } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { shortId } from '../../../shared/lib/format'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { createProject, listProjects, listWorkloads } from '../services/projects-api'
@@ -23,6 +48,35 @@ function healthStatus(project: ProjectSummary) {
   if (project.runningCount > 0) return 'running'
   if (project.workloadCount > 0) return 'stopped'
   return 'pending'
+}
+
+function statusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
+  switch (status) {
+    case 'running':
+      return 'default'
+    case 'failed':
+      return 'destructive'
+    case 'stopped':
+      return 'secondary'
+    default:
+      return 'outline'
+  }
+}
+
+function statusLabel(
+  status: string,
+  t: (key: 'projects.running' | 'projects.failed' | 'projects.stopped' | 'projects.pending') => string,
+) {
+  switch (status) {
+    case 'running':
+      return t('projects.running')
+    case 'failed':
+      return t('projects.failed')
+    case 'stopped':
+      return t('projects.stopped')
+    default:
+      return t('projects.pending')
+  }
 }
 
 export function ProjectsPage() {
@@ -77,28 +131,6 @@ export function ProjectsPage() {
   const totalRunning = projects.reduce((sum, item) => sum + item.runningCount, 0)
   const totalFailed = projects.reduce((sum, item) => sum + item.failedCount, 0)
 
-  const rows: ResourceRow[] = useMemo(() => filtered.map((project) => ({
-    id: project.id,
-    name: project.name,
-    subtitle: shortId(project.id, 12),
-    status: healthStatus(project),
-    values: [
-      String(project.workloadCount),
-      String(project.runningCount),
-      String(project.failedCount),
-    ],
-    action: (
-      <button
-        type="button"
-        className="compass-row-chevron"
-        aria-label={t('projects.open', { name: project.name })}
-        onClick={() => navigate(`/projects/${project.id}`)}
-      >
-        <ChevronRight size={16} />
-      </button>
-    ),
-  })), [filtered, navigate, t])
-
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setCreating(true)
@@ -117,63 +149,192 @@ export function ProjectsPage() {
   }
 
   return (
-    <section className="compass-page compass-resource-page">
-      <PageHero
-        title={t('projects.title')}
-        subtitle={t('projects.subtitle')}
-        actions={(
-          <Button type="button" onClick={() => setModalOpen(true)}>
-            <Plus size={14} /> {t('projects.new')}
-          </Button>
-        )}
-      />
+    <section className="flex flex-col gap-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{t('projects.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('projects.subtitle')}</p>
+        </div>
+        <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+          <Plus data-icon="inline-start" />
+          {t('projects.new')}
+        </Button>
+      </header>
 
-      {error ? <div className="error" role="alert">{error}</div> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
-      <MetricStrip
-        items={[
-          { label: t('projects.title'), value: loading ? '—' : projects.length },
-          { label: t('projects.workloads'), value: loading ? '—' : totalWorkloads },
-          { label: t('projects.running'), value: loading ? '—' : totalRunning },
-          { label: t('projects.failed'), value: loading ? '—' : totalFailed },
-        ]}
-      />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { label: t('projects.title'), value: loading ? null : String(projects.length) },
+          { label: t('projects.workloads'), value: loading ? null : String(totalWorkloads) },
+          { label: t('projects.running'), value: loading ? null : String(totalRunning) },
+          { label: t('projects.failed'), value: loading ? null : String(totalFailed) },
+        ].map((item) => (
+          <Card key={item.label} size="sm">
+            <CardHeader className="pb-2">
+              <CardDescription>{item.label}</CardDescription>
+              <CardTitle className="text-2xl tabular-nums">
+                {item.value === null ? <Skeleton className="h-7 w-10" /> : item.value}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+        ))}
+      </div>
 
-      <section className="compass-resource-section">
-        <div className="compass-toolbar">
-          <label className="compass-inline-search">
-            <Search size={16} aria-hidden />
-            <input
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>{t('projects.title')}</CardTitle>
+            <CardDescription>
+              {loading
+                ? '…'
+                : t('projects.resultCount', { count: String(filtered.length) })}
+            </CardDescription>
+          </div>
+          <label className="relative flex w-full max-w-xs items-center">
+            <Search className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" aria-hidden />
+            <Input
+              className="pl-8"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               aria-label={t('projects.search')}
               placeholder={t('projects.search')}
+              disabled={loading || projects.length === 0}
             />
           </label>
-          <div className="compass-toolbar-right">
-            <span className="muted">{loading ? '…' : String(filtered.length)}</span>
-          </div>
-        </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-3/4" />
+            </div>
+          ) : projects.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><FolderKanban /></EmptyMedia>
+                <EmptyTitle>{t('projects.emptyTitle')}</EmptyTitle>
+                <EmptyDescription>{t('projects.empty')}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+                  <Plus data-icon="inline-start" />
+                  {t('projects.new')}
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : filtered.length === 0 ? (
+            <Empty className="border border-dashed py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><Search /></EmptyMedia>
+                <EmptyTitle>{t('projects.noResults')}</EmptyTitle>
+                <EmptyDescription>{t('projects.noResultsHint')}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" size="sm" variant="outline" onClick={() => setQuery('')}>
+                  {t('projects.clearSearch')}
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('projects.name')}</TableHead>
+                    <TableHead>{t('projects.status')}</TableHead>
+                    <TableHead className="text-right">{t('projects.workloads')}</TableHead>
+                    <TableHead className="text-right">{t('projects.running')}</TableHead>
+                    <TableHead className="text-right">{t('projects.failed')}</TableHead>
+                    <TableHead className="w-10"><span className="sr-only">{t('projects.openCol')}</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((project) => {
+                    const status = healthStatus(project)
+                    return (
+                      <TableRow
+                        key={project.id}
+                        className="cursor-pointer"
+                        onClick={() => navigate(`/projects/${project.id}`)}
+                      >
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-medium">{project.name}</span>
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {shortId(project.id, 12)}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={statusBadgeVariant(status)}>
+                            {statusLabel(status, t)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{project.workloadCount}</TableCell>
+                        <TableCell className="text-right tabular-nums">{project.runningCount}</TableCell>
+                        <TableCell className="text-right tabular-nums">{project.failedCount}</TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('projects.open', { name: project.name })}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              navigate(`/projects/${project.id}`)
+                            }}
+                          >
+                            <ChevronRight />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
-        <ResourceTable
-          headers={[t('projects.workloads'), t('projects.running'), t('projects.failed')]}
-          rows={rows}
-          onSelect={(row) => navigate(`/projects/${row.id}`)}
-          empty={loading ? '…' : t('projects.empty')}
-          leadingHeader={t('projects.title')}
-        />
-      </section>
-
-      <CreateModal
-        open={modalOpen}
-        title={t('projects.new')}
-        submitLabel={t('projects.create')}
-        busy={creating}
-        onClose={() => setModalOpen(false)}
-        onSubmit={(event) => void onCreate(event)}
-      >
-        <FormField id="project-name" name="name" label={t('projects.name')} required placeholder="api-platform" />
-      </CreateModal>
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent>
+          <form className="flex flex-col gap-4" onSubmit={(event) => void onCreate(event)}>
+            <DialogHeader>
+              <DialogTitle>{t('projects.new')}</DialogTitle>
+              <DialogDescription>{t('projects.createHint')}</DialogDescription>
+            </DialogHeader>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="project-name">{t('projects.name')}</FieldLabel>
+                <Input
+                  id="project-name"
+                  name="name"
+                  required
+                  autoFocus
+                  placeholder="api-platform"
+                  disabled={creating}
+                />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={creating}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" disabled={creating}>
+                {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
+                {creating ? t('projects.creating') : t('projects.create')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }
