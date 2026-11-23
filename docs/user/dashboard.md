@@ -9,7 +9,7 @@ After login you land on **Overview**. The left sidebar (shadcn Sidebar, #174) is
 | Apps | **Deployments** (Ops) | Backups, alerts, deployment-oriented ops views |
 | Infrastructure | **Nodes** | Agents, join tokens, cordon/drain, **Update agent** |
 | Infrastructure | **Databases** | Managed database instances |
-| Infrastructure | **Domains** | Hostnames, routes, TLS |
+| Infrastructure | **Domains** | Hostnames, routes, TLS — list/detail share status; detail shows TLS phase + retry while pending (#234) |
 | Infrastructure | **Networks** | Overlay / network status |
 | Platform | **Sandboxes** | Ephemeral environments — [user guide](./sandboxes.md) |
 | Platform | **Previews** | PR preview deployments |

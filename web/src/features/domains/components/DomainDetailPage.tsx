@@ -11,22 +11,32 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { domainPublicUrl } from '../../../shared/lib/edge'
 import type { DomainRoute } from '../../../gen/v1/workload_pb'
 import { assignDomain, listDomains, unassignDomain } from '../services/domains-api'
-import { useLocale } from '../../../shared/i18n'
+import {
+  domainStatusLabel,
+  domainStatusVariant,
+  domainTlsPhase,
+  isDomainInProgress,
+  type DomainTlsPhase,
+} from '../lib/domain-display'
+import { useLocale, type MessageKey } from '../../../shared/i18n'
 
-function routeStatusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = (status || '').toLowerCase()
-  if (key === 'active') return 'default'
-  if (key === 'failed') return 'destructive'
-  if (key === 'pending' || key === 'provisioning') return 'secondary'
-  return 'outline'
+const PHASE_COPY: Record<DomainTlsPhase, MessageKey> = {
+  queued: 'domains.phase.queued',
+  edge: 'domains.phase.edge',
+  tls: 'domains.phase.tls',
+  active: 'domains.phase.active',
+  failed: 'domains.phase.failed',
+  deleting: 'domains.phase.deleting',
 }
+
+const POLL_MS = 3000
 
 export function DomainDetailPage() {
   const { t } = useLocale()
@@ -61,26 +71,37 @@ export function DomainDetailPage() {
         if (!cancelled) setLoading(false)
       }
     })()
-    const timer = window.setInterval(() => {
-      void refreshRoute().catch(() => { /* keep */ })
-    }, 4000)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when domain id changes
   }, [domainId])
+
+  // Poll only while edge/TLS is in progress; stop on active or failed.
+  useEffect(() => {
+    if (!route || !isDomainInProgress(route.status)) return
+    const timer = window.setInterval(() => {
+      void listDomains()
+        .then((routes) => {
+          setRoute(routes.find((item) => item.id === domainId) ?? null)
+        })
+        .catch(() => { /* keep last good snapshot */ })
+    }, POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [domainId, route?.status])
 
   async function onRetry() {
     if (!route) return
     setActionBusy(true)
     setError('')
+    setNotice('')
     try {
       await assignDomain({
         workloadId: route.workloadId,
         hostname: route.hostname,
         tlsMode: route.tlsMode || 'internal',
       })
-      setNotice(`Retry queued for ${route.hostname}`)
+      setNotice(t('domains.retryQueued', { hostname: route.hostname }))
       await refreshRoute()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not retry')
@@ -126,7 +147,11 @@ export function DomainDetailPage() {
     )
   }
 
-  const status = route.status || 'pending'
+  const status = domainStatusLabel(route.status)
+  const phase = domainTlsPhase(route.status, route.tlsMode)
+  const inProgress = isDomainInProgress(route.status)
+  const lastError = (route.lastError || '').trim()
+  const showRetry = status !== 'active' && status !== 'deleting'
 
   return (
     <section className="flex flex-col gap-4">
@@ -140,7 +165,13 @@ export function DomainDetailPage() {
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">{route.hostname}</h1>
-          <Badge variant={routeStatusVariant(status)}>{status}</Badge>
+          <Badge variant={domainStatusVariant(route.status)}>{status}</Badge>
+          {inProgress ? (
+            <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground" role="status">
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+              {t('domains.polling')}
+            </span>
+          ) : null}
         </div>
       </header>
 
@@ -155,24 +186,45 @@ export function DomainDetailPage() {
         </p>
       ) : null}
 
+      {inProgress ? (
+        <Alert>
+          <AlertTitle>{t('domains.phaseTitle')}</AlertTitle>
+          <AlertDescription>{t(PHASE_COPY[phase])}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {status === 'failed' && lastError ? (
+        <Alert variant="destructive">
+          <AlertTitle>{t('domains.lastErrorTitle')}</AlertTitle>
+          <AlertDescription>{lastError}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {inProgress && lastError ? (
+        <Alert variant="destructive">
+          <AlertTitle>{t('domains.lastErrorWhilePending')}</AlertTitle>
+          <AlertDescription>{lastError}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <Card>
         <CardContent className="flex flex-col gap-4 pt-6">
           <dl className="grid grid-cols-1 gap-2 text-sm">
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">TLS</dt>
+              <dt className="text-muted-foreground">{t('domains.field.tlsMode')}</dt>
               <dd>{route.tlsMode || 'auto'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">Generation</dt>
+              <dt className="text-muted-foreground">{t('domains.field.tlsPhase')}</dt>
+              <dd>{t(PHASE_COPY[phase])}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">{t('domains.field.generation')}</dt>
               <dd>{String(route.edgeGeneration)}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">Workload</dt>
+              <dt className="text-muted-foreground">{t('domains.field.workload')}</dt>
               <dd className="font-mono text-xs">{route.workloadId}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">Error</dt>
-              <dd className="text-right">{route.lastError || '—'}</dd>
             </div>
           </dl>
           <div className="flex flex-wrap gap-2">
@@ -184,14 +236,15 @@ export function DomainDetailPage() {
                 onClick={() => window.open(domainPublicUrl(route.hostname, route.httpsUrl), '_blank', 'noopener,noreferrer')}
               >
                 <ExternalLink data-icon="inline-start" />
-                Open HTTPS
+                {t('domains.openHttps')}
               </Button>
-            ) : (
+            ) : null}
+            {showRetry ? (
               <Button type="button" size="sm" variant="outline" disabled={actionBusy} onClick={() => void onRetry()}>
                 {actionBusy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                Retry
+                {t('domains.retry')}
               </Button>
-            )}
+            ) : null}
             <Button type="button" size="sm" variant="destructive" disabled={actionBusy} onClick={() => setRemoveConfirmOpen(true)}>
               {t('common.delete')}
             </Button>
@@ -202,9 +255,9 @@ export function DomainDetailPage() {
       <AlertDialog open={removeConfirmOpen} onOpenChange={setRemoveConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove domain?</AlertDialogTitle>
+            <AlertDialogTitle>{t('domains.removeTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Unassign {route.hostname} from its workload. TLS routes will be torn down.
+              {t('domains.removeBody', { hostname: route.hostname })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

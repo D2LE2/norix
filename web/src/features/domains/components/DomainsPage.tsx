@@ -36,18 +36,17 @@ import { domainPublicUrl } from '../../../shared/lib/edge'
 import type { DomainRoute, Project, Workload } from '../../../gen/v1/workload_pb'
 import { listProjects, listWorkloads } from '../../projects/services/projects-api'
 import { assignDomain, listDomains } from '../services/domains-api'
+import {
+  domainEndpointHint,
+  domainStatusLabel,
+  domainStatusVariant,
+  isDomainInProgress,
+  normalizeDomainStatus,
+} from '../lib/domain-display'
 import { useLocale } from '../../../shared/i18n'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
-
-function routeStatusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = (status || '').toLowerCase()
-  if (key === 'active') return 'default'
-  if (key === 'failed') return 'destructive'
-  if (key === 'pending' || key === 'provisioning') return 'secondary'
-  return 'outline'
-}
 
 export function DomainsPage() {
   const { t } = useLocale()
@@ -100,9 +99,9 @@ export function DomainsPage() {
       .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load workloads'))
   }, [projectId])
 
-  const active = routes.filter((route) => route.status === 'active').length
-  const failed = routes.filter((route) => route.status === 'failed').length
-  const pending = routes.filter((route) => route.status === 'pending' || route.status === 'provisioning').length
+  const active = routes.filter((route) => normalizeDomainStatus(route.status) === 'active').length
+  const failed = routes.filter((route) => normalizeDomainStatus(route.status) === 'failed').length
+  const pending = routes.filter((route) => isDomainInProgress(route.status)).length
 
   async function onAssign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -222,10 +221,12 @@ export function DomainsPage() {
                   <TableBody>
                     {routes.map((route) => {
                       const https = domainPublicUrl(route.hostname, route.httpsUrl)
-                      const endpoint =
-                        route.status === 'active'
-                          ? https.replace(/^https?:\/\//, '')
-                          : route.lastError || '—'
+                      const status = domainStatusLabel(route.status)
+                      const endpoint = domainEndpointHint(
+                        route.status,
+                        route.lastError,
+                        https.replace(/^https?:\/\//, ''),
+                      )
                       return (
                         <TableRow
                           key={route.id}
@@ -239,9 +240,7 @@ export function DomainsPage() {
                             </div>
                           </TableCell>
                           <TableCell>
-                            <Badge variant={routeStatusVariant(route.status || 'pending')}>
-                              {route.status || 'pending'}
-                            </Badge>
+                            <Badge variant={domainStatusVariant(route.status)}>{status}</Badge>
                           </TableCell>
                           <TableCell>{route.tlsMode || 'auto'}</TableCell>
                           <TableCell>{String(route.edgeGeneration)}</TableCell>
