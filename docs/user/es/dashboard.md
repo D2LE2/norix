@@ -10,7 +10,7 @@
 | **Regions & nodes** | Agents, tokens, cordon/drain, **Update agent** |
 | **Runtimes** | Wasm / runtimes |
 | **Networks** | Overlay / red |
-| **Sandboxes** | Entornos efímeros |
+| **Sandboxes** | Entornos efímeros — [guía](./sandboxes.md) |
 | **Previews** | Previews de PR |
 | **Observability** | Métricas |
 | **Access / Settings** | Equipos y acceso |

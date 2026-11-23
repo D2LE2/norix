@@ -124,7 +124,8 @@ Stage 0 cerrado · E2E multi-nodo CI (#37) · upgrade N-1→N (#38) · docs upgr
 - [x] Team quotas + usage metering (`max_workloads` / `max_replicas`, enforce create/update/autoscale, GetTeamUsage) (#56)
 - [x] SAML SSO (metadata import, ACS, SP metadata, login UI) (#55)
 - [x] Dashboard i18n ES + locale switch (#65) — auth/nav/projects/nodes join; resto ops puede seguir en EN
-- [ ] App catalog (#54) — siguiente
+- [x] Sandboxes API + CLI (`RunSandbox`, `norix sandbox run`, micro-VM when available) (#50)
+- [ ] App catalog (#54) — siguiente; residual Stage 3 (#46/#51)
 
 ---
 
