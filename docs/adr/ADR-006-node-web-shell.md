@@ -66,6 +66,7 @@ An interactive PTY is a **high-privilege remote code path** on the node host. It
 - Needs new proto RPCs / WS route (design in implementation PR): e.g. `OpenNodeShell` / bidirectional stream.
 - Node detail UI shows a **disabled / “coming soon”** or hidden tab until `NORIX_WEB_SHELL=1` **and** agent build supports the RPC.
 - Docs EN/ES must warn: host shell ≈ root on the worker; prefer workload exec.
+- UX split ([#220](https://github.com/xiron902224/norix/issues/220)): **Nodes → Shell** = host only (gated); **Application detail → Shell** = workload `docker exec` on the assigned node. Same CP hub and audit `mode`.
 
 ## References
 

@@ -430,10 +430,7 @@ export function NodeDetailPage() {
         <TabsContent value="shell" className="mt-4">
           <Card>
             <CardContent className="pt-6">
-              <NodeShellPanel
-                nodeId={node.id}
-                reportedWorkloadIds={node.reportedWorkloadIds ?? []}
-              />
+              <NodeShellPanel nodeId={node.id} mode="host" />
             </CardContent>
           </Card>
         </TabsContent>

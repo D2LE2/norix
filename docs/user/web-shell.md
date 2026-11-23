@@ -1,6 +1,15 @@
-# Node web shell
+# Web shell (node host + workload)
 
-Interactive terminal on **Nodes → node → Shell** (owner/admin). Design: [ADR-006](../adr/ADR-006-node-web-shell.md). Español: [es/web-shell.md](./es/web-shell.md).
+Interactive terminals for operators (owner/admin). Design: [ADR-006](../adr/ADR-006-node-web-shell.md). Español: [es/web-shell.md](./es/web-shell.md).
+
+## Entry points
+
+| Where | Mode | Notes |
+|---|---|---|
+| **Nodes → node → Shell** | Host | Opt-in only (`NORIX_NODE_HOST_SHELL=1` on CP **and** agent). UI asks for a second confirmation. No workload ID field. |
+| **Projects → app → Shell** | Workload | `docker exec` into that application’s container on its assigned node. |
+
+Traffic path: **browser → control plane (session/PAT) → agent (node token)**. The browser never dials the agent.
 
 ## Enable
 
@@ -11,20 +20,11 @@ export NORIX_WEB_SHELL=1
 # export NORIX_NODE_HOST_SHELL=1
 ```
 
-Restart the control plane. `GET /status` → `features.web_shell: true`. The agent reconnects to `/api/agent/shell-ws` automatically.
-
-## Modes
-
-| Mode | Behavior |
-|---|---|
-| **Workload** (default) | `docker exec -i` into the Norix container for that workload ID on the node |
-| **Host** | Shell on the agent host — only if `NORIX_NODE_HOST_SHELL=1` on **both** CP and agent |
-
-Traffic path: **browser → control plane (session/PAT) → agent (node token)**. The browser never dials the agent.
+Restart the control plane. `GET /status` → `features.web_shell: true` (and `host_shell` when host is enabled). The agent reconnects to `/api/agent/shell-ws` automatically. For host mode, set `NORIX_NODE_HOST_SHELL=1` on the agent too.
 
 ## Security notes
 
-- Mutator role only (`owner` / `admin`).
+- Mutator role only (`owner` / `admin`); member is deny.
 - Allowlisted shells: `/bin/sh`, `/bin/bash`, `/bin/ash`.
-- Sessions idle-expire (~30 minutes); audit events `shell.open` / `shell.attach` / `shell.close`.
-- Prefer workload mode. Host shell ≈ root on the worker.
+- Sessions idle-expire (~30 minutes); audit events `shell.open` / `shell.attach` / `shell.close` include `mode=host|workload`.
+- Prefer Application → Shell (container exec). Host shell ≈ root on the worker.

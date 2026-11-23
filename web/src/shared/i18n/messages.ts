@@ -218,7 +218,11 @@ const en = {
   'appDetail.tab.summary': 'Summary',
   'appDetail.tab.build': 'Build logs',
   'appDetail.tab.releases': 'Releases',
+  'appDetail.tab.shell': 'Shell',
   'appDetail.tab.edit': 'Edit',
+  'appDetail.shellTitle': 'Workload shell',
+  'appDetail.shellDesc':
+    'Opens docker exec into this application’s container on its assigned node (owner/admin). Host shell lives under Nodes.',
   'appDetail.summaryTitle': 'Application summary',
   'appDetail.field.replicas': 'Replicas',
   'appDetail.field.hostPort': 'Host port',
@@ -277,13 +281,22 @@ const en = {
   'nodes.shell.tabShell': 'Shell',
   'nodes.shell.disabledTitle': 'Web shell disabled',
   'nodes.shell.disabledDesc':
-    'Set NORIX_WEB_SHELL=1 on the control plane and restart. Prefer workload docker exec; host shell needs NORIX_NODE_HOST_SHELL=1.',
-  'nodes.shell.warning':
-    'Owner/admin only. Traffic is browser → control plane → agent (no direct agent URL). Prefer workload mode over host shell.',
-  'nodes.shell.mode': 'Mode',
-  'nodes.shell.modeWorkload': 'Workload (docker exec)',
-  'nodes.shell.modeHost': 'Host',
-  'nodes.shell.workloadId': 'Workload ID',
+    'Set NORIX_WEB_SHELL=1 on the control plane and restart. Workload shells are on Application detail; host shell also needs NORIX_NODE_HOST_SHELL=1.',
+  'nodes.shell.hostDisabledTitle': 'Host shell disabled',
+  'nodes.shell.hostDisabledDesc':
+    'Set NORIX_NODE_HOST_SHELL=1 on both control plane and agent (with NORIX_WEB_SHELL=1). Prefer Application → Shell for docker exec.',
+  'nodes.shell.hostWarning':
+    'Owner/admin only. Host shell ≈ root on the worker. Traffic is browser → control plane → agent (no direct agent URL).',
+  'nodes.shell.workloadWarning':
+    'Owner/admin only. docker exec into this workload’s container via the control plane shell hub.',
+  'nodes.shell.hostConfirmTitle': 'Open host shell?',
+  'nodes.shell.hostConfirmDesc':
+    'This runs an interactive shell on the node host (high privilege). Prefer Application → Shell for container exec when possible.',
+  'nodes.shell.hostConfirmAction': 'Open host shell',
+  'nodes.shell.noNodeTitle': 'No assigned node',
+  'nodes.shell.noNodeDesc': 'Deploy this application so it has an assigned node before opening a shell.',
+  'nodes.shell.noWorkloadTitle': 'Workload missing',
+  'nodes.shell.noWorkloadDesc': 'Cannot open a shell without a workload id.',
   'nodes.shell.connect': 'Connect',
   'nodes.shell.disconnect': 'Disconnect',
   'nodes.shell.openFailed': 'Could not open shell session',
@@ -768,7 +781,11 @@ const es: Record<MessageKey, string> = {
   'appDetail.tab.summary': 'Resumen',
   'appDetail.tab.build': 'Logs de build',
   'appDetail.tab.releases': 'Releases',
+  'appDetail.tab.shell': 'Shell',
   'appDetail.tab.edit': 'Editar',
+  'appDetail.shellTitle': 'Shell del workload',
+  'appDetail.shellDesc':
+    'Abre docker exec en el contenedor de esta aplicación en su nodo asignado (owner/admin). El shell de host está en Nodes.',
   'appDetail.summaryTitle': 'Resumen de la aplicación',
   'appDetail.field.replicas': 'Réplicas',
   'appDetail.field.hostPort': 'Puerto host',
@@ -827,13 +844,22 @@ const es: Record<MessageKey, string> = {
   'nodes.shell.tabShell': 'Shell',
   'nodes.shell.disabledTitle': 'Web shell deshabilitado',
   'nodes.shell.disabledDesc':
-    'Pon NORIX_WEB_SHELL=1 en el control plane y reinicia. Preferir docker exec al workload; host shell requiere NORIX_NODE_HOST_SHELL=1.',
-  'nodes.shell.warning':
-    'Solo owner/admin. Tráfico browser → control plane → agente (sin URL directa al agente). Preferir modo workload.',
-  'nodes.shell.mode': 'Modo',
-  'nodes.shell.modeWorkload': 'Workload (docker exec)',
-  'nodes.shell.modeHost': 'Host',
-  'nodes.shell.workloadId': 'ID de workload',
+    'Pon NORIX_WEB_SHELL=1 en el control plane y reinicia. Shells de workload están en Application detail; host también necesita NORIX_NODE_HOST_SHELL=1.',
+  'nodes.shell.hostDisabledTitle': 'Host shell deshabilitado',
+  'nodes.shell.hostDisabledDesc':
+    'Pon NORIX_NODE_HOST_SHELL=1 en control plane y agente (con NORIX_WEB_SHELL=1). Prefiere Application → Shell para docker exec.',
+  'nodes.shell.hostWarning':
+    'Solo owner/admin. Host shell ≈ root en el worker. Tráfico browser → control plane → agente (sin URL directa al agente).',
+  'nodes.shell.workloadWarning':
+    'Solo owner/admin. docker exec en el contenedor de este workload vía el hub de shell del control plane.',
+  'nodes.shell.hostConfirmTitle': '¿Abrir host shell?',
+  'nodes.shell.hostConfirmDesc':
+    'Esto abre un shell interactivo en el host del nodo (alto privilegio). Prefiere Application → Shell para exec en contenedor cuando puedas.',
+  'nodes.shell.hostConfirmAction': 'Abrir host shell',
+  'nodes.shell.noNodeTitle': 'Sin nodo asignado',
+  'nodes.shell.noNodeDesc': 'Despliega esta aplicación para que tenga nodo asignado antes de abrir un shell.',
+  'nodes.shell.noWorkloadTitle': 'Falta el workload',
+  'nodes.shell.noWorkloadDesc': 'No se puede abrir un shell sin id de workload.',
   'nodes.shell.connect': 'Conectar',
   'nodes.shell.disconnect': 'Desconectar',
   'nodes.shell.openFailed': 'No se pudo abrir la sesión de shell',

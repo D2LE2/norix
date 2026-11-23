@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { nodeCanRunContainers, shortId, workloadHint } from '../../../shared/lib/format'
 import { DeployProgressSteps } from './DeployProgressSteps'
 import type { Project, Workload } from '../../../gen/v1/workload_pb'
+import { NodeShellPanel } from '../../nodes/components/NodeShellPanel'
 import { listNodes } from '../../nodes/services/nodes-api'
 import {
   backupWorkloadVolume,
@@ -57,7 +58,7 @@ import {
 import type { WorkloadRelease } from '../../../gen/v1/workload_pb'
 import { useLocale } from '../../../shared/i18n'
 
-type DetailTab = 'summary' | 'build' | 'releases' | 'edit'
+type DetailTab = 'summary' | 'build' | 'releases' | 'shell' | 'edit'
 
 function workloadStatusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
   if (status === 'running') return 'default'
@@ -594,6 +595,7 @@ export function ApplicationDetailPage() {
           <TabsTrigger value="summary">{t('appDetail.tab.summary')}</TabsTrigger>
           <TabsTrigger value="build">{t('appDetail.tab.build')}</TabsTrigger>
           <TabsTrigger value="releases">{t('appDetail.tab.releases')}</TabsTrigger>
+          <TabsTrigger value="shell">{t('appDetail.tab.shell')}</TabsTrigger>
           <TabsTrigger value="edit">{t('appDetail.tab.edit')}</TabsTrigger>
         </TabsList>
 
@@ -822,6 +824,22 @@ export function ApplicationDetailPage() {
                   ))}
                 </ul>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="shell" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('appDetail.shellTitle')}</CardTitle>
+              <CardDescription>{t('appDetail.shellDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <NodeShellPanel
+                mode="workload"
+                nodeId={workload.assignedNodeId || ''}
+                workloadId={workload.id}
+              />
             </CardContent>
           </Card>
         </TabsContent>
