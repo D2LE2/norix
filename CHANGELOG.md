@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- Project detail: single primary **New application** CTA with smart deploy wizard (image vs git inference from Source field, Compose stack secondary) (#201).
+- Project detail “New application” wizard (#201): unified Image/Git dialog with smart source inference, ES i18n, and compose hand-off.
 - Web Spanish i18n for high-traffic pages (#197) and polished project Notifications panel (#199): `messages.ts` keys, shadcn Empty/Dialog, masked webhook hints, SMTP docs link.
 - Dashboard redesign epic (#172) shared UX (#181–#183): status→Badge helper, Ctrl/Cmd+K command palette, Sonner Toaster docs, green sidebar accent, dark-mode select contrast, skip-link + reduced-motion, user docs EN/ES.
 - Overview command center redesign (#176 / epic #172): Card metrics, Skeleton loading, Empty states, Badge status, Recharts in Card, onboarding + quick actions; less dense than the prior compass CSS layout.

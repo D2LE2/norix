@@ -58,9 +58,11 @@ import {
 } from '../services/projects-api'
 import { parseDomainLines, parseServiceList, parseVariableLines } from '../services/compose-stack-form'
 import { EnvVarsEditor, envRowsToMap, type EnvRow } from './EnvVarsEditor'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ComposeStacksPanel } from './ComposeStacksPanel'
 import { NotificationsPanel } from './NotificationsPanel'
-import { useLocale } from '../../../shared/i18n'
+import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { guidanceKeyForMode, inferDeploySource, type InferredDeployMode } from '../lib/infer-deploy-source'
 
 function artifactLabel(workload: Workload) {
   if (workload.sourceKind === 'git' || workload.gitUrl) {
@@ -88,7 +90,11 @@ export function ProjectDetailPage() {
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
-  const [modalMode, setModalMode] = useState<'image' | 'git' | 'compose' | null>(null)
+  const [modalMode, setModalMode] = useState<'newApp' | 'compose' | null>(null)
+  const [newAppMode, setNewAppMode] = useState<'image' | 'git'>('image')
+  const [sourceInput, setSourceInput] = useState('')
+  const [imagePrefill, setImagePrefill] = useState('')
+  const [gitUrlPrefill, setGitUrlPrefill] = useState('')
   const [composeStep, setComposeStep] = useState<'repo' | 'services'>('repo')
   const [composeServices, setComposeServices] = useState<ComposeServiceSpec[]>([])
   const [composeFile, setComposeFile] = useState('docker-compose.yml')
@@ -339,10 +345,59 @@ export function ProjectDetailPage() {
     { label: t('projectDetail.metric.agents'), value: loading ? null : `${onlineNodes}/${totalNodes}` },
   ], [t, loading, workloads.length, running, deploying, building, onlineNodes, totalNodes])
 
-  function openImageModal() {
+  function openNewAppModal() {
     setCreateEnvRows([])
-    setModalMode('image')
+    setCreateVolumesJson('[]')
+    setSourceInput('')
+    setImagePrefill('')
+    setGitUrlPrefill('')
+    setNewAppMode('image')
+    setModalMode('newApp')
   }
+
+  function onSourceInputChange(value: string) {
+    setSourceInput(value)
+    const mode = inferDeploySource(value)
+    if (mode === 'image') {
+      setNewAppMode('image')
+      setImagePrefill(value.trim())
+    } else if (mode === 'git') {
+      setNewAppMode('git')
+      setGitUrlPrefill(value.trim())
+    }
+  }
+
+  function openComposeFromWizard() {
+    setModalMode('compose')
+    setComposeStep('repo')
+    setComposeServices([])
+    setComposeFile(
+      inferDeploySource(sourceInput) === 'compose' ? sourceInput.trim() : 'docker-compose.yml',
+    )
+    setComposeGitRef('main')
+    setComposeStackName('')
+    if (inferDeploySource(sourceInput) === 'git') {
+      setComposeGitUrl(sourceInput.trim())
+    } else {
+      setComposeGitUrl('')
+    }
+  }
+
+  const inferredSourceMode = useMemo(() => inferDeploySource(sourceInput), [sourceInput])
+  const appGuideMode: InferredDeployMode = useMemo(() => {
+    if (inferredSourceMode !== 'unknown') return inferredSourceMode
+    return newAppMode
+  }, [inferredSourceMode, newAppMode])
+
+  function inferNoticeKey(mode: InferredDeployMode): MessageKey | null {
+    if (!sourceInput.trim() || mode === 'unknown') return null
+    if (mode === 'image') return 'projectDetail.newApp.inferImage'
+    if (mode === 'git') return 'projectDetail.newApp.inferGit'
+    if (mode === 'compose') return 'projectDetail.newApp.inferCompose'
+    return null
+  }
+
+  const inferNotice = inferNoticeKey(inferredSourceMode)
 
   async function onDeleteProject() {
     if (!projectId) return
@@ -393,6 +448,10 @@ export function ProjectDetailPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" onClick={openNewAppModal}>
+              <Plus data-icon="inline-start" />
+              {t('projectDetail.newApplication')}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -409,21 +468,6 @@ export function ProjectDetailPage() {
             >
               <Layers data-icon="inline-start" className="size-3.5" />
               {t('projectDetail.composeStack')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setCreateEnvRows([])
-                setModalMode('git')
-              }}
-            >
-              {t('projectDetail.fromGit')}
-            </Button>
-            <Button type="button" size="sm" onClick={openImageModal}>
-              <Plus data-icon="inline-start" />
-              {t('projectDetail.newApplication')}
             </Button>
           </div>
         </div>
@@ -526,7 +570,7 @@ export function ProjectDetailPage() {
                 <EmptyDescription>{t('projectDetail.noAppsDesc')}</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button type="button" size="sm" onClick={openImageModal}>
+                <Button type="button" size="sm" onClick={openNewAppModal}>
                   <Plus data-icon="inline-start" />
                   {t('projectDetail.newApplication')}
                 </Button>
@@ -634,129 +678,185 @@ export function ProjectDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={modalMode === 'image'} onOpenChange={(open) => { if (!open) setModalMode(null) }}>
+      <Dialog open={modalMode === 'newApp'} onOpenChange={(open) => { if (!open) setModalMode(null) }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateImage(event)}>
-            <DialogHeader>
-              <DialogTitle>New application</DialogTitle>
-              <DialogDescription>Deploy a container image on an online agent.</DialogDescription>
-            </DialogHeader>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="workload-name">Name</FieldLabel>
-                <Input id="workload-name" name="name" required placeholder="web" disabled={creating} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="workload-image">Image</FieldLabel>
-                <Input id="workload-image" name="image" required placeholder="nginx:alpine" disabled={creating} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="workload-port">Container port</FieldLabel>
-                <Input id="workload-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
-                <Input id="workload-replicas" name="replicas" type="number" placeholder="1" defaultValue={1} min={1} max={32} disabled={creating} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="workload-strategy">Strategy</FieldLabel>
-                <select id="workload-strategy" name="strategy" defaultValue="spread" className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm" disabled={creating}>
-                  <option value="spread">spread</option>
-                  <option value="binpack">binpack</option>
-                </select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="workload-zone">Zone</FieldLabel>
-                <Input id="workload-zone" name="zone" placeholder="default" defaultValue="default" disabled={creating} />
-              </Field>
-              <Field orientation="horizontal">
-                <input id="workload-kvm" name="requireKvm" type="checkbox" disabled={creating} />
-                <FieldLabel htmlFor="workload-kvm" className="font-normal">Requires KVM</FieldLabel>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="workload-volumes">Volumes (JSON, optional)</FieldLabel>
-                <textarea
-                  id="workload-volumes"
-                  className="min-h-[4.5rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-sm"
-                  name="volumes"
-                  rows={3}
-                  value={createVolumesJson}
-                  onChange={(e) => setCreateVolumesJson(e.target.value)}
-                  spellCheck={false}
-                  disabled={creating}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Named Docker volumes, node-local. Example: [{'{'}"name":"data","mount_path":"/data"{'}'}]
-                </p>
-              </Field>
-            </FieldGroup>
-            <EnvVarsEditor
-              idPrefix="create-image-env"
-              rows={createEnvRows}
-              onChange={setCreateEnvRows}
-              hint="Stored encrypted at rest. Values are never shown again after save."
-            />
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModalMode(null)} disabled={creating}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={creating}>
-                {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {creating ? 'Creating…' : 'Create'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={modalMode === 'git'} onOpenChange={(open) => { if (!open) setModalMode(null) }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateGit(event)}>
-            <DialogHeader>
-              <DialogTitle>Build &amp; deploy from git</DialogTitle>
-              <DialogDescription>Single Dockerfile apps. For multi-service compose, use Compose stack.</DialogDescription>
-            </DialogHeader>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="git-name">Name</FieldLabel>
-                <Input id="git-name" name="name" required placeholder="hello-go" disabled={creating} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="git-url">Git URL</FieldLabel>
-                <Input id="git-url" name="gitUrl" required placeholder="https://github.com/org/repo.git" disabled={creating} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="git-ref">Ref</FieldLabel>
-                <Input id="git-ref" name="gitRef" placeholder="main" defaultValue="main" disabled={creating} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="git-dockerfile">Dockerfile / compose</FieldLabel>
-                <Input id="git-dockerfile" name="dockerfile" placeholder="Dockerfile or docker-compose.yml" defaultValue="Dockerfile" disabled={creating} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="git-port">Container port</FieldLabel>
-                <Input id="git-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
-              </Field>
-            </FieldGroup>
-            <EnvVarsEditor
-              idPrefix="create-git-env"
-              rows={createEnvRows}
-              onChange={setCreateEnvRows}
-              hint="Stored encrypted at rest. Values are never shown again after save."
-            />
-            {!hasOnlineNode ? (
-              <p className="text-sm text-muted-foreground">You need an online agent (or local runtime) to build.</p>
+          <DialogHeader>
+            <DialogTitle>New application</DialogTitle>
+            <DialogDescription>
+              {newAppMode === 'image' ? t('projectDetail.newApp.imageDesc') : t('projectDetail.newApp.gitDesc')}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <Field>
+              <FieldLabel htmlFor="deploy-source">{t('projectDetail.newApp.source')}</FieldLabel>
+              <Input
+                id="deploy-source"
+                value={sourceInput}
+                onChange={(event) => onSourceInputChange(event.target.value)}
+                placeholder={t('projectDetail.newApp.sourcePlaceholder')}
+                disabled={creating}
+                autoComplete="off"
+              />
+            </Field>
+            <Alert>
+              <AlertDescription>{t(guidanceKeyForMode(appGuideMode))}</AlertDescription>
+            </Alert>
+            {inferNotice ? (
+              <Alert>
+                <AlertDescription>{t(inferNotice)}</AlertDescription>
+                {inferredSourceMode === 'compose' ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2 w-fit"
+                    onClick={openComposeFromWizard}
+                  >
+                    {t('projectDetail.newApp.openCompose')}
+                  </Button>
+                ) : null}
+              </Alert>
             ) : null}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModalMode(null)} disabled={creating}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={creating}>
-                {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {creating ? 'Building…' : 'Build & deploy'}
-              </Button>
-            </DialogFooter>
-          </form>
+            <Tabs
+              value={newAppMode}
+              onValueChange={(value) => setNewAppMode(value as 'image' | 'git')}
+            >
+              <TabsList className="w-full">
+                <TabsTrigger value="image" className="flex-1">{t('projectDetail.newApp.tabImage')}</TabsTrigger>
+                <TabsTrigger value="git" className="flex-1">{t('projectDetail.newApp.tabGit')}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="image" className="mt-4">
+                <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateImage(event)}>
+                  <p className="text-sm text-muted-foreground">{t('projectDetail.newApp.imageDesc')}</p>
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor="workload-name">Name</FieldLabel>
+                      <Input id="workload-name" name="name" required placeholder="web" disabled={creating} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="workload-image">Image</FieldLabel>
+                      <Input
+                        id="workload-image"
+                        name="image"
+                        required
+                        placeholder="nginx:alpine"
+                        disabled={creating}
+                        value={imagePrefill}
+                        onChange={(event) => setImagePrefill(event.target.value)}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="workload-port">Container port</FieldLabel>
+                      <Input id="workload-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
+                      <Input id="workload-replicas" name="replicas" type="number" placeholder="1" defaultValue={1} min={1} max={32} disabled={creating} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="workload-strategy">Strategy</FieldLabel>
+                      <select id="workload-strategy" name="strategy" defaultValue="spread" className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm" disabled={creating}>
+                        <option value="spread">spread</option>
+                        <option value="binpack">binpack</option>
+                      </select>
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="workload-zone">Zone</FieldLabel>
+                      <Input id="workload-zone" name="zone" placeholder="default" defaultValue="default" disabled={creating} />
+                    </Field>
+                    <Field orientation="horizontal">
+                      <input id="workload-kvm" name="requireKvm" type="checkbox" disabled={creating} />
+                      <FieldLabel htmlFor="workload-kvm" className="font-normal">Requires KVM</FieldLabel>
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="workload-volumes">Volumes (JSON, optional)</FieldLabel>
+                      <textarea
+                        id="workload-volumes"
+                        className="min-h-[4.5rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-sm"
+                        name="volumes"
+                        rows={3}
+                        value={createVolumesJson}
+                        onChange={(e) => setCreateVolumesJson(e.target.value)}
+                        spellCheck={false}
+                        disabled={creating}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Named Docker volumes, node-local. Example: [{'{'}"name":"data","mount_path":"/data"{'}'}]
+                      </p>
+                    </Field>
+                  </FieldGroup>
+                  <EnvVarsEditor
+                    idPrefix="create-image-env"
+                    rows={createEnvRows}
+                    onChange={setCreateEnvRows}
+                    hint="Stored encrypted at rest. Values are never shown again after save."
+                  />
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setModalMode(null)} disabled={creating}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={creating}>
+                      {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
+                      {creating ? 'Creating…' : 'Create'}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </TabsContent>
+              <TabsContent value="git" className="mt-4">
+                <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateGit(event)}>
+                  <p className="text-sm text-muted-foreground">{t('projectDetail.newApp.gitDesc')}</p>
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor="git-name">Name</FieldLabel>
+                      <Input id="git-name" name="name" required placeholder="hello-go" disabled={creating} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="git-url">Git URL</FieldLabel>
+                      <Input
+                        id="git-url"
+                        name="gitUrl"
+                        required
+                        placeholder="https://github.com/org/repo.git"
+                        disabled={creating}
+                        value={gitUrlPrefill}
+                        onChange={(event) => setGitUrlPrefill(event.target.value)}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="git-ref">Ref</FieldLabel>
+                      <Input id="git-ref" name="gitRef" placeholder="main" defaultValue="main" disabled={creating} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="git-dockerfile">Dockerfile / compose</FieldLabel>
+                      <Input id="git-dockerfile" name="dockerfile" placeholder="Dockerfile or docker-compose.yml" defaultValue="Dockerfile" disabled={creating} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="git-port">Container port</FieldLabel>
+                      <Input id="git-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
+                    </Field>
+                  </FieldGroup>
+                  <EnvVarsEditor
+                    idPrefix="create-git-env"
+                    rows={createEnvRows}
+                    onChange={setCreateEnvRows}
+                    hint="Stored encrypted at rest. Values are never shown again after save."
+                  />
+                  {!hasOnlineNode ? (
+                    <p className="text-sm text-muted-foreground">{t('projectDetail.newApp.needAgent')}</p>
+                  ) : null}
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setModalMode(null)} disabled={creating}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={creating}>
+                      {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
+                      {creating ? t('projectDetail.newApp.building') : t('projectDetail.newApp.buildDeploy')}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </TabsContent>
+            </Tabs>
+          </div>
         </DialogContent>
       </Dialog>
 
