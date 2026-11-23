@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Create/Edit/Deploy can set a **preferred host port** (0 = auto in 20000–28999); conflicts return a clear error (#244).
+
 ### Fixed
 - Overview agent metrics charts: dual Y-axes (CPU % / free RAM GB), units, legend, taller ResponsiveContainer, single-point padding, clearer empty states when offline or waiting for heartbeats (#225).
 - Domains list vs detail status mismatch: shared normalize (`error`→`failed`), TLS/edge phase + `last_error` only when present, Retry CTA, poll until active/failed (#234).

@@ -25,6 +25,7 @@ type Workload struct {
 	DesiredGeneration   int64
 	ObservedGeneration  int64
 	HostPort            int32
+	PreferredHostPort   int32 // 0 = auto (#244)
 	ContainerPort       int32
 	AssignedNodeID      string
 	ContainerID         string
@@ -149,9 +150,9 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		INSERT INTO workloads (organization_id, project_id, name, runtime, image_or_source, env_vars, cpu_shares, memory_limit_mb, domain, container_port,
 		                       source_kind, git_url, git_ref, dockerfile_path,
 		                       replica_count, schedule_strategy, require_kvm, preferred_zone, affinity_labels, anti_affinity_labels,
-		                       volume_mounts)
+		                       volume_mounts, preferred_host_port)
 		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, $11, $12, $13, $14,
-		        $15, $16, $17, $18, $19::jsonb, $20::jsonb, $21::jsonb)
+		        $15, $16, $17, $18, $19::jsonb, $20::jsonb, $21::jsonb, $22)
 		RETURNING id::text, organization_id::text, project_id::text, name, runtime, image_or_source, cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		          desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		          COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
@@ -162,7 +163,7 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		workload.SourceKind, workload.GitURL, workload.GitRef, workload.DockerfilePath,
 		workload.ReplicaCount, workload.ScheduleStrategy, workload.RequireKVM, workload.PreferredZone,
 		encodeLabels(workload.AffinityLabels), encodeLabels(workload.AntiAffinityLabels),
-		string(mountsJSON),
+		string(mountsJSON), workload.PreferredHostPort,
 	).Scan(
 		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.Name, &workload.Runtime, &workload.ImageOrSource,
 		&workload.CPUShares, &workload.MemoryLimitMB, &workload.Domain, &workload.Status,
@@ -179,6 +180,7 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 	if err := EnsureWorkloadReplicas(ctx, tx, tenantID, workload); err != nil {
 		return Workload{}, err
 	}
+	_ = tx.QueryRow(ctx, `SELECT COALESCE(preferred_host_port, 0) FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(&workload.PreferredHostPort)
 	if err := writeAudit(ctx, tx, tenantID, "workload.created", "workload", workload.ID, actor, map[string]string{
 		"name":    workload.Name,
 		"project": workload.ProjectID,
@@ -261,6 +263,7 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID 
 		if mounts, err := DecodeVolumeMounts(mountsRaw); err == nil {
 			workload.VolumeMounts = mounts
 		}
+		_ = tx.QueryRow(ctx, `SELECT COALESCE(preferred_host_port, 0) FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(&workload.PreferredHostPort)
 		workload.Ready = workload.Status == "running"
 		result = append(result, workload)
 	}
@@ -500,7 +503,7 @@ func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		 replica_count=$10, schedule_strategy=$11, require_kvm=$12, preferred_zone=$13,
 		 affinity_labels=$14::jsonb, anti_affinity_labels=$15::jsonb,
 		 update_strategy=$17, max_surge=$18, max_unavailable=$19, probe_spec=$20::jsonb,
-		 volume_mounts=$21::jsonb, updated_at=NOW()
+		 volume_mounts=$21::jsonb, preferred_host_port=$22, updated_at=NOW()
 		WHERE id=$1::uuid AND organization_id=$16::uuid
 		RETURNING id::text, organization_id::text, project_id::text, name, runtime, image_or_source,
 		 cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
@@ -515,7 +518,7 @@ func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		workload.ReplicaCount, workload.ScheduleStrategy, workload.RequireKVM, workload.PreferredZone,
 		encodeLabels(workload.AffinityLabels), encodeLabels(workload.AntiAffinityLabels), tenantID,
 		workload.UpdateStrategy, workload.MaxSurge, workload.MaxUnavailable, string(probeJSON),
-		string(mountsJSON)).Scan(
+		string(mountsJSON), workload.PreferredHostPort).Scan(
 		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.Name, &workload.Runtime,
 		&workload.ImageOrSource, &workload.CPUShares, &workload.MemoryLimitMB, &workload.Domain, &workload.Status,
 		&workload.DesiredGeneration, &workload.ObservedGeneration, &workload.HostPort, &workload.ContainerPort,
@@ -538,6 +541,7 @@ func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 	if err := EnsureWorkloadReplicas(ctx, tx, tenantID, workload); err != nil {
 		return Workload{}, err
 	}
+	_ = tx.QueryRow(ctx, `SELECT COALESCE(preferred_host_port, 0) FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(&workload.PreferredHostPort)
 	if err := writeAudit(ctx, tx, tenantID, "workload.updated", "workload", workload.ID, actor, map[string]string{"name": workload.Name}); err != nil {
 		return Workload{}, err
 	}

@@ -11,6 +11,7 @@
 | Agents on different versions | Partial upgrades | Nodes → **Update agent**, or `norix-agent update --version …` |
 | Dashboard login loop | Wrong `NORIX_WEB_ORIGIN` / cookies / HTTPS mismatch | Align public URL and CORS with how you open the UI |
 | `Bind for 0.0.0.0:18xxx failed: port is already allocated` | Stale `host_port` in DB (pre-#239) or orphan `norix-*` container | Upgrade+restart CP (#239/#243): desired auto-migrates ports &lt;20000. Or Redeploy the app. `docker rm -f` leftover `norix-<id>` (not `norix-mn-*`). |
+| Preferred host port rejected / `already allocated` | Port outside 20000–28999 or another workload holds it (#244) | Leave host port empty for auto, or pick a free port in range on Create/Edit/Deploy. |
 
 ## Check the host first (#34)
 

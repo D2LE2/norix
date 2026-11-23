@@ -104,6 +104,7 @@ export async function createWorkload(input: {
   name: string
   imageOrSource?: string
   containerPort?: number
+  preferredHostPort?: number
   sourceKind?: 'image' | 'git'
   gitUrl?: string
   gitRef?: string
@@ -125,6 +126,7 @@ export async function createWorkload(input: {
       cpuShares: 1024,
       memoryLimitMb: BigInt(512),
       containerPort: input.containerPort ?? 80,
+      preferredHostPort: input.preferredHostPort ?? 0,
       sourceKind,
       gitUrl: input.gitUrl ?? '',
       gitRef: input.gitRef ?? 'main',
@@ -151,6 +153,7 @@ export async function updateWorkload(input: {
   name: string
   imageOrSource?: string
   containerPort?: number
+  preferredHostPort?: number
   replicaCount?: number
   scheduleStrategy?: string
   requireKvm?: boolean
@@ -178,6 +181,7 @@ export async function updateWorkload(input: {
       cpuShares: input.cpuShares ?? 1024,
       memoryLimitMb: BigInt(input.memoryLimitMb ?? 512),
       containerPort: input.containerPort ?? 80,
+      preferredHostPort: input.preferredHostPort ?? 0,
       sourceKind: input.sourceKind || (input.gitUrl ? 'git' : 'image'),
       gitUrl: input.gitUrl ?? '',
       gitRef: input.gitRef ?? 'main',
@@ -231,10 +235,11 @@ export async function stopWorkload(id: string): Promise<void> {
   await workloadClient.stopWorkload(create(StopWorkloadRequestSchema, { workloadId: id }))
 }
 
-export async function deployWorkload(id: string, containerPort?: number) {
+export async function deployWorkload(id: string, containerPort?: number, hostPort?: number) {
   const response = await workloadClient.deploy(create(DeployRequestSchema, {
     workload: create(WorkloadSchema, { id }),
     containerPort: containerPort ?? 0,
+    hostPort: hostPort ?? 0,
   }))
   return response
 }

@@ -429,6 +429,43 @@ func HostPortNeedsRealloc(port int32) bool {
 	return port <= 0 || port < HostPortMin || port > HostPortMax
 }
 
+// ReserveOrAllocateHostPort uses preferred when free and in range; otherwise auto-allocates (#244).
+func ReserveOrAllocateHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID string, preferred int32) (int32, error) {
+	if preferred > 0 {
+		if preferred < HostPortMin || preferred > HostPortMax {
+			return 0, fmt.Errorf("host port %d out of range (%d–%d)", preferred, HostPortMin, HostPortMax)
+		}
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			return 0, err
+		}
+		defer tx.Rollback(ctx)
+		if err := WithTenant(ctx, tx, tenantID); err != nil {
+			return 0, err
+		}
+		var taken bool
+		err = tx.QueryRow(ctx, `
+			SELECT EXISTS(
+				SELECT 1 FROM workloads WHERE host_port = $1
+				UNION ALL
+				SELECT 1 FROM workload_replicas WHERE host_port = $1 OR surge_host_port = $1
+				UNION ALL
+				SELECT 1 FROM managed_databases WHERE host_port = $1
+			)`, preferred).Scan(&taken)
+		if err != nil {
+			return 0, err
+		}
+		if taken {
+			return 0, fmt.Errorf("host port %d is already allocated", preferred)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return 0, err
+		}
+		return preferred, nil
+	}
+	return AllocateHostPort(ctx, pool, tenantID)
+}
+
 func allocateHostPortTx(ctx context.Context, tx pgx.Tx) (int32, error) {
 	var port int32
 	err := tx.QueryRow(ctx, `
@@ -677,7 +714,7 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	}
 	hostPort := replica.HostPort
 	if HostPortNeedsRealloc(hostPort) {
-		hostPort, err = AllocateHostPort(ctx, pool, tenantID)
+		hostPort, err = ReserveOrAllocateHostPort(ctx, pool, tenantID, workload.PreferredHostPort)
 		if err != nil {
 			return err
 		}

@@ -109,6 +109,7 @@ export function ApplicationDetailPage() {
   const [editName, setEditName] = useState('')
   const [editImage, setEditImage] = useState('')
   const [editPort, setEditPort] = useState(80)
+  const [editHostPort, setEditHostPort] = useState(0)
   const [editReplicas, setEditReplicas] = useState(1)
   const [editStrategy, setEditStrategy] = useState('spread')
   const [editZone, setEditZone] = useState('default')
@@ -151,6 +152,7 @@ export function ApplicationDetailPage() {
     setEditName(item.name)
     setEditImage(item.imageOrSource || '')
     setEditPort(item.containerPort || 80)
+    setEditHostPort(item.preferredHostPort || 0)
     setEditReplicas(item.replicaCount || 1)
     setEditStrategy(item.scheduleStrategy || 'spread')
     setEditZone(item.preferredZone || 'default')
@@ -306,7 +308,7 @@ export function ApplicationDetailPage() {
     }
     setBusy(true)
     try {
-      const result = await deployWorkload(workload.id, workload.containerPort || 80)
+      const result = await deployWorkload(workload.id, workload.containerPort || 80, workload.preferredHostPort || 0)
       setNotice(t('deploy.queued', {
         node: shortId(result.assignedNodeId),
         port: result.hostPort,
@@ -442,6 +444,7 @@ export function ApplicationDetailPage() {
         name: editName,
         imageOrSource: editImage,
         containerPort: editPort,
+        preferredHostPort: editHostPort || 0,
         replicaCount: editReplicas,
         scheduleStrategy: editStrategy,
         preferredZone: editZone,
@@ -840,8 +843,21 @@ export function ApplicationDetailPage() {
                     <Input id="edit-image" value={editImage} onChange={(e) => setEditImage(e.target.value)} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="edit-port">Port</FieldLabel>
-                    <Input id="edit-port" type="number" value={editPort} onChange={(e) => setEditPort(Number(e.target.value || 80))} />
+                    <FieldLabel htmlFor="edit-port">{t('appDetail.field.containerPort')}</FieldLabel>
+                    <Input id="edit-port" type="number" min={1} max={65535} value={editPort} onChange={(e) => setEditPort(Number(e.target.value || 80))} />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="edit-host-port">{t('appDetail.field.preferredHostPort')}</FieldLabel>
+                    <Input
+                      id="edit-host-port"
+                      type="number"
+                      min={0}
+                      max={65535}
+                      placeholder={t('appDetail.field.hostPortAuto')}
+                      value={editHostPort || ''}
+                      onChange={(e) => setEditHostPort(Number(e.target.value || 0))}
+                    />
+                    <p className="text-xs text-muted-foreground">{t('appDetail.field.hostPortHint')}</p>
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="edit-replicas">Replicas</FieldLabel>
