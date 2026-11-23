@@ -53,6 +53,19 @@ Sin privilegios TAP el guest arranca igual; el agente registra que `host_port` n
 
 Siempre construye rootfs + kernel. Solo arranca CH si hay `/dev/kvm` y el binario. Saltar con `SKIP_MICROVM_E2E=1`.
 
+## Firecracker (#51)
+
+`NORIX_MICROVM_HYPERVISOR=firecracker` (o `auto` si `firecracker` está en `PATH`).
+
+```bash
+./scripts/microvm/fetch-firecracker-kernel.sh
+export NORIX_MICROVM_KERNEL=$PWD/images/kernel/firecracker/vmlinux
+export NORIX_MICROVM_HYPERVISOR=firecracker
+./test/microvm/smoke-firecracker.sh
+```
+
+Firecracker usa un `vmlinux` ELF (no el bzImage de Alpine para CH). El agente escribe `firecracker.json` y arranca con `--config-file`, con el mismo ciclo OCI→rootfs / TAP / logs que CH.
+
 ## Relacionado
 
 - Firecracker GA: `#51`
