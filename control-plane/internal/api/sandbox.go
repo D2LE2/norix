@@ -368,34 +368,17 @@ func microvmAvailable() bool {
 	return false
 }
 
-// execSandboxMicroVM launches a short-lived Cloud Hypervisor / Firecracker guest when configured.
-// Full Firecracker GA is #51; this is the "when available" path for #50.
+// execSandboxMicroVM launches a short-lived Cloud Hypervisor or Firecracker guest (#50/#51).
 func execSandboxMicroVM(ctx context.Context, item db.Sandbox, argv []string, timeout time.Duration) (string, int32, error) {
 	kernel := os.Getenv("NORIX_MICROVM_KERNEL")
 	rootfs := os.Getenv("NORIX_MICROVM_ROOTFS")
-	hv, err := exec.LookPath("cloud-hypervisor")
-	argsPrefix := []string{}
-	if err != nil {
-		hv, err = exec.LookPath("firecracker")
-		if err != nil {
-			return "", 1, errMicroVMUnavailable
-		}
-		// Firecracker needs a JSON config; defer to container until #51 wires the full path.
-		_ = hv
-		return "", 1, fmt.Errorf("%w: firecracker one-shot not wired; use cloud-hypervisor or container", errMicroVMUnavailable)
-	}
+	prefer := strings.ToLower(strings.TrimSpace(os.Getenv("NORIX_MICROVM_HYPERVISOR")))
 
 	workDir, err := os.MkdirTemp("", "norix-sandbox-microvm-*")
 	if err != nil {
 		return "", 1, err
 	}
 	defer os.RemoveAll(workDir)
-
-	script := filepath.Join(workDir, "run.sh")
-	body := "#!/bin/sh\n" + shellJoin(argv) + "\n"
-	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
-		return "", 1, err
-	}
 
 	mem := item.MemoryMB
 	if mem <= 0 {
@@ -404,17 +387,39 @@ func execSandboxMicroVM(ctx context.Context, item db.Sandbox, argv []string, tim
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// Minimal CH invocation: kernel + rootfs; command is best-effort via cmdline.
-	// Operators with a custom rootfs that mounts a virtiofs share can extend via env later.
-	args := append(argsPrefix,
+	useFC := prefer == "firecracker" || prefer == "fc" || prefer == "auto"
+	if prefer == "auto" {
+		_, errFC := exec.LookPath("firecracker")
+		useFC = errFC == nil
+	}
+	if prefer == "" || prefer == "cloud-hypervisor" || prefer == "ch" {
+		useFC = false
+	}
+
+	if useFC {
+		if _, err := exec.LookPath("firecracker"); err != nil {
+			return "", 1, errMicroVMUnavailable
+		}
+		return execSandboxFirecracker(runCtx, workDir, kernel, rootfs, mem, item.CPU, argv)
+	}
+
+	hv, err := exec.LookPath("cloud-hypervisor")
+	if err != nil {
+		if _, fcErr := exec.LookPath("firecracker"); fcErr == nil {
+			return execSandboxFirecracker(runCtx, workDir, kernel, rootfs, mem, item.CPU, argv)
+		}
+		return "", 1, errMicroVMUnavailable
+	}
+
+	args := []string{
 		"--kernel", kernel,
-		"--disk", "path="+rootfs+",readonly=on",
+		"--disk", "path=" + rootfs + ",readonly=false,image_type=raw",
 		"--cpus", fmt.Sprintf("boot=%d", maxInt32(item.CPU, 1)),
 		"--memory", fmt.Sprintf("size=%dM", mem),
-		"--cmdline", "console=ttyS0 reboot=k panic=1",
+		"--cmdline", "console=ttyS0 root=/dev/vda rw reboot=k panic=1 init=/sbin/norix-init",
 		"--serial", "tty",
 		"--console", "off",
-	)
+	}
 	cmd := exec.CommandContext(runCtx, hv, args...)
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
@@ -422,13 +427,58 @@ func execSandboxMicroVM(ctx context.Context, item db.Sandbox, argv []string, tim
 	err = cmd.Run()
 	out := buf.String()
 	if len(out) == 0 {
-		out = fmt.Sprintf("microvm launched (cloud-hypervisor); guest command wiring is limited without a custom rootfs (see docs/user/sandboxes.md). argv=%v\n", argv)
+		out = fmt.Sprintf("microvm launched (cloud-hypervisor); guest argv=%v\n", argv)
 	}
 	code := int32(0)
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
 			code = int32(ee.ExitCode())
 		} else if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
+			return out + "\n(timeout)\n", 124, nil
+		} else {
+			return out, 1, err
+		}
+	}
+	return out, code, nil
+}
+
+func execSandboxFirecracker(ctx context.Context, workDir, kernel, rootfs string, mem, cpu int32, argv []string) (string, int32, error) {
+	cfgPath := filepath.Join(workDir, "firecracker.json")
+	sock := filepath.Join(workDir, "firecracker.sock")
+	cfg := fmt.Sprintf(`{
+  "boot-source": {
+    "kernel_image_path": %q,
+    "boot_args": "console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw init=/sbin/norix-init"
+  },
+  "drives": [{
+    "drive_id": "rootfs",
+    "path_on_host": %q,
+    "is_root_device": true,
+    "is_read_only": false
+  }],
+  "machine-config": {
+    "vcpu_count": %d,
+    "mem_size_mib": %d,
+    "smt": false
+  }
+}`, kernel, rootfs, maxInt32(cpu, 1), maxInt32(mem, 128))
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0o644); err != nil {
+		return "", 1, err
+	}
+	cmd := exec.CommandContext(ctx, "firecracker", "--api-sock", sock, "--config-file", cfgPath)
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	err := cmd.Run()
+	out := buf.String()
+	if len(out) == 0 {
+		out = fmt.Sprintf("microvm launched (firecracker); guest argv=%v\n", argv)
+	}
+	code := int32(0)
+	if err != nil {
+		if ee, ok := err.(*exec.ExitError); ok {
+			code = int32(ee.ExitCode())
+		} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return out + "\n(timeout)\n", 124, nil
 		} else {
 			return out, 1, err

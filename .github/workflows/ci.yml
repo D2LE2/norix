@@ -664,8 +664,10 @@ jobs:
       - name: OCI → rootfs + kernel fetch (+ boot if KVM)
         if: steps.skip.outputs.skip != 'true'
         run: |
-          chmod +x scripts/microvm/*.sh test/microvm/smoke.sh
+          chmod +x scripts/microvm/*.sh test/microvm/smoke.sh test/microvm/smoke-firecracker.sh
           ./test/microvm/smoke.sh
+          # Firecracker path (#51): builds assets always; boots only if firecracker + KVM exist.
+          ./test/microvm/smoke-firecracker.sh
 
   footprint:
     name: Binary footprint (#43)

@@ -64,7 +64,7 @@ We label every capability so nobody has to guess. Source: repository audit of 20
 | WireGuard mesh | GA (safe default) | Apply on; opt-out `=0`; rollback + key rotate (#48) |
 | Wasm (Wasmtime) | GA | OCI→`.wasm` + Wasmtime limits + edge; opt-out `NORIX_WASM_SERVE=0` (#47) |
 | Micro-VM (Cloud Hypervisor) | ✅ GA (#46) | OCI→rootfs + KVM; see isolation docs |
-| Micro-VM (Firecracker) | Planned (#51) | Enum + CH path GA |
+| Micro-VM (Firecracker) | ✅ GA (#51) | Same lifecycle as CH via config-file |
 | App rollbacks / release history | Planned | |
 | Rolling / zero-downtime updates | Planned | Update is currently stop → start |
 | Persistent volumes for apps | Beta | Named Docker mounts, sticky node, backup/delete (#16) |

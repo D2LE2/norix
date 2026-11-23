@@ -7,11 +7,11 @@ use tracing::{info, warn};
 
 use crate::client::{DesiredWorkload, ObservedWorkload};
 
-/// Reconcile micro-VM desired workloads (#46 GA path):
+/// Reconcile micro-VM desired workloads (#46 GA + #51 Firecracker):
 /// - requires KVM (`/dev/kvm`)
 /// - materializes OCI image → ext4 rootfs when `NORIX_MICROVM_ROOTFS` is unset
-/// - launches Cloud Hypervisor with optional TAP networking + host_port DNAT
-/// - streams recent hypervisor log lines into observed state
+/// - launches Cloud Hypervisor **or** Firecracker (`NORIX_MICROVM_HYPERVISOR`)
+/// - optional TAP networking + host_port DNAT; tails hypervisor logs
 pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> ObservedWorkload {
     let dir = workdir.join("microvm").join(sanitize(&desired.id));
     if let Err(error) = fs::create_dir_all(&dir) {
@@ -50,7 +50,8 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
         Err(message) => return failed(desired, message, logs),
     };
 
-    let ch_bin = env_or("NORIX_CLOUD_HYPERVISOR", "cloud-hypervisor");
+    let hv = select_hypervisor();
+    let hv_bin = hypervisor_bin(&hv);
     let memory_mb = desired.memory_limit_mb.max(128);
     let vcpus = 1u32.max((desired.cpu_shares.max(1024) / 1024) as u32);
 
@@ -63,7 +64,8 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
         "memory_mb": memory_mb,
         "kernel": kernel,
         "rootfs": rootfs,
-        "hypervisor": ch_bin,
+        "hypervisor": hv.as_str(),
+        "hypervisor_bin": hv_bin,
         "host_port": desired.host_port,
     });
     let intent_path = dir.join("boot-intent.json");
@@ -92,10 +94,13 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
         };
     }
 
-    if !command_exists(&ch_bin) {
+    if !command_exists(&hv_bin) {
         return failed(
             desired,
-            format!("{ch_bin} not found on PATH; install Cloud Hypervisor for micro-VM boot"),
+            format!(
+                "{hv_bin} not found on PATH; install {name} or set NORIX_MICROVM_HYPERVISOR",
+                name = hv.as_str()
+            ),
             logs,
         );
     }
@@ -106,7 +111,7 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
         return ObservedWorkload {
             id: desired.id.clone(),
             status: "running".into(),
-            container_id: format!("microvm:{}", read_pid(&dir).unwrap_or(0)),
+            container_id: format!("microvm:{}:{}", hv.as_str(), read_pid(&dir).unwrap_or(0)),
             observed_generation: desired.desired_generation,
             message: String::new(),
             host_port: desired.host_port,
@@ -119,40 +124,10 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
     stop_guest(&dir);
     cleanup_tap(&dir);
 
-    let api_sock = dir.join("api.sock");
-    let _ = fs::remove_file(&api_sock);
-    let mut args = vec![
-        "--api-socket".into(),
-        api_sock.display().to_string(),
-        "--kernel".into(),
-        kernel.clone(),
-        "--disk".into(),
-        // CH ≥v40 often requires an explicit image_type for raw ext4 disks.
-        format!("path={rootfs},readonly=false,image_type=raw"),
-        "--cpus".into(),
-        format!("boot={vcpus}"),
-        "--memory".into(),
-        format!("size={memory_mb}M"),
-        "--cmdline".into(),
-        "console=ttyS0 root=/dev/vda rw reboot=k panic=1 init=/sbin/norix-init".into(),
-        "--console".into(),
-        "off".into(),
-        "--serial".into(),
-        "tty".into(),
-    ];
-    let initrd = resolve_initramfs(&kernel);
-    if let Some(initrd) = initrd {
-        args.extend(["--initramfs".into(), initrd]);
-    }
-
     let tap_name = tap_name_for(&desired.id);
     let net_ok = setup_tap(&tap_name, &dir, &mut logs);
+    let mac = guest_mac_for(&desired.id);
     if net_ok {
-        let mac = guest_mac_for(&desired.id);
-        args.extend([
-            "--net".into(),
-            format!("tap={tap_name},mac={mac},num_queues=1,queue_size=256"),
-        ]);
         if desired.host_port > 0 {
             maybe_dnat_host_port(desired.host_port, &tap_name, &mut logs);
         }
@@ -163,40 +138,35 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
         ));
     }
 
-    let log_path = dir.join("ch.log");
-    let log_file = match fs::File::create(&log_path) {
-        Ok(file) => file,
-        Err(error) => return failed(desired, error.to_string(), logs),
+    let boot = BootParams {
+        hv,
+        hv_bin: hv_bin.clone(),
+        kernel: kernel.clone(),
+        rootfs: rootfs.clone(),
+        initrd: resolve_initramfs(&kernel),
+        vcpus,
+        memory_mb,
+        tap: net_ok.then(|| tap_name.clone()),
+        mac: net_ok.then_some(mac),
     };
-    match Command::new(&ch_bin)
-        .args(&args)
-        .stdout(
-            log_file
-                .try_clone()
-                .unwrap_or_else(|_| fs::File::create("/dev/null").unwrap()),
-        )
-        .stderr(log_file)
-        .spawn()
-    {
-        Ok(child) => {
-            let pid = child.id();
-            let _ = fs::write(dir.join("pid"), pid.to_string());
-            // Brief settle so early boot errors land in ch.log.
+
+    match spawn_hypervisor(&dir, &boot, &mut logs) {
+        Ok(pid) => {
             std::thread::sleep(Duration::from_millis(200));
             append_log_tail(&dir, &mut logs);
             if !guest_alive(&dir) {
                 return failed(
                     desired,
-                    "cloud-hypervisor exited immediately; see ch.log".into(),
+                    format!("{} exited immediately; see hv.log", hv.as_str()),
                     logs,
                 );
             }
-            info!(workload = %desired.id, pid, "cloud-hypervisor started");
-            logs.push(format!("cloud-hypervisor pid={pid}"));
+            info!(workload = %desired.id, pid, hypervisor = hv.as_str(), "microvm started");
+            logs.push(format!("{} pid={pid}", hv.as_str()));
             ObservedWorkload {
                 id: desired.id.clone(),
                 status: "running".into(),
-                container_id: format!("microvm:{pid}"),
+                container_id: format!("microvm:{}:{pid}", hv.as_str()),
                 observed_generation: desired.desired_generation,
                 message: String::new(),
                 host_port: desired.host_port,
@@ -206,15 +176,246 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
             }
         }
         Err(error) => {
-            warn!(%error, "cloud-hypervisor spawn failed");
+            warn!(%error, hypervisor = hv.as_str(), "microvm spawn failed");
             cleanup_tap(&dir);
-            failed(
-                desired,
-                format!("cloud-hypervisor spawn failed: {error}"),
-                logs,
-            )
+            failed(desired, error, logs)
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Hypervisor {
+    CloudHypervisor,
+    Firecracker,
+}
+
+impl Hypervisor {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::CloudHypervisor => "cloud-hypervisor",
+            Self::Firecracker => "firecracker",
+        }
+    }
+}
+
+struct BootParams {
+    hv: Hypervisor,
+    hv_bin: String,
+    kernel: String,
+    rootfs: String,
+    initrd: Option<String>,
+    vcpus: u32,
+    memory_mb: i64,
+    tap: Option<String>,
+    mac: Option<String>,
+}
+
+fn select_hypervisor() -> Hypervisor {
+    let raw = env_or("NORIX_MICROVM_HYPERVISOR", "cloud-hypervisor");
+    match raw.to_ascii_lowercase().as_str() {
+        "firecracker" | "fc" => Hypervisor::Firecracker,
+        "auto" => {
+            if command_exists(&env_or("NORIX_FIRECRACKER", "firecracker")) {
+                Hypervisor::Firecracker
+            } else {
+                Hypervisor::CloudHypervisor
+            }
+        }
+        _ => Hypervisor::CloudHypervisor,
+    }
+}
+
+fn hypervisor_bin(hv: &Hypervisor) -> String {
+    match hv {
+        Hypervisor::CloudHypervisor => env_or("NORIX_CLOUD_HYPERVISOR", "cloud-hypervisor"),
+        Hypervisor::Firecracker => env_or("NORIX_FIRECRACKER", "firecracker"),
+    }
+}
+
+fn spawn_hypervisor(dir: &Path, boot: &BootParams, logs: &mut Vec<String>) -> Result<u32, String> {
+    match boot.hv {
+        Hypervisor::CloudHypervisor => spawn_cloud_hypervisor(dir, boot, logs),
+        Hypervisor::Firecracker => spawn_firecracker(dir, boot, logs),
+    }
+}
+
+fn spawn_cloud_hypervisor(
+    dir: &Path,
+    boot: &BootParams,
+    logs: &mut Vec<String>,
+) -> Result<u32, String> {
+    let api_sock = dir.join("api.sock");
+    let _ = fs::remove_file(&api_sock);
+    let mut args = vec![
+        "--api-socket".into(),
+        api_sock.display().to_string(),
+        "--kernel".into(),
+        boot.kernel.clone(),
+        "--disk".into(),
+        format!("path={},readonly=false,image_type=raw", boot.rootfs),
+        "--cpus".into(),
+        format!("boot={}", boot.vcpus),
+        "--memory".into(),
+        format!("size={}M", boot.memory_mb),
+        "--cmdline".into(),
+        "console=ttyS0 root=/dev/vda rw reboot=k panic=1 init=/sbin/norix-init".into(),
+        "--console".into(),
+        "off".into(),
+        "--serial".into(),
+        "tty".into(),
+    ];
+    if let Some(initrd) = &boot.initrd {
+        args.extend(["--initramfs".into(), initrd.clone()]);
+    }
+    if let (Some(tap), Some(mac)) = (&boot.tap, &boot.mac) {
+        args.extend([
+            "--net".into(),
+            format!("tap={tap},mac={mac},num_queues=1,queue_size=256"),
+        ]);
+    }
+    logs.push("launching cloud-hypervisor".into());
+    spawn_logged(&boot.hv_bin, &args, &dir.join("hv.log"))
+}
+
+fn spawn_firecracker(dir: &Path, boot: &BootParams, logs: &mut Vec<String>) -> Result<u32, String> {
+    // Firecracker prefers an ELF vmlinux (not bzImage). Operators should set
+    // NORIX_MICROVM_KERNEL to a Firecracker-compatible kernel (fetch-firecracker-kernel.sh).
+    let boot_args = "console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw init=/sbin/norix-init";
+
+    let mut config = serde_json::json!({
+        "boot-source": {
+            "kernel_image_path": boot.kernel,
+            "boot_args": boot_args,
+        },
+        "drives": [{
+            "drive_id": "rootfs",
+            "path_on_host": boot.rootfs,
+            "is_root_device": true,
+            "is_read_only": false
+        }],
+        "machine-config": {
+            "vcpu_count": boot.vcpus,
+            "mem_size_mib": boot.memory_mb.max(128) as u64,
+            "smt": false
+        }
+    });
+    if let Some(initrd) = &boot.initrd {
+        config["boot-source"]["initrd_path"] = serde_json::json!(initrd);
+    }
+    if let (Some(tap), Some(mac)) = (&boot.tap, &boot.mac) {
+        config["network-interfaces"] = serde_json::json!([{
+            "iface_id": "eth0",
+            "guest_mac": mac,
+            "host_dev_name": tap
+        }]);
+    }
+
+    let config_path = dir.join("firecracker.json");
+    fs::write(
+        &config_path,
+        serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    logs.push(format!("wrote {}", config_path.display()));
+
+    let api_sock = dir.join("firecracker.sock");
+    let _ = fs::remove_file(&api_sock);
+
+    let use_jailer = matches!(
+        env_or("NORIX_FIRECRACKER_JAILER", "0")
+            .to_ascii_lowercase()
+            .as_str(),
+        "1" | "true" | "yes" | "on"
+    );
+    if use_jailer {
+        let jailer = env_or("NORIX_FIRECRACKER_JAILER_BIN", "jailer");
+        if !command_exists(&jailer) {
+            return Err("NORIX_FIRECRACKER_JAILER=1 but jailer not on PATH".into());
+        }
+        // Minimal jailer launch: same uid/gid as agent; chroot base under workdir.
+        let id = sanitize(
+            dir.file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("norix-fc"),
+        );
+        let args = vec![
+            "--id".into(),
+            id,
+            "--exec-file".into(),
+            boot.hv_bin.clone(),
+            "--uid".into(),
+            env_or("NORIX_FIRECRACKER_UID", &uid_string()),
+            "--gid".into(),
+            env_or("NORIX_FIRECRACKER_GID", &gid_string()),
+            "--chroot-base-dir".into(),
+            dir.join("jail").display().to_string(),
+            "--".into(),
+            "--config-file".into(),
+            config_path.display().to_string(),
+            "--api-sock".into(),
+            api_sock.display().to_string(),
+        ];
+        logs.push("launching firecracker via jailer".into());
+        return spawn_logged(&jailer, &args, &dir.join("hv.log"));
+    }
+
+    let args = vec![
+        "--api-sock".into(),
+        api_sock.display().to_string(),
+        "--config-file".into(),
+        config_path.display().to_string(),
+    ];
+    logs.push("launching firecracker".into());
+    spawn_logged(&boot.hv_bin, &args, &dir.join("hv.log"))
+}
+
+fn spawn_logged(bin: &str, args: &[String], log_path: &Path) -> Result<u32, String> {
+    let log_file = fs::File::create(log_path).map_err(|e| e.to_string())?;
+    let child = Command::new(bin)
+        .args(args)
+        .stdout(
+            log_file
+                .try_clone()
+                .unwrap_or_else(|_| fs::File::create("/dev/null").unwrap()),
+        )
+        .stderr(log_file)
+        .spawn()
+        .map_err(|e| format!("{bin} spawn failed: {e}"))?;
+    let pid = child.id();
+    let _ = fs::write(
+        log_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("pid"),
+        pid.to_string(),
+    );
+    Ok(pid)
+}
+
+fn uid_string() -> String {
+    std::env::var("SUDO_UID")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .or_else(|| read_proc_id("Uid:"))
+        .unwrap_or_else(|| "1000".into())
+}
+
+fn gid_string() -> String {
+    std::env::var("SUDO_GID")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .or_else(|| read_proc_id("Gid:"))
+        .unwrap_or_else(|| "1000".into())
+}
+
+fn read_proc_id(prefix: &str) -> Option<String> {
+    let content = fs::read_to_string("/proc/self/status").ok()?;
+    for line in content.lines() {
+        if let Some(rest) = line.strip_prefix(prefix) {
+            return rest.split_whitespace().next().map(|s| s.to_string());
+        }
+    }
+    None
 }
 
 fn resolve_kernel(dir: &Path, logs: &mut Vec<String>) -> String {
@@ -447,20 +648,23 @@ fn read_pid(dir: &Path) -> Option<u32> {
 }
 
 fn append_log_tail(dir: &Path, logs: &mut Vec<String>) {
-    let path = dir.join("ch.log");
-    if let Ok(content) = fs::read_to_string(&path) {
-        for line in content
-            .lines()
-            .rev()
-            .take(40)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-        {
-            let line = line.trim();
-            if !line.is_empty() {
-                logs.push(line.to_string());
+    for name in ["hv.log", "ch.log"] {
+        let path = dir.join(name);
+        if let Ok(content) = fs::read_to_string(&path) {
+            for line in content
+                .lines()
+                .rev()
+                .take(40)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+            {
+                let line = line.trim();
+                if !line.is_empty() {
+                    logs.push(line.to_string());
+                }
             }
+            break;
         }
     }
 }
@@ -550,5 +754,14 @@ mod tests {
         let mac = guest_mac_for("aabbccdd-eeff-0011-2233-445566778899");
         assert!(mac.starts_with("02:"));
         assert_eq!(mac.matches(':').count(), 5);
+    }
+
+    #[test]
+    fn select_hypervisor_respects_env() {
+        std::env::set_var("NORIX_MICROVM_HYPERVISOR", "firecracker");
+        assert_eq!(select_hypervisor(), Hypervisor::Firecracker);
+        std::env::set_var("NORIX_MICROVM_HYPERVISOR", "cloud-hypervisor");
+        assert_eq!(select_hypervisor(), Hypervisor::CloudHypervisor);
+        std::env::remove_var("NORIX_MICROVM_HYPERVISOR");
     }
 }

@@ -53,6 +53,20 @@ Without TAP privileges the guest still boots; the agent records that `host_port`
 
 Always builds rootfs + fetches kernel. Boots Cloud Hypervisor only when `/dev/kvm` and the binary exist. Skip with `SKIP_MICROVM_E2E=1`.
 
+## Firecracker (#51)
+
+Set `NORIX_MICROVM_HYPERVISOR=firecracker` (or `auto` to prefer Firecracker when on `PATH`).
+
+```bash
+./scripts/microvm/fetch-firecracker-kernel.sh
+export NORIX_MICROVM_KERNEL=$PWD/images/kernel/firecracker/vmlinux
+export NORIX_MICROVM_HYPERVISOR=firecracker
+# optional: NORIX_FIRECRACKER_JAILER=1 when jailer is installed
+./test/microvm/smoke-firecracker.sh
+```
+
+Firecracker uses an ELF `vmlinux` (not the Alpine bzImage used for Cloud Hypervisor). The agent writes `firecracker.json` and launches with `--config-file`, sharing the same OCI→rootfs, TAP, and log-tail lifecycle as CH.
+
 ## Related
 
 - Firecracker GA path: `#51`

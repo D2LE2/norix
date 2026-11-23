@@ -126,7 +126,8 @@ Stage 0 cerrado · E2E multi-nodo CI (#37) · upgrade N-1→N (#38) · docs upgr
 - [x] Dashboard i18n ES + locale switch (#65) — auth/nav/projects/nodes join; resto ops puede seguir en EN
 - [x] Sandboxes API + CLI (`RunSandbox`, `norix sandbox run`, micro-VM when available) (#50)
 - [x] Micro-VM GA (OCI→rootfs, kernel fetch, TAP/logs, isolation docs, CI smoke) (#46)
-- [ ] App catalog (#54) — siguiente; Firecracker (#51) residual
+- [x] Firecracker backend (same lifecycle as Cloud Hypervisor) (#51)
+- [ ] App catalog (#54) — siguiente
 
 ---
 
