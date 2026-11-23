@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- Agent online status: heartbeats stamp `last_seen_at` with Postgres `NOW()` (avoids CP↔DB clock skew marking healthy agents offline); stale timeout default 45s (`NORIX_NODE_STALE_SECS`); quieter shell-bridge logs when web shell is off; offline node detail shows last-seen hint (#236).
 - Tabs spacing: taller list, more padding/gap between triggers and content (#230).
 - Nodes sidebar: replace ambiguous green dot with `online/total` badge + tooltip (#231).
 - Ops nav labeled **Backups** (was Deployments); restore discovers `norix-postgres` / `NORIX_PG_DOCKER`, requires dump on disk, prefers `MIGRATION_DATABASE_URL`, and docs clarify control-plane Postgres scope only (#232).

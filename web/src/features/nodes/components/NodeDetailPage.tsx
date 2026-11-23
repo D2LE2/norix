@@ -31,6 +31,7 @@ import {
   updateNodeSchedule,
 } from '../services/nodes-api'
 import { useLocale } from '../../../shared/i18n'
+import { relativeAge } from '../../../shared/lib/format'
 import { NodeDetailFields, nodeStatusVariant } from '../lib/node-display'
 import { NodeShellPanel } from './NodeShellPanel'
 
@@ -258,6 +259,17 @@ export function NodeDetailPage() {
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {(node.status || '').toLowerCase() !== 'online' ? (
+        <Alert>
+          <AlertTitle>{t('nodes.offlineHintTitle')}</AlertTitle>
+          <AlertDescription>
+            {t('nodes.offlineHintDesc', {
+              seen: node.lastSeenAt ? relativeAge(node.lastSeenAt) : '—',
+            })}
+          </AlertDescription>
         </Alert>
       ) : null}
 

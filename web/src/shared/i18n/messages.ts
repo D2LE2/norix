@@ -250,6 +250,9 @@ const en = {
   'nodes.localHost': 'Control-plane host',
   'nodes.remoteAgent': 'Remote agent',
   'nodes.notFound': 'Node not found',
+  'nodes.offlineHintTitle': 'Node appears offline',
+  'nodes.offlineHintDesc':
+    'Last seen {seen}. If the agent process is running, check control-plane URL, join token, and CP/DB clocks (heartbeats use database time).',
   'nodes.card.fleetTitle': 'Fleet',
   'nodes.card.cpu': 'CPU',
   'nodes.card.memory': 'Memory',
@@ -772,6 +775,9 @@ const es: Record<MessageKey, string> = {
   'nodes.localHost': 'Host del control plane',
   'nodes.remoteAgent': 'Agente remoto',
   'nodes.notFound': 'Nodo no encontrado',
+  'nodes.offlineHintTitle': 'El nodo aparece offline',
+  'nodes.offlineHintDesc':
+    'Última vez visto {seen}. Si el agent corre, revisa URL del CP, join token y relojes CP/DB (los heartbeats usan la hora de la base).',
   'nodes.card.fleetTitle': 'Fleet',
   'nodes.card.cpu': 'CPU',
   'nodes.card.memory': 'Memoria',
