@@ -280,8 +280,7 @@ fn spawn_cloud_hypervisor(
 fn spawn_firecracker(dir: &Path, boot: &BootParams, logs: &mut Vec<String>) -> Result<u32, String> {
     // Firecracker prefers an ELF vmlinux (not bzImage). Operators should set
     // NORIX_MICROVM_KERNEL to a Firecracker-compatible kernel (fetch-firecracker-kernel.sh).
-    let boot_args =
-        "console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw init=/sbin/norix-init";
+    let boot_args = "console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw init=/sbin/norix-init";
 
     let mut config = serde_json::json!({
         "boot-source": {
