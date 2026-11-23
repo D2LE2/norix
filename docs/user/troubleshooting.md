@@ -10,6 +10,7 @@
 | UI version badge missing (local Vite) | `/status` not proxied | Vite must proxy `/status` |
 | Agents on different versions | Partial upgrades | Nodes → **Update agent**, or `norix-agent update --version …` |
 | Dashboard login loop | Wrong `NORIX_WEB_ORIGIN` / cookies / HTTPS mismatch | Align public URL and CORS with how you open the UI |
+| `Bind for 0.0.0.0:18xxx failed: port is already allocated` | Host publish conflict (old range overlapped lab CP `18080`, or orphan `norix-*` containers) | Upgrade CP (≥ host ports **20000–28999**, #239). `docker ps` / `docker rm -f` leftover `norix-<id>` (not `norix-mn-*`). Multinode smoke prunes orphans on start. |
 
 ## Check the host first (#34)
 

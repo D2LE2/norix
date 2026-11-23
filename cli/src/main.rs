@@ -662,7 +662,7 @@ mod tests {
                 .path("/api/v1.WorkloadService/Deploy")
                 .json_body(json!({"workload":{"id":"w1"},"containerPort":80}));
             then.status(200)
-                .body(r#"{"deploymentId":"d1","status":"deploying","hostPort":18080}"#);
+                .body(r#"{"deploymentId":"d1","status":"deploying","hostPort":20000}"#);
         });
         let client = ApiClient::new(&server.base_url(), Some("t".into())).unwrap();
         let body = client
@@ -671,7 +671,7 @@ mod tests {
                 &json!({"workload":{"id":"w1"},"containerPort":80}),
             )
             .unwrap();
-        assert_eq!(body["hostPort"], 18080);
+        assert_eq!(body["hostPort"], 20000);
         mock.assert();
     }
 

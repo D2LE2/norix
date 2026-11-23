@@ -121,8 +121,25 @@ set -a
 source "$DIR/.env"
 set +a
 
+# Drop leftover published workload containers from prior runs on this docker host.
+# Agents share the host sock, so stale norix-<id> binds (e.g. :18081) break Deploy.
+prune_orphan_workload_containers() {
+  local name
+  while IFS= read -r name; do
+    [[ -z "$name" ]] && continue
+    case "$name" in
+      norix-mn-*|norix-multinode*|norix_mn_*) ;;
+      norix-*)
+        log "removing orphan container $name"
+        docker rm -f "$name" >/dev/null 2>&1 || true
+        ;;
+    esac
+  done < <(docker ps -aq --format '{{.Names}}' 2>/dev/null || true)
+}
+
 log "starting postgres + control-plane"
 "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+prune_orphan_workload_containers
 "${COMPOSE[@]}" up -d --build postgres control-plane
 wait_http_ok "${NORIX_CP_URL}/healthz" 180
 log "control-plane healthy"
@@ -140,14 +157,39 @@ set +a
 
 log "starting 3 agents"
 "${COMPOSE[@]}" up -d --build agent-1 agent-2 agent-3
-if ! NODES_JSON="$(wait_nodes_online "$SESSION" 3 180)"; then
-  log "dumping agent containers (glibc mismatch?)"
-  for c in norix-mn-agent-1 norix-mn-agent-2 norix-mn-agent-3; do
-    docker logs "$c" 2>&1 | tail -20 >&2 || true
+# Wait until agent-1/2/3 are online by name — a stray node (e.g. leftover "control-plane")
+# can satisfy count>=3 before the real agents finish enroll (#239).
+wait_named_agents_online() {
+  local token="$1"
+  local timeout_s="${2:-180}"
+  local i=0 resp missing
+  while (( i < timeout_s )); do
+    resp="$(norix_rpc_ok "v1.AgentService/ListNodes" "{}" "$token")" || true
+    missing=""
+    for want in agent-1 agent-2 agent-3; do
+      id="$(echo "$resp" | jq -r --arg n "$want" '.nodes[]? | select(.name==$n and .status=="online") | .id' | head -1)"
+      if [[ -z "$id" || "$id" == "null" ]]; then
+        missing="${missing}${want} "
+      fi
+    done
+    if [[ -z "$missing" ]]; then
+      echo "$resp"
+      return 0
+    fi
+    sleep 2
+    i=$((i + 2))
   done
-  fail "expected 3 online nodes"
+  echo "error: timed out waiting for agent-1/2/3 online (missing: ${missing}; got: $(echo "$resp" | jq -c '[.nodes[]? | {name,status}]'))" >&2
+  return 1
+}
+if ! NODES_JSON="$(wait_named_agents_online "$SESSION" 180)"; then
+  log "dumping agent containers (glibc mismatch / join token?)"
+  for c in norix-mn-agent-1 norix-mn-agent-2 norix-mn-agent-3; do
+    docker logs "$c" 2>&1 | tail -30 >&2 || true
+  done
+  fail "expected online nodes named agent-1, agent-2, agent-3"
 fi
-log "3 nodes online"
+log "3 named agents online"
 echo "$NODES_JSON" | jq -r '.nodes[] | "\(.name)\t\(.status)\t\(.id)"'
 
 log "create project + workload replica_count=2"
@@ -208,8 +250,10 @@ CORDONED="$(norix_rpc_ok "v1.AgentService/ListNodes" "{}" "$SESSION" \
 log "cordon/drain asserted"
 
 KILL_NAME="agent-2"
+# Refresh list so we do not rely on a stale snapshot from enroll time.
+NODES_JSON="$(norix_rpc_ok "v1.AgentService/ListNodes" "{}" "$SESSION")"
 KILL_ID="$(echo "$NODES_JSON" | jq -r --arg n "$KILL_NAME" '.nodes[] | select(.name==$n) | .id' | head -1)"
-[[ -n "$KILL_ID" && "$KILL_ID" != "null" ]] || fail "agent-2 node id missing"
+[[ -n "$KILL_ID" && "$KILL_ID" != "null" ]] || fail "agent-2 node id missing (nodes=$(echo "$NODES_JSON" | jq -c '[.nodes[]? | {name,status,id}]'))"
 
 log "killing agent container norix-mn-agent-2"
 docker kill norix-mn-agent-2 >/dev/null

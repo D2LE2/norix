@@ -8,6 +8,8 @@ All agents mount the **same host `docker.sock`**. This proves enroll, heartbeats
 
 The agent image is `debian:trixie-slim` so host-built binaries (ubuntu-latest / Debian 13, glibc ≥ 2.39) can run inside the container.
 
+**Ports:** the lab CP publishes on host **18080**. Workload host ports are allocated in **20000–28999** (Wasm uses 19000–19999). Smoke removes orphan `norix-*` containers before start so leftover publishes do not fail Deploy (#239).
+
 ## Quick start
 
 ```bash
