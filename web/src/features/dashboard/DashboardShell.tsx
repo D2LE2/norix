@@ -1,31 +1,31 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Bell, LogOut, Moon, Plus, Search, Sun } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
-  Bell,
-  Box,
-  Boxes,
-  Database,
-  FolderKanban,
-  GitPullRequest,
-  Globe,
-  LayoutDashboard,
-  LineChart,
-  LogOut,
-  Menu,
-  Moon,
-  Network,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Rocket,
-  Search,
-  Server,
-  Settings,
-  Sun,
-  Users,
-  X,
-} from 'lucide-react'
-import { Button } from '../../shared/ui/Button'
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
+import { Separator } from '@/components/ui/separator'
 import type { SessionUser } from '../auth/services/session'
 import { renewSession } from '../auth/services/auth-api'
 import { sessionStore } from '../auth/services/session'
@@ -34,6 +34,7 @@ import { listProjects } from '../projects/services/projects-api'
 import { fetchControlPlaneStatus } from '../../shared/lib/status'
 import { LanguageToggle, useLocale } from '../../shared/i18n'
 import type { MessageKey } from '../../shared/i18n'
+import { AppSidebar } from './AppSidebar'
 
 interface DashboardShellProps {
   user: SessionUser
@@ -62,15 +63,30 @@ function orgSlug(user: SessionUser) {
   return source.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'workspace'
 }
 
-function readCollapsed() {
-  return window.localStorage.getItem('norix-sidebar') === 'collapsed'
+function readSidebarOpen() {
+  return window.localStorage.getItem('norix-sidebar') !== 'collapsed'
+}
+
+const CRUMB_LABELS: Record<string, string> = {
+  overview: 'Overview',
+  projects: 'Projects',
+  ops: 'Deployments',
+  databases: 'Databases',
+  domains: 'Domains',
+  nodes: 'Nodes',
+  network: 'Networks',
+  sandboxes: 'Sandboxes',
+  previews: 'Previews',
+  wasm: 'Runtimes',
+  observability: 'Observability',
+  teams: 'Access',
 }
 
 export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   const { t } = useLocale()
   const location = useLocation()
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && readCollapsed())
+  const navigate = useNavigate()
+  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' && readSidebarOpen())
   const [dark, setDark] = useState(() => {
     if (typeof window === 'undefined') return true
     const stored = window.localStorage.getItem('norix-theme')
@@ -80,6 +96,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   const [projectCount, setProjectCount] = useState(0)
   const [nodesOnline, setNodesOnline] = useState(0)
   const [nodesTotal, setNodesTotal] = useState(0)
+  const [cpVersion, setCpVersion] = useState('')
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -87,10 +104,8 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   }, [dark])
 
   useEffect(() => {
-    window.localStorage.setItem('norix-sidebar', collapsed ? 'collapsed' : 'expanded')
-  }, [collapsed])
-
-  useEffect(() => { setSidebarOpen(false) }, [location.pathname])
+    window.localStorage.setItem('norix-sidebar', sidebarOpen ? 'expanded' : 'collapsed')
+  }, [sidebarOpen])
 
   useEffect(() => {
     const token = sessionStore.getToken()
@@ -106,8 +121,6 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
     return () => window.clearInterval(timer)
   }, [onSignOut])
 
-  const [cpVersion, setCpVersion] = useState('')
-
   useEffect(() => {
     async function fleetPulse() {
       try {
@@ -115,10 +128,14 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
         setProjectCount(projects.length)
         setNodesTotal(nodes.length)
         setNodesOnline(nodes.filter((node) => node.status === 'online').length)
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
     void fleetPulse()
-    const timer = window.setInterval(() => { void fleetPulse() }, 8000)
+    const timer = window.setInterval(() => {
+      void fleetPulse()
+    }, 8000)
     return () => window.clearInterval(timer)
   }, [])
 
@@ -134,160 +151,146 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
     }
   }, [])
 
-  const capacityPct = nodesTotal > 0 ? Math.round((nodesOnline / nodesTotal) * 100) : 0
   const org = orgSlug(user)
-  const shellClass = ['app-shell', collapsed ? 'sidebar-collapsed' : '', sidebarOpen ? 'sidebar-open' : ''].filter(Boolean).join(' ')
+  const crumbs = useMemo(() => {
+    const parts = location.pathname.split('/').filter(Boolean)
+    if (parts.length === 0) return [{ label: 'Overview', to: '/overview', current: true }]
+    return parts.map((part, index) => {
+      const to = `/${parts.slice(0, index + 1).join('/')}`
+      const label = CRUMB_LABELS[part] ?? (part.length > 10 ? `${part.slice(0, 8)}…` : part)
+      return { label, to, current: index === parts.length - 1 }
+    })
+  }, [location.pathname])
 
   return (
-    <div className={shellClass}>
-      {sidebarOpen ? (
-        <button type="button" className="sidebar-backdrop" aria-label={t('nav.close')} onClick={() => setSidebarOpen(false)} />
-      ) : null}
+    <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring"
+      >
+        Skip to content
+      </a>
+      <AppSidebar
+        org={org}
+        cpVersion={cpVersion}
+        projectCount={projectCount}
+        nodesOnline={nodesOnline}
+        nodesTotal={nodesTotal}
+      />
+      <SidebarInset className="min-h-svh">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-backdrop-filter:bg-background/80 md:px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-1 hidden h-4 sm:block" />
+          <Breadcrumb className="hidden min-w-0 sm:block">
+            <BreadcrumbList>
+              {crumbs.map((crumb, index) => (
+                <BreadcrumbItem key={crumb.to}>
+                  {index > 0 ? <BreadcrumbSeparator /> : null}
+                  {crumb.current ? (
+                    <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
+                  ) : (
+                    <BreadcrumbLink asChild>
+                      <Link to={crumb.to}>{crumb.label}</Link>
+                    </BreadcrumbLink>
+                  )}
+                </BreadcrumbItem>
+              ))}
+            </BreadcrumbList>
+          </Breadcrumb>
 
-      <aside className="sidebar" aria-label="Primary">
-        <div className="sidebar-brand">
-          <div className="brand-mark-stack">
-            <div className="brand-mark" aria-hidden>N</div>
-            {cpVersion ? (
-              <span className="brand-beta brand-beta-under-logo" title="Control plane version from /status">
-                {cpVersion}
-              </span>
-            ) : null}
-          </div>
-          <div className="sidebar-brand-copy">
-            <strong>norix</strong>
-          </div>
-        </div>
+          <div className="ml-auto flex items-center gap-1.5 md:gap-2">
+            <div className="relative hidden max-w-56 items-center lg:flex">
+              <Search className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" aria-hidden />
+              <input
+                type="search"
+                disabled
+                placeholder={t('nav.search')}
+                title="Coming soon"
+                className="h-8 w-56 rounded-lg border border-input bg-muted/40 pr-10 pl-7 text-xs text-muted-foreground"
+                aria-label={t('nav.search')}
+              />
+              <kbd className="pointer-events-none absolute right-1.5 rounded border bg-background px-1.5 font-mono text-[10px] text-muted-foreground">
+                ⌘K
+              </kbd>
+            </div>
 
-        <div className="workspace-switcher compass-org" aria-label={t('nav.organization')}>
-          <div className="compass-org-head">
-            <span className="compass-org-avatar">{org.slice(0, 2).toUpperCase()}</span>
-            <div className="compass-org-copy">
-              <div className="workspace-switcher-sub">{t('nav.organization')}</div>
-              <div className="workspace-switcher-title">{org}</div>
-            </div>
-          </div>
-          <div className="compass-plan">
-            <div className="compass-plan-row">
-              <span>{t('nav.plan')}</span>
-              <strong>{capacityPct}%</strong>
-            </div>
-            <div className="compass-plan-track" aria-hidden>
-              <span style={{ width: `${Math.min(100, Math.max(capacityPct, 4))}%` }} />
-            </div>
-            <div className="compass-plan-meta mono">
-              {t('nav.nodesOnline', { online: nodesOnline, total: nodesTotal || 0 })}
-            </div>
-          </div>
-        </div>
+            <Button asChild size="sm" className="hidden sm:inline-flex">
+              <Link to="/projects">
+                <Plus data-icon="inline-start" />
+                {t('nav.newApp')}
+              </Link>
+            </Button>
 
-        <nav className="sidebar-nav">
-          <NavItem to="/overview" icon={<LayoutDashboard />} label={t('nav.overview')} end />
-          <NavItem to="/projects" icon={<FolderKanban />} label={t('nav.projects')} badge={projectCount > 0 ? String(projectCount) : undefined} />
-          <NavItem to="/ops" icon={<Rocket />} label={t('nav.deployments')} />
-          <NavItem to="/databases" icon={<Database />} label={t('nav.databases')} />
-          <NavItem to="/domains" icon={<Globe />} label={t('nav.domains')} />
-          <NavItem to="/nodes" icon={<Server />} label={t('nav.nodes')} dot={nodesOnline > 0 ? 'ok' : undefined} />
-          <NavItem to="/wasm" icon={<Box />} label={t('nav.runtimes')} />
-          <NavItem to="/network" icon={<Network />} label={t('nav.networks')} />
-          <NavItem to="/sandboxes" icon={<Boxes />} label={t('nav.sandboxes')} />
-          <NavItem to="/previews" icon={<GitPullRequest />} label={t('nav.previews')} />
-          <NavItem to="/observability" icon={<LineChart />} label={t('nav.observability')} />
-          <NavItem to="/teams" icon={<Users />} label={t('nav.access')} />
-          <NavItem to="/teams" icon={<Settings />} label={t('nav.settings')} />
-        </nav>
-
-        <div className="sidebar-footer">
-          <button type="button" className="nav-item collapse-toggle" onClick={() => setCollapsed((v) => !v)}>
-            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            <span className="nav-label">{collapsed ? t('nav.expand') : t('nav.collapse')}</span>
-          </button>
-          <button type="button" className="nav-item signout-mobile" onClick={onSignOut}>
-            <LogOut />
-            <span className="nav-label">{t('nav.signOut')}</span>
-          </button>
-        </div>
-      </aside>
-
-      <div className="shell-main">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button type="button" className="icon-button mobile-only" aria-label={t('nav.open')} onClick={() => setSidebarOpen(true)}>
-              {sidebarOpen ? <X /> : <Menu />}
-            </button>
-            <div className="env-strip" aria-label="Environment">
-              <span className="env-org mono">{org}</span>
-              <span className="env-sep">/</span>
-              <span className="env-chip is-active">production</span>
-              <span className="env-chip" title="Coming soon">staging</span>
-              <span className="env-chip" title="Coming soon">development</span>
-            </div>
-            <label className="topbar-search" aria-label="Search">
-              <Search size={14} aria-hidden />
-              <input type="search" placeholder={t('nav.search')} disabled title="Coming soon" />
-              <kbd>⌘K</kbd>
-            </label>
-          </div>
-          <div className="topbar-actions">
-            <NavLink to="/projects" className="primary-button topbar-cta">
-              <Plus size={14} /> {t('nav.newApp')}
-            </NavLink>
             <LanguageToggle className="locale-toggle topbar-locale" />
-            <button type="button" className="icon-button" aria-label={t('nav.alerts')} title={t('nav.observability')}>
-              <Bell size={16} />
-            </button>
-            <button
+
+            <Button
               type="button"
-              className="icon-button theme-toggle"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('nav.alerts')}
+              title={t('nav.observability')}
+              asChild
+            >
+              <Link to="/observability">
+                <Bell />
+              </Link>
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
               aria-label={dark ? t('nav.lightMode') : t('nav.darkMode')}
               onClick={() => setDark((value) => !value)}
             >
               {dark ? <Sun /> : <Moon />}
-            </button>
-            <div className="user-chip">
-              <span className="user-avatar">{initials(user)}</span>
-              <div className="user-meta">
-                <strong>{user.name || user.email}</strong>
-                <span>{t(roleKey(user.role))}</span>
-              </div>
-            </div>
-            <Button variant="secondary" type="button" className="signout-desktop" onClick={onSignOut}>
-              {t('nav.signOut')}
             </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-2 px-1.5">
+                  <Avatar className="size-7">
+                    <AvatarFallback className="text-[10px]">{initials(user)}</AvatarFallback>
+                  </Avatar>
+                  <span className="hidden max-w-28 truncate text-left text-xs md:inline">
+                    {user.name || user.email}
+                  </span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="font-normal">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium">{user.name || user.email}</span>
+                      <span className="text-xs text-muted-foreground">{t(roleKey(user.role))}</span>
+                    </div>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={() => navigate('/teams')}>
+                    {t('nav.access')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/projects')}>
+                    {t('nav.projects')}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={onSignOut}>
+                  <LogOut />
+                  {t('nav.signOut')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
-        <div className="content">
+        <div id="main-content" className="content flex-1 p-3 md:p-4">
           <div className="page-enter" key={location.pathname}>
             <Outlet />
           </div>
         </div>
-      </div>
-    </div>
-  )
-}
-
-function NavItem({
-  to,
-  icon,
-  label,
-  end,
-  badge,
-  dot,
-}: {
-  to: string
-  icon: ReactNode
-  label: string
-  end?: boolean
-  badge?: string
-  dot?: 'ok'
-}) {
-  return (
-    <NavLink to={to} end={end} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} title={label}>
-      {icon}
-      <span className="nav-label">{label}</span>
-      {badge ? <span className="nav-badge">{badge}</span> : null}
-      {dot === 'ok' ? <span className="nav-badge" style={{ border: 0, padding: 0 }}><span className="sidebar-telemetry-dot" /></span> : null}
-    </NavLink>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }

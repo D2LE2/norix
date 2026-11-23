@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Web app shell on shadcn Sidebar (#174 / epic #172): grouped nav (Apps / Infrastructure / Platform / Access), breadcrumbs, user menu, mobile Sheet via `SidebarProvider`, collapse persistence (`norix-sidebar`), primary New app CTA; removed duplicate Settings nav entry.
 - Web design-system foundation (#173 / epic #172): Tailwind CSS v4, shadcn/ui (`radix-nova`) with `components.json`, core primitives (`button`, `card`, `badge`, `separator`, `skeleton`, `sonner`, `tooltip`), `@/` alias, and global `Toaster` + `TooltipProvider`. Legacy `shared/ui` remains until page migrations.
 - Firecracker backend (#51): agent `NORIX_MICROVM_HYPERVISOR=firecracker|auto`, JSON `--config-file` lifecycle (same create/stop/logs/TAP as CH), optional jailer, sandbox one-shot FC path, `fetch-firecracker-kernel.sh` + smoke.
 - Micro-VM runtime GA (#46): `scripts/microvm/oci-to-rootfs.sh` + `fetch-kernel.sh`, agent OCI→ext4 materialization, TAP/DNAT + `ch.log` tails, isolation docs EN/ES, CI `microvm-smoke` (KVM boot when available).
