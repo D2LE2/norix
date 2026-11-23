@@ -6,11 +6,14 @@ import { ProjectsPage } from '../features/projects/components/ProjectsPage'
 import { ProjectDetailPage } from '../features/projects/components/ProjectDetailPage'
 import { ApplicationDetailPage } from '../features/projects/components/ApplicationDetailPage'
 import { NodesPage } from '../features/nodes/components/NodesPage'
+import { NodeDetailPage } from '../features/nodes/components/NodeDetailPage'
 import { DomainsPage } from '../features/domains/components/DomainsPage'
+import { DomainDetailPage } from '../features/domains/components/DomainDetailPage'
 import { NetworkPage } from '../features/network/components/NetworkPage'
 import { OpsPage } from '../features/ops/components/OpsPage'
 import { ObservabilityPage } from '../features/observability/components/ObservabilityPage'
 import { DatabasesPage } from '../features/databases/components/DatabasesPage'
+import { DatabaseDetailPage } from '../features/databases/components/DatabaseDetailPage'
 import { SandboxesPage } from '../features/sandboxes/components/SandboxesPage'
 import { PreviewsPage } from '../features/previews/components/PreviewsPage'
 import { WasmPage } from '../features/wasm/components/WasmPage'
@@ -32,10 +35,13 @@ export function AuthenticatedRoutes({
         <Route path="projects/:projectId" element={<ProjectDetailPage />} />
         <Route path="projects/:projectId/workloads/:workloadId" element={<ApplicationDetailPage />} />
         <Route path="nodes" element={<NodesPage />} />
+        <Route path="nodes/:nodeId" element={<NodeDetailPage />} />
         <Route path="domains" element={<DomainsPage />} />
+        <Route path="domains/:domainId" element={<DomainDetailPage />} />
         <Route path="network" element={<NetworkPage />} />
         <Route path="observability" element={<ObservabilityPage />} />
         <Route path="databases" element={<DatabasesPage />} />
+        <Route path="databases/:databaseId" element={<DatabaseDetailPage />} />
         <Route path="sandboxes" element={<SandboxesPage />} />
         <Route path="previews" element={<PreviewsPage />} />
         <Route path="wasm" element={<WasmPage />} />

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Web list → detail routes for nodes, domains, and databases (#195): row click navigates to `/resource/:id`; detail pages reuse former side-panel actions with breadcrumbs.
 - Project detail: single primary **New application** CTA with smart deploy wizard (image vs git inference from Source field, Compose stack secondary) (#201).
 - Project detail “New application” wizard (#201): unified Image/Git dialog with smart source inference, ES i18n, and compose hand-off.
 - Web Spanish i18n for high-traffic pages (#197) and polished project Notifications panel (#199): `messages.ts` keys, shadcn Empty/Dialog, masked webhook hints, SMTP docs link.
