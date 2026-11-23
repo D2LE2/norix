@@ -3,7 +3,7 @@
 **Access / Settings** manages who can use the organization:
 
 - team members and roles (owner / admin / member as exposed in UI)
-- SSO / OIDC providers when configured
+- SSO / OIDC and **SAML** (#55) providers when configured
 - TOTP for accounts when enabled
 - **Personal access tokens (PAT)** (#22) for CLI / API / MCP
 - **Team quotas & usage** (#56)
@@ -37,4 +37,4 @@ Use the same PAT for the Rust CLI (`norix login`) and the MCP server (`NORIX_TOK
 
 Invite collaborators at the **GitHub repo** level separately if they develop Norix itself; platform users only need a Norix login.
 
-See [`AUTH_OIDC_TOTP.md`](../AUTH_OIDC_TOTP.md) for operator SSO setup.
+See [`AUTH_OIDC_TOTP.md`](../AUTH_OIDC_TOTP.md) for operator OIDC, **SAML** (metadata import, ACS, SP cert), and TOTP setup.

@@ -113,7 +113,16 @@ export async function listSSOProviders() {
   return response.providers
 }
 
-export async function upsertSSOProvider(input: { id?: string; name: string; kind: string; issuerUrl: string; clientId: string; enabled: boolean; clientSecret?: string }) {
+export async function upsertSSOProvider(input: {
+  id?: string
+  name: string
+  kind: string
+  issuerUrl: string
+  clientId: string
+  enabled: boolean
+  clientSecret?: string
+  metadata?: Record<string, string>
+}) {
   const response = await teamClient.upsertSSOProvider(create(UpsertSSOProviderRequestSchema, {
     provider: create(SSOProviderSchema, {
       id: input.id ?? '',
@@ -122,6 +131,7 @@ export async function upsertSSOProvider(input: { id?: string; name: string; kind
       issuerUrl: input.issuerUrl,
       clientId: input.clientId,
       enabled: input.enabled,
+      metadata: input.metadata ?? {},
     }),
     clientSecret: input.clientSecret ?? '',
   }))

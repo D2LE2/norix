@@ -11,9 +11,10 @@ interface LoginFormProps {
   onAuthenticated: (user: SessionUser) => void
 }
 
-interface PublicOIDCProvider {
+interface PublicSSOProvider {
   id: string
   name: string
+  kind: 'oidc' | 'saml'
 }
 
 function apiOrigin() {
@@ -28,7 +29,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [needsTotp, setNeedsTotp] = useState(false)
-  const [providers, setProviders] = useState<PublicOIDCProvider[]>([])
+  const [providers, setProviders] = useState<PublicSSOProvider[]>([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [totpCode, setTotpCode] = useState('')
@@ -41,12 +42,19 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
       return
     }
     const base = apiOrigin()
-    void fetch(`${base}/auth/oidc/providers`)
-      .then(async (response) => {
-        if (!response.ok) return []
-        return response.json() as Promise<PublicOIDCProvider[]>
-      })
-      .then((items) => setProviders(Array.isArray(items) ? items : []))
+    void Promise.all([
+      fetch(`${base}/auth/oidc/providers`).then(async (response) => {
+        if (!response.ok) return [] as PublicSSOProvider[]
+        const items = await response.json() as Array<{ id: string; name: string }>
+        return (Array.isArray(items) ? items : []).map((p) => ({ ...p, kind: 'oidc' as const }))
+      }),
+      fetch(`${base}/auth/saml/providers`).then(async (response) => {
+        if (!response.ok) return [] as PublicSSOProvider[]
+        const items = await response.json() as Array<{ id: string; name: string }>
+        return (Array.isArray(items) ? items : []).map((p) => ({ ...p, kind: 'saml' as const }))
+      }),
+    ])
+      .then(([oidc, saml]) => setProviders([...oidc, ...saml]))
       .catch(() => setProviders([]))
   }, [])
 
@@ -108,9 +116,10 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
     }
   }
 
-  function startSSO(providerId: string) {
+  function startSSO(provider: PublicSSOProvider) {
     const base = apiOrigin()
-    window.location.href = `${base}/auth/oidc/start?provider_id=${encodeURIComponent(providerId)}`
+    const path = provider.kind === 'saml' ? '/auth/saml/start' : '/auth/oidc/start'
+    window.location.href = `${base}${path}?provider_id=${encodeURIComponent(provider.id)}`
   }
 
   return (
@@ -155,11 +164,11 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
           <p className="muted" style={{ margin: 0 }}>Or continue with SSO</p>
           {providers.map((provider) => (
             <Button
-              key={provider.id}
+              key={`${provider.kind}-${provider.id}`}
               type="button"
               variant="secondary"
               disabled={loading}
-              onClick={() => startSSO(provider.id)}
+              onClick={() => startSSO(provider)}
             >
               Sign in with {provider.name}
             </Button>

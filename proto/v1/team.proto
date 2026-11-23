@@ -48,6 +48,9 @@ message SSOProvider {
   string issuer_url = 4;
   string client_id = 5;
   bool enabled = 6;
+  // SAML (#55): idp_metadata_xml (paste), idp_metadata_url (optional),
+  // idp_entity_id / idp_sso_url filled after import. OIDC ignores these.
+  map<string, string> metadata = 7;
 }
 
 message ListTeamsRequest {}
