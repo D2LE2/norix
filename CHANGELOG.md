@@ -4,6 +4,7 @@
 
 ### Fixed
 - Overview agent metrics charts: dual Y-axes (CPU % / free RAM GB), units, legend, taller ResponsiveContainer, single-point padding, clearer empty states when offline or waiting for heartbeats (#225).
+- Domains list vs detail status mismatch: shared normalize (`error`→`failed`), TLS/edge phase + `last_error` only when present, Retry CTA, poll until active/failed (#234).
 - Agent online status: heartbeats stamp `last_seen_at` with Postgres `NOW()` (avoids CP↔DB clock skew marking healthy agents offline); stale timeout default 45s (`NORIX_NODE_STALE_SECS`); quieter shell-bridge logs when web shell is off; offline node detail shows last-seen hint (#236).
 - Stale publish ports below 20000 (e.g. leftover `18080`) are reassigned on Deploy and when emitting desired state, so agents stop binding lab/CP ports (#243).
 - Tabs spacing: taller list, more padding/gap between triggers and content (#230).

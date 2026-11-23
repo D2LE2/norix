@@ -9,7 +9,7 @@ Tras el login llegas a **Overview**. La barra lateral (shadcn Sidebar, #174) es 
 | Apps | **Deployments (Ops)** | Backups, alertas, ops |
 | Infrastructure | **Nodes** | Agents, tokens, cordon/drain, **Update agent** |
 | Infrastructure | **Databases** | Bases gestionadas |
-| Infrastructure | **Domains** | Hostnames y TLS |
+| Infrastructure | **Domains** | Hostnames y TLS — lista/detalle comparten status; el detalle muestra fase TLS + reintento en pending (#234) |
 | Infrastructure | **Networks** | Overlay / red |
 | Platform | **Sandboxes** | Entornos efímeros — [guía](./sandboxes.md) |
 | Platform | **Previews** | Previews de PR |
