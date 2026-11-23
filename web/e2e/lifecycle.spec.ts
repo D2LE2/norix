@@ -151,8 +151,9 @@ test.describe('Norix lifecycle', () => {
     await expect(page.getByText('Recent runtime logs')).toBeVisible()
     await expect(page.locator('pre.log-view')).toBeVisible()
 
-    page.once('dialog', (dialog) => dialog.accept())
     await page.locator('.compass-danger-zone').getByRole('button', { name: 'Delete' }).click()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByRole('heading', { name: projectName })).toBeVisible({ timeout: 20000 })
   })
 
