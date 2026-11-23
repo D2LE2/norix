@@ -34,17 +34,21 @@ func quotaToProto(item db.TeamQuota) *paasv1.TeamQuota {
 		MaxDiskGb:    item.MaxDiskGB,
 		MaxSandboxes: item.MaxSandboxes,
 		MaxPreviews:  item.MaxPreviews,
+		MaxWorkloads: item.MaxWorkloads,
+		MaxReplicas:  item.MaxReplicas,
 	}
 }
 
 func usageToProto(item db.TeamUsageSnapshot) *paasv1.TeamUsage {
 	return &paasv1.TeamUsage{
-		TeamId:        item.TeamID,
-		CpuUsed:       item.CPUUsed,
-		MemoryMbUsed:  item.MemoryMBUsed,
-		DiskGbUsed:    item.DiskGBUsed,
-		SandboxesUsed: item.SandboxesUsed,
-		PreviewsUsed:  item.PreviewsUsed,
+		TeamId:         item.TeamID,
+		CpuUsed:        item.CPUUsed,
+		MemoryMbUsed:   item.MemoryMBUsed,
+		DiskGbUsed:     item.DiskGBUsed,
+		SandboxesUsed:  item.SandboxesUsed,
+		PreviewsUsed:   item.PreviewsUsed,
+		WorkloadsUsed:  item.WorkloadsUsed,
+		ReplicasUsed:   item.ReplicasUsed,
 	}
 }
 
@@ -124,6 +128,8 @@ func (service TeamService) SetTeamQuota(ctx context.Context, request *paasv1.Set
 		MaxDiskGB:    q.GetMaxDiskGb(),
 		MaxSandboxes: q.GetMaxSandboxes(),
 		MaxPreviews:  q.GetMaxPreviews(),
+		MaxWorkloads: q.GetMaxWorkloads(),
+		MaxReplicas:  q.GetMaxReplicas(),
 	})
 	if err != nil {
 		return nil, internalError("set team quota", err)

@@ -93,6 +93,7 @@ Competitor data comes from their public docs and third-party reviews (Coolify's 
 | Isolation beyond containers | ◐ experimental micro-VM / Wasm | ❌ | ❌ | ❌ | ❌ | ❌ |
 | MCP server for AI agents | ✅ (#53) | ✅ | — | — | — | — |
 | Terraform provider | ✅ (#57) | ◐ | — | — | — | — |
+| Team quotas & usage metering | ✅ (#56) | ✅ | — | — | — | — |
 | Typed API shared with the agent | ✅ protobuf | REST | REST | REST | CLI | CLI |
 | Persistent volumes / backups UX | ❌ apps · ◐ DB backups | ✅ | ✅ | ◐ | ✅ plugins | ◐ accessories |
 | Community / maturity | New (beta) | Very large (60K+ stars) | Large | Medium | Very large | Large |
@@ -131,7 +132,7 @@ Stages are ordered by dependency and impact. Each stage has an **exit criterion*
 - **Exit:** a multi-tenant demo where two tenants' workloads run in separate micro-VMs on shared nodes, with a documented isolation model.
 
 ### Stage 4 — Ecosystem (1.x → 2.0)
-- MCP server ([#53](https://github.com/xiron902224/norix/issues/53)), app catalog ([#54](https://github.com/xiron902224/norix/issues/54)), SAML ([#55](https://github.com/xiron902224/norix/issues/55)), quotas ([#56](https://github.com/xiron902224/norix/issues/56)), Terraform ([#57](https://github.com/xiron902224/norix/issues/57)).
+- MCP server ([#53](https://github.com/xiron902224/norix/issues/53)), quotas ([#56](https://github.com/xiron902224/norix/issues/56)), app catalog ([#54](https://github.com/xiron902224/norix/issues/54)), SAML ([#55](https://github.com/xiron902224/norix/issues/55)), Terraform ([#57](https://github.com/xiron902224/norix/issues/57)).
 - **Exit:** third parties ship templates and integrations without touching core.
 
 ## 6. Principles

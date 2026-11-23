@@ -294,6 +294,18 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, track
 			if desired == item.ReplicaCount {
 				continue
 			}
+			if desired > item.ReplicaCount {
+				deltaReplicas := desired - item.ReplicaCount
+				perCPU := db.ApproxVCPU(item.CPUShares)
+				if err := db.CheckProjectQuota(ctx, pool, orgID, item.ProjectID, db.QuotaDelta{
+					AdditionalCPU:      perCPU * deltaReplicas,
+					AdditionalMemoryMB: item.MemoryLimitMB * int64(deltaReplicas),
+					AdditionalReplicas: deltaReplicas,
+				}); err != nil {
+					logger.Warn("autoscaler blocked by team quota", "org", orgID, "workload", item.ID, "desired", desired, "error", err)
+					continue
+				}
+			}
 			updated, err := db.SetWorkloadReplicaCount(ctx, pool, orgID, item.ID, desired, actor)
 			if err != nil {
 				logger.Warn("autoscaler set replicas", "org", orgID, "workload", item.ID, "error", err)

@@ -6,6 +6,23 @@
 - SSO / OIDC providers when configured
 - TOTP for accounts when enabled
 - **Personal access tokens (PAT)** (#22) for CLI / API / MCP
+- **Team quotas & usage** (#56)
+
+## Team quotas
+
+On **Teams / Access**, select a team to view live usage and set soft caps:
+
+| Cap | Metered as | Enforced on |
+|---|---|---|
+| Max vCPU | `cpu_shares/1024` × replicas (+ sandboxes) | Create / Update workload, autoscaler scale-up |
+| Max RAM MB | `memory_limit_mb` × replicas (+ sandboxes) | same |
+| Max workloads | active workloads (not `failed` / `deleting`) | CreateWorkload |
+| Max replicas | sum of `replica_count` | Create / Update / autoscaler |
+| Max sandboxes / previews / disk | existing meters | create sandbox / preview / disk usage |
+
+`0` means unlimited. Over-quota returns Connect `FailedPrecondition` and does not change other teams. Query usage via `TeamService.GetTeamUsage` (also shown in the UI).
+
+Hard org/project caps from env (`NORIX_MAX_*`) still apply — see [scale limits](./scale-limits.md).
 
 ## Personal access tokens
 

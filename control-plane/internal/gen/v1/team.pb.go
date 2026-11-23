@@ -158,13 +158,16 @@ func (x *TeamMember) GetRole() string {
 }
 
 type TeamQuota struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TeamId        string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	MaxCpu        int32                  `protobuf:"varint,2,opt,name=max_cpu,json=maxCpu,proto3" json:"max_cpu,omitempty"`
-	MaxMemoryMb   int64                  `protobuf:"varint,3,opt,name=max_memory_mb,json=maxMemoryMb,proto3" json:"max_memory_mb,omitempty"`
-	MaxDiskGb     int64                  `protobuf:"varint,4,opt,name=max_disk_gb,json=maxDiskGb,proto3" json:"max_disk_gb,omitempty"`
-	MaxSandboxes  int32                  `protobuf:"varint,5,opt,name=max_sandboxes,json=maxSandboxes,proto3" json:"max_sandboxes,omitempty"`
-	MaxPreviews   int32                  `protobuf:"varint,6,opt,name=max_previews,json=maxPreviews,proto3" json:"max_previews,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	TeamId       string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	MaxCpu       int32                  `protobuf:"varint,2,opt,name=max_cpu,json=maxCpu,proto3" json:"max_cpu,omitempty"`
+	MaxMemoryMb  int64                  `protobuf:"varint,3,opt,name=max_memory_mb,json=maxMemoryMb,proto3" json:"max_memory_mb,omitempty"`
+	MaxDiskGb    int64                  `protobuf:"varint,4,opt,name=max_disk_gb,json=maxDiskGb,proto3" json:"max_disk_gb,omitempty"`
+	MaxSandboxes int32                  `protobuf:"varint,5,opt,name=max_sandboxes,json=maxSandboxes,proto3" json:"max_sandboxes,omitempty"`
+	MaxPreviews  int32                  `protobuf:"varint,6,opt,name=max_previews,json=maxPreviews,proto3" json:"max_previews,omitempty"`
+	// 0 = unlimited. Enforced on CreateWorkload / UpdateWorkload (#56).
+	MaxWorkloads  int32 `protobuf:"varint,7,opt,name=max_workloads,json=maxWorkloads,proto3" json:"max_workloads,omitempty"`
+	MaxReplicas   int32 `protobuf:"varint,8,opt,name=max_replicas,json=maxReplicas,proto3" json:"max_replicas,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -241,6 +244,20 @@ func (x *TeamQuota) GetMaxPreviews() int32 {
 	return 0
 }
 
+func (x *TeamQuota) GetMaxWorkloads() int32 {
+	if x != nil {
+		return x.MaxWorkloads
+	}
+	return 0
+}
+
+func (x *TeamQuota) GetMaxReplicas() int32 {
+	if x != nil {
+		return x.MaxReplicas
+	}
+	return 0
+}
+
 type TeamUsage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TeamId        string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -249,6 +266,8 @@ type TeamUsage struct {
 	DiskGbUsed    int64                  `protobuf:"varint,4,opt,name=disk_gb_used,json=diskGbUsed,proto3" json:"disk_gb_used,omitempty"`
 	SandboxesUsed int32                  `protobuf:"varint,5,opt,name=sandboxes_used,json=sandboxesUsed,proto3" json:"sandboxes_used,omitempty"`
 	PreviewsUsed  int32                  `protobuf:"varint,6,opt,name=previews_used,json=previewsUsed,proto3" json:"previews_used,omitempty"`
+	WorkloadsUsed int32                  `protobuf:"varint,7,opt,name=workloads_used,json=workloadsUsed,proto3" json:"workloads_used,omitempty"`
+	ReplicasUsed  int32                  `protobuf:"varint,8,opt,name=replicas_used,json=replicasUsed,proto3" json:"replicas_used,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -321,6 +340,20 @@ func (x *TeamUsage) GetSandboxesUsed() int32 {
 func (x *TeamUsage) GetPreviewsUsed() int32 {
 	if x != nil {
 		return x.PreviewsUsed
+	}
+	return 0
+}
+
+func (x *TeamUsage) GetWorkloadsUsed() int32 {
+	if x != nil {
+		return x.WorkloadsUsed
+	}
+	return 0
+}
+
+func (x *TeamUsage) GetReplicasUsed() int32 {
+	if x != nil {
+		return x.ReplicasUsed
 	}
 	return 0
 }
@@ -1241,14 +1274,16 @@ const file_v1_team_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
-	"\x04role\x18\x04 \x01(\tR\x04role\"\xc9\x01\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\"\x91\x02\n" +
 	"\tTeamQuota\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12\x17\n" +
 	"\amax_cpu\x18\x02 \x01(\x05R\x06maxCpu\x12\"\n" +
 	"\rmax_memory_mb\x18\x03 \x01(\x03R\vmaxMemoryMb\x12\x1e\n" +
 	"\vmax_disk_gb\x18\x04 \x01(\x03R\tmaxDiskGb\x12#\n" +
 	"\rmax_sandboxes\x18\x05 \x01(\x05R\fmaxSandboxes\x12!\n" +
-	"\fmax_previews\x18\x06 \x01(\x05R\vmaxPreviews\"\xd3\x01\n" +
+	"\fmax_previews\x18\x06 \x01(\x05R\vmaxPreviews\x12#\n" +
+	"\rmax_workloads\x18\a \x01(\x05R\fmaxWorkloads\x12!\n" +
+	"\fmax_replicas\x18\b \x01(\x05R\vmaxReplicas\"\x9f\x02\n" +
 	"\tTeamUsage\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12\x19\n" +
 	"\bcpu_used\x18\x02 \x01(\x05R\acpuUsed\x12$\n" +
@@ -1256,7 +1291,9 @@ const file_v1_team_proto_rawDesc = "" +
 	"\fdisk_gb_used\x18\x04 \x01(\x03R\n" +
 	"diskGbUsed\x12%\n" +
 	"\x0esandboxes_used\x18\x05 \x01(\x05R\rsandboxesUsed\x12#\n" +
-	"\rpreviews_used\x18\x06 \x01(\x05R\fpreviewsUsed\"\x9b\x01\n" +
+	"\rpreviews_used\x18\x06 \x01(\x05R\fpreviewsUsed\x12%\n" +
+	"\x0eworkloads_used\x18\a \x01(\x05R\rworkloadsUsed\x12#\n" +
+	"\rreplicas_used\x18\b \x01(\x05R\freplicasUsed\"\x9b\x01\n" +
 	"\vSSOProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +

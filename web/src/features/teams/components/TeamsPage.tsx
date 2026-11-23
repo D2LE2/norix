@@ -59,6 +59,8 @@ export function TeamsPage() {
     maxSandboxes: '5',
     maxPreviews: '10',
     maxDiskGb: '50',
+    maxWorkloads: '0',
+    maxReplicas: '0',
   })
   const [pats, setPats] = useState<PersonalAccessToken[]>([])
   const [patName, setPatName] = useState('cli')
@@ -83,6 +85,8 @@ export function TeamsPage() {
           maxSandboxes: String(snapshot.quota.maxSandboxes || 0),
           maxPreviews: String(snapshot.quota.maxPreviews || 0),
           maxDiskGb: bigintInput(snapshot.quota.maxDiskGb),
+          maxWorkloads: String(snapshot.quota.maxWorkloads || 0),
+          maxReplicas: String(snapshot.quota.maxReplicas || 0),
         })
       } else {
         setUsage(null)
@@ -133,6 +137,8 @@ export function TeamsPage() {
         maxDiskGb: BigInt(quotaForm.maxDiskGb || '0'),
         maxSandboxes: Number(quotaForm.maxSandboxes) || 0,
         maxPreviews: Number(quotaForm.maxPreviews) || 0,
+        maxWorkloads: Number(quotaForm.maxWorkloads) || 0,
+        maxReplicas: Number(quotaForm.maxReplicas) || 0,
       })
       setNotice('Quota updated')
       await refresh(selectedId)
@@ -310,6 +316,8 @@ export function TeamsPage() {
                   <dl className="compass-detail-grid" style={{ marginTop: 12 }}>
                     <div><dt>CPU used</dt><dd>{usage.cpuUsed}</dd></div>
                     <div><dt>RAM MB</dt><dd>{String(usage.memoryMbUsed)}</dd></div>
+                    <div><dt>Workloads</dt><dd>{usage.workloadsUsed}</dd></div>
+                    <div><dt>Replicas</dt><dd>{usage.replicasUsed}</dd></div>
                     <div><dt>Sandboxes</dt><dd>{usage.sandboxesUsed}</dd></div>
                     <div><dt>Previews</dt><dd>{usage.previewsUsed}</dd></div>
                     <div><dt>Disk GB</dt><dd>{String(usage.diskGbUsed)}</dd></div>
@@ -331,6 +339,18 @@ export function TeamsPage() {
                     onChange={(e) => setQuotaForm((v) => ({ ...v, maxMemoryMb: e.target.value }))}
                   />
                   <FormField
+                    id="quota-workloads"
+                    label="Max workloads"
+                    value={quotaForm.maxWorkloads}
+                    onChange={(e) => setQuotaForm((v) => ({ ...v, maxWorkloads: e.target.value }))}
+                  />
+                  <FormField
+                    id="quota-replicas"
+                    label="Max replicas"
+                    value={quotaForm.maxReplicas}
+                    onChange={(e) => setQuotaForm((v) => ({ ...v, maxReplicas: e.target.value }))}
+                  />
+                  <FormField
                     id="quota-sandboxes"
                     label="Max sandboxes"
                     value={quotaForm.maxSandboxes}
@@ -348,7 +368,7 @@ export function TeamsPage() {
                     value={quotaForm.maxDiskGb}
                     onChange={(e) => setQuotaForm((v) => ({ ...v, maxDiskGb: e.target.value }))}
                   />
-                  <p className="muted">0 = unlimited. Exceeding quota → FailedPrecondition without affecting other teams.</p>
+                  <p className="muted">0 = unlimited. Exceeding quota → FailedPrecondition without affecting other teams. CPU/RAM count per replica.</p>
                   <Button type="submit" disabled={actionBusy === 'quota'}>
                     {actionBusy === 'quota' ? 'Saving…' : 'Save quota'}
                   </Button>

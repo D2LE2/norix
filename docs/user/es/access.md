@@ -1,6 +1,22 @@
 # Acceso y equipos
 
-**Access / Settings**: miembros, roles, SSO/OIDC y TOTP si está habilitado. Detalle operador: [`AUTH_OIDC_TOTP.md`](../../AUTH_OIDC_TOTP.md).
+**Access / Settings**: miembros, roles, SSO/OIDC, TOTP, PAT y **cuotas de equipo** (#56). Detalle operador: [`AUTH_OIDC_TOTP.md`](../../AUTH_OIDC_TOTP.md).
+
+## Cuotas de equipo
+
+En **Teams / Access**, elige un equipo para ver uso y fijar topes blandos:
+
+| Tope | Cómo se mide | Dónde se aplica |
+|---|---|---|
+| Max vCPU | `cpu_shares/1024` × réplicas (+ sandboxes) | Create / Update workload, autoscaler al subir |
+| Max RAM MB | `memory_limit_mb` × réplicas (+ sandboxes) | igual |
+| Max workloads | workloads activos (no `failed` / `deleting`) | CreateWorkload |
+| Max replicas | suma de `replica_count` | Create / Update / autoscaler |
+| Max sandboxes / previews / disk | medidores existentes | create sandbox / preview / disco |
+
+`0` = ilimitado. Si se supera → Connect `FailedPrecondition` (otros equipos no se ven afectados). Uso vía `TeamService.GetTeamUsage` y en la UI.
+
+Los topes duros de entorno (`NORIX_MAX_*`) siguen aplicando — ver [límites de escala](./scale-limits.md).
 
 ## Tokens de acceso personal (PAT)
 

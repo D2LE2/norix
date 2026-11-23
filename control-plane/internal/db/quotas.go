@@ -14,15 +14,19 @@ type TeamQuota struct {
 	MaxDiskGB    int64
 	MaxSandboxes int32
 	MaxPreviews  int32
+	MaxWorkloads int32
+	MaxReplicas  int32
 }
 
 type TeamUsageSnapshot struct {
-	TeamID        string
-	CPUUsed       int32
-	MemoryMBUsed  int64
-	DiskGBUsed    int64
-	SandboxesUsed int32
-	PreviewsUsed  int32
+	TeamID         string
+	CPUUsed        int32
+	MemoryMBUsed   int64
+	DiskGBUsed     int64
+	SandboxesUsed  int32
+	PreviewsUsed   int32
+	WorkloadsUsed  int32
+	ReplicasUsed   int32
 }
 
 type QuotaDelta struct {
@@ -31,6 +35,8 @@ type QuotaDelta struct {
 	AdditionalDiskGB    int64
 	AdditionalSandboxes int32
 	AdditionalPreviews  int32
+	AdditionalWorkloads int32
+	AdditionalReplicas  int32
 }
 
 func GetTeamQuota(ctx context.Context, pool *pgxpool.Pool, organizationID, teamID string) (TeamQuota, error) {
@@ -45,10 +51,12 @@ func GetTeamQuota(ctx context.Context, pool *pgxpool.Pool, organizationID, teamI
 	var quota TeamQuota
 	quota.TeamID = teamID
 	err = tx.QueryRow(ctx, `
-		SELECT max_cpu, max_memory_mb, max_disk_gb, max_sandboxes, max_previews
+		SELECT max_cpu, max_memory_mb, max_disk_gb, max_sandboxes, max_previews,
+		       COALESCE(max_workloads, 0), COALESCE(max_replicas, 0)
 		FROM team_quotas WHERE organization_id = $1::uuid AND team_id = $2::uuid`,
 		organizationID, teamID).Scan(
 		&quota.MaxCPU, &quota.MaxMemoryMB, &quota.MaxDiskGB, &quota.MaxSandboxes, &quota.MaxPreviews,
+		&quota.MaxWorkloads, &quota.MaxReplicas,
 	)
 	if err != nil {
 		return TeamQuota{}, fmt.Errorf("get team quota: %w", err)
@@ -69,16 +77,19 @@ func SetTeamQuota(ctx context.Context, pool *pgxpool.Pool, organizationID string
 		return TeamQuota{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO team_quotas (organization_id, team_id, max_cpu, max_memory_mb, max_disk_gb, max_sandboxes, max_previews)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7)
+		INSERT INTO team_quotas (organization_id, team_id, max_cpu, max_memory_mb, max_disk_gb, max_sandboxes, max_previews, max_workloads, max_replicas)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9)
 		ON CONFLICT (team_id) DO UPDATE SET
 			max_cpu = EXCLUDED.max_cpu,
 			max_memory_mb = EXCLUDED.max_memory_mb,
 			max_disk_gb = EXCLUDED.max_disk_gb,
 			max_sandboxes = EXCLUDED.max_sandboxes,
 			max_previews = EXCLUDED.max_previews,
+			max_workloads = EXCLUDED.max_workloads,
+			max_replicas = EXCLUDED.max_replicas,
 			updated_at = NOW()`,
 		organizationID, quota.TeamID, quota.MaxCPU, quota.MaxMemoryMB, quota.MaxDiskGB, quota.MaxSandboxes, quota.MaxPreviews,
+		quota.MaxWorkloads, quota.MaxReplicas,
 	); err != nil {
 		return TeamQuota{}, fmt.Errorf("set team quota: %w", err)
 	}
@@ -100,14 +111,17 @@ func ComputeTeamUsage(ctx context.Context, pool *pgxpool.Pool, organizationID, t
 	usage := TeamUsageSnapshot{TeamID: teamID}
 
 	// Workloads on projects assigned to this team (cpu_shares / 1024 approximates vCPU).
+	// Memory/CPU are counted per replica for metering accuracy (#56).
 	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(SUM(GREATEST(w.cpu_shares / 1024, 1)), 0)::int,
-		       COALESCE(SUM(w.memory_limit_mb), 0)::bigint
+		SELECT COALESCE(SUM(GREATEST(w.cpu_shares / 1024, 1) * GREATEST(w.replica_count, 1)), 0)::int,
+		       COALESCE(SUM(w.memory_limit_mb * GREATEST(w.replica_count, 1)), 0)::bigint,
+		       COUNT(*)::int,
+		       COALESCE(SUM(GREATEST(w.replica_count, 1)), 0)::int
 		FROM workloads w
 		JOIN projects p ON p.id = w.project_id AND p.organization_id = w.organization_id
 		WHERE w.organization_id = $1::uuid AND p.team_id = $2::uuid
-		  AND w.status NOT IN ('failed')`,
-		organizationID, teamID).Scan(&usage.CPUUsed, &usage.MemoryMBUsed); err != nil {
+		  AND w.status NOT IN ('failed', 'deleting')`,
+		organizationID, teamID).Scan(&usage.CPUUsed, &usage.MemoryMBUsed, &usage.WorkloadsUsed, &usage.ReplicasUsed); err != nil {
 		return TeamUsageSnapshot{}, fmt.Errorf("workload usage: %w", err)
 	}
 
@@ -161,21 +175,27 @@ func ComputeTeamUsage(ctx context.Context, pool *pgxpool.Pool, organizationID, t
 	return usage, nil
 }
 
-func CheckTeamQuota(ctx context.Context, pool *pgxpool.Pool, organizationID, teamID string, delta QuotaDelta) error {
-	quota, err := GetTeamQuota(ctx, pool, organizationID, teamID)
-	if err != nil {
-		return err
+// ApproxVCPU maps cpu_shares to vCPU units used by team metering (min 1).
+func ApproxVCPU(cpuShares int32) int32 {
+	if cpuShares <= 0 {
+		return 1
 	}
-	usage, err := ComputeTeamUsage(ctx, pool, organizationID, teamID)
-	if err != nil {
-		return err
+	vcpu := cpuShares / 1024
+	if vcpu < 1 {
+		return 1
 	}
+	return vcpu
+}
 
+// EvaluateQuota projects usage+delta against soft caps (0 = unlimited). Pure; no DB.
+func EvaluateQuota(teamID string, quota TeamQuota, usage TeamUsageSnapshot, delta QuotaDelta) error {
 	projectedCPU := usage.CPUUsed + delta.AdditionalCPU
 	projectedMem := usage.MemoryMBUsed + delta.AdditionalMemoryMB
 	projectedDisk := usage.DiskGBUsed + delta.AdditionalDiskGB
 	projectedSandboxes := usage.SandboxesUsed + delta.AdditionalSandboxes
 	projectedPreviews := usage.PreviewsUsed + delta.AdditionalPreviews
+	projectedWorkloads := usage.WorkloadsUsed + delta.AdditionalWorkloads
+	projectedReplicas := usage.ReplicasUsed + delta.AdditionalReplicas
 
 	if quota.MaxCPU > 0 && projectedCPU > quota.MaxCPU {
 		return fmt.Errorf("team %s exceeded CPU quota: using %d vCPU would exceed limit %d", teamID, projectedCPU, quota.MaxCPU)
@@ -192,7 +212,25 @@ func CheckTeamQuota(ctx context.Context, pool *pgxpool.Pool, organizationID, tea
 	if quota.MaxPreviews > 0 && projectedPreviews > quota.MaxPreviews {
 		return fmt.Errorf("team %s exceeded preview quota: %d active previews would exceed limit %d", teamID, projectedPreviews, quota.MaxPreviews)
 	}
+	if quota.MaxWorkloads > 0 && projectedWorkloads > quota.MaxWorkloads {
+		return fmt.Errorf("team %s exceeded workload quota: %d workloads would exceed limit %d", teamID, projectedWorkloads, quota.MaxWorkloads)
+	}
+	if quota.MaxReplicas > 0 && projectedReplicas > quota.MaxReplicas {
+		return fmt.Errorf("team %s exceeded replica quota: %d replicas would exceed limit %d", teamID, projectedReplicas, quota.MaxReplicas)
+	}
 	return nil
+}
+
+func CheckTeamQuota(ctx context.Context, pool *pgxpool.Pool, organizationID, teamID string, delta QuotaDelta) error {
+	quota, err := GetTeamQuota(ctx, pool, organizationID, teamID)
+	if err != nil {
+		return err
+	}
+	usage, err := ComputeTeamUsage(ctx, pool, organizationID, teamID)
+	if err != nil {
+		return err
+	}
+	return EvaluateQuota(teamID, quota, usage, delta)
 }
 
 func CheckProjectQuota(ctx context.Context, pool *pgxpool.Pool, organizationID, projectID string, delta QuotaDelta) error {
