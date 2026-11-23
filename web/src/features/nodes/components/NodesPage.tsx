@@ -50,6 +50,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatWhen, relativeAge, shortId } from '../../../shared/lib/format'
+import { statusBadgeVariant } from '../../../shared/ui/status-badge'
 import type { Node } from '../../../gen/v1/agent_pb'
 import { fetchControlPlaneStatus } from '../../../shared/lib/status'
 import {
@@ -65,8 +66,8 @@ import {
 } from '../services/nodes-api'
 import { useLocale } from '../../../shared/i18n'
 
-function nodeStatusVariant(status: string): 'default' | 'secondary' | 'destructive' {
-  return status === 'online' ? 'default' : 'destructive'
+function nodeStatusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
+  return statusBadgeVariant(status === 'online' ? 'online' : 'offline')
 }
 
 function scheduleBadge(node: Node): { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' } {

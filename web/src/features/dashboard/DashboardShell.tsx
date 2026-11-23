@@ -35,6 +35,7 @@ import { fetchControlPlaneStatus } from '../../shared/lib/status'
 import { LanguageToggle, useLocale } from '../../shared/i18n'
 import type { MessageKey } from '../../shared/i18n'
 import { AppSidebar } from './AppSidebar'
+import { CommandPalette } from './CommandPalette'
 
 interface DashboardShellProps {
   user: SessionUser
@@ -97,6 +98,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   const [nodesOnline, setNodesOnline] = useState(0)
   const [nodesTotal, setNodesTotal] = useState(0)
   const [cpVersion, setCpVersion] = useState('')
+  const [commandOpen, setCommandOpen] = useState(false)
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -199,20 +201,28 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
           </Breadcrumb>
 
           <div className="ml-auto flex items-center gap-1.5 md:gap-2">
-            <div className="relative hidden max-w-56 items-center lg:flex">
-              <Search className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" aria-hidden />
-              <input
-                type="search"
-                disabled
-                placeholder={t('nav.search')}
-                title="Coming soon"
-                className="h-8 w-56 rounded-lg border border-input bg-muted/40 pr-10 pl-7 text-xs text-muted-foreground"
-                aria-label={t('nav.search')}
-              />
-              <kbd className="pointer-events-none absolute right-1.5 rounded border bg-background px-1.5 font-mono text-[10px] text-muted-foreground">
-                ⌘K
-              </kbd>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="hidden max-w-56 gap-2 text-muted-foreground lg:inline-flex"
+              onClick={() => setCommandOpen(true)}
+              aria-label={t('nav.search')}
+            >
+              <Search className="size-3.5" aria-hidden />
+              <span className="truncate">{t('nav.search')}</span>
+              <kbd className="rounded border bg-background px-1.5 font-mono text-[10px]">⌘K</kbd>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="lg:hidden"
+              onClick={() => setCommandOpen(true)}
+              aria-label={t('nav.search')}
+            >
+              <Search />
+            </Button>
 
             <Button asChild size="sm" className="hidden sm:inline-flex">
               <Link to="/projects">
@@ -291,6 +301,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
           </div>
         </div>
       </SidebarInset>
+      <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
     </SidebarProvider>
   )
 }

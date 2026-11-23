@@ -29,6 +29,7 @@ import { listNodes } from '../nodes/services/nodes-api'
 import { getClusterMetrics, listAlerts } from '../observability/services/observability-api'
 import { relativeAge, shortId } from '../../shared/lib/format'
 import { statusLabel } from '../../shared/ui/StatusPill'
+import { statusBadgeVariant } from '../../shared/ui/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -74,13 +75,6 @@ interface ChartPoint {
   h: string
   cpu: number
   memFreeGb: number
-}
-
-function statusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  if (status === 'running' || status === 'online') return 'default'
-  if (status === 'failed') return 'destructive'
-  if (status === 'building' || status === 'deploying' || status === 'pending') return 'secondary'
-  return 'outline'
 }
 
 function mbToGb(mb: number) {
