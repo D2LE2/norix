@@ -1,21 +1,23 @@
 # Mapa del dashboard
 
-| Ítem | Uso |
-|---|---|
-| **Overview** | Resumen del fleet |
-| **Projects** | Proyectos y apps |
-| **Deployments (Ops)** | Backups, alertas, ops |
-| **Databases** | Bases gestionadas |
-| **Domains** | Hostnames y TLS |
-| **Regions & nodes** | Agents, tokens, cordon/drain, **Update agent** |
-| **Runtimes** | Wasm / runtimes |
-| **Networks** | Overlay / red |
-| **Sandboxes** | Entornos efímeros — [guía](./sandboxes.md) |
-| **Previews** | Previews de PR |
-| **Observability** | Métricas |
-| **Access / Settings** | Equipos y acceso |
+Tras el login llegas a **Overview**. La barra lateral (shadcn Sidebar, #174) es el mapa principal. Colápsala con el rail o **Ctrl+B** (⌘B en macOS); el estado vive en `localStorage` (`norix-sidebar`).
 
-La versión bajo el logo es la del **control plane**. La de cada agent está en Nodes.
+| Grupo | Ítem | Uso |
+|---|---|---|
+| Apps | **Overview** | Resumen del fleet |
+| Apps | **Projects** | Proyectos y apps |
+| Apps | **Deployments (Ops)** | Backups, alertas, ops |
+| Infrastructure | **Nodes** | Agents, tokens, cordon/drain, **Update agent** |
+| Infrastructure | **Databases** | Bases gestionadas |
+| Infrastructure | **Domains** | Hostnames y TLS |
+| Infrastructure | **Networks** | Overlay / red |
+| Platform | **Sandboxes** | Entornos efímeros — [guía](./sandboxes.md) |
+| Platform | **Previews** | Previews de PR |
+| Platform | **Runtimes** | Wasm / runtimes |
+| Platform | **Observability** | Métricas |
+| Access | **Access** | Equipos y acceso |
+
+La barra superior tiene breadcrumbs, **New app**, idioma, tema y menú de usuario. La versión bajo el logo es la del **control plane**. La de cada agent está en Nodes.
 
 ## Idioma (#65)
 

@@ -11,7 +11,9 @@ Foundation for epic [#172](https://github.com/xiron902224/norix/issues/172) / [#
 - Primitives under `src/components/ui/` (button, card, badge, separator, skeleton, sonner, tooltip)
 - `cn` helper: `src/lib/utils.ts`
 
-**Rule:** new UI should use `@/components/ui/*`. Legacy `src/shared/ui/*` and `App.css` stay until each page migrates (follow-up issues #174+).
+**Rule:** new UI should use `@/components/ui/*`. Legacy `src/shared/ui/*` and `App.css` stay until each page migrates (follow-up issues #175+).
+
+**App shell (#174):** `DashboardShell` + `AppSidebar` use shadcn `SidebarProvider` (icon collapse, mobile Sheet), breadcrumbs, and user `DropdownMenu`.
 
 ### CLI note
 

@@ -1,23 +1,23 @@
 # Dashboard overview
 
-After login you land on **Overview**. The left sidebar is the primary map of the product.
+After login you land on **Overview**. The left sidebar (shadcn Sidebar, #174) is the primary map of the product. Collapse with the rail / **Ctrl+B** (⌘B on macOS); state is stored in `localStorage` (`norix-sidebar`).
 
-| Nav item | What it is for |
-|---|---|
-| **Overview** | Fleet pulse: projects, nodes online, recent activity |
-| **Projects** | Apps you own — create projects and workloads |
-| **Deployments** (Ops) | Backups, alerts, deployment-oriented ops views |
-| **Databases** | Managed database instances |
-| **Domains** | Hostnames, routes, TLS |
-| **Regions & nodes** | Agents, join tokens, cordon/drain, **Update agent** |
-| **Runtimes** | Wasm / alternate runtimes |
-| **Networks** | Overlay / network status |
-| **Sandboxes** | Ephemeral environments — [user guide](./sandboxes.md) |
-| **Previews** | PR preview deployments |
-| **Observability** | Metrics / signals |
-| **Access / Settings** | Teams, members, SSO-related settings |
+| Group | Nav item | What it is for |
+|---|---|---|
+| Apps | **Overview** | Fleet pulse: projects, nodes online, recent activity |
+| Apps | **Projects** | Apps you own — create projects and workloads |
+| Apps | **Deployments** (Ops) | Backups, alerts, deployment-oriented ops views |
+| Infrastructure | **Nodes** | Agents, join tokens, cordon/drain, **Update agent** |
+| Infrastructure | **Databases** | Managed database instances |
+| Infrastructure | **Domains** | Hostnames, routes, TLS |
+| Infrastructure | **Networks** | Overlay / network status |
+| Platform | **Sandboxes** | Ephemeral environments — [user guide](./sandboxes.md) |
+| Platform | **Previews** | PR preview deployments |
+| Platform | **Runtimes** | Wasm / alternate runtimes |
+| Platform | **Observability** | Metrics / signals |
+| Access | **Access** | Teams, members, SSO-related settings |
 
-The top bar shows your user and organization context. The version under the logo is the **control plane** version (`GET /status`), not each agent’s version (agents are listed under Nodes).
+The top bar has breadcrumbs, **New app**, locale, theme, and a user menu. The version under the logo is the **control plane** version (`GET /status`), not each agent’s version (agents are listed under Nodes).
 
 ## Language (#65)
 
