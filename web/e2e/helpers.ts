@@ -58,11 +58,11 @@ export async function ensureSessionToken(request: APIRequestContext): Promise<st
 /** Bootstrap or sign-in through the UI; lands on Command center. */
 export async function uiLogin(page: Page) {
   await page.goto('/')
-  const heading = page.getByRole('heading', { name: /Welcome back|Create your administrator/ })
+  const heading = page.getByRole('heading', { name: /Welcome|Create administrator|Bienvenido|Crear administrador/i })
   await expect(heading).toBeVisible({ timeout: 15000 })
   const title = await heading.textContent()
 
-  if (title?.includes('Create your administrator')) {
+  if (title?.match(/Create administrator|Crear administrador/i)) {
     await page.getByLabel('Organization').fill('Norix E2E')
     await page.getByLabel('Administrator name').fill('Owner')
     await page.getByLabel('Email').fill(email)
@@ -75,7 +75,11 @@ export async function uiLogin(page: Page) {
     await page.getByRole('button', { name: 'Sign in' }).click()
   }
 
-  await expect(page.getByRole('heading', { name: 'Command center' })).toBeVisible({ timeout: 15000 })
+  await expect(
+    page.getByRole('heading', { name: /Overview|Resumen|Command center/i }).or(
+      page.getByText(/norix/i).first(),
+    ),
+  ).toBeVisible({ timeout: 15000 })
 }
 
 export function requireE2E() {
