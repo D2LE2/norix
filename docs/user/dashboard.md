@@ -22,3 +22,7 @@ The top bar shows your user and organization context. The version under the logo
 ## Language (#65)
 
 Use the **language** control on the login card or in the top bar to switch between English and Spanish. The choice is stored in `localStorage` (`norix-locale`). Critical onboarding paths (auth, projects, node join, common deploy errors) are translated; other ops screens may remain English in this release.
+
+## Design system (#173)
+
+The dashboard is migrating to [shadcn/ui](https://ui.shadcn.com) (Tailwind CSS v4, `radix-nova`). Dark mode still toggles the `dark` class on `<html>` (existing theme control). New shared primitives live under `web/src/components/ui/`; page-by-page redesign tracks epic [#172](https://github.com/xiron902224/norix/issues/172). See [`web/README.md`](../../web/README.md).
