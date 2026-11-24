@@ -182,6 +182,10 @@ func (c *Client) RevokeNodeToken(ctx context.Context, nodeID string) error {
 	return c.Call(ctx, "v1.AgentService/RevokeNodeToken", map[string]any{"nodeId": nodeID}, nil)
 }
 
+func (c *Client) DeleteNode(ctx context.Context, nodeID string) error {
+	return c.Call(ctx, "v1.AgentService/DeleteNode", map[string]any{"nodeId": nodeID}, nil)
+}
+
 func FindProject(items []Project, id string) (Project, bool) {
 	for _, item := range items {
 		if item.ID == id {

@@ -44,6 +44,7 @@ type Node struct {
 	DesiredAgentVersion      string
 	CredentialRotatePending  bool
 	ClientCertConfigured     bool
+	TokenRevoked             bool
 }
 
 type JoinToken struct {
@@ -262,7 +263,8 @@ func ListNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) (
 		       COALESCE(reported_workload_ids, '{}'),
 		       COALESCE(desired_agent_version, ''),
 		       credential_rotate_requested_at,
-		       client_cert_sha256
+		       client_cert_sha256,
+		       token_revoked_at
 		FROM nodes
 		ORDER BY is_local DESC, COALESCE(last_seen_at, created_at) DESC, name`)
 	if err != nil {
@@ -277,6 +279,7 @@ func ListNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) (
 		var labelsText string
 		var rotateAt *time.Time
 		var cert *string
+		var revokedAt *time.Time
 		if err := rows.Scan(
 			&node.ID, &node.OrganizationID, &node.Name, &node.Status, &lastSeen,
 			&node.Capabilities.CPUCores, &node.Capabilities.MemoryTotalMB,
@@ -284,13 +287,14 @@ func ListNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) (
 			&node.Capabilities.KVMLevel, &node.Capabilities.Hostname, &node.Capabilities.AgentVersion,
 			&node.IsLocal, &node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB,
 			&node.Role, &node.Cordoned, &node.Draining, &node.Zone, &labelsText,
-			&node.ReportedWorkloadIDs, &node.DesiredAgentVersion, &rotateAt, &cert,
+			&node.ReportedWorkloadIDs, &node.DesiredAgentVersion, &rotateAt, &cert, &revokedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan node: %w", err)
 		}
 		node.LastSeenAt = lastSeen
 		node.CredentialRotatePending = rotateAt != nil
 		node.ClientCertConfigured = cert != nil && strings.TrimSpace(*cert) != ""
+		node.TokenRevoked = revokedAt != nil
 		node.Labels = decodeLabels([]byte(labelsText))
 		if node.Role == "" {
 			node.Role = "worker"

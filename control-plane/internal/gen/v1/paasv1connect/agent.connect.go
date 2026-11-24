@@ -77,6 +77,8 @@ const (
 	// AgentServiceRevokeNodeTokenProcedure is the procedure name of the AgentService's RevokeNodeToken
 	// RPC.
 	AgentServiceRevokeNodeTokenProcedure = "/v1.AgentService/RevokeNodeToken"
+	// AgentServiceDeleteNodeProcedure is the procedure name of the AgentService's DeleteNode RPC.
+	AgentServiceDeleteNodeProcedure = "/v1.AgentService/DeleteNode"
 	// AgentServiceSetNodeClientCertProcedure is the procedure name of the AgentService's
 	// SetNodeClientCert RPC.
 	AgentServiceSetNodeClientCertProcedure = "/v1.AgentService/SetNodeClientCert"
@@ -240,6 +242,13 @@ var (
 			Procedure:  AgentServiceRevokeNodeTokenProcedure,
 		}
 	})
+	agentServiceDeleteNodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("DeleteNode"),
+			Procedure:  AgentServiceDeleteNodeProcedure,
+		}
+	})
 	agentServiceSetNodeClientCertSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -301,6 +310,8 @@ type AgentServiceClient interface {
 	RotateNodeToken(context.Context, *v1.RotateNodeTokenRequest) (*v1.RotateNodeTokenResponse, error)
 	RotateNodeWireGuardKeys(context.Context, *v1.RotateNodeWireGuardKeysRequest) (*v1.RotateNodeWireGuardKeysResponse, error)
 	RevokeNodeToken(context.Context, *v1.RevokeNodeTokenRequest) (*v1.RevokeNodeTokenResponse, error)
+	// Remove a remote node from the org after drain/stop (#221). Owner/admin only.
+	DeleteNode(context.Context, *v1.DeleteNodeRequest) (*v1.DeleteNodeResponse, error)
 	SetNodeClientCert(context.Context, *v1.SetNodeClientCertRequest) (*v1.SetNodeClientCertResponse, error)
 	ConnectStream(context.Context) (AgentServiceConnectStreamClientStream, error)
 	// Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
@@ -376,6 +387,8 @@ type AgentServiceHandler interface {
 	RotateNodeToken(context.Context, *v1.RotateNodeTokenRequest) (*v1.RotateNodeTokenResponse, error)
 	RotateNodeWireGuardKeys(context.Context, *v1.RotateNodeWireGuardKeysRequest) (*v1.RotateNodeWireGuardKeysResponse, error)
 	RevokeNodeToken(context.Context, *v1.RevokeNodeTokenRequest) (*v1.RevokeNodeTokenResponse, error)
+	// Remove a remote node from the org after drain/stop (#221). Owner/admin only.
+	DeleteNode(context.Context, *v1.DeleteNodeRequest) (*v1.DeleteNodeResponse, error)
 	SetNodeClientCert(context.Context, *v1.SetNodeClientCertRequest) (*v1.SetNodeClientCertResponse, error)
 	ConnectStream(context.Context, AgentServiceConnectStreamServerStream) error
 	// Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
@@ -409,6 +422,7 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceRotateNodeTokenSpec(), Handler: adapter.rotateNodeToken},
 		connect.Method{Spec: agentServiceRotateNodeWireGuardKeysSpec(), Handler: adapter.rotateNodeWireGuardKeys},
 		connect.Method{Spec: agentServiceRevokeNodeTokenSpec(), Handler: adapter.revokeNodeToken},
+		connect.Method{Spec: agentServiceDeleteNodeSpec(), Handler: adapter.deleteNode},
 		connect.Method{Spec: agentServiceSetNodeClientCertSpec(), Handler: adapter.setNodeClientCert},
 		connect.Method{Spec: agentServiceConnectStreamSpec(), Handler: adapter.connectStream},
 		connect.Method{Spec: agentServiceGetNodeShellFeaturesSpec(), Handler: adapter.getNodeShellFeatures},
@@ -527,6 +541,10 @@ func (UnimplementedAgentServiceHandler) RotateNodeWireGuardKeys(context.Context,
 
 func (UnimplementedAgentServiceHandler) RevokeNodeToken(context.Context, *v1.RevokeNodeTokenRequest) (*v1.RevokeNodeTokenResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.RevokeNodeToken is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) DeleteNode(context.Context, *v1.DeleteNodeRequest) (*v1.DeleteNodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.DeleteNode is not implemented")
 }
 
 func (UnimplementedAgentServiceHandler) SetNodeClientCert(context.Context, *v1.SetNodeClientCertRequest) (*v1.SetNodeClientCertResponse, error) {
@@ -716,6 +734,14 @@ func (c *agentServiceClient) RotateNodeWireGuardKeys(ctx context.Context, req *v
 func (c *agentServiceClient) RevokeNodeToken(ctx context.Context, req *v1.RevokeNodeTokenRequest) (*v1.RevokeNodeTokenResponse, error) {
 	var res v1.RevokeNodeTokenResponse
 	if err := c.client.CallUnary(ctx, agentServiceRevokeNodeTokenSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) DeleteNode(ctx context.Context, req *v1.DeleteNodeRequest) (*v1.DeleteNodeResponse, error) {
+	var res v1.DeleteNodeResponse
+	if err := c.client.CallUnary(ctx, agentServiceDeleteNodeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1009,6 +1035,18 @@ func (h agentServiceHandler) revokeNodeToken(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.RevokeNodeToken(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) deleteNode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteNodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteNode(ctx, &req)
 	if err != nil {
 		return err
 	}

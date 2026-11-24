@@ -12,6 +12,8 @@ On enroll, the control plane returns a **node token**. The agent stores it in `n
 
 **Revoke token** invalidates the bearer immediately. Re-enroll with a fresh **Join token**.
 
+Revoke leaves an offline/revoked row in the Nodes list. To remove the node from the org after drain/stop, use **Remove node** (owner/admin) — see [Nodes & agents](./nodes-agents.md#remove-a-worker-from-the-fleet-221).
+
 ## Optional mTLS
 
 1. Issue a client certificate for the node (external CA).

@@ -4,6 +4,7 @@ import {
   CloseNodeShellRequestSchema,
   CordonNodeRequestSchema,
   CreateJoinTokenRequestSchema,
+  DeleteNodeRequestSchema,
   DrainNodeRequestSchema,
   GetNodeShellFeaturesRequestSchema,
   ListNodesRequestSchema,
@@ -85,6 +86,10 @@ export async function revokeNodeToken(nodeId: string): Promise<Node> {
   const response = await agentClient.revokeNodeToken(create(RevokeNodeTokenRequestSchema, { nodeId }))
   if (!response.node) throw new Error('Node was not returned')
   return response.node
+}
+
+export async function deleteNode(nodeId: string): Promise<void> {
+  await agentClient.deleteNode(create(DeleteNodeRequestSchema, { nodeId }))
 }
 
 export async function setNodeClientCert(nodeId: string, certificateSha256: string): Promise<Node> {

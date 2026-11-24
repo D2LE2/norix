@@ -263,6 +263,20 @@ const en = {
   'nodes.offlineHintTitle': 'Node appears offline',
   'nodes.offlineHintDesc':
     'Last seen {seen}. If the agent process is running, check control-plane URL, join token, and CP/DB clocks (heartbeats use database time).',
+  'nodes.revokedHintTitle': 'Node token revoked',
+  'nodes.revokedHintDesc':
+    'This agent can no longer authenticate. Uninstall it on the host, then Remove node to clear the fleet list — or create a new join token to re-enroll.',
+  'nodes.drainingHintTitle': 'Node is draining',
+  'nodes.drainingHintDesc':
+    'New placements skip this node. Wait until workloads move or stop, then Remove node (owner/admin).',
+  'nodes.remove': 'Remove node',
+  'nodes.removeTitle': 'Remove node?',
+  'nodes.removeDesc':
+    'Permanently remove “{name}” from this organization? The row disappears from the fleet list. Drain or stop assigned workloads first.',
+  'nodes.removeFailed': 'Could not remove node',
+  'nodes.removed': 'Node removed',
+  'nodes.revokeNotice': 'Node token revoked. Agent is offline until re-enroll or Remove.',
+  'nodes.drainNotice': 'Drain updated',
   'nodes.card.fleetTitle': 'Fleet',
   'nodes.card.cpu': 'CPU',
   'nodes.card.memory': 'Memory',
@@ -277,6 +291,7 @@ const en = {
     'Drain workloads from “{name}”? New placements skip this node until you stop drain or uncordon.',
   'nodes.card.stopDrainDesc': 'Stop draining “{name}” and allow new placements again?',
   'nodes.card.actionFailed': 'Could not update node schedule',
+  'nodes.card.remove': 'Remove',
   'nodes.shell.tabOverview': 'Overview',
   'nodes.shell.tabShell': 'Shell',
   'nodes.shell.disabledTitle': 'Web shell disabled',
@@ -826,6 +841,20 @@ const es: Record<MessageKey, string> = {
   'nodes.offlineHintTitle': 'El nodo aparece offline',
   'nodes.offlineHintDesc':
     'Última vez visto {seen}. Si el agent corre, revisa URL del CP, join token y relojes CP/DB (los heartbeats usan la hora de la base).',
+  'nodes.revokedHintTitle': 'Token del nodo revocado',
+  'nodes.revokedHintDesc':
+    'Este agente ya no puede autenticarse. Desinstálalo en el host y luego Eliminar nodo para limpiar la lista — o crea un join token nuevo para re-enrollar.',
+  'nodes.drainingHintTitle': 'El nodo está en drain',
+  'nodes.drainingHintDesc':
+    'No se colocan nuevos workloads aquí. Espera a que se muevan o paren, luego Eliminar nodo (owner/admin).',
+  'nodes.remove': 'Eliminar nodo',
+  'nodes.removeTitle': '¿Eliminar nodo?',
+  'nodes.removeDesc':
+    '¿Quitar permanentemente “{name}” de esta organización? Desaparece de la lista. Haz drain o para los workloads asignados primero.',
+  'nodes.removeFailed': 'No se pudo eliminar el nodo',
+  'nodes.removed': 'Nodo eliminado',
+  'nodes.revokeNotice': 'Token revocado. El agente queda offline hasta re-enroll o Eliminar.',
+  'nodes.drainNotice': 'Drain actualizado',
   'nodes.card.fleetTitle': 'Fleet',
   'nodes.card.cpu': 'CPU',
   'nodes.card.memory': 'Memoria',
@@ -840,6 +869,7 @@ const es: Record<MessageKey, string> = {
     '¿Drenar workloads de “{name}”? Los nuevos placements saltan este nodo hasta que pares el drain o hagas uncordon.',
   'nodes.card.stopDrainDesc': '¿Parar el drain de “{name}” y permitir placements de nuevo?',
   'nodes.card.actionFailed': 'No se pudo actualizar el schedule del nodo',
+  'nodes.card.remove': 'Eliminar',
   'nodes.shell.tabOverview': 'Resumen',
   'nodes.shell.tabShell': 'Shell',
   'nodes.shell.disabledTitle': 'Web shell deshabilitado',

@@ -668,6 +668,7 @@ func nodeToProto(node db.Node) *paasv1.Node {
 		DesiredAgentVersion:     node.DesiredAgentVersion,
 		CredentialRotatePending: node.CredentialRotatePending,
 		ClientCertConfigured:    node.ClientCertConfigured,
+		TokenRevoked:            node.TokenRevoked,
 		Capabilities: &paasv1.NodeCapabilities{
 			CpuCores:         node.Capabilities.CPUCores,
 			MemoryTotalMb:    node.Capabilities.MemoryTotalMB,
@@ -744,6 +745,12 @@ func (service AgentService) DrainNode(ctx context.Context, request *paasv1.Drain
 	}
 	warnings := make([]string, 0)
 	if request.GetDraining() {
+		if n, countErr := db.CountBlockingAssignmentsOnNode(ctx, service.pool, identity.OrganizationID, nodeID); countErr == nil && n > 0 {
+			warnings = append(warnings, fmt.Sprintf(
+				"drain started: %d assignment(s) will be rescheduled or stopped; wait until the node is empty before Remove",
+				n,
+			))
+		}
 		names, _ := db.ListStatefulWorkloadNamesOnNode(ctx, service.pool, identity.OrganizationID, nodeID)
 		for _, name := range names {
 			warnings = append(warnings, fmt.Sprintf(
@@ -869,6 +876,36 @@ func (service AgentService) RevokeNodeToken(ctx context.Context, request *paasv1
 		return nil, invalidArgument(err.Error())
 	}
 	return &paasv1.RevokeNodeTokenResponse{Node: nodeToProto(node)}, nil
+}
+
+func (service AgentService) DeleteNode(ctx context.Context, request *paasv1.DeleteNodeRequest) (*paasv1.DeleteNodeResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	nodeID := strings.TrimSpace(request.GetNodeId())
+	if nodeID == "" {
+		return nil, invalidArgument("node_id is required")
+	}
+	err := db.DeleteNode(ctx, service.pool, identity.OrganizationID, nodeID, db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	if err != nil {
+		if errors.Is(err, db.ErrCannotDeleteLocalNode) {
+			return nil, invalidArgument(err.Error())
+		}
+		if errors.Is(err, db.ErrNodeHasActiveWorkloads) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		}
+		if strings.Contains(err.Error(), "node not found") {
+			return nil, connect.NewError(connect.CodeNotFound, "node not found")
+		}
+		return nil, internalError("delete node", err)
+	}
+	return &paasv1.DeleteNodeResponse{}, nil
 }
 
 func (service AgentService) SetNodeClientCert(ctx context.Context, request *paasv1.SetNodeClientCertRequest) (*paasv1.SetNodeClientCertResponse, error) {

@@ -40,6 +40,7 @@ const (
 	AgentService_RotateNodeToken_FullMethodName         = "/v1.AgentService/RotateNodeToken"
 	AgentService_RotateNodeWireGuardKeys_FullMethodName = "/v1.AgentService/RotateNodeWireGuardKeys"
 	AgentService_RevokeNodeToken_FullMethodName         = "/v1.AgentService/RevokeNodeToken"
+	AgentService_DeleteNode_FullMethodName              = "/v1.AgentService/DeleteNode"
 	AgentService_SetNodeClientCert_FullMethodName       = "/v1.AgentService/SetNodeClientCert"
 	AgentService_ConnectStream_FullMethodName           = "/v1.AgentService/ConnectStream"
 	AgentService_GetNodeShellFeatures_FullMethodName    = "/v1.AgentService/GetNodeShellFeatures"
@@ -73,6 +74,8 @@ type AgentServiceClient interface {
 	RotateNodeToken(ctx context.Context, in *RotateNodeTokenRequest, opts ...grpc.CallOption) (*RotateNodeTokenResponse, error)
 	RotateNodeWireGuardKeys(ctx context.Context, in *RotateNodeWireGuardKeysRequest, opts ...grpc.CallOption) (*RotateNodeWireGuardKeysResponse, error)
 	RevokeNodeToken(ctx context.Context, in *RevokeNodeTokenRequest, opts ...grpc.CallOption) (*RevokeNodeTokenResponse, error)
+	// Remove a remote node from the org after drain/stop (#221). Owner/admin only.
+	DeleteNode(ctx context.Context, in *DeleteNodeRequest, opts ...grpc.CallOption) (*DeleteNodeResponse, error)
 	SetNodeClientCert(ctx context.Context, in *SetNodeClientCertRequest, opts ...grpc.CallOption) (*SetNodeClientCertResponse, error)
 	ConnectStream(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ConnectStreamRequest, ConnectStreamResponse], error)
 	// Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
@@ -299,6 +302,16 @@ func (c *agentServiceClient) RevokeNodeToken(ctx context.Context, in *RevokeNode
 	return out, nil
 }
 
+func (c *agentServiceClient) DeleteNode(ctx context.Context, in *DeleteNodeRequest, opts ...grpc.CallOption) (*DeleteNodeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteNodeResponse)
+	err := c.cc.Invoke(ctx, AgentService_DeleteNode_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) SetNodeClientCert(ctx context.Context, in *SetNodeClientCertRequest, opts ...grpc.CallOption) (*SetNodeClientCertResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetNodeClientCertResponse)
@@ -378,6 +391,8 @@ type AgentServiceServer interface {
 	RotateNodeToken(context.Context, *RotateNodeTokenRequest) (*RotateNodeTokenResponse, error)
 	RotateNodeWireGuardKeys(context.Context, *RotateNodeWireGuardKeysRequest) (*RotateNodeWireGuardKeysResponse, error)
 	RevokeNodeToken(context.Context, *RevokeNodeTokenRequest) (*RevokeNodeTokenResponse, error)
+	// Remove a remote node from the org after drain/stop (#221). Owner/admin only.
+	DeleteNode(context.Context, *DeleteNodeRequest) (*DeleteNodeResponse, error)
 	SetNodeClientCert(context.Context, *SetNodeClientCertRequest) (*SetNodeClientCertResponse, error)
 	ConnectStream(grpc.BidiStreamingServer[ConnectStreamRequest, ConnectStreamResponse]) error
 	// Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
@@ -456,6 +471,9 @@ func (UnimplementedAgentServiceServer) RotateNodeWireGuardKeys(context.Context, 
 }
 func (UnimplementedAgentServiceServer) RevokeNodeToken(context.Context, *RevokeNodeTokenRequest) (*RevokeNodeTokenResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevokeNodeToken not implemented")
+}
+func (UnimplementedAgentServiceServer) DeleteNode(context.Context, *DeleteNodeRequest) (*DeleteNodeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteNode not implemented")
 }
 func (UnimplementedAgentServiceServer) SetNodeClientCert(context.Context, *SetNodeClientCertRequest) (*SetNodeClientCertResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetNodeClientCert not implemented")
@@ -871,6 +889,24 @@ func _AgentService_RevokeNodeToken_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_DeleteNode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteNodeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DeleteNode(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DeleteNode_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DeleteNode(ctx, req.(*DeleteNodeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_SetNodeClientCert_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SetNodeClientCertRequest)
 	if err := dec(in); err != nil {
@@ -1040,6 +1076,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RevokeNodeToken",
 			Handler:    _AgentService_RevokeNodeToken_Handler,
+		},
+		{
+			MethodName: "DeleteNode",
+			Handler:    _AgentService_DeleteNode_Handler,
 		},
 		{
 			MethodName: "SetNodeClientCert",

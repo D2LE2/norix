@@ -35,3 +35,24 @@ Cordon · Drain · role/zone.
 - `norix-agent update --version v1.0.0-beta.5`  
 
 Ver [`UPDATE_AND_UNINSTALL.md`](../../UPDATE_AND_UNINSTALL.md).
+
+## Quitar un worker del fleet (#221)
+
+Revocar el token deja una fila **offline / revoked** en Nodes. Para limpiarla:
+
+1. **Drain** del nodo (AlertDialog) — espera a que los workloads se reubiquen o paren. Los volúmenes stateful **no** se mueven solos; para o haz backup antes.
+2. En el host: `norix-agent uninstall [--purge]` (recomendado).
+3. Nodes → abrir el nodo → **Revoke token** (si sigue enrollado) → **Eliminar nodo** (owner/admin; AlertDialog).
+4. La API responde `FailedPrecondition` si aún hay réplicas/stacks asignados — termina el drain/stop y reintenta.
+5. Los members no pueden eliminar nodos. Evento de audit: `node.deleted`.
+
+Para volver a unirlo: **Join token** nuevo.
+
+## Quitar un worker de la UI (#221)
+
+1. **Drain** del nodo y espera a que los workloads paren o se muevan.
+2. Opcional: **Revoke token** para que el agent no vuelva a conectar.
+3. En el host: `norix-agent uninstall`.
+4. **Eliminar nodo** (owner/admin) en el detalle — borra la fila. Bloqueado si aún hay workloads/stacks asignados.
+
+El nodo local del control plane no se puede eliminar.

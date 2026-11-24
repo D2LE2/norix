@@ -71,7 +71,9 @@ export function NodeResourceCard({
           </div>
           <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
         </button>
-        <Badge variant={nodeStatusVariant(status)}>{status}</Badge>
+        <Badge variant={nodeStatusVariant(status)}>
+          {node.tokenRevoked ? 'revoked' : status}
+        </Badge>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">

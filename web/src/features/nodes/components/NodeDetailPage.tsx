@@ -19,9 +19,12 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Node } from '../../../gen/v1/agent_pb'
+import { Role } from '../../../gen/v1/auth_pb'
+import { sessionStore } from '../../auth/services/session'
 import { fetchControlPlaneStatus } from '../../../shared/lib/status'
 import {
   cordonNode,
+  deleteNode,
   drainNode,
   listNodes,
   revokeNodeToken,
@@ -32,14 +35,19 @@ import {
 } from '../services/nodes-api'
 import { useLocale } from '../../../shared/i18n'
 import { relativeAge } from '../../../shared/lib/format'
-import { NodeDetailFields, nodeStatusVariant } from '../lib/node-display'
+import { NodeDetailFields, nodeFleetStatusLabel, nodeStatusVariant, scheduleBadge } from '../lib/node-display'
 import { NodeShellPanel } from './NodeShellPanel'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
 
+function canManageFleet(): boolean {
+  const role = sessionStore.getUser()?.role
+  return role === Role.OWNER || role === Role.ADMIN
+}
+
 export function NodeDetailPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { nodeId = '' } = useParams()
   const navigate = useNavigate()
   const [node, setNode] = useState<Node | null>(null)
@@ -51,9 +59,12 @@ export function NodeDetailPage() {
   const [controlPlaneVersion, setControlPlaneVersion] = useState('')
   const [clientCertSha, setClientCertSha] = useState('')
   const [notice, setNotice] = useState('')
+  const [drainWarnings, setDrainWarnings] = useState<string[]>([])
   const [drainConfirmOpen, setDrainConfirmOpen] = useState(false)
   const [rotateConfirmOpen, setRotateConfirmOpen] = useState(false)
   const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const mutator = canManageFleet()
 
   async function refreshNode() {
     if (!nodeId) return
@@ -104,7 +115,7 @@ export function NodeDetailPage() {
       await cordonNode(node.id, cordoned)
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update cordon')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not update cordon')
     } finally {
       setActionBusy('')
     }
@@ -114,14 +125,18 @@ export function NodeDetailPage() {
     if (!node) return
     setActionBusy(draining ? 'drain' : 'undrain')
     setError('')
+    setDrainWarnings([])
+    setNotice('')
     try {
       const result = await drainNode(node.id, draining)
       if (result.warnings.length > 0) {
-        setError(result.warnings.join(' · '))
+        setDrainWarnings(result.warnings)
+      } else {
+        setNotice(t('nodes.drainNotice'))
       }
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update drain')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not update drain')
     } finally {
       setActionBusy('')
     }
@@ -141,7 +156,7 @@ export function NodeDetailPage() {
       })
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save schedule')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not save schedule')
     } finally {
       setActionBusy('')
     }
@@ -158,7 +173,7 @@ export function NodeDetailPage() {
       })
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not request agent update')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not request agent update')
     } finally {
       setActionBusy('')
     }
@@ -174,7 +189,7 @@ export function NodeDetailPage() {
       setNotice(result.message)
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not rotate token')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not rotate token')
     } finally {
       setActionBusy('')
     }
@@ -187,10 +202,25 @@ export function NodeDetailPage() {
     setNotice('')
     try {
       await revokeNodeToken(node.id)
-      setNotice('Node token revoked.')
+      setNotice(t('nodes.revokeNotice'))
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not revoke token')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not revoke token')
+    } finally {
+      setActionBusy('')
+    }
+  }
+
+  async function onDeleteNode() {
+    if (!node || node.isLocal) return
+    setActionBusy('delete')
+    setError('')
+    setNotice('')
+    try {
+      await deleteNode(node.id)
+      navigate('/nodes', { replace: true })
+    } catch (cause) {
+      setError(cause instanceof Error ? apiError(cause.message) : t('nodes.removeFailed'))
     } finally {
       setActionBusy('')
     }
@@ -207,7 +237,7 @@ export function NodeDetailPage() {
       setNotice(clientCertSha.trim() ? 'Client cert fingerprint saved.' : 'Client cert binding cleared.')
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save client cert')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not save client cert')
     } finally {
       setActionBusy('')
     }
@@ -235,6 +265,8 @@ export function NodeDetailPage() {
     )
   }
 
+  const sched = scheduleBadge(node)
+
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
@@ -247,7 +279,8 @@ export function NodeDetailPage() {
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">{node.name}</h1>
-          <Badge variant={nodeStatusVariant(node.status || 'offline')}>{node.status || 'offline'}</Badge>
+          <Badge variant={nodeStatusVariant(node.status || 'offline')}>{nodeFleetStatusLabel(node)}</Badge>
+          {sched.label !== 'ok' ? <Badge variant={sched.variant}>{sched.label}</Badge> : null}
         </div>
         <p className="text-sm text-muted-foreground">
           {node.isLocal ? t('nodes.localHost') : t('nodes.remoteAgent')}
@@ -262,7 +295,31 @@ export function NodeDetailPage() {
         </Alert>
       ) : null}
 
-      {(node.status || '').toLowerCase() !== 'online' ? (
+      {drainWarnings.length > 0 ? (
+        <Alert>
+          <TriangleAlert />
+          <AlertTitle>{t('nodes.drainNotice')}</AlertTitle>
+          <AlertDescription>
+            <ul className="mt-1 list-disc space-y-1 pl-4">
+              {drainWarnings.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {node.tokenRevoked ? (
+        <Alert variant="destructive">
+          <AlertTitle>{t('nodes.revokedHintTitle')}</AlertTitle>
+          <AlertDescription>{t('nodes.revokedHintDesc')}</AlertDescription>
+        </Alert>
+      ) : node.draining ? (
+        <Alert>
+          <AlertTitle>{t('nodes.drainingHintTitle')}</AlertTitle>
+          <AlertDescription>{t('nodes.drainingHintDesc')}</AlertDescription>
+        </Alert>
+      ) : (node.status || '').toLowerCase() !== 'online' ? (
         <Alert>
           <AlertTitle>{t('nodes.offlineHintTitle')}</AlertTitle>
           <AlertDescription>
@@ -307,38 +364,38 @@ export function NodeDetailPage() {
               type="button"
               size="sm"
               variant="outline"
-              disabled={!!actionBusy || node.cordoned}
+              disabled={!mutator || !!actionBusy || node.cordoned}
               onClick={() => void onCordon(true)}
             >
               {actionBusy === 'cordon' ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              Cordon
+              {t('nodes.card.cordon')}
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={!!actionBusy || !node.cordoned}
+              disabled={!mutator || !!actionBusy || !node.cordoned}
               onClick={() => void onCordon(false)}
             >
-              Uncordon
+              {t('nodes.card.uncordon')}
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={!!actionBusy || node.draining}
+              disabled={!mutator || !!actionBusy || node.draining}
               onClick={() => setDrainConfirmOpen(true)}
             >
-              Drain
+              {t('nodes.card.drain')}
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={!!actionBusy || !node.draining}
+              disabled={!mutator || !!actionBusy || !node.draining}
               onClick={() => void onDrain(false)}
             >
-              Stop drain
+              {t('nodes.card.stopDrain')}
             </Button>
             {!node.isLocal ? (
               <>
@@ -346,7 +403,7 @@ export function NodeDetailPage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={!!actionBusy || node.status !== 'online'}
+                  disabled={!mutator || !!actionBusy || node.status !== 'online'}
                   onClick={() => void onUpdateAgent()}
                   title={controlPlaneVersion ? `Pin agent to ${controlPlaneVersion}` : 'Pin agent to control-plane version'}
                 >
@@ -357,7 +414,7 @@ export function NodeDetailPage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={!!actionBusy}
+                  disabled={!mutator || !!actionBusy}
                   onClick={() => setRotateConfirmOpen(true)}
                 >
                   Rotate token
@@ -366,11 +423,23 @@ export function NodeDetailPage() {
                   type="button"
                   size="sm"
                   variant="destructive"
-                  disabled={!!actionBusy}
+                  disabled={!mutator || !!actionBusy || node.tokenRevoked}
                   onClick={() => setRevokeConfirmOpen(true)}
                 >
                   Revoke token
                 </Button>
+                {mutator ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={!!actionBusy}
+                    onClick={() => setDeleteConfirmOpen(true)}
+                  >
+                    {actionBusy === 'delete' ? <Loader2Icon className="size-4 animate-spin" /> : null}
+                    {t('nodes.remove')}
+                  </Button>
+                ) : null}
               </>
             ) : null}
           </div>
@@ -385,11 +454,11 @@ export function NodeDetailPage() {
                     value={clientCertSha}
                     onChange={(event) => setClientCertSha(event.target.value)}
                     placeholder="64 hex chars — empty clears"
-                    disabled={!!actionBusy}
+                    disabled={!mutator || !!actionBusy}
                   />
                 </Field>
               </FieldGroup>
-              <Button type="submit" size="sm" variant="outline" disabled={!!actionBusy}>
+              <Button type="submit" size="sm" variant="outline" disabled={!mutator || !!actionBusy}>
                 {actionBusy === 'client-cert' ? 'Saving…' : 'Save client cert'}
               </Button>
             </form>
@@ -404,7 +473,7 @@ export function NodeDetailPage() {
                   className={selectClass}
                   value={scheduleRole}
                   onChange={(event) => setScheduleRole(event.target.value)}
-                  disabled={!!actionBusy}
+                  disabled={!mutator || !!actionBusy}
                 >
                   <option value="worker">worker</option>
                   <option value="edge">edge</option>
@@ -416,11 +485,11 @@ export function NodeDetailPage() {
                   id="node-zone"
                   value={scheduleZone}
                   onChange={(event) => setScheduleZone(event.target.value)}
-                  disabled={!!actionBusy}
+                  disabled={!mutator || !!actionBusy}
                 />
               </Field>
             </FieldGroup>
-            <Button type="submit" size="sm" disabled={!!actionBusy}>
+            <Button type="submit" size="sm" disabled={!mutator || !!actionBusy}>
               {actionBusy === 'schedule' ? 'Saving…' : 'Save schedule'}
             </Button>
           </form>
@@ -439,9 +508,9 @@ export function NodeDetailPage() {
       <AlertDialog open={drainConfirmOpen} onOpenChange={setDrainConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Start drain</AlertDialogTitle>
+            <AlertDialogTitle>{t('nodes.card.drainTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Drain workloads from “{node.name}”? New placements skip this node until you stop drain or uncordon.
+              {t('nodes.card.drainDesc', { name: node.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -452,7 +521,7 @@ export function NodeDetailPage() {
                 void onDrain(true)
               }}
             >
-              Start drain
+              {t('nodes.card.drain')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -498,6 +567,29 @@ export function NodeDetailPage() {
               }}
             >
               Revoke token
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('nodes.removeTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('nodes.removeDesc', { name: node.name })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setDeleteConfirmOpen(false)
+                void onDeleteNode()
+              }}
+            >
+              {t('nodes.remove')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

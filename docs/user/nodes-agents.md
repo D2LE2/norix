@@ -52,3 +52,24 @@ Full detail: [`UPDATE_AND_UNINSTALL.md`](../UPDATE_AND_UNINSTALL.md).
 norix-agent uninstall [--purge]
 # or scripts/uninstall-agent.sh
 ```
+
+## Remove a worker from the fleet (#221)
+
+Revoke alone leaves an **offline / revoked** row in Nodes. To clear it:
+
+1. **Drain** the node (AlertDialog) — wait until assigned workloads reschedule or stop. Stateful volumes are **not** auto-moved; stop or backup first.
+2. On the host: `norix-agent uninstall [--purge]` (optional but recommended).
+3. Nodes → open the node → **Revoke token** (if still enrolled) → **Remove node** (owner/admin; AlertDialog).
+4. The API returns `FailedPrecondition` if replicas/stacks are still assigned — finish drain/stop, then retry.
+5. Members cannot remove nodes (owner/admin only). Audit event: `node.deleted`.
+
+Re-enroll later with a fresh **Join token**.
+
+## Remove a worker from the UI (#221)
+
+1. **Drain** the node (Nodes → open node → Drain) and wait until workloads stop or move.
+2. Optionally **Revoke token** so the agent cannot reconnect.
+3. On the host: `norix-agent uninstall` (see above).
+4. **Remove node** (owner/admin) on the node detail page — hard-deletes the row. Blocked while workloads/compose stacks are still assigned.
+
+The local control-plane node cannot be removed.

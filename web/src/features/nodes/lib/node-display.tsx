@@ -10,9 +10,15 @@ export function scheduleBadge(node: Node): {
   label: string
   variant: 'default' | 'secondary' | 'destructive' | 'outline'
 } {
-  if (node.cordoned) return { label: 'cordoned', variant: 'destructive' }
+  if (node.tokenRevoked) return { label: 'revoked', variant: 'destructive' }
   if (node.draining) return { label: 'draining', variant: 'secondary' }
+  if (node.cordoned) return { label: 'cordoned', variant: 'destructive' }
   return { label: 'ok', variant: 'default' }
+}
+
+export function nodeFleetStatusLabel(node: Node): string {
+  if (node.tokenRevoked) return 'revoked'
+  return node.status || 'offline'
 }
 
 export function NodeDetailFields({
@@ -37,8 +43,12 @@ export function NodeDetailFields({
       <div>
         <dt className="text-muted-foreground">Schedule</dt>
         <dd>
-          {selected.cordoned ? 'cordoned' : 'schedulable'}
-          {selected.draining ? ' · draining' : ''}
+          {selected.tokenRevoked
+            ? 'revoked'
+            : selected.cordoned
+              ? 'cordoned'
+              : 'schedulable'}
+          {selected.draining && !selected.tokenRevoked ? ' · draining' : ''}
         </dd>
       </div>
       <div>
