@@ -177,10 +177,17 @@ func seedLogRetentionFixture(t *testing.T, ctx context.Context, q logRetentionQu
 		orgID).Scan(&projectID); err != nil {
 		t.Fatalf("project: %v", err)
 	}
+	var environmentID string
 	if err := q.QueryRow(ctx, `
-		INSERT INTO workloads (organization_id, project_id, name, runtime, image_or_source)
-		VALUES ($1::uuid, $2::uuid, 'app', 'container', 'nginx:alpine')
-		RETURNING id::text`, orgID, projectID).Scan(&workloadID); err != nil {
+		INSERT INTO environments (organization_id, project_id, name, slug)
+		VALUES ($1::uuid, $2::uuid, 'Production', 'production')
+		RETURNING id::text`, orgID, projectID).Scan(&environmentID); err != nil {
+		t.Fatalf("environment: %v", err)
+	}
+	if err := q.QueryRow(ctx, `
+		INSERT INTO workloads (organization_id, project_id, environment_id, name, runtime, image_or_source)
+		VALUES ($1::uuid, $2::uuid, $3::uuid, 'app', 'container', 'nginx:alpine')
+		RETURNING id::text`, orgID, projectID, environmentID).Scan(&workloadID); err != nil {
 		t.Fatalf("workload: %v", err)
 	}
 	if err := q.QueryRow(ctx, `
