@@ -12,6 +12,8 @@ Tras el enroll, el CP devuelve un **node token**. El agent lo guarda en `node-st
 
 **Revoke token** invalida al momento. Hay que re-enroll con un **Join token** nuevo.
 
+Revocar deja una fila offline/revoked en Nodes. Para quitar el nodo de la org tras drain/stop, usa **Eliminar nodo** (owner/admin) — ver [Nodos y agents](./nodes-agents.md#quitar-un-worker-del-fleet-221).
+
 ## mTLS opcional
 
 1. Certificado cliente del nodo (CA externa).
