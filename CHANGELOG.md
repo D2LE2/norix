@@ -16,6 +16,7 @@
 - Host port allocation no longer starts at `18080` (collided with multinode lab CP publish and leftover `:18081` binds). Workloads / managed DBs / compose now use **20000–28999**, excluding surge + managed DB ports; multinode smoke prunes orphan `norix-*` containers and re-resolves agent names before kill (#239).
 
 ### Added
+- Split web shells (#220): Nodes → Shell is host-only (gated by `NORIX_NODE_HOST_SHELL` + confirm); Application detail → Shell opens workload `docker exec` on the assigned node; same CP↔agent hub from #196; docs EN/ES.
 - Secure node web shell (#196): `NORIX_WEB_SHELL=1` enables Nodes → Shell (xterm); browser⇄CP⇄agent WebSocket hub; workload `docker exec` default; host shell opt-in (`NORIX_NODE_HOST_SHELL`); owner/admin + audit; docs EN/ES + ADR-006 accepted.
 - ADR-006 + threat-model notes for secure node web shell (#196): browser⇄CP⇄agent proxy, role gate, no SSRF, host shell opt-in; feature off until implementation PR.
 - Web list → detail for remaining sidebar resources (#213): `/sandboxes/:id`, `/previews/:id`, `/network/policies/:id`, `/network/nodes/:id`, `/ops/backups/:id` (teams already via #202). Lists drop side panels; Destroy/Restore stay AlertDialog-gated on detail.
