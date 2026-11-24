@@ -2,10 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ChevronRight,
-  ExternalLink,
   Loader2Icon,
   Rocket,
-  ScrollText,
   TriangleAlert,
 } from 'lucide-react'
 import {
@@ -26,6 +24,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { nodeCanRunContainers, shortId, workloadHint } from '../../../shared/lib/format'
+import { ApplicationSummaryPanel } from './ApplicationSummaryPanel'
 import { DeployProgressSteps } from './DeployProgressSteps'
 import type { Project, Workload } from '../../../gen/v1/workload_pb'
 import { NodeShellPanel } from '../../nodes/components/NodeShellPanel'
@@ -600,156 +599,20 @@ export function ApplicationDetailPage() {
         </TabsList>
 
         <TabsContent value="summary" className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              { label: t('appDetail.field.replicas'), value: String(workload.replicaCount || 1) },
-              { label: t('appDetail.field.hostPort'), value: workload.hostPort ? `:${workload.hostPort}` : '—' },
-              { label: t('appDetail.field.generation'), value: `${String(workload.observedGeneration)}/${String(workload.desiredGeneration)}` },
-              { label: t('appDetail.field.region'), value: workload.preferredZone || 'default' },
-              { label: t('appDetail.field.ready'), value: workload.ready === false || workload.status === 'unready' ? 'no' : 'yes' },
-              { label: t('appDetail.field.autoscaler'), value: parseAutoscaleForm(workload.envVars).enabled ? 'on' : 'off' },
-            ].map((item) => (
-              <Card key={item.label} size="sm">
-                <CardHeader className="pb-2">
-                  <CardDescription>{item.label}</CardDescription>
-                  <CardTitle className="text-xl tabular-nums">{item.value}</CardTitle>
-                </CardHeader>
-              </Card>
-            ))}
-          </div>
-          {workload.probeStatusJson && workload.probeStatusJson !== '{}' ? (
-            <p className="font-mono text-xs text-muted-foreground">probes: {workload.probeStatusJson}</p>
-          ) : null}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('appDetail.summaryTitle')}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-6">
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-sm text-muted-foreground">Image</dt>
-                <dd className="font-mono text-sm">{workload.imageOrSource || '—'}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-sm text-muted-foreground">Source</dt>
-                <dd className="text-sm">{workload.sourceKind || 'image'}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-sm text-muted-foreground">Ports</dt>
-                <dd className="text-sm">host {workload.hostPort || '—'} → container {workload.containerPort || 80}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-sm text-muted-foreground">Endpoint</dt>
-                <dd className="text-sm">
-                  {workload.endpoint ? (
-                    <a className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline" href={workload.endpoint} target="_blank" rel="noreferrer">
-                      {workload.endpoint} <ExternalLink className="size-3" />
-                    </a>
-                  ) : '—'}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-sm text-muted-foreground">Assigned node</dt>
-                <dd className="font-mono text-sm">{workload.assignedNodeId || '—'}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-sm text-muted-foreground">Container</dt>
-                <dd className="font-mono text-sm">{shortId(workload.containerId, 16)}</dd>
-              </div>
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <dt className="text-sm text-muted-foreground">Environment</dt>
-                <dd>
-                  {Object.keys(workload.envVars || {}).length === 0 ? (
-                    <span className="text-sm text-muted-foreground">No env vars</span>
-                  ) : (
-                    <ul className="flex flex-col gap-1 text-sm">
-                      {Object.entries(workload.envVars).map(([key, value]) => (
-                        <li key={key} className="flex flex-wrap gap-2">
-                          <span className="font-medium">{key}</span>
-                          <span className="font-mono text-muted-foreground">{value}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5 sm:col-span-2">
-                <dt className="text-sm text-muted-foreground">Now</dt>
-                <dd className="text-sm">{workloadHint(workload.status, workload.observedGeneration, workload.desiredGeneration, hasOnlineNode)}</dd>
-              </div>
-              <div className="flex flex-col gap-2 sm:col-span-2">
-                <dt className="text-sm text-muted-foreground">Volumes</dt>
-                <dd>
-                  {(workload.volumeMounts || []).length === 0 ? (
-                    <span className="text-sm text-muted-foreground">None — add named mounts in Edit (node-local; sticky placement)</span>
-                  ) : (
-                    <ul className="flex flex-col gap-3">
-                      {workload.volumeMounts.map((mount) => (
-                        <li key={mount.name} className="flex flex-wrap items-center gap-2 text-sm">
-                          <span className="font-medium">{mount.name}</span>
-                          <span className="font-mono text-muted-foreground">{mount.mountPath}{mount.readOnly ? ' (ro)' : ''}</span>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={!!volumeOpBusy || !!workload.volumePendingOpJson || !workload.assignedNodeId}
-                            onClick={() => void onVolumeBackup(mount.name)}
-                          >
-                            {volumeOpBusy === `backup:${mount.name}` ? 'Backing up…' : 'Backup'}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            disabled={!!volumeOpBusy || !!workload.volumePendingOpJson || !workload.assignedNodeId}
-                            onClick={() => setVolumeDeleteName(mount.name)}
-                          >
-                            {volumeOpBusy === `delete:${mount.name}` ? 'Deleting…' : 'Delete'}
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {workload.volumePendingOpJson ? (
-                    <p className="mt-2 font-mono text-xs text-muted-foreground">pending: {workload.volumePendingOpJson}</p>
-                  ) : null}
-                  {workload.volumeBackupsJson && workload.volumeBackupsJson !== '[]' ? (
-                    <p className="mt-2 font-mono text-xs text-muted-foreground">backups: {workload.volumeBackupsJson}</p>
-                  ) : null}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="flex flex-col gap-2 border-t pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong className="inline-flex items-center gap-1.5 text-sm">
-                  <ScrollText className="size-3.5" />
-                  {t('appDetail.recentRuntimeLogs')}
-                </strong>
-                <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setTab('build')}>
-                  Build logs →
-                </Button>
-              </div>
-              <p className="text-sm text-muted-foreground">The control plane keeps the newest runtime lines (default 500, 14 days, or 32 MiB). Older rows are deleted in the background.</p>
-              <pre className="log-view log-view-compact max-h-64 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs">
-                {runtimeLines.length
-                  ? runtimeLines.slice(-40).join('\n')
-                  : (logsLoading ? 'Loading logs…' : 'No runtime log lines yet.')}
-              </pre>
-            </div>
-
-            <div className="compass-danger-zone flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <strong className="text-sm">{t('appDetail.deleteAppTitle')}</strong>
-                <p className="text-sm text-muted-foreground">{t('appDetail.deleteAppDesc')}</p>
-              </div>
-              <Button type="button" variant="destructive" disabled={busy} onClick={() => setDeleteConfirmOpen(true)}>
-                {t('common.delete')}
-              </Button>
-            </div>
-            </CardContent>
-          </Card>
+          <ApplicationSummaryPanel
+            workload={workload}
+            hasOnlineNode={hasOnlineNode}
+            busy={busy}
+            volumeOpBusy={volumeOpBusy}
+            runtimeLines={runtimeLines}
+            logsLoading={logsLoading}
+            t={t}
+            onOpenBuildLogs={() => setTab('build')}
+            onOpenEdit={() => setTab('edit')}
+            onVolumeBackup={(name) => void onVolumeBackup(name)}
+            onVolumeDeleteRequest={setVolumeDeleteName}
+            onDeleteRequest={() => setDeleteConfirmOpen(true)}
+          />
         </TabsContent>
 
         <TabsContent value="build">
