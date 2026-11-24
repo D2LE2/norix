@@ -106,6 +106,7 @@ func isAuthenticatedMutateProcedure(procedure string) bool {
 		"/v1.WorkloadService/AssignDomain",
 		"/v1.WorkloadService/UnassignDomain",
 		"/v1.DatabaseService/CreateManagedDatabase",
+		"/v1.DatabaseService/DeleteManagedDatabase",
 		"/v1.DatabaseService/BackupManagedDatabase",
 		"/v1.DatabaseService/RestoreManagedDatabase",
 		"/v1.SandboxService/CreateSandbox",

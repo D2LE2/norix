@@ -176,7 +176,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 		FROM managed_databases
 		WHERE organization_id = $1::uuid
 		  AND (node_id IS NULL OR node_id = $2::uuid)
-		  AND status IN ('provisioning', 'ready', 'failed', 'backing_up', 'restoring')
+		  AND status IN ('provisioning', 'ready', 'failed', 'backing_up', 'restoring', 'deleting')
 		  AND engine IN ('postgres', 'mysql', 'redis')
 		ORDER BY created_at`, tenantID, nodeID)
 	if err != nil {
@@ -201,6 +201,13 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 
 	out := make([]DesiredManagedDatabase, 0, len(pending))
 	for _, row := range pending {
+		if row.Status == "deleting" {
+			out = append(out, DesiredManagedDatabase{
+				ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, Engine: row.Engine,
+				HostPort: row.HostPort, Action: "stop",
+			})
+			continue
+		}
 		secret, err := DecryptManagedSecret(row.Enc, row.Nonce)
 		if err != nil || secret.Password == "" {
 			continue
@@ -222,7 +229,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 		}
 		_, _ = tx2.Exec(ctx, `
 			UPDATE managed_databases SET host_port = $2, node_id = $3::uuid, updated_at = NOW()
-			WHERE id = $1::uuid`, row.ID, hostPort, nodeID)
+			WHERE id = $1::uuid AND status <> 'deleting'`, row.ID, hostPort, nodeID)
 		_ = tx2.Commit(ctx)
 
 		image, env, cmd, cport, mount, err := engineRuntimeSpec(row.Engine, row.Name, secret.Password)
@@ -254,21 +261,42 @@ func ApplyObservedManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tena
 			return err
 		}
 		var enc, nonce []byte
-		var engine, name string
+		var engine, name, currentStatus string
 		var hostPort int32
 		err = tx.QueryRow(ctx, `
-			SELECT engine, name, COALESCE(host_port, 0),
+			SELECT engine, name, status, COALESCE(host_port, 0),
 			       connection_secret_enc, connection_secret_nonce
-			FROM managed_databases WHERE id = $1::uuid`, id).Scan(&engine, &name, &hostPort, &enc, &nonce)
+			FROM managed_databases WHERE id = $1::uuid`, id).Scan(&engine, &name, &currentStatus, &hostPort, &enc, &nonce)
 		if err != nil {
+			_ = tx.Rollback(ctx)
+			continue
+		}
+		obsStatus := strings.ToLower(strings.TrimSpace(item.Status))
+		if currentStatus == "deleting" {
+			// Agent stop reports "stopped"; also purge on failed so deletes are not stuck.
+			if obsStatus == "stopped" || obsStatus == "failed" || obsStatus == "" {
+				_, err = tx.Exec(ctx, `DELETE FROM managed_databases WHERE id = $1::uuid AND status = 'deleting'`, id)
+				if err != nil {
+					_ = tx.Rollback(ctx)
+					return err
+				}
+				if err := tx.Commit(ctx); err != nil {
+					return err
+				}
+				continue
+			}
 			_ = tx.Rollback(ctx)
 			continue
 		}
 		if item.HostPort > 0 {
 			hostPort = item.HostPort
 		}
-		status := strings.ToLower(strings.TrimSpace(item.Status))
+		status := obsStatus
 		if status == "" {
+			status = "failed"
+		}
+		// Agent may report "stopped" for non-deleting rows; map to failed rather than violate CHECK.
+		if status == "stopped" {
 			status = "failed"
 		}
 		redacted := ""
@@ -292,7 +320,7 @@ func ApplyObservedManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tena
 				connection_uri = CASE WHEN $5 <> '' THEN $5 ELSE connection_uri END,
 				last_error = $6,
 				updated_at = NOW()
-			WHERE id = $1::uuid`,
+			WHERE id = $1::uuid AND status <> 'deleting'`,
 			id, status, strings.TrimSpace(item.ContainerID), hostPort, redacted, truncate(item.Message, 500),
 		)
 		if err != nil {

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Managed databases: provisioning progress UI (phase + poll + last error), `GetManagedDatabase` / `DeleteManagedDatabase` RPCs, soft-delete lifecycle (`deleting` → agent stop → purge), list↔detail status consistency (#233).
 - Create/Edit/Deploy can set a **preferred host port** (0 = auto in 20000–28999); conflicts return a clear error (#244).
 
 ### Fixed

@@ -2,6 +2,8 @@ import { create } from '@bufbuild/protobuf'
 import { databaseClient } from '../../../api/clients'
 import {
   CreateManagedDatabaseRequestSchema,
+  DeleteManagedDatabaseRequestSchema,
+  GetManagedDatabaseRequestSchema,
   ListManagedDatabasesRequestSchema,
   ManagedDatabaseEngine,
   type ManagedDatabase,
@@ -12,6 +14,14 @@ export async function listManagedDatabases(projectId = ''): Promise<ManagedDatab
     create(ListManagedDatabasesRequestSchema, { projectId }),
   )
   return response.databases
+}
+
+export async function getManagedDatabase(id: string): Promise<ManagedDatabase> {
+  const response = await databaseClient.getManagedDatabase(
+    create(GetManagedDatabaseRequestSchema, { id }),
+  )
+  if (!response.database) throw new Error('Database was not returned')
+  return response.database
 }
 
 export async function createManagedDatabase(input: {
@@ -30,4 +40,11 @@ export async function createManagedDatabase(input: {
   )
   if (!response.database) throw new Error('Database was not returned')
   return response.database
+}
+
+export async function deleteManagedDatabase(id: string): Promise<ManagedDatabase | null> {
+  const response = await databaseClient.deleteManagedDatabase(
+    create(DeleteManagedDatabaseRequestSchema, { id }),
+  )
+  return response.database ?? null
 }

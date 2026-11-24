@@ -178,6 +178,71 @@ func ListManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 	return out, tx.Commit(ctx)
 }
 
+// DeleteManagedDatabase soft-deletes: marks status=deleting so the agent gets action=stop,
+// then the row is purged when the agent reports stopped (or immediately if never assigned).
+func DeleteManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID string) (ManagedDatabase, error) {
+	item, err := GetManagedDatabase(ctx, pool, tenantID, databaseID)
+	if err != nil {
+		return ManagedDatabase{}, fmt.Errorf("managed database not found")
+	}
+	if item.Status == "deleting" {
+		return item, nil
+	}
+
+	// Never pinned / no container — hard delete now.
+	if strings.TrimSpace(item.NodeID) == "" && strings.TrimSpace(item.ContainerID) == "" {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			return ManagedDatabase{}, err
+		}
+		defer tx.Rollback(ctx)
+		if err := WithTenant(ctx, tx, tenantID); err != nil {
+			return ManagedDatabase{}, err
+		}
+		tag, err := tx.Exec(ctx, `
+			DELETE FROM managed_databases
+			WHERE id = $1::uuid AND organization_id = $2::uuid`, databaseID, tenantID)
+		if err != nil {
+			return ManagedDatabase{}, err
+		}
+		if tag.RowsAffected() == 0 {
+			return ManagedDatabase{}, fmt.Errorf("managed database not found")
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return ManagedDatabase{}, err
+		}
+		return ManagedDatabase{}, nil
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return ManagedDatabase{}, err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return ManagedDatabase{}, err
+	}
+	var out ManagedDatabase
+	var lastBackup *time.Time
+	err = tx.QueryRow(ctx, `
+		UPDATE managed_databases SET status = 'deleting', last_error = '', updated_at = NOW()
+		WHERE id = $1::uuid AND organization_id = $2::uuid
+		RETURNING id::text, organization_id::text, project_id::text, engine, name, status,
+		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
+		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, '')`,
+		databaseID, tenantID,
+	).Scan(
+		&out.ID, &out.OrganizationID, &out.ProjectID, &out.Engine, &out.Name, &out.Status,
+		&out.NodeID, &out.VolumePath, &out.BackupSchedule, &lastBackup,
+		&out.HostPort, &out.ContainerID, &out.ConnectionURI, &out.LastError,
+	)
+	if err != nil {
+		return ManagedDatabase{}, fmt.Errorf("managed database not found")
+	}
+	out.LastBackupAt = lastBackup
+	return out, tx.Commit(ctx)
+}
+
 // EnsureProvisioningDatabases assigns provisioning DBs to a node (does not mark ready — agent does).
 func EnsureProvisioningDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (int64, error) {
 	tx, err := pool.Begin(ctx)

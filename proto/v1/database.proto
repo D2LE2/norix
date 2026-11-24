@@ -26,6 +26,8 @@ message ManagedDatabase {
   string connection_uri = 10;
   int32 host_port = 11;
   string container_id = 12;
+  // Last provision/reconcile error from the agent (empty when healthy).
+  string last_error = 13;
 }
 
 message ListManagedDatabasesRequest {
@@ -36,6 +38,14 @@ message ListManagedDatabasesResponse {
   repeated ManagedDatabase databases = 1;
 }
 
+message GetManagedDatabaseRequest {
+  string id = 1;
+}
+
+message GetManagedDatabaseResponse {
+  ManagedDatabase database = 1;
+}
+
 message CreateManagedDatabaseRequest {
   string project_id = 1;
   ManagedDatabaseEngine engine = 2;
@@ -44,6 +54,14 @@ message CreateManagedDatabaseRequest {
 }
 
 message CreateManagedDatabaseResponse {
+  ManagedDatabase database = 1;
+}
+
+message DeleteManagedDatabaseRequest {
+  string id = 1;
+}
+
+message DeleteManagedDatabaseResponse {
   ManagedDatabase database = 1;
 }
 
@@ -65,7 +83,9 @@ message RestoreManagedDatabaseResponse {
 
 service DatabaseService {
   rpc ListManagedDatabases(ListManagedDatabasesRequest) returns (ListManagedDatabasesResponse);
+  rpc GetManagedDatabase(GetManagedDatabaseRequest) returns (GetManagedDatabaseResponse);
   rpc CreateManagedDatabase(CreateManagedDatabaseRequest) returns (CreateManagedDatabaseResponse);
+  rpc DeleteManagedDatabase(DeleteManagedDatabaseRequest) returns (DeleteManagedDatabaseResponse);
   rpc BackupManagedDatabase(BackupManagedDatabaseRequest) returns (BackupManagedDatabaseResponse);
   rpc RestoreManagedDatabase(RestoreManagedDatabaseRequest) returns (RestoreManagedDatabaseResponse);
 }
