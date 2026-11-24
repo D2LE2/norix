@@ -101,7 +101,15 @@ func scanWorkload(ctx context.Context, tx pgx.Tx, query string, args ...any) (Wo
 	if envErr != nil {
 		return Workload{}, envErr
 	}
-	workload.Environment = env
+	teamID, teamErr := TeamIDForProjectTx(ctx, tx, workload.OrganizationID, workload.ProjectID)
+	if teamErr != nil {
+		return Workload{}, teamErr
+	}
+	resolved, resolveErr := ResolveWorkloadEnv(ctx, tx, workload.OrganizationID, teamID, env)
+	if resolveErr != nil {
+		return Workload{}, resolveErr
+	}
+	workload.Environment = resolved
 	workload.AssignedNodeID = assignedNode
 	workload.AffinityLabels = decodeLabels([]byte(affinityText))
 	workload.AntiAffinityLabels = decodeLabels([]byte(antiAffinityText))
@@ -194,7 +202,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 	rows, err := tx.Query(ctx, `
 		SELECT wr.id::text, w.project_id::text,
 		       CASE WHEN wr.replica_index = 0 THEN w.name ELSE w.name || '-r' || wr.replica_index::text END,
-		       w.image_or_source, w.env_vars::text,
+		       w.image_or_source, w.env_vars::text, COALESCE(p.team_id::text, ''),
 		       w.cpu_shares, w.memory_limit_mb, COALESCE(wr.host_port, 0), wr.container_port,
 		       wr.desired_generation, wr.desired_action,
 		       COALESCE(NULLIF(w.runtime, ''), 'container'),
@@ -212,6 +220,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		       COALESCE(w.volume_pending_op::text, '')
 		FROM workload_replicas wr
 		JOIN workloads w ON w.id = wr.workload_id
+		JOIN projects p ON p.id = w.project_id AND p.organization_id = w.organization_id
 		WHERE wr.assigned_node_id = $1::uuid
 		  AND (
 			-- Explicit mutate intents.
@@ -245,10 +254,11 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 	for rows.Next() {
 		var item DesiredWorkload
 		var envText string
+		var projectTeamID string
 		var maxSurge int32
 		var probeRaw string
 		if err := rows.Scan(
-			&item.ID, &item.ProjectID, &item.Name, &item.Image, &envText,
+			&item.ID, &item.ProjectID, &item.Name, &item.Image, &envText, &projectTeamID,
 			&item.CPUShares, &item.MemoryLimitMB, &item.HostPort, &item.ContainerPort,
 			&item.DesiredGeneration, &item.Action, &item.Runtime,
 			&item.NetworkName, &item.NetworkAlias, &item.UpdateStrategy, &item.SurgeHostPort, &maxSurge,
@@ -260,7 +270,19 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		if envErr != nil {
 			return nil, envErr
 		}
-		item.Environment = env
+		teamID := projectTeamID
+		if teamID == "" {
+			var teamErr error
+			teamID, teamErr = TeamIDForProjectTx(ctx, tx, organizationID, item.ProjectID)
+			if teamErr != nil {
+				return nil, teamErr
+			}
+		}
+		resolved, resolveErr := ResolveWorkloadEnv(ctx, tx, organizationID, teamID, env)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		item.Environment = resolved
 		item.UpdateStrategy, maxSurge, _ = NormalizeUpdateStrategy(item.UpdateStrategy, maxSurge, 0)
 		spec, _ := DecodeProbeSpec(probeRaw)
 		item.ProbeSpecJSON = ProbeSpecJSON(spec)

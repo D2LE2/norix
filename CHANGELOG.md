@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Team shared variables (#252): `TeamService` list/upsert/delete for `scope_type=team`; org owner/admin or team owner/admin write; team detail UI (EN/ES); `ResolveWorkloadEnv` merges org then team on agent desired state.
 - Application detail **Summary** tab (#229 / epic #267): single dense panel — inline metrics strip, sectioned placement/network/env/volumes, endpoint CTA above the fold; removes redundant metric Cards + nested summary Card; EN/ES i18n.
 - Organization shared variables (#251): `TeamService` list/upsert/delete for `scope_type=organization`, masked secrets, owner/admin write / member read; Access → Teams UI + docs EN/ES (#249 schema).
 - Project **environments** (#223): `environments` table + RLS; workloads carry `environment_id` (migration 000041 backfills `production`); Create/List/Update/Delete environment API; project detail env tabs + new apps scoped to selected env; docs EN/ES.

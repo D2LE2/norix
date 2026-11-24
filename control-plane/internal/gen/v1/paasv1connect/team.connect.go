@@ -56,6 +56,15 @@ const (
 	// TeamServiceDeleteOrganizationSharedVariableProcedure is the procedure name of the TeamService's
 	// DeleteOrganizationSharedVariable RPC.
 	TeamServiceDeleteOrganizationSharedVariableProcedure = "/v1.TeamService/DeleteOrganizationSharedVariable"
+	// TeamServiceListTeamSharedVariablesProcedure is the procedure name of the TeamService's
+	// ListTeamSharedVariables RPC.
+	TeamServiceListTeamSharedVariablesProcedure = "/v1.TeamService/ListTeamSharedVariables"
+	// TeamServiceUpsertTeamSharedVariableProcedure is the procedure name of the TeamService's
+	// UpsertTeamSharedVariable RPC.
+	TeamServiceUpsertTeamSharedVariableProcedure = "/v1.TeamService/UpsertTeamSharedVariable"
+	// TeamServiceDeleteTeamSharedVariableProcedure is the procedure name of the TeamService's
+	// DeleteTeamSharedVariable RPC.
+	TeamServiceDeleteTeamSharedVariableProcedure = "/v1.TeamService/DeleteTeamSharedVariable"
 )
 
 var (
@@ -150,6 +159,27 @@ var (
 			Procedure:  TeamServiceDeleteOrganizationSharedVariableProcedure,
 		}
 	})
+	teamServiceListTeamSharedVariablesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("ListTeamSharedVariables"),
+			Procedure:  TeamServiceListTeamSharedVariablesProcedure,
+		}
+	})
+	teamServiceUpsertTeamSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("UpsertTeamSharedVariable"),
+			Procedure:  TeamServiceUpsertTeamSharedVariableProcedure,
+		}
+	})
+	teamServiceDeleteTeamSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("DeleteTeamSharedVariable"),
+			Procedure:  TeamServiceDeleteTeamSharedVariableProcedure,
+		}
+	})
 )
 
 // TeamServiceClient is a client for the v1.TeamService service.
@@ -167,6 +197,9 @@ type TeamServiceClient interface {
 	ListOrganizationSharedVariables(context.Context, *v1.ListOrganizationSharedVariablesRequest) (*v1.ListOrganizationSharedVariablesResponse, error)
 	UpsertOrganizationSharedVariable(context.Context, *v1.UpsertOrganizationSharedVariableRequest) (*v1.UpsertOrganizationSharedVariableResponse, error)
 	DeleteOrganizationSharedVariable(context.Context, *v1.DeleteOrganizationSharedVariableRequest) (*v1.DeleteOrganizationSharedVariableResponse, error)
+	ListTeamSharedVariables(context.Context, *v1.ListTeamSharedVariablesRequest) (*v1.ListTeamSharedVariablesResponse, error)
+	UpsertTeamSharedVariable(context.Context, *v1.UpsertTeamSharedVariableRequest) (*v1.UpsertTeamSharedVariableResponse, error)
+	DeleteTeamSharedVariable(context.Context, *v1.DeleteTeamSharedVariableRequest) (*v1.DeleteTeamSharedVariableResponse, error)
 }
 
 // NewTeamServiceClient constructs a client for the v1.TeamService service. Multiple service clients
@@ -190,6 +223,9 @@ type TeamServiceHandler interface {
 	ListOrganizationSharedVariables(context.Context, *v1.ListOrganizationSharedVariablesRequest) (*v1.ListOrganizationSharedVariablesResponse, error)
 	UpsertOrganizationSharedVariable(context.Context, *v1.UpsertOrganizationSharedVariableRequest) (*v1.UpsertOrganizationSharedVariableResponse, error)
 	DeleteOrganizationSharedVariable(context.Context, *v1.DeleteOrganizationSharedVariableRequest) (*v1.DeleteOrganizationSharedVariableResponse, error)
+	ListTeamSharedVariables(context.Context, *v1.ListTeamSharedVariablesRequest) (*v1.ListTeamSharedVariablesResponse, error)
+	UpsertTeamSharedVariable(context.Context, *v1.UpsertTeamSharedVariableRequest) (*v1.UpsertTeamSharedVariableResponse, error)
+	DeleteTeamSharedVariable(context.Context, *v1.DeleteTeamSharedVariableRequest) (*v1.DeleteTeamSharedVariableResponse, error)
 }
 
 // RegisterTeamServiceHandler registers svc as the v1.TeamService implementation on server.
@@ -209,6 +245,9 @@ func RegisterTeamServiceHandler(server *connect.Server, svc TeamServiceHandler) 
 		connect.Method{Spec: teamServiceListOrganizationSharedVariablesSpec(), Handler: adapter.listOrganizationSharedVariables},
 		connect.Method{Spec: teamServiceUpsertOrganizationSharedVariableSpec(), Handler: adapter.upsertOrganizationSharedVariable},
 		connect.Method{Spec: teamServiceDeleteOrganizationSharedVariableSpec(), Handler: adapter.deleteOrganizationSharedVariable},
+		connect.Method{Spec: teamServiceListTeamSharedVariablesSpec(), Handler: adapter.listTeamSharedVariables},
+		connect.Method{Spec: teamServiceUpsertTeamSharedVariableSpec(), Handler: adapter.upsertTeamSharedVariable},
+		connect.Method{Spec: teamServiceDeleteTeamSharedVariableSpec(), Handler: adapter.deleteTeamSharedVariable},
 	)
 }
 
@@ -265,6 +304,18 @@ func (UnimplementedTeamServiceHandler) UpsertOrganizationSharedVariable(context.
 
 func (UnimplementedTeamServiceHandler) DeleteOrganizationSharedVariable(context.Context, *v1.DeleteOrganizationSharedVariableRequest) (*v1.DeleteOrganizationSharedVariableResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.DeleteOrganizationSharedVariable is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) ListTeamSharedVariables(context.Context, *v1.ListTeamSharedVariablesRequest) (*v1.ListTeamSharedVariablesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.ListTeamSharedVariables is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) UpsertTeamSharedVariable(context.Context, *v1.UpsertTeamSharedVariableRequest) (*v1.UpsertTeamSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.UpsertTeamSharedVariable is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) DeleteTeamSharedVariable(context.Context, *v1.DeleteTeamSharedVariableRequest) (*v1.DeleteTeamSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.DeleteTeamSharedVariable is not implemented")
 }
 
 type teamServiceClient struct {
@@ -370,6 +421,30 @@ func (c *teamServiceClient) UpsertOrganizationSharedVariable(ctx context.Context
 func (c *teamServiceClient) DeleteOrganizationSharedVariable(ctx context.Context, req *v1.DeleteOrganizationSharedVariableRequest) (*v1.DeleteOrganizationSharedVariableResponse, error) {
 	var res v1.DeleteOrganizationSharedVariableResponse
 	if err := c.client.CallUnary(ctx, teamServiceDeleteOrganizationSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) ListTeamSharedVariables(ctx context.Context, req *v1.ListTeamSharedVariablesRequest) (*v1.ListTeamSharedVariablesResponse, error) {
+	var res v1.ListTeamSharedVariablesResponse
+	if err := c.client.CallUnary(ctx, teamServiceListTeamSharedVariablesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) UpsertTeamSharedVariable(ctx context.Context, req *v1.UpsertTeamSharedVariableRequest) (*v1.UpsertTeamSharedVariableResponse, error) {
+	var res v1.UpsertTeamSharedVariableResponse
+	if err := c.client.CallUnary(ctx, teamServiceUpsertTeamSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) DeleteTeamSharedVariable(ctx context.Context, req *v1.DeleteTeamSharedVariableRequest) (*v1.DeleteTeamSharedVariableResponse, error) {
+	var res v1.DeleteTeamSharedVariableResponse
+	if err := c.client.CallUnary(ctx, teamServiceDeleteTeamSharedVariableSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -527,6 +602,42 @@ func (h teamServiceHandler) deleteOrganizationSharedVariable(ctx context.Context
 		return err
 	}
 	res, err := h.svc.DeleteOrganizationSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) listTeamSharedVariables(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListTeamSharedVariablesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListTeamSharedVariables(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) upsertTeamSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpsertTeamSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpsertTeamSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) deleteTeamSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteTeamSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteTeamSharedVariable(ctx, &req)
 	if err != nil {
 		return err
 	}

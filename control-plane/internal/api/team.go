@@ -5,7 +5,9 @@ import (
 	"errors"
 	"strings"
 
+	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/xiron902224/norix/control-plane/internal/auth"
 	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
 	"github.com/xiron902224/norix/control-plane/internal/db"
 )
@@ -368,4 +370,110 @@ func (service TeamService) DeleteOrganizationSharedVariable(
 		return nil, internalError("delete organization shared variable", err)
 	}
 	return &paasv1.DeleteOrganizationSharedVariableResponse{}, nil
+}
+
+func requireTeamSharedVarMutator(ctx context.Context, service TeamService, identity auth.SessionIdentity, teamID string) error {
+	if err := requireMutator(identity); err == nil {
+		return nil
+	}
+	role, err := db.TeamMemberRole(ctx, service.pool, identity.OrganizationID, teamID, identity.UserID)
+	if err != nil {
+		return internalError("team member role", err)
+	}
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "owner", "admin":
+		return nil
+	default:
+		return connect.NewError(connect.CodePermissionDenied, "org owner/admin or team owner/admin required")
+	}
+}
+
+func (service TeamService) ListTeamSharedVariables(
+	ctx context.Context,
+	request *paasv1.ListTeamSharedVariablesRequest,
+) (*paasv1.ListTeamSharedVariablesResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	teamID := strings.TrimSpace(request.GetTeamId())
+	if teamID == "" {
+		return nil, invalidArgument("team_id is required")
+	}
+	items, err := db.ListTeamSharedVariables(ctx, service.pool, identity.OrganizationID, teamID)
+	if err != nil {
+		msg := err.Error()
+		if strings.Contains(msg, "team not found") || strings.Contains(msg, "team_id") {
+			return nil, invalidArgument(msg)
+		}
+		return nil, internalError("list team shared variables", err)
+	}
+	out := make([]*paasv1.SharedVariableEntry, 0, len(items))
+	for _, item := range items {
+		out = append(out, sharedVariableToProto(item))
+	}
+	return &paasv1.ListTeamSharedVariablesResponse{Entries: out}, nil
+}
+
+func (service TeamService) UpsertTeamSharedVariable(
+	ctx context.Context,
+	request *paasv1.UpsertTeamSharedVariableRequest,
+) (*paasv1.UpsertTeamSharedVariableResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	teamID := strings.TrimSpace(request.GetTeamId())
+	if teamID == "" {
+		return nil, invalidArgument("team_id is required")
+	}
+	if err := requireTeamSharedVarMutator(ctx, service, identity, teamID); err != nil {
+		return nil, err
+	}
+	stored, err := db.UpsertTeamSharedVariable(
+		ctx,
+		service.pool,
+		identity.OrganizationID,
+		teamID,
+		request.GetKey(),
+		request.GetValue(),
+		request.GetIsSecret(),
+	)
+	if err != nil {
+		msg := err.Error()
+		if strings.Contains(msg, "required") || strings.Contains(msg, "team not found") || strings.Contains(msg, "team_id") {
+			return nil, invalidArgument(msg)
+		}
+		return nil, internalError("upsert team shared variable", err)
+	}
+	return &paasv1.UpsertTeamSharedVariableResponse{Entry: sharedVariableToProto(stored)}, nil
+}
+
+func (service TeamService) DeleteTeamSharedVariable(
+	ctx context.Context,
+	request *paasv1.DeleteTeamSharedVariableRequest,
+) (*paasv1.DeleteTeamSharedVariableResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	teamID := strings.TrimSpace(request.GetTeamId())
+	if teamID == "" {
+		return nil, invalidArgument("team_id is required")
+	}
+	if err := requireTeamSharedVarMutator(ctx, service, identity, teamID); err != nil {
+		return nil, err
+	}
+	err := db.DeleteTeamSharedVariable(ctx, service.pool, identity.OrganizationID, teamID, request.GetKey())
+	if err != nil {
+		if errors.Is(err, db.ErrSharedVariableNotFound) {
+			return nil, invalidArgument("key not found")
+		}
+		msg := err.Error()
+		if strings.Contains(msg, "required") || strings.Contains(msg, "team not found") || strings.Contains(msg, "team_id") {
+			return nil, invalidArgument(msg)
+		}
+		return nil, internalError("delete team shared variable", err)
+	}
+	return &paasv1.DeleteTeamSharedVariableResponse{}, nil
 }
