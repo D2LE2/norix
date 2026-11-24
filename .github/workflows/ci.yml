@@ -116,8 +116,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 38 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=38 dirty=false';
+            IF NOT (SELECT version = 39 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=39 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -132,6 +132,14 @@ jobs:
                 AND column_name = 'preferred_host_port'
             ) THEN
               RAISE EXCEPTION 'workloads.preferred_host_port missing (000038)';
+            END IF;
+            -- 000039: managed_databases status allows deleting (#233).
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_constraint
+              WHERE conname = 'managed_databases_status_check'
+                AND pg_get_constraintdef(oid) ILIKE '%deleting%'
+            ) THEN
+              RAISE EXCEPTION 'managed_databases status check missing deleting (#233 / 000039)';
             END IF;
             -- 000033: compose stacks applied as a unit (#143).
             -- 000034: stack variables (encrypted) plus public services / domains / volumes.
