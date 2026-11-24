@@ -164,6 +164,33 @@ message DeleteOrganizationSharedVariableRequest {
 
 message DeleteOrganizationSharedVariableResponse {}
 
+// Team-scoped shared variable (#252 / ADR-007).
+message ListTeamSharedVariablesRequest {
+  string team_id = 1;
+}
+
+message ListTeamSharedVariablesResponse {
+  repeated SharedVariableEntry entries = 1;
+}
+
+message UpsertTeamSharedVariableRequest {
+  string team_id = 1;
+  string key = 2;
+  string value = 3;
+  bool is_secret = 4;
+}
+
+message UpsertTeamSharedVariableResponse {
+  SharedVariableEntry entry = 1;
+}
+
+message DeleteTeamSharedVariableRequest {
+  string team_id = 1;
+  string key = 2;
+}
+
+message DeleteTeamSharedVariableResponse {}
+
 service TeamService {
   rpc ListTeams(ListTeamsRequest) returns (ListTeamsResponse);
   rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
@@ -181,4 +208,10 @@ service TeamService {
       returns (UpsertOrganizationSharedVariableResponse);
   rpc DeleteOrganizationSharedVariable(DeleteOrganizationSharedVariableRequest)
       returns (DeleteOrganizationSharedVariableResponse);
+  rpc ListTeamSharedVariables(ListTeamSharedVariablesRequest)
+      returns (ListTeamSharedVariablesResponse);
+  rpc UpsertTeamSharedVariable(UpsertTeamSharedVariableRequest)
+      returns (UpsertTeamSharedVariableResponse);
+  rpc DeleteTeamSharedVariable(DeleteTeamSharedVariableRequest)
+      returns (DeleteTeamSharedVariableResponse);
 }
