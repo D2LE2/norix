@@ -62,6 +62,7 @@ import {
   revokePersonalAccessToken,
 } from '../../auth/services/auth-api'
 import type { PersonalAccessToken } from '../../../gen/v1/auth_pb'
+import { OrganizationSharedVariablesCard } from './OrganizationSharedVariablesCard'
 
 const textareaClass =
   'flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 font-mono'
@@ -322,6 +323,8 @@ export function TeamsPage() {
           </Card>
         ))}
       </div>
+
+      <OrganizationSharedVariablesCard />
 
       <Card>
         <CardHeader>

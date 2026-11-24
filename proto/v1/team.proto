@@ -133,6 +133,37 @@ message VerifyTOTPResponse {
   bool verified = 1;
 }
 
+// Organization-scoped shared variable (#251 / ADR-007).
+message SharedVariableEntry {
+  string key = 1;
+  // Plaintext for non-secrets; "********" when is_secret.
+  string value = 2;
+  bool is_secret = 3;
+}
+
+message ListOrganizationSharedVariablesRequest {}
+
+message ListOrganizationSharedVariablesResponse {
+  repeated SharedVariableEntry entries = 1;
+}
+
+message UpsertOrganizationSharedVariableRequest {
+  string key = 1;
+  // Empty rejects. Masked placeholder keeps the previous secret when editing.
+  string value = 2;
+  bool is_secret = 3;
+}
+
+message UpsertOrganizationSharedVariableResponse {
+  SharedVariableEntry entry = 1;
+}
+
+message DeleteOrganizationSharedVariableRequest {
+  string key = 1;
+}
+
+message DeleteOrganizationSharedVariableResponse {}
+
 service TeamService {
   rpc ListTeams(ListTeamsRequest) returns (ListTeamsResponse);
   rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
@@ -144,4 +175,10 @@ service TeamService {
   rpc UpsertSSOProvider(UpsertSSOProviderRequest) returns (UpsertSSOProviderResponse);
   rpc EnableTOTP(EnableTOTPRequest) returns (EnableTOTPResponse);
   rpc VerifyTOTP(VerifyTOTPRequest) returns (VerifyTOTPResponse);
+  rpc ListOrganizationSharedVariables(ListOrganizationSharedVariablesRequest)
+      returns (ListOrganizationSharedVariablesResponse);
+  rpc UpsertOrganizationSharedVariable(UpsertOrganizationSharedVariableRequest)
+      returns (UpsertOrganizationSharedVariableResponse);
+  rpc DeleteOrganizationSharedVariable(DeleteOrganizationSharedVariableRequest)
+      returns (DeleteOrganizationSharedVariableResponse);
 }

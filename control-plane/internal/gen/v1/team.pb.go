@@ -1356,6 +1356,333 @@ func (x *VerifyTOTPResponse) GetVerified() bool {
 	return false
 }
 
+// Organization-scoped shared variable (#251 / ADR-007).
+type SharedVariableEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// Plaintext for non-secrets; "********" when is_secret.
+	Value         string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	IsSecret      bool   `protobuf:"varint,3,opt,name=is_secret,json=isSecret,proto3" json:"is_secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SharedVariableEntry) Reset() {
+	*x = SharedVariableEntry{}
+	mi := &file_v1_team_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SharedVariableEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SharedVariableEntry) ProtoMessage() {}
+
+func (x *SharedVariableEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SharedVariableEntry.ProtoReflect.Descriptor instead.
+func (*SharedVariableEntry) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SharedVariableEntry) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *SharedVariableEntry) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *SharedVariableEntry) GetIsSecret() bool {
+	if x != nil {
+		return x.IsSecret
+	}
+	return false
+}
+
+type ListOrganizationSharedVariablesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOrganizationSharedVariablesRequest) Reset() {
+	*x = ListOrganizationSharedVariablesRequest{}
+	mi := &file_v1_team_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrganizationSharedVariablesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrganizationSharedVariablesRequest) ProtoMessage() {}
+
+func (x *ListOrganizationSharedVariablesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrganizationSharedVariablesRequest.ProtoReflect.Descriptor instead.
+func (*ListOrganizationSharedVariablesRequest) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{26}
+}
+
+type ListOrganizationSharedVariablesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Entries       []*SharedVariableEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOrganizationSharedVariablesResponse) Reset() {
+	*x = ListOrganizationSharedVariablesResponse{}
+	mi := &file_v1_team_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrganizationSharedVariablesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrganizationSharedVariablesResponse) ProtoMessage() {}
+
+func (x *ListOrganizationSharedVariablesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrganizationSharedVariablesResponse.ProtoReflect.Descriptor instead.
+func (*ListOrganizationSharedVariablesResponse) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ListOrganizationSharedVariablesResponse) GetEntries() []*SharedVariableEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+type UpsertOrganizationSharedVariableRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// Empty rejects. Masked placeholder keeps the previous secret when editing.
+	Value         string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	IsSecret      bool   `protobuf:"varint,3,opt,name=is_secret,json=isSecret,proto3" json:"is_secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertOrganizationSharedVariableRequest) Reset() {
+	*x = UpsertOrganizationSharedVariableRequest{}
+	mi := &file_v1_team_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertOrganizationSharedVariableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertOrganizationSharedVariableRequest) ProtoMessage() {}
+
+func (x *UpsertOrganizationSharedVariableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertOrganizationSharedVariableRequest.ProtoReflect.Descriptor instead.
+func (*UpsertOrganizationSharedVariableRequest) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *UpsertOrganizationSharedVariableRequest) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *UpsertOrganizationSharedVariableRequest) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *UpsertOrganizationSharedVariableRequest) GetIsSecret() bool {
+	if x != nil {
+		return x.IsSecret
+	}
+	return false
+}
+
+type UpsertOrganizationSharedVariableResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Entry         *SharedVariableEntry   `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertOrganizationSharedVariableResponse) Reset() {
+	*x = UpsertOrganizationSharedVariableResponse{}
+	mi := &file_v1_team_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertOrganizationSharedVariableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertOrganizationSharedVariableResponse) ProtoMessage() {}
+
+func (x *UpsertOrganizationSharedVariableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertOrganizationSharedVariableResponse.ProtoReflect.Descriptor instead.
+func (*UpsertOrganizationSharedVariableResponse) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *UpsertOrganizationSharedVariableResponse) GetEntry() *SharedVariableEntry {
+	if x != nil {
+		return x.Entry
+	}
+	return nil
+}
+
+type DeleteOrganizationSharedVariableRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteOrganizationSharedVariableRequest) Reset() {
+	*x = DeleteOrganizationSharedVariableRequest{}
+	mi := &file_v1_team_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteOrganizationSharedVariableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteOrganizationSharedVariableRequest) ProtoMessage() {}
+
+func (x *DeleteOrganizationSharedVariableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteOrganizationSharedVariableRequest.ProtoReflect.Descriptor instead.
+func (*DeleteOrganizationSharedVariableRequest) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *DeleteOrganizationSharedVariableRequest) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+type DeleteOrganizationSharedVariableResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteOrganizationSharedVariableResponse) Reset() {
+	*x = DeleteOrganizationSharedVariableResponse{}
+	mi := &file_v1_team_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteOrganizationSharedVariableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteOrganizationSharedVariableResponse) ProtoMessage() {}
+
+func (x *DeleteOrganizationSharedVariableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteOrganizationSharedVariableResponse.ProtoReflect.Descriptor instead.
+func (*DeleteOrganizationSharedVariableResponse) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{31}
+}
+
 var File_v1_team_proto protoreflect.FileDescriptor
 
 const file_v1_team_proto_rawDesc = "" +
@@ -1448,7 +1775,23 @@ const file_v1_team_proto_rawDesc = "" +
 	"\x11VerifyTOTPRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\"0\n" +
 	"\x12VerifyTOTPResponse\x12\x1a\n" +
-	"\bverified\x18\x01 \x01(\bR\bverified2\xb7\x05\n" +
+	"\bverified\x18\x01 \x01(\bR\bverified\"Z\n" +
+	"\x13SharedVariableEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\x12\x1b\n" +
+	"\tis_secret\x18\x03 \x01(\bR\bisSecret\"(\n" +
+	"&ListOrganizationSharedVariablesRequest\"\\\n" +
+	"'ListOrganizationSharedVariablesResponse\x121\n" +
+	"\aentries\x18\x01 \x03(\v2\x17.v1.SharedVariableEntryR\aentries\"n\n" +
+	"'UpsertOrganizationSharedVariableRequest\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\x12\x1b\n" +
+	"\tis_secret\x18\x03 \x01(\bR\bisSecret\"Y\n" +
+	"(UpsertOrganizationSharedVariableResponse\x12-\n" +
+	"\x05entry\x18\x01 \x01(\v2\x17.v1.SharedVariableEntryR\x05entry\";\n" +
+	"'DeleteOrganizationSharedVariableRequest\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\"*\n" +
+	"(DeleteOrganizationSharedVariableResponse2\xb1\b\n" +
 	"\vTeamService\x128\n" +
 	"\tListTeams\x12\x14.v1.ListTeamsRequest\x1a\x15.v1.ListTeamsResponse\x12;\n" +
 	"\n" +
@@ -1462,7 +1805,10 @@ const file_v1_team_proto_rawDesc = "" +
 	"\n" +
 	"EnableTOTP\x12\x15.v1.EnableTOTPRequest\x1a\x16.v1.EnableTOTPResponse\x12;\n" +
 	"\n" +
-	"VerifyTOTP\x12\x15.v1.VerifyTOTPRequest\x1a\x16.v1.VerifyTOTPResponseB~\n" +
+	"VerifyTOTP\x12\x15.v1.VerifyTOTPRequest\x1a\x16.v1.VerifyTOTPResponse\x12z\n" +
+	"\x1fListOrganizationSharedVariables\x12*.v1.ListOrganizationSharedVariablesRequest\x1a+.v1.ListOrganizationSharedVariablesResponse\x12}\n" +
+	" UpsertOrganizationSharedVariable\x12+.v1.UpsertOrganizationSharedVariableRequest\x1a,.v1.UpsertOrganizationSharedVariableResponse\x12}\n" +
+	" DeleteOrganizationSharedVariable\x12+.v1.DeleteOrganizationSharedVariableRequest\x1a,.v1.DeleteOrganizationSharedVariableResponseB~\n" +
 	"\x06com.v1B\tTeamProtoP\x01ZAgithub.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
@@ -1477,37 +1823,44 @@ func file_v1_team_proto_rawDescGZIP() []byte {
 	return file_v1_team_proto_rawDescData
 }
 
-var file_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_v1_team_proto_goTypes = []any{
-	(*Team)(nil),                      // 0: v1.Team
-	(*TeamMember)(nil),                // 1: v1.TeamMember
-	(*TeamQuota)(nil),                 // 2: v1.TeamQuota
-	(*TeamUsage)(nil),                 // 3: v1.TeamUsage
-	(*SSOProvider)(nil),               // 4: v1.SSOProvider
-	(*ListTeamsRequest)(nil),          // 5: v1.ListTeamsRequest
-	(*ListTeamsResponse)(nil),         // 6: v1.ListTeamsResponse
-	(*CreateTeamRequest)(nil),         // 7: v1.CreateTeamRequest
-	(*CreateTeamResponse)(nil),        // 8: v1.CreateTeamResponse
-	(*AddTeamMemberRequest)(nil),      // 9: v1.AddTeamMemberRequest
-	(*AddTeamMemberResponse)(nil),     // 10: v1.AddTeamMemberResponse
-	(*ListTeamMembersRequest)(nil),    // 11: v1.ListTeamMembersRequest
-	(*ListTeamMembersResponse)(nil),   // 12: v1.ListTeamMembersResponse
-	(*SetTeamQuotaRequest)(nil),       // 13: v1.SetTeamQuotaRequest
-	(*SetTeamQuotaResponse)(nil),      // 14: v1.SetTeamQuotaResponse
-	(*GetTeamUsageRequest)(nil),       // 15: v1.GetTeamUsageRequest
-	(*GetTeamUsageResponse)(nil),      // 16: v1.GetTeamUsageResponse
-	(*ListSSOProvidersRequest)(nil),   // 17: v1.ListSSOProvidersRequest
-	(*ListSSOProvidersResponse)(nil),  // 18: v1.ListSSOProvidersResponse
-	(*UpsertSSOProviderRequest)(nil),  // 19: v1.UpsertSSOProviderRequest
-	(*UpsertSSOProviderResponse)(nil), // 20: v1.UpsertSSOProviderResponse
-	(*EnableTOTPRequest)(nil),         // 21: v1.EnableTOTPRequest
-	(*EnableTOTPResponse)(nil),        // 22: v1.EnableTOTPResponse
-	(*VerifyTOTPRequest)(nil),         // 23: v1.VerifyTOTPRequest
-	(*VerifyTOTPResponse)(nil),        // 24: v1.VerifyTOTPResponse
-	nil,                               // 25: v1.SSOProvider.MetadataEntry
+	(*Team)(nil),                                     // 0: v1.Team
+	(*TeamMember)(nil),                               // 1: v1.TeamMember
+	(*TeamQuota)(nil),                                // 2: v1.TeamQuota
+	(*TeamUsage)(nil),                                // 3: v1.TeamUsage
+	(*SSOProvider)(nil),                              // 4: v1.SSOProvider
+	(*ListTeamsRequest)(nil),                         // 5: v1.ListTeamsRequest
+	(*ListTeamsResponse)(nil),                        // 6: v1.ListTeamsResponse
+	(*CreateTeamRequest)(nil),                        // 7: v1.CreateTeamRequest
+	(*CreateTeamResponse)(nil),                       // 8: v1.CreateTeamResponse
+	(*AddTeamMemberRequest)(nil),                     // 9: v1.AddTeamMemberRequest
+	(*AddTeamMemberResponse)(nil),                    // 10: v1.AddTeamMemberResponse
+	(*ListTeamMembersRequest)(nil),                   // 11: v1.ListTeamMembersRequest
+	(*ListTeamMembersResponse)(nil),                  // 12: v1.ListTeamMembersResponse
+	(*SetTeamQuotaRequest)(nil),                      // 13: v1.SetTeamQuotaRequest
+	(*SetTeamQuotaResponse)(nil),                     // 14: v1.SetTeamQuotaResponse
+	(*GetTeamUsageRequest)(nil),                      // 15: v1.GetTeamUsageRequest
+	(*GetTeamUsageResponse)(nil),                     // 16: v1.GetTeamUsageResponse
+	(*ListSSOProvidersRequest)(nil),                  // 17: v1.ListSSOProvidersRequest
+	(*ListSSOProvidersResponse)(nil),                 // 18: v1.ListSSOProvidersResponse
+	(*UpsertSSOProviderRequest)(nil),                 // 19: v1.UpsertSSOProviderRequest
+	(*UpsertSSOProviderResponse)(nil),                // 20: v1.UpsertSSOProviderResponse
+	(*EnableTOTPRequest)(nil),                        // 21: v1.EnableTOTPRequest
+	(*EnableTOTPResponse)(nil),                       // 22: v1.EnableTOTPResponse
+	(*VerifyTOTPRequest)(nil),                        // 23: v1.VerifyTOTPRequest
+	(*VerifyTOTPResponse)(nil),                       // 24: v1.VerifyTOTPResponse
+	(*SharedVariableEntry)(nil),                      // 25: v1.SharedVariableEntry
+	(*ListOrganizationSharedVariablesRequest)(nil),   // 26: v1.ListOrganizationSharedVariablesRequest
+	(*ListOrganizationSharedVariablesResponse)(nil),  // 27: v1.ListOrganizationSharedVariablesResponse
+	(*UpsertOrganizationSharedVariableRequest)(nil),  // 28: v1.UpsertOrganizationSharedVariableRequest
+	(*UpsertOrganizationSharedVariableResponse)(nil), // 29: v1.UpsertOrganizationSharedVariableResponse
+	(*DeleteOrganizationSharedVariableRequest)(nil),  // 30: v1.DeleteOrganizationSharedVariableRequest
+	(*DeleteOrganizationSharedVariableResponse)(nil), // 31: v1.DeleteOrganizationSharedVariableResponse
+	nil, // 32: v1.SSOProvider.MetadataEntry
 }
 var file_v1_team_proto_depIdxs = []int32{
-	25, // 0: v1.SSOProvider.metadata:type_name -> v1.SSOProvider.MetadataEntry
+	32, // 0: v1.SSOProvider.metadata:type_name -> v1.SSOProvider.MetadataEntry
 	0,  // 1: v1.ListTeamsResponse.teams:type_name -> v1.Team
 	0,  // 2: v1.CreateTeamResponse.team:type_name -> v1.Team
 	1,  // 3: v1.AddTeamMemberResponse.member:type_name -> v1.TeamMember
@@ -1519,31 +1872,39 @@ var file_v1_team_proto_depIdxs = []int32{
 	4,  // 9: v1.ListSSOProvidersResponse.providers:type_name -> v1.SSOProvider
 	4,  // 10: v1.UpsertSSOProviderRequest.provider:type_name -> v1.SSOProvider
 	4,  // 11: v1.UpsertSSOProviderResponse.provider:type_name -> v1.SSOProvider
-	5,  // 12: v1.TeamService.ListTeams:input_type -> v1.ListTeamsRequest
-	7,  // 13: v1.TeamService.CreateTeam:input_type -> v1.CreateTeamRequest
-	9,  // 14: v1.TeamService.AddTeamMember:input_type -> v1.AddTeamMemberRequest
-	11, // 15: v1.TeamService.ListTeamMembers:input_type -> v1.ListTeamMembersRequest
-	13, // 16: v1.TeamService.SetTeamQuota:input_type -> v1.SetTeamQuotaRequest
-	15, // 17: v1.TeamService.GetTeamUsage:input_type -> v1.GetTeamUsageRequest
-	17, // 18: v1.TeamService.ListSSOProviders:input_type -> v1.ListSSOProvidersRequest
-	19, // 19: v1.TeamService.UpsertSSOProvider:input_type -> v1.UpsertSSOProviderRequest
-	21, // 20: v1.TeamService.EnableTOTP:input_type -> v1.EnableTOTPRequest
-	23, // 21: v1.TeamService.VerifyTOTP:input_type -> v1.VerifyTOTPRequest
-	6,  // 22: v1.TeamService.ListTeams:output_type -> v1.ListTeamsResponse
-	8,  // 23: v1.TeamService.CreateTeam:output_type -> v1.CreateTeamResponse
-	10, // 24: v1.TeamService.AddTeamMember:output_type -> v1.AddTeamMemberResponse
-	12, // 25: v1.TeamService.ListTeamMembers:output_type -> v1.ListTeamMembersResponse
-	14, // 26: v1.TeamService.SetTeamQuota:output_type -> v1.SetTeamQuotaResponse
-	16, // 27: v1.TeamService.GetTeamUsage:output_type -> v1.GetTeamUsageResponse
-	18, // 28: v1.TeamService.ListSSOProviders:output_type -> v1.ListSSOProvidersResponse
-	20, // 29: v1.TeamService.UpsertSSOProvider:output_type -> v1.UpsertSSOProviderResponse
-	22, // 30: v1.TeamService.EnableTOTP:output_type -> v1.EnableTOTPResponse
-	24, // 31: v1.TeamService.VerifyTOTP:output_type -> v1.VerifyTOTPResponse
-	22, // [22:32] is the sub-list for method output_type
-	12, // [12:22] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	25, // 12: v1.ListOrganizationSharedVariablesResponse.entries:type_name -> v1.SharedVariableEntry
+	25, // 13: v1.UpsertOrganizationSharedVariableResponse.entry:type_name -> v1.SharedVariableEntry
+	5,  // 14: v1.TeamService.ListTeams:input_type -> v1.ListTeamsRequest
+	7,  // 15: v1.TeamService.CreateTeam:input_type -> v1.CreateTeamRequest
+	9,  // 16: v1.TeamService.AddTeamMember:input_type -> v1.AddTeamMemberRequest
+	11, // 17: v1.TeamService.ListTeamMembers:input_type -> v1.ListTeamMembersRequest
+	13, // 18: v1.TeamService.SetTeamQuota:input_type -> v1.SetTeamQuotaRequest
+	15, // 19: v1.TeamService.GetTeamUsage:input_type -> v1.GetTeamUsageRequest
+	17, // 20: v1.TeamService.ListSSOProviders:input_type -> v1.ListSSOProvidersRequest
+	19, // 21: v1.TeamService.UpsertSSOProvider:input_type -> v1.UpsertSSOProviderRequest
+	21, // 22: v1.TeamService.EnableTOTP:input_type -> v1.EnableTOTPRequest
+	23, // 23: v1.TeamService.VerifyTOTP:input_type -> v1.VerifyTOTPRequest
+	26, // 24: v1.TeamService.ListOrganizationSharedVariables:input_type -> v1.ListOrganizationSharedVariablesRequest
+	28, // 25: v1.TeamService.UpsertOrganizationSharedVariable:input_type -> v1.UpsertOrganizationSharedVariableRequest
+	30, // 26: v1.TeamService.DeleteOrganizationSharedVariable:input_type -> v1.DeleteOrganizationSharedVariableRequest
+	6,  // 27: v1.TeamService.ListTeams:output_type -> v1.ListTeamsResponse
+	8,  // 28: v1.TeamService.CreateTeam:output_type -> v1.CreateTeamResponse
+	10, // 29: v1.TeamService.AddTeamMember:output_type -> v1.AddTeamMemberResponse
+	12, // 30: v1.TeamService.ListTeamMembers:output_type -> v1.ListTeamMembersResponse
+	14, // 31: v1.TeamService.SetTeamQuota:output_type -> v1.SetTeamQuotaResponse
+	16, // 32: v1.TeamService.GetTeamUsage:output_type -> v1.GetTeamUsageResponse
+	18, // 33: v1.TeamService.ListSSOProviders:output_type -> v1.ListSSOProvidersResponse
+	20, // 34: v1.TeamService.UpsertSSOProvider:output_type -> v1.UpsertSSOProviderResponse
+	22, // 35: v1.TeamService.EnableTOTP:output_type -> v1.EnableTOTPResponse
+	24, // 36: v1.TeamService.VerifyTOTP:output_type -> v1.VerifyTOTPResponse
+	27, // 37: v1.TeamService.ListOrganizationSharedVariables:output_type -> v1.ListOrganizationSharedVariablesResponse
+	29, // 38: v1.TeamService.UpsertOrganizationSharedVariable:output_type -> v1.UpsertOrganizationSharedVariableResponse
+	31, // 39: v1.TeamService.DeleteOrganizationSharedVariable:output_type -> v1.DeleteOrganizationSharedVariableResponse
+	27, // [27:40] is the sub-list for method output_type
+	14, // [14:27] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_v1_team_proto_init() }
@@ -1557,7 +1918,7 @@ func file_v1_team_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_team_proto_rawDesc), len(file_v1_team_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

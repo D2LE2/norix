@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -286,4 +287,85 @@ func (service TeamService) VerifyTOTP(ctx context.Context, request *paasv1.Verif
 		return nil, internalError("verify totp", err)
 	}
 	return &paasv1.VerifyTOTPResponse{Verified: okVerified}, nil
+}
+
+func sharedVariableToProto(entry db.SharedVariableEntry) *paasv1.SharedVariableEntry {
+	masked := db.SharedVariableEntryForAPI(entry)
+	return &paasv1.SharedVariableEntry{
+		Key:      masked.Key,
+		Value:    masked.Value,
+		IsSecret: masked.IsSecret,
+	}
+}
+
+func (service TeamService) ListOrganizationSharedVariables(
+	ctx context.Context,
+	_ *paasv1.ListOrganizationSharedVariablesRequest,
+) (*paasv1.ListOrganizationSharedVariablesResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	items, err := db.ListOrganizationSharedVariables(ctx, service.pool, identity.OrganizationID)
+	if err != nil {
+		return nil, internalError("list organization shared variables", err)
+	}
+	out := make([]*paasv1.SharedVariableEntry, 0, len(items))
+	for _, item := range items {
+		out = append(out, sharedVariableToProto(item))
+	}
+	return &paasv1.ListOrganizationSharedVariablesResponse{Entries: out}, nil
+}
+
+func (service TeamService) UpsertOrganizationSharedVariable(
+	ctx context.Context,
+	request *paasv1.UpsertOrganizationSharedVariableRequest,
+) (*paasv1.UpsertOrganizationSharedVariableResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	stored, err := db.UpsertOrganizationSharedVariable(
+		ctx,
+		service.pool,
+		identity.OrganizationID,
+		request.GetKey(),
+		request.GetValue(),
+		request.GetIsSecret(),
+	)
+	if err != nil {
+		msg := err.Error()
+		if strings.Contains(msg, "required") {
+			return nil, invalidArgument(msg)
+		}
+		return nil, internalError("upsert organization shared variable", err)
+	}
+	return &paasv1.UpsertOrganizationSharedVariableResponse{Entry: sharedVariableToProto(stored)}, nil
+}
+
+func (service TeamService) DeleteOrganizationSharedVariable(
+	ctx context.Context,
+	request *paasv1.DeleteOrganizationSharedVariableRequest,
+) (*paasv1.DeleteOrganizationSharedVariableResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	err := db.DeleteOrganizationSharedVariable(ctx, service.pool, identity.OrganizationID, request.GetKey())
+	if err != nil {
+		if errors.Is(err, db.ErrSharedVariableNotFound) {
+			return nil, invalidArgument("key not found")
+		}
+		if strings.Contains(err.Error(), "required") {
+			return nil, invalidArgument(err.Error())
+		}
+		return nil, internalError("delete organization shared variable", err)
+	}
+	return &paasv1.DeleteOrganizationSharedVariableResponse{}, nil
 }
