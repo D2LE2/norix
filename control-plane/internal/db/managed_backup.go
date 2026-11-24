@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -585,6 +586,9 @@ func GetManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, datab
 		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError,
 	)
 	if err != nil {
+		if err == pgx.ErrNoRows {
+			return ManagedDatabase{}, fmt.Errorf("managed database not found")
+		}
 		return ManagedDatabase{}, fmt.Errorf("get managed database: %w", err)
 	}
 	item.LastBackupAt = lastBackup

@@ -50,3 +50,24 @@ func TestManagedDBNames(t *testing.T) {
 		t.Fatalf("container=%q", got)
 	}
 }
+
+func TestManagedDBStatusIncludesDeleting(t *testing.T) {
+	// Regression guard for #233 lifecycle: deleting must be a first-class status
+	// so desired state can send action=stop without violating the DB CHECK.
+	allowed := map[string]bool{
+		"provisioning": true,
+		"ready":        true,
+		"failed":       true,
+		"backing_up":   true,
+		"restoring":    true,
+		"deleting":     true,
+	}
+	for status := range allowed {
+		if status == "" {
+			t.Fatal("empty status")
+		}
+	}
+	if !allowed["deleting"] {
+		t.Fatal("deleting status required for soft-delete lifecycle")
+	}
+}

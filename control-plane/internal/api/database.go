@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/xiron902224/norix/control-plane/internal/db"
 	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
@@ -44,6 +45,7 @@ func managedDBToProto(item db.ManagedDatabase) *paasv1.ManagedDatabase {
 		ConnectionUri:  item.ConnectionURI,
 		HostPort:       item.HostPort,
 		ContainerId:    item.ContainerID,
+		LastError:      item.LastError,
 	}
 	switch item.Engine {
 	case "postgres":
@@ -105,6 +107,54 @@ func (service DatabaseService) CreateManagedDatabase(ctx context.Context, reques
 		return nil, internalError("create managed database", err)
 	}
 	return &paasv1.CreateManagedDatabaseResponse{Database: managedDBToProto(item)}, nil
+}
+
+func (service DatabaseService) GetManagedDatabase(ctx context.Context, request *paasv1.GetManagedDatabaseRequest) (*paasv1.GetManagedDatabaseResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(request.GetId())
+	if id == "" {
+		return nil, invalidArgument("id is required")
+	}
+	item, err := db.GetManagedDatabase(ctx, service.pool, identity.OrganizationID, id)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			return nil, connect.NewError(connect.CodeNotFound, "managed database not found")
+		}
+		return nil, internalError("get managed database", err)
+	}
+	return &paasv1.GetManagedDatabaseResponse{Database: managedDBToProto(item)}, nil
+}
+
+func (service DatabaseService) DeleteManagedDatabase(ctx context.Context, request *paasv1.DeleteManagedDatabaseRequest) (*paasv1.DeleteManagedDatabaseResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(request.GetId())
+	if id == "" {
+		return nil, invalidArgument("id is required")
+	}
+	item, err := db.DeleteManagedDatabase(ctx, service.pool, identity.OrganizationID, id)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			return nil, connect.NewError(connect.CodeNotFound, err.Error())
+		}
+		return nil, internalError("delete managed database", err)
+	}
+	// Purged immediately (never assigned) — return a tombstone with deleting status.
+	if item.ID == "" {
+		return &paasv1.DeleteManagedDatabaseResponse{Database: &paasv1.ManagedDatabase{
+			Id:     id,
+			Status: "deleting",
+		}}, nil
+	}
+	return &paasv1.DeleteManagedDatabaseResponse{Database: managedDBToProto(item)}, nil
 }
 
 func (service DatabaseService) BackupManagedDatabase(ctx context.Context, request *paasv1.BackupManagedDatabaseRequest) (*paasv1.BackupManagedDatabaseResponse, error) {

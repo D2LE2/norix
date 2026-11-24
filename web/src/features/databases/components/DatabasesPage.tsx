@@ -42,10 +42,13 @@ import {
   dbStatus,
   dbStatusVariant,
   engineLabel,
+  isDatabaseInProgress,
   regionLabel,
   storageLabel,
 } from '../lib/database-display'
 import { useLocale } from '../../../shared/i18n'
+
+const LIST_POLL_MS = 5000
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
@@ -87,19 +90,32 @@ export function DatabasesPage() {
     void listManagedDatabases(projectId).then(setItems).catch(() => { /* keep */ })
   }, [projectId])
 
+  // Poll while any DB is still provisioning/deleting so list badges stay in sync with detail.
+  useEffect(() => {
+    const needsPoll = items.some((item) => isDatabaseInProgress(dbStatus(item)))
+    if (!needsPoll) return
+    const timer = window.setInterval(() => {
+      void listManagedDatabases(projectId)
+        .then(setItems)
+        .catch(() => { /* keep */ })
+    }, LIST_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [items, projectId])
+
   const filtered = useMemo(() => {
     return items.filter((item) => {
       if (query && !item.name.toLowerCase().includes(query.toLowerCase())) return false
       const status = dbStatus(item)
-      if (statusFilter === 'Active') return status === 'active'
-      if (statusFilter === 'Synced') return status === 'synced'
+      if (statusFilter === 'Ready') return status === 'ready' || status === 'running'
+      if (statusFilter === 'Provisioning') return status === 'provisioning' || status === 'pending'
+      if (statusFilter === 'Failed') return status === 'failed'
       return true
     })
   }, [items, query, statusFilter])
 
   const active = items.filter((item) => {
     const status = dbStatus(item)
-    return status === 'active' || status === 'running' || status === 'ready'
+    return status === 'running' || status === 'ready'
   }).length
 
   async function onCreate(event: FormEvent<HTMLFormElement>) {
@@ -199,8 +215,9 @@ export function DatabasesPage() {
               onChange={(event) => setStatusFilter(event.target.value)}
             >
               <option>All</option>
-              <option>Active</option>
-              <option>Synced</option>
+              <option>Ready</option>
+              <option>Provisioning</option>
+              <option>Failed</option>
             </select>
             <select
               aria-label="Project"
