@@ -597,7 +597,7 @@ func deployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, w
 		return Deployment{}, Workload{}, err
 	}
 	workload, err = scanWorkload(ctx, tx2, `
-		SELECT id::text, organization_id::text, project_id::text, name, runtime, image_or_source, env_vars::text,
+		SELECT id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, env_vars::text,
 		       cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		       desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		       COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,

@@ -3,7 +3,8 @@
 ## Unreleased
 
 ### Added
-- Scoped variable stores schema (ADR-007, migration 000040): `variable_stores`, `variable_entries`, `workload_variable_refs` with tenant RLS, AES-GCM per entry via `NORIX_BUILD_SECRETS_KEY`, merge/mask helpers (#249); short ES user note. API/UI CRUD is #251/#254; `environment` scope_id awaits `project_environments` (#223).
+- Project **environments** (#223): `environments` table + RLS; workloads carry `environment_id` (migration 000041 backfills `production`); Create/List/Update/Delete environment API; project detail env tabs + new apps scoped to selected env; docs EN/ES.
+- Scoped variable stores schema (ADR-007, migration 000040): `variable_stores`, `variable_entries`, `workload_variable_refs` with tenant RLS, AES-GCM per entry via `NORIX_BUILD_SECRETS_KEY`, merge/mask helpers (#249); short ES user note. API/UI CRUD is #251/#254.
 - Managed databases: provisioning progress UI (phase + poll + last error), `GetManagedDatabase` / `DeleteManagedDatabase` RPCs, soft-delete lifecycle (`deleting` → agent stop → purge), list↔detail status consistency (#233).
 - Create/Edit/Deploy can set a **preferred host port** (0 = auto in 20000–28999); conflicts return a clear error (#244).
 

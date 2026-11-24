@@ -8,6 +8,19 @@ A **project** groups related apps (workloads) under your organization.
 2. Create a project (name)
 3. Open it to manage workloads
 
+### Environments (#223)
+
+Hierarchy: **Project → Environment → Application**.
+
+Each project has at least one **environment** (default slug `production`). Use environments to separate staging, preview, or production apps without duplicating projects.
+
+- **Switcher** — On the project detail page, tabs filter the application list by environment.
+- **New application** — Created in the currently selected environment.
+- **Add environment** — Name only; the API derives a URL-safe slug (unique per project).
+- **Delete** — Only when the environment has no applications (non-`production` environments).
+
+Environment-scoped env vars / domains are a follow-up; today env vars remain per workload.
+
 ## Workloads (applications)
 
 A **workload** is a deployable unit: container image, Git-built image, Compose service, or other runtime.
@@ -33,8 +46,6 @@ Values are stored encrypted at rest; the API merge treats `********` as “uncha
 **Import `.env`** — Edit → **Import .env** merges keys into the editor (then Save).
 
 **Reveal** — owner/admin only; loads plaintext into the editor and writes `workload.env_revealed` to the audit log. Confirm before revealing.
-
-Per-environment overlays (staging vs prod maps) remain a follow-up; use separate workloads/projects for now.
 
 ## Lifecycle tips
 

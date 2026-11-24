@@ -63,7 +63,7 @@ func GetWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID s
 		return Workload{}, err
 	}
 	workload, err := scanWorkload(ctx, tx, `
-		SELECT id::text, organization_id::text, project_id::text, name, runtime, image_or_source, env_vars::text,
+		SELECT id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, env_vars::text,
 		       cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		       desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		       COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
@@ -84,7 +84,7 @@ func scanWorkload(ctx context.Context, tx pgx.Tx, query string, args ...any) (Wo
 	var assignedNode string
 	var affinityText, antiAffinityText string
 	err := tx.QueryRow(ctx, query, args...).Scan(
-		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.Name, &workload.Runtime,
+		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.EnvironmentID, &workload.Name, &workload.Runtime,
 		&workload.ImageOrSource, &environmentText, &workload.CPUShares, &workload.MemoryLimitMB,
 		&workload.Domain, &workload.Status, &workload.DesiredGeneration, &workload.ObservedGeneration,
 		&workload.HostPort, &workload.ContainerPort, &assignedNode, &workload.ContainerID,

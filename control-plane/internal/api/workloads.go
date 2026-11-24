@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -64,6 +65,7 @@ func workloadFromProto(workload *paasv1.Workload) (db.Workload, error) {
 	return db.Workload{
 		ID:                 workload.GetId(),
 		ProjectID:          workload.GetProjectId(),
+		EnvironmentID:      strings.TrimSpace(workload.GetEnvironmentId()),
 		Name:               strings.TrimSpace(workload.GetName()),
 		Runtime:            runtime,
 		ImageOrSource:      workload.GetImageOrSource(),
@@ -146,7 +148,7 @@ func workloadToProto(workload db.Workload) *paasv1.Workload {
 		endpoint = fmt.Sprintf("http://127.0.0.1:%d", workload.HostPort)
 	}
 	return &paasv1.Workload{
-		Id: workload.ID, ProjectId: workload.ProjectID, Name: workload.Name, Runtime: runtime,
+		Id: workload.ID, ProjectId: workload.ProjectID, EnvironmentId: workload.EnvironmentID, Name: workload.Name, Runtime: runtime,
 		ImageOrSource: workload.ImageOrSource, EnvVars: db.MaskEnvironment(workload.Environment), CpuShares: workload.CPUShares,
 		MemoryLimitMb: workload.MemoryLimitMB, Domain: workload.Domain, Status: status,
 		DesiredGeneration: workload.DesiredGeneration, ObservedGeneration: workload.ObservedGeneration,
@@ -204,7 +206,7 @@ func (service WorkloadService) CreateWorkload(ctx context.Context, request *paas
 		Email:  identity.Email,
 	})
 	if err != nil {
-		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") {
+		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrEnvironmentInvalid) {
 			return nil, invalidArgument(err.Error())
 		}
 		return nil, internalError("create workload", err)
@@ -221,7 +223,7 @@ func (service WorkloadService) ListWorkloads(ctx context.Context, request *paasv
 	if request.GetProjectId() == "" {
 		return nil, invalidArgument("project id is required")
 	}
-	stored, err := db.ListWorkloads(ctx, service.pool, identity.OrganizationID, request.GetProjectId())
+	stored, err := db.ListWorkloads(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), request.GetEnvironmentId())
 	if err != nil {
 		return nil, internalError("list workloads", err)
 	}

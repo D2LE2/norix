@@ -13,8 +13,12 @@ import {
   CreateProjectRequestSchema,
   CreateWorkloadRequestSchema,
   DeleteNotificationChannelRequestSchema,
+  CreateEnvironmentRequestSchema,
+  DeleteEnvironmentRequestSchema,
   DeleteProjectRequestSchema,
   DeleteWorkloadRequestSchema,
+  ListEnvironmentsRequestSchema,
+  UpdateEnvironmentRequestSchema,
   ListNotificationChannelsRequestSchema,
   UpsertNotificationChannelRequestSchema,
   type NotificationChannel,
@@ -38,6 +42,7 @@ import {
   DeleteWorkloadVolumeRequestSchema,
   type Build,
   type ComposeServiceSpec,
+  type Environment,
   type Project,
   type Workload,
   type WorkloadRelease,
@@ -94,13 +99,51 @@ export async function deleteNotificationChannel(id: string): Promise<void> {
   await projectClient.deleteNotificationChannel(create(DeleteNotificationChannelRequestSchema, { id }))
 }
 
-export async function listWorkloads(projectId: string): Promise<Workload[]> {
-  const response = await workloadClient.listWorkloads(create(ListWorkloadsRequestSchema, { projectId }))
+export async function listWorkloads(projectId: string, environmentId = ''): Promise<Workload[]> {
+  const response = await workloadClient.listWorkloads(create(ListWorkloadsRequestSchema, { projectId, environmentId }))
   return response.workloads
+}
+
+export async function listEnvironments(projectId: string): Promise<Environment[]> {
+  const response = await projectClient.listEnvironments(create(ListEnvironmentsRequestSchema, { projectId }))
+  return response.environments
+}
+
+export async function createEnvironment(input: {
+  projectId: string
+  name: string
+  slug?: string
+}): Promise<Environment> {
+  const response = await projectClient.createEnvironment(
+    create(CreateEnvironmentRequestSchema, {
+      projectId: input.projectId,
+      name: input.name,
+      slug: input.slug ?? '',
+    }),
+  )
+  if (!response.environment) throw new Error('Environment was not returned')
+  return response.environment
+}
+
+export async function updateEnvironment(input: {
+  id: string
+  name: string
+  slug: string
+}): Promise<Environment> {
+  const response = await projectClient.updateEnvironment(
+    create(UpdateEnvironmentRequestSchema, { id: input.id, name: input.name, slug: input.slug }),
+  )
+  if (!response.environment) throw new Error('Environment was not returned')
+  return response.environment
+}
+
+export async function deleteEnvironment(id: string): Promise<void> {
+  await projectClient.deleteEnvironment(create(DeleteEnvironmentRequestSchema, { id }))
 }
 
 export async function createWorkload(input: {
   projectId: string
+  environmentId?: string
   name: string
   imageOrSource?: string
   containerPort?: number
@@ -120,6 +163,7 @@ export async function createWorkload(input: {
   const response = await workloadClient.createWorkload(create(CreateWorkloadRequestSchema, {
     workload: create(WorkloadSchema, {
       projectId: input.projectId,
+      environmentId: input.environmentId ?? '',
       name: input.name,
       imageOrSource: input.imageOrSource || (sourceKind === 'git' ? 'pending-build' : ''),
       runtime: RuntimeType.CONTAINER,

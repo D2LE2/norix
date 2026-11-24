@@ -37,7 +37,7 @@ func FindWorkloadByName(ctx context.Context, pool *pgxpool.Pool, tenantID, proje
 	var affinityText, antiText string
 	var probeRaw, mountsRaw string
 	err = tx.QueryRow(ctx, `
-		SELECT id::text, organization_id::text, project_id::text, name, runtime, image_or_source, env_vars::text,
+		SELECT id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, env_vars::text,
 		       cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		       desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		       COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
@@ -52,7 +52,7 @@ func FindWorkloadByName(ctx context.Context, pool *pgxpool.Pool, tenantID, proje
 		WHERE project_id = $1::uuid AND name = $2 AND status <> 'deleting'
 		LIMIT 1`, projectID, name,
 	).Scan(
-		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.Name,
+		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.EnvironmentID, &workload.Name,
 		&workload.Runtime, &workload.ImageOrSource, &environmentText, &workload.CPUShares,
 		&workload.MemoryLimitMB, &workload.Domain, &workload.Status,
 		&workload.DesiredGeneration, &workload.ObservedGeneration, &workload.HostPort, &workload.ContainerPort,

@@ -66,7 +66,7 @@ func main() {
 	}
 	deadline := time.Now().Add(60 * time.Second)
 	for {
-		items, err := db.ListWorkloads(ctx, pool, orgID, project.ID)
+		items, err := db.ListWorkloads(ctx, pool, orgID, project.ID, "")
 		if err != nil {
 			log.Fatal(err)
 		}

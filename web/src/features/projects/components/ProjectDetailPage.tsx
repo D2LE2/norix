@@ -42,7 +42,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { nodeCanRunContainers, shortId } from '../../../shared/lib/format'
-import type { ComposeServiceSpec, Project, Workload } from '../../../gen/v1/workload_pb'
+import type { ComposeServiceSpec, Environment, Project, Workload } from '../../../gen/v1/workload_pb'
+import { EnvironmentsSwitcher } from './EnvironmentsSwitcher'
 import { listNodes } from '../../nodes/services/nodes-api'
 import {
   analyzeComposeFromGit,
@@ -52,6 +53,7 @@ import {
   parseVolumeMountsJson,
   deployComposeStack,
   deployFromGit,
+  listEnvironments,
   listProjects,
   listWorkloads,
   type ComposeStackSettings,
@@ -108,16 +110,30 @@ export function ProjectDetailPage() {
   const [createVolumesJson, setCreateVolumesJson] = useState('[]')
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [environments, setEnvironments] = useState<Environment[]>([])
+  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState('')
 
   function visibleWorkloads(items: Workload[]) {
     return items.filter((item) => item.status !== 'deleting')
+  }
+
+  function pickDefaultEnvironment(items: Environment[]): string {
+    return items.find((e) => e.slug === 'production')?.id ?? items[0]?.id ?? ''
+  }
+
+  async function refreshEnvironments(): Promise<Environment[]> {
+    if (!projectId) return []
+    const items = await listEnvironments(projectId)
+    setEnvironments(items)
+    return items
   }
 
   async function refresh() {
     if (!projectId) return
     setError('')
     try {
-      const [items, nodes] = await Promise.all([listWorkloads(projectId), listNodes()])
+      const envId = selectedEnvironmentId || pickDefaultEnvironment(environments)
+      const [items, nodes] = await Promise.all([listWorkloads(projectId, envId), listNodes()])
       setWorkloads(visibleWorkloads(items))
       setTotalNodes(nodes.length)
       setOnlineNodes(nodes.filter((node) => nodeCanRunContainers(node)).length)
@@ -134,11 +150,7 @@ export function ProjectDetailPage() {
       if (!projectId) return
       setLoading(true)
       try {
-        const [projects, items, nodes] = await Promise.all([
-          listProjects(),
-          listWorkloads(projectId),
-          listNodes(),
-        ])
+        const [projects, envItems] = await Promise.all([listProjects(), listEnvironments(projectId)])
         if (cancelled) return
         const found = projects.find((item) => item.id === projectId) ?? null
         setProject(found)
@@ -147,31 +159,33 @@ export function ProjectDetailPage() {
           setLoading(false)
           return
         }
-        setWorkloads(visibleWorkloads(items))
-        setTotalNodes(nodes.length)
-        setOnlineNodes(nodes.filter((node) => nodeCanRunContainers(node)).length)
+        setEnvironments(envItems)
+        setSelectedEnvironmentId((prev) => prev || pickDefaultEnvironment(envItems))
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load workloads')
+        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load project')
       } finally {
         if (!cancelled) setLoading(false)
       }
     })()
+    return () => {
+      cancelled = true
+    }
+  }, [projectId])
+
+  useEffect(() => {
+    if (!projectId || !selectedEnvironmentId) return
+    let cancelled = false
+    void refresh().then(() => {
+      if (cancelled) return
+    })
     const timer = window.setInterval(() => {
-      if (!projectId) return
-      void Promise.all([listWorkloads(projectId), listNodes()])
-        .then(([items, nodes]) => {
-          if (cancelled) return
-          setWorkloads(visibleWorkloads(items))
-          setTotalNodes(nodes.length)
-          setOnlineNodes(nodes.filter((node) => nodeCanRunContainers(node)).length)
-        })
-        .catch(() => { /* keep */ })
+      void refresh()
     }, 4000)
     return () => {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [projectId])
+  }, [projectId, selectedEnvironmentId])
 
   async function onCreateImage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -182,6 +196,7 @@ export function ProjectDetailPage() {
     try {
       const created = await createWorkload({
         projectId,
+        environmentId: selectedEnvironmentId,
         name: String(form.get('name') ?? ''),
         imageOrSource: String(form.get('image') ?? ''),
         containerPort: Number(form.get('port') || 80),
@@ -217,6 +232,7 @@ export function ProjectDetailPage() {
     try {
       const workload = await createWorkload({
         projectId,
+        environmentId: selectedEnvironmentId,
         name: String(form.get('name') ?? ''),
         sourceKind: 'git',
         gitUrl: String(form.get('gitUrl') ?? ''),
@@ -528,6 +544,18 @@ export function ProjectDetailPage() {
           </AlertDescription>
         </Alert>
       ) : null}
+
+      <EnvironmentsSwitcher
+        projectId={projectId}
+        environments={environments}
+        selectedId={selectedEnvironmentId}
+        onChange={setSelectedEnvironmentId}
+        onRefresh={async () => {
+          const items = await refreshEnvironments()
+          const envId = pickDefaultEnvironment(items)
+          if (!selectedEnvironmentId && envId) setSelectedEnvironmentId(envId)
+        }}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {metricCards.map((item) => (

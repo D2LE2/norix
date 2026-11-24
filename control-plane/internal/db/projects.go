@@ -48,6 +48,9 @@ func CreateProject(ctx context.Context, pool *pgxpool.Pool, organizationID, name
 		RETURNING id::text, organization_id::text, name`, organizationID, name, defaultTeam).Scan(&project.ID, &project.OrganizationID, &project.Name); err != nil {
 		return Project{}, fmt.Errorf("create project: %w", err)
 	}
+	if _, err := EnsureDefaultProductionEnvironment(ctx, tx, organizationID, project.ID); err != nil {
+		return Project{}, err
+	}
 	if err := writeAudit(ctx, tx, organizationID, "project.created", "project", project.ID, actor, map[string]string{"name": project.Name}); err != nil {
 		return Project{}, err
 	}
