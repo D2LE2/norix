@@ -15,6 +15,7 @@ Guía completa (EN): [`../troubleshooting.md`](../troubleshooting.md).
 | Badge de versión vacío (Vite local) | Proxy `/status` |
 | Antes de instalar | `norix doctor` o `scripts/install.sh preflight` (#34) |
 | `Bind for 0.0.0.0:18xxx … port is already allocated` | `host_port` viejo en DB (pre-#239) o contenedor `norix-*` huérfano | Actualiza+reinicia el CP (#239/#243): desired migra puertos &lt;20000. O Redeploy. `docker rm -f` leftovers `norix-<id>` (no `norix-mn-*`). |
+| Puerto host preferido rechazado / `already allocated` | Fuera de 20000–28999 u ocupado (#244) | Déjalo vacío (auto) o elige un puerto libre en el rango en Crear/Editar/Deploy. |
 
 ```bash
 norix-control-plane check

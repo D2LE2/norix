@@ -1,6 +1,9 @@
 package db
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestHostPortRangeAvoidsLabAndWasmBands(t *testing.T) {
 	// Multinode / chaos lab CP publishes on host 18080; Wasm listens 19000–19999.
@@ -33,5 +36,17 @@ func TestHostPortNeedsRealloc(t *testing.T) {
 		if got := HostPortNeedsRealloc(tc.port); got != tc.want {
 			t.Fatalf("HostPortNeedsRealloc(%d)=%v want %v", tc.port, got, tc.want)
 		}
+	}
+}
+
+func TestReserveOrAllocateHostPortRejectsOutOfRange(t *testing.T) {
+	// preferred validation is pure before DB; out-of-range must fail without a pool.
+	_, err := ReserveOrAllocateHostPort(t.Context(), nil, "00000000-0000-0000-0000-000000000001", 18080)
+	if err == nil || !strings.Contains(err.Error(), "out of range") {
+		t.Fatalf("expected out of range for 18080, got %v", err)
+	}
+	_, err = ReserveOrAllocateHostPort(t.Context(), nil, "00000000-0000-0000-0000-000000000001", 30000)
+	if err == nil || !strings.Contains(err.Error(), "out of range") {
+		t.Fatalf("expected out of range for 30000, got %v", err)
 	}
 }

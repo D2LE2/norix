@@ -130,6 +130,8 @@ type Workload struct {
 	VolumePendingOpJson string `protobuf:"bytes,40,opt,name=volume_pending_op_json,json=volumePendingOpJson,proto3" json:"volume_pending_op_json,omitempty"`
 	// Completed volume backups JSON array.
 	VolumeBackupsJson string `protobuf:"bytes,41,opt,name=volume_backups_json,json=volumeBackupsJson,proto3" json:"volume_backups_json,omitempty"`
+	// Preferred host publish port (0 = auto). Assigned port remains host_port.
+	PreferredHostPort int32 `protobuf:"varint,42,opt,name=preferred_host_port,json=preferredHostPort,proto3" json:"preferred_host_port,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -449,6 +451,13 @@ func (x *Workload) GetVolumeBackupsJson() string {
 		return x.VolumeBackupsJson
 	}
 	return ""
+}
+
+func (x *Workload) GetPreferredHostPort() int32 {
+	if x != nil {
+		return x.PreferredHostPort
+	}
+	return 0
 }
 
 type VolumeMount struct {
@@ -947,6 +956,8 @@ type DeployRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Workload      *Workload              `protobuf:"bytes,1,opt,name=workload,proto3" json:"workload,omitempty"`
 	ContainerPort int32                  `protobuf:"varint,2,opt,name=container_port,json=containerPort,proto3" json:"container_port,omitempty"`
+	// 0 = auto-allocate in HostPortMin–Max; otherwise request this host publish port.
+	HostPort      int32 `protobuf:"varint,3,opt,name=host_port,json=hostPort,proto3" json:"host_port,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -991,6 +1002,13 @@ func (x *DeployRequest) GetWorkload() *Workload {
 func (x *DeployRequest) GetContainerPort() int32 {
 	if x != nil {
 		return x.ContainerPort
+	}
+	return 0
+}
+
+func (x *DeployRequest) GetHostPort() int32 {
+	if x != nil {
+		return x.HostPort
 	}
 	return 0
 }
@@ -4811,7 +4829,7 @@ var File_v1_workload_proto protoreflect.FileDescriptor
 
 const file_v1_workload_proto_rawDesc = "" +
 	"\n" +
-	"\x11v1/workload.proto\x12\x02v1\"\x84\x0e\n" +
+	"\x11v1/workload.proto\x12\x02v1\"\xb4\x0e\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -4859,7 +4877,8 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\x11probe_status_json\x18& \x01(\tR\x0fprobeStatusJson\x124\n" +
 	"\rvolume_mounts\x18' \x03(\v2\x0f.v1.VolumeMountR\fvolumeMounts\x123\n" +
 	"\x16volume_pending_op_json\x18( \x01(\tR\x13volumePendingOpJson\x12.\n" +
-	"\x13volume_backups_json\x18) \x01(\tR\x11volumeBackupsJson\x1a:\n" +
+	"\x13volume_backups_json\x18) \x01(\tR\x11volumeBackupsJson\x12.\n" +
+	"\x13preferred_host_port\x18* \x01(\x05R\x11preferredHostPort\x1a:\n" +
 	"\fEnvVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aA\n" +
@@ -4894,10 +4913,11 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\x15CreateWorkloadRequest\x12(\n" +
 	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\"B\n" +
 	"\x16CreateWorkloadResponse\x12(\n" +
-	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\"`\n" +
+	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\"}\n" +
 	"\rDeployRequest\x12(\n" +
 	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\x12%\n" +
-	"\x0econtainer_port\x18\x02 \x01(\x05R\rcontainerPort\"\x94\x01\n" +
+	"\x0econtainer_port\x18\x02 \x01(\x05R\rcontainerPort\x12\x1b\n" +
+	"\thost_port\x18\x03 \x01(\x05R\bhostPort\"\x94\x01\n" +
 	"\x0eDeployResponse\x12#\n" +
 	"\rdeployment_id\x18\x01 \x01(\tR\fdeploymentId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x1b\n" +

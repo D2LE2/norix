@@ -185,6 +185,7 @@ export function ProjectDetailPage() {
         name: String(form.get('name') ?? ''),
         imageOrSource: String(form.get('image') ?? ''),
         containerPort: Number(form.get('port') || 80),
+        preferredHostPort: Number(form.get('hostPort') || 0),
         replicaCount: Math.max(1, Number(form.get('replicas') || 1)),
         scheduleStrategy: String(form.get('strategy') || 'spread'),
         preferredZone: String(form.get('zone') || 'default'),
@@ -222,6 +223,7 @@ export function ProjectDetailPage() {
         gitRef: String(form.get('gitRef') || 'main'),
         dockerfilePath,
         containerPort,
+        preferredHostPort: Number(form.get('hostPort') || 0),
         envVars: envRowsToMap(createEnvRows),
       })
       const build = await deployFromGit({
@@ -750,6 +752,10 @@ export function ProjectDetailPage() {
                       <Input id="workload-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
                     </Field>
                     <Field>
+                      <FieldLabel htmlFor="workload-host-port">Host port (optional)</FieldLabel>
+                      <Input id="workload-host-port" name="hostPort" type="number" placeholder="auto (20000+)" disabled={creating} />
+                    </Field>
+                    <Field>
                       <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
                       <Input id="workload-replicas" name="replicas" type="number" placeholder="1" defaultValue={1} min={1} max={32} disabled={creating} />
                     </Field>
@@ -833,6 +839,10 @@ export function ProjectDetailPage() {
                     <Field>
                       <FieldLabel htmlFor="git-port">Container port</FieldLabel>
                       <Input id="git-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="git-host-port">Host port (optional)</FieldLabel>
+                      <Input id="git-host-port" name="hostPort" type="number" placeholder="auto (20000+)" disabled={creating} />
                     </Field>
                   </FieldGroup>
                   <EnvVarsEditor

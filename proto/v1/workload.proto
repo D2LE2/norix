@@ -63,6 +63,8 @@ message Workload {
   string volume_pending_op_json = 40;
   // Completed volume backups JSON array.
   string volume_backups_json = 41;
+  // Preferred host publish port (0 = auto). Assigned port remains host_port.
+  int32 preferred_host_port = 42;
 }
 
 message VolumeMount {
@@ -109,6 +111,8 @@ message CreateWorkloadResponse { Workload workload = 1; }
 message DeployRequest {
   Workload workload = 1;
   int32 container_port = 2;
+  // 0 = auto-allocate in HostPortMin–Max; otherwise request this host publish port.
+  int32 host_port = 3;
 }
 
 message DeployResponse {

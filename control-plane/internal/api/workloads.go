@@ -72,6 +72,7 @@ func workloadFromProto(workload *paasv1.Workload) (db.Workload, error) {
 		MemoryLimitMB:      workload.GetMemoryLimitMb(),
 		Domain:             strings.TrimSpace(workload.GetDomain()),
 		ContainerPort:      workload.GetContainerPort(),
+		PreferredHostPort:  workload.GetPreferredHostPort(),
 		SourceKind:         sourceKind,
 		GitURL:             gitURL,
 		GitRef:             strings.TrimSpace(workload.GetGitRef()),
@@ -149,7 +150,7 @@ func workloadToProto(workload db.Workload) *paasv1.Workload {
 		ImageOrSource: workload.ImageOrSource, EnvVars: db.MaskEnvironment(workload.Environment), CpuShares: workload.CPUShares,
 		MemoryLimitMb: workload.MemoryLimitMB, Domain: workload.Domain, Status: status,
 		DesiredGeneration: workload.DesiredGeneration, ObservedGeneration: workload.ObservedGeneration,
-		HostPort: workload.HostPort, ContainerPort: workload.ContainerPort,
+		HostPort: workload.HostPort, PreferredHostPort: workload.PreferredHostPort, ContainerPort: workload.ContainerPort,
 		AssignedNodeId: workload.AssignedNodeID, Endpoint: endpoint,
 		LastError: workload.LastError, ContainerId: workload.ContainerID,
 		SourceKind: workload.SourceKind, GitUrl: workload.GitURL, GitRef: workload.GitRef,
@@ -367,6 +368,18 @@ func (service WorkloadService) Deploy(ctx context.Context, request *paasv1.Deplo
 	if containerPort <= 0 {
 		containerPort = 80
 	}
+	preferred := request.GetHostPort()
+	if preferred <= 0 {
+		preferred = request.GetWorkload().GetPreferredHostPort()
+	}
+	if preferred > 0 {
+		if err := db.SetPreferredHostPort(ctx, service.pool, identity.OrganizationID, workloadID, preferred); err != nil {
+			if strings.Contains(err.Error(), "host port") || strings.Contains(err.Error(), "out of range") {
+				return nil, invalidArgument(err.Error())
+			}
+			return nil, internalError("set preferred host port", err)
+		}
+	}
 	deployment, _, err := db.DeployWorkload(ctx, service.pool, identity.OrganizationID, workloadID, "", 0, containerPort, db.AuditActor{
 		UserID: identity.UserID,
 		Email:  identity.Email,
@@ -374,6 +387,9 @@ func (service WorkloadService) Deploy(ctx context.Context, request *paasv1.Deplo
 	if err != nil {
 		if strings.Contains(err.Error(), "workload not found") {
 			return nil, connect.NewError(connect.CodeNotFound, "workload not found")
+		}
+		if strings.Contains(err.Error(), "host port") || strings.Contains(err.Error(), "already allocated") || strings.Contains(err.Error(), "out of range") {
+			return nil, invalidArgument(err.Error())
 		}
 		if mapped := placementFailedPrecondition(err); mapped != nil {
 			return nil, mapped

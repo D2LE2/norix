@@ -128,6 +128,7 @@ func scanWorkload(ctx context.Context, tx pgx.Tx, query string, args ...any) (Wo
 	)
 	workload.UpdateStrategy, workload.MaxSurge, workload.MaxUnavailable =
 		NormalizeUpdateStrategy(workload.UpdateStrategy, workload.MaxSurge, workload.MaxUnavailable)
+	_ = tx.QueryRow(ctx, `SELECT COALESCE(preferred_host_port, 0) FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(&workload.PreferredHostPort)
 	spec, _ := DecodeProbeSpec(probeRaw)
 	workload.ProbeSpec = spec
 	if mounts, err := DecodeVolumeMounts(mountsRaw); err == nil {
