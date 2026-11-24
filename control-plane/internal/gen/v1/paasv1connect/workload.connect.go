@@ -117,6 +117,18 @@ const (
 	// ProjectServiceDeleteNotificationChannelProcedure is the procedure name of the ProjectService's
 	// DeleteNotificationChannel RPC.
 	ProjectServiceDeleteNotificationChannelProcedure = "/v1.ProjectService/DeleteNotificationChannel"
+	// ProjectServiceCreateEnvironmentProcedure is the procedure name of the ProjectService's
+	// CreateEnvironment RPC.
+	ProjectServiceCreateEnvironmentProcedure = "/v1.ProjectService/CreateEnvironment"
+	// ProjectServiceListEnvironmentsProcedure is the procedure name of the ProjectService's
+	// ListEnvironments RPC.
+	ProjectServiceListEnvironmentsProcedure = "/v1.ProjectService/ListEnvironments"
+	// ProjectServiceUpdateEnvironmentProcedure is the procedure name of the ProjectService's
+	// UpdateEnvironment RPC.
+	ProjectServiceUpdateEnvironmentProcedure = "/v1.ProjectService/UpdateEnvironment"
+	// ProjectServiceDeleteEnvironmentProcedure is the procedure name of the ProjectService's
+	// DeleteEnvironment RPC.
+	ProjectServiceDeleteEnvironmentProcedure = "/v1.ProjectService/DeleteEnvironment"
 )
 
 var (
@@ -1045,6 +1057,34 @@ var (
 			Procedure:  ProjectServiceDeleteNotificationChannelProcedure,
 		}
 	})
+	projectServiceCreateEnvironmentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("CreateEnvironment"),
+			Procedure:  ProjectServiceCreateEnvironmentProcedure,
+		}
+	})
+	projectServiceListEnvironmentsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("ListEnvironments"),
+			Procedure:  ProjectServiceListEnvironmentsProcedure,
+		}
+	})
+	projectServiceUpdateEnvironmentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("UpdateEnvironment"),
+			Procedure:  ProjectServiceUpdateEnvironmentProcedure,
+		}
+	})
+	projectServiceDeleteEnvironmentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("DeleteEnvironment"),
+			Procedure:  ProjectServiceDeleteEnvironmentProcedure,
+		}
+	})
 )
 
 // ProjectServiceClient is a client for the v1.ProjectService service.
@@ -1055,6 +1095,10 @@ type ProjectServiceClient interface {
 	ListNotificationChannels(context.Context, *v1.ListNotificationChannelsRequest) (*v1.ListNotificationChannelsResponse, error)
 	UpsertNotificationChannel(context.Context, *v1.UpsertNotificationChannelRequest) (*v1.UpsertNotificationChannelResponse, error)
 	DeleteNotificationChannel(context.Context, *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error)
+	CreateEnvironment(context.Context, *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error)
+	ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error)
+	UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error)
+	DeleteEnvironment(context.Context, *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error)
 }
 
 // NewProjectServiceClient constructs a client for the v1.ProjectService service. Multiple service
@@ -1071,6 +1115,10 @@ type ProjectServiceHandler interface {
 	ListNotificationChannels(context.Context, *v1.ListNotificationChannelsRequest) (*v1.ListNotificationChannelsResponse, error)
 	UpsertNotificationChannel(context.Context, *v1.UpsertNotificationChannelRequest) (*v1.UpsertNotificationChannelResponse, error)
 	DeleteNotificationChannel(context.Context, *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error)
+	CreateEnvironment(context.Context, *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error)
+	ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error)
+	UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error)
+	DeleteEnvironment(context.Context, *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error)
 }
 
 // RegisterProjectServiceHandler registers svc as the v1.ProjectService implementation on server.
@@ -1083,6 +1131,10 @@ func RegisterProjectServiceHandler(server *connect.Server, svc ProjectServiceHan
 		connect.Method{Spec: projectServiceListNotificationChannelsSpec(), Handler: adapter.listNotificationChannels},
 		connect.Method{Spec: projectServiceUpsertNotificationChannelSpec(), Handler: adapter.upsertNotificationChannel},
 		connect.Method{Spec: projectServiceDeleteNotificationChannelSpec(), Handler: adapter.deleteNotificationChannel},
+		connect.Method{Spec: projectServiceCreateEnvironmentSpec(), Handler: adapter.createEnvironment},
+		connect.Method{Spec: projectServiceListEnvironmentsSpec(), Handler: adapter.listEnvironments},
+		connect.Method{Spec: projectServiceUpdateEnvironmentSpec(), Handler: adapter.updateEnvironment},
+		connect.Method{Spec: projectServiceDeleteEnvironmentSpec(), Handler: adapter.deleteEnvironment},
 	)
 }
 
@@ -1111,6 +1163,22 @@ func (UnimplementedProjectServiceHandler) UpsertNotificationChannel(context.Cont
 
 func (UnimplementedProjectServiceHandler) DeleteNotificationChannel(context.Context, *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteNotificationChannel is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) CreateEnvironment(context.Context, *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.CreateEnvironment is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.ListEnvironments is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.UpdateEnvironment is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) DeleteEnvironment(context.Context, *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteEnvironment is not implemented")
 }
 
 type projectServiceClient struct {
@@ -1160,6 +1228,38 @@ func (c *projectServiceClient) UpsertNotificationChannel(ctx context.Context, re
 func (c *projectServiceClient) DeleteNotificationChannel(ctx context.Context, req *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error) {
 	var res v1.DeleteNotificationChannelResponse
 	if err := c.client.CallUnary(ctx, projectServiceDeleteNotificationChannelSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) CreateEnvironment(ctx context.Context, req *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error) {
+	var res v1.CreateEnvironmentResponse
+	if err := c.client.CallUnary(ctx, projectServiceCreateEnvironmentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) ListEnvironments(ctx context.Context, req *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error) {
+	var res v1.ListEnvironmentsResponse
+	if err := c.client.CallUnary(ctx, projectServiceListEnvironmentsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) UpdateEnvironment(ctx context.Context, req *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error) {
+	var res v1.UpdateEnvironmentResponse
+	if err := c.client.CallUnary(ctx, projectServiceUpdateEnvironmentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) DeleteEnvironment(ctx context.Context, req *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error) {
+	var res v1.DeleteEnvironmentResponse
+	if err := c.client.CallUnary(ctx, projectServiceDeleteEnvironmentSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1233,6 +1333,54 @@ func (h projectServiceHandler) deleteNotificationChannel(ctx context.Context, _ 
 		return err
 	}
 	res, err := h.svc.DeleteNotificationChannel(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) createEnvironment(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateEnvironmentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateEnvironment(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) listEnvironments(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListEnvironmentsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListEnvironments(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) updateEnvironment(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateEnvironmentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateEnvironment(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) deleteEnvironment(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteEnvironmentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteEnvironment(ctx, &req)
 	if err != nil {
 		return err
 	}

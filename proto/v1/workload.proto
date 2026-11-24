@@ -65,6 +65,8 @@ message Workload {
   string volume_backups_json = 41;
   // Preferred host publish port (0 = auto). Assigned port remains host_port.
   int32 preferred_host_port = 42;
+  // Project environment (staging, production, …). Empty on create → default for project.
+  string environment_id = 43;
 }
 
 message VolumeMount {
@@ -75,6 +77,8 @@ message VolumeMount {
 
 message ListWorkloadsRequest {
   string project_id = 1;
+  // When set, only workloads in this environment are returned.
+  string environment_id = 2;
 }
 
 message ListWorkloadsResponse {
@@ -540,6 +544,49 @@ message DeleteNotificationChannelRequest {
 
 message DeleteNotificationChannelResponse {}
 
+message Environment {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string slug = 4;
+  string created_at = 5;
+}
+
+message CreateEnvironmentRequest {
+  string project_id = 1;
+  string name = 2;
+  // Optional; derived from name when empty.
+  string slug = 3;
+}
+
+message CreateEnvironmentResponse {
+  Environment environment = 1;
+}
+
+message ListEnvironmentsRequest {
+  string project_id = 1;
+}
+
+message ListEnvironmentsResponse {
+  repeated Environment environments = 1;
+}
+
+message UpdateEnvironmentRequest {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+}
+
+message UpdateEnvironmentResponse {
+  Environment environment = 1;
+}
+
+message DeleteEnvironmentRequest {
+  string id = 1;
+}
+
+message DeleteEnvironmentResponse {}
+
 service ProjectService {
   rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
@@ -547,4 +594,8 @@ service ProjectService {
   rpc ListNotificationChannels(ListNotificationChannelsRequest) returns (ListNotificationChannelsResponse);
   rpc UpsertNotificationChannel(UpsertNotificationChannelRequest) returns (UpsertNotificationChannelResponse);
   rpc DeleteNotificationChannel(DeleteNotificationChannelRequest) returns (DeleteNotificationChannelResponse);
+  rpc CreateEnvironment(CreateEnvironmentRequest) returns (CreateEnvironmentResponse);
+  rpc ListEnvironments(ListEnvironmentsRequest) returns (ListEnvironmentsResponse);
+  rpc UpdateEnvironment(UpdateEnvironmentRequest) returns (UpdateEnvironmentResponse);
+  rpc DeleteEnvironment(DeleteEnvironmentRequest) returns (DeleteEnvironmentResponse);
 }

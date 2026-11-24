@@ -132,8 +132,10 @@ type Workload struct {
 	VolumeBackupsJson string `protobuf:"bytes,41,opt,name=volume_backups_json,json=volumeBackupsJson,proto3" json:"volume_backups_json,omitempty"`
 	// Preferred host publish port (0 = auto). Assigned port remains host_port.
 	PreferredHostPort int32 `protobuf:"varint,42,opt,name=preferred_host_port,json=preferredHostPort,proto3" json:"preferred_host_port,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Project environment (staging, production, …). Empty on create → default for project.
+	EnvironmentId string `protobuf:"bytes,43,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Workload) Reset() {
@@ -460,6 +462,13 @@ func (x *Workload) GetPreferredHostPort() int32 {
 	return 0
 }
 
+func (x *Workload) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
+}
+
 type VolumeMount struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -521,8 +530,10 @@ func (x *VolumeMount) GetReadOnly() bool {
 }
 
 type ListWorkloadsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// When set, only workloads in this environment are returned.
+	EnvironmentId string `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -560,6 +571,13 @@ func (*ListWorkloadsRequest) Descriptor() ([]byte, []int) {
 func (x *ListWorkloadsRequest) GetProjectId() string {
 	if x != nil {
 		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListWorkloadsRequest) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
 	}
 	return ""
 }
@@ -4825,11 +4843,464 @@ func (*DeleteNotificationChannelResponse) Descriptor() ([]byte, []int) {
 	return file_v1_workload_proto_rawDescGZIP(), []int{74}
 }
 
+type Environment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProjectId     string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Slug          string                 `protobuf:"bytes,4,opt,name=slug,proto3" json:"slug,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Environment) Reset() {
+	*x = Environment{}
+	mi := &file_v1_workload_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Environment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Environment) ProtoMessage() {}
+
+func (x *Environment) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Environment.ProtoReflect.Descriptor instead.
+func (*Environment) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *Environment) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Environment) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *Environment) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Environment) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *Environment) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type CreateEnvironmentRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Optional; derived from name when empty.
+	Slug          string `protobuf:"bytes,3,opt,name=slug,proto3" json:"slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateEnvironmentRequest) Reset() {
+	*x = CreateEnvironmentRequest{}
+	mi := &file_v1_workload_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateEnvironmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateEnvironmentRequest) ProtoMessage() {}
+
+func (x *CreateEnvironmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateEnvironmentRequest.ProtoReflect.Descriptor instead.
+func (*CreateEnvironmentRequest) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *CreateEnvironmentRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *CreateEnvironmentRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateEnvironmentRequest) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+type CreateEnvironmentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Environment   *Environment           `protobuf:"bytes,1,opt,name=environment,proto3" json:"environment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateEnvironmentResponse) Reset() {
+	*x = CreateEnvironmentResponse{}
+	mi := &file_v1_workload_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateEnvironmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateEnvironmentResponse) ProtoMessage() {}
+
+func (x *CreateEnvironmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateEnvironmentResponse.ProtoReflect.Descriptor instead.
+func (*CreateEnvironmentResponse) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *CreateEnvironmentResponse) GetEnvironment() *Environment {
+	if x != nil {
+		return x.Environment
+	}
+	return nil
+}
+
+type ListEnvironmentsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListEnvironmentsRequest) Reset() {
+	*x = ListEnvironmentsRequest{}
+	mi := &file_v1_workload_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEnvironmentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEnvironmentsRequest) ProtoMessage() {}
+
+func (x *ListEnvironmentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEnvironmentsRequest.ProtoReflect.Descriptor instead.
+func (*ListEnvironmentsRequest) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *ListEnvironmentsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+type ListEnvironmentsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Environments  []*Environment         `protobuf:"bytes,1,rep,name=environments,proto3" json:"environments,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListEnvironmentsResponse) Reset() {
+	*x = ListEnvironmentsResponse{}
+	mi := &file_v1_workload_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEnvironmentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEnvironmentsResponse) ProtoMessage() {}
+
+func (x *ListEnvironmentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEnvironmentsResponse.ProtoReflect.Descriptor instead.
+func (*ListEnvironmentsResponse) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *ListEnvironmentsResponse) GetEnvironments() []*Environment {
+	if x != nil {
+		return x.Environments
+	}
+	return nil
+}
+
+type UpdateEnvironmentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Slug          string                 `protobuf:"bytes,3,opt,name=slug,proto3" json:"slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateEnvironmentRequest) Reset() {
+	*x = UpdateEnvironmentRequest{}
+	mi := &file_v1_workload_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateEnvironmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateEnvironmentRequest) ProtoMessage() {}
+
+func (x *UpdateEnvironmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateEnvironmentRequest.ProtoReflect.Descriptor instead.
+func (*UpdateEnvironmentRequest) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *UpdateEnvironmentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateEnvironmentRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *UpdateEnvironmentRequest) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+type UpdateEnvironmentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Environment   *Environment           `protobuf:"bytes,1,opt,name=environment,proto3" json:"environment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateEnvironmentResponse) Reset() {
+	*x = UpdateEnvironmentResponse{}
+	mi := &file_v1_workload_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateEnvironmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateEnvironmentResponse) ProtoMessage() {}
+
+func (x *UpdateEnvironmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateEnvironmentResponse.ProtoReflect.Descriptor instead.
+func (*UpdateEnvironmentResponse) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *UpdateEnvironmentResponse) GetEnvironment() *Environment {
+	if x != nil {
+		return x.Environment
+	}
+	return nil
+}
+
+type DeleteEnvironmentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteEnvironmentRequest) Reset() {
+	*x = DeleteEnvironmentRequest{}
+	mi := &file_v1_workload_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteEnvironmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteEnvironmentRequest) ProtoMessage() {}
+
+func (x *DeleteEnvironmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteEnvironmentRequest.ProtoReflect.Descriptor instead.
+func (*DeleteEnvironmentRequest) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *DeleteEnvironmentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteEnvironmentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteEnvironmentResponse) Reset() {
+	*x = DeleteEnvironmentResponse{}
+	mi := &file_v1_workload_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteEnvironmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteEnvironmentResponse) ProtoMessage() {}
+
+func (x *DeleteEnvironmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteEnvironmentResponse.ProtoReflect.Descriptor instead.
+func (*DeleteEnvironmentResponse) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{83}
+}
+
 var File_v1_workload_proto protoreflect.FileDescriptor
 
 const file_v1_workload_proto_rawDesc = "" +
 	"\n" +
-	"\x11v1/workload.proto\x12\x02v1\"\xb4\x0e\n" +
+	"\x11v1/workload.proto\x12\x02v1\"\xdb\x0e\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -4878,7 +5349,8 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\rvolume_mounts\x18' \x03(\v2\x0f.v1.VolumeMountR\fvolumeMounts\x123\n" +
 	"\x16volume_pending_op_json\x18( \x01(\tR\x13volumePendingOpJson\x12.\n" +
 	"\x13volume_backups_json\x18) \x01(\tR\x11volumeBackupsJson\x12.\n" +
-	"\x13preferred_host_port\x18* \x01(\x05R\x11preferredHostPort\x1a:\n" +
+	"\x13preferred_host_port\x18* \x01(\x05R\x11preferredHostPort\x12%\n" +
+	"\x0eenvironment_id\x18+ \x01(\tR\renvironmentId\x1a:\n" +
 	"\fEnvVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aA\n" +
@@ -4892,10 +5364,11 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
 	"mount_path\x18\x02 \x01(\tR\tmountPath\x12\x1b\n" +
-	"\tread_only\x18\x03 \x01(\bR\breadOnly\"5\n" +
+	"\tread_only\x18\x03 \x01(\bR\breadOnly\"\\\n" +
 	"\x14ListWorkloadsRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\"C\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
+	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\"C\n" +
 	"\x15ListWorkloadsResponse\x12*\n" +
 	"\tworkloads\x18\x01 \x03(\v2\f.v1.WorkloadR\tworkloads\"A\n" +
 	"\x15UpdateWorkloadRequest\x12(\n" +
@@ -5248,7 +5721,36 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\achannel\x18\x01 \x01(\v2\x17.v1.NotificationChannelR\achannel\"2\n" +
 	" DeleteNotificationChannelRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"#\n" +
-	"!DeleteNotificationChannelResponse*\xb7\x01\n" +
+	"!DeleteNotificationChannelResponse\"\x83\x01\n" +
+	"\vEnvironment\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
+	"\x04slug\x18\x04 \x01(\tR\x04slug\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\tR\tcreatedAt\"a\n" +
+	"\x18CreateEnvironmentRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04slug\x18\x03 \x01(\tR\x04slug\"N\n" +
+	"\x19CreateEnvironmentResponse\x121\n" +
+	"\venvironment\x18\x01 \x01(\v2\x0f.v1.EnvironmentR\venvironment\"8\n" +
+	"\x17ListEnvironmentsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\"O\n" +
+	"\x18ListEnvironmentsResponse\x123\n" +
+	"\fenvironments\x18\x01 \x03(\v2\x0f.v1.EnvironmentR\fenvironments\"R\n" +
+	"\x18UpdateEnvironmentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04slug\x18\x03 \x01(\tR\x04slug\"N\n" +
+	"\x19UpdateEnvironmentResponse\x121\n" +
+	"\venvironment\x18\x01 \x01(\v2\x0f.v1.EnvironmentR\venvironment\"*\n" +
+	"\x18DeleteEnvironmentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1b\n" +
+	"\x19DeleteEnvironmentResponse*\xb7\x01\n" +
 	"\vRuntimeType\x12\x1c\n" +
 	"\x18RUNTIME_TYPE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16RUNTIME_TYPE_CONTAINER\x10\x01\x12\x1f\n" +
@@ -5282,14 +5784,18 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\x10RollbackWorkload\x12\x1b.v1.RollbackWorkloadRequest\x1a\x1c.v1.RollbackWorkloadResponse\x12P\n" +
 	"\x11RevealWorkloadEnv\x12\x1c.v1.RevealWorkloadEnvRequest\x1a\x1d.v1.RevealWorkloadEnvResponse\x12Y\n" +
 	"\x14BackupWorkloadVolume\x12\x1f.v1.BackupWorkloadVolumeRequest\x1a .v1.BackupWorkloadVolumeResponse\x12Y\n" +
-	"\x14DeleteWorkloadVolume\x12\x1f.v1.DeleteWorkloadVolumeRequest\x1a .v1.DeleteWorkloadVolumeResponse2\x9a\x04\n" +
+	"\x14DeleteWorkloadVolume\x12\x1f.v1.DeleteWorkloadVolumeRequest\x1a .v1.DeleteWorkloadVolumeResponse2\xdf\x06\n" +
 	"\x0eProjectService\x12D\n" +
 	"\rCreateProject\x12\x18.v1.CreateProjectRequest\x1a\x19.v1.CreateProjectResponse\x12A\n" +
 	"\fListProjects\x12\x17.v1.ListProjectsRequest\x1a\x18.v1.ListProjectsResponse\x12D\n" +
 	"\rDeleteProject\x12\x18.v1.DeleteProjectRequest\x1a\x19.v1.DeleteProjectResponse\x12e\n" +
 	"\x18ListNotificationChannels\x12#.v1.ListNotificationChannelsRequest\x1a$.v1.ListNotificationChannelsResponse\x12h\n" +
 	"\x19UpsertNotificationChannel\x12$.v1.UpsertNotificationChannelRequest\x1a%.v1.UpsertNotificationChannelResponse\x12h\n" +
-	"\x19DeleteNotificationChannel\x12$.v1.DeleteNotificationChannelRequest\x1a%.v1.DeleteNotificationChannelResponseB\x82\x01\n" +
+	"\x19DeleteNotificationChannel\x12$.v1.DeleteNotificationChannelRequest\x1a%.v1.DeleteNotificationChannelResponse\x12P\n" +
+	"\x11CreateEnvironment\x12\x1c.v1.CreateEnvironmentRequest\x1a\x1d.v1.CreateEnvironmentResponse\x12M\n" +
+	"\x10ListEnvironments\x12\x1b.v1.ListEnvironmentsRequest\x1a\x1c.v1.ListEnvironmentsResponse\x12P\n" +
+	"\x11UpdateEnvironment\x12\x1c.v1.UpdateEnvironmentRequest\x1a\x1d.v1.UpdateEnvironmentResponse\x12P\n" +
+	"\x11DeleteEnvironment\x12\x1c.v1.DeleteEnvironmentRequest\x1a\x1d.v1.DeleteEnvironmentResponseB\x82\x01\n" +
 	"\x06com.v1B\rWorkloadProtoP\x01ZAgithub.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
@@ -5305,7 +5811,7 @@ func file_v1_workload_proto_rawDescGZIP() []byte {
 }
 
 var file_v1_workload_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_v1_workload_proto_msgTypes = make([]protoimpl.MessageInfo, 87)
+var file_v1_workload_proto_msgTypes = make([]protoimpl.MessageInfo, 96)
 var file_v1_workload_proto_goTypes = []any{
 	(RuntimeType)(0),                          // 0: v1.RuntimeType
 	(*Workload)(nil),                          // 1: v1.Workload
@@ -5383,24 +5889,33 @@ var file_v1_workload_proto_goTypes = []any{
 	(*UpsertNotificationChannelResponse)(nil), // 73: v1.UpsertNotificationChannelResponse
 	(*DeleteNotificationChannelRequest)(nil),  // 74: v1.DeleteNotificationChannelRequest
 	(*DeleteNotificationChannelResponse)(nil), // 75: v1.DeleteNotificationChannelResponse
-	nil, // 76: v1.Workload.EnvVarsEntry
-	nil, // 77: v1.Workload.AffinityLabelsEntry
-	nil, // 78: v1.Workload.AntiAffinityLabelsEntry
-	nil, // 79: v1.DeployFromGitRequest.BuildSecretsEntry
-	nil, // 80: v1.ComposeServiceSpec.EnvironmentEntry
-	nil, // 81: v1.ComposeStack.DomainsEntry
-	nil, // 82: v1.CreateComposeStackRequest.DomainsEntry
-	nil, // 83: v1.CreateComposeStackRequest.VariablesEntry
-	nil, // 84: v1.UpdateComposeStackRequest.DomainsEntry
-	nil, // 85: v1.UpdateComposeStackRequest.VariablesEntry
-	nil, // 86: v1.WorkloadRelease.EnvVarsEntry
-	nil, // 87: v1.RevealWorkloadEnvResponse.EnvVarsEntry
+	(*Environment)(nil),                       // 76: v1.Environment
+	(*CreateEnvironmentRequest)(nil),          // 77: v1.CreateEnvironmentRequest
+	(*CreateEnvironmentResponse)(nil),         // 78: v1.CreateEnvironmentResponse
+	(*ListEnvironmentsRequest)(nil),           // 79: v1.ListEnvironmentsRequest
+	(*ListEnvironmentsResponse)(nil),          // 80: v1.ListEnvironmentsResponse
+	(*UpdateEnvironmentRequest)(nil),          // 81: v1.UpdateEnvironmentRequest
+	(*UpdateEnvironmentResponse)(nil),         // 82: v1.UpdateEnvironmentResponse
+	(*DeleteEnvironmentRequest)(nil),          // 83: v1.DeleteEnvironmentRequest
+	(*DeleteEnvironmentResponse)(nil),         // 84: v1.DeleteEnvironmentResponse
+	nil,                                       // 85: v1.Workload.EnvVarsEntry
+	nil,                                       // 86: v1.Workload.AffinityLabelsEntry
+	nil,                                       // 87: v1.Workload.AntiAffinityLabelsEntry
+	nil,                                       // 88: v1.DeployFromGitRequest.BuildSecretsEntry
+	nil,                                       // 89: v1.ComposeServiceSpec.EnvironmentEntry
+	nil,                                       // 90: v1.ComposeStack.DomainsEntry
+	nil,                                       // 91: v1.CreateComposeStackRequest.DomainsEntry
+	nil,                                       // 92: v1.CreateComposeStackRequest.VariablesEntry
+	nil,                                       // 93: v1.UpdateComposeStackRequest.DomainsEntry
+	nil,                                       // 94: v1.UpdateComposeStackRequest.VariablesEntry
+	nil,                                       // 95: v1.WorkloadRelease.EnvVarsEntry
+	nil,                                       // 96: v1.RevealWorkloadEnvResponse.EnvVarsEntry
 }
 var file_v1_workload_proto_depIdxs = []int32{
 	0,  // 0: v1.Workload.runtime:type_name -> v1.RuntimeType
-	76, // 1: v1.Workload.env_vars:type_name -> v1.Workload.EnvVarsEntry
-	77, // 2: v1.Workload.affinity_labels:type_name -> v1.Workload.AffinityLabelsEntry
-	78, // 3: v1.Workload.anti_affinity_labels:type_name -> v1.Workload.AntiAffinityLabelsEntry
+	85, // 1: v1.Workload.env_vars:type_name -> v1.Workload.EnvVarsEntry
+	86, // 2: v1.Workload.affinity_labels:type_name -> v1.Workload.AffinityLabelsEntry
+	87, // 3: v1.Workload.anti_affinity_labels:type_name -> v1.Workload.AntiAffinityLabelsEntry
 	2,  // 4: v1.Workload.volume_mounts:type_name -> v1.VolumeMount
 	1,  // 5: v1.ListWorkloadsResponse.workloads:type_name -> v1.Workload
 	1,  // 6: v1.UpdateWorkloadRequest.workload:type_name -> v1.Workload
@@ -5408,19 +5923,19 @@ var file_v1_workload_proto_depIdxs = []int32{
 	1,  // 8: v1.CreateWorkloadRequest.workload:type_name -> v1.Workload
 	1,  // 9: v1.CreateWorkloadResponse.workload:type_name -> v1.Workload
 	1,  // 10: v1.DeployRequest.workload:type_name -> v1.Workload
-	79, // 11: v1.DeployFromGitRequest.build_secrets:type_name -> v1.DeployFromGitRequest.BuildSecretsEntry
+	88, // 11: v1.DeployFromGitRequest.build_secrets:type_name -> v1.DeployFromGitRequest.BuildSecretsEntry
 	20, // 12: v1.ComposeServiceSpec.published_ports:type_name -> v1.ComposePortMap
-	80, // 13: v1.ComposeServiceSpec.environment:type_name -> v1.ComposeServiceSpec.EnvironmentEntry
+	89, // 13: v1.ComposeServiceSpec.environment:type_name -> v1.ComposeServiceSpec.EnvironmentEntry
 	21, // 14: v1.AnalyzeComposeFromGitResponse.services:type_name -> v1.ComposeServiceSpec
 	21, // 15: v1.DeployComposeStackRequest.services:type_name -> v1.ComposeServiceSpec
 	1,  // 16: v1.DeployComposeStackResponse.workloads:type_name -> v1.Workload
 	26, // 17: v1.ComposeStack.services:type_name -> v1.ComposeStackService
-	81, // 18: v1.ComposeStack.domains:type_name -> v1.ComposeStack.DomainsEntry
+	90, // 18: v1.ComposeStack.domains:type_name -> v1.ComposeStack.DomainsEntry
 	27, // 19: v1.ComposeStack.volumes:type_name -> v1.ComposeVolume
-	82, // 20: v1.CreateComposeStackRequest.domains:type_name -> v1.CreateComposeStackRequest.DomainsEntry
-	83, // 21: v1.CreateComposeStackRequest.variables:type_name -> v1.CreateComposeStackRequest.VariablesEntry
-	84, // 22: v1.UpdateComposeStackRequest.domains:type_name -> v1.UpdateComposeStackRequest.DomainsEntry
-	85, // 23: v1.UpdateComposeStackRequest.variables:type_name -> v1.UpdateComposeStackRequest.VariablesEntry
+	91, // 20: v1.CreateComposeStackRequest.domains:type_name -> v1.CreateComposeStackRequest.DomainsEntry
+	92, // 21: v1.CreateComposeStackRequest.variables:type_name -> v1.CreateComposeStackRequest.VariablesEntry
+	93, // 22: v1.UpdateComposeStackRequest.domains:type_name -> v1.UpdateComposeStackRequest.DomainsEntry
+	94, // 23: v1.UpdateComposeStackRequest.variables:type_name -> v1.UpdateComposeStackRequest.VariablesEntry
 	28, // 24: v1.UpdateComposeStackResponse.stack:type_name -> v1.ComposeStack
 	28, // 25: v1.CreateComposeStackResponse.stack:type_name -> v1.ComposeStack
 	28, // 26: v1.ListComposeStacksResponse.stacks:type_name -> v1.ComposeStack
@@ -5431,81 +5946,92 @@ var file_v1_workload_proto_depIdxs = []int32{
 	17, // 31: v1.GetBuildLogsResponse.build:type_name -> v1.Build
 	44, // 32: v1.AssignDomainResponse.route:type_name -> v1.DomainRoute
 	44, // 33: v1.ListDomainsResponse.routes:type_name -> v1.DomainRoute
-	86, // 34: v1.WorkloadRelease.env_vars:type_name -> v1.WorkloadRelease.EnvVarsEntry
+	95, // 34: v1.WorkloadRelease.env_vars:type_name -> v1.WorkloadRelease.EnvVarsEntry
 	51, // 35: v1.ListWorkloadReleasesResponse.releases:type_name -> v1.WorkloadRelease
 	51, // 36: v1.RollbackWorkloadResponse.release:type_name -> v1.WorkloadRelease
-	87, // 37: v1.RevealWorkloadEnvResponse.env_vars:type_name -> v1.RevealWorkloadEnvResponse.EnvVarsEntry
+	96, // 37: v1.RevealWorkloadEnvResponse.env_vars:type_name -> v1.RevealWorkloadEnvResponse.EnvVarsEntry
 	62, // 38: v1.CreateProjectResponse.project:type_name -> v1.Project
 	62, // 39: v1.ListProjectsResponse.projects:type_name -> v1.Project
 	69, // 40: v1.ListNotificationChannelsResponse.channels:type_name -> v1.NotificationChannel
 	69, // 41: v1.UpsertNotificationChannelResponse.channel:type_name -> v1.NotificationChannel
-	11, // 42: v1.WorkloadService.CreateWorkload:input_type -> v1.CreateWorkloadRequest
-	13, // 43: v1.WorkloadService.Deploy:input_type -> v1.DeployRequest
-	18, // 44: v1.WorkloadService.DeployFromGit:input_type -> v1.DeployFromGitRequest
-	22, // 45: v1.WorkloadService.AnalyzeComposeFromGit:input_type -> v1.AnalyzeComposeFromGitRequest
-	24, // 46: v1.WorkloadService.DeployComposeStack:input_type -> v1.DeployComposeStackRequest
-	29, // 47: v1.WorkloadService.CreateComposeStack:input_type -> v1.CreateComposeStackRequest
-	33, // 48: v1.WorkloadService.ListComposeStacks:input_type -> v1.ListComposeStacksRequest
-	35, // 49: v1.WorkloadService.GetComposeStack:input_type -> v1.GetComposeStackRequest
-	30, // 50: v1.WorkloadService.UpdateComposeStack:input_type -> v1.UpdateComposeStackRequest
-	38, // 51: v1.WorkloadService.ComposeStackAction:input_type -> v1.ComposeStackActionRequest
-	3,  // 52: v1.WorkloadService.ListWorkloads:input_type -> v1.ListWorkloadsRequest
-	5,  // 53: v1.WorkloadService.UpdateWorkload:input_type -> v1.UpdateWorkloadRequest
-	7,  // 54: v1.WorkloadService.DeleteWorkload:input_type -> v1.DeleteWorkloadRequest
-	8,  // 55: v1.WorkloadService.StopWorkload:input_type -> v1.StopWorkloadRequest
-	15, // 56: v1.WorkloadService.GetWorkloadLogs:input_type -> v1.GetWorkloadLogsRequest
-	40, // 57: v1.WorkloadService.ListBuilds:input_type -> v1.ListBuildsRequest
-	42, // 58: v1.WorkloadService.GetBuildLogs:input_type -> v1.GetBuildLogsRequest
-	45, // 59: v1.WorkloadService.AssignDomain:input_type -> v1.AssignDomainRequest
-	47, // 60: v1.WorkloadService.ListDomains:input_type -> v1.ListDomainsRequest
-	49, // 61: v1.WorkloadService.UnassignDomain:input_type -> v1.UnassignDomainRequest
-	52, // 62: v1.WorkloadService.ListWorkloadReleases:input_type -> v1.ListWorkloadReleasesRequest
-	54, // 63: v1.WorkloadService.RollbackWorkload:input_type -> v1.RollbackWorkloadRequest
-	56, // 64: v1.WorkloadService.RevealWorkloadEnv:input_type -> v1.RevealWorkloadEnvRequest
-	58, // 65: v1.WorkloadService.BackupWorkloadVolume:input_type -> v1.BackupWorkloadVolumeRequest
-	60, // 66: v1.WorkloadService.DeleteWorkloadVolume:input_type -> v1.DeleteWorkloadVolumeRequest
-	63, // 67: v1.ProjectService.CreateProject:input_type -> v1.CreateProjectRequest
-	65, // 68: v1.ProjectService.ListProjects:input_type -> v1.ListProjectsRequest
-	67, // 69: v1.ProjectService.DeleteProject:input_type -> v1.DeleteProjectRequest
-	70, // 70: v1.ProjectService.ListNotificationChannels:input_type -> v1.ListNotificationChannelsRequest
-	72, // 71: v1.ProjectService.UpsertNotificationChannel:input_type -> v1.UpsertNotificationChannelRequest
-	74, // 72: v1.ProjectService.DeleteNotificationChannel:input_type -> v1.DeleteNotificationChannelRequest
-	12, // 73: v1.WorkloadService.CreateWorkload:output_type -> v1.CreateWorkloadResponse
-	14, // 74: v1.WorkloadService.Deploy:output_type -> v1.DeployResponse
-	19, // 75: v1.WorkloadService.DeployFromGit:output_type -> v1.DeployFromGitResponse
-	23, // 76: v1.WorkloadService.AnalyzeComposeFromGit:output_type -> v1.AnalyzeComposeFromGitResponse
-	25, // 77: v1.WorkloadService.DeployComposeStack:output_type -> v1.DeployComposeStackResponse
-	32, // 78: v1.WorkloadService.CreateComposeStack:output_type -> v1.CreateComposeStackResponse
-	34, // 79: v1.WorkloadService.ListComposeStacks:output_type -> v1.ListComposeStacksResponse
-	37, // 80: v1.WorkloadService.GetComposeStack:output_type -> v1.GetComposeStackResponse
-	31, // 81: v1.WorkloadService.UpdateComposeStack:output_type -> v1.UpdateComposeStackResponse
-	39, // 82: v1.WorkloadService.ComposeStackAction:output_type -> v1.ComposeStackActionResponse
-	4,  // 83: v1.WorkloadService.ListWorkloads:output_type -> v1.ListWorkloadsResponse
-	6,  // 84: v1.WorkloadService.UpdateWorkload:output_type -> v1.UpdateWorkloadResponse
-	10, // 85: v1.WorkloadService.DeleteWorkload:output_type -> v1.DeleteWorkloadResponse
-	9,  // 86: v1.WorkloadService.StopWorkload:output_type -> v1.StopWorkloadResponse
-	16, // 87: v1.WorkloadService.GetWorkloadLogs:output_type -> v1.GetWorkloadLogsResponse
-	41, // 88: v1.WorkloadService.ListBuilds:output_type -> v1.ListBuildsResponse
-	43, // 89: v1.WorkloadService.GetBuildLogs:output_type -> v1.GetBuildLogsResponse
-	46, // 90: v1.WorkloadService.AssignDomain:output_type -> v1.AssignDomainResponse
-	48, // 91: v1.WorkloadService.ListDomains:output_type -> v1.ListDomainsResponse
-	50, // 92: v1.WorkloadService.UnassignDomain:output_type -> v1.UnassignDomainResponse
-	53, // 93: v1.WorkloadService.ListWorkloadReleases:output_type -> v1.ListWorkloadReleasesResponse
-	55, // 94: v1.WorkloadService.RollbackWorkload:output_type -> v1.RollbackWorkloadResponse
-	57, // 95: v1.WorkloadService.RevealWorkloadEnv:output_type -> v1.RevealWorkloadEnvResponse
-	59, // 96: v1.WorkloadService.BackupWorkloadVolume:output_type -> v1.BackupWorkloadVolumeResponse
-	61, // 97: v1.WorkloadService.DeleteWorkloadVolume:output_type -> v1.DeleteWorkloadVolumeResponse
-	64, // 98: v1.ProjectService.CreateProject:output_type -> v1.CreateProjectResponse
-	66, // 99: v1.ProjectService.ListProjects:output_type -> v1.ListProjectsResponse
-	68, // 100: v1.ProjectService.DeleteProject:output_type -> v1.DeleteProjectResponse
-	71, // 101: v1.ProjectService.ListNotificationChannels:output_type -> v1.ListNotificationChannelsResponse
-	73, // 102: v1.ProjectService.UpsertNotificationChannel:output_type -> v1.UpsertNotificationChannelResponse
-	75, // 103: v1.ProjectService.DeleteNotificationChannel:output_type -> v1.DeleteNotificationChannelResponse
-	73, // [73:104] is the sub-list for method output_type
-	42, // [42:73] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	76, // 42: v1.CreateEnvironmentResponse.environment:type_name -> v1.Environment
+	76, // 43: v1.ListEnvironmentsResponse.environments:type_name -> v1.Environment
+	76, // 44: v1.UpdateEnvironmentResponse.environment:type_name -> v1.Environment
+	11, // 45: v1.WorkloadService.CreateWorkload:input_type -> v1.CreateWorkloadRequest
+	13, // 46: v1.WorkloadService.Deploy:input_type -> v1.DeployRequest
+	18, // 47: v1.WorkloadService.DeployFromGit:input_type -> v1.DeployFromGitRequest
+	22, // 48: v1.WorkloadService.AnalyzeComposeFromGit:input_type -> v1.AnalyzeComposeFromGitRequest
+	24, // 49: v1.WorkloadService.DeployComposeStack:input_type -> v1.DeployComposeStackRequest
+	29, // 50: v1.WorkloadService.CreateComposeStack:input_type -> v1.CreateComposeStackRequest
+	33, // 51: v1.WorkloadService.ListComposeStacks:input_type -> v1.ListComposeStacksRequest
+	35, // 52: v1.WorkloadService.GetComposeStack:input_type -> v1.GetComposeStackRequest
+	30, // 53: v1.WorkloadService.UpdateComposeStack:input_type -> v1.UpdateComposeStackRequest
+	38, // 54: v1.WorkloadService.ComposeStackAction:input_type -> v1.ComposeStackActionRequest
+	3,  // 55: v1.WorkloadService.ListWorkloads:input_type -> v1.ListWorkloadsRequest
+	5,  // 56: v1.WorkloadService.UpdateWorkload:input_type -> v1.UpdateWorkloadRequest
+	7,  // 57: v1.WorkloadService.DeleteWorkload:input_type -> v1.DeleteWorkloadRequest
+	8,  // 58: v1.WorkloadService.StopWorkload:input_type -> v1.StopWorkloadRequest
+	15, // 59: v1.WorkloadService.GetWorkloadLogs:input_type -> v1.GetWorkloadLogsRequest
+	40, // 60: v1.WorkloadService.ListBuilds:input_type -> v1.ListBuildsRequest
+	42, // 61: v1.WorkloadService.GetBuildLogs:input_type -> v1.GetBuildLogsRequest
+	45, // 62: v1.WorkloadService.AssignDomain:input_type -> v1.AssignDomainRequest
+	47, // 63: v1.WorkloadService.ListDomains:input_type -> v1.ListDomainsRequest
+	49, // 64: v1.WorkloadService.UnassignDomain:input_type -> v1.UnassignDomainRequest
+	52, // 65: v1.WorkloadService.ListWorkloadReleases:input_type -> v1.ListWorkloadReleasesRequest
+	54, // 66: v1.WorkloadService.RollbackWorkload:input_type -> v1.RollbackWorkloadRequest
+	56, // 67: v1.WorkloadService.RevealWorkloadEnv:input_type -> v1.RevealWorkloadEnvRequest
+	58, // 68: v1.WorkloadService.BackupWorkloadVolume:input_type -> v1.BackupWorkloadVolumeRequest
+	60, // 69: v1.WorkloadService.DeleteWorkloadVolume:input_type -> v1.DeleteWorkloadVolumeRequest
+	63, // 70: v1.ProjectService.CreateProject:input_type -> v1.CreateProjectRequest
+	65, // 71: v1.ProjectService.ListProjects:input_type -> v1.ListProjectsRequest
+	67, // 72: v1.ProjectService.DeleteProject:input_type -> v1.DeleteProjectRequest
+	70, // 73: v1.ProjectService.ListNotificationChannels:input_type -> v1.ListNotificationChannelsRequest
+	72, // 74: v1.ProjectService.UpsertNotificationChannel:input_type -> v1.UpsertNotificationChannelRequest
+	74, // 75: v1.ProjectService.DeleteNotificationChannel:input_type -> v1.DeleteNotificationChannelRequest
+	77, // 76: v1.ProjectService.CreateEnvironment:input_type -> v1.CreateEnvironmentRequest
+	79, // 77: v1.ProjectService.ListEnvironments:input_type -> v1.ListEnvironmentsRequest
+	81, // 78: v1.ProjectService.UpdateEnvironment:input_type -> v1.UpdateEnvironmentRequest
+	83, // 79: v1.ProjectService.DeleteEnvironment:input_type -> v1.DeleteEnvironmentRequest
+	12, // 80: v1.WorkloadService.CreateWorkload:output_type -> v1.CreateWorkloadResponse
+	14, // 81: v1.WorkloadService.Deploy:output_type -> v1.DeployResponse
+	19, // 82: v1.WorkloadService.DeployFromGit:output_type -> v1.DeployFromGitResponse
+	23, // 83: v1.WorkloadService.AnalyzeComposeFromGit:output_type -> v1.AnalyzeComposeFromGitResponse
+	25, // 84: v1.WorkloadService.DeployComposeStack:output_type -> v1.DeployComposeStackResponse
+	32, // 85: v1.WorkloadService.CreateComposeStack:output_type -> v1.CreateComposeStackResponse
+	34, // 86: v1.WorkloadService.ListComposeStacks:output_type -> v1.ListComposeStacksResponse
+	37, // 87: v1.WorkloadService.GetComposeStack:output_type -> v1.GetComposeStackResponse
+	31, // 88: v1.WorkloadService.UpdateComposeStack:output_type -> v1.UpdateComposeStackResponse
+	39, // 89: v1.WorkloadService.ComposeStackAction:output_type -> v1.ComposeStackActionResponse
+	4,  // 90: v1.WorkloadService.ListWorkloads:output_type -> v1.ListWorkloadsResponse
+	6,  // 91: v1.WorkloadService.UpdateWorkload:output_type -> v1.UpdateWorkloadResponse
+	10, // 92: v1.WorkloadService.DeleteWorkload:output_type -> v1.DeleteWorkloadResponse
+	9,  // 93: v1.WorkloadService.StopWorkload:output_type -> v1.StopWorkloadResponse
+	16, // 94: v1.WorkloadService.GetWorkloadLogs:output_type -> v1.GetWorkloadLogsResponse
+	41, // 95: v1.WorkloadService.ListBuilds:output_type -> v1.ListBuildsResponse
+	43, // 96: v1.WorkloadService.GetBuildLogs:output_type -> v1.GetBuildLogsResponse
+	46, // 97: v1.WorkloadService.AssignDomain:output_type -> v1.AssignDomainResponse
+	48, // 98: v1.WorkloadService.ListDomains:output_type -> v1.ListDomainsResponse
+	50, // 99: v1.WorkloadService.UnassignDomain:output_type -> v1.UnassignDomainResponse
+	53, // 100: v1.WorkloadService.ListWorkloadReleases:output_type -> v1.ListWorkloadReleasesResponse
+	55, // 101: v1.WorkloadService.RollbackWorkload:output_type -> v1.RollbackWorkloadResponse
+	57, // 102: v1.WorkloadService.RevealWorkloadEnv:output_type -> v1.RevealWorkloadEnvResponse
+	59, // 103: v1.WorkloadService.BackupWorkloadVolume:output_type -> v1.BackupWorkloadVolumeResponse
+	61, // 104: v1.WorkloadService.DeleteWorkloadVolume:output_type -> v1.DeleteWorkloadVolumeResponse
+	64, // 105: v1.ProjectService.CreateProject:output_type -> v1.CreateProjectResponse
+	66, // 106: v1.ProjectService.ListProjects:output_type -> v1.ListProjectsResponse
+	68, // 107: v1.ProjectService.DeleteProject:output_type -> v1.DeleteProjectResponse
+	71, // 108: v1.ProjectService.ListNotificationChannels:output_type -> v1.ListNotificationChannelsResponse
+	73, // 109: v1.ProjectService.UpsertNotificationChannel:output_type -> v1.UpsertNotificationChannelResponse
+	75, // 110: v1.ProjectService.DeleteNotificationChannel:output_type -> v1.DeleteNotificationChannelResponse
+	78, // 111: v1.ProjectService.CreateEnvironment:output_type -> v1.CreateEnvironmentResponse
+	80, // 112: v1.ProjectService.ListEnvironments:output_type -> v1.ListEnvironmentsResponse
+	82, // 113: v1.ProjectService.UpdateEnvironment:output_type -> v1.UpdateEnvironmentResponse
+	84, // 114: v1.ProjectService.DeleteEnvironment:output_type -> v1.DeleteEnvironmentResponse
+	80, // [80:115] is the sub-list for method output_type
+	45, // [45:80] is the sub-list for method input_type
+	45, // [45:45] is the sub-list for extension type_name
+	45, // [45:45] is the sub-list for extension extendee
+	0,  // [0:45] is the sub-list for field type_name
 }
 
 func init() { file_v1_workload_proto_init() }
@@ -5519,7 +6045,7 @@ func file_v1_workload_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_workload_proto_rawDesc), len(file_v1_workload_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   87,
+			NumMessages:   96,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

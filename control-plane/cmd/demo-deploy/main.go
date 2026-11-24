@@ -164,7 +164,7 @@ func ensureProject(ctx context.Context, pool *pgxpool.Pool, orgID, name string, 
 }
 
 func ensureImageWorkload(ctx context.Context, pool *pgxpool.Pool, orgID, projectID, name, image, gitURL, ref, dockerfile string, port int32, actor db.AuditActor) (db.Workload, error) {
-	items, err := db.ListWorkloads(ctx, pool, orgID, projectID)
+	items, err := db.ListWorkloads(ctx, pool, orgID, projectID, "")
 	if err != nil {
 		return db.Workload{}, err
 	}

@@ -14,6 +14,7 @@ type Workload struct {
 	ID                  string
 	OrganizationID      string
 	ProjectID           string
+	EnvironmentID       string
 	Name                string
 	Runtime             string
 	ImageOrSource       string
@@ -141,31 +142,36 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return Workload{}, err
 	}
+	envID, err := ResolveWorkloadEnvironmentID(ctx, tx, workload.ProjectID, workload.EnvironmentID, "")
+	if err != nil {
+		return Workload{}, err
+	}
+	workload.EnvironmentID = envID
 	var affinityOut, antiOut string
 	mountsJSON, err := EncodeVolumeMounts(workload.VolumeMounts)
 	if err != nil {
 		return Workload{}, err
 	}
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO workloads (organization_id, project_id, name, runtime, image_or_source, env_vars, cpu_shares, memory_limit_mb, domain, container_port,
+		INSERT INTO workloads (organization_id, project_id, environment_id, name, runtime, image_or_source, env_vars, cpu_shares, memory_limit_mb, domain, container_port,
 		                       source_kind, git_url, git_ref, dockerfile_path,
 		                       replica_count, schedule_strategy, require_kvm, preferred_zone, affinity_labels, anti_affinity_labels,
 		                       volume_mounts, preferred_host_port)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, $11, $12, $13, $14,
-		        $15, $16, $17, $18, $19::jsonb, $20::jsonb, $21::jsonb, $22)
-		RETURNING id::text, organization_id::text, project_id::text, name, runtime, image_or_source, cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
+		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, NULLIF($10, ''), $11, $12, $13, $14, $15,
+		        $16, $17, $18, $19, $20::jsonb, $21::jsonb, $22::jsonb, $23)
+		RETURNING id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		          desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		          COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
 		          source_kind, git_url, git_ref, dockerfile_path, COALESCE(latest_build_id::text, ''),
 		          replica_count, schedule_strategy, require_kvm, preferred_zone, affinity_labels::text, anti_affinity_labels::text`,
-		tenantID, workload.ProjectID, workload.Name, workload.Runtime, workload.ImageOrSource,
+		tenantID, workload.ProjectID, envID, workload.Name, workload.Runtime, workload.ImageOrSource,
 		envJSON, workload.CPUShares, workload.MemoryLimitMB, workload.Domain, workload.ContainerPort,
 		workload.SourceKind, workload.GitURL, workload.GitRef, workload.DockerfilePath,
 		workload.ReplicaCount, workload.ScheduleStrategy, workload.RequireKVM, workload.PreferredZone,
 		encodeLabels(workload.AffinityLabels), encodeLabels(workload.AntiAffinityLabels),
 		string(mountsJSON), workload.PreferredHostPort,
 	).Scan(
-		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.Name, &workload.Runtime, &workload.ImageOrSource,
+		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.EnvironmentID, &workload.Name, &workload.Runtime, &workload.ImageOrSource,
 		&workload.CPUShares, &workload.MemoryLimitMB, &workload.Domain, &workload.Status,
 		&workload.DesiredGeneration, &workload.ObservedGeneration, &workload.HostPort, &workload.ContainerPort,
 		&workload.AssignedNodeID, &workload.ContainerID, &workload.LastError, &workload.DesiredAction,
@@ -201,7 +207,7 @@ func mapToJSON(values map[string]string) []byte {
 	return encoded
 }
 
-func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) ([]Workload, error) {
+func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, environmentID string) ([]Workload, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -210,8 +216,8 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID 
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		SELECT id::text, organization_id::text, project_id::text, name, runtime, image_or_source, env_vars::text,
+	query := `
+		SELECT id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, env_vars::text,
 		       cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		       desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		       COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
@@ -222,7 +228,14 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID 
 		       COALESCE(NULLIF(update_strategy, ''), 'rolling'), COALESCE(max_surge, 1), COALESCE(max_unavailable, 0),
 		       COALESCE(probe_spec::text, '{}'),
 		       COALESCE(volume_mounts::text, '[]'), COALESCE(volume_pending_op::text, ''), COALESCE(volume_backups::text, '[]')
-		FROM workloads WHERE project_id = $1::uuid AND status <> 'deleting' ORDER BY created_at, name`, projectID)
+		FROM workloads WHERE project_id = $1::uuid AND status <> 'deleting'`
+	args := []any{projectID}
+	if strings.TrimSpace(environmentID) != "" {
+		query += ` AND environment_id = $2::uuid`
+		args = append(args, environmentID)
+	}
+	query += ` ORDER BY created_at, name`
+	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +247,7 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID 
 		var affinityText, antiText string
 		var probeRaw, mountsRaw string
 		if err := rows.Scan(
-			&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.Name,
+			&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.EnvironmentID, &workload.Name,
 			&workload.Runtime, &workload.ImageOrSource, &environmentText, &workload.CPUShares,
 			&workload.MemoryLimitMB, &workload.Domain, &workload.Status,
 			&workload.DesiredGeneration, &workload.ObservedGeneration, &workload.HostPort, &workload.ContainerPort,

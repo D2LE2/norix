@@ -1,9 +1,11 @@
 # Proyectos y workloads
 
-**Proyecto** = agrupación de apps. **Workload** = unidad desplegable (imagen, Git, Compose, etc.).
+**Proyecto** = agrupación de apps. **Entorno** = etapa dentro del proyecto (`production`, `staging`, …). **Workload** = aplicación desplegable (imagen, Git, Compose, etc.).
 
-1. **Projects** → crear proyecto  
-2. Abrir → crear workload (nombre, imagen, env, límites, puertos)  
+Jerarquía: **Proyecto → Entorno → Aplicación**.
+
+1. **Projects** → crear proyecto (incluye entorno `production` por defecto)
+2. Abrir el proyecto → elegir entorno en las pestañas → crear workload  
 3. Deploy / logs / dominios desde la ficha del workload; pestaña **Releases** para rollback ([guía](./releases-rollback.md)); **Edit** → update strategy ([rolling](./rolling-updates.md))
 
 ### Variables de entorno (dashboard)
@@ -18,7 +20,10 @@ Se guardan cifradas en reposo; la API trata `********` como “sin cambio”.
 
 **Reveal** — solo owner/admin; carga plaintext y escribe `workload.env_revealed` en auditoría.
 
-Overlays por entorno (staging/prod): pendiente; usa workloads/proyectos distintos por ahora.
+- **Nuevo entorno** — botón en la ficha del proyecto; slug derivado del nombre.
+- **Borrar entorno** — solo si no quedan aplicaciones (no borres `production` si es el único).
+
+Variables por entorno (mapas distintos staging/prod): pendiente; las env vars siguen siendo por workload.
 
 Antes de retirar un nodo: **drain**. Workloads con [volúmenes persistentes](./volumes.md) quedan fijados al nodo; el drain solo avisa. Los secrets no van en Git.
 
