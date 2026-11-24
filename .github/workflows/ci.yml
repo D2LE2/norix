@@ -116,8 +116,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 39 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=39 dirty=false';
+            IF NOT (SELECT version = 40 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=40 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -140,6 +140,15 @@ jobs:
                 AND pg_get_constraintdef(oid) ILIKE '%deleting%'
             ) THEN
               RAISE EXCEPTION 'managed_databases status check missing deleting (#233 / 000039)';
+            END IF;
+            -- 000040: scoped variable stores (#249).
+            IF to_regtype('public.variable_scope_type') IS NULL THEN
+              RAISE EXCEPTION 'variable_scope_type enum missing (000040)';
+            END IF;
+            IF (SELECT count(*) FROM pg_class WHERE relname IN (
+                  'variable_stores', 'variable_entries', 'workload_variable_refs')
+                  AND relrowsecurity AND relforcerowsecurity) <> 3 THEN
+              RAISE EXCEPTION 'variable store tables must force RLS (#249 / 000040)';
             END IF;
             -- 000033: compose stacks applied as a unit (#143).
             -- 000034: stack variables (encrypted) plus public services / domains / volumes.
