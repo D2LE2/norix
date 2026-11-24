@@ -150,8 +150,11 @@ func (r *nodeResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.RevokeNodeToken(ctx, state.ID.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Revoke node token failed", err.Error())
+	if err := r.client.DeleteNode(ctx, state.ID.ValueString()); err != nil {
+		// Fallback for older control planes without DeleteNode (#221).
+		if revErr := r.client.RevokeNodeToken(ctx, state.ID.ValueString()); revErr != nil {
+			resp.Diagnostics.AddError("Delete node failed", err.Error())
+		}
 	}
 }
 

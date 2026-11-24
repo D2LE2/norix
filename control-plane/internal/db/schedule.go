@@ -201,6 +201,7 @@ func GetNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (
 	var labelsText string
 	var rotateAt *time.Time
 	var cert *string
+	var revokedAt *time.Time
 	err = tx.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, name, status, last_seen_at, is_local,
 		       cpu_cores, memory_total_mb, docker_socket, containerd_socket,
@@ -209,7 +210,8 @@ func GetNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (
 		       role, cordoned, draining, zone, labels::text,
 		       COALESCE(desired_agent_version, ''),
 		       credential_rotate_requested_at,
-		       client_cert_sha256
+		       client_cert_sha256,
+		       token_revoked_at
 		FROM nodes WHERE id = $1::uuid`, nodeID).Scan(
 		&node.ID, &node.OrganizationID, &node.Name, &node.Status, &node.LastSeenAt, &node.IsLocal,
 		&node.Capabilities.CPUCores, &node.Capabilities.MemoryTotalMB,
@@ -217,7 +219,7 @@ func GetNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (
 		&node.Capabilities.KVMLevel, &node.Capabilities.Hostname, &node.Capabilities.AgentVersion,
 		&node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB,
 		&node.Role, &node.Cordoned, &node.Draining, &node.Zone, &labelsText,
-		&node.DesiredAgentVersion, &rotateAt, &cert,
+		&node.DesiredAgentVersion, &rotateAt, &cert, &revokedAt,
 	)
 	if err != nil {
 		return Node{}, fmt.Errorf("get node: %w", err)
@@ -225,6 +227,7 @@ func GetNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (
 	node.Labels = decodeLabels([]byte(labelsText))
 	node.CredentialRotatePending = rotateAt != nil
 	node.ClientCertConfigured = cert != nil && strings.TrimSpace(*cert) != ""
+	node.TokenRevoked = revokedAt != nil
 	return node, tx.Commit(ctx)
 }
 

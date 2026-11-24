@@ -48,7 +48,15 @@ message Node {
   bool credential_rotate_pending = 18;
   // True when a client-cert SHA-256 fingerprint is stored for optional mTLS (#13).
   bool client_cert_configured = 19;
+  // True after RevokeNodeToken until the node row is removed (#221).
+  bool token_revoked = 20;
 }
+
+message DeleteNodeRequest {
+  string node_id = 1;
+}
+
+message DeleteNodeResponse {}
 
 message CordonNodeRequest {
   string node_id = 1;
@@ -613,6 +621,8 @@ service AgentService {
   rpc RotateNodeToken(RotateNodeTokenRequest) returns (RotateNodeTokenResponse);
   rpc RotateNodeWireGuardKeys(RotateNodeWireGuardKeysRequest) returns (RotateNodeWireGuardKeysResponse);
   rpc RevokeNodeToken(RevokeNodeTokenRequest) returns (RevokeNodeTokenResponse);
+  // Remove a remote node from the org after drain/stop (#221). Owner/admin only.
+  rpc DeleteNode(DeleteNodeRequest) returns (DeleteNodeResponse);
   rpc SetNodeClientCert(SetNodeClientCertRequest) returns (SetNodeClientCertResponse);
   rpc ConnectStream(stream ConnectStreamRequest) returns (stream ConnectStreamResponse);
   // Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
