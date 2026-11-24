@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/team.proto.
  */
 export const file_v1_team: GenFile = /*@__PURE__*/
-  fileDesc("Cg12MS90ZWFtLnByb3RvEgJ2MSJCCgRUZWFtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2x1ZxgDIAEoCRISCgppc19kZWZhdWx0GAQgASgIIkgKClRlYW1NZW1iZXISDwoHdXNlcl9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHJvbGUYBCABKAkiswEKCVRlYW1RdW90YRIPCgd0ZWFtX2lkGAEgASgJEg8KB21heF9jcHUYAiABKAUSFQoNbWF4X21lbW9yeV9tYhgDIAEoAxITCgttYXhfZGlza19nYhgEIAEoAxIVCg1tYXhfc2FuZGJveGVzGAUgASgFEhQKDG1heF9wcmV2aWV3cxgGIAEoBRIVCg1tYXhfd29ya2xvYWRzGAcgASgFEhQKDG1heF9yZXBsaWNhcxgIIAEoBSK6AQoJVGVhbVVzYWdlEg8KB3RlYW1faWQYASABKAkSEAoIY3B1X3VzZWQYAiABKAUSFgoObWVtb3J5X21iX3VzZWQYAyABKAMSFAoMZGlza19nYl91c2VkGAQgASgDEhYKDnNhbmRib3hlc191c2VkGAUgASgFEhUKDXByZXZpZXdzX3VzZWQYBiABKAUSFgoOd29ya2xvYWRzX3VzZWQYByABKAUSFQoNcmVwbGljYXNfdXNlZBgIIAEoBSLPAQoLU1NPUHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEhIKCmlzc3Vlcl91cmwYBCABKAkSEQoJY2xpZW50X2lkGAUgASgJEg8KB2VuYWJsZWQYBiABKAgSLwoIbWV0YWRhdGEYByADKAsyHS52MS5TU09Qcm92aWRlci5NZXRhZGF0YUVudHJ5Gi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASISChBMaXN0VGVhbXNSZXF1ZXN0IiwKEUxpc3RUZWFtc1Jlc3BvbnNlEhcKBXRlYW1zGAEgAygLMggudjEuVGVhbSIvChFDcmVhdGVUZWFtUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBHNsdWcYAiABKAkiLAoSQ3JlYXRlVGVhbVJlc3BvbnNlEhYKBHRlYW0YASABKAsyCC52MS5UZWFtIkkKFEFkZFRlYW1NZW1iZXJSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSEgoKdXNlcl9lbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIjcKFUFkZFRlYW1NZW1iZXJSZXNwb25zZRIeCgZtZW1iZXIYASABKAsyDi52MS5UZWFtTWVtYmVyIikKFkxpc3RUZWFtTWVtYmVyc1JlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSI6ChdMaXN0VGVhbU1lbWJlcnNSZXNwb25zZRIfCgdtZW1iZXJzGAEgAygLMg4udjEuVGVhbU1lbWJlciIzChNTZXRUZWFtUXVvdGFSZXF1ZXN0EhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIjQKFFNldFRlYW1RdW90YVJlc3BvbnNlEhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIiYKE0dldFRlYW1Vc2FnZVJlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSJSChRHZXRUZWFtVXNhZ2VSZXNwb25zZRIcCgV1c2FnZRgBIAEoCzINLnYxLlRlYW1Vc2FnZRIcCgVxdW90YRgCIAEoCzINLnYxLlRlYW1RdW90YSIZChdMaXN0U1NPUHJvdmlkZXJzUmVxdWVzdCI+ChhMaXN0U1NPUHJvdmlkZXJzUmVzcG9uc2USIgoJcHJvdmlkZXJzGAEgAygLMg8udjEuU1NPUHJvdmlkZXIiVAoYVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0EiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXISFQoNY2xpZW50X3NlY3JldBgCIAEoCSI+ChlVcHNlcnRTU09Qcm92aWRlclJlc3BvbnNlEiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXIiEwoRRW5hYmxlVE9UUFJlcXVlc3QiOQoSRW5hYmxlVE9UUFJlc3BvbnNlEg4KBnNlY3JldBgBIAEoCRITCgtvdHBhdXRoX3VybBgCIAEoCSIhChFWZXJpZnlUT1RQUmVxdWVzdBIMCgRjb2RlGAEgASgJIiYKElZlcmlmeVRPVFBSZXNwb25zZRIQCgh2ZXJpZmllZBgBIAEoCDK3BQoLVGVhbVNlcnZpY2USOAoJTGlzdFRlYW1zEhQudjEuTGlzdFRlYW1zUmVxdWVzdBoVLnYxLkxpc3RUZWFtc1Jlc3BvbnNlEjsKCkNyZWF0ZVRlYW0SFS52MS5DcmVhdGVUZWFtUmVxdWVzdBoWLnYxLkNyZWF0ZVRlYW1SZXNwb25zZRJECg1BZGRUZWFtTWVtYmVyEhgudjEuQWRkVGVhbU1lbWJlclJlcXVlc3QaGS52MS5BZGRUZWFtTWVtYmVyUmVzcG9uc2USSgoPTGlzdFRlYW1NZW1iZXJzEhoudjEuTGlzdFRlYW1NZW1iZXJzUmVxdWVzdBobLnYxLkxpc3RUZWFtTWVtYmVyc1Jlc3BvbnNlEkEKDFNldFRlYW1RdW90YRIXLnYxLlNldFRlYW1RdW90YVJlcXVlc3QaGC52MS5TZXRUZWFtUXVvdGFSZXNwb25zZRJBCgxHZXRUZWFtVXNhZ2USFy52MS5HZXRUZWFtVXNhZ2VSZXF1ZXN0GhgudjEuR2V0VGVhbVVzYWdlUmVzcG9uc2USTQoQTGlzdFNTT1Byb3ZpZGVycxIbLnYxLkxpc3RTU09Qcm92aWRlcnNSZXF1ZXN0GhwudjEuTGlzdFNTT1Byb3ZpZGVyc1Jlc3BvbnNlElAKEVVwc2VydFNTT1Byb3ZpZGVyEhwudjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0Gh0udjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXNwb25zZRI7CgpFbmFibGVUT1RQEhUudjEuRW5hYmxlVE9UUFJlcXVlc3QaFi52MS5FbmFibGVUT1RQUmVzcG9uc2USOwoKVmVyaWZ5VE9UUBIVLnYxLlZlcmlmeVRPVFBSZXF1ZXN0GhYudjEuVmVyaWZ5VE9UUFJlc3BvbnNlQn4KBmNvbS52MUIJVGVhbVByb3RvUAFaQWdpdGh1Yi5jb20veGlyb245MDIyMjQvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
+  fileDesc("Cg12MS90ZWFtLnByb3RvEgJ2MSJCCgRUZWFtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2x1ZxgDIAEoCRISCgppc19kZWZhdWx0GAQgASgIIkgKClRlYW1NZW1iZXISDwoHdXNlcl9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHJvbGUYBCABKAkiswEKCVRlYW1RdW90YRIPCgd0ZWFtX2lkGAEgASgJEg8KB21heF9jcHUYAiABKAUSFQoNbWF4X21lbW9yeV9tYhgDIAEoAxITCgttYXhfZGlza19nYhgEIAEoAxIVCg1tYXhfc2FuZGJveGVzGAUgASgFEhQKDG1heF9wcmV2aWV3cxgGIAEoBRIVCg1tYXhfd29ya2xvYWRzGAcgASgFEhQKDG1heF9yZXBsaWNhcxgIIAEoBSK6AQoJVGVhbVVzYWdlEg8KB3RlYW1faWQYASABKAkSEAoIY3B1X3VzZWQYAiABKAUSFgoObWVtb3J5X21iX3VzZWQYAyABKAMSFAoMZGlza19nYl91c2VkGAQgASgDEhYKDnNhbmRib3hlc191c2VkGAUgASgFEhUKDXByZXZpZXdzX3VzZWQYBiABKAUSFgoOd29ya2xvYWRzX3VzZWQYByABKAUSFQoNcmVwbGljYXNfdXNlZBgIIAEoBSLPAQoLU1NPUHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEhIKCmlzc3Vlcl91cmwYBCABKAkSEQoJY2xpZW50X2lkGAUgASgJEg8KB2VuYWJsZWQYBiABKAgSLwoIbWV0YWRhdGEYByADKAsyHS52MS5TU09Qcm92aWRlci5NZXRhZGF0YUVudHJ5Gi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASISChBMaXN0VGVhbXNSZXF1ZXN0IiwKEUxpc3RUZWFtc1Jlc3BvbnNlEhcKBXRlYW1zGAEgAygLMggudjEuVGVhbSIvChFDcmVhdGVUZWFtUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBHNsdWcYAiABKAkiLAoSQ3JlYXRlVGVhbVJlc3BvbnNlEhYKBHRlYW0YASABKAsyCC52MS5UZWFtIkkKFEFkZFRlYW1NZW1iZXJSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSEgoKdXNlcl9lbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIjcKFUFkZFRlYW1NZW1iZXJSZXNwb25zZRIeCgZtZW1iZXIYASABKAsyDi52MS5UZWFtTWVtYmVyIikKFkxpc3RUZWFtTWVtYmVyc1JlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSI6ChdMaXN0VGVhbU1lbWJlcnNSZXNwb25zZRIfCgdtZW1iZXJzGAEgAygLMg4udjEuVGVhbU1lbWJlciIzChNTZXRUZWFtUXVvdGFSZXF1ZXN0EhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIjQKFFNldFRlYW1RdW90YVJlc3BvbnNlEhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIiYKE0dldFRlYW1Vc2FnZVJlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSJSChRHZXRUZWFtVXNhZ2VSZXNwb25zZRIcCgV1c2FnZRgBIAEoCzINLnYxLlRlYW1Vc2FnZRIcCgVxdW90YRgCIAEoCzINLnYxLlRlYW1RdW90YSIZChdMaXN0U1NPUHJvdmlkZXJzUmVxdWVzdCI+ChhMaXN0U1NPUHJvdmlkZXJzUmVzcG9uc2USIgoJcHJvdmlkZXJzGAEgAygLMg8udjEuU1NPUHJvdmlkZXIiVAoYVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0EiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXISFQoNY2xpZW50X3NlY3JldBgCIAEoCSI+ChlVcHNlcnRTU09Qcm92aWRlclJlc3BvbnNlEiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXIiEwoRRW5hYmxlVE9UUFJlcXVlc3QiOQoSRW5hYmxlVE9UUFJlc3BvbnNlEg4KBnNlY3JldBgBIAEoCRITCgtvdHBhdXRoX3VybBgCIAEoCSIhChFWZXJpZnlUT1RQUmVxdWVzdBIMCgRjb2RlGAEgASgJIiYKElZlcmlmeVRPVFBSZXNwb25zZRIQCgh2ZXJpZmllZBgBIAEoCCJEChNTaGFyZWRWYXJpYWJsZUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCRIRCglpc19zZWNyZXQYAyABKAgiKAomTGlzdE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlc1JlcXVlc3QiUwonTGlzdE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlc1Jlc3BvbnNlEigKB2VudHJpZXMYASADKAsyFy52MS5TaGFyZWRWYXJpYWJsZUVudHJ5IlgKJ1Vwc2VydE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVxdWVzdBILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkSEQoJaXNfc2VjcmV0GAMgASgIIlIKKFVwc2VydE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVzcG9uc2USJgoFZW50cnkYASABKAsyFy52MS5TaGFyZWRWYXJpYWJsZUVudHJ5IjYKJ0RlbGV0ZU9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVxdWVzdBILCgNrZXkYASABKAkiKgooRGVsZXRlT3JnYW5pemF0aW9uU2hhcmVkVmFyaWFibGVSZXNwb25zZTKxCAoLVGVhbVNlcnZpY2USOAoJTGlzdFRlYW1zEhQudjEuTGlzdFRlYW1zUmVxdWVzdBoVLnYxLkxpc3RUZWFtc1Jlc3BvbnNlEjsKCkNyZWF0ZVRlYW0SFS52MS5DcmVhdGVUZWFtUmVxdWVzdBoWLnYxLkNyZWF0ZVRlYW1SZXNwb25zZRJECg1BZGRUZWFtTWVtYmVyEhgudjEuQWRkVGVhbU1lbWJlclJlcXVlc3QaGS52MS5BZGRUZWFtTWVtYmVyUmVzcG9uc2USSgoPTGlzdFRlYW1NZW1iZXJzEhoudjEuTGlzdFRlYW1NZW1iZXJzUmVxdWVzdBobLnYxLkxpc3RUZWFtTWVtYmVyc1Jlc3BvbnNlEkEKDFNldFRlYW1RdW90YRIXLnYxLlNldFRlYW1RdW90YVJlcXVlc3QaGC52MS5TZXRUZWFtUXVvdGFSZXNwb25zZRJBCgxHZXRUZWFtVXNhZ2USFy52MS5HZXRUZWFtVXNhZ2VSZXF1ZXN0GhgudjEuR2V0VGVhbVVzYWdlUmVzcG9uc2USTQoQTGlzdFNTT1Byb3ZpZGVycxIbLnYxLkxpc3RTU09Qcm92aWRlcnNSZXF1ZXN0GhwudjEuTGlzdFNTT1Byb3ZpZGVyc1Jlc3BvbnNlElAKEVVwc2VydFNTT1Byb3ZpZGVyEhwudjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0Gh0udjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXNwb25zZRI7CgpFbmFibGVUT1RQEhUudjEuRW5hYmxlVE9UUFJlcXVlc3QaFi52MS5FbmFibGVUT1RQUmVzcG9uc2USOwoKVmVyaWZ5VE9UUBIVLnYxLlZlcmlmeVRPVFBSZXF1ZXN0GhYudjEuVmVyaWZ5VE9UUFJlc3BvbnNlEnoKH0xpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXMSKi52MS5MaXN0T3JnYW5pemF0aW9uU2hhcmVkVmFyaWFibGVzUmVxdWVzdBorLnYxLkxpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRJ9CiBVcHNlcnRPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZRIrLnYxLlVwc2VydE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVxdWVzdBosLnYxLlVwc2VydE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVzcG9uc2USfQogRGVsZXRlT3JnYW5pemF0aW9uU2hhcmVkVmFyaWFibGUSKy52MS5EZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlcXVlc3QaLC52MS5EZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlc3BvbnNlQn4KBmNvbS52MUIJVGVhbVByb3RvUAFaQWdpdGh1Yi5jb20veGlyb245MDIyMjQvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
 
 /**
  * @generated from message v1.Team
@@ -591,6 +591,143 @@ export const VerifyTOTPResponseSchema: GenMessage<VerifyTOTPResponse> = /*@__PUR
   messageDesc(file_v1_team, 24);
 
 /**
+ * Organization-scoped shared variable (#251 / ADR-007).
+ *
+ * @generated from message v1.SharedVariableEntry
+ */
+export type SharedVariableEntry = Message<"v1.SharedVariableEntry"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * Plaintext for non-secrets; "********" when is_secret.
+   *
+   * @generated from field: string value = 2;
+   */
+  value: string;
+
+  /**
+   * @generated from field: bool is_secret = 3;
+   */
+  isSecret: boolean;
+};
+
+/**
+ * Describes the message v1.SharedVariableEntry.
+ * Use `create(SharedVariableEntrySchema)` to create a new message.
+ */
+export const SharedVariableEntrySchema: GenMessage<SharedVariableEntry> = /*@__PURE__*/
+  messageDesc(file_v1_team, 25);
+
+/**
+ * @generated from message v1.ListOrganizationSharedVariablesRequest
+ */
+export type ListOrganizationSharedVariablesRequest = Message<"v1.ListOrganizationSharedVariablesRequest"> & {
+};
+
+/**
+ * Describes the message v1.ListOrganizationSharedVariablesRequest.
+ * Use `create(ListOrganizationSharedVariablesRequestSchema)` to create a new message.
+ */
+export const ListOrganizationSharedVariablesRequestSchema: GenMessage<ListOrganizationSharedVariablesRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 26);
+
+/**
+ * @generated from message v1.ListOrganizationSharedVariablesResponse
+ */
+export type ListOrganizationSharedVariablesResponse = Message<"v1.ListOrganizationSharedVariablesResponse"> & {
+  /**
+   * @generated from field: repeated v1.SharedVariableEntry entries = 1;
+   */
+  entries: SharedVariableEntry[];
+};
+
+/**
+ * Describes the message v1.ListOrganizationSharedVariablesResponse.
+ * Use `create(ListOrganizationSharedVariablesResponseSchema)` to create a new message.
+ */
+export const ListOrganizationSharedVariablesResponseSchema: GenMessage<ListOrganizationSharedVariablesResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 27);
+
+/**
+ * @generated from message v1.UpsertOrganizationSharedVariableRequest
+ */
+export type UpsertOrganizationSharedVariableRequest = Message<"v1.UpsertOrganizationSharedVariableRequest"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * Empty rejects. Masked placeholder keeps the previous secret when editing.
+   *
+   * @generated from field: string value = 2;
+   */
+  value: string;
+
+  /**
+   * @generated from field: bool is_secret = 3;
+   */
+  isSecret: boolean;
+};
+
+/**
+ * Describes the message v1.UpsertOrganizationSharedVariableRequest.
+ * Use `create(UpsertOrganizationSharedVariableRequestSchema)` to create a new message.
+ */
+export const UpsertOrganizationSharedVariableRequestSchema: GenMessage<UpsertOrganizationSharedVariableRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 28);
+
+/**
+ * @generated from message v1.UpsertOrganizationSharedVariableResponse
+ */
+export type UpsertOrganizationSharedVariableResponse = Message<"v1.UpsertOrganizationSharedVariableResponse"> & {
+  /**
+   * @generated from field: v1.SharedVariableEntry entry = 1;
+   */
+  entry?: SharedVariableEntry | undefined;
+};
+
+/**
+ * Describes the message v1.UpsertOrganizationSharedVariableResponse.
+ * Use `create(UpsertOrganizationSharedVariableResponseSchema)` to create a new message.
+ */
+export const UpsertOrganizationSharedVariableResponseSchema: GenMessage<UpsertOrganizationSharedVariableResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 29);
+
+/**
+ * @generated from message v1.DeleteOrganizationSharedVariableRequest
+ */
+export type DeleteOrganizationSharedVariableRequest = Message<"v1.DeleteOrganizationSharedVariableRequest"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+};
+
+/**
+ * Describes the message v1.DeleteOrganizationSharedVariableRequest.
+ * Use `create(DeleteOrganizationSharedVariableRequestSchema)` to create a new message.
+ */
+export const DeleteOrganizationSharedVariableRequestSchema: GenMessage<DeleteOrganizationSharedVariableRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 30);
+
+/**
+ * @generated from message v1.DeleteOrganizationSharedVariableResponse
+ */
+export type DeleteOrganizationSharedVariableResponse = Message<"v1.DeleteOrganizationSharedVariableResponse"> & {
+};
+
+/**
+ * Describes the message v1.DeleteOrganizationSharedVariableResponse.
+ * Use `create(DeleteOrganizationSharedVariableResponseSchema)` to create a new message.
+ */
+export const DeleteOrganizationSharedVariableResponseSchema: GenMessage<DeleteOrganizationSharedVariableResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 31);
+
+/**
  * @generated from service v1.TeamService
  */
 export const TeamService: GenService<{
@@ -673,6 +810,30 @@ export const TeamService: GenService<{
     methodKind: "unary";
     input: typeof VerifyTOTPRequestSchema;
     output: typeof VerifyTOTPResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.ListOrganizationSharedVariables
+   */
+  listOrganizationSharedVariables: {
+    methodKind: "unary";
+    input: typeof ListOrganizationSharedVariablesRequestSchema;
+    output: typeof ListOrganizationSharedVariablesResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.UpsertOrganizationSharedVariable
+   */
+  upsertOrganizationSharedVariable: {
+    methodKind: "unary";
+    input: typeof UpsertOrganizationSharedVariableRequestSchema;
+    output: typeof UpsertOrganizationSharedVariableResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.DeleteOrganizationSharedVariable
+   */
+  deleteOrganizationSharedVariable: {
+    methodKind: "unary";
+    input: typeof DeleteOrganizationSharedVariableRequestSchema;
+    output: typeof DeleteOrganizationSharedVariableResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_v1_team, 0);

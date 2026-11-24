@@ -47,6 +47,15 @@ const (
 	TeamServiceEnableTOTPProcedure = "/v1.TeamService/EnableTOTP"
 	// TeamServiceVerifyTOTPProcedure is the procedure name of the TeamService's VerifyTOTP RPC.
 	TeamServiceVerifyTOTPProcedure = "/v1.TeamService/VerifyTOTP"
+	// TeamServiceListOrganizationSharedVariablesProcedure is the procedure name of the TeamService's
+	// ListOrganizationSharedVariables RPC.
+	TeamServiceListOrganizationSharedVariablesProcedure = "/v1.TeamService/ListOrganizationSharedVariables"
+	// TeamServiceUpsertOrganizationSharedVariableProcedure is the procedure name of the TeamService's
+	// UpsertOrganizationSharedVariable RPC.
+	TeamServiceUpsertOrganizationSharedVariableProcedure = "/v1.TeamService/UpsertOrganizationSharedVariable"
+	// TeamServiceDeleteOrganizationSharedVariableProcedure is the procedure name of the TeamService's
+	// DeleteOrganizationSharedVariable RPC.
+	TeamServiceDeleteOrganizationSharedVariableProcedure = "/v1.TeamService/DeleteOrganizationSharedVariable"
 )
 
 var (
@@ -120,6 +129,27 @@ var (
 			Procedure:  TeamServiceVerifyTOTPProcedure,
 		}
 	})
+	teamServiceListOrganizationSharedVariablesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("ListOrganizationSharedVariables"),
+			Procedure:  TeamServiceListOrganizationSharedVariablesProcedure,
+		}
+	})
+	teamServiceUpsertOrganizationSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("UpsertOrganizationSharedVariable"),
+			Procedure:  TeamServiceUpsertOrganizationSharedVariableProcedure,
+		}
+	})
+	teamServiceDeleteOrganizationSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("DeleteOrganizationSharedVariable"),
+			Procedure:  TeamServiceDeleteOrganizationSharedVariableProcedure,
+		}
+	})
 )
 
 // TeamServiceClient is a client for the v1.TeamService service.
@@ -134,6 +164,9 @@ type TeamServiceClient interface {
 	UpsertSSOProvider(context.Context, *v1.UpsertSSOProviderRequest) (*v1.UpsertSSOProviderResponse, error)
 	EnableTOTP(context.Context, *v1.EnableTOTPRequest) (*v1.EnableTOTPResponse, error)
 	VerifyTOTP(context.Context, *v1.VerifyTOTPRequest) (*v1.VerifyTOTPResponse, error)
+	ListOrganizationSharedVariables(context.Context, *v1.ListOrganizationSharedVariablesRequest) (*v1.ListOrganizationSharedVariablesResponse, error)
+	UpsertOrganizationSharedVariable(context.Context, *v1.UpsertOrganizationSharedVariableRequest) (*v1.UpsertOrganizationSharedVariableResponse, error)
+	DeleteOrganizationSharedVariable(context.Context, *v1.DeleteOrganizationSharedVariableRequest) (*v1.DeleteOrganizationSharedVariableResponse, error)
 }
 
 // NewTeamServiceClient constructs a client for the v1.TeamService service. Multiple service clients
@@ -154,6 +187,9 @@ type TeamServiceHandler interface {
 	UpsertSSOProvider(context.Context, *v1.UpsertSSOProviderRequest) (*v1.UpsertSSOProviderResponse, error)
 	EnableTOTP(context.Context, *v1.EnableTOTPRequest) (*v1.EnableTOTPResponse, error)
 	VerifyTOTP(context.Context, *v1.VerifyTOTPRequest) (*v1.VerifyTOTPResponse, error)
+	ListOrganizationSharedVariables(context.Context, *v1.ListOrganizationSharedVariablesRequest) (*v1.ListOrganizationSharedVariablesResponse, error)
+	UpsertOrganizationSharedVariable(context.Context, *v1.UpsertOrganizationSharedVariableRequest) (*v1.UpsertOrganizationSharedVariableResponse, error)
+	DeleteOrganizationSharedVariable(context.Context, *v1.DeleteOrganizationSharedVariableRequest) (*v1.DeleteOrganizationSharedVariableResponse, error)
 }
 
 // RegisterTeamServiceHandler registers svc as the v1.TeamService implementation on server.
@@ -170,6 +206,9 @@ func RegisterTeamServiceHandler(server *connect.Server, svc TeamServiceHandler) 
 		connect.Method{Spec: teamServiceUpsertSSOProviderSpec(), Handler: adapter.upsertSSOProvider},
 		connect.Method{Spec: teamServiceEnableTOTPSpec(), Handler: adapter.enableTOTP},
 		connect.Method{Spec: teamServiceVerifyTOTPSpec(), Handler: adapter.verifyTOTP},
+		connect.Method{Spec: teamServiceListOrganizationSharedVariablesSpec(), Handler: adapter.listOrganizationSharedVariables},
+		connect.Method{Spec: teamServiceUpsertOrganizationSharedVariableSpec(), Handler: adapter.upsertOrganizationSharedVariable},
+		connect.Method{Spec: teamServiceDeleteOrganizationSharedVariableSpec(), Handler: adapter.deleteOrganizationSharedVariable},
 	)
 }
 
@@ -214,6 +253,18 @@ func (UnimplementedTeamServiceHandler) EnableTOTP(context.Context, *v1.EnableTOT
 
 func (UnimplementedTeamServiceHandler) VerifyTOTP(context.Context, *v1.VerifyTOTPRequest) (*v1.VerifyTOTPResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.VerifyTOTP is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) ListOrganizationSharedVariables(context.Context, *v1.ListOrganizationSharedVariablesRequest) (*v1.ListOrganizationSharedVariablesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.ListOrganizationSharedVariables is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) UpsertOrganizationSharedVariable(context.Context, *v1.UpsertOrganizationSharedVariableRequest) (*v1.UpsertOrganizationSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.UpsertOrganizationSharedVariable is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) DeleteOrganizationSharedVariable(context.Context, *v1.DeleteOrganizationSharedVariableRequest) (*v1.DeleteOrganizationSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.DeleteOrganizationSharedVariable is not implemented")
 }
 
 type teamServiceClient struct {
@@ -295,6 +346,30 @@ func (c *teamServiceClient) EnableTOTP(ctx context.Context, req *v1.EnableTOTPRe
 func (c *teamServiceClient) VerifyTOTP(ctx context.Context, req *v1.VerifyTOTPRequest) (*v1.VerifyTOTPResponse, error) {
 	var res v1.VerifyTOTPResponse
 	if err := c.client.CallUnary(ctx, teamServiceVerifyTOTPSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) ListOrganizationSharedVariables(ctx context.Context, req *v1.ListOrganizationSharedVariablesRequest) (*v1.ListOrganizationSharedVariablesResponse, error) {
+	var res v1.ListOrganizationSharedVariablesResponse
+	if err := c.client.CallUnary(ctx, teamServiceListOrganizationSharedVariablesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) UpsertOrganizationSharedVariable(ctx context.Context, req *v1.UpsertOrganizationSharedVariableRequest) (*v1.UpsertOrganizationSharedVariableResponse, error) {
+	var res v1.UpsertOrganizationSharedVariableResponse
+	if err := c.client.CallUnary(ctx, teamServiceUpsertOrganizationSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) DeleteOrganizationSharedVariable(ctx context.Context, req *v1.DeleteOrganizationSharedVariableRequest) (*v1.DeleteOrganizationSharedVariableResponse, error) {
+	var res v1.DeleteOrganizationSharedVariableResponse
+	if err := c.client.CallUnary(ctx, teamServiceDeleteOrganizationSharedVariableSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -416,6 +491,42 @@ func (h teamServiceHandler) verifyTOTP(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.VerifyTOTP(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) listOrganizationSharedVariables(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListOrganizationSharedVariablesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListOrganizationSharedVariables(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) upsertOrganizationSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpsertOrganizationSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpsertOrganizationSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) deleteOrganizationSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteOrganizationSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteOrganizationSharedVariable(ctx, &req)
 	if err != nil {
 		return err
 	}

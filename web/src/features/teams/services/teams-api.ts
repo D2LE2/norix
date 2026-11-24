@@ -13,6 +13,9 @@ import {
   EnableTOTPRequestSchema,
   VerifyTOTPRequestSchema,
   SSOProviderSchema,
+  ListOrganizationSharedVariablesRequestSchema,
+  UpsertOrganizationSharedVariableRequestSchema,
+  DeleteOrganizationSharedVariableRequestSchema,
 } from '../../../gen/v1/team_pb'
 import { sessionStore } from '../../auth/services/session'
 
@@ -175,4 +178,38 @@ export function usageExportUrl(format: 'json' | 'csv' = 'json') {
   const base = import.meta.env.VITE_NORIX_API_URL ?? ''
   const path = `/api/ops/usage/export?format=${format}`
   return { url: `${base}${path}`, token: sessionStore.getToken() }
+}
+
+export type SharedVariableItem = {
+  key: string
+  value: string
+  isSecret: boolean
+}
+
+export async function listOrganizationSharedVariables(): Promise<SharedVariableItem[]> {
+  const response = await teamClient.listOrganizationSharedVariables(
+    create(ListOrganizationSharedVariablesRequestSchema, {}),
+  )
+  return response.entries.map((entry) => ({
+    key: entry.key,
+    value: entry.value,
+    isSecret: entry.isSecret,
+  }))
+}
+
+export async function upsertOrganizationSharedVariable(
+  key: string,
+  value: string,
+  isSecret: boolean,
+) {
+  const response = await teamClient.upsertOrganizationSharedVariable(
+    create(UpsertOrganizationSharedVariableRequestSchema, { key, value, isSecret }),
+  )
+  return response.entry
+}
+
+export async function deleteOrganizationSharedVariable(key: string) {
+  await teamClient.deleteOrganizationSharedVariable(
+    create(DeleteOrganizationSharedVariableRequestSchema, { key }),
+  )
 }
