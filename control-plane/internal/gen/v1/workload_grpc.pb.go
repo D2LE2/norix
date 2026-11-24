@@ -1033,16 +1033,22 @@ var WorkloadService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	ProjectService_CreateProject_FullMethodName             = "/v1.ProjectService/CreateProject"
-	ProjectService_ListProjects_FullMethodName              = "/v1.ProjectService/ListProjects"
-	ProjectService_DeleteProject_FullMethodName             = "/v1.ProjectService/DeleteProject"
-	ProjectService_ListNotificationChannels_FullMethodName  = "/v1.ProjectService/ListNotificationChannels"
-	ProjectService_UpsertNotificationChannel_FullMethodName = "/v1.ProjectService/UpsertNotificationChannel"
-	ProjectService_DeleteNotificationChannel_FullMethodName = "/v1.ProjectService/DeleteNotificationChannel"
-	ProjectService_CreateEnvironment_FullMethodName         = "/v1.ProjectService/CreateEnvironment"
-	ProjectService_ListEnvironments_FullMethodName          = "/v1.ProjectService/ListEnvironments"
-	ProjectService_UpdateEnvironment_FullMethodName         = "/v1.ProjectService/UpdateEnvironment"
-	ProjectService_DeleteEnvironment_FullMethodName         = "/v1.ProjectService/DeleteEnvironment"
+	ProjectService_CreateProject_FullMethodName                   = "/v1.ProjectService/CreateProject"
+	ProjectService_ListProjects_FullMethodName                    = "/v1.ProjectService/ListProjects"
+	ProjectService_DeleteProject_FullMethodName                   = "/v1.ProjectService/DeleteProject"
+	ProjectService_ListNotificationChannels_FullMethodName        = "/v1.ProjectService/ListNotificationChannels"
+	ProjectService_UpsertNotificationChannel_FullMethodName       = "/v1.ProjectService/UpsertNotificationChannel"
+	ProjectService_DeleteNotificationChannel_FullMethodName       = "/v1.ProjectService/DeleteNotificationChannel"
+	ProjectService_CreateEnvironment_FullMethodName               = "/v1.ProjectService/CreateEnvironment"
+	ProjectService_ListEnvironments_FullMethodName                = "/v1.ProjectService/ListEnvironments"
+	ProjectService_UpdateEnvironment_FullMethodName               = "/v1.ProjectService/UpdateEnvironment"
+	ProjectService_DeleteEnvironment_FullMethodName               = "/v1.ProjectService/DeleteEnvironment"
+	ProjectService_ListProjectSharedVariables_FullMethodName      = "/v1.ProjectService/ListProjectSharedVariables"
+	ProjectService_UpsertProjectSharedVariable_FullMethodName     = "/v1.ProjectService/UpsertProjectSharedVariable"
+	ProjectService_DeleteProjectSharedVariable_FullMethodName     = "/v1.ProjectService/DeleteProjectSharedVariable"
+	ProjectService_ListEnvironmentSharedVariables_FullMethodName  = "/v1.ProjectService/ListEnvironmentSharedVariables"
+	ProjectService_UpsertEnvironmentSharedVariable_FullMethodName = "/v1.ProjectService/UpsertEnvironmentSharedVariable"
+	ProjectService_DeleteEnvironmentSharedVariable_FullMethodName = "/v1.ProjectService/DeleteEnvironmentSharedVariable"
 )
 
 // ProjectServiceClient is the client API for ProjectService service.
@@ -1059,6 +1065,12 @@ type ProjectServiceClient interface {
 	ListEnvironments(ctx context.Context, in *ListEnvironmentsRequest, opts ...grpc.CallOption) (*ListEnvironmentsResponse, error)
 	UpdateEnvironment(ctx context.Context, in *UpdateEnvironmentRequest, opts ...grpc.CallOption) (*UpdateEnvironmentResponse, error)
 	DeleteEnvironment(ctx context.Context, in *DeleteEnvironmentRequest, opts ...grpc.CallOption) (*DeleteEnvironmentResponse, error)
+	ListProjectSharedVariables(ctx context.Context, in *ListProjectSharedVariablesRequest, opts ...grpc.CallOption) (*ListProjectSharedVariablesResponse, error)
+	UpsertProjectSharedVariable(ctx context.Context, in *UpsertProjectSharedVariableRequest, opts ...grpc.CallOption) (*UpsertProjectSharedVariableResponse, error)
+	DeleteProjectSharedVariable(ctx context.Context, in *DeleteProjectSharedVariableRequest, opts ...grpc.CallOption) (*DeleteProjectSharedVariableResponse, error)
+	ListEnvironmentSharedVariables(ctx context.Context, in *ListEnvironmentSharedVariablesRequest, opts ...grpc.CallOption) (*ListEnvironmentSharedVariablesResponse, error)
+	UpsertEnvironmentSharedVariable(ctx context.Context, in *UpsertEnvironmentSharedVariableRequest, opts ...grpc.CallOption) (*UpsertEnvironmentSharedVariableResponse, error)
+	DeleteEnvironmentSharedVariable(ctx context.Context, in *DeleteEnvironmentSharedVariableRequest, opts ...grpc.CallOption) (*DeleteEnvironmentSharedVariableResponse, error)
 }
 
 type projectServiceClient struct {
@@ -1169,6 +1181,66 @@ func (c *projectServiceClient) DeleteEnvironment(ctx context.Context, in *Delete
 	return out, nil
 }
 
+func (c *projectServiceClient) ListProjectSharedVariables(ctx context.Context, in *ListProjectSharedVariablesRequest, opts ...grpc.CallOption) (*ListProjectSharedVariablesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListProjectSharedVariablesResponse)
+	err := c.cc.Invoke(ctx, ProjectService_ListProjectSharedVariables_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) UpsertProjectSharedVariable(ctx context.Context, in *UpsertProjectSharedVariableRequest, opts ...grpc.CallOption) (*UpsertProjectSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertProjectSharedVariableResponse)
+	err := c.cc.Invoke(ctx, ProjectService_UpsertProjectSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) DeleteProjectSharedVariable(ctx context.Context, in *DeleteProjectSharedVariableRequest, opts ...grpc.CallOption) (*DeleteProjectSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteProjectSharedVariableResponse)
+	err := c.cc.Invoke(ctx, ProjectService_DeleteProjectSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) ListEnvironmentSharedVariables(ctx context.Context, in *ListEnvironmentSharedVariablesRequest, opts ...grpc.CallOption) (*ListEnvironmentSharedVariablesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListEnvironmentSharedVariablesResponse)
+	err := c.cc.Invoke(ctx, ProjectService_ListEnvironmentSharedVariables_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) UpsertEnvironmentSharedVariable(ctx context.Context, in *UpsertEnvironmentSharedVariableRequest, opts ...grpc.CallOption) (*UpsertEnvironmentSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertEnvironmentSharedVariableResponse)
+	err := c.cc.Invoke(ctx, ProjectService_UpsertEnvironmentSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) DeleteEnvironmentSharedVariable(ctx context.Context, in *DeleteEnvironmentSharedVariableRequest, opts ...grpc.CallOption) (*DeleteEnvironmentSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteEnvironmentSharedVariableResponse)
+	err := c.cc.Invoke(ctx, ProjectService_DeleteEnvironmentSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProjectServiceServer is the server API for ProjectService service.
 // All implementations must embed UnimplementedProjectServiceServer
 // for forward compatibility.
@@ -1183,6 +1255,12 @@ type ProjectServiceServer interface {
 	ListEnvironments(context.Context, *ListEnvironmentsRequest) (*ListEnvironmentsResponse, error)
 	UpdateEnvironment(context.Context, *UpdateEnvironmentRequest) (*UpdateEnvironmentResponse, error)
 	DeleteEnvironment(context.Context, *DeleteEnvironmentRequest) (*DeleteEnvironmentResponse, error)
+	ListProjectSharedVariables(context.Context, *ListProjectSharedVariablesRequest) (*ListProjectSharedVariablesResponse, error)
+	UpsertProjectSharedVariable(context.Context, *UpsertProjectSharedVariableRequest) (*UpsertProjectSharedVariableResponse, error)
+	DeleteProjectSharedVariable(context.Context, *DeleteProjectSharedVariableRequest) (*DeleteProjectSharedVariableResponse, error)
+	ListEnvironmentSharedVariables(context.Context, *ListEnvironmentSharedVariablesRequest) (*ListEnvironmentSharedVariablesResponse, error)
+	UpsertEnvironmentSharedVariable(context.Context, *UpsertEnvironmentSharedVariableRequest) (*UpsertEnvironmentSharedVariableResponse, error)
+	DeleteEnvironmentSharedVariable(context.Context, *DeleteEnvironmentSharedVariableRequest) (*DeleteEnvironmentSharedVariableResponse, error)
 	mustEmbedUnimplementedProjectServiceServer()
 }
 
@@ -1222,6 +1300,24 @@ func (UnimplementedProjectServiceServer) UpdateEnvironment(context.Context, *Upd
 }
 func (UnimplementedProjectServiceServer) DeleteEnvironment(context.Context, *DeleteEnvironmentRequest) (*DeleteEnvironmentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteEnvironment not implemented")
+}
+func (UnimplementedProjectServiceServer) ListProjectSharedVariables(context.Context, *ListProjectSharedVariablesRequest) (*ListProjectSharedVariablesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListProjectSharedVariables not implemented")
+}
+func (UnimplementedProjectServiceServer) UpsertProjectSharedVariable(context.Context, *UpsertProjectSharedVariableRequest) (*UpsertProjectSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertProjectSharedVariable not implemented")
+}
+func (UnimplementedProjectServiceServer) DeleteProjectSharedVariable(context.Context, *DeleteProjectSharedVariableRequest) (*DeleteProjectSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteProjectSharedVariable not implemented")
+}
+func (UnimplementedProjectServiceServer) ListEnvironmentSharedVariables(context.Context, *ListEnvironmentSharedVariablesRequest) (*ListEnvironmentSharedVariablesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListEnvironmentSharedVariables not implemented")
+}
+func (UnimplementedProjectServiceServer) UpsertEnvironmentSharedVariable(context.Context, *UpsertEnvironmentSharedVariableRequest) (*UpsertEnvironmentSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertEnvironmentSharedVariable not implemented")
+}
+func (UnimplementedProjectServiceServer) DeleteEnvironmentSharedVariable(context.Context, *DeleteEnvironmentSharedVariableRequest) (*DeleteEnvironmentSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteEnvironmentSharedVariable not implemented")
 }
 func (UnimplementedProjectServiceServer) mustEmbedUnimplementedProjectServiceServer() {}
 func (UnimplementedProjectServiceServer) testEmbeddedByValue()                        {}
@@ -1424,6 +1520,114 @@ func _ProjectService_DeleteEnvironment_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectService_ListProjectSharedVariables_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListProjectSharedVariablesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).ListProjectSharedVariables(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_ListProjectSharedVariables_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).ListProjectSharedVariables(ctx, req.(*ListProjectSharedVariablesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_UpsertProjectSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertProjectSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).UpsertProjectSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_UpsertProjectSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).UpsertProjectSharedVariable(ctx, req.(*UpsertProjectSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_DeleteProjectSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteProjectSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).DeleteProjectSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_DeleteProjectSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).DeleteProjectSharedVariable(ctx, req.(*DeleteProjectSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_ListEnvironmentSharedVariables_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListEnvironmentSharedVariablesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).ListEnvironmentSharedVariables(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_ListEnvironmentSharedVariables_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).ListEnvironmentSharedVariables(ctx, req.(*ListEnvironmentSharedVariablesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_UpsertEnvironmentSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertEnvironmentSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).UpsertEnvironmentSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_UpsertEnvironmentSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).UpsertEnvironmentSharedVariable(ctx, req.(*UpsertEnvironmentSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_DeleteEnvironmentSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteEnvironmentSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).DeleteEnvironmentSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_DeleteEnvironmentSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).DeleteEnvironmentSharedVariable(ctx, req.(*DeleteEnvironmentSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProjectService_ServiceDesc is the grpc.ServiceDesc for ProjectService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1470,6 +1674,30 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteEnvironment",
 			Handler:    _ProjectService_DeleteEnvironment_Handler,
+		},
+		{
+			MethodName: "ListProjectSharedVariables",
+			Handler:    _ProjectService_ListProjectSharedVariables_Handler,
+		},
+		{
+			MethodName: "UpsertProjectSharedVariable",
+			Handler:    _ProjectService_UpsertProjectSharedVariable_Handler,
+		},
+		{
+			MethodName: "DeleteProjectSharedVariable",
+			Handler:    _ProjectService_DeleteProjectSharedVariable_Handler,
+		},
+		{
+			MethodName: "ListEnvironmentSharedVariables",
+			Handler:    _ProjectService_ListEnvironmentSharedVariables_Handler,
+		},
+		{
+			MethodName: "UpsertEnvironmentSharedVariable",
+			Handler:    _ProjectService_UpsertEnvironmentSharedVariable_Handler,
+		},
+		{
+			MethodName: "DeleteEnvironmentSharedVariable",
+			Handler:    _ProjectService_DeleteEnvironmentSharedVariable_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
