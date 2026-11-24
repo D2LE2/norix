@@ -18,6 +18,12 @@ import {
   DeleteProjectRequestSchema,
   DeleteWorkloadRequestSchema,
   ListEnvironmentsRequestSchema,
+  ListProjectSharedVariablesRequestSchema,
+  UpsertProjectSharedVariableRequestSchema,
+  DeleteProjectSharedVariableRequestSchema,
+  ListEnvironmentSharedVariablesRequestSchema,
+  UpsertEnvironmentSharedVariableRequestSchema,
+  DeleteEnvironmentSharedVariableRequestSchema,
   UpdateEnvironmentRequestSchema,
   ListNotificationChannelsRequestSchema,
   UpsertNotificationChannelRequestSchema,
@@ -139,6 +145,76 @@ export async function updateEnvironment(input: {
 
 export async function deleteEnvironment(id: string): Promise<void> {
   await projectClient.deleteEnvironment(create(DeleteEnvironmentRequestSchema, { id }))
+}
+
+export type ScopedVariableItem = { key: string; value: string; isSecret: boolean }
+
+function mapScopedVariableEntries(
+  entries: { key: string; value: string; isSecret: boolean }[],
+): ScopedVariableItem[] {
+  return entries.map((e) => ({ key: e.key, value: e.value, isSecret: e.isSecret }))
+}
+
+export async function listProjectSharedVariables(projectId: string): Promise<ScopedVariableItem[]> {
+  const response = await projectClient.listProjectSharedVariables(
+    create(ListProjectSharedVariablesRequestSchema, { projectId }),
+  )
+  return mapScopedVariableEntries(response.entries)
+}
+
+export async function upsertProjectSharedVariable(
+  projectId: string,
+  key: string,
+  value: string,
+  isSecret: boolean,
+): Promise<void> {
+  await projectClient.upsertProjectSharedVariable(
+    create(UpsertProjectSharedVariableRequestSchema, { projectId, key, value, isSecret }),
+  )
+}
+
+export async function deleteProjectSharedVariable(projectId: string, key: string): Promise<void> {
+  await projectClient.deleteProjectSharedVariable(
+    create(DeleteProjectSharedVariableRequestSchema, { projectId, key }),
+  )
+}
+
+export async function listEnvironmentSharedVariables(
+  projectId: string,
+  environmentId: string,
+): Promise<ScopedVariableItem[]> {
+  const response = await projectClient.listEnvironmentSharedVariables(
+    create(ListEnvironmentSharedVariablesRequestSchema, { projectId, environmentId }),
+  )
+  return mapScopedVariableEntries(response.entries)
+}
+
+export async function upsertEnvironmentSharedVariable(
+  projectId: string,
+  environmentId: string,
+  key: string,
+  value: string,
+  isSecret: boolean,
+): Promise<void> {
+  await projectClient.upsertEnvironmentSharedVariable(
+    create(UpsertEnvironmentSharedVariableRequestSchema, {
+      projectId,
+      environmentId,
+      key,
+      value,
+      isSecret,
+    }),
+  )
+}
+
+export async function deleteEnvironmentSharedVariable(
+  projectId: string,
+  environmentId: string,
+  key: string,
+): Promise<void> {
+  await projectClient.deleteEnvironmentSharedVariable(
+    create(DeleteEnvironmentSharedVariableRequestSchema, { projectId, environmentId, key }),
+  )
 }
 
 export async function createWorkload(input: {

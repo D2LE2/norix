@@ -129,6 +129,24 @@ const (
 	// ProjectServiceDeleteEnvironmentProcedure is the procedure name of the ProjectService's
 	// DeleteEnvironment RPC.
 	ProjectServiceDeleteEnvironmentProcedure = "/v1.ProjectService/DeleteEnvironment"
+	// ProjectServiceListProjectSharedVariablesProcedure is the procedure name of the ProjectService's
+	// ListProjectSharedVariables RPC.
+	ProjectServiceListProjectSharedVariablesProcedure = "/v1.ProjectService/ListProjectSharedVariables"
+	// ProjectServiceUpsertProjectSharedVariableProcedure is the procedure name of the ProjectService's
+	// UpsertProjectSharedVariable RPC.
+	ProjectServiceUpsertProjectSharedVariableProcedure = "/v1.ProjectService/UpsertProjectSharedVariable"
+	// ProjectServiceDeleteProjectSharedVariableProcedure is the procedure name of the ProjectService's
+	// DeleteProjectSharedVariable RPC.
+	ProjectServiceDeleteProjectSharedVariableProcedure = "/v1.ProjectService/DeleteProjectSharedVariable"
+	// ProjectServiceListEnvironmentSharedVariablesProcedure is the procedure name of the
+	// ProjectService's ListEnvironmentSharedVariables RPC.
+	ProjectServiceListEnvironmentSharedVariablesProcedure = "/v1.ProjectService/ListEnvironmentSharedVariables"
+	// ProjectServiceUpsertEnvironmentSharedVariableProcedure is the procedure name of the
+	// ProjectService's UpsertEnvironmentSharedVariable RPC.
+	ProjectServiceUpsertEnvironmentSharedVariableProcedure = "/v1.ProjectService/UpsertEnvironmentSharedVariable"
+	// ProjectServiceDeleteEnvironmentSharedVariableProcedure is the procedure name of the
+	// ProjectService's DeleteEnvironmentSharedVariable RPC.
+	ProjectServiceDeleteEnvironmentSharedVariableProcedure = "/v1.ProjectService/DeleteEnvironmentSharedVariable"
 )
 
 var (
@@ -1085,6 +1103,48 @@ var (
 			Procedure:  ProjectServiceDeleteEnvironmentProcedure,
 		}
 	})
+	projectServiceListProjectSharedVariablesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("ListProjectSharedVariables"),
+			Procedure:  ProjectServiceListProjectSharedVariablesProcedure,
+		}
+	})
+	projectServiceUpsertProjectSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("UpsertProjectSharedVariable"),
+			Procedure:  ProjectServiceUpsertProjectSharedVariableProcedure,
+		}
+	})
+	projectServiceDeleteProjectSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("DeleteProjectSharedVariable"),
+			Procedure:  ProjectServiceDeleteProjectSharedVariableProcedure,
+		}
+	})
+	projectServiceListEnvironmentSharedVariablesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("ListEnvironmentSharedVariables"),
+			Procedure:  ProjectServiceListEnvironmentSharedVariablesProcedure,
+		}
+	})
+	projectServiceUpsertEnvironmentSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("UpsertEnvironmentSharedVariable"),
+			Procedure:  ProjectServiceUpsertEnvironmentSharedVariableProcedure,
+		}
+	})
+	projectServiceDeleteEnvironmentSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("DeleteEnvironmentSharedVariable"),
+			Procedure:  ProjectServiceDeleteEnvironmentSharedVariableProcedure,
+		}
+	})
 )
 
 // ProjectServiceClient is a client for the v1.ProjectService service.
@@ -1099,6 +1159,12 @@ type ProjectServiceClient interface {
 	ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error)
 	UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error)
 	DeleteEnvironment(context.Context, *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error)
+	ListProjectSharedVariables(context.Context, *v1.ListProjectSharedVariablesRequest) (*v1.ListProjectSharedVariablesResponse, error)
+	UpsertProjectSharedVariable(context.Context, *v1.UpsertProjectSharedVariableRequest) (*v1.UpsertProjectSharedVariableResponse, error)
+	DeleteProjectSharedVariable(context.Context, *v1.DeleteProjectSharedVariableRequest) (*v1.DeleteProjectSharedVariableResponse, error)
+	ListEnvironmentSharedVariables(context.Context, *v1.ListEnvironmentSharedVariablesRequest) (*v1.ListEnvironmentSharedVariablesResponse, error)
+	UpsertEnvironmentSharedVariable(context.Context, *v1.UpsertEnvironmentSharedVariableRequest) (*v1.UpsertEnvironmentSharedVariableResponse, error)
+	DeleteEnvironmentSharedVariable(context.Context, *v1.DeleteEnvironmentSharedVariableRequest) (*v1.DeleteEnvironmentSharedVariableResponse, error)
 }
 
 // NewProjectServiceClient constructs a client for the v1.ProjectService service. Multiple service
@@ -1119,6 +1185,12 @@ type ProjectServiceHandler interface {
 	ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error)
 	UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error)
 	DeleteEnvironment(context.Context, *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error)
+	ListProjectSharedVariables(context.Context, *v1.ListProjectSharedVariablesRequest) (*v1.ListProjectSharedVariablesResponse, error)
+	UpsertProjectSharedVariable(context.Context, *v1.UpsertProjectSharedVariableRequest) (*v1.UpsertProjectSharedVariableResponse, error)
+	DeleteProjectSharedVariable(context.Context, *v1.DeleteProjectSharedVariableRequest) (*v1.DeleteProjectSharedVariableResponse, error)
+	ListEnvironmentSharedVariables(context.Context, *v1.ListEnvironmentSharedVariablesRequest) (*v1.ListEnvironmentSharedVariablesResponse, error)
+	UpsertEnvironmentSharedVariable(context.Context, *v1.UpsertEnvironmentSharedVariableRequest) (*v1.UpsertEnvironmentSharedVariableResponse, error)
+	DeleteEnvironmentSharedVariable(context.Context, *v1.DeleteEnvironmentSharedVariableRequest) (*v1.DeleteEnvironmentSharedVariableResponse, error)
 }
 
 // RegisterProjectServiceHandler registers svc as the v1.ProjectService implementation on server.
@@ -1135,6 +1207,12 @@ func RegisterProjectServiceHandler(server *connect.Server, svc ProjectServiceHan
 		connect.Method{Spec: projectServiceListEnvironmentsSpec(), Handler: adapter.listEnvironments},
 		connect.Method{Spec: projectServiceUpdateEnvironmentSpec(), Handler: adapter.updateEnvironment},
 		connect.Method{Spec: projectServiceDeleteEnvironmentSpec(), Handler: adapter.deleteEnvironment},
+		connect.Method{Spec: projectServiceListProjectSharedVariablesSpec(), Handler: adapter.listProjectSharedVariables},
+		connect.Method{Spec: projectServiceUpsertProjectSharedVariableSpec(), Handler: adapter.upsertProjectSharedVariable},
+		connect.Method{Spec: projectServiceDeleteProjectSharedVariableSpec(), Handler: adapter.deleteProjectSharedVariable},
+		connect.Method{Spec: projectServiceListEnvironmentSharedVariablesSpec(), Handler: adapter.listEnvironmentSharedVariables},
+		connect.Method{Spec: projectServiceUpsertEnvironmentSharedVariableSpec(), Handler: adapter.upsertEnvironmentSharedVariable},
+		connect.Method{Spec: projectServiceDeleteEnvironmentSharedVariableSpec(), Handler: adapter.deleteEnvironmentSharedVariable},
 	)
 }
 
@@ -1179,6 +1257,30 @@ func (UnimplementedProjectServiceHandler) UpdateEnvironment(context.Context, *v1
 
 func (UnimplementedProjectServiceHandler) DeleteEnvironment(context.Context, *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteEnvironment is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) ListProjectSharedVariables(context.Context, *v1.ListProjectSharedVariablesRequest) (*v1.ListProjectSharedVariablesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.ListProjectSharedVariables is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) UpsertProjectSharedVariable(context.Context, *v1.UpsertProjectSharedVariableRequest) (*v1.UpsertProjectSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.UpsertProjectSharedVariable is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) DeleteProjectSharedVariable(context.Context, *v1.DeleteProjectSharedVariableRequest) (*v1.DeleteProjectSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteProjectSharedVariable is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) ListEnvironmentSharedVariables(context.Context, *v1.ListEnvironmentSharedVariablesRequest) (*v1.ListEnvironmentSharedVariablesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.ListEnvironmentSharedVariables is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) UpsertEnvironmentSharedVariable(context.Context, *v1.UpsertEnvironmentSharedVariableRequest) (*v1.UpsertEnvironmentSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.UpsertEnvironmentSharedVariable is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) DeleteEnvironmentSharedVariable(context.Context, *v1.DeleteEnvironmentSharedVariableRequest) (*v1.DeleteEnvironmentSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteEnvironmentSharedVariable is not implemented")
 }
 
 type projectServiceClient struct {
@@ -1260,6 +1362,54 @@ func (c *projectServiceClient) UpdateEnvironment(ctx context.Context, req *v1.Up
 func (c *projectServiceClient) DeleteEnvironment(ctx context.Context, req *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error) {
 	var res v1.DeleteEnvironmentResponse
 	if err := c.client.CallUnary(ctx, projectServiceDeleteEnvironmentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) ListProjectSharedVariables(ctx context.Context, req *v1.ListProjectSharedVariablesRequest) (*v1.ListProjectSharedVariablesResponse, error) {
+	var res v1.ListProjectSharedVariablesResponse
+	if err := c.client.CallUnary(ctx, projectServiceListProjectSharedVariablesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) UpsertProjectSharedVariable(ctx context.Context, req *v1.UpsertProjectSharedVariableRequest) (*v1.UpsertProjectSharedVariableResponse, error) {
+	var res v1.UpsertProjectSharedVariableResponse
+	if err := c.client.CallUnary(ctx, projectServiceUpsertProjectSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) DeleteProjectSharedVariable(ctx context.Context, req *v1.DeleteProjectSharedVariableRequest) (*v1.DeleteProjectSharedVariableResponse, error) {
+	var res v1.DeleteProjectSharedVariableResponse
+	if err := c.client.CallUnary(ctx, projectServiceDeleteProjectSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) ListEnvironmentSharedVariables(ctx context.Context, req *v1.ListEnvironmentSharedVariablesRequest) (*v1.ListEnvironmentSharedVariablesResponse, error) {
+	var res v1.ListEnvironmentSharedVariablesResponse
+	if err := c.client.CallUnary(ctx, projectServiceListEnvironmentSharedVariablesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) UpsertEnvironmentSharedVariable(ctx context.Context, req *v1.UpsertEnvironmentSharedVariableRequest) (*v1.UpsertEnvironmentSharedVariableResponse, error) {
+	var res v1.UpsertEnvironmentSharedVariableResponse
+	if err := c.client.CallUnary(ctx, projectServiceUpsertEnvironmentSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) DeleteEnvironmentSharedVariable(ctx context.Context, req *v1.DeleteEnvironmentSharedVariableRequest) (*v1.DeleteEnvironmentSharedVariableResponse, error) {
+	var res v1.DeleteEnvironmentSharedVariableResponse
+	if err := c.client.CallUnary(ctx, projectServiceDeleteEnvironmentSharedVariableSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1381,6 +1531,78 @@ func (h projectServiceHandler) deleteEnvironment(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.DeleteEnvironment(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) listProjectSharedVariables(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListProjectSharedVariablesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListProjectSharedVariables(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) upsertProjectSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpsertProjectSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpsertProjectSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) deleteProjectSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteProjectSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteProjectSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) listEnvironmentSharedVariables(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListEnvironmentSharedVariablesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListEnvironmentSharedVariables(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) upsertEnvironmentSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpsertEnvironmentSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpsertEnvironmentSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) deleteEnvironmentSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteEnvironmentSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteEnvironmentSharedVariable(ctx, &req)
 	if err != nil {
 		return err
 	}

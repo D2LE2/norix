@@ -587,6 +587,68 @@ message DeleteEnvironmentRequest {
 
 message DeleteEnvironmentResponse {}
 
+// Project / environment shared variables (#253 / ADR-007).
+message ScopedVariableEntry {
+  string key = 1;
+  string value = 2;
+  bool is_secret = 3;
+}
+
+message ListProjectSharedVariablesRequest {
+  string project_id = 1;
+}
+
+message ListProjectSharedVariablesResponse {
+  repeated ScopedVariableEntry entries = 1;
+}
+
+message UpsertProjectSharedVariableRequest {
+  string project_id = 1;
+  string key = 2;
+  string value = 3;
+  bool is_secret = 4;
+}
+
+message UpsertProjectSharedVariableResponse {
+  ScopedVariableEntry entry = 1;
+}
+
+message DeleteProjectSharedVariableRequest {
+  string project_id = 1;
+  string key = 2;
+}
+
+message DeleteProjectSharedVariableResponse {}
+
+message ListEnvironmentSharedVariablesRequest {
+  string project_id = 1;
+  string environment_id = 2;
+}
+
+message ListEnvironmentSharedVariablesResponse {
+  repeated ScopedVariableEntry entries = 1;
+}
+
+message UpsertEnvironmentSharedVariableRequest {
+  string project_id = 1;
+  string environment_id = 2;
+  string key = 3;
+  string value = 4;
+  bool is_secret = 5;
+}
+
+message UpsertEnvironmentSharedVariableResponse {
+  ScopedVariableEntry entry = 1;
+}
+
+message DeleteEnvironmentSharedVariableRequest {
+  string project_id = 1;
+  string environment_id = 2;
+  string key = 3;
+}
+
+message DeleteEnvironmentSharedVariableResponse {}
+
 service ProjectService {
   rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
@@ -598,4 +660,10 @@ service ProjectService {
   rpc ListEnvironments(ListEnvironmentsRequest) returns (ListEnvironmentsResponse);
   rpc UpdateEnvironment(UpdateEnvironmentRequest) returns (UpdateEnvironmentResponse);
   rpc DeleteEnvironment(DeleteEnvironmentRequest) returns (DeleteEnvironmentResponse);
+  rpc ListProjectSharedVariables(ListProjectSharedVariablesRequest) returns (ListProjectSharedVariablesResponse);
+  rpc UpsertProjectSharedVariable(UpsertProjectSharedVariableRequest) returns (UpsertProjectSharedVariableResponse);
+  rpc DeleteProjectSharedVariable(DeleteProjectSharedVariableRequest) returns (DeleteProjectSharedVariableResponse);
+  rpc ListEnvironmentSharedVariables(ListEnvironmentSharedVariablesRequest) returns (ListEnvironmentSharedVariablesResponse);
+  rpc UpsertEnvironmentSharedVariable(UpsertEnvironmentSharedVariableRequest) returns (UpsertEnvironmentSharedVariableResponse);
+  rpc DeleteEnvironmentSharedVariable(DeleteEnvironmentSharedVariableRequest) returns (DeleteEnvironmentSharedVariableResponse);
 }

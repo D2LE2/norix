@@ -44,6 +44,7 @@ import {
 import { nodeCanRunContainers, shortId } from '../../../shared/lib/format'
 import type { ComposeServiceSpec, Environment, Project, Workload } from '../../../gen/v1/workload_pb'
 import { EnvironmentsSwitcher } from './EnvironmentsSwitcher'
+import { ProjectSharedVariablesPanel } from './ProjectSharedVariablesPanel'
 import { listNodes } from '../../nodes/services/nodes-api'
 import {
   analyzeComposeFromGit,
@@ -555,6 +556,14 @@ export function ProjectDetailPage() {
           const envId = pickDefaultEnvironment(items)
           if (!selectedEnvironmentId && envId) setSelectedEnvironmentId(envId)
         }}
+      />
+
+      <ProjectSharedVariablesPanel
+        projectId={projectId}
+        environmentId={selectedEnvironmentId}
+        environmentName={
+          environments.find((item) => item.id === selectedEnvironmentId)?.name ?? ''
+        }
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
