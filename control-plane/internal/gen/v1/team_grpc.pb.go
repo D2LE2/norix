@@ -35,6 +35,7 @@ const (
 	TeamService_ListTeamSharedVariables_FullMethodName          = "/v1.TeamService/ListTeamSharedVariables"
 	TeamService_UpsertTeamSharedVariable_FullMethodName         = "/v1.TeamService/UpsertTeamSharedVariable"
 	TeamService_DeleteTeamSharedVariable_FullMethodName         = "/v1.TeamService/DeleteTeamSharedVariable"
+	TeamService_GetSharedVariableUsageStats_FullMethodName      = "/v1.TeamService/GetSharedVariableUsageStats"
 )
 
 // TeamServiceClient is the client API for TeamService service.
@@ -57,6 +58,8 @@ type TeamServiceClient interface {
 	ListTeamSharedVariables(ctx context.Context, in *ListTeamSharedVariablesRequest, opts ...grpc.CallOption) (*ListTeamSharedVariablesResponse, error)
 	UpsertTeamSharedVariable(ctx context.Context, in *UpsertTeamSharedVariableRequest, opts ...grpc.CallOption) (*UpsertTeamSharedVariableResponse, error)
 	DeleteTeamSharedVariable(ctx context.Context, in *DeleteTeamSharedVariableRequest, opts ...grpc.CallOption) (*DeleteTeamSharedVariableResponse, error)
+	// Shared variable usage stats for Overview (#255).
+	GetSharedVariableUsageStats(ctx context.Context, in *GetSharedVariableUsageStatsRequest, opts ...grpc.CallOption) (*GetSharedVariableUsageStatsResponse, error)
 }
 
 type teamServiceClient struct {
@@ -227,6 +230,16 @@ func (c *teamServiceClient) DeleteTeamSharedVariable(ctx context.Context, in *De
 	return out, nil
 }
 
+func (c *teamServiceClient) GetSharedVariableUsageStats(ctx context.Context, in *GetSharedVariableUsageStatsRequest, opts ...grpc.CallOption) (*GetSharedVariableUsageStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSharedVariableUsageStatsResponse)
+	err := c.cc.Invoke(ctx, TeamService_GetSharedVariableUsageStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TeamServiceServer is the server API for TeamService service.
 // All implementations must embed UnimplementedTeamServiceServer
 // for forward compatibility.
@@ -247,6 +260,8 @@ type TeamServiceServer interface {
 	ListTeamSharedVariables(context.Context, *ListTeamSharedVariablesRequest) (*ListTeamSharedVariablesResponse, error)
 	UpsertTeamSharedVariable(context.Context, *UpsertTeamSharedVariableRequest) (*UpsertTeamSharedVariableResponse, error)
 	DeleteTeamSharedVariable(context.Context, *DeleteTeamSharedVariableRequest) (*DeleteTeamSharedVariableResponse, error)
+	// Shared variable usage stats for Overview (#255).
+	GetSharedVariableUsageStats(context.Context, *GetSharedVariableUsageStatsRequest) (*GetSharedVariableUsageStatsResponse, error)
 	mustEmbedUnimplementedTeamServiceServer()
 }
 
@@ -304,6 +319,9 @@ func (UnimplementedTeamServiceServer) UpsertTeamSharedVariable(context.Context, 
 }
 func (UnimplementedTeamServiceServer) DeleteTeamSharedVariable(context.Context, *DeleteTeamSharedVariableRequest) (*DeleteTeamSharedVariableResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteTeamSharedVariable not implemented")
+}
+func (UnimplementedTeamServiceServer) GetSharedVariableUsageStats(context.Context, *GetSharedVariableUsageStatsRequest) (*GetSharedVariableUsageStatsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSharedVariableUsageStats not implemented")
 }
 func (UnimplementedTeamServiceServer) mustEmbedUnimplementedTeamServiceServer() {}
 func (UnimplementedTeamServiceServer) testEmbeddedByValue()                     {}
@@ -614,6 +632,24 @@ func _TeamService_DeleteTeamSharedVariable_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TeamService_GetSharedVariableUsageStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSharedVariableUsageStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).GetSharedVariableUsageStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_GetSharedVariableUsageStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).GetSharedVariableUsageStats(ctx, req.(*GetSharedVariableUsageStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TeamService_ServiceDesc is the grpc.ServiceDesc for TeamService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -684,6 +720,10 @@ var TeamService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteTeamSharedVariable",
 			Handler:    _TeamService_DeleteTeamSharedVariable_Handler,
+		},
+		{
+			MethodName: "GetSharedVariableUsageStats",
+			Handler:    _TeamService_GetSharedVariableUsageStats_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

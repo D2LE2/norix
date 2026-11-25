@@ -105,7 +105,14 @@ func scanWorkload(ctx context.Context, tx pgx.Tx, query string, args ...any) (Wo
 	if teamErr != nil {
 		return Workload{}, teamErr
 	}
-	resolved, resolveErr := ResolveWorkloadEnv(ctx, tx, workload.OrganizationID, teamID, env)
+	resolved, resolveErr := ResolveWorkloadEnv(ctx, tx, ResolveWorkloadEnvInput{
+		OrganizationID: workload.OrganizationID,
+		TeamID:         teamID,
+		ProjectID:      workload.ProjectID,
+		EnvironmentID:  workload.EnvironmentID,
+		WorkloadID:     workload.ID,
+		WorkloadEnv:    env,
+	})
 	if resolveErr != nil {
 		return Workload{}, resolveErr
 	}
@@ -217,7 +224,8 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		       COALESCE(w.probe_spec::text, '{}'),
 		       w.id::text,
 		       COALESCE(w.volume_mounts::text, '[]'),
-		       COALESCE(w.volume_pending_op::text, '')
+		       COALESCE(w.volume_pending_op::text, ''),
+		       COALESCE(w.environment_id::text, '')
 		FROM workload_replicas wr
 		JOIN workloads w ON w.id = wr.workload_id
 		JOIN projects p ON p.id = w.project_id AND p.organization_id = w.organization_id
@@ -257,12 +265,14 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		var projectTeamID string
 		var maxSurge int32
 		var probeRaw string
+		var environmentID string
 		if err := rows.Scan(
 			&item.ID, &item.ProjectID, &item.Name, &item.Image, &envText, &projectTeamID,
 			&item.CPUShares, &item.MemoryLimitMB, &item.HostPort, &item.ContainerPort,
 			&item.DesiredGeneration, &item.Action, &item.Runtime,
 			&item.NetworkName, &item.NetworkAlias, &item.UpdateStrategy, &item.SurgeHostPort, &maxSurge,
 			&probeRaw, &item.WorkloadID, &item.VolumeMountsJSON, &item.VolumePendingOpJSON,
+			&environmentID,
 		); err != nil {
 			return nil, err
 		}
@@ -278,7 +288,14 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 				return nil, teamErr
 			}
 		}
-		resolved, resolveErr := ResolveWorkloadEnv(ctx, tx, organizationID, teamID, env)
+		resolved, resolveErr := ResolveWorkloadEnv(ctx, tx, ResolveWorkloadEnvInput{
+			OrganizationID: organizationID,
+			TeamID:         teamID,
+			ProjectID:      item.ProjectID,
+			EnvironmentID:  environmentID,
+			WorkloadID:     item.WorkloadID,
+			WorkloadEnv:    env,
+		})
 		if resolveErr != nil {
 			return nil, resolveErr
 		}

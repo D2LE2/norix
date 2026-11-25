@@ -25,6 +25,7 @@ import { WasmPage } from '../features/wasm/components/WasmPage'
 import { TeamsPage } from '../features/teams/components/TeamsPage'
 import { TeamDetailPage } from '../features/teams/components/TeamDetailPage'
 import { NotificationsSettingsPage } from '../features/settings/components/NotificationsSettingsPage'
+import { AppTemplatesPage } from '../features/apptemplates/components/AppTemplatesPage'
 
 export function AuthenticatedRoutes({
   user,
@@ -39,6 +40,7 @@ export function AuthenticatedRoutes({
         <Route index element={<Navigate to="/overview" replace />} />
         <Route path="overview" element={<OverviewPage user={user} />} />
         <Route path="projects" element={<ProjectsPage />} />
+        <Route path="app-templates" element={<AppTemplatesPage />} />
         <Route path="projects/:projectId" element={<ProjectDetailPage />} />
         <Route path="projects/:projectId/workloads/:workloadId" element={<ApplicationDetailPage />} />
         <Route path="nodes" element={<NodesPage />} />

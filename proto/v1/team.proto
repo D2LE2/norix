@@ -191,6 +191,34 @@ message DeleteTeamSharedVariableRequest {
 
 message DeleteTeamSharedVariableResponse {}
 
+// Shared variable usage stats (#255). No secret values.
+message SharedVariableKeyUsage {
+  string store_id = 1;
+  string scope_type = 2;
+  string key = 3;
+  int32 ref_count = 4;
+  bool is_secret = 5;
+}
+
+message SharedVariableCatalogStatItem {
+  string store_id = 1;
+  string scope_type = 2;
+  string scope_id = 3;
+  string key = 4;
+  bool is_secret = 5;
+}
+
+message GetSharedVariableUsageStatsRequest {}
+
+message GetSharedVariableUsageStatsResponse {
+  map<string, int32> keys_by_scope = 1;
+  int32 total_keys = 2;
+  int32 total_refs = 3;
+  int32 apps_with_refs = 4;
+  repeated SharedVariableKeyUsage top_keys_by_ref_count = 5;
+  repeated SharedVariableCatalogStatItem unused_shared_keys = 6;
+}
+
 service TeamService {
   rpc ListTeams(ListTeamsRequest) returns (ListTeamsResponse);
   rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
@@ -214,4 +242,7 @@ service TeamService {
       returns (UpsertTeamSharedVariableResponse);
   rpc DeleteTeamSharedVariable(DeleteTeamSharedVariableRequest)
       returns (DeleteTeamSharedVariableResponse);
+  // Shared variable usage stats for Overview (#255).
+  rpc GetSharedVariableUsageStats(GetSharedVariableUsageStatsRequest)
+      returns (GetSharedVariableUsageStatsResponse);
 }

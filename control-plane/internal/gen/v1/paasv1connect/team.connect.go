@@ -65,6 +65,9 @@ const (
 	// TeamServiceDeleteTeamSharedVariableProcedure is the procedure name of the TeamService's
 	// DeleteTeamSharedVariable RPC.
 	TeamServiceDeleteTeamSharedVariableProcedure = "/v1.TeamService/DeleteTeamSharedVariable"
+	// TeamServiceGetSharedVariableUsageStatsProcedure is the procedure name of the TeamService's
+	// GetSharedVariableUsageStats RPC.
+	TeamServiceGetSharedVariableUsageStatsProcedure = "/v1.TeamService/GetSharedVariableUsageStats"
 )
 
 var (
@@ -180,6 +183,13 @@ var (
 			Procedure:  TeamServiceDeleteTeamSharedVariableProcedure,
 		}
 	})
+	teamServiceGetSharedVariableUsageStatsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("GetSharedVariableUsageStats"),
+			Procedure:  TeamServiceGetSharedVariableUsageStatsProcedure,
+		}
+	})
 )
 
 // TeamServiceClient is a client for the v1.TeamService service.
@@ -200,6 +210,8 @@ type TeamServiceClient interface {
 	ListTeamSharedVariables(context.Context, *v1.ListTeamSharedVariablesRequest) (*v1.ListTeamSharedVariablesResponse, error)
 	UpsertTeamSharedVariable(context.Context, *v1.UpsertTeamSharedVariableRequest) (*v1.UpsertTeamSharedVariableResponse, error)
 	DeleteTeamSharedVariable(context.Context, *v1.DeleteTeamSharedVariableRequest) (*v1.DeleteTeamSharedVariableResponse, error)
+	// Shared variable usage stats for Overview (#255).
+	GetSharedVariableUsageStats(context.Context, *v1.GetSharedVariableUsageStatsRequest) (*v1.GetSharedVariableUsageStatsResponse, error)
 }
 
 // NewTeamServiceClient constructs a client for the v1.TeamService service. Multiple service clients
@@ -226,6 +238,8 @@ type TeamServiceHandler interface {
 	ListTeamSharedVariables(context.Context, *v1.ListTeamSharedVariablesRequest) (*v1.ListTeamSharedVariablesResponse, error)
 	UpsertTeamSharedVariable(context.Context, *v1.UpsertTeamSharedVariableRequest) (*v1.UpsertTeamSharedVariableResponse, error)
 	DeleteTeamSharedVariable(context.Context, *v1.DeleteTeamSharedVariableRequest) (*v1.DeleteTeamSharedVariableResponse, error)
+	// Shared variable usage stats for Overview (#255).
+	GetSharedVariableUsageStats(context.Context, *v1.GetSharedVariableUsageStatsRequest) (*v1.GetSharedVariableUsageStatsResponse, error)
 }
 
 // RegisterTeamServiceHandler registers svc as the v1.TeamService implementation on server.
@@ -248,6 +262,7 @@ func RegisterTeamServiceHandler(server *connect.Server, svc TeamServiceHandler) 
 		connect.Method{Spec: teamServiceListTeamSharedVariablesSpec(), Handler: adapter.listTeamSharedVariables},
 		connect.Method{Spec: teamServiceUpsertTeamSharedVariableSpec(), Handler: adapter.upsertTeamSharedVariable},
 		connect.Method{Spec: teamServiceDeleteTeamSharedVariableSpec(), Handler: adapter.deleteTeamSharedVariable},
+		connect.Method{Spec: teamServiceGetSharedVariableUsageStatsSpec(), Handler: adapter.getSharedVariableUsageStats},
 	)
 }
 
@@ -316,6 +331,10 @@ func (UnimplementedTeamServiceHandler) UpsertTeamSharedVariable(context.Context,
 
 func (UnimplementedTeamServiceHandler) DeleteTeamSharedVariable(context.Context, *v1.DeleteTeamSharedVariableRequest) (*v1.DeleteTeamSharedVariableResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.DeleteTeamSharedVariable is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) GetSharedVariableUsageStats(context.Context, *v1.GetSharedVariableUsageStatsRequest) (*v1.GetSharedVariableUsageStatsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.GetSharedVariableUsageStats is not implemented")
 }
 
 type teamServiceClient struct {
@@ -445,6 +464,14 @@ func (c *teamServiceClient) UpsertTeamSharedVariable(ctx context.Context, req *v
 func (c *teamServiceClient) DeleteTeamSharedVariable(ctx context.Context, req *v1.DeleteTeamSharedVariableRequest) (*v1.DeleteTeamSharedVariableResponse, error) {
 	var res v1.DeleteTeamSharedVariableResponse
 	if err := c.client.CallUnary(ctx, teamServiceDeleteTeamSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) GetSharedVariableUsageStats(ctx context.Context, req *v1.GetSharedVariableUsageStatsRequest) (*v1.GetSharedVariableUsageStatsResponse, error) {
+	var res v1.GetSharedVariableUsageStatsResponse
+	if err := c.client.CallUnary(ctx, teamServiceGetSharedVariableUsageStatsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -638,6 +665,18 @@ func (h teamServiceHandler) deleteTeamSharedVariable(ctx context.Context, _ conn
 		return err
 	}
 	res, err := h.svc.DeleteTeamSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) getSharedVariableUsageStats(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSharedVariableUsageStatsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSharedVariableUsageStats(ctx, &req)
 	if err != nil {
 		return err
 	}

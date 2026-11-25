@@ -19,31 +19,38 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkloadService_CreateWorkload_FullMethodName        = "/v1.WorkloadService/CreateWorkload"
-	WorkloadService_Deploy_FullMethodName                = "/v1.WorkloadService/Deploy"
-	WorkloadService_DeployFromGit_FullMethodName         = "/v1.WorkloadService/DeployFromGit"
-	WorkloadService_AnalyzeComposeFromGit_FullMethodName = "/v1.WorkloadService/AnalyzeComposeFromGit"
-	WorkloadService_DeployComposeStack_FullMethodName    = "/v1.WorkloadService/DeployComposeStack"
-	WorkloadService_CreateComposeStack_FullMethodName    = "/v1.WorkloadService/CreateComposeStack"
-	WorkloadService_ListComposeStacks_FullMethodName     = "/v1.WorkloadService/ListComposeStacks"
-	WorkloadService_GetComposeStack_FullMethodName       = "/v1.WorkloadService/GetComposeStack"
-	WorkloadService_UpdateComposeStack_FullMethodName    = "/v1.WorkloadService/UpdateComposeStack"
-	WorkloadService_ComposeStackAction_FullMethodName    = "/v1.WorkloadService/ComposeStackAction"
-	WorkloadService_ListWorkloads_FullMethodName         = "/v1.WorkloadService/ListWorkloads"
-	WorkloadService_UpdateWorkload_FullMethodName        = "/v1.WorkloadService/UpdateWorkload"
-	WorkloadService_DeleteWorkload_FullMethodName        = "/v1.WorkloadService/DeleteWorkload"
-	WorkloadService_StopWorkload_FullMethodName          = "/v1.WorkloadService/StopWorkload"
-	WorkloadService_GetWorkloadLogs_FullMethodName       = "/v1.WorkloadService/GetWorkloadLogs"
-	WorkloadService_ListBuilds_FullMethodName            = "/v1.WorkloadService/ListBuilds"
-	WorkloadService_GetBuildLogs_FullMethodName          = "/v1.WorkloadService/GetBuildLogs"
-	WorkloadService_AssignDomain_FullMethodName          = "/v1.WorkloadService/AssignDomain"
-	WorkloadService_ListDomains_FullMethodName           = "/v1.WorkloadService/ListDomains"
-	WorkloadService_UnassignDomain_FullMethodName        = "/v1.WorkloadService/UnassignDomain"
-	WorkloadService_ListWorkloadReleases_FullMethodName  = "/v1.WorkloadService/ListWorkloadReleases"
-	WorkloadService_RollbackWorkload_FullMethodName      = "/v1.WorkloadService/RollbackWorkload"
-	WorkloadService_RevealWorkloadEnv_FullMethodName     = "/v1.WorkloadService/RevealWorkloadEnv"
-	WorkloadService_BackupWorkloadVolume_FullMethodName  = "/v1.WorkloadService/BackupWorkloadVolume"
-	WorkloadService_DeleteWorkloadVolume_FullMethodName  = "/v1.WorkloadService/DeleteWorkloadVolume"
+	WorkloadService_CreateWorkload_FullMethodName                  = "/v1.WorkloadService/CreateWorkload"
+	WorkloadService_Deploy_FullMethodName                          = "/v1.WorkloadService/Deploy"
+	WorkloadService_DeployFromGit_FullMethodName                   = "/v1.WorkloadService/DeployFromGit"
+	WorkloadService_AnalyzeComposeFromGit_FullMethodName           = "/v1.WorkloadService/AnalyzeComposeFromGit"
+	WorkloadService_DeployComposeStack_FullMethodName              = "/v1.WorkloadService/DeployComposeStack"
+	WorkloadService_CreateComposeStack_FullMethodName              = "/v1.WorkloadService/CreateComposeStack"
+	WorkloadService_ListComposeStacks_FullMethodName               = "/v1.WorkloadService/ListComposeStacks"
+	WorkloadService_GetComposeStack_FullMethodName                 = "/v1.WorkloadService/GetComposeStack"
+	WorkloadService_UpdateComposeStack_FullMethodName              = "/v1.WorkloadService/UpdateComposeStack"
+	WorkloadService_ComposeStackAction_FullMethodName              = "/v1.WorkloadService/ComposeStackAction"
+	WorkloadService_ListWorkloads_FullMethodName                   = "/v1.WorkloadService/ListWorkloads"
+	WorkloadService_UpdateWorkload_FullMethodName                  = "/v1.WorkloadService/UpdateWorkload"
+	WorkloadService_DeleteWorkload_FullMethodName                  = "/v1.WorkloadService/DeleteWorkload"
+	WorkloadService_StopWorkload_FullMethodName                    = "/v1.WorkloadService/StopWorkload"
+	WorkloadService_GetWorkloadLogs_FullMethodName                 = "/v1.WorkloadService/GetWorkloadLogs"
+	WorkloadService_ListBuilds_FullMethodName                      = "/v1.WorkloadService/ListBuilds"
+	WorkloadService_GetBuildLogs_FullMethodName                    = "/v1.WorkloadService/GetBuildLogs"
+	WorkloadService_AssignDomain_FullMethodName                    = "/v1.WorkloadService/AssignDomain"
+	WorkloadService_ListDomains_FullMethodName                     = "/v1.WorkloadService/ListDomains"
+	WorkloadService_UnassignDomain_FullMethodName                  = "/v1.WorkloadService/UnassignDomain"
+	WorkloadService_ListWorkloadReleases_FullMethodName            = "/v1.WorkloadService/ListWorkloadReleases"
+	WorkloadService_RollbackWorkload_FullMethodName                = "/v1.WorkloadService/RollbackWorkload"
+	WorkloadService_RevealWorkloadEnv_FullMethodName               = "/v1.WorkloadService/RevealWorkloadEnv"
+	WorkloadService_BackupWorkloadVolume_FullMethodName            = "/v1.WorkloadService/BackupWorkloadVolume"
+	WorkloadService_DeleteWorkloadVolume_FullMethodName            = "/v1.WorkloadService/DeleteWorkloadVolume"
+	WorkloadService_ListApplicationSharedVariables_FullMethodName  = "/v1.WorkloadService/ListApplicationSharedVariables"
+	WorkloadService_UpsertApplicationSharedVariable_FullMethodName = "/v1.WorkloadService/UpsertApplicationSharedVariable"
+	WorkloadService_DeleteApplicationSharedVariable_FullMethodName = "/v1.WorkloadService/DeleteApplicationSharedVariable"
+	WorkloadService_ListWorkloadVariableRefs_FullMethodName        = "/v1.WorkloadService/ListWorkloadVariableRefs"
+	WorkloadService_UpsertWorkloadVariableRef_FullMethodName       = "/v1.WorkloadService/UpsertWorkloadVariableRef"
+	WorkloadService_DeleteWorkloadVariableRef_FullMethodName       = "/v1.WorkloadService/DeleteWorkloadVariableRef"
+	WorkloadService_ListSharedVariableCatalog_FullMethodName       = "/v1.WorkloadService/ListSharedVariableCatalog"
 )
 
 // WorkloadServiceClient is the client API for WorkloadService service.
@@ -75,6 +82,14 @@ type WorkloadServiceClient interface {
 	RevealWorkloadEnv(ctx context.Context, in *RevealWorkloadEnvRequest, opts ...grpc.CallOption) (*RevealWorkloadEnvResponse, error)
 	BackupWorkloadVolume(ctx context.Context, in *BackupWorkloadVolumeRequest, opts ...grpc.CallOption) (*BackupWorkloadVolumeResponse, error)
 	DeleteWorkloadVolume(ctx context.Context, in *DeleteWorkloadVolumeRequest, opts ...grpc.CallOption) (*DeleteWorkloadVolumeResponse, error)
+	// Application private store + shared refs (#250 / #254).
+	ListApplicationSharedVariables(ctx context.Context, in *ListApplicationSharedVariablesRequest, opts ...grpc.CallOption) (*ListApplicationSharedVariablesResponse, error)
+	UpsertApplicationSharedVariable(ctx context.Context, in *UpsertApplicationSharedVariableRequest, opts ...grpc.CallOption) (*UpsertApplicationSharedVariableResponse, error)
+	DeleteApplicationSharedVariable(ctx context.Context, in *DeleteApplicationSharedVariableRequest, opts ...grpc.CallOption) (*DeleteApplicationSharedVariableResponse, error)
+	ListWorkloadVariableRefs(ctx context.Context, in *ListWorkloadVariableRefsRequest, opts ...grpc.CallOption) (*ListWorkloadVariableRefsResponse, error)
+	UpsertWorkloadVariableRef(ctx context.Context, in *UpsertWorkloadVariableRefRequest, opts ...grpc.CallOption) (*UpsertWorkloadVariableRefResponse, error)
+	DeleteWorkloadVariableRef(ctx context.Context, in *DeleteWorkloadVariableRefRequest, opts ...grpc.CallOption) (*DeleteWorkloadVariableRefResponse, error)
+	ListSharedVariableCatalog(ctx context.Context, in *ListSharedVariableCatalogRequest, opts ...grpc.CallOption) (*ListSharedVariableCatalogResponse, error)
 }
 
 type workloadServiceClient struct {
@@ -335,6 +350,76 @@ func (c *workloadServiceClient) DeleteWorkloadVolume(ctx context.Context, in *De
 	return out, nil
 }
 
+func (c *workloadServiceClient) ListApplicationSharedVariables(ctx context.Context, in *ListApplicationSharedVariablesRequest, opts ...grpc.CallOption) (*ListApplicationSharedVariablesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListApplicationSharedVariablesResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_ListApplicationSharedVariables_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) UpsertApplicationSharedVariable(ctx context.Context, in *UpsertApplicationSharedVariableRequest, opts ...grpc.CallOption) (*UpsertApplicationSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertApplicationSharedVariableResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_UpsertApplicationSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) DeleteApplicationSharedVariable(ctx context.Context, in *DeleteApplicationSharedVariableRequest, opts ...grpc.CallOption) (*DeleteApplicationSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteApplicationSharedVariableResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_DeleteApplicationSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) ListWorkloadVariableRefs(ctx context.Context, in *ListWorkloadVariableRefsRequest, opts ...grpc.CallOption) (*ListWorkloadVariableRefsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListWorkloadVariableRefsResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_ListWorkloadVariableRefs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) UpsertWorkloadVariableRef(ctx context.Context, in *UpsertWorkloadVariableRefRequest, opts ...grpc.CallOption) (*UpsertWorkloadVariableRefResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertWorkloadVariableRefResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_UpsertWorkloadVariableRef_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) DeleteWorkloadVariableRef(ctx context.Context, in *DeleteWorkloadVariableRefRequest, opts ...grpc.CallOption) (*DeleteWorkloadVariableRefResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteWorkloadVariableRefResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_DeleteWorkloadVariableRef_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) ListSharedVariableCatalog(ctx context.Context, in *ListSharedVariableCatalogRequest, opts ...grpc.CallOption) (*ListSharedVariableCatalogResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSharedVariableCatalogResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_ListSharedVariableCatalog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkloadServiceServer is the server API for WorkloadService service.
 // All implementations must embed UnimplementedWorkloadServiceServer
 // for forward compatibility.
@@ -364,6 +449,14 @@ type WorkloadServiceServer interface {
 	RevealWorkloadEnv(context.Context, *RevealWorkloadEnvRequest) (*RevealWorkloadEnvResponse, error)
 	BackupWorkloadVolume(context.Context, *BackupWorkloadVolumeRequest) (*BackupWorkloadVolumeResponse, error)
 	DeleteWorkloadVolume(context.Context, *DeleteWorkloadVolumeRequest) (*DeleteWorkloadVolumeResponse, error)
+	// Application private store + shared refs (#250 / #254).
+	ListApplicationSharedVariables(context.Context, *ListApplicationSharedVariablesRequest) (*ListApplicationSharedVariablesResponse, error)
+	UpsertApplicationSharedVariable(context.Context, *UpsertApplicationSharedVariableRequest) (*UpsertApplicationSharedVariableResponse, error)
+	DeleteApplicationSharedVariable(context.Context, *DeleteApplicationSharedVariableRequest) (*DeleteApplicationSharedVariableResponse, error)
+	ListWorkloadVariableRefs(context.Context, *ListWorkloadVariableRefsRequest) (*ListWorkloadVariableRefsResponse, error)
+	UpsertWorkloadVariableRef(context.Context, *UpsertWorkloadVariableRefRequest) (*UpsertWorkloadVariableRefResponse, error)
+	DeleteWorkloadVariableRef(context.Context, *DeleteWorkloadVariableRefRequest) (*DeleteWorkloadVariableRefResponse, error)
+	ListSharedVariableCatalog(context.Context, *ListSharedVariableCatalogRequest) (*ListSharedVariableCatalogResponse, error)
 	mustEmbedUnimplementedWorkloadServiceServer()
 }
 
@@ -448,6 +541,27 @@ func (UnimplementedWorkloadServiceServer) BackupWorkloadVolume(context.Context, 
 }
 func (UnimplementedWorkloadServiceServer) DeleteWorkloadVolume(context.Context, *DeleteWorkloadVolumeRequest) (*DeleteWorkloadVolumeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteWorkloadVolume not implemented")
+}
+func (UnimplementedWorkloadServiceServer) ListApplicationSharedVariables(context.Context, *ListApplicationSharedVariablesRequest) (*ListApplicationSharedVariablesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListApplicationSharedVariables not implemented")
+}
+func (UnimplementedWorkloadServiceServer) UpsertApplicationSharedVariable(context.Context, *UpsertApplicationSharedVariableRequest) (*UpsertApplicationSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertApplicationSharedVariable not implemented")
+}
+func (UnimplementedWorkloadServiceServer) DeleteApplicationSharedVariable(context.Context, *DeleteApplicationSharedVariableRequest) (*DeleteApplicationSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteApplicationSharedVariable not implemented")
+}
+func (UnimplementedWorkloadServiceServer) ListWorkloadVariableRefs(context.Context, *ListWorkloadVariableRefsRequest) (*ListWorkloadVariableRefsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListWorkloadVariableRefs not implemented")
+}
+func (UnimplementedWorkloadServiceServer) UpsertWorkloadVariableRef(context.Context, *UpsertWorkloadVariableRefRequest) (*UpsertWorkloadVariableRefResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertWorkloadVariableRef not implemented")
+}
+func (UnimplementedWorkloadServiceServer) DeleteWorkloadVariableRef(context.Context, *DeleteWorkloadVariableRefRequest) (*DeleteWorkloadVariableRefResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteWorkloadVariableRef not implemented")
+}
+func (UnimplementedWorkloadServiceServer) ListSharedVariableCatalog(context.Context, *ListSharedVariableCatalogRequest) (*ListSharedVariableCatalogResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSharedVariableCatalog not implemented")
 }
 func (UnimplementedWorkloadServiceServer) mustEmbedUnimplementedWorkloadServiceServer() {}
 func (UnimplementedWorkloadServiceServer) testEmbeddedByValue()                         {}
@@ -920,6 +1034,132 @@ func _WorkloadService_DeleteWorkloadVolume_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkloadService_ListApplicationSharedVariables_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListApplicationSharedVariablesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).ListApplicationSharedVariables(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_ListApplicationSharedVariables_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).ListApplicationSharedVariables(ctx, req.(*ListApplicationSharedVariablesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_UpsertApplicationSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertApplicationSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).UpsertApplicationSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_UpsertApplicationSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).UpsertApplicationSharedVariable(ctx, req.(*UpsertApplicationSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_DeleteApplicationSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteApplicationSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).DeleteApplicationSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_DeleteApplicationSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).DeleteApplicationSharedVariable(ctx, req.(*DeleteApplicationSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_ListWorkloadVariableRefs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListWorkloadVariableRefsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).ListWorkloadVariableRefs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_ListWorkloadVariableRefs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).ListWorkloadVariableRefs(ctx, req.(*ListWorkloadVariableRefsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_UpsertWorkloadVariableRef_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertWorkloadVariableRefRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).UpsertWorkloadVariableRef(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_UpsertWorkloadVariableRef_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).UpsertWorkloadVariableRef(ctx, req.(*UpsertWorkloadVariableRefRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_DeleteWorkloadVariableRef_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteWorkloadVariableRefRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).DeleteWorkloadVariableRef(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_DeleteWorkloadVariableRef_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).DeleteWorkloadVariableRef(ctx, req.(*DeleteWorkloadVariableRefRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_ListSharedVariableCatalog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSharedVariableCatalogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).ListSharedVariableCatalog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_ListSharedVariableCatalog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).ListSharedVariableCatalog(ctx, req.(*ListSharedVariableCatalogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkloadService_ServiceDesc is the grpc.ServiceDesc for WorkloadService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1027,6 +1267,34 @@ var WorkloadService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "DeleteWorkloadVolume",
 			Handler:    _WorkloadService_DeleteWorkloadVolume_Handler,
 		},
+		{
+			MethodName: "ListApplicationSharedVariables",
+			Handler:    _WorkloadService_ListApplicationSharedVariables_Handler,
+		},
+		{
+			MethodName: "UpsertApplicationSharedVariable",
+			Handler:    _WorkloadService_UpsertApplicationSharedVariable_Handler,
+		},
+		{
+			MethodName: "DeleteApplicationSharedVariable",
+			Handler:    _WorkloadService_DeleteApplicationSharedVariable_Handler,
+		},
+		{
+			MethodName: "ListWorkloadVariableRefs",
+			Handler:    _WorkloadService_ListWorkloadVariableRefs_Handler,
+		},
+		{
+			MethodName: "UpsertWorkloadVariableRef",
+			Handler:    _WorkloadService_UpsertWorkloadVariableRef_Handler,
+		},
+		{
+			MethodName: "DeleteWorkloadVariableRef",
+			Handler:    _WorkloadService_DeleteWorkloadVariableRef_Handler,
+		},
+		{
+			MethodName: "ListSharedVariableCatalog",
+			Handler:    _WorkloadService_ListSharedVariableCatalog_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "v1/workload.proto",
@@ -1049,6 +1317,8 @@ const (
 	ProjectService_ListEnvironmentSharedVariables_FullMethodName  = "/v1.ProjectService/ListEnvironmentSharedVariables"
 	ProjectService_UpsertEnvironmentSharedVariable_FullMethodName = "/v1.ProjectService/UpsertEnvironmentSharedVariable"
 	ProjectService_DeleteEnvironmentSharedVariable_FullMethodName = "/v1.ProjectService/DeleteEnvironmentSharedVariable"
+	ProjectService_ListAppTemplates_FullMethodName                = "/v1.ProjectService/ListAppTemplates"
+	ProjectService_DeployAppTemplate_FullMethodName               = "/v1.ProjectService/DeployAppTemplate"
 )
 
 // ProjectServiceClient is the client API for ProjectService service.
@@ -1071,6 +1341,8 @@ type ProjectServiceClient interface {
 	ListEnvironmentSharedVariables(ctx context.Context, in *ListEnvironmentSharedVariablesRequest, opts ...grpc.CallOption) (*ListEnvironmentSharedVariablesResponse, error)
 	UpsertEnvironmentSharedVariable(ctx context.Context, in *UpsertEnvironmentSharedVariableRequest, opts ...grpc.CallOption) (*UpsertEnvironmentSharedVariableResponse, error)
 	DeleteEnvironmentSharedVariable(ctx context.Context, in *DeleteEnvironmentSharedVariableRequest, opts ...grpc.CallOption) (*DeleteEnvironmentSharedVariableResponse, error)
+	ListAppTemplates(ctx context.Context, in *ListAppTemplatesRequest, opts ...grpc.CallOption) (*ListAppTemplatesResponse, error)
+	DeployAppTemplate(ctx context.Context, in *DeployAppTemplateRequest, opts ...grpc.CallOption) (*DeployAppTemplateResponse, error)
 }
 
 type projectServiceClient struct {
@@ -1241,6 +1513,26 @@ func (c *projectServiceClient) DeleteEnvironmentSharedVariable(ctx context.Conte
 	return out, nil
 }
 
+func (c *projectServiceClient) ListAppTemplates(ctx context.Context, in *ListAppTemplatesRequest, opts ...grpc.CallOption) (*ListAppTemplatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAppTemplatesResponse)
+	err := c.cc.Invoke(ctx, ProjectService_ListAppTemplates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) DeployAppTemplate(ctx context.Context, in *DeployAppTemplateRequest, opts ...grpc.CallOption) (*DeployAppTemplateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeployAppTemplateResponse)
+	err := c.cc.Invoke(ctx, ProjectService_DeployAppTemplate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProjectServiceServer is the server API for ProjectService service.
 // All implementations must embed UnimplementedProjectServiceServer
 // for forward compatibility.
@@ -1261,6 +1553,8 @@ type ProjectServiceServer interface {
 	ListEnvironmentSharedVariables(context.Context, *ListEnvironmentSharedVariablesRequest) (*ListEnvironmentSharedVariablesResponse, error)
 	UpsertEnvironmentSharedVariable(context.Context, *UpsertEnvironmentSharedVariableRequest) (*UpsertEnvironmentSharedVariableResponse, error)
 	DeleteEnvironmentSharedVariable(context.Context, *DeleteEnvironmentSharedVariableRequest) (*DeleteEnvironmentSharedVariableResponse, error)
+	ListAppTemplates(context.Context, *ListAppTemplatesRequest) (*ListAppTemplatesResponse, error)
+	DeployAppTemplate(context.Context, *DeployAppTemplateRequest) (*DeployAppTemplateResponse, error)
 	mustEmbedUnimplementedProjectServiceServer()
 }
 
@@ -1318,6 +1612,12 @@ func (UnimplementedProjectServiceServer) UpsertEnvironmentSharedVariable(context
 }
 func (UnimplementedProjectServiceServer) DeleteEnvironmentSharedVariable(context.Context, *DeleteEnvironmentSharedVariableRequest) (*DeleteEnvironmentSharedVariableResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteEnvironmentSharedVariable not implemented")
+}
+func (UnimplementedProjectServiceServer) ListAppTemplates(context.Context, *ListAppTemplatesRequest) (*ListAppTemplatesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAppTemplates not implemented")
+}
+func (UnimplementedProjectServiceServer) DeployAppTemplate(context.Context, *DeployAppTemplateRequest) (*DeployAppTemplateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeployAppTemplate not implemented")
 }
 func (UnimplementedProjectServiceServer) mustEmbedUnimplementedProjectServiceServer() {}
 func (UnimplementedProjectServiceServer) testEmbeddedByValue()                        {}
@@ -1628,6 +1928,42 @@ func _ProjectService_DeleteEnvironmentSharedVariable_Handler(srv interface{}, ct
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectService_ListAppTemplates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAppTemplatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).ListAppTemplates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_ListAppTemplates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).ListAppTemplates(ctx, req.(*ListAppTemplatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_DeployAppTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeployAppTemplateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).DeployAppTemplate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_DeployAppTemplate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).DeployAppTemplate(ctx, req.(*DeployAppTemplateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProjectService_ServiceDesc is the grpc.ServiceDesc for ProjectService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1698,6 +2034,14 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteEnvironmentSharedVariable",
 			Handler:    _ProjectService_DeleteEnvironmentSharedVariable_Handler,
+		},
+		{
+			MethodName: "ListAppTemplates",
+			Handler:    _ProjectService_ListAppTemplates_Handler,
+		},
+		{
+			MethodName: "DeployAppTemplate",
+			Handler:    _ProjectService_DeployAppTemplate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

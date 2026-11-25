@@ -58,6 +58,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale } from '../../shared/i18n'
+import { SharedVariablesUsageCard } from './SharedVariablesUsageCard'
 
 interface OverviewPageProps {
   user: SessionUser
@@ -294,6 +295,8 @@ export function OverviewPage({ user }: OverviewPageProps) {
           </Button>
         </div>
       </header>
+
+      <SharedVariablesUsageCard />
 
       {needsOnboarding ? (
         <Card>

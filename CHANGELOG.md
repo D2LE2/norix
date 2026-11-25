@@ -9,6 +9,8 @@
 - Repository ownership paths now use `D2LE2/norix` (Go modules, protos, install scripts, GHCR `ghcr.io/d2le2/…`, docs, and Terraform provider source). GitHub redirects from the previous owner remain valid.
 
 ### Added
+- App template catalog MVP (#54): embedded YAML loader (`control-plane/internal/apptemplates/`), starters Redis / Postgres image / Uptime Kuma; `ProjectService.ListAppTemplates` + `DeployAppTemplate`; UI `/app-templates` + Projects CTA; docs EN/ES.
+- Hierarchical env resolve + app refs (#250 / #254 / #255 / #257): `ResolveWorkloadEnv` merges org→team→project→environment→app store→refs→`env_vars` (optional `NORIX_ENV_STRICT`); `WorkloadService` application variables, shared catalog, and refs CRUD; Overview usage stats via `TeamService.GetSharedVariableUsageStats`; EN/ES guide `docs/user/environments-variables.md`.
 - Team shared variables (#252): `TeamService` list/upsert/delete for `scope_type=team`; org owner/admin or team owner/admin write; team detail UI (EN/ES); `ResolveWorkloadEnv` merges org then team on agent desired state.
 - Application detail **Summary** tab (#229 / epic #267): single dense panel — inline metrics strip, sectioned placement/network/env/volumes, endpoint CTA above the fold; removes redundant metric Cards + nested summary Card; EN/ES i18n.
 - Project and environment shared variables (#253): `ProjectService` list/upsert/delete for `scope_type=project` and `environment`, validation against `projects` / `environments`, masked secrets, owner/admin write; project detail UI (project + selected env panels); docs EN/ES. Merge order: project → environment (env wins on key collision).

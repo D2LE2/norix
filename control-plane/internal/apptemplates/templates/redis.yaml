@@ -1,0 +1,15 @@
+id: redis
+name: Redis 7
+category: cache
+description: In-memory key-value store for caching, pub/sub, and lightweight queues.
+image: redis:7-alpine
+container_port: 6379
+cpu_shares: 512
+memory_limit_mb: 256
+default_workload_name: redis
+env:
+  - key: REDIS_PASSWORD
+    value: ""
+    secret: true
+    description: Optional AUTH password (leave empty for no auth in dev only).
+notes: For production data stores prefer Databases → Redis (managed provisioning) when available.

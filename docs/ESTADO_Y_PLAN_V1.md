@@ -75,7 +75,7 @@ Misma taxonomía que [`VISION.md` §3](../VISION.md):
 | Micro-VM (Firecracker) | Planned | Enum only |
 | App rollbacks / rolling updates / volumes | Beta | Named Docker volumes + sticky node (#16) |
 | Buildpacks (Railpack) | Beta | No-Dockerfile Git builds (#18) |
-| App catalog | Planned | |
+| App catalog | Done (MVP #54) | embed YAML + List/Deploy + `/app-templates` |
 | CLI | Beta | Rust (`cli/`, [ADR-005](adr/ADR-005-rust-cli.md)): deploy, logs, env, domains, nodes, rollback (#28) |
 | SDKs | Fuera de este repo | TypeScript, Python, Go — repo propio; aquí solo el contrato proto |
 | User API tokens (PAT) | Planned | |
@@ -127,7 +127,7 @@ Stage 0 cerrado · E2E multi-nodo CI (#37) · upgrade N-1→N (#38) · docs upgr
 - [x] Sandboxes API + CLI (`RunSandbox`, `norix sandbox run`, micro-VM when available) (#50)
 - [x] Micro-VM GA (OCI→rootfs, kernel fetch, TAP/logs, isolation docs, CI smoke) (#46)
 - [x] Firecracker backend (same lifecycle as Cloud Hypervisor) (#51)
-- [ ] App catalog (#54) — siguiente
+- [x] App catalog (#54) — MVP: embed YAML, 3 starters, List/Deploy RPC, `/app-templates`
 
 ---
 
