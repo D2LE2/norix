@@ -37,6 +37,7 @@ import type { Project, Workload } from '../../../gen/v1/workload_pb'
 import { listProjects, listWorkloads } from '../../projects/services/projects-api'
 import { getNetworkStatus, listEgressPolicies, upsertEgressPolicy } from '../services/network-api'
 import { FormSelect } from '../../../shared/ui/FormSelect'
+import { useLocale } from '../../../shared/i18n'
 
 function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
   const key = (status || '').toLowerCase()
@@ -47,6 +48,7 @@ function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'd
 }
 
 export function NetworkPage() {
+  const { t } = useLocale()
   const navigate = useNavigate()
   const [status, setStatus] = useState<GetNetworkStatusResponse | null>(null)
   const [policies, setPolicies] = useState<EgressPolicy[]>([])
@@ -122,7 +124,7 @@ export function NetworkPage() {
         mode,
         allowlist,
       })
-      setNotice(`Egress policy: ${mode}`)
+      setNotice(t('network.noticeEgress', { mode }))
       setModalOpen(false)
       await refresh()
       navigate(`/network/policies/${encodeURIComponent(targetWorkload)}`)
@@ -138,26 +140,26 @@ export function NetworkPage() {
   const pending = nodes.filter((node) => node.networkStatus === 'pending' || node.networkStatus === 'degraded').length
 
   const metrics = [
-    { label: 'Nodes ready', value: loading ? null : `${status?.nodesReady ?? 0}/${status?.nodesTotal ?? 0}` },
-    { label: 'DNS', value: loading ? null : String(status?.dnsRecords ?? 0) },
-    { label: 'Certificates', value: loading ? null : String(status?.certificates ?? 0) },
-    { label: 'Overlay', value: status?.overlayCidr || '10.88.0.0/16' },
-    { label: 'Apply', value: status?.applyEnabled ? 'active' : 'dry-run' },
-    { label: 'Policies', value: loading ? null : String(policies.length) },
+    { label: t('network.metric.nodesReady'), value: loading ? null : `${status?.nodesReady ?? 0}/${status?.nodesTotal ?? 0}` },
+    { label: t('network.metric.dns'), value: loading ? null : String(status?.dnsRecords ?? 0) },
+    { label: t('network.metric.certificates'), value: loading ? null : String(status?.certificates ?? 0) },
+    { label: t('network.metric.overlay'), value: status?.overlayCidr || '10.88.0.0/16' },
+    { label: t('network.metric.apply'), value: status?.applyEnabled ? 'active' : 'dry-run' },
+    { label: t('network.metric.policies'), value: loading ? null : String(policies.length) },
   ]
 
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Network</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('network.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            WireGuard overlay, internal DNS (*.norix.internal), isolation, and egress
+            {t('network.subtitle')}
           </p>
         </div>
         <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
           <Plus data-icon="inline-start" />
-          Egress policy
+          {t('network.egressPolicy')}
         </Button>
       </header>
 
@@ -168,7 +170,7 @@ export function NetworkPage() {
       ) : null}
       {notice ? (
         <Alert>
-          <AlertTitle>Updated</AlertTitle>
+          <AlertTitle>{t('network.updated')}</AlertTitle>
           <AlertDescription>{notice}</AlertDescription>
         </Alert>
       ) : null}
@@ -176,17 +178,17 @@ export function NetworkPage() {
       {busy ? (
         <Alert>
           <Loader2Icon className="size-4 animate-spin" />
-          <AlertTitle>Applying network change…</AlertTitle>
-          <AlertDescription>Saving egress policy and refreshing mesh status.</AlertDescription>
+          <AlertTitle>{t('network.applyingTitle')}</AlertTitle>
+          <AlertDescription>{t('network.applyingDesc')}</AlertDescription>
         </Alert>
       ) : null}
 
       {pending > 0 ? (
         <Alert>
           <TriangleAlert />
-          <AlertTitle>{pending} node{pending === 1 ? '' : 's'} with pending network</AlertTitle>
+          <AlertTitle>{pending === 1 ? t('network.pendingTitle', { count: pending }) : t('network.pendingTitleMany', { count: pending })}</AlertTitle>
           <AlertDescription>
-            Localruntime writes mesh configs on each reconcile. Set NORIX_APPLY_WIREGUARD=1 to bring up wg-norix.
+            {t('network.pendingDesc')}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -206,9 +208,9 @@ export function NetworkPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Egress & mesh</CardTitle>
+          <CardTitle>{t('network.egressMesh')}</CardTitle>
           <CardDescription>
-            {loading ? '…' : `${policies.length} polic${policies.length === 1 ? 'y' : 'ies'}`}
+            {loading ? '…' : (policies.length === 1 ? t('network.policyOne', { count: policies.length }) : t('network.policyMany', { count: policies.length }))}
             {' · '}
             {records.length} DNS record{records.length === 1 ? '' : 's'} · click a row for detail · poll 5s
           </CardDescription>
@@ -303,7 +305,7 @@ export function NetworkPage() {
               ) : null}
               {records.length > 0 ? (
                 <div className="flex flex-col gap-2 rounded-lg border p-3">
-                  <h4 className="text-sm font-medium">Internal DNS</h4>
+                  <h4 className="text-sm font-medium">{t('network.internalDns')}</h4>
                   <ul className="flex flex-col gap-2 text-sm">
                     {records.slice(0, 8).map((record) => (
                       <li key={`${record.name}-${record.type}`}>
@@ -326,23 +328,23 @@ export function NetworkPage() {
         <DialogContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onEgress(event)}>
             <DialogHeader>
-              <DialogTitle>Egress policy</DialogTitle>
-              <DialogDescription>Set allow, deny, or CIDR allowlist for a workload.</DialogDescription>
+              <DialogTitle>{t('network.egressPolicy')}</DialogTitle>
+              <DialogDescription>{t('network.egressDesc')}</DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="net-project">Project</FieldLabel>
+                <FieldLabel htmlFor="net-project">{t('network.project')}</FieldLabel>
                 <FormSelect
                   id="net-project"
                   value={projectId || '__none__'}
                   onValueChange={(value) => setProjectId(value === '__none__' ? '' : value)}
                   options={projects.length
                     ? projects.map((project) => ({ value: project.id, label: project.name }))
-                    : [{ value: '__none__', label: 'Select' }]}
+                    : [{ value: '__none__', label: t('network.select') }]}
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="net-workload">Workload</FieldLabel>
+                <FieldLabel htmlFor="net-workload">{t('network.workload')}</FieldLabel>
                 <FormSelect
                   id="net-workload"
                   name="workloadId"
@@ -351,11 +353,11 @@ export function NetworkPage() {
                   onValueChange={(value) => setWorkloadId(value === '__none__' ? '' : value)}
                   options={workloads.length
                     ? workloads.map((workload) => ({ value: workload.id, label: workload.name }))
-                    : [{ value: '__none__', label: 'Select' }]}
+                    : [{ value: '__none__', label: t('network.select') }]}
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="net-mode">Mode</FieldLabel>
+                <FieldLabel htmlFor="net-mode">{t('network.mode')}</FieldLabel>
                 <FormSelect
                   id="net-mode"
                   name="mode"
@@ -370,15 +372,15 @@ export function NetworkPage() {
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="net-allowlist">Allowlist CIDRs</FieldLabel>
+                <FieldLabel htmlFor="net-allowlist">{t('network.allowlist')}</FieldLabel>
                 <Input id="net-allowlist" name="allowlist" placeholder="1.1.1.1/32 8.8.8.8/32" disabled={busy} />
               </Field>
             </FieldGroup>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>{t('network.cancel')}</Button>
               <Button type="submit" disabled={busy}>
                 {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {busy ? 'Saving…' : 'Save policy'}
+                {busy ? '…' : t('network.save')}
               </Button>
             </DialogFooter>
           </form>
