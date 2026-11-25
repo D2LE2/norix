@@ -13,5 +13,5 @@ Por defecto Norix usa estrategia **rolling**: cuando cambia la generación o la 
 ## Ops
 
 - Prefiere imágenes que respondan pronto en el puerto del contenedor (o `/`).
-- Probes configurables: [#17](https://github.com/xiron902224/norix/issues/17).
+- Probes configurables: [#17](https://github.com/D2LE2/norix/issues/17).
 - Combina con [rollback](./releases-rollback.md) si el roll falla tras el cutover.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xiron902224/norix/control-plane/internal/api"
+	"github.com/D2LE2/norix/control-plane/internal/api"
 )
 
 func TestHealthEndpoint(t *testing.T) {

@@ -13,7 +13,7 @@ FOREGROUND=0
 UPDATE_ONLY=0
 NORIX_SUPERVISE="${NORIX_SUPERVISE:-auto}"
 NORIX_VERSION="${NORIX_VERSION:-}"
-NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-xiron902224/norix}"
+NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-D2LE2/norix}"
 NORIX_SHA256SUMS="${NORIX_SHA256SUMS:-}"
 NORIX_AGENT_ASSET_URL="${NORIX_AGENT_ASSET_URL:-}"
 NORIX_SKIP_COSIGN="${NORIX_SKIP_COSIGN:-0}"
@@ -78,14 +78,14 @@ warn_missing_container_runtime() {
 NOTE: this agent will use the host Docker/containerd socket to run workloads.
   On a rootful daemon that is effectively host root if the agent is compromised.
   Prefer keeping docker.sock off the control-plane container (Compose default).
-  Docs: https://github.com/xiron902224/norix/blob/main/docs/user/docker-socket.md
-        https://github.com/xiron902224/norix/blob/main/docs/user/es/docker-socket.md
+  Docs: https://github.com/D2LE2/norix/blob/main/docs/user/docker-socket.md
+        https://github.com/D2LE2/norix/blob/main/docs/user/es/docker-socket.md
 EOF
     if ! command -v railpack >/dev/null 2>&1; then
       cat >&2 <<'EOF'
 NOTE: railpack is not installed — Git deploys without a Dockerfile will fail on this node.
   Optional: curl -sSL https://railpack.com/install.sh | sh
-  Docs: https://github.com/xiron902224/norix/blob/main/docs/user/deploying.md
+  Docs: https://github.com/D2LE2/norix/blob/main/docs/user/deploying.md
 EOF
     fi
     return 0
@@ -95,9 +95,9 @@ WARNING: no Docker or containerd socket found on this host.
   The agent will still enroll and heartbeat, but builds/deploys will not
   schedule here until a container runtime is installed.
   Install Docker on this worker, then restart the agent.
-  Docs: https://github.com/xiron902224/norix/blob/main/docs/user/nodes-agents.md
-        https://github.com/xiron902224/norix/blob/main/docs/runbooks/BARE_INSTALL.md
-        https://github.com/xiron902224/norix/blob/main/docs/user/docker-socket.md
+  Docs: https://github.com/D2LE2/norix/blob/main/docs/user/nodes-agents.md
+        https://github.com/D2LE2/norix/blob/main/docs/runbooks/BARE_INSTALL.md
+        https://github.com/D2LE2/norix/blob/main/docs/user/docker-socket.md
 EOF
 }
 

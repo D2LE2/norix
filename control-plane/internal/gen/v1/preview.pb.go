@@ -326,7 +326,7 @@ const file_v1_preview_proto_rawDesc = "" +
 	"\x0ePreviewService\x12A\n" +
 	"\fListPreviews\x12\x17.v1.ListPreviewsRequest\x1a\x18.v1.ListPreviewsResponse\x12D\n" +
 	"\rUpsertPreview\x12\x18.v1.UpsertPreviewRequest\x1a\x19.v1.UpsertPreviewResponseB\x81\x01\n" +
-	"\x06com.v1B\fPreviewProtoP\x01ZAgithub.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
+	"\x06com.v1B\fPreviewProtoP\x01ZAgithub.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
 	file_v1_preview_proto_rawDescOnce sync.Once

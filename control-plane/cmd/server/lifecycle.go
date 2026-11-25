@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	norixdb "github.com/xiron902224/norix/control-plane/internal/db"
-	"github.com/xiron902224/norix/control-plane/internal/secrets"
-	"github.com/xiron902224/norix/control-plane/internal/version"
+	norixdb "github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/secrets"
+	"github.com/D2LE2/norix/control-plane/internal/version"
 )
 
 func printCLIUsage() {
@@ -170,7 +170,7 @@ func runUpdate(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	repo := envOr("NORIX_GITHUB_REPO", "xiron902224/norix")
+	repo := envOr("NORIX_GITHUB_REPO", "D2LE2/norix")
 	tag := "v" + target
 	asset := fmt.Sprintf("norix-control-plane-linux-%s", arch)
 	base := fmt.Sprintf("https://github.com/%s/releases/download/%s", repo, tag)
@@ -246,7 +246,7 @@ func runUninstall(args []string) int {
 	script := findUninstallNorixScript()
 	if script == "" {
 		fmt.Fprintln(os.Stderr, "uninstall-norix.sh not found; clone the repo or curl it from GitHub")
-		fmt.Fprintln(os.Stderr, "  curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/main/scripts/uninstall-norix.sh | bash -s -- --mode bare")
+		fmt.Fprintln(os.Stderr, "  curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/uninstall-norix.sh | bash -s -- --mode bare")
 		return 1
 	}
 	cmdArgs := []string{script, "--mode", mode}

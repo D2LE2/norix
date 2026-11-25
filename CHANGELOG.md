@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Repository ownership paths now use `D2LE2/norix` (Go modules, protos, install scripts, GHCR `ghcr.io/d2le2/…`, docs, and Terraform provider source). GitHub redirects from the previous owner remain valid.
+
 ### Added
 - Team shared variables (#252): `TeamService` list/upsert/delete for `scope_type=team`; org owner/admin or team owner/admin write; team detail UI (EN/ES); `ResolveWorkloadEnv` merges org then team on agent desired state.
 - Application detail **Summary** tab (#229 / epic #267): single dense panel — inline metrics strip, sectioned placement/network/env/volumes, endpoint CTA above the fold; removes redundant metric Cards + nested summary Card; EN/ES i18n.

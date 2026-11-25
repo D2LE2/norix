@@ -8,7 +8,7 @@ El estado deseado llega en el heartbeat **y** por long-poll `WatchDesired`, así
 2. En el worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/install-agent.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/install-agent.sh \
   | bash -s -- --version v1.0.0-beta.5 \
       --control-plane 'https://TU_CP' \
       --token 'JOIN_TOKEN'

@@ -8,9 +8,9 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/auth"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
+	"github.com/D2LE2/norix/control-plane/internal/auth"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 )
 
 const totpRequiredMessage = "TOTP_REQUIRED: enter your authenticator code"

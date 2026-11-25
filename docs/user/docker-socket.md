@@ -55,4 +55,4 @@ Run the Engine in [rootless mode](https://docs.docker.com/engine/security/rootle
 
 - Threat model: [`docs/threat-model-s19.md`](../threat-model-s19.md)
 - Nodes & agents: [`nodes-agents.md`](./nodes-agents.md)
-- Issue [#10](https://github.com/xiron902224/norix/issues/10)
+- Issue [#10](https://github.com/D2LE2/norix/issues/10)

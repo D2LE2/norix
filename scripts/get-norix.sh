@@ -4,7 +4,7 @@
 # Until get.norix.dev exists, install from GitHub:
 #
 #   # Docker (default): Postgres + control plane via Compose
-#   curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/get-norix.sh \
+#   curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
 #     | NORIX_REF=v1.0.0-beta.5 bash
 #
 #   # Bare (VPS with systemd): system Postgres + binary + systemd
@@ -35,7 +35,7 @@
 
 set -euo pipefail
 
-NORIX_REPO="${NORIX_REPO:-https://github.com/xiron902224/norix.git}"
+NORIX_REPO="${NORIX_REPO:-https://github.com/D2LE2/norix.git}"
 NORIX_REF="${NORIX_REF:-main}"
 NORIX_DATA="${NORIX_DATA:-/data/norix}"
 NORIX_HTTP_PORT="${NORIX_HTTP_PORT:-8000}"
@@ -43,8 +43,8 @@ NORIX_SKIP_DOCKER="${NORIX_SKIP_DOCKER:-0}"
 NORIX_PULL_POLICY="${NORIX_PULL_POLICY:-build}"
 NORIX_MODE="${NORIX_MODE:-docker}"
 NORIX_SUPERVISE="${NORIX_SUPERVISE:-auto}"
-NORIX_GITHUB_RAW="${NORIX_GITHUB_RAW:-https://raw.githubusercontent.com/xiron902224/norix}"
-NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-xiron902224/norix}"
+NORIX_GITHUB_RAW="${NORIX_GITHUB_RAW:-https://raw.githubusercontent.com/D2LE2/norix}"
+NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-D2LE2/norix}"
 NORIX_MIN_RAM_MB="${NORIX_MIN_RAM_MB:-900}"
 NORIX_YES="${NORIX_YES:-0}"
 NORIX_PANEL_DOMAIN="${NORIX_PANEL_DOMAIN:-}"
@@ -457,8 +457,8 @@ warn_docker_socket_exposure() {
   cat >&2 <<'EOF'
 WARNING (#10): the Compose agent mounts /var/run/docker.sock (≈ host root on rootful Docker).
   The control-plane container does NOT get the socket by default.
-  Docs: https://github.com/xiron902224/norix/blob/main/docs/user/docker-socket.md
-        https://github.com/xiron902224/norix/blob/main/docs/user/es/docker-socket.md
+  Docs: https://github.com/D2LE2/norix/blob/main/docs/user/docker-socket.md
+        https://github.com/D2LE2/norix/blob/main/docs/user/es/docker-socket.md
   Opt-in embedded CP runtime (not recommended): docker-compose.embedded-runtime.yml
 EOF
 }

@@ -6,7 +6,7 @@ import (
 	"log"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
-	"github.com/xiron902224/norix/terraform-provider-norix/internal/provider"
+	"github.com/D2LE2/norix/terraform-provider-norix/internal/provider"
 )
 
 var version = "dev"
@@ -17,7 +17,7 @@ func main() {
 	flag.Parse()
 
 	opts := providerserver.ServeOpts{
-		Address: "registry.terraform.io/xiron902224/norix",
+		Address: "registry.terraform.io/D2LE2/norix",
 		Debug:   debug,
 	}
 	if err := providerserver.Serve(context.Background(), provider.New(version), opts); err != nil {

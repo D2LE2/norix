@@ -8,7 +8,7 @@ COMMAND="${1:-up}"
 if [[ $# -gt 0 ]]; then shift; fi
 
 # Release verification defaults (GitHub Releases SHA256SUMS + optional local assets)
-NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-xiron902224/norix}"
+NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-D2LE2/norix}"
 NORIX_VERSION="${NORIX_VERSION:-}"
 NORIX_SHA256SUMS="${NORIX_SHA256SUMS:-}"
 NORIX_SHA256SUMS_URL="${NORIX_SHA256SUMS_URL:-}"

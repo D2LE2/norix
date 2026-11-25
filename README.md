@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License" /></a>
-  <a href="https://github.com/xiron902224/norix"><img src="https://img.shields.io/badge/github-xiron902224%2Fnorix-0b7285" alt="GitHub" /></a>
+  <a href="https://github.com/D2LE2/norix"><img src="https://img.shields.io/badge/github-D2LE2%2Fnorix-0b7285" alt="GitHub" /></a>
   <a href="docs/ESTADO_Y_PLAN_V1.md"><img src="https://img.shields.io/badge/status-beta-0b7285" alt="Status" /></a>
   <a href="VERSION"><img src="https://img.shields.io/badge/version-1.0.0--beta.5-0b7285" alt="Version" /></a>
 </p>
@@ -50,16 +50,16 @@ TAG=v1.0.0-beta.5
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 ASSET=norix-control-plane-linux-${ARCH}
 
-curl -fsSLO "https://github.com/xiron902224/norix/releases/download/${TAG}/${ASSET}"
-curl -fsSLO "https://github.com/xiron902224/norix/releases/download/${TAG}/SHA256SUMS"
-curl -fsSLO "https://github.com/xiron902224/norix/releases/download/${TAG}/${ASSET}.cosign.bundle" || true
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}"
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}.cosign.bundle" || true
 
 sha256sum -c SHA256SUMS --ignore-missing   # must succeed
 
 # When the bundle exists (and cosign is installed):
 cosign verify-blob \
   --bundle "${ASSET}.cosign.bundle" \
-  --certificate-identity-regexp 'https://github.com/xiron902224/norix/\.github/workflows/release\.yml@.*' \
+  --certificate-identity-regexp 'https://github.com/D2LE2/norix/\.github/workflows/release\.yml@.*' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
   "${ASSET}"
 
@@ -71,21 +71,21 @@ Labs only: `NORIX_SKIP_CHECKSUM=1` (with local `NORIX_BINARY_FILE`) or `NORIX_SK
 ### Docker mode
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/get-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
   | NORIX_REF=v1.0.0-beta.5 bash
 ```
 
 ### Bare mode (no Docker)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/get-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
   | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare
 ```
 
 Labs / containers without systemd:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/get-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
   | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare --supervise none
 ```
 
@@ -106,7 +106,7 @@ Pin any branch/tag with `NORIX_REF=`. Integration tip (untagged tip): `main`.
 Create a join token under **Nodes**, then on each worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/main/scripts/install-agent.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/install-agent.sh \
   | bash -s -- --control-plane https://norix.example.com --token '…'
 # auto: systemd on a real VPS; nohup in labs/containers without systemd
 # (--supervise none|systemd, --no-start, --foreground also supported)
@@ -118,7 +118,7 @@ Workers need **Docker or containerd** for Git builds and containers (bare contro
 <summary>Docker Compose without the curl installer</summary>
 
 ```bash
-git clone https://github.com/xiron902224/norix.git && cd norix
+git clone https://github.com/D2LE2/norix.git && cd norix
 git checkout v1.0.0-beta.5
 cp deploy/norix/env.production.example .env   # set strong passwords
 docker compose --env-file .env -f deploy/norix/docker-compose.prod.yml up -d --build
@@ -152,9 +152,9 @@ Deleting a workload marks it **deleting**, stops the container on the owning nod
 - **Web dashboard** — projects, workloads, nodes (cordon/drain/zones), domains, ops.
 - **Connect RPC / protobuf API** — `proto/v1` shared by Go, TypeScript, the Rust agent, and the Rust CLI.
 - **Rust CLI (`norix`)** — deploy, logs, nodes, rollback against the same API ([user guide](docs/user/cli.md), [ADR-005](docs/adr/ADR-005-rust-cli.md)).
-- **MCP server (`norix-mcp`)** — deploy / status / logs / rollback / scale for AI clients over stdio + PAT ([user guide](docs/user/mcp.md), [#53](https://github.com/xiron902224/norix/issues/53)).
+- **MCP server (`norix-mcp`)** — deploy / status / logs / rollback / scale for AI clients over stdio + PAT ([user guide](docs/user/mcp.md), [#53](https://github.com/D2LE2/norix/issues/53)).
 - **Rust agent** — enroll, heartbeat, build, reconcile, edge/mesh apply.
-- **Embedded local runtime** — opt-in (`NORIX_EMBEDDED_RUNTIME=1` + socket mount); default Docker mode uses the **agent** for reconcile ([#10](https://github.com/xiron902224/norix/issues/10)).
+- **Embedded local runtime** — opt-in (`NORIX_EMBEDDED_RUNTIME=1` + socket mount); default Docker mode uses the **agent** for reconcile ([#10](https://github.com/D2LE2/norix/issues/10)).
 
 ---
 
@@ -211,7 +211,7 @@ Deleting a workload marks it **deleting**, stops the container on the owning nod
 
 **Gitflow:** pick an issue → branch from **`main`** → PR to **`main`** (`develop` is retired).
 
-See **[`CONTRIBUTING.md`](CONTRIBUTING.md)** (EN) or **[`CONTRIBUTING.es.md`](CONTRIBUTING.es.md)** (ES). Local stack: Postgres + control-plane `:8080` + Vite `:5173` (+ optional agent). Doc map: [`docs/README.md`](docs/README.md). Pick work from [`ISSUES.md`](ISSUES.md) / [GitHub Issues](https://github.com/xiron902224/norix/issues).
+See **[`CONTRIBUTING.md`](CONTRIBUTING.md)** (EN) or **[`CONTRIBUTING.es.md`](CONTRIBUTING.es.md)** (ES). Local stack: Postgres + control-plane `:8080` + Vite `:5173` (+ optional agent). Doc map: [`docs/README.md`](docs/README.md). Pick work from [`ISSUES.md`](ISSUES.md) / [GitHub Issues](https://github.com/D2LE2/norix/issues).
 
 ---
 
@@ -219,8 +219,8 @@ See **[`CONTRIBUTING.md`](CONTRIBUTING.md)** (EN) or **[`CONTRIBUTING.es.md`](CO
 
 Thanks to everyone shipping PRs and reviews:
 
-<a href="https://github.com/xiron902224/norix/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=xiron902224/norix" alt="Norix contributors" />
+<a href="https://github.com/D2LE2/norix/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=D2LE2/norix" alt="Norix contributors" />
 </a>
 
 | GitHub | Role |

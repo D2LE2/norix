@@ -1,4 +1,4 @@
-module github.com/xiron902224/norix/sdk/go
+module github.com/D2LE2/norix/sdk/go
 
 go 1.22
 

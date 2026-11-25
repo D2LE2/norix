@@ -12,7 +12,7 @@ import (
 
 	"github.com/crewjam/saml"
 	"github.com/crewjam/saml/samlsp"
-	"github.com/xiron902224/norix/control-plane/internal/gitssrf"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
 const (

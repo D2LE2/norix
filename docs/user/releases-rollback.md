@@ -28,4 +28,4 @@ Auto-rollback is best-effort and intentionally conservative (no loop after an au
 
 - Prefer image tags with digests (`@sha256:…`) so rollbacks pin the exact bits.
 - Keep retention high enough for your deploy cadence; very low values leave little history.
-- Combine with [#15](https://github.com/xiron902224/norix/issues/15) rolling updates once available for safer forward deploys.
+- Combine with [#15](https://github.com/D2LE2/norix/issues/15) rolling updates once available for safer forward deploys.

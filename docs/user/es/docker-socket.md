@@ -52,4 +52,4 @@ Matices: un agent Norix necesita API amplia (create/build/start). El proxy **red
 
 - Threat model: [`docs/threat-model-s19.md`](../../threat-model-s19.md)
 - Nodos: [`nodes-agents.md`](./nodes-agents.md)
-- Issue [#10](https://github.com/xiron902224/norix/issues/10)
+- Issue [#10](https://github.com/D2LE2/norix/issues/10)

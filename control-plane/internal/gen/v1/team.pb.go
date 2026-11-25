@@ -2117,7 +2117,7 @@ const file_v1_team_proto_rawDesc = "" +
 	"\x17ListTeamSharedVariables\x12\".v1.ListTeamSharedVariablesRequest\x1a#.v1.ListTeamSharedVariablesResponse\x12e\n" +
 	"\x18UpsertTeamSharedVariable\x12#.v1.UpsertTeamSharedVariableRequest\x1a$.v1.UpsertTeamSharedVariableResponse\x12e\n" +
 	"\x18DeleteTeamSharedVariable\x12#.v1.DeleteTeamSharedVariableRequest\x1a$.v1.DeleteTeamSharedVariableResponseB~\n" +
-	"\x06com.v1B\tTeamProtoP\x01ZAgithub.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
+	"\x06com.v1B\tTeamProtoP\x01ZAgithub.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
 	file_v1_team_proto_rawDescOnce sync.Once

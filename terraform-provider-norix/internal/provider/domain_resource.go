@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/xiron902224/norix/terraform-provider-norix/internal/client"
+	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 )
 
 var (

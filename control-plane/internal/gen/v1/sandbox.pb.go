@@ -836,7 +836,7 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\vExecSandbox\x12\x16.v1.ExecSandboxRequest\x1a\x17.v1.ExecSandboxResponse\x12;\n" +
 	"\n" +
 	"RunSandbox\x12\x15.v1.RunSandboxRequest\x1a\x16.v1.RunSandboxResponseB\x81\x01\n" +
-	"\x06com.v1B\fSandboxProtoP\x01ZAgithub.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
+	"\x06com.v1B\fSandboxProtoP\x01ZAgithub.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
 	file_v1_sandbox_proto_rawDescOnce sync.Once

@@ -9,7 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/xiron902224/norix/terraform-provider-norix/internal/client"
+	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 )
 
 var _ provider.Provider = &norixProvider{}

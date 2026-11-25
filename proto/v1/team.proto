@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package v1;
 
-option go_package = "github.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1";
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
 
 message Team {
   string id = 1;

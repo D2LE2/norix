@@ -127,6 +127,6 @@ Expect HTTP 200 and a JSON body with a `tokens` array. `401` → missing or expi
 
 ## Get help
 
-- GitHub Issues: https://github.com/xiron902224/norix/issues  
+- GitHub Issues: https://github.com/D2LE2/norix/issues  
 - Security: [`SECURITY.md`](../../SECURITY.md) (private reports only)
 - Status / maturity: [`ESTADO_Y_PLAN_V1.md`](../ESTADO_Y_PLAN_V1.md)

@@ -64,7 +64,7 @@ sudo chown -R norix:norix /var/lib/norix
 ### 1.2 Postgres (Compose)
 
 ```bash
-git clone https://github.com/xiron902224/norix.git /opt/norix
+git clone https://github.com/D2LE2/norix.git /opt/norix
 cd /opt/norix
 git checkout v1.0.0-beta.5   # o main hasta que exista el tag
 
@@ -90,8 +90,8 @@ Postgres debe escuchar en `127.0.0.1:5432` (el compose del repo ya bindea así).
 ```bash
 TAG=v1.0.0-beta.5
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-curl -fsSL -O "https://github.com/xiron902224/norix/releases/download/${TAG}/norix-control-plane-linux-${ARCH}"
-curl -fsSL -O "https://github.com/xiron902224/norix/releases/download/${TAG}/SHA256SUMS"
+curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/norix-control-plane-linux-${ARCH}"
+curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"
 sha256sum -c SHA256SUMS --ignore-missing
 sudo install -m 755 "norix-control-plane-linux-${ARCH}" /usr/local/bin/norix-control-plane
 ```
@@ -242,8 +242,8 @@ Abre UDP WireGuard entre nodos y verifica `wg show`. El scheduler multi-nodo fun
 ## 5. Límites honestos de Beta
 
 - Sin tag/release aún → instalar from source desde `main` (`make build` / `cargo build --release`).
-- Tip de integración: **`main`** (rama `develop` retirada). Preferir tag `v1.0.0-beta.5` cuando exista ([#62](https://github.com/xiron902224/norix/issues/62)).
-- Workers necesitan **Docker/containerd** para builds Git ([#60](https://github.com/xiron902224/norix/issues/60), [#66](https://github.com/xiron902224/norix/issues/66)).
+- Tip de integración: **`main`** (rama `develop` retirada). Preferir tag `v1.0.0-beta.5` cuando exista ([#62](https://github.com/D2LE2/norix/issues/62)).
+- Workers necesitan **Docker/containerd** para builds Git ([#60](https://github.com/D2LE2/norix/issues/60), [#66](https://github.com/D2LE2/norix/issues/66)).
 - Mesh: apply on by default (#48); opt-out `=0`. micro-VM / DNS-01: opt-in. Patroni: smoke `#52`. Autoscaler: GA detrás de `NORIX_AUTOSCALER=1` (#49).
 - El `local` node embebido del CP puede aparecer en inventory si Docker está en node-1; el scheduler prioriza agents remotos. Puedes cordonar el local en UI si no quieres workloads ahí.
 - No hay installer “one-click” multi-nodo: este runbook + systemd es el camino soportado en beta.

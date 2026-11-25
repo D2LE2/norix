@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	"github.com/xiron902224/norix/control-plane/internal/shellhub"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/shellhub"
 )
 
 func newShellSessionID() (string, error) {

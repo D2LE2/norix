@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/secrets"
+	"github.com/D2LE2/norix/control-plane/internal/secrets"
 )
 
 // ManagedConnSecret is stored encrypted for managed databases (#20).

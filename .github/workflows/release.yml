@@ -129,7 +129,7 @@ jobs:
           VER="${{ needs.meta.outputs.version }}"
           printf '%s\n' "$VER" > VERSION
           printf '%s\n' "$VER" > internal/version/VERSION
-          LDFLAGS="-s -w -X github.com/xiron902224/norix/control-plane/internal/version.BuildVersion=${VER}"
+          LDFLAGS="-s -w -X github.com/D2LE2/norix/control-plane/internal/version.BuildVersion=${VER}"
           go build -trimpath -ldflags="${LDFLAGS}" \
             -o "${GITHUB_WORKSPACE}/dist/${OUT}" ${{ matrix.package }}
           chmod +x "${GITHUB_WORKSPACE}/dist/${OUT}"

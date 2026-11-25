@@ -7,7 +7,7 @@ Thanks for helping. Norix is Apache-2.0 open source. Small, reviewable changes a
 
 Production install (VPS): [README Install](README.md#install). This file is for **developers** working in the monorepo.
 
-**What to work on:** [`ISSUES.md`](ISSUES.md) or [GitHub Issues](https://github.com/xiron902224/norix/issues) — prefer **P0** / **good first issue**.
+**What to work on:** [`ISSUES.md`](ISSUES.md) or [GitHub Issues](https://github.com/D2LE2/norix/issues) — prefer **P0** / **good first issue**.
 
 ## Prerequisites (local)
 
@@ -44,7 +44,7 @@ issue → branch from main → PR → main → (optional) tag v*
 ### 1. Clone and env
 
 ```bash
-git clone https://github.com/xiron902224/norix.git && cd norix
+git clone https://github.com/D2LE2/norix.git && cd norix
 git checkout main
 
 cp .env.example .env

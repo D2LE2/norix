@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/auth"
-	"github.com/xiron902224/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/auth"
+	"github.com/D2LE2/norix/control-plane/internal/db"
 )
 
 func TestRLSCrossTenantIsolation(t *testing.T) {

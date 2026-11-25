@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/xiron902224/norix/control-plane/internal/desiredwatch"
+	"github.com/D2LE2/norix/control-plane/internal/desiredwatch"
 )
 
 // Proves the CP wake path used by WatchDesired: a subscribed waiter returns promptly

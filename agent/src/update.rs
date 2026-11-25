@@ -47,7 +47,7 @@ pub async fn apply_desired_version(config: &Config, desired: &str) -> Result<()>
 
     let tag = version_tag(&desired_norm);
     let arch = detect_arch()?;
-    let repo = env::var("NORIX_GITHUB_REPO").unwrap_or_else(|_| "xiron902224/norix".into());
+    let repo = env::var("NORIX_GITHUB_REPO").unwrap_or_else(|_| "D2LE2/norix".into());
     let asset = format!("norix-agent-linux-{arch}");
     let base = format!("https://github.com/{repo}/releases/download/{tag}");
     let bin_url = format!("{base}/{asset}");
@@ -220,7 +220,7 @@ pub fn run_cli_uninstall(purge: bool) -> Result<()> {
         "bash".to_string(),
         "-c".to_string(),
         format!(
-            r#"curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/main/scripts/uninstall-agent.sh | bash -s -- --workdir '{workdir}' --install-dir '{install_dir}' {purge}"#,
+            r#"curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/uninstall-agent.sh | bash -s -- --workdir '{workdir}' --install-dir '{install_dir}' {purge}"#,
             workdir = workdir,
             install_dir = install_dir,
             purge = if purge { "--purge" } else { "" },

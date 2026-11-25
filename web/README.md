@@ -4,7 +4,7 @@ Vite + React 19 control-plane UI.
 
 ## Design system (shadcn/ui)
 
-Foundation for epic [#172](https://github.com/xiron902224/norix/issues/172) / [#173](https://github.com/xiron902224/norix/issues/173):
+Foundation for epic [#172](https://github.com/D2LE2/norix/issues/172) / [#173](https://github.com/D2LE2/norix/issues/173):
 
 - Tailwind CSS v4 (`@tailwindcss/vite`) + semantic tokens in `src/index.css`
 - `components.json` — style `radix-nova`, icons `lucide`

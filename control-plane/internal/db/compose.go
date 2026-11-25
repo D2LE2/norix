@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/composeparse"
-	"github.com/xiron902224/norix/control-plane/internal/gitssrf"
+	"github.com/D2LE2/norix/control-plane/internal/composeparse"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
 // AnalyzeComposeFromGit shallow-clones the repo and parses the compose file.

@@ -37,4 +37,4 @@ curl -sS 'http://127.0.0.1:8080/api/v1.AuthService/ListPersonalAccessTokens' \
   --data-raw '{}'
 ```
 
-Issues: https://github.com/xiron902224/norix/issues · Seguridad: [`SECURITY.md`](../../../SECURITY.md)
+Issues: https://github.com/D2LE2/norix/issues · Seguridad: [`SECURITY.md`](../../../SECURITY.md)

@@ -5,7 +5,7 @@ edition = "2021"
 license = "Apache-2.0"
 description = "Norix control-plane CLI (Rust) — ops against the Connect API"
 publish = false
-repository = "https://github.com/xiron902224/norix"
+repository = "https://github.com/D2LE2/norix"
 
 [[bin]]
 name = "norix"

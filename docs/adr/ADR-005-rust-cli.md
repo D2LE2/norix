@@ -1,7 +1,7 @@
 # ADR-005 — CLI oficial en Rust
 
 Estado: aceptado  
-Issue: [#28](https://github.com/xiron902224/norix/issues/28)
+Issue: [#28](https://github.com/D2LE2/norix/issues/28)
 
 ## Contexto
 
