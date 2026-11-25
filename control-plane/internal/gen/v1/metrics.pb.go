@@ -951,8 +951,8 @@ const file_v1_metrics_proto_rawDesc = "" +
 	"\tQueryLogs\x12\x14.v1.QueryLogsRequest\x1a\x15.v1.QueryLogsResponse\x12;\n" +
 	"\n" +
 	"ListAlerts\x12\x15.v1.ListAlertsRequest\x1a\x16.v1.ListAlertsResponse\x12J\n" +
-	"\x0fUpsertAlertRule\x12\x1a.v1.UpsertAlertRuleRequest\x1a\x1b.v1.UpsertAlertRuleResponseB\x81\x01\n" +
-	"\x06com.v1B\fMetricsProtoP\x01ZAgithub.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
+	"\x0fUpsertAlertRule\x12\x1a.v1.UpsertAlertRuleRequest\x1a\x1b.v1.UpsertAlertRuleResponseB{\n" +
+	"\x06com.v1B\fMetricsProtoP\x01Z;github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
 	file_v1_metrics_proto_rawDescOnce sync.Once
