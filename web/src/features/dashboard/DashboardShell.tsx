@@ -295,8 +295,8 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
           </div>
         </header>
 
-        <div id="main-content" className="content flex-1 p-3 md:p-4">
-          <div className="page-enter" key={location.pathname}>
+        <div id="main-content" className="content flex-1 p-3 md:p-5 lg:p-6">
+          <div className="page-enter mx-auto w-full max-w-7xl" key={location.pathname}>
             <Outlet />
           </div>
         </div>

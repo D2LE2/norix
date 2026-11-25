@@ -1,5 +1,7 @@
 import { useRef } from 'react'
 import { Eye, Plus, Trash2, Upload } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { parseDotEnv } from '../lib/parse-dotenv'
 
 /** Must match control-plane `db.EnvVarMaskedPlaceholder` (#8). */
@@ -56,21 +58,21 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
   }
 
   return (
-    <div className="env-vars-editor">
-      <div className="env-vars-editor-head">
-        <strong>Environment variables</strong>
-        <div className="env-vars-editor-actions">
-          <button type="button" className="linkish" onClick={() => fileRef.current?.click()}>
-            <Upload size={14} /> Import .env
-          </button>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="text-sm">Environment variables</strong>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button type="button" variant="ghost" size="sm" onClick={() => fileRef.current?.click()}>
+            <Upload data-icon="inline-start" /> Import .env
+          </Button>
           {onReveal ? (
-            <button type="button" className="linkish" disabled={revealBusy} onClick={() => onReveal()}>
-              <Eye size={14} /> {revealBusy ? 'Revealing…' : 'Reveal'}
-            </button>
+            <Button type="button" variant="ghost" size="sm" disabled={revealBusy} onClick={() => onReveal()}>
+              <Eye data-icon="inline-start" /> {revealBusy ? 'Revealing…' : 'Reveal'}
+            </Button>
           ) : null}
-          <button type="button" className="linkish" onClick={addRow}>
-            <Plus size={14} /> Add
-          </button>
+          <Button type="button" variant="ghost" size="sm" onClick={addRow}>
+            <Plus data-icon="inline-start" /> Add
+          </Button>
         </div>
       </div>
       <input
@@ -84,44 +86,51 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
           e.target.value = ''
         }}
       />
-      {hint ? <p className="muted env-vars-hint">{hint}</p> : null}
+      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
       {rows.length === 0 ? (
-        <p className="muted">No env vars. Add keys like <code>FOO</code> / <code>secret</code>.</p>
+        <p className="text-sm text-muted-foreground">
+          No env vars. Add keys like <code className="font-mono text-xs">FOO</code> /{' '}
+          <code className="font-mono text-xs">secret</code>.
+        </p>
       ) : (
-        <ul className="env-vars-list">
+        <ul className="space-y-2">
           {rows.map((row, index) => (
-            <li key={`${idPrefix}-${index}`}>
-              <label className="sr-only" htmlFor={`${idPrefix}-key-${index}`}>Key</label>
-              <input
+            <li key={`${idPrefix}-${index}`} className="flex items-center gap-2">
+              <label className="sr-only" htmlFor={`${idPrefix}-key-${index}`}>
+                Key
+              </label>
+              <Input
                 id={`${idPrefix}-key-${index}`}
-                className="mono"
+                className="font-mono"
                 placeholder="KEY"
                 value={row.key}
                 autoComplete="off"
                 onChange={(e) => updateRow(index, { key: e.target.value })}
               />
-              <label className="sr-only" htmlFor={`${idPrefix}-val-${index}`}>Value</label>
-              <input
+              <label className="sr-only" htmlFor={`${idPrefix}-val-${index}`}>
+                Value
+              </label>
+              <Input
                 id={`${idPrefix}-val-${index}`}
-                className="mono"
+                className="font-mono"
                 type="password"
                 placeholder="value"
                 value={row.value}
                 autoComplete="new-password"
                 onChange={(e) => updateRow(index, { value: e.target.value })}
                 onFocus={(e) => {
-                  // If still masked, select all so typing replaces the placeholder.
                   if (row.value === ENV_MASK) e.target.select()
                 }}
               />
-              <button
+              <Button
                 type="button"
-                className="icon-btn"
+                variant="ghost"
+                size="icon-sm"
                 aria-label={`Remove ${row.key || 'row'}`}
                 onClick={() => removeRow(index)}
               >
-                <Trash2 size={14} />
-              </button>
+                <Trash2 />
+              </Button>
             </li>
           ))}
         </ul>
