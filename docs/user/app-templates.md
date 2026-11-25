@@ -14,8 +14,10 @@
 | RabbitMQ | `rabbitmq:3-management-alpine` | Management UI 15672; AMQP 5672 inside |
 | Gitea | `gitea/gitea:1.22` | First-run installer; persist `/data` |
 | Plausible Analytics | `plausible/analytics:v2.1.1` | Needs Postgres + ClickHouse URLs before it boots |
+| Vaultwarden | `vaultwarden/server:1.32.5` | Persist `/data`; set `DOMAIN` + HTTPS |
+| Umami | `ghcr.io/umami-software/umami:postgresql-v2.15.1` | Requires Postgres `DATABASE_URL` |
 
-Further starters (Umami, Vaultwarden, …) are welcome as good-first-issue PRs adding one YAML under `control-plane/internal/apptemplates/templates/`.
+Further starters are welcome as good-first-issue PRs adding one YAML under `control-plane/internal/apptemplates/templates/`.
 
 ## Deploy from the UI
 

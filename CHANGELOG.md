@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- App templates Vaultwarden + Umami (#286).
 - App template starters (#281): n8n, MinIO, RabbitMQ, Gitea, Plausible (docs EN/ES).
 - Docs maturity refresh (#282): VISION / ESTADO labels for PAT, catalog, rollbacks, CLI, SDKs.
 - Command palette ⌘K searches projects, applications, and nodes (#283).
