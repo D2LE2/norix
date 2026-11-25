@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  AppWindow,
   Box,
   Boxes,
   Database,
+  DatabaseBackup,
   FolderKanban,
   GitPullRequest,
   Globe,
   LayoutDashboard,
   LineChart,
   Network,
-  DatabaseBackup,
   Server,
   Users,
 } from 'lucide-react'
@@ -24,6 +25,10 @@ import {
   CommandSeparator,
 } from '@/components/ui/command'
 import { useLocale } from '../../shared/i18n'
+import { listNodes } from '../nodes/services/nodes-api'
+import { listProjects, listWorkloads } from '../projects/services/projects-api'
+import type { Project, Workload } from '../../gen/v1/workload_pb'
+import type { Node } from '../../gen/v1/agent_pb'
 
 const ROUTES = [
   { to: '/overview', labelKey: 'nav.overview' as const, icon: LayoutDashboard },
@@ -38,20 +43,24 @@ const ROUTES = [
   { to: '/wasm', labelKey: 'nav.runtimes' as const, icon: Box },
   { to: '/observability', labelKey: 'nav.observability' as const, icon: LineChart },
   { to: '/teams', labelKey: 'nav.access' as const, icon: Users },
+  { to: '/app-templates', labelKey: 'nav.appTemplates' as const, icon: Boxes },
 ]
 
-export function CommandPalette({
-  open: openProp,
-  onOpenChange,
-}: {
+type Props = {
   open?: boolean
   onOpenChange?: (open: boolean) => void
-} = {}) {
+}
+
+export function CommandPalette({ open: openProp, onOpenChange }: Props = {}) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
   const open = openProp ?? uncontrolledOpen
   const setOpen = onOpenChange ?? setUncontrolledOpen
   const navigate = useNavigate()
   const { t } = useLocale()
+  const [projects, setProjects] = useState<Project[]>([])
+  const [workloads, setWorkloads] = useState<Workload[]>([])
+  const [nodes, setNodes] = useState<Node[]>([])
+  const [loadingResources, setLoadingResources] = useState(false)
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -64,11 +73,49 @@ export function CommandPalette({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open, setOpen])
 
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    setLoadingResources(true)
+    void (async () => {
+      try {
+        const [projectItems, nodeItems] = await Promise.all([listProjects(), listNodes()])
+        if (cancelled) return
+        setProjects(projectItems)
+        setNodes(nodeItems)
+        const appLists = await Promise.all(
+          projectItems.slice(0, 40).map(async (project) => {
+            try {
+              const apps = await listWorkloads(project.id)
+              return apps.map((app) => ({ ...app, projectId: project.id }))
+            } catch {
+              return [] as Workload[]
+            }
+          }),
+        )
+        if (cancelled) return
+        setWorkloads(appLists.flat())
+      } catch {
+        /* ignore — palette still shows static routes */
+      } finally {
+        if (!cancelled) setLoadingResources(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [open])
+
+  function go(to: string) {
+    setOpen(false)
+    navigate(to)
+  }
+
   return (
     <CommandDialog open={open} onOpenChange={setOpen} title={t('command.title')} description={t('command.description')}>
       <CommandInput placeholder={t('command.placeholder')} />
       <CommandList>
-        <CommandEmpty>{t('command.empty')}</CommandEmpty>
+        <CommandEmpty>{loadingResources ? t('command.loading') : t('command.empty')}</CommandEmpty>
         <CommandGroup heading={t('command.navigate')}>
           {ROUTES.map((route) => {
             const Icon = route.icon
@@ -76,10 +123,7 @@ export function CommandPalette({
               <CommandItem
                 key={route.to}
                 value={`${t(route.labelKey)} ${route.to}`}
-                onSelect={() => {
-                  setOpen(false)
-                  navigate(route.to)
-                }}
+                onSelect={() => go(route.to)}
               >
                 <Icon />
                 {t(route.labelKey)}
@@ -87,17 +131,67 @@ export function CommandPalette({
             )
           })}
         </CommandGroup>
+        {projects.length > 0 ? (
+          <>
+            <CommandSeparator />
+            <CommandGroup heading={t('command.projects')}>
+              {projects.slice(0, 25).map((project) => (
+                <CommandItem
+                  key={project.id}
+                  value={`project ${project.name} ${project.id}`}
+                  onSelect={() => go(`/projects/${project.id}`)}
+                >
+                  <FolderKanban />
+                  {project.name}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </>
+        ) : null}
+        {workloads.length > 0 ? (
+          <>
+            <CommandSeparator />
+            <CommandGroup heading={t('command.apps')}>
+              {workloads.slice(0, 40).map((app) => (
+                <CommandItem
+                  key={app.id}
+                  value={`app ${app.name} ${app.id} ${app.projectId}`}
+                  onSelect={() => go(`/projects/${app.projectId}/workloads/${app.id}`)}
+                >
+                  <AppWindow />
+                  {app.name}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </>
+        ) : null}
+        {nodes.length > 0 ? (
+          <>
+            <CommandSeparator />
+            <CommandGroup heading={t('command.nodes')}>
+              {nodes.slice(0, 25).map((node) => (
+                <CommandItem
+                  key={node.id}
+                  value={`node ${node.name} ${node.id} ${node.zone}`}
+                  onSelect={() => go(`/nodes/${node.id}`)}
+                >
+                  <Server />
+                  {node.name || node.id.slice(0, 8)}
+                  {node.status ? ` · ${node.status}` : ''}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </>
+        ) : null}
         <CommandSeparator />
         <CommandGroup heading={t('command.actions')}>
-          <CommandItem
-            value="new project"
-            onSelect={() => {
-              setOpen(false)
-              navigate('/projects')
-            }}
-          >
+          <CommandItem value="new project" onSelect={() => go('/projects')}>
             <FolderKanban />
             {t('nav.newApp')}
+          </CommandItem>
+          <CommandItem value="app templates" onSelect={() => go('/app-templates')}>
+            <Boxes />
+            {t('nav.appTemplates')}
           </CommandItem>
         </CommandGroup>
       </CommandList>

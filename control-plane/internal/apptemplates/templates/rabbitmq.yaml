@@ -1,0 +1,19 @@
+id: rabbitmq
+name: RabbitMQ
+category: messaging
+description: AMQP broker with the management UI enabled.
+image: rabbitmq:3-management-alpine
+container_port: 15672
+cpu_shares: 1024
+memory_limit_mb: 512
+default_workload_name: rabbitmq
+env:
+  - key: RABBITMQ_DEFAULT_USER
+    value: norix
+    secret: false
+    description: Management / AMQP username.
+  - key: RABBITMQ_DEFAULT_PASS
+    value: ""
+    secret: true
+    description: Password (required for non-dev use).
+notes: Management UI on 15672; AMQP is 5672 inside the container — add another published port if clients need AMQP from the host.

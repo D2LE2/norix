@@ -65,14 +65,14 @@ We label every capability so nobody has to guess. Source: repository audit of 20
 | Wasm (Wasmtime) | GA | OCI→`.wasm` + Wasmtime limits + edge; opt-out `NORIX_WASM_SERVE=0` (#47) |
 | Micro-VM (Cloud Hypervisor) | ✅ GA (#46) | OCI→rootfs + KVM; see isolation docs |
 | Micro-VM (Firecracker) | ✅ GA (#51) | Same lifecycle as CH via config-file |
-| App rollbacks / release history | Planned | |
-| Rolling / zero-downtime updates | Planned | Update is currently stop → start |
+| App rollbacks / release history | Beta | Immutable releases + one-click rollback API/UI |
+| Rolling / zero-downtime updates | Beta | rolling / recreate strategies, maxSurge / maxUnavailable |
 | Persistent volumes for apps | Beta | Named Docker mounts, sticky node, backup/delete (#16) |
 | Buildpacks / build without a Dockerfile | Beta | Railpack fallback when no Dockerfile (#18) |
-| One-click app catalog | Planned | |
-| CLI | Experimental | `health`, `login`, `projects`; `deploy` is a stub |
-| SDKs (TS / Python / Go) | Experimental | Minimal clients |
-| User API tokens (PAT) | Planned | |
+| One-click app catalog | Beta (MVP) | Embedded YAML starters + List/Deploy (#54); expanding (#281) |
+| CLI | Beta | Rust CLI: deploy, logs, env, domains, nodes, rollback (#28) |
+| SDKs (TS / Python / Go) | Fuera de este repo | Proto contract stays here; clients in dedicated repos (#29 closed) |
+| User API tokens (PAT) | GA | Access → Personal access tokens (`norix_pat_…`) for CLI/MCP/Terraform |
 
 ## 4. How we compare (Nov 2026)
 
@@ -81,21 +81,21 @@ Competitor data comes from their public docs and third-party reviews (Coolify's 
 | | **Norix** (today) | Coolify | Dokploy | CapRover | Dokku | Kamal |
 |---|---|---|---|---|---|---|
 | Deploy from Git / image | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (image) |
-| Build without a Dockerfile | ❌ | ✅ Nixpacks / Railpack | ✅ Nixpacks, Railpack, buildpacks | ◐ | ✅ buildpacks | ❌ |
-| Rollbacks | ❌ | ✅ | ✅ | ✅ | ◐ | ✅ |
+| Build without a Dockerfile | ◐ Railpack (#18) | ✅ Nixpacks / Railpack | ✅ Nixpacks, Railpack, buildpacks | ◐ | ✅ buildpacks | ❌ |
+| Rollbacks | ✅ | ✅ | ✅ | ✅ | ◐ | ✅ |
 | Preview deployments | ◐ stub | ✅ | ✅ | — | ◐ | — |
-| One-click catalog | ❌ | ✅ 360+ | ✅ | ✅ | ❌ | ❌ |
+| One-click catalog | ◐ MVP starters (#54/#281) | ✅ 360+ | ✅ | ✅ | ❌ | ❌ |
 | Multi-node | ✅ agents | ◐ SSH, no scheduling | ✅ Swarm + remote servers | ✅ Swarm | ❌ | ◐ SSH hosts |
 | Placement control (spread / binpack / zones / affinity) | ✅ | ❌ | ◐ via Swarm | ◐ via Swarm | ❌ | ❌ |
 | Cordon / drain | ✅ | ❌ | ◐ via Swarm | ◐ via Swarm | ❌ | ❌ |
 | DB-enforced multi-tenancy (RLS) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | RBAC / SSO | ✅ RBAC, OIDC, SAML (#55), TOTP | ◐ team-wide roles | ◐ custom roles are Enterprise | ◐ 2FA in Pro | ❌ | ❌ |
-| Isolation beyond containers | ◐ experimental micro-VM / Wasm | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Isolation beyond containers | ◐ micro-VM GA + Wasm GA (ops-heavy) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | MCP server for AI agents | ✅ (#53) | ✅ | — | — | — | — |
 | Terraform provider | ✅ (#57) | ◐ | — | — | — | — |
 | Team quotas & usage metering | ✅ (#56) | ✅ | — | — | — | — |
 | Typed API shared with the agent | ✅ protobuf | REST | REST | REST | CLI | CLI |
-| Persistent volumes / backups UX | ❌ apps · ◐ DB backups | ✅ | ✅ | ◐ | ✅ plugins | ◐ accessories |
+| Persistent volumes / backups UX | ◐ app volumes + DB backups | ✅ | ✅ | ◐ | ✅ plugins | ◐ accessories |
 | Community / maturity | New (beta) | Very large (60K+ stars) | Large | Medium | Very large | Large |
 
 **Takeaway.** Norix will not win by matching Coolify's catalog first. It wins where others are structurally weak: placement, tenancy and isolation. But it must first close the "basics" gap (rollbacks, volumes, buildpacks, HTTPS out of the box), because those decide whether anyone gets far enough to care about the scheduler.

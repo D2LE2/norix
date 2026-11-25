@@ -10,8 +10,8 @@ func TestCatalogParsesEmbeddedTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Catalog: %v", err)
 	}
-	if len(templates) < 3 {
-		t.Fatalf("expected at least 3 templates, got %d", len(templates))
+	if len(templates) < 8 {
+		t.Fatalf("expected at least 8 templates, got %d", len(templates))
 	}
 	ids := map[string]bool{}
 	for _, tpl := range templates {
@@ -20,7 +20,10 @@ func TestCatalogParsesEmbeddedTemplates(t *testing.T) {
 		}
 		ids[tpl.ID] = true
 	}
-	for _, want := range []string{"redis", "postgres", "uptime-kuma"} {
+	for _, want := range []string{
+		"redis", "postgres", "uptime-kuma",
+		"n8n", "minio", "rabbitmq", "gitea", "plausible",
+	} {
 		if !ids[want] {
 			t.Fatalf("missing template id %q", want)
 		}
