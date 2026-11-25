@@ -36,6 +36,7 @@ import { LanguageToggle, useLocale } from '../../shared/i18n'
 import type { MessageKey } from '../../shared/i18n'
 import { AppSidebar } from './AppSidebar'
 import { CommandPalette } from './CommandPalette'
+import { NavProgress } from './NavProgress'
 
 interface DashboardShellProps {
   user: SessionUser
@@ -168,6 +169,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
 
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>
+      <NavProgress />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring"
