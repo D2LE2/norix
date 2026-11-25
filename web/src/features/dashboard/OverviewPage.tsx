@@ -36,7 +36,7 @@ import {
   type AgentChartPoint,
 } from './lib/agent-metrics-series'
 import { relativeAge, shortId } from '../../shared/lib/format'
-import { statusLabel } from '../../shared/ui/StatusPill'
+import { statusLabel } from '../../shared/ui/status-badge'
 import { statusBadgeVariant } from '../../shared/ui/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

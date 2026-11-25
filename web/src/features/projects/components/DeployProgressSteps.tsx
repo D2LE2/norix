@@ -1,3 +1,6 @@
+import { Check, Circle, Loader2, X } from 'lucide-react'
+import { cn } from 'cn'
+
 export type DeployStepId = 'queued' | 'building' | 'scheduled' | 'running' | 'routed'
 
 export interface DeployStep {
@@ -24,7 +27,6 @@ function activeIndex(status: string, hasEndpoint: boolean, sourceKind: string): 
     case 'running':
       return hasEndpoint ? 4 : 3
     case 'failed':
-      // Approximate failing step from last known phase.
       if (sourceKind === 'git') return 1
       return 2
     case 'stopped':
@@ -51,24 +53,62 @@ export function DeployProgressSteps({
   const failed = status === 'failed'
 
   return (
-    <div className="deploy-progress" aria-label="Deploy progress">
-      <ol className="deploy-progress-steps">
+    <div className="rounded-lg border bg-card px-3 py-2.5" aria-label="Deploy progress">
+      <ol className="flex flex-wrap items-center gap-1 sm:gap-0">
         {STEPS.map((step, index) => {
           let state: 'done' | 'current' | 'todo' | 'fail' = 'todo'
           if (failed && index === current) state = 'fail'
           else if (index < current) state = 'done'
           else if (index === current) state = 'current'
+
           return (
-            <li key={step.id} className={`deploy-progress-step is-${state}`}>
-              <span className="deploy-progress-dot" aria-hidden />
-              <span className="deploy-progress-label">{step.label}</span>
+            <li key={step.id} className="flex items-center gap-1.5 sm:flex-1">
+              <span
+                className={cn(
+                  'inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-[10px]',
+                  state === 'done' && 'border-primary bg-primary text-primary-foreground',
+                  state === 'current' && 'border-primary text-primary',
+                  state === 'fail' && 'border-destructive bg-destructive/10 text-destructive',
+                  state === 'todo' && 'border-muted-foreground/30 text-muted-foreground',
+                )}
+                aria-hidden
+              >
+                {state === 'done' ? (
+                  <Check className="size-3.5" />
+                ) : state === 'fail' ? (
+                  <X className="size-3.5" />
+                ) : state === 'current' && !failed ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Circle className="size-2.5 fill-current opacity-40" />
+                )}
+              </span>
+              <span
+                className={cn(
+                  'text-xs font-medium',
+                  state === 'todo' && 'text-muted-foreground',
+                  state === 'fail' && 'text-destructive',
+                  (state === 'done' || state === 'current') && 'text-foreground',
+                )}
+              >
+                {step.label}
+              </span>
+              {index < STEPS.length - 1 ? (
+                <span
+                  className={cn(
+                    'mx-1 hidden h-px flex-1 sm:block',
+                    index < current ? 'bg-primary/50' : 'bg-border',
+                  )}
+                  aria-hidden
+                />
+              ) : null}
             </li>
           )
         })}
       </ol>
       {failed && lastError ? (
-        <p className="deploy-progress-fail muted" role="status">
-          Failed at <strong>{STEPS[current]?.label ?? 'step'}</strong>: {lastError}
+        <p className="mt-2 text-sm text-muted-foreground" role="status">
+          Failed at <strong className="text-destructive">{STEPS[current]?.label ?? 'step'}</strong>: {lastError}
         </p>
       ) : null}
     </div>
