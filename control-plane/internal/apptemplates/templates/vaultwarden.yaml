@@ -1,0 +1,23 @@
+id: vaultwarden
+name: Vaultwarden
+category: security
+description: Unofficial Bitwarden-compatible password manager server (lightweight).
+image: vaultwarden/server:1.32.5
+container_port: 80
+cpu_shares: 512
+memory_limit_mb: 512
+default_workload_name: vaultwarden
+env:
+  - key: DOMAIN
+    value: ""
+    secret: false
+    description: Public HTTPS URL once you assign a domain (e.g. https://vw.example.com).
+  - key: SIGNUPS_ALLOWED
+    value: "true"
+    secret: false
+    description: Set false after creating your admin account.
+  - key: ADMIN_TOKEN
+    value: ""
+    secret: true
+    description: Optional admin panel token (generate a long random string).
+notes: Persist /data with a volume. Prefer HTTPS via a Norix domain before enabling sync from clients.

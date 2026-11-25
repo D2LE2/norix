@@ -14,8 +14,10 @@ Las **plantillas de apps** son YAML embebidos en el plano de control. El panel l
 | RabbitMQ | `rabbitmq:3-management-alpine` | UI gestión 15672; AMQP 5672 dentro |
 | Gitea | `gitea/gitea:1.22` | Instalador en el primer acceso; persiste `/data` |
 | Plausible Analytics | `plausible/analytics:v2.1.1` | Requiere URLs de Postgres + ClickHouse antes de arrancar |
+| Vaultwarden | `vaultwarden/server:1.32.5` | Persiste `/data`; define `DOMAIN` + HTTPS |
+| Umami | `ghcr.io/umami-software/umami:postgresql-v2.15.1` | Requiere `DATABASE_URL` de Postgres |
 
-Más starters (Umami, Vaultwarden, …) como good-first issues: un YAML en `control-plane/internal/apptemplates/templates/`.
+Más starters como good-first issues: un YAML en `control-plane/internal/apptemplates/templates/`.
 
 ## Desplegar desde la UI
 
