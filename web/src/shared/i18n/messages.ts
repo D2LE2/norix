@@ -52,6 +52,11 @@ const en = {
   'nav.observability': 'Observability',
   'nav.access': 'Access',
   'nav.settings': 'Settings',
+
+  'settings.notificationsTitle': 'Notifications',
+  'settings.notificationsDesc': 'Configure webhook and email channels for each project from Access settings.',
+  'settings.notificationsProject': 'Project',
+  'settings.notificationsProjectDesc': 'Channels are scoped per project. Pick one to manage its destinations.',
   'nav.expand': 'Expand',
   'nav.collapse': 'Collapse',
   'nav.signOut': 'Sign out',
@@ -769,6 +774,11 @@ const es: Record<MessageKey, string> = {
   'nav.observability': 'Observabilidad',
   'nav.access': 'Acceso',
   'nav.settings': 'Ajustes',
+
+  'settings.notificationsTitle': 'Notificaciones',
+  'settings.notificationsDesc': 'Configura webhooks y correo por proyecto desde Ajustes / Acceso.',
+  'settings.notificationsProject': 'Proyecto',
+  'settings.notificationsProjectDesc': 'Los canales son por proyecto. Elige uno para gestionar destinos.',
   'nav.expand': 'Expandir',
   'nav.collapse': 'Colapsar',
   'nav.signOut': 'Cerrar sesión',

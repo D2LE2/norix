@@ -48,6 +48,9 @@ import {
 } from '../services/projects-api'
 import { EnvVarsEditor, envMapToRows, envRowsToMap, type EnvRow } from './EnvVarsEditor'
 import { FormSelect } from '../../../shared/ui/FormSelect'
+import { LogViewer } from '../../../shared/ui/LogViewer'
+import { PortMappingPreview } from './PortMappingPreview'
+import { VolumeMountsEditor, volumeJsonToRows, volumeRowsToJson } from './VolumeMountsEditor'
 import {
   applyAutoscaleToEnv,
   defaultAutoscaleForm,
@@ -630,14 +633,13 @@ export function ApplicationDetailPage() {
                   ? 'The agent is building this image. The log lines appear here when the build finishes. An image deploy (mysql, traefik) has no build.'
                   : 'Build logs exist only after a git build (default 800 lines, 14 days, or 32 MiB). An image such as nginx:alpine has no build.'}
               </p>
-              {logsLoading && buildLines.length === 0 ? (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2Icon className="size-4 animate-spin" aria-hidden />
-                  Loading build logs…
-                </div>
-              ) : (
-                <pre className="log-view max-h-[32rem] overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs">{buildLines.join('\n')}</pre>
-              )}
+              <LogViewer
+                label="Build logs"
+                text={buildLines.join('\n')}
+                loading={logsLoading && buildLines.length === 0}
+                emptyMessage="No build log lines yet."
+                maxHeightClass="max-h-[32rem]"
+              />
             </CardContent>
           </Card>
         </TabsContent>
@@ -851,20 +853,16 @@ export function ApplicationDetailPage() {
                   />
                   <p className="text-xs text-muted-foreground">readiness/liveness: type http|tcp|exec|none. Liveness fail restarts; readiness fail removes edge routing.</p>
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor="edit-volumes">Volumes (JSON)</FieldLabel>
-                  <textarea
-                    id="edit-volumes"
-                    className="min-h-[5rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-sm"
-                    rows={4}
-                    value={editVolumesJson}
-                    onChange={(e) => setEditVolumesJson(e.target.value)}
-                    spellCheck={false}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Named Docker volumes, node-local. Example: {'[{"name":"data","mount_path":"/var/lib/app"}]'}. Prefer recreate updates; drain warns before moving the node.
-                  </p>
-                </Field>
+                <VolumeMountsEditor
+                  idPrefix="edit-vol"
+                  rows={volumeJsonToRows(editVolumesJson)}
+                  onChange={(rows) => setEditVolumesJson(volumeRowsToJson(rows))}
+                  disabled={savingEdit}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Named Docker volumes are node-local. Prefer recreate updates; drain warns before moving the node.
+                </p>
+                <PortMappingPreview containerPort={editPort} hostPort={editHostPort} />
                 <EnvVarsEditor
                   idPrefix="edit-env"
                   rows={editEnvRows}

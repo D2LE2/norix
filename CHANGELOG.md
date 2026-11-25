@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Dashboard UX epic (#267): shared `LogViewer` with filter/follow (#227); Actions-style pipeline header on deploy steps (#228); Notifications moved to Access → Settings (`/settings/notifications`, #226); Network egress FormSelect + in-progress alert (#235); Teams Access console hint (#237); interactive volume rows (#224) and port publish preview (#245); environment hierarchy + FormSelect (#256 / #222).
 - Project UX (#256 / #222): Project → Environment → Apps breadcrumb strip, `?env=` deep-link, shared-variable scope badges + merge hint, create-app requires an environment; shadcn Select for strategy / update strategy / notification kind via `FormSelect`.
 - Web visual system (#267): Norix green is now `--primary` (not only sidebar); EnvVarsEditor, DeployProgressSteps, and Compose stacks panels use shadcn primitives; shell content uses a max-width page enter. Adds shadcn Select for later UX PRs.
 - Repository ownership paths now use `D2LE2/norix` (Go modules, protos, install scripts, GHCR `ghcr.io/d2le2/…`, docs, and Terraform provider source). GitHub redirects from the previous owner remain valid.

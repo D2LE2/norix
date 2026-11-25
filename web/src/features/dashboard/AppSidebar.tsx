@@ -11,6 +11,7 @@ import {
   Network,
   DatabaseBackup,
   Server,
+  Bell,
   Users,
 } from 'lucide-react'
 import {
@@ -91,6 +92,7 @@ export function AppSidebar({
 
   const access: NavItemDef[] = [
     { to: '/teams', labelKey: 'nav.access', icon: Users },
+    { to: '/settings/notifications', labelKey: 'nav.settings', icon: Bell },
   ]
 
   return (

@@ -36,9 +36,7 @@ import type { EgressPolicy, GetNetworkStatusResponse } from '../../../gen/v1/age
 import type { Project, Workload } from '../../../gen/v1/workload_pb'
 import { listProjects, listWorkloads } from '../../projects/services/projects-api'
 import { getNetworkStatus, listEgressPolicies, upsertEgressPolicy } from '../services/network-api'
-
-const selectClass =
-  'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
+import { FormSelect } from '../../../shared/ui/FormSelect'
 
 function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
   const key = (status || '').toLowerCase()
@@ -61,6 +59,7 @@ export function NetworkPage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
+  const [egressMode, setEgressMode] = useState('allow')
 
   async function refresh() {
     try {
@@ -110,7 +109,7 @@ export function NetworkPage() {
     setError('')
     setNotice('')
     const form = new FormData(event.currentTarget)
-    const mode = String(form.get('mode') ?? 'allow')
+    const mode = egressMode || String(form.get('mode') ?? 'allow')
     const allowRaw = String(form.get('allowlist') ?? '')
     const allowlist = allowRaw
       .split(/[\s,]+/)
@@ -167,7 +166,20 @@ export function NetworkPage() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {notice ? <p className="text-sm text-muted-foreground" role="status">{notice}</p> : null}
+      {notice ? (
+        <Alert>
+          <AlertTitle>Updated</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {busy ? (
+        <Alert>
+          <Loader2Icon className="size-4 animate-spin" />
+          <AlertTitle>Applying network change…</AlertTitle>
+          <AlertDescription>Saving egress policy and refreshing mesh status.</AlertDescription>
+        </Alert>
+      ) : null}
 
       {pending > 0 ? (
         <Alert>
@@ -320,42 +332,42 @@ export function NetworkPage() {
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="net-project">Project</FieldLabel>
-                <select
+                <FormSelect
                   id="net-project"
-                  className={selectClass}
-                  value={projectId}
-                  onChange={(event) => setProjectId(event.target.value)}
-                  required
-                >
-                  <option value="" disabled>Select</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>{project.name}</option>
-                  ))}
-                </select>
+                  value={projectId || '__none__'}
+                  onValueChange={(value) => setProjectId(value === '__none__' ? '' : value)}
+                  options={projects.length
+                    ? projects.map((project) => ({ value: project.id, label: project.name }))
+                    : [{ value: '__none__', label: 'Select' }]}
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor="net-workload">Workload</FieldLabel>
-                <select
+                <FormSelect
                   id="net-workload"
                   name="workloadId"
-                  className={selectClass}
-                  value={workloadId}
-                  onChange={(event) => setWorkloadId(event.target.value)}
-                  required
-                >
-                  <option value="" disabled>Select</option>
-                  {workloads.map((workload) => (
-                    <option key={workload.id} value={workload.id}>{workload.name}</option>
-                  ))}
-                </select>
+                  formValue
+                  value={workloadId || '__none__'}
+                  onValueChange={(value) => setWorkloadId(value === '__none__' ? '' : value)}
+                  options={workloads.length
+                    ? workloads.map((workload) => ({ value: workload.id, label: workload.name }))
+                    : [{ value: '__none__', label: 'Select' }]}
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor="net-mode">Mode</FieldLabel>
-                <select id="net-mode" name="mode" className={selectClass} defaultValue="allow">
-                  <option value="allow">allow</option>
-                  <option value="deny">deny</option>
-                  <option value="allowlist">allowlist</option>
-                </select>
+                <FormSelect
+                  id="net-mode"
+                  name="mode"
+                  formValue
+                  value={egressMode}
+                  onValueChange={setEgressMode}
+                  options={[
+                    { value: 'allow', label: 'allow' },
+                    { value: 'deny', label: 'deny' },
+                    { value: 'allowlist', label: 'allowlist' },
+                  ]}
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor="net-allowlist">Allowlist CIDRs</FieldLabel>
