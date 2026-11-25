@@ -8,6 +8,7 @@ import { shortId, workloadHint } from '../../../shared/lib/format'
 import type { Workload } from '../../../gen/v1/workload_pb'
 import { parseAutoscaleForm } from '../lib/autoscale-env'
 import type { MessageKey } from '../../../shared/i18n'
+import { LogViewer } from '../../../shared/ui/LogViewer'
 
 function SummaryField({
   label,
@@ -267,13 +268,13 @@ export function ApplicationSummaryPanel({
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">{t('appDetail.summary.logsRetention')}</p>
-          <pre className="log-view log-view-compact max-h-64 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs">
-            {runtimeLines.length
-              ? runtimeLines.slice(-40).join('\n')
-              : logsLoading
-                ? t('appDetail.summary.logsLoading')
-                : t('appDetail.summary.logsEmpty')}
-          </pre>
+          <LogViewer
+            label={t('appDetail.recentRuntimeLogs')}
+            text={runtimeLines.slice(-40).join('\n')}
+            loading={logsLoading && runtimeLines.length === 0}
+            emptyMessage={t('appDetail.summary.logsEmpty')}
+            maxHeightClass="max-h-64"
+          />
         </div>
 
         <div className="compass-danger-zone flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">

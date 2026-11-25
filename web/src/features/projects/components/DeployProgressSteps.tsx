@@ -54,6 +54,12 @@ export function DeployProgressSteps({
 
   return (
     <div className="rounded-lg border bg-card px-3 py-2.5" aria-label="Deploy progress">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <strong className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Pipeline
+        </strong>
+        <span className="font-mono text-[11px] text-muted-foreground">{status || 'pending'}</span>
+      </div>
       <ol className="flex flex-wrap items-center gap-1 sm:gap-0">
         {STEPS.map((step, index) => {
           let state: 'done' | 'current' | 'todo' | 'fail' = 'todo'

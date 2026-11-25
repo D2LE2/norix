@@ -24,6 +24,8 @@ import {
   parseServiceList,
   parseVariableLines,
 } from '../services/compose-stack-form'
+import { FormSelect } from '../../../shared/ui/FormSelect'
+import { LogViewer } from '../../../shared/ui/LogViewer'
 
 function serviceStatus(svc: ComposeStackService): string {
   if (svc.state === 'exited') return svc.exitCode === 0 ? 'stopped' : 'failed'
@@ -75,34 +77,37 @@ function StackLogs({ stack }: { stack: ComposeStack }) {
   }, [stack.id, service])
 
   const names = ['_deploy', ...stack.services.map((svc) => svc.name)]
+  const logText = lines.length
+    ? lines
+        .slice(-200)
+        .map((line) => (service ? line.line : `${line.service.padEnd(14)} | ${line.line}`))
+        .join('\n')
+    : ''
+
   return (
     <div className="mt-3 space-y-2">
       <div className="space-y-1.5">
         <Label htmlFor={`stack-logs-${stack.id}`}>Service</Label>
-        <select
+        <FormSelect
           id={`stack-logs-${stack.id}`}
-          className="flex h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          value={service}
-          onChange={(event) => setService(event.target.value)}
-        >
-          <option value="">All services</option>
-          {names.map((name) => (
-            <option key={name} value={name}>
-              {name === '_deploy' ? 'deploy output' : name}
-            </option>
-          ))}
-        </select>
+          value={service || '__all__'}
+          onValueChange={(value) => setService(value === '__all__' ? '' : value)}
+          options={[
+            { value: '__all__', label: 'All services' },
+            ...names.map((name) => ({
+              value: name,
+              label: name === '_deploy' ? 'deploy output' : name,
+            })),
+          ]}
+        />
       </div>
-      <pre className="max-h-64 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed">
-        {lines.length
-          ? lines
-              .slice(-200)
-              .map((line) => (service ? line.line : `${line.service.padEnd(14)} | ${line.line}`))
-              .join('\n')
-          : loaded
-            ? 'No log lines yet.'
-            : 'Loading logs…'}
-      </pre>
+      <LogViewer
+        label="Compose logs"
+        text={logText}
+        loading={!loaded && !logText}
+        emptyMessage="No log lines yet."
+        maxHeightClass="max-h-64"
+      />
     </div>
   )
 }

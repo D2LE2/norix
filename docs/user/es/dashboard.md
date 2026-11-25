@@ -16,6 +16,7 @@ Tras el login llegas a **Overview**. La barra lateral (shadcn Sidebar, #174) es 
 | Platform | **Runtimes** | Wasm / runtimes |
 | Platform | **Observability** | Métricas |
 | Access | **Access** | Equipos y acceso |
+| Access | **Settings** | Canales de notificación por proyecto (#226; salieron de la página de proyecto) |
 
 La barra superior tiene breadcrumbs, **New app**, idioma, tema y menú de usuario. La versión bajo el logo es la del **control plane**. La de cada agent está en Nodes.
 

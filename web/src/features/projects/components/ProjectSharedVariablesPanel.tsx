@@ -31,6 +31,8 @@ type ScopeConfig = {
   title: string
   description: string
   readOnly: string
+  /** Visual scope chip: project vs environment (#256). */
+  scopeBadge: string
   list: () => Promise<ScopedVariableItem[]>
   upsert: (key: string, value: string, isSecret: boolean) => Promise<void>
   remove: (key: string) => Promise<void>
@@ -109,7 +111,10 @@ function SharedVariablesScopeCard({ config, disabled }: { config: ScopeConfig; d
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{config.title}</CardTitle>
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle>{config.title}</CardTitle>
+          <Badge variant="outline">{config.scopeBadge}</Badge>
+        </div>
         <CardDescription>{config.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -136,7 +141,8 @@ function SharedVariablesScopeCard({ config, disabled }: { config: ScopeConfig; d
                   <TableRow key={entry.key}>
                     <TableCell className="font-mono text-sm">{entry.key}</TableCell>
                     <TableCell className="font-mono text-sm">{entry.value || '—'}</TableCell>
-                    <TableCell>
+                    <TableCell className="space-x-1">
+                      <Badge variant="outline">{config.scopeBadge}</Badge>
                       <Badge variant={entry.isSecret ? 'secondary' : 'outline'}>
                         {entry.isSecret
                           ? t('projectDetail.sharedVars.badgeSecret')
@@ -234,6 +240,7 @@ export function ProjectSharedVariablesPanel({ projectId, environmentId, environm
       title: t('projectDetail.sharedVars.projectTitle'),
       description: t('projectDetail.sharedVars.projectDesc'),
       readOnly: t('projectDetail.sharedVars.readOnly'),
+      scopeBadge: t('projectDetail.sharedVars.scopeProject'),
       list: () => listProjectSharedVariables(projectId),
       upsert: (key, value, isSecret) => upsertProjectSharedVariable(projectId, key, value, isSecret),
       remove: (key) => deleteProjectSharedVariable(projectId, key),
@@ -250,6 +257,7 @@ export function ProjectSharedVariablesPanel({ projectId, environmentId, environm
         ? t('projectDetail.sharedVars.environmentDescNamed', { name: environmentName })
         : t('projectDetail.sharedVars.environmentDesc'),
       readOnly: t('projectDetail.sharedVars.readOnly'),
+      scopeBadge: t('projectDetail.sharedVars.scopeEnvironment'),
       list: () => listEnvironmentSharedVariables(projectId, environmentId),
       upsert: (key, value, isSecret) =>
         upsertEnvironmentSharedVariable(projectId, environmentId, key, value, isSecret),
@@ -260,6 +268,7 @@ export function ProjectSharedVariablesPanel({ projectId, environmentId, environm
 
   return (
     <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">{t('projectDetail.sharedVars.hierarchyHint')}</p>
       <SharedVariablesScopeCard config={projectScope} />
       <SharedVariablesScopeCard config={envScope} disabled={!environmentId} />
     </div>

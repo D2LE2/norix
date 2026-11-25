@@ -326,6 +326,12 @@ export function TeamsPage() {
 
       <OrganizationSharedVariablesCard />
 
+      <Card size="sm" className="border-dashed">
+        <CardContent className="py-3 text-sm text-muted-foreground">
+          Access console: teams and quotas, personal access tokens, SSO, and 2FA. Open a team row for members and limits.
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>{t('teams.section.teams')}</CardTitle>

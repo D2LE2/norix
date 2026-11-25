@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Layers, Loader2Icon, Plus, TriangleAlert } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -63,8 +63,10 @@ import { parseDomainLines, parseServiceList, parseVariableLines } from '../servi
 import { EnvVarsEditor, envRowsToMap, type EnvRow } from './EnvVarsEditor'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ComposeStacksPanel } from './ComposeStacksPanel'
-import { NotificationsPanel } from './NotificationsPanel'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { FormSelect } from '../../../shared/ui/FormSelect'
+import { PortMappingPreview } from './PortMappingPreview'
+import { VolumeMountsEditor, volumeJsonToRows, volumeRowsToJson } from './VolumeMountsEditor'
 import { guidanceKeyForMode, inferDeploySource, type InferredDeployMode } from '../lib/infer-deploy-source'
 
 function artifactLabel(workload: Workload) {
@@ -84,8 +86,12 @@ function workloadStatusBadgeVariant(status: string): 'default' | 'secondary' | '
 export function ProjectDetailPage() {
   const { t } = useLocale()
   const { projectId = '' } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const [project, setProject] = useState<Project | null>(null)
+  const [createStrategy, setCreateStrategy] = useState('spread')
+  const [createContainerPort, setCreateContainerPort] = useState(80)
+  const [createHostPort, setCreateHostPort] = useState(0)
   const [workloads, setWorkloads] = useState<Workload[]>([])
   const [onlineNodes, setOnlineNodes] = useState(0)
   const [totalNodes, setTotalNodes] = useState(0)
@@ -161,7 +167,9 @@ export function ProjectDetailPage() {
           return
         }
         setEnvironments(envItems)
-        setSelectedEnvironmentId((prev) => prev || pickDefaultEnvironment(envItems))
+        const fromUrl = searchParams.get('env') || ''
+        const urlMatch = envItems.find((e) => e.id === fromUrl || e.slug === fromUrl)
+        setSelectedEnvironmentId((prev) => prev || urlMatch?.id || pickDefaultEnvironment(envItems))
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load project')
       } finally {
@@ -187,6 +195,23 @@ export function ProjectDetailPage() {
       window.clearInterval(timer)
     }
   }, [projectId, selectedEnvironmentId])
+
+  useEffect(() => {
+    if (!selectedEnvironmentId) return
+    const env = environments.find((item) => item.id === selectedEnvironmentId)
+    const slugOrId = env?.slug || selectedEnvironmentId
+    const current = searchParams.get('env')
+    if (current === slugOrId || current === selectedEnvironmentId) return
+    const next = new URLSearchParams(searchParams)
+    next.set('env', slugOrId)
+    setSearchParams(next, { replace: true })
+  }, [selectedEnvironmentId, environments, searchParams, setSearchParams])
+
+  const selectedEnvironment = environments.find((item) => item.id === selectedEnvironmentId)
+
+  function onEnvironmentChange(id: string) {
+    setSelectedEnvironmentId(id)
+  }
 
   async function onCreateImage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -365,11 +390,18 @@ export function ProjectDetailPage() {
   ], [t, loading, workloads.length, running, deploying, building, onlineNodes, totalNodes])
 
   function openNewAppModal() {
+    if (!selectedEnvironmentId) {
+      setError(t('projectDetail.sharedVars.pickEnvironment'))
+      return
+    }
     setCreateEnvRows([])
     setCreateVolumesJson('[]')
     setSourceInput('')
     setImagePrefill('')
     setGitUrlPrefill('')
+    setCreateStrategy('spread')
+    setCreateContainerPort(80)
+    setCreateHostPort(0)
     setNewAppMode('image')
     setModalMode('newApp')
   }
@@ -546,11 +578,21 @@ export function ProjectDetailPage() {
         </Alert>
       ) : null}
 
+      <Card size="sm" className="border-primary/20 bg-accent/30">
+        <CardContent className="flex flex-wrap items-center gap-2 py-3 text-sm">
+          <span className="font-medium">{project?.name ?? 'Project'}</span>
+          <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
+          <Badge variant="outline">{selectedEnvironment?.name ?? '…'}</Badge>
+          <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
+          <span className="text-muted-foreground">{t('projectDetail.metric.apps')}</span>
+        </CardContent>
+      </Card>
+
       <EnvironmentsSwitcher
         projectId={projectId}
         environments={environments}
         selectedId={selectedEnvironmentId}
-        onChange={setSelectedEnvironmentId}
+        onChange={onEnvironmentChange}
         onRefresh={async () => {
           const items = await refreshEnvironments()
           const envId = pickDefaultEnvironment(items)
@@ -561,9 +603,7 @@ export function ProjectDetailPage() {
       <ProjectSharedVariablesPanel
         projectId={projectId}
         environmentId={selectedEnvironmentId}
-        environmentName={
-          environments.find((item) => item.id === selectedEnvironmentId)?.name ?? ''
-        }
+        environmentName={selectedEnvironment?.name ?? ''}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -581,7 +621,6 @@ export function ProjectDetailPage() {
 
       <ComposeStacksPanel projectId={projectId} refreshKey={stackRefresh} />
 
-      <NotificationsPanel projectId={projectId} />
 
       <Card>
         <CardHeader>
@@ -786,11 +825,11 @@ export function ProjectDetailPage() {
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="workload-port">Container port</FieldLabel>
-                      <Input id="workload-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
+                      <Input id="workload-port" name="port" type="number" placeholder="80" value={createContainerPort} onChange={(e) => setCreateContainerPort(Number(e.target.value || 80))} disabled={creating} />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="workload-host-port">Host port (optional)</FieldLabel>
-                      <Input id="workload-host-port" name="hostPort" type="number" placeholder="auto (20000+)" disabled={creating} />
+                      <Input id="workload-host-port" name="hostPort" type="number" placeholder="auto (20000+)" value={createHostPort || ''} onChange={(e) => setCreateHostPort(Number(e.target.value || 0))} disabled={creating} />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
@@ -798,10 +837,18 @@ export function ProjectDetailPage() {
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="workload-strategy">Strategy</FieldLabel>
-                      <select id="workload-strategy" name="strategy" defaultValue="spread" className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm" disabled={creating}>
-                        <option value="spread">spread</option>
-                        <option value="binpack">binpack</option>
-                      </select>
+                      <FormSelect
+                        id="workload-strategy"
+                        name="strategy"
+                        formValue
+                        value={createStrategy}
+                        onValueChange={setCreateStrategy}
+                        disabled={creating}
+                        options={[
+                          { value: 'spread', label: 'spread' },
+                          { value: 'binpack', label: 'binpack' },
+                        ]}
+                      />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="workload-zone">Zone</FieldLabel>
@@ -811,22 +858,16 @@ export function ProjectDetailPage() {
                       <input id="workload-kvm" name="requireKvm" type="checkbox" disabled={creating} />
                       <FieldLabel htmlFor="workload-kvm" className="font-normal">Requires KVM</FieldLabel>
                     </Field>
-                    <Field>
-                      <FieldLabel htmlFor="workload-volumes">Volumes (JSON, optional)</FieldLabel>
-                      <textarea
-                        id="workload-volumes"
-                        className="min-h-[4.5rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-sm"
-                        name="volumes"
-                        rows={3}
-                        value={createVolumesJson}
-                        onChange={(e) => setCreateVolumesJson(e.target.value)}
-                        spellCheck={false}
-                        disabled={creating}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Named Docker volumes, node-local. Example: [{'{'}"name":"data","mount_path":"/data"{'}'}]
-                      </p>
-                    </Field>
+                    <VolumeMountsEditor
+                      idPrefix="create-vol"
+                      rows={volumeJsonToRows(createVolumesJson)}
+                      onChange={(rows) => setCreateVolumesJson(volumeRowsToJson(rows))}
+                      disabled={creating}
+                    />
+                    <PortMappingPreview
+                      containerPort={createContainerPort}
+                      hostPort={createHostPort}
+                    />
                   </FieldGroup>
                   <EnvVarsEditor
                     idPrefix="create-image-env"

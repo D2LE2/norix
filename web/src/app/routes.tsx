@@ -24,6 +24,7 @@ import { PreviewDetailPage } from '../features/previews/components/PreviewDetail
 import { WasmPage } from '../features/wasm/components/WasmPage'
 import { TeamsPage } from '../features/teams/components/TeamsPage'
 import { TeamDetailPage } from '../features/teams/components/TeamDetailPage'
+import { NotificationsSettingsPage } from '../features/settings/components/NotificationsSettingsPage'
 
 export function AuthenticatedRoutes({
   user,
@@ -59,6 +60,8 @@ export function AuthenticatedRoutes({
         <Route path="ops/backups/:backupId" element={<BackupDetailPage />} />
         <Route path="teams" element={<TeamsPage />} />
         <Route path="teams/:teamId" element={<TeamDetailPage />} />
+        <Route path="settings/notifications" element={<NotificationsSettingsPage />} />
+        <Route path="settings" element={<Navigate to="/settings/notifications" replace />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </Route>
     </Routes>

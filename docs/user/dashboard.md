@@ -16,6 +16,7 @@ After login you land on **Overview**. The left sidebar (shadcn Sidebar, #174) is
 | Platform | **Runtimes** | Wasm / alternate runtimes |
 | Platform | **Observability** | Metrics / signals |
 | Access | **Access** | Teams, members, SSO-related settings |
+| Access | **Settings** | Notification channels per project (#226; moved off the project page) |
 
 The top bar has breadcrumbs, **New app**, locale, theme, and a user menu. The version under the logo is the **control plane** version (`GET /status`), not each agent’s version (agents are listed under Nodes).
 

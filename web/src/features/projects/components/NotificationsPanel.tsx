@@ -34,6 +34,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import type { NotificationChannel } from '../../../gen/v1/workload_pb'
 import { useLocale } from '../../../shared/i18n'
+import { FormSelect } from '../../../shared/ui/FormSelect'
 import {
   deleteNotificationChannel,
   listNotificationChannels,
@@ -201,9 +202,6 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
     }
   }
 
-  const selectClass =
-    'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
   return (
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -330,16 +328,12 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
               </Field>
               <Field>
                 <FieldLabel htmlFor="notify-kind">{t('notify.kind')}</FieldLabel>
-                <select
+                <FormSelect
                   id="notify-kind"
-                  className={selectClass}
                   value={kind}
-                  onChange={(event) => setKind(event.target.value)}
-                >
-                  {KIND_IDS.map((id) => (
-                    <option key={id} value={id}>{kindLabel(id)}</option>
-                  ))}
-                </select>
+                  onValueChange={setKind}
+                  options={KIND_IDS.map((id) => ({ value: id, label: kindLabel(id) }))}
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor="notify-target">

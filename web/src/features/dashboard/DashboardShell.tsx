@@ -81,6 +81,8 @@ const CRUMB_LABELS: Record<string, string> = {
   wasm: 'Runtimes',
   observability: 'Observability',
   teams: 'Access',
+  settings: 'Settings',
+  notifications: 'Notifications',
 }
 
 export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
