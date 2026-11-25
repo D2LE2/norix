@@ -13,14 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -33,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { domainPublicUrl } from '../../../shared/lib/edge'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import type { DomainRoute, Project, Workload } from '../../../gen/v1/workload_pb'
 import { listProjects, listWorkloads } from '../../projects/services/projects-api'
 import { assignDomain, listDomains } from '../services/domains-api'
@@ -189,21 +182,13 @@ export function DomainsPage() {
               <Skeleton className="h-10 w-3/4" />
             </div>
           ) : routes.length === 0 ? (
-            <Empty className="border border-dashed py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Globe />
-                </EmptyMedia>
-                <EmptyTitle>{t('domains.emptyTitle')}</EmptyTitle>
-                <EmptyDescription>{t('domains.emptyDesc')}</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                  <Plus data-icon="inline-start" />
-                  {t('domains.add')}
-                </Button>
-              </EmptyContent>
-            </Empty>
+            <ResourceEmpty
+              icon={<Globe />}
+              title={t('domains.emptyTitle')}
+              description={t('domains.emptyDesc')}
+              actionLabel={t('domains.emptyCta')}
+              onAction={() => setModalOpen(true)}
+            />
           ) : (
             <>
               <p className="mb-3 text-sm text-muted-foreground">{t('common.openResourceHint')}</p>
