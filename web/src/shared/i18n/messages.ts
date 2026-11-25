@@ -238,6 +238,10 @@ const en = {
   'projectDetail.sharedVars.valueRequired': 'Value is required',
   'projectDetail.sharedVars.readOnly': 'Only owners and admins can change shared variables.',
   'projectDetail.sharedVars.pickEnvironment': 'Select an environment above to manage its shared variables.',
+  'projectDetail.sharedVars.hierarchyHint':
+    'Merge order later wins: organization → team → project → environment → application. Environment keys override project keys with the same name.',
+  'projectDetail.sharedVars.scopeProject': 'project',
+  'projectDetail.sharedVars.scopeEnvironment': 'environment',
 
   'appDetail.loading': 'Loading application…',
   'appDetail.notFound': 'Application not found',
@@ -951,6 +955,10 @@ const es: Record<MessageKey, string> = {
   'projectDetail.sharedVars.valueRequired': 'El valor es obligatorio',
   'projectDetail.sharedVars.readOnly': 'Solo owner y admin pueden cambiar variables compartidas.',
   'projectDetail.sharedVars.pickEnvironment': 'Selecciona un entorno arriba para gestionar sus variables compartidas.',
+  'projectDetail.sharedVars.hierarchyHint':
+    'Orden de merge (gana el último): organización → equipo → proyecto → entorno → aplicación. Las claves del entorno sustituyen las del proyecto con el mismo nombre.',
+  'projectDetail.sharedVars.scopeProject': 'proyecto',
+  'projectDetail.sharedVars.scopeEnvironment': 'entorno',
 
   'appDetail.loading': 'Cargando aplicación…',
   'appDetail.notFound': 'Aplicación no encontrada',

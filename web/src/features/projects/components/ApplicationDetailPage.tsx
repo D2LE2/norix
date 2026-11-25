@@ -47,6 +47,7 @@ import {
   updateWorkload,
 } from '../services/projects-api'
 import { EnvVarsEditor, envMapToRows, envRowsToMap, type EnvRow } from './EnvVarsEditor'
+import { FormSelect } from '../../../shared/ui/FormSelect'
 import {
   applyAutoscaleToEnv,
   defaultAutoscaleForm,
@@ -746,10 +747,15 @@ export function ApplicationDetailPage() {
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="edit-strategy">Strategy</FieldLabel>
-                    <select id="edit-strategy" value={editStrategy} onChange={(e) => setEditStrategy(e.target.value)} className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm">
-                      <option value="spread">spread</option>
-                      <option value="binpack">binpack</option>
-                    </select>
+                    <FormSelect
+                      id="edit-strategy"
+                      value={editStrategy}
+                      onValueChange={setEditStrategy}
+                      options={[
+                        { value: 'spread', label: 'spread' },
+                        { value: 'binpack', label: 'binpack' },
+                      ]}
+                    />
                   </Field>
                 </FieldGroup>
                 <div className="grid gap-3 sm:col-span-2">
@@ -814,10 +820,15 @@ export function ApplicationDetailPage() {
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="edit-update-strategy">Update strategy</FieldLabel>
-                    <select id="edit-update-strategy" value={editUpdateStrategy} onChange={(e) => setEditUpdateStrategy(e.target.value)} className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm">
-                      <option value="rolling">rolling (start before stop)</option>
-                      <option value="recreate">recreate (stop then start)</option>
-                    </select>
+                    <FormSelect
+                      id="edit-update-strategy"
+                      value={editUpdateStrategy}
+                      onValueChange={setEditUpdateStrategy}
+                      options={[
+                        { value: 'rolling', label: 'rolling (start before stop)' },
+                        { value: 'recreate', label: 'recreate (stop then start)' },
+                      ]}
+                    />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="edit-max-surge">Max surge</FieldLabel>
