@@ -43,6 +43,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { shortId } from '../../../shared/lib/format'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { statusBadgeVariant } from '../../../shared/ui/status-badge'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { createProject, deleteProject, listProjects, listWorkloads } from '../services/projects-api'
@@ -239,19 +240,13 @@ export function ProjectsPage() {
               <Skeleton className="h-10 w-3/4" />
             </div>
           ) : projects.length === 0 ? (
-            <Empty className="border border-dashed py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon"><FolderKanban /></EmptyMedia>
-                <EmptyTitle>{t('projects.emptyTitle')}</EmptyTitle>
-                <EmptyDescription>{t('projects.empty')}</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                  <Plus data-icon="inline-start" />
-                  {t('projects.new')}
-                </Button>
-              </EmptyContent>
-            </Empty>
+            <ResourceEmpty
+              icon={<FolderKanban />}
+              title={t('projects.emptyTitle')}
+              description={t('projects.empty')}
+              actionLabel={t('projects.emptyCta')}
+              onAction={() => setModalOpen(true)}
+            />
           ) : filtered.length === 0 ? (
             <Empty className="border border-dashed py-10">
               <EmptyHeader>

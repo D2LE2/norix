@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Shared `ResourceEmpty` for Projects / Nodes / Domains / Databases with primary next-step CTAs (#285).
 - Top-of-viewport route progress bar on dashboard navigation (GitHub-style thin `--primary` bar, `prefers-reduced-motion` aware; #280).
 - App templates Vaultwarden + Umami (#286).
 - App template starters (#281): n8n, MinIO, RabbitMQ, Gitea, Plausible (docs EN/ES).

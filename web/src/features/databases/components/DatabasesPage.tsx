@@ -14,14 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -34,6 +26,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { Project } from '../../../gen/v1/workload_pb'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { listProjects } from '../../projects/services/projects-api'
 import { createManagedDatabase, listManagedDatabases } from '../services/databases-api'
 import {
@@ -243,21 +236,13 @@ export function DatabasesPage() {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : filtered.length === 0 ? (
-            <Empty className="border border-dashed py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Database />
-                </EmptyMedia>
-                <EmptyTitle>No databases</EmptyTitle>
-                <EmptyDescription>No databases in this project.</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                  <Plus data-icon="inline-start" />
-                  New database
-                </Button>
-              </EmptyContent>
-            </Empty>
+            <ResourceEmpty
+              icon={<Database />}
+              title={t('databases.emptyTitle')}
+              description={t('databases.emptyDesc')}
+              actionLabel={t('databases.emptyCta')}
+              onAction={() => setModalOpen(true)}
+            />
           ) : (
             <>
               <p className="mb-3 text-sm text-muted-foreground">{t('common.openResourceHint')}</p>

@@ -23,18 +23,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatWhen } from '../../../shared/lib/format'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import type { Node } from '../../../gen/v1/agent_pb'
 import { fetchControlPlaneStatus } from '../../../shared/lib/status'
 import { cordonNode, createJoinToken, drainNode, listNodes } from '../services/nodes-api'
@@ -258,21 +251,13 @@ export function NodesPage() {
             <Skeleton className="h-48 w-full rounded-xl" />
           </div>
         ) : nodes.length === 0 ? (
-          <Empty className="border border-dashed py-10">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Server />
-              </EmptyMedia>
-              <EmptyTitle>{t('nodes.empty')}</EmptyTitle>
-              <EmptyDescription>{t('nodes.emptyHint')}</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                <Plus data-icon="inline-start" />
-                {t('nodes.createJoin')}
-              </Button>
-            </EmptyContent>
-          </Empty>
+          <ResourceEmpty
+            icon={<Server />}
+            title={t('nodes.empty')}
+            description={t('nodes.emptyHint')}
+            actionLabel={t('nodes.emptyCta')}
+            onAction={() => setModalOpen(true)}
+          />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {cardNodes.map((node) => (
