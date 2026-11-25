@@ -4,7 +4,7 @@ set -euo pipefail
 
 MODE="${NORIX_MODE:-auto}"
 PURGE=0
-NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-xiron902224/norix}"
+NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-D2LE2/norix}"
 REPO_ROOT=""
 if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
   REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd || true)"

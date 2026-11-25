@@ -5,7 +5,7 @@
 set -euo pipefail
 
 PREV_TAG="${NORIX_UPGRADE_FROM:-v1.0.0-beta.4}"
-REPO="${NORIX_GITHUB_REPO:-xiron902224/norix}"
+REPO="${NORIX_GITHUB_REPO:-D2LE2/norix}"
 ARCH="$(uname -m)"
 case "$ARCH" in
   x86_64|amd64) ARCH=amd64 ;;

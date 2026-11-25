@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect/v2"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 )
 
 func TestAuthServiceLogin(t *testing.T) {

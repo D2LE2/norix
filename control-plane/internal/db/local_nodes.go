@@ -13,7 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/version"
+	"github.com/D2LE2/norix/control-plane/internal/version"
 )
 
 func localAgentVersion() string {

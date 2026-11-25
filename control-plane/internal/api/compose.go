@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
-	"github.com/xiron902224/norix/control-plane/internal/composeparse"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
-	"github.com/xiron902224/norix/control-plane/internal/gitssrf"
+	"github.com/D2LE2/norix/control-plane/internal/composeparse"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
 func (service WorkloadService) AnalyzeComposeFromGit(ctx context.Context, request *paasv1.AnalyzeComposeFromGitRequest) (*paasv1.AnalyzeComposeFromGitResponse, error) {

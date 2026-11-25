@@ -11,7 +11,7 @@ var embedded string
 
 // BuildVersion may be set at link time:
 //
-//	-ldflags "-X github.com/xiron902224/norix/control-plane/internal/version.BuildVersion=1.0.0-beta.3"
+//	-ldflags "-X github.com/D2LE2/norix/control-plane/internal/version.BuildVersion=1.0.0-beta.3"
 var BuildVersion string
 
 // Current returns the running control-plane version.

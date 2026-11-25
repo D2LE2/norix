@@ -1,6 +1,6 @@
 # norix-mcp
 
-MCP (Model Context Protocol) server for the Norix control plane ([#53](https://github.com/xiron902224/norix/issues/53)).
+MCP (Model Context Protocol) server for the Norix control plane ([#53](https://github.com/D2LE2/norix/issues/53)).
 
 - **Language:** Rust + official [`rmcp`](https://crates.io/crates/rmcp) SDK  
 - **Transport:** stdio (Cursor / Claude Desktop)  

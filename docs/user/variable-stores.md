@@ -1,8 +1,8 @@
 # Scoped variable stores (overview)
 
-**Status:** schema and ADR in [#249](https://github.com/xiron902224/norix/issues/249); organization CRUD in [#251](https://github.com/xiron902224/norix/issues/251); team CRUD in [#252](https://github.com/xiron902224/norix/issues/252); project + environment CRUD in [#253](https://github.com/xiron902224/norix/issues/253); application private + refs in [#254](https://github.com/xiron902224/norix/issues/254).
+**Status:** schema and ADR in [#249](https://github.com/D2LE2/norix/issues/249); organization CRUD in [#251](https://github.com/D2LE2/norix/issues/251); team CRUD in [#252](https://github.com/D2LE2/norix/issues/252); project + environment CRUD in [#253](https://github.com/D2LE2/norix/issues/253); application private + refs in [#254](https://github.com/D2LE2/norix/issues/254).
 
-Norix supports **shared** variables and secrets at multiple levels (organization, team, project, environment) plus per-application private values ([#248](https://github.com/xiron902224/norix/issues/248)).
+Norix supports **shared** variables and secrets at multiple levels (organization, team, project, environment) plus per-application private values ([#248](https://github.com/D2LE2/norix/issues/248)).
 
 ## Scopes (`variable_scope_type`)
 
@@ -38,9 +38,9 @@ List responses never return plaintext for `is_secret` entries — they use `****
 
 ## Merge order
 
-When building effective env for a workload, layers merge with later scopes winning on key collision: organization → team → project → environment → application → explicit refs. **Implemented today:** organization + team merged in `ResolveWorkloadEnv` when the control plane builds agent desired state; per-workload `env_vars` still win over shared layers. Project/environment layers land in the store with #253; full merge wiring is [#250](https://github.com/xiron902224/norix/issues/250).
+When building effective env for a workload, layers merge with later scopes winning on key collision: organization → team → project → environment → application → explicit refs. **Implemented today:** organization + team merged in `ResolveWorkloadEnv` when the control plane builds agent desired state; per-workload `env_vars` still win over shared layers. Project/environment layers land in the store with #253; full merge wiring is [#250](https://github.com/D2LE2/norix/issues/250).
 
 ## Still planned
 
-- Application private variables + consume shared refs ([#254](https://github.com/xiron902224/norix/issues/254)).
-- Full `ResolveWorkloadEnv` merge including project/environment/app/refs ([#250](https://github.com/xiron902224/norix/issues/250)).
+- Application private variables + consume shared refs ([#254](https://github.com/D2LE2/norix/issues/254)).
+- Full `ResolveWorkloadEnv` merge including project/environment/app/refs ([#250](https://github.com/D2LE2/norix/issues/250)).

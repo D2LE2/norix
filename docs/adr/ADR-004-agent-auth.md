@@ -24,6 +24,6 @@ Agents authenticated with a long-lived opaque **node bearer** only. There was no
 
 ## References
 
-- Issue [#13](https://github.com/xiron902224/norix/issues/13)
+- Issue [#13](https://github.com/D2LE2/norix/issues/13)
 - [Kubernetes bootstrap tokens](https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/) (join ≠ long-lived auth)
 - [Go `crypto/tls` ClientAuth](https://pkg.go.dev/crypto/tls#ClientAuthType)

@@ -15,14 +15,14 @@ Instala el **control plane** de Norix como binario + PostgreSQL del sistema. **U
 ## One-click
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/get-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
   | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare
 ```
 
 Desde `main` (tip sin tag):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/main/scripts/get-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/get-norix.sh \
   | bash -s -- --mode bare
 ```
 
@@ -99,14 +99,14 @@ DB gestionada (RDS, Neon, etc.): solo necesitas dos URLs con SSL según el prove
 TAG=v1.0.0-beta.5
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 ASSET="norix-control-plane-linux-${ARCH}"
-curl -fsSL -O "https://github.com/xiron902224/norix/releases/download/${TAG}/${ASSET}"
-curl -fsSL -O "https://github.com/xiron902224/norix/releases/download/${TAG}/SHA256SUMS"
-curl -fsSL -O "https://github.com/xiron902224/norix/releases/download/${TAG}/${ASSET}.cosign.bundle" || true
+curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}"
+curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"
+curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}.cosign.bundle" || true
 sha256sum -c SHA256SUMS --ignore-missing
 if [[ -f "${ASSET}.cosign.bundle" ]]; then
   cosign verify-blob \
     --bundle "${ASSET}.cosign.bundle" \
-    --certificate-identity-regexp 'https://github.com/xiron902224/norix/\.github/workflows/release\.yml@.*' \
+    --certificate-identity-regexp 'https://github.com/D2LE2/norix/\.github/workflows/release\.yml@.*' \
     --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
     "${ASSET}"
 fi

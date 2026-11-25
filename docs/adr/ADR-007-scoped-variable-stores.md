@@ -2,15 +2,15 @@
 
 ## Status
 
-Accepted (epic [#248](https://github.com/xiron902224/norix/issues/248), issue [#249](https://github.com/xiron902224/norix/issues/249))
+Accepted (epic [#248](https://github.com/D2LE2/norix/issues/248), issue [#249](https://github.com/D2LE2/norix/issues/249))
 
 ## Context
 
-Norix today stores **per-workload** env in `workloads.env_vars` (AES-GCM envelope per key — [#8](https://github.com/xiron902224/norix/issues/8), [ADR-003](./ADR-003-build-secrets.md)). PaaS operators want **shared** configuration and secrets at multiple levels (org, team, project, environment) plus **app-private** values, with optional **opt-in references** from an application to shared keys.
+Norix today stores **per-workload** env in `workloads.env_vars` (AES-GCM envelope per key — [#8](https://github.com/D2LE2/norix/issues/8), [ADR-003](./ADR-003-build-secrets.md)). PaaS operators want **shared** configuration and secrets at multiple levels (org, team, project, environment) plus **app-private** values, with optional **opt-in references** from an application to shared keys.
 
-Full CRUD APIs and UI are tracked in [#251](https://github.com/xiron902224/norix/issues/251) and [#254](https://github.com/xiron902224/norix/issues/254). This ADR + schema establish the data model and crypto/merge rules before those surfaces ship.
+Full CRUD APIs and UI are tracked in [#251](https://github.com/D2LE2/norix/issues/251) and [#254](https://github.com/D2LE2/norix/issues/254). This ADR + schema establish the data model and crypto/merge rules before those surfaces ship.
 
-Project **environments** (issue [#223](https://github.com/xiron902224/norix/issues/223)) are not merged yet. The `environment` scope type is reserved; `scope_id` is an opaque UUID with **no FK** to `project_environments` until that migration exists.
+Project **environments** (issue [#223](https://github.com/D2LE2/norix/issues/223)) are not merged yet. The `environment` scope type is reserved; `scope_id` is an opaque UUID with **no FK** to `project_environments` until that migration exists.
 
 ## Decision
 
@@ -70,5 +70,5 @@ Helper: `MergeScopedVariables` in `control-plane/internal/db/variable_stores.go`
 
 ## Follow-up
 
-- [#223](https://github.com/xiron902224/norix/issues/223) — `project_environments` + FK or check constraint on `environment` `scope_id`.
-- [#251](https://github.com/xiron902224/norix/issues/251) / [#254](https://github.com/xiron902224/norix/issues/254) — API and web UX.
+- [#223](https://github.com/D2LE2/norix/issues/223) — `project_environments` + FK or check constraint on `environment` `scope_id`.
+- [#251](https://github.com/D2LE2/norix/issues/251) / [#254](https://github.com/D2LE2/norix/issues/254) — API and web UX.

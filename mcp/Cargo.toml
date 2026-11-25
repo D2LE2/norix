@@ -5,7 +5,7 @@ edition = "2021"
 license = "Apache-2.0"
 description = "Norix MCP server — deploy, status, logs, rollback, scale via PAT"
 publish = false
-repository = "https://github.com/xiron902224/norix"
+repository = "https://github.com/D2LE2/norix"
 rust-version = "1.88"
 
 [[bin]]

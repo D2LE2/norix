@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     norix = {
-      source  = "xiron902224/norix"
+      source  = "D2LE2/norix"
       version = "0.1.0"
     }
   }

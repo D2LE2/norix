@@ -24,7 +24,7 @@ control-plane:
 	cd control-plane && go mod download && \
 	  cp -f ../VERSION internal/version/VERSION && \
 	  VER=$$(tr -d '[:space:]' < ../VERSION) && \
-	  CGO_ENABLED=0 go build -ldflags="-s -w -X github.com/xiron902224/norix/control-plane/internal/version.BuildVersion=$${VER}" \
+	  CGO_ENABLED=0 go build -ldflags="-s -w -X github.com/D2LE2/norix/control-plane/internal/version.BuildVersion=$${VER}" \
 	    -o bin/norix-control-plane ./cmd/server
 
 agent:

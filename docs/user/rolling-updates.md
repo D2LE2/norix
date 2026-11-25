@@ -13,5 +13,5 @@ By default Norix uses a **rolling** update strategy: when a replica’s generati
 ## Ops notes
 
 - Prefer images that answer quickly on the container port (or `/`) so readiness passes before cutover.
-- Full configurable probes (HTTP/TCP/exec, liveness vs readiness) are tracked in [#17](https://github.com/xiron902224/norix/issues/17).
+- Full configurable probes (HTTP/TCP/exec, liveness vs readiness) are tracked in [#17](https://github.com/D2LE2/norix/issues/17).
 - Combine with [release rollback](./releases-rollback.md) if a roll fails after cutover.

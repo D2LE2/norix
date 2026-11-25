@@ -12,8 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/gitssrf"
-	"github.com/xiron902224/norix/control-plane/internal/notify"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
+	"github.com/D2LE2/norix/control-plane/internal/notify"
 )
 
 const maxNotificationChannels = 20

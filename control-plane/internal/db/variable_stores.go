@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/xiron902224/norix/control-plane/internal/secrets"
+	"github.com/D2LE2/norix/control-plane/internal/secrets"
 )
 
 // VariableScopeType matches PostgreSQL enum variable_scope_type (#249).

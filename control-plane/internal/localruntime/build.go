@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	"github.com/xiron902224/norix/control-plane/internal/gitssrf"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
 // BuildLogFn streams live lines to the control plane while a build runs.

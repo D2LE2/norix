@@ -4,7 +4,7 @@ package v1;
 
 import "v1/workload.proto";
 
-option go_package = "github.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1";
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
 
 message NodeCapabilities {
   int32 cpu_cores = 1;

@@ -10,7 +10,7 @@ Desired state is delivered on the heartbeat **and** via a `WatchDesired` long-po
 2. On the worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/install-agent.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/install-agent.sh \
   | bash -s -- --version v1.0.0-beta.5 \
       --control-plane 'https://YOUR_CP' \
       --token 'JOIN_TOKEN'

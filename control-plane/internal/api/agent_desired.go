@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 )
 
 // desiredSnapshot is the apply payload shared by Heartbeat and WatchDesired (#44).

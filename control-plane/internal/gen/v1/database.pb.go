@@ -835,7 +835,7 @@ const file_v1_database_proto_rawDesc = "" +
 	"\x15DeleteManagedDatabase\x12 .v1.DeleteManagedDatabaseRequest\x1a!.v1.DeleteManagedDatabaseResponse\x12\\\n" +
 	"\x15BackupManagedDatabase\x12 .v1.BackupManagedDatabaseRequest\x1a!.v1.BackupManagedDatabaseResponse\x12_\n" +
 	"\x16RestoreManagedDatabase\x12!.v1.RestoreManagedDatabaseRequest\x1a\".v1.RestoreManagedDatabaseResponseB\x82\x01\n" +
-	"\x06com.v1B\rDatabaseProtoP\x01ZAgithub.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
+	"\x06com.v1B\rDatabaseProtoP\x01ZAgithub.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
 	file_v1_database_proto_rawDescOnce sync.Once

@@ -1,6 +1,6 @@
 # Terraform provider
 
-Manage Norix projects, workloads, domains, and nodes with Terraform ([#57](https://github.com/xiron902224/norix/issues/57)).
+Manage Norix projects, workloads, domains, and nodes with Terraform ([#57](https://github.com/D2LE2/norix/issues/57)).
 
 Source: [`terraform-provider-norix/`](../../terraform-provider-norix/). Auth: PAT (`norix_pat_…`) like the [CLI](./cli.md) and [MCP](./mcp.md).
 

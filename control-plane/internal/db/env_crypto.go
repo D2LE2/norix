@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/secrets"
+	"github.com/D2LE2/norix/control-plane/internal/secrets"
 )
 
 // EnvVarMaskedPlaceholder is returned by the API instead of plaintext env values (#8).

@@ -7,7 +7,7 @@ Gracias por ayudar. Norix es open source bajo Apache-2.0. Preferimos cambios peq
 
 Instalación en VPS: [Instalar](README.es.md#instalar). Este archivo es para quien **desarrolla** en el monorepo.
 
-**En qué trabajar:** [`ISSUES.md`](ISSUES.md) o [issues](https://github.com/xiron902224/norix/issues) — prioriza **P0** / **good first issue**.
+**En qué trabajar:** [`ISSUES.md`](ISSUES.md) o [issues](https://github.com/D2LE2/norix/issues) — prioriza **P0** / **good first issue**.
 
 ## Requisitos (local)
 
@@ -37,7 +37,7 @@ issue → rama desde main → PR → main → (opcional) tag v*
 ### 1. Clone y env
 
 ```bash
-git clone https://github.com/xiron902224/norix.git && cd norix
+git clone https://github.com/D2LE2/norix.git && cd norix
 git checkout main
 cp .env.example .env
 cp control-plane/.env.example control-plane/.env

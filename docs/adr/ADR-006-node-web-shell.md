@@ -1,7 +1,7 @@
 # ADR-006 — Secure node web shell (agent-backed)
 
-Estado: **accepted** (implemented in [#196](https://github.com/xiron902224/norix/issues/196))  
-Issue: [#196](https://github.com/xiron902224/norix/issues/196)
+Estado: **accepted** (implemented in [#196](https://github.com/D2LE2/norix/issues/196))  
+Issue: [#196](https://github.com/D2LE2/norix/issues/196)
 
 ## Contexto
 
@@ -66,11 +66,11 @@ An interactive PTY is a **high-privilege remote code path** on the node host. It
 - Needs new proto RPCs / WS route (design in implementation PR): e.g. `OpenNodeShell` / bidirectional stream.
 - Node detail UI shows a **disabled / “coming soon”** or hidden tab until `NORIX_WEB_SHELL=1` **and** agent build supports the RPC.
 - Docs EN/ES must warn: host shell ≈ root on the worker; prefer workload exec.
-- UX split ([#220](https://github.com/xiron902224/norix/issues/220)): **Nodes → Shell** = host only (gated); **Application detail → Shell** = workload `docker exec` on the assigned node. Same CP hub and audit `mode`.
+- UX split ([#220](https://github.com/D2LE2/norix/issues/220)): **Nodes → Shell** = host only (gated); **Application detail → Shell** = workload `docker exec` on the assigned node. Same CP hub and audit `mode`.
 
 ## References
 
-- Issue [#196](https://github.com/xiron902224/norix/issues/196)
+- Issue [#196](https://github.com/D2LE2/norix/issues/196)
 - [ADR-004 agent auth](./ADR-004-agent-auth.md)
 - [threat-model-s19.md](../threat-model-s19.md) (append shell section)
 - Kubernetes `kubectl exec` / Coolify terminal patterns (inspiration only — not a clone)

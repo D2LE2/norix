@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	"github.com/xiron902224/norix/control-plane/internal/network"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/network"
 )
 
 // ApplyNetwork writes mesh artifacts locally; live wg-quick/nft when plan.Apply is true

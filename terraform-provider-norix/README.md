@@ -1,6 +1,6 @@
 # terraform-provider-norix
 
-Terraform provider for the Norix control plane ([#57](https://github.com/xiron902224/norix/issues/57)).
+Terraform provider for the Norix control plane ([#57](https://github.com/D2LE2/norix/issues/57)).
 
 Talks Connect JSON + PAT (`norix_pat_…`), same contract as the Rust CLI and MCP server.
 
@@ -28,7 +28,7 @@ make install
 ```hcl
 provider_installation {
   dev_overrides {
-    "xiron902224/norix" = "/absolute/path/to/terraform-provider-norix/bin"
+    "D2LE2/norix" = "/absolute/path/to/terraform-provider-norix/bin"
   }
   direct {}
 }

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect/v2"
-	"github.com/xiron902224/norix/control-plane/internal/auth"
+	"github.com/D2LE2/norix/control-plane/internal/auth"
 )
 
 func TestRequireMutator(t *testing.T) {

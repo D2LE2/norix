@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xiron902224/norix/control-plane/internal/gitssrf"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
 const maxAttempts = 6

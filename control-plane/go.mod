@@ -1,4 +1,4 @@
-module github.com/xiron902224/norix/control-plane
+module github.com/D2LE2/norix/control-plane
 
 go 1.27.4
 

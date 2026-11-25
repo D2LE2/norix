@@ -45,16 +45,16 @@ TAG=v1.0.0-beta.5
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 ASSET=norix-control-plane-linux-${ARCH}
 
-curl -fsSLO "https://github.com/xiron902224/norix/releases/download/${TAG}/${ASSET}"
-curl -fsSLO "https://github.com/xiron902224/norix/releases/download/${TAG}/SHA256SUMS"
-curl -fsSLO "https://github.com/xiron902224/norix/releases/download/${TAG}/${ASSET}.cosign.bundle" || true
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}"
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}.cosign.bundle" || true
 
 sha256sum -c SHA256SUMS --ignore-missing   # debe pasar
 
 # Si existe el bundle (y tienes cosign instalado):
 cosign verify-blob \
   --bundle "${ASSET}.cosign.bundle" \
-  --certificate-identity-regexp 'https://github.com/xiron902224/norix/\.github/workflows/release\.yml@.*' \
+  --certificate-identity-regexp 'https://github.com/D2LE2/norix/\.github/workflows/release\.yml@.*' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
   "${ASSET}"
 
@@ -66,21 +66,21 @@ Solo labs: `NORIX_SKIP_CHECKSUM=1` (con `NORIX_BINARY_FILE` local) o `NORIX_SKIP
 ### Modo Docker
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/get-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
   | NORIX_REF=v1.0.0-beta.5 bash
 ```
 
 ### Modo bare (sin Docker en el panel)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/get-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
   | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare
 ```
 
 Labs / contenedores sin systemd:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/get-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
   | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare --supervise none
 ```
 
@@ -101,7 +101,7 @@ Tip de integración sin tag: `NORIX_REF=main`.
 Crea un join token en **Nodes**, luego en cada worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/main/scripts/install-agent.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/install-agent.sh \
   | bash -s -- --control-plane https://norix.example.com --token '…'
 # auto: systemd en VPS real; nohup en labs sin systemd
 ```
@@ -146,8 +146,8 @@ Buenos puntos de entrada: labels **good first issue** y **priority/P0**.
 
 ## Contribuidores
 
-<a href="https://github.com/xiron902224/norix/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=xiron902224/norix" alt="Contribuidores de Norix" />
+<a href="https://github.com/D2LE2/norix/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=D2LE2/norix" alt="Contribuidores de Norix" />
 </a>
 
 | GitHub | Rol |

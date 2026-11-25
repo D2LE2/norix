@@ -52,7 +52,7 @@ const TARGET_PLACEHOLDERS: Record<(typeof KIND_IDS)[number], string> = {
 const EVENT_IDS = ['deploy.succeeded', 'deploy.failed', 'node.down'] as const
 
 const SMTP_DOCS_URL =
-  'https://github.com/xiron902224/norix/blob/main/docs/user/ops.md#project-notifications'
+  'https://github.com/D2LE2/norix/blob/main/docs/user/ops.md#project-notifications'
 
 function maskTargetDisplay(kind: string, hint: string, maskedLabel: string, configuredLabel: string): string {
   if (!hint || hint === 'configured') return configuredLabel

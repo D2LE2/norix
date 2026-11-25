@@ -7,7 +7,7 @@
 **Guía de usuario:** [`docs/user/`](./user/)  
 **Colaborar:** [`CONTRIBUTING.md`](../CONTRIBUTING.md) · [`CONTRIBUTING.es.md`](../CONTRIBUTING.es.md) · [`README.es.md`](../README.es.md)  
 **Hito código:** **Beta** — **no GA**  
-**Hito release:** pre-release `v1.0.0-beta.5` desde `main`; tracking [#82](https://github.com/xiron902224/norix/issues/82)
+**Hito release:** pre-release `v1.0.0-beta.5` desde `main`; tracking [#82](https://github.com/D2LE2/norix/issues/82)
 
 ---
 
@@ -18,7 +18,7 @@
 | **Fase plan** | S0–S22 en código; GA aplazado |
 | **Gitflow** | **Solo `main`**: issue → rama desde `main` → PR a `main`. `develop` retirada |
 | **Remoto** | Default branch = `main`; tags pre-release `v1.0.0-beta.1`…`beta.5` |
-| **CI** | Protecciones en `main`; alinear nombres de checks ([#67](https://github.com/xiron902224/norix/issues/67)); vuln scans + upgrade smoke en CI |
+| **CI** | Protecciones en `main`; alinear nombres de checks ([#67](https://github.com/D2LE2/norix/issues/67)); vuln scans + upgrade smoke en CI |
 | **Backlog** | beta.5 shipped; Stage 1+ diferido |
 
 ### Por qué Beta y no GA

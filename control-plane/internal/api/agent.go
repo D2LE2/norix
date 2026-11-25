@@ -12,12 +12,12 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/auth"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	"github.com/xiron902224/norix/control-plane/internal/desiredwatch"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
-	"github.com/xiron902224/norix/control-plane/internal/gen/v1/paasv1connect"
-	versionpkg "github.com/xiron902224/norix/control-plane/internal/version"
+	"github.com/D2LE2/norix/control-plane/internal/auth"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/desiredwatch"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
+	versionpkg "github.com/D2LE2/norix/control-plane/internal/version"
 )
 
 var agentLogger = slog.New(slog.NewTextHandler(os.Stdout, nil))

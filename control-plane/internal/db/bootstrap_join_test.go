@@ -3,7 +3,7 @@ package db
 import (
 	"testing"
 
-	"github.com/xiron902224/norix/control-plane/internal/auth"
+	"github.com/D2LE2/norix/control-plane/internal/auth"
 )
 
 func TestBootstrapJoinTokenEnvName(t *testing.T) {

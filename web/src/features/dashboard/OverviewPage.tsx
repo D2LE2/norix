@@ -303,7 +303,7 @@ export function OverviewPage({ user }: OverviewPageProps) {
               {t('overview.getStartedBody')}{' '}
               <a
                 className="underline underline-offset-4"
-                href="https://github.com/xiron902224/norix/blob/main/docs/user/getting-started.md"
+                href="https://github.com/D2LE2/norix/blob/main/docs/user/getting-started.md"
                 target="_blank"
                 rel="noreferrer"
               >

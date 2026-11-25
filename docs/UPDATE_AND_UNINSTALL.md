@@ -1,6 +1,6 @@
 # Update & uninstall
 
-Operator runbook for in-place upgrades and clean removal. Tracks [#78](https://github.com/xiron902224/norix/issues/78) / [#73](https://github.com/xiron902224/norix/issues/73).
+Operator runbook for in-place upgrades and clean removal. Tracks [#78](https://github.com/D2LE2/norix/issues/78) / [#73](https://github.com/D2LE2/norix/issues/73).
 
 Target release examples use **`v1.0.0-beta.5`** — pin whatever tag you want.
 
@@ -43,7 +43,7 @@ norix-control-plane uninstall [--purge] [--purge-db]
 **Bare** (idempotent re-install / update via installer):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/get-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
   | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare --supervise none   # lab
 # VPS with systemd: omit --supervise none (auto → systemd)
 ```
@@ -71,7 +71,7 @@ Nodes → select worker → **Update agent** (sets `desired_agent_version`; agen
 
 ```bash
 # Prefer reusing existing agent.env / node-state (no new join token):
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.5/scripts/install-agent.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/install-agent.sh \
   | bash -s -- --update --version v1.0.0-beta.5 --supervise auto
 
 # Or binary subcommands (no enroll required for check):
@@ -92,7 +92,7 @@ Both update paths: download release → SHA256SUMS (+ cosign when `.cosign.bundl
 ### Agent
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/main/scripts/uninstall-agent.sh | bash
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/uninstall-agent.sh | bash
 # or: norix-agent uninstall
 # purge state:  … | bash -s -- --purge
 # also kill labeled containers: … | bash -s -- --purge --purge-workloads
@@ -102,7 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/main/scripts/unin
 
 ```bash
 # bare
-curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/main/scripts/uninstall-norix.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/uninstall-norix.sh \
   | bash -s -- --mode bare
 # purge data dir + env:  … --purge
 # also drop local Postgres DB/roles: … --purge --purge-db

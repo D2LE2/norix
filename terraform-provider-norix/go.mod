@@ -1,4 +1,4 @@
-module github.com/xiron902224/norix/terraform-provider-norix
+module github.com/D2LE2/norix/terraform-provider-norix
 
 go 1.24.0
 

@@ -28,4 +28,4 @@ El auto-rollback es best-effort y conservador (no entra en bucle tras un rollbac
 
 - Prefiere imágenes con digest (`@sha256:…`) para fijar bits exactos.
 - Mantén retención acorde a tu ritmo de deploys.
-- Combínalo con [#15](https://github.com/xiron902224/norix/issues/15) (rolling) cuando esté listo.
+- Combínalo con [#15](https://github.com/D2LE2/norix/issues/15) (rolling) cuando esté listo.

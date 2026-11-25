@@ -153,7 +153,7 @@ export function NodesPage() {
 
   const online = nodes.filter((node) => node.status === 'online').length
   const installCommand = joinToken
-    ? `curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/${agentRelease}/scripts/install-agent.sh \\\n  | bash -s -- --version ${agentRelease} \\\n      --control-plane '${controlPlaneUrl}' \\\n      --token '${joinToken.token}'`
+    ? `curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/${agentRelease}/scripts/install-agent.sh \\\n  | bash -s -- --version ${agentRelease} \\\n      --control-plane '${controlPlaneUrl}' \\\n      --token '${joinToken.token}'`
     : ''
 
   const cardNodes = useMemo(() => nodes, [nodes])
