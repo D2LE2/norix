@@ -1,0 +1,25 @@
+id: postgres
+name: PostgreSQL 16 (image)
+category: database
+description: Single-container Postgres from the public Docker image — good for experiments, not HA.
+image: postgres:16-alpine
+container_port: 5432
+cpu_shares: 1024
+memory_limit_mb: 1024
+default_workload_name: postgres
+env:
+  - key: POSTGRES_PASSWORD
+    value: changeme
+    secret: true
+    description: Superuser password for user postgres.
+  - key: POSTGRES_USER
+    value: postgres
+    secret: false
+    description: Superuser name.
+  - key: POSTGRES_DB
+    value: app
+    secret: false
+    description: Default database created on first start.
+notes: |
+  Image-only starter — data lives in the container unless you add a volume.
+  For managed Postgres with backups and connection URIs, use Databases in the sidebar instead.

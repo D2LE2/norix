@@ -47,6 +47,7 @@ import {
   updateWorkload,
 } from '../services/projects-api'
 import { EnvVarsEditor, envMapToRows, envRowsToMap, type EnvRow } from './EnvVarsEditor'
+import { WorkloadSharedRefsPanel } from './WorkloadSharedRefsPanel'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { LogViewer } from '../../../shared/ui/LogViewer'
 import { PortMappingPreview } from './PortMappingPreview'
@@ -869,8 +870,9 @@ export function ApplicationDetailPage() {
                   onChange={setEditEnvRows}
                   onReveal={() => setRevealConfirmOpen(true)}
                   revealBusy={revealBusy}
-                  hint="Leave ******** to keep the current secret. Import .env to merge keys. Reveal (owner/admin) loads plaintext and is audited."
+                  hint="Private app env (workloads.env_vars). Leave ******** to keep the current secret. Import .env to merge keys. Reveal (owner/admin) loads plaintext and is audited."
                 />
+                <WorkloadSharedRefsPanel workloadId={workload.id} />
                 <div className="flex flex-wrap gap-2 pt-2">
                   <Button type="submit" disabled={savingEdit}>{savingEdit ? 'Saving…' : 'Save changes'}</Button>
                   <Button type="button" variant="outline" onClick={() => { fillEdit(workload); setTab('summary') }}>Cancel</Button>

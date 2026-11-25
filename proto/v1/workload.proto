@@ -426,6 +426,87 @@ message RevealWorkloadEnvResponse {
   map<string, string> env_vars = 1;
 }
 
+// Application private store + shared refs (#254 / ADR-007).
+message ListApplicationSharedVariablesRequest {
+  string workload_id = 1;
+}
+
+message ListApplicationSharedVariablesResponse {
+  repeated ScopedVariableEntry entries = 1;
+}
+
+message UpsertApplicationSharedVariableRequest {
+  string workload_id = 1;
+  string key = 2;
+  string value = 3;
+  bool is_secret = 4;
+}
+
+message UpsertApplicationSharedVariableResponse {
+  ScopedVariableEntry entry = 1;
+}
+
+message DeleteApplicationSharedVariableRequest {
+  string workload_id = 1;
+  string key = 2;
+}
+
+message DeleteApplicationSharedVariableResponse {}
+
+message WorkloadVariableRef {
+  string id = 1;
+  string store_id = 2;
+  string scope_type = 3;
+  string scope_id = 4;
+  string entry_key = 5;
+  string alias = 6;
+  bool is_secret = 7;
+}
+
+message ListWorkloadVariableRefsRequest {
+  string workload_id = 1;
+}
+
+message ListWorkloadVariableRefsResponse {
+  repeated WorkloadVariableRef refs = 1;
+}
+
+message UpsertWorkloadVariableRefRequest {
+  string workload_id = 1;
+  string store_id = 2;
+  string entry_key = 3;
+  string alias = 4;
+}
+
+message UpsertWorkloadVariableRefResponse {
+  WorkloadVariableRef ref = 1;
+}
+
+message DeleteWorkloadVariableRefRequest {
+  string workload_id = 1;
+  string store_id = 2;
+  string entry_key = 3;
+}
+
+message DeleteWorkloadVariableRefResponse {}
+
+message SharedVariableCatalogItem {
+  string store_id = 1;
+  string scope_type = 2;
+  string scope_id = 3;
+  string scope_name = 4;
+  string key = 5;
+  bool is_secret = 6;
+}
+
+message ListSharedVariableCatalogRequest {
+  string workload_id = 1;
+}
+
+message ListSharedVariableCatalogResponse {
+  repeated SharedVariableCatalogItem items = 1;
+}
+
 service WorkloadService {
   rpc CreateWorkload(CreateWorkloadRequest) returns (CreateWorkloadResponse);
   rpc Deploy(DeployRequest) returns (DeployResponse);
@@ -452,6 +533,14 @@ service WorkloadService {
   rpc RevealWorkloadEnv(RevealWorkloadEnvRequest) returns (RevealWorkloadEnvResponse);
   rpc BackupWorkloadVolume(BackupWorkloadVolumeRequest) returns (BackupWorkloadVolumeResponse);
   rpc DeleteWorkloadVolume(DeleteWorkloadVolumeRequest) returns (DeleteWorkloadVolumeResponse);
+  // Application private store + shared refs (#250 / #254).
+  rpc ListApplicationSharedVariables(ListApplicationSharedVariablesRequest) returns (ListApplicationSharedVariablesResponse);
+  rpc UpsertApplicationSharedVariable(UpsertApplicationSharedVariableRequest) returns (UpsertApplicationSharedVariableResponse);
+  rpc DeleteApplicationSharedVariable(DeleteApplicationSharedVariableRequest) returns (DeleteApplicationSharedVariableResponse);
+  rpc ListWorkloadVariableRefs(ListWorkloadVariableRefsRequest) returns (ListWorkloadVariableRefsResponse);
+  rpc UpsertWorkloadVariableRef(UpsertWorkloadVariableRefRequest) returns (UpsertWorkloadVariableRefResponse);
+  rpc DeleteWorkloadVariableRef(DeleteWorkloadVariableRefRequest) returns (DeleteWorkloadVariableRefResponse);
+  rpc ListSharedVariableCatalog(ListSharedVariableCatalogRequest) returns (ListSharedVariableCatalogResponse);
 }
 
 message BackupWorkloadVolumeRequest {
@@ -649,6 +738,51 @@ message DeleteEnvironmentSharedVariableRequest {
 
 message DeleteEnvironmentSharedVariableResponse {}
 
+// App template catalog (#54): embedded YAML starters, deploy as container workloads.
+message AppTemplateEnvVar {
+  string key = 1;
+  string value = 2;
+  bool secret = 3;
+  string description = 4;
+}
+
+message AppTemplate {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string category = 4;
+  string image = 5;
+  int32 container_port = 6;
+  int32 cpu_shares = 7;
+  int64 memory_limit_mb = 8;
+  string default_workload_name = 9;
+  repeated AppTemplateEnvVar env = 10;
+  string notes = 11;
+}
+
+message ListAppTemplatesRequest {}
+
+message ListAppTemplatesResponse {
+  repeated AppTemplate templates = 1;
+}
+
+message DeployAppTemplateRequest {
+  string template_id = 1;
+  string project_id = 2;
+  string environment_id = 3;
+  // Optional override; default comes from the template.
+  string workload_name = 4;
+  map<string, string> env_overrides = 5;
+}
+
+message DeployAppTemplateResponse {
+  Workload workload = 1;
+  string deployment_id = 2;
+  string deploy_status = 3;
+  int32 host_port = 4;
+  string assigned_node_id = 5;
+}
+
 service ProjectService {
   rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
@@ -666,4 +800,6 @@ service ProjectService {
   rpc ListEnvironmentSharedVariables(ListEnvironmentSharedVariablesRequest) returns (ListEnvironmentSharedVariablesResponse);
   rpc UpsertEnvironmentSharedVariable(UpsertEnvironmentSharedVariableRequest) returns (UpsertEnvironmentSharedVariableResponse);
   rpc DeleteEnvironmentSharedVariable(DeleteEnvironmentSharedVariableRequest) returns (DeleteEnvironmentSharedVariableResponse);
+  rpc ListAppTemplates(ListAppTemplatesRequest) returns (ListAppTemplatesResponse);
+  rpc DeployAppTemplate(DeployAppTemplateRequest) returns (DeployAppTemplateResponse);
 }

@@ -19,6 +19,7 @@ import {
   ListTeamSharedVariablesRequestSchema,
   UpsertTeamSharedVariableRequestSchema,
   DeleteTeamSharedVariableRequestSchema,
+  GetSharedVariableUsageStatsRequestSchema,
 } from '../../../gen/v1/team_pb'
 import { sessionStore } from '../../auth/services/session'
 
@@ -244,4 +245,55 @@ export async function deleteTeamSharedVariable(teamId: string, key: string) {
   await teamClient.deleteTeamSharedVariable(
     create(DeleteTeamSharedVariableRequestSchema, { teamId, key }),
   )
+}
+
+export type SharedVariableUsageStats = {
+  keysByScope: Record<string, number>
+  totalKeys: number
+  totalRefs: number
+  appsWithRefs: number
+  topKeysByRefCount: Array<{
+    storeId: string
+    scopeType: string
+    key: string
+    refCount: number
+    isSecret: boolean
+  }>
+  unusedSharedKeys: Array<{
+    storeId: string
+    scopeType: string
+    scopeId: string
+    key: string
+    isSecret: boolean
+  }>
+}
+
+export async function getSharedVariableUsageStats(): Promise<SharedVariableUsageStats> {
+  const response = await teamClient.getSharedVariableUsageStats(
+    create(GetSharedVariableUsageStatsRequestSchema, {}),
+  )
+  const keysByScope: Record<string, number> = {}
+  for (const [k, v] of Object.entries(response.keysByScope ?? {})) {
+    keysByScope[k] = Number(v)
+  }
+  return {
+    keysByScope,
+    totalKeys: response.totalKeys,
+    totalRefs: response.totalRefs,
+    appsWithRefs: response.appsWithRefs,
+    topKeysByRefCount: (response.topKeysByRefCount ?? []).map((item) => ({
+      storeId: item.storeId,
+      scopeType: item.scopeType,
+      key: item.key,
+      refCount: item.refCount,
+      isSecret: item.isSecret,
+    })),
+    unusedSharedKeys: (response.unusedSharedKeys ?? []).map((item) => ({
+      storeId: item.storeId,
+      scopeType: item.scopeType,
+      scopeId: item.scopeId,
+      key: item.key,
+      isSecret: item.isSecret,
+    })),
+  }
 }

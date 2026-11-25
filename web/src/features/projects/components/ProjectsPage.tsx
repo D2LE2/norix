@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ChevronRight, FolderKanban, Loader2Icon, Plus, Search, Trash2 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ChevronRight, FolderKanban, LayoutTemplate, Loader2Icon, Plus, Search, Trash2 } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -171,10 +171,18 @@ export function ProjectsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('projects.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('projects.subtitle')}</p>
         </div>
-        <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-          <Plus data-icon="inline-start" />
-          {t('projects.new')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" asChild>
+            <Link to="/app-templates">
+              <LayoutTemplate data-icon="inline-start" />
+              {t('appTemplates.browse')}
+            </Link>
+          </Button>
+          <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
+            <Plus data-icon="inline-start" />
+            {t('projects.new')}
+          </Button>
+        </div>
       </header>
 
       {error ? (

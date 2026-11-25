@@ -15,6 +15,9 @@ Documentación oficial para quien **usa la plataforma** (dashboard), no para ins
 1. [Primeros pasos](./getting-started.md)
 2. [Mapa del dashboard](./dashboard.md)
 3. [Proyectos y workloads](./projects-workloads.md)
+3b. [Entornos y variables compartidas](./environments-variables.md)
+3c. [Almacenes de variables](./variable-stores.md)
+3d. [Plantillas de apps](./app-templates.md)
 4. [Desplegar](./deploying.md)
 4a. [Stacks Compose](./compose-stacks.md) — el compose entero como una unidad con `docker compose`
 4b. [Historial de releases y rollback](./releases-rollback.md) — snapshots inmutables, restore en un clic

@@ -1,0 +1,11 @@
+id: uptime-kuma
+name: Uptime Kuma
+category: observability
+description: Self-hosted uptime monitoring with a web UI and notifications.
+image: louislam/uptime-kuma:1
+container_port: 3001
+cpu_shares: 512
+memory_limit_mb: 512
+default_workload_name: uptime-kuma
+env: []
+notes: After deploy, open the published host port and complete the first-time setup wizard.

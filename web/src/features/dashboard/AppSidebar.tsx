@@ -7,6 +7,7 @@ import {
   GitPullRequest,
   Globe,
   LayoutDashboard,
+  LayoutTemplate,
   LineChart,
   Network,
   DatabaseBackup,
@@ -67,6 +68,7 @@ export function AppSidebar({
       icon: FolderKanban,
       badge: projectCount > 0 ? String(projectCount) : undefined,
     },
+    { to: '/app-templates', labelKey: 'nav.appTemplates', icon: LayoutTemplate },
     { to: '/ops', labelKey: 'nav.backups', icon: DatabaseBackup },
   ]
 

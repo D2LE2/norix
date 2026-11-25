@@ -16,6 +16,9 @@ Official documentation for **people who run apps on Norix** — after the contro
 1. [Getting started](./getting-started.md) — first login, org, project
 2. [Dashboard overview](./dashboard.md) — navigation map
 3. [Projects & workloads](./projects-workloads.md)
+3b. [Environments & shared variables](./environments-variables.md) — merge order, secrets, Overview stats
+3c. [Variable stores](./variable-stores.md) — scoped stores overview
+3d. [App templates](./app-templates.md) — one-click catalog (#54)
 4. [Deploying](./deploying.md) — image, Git, Compose
 4a. [Compose stacks](./compose-stacks.md) — whole compose file as one unit via `docker compose`
 4b. [Release history & rollback](./releases-rollback.md) — immutable snapshots, one-click restore

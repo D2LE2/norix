@@ -477,3 +477,45 @@ func (service TeamService) DeleteTeamSharedVariable(
 	}
 	return &paasv1.DeleteTeamSharedVariableResponse{}, nil
 }
+
+func (service TeamService) GetSharedVariableUsageStats(
+	ctx context.Context,
+	_ *paasv1.GetSharedVariableUsageStatsRequest,
+) (*paasv1.GetSharedVariableUsageStatsResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	stats, err := db.GetSharedVariableUsageStats(ctx, service.pool, identity.OrganizationID)
+	if err != nil {
+		return nil, internalError("get shared variable usage stats", err)
+	}
+	top := make([]*paasv1.SharedVariableKeyUsage, 0, len(stats.TopKeysByRefCount))
+	for _, item := range stats.TopKeysByRefCount {
+		top = append(top, &paasv1.SharedVariableKeyUsage{
+			StoreId:   item.StoreID,
+			ScopeType: string(item.ScopeType),
+			Key:       item.Key,
+			RefCount:  item.RefCount,
+			IsSecret:  item.IsSecret,
+		})
+	}
+	unused := make([]*paasv1.SharedVariableCatalogStatItem, 0, len(stats.UnusedSharedKeys))
+	for _, item := range stats.UnusedSharedKeys {
+		unused = append(unused, &paasv1.SharedVariableCatalogStatItem{
+			StoreId:   item.StoreID,
+			ScopeType: string(item.ScopeType),
+			ScopeId:   item.ScopeID,
+			Key:       item.Key,
+			IsSecret:  item.IsSecret,
+		})
+	}
+	return &paasv1.GetSharedVariableUsageStatsResponse{
+		KeysByScope:       stats.KeysByScope,
+		TotalKeys:         stats.TotalKeys,
+		TotalRefs:         stats.TotalRefs,
+		AppsWithRefs:      stats.AppsWithRefs,
+		TopKeysByRefCount: top,
+		UnusedSharedKeys:  unused,
+	}, nil
+}

@@ -24,6 +24,13 @@ import {
   ListEnvironmentSharedVariablesRequestSchema,
   UpsertEnvironmentSharedVariableRequestSchema,
   DeleteEnvironmentSharedVariableRequestSchema,
+  ListApplicationSharedVariablesRequestSchema,
+  UpsertApplicationSharedVariableRequestSchema,
+  DeleteApplicationSharedVariableRequestSchema,
+  ListWorkloadVariableRefsRequestSchema,
+  UpsertWorkloadVariableRefRequestSchema,
+  DeleteWorkloadVariableRefRequestSchema,
+  ListSharedVariableCatalogRequestSchema,
   UpdateEnvironmentRequestSchema,
   ListNotificationChannelsRequestSchema,
   UpsertNotificationChannelRequestSchema,
@@ -34,6 +41,9 @@ import {
   GetBuildLogsRequestSchema,
   GetWorkloadLogsRequestSchema,
   ListBuildsRequestSchema,
+  ListAppTemplatesRequestSchema,
+  DeployAppTemplateRequestSchema,
+  type AppTemplate,
   ListProjectsRequestSchema,
   ListWorkloadReleasesRequestSchema,
   ListWorkloadsRequestSchema,
@@ -58,6 +68,35 @@ import {
 export async function listProjects(): Promise<Project[]> {
   const response = await projectClient.listProjects(create(ListProjectsRequestSchema, {}))
   return response.projects
+}
+
+export async function listAppTemplates(): Promise<AppTemplate[]> {
+  const response = await projectClient.listAppTemplates(create(ListAppTemplatesRequestSchema, {}))
+  return response.templates
+}
+
+export async function deployAppTemplate(input: {
+  templateId: string
+  projectId: string
+  environmentId: string
+  workloadName?: string
+  envOverrides?: Record<string, string>
+}): Promise<{ workload: Workload; hostPort: number; deployStatus: string }> {
+  const response = await projectClient.deployAppTemplate(
+    create(DeployAppTemplateRequestSchema, {
+      templateId: input.templateId,
+      projectId: input.projectId,
+      environmentId: input.environmentId,
+      workloadName: input.workloadName ?? '',
+      envOverrides: input.envOverrides ?? {},
+    }),
+  )
+  if (!response.workload) throw new Error('Workload was not returned')
+  return {
+    workload: response.workload,
+    hostPort: response.hostPort,
+    deployStatus: response.deployStatus,
+  }
 }
 
 export async function createProject(name: string): Promise<Project> {
@@ -215,6 +254,99 @@ export async function deleteEnvironmentSharedVariable(
   await projectClient.deleteEnvironmentSharedVariable(
     create(DeleteEnvironmentSharedVariableRequestSchema, { projectId, environmentId, key }),
   )
+}
+
+export type WorkloadVariableRefItem = {
+  id: string
+  storeId: string
+  scopeType: string
+  scopeId: string
+  entryKey: string
+  alias: string
+  isSecret: boolean
+}
+
+export type SharedVariableCatalogItem = {
+  storeId: string
+  scopeType: string
+  scopeId: string
+  scopeName: string
+  key: string
+  isSecret: boolean
+}
+
+export async function listApplicationSharedVariables(workloadId: string): Promise<ScopedVariableItem[]> {
+  const response = await workloadClient.listApplicationSharedVariables(
+    create(ListApplicationSharedVariablesRequestSchema, { workloadId }),
+  )
+  return mapScopedVariableEntries(response.entries)
+}
+
+export async function upsertApplicationSharedVariable(
+  workloadId: string,
+  key: string,
+  value: string,
+  isSecret: boolean,
+): Promise<void> {
+  await workloadClient.upsertApplicationSharedVariable(
+    create(UpsertApplicationSharedVariableRequestSchema, { workloadId, key, value, isSecret }),
+  )
+}
+
+export async function deleteApplicationSharedVariable(workloadId: string, key: string): Promise<void> {
+  await workloadClient.deleteApplicationSharedVariable(
+    create(DeleteApplicationSharedVariableRequestSchema, { workloadId, key }),
+  )
+}
+
+export async function listWorkloadVariableRefs(workloadId: string): Promise<WorkloadVariableRefItem[]> {
+  const response = await workloadClient.listWorkloadVariableRefs(
+    create(ListWorkloadVariableRefsRequestSchema, { workloadId }),
+  )
+  return response.refs.map((ref) => ({
+    id: ref.id,
+    storeId: ref.storeId,
+    scopeType: ref.scopeType,
+    scopeId: ref.scopeId,
+    entryKey: ref.entryKey,
+    alias: ref.alias,
+    isSecret: ref.isSecret,
+  }))
+}
+
+export async function upsertWorkloadVariableRef(
+  workloadId: string,
+  storeId: string,
+  entryKey: string,
+  alias = '',
+): Promise<void> {
+  await workloadClient.upsertWorkloadVariableRef(
+    create(UpsertWorkloadVariableRefRequestSchema, { workloadId, storeId, entryKey, alias }),
+  )
+}
+
+export async function deleteWorkloadVariableRef(
+  workloadId: string,
+  storeId: string,
+  entryKey: string,
+): Promise<void> {
+  await workloadClient.deleteWorkloadVariableRef(
+    create(DeleteWorkloadVariableRefRequestSchema, { workloadId, storeId, entryKey }),
+  )
+}
+
+export async function listSharedVariableCatalog(workloadId: string): Promise<SharedVariableCatalogItem[]> {
+  const response = await workloadClient.listSharedVariableCatalog(
+    create(ListSharedVariableCatalogRequestSchema, { workloadId }),
+  )
+  return response.items.map((item) => ({
+    storeId: item.storeId,
+    scopeType: item.scopeType,
+    scopeId: item.scopeId,
+    scopeName: item.scopeName,
+    key: item.key,
+    isSecret: item.isSecret,
+  }))
 }
 
 export async function createWorkload(input: {
