@@ -1170,8 +1170,8 @@ const file_v1_auth_proto_rawDesc = "" +
 	"\x0eGetCurrentUser\x12\x19.v1.GetCurrentUserRequest\x1a\x1a.v1.GetCurrentUserResponse\x12h\n" +
 	"\x19CreatePersonalAccessToken\x12$.v1.CreatePersonalAccessTokenRequest\x1a%.v1.CreatePersonalAccessTokenResponse\x12e\n" +
 	"\x18ListPersonalAccessTokens\x12#.v1.ListPersonalAccessTokensRequest\x1a$.v1.ListPersonalAccessTokensResponse\x12h\n" +
-	"\x19RevokePersonalAccessToken\x12$.v1.RevokePersonalAccessTokenRequest\x1a%.v1.RevokePersonalAccessTokenResponseB~\n" +
-	"\x06com.v1B\tAuthProtoP\x01ZAgithub.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
+	"\x19RevokePersonalAccessToken\x12$.v1.RevokePersonalAccessTokenRequest\x1a%.v1.RevokePersonalAccessTokenResponseBx\n" +
+	"\x06com.v1B\tAuthProtoP\x01Z;github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
 	file_v1_auth_proto_rawDescOnce sync.Once
