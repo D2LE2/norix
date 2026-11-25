@@ -1,0 +1,23 @@
+id: n8n
+name: n8n
+category: automation
+description: Fair-code workflow automation with 400+ integrations.
+image: n8nio/n8n:1
+container_port: 5678
+cpu_shares: 1024
+memory_limit_mb: 1024
+default_workload_name: n8n
+env:
+  - key: N8N_HOST
+    value: "0.0.0.0"
+    secret: false
+    description: Bind address inside the container.
+  - key: N8N_PORT
+    value: "5678"
+    secret: false
+    description: HTTP port (must match container_port).
+  - key: N8N_ENCRYPTION_KEY
+    value: ""
+    secret: true
+    description: Required in production to encrypt credentials at rest.
+notes: Set N8N_ENCRYPTION_KEY before production use. Persist /home/node/.n8n with a volume when you need durable workflows.

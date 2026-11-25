@@ -2,15 +2,20 @@
 
 **App templates** are embedded YAML starters shipped with the control plane. The dashboard lists them and can deploy a **container workload** into a chosen project and environment.
 
-## MVP catalog
+## Catalog
 
 | Template | Image | Notes |
 |---|---|---|
 | Redis 7 | `redis:7-alpine` | Optional `REDIS_PASSWORD`; for managed Redis use **Databases** |
-| PostgreSQL 16 (image) | `postgres:16-alpine` | Image-only; data is ephemeral unless you add volumes — prefer **Databases** for managed Postgres |
+| PostgreSQL 16 (image) | `postgres:16-alpine` | Image-only; prefer **Databases** for managed Postgres |
 | Uptime Kuma | `louislam/uptime-kuma:1` | Monitoring UI on port 3001 |
+| n8n | `n8nio/n8n:1` | Set `N8N_ENCRYPTION_KEY` for production; volume `/home/node/.n8n` |
+| MinIO | `bitnami/minio:2024` | S3 API on 9000; set `MINIO_ROOT_PASSWORD` |
+| RabbitMQ | `rabbitmq:3-management-alpine` | Management UI 15672; AMQP 5672 inside |
+| Gitea | `gitea/gitea:1.22` | First-run installer; persist `/data` |
+| Plausible Analytics | `plausible/analytics:v2.1.1` | Needs Postgres + ClickHouse URLs before it boots |
 
-More templates (Plausible, n8n, etc.) are expected as separate good-first issues.
+Further starters (Umami, Vaultwarden, …) are welcome as good-first-issue PRs adding one YAML under `control-plane/internal/apptemplates/templates/`.
 
 ## Deploy from the UI
 

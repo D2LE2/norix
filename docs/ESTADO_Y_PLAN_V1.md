@@ -78,7 +78,7 @@ Misma taxonomía que [`VISION.md` §3](../VISION.md):
 | App catalog | Done (MVP #54) | embed YAML + List/Deploy + `/app-templates` |
 | CLI | Beta | Rust (`cli/`, [ADR-005](adr/ADR-005-rust-cli.md)): deploy, logs, env, domains, nodes, rollback (#28) |
 | SDKs | Fuera de este repo | TypeScript, Python, Go — repo propio; aquí solo el contrato proto |
-| User API tokens (PAT) | Planned | |
+| User API tokens (PAT) | GA | Access → PATs (`norix_pat_…`) for CLI / MCP / Terraform |
 
 > **No etiquetar Experimental como “listo”.** Micro-VM sigue experimental. Wasm es GA (#47) con opt-out `NORIX_WASM_SERVE=0`.
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- App template starters (#281): n8n, MinIO, RabbitMQ, Gitea, Plausible (docs EN/ES).
+- Docs maturity refresh (#282): VISION / ESTADO labels for PAT, catalog, rollbacks, CLI, SDKs.
+- Command palette ⌘K searches projects, applications, and nodes (#283).
+
 ### Changed
 - Dashboard UX epic (#267): shared `LogViewer` with filter/follow (#227); Actions-style pipeline header on deploy steps (#228); Notifications moved to Access → Settings (`/settings/notifications`, #226); Network egress FormSelect + in-progress alert (#235); Teams Access console hint (#237); interactive volume rows (#224) and port publish preview (#245); environment hierarchy + FormSelect (#256 / #222).
 - Project UX (#256 / #222): Project → Environment → Apps breadcrumb strip, `?env=` deep-link, shared-variable scope badges + merge hint, create-app requires an environment; shadcn Select for strategy / update strategy / notification kind via `FormSelect`.

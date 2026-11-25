@@ -1,0 +1,27 @@
+id: plausible
+name: Plausible Analytics
+category: analytics
+description: Privacy-friendly web analytics (needs Postgres + ClickHouse URLs via env).
+image: plausible/analytics:v2.1.1
+container_port: 8000
+cpu_shares: 1024
+memory_limit_mb: 1024
+default_workload_name: plausible
+env:
+  - key: BASE_URL
+    value: "http://localhost:8000"
+    secret: false
+    description: Public URL users will open (update after assigning a domain).
+  - key: SECRET_KEY_BASE
+    value: ""
+    secret: true
+    description: Long random secret (64+ bytes hex/base64).
+  - key: DATABASE_URL
+    value: ""
+    secret: true
+    description: Postgres URL (e.g. from Norix managed Postgres).
+  - key: CLICKHOUSE_DATABASE_URL
+    value: ""
+    secret: true
+    description: ClickHouse URL required by Plausible v2.
+notes: This image alone will not boot without DATABASE_URL and CLICKHOUSE_DATABASE_URL. Prefer deploying managed Postgres first, then fill secrets on deploy. For a simpler single-image analytics starter, consider a future Umami template.

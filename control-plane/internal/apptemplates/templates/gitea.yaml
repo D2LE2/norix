@@ -1,0 +1,23 @@
+id: gitea
+name: Gitea
+category: forge
+description: Lightweight self-hosted Git service with a web UI.
+image: gitea/gitea:1.22
+container_port: 3000
+cpu_shares: 1024
+memory_limit_mb: 1024
+default_workload_name: gitea
+env:
+  - key: USER_UID
+    value: "1000"
+    secret: false
+    description: Host UID mapping for the git user.
+  - key: USER_GID
+    value: "1000"
+    secret: false
+    description: Host GID mapping for the git user.
+  - key: GITEA__security__INSTALL_LOCK
+    value: "false"
+    secret: false
+    description: Leave false for first-run installer; set true after setup.
+notes: Complete the web installer on first visit. Persist /data with a volume for repos and config. For SSH clone, publish container port 22 separately.
