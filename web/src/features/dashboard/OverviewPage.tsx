@@ -219,7 +219,11 @@ export function OverviewPage({ user }: OverviewPageProps) {
       .slice(0, 3)
   }, [nodes])
 
-  const displayZones = zones.length ? zones : [{ name: 'local', label: 'local', pct: 100 }]
+  const displayZones = loading
+    ? []
+    : zones.length
+      ? zones
+      : [{ name: 'local', label: 'local', pct: 100 }]
   const liveEvents = useMemo(() => buildEvents(apps, alerts, nodes), [apps, alerts, nodes])
   const incident = failedApps[0] ?? null
   const hasChart = chart.length > 0
@@ -268,7 +272,10 @@ export function OverviewPage({ user }: OverviewPageProps) {
   ]
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-4" aria-busy={loading}>
+      {loading ? (
+        <span className="sr-only">{t('common.loading')}</span>
+      ) : null}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -534,6 +541,14 @@ export function OverviewPage({ user }: OverviewPageProps) {
             <CardDescription>{t('overview.regionsHealthDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            {loading ? (
+              <div className="flex flex-col gap-3" aria-hidden>
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-1.5 w-full rounded-full" />
+                <Skeleton className="h-3 w-4/5" />
+                <Skeleton className="h-1.5 w-full rounded-full" />
+              </div>
+            ) : (
             <ul className="flex flex-col gap-3">
               {displayZones.map((zone) => (
                 <li key={zone.name} className="flex flex-col gap-1.5">
@@ -547,7 +562,10 @@ export function OverviewPage({ user }: OverviewPageProps) {
                 </li>
               ))}
             </ul>
-            {incident ? (
+            )}
+            {loading ? (
+              <Skeleton className="h-16 w-full rounded-lg" />
+            ) : incident ? (
               <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm" role="status">
                 <div className="font-medium text-destructive">{t('overview.incidentActive')}</div>
                 <p className="mt-1 text-muted-foreground">
