@@ -14,10 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	_ "github.com/joho/godotenv/autoload"
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/api"
 	"github.com/D2LE2/norix/control-plane/internal/autoscaler"
 	norixdb "github.com/D2LE2/norix/control-plane/internal/db"
@@ -30,6 +28,8 @@ import (
 	"github.com/D2LE2/norix/control-plane/internal/telemetry"
 	"github.com/D2LE2/norix/control-plane/internal/version"
 	"github.com/D2LE2/norix/control-plane/internal/webui"
+	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/joho/godotenv/autoload"
 )
 
 var logger = slog.New(slog.NewTextHandler(os.Stdout, nil))
@@ -118,20 +118,23 @@ func main() {
 	if migrationURL == "" {
 		migrationURL = databaseURL
 	}
-	if *migrateOnly {
-		migrateURL := migrationURL
-		if migrateURL == "" {
-			migrateURL = databaseURL
-		}
-		if migrateURL == "" {
-			logger.Error("DATABASE_URL or MIGRATION_DATABASE_URL required for -migrate-only")
+	migrate := func(url string) {
+		if url == "" {
+			logger.Error("DATABASE_URL or MIGRATION_DATABASE_URL required for migrations")
 			os.Exit(1)
 		}
-		if err := norixdb.Migrate(migrateURL); err != nil {
+		if err := norixdb.Migrate(url); err != nil {
+			// AQUÍ INYECTAMOS EL ERROR ACCIONABLE (Requisito del issue #294)
 			logger.Error("database migrations failed", "error", err)
+			logger.Error("HINT: The migration user must be the database OWNER or have GRANT privileges. Verify MIGRATION_DATABASE_URL.")
 			os.Exit(1)
 		}
 		logger.Info("database migrations completed")
+	}
+
+	// 2. Uso en -migrate-only
+	if *migrateOnly {
+		migrate(migrationURL)
 		return
 	}
 
@@ -147,14 +150,11 @@ func main() {
 
 	if databaseURL != "" {
 		if migrationURL != databaseURL {
-			if err := norixdb.Migrate(migrationURL); err != nil {
-				logger.Error("database migrations failed", "error", err)
-				os.Exit(1)
-			}
-		} else if err := norixdb.Migrate(databaseURL); err != nil {
-			logger.Error("database migrations failed", "error", err)
-			os.Exit(1)
+			migrate(migrationURL) // Migra con el rol owner
+		} else {
+			migrate(databaseURL) // Fallback para dev local
 		}
+
 		appPool, err := norixdb.Open(ctx, databaseURL)
 		if err != nil {
 			logger.Error("database connection failed", "error", err)
@@ -204,7 +204,7 @@ func main() {
 		}, logger, func(leaderCtx context.Context) {
 			go localruntime.Start(leaderCtx, bootstrapPool, logger)
 			go ops.Start(leaderCtx, bootstrapPool, logger)
-			go runLeaderCleanup(leaderCtx, appPool, bootstrapPool, logger)
+			go runLeaderCleanup(leaderCtx, bootstrapPool, logger)
 			if autoscaler.Enabled() {
 				logger.Info("autoscaler enabled", "env", "NORIX_AUTOSCALER")
 				go autoscaler.Start(leaderCtx, bootstrapPool, logger)
@@ -266,7 +266,8 @@ func haHolderID() string {
 }
 
 // runLeaderCleanup owns session expiry, stale nodes, orphan reschedule, and purge.
-func runLeaderCleanup(ctx context.Context, appPool, bootstrapPool *pgxpool.Pool, logger *slog.Logger) {
+// Uses bootstrapPool (migration/owner DSN) so maintenance bypasses FORCE RLS on tenant tables.
+func runLeaderCleanup(ctx context.Context, bootstrapPool *pgxpool.Pool, logger *slog.Logger) {
 	sessionTicker := time.NewTicker(time.Hour)
 	// 15s tick + 30s stale ⇒ orphan reschedule typically < 60s (S7 DoD).
 	nodeTicker := time.NewTicker(15 * time.Second)
@@ -274,7 +275,7 @@ func runLeaderCleanup(ctx context.Context, appPool, bootstrapPool *pgxpool.Pool,
 	defer nodeTicker.Stop()
 
 	cleanupSessions := func() {
-		removed, err := norixdb.CleanupExpiredSessions(context.Background(), appPool)
+		removed, err := norixdb.CleanupExpiredSessions(context.Background(), bootstrapPool)
 		if err != nil {
 			logger.Error("session cleanup failed", "error", err)
 			return

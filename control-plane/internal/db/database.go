@@ -3,12 +3,14 @@ package db
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -53,6 +55,28 @@ func Migrate(databaseURL string) error {
 	defer migration.Close()
 
 	if err := migration.Up(); err != nil && err != migrate.ErrNoChange {
+		// Interceptamos errores de Postgres
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			// 42501 = insufficient_privilege (Error de permisos)
+			if pgErr.Code == "42501" {
+				return fmt.Errorf(
+					"migration failed: permission denied (Postgres code 42501).\n"+
+						"Hint: The user in MIGRATION_DATABASE_URL must be the database OWNER or have explicit GRANT privileges.\n"+
+						"Underlying error: %w", 
+					err,
+				)
+			}
+			// 42P01 = undefined_table (Falta de migraciones anteriores)
+			if pgErr.Code == "42P01" {
+				return fmt.Errorf(
+					"migration failed: table does not exist (Postgres code 42P01).\n"+
+						"Hint: Your database schema might be out of sync. Try dropping the volume or running a baseline migration.\n"+
+						"Underlying error: %w", 
+					err,
+				)
+			}
+		}
 		return fmt.Errorf("apply migrations: %w", err)
 	}
 	return nil
