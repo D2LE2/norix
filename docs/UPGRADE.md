@@ -13,7 +13,7 @@ Rollback: restore DB backup, redeploy previous binary, restart agents on previou
 
 GitHub Actions job **Upgrade smoke (N-1 → N)** runs `scripts/ci-upgrade-smoke.sh`:
 
-1. Download previous release control-plane binary (`NORIX_UPGRADE_FROM`, default `v1.0.0-beta.3`)
+1. Download previous release control-plane binary (`NORIX_UPGRADE_FROM`, default `v1.0.0-beta.4`)
 2. Migrate empty DB as N-1
 3. Seed a marker workload
 4. Build current CP and migrate to N

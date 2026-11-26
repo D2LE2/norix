@@ -354,7 +354,7 @@ fn run() -> Result<()> {
             interval,
         } => {
             client.require_token()?;
-            let mut seen = 0usize;
+            let mut printed: Vec<String> = Vec::new();
             loop {
                 let body = client.connect_json(
                     "/v1.WorkloadService/GetWorkloadLogs",
@@ -369,22 +369,14 @@ fn run() -> Result<()> {
                     print_value(cli.output, &body)?;
                     break;
                 }
-                if lines.len() >= seen {
-                    for line in lines.iter().skip(seen) {
-                        if let Some(text) = line.as_str() {
-                            println!("{text}");
-                        }
-                    }
-                    seen = lines.len();
-                } else {
-                    // Log buffer reset / shorter tail — print all.
-                    for line in &lines {
-                        if let Some(text) = line.as_str() {
-                            println!("{text}");
-                        }
-                    }
-                    seen = lines.len();
+                let window: Vec<String> = lines
+                    .iter()
+                    .filter_map(|line| line.as_str().map(str::to_owned))
+                    .collect();
+                for text in &window[new_log_lines_start(&printed, &window)..] {
+                    println!("{text}");
                 }
+                printed = window;
                 let _ = io::stdout().flush();
                 if !follow {
                     break;
@@ -572,8 +564,50 @@ fn run() -> Result<()> {
     Ok(())
 }
 
+/// Index of the first line in `window` that was not part of the previous poll.
+///
+/// The server returns a sliding window of the last N lines, so the previous
+/// window's suffix overlaps the new window's prefix. Returns the length of the
+/// longest such overlap (0 when there is none, e.g. after a log reset).
+fn new_log_lines_start(previous: &[String], window: &[String]) -> usize {
+    let max = previous.len().min(window.len());
+    (0..=max)
+        .rev()
+        .find(|&overlap| previous[previous.len() - overlap..] == window[..overlap])
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
+    fn strings(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn follow_prints_new_lines_when_window_is_full() {
+        // Window of 3 lines that slides by two: only d, e are new.
+        let prev = strings(&["a", "b", "c"]);
+        let next = strings(&["c", "d", "e"]);
+        assert_eq!(super::new_log_lines_start(&prev, &next), 1);
+    }
+
+    #[test]
+    fn follow_handles_growth_reset_and_first_poll() {
+        assert_eq!(super::new_log_lines_start(&[], &strings(&["a"])), 0);
+        assert_eq!(
+            super::new_log_lines_start(&strings(&["a"]), &strings(&["a", "b"])),
+            1
+        );
+        assert_eq!(
+            super::new_log_lines_start(&strings(&["a", "b"]), &strings(&["a", "b"])),
+            2
+        );
+        assert_eq!(
+            super::new_log_lines_start(&strings(&["x", "y"]), &strings(&["p", "q"])),
+            0
+        );
+    }
+
     use super::*;
     use httpmock::prelude::*;
 

@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Security
+
+- `SandboxService.ExecSandbox` now requires the owner or admin role, like Create, Run and Destroy. Members could previously run arbitrary commands in sandboxes on the control-plane host.
+- `POST /api/webhooks/workloads/{id}` (push webhook token) now requires owner/admin and checks that the workload belongs to the organization. It no longer echoes raw database errors.
+- GitHub push webhook (`/hooks/github/{token}`): `ping` and other non-`push` events, tag pushes and branch deletions are acknowledged with `202` and ignored instead of triggering builds. A signed payload can no longer replace the workload's configured `git_url` (#367).
+- Agent: `node-state.json` (node bearer token) is written with mode `0600` (#370).
+
+### Fixed
+
+- Builds and webhooks no longer flip a workload in `deleting` back to `building`, which prevented its purge (#293).
+- `DestroySandbox` returns `NotFound` instead of `Internal` for an unknown sandbox.
+- `norix logs --follow` kept printing nothing once the log reached `--tail` lines; it now diffs the sliding window.
+- `install-agent.sh --update` and re-running `get-norix.sh` in bare mode now restart the systemd service, so the new binary is actually loaded (#378).
+- Re-running `get-norix.sh` from a local checkout no longer deletes or overwrites the Docker-mode `.env` (DB passwords, `NORIX_BUILD_SECRETS_KEY`) (#378).
+
+### Documentation
+
+- README (EN/ES): accurate RLS / dual-DSN section with the known owner-pool gap (#365), released vs. unreleased features, Interfaces / layout in Spanish, pinned agent installer, fixed broken anchor.
+- `ISSUES.md` rewritten as a stable guide to milestones, epics and labels; VISION is the single maturity matrix (micro-VM and Wasm → Experimental, previews and TLS → Beta); ESTADO no longer duplicates it (#354).
+- Sprint closure docs moved to `docs/archive/sprints/`; doc map, user-guide indexes, CLI/agent/web/SDK READMEs, sandboxes flags and `SECURITY.md` reporting channel corrected.
+
 ### Added
 
 - Lab DB bootstrap hardening (#294): `postgres-init` script now grants default privileges to `norix_app` for RLS compatibility; dual-DSN documented in README / runbooks.

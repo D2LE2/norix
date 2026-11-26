@@ -1,5 +1,7 @@
 # Dominios y TLS
 
+> Resumen en español. La guía completa está en [inglés](../domains.md).
+
 **Domains** → hostname → workload. DNS debe apuntar a tu edge/CP. Con Caddy/ACME, el certificado se solicita solo (según la instalación).
 
 ## Estado (lista + detalle)

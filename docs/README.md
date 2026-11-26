@@ -8,23 +8,27 @@ Where to read / write docs in this repo. Collaborators: start at [`CONTRIBUTING.
 | **Operators** (install on a VPS) | [`README.md`](../README.md) · [`README.es.md`](../README.es.md) · [`runbooks/BARE_INSTALL.md`](./runbooks/BARE_INSTALL.md) |
 | **Collaborators / developers** | [`CONTRIBUTING.md`](../CONTRIBUTING.md) · [`CONTRIBUTING.es.md`](../CONTRIBUTING.es.md) — local: Postgres + CP `:8080` + Vite `:5173` (+ agent) |
 | **Product status / roadmap** | [`VISION.md`](../VISION.md) · [`ESTADO_Y_PLAN_V1.md`](./ESTADO_Y_PLAN_V1.md) · [`ISSUES.md`](../ISSUES.md) |
-| **Multi-node ops** | [`runbooks/BETA1_3NODE_INSTALL.md`](./runbooks/BETA1_3NODE_INSTALL.md) |
+| **Runbooks** | [`BARE_INSTALL.md`](./runbooks/BARE_INSTALL.md) · [`BETA1_3NODE_INSTALL.md`](./runbooks/BETA1_3NODE_INSTALL.md) (multi-node) · [`MIGRATION_PERMISSIONS.md`](./runbooks/MIGRATION_PERMISSIONS.md) (dual-DSN migrations, RLS) · [`S7_OPERATIONS.md`](./runbooks/S7_OPERATIONS.md) (backups, alerts, upgrades) · [`POSTGRES_HA_FAILOVER.md`](./runbooks/POSTGRES_HA_FAILOVER.md) / [ES](./runbooks/POSTGRES_HA_FAILOVER.es.md) (Patroni HA) |
+| **Agent in production** | [`AGENT_PRODUCTION_CHECKLIST.md`](./AGENT_PRODUCTION_CHECKLIST.md) |
+| **Architecture** | [`ARQUITECTURA_Y_BUENAS_PRACTICAS.md`](./ARQUITECTURA_Y_BUENAS_PRACTICAS.md) — where code lives and how web, control plane and agent connect |
+| **Auth (TOTP / OIDC)** | [`AUTH_OIDC_TOTP.md`](./AUTH_OIDC_TOTP.md) |
 | **Security** | [`SECURITY.md`](../SECURITY.md) · [`threat-model-s19.md`](./threat-model-s19.md) |
 | **Upgrade / uninstall** | [`UPDATE_AND_UNINSTALL.md`](./UPDATE_AND_UNINSTALL.md) · [`UPGRADE.md`](./UPGRADE.md) |
-| **Component READMEs** | [`agent/`](../agent/README.md) · [`cli/`](../cli/README.md) (Rust) · [`control-plane/`](../control-plane/README.md) · [`web/`](../web/README.md) |
-| **Sprint history** | `SPRINT_*_CIERRE.md` (archive; prefer VISION / ESTADO) |
-| **ADRs** | [`adr/`](./adr/) (incl. [ADR-006 node web shell](./adr/ADR-006-node-web-shell.md) / #196, [ADR-007 scoped variable stores](./adr/ADR-007-scoped-variable-stores.md) / #249) |
+| **Component READMEs** | [`agent/`](../agent/README.md) · [`cli/`](../cli/README.md) (Rust) · [`control-plane/`](../control-plane/README.md) · [`web/`](../web/README.md) · [`mcp/`](../mcp/README.md) · [`terraform-provider-norix/`](../terraform-provider-norix/README.md) · SDKs: [`sdk/go`](../sdk/go/README.md), [`sdk/python`](../sdk/python/README.md), [`sdk/typescript`](../sdk/typescript/README.md) |
+| **Archive** | [`archive/`](./archive/README.md) — sprint closure notes and the original S0–S22 plan (historical; prefer VISION / ESTADO) |
+| **ADRs** | [`adr/`](./adr/): [ADR-001 stack](./adr/ADR-001-stack.md) · [ADR-002 Postgres-only v1](./adr/ADR-002-postgres-only-v1.md) · [ADR-003 build secrets](./adr/ADR-003-build-secrets.md) · [ADR-004 agent auth](./adr/ADR-004-agent-auth.md) · [ADR-005 Rust CLI](./adr/ADR-005-rust-cli.md) · [ADR-006 node web shell](./adr/ADR-006-node-web-shell.md) (#196) · [ADR-007 scoped variable stores](./adr/ADR-007-scoped-variable-stores.md) (#249) |
+| **Proposals** | [`proposals/`](./proposals/): [`SELFHOST_INSTALL.md`](./proposals/SELFHOST_INSTALL.md) (implemented as `scripts/get-norix.sh`) |
 | **Web shell** | [`user/web-shell.md`](./user/web-shell.md) · [ES](./user/es/web-shell.md) |
 
 ## Language
 
 - English is canonical for code comments and most `docs/`.
-- Spanish entry points: `README.es.md`, `CONTRIBUTING.es.md`.
+- Spanish entry points: `README.es.md`, `CONTRIBUTING.es.md`, and [`user/es/`](./user/es/README.md) for the user guide (some pages there are summaries that link to the full English guide).
 - Runbooks may be Spanish when they target the local ops audience.
 
 ## Writing rules
 
 - User-facing behavior change → update the relevant runbook + short **Cómo probarlo** in the PR template.
 - Do not duplicate long install guides in CONTRIBUTING; link to README / BARE_INSTALL.
-- Prefer linking GitHub issues over copying backlog into sprint closure docs.
+- Prefer linking GitHub issues over copying backlog into docs. Sprint closure notes are archived under [`archive/sprints/`](./archive/sprints/) and are no longer updated.
 - Contributors on the README use [contrib.rocks](https://contrib.rocks) (auto from merged PRs) plus a short maintainer table.

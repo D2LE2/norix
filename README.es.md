@@ -2,8 +2,8 @@
 
 <p align="center">
   Plano de control PaaS open source y autoalojable.<br>
-  Apúntalo a un repo Git o a una imagen — construye, agenda, enruta y termina TLS.<br>
-  Dashboard web; agents + edge en tus propios VPS.
+  Apúntalo a un repo Git o a una imagen de contenedor: construye, programa, enruta y sirve tu app con TLS.<br>
+  Se gestiona desde el dashboard web; los agentes y el proxy de borde corren en tus propios servidores.
 </p>
 
 <p align="center">
@@ -84,24 +84,26 @@ curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/g
   | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare --supervise none
 ```
 
-Opcional: `--port 8000`, `--public-url https://norix.example.com`. Re-ejecutar es idempotente.
+Opcional: `--port 8000`, `--public-url https://norix.example.com`, y `--panel-domain norix.example.com --acme-email tu@example.com` para poner el panel detrás de Caddy con HTTPS automático ([TLS en producción](docs/user/es/production-tls.md)). Volver a ejecutar el instalador es idempotente y conserva la configuración existente.
 
 Guía bare (TLS, upgrades): [`docs/runbooks/BARE_INSTALL.md`](docs/runbooks/BARE_INSTALL.md).
 
-Ambos modos imprimen una URL tipo `http://TU_IP:8000`. Crea el **primer admin** por HTTPS o loopback/túnel SSH (Docker one-click permite bootstrap inseguro hasta poner TLS — [Primeros pasos](docs/user/es/getting-started.md)).
+Ambos modos imprimen una URL tipo `http://TU_IP:8000`. Crea el **primer admin** por HTTPS o desde loopback / túnel SSH. El modo Docker permite crear el primer admin sin TLS hasta que lo configures; hazlo cuanto antes ([Primeros pasos](docs/user/es/getting-started.md)).
 
 ```bash
 curl -sf http://127.0.0.1:8000/healthz
 ```
 
-Tip de integración sin tag: `NORIX_REF=main`.
+Para seguir los cambios aún no publicados, usa `NORIX_REF=main`.
+
+> **Publicado vs. no publicado.** Los comandos de instalación fijan `v1.0.0-beta.5`. Varias funciones documentadas (por ejemplo el servidor MCP, el provider de Terraform, los sandboxes y SAML) aparecen en **Unreleased** en [`CHANGELOG.md`](CHANGELOG.md) y solo están disponibles en `main` hasta el próximo release.
 
 ### Añadir nodos worker
 
-Crea un join token en **Nodes**, luego en cada worker:
+Crea un join token en **Regiones y nodos** y luego, en cada worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/install-agent.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/install-agent.sh \
   | bash -s -- --control-plane https://norix.example.com --token '…'
 # auto: systemd en VPS real; nohup en labs sin systemd
 ```
@@ -112,27 +114,57 @@ curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/install-ag
 
 ## Cómo funciona
 
-El CLI de usuario `norix` está escrito en **Rust** (mismo lenguaje que el agent). Guía: [`docs/user/es/cli.md`](docs/user/es/cli.md) · decisión: [ADR-005](docs/adr/ADR-005-rust-cli.md).
+Apunta Norix a un origen (una **imagen de contenedor** o un **repo Git**) y recorre este ciclo de principio a fin:
 
-También hay un **servidor MCP** (`norix-mcp`) para clientes AI (Cursor / Claude): deploy, status, logs, rollback y scale con PAT — [`docs/user/es/mcp.md`](docs/user/es/mcp.md) (#53).
+1. **Declarar.** Creas un proyecto y un workload en el dashboard o con la CLI (imagen, puerto, réplicas, estrategia de scheduling, URL Git opcional).
+2. **Construir (Git).** Un nodo online clona el repo, detecta un `Dockerfile` / `Containerfile` o un `compose.yaml`, construye la imagen y, si se configura, la sube a un registry.
+3. **Programar.** El control plane reparte las réplicas entre los workers online y no acordonados (spread / binpack, zonas, filtro KVM).
+4. **Reconciliar.** Los agentes (o el runtime local embebido) aplican las acciones deseadas `run` / `stop` hasta que el estado observado coincide.
+5. **Enrutar y TLS.** Los dominios se publican a través del proxy Caddy; HTTPS con ACME cuando está configurado.
+6. **Operar.** Heartbeats, métricas, backups, alertas y notificaciones por proyecto (webhook / Slack / Discord / email). Cordon/drain evacúa los workloads antes de reprogramarlos.
 
-1. **Declarar.** Proyecto/workload en el dashboard o con el CLI (imagen, puerto, réplicas, git…).
-2. **Build (git).** Un nodo online clona, detecta Dockerfile/Compose, construye.
-3. **Schedule.** El control plane coloca réplicas (spread/binpack, zonas, KVM…).
-4. **Reconcile.** Agents aplican `run`/`stop` hasta igualar estado deseado.
-5. **Ruta + TLS.** Dominios vía Caddy; ACME cuando está configurado.
-6. **Operar.** Heartbeats, métricas, backups y notificaciones por proyecto (webhook/Slack/Discord/email); cordon/drain antes de reprogramar.
+Al borrar un workload se marca como **deleting**, se detiene el contenedor en su nodo y después se purga la fila, para no dejar contenedores huérfanos.
 
 ---
 
-## Base de datos y Seguridad (RLS)
+## Interfaces
 
-Norix aísla los datos de los tenants usando RLS de Postgres. Para equilibrar la seguridad con las migraciones, el Control Plane requiere dos URLs distintas:
+- **Dashboard web**: proyectos, workloads, nodos (cordon/drain/zonas), dominios y operaciones.
+- **API Connect RPC / protobuf**: `proto/v1`, compartida por Go, TypeScript, el agente y la CLI en Rust.
+- **CLI en Rust (`norix`)**: deploy, logs, nodos, rollback y sandboxes contra la misma API ([guía](docs/user/es/cli.md), [ADR-005](docs/adr/ADR-005-rust-cli.md)).
+- **Servidor MCP (`norix-mcp`)**: deploy / status / logs / rollback / scale para clientes de IA por stdio con un PAT ([guía](docs/user/es/mcp.md)).
+- **Provider de Terraform**: proyectos y workloads como código ([guía](docs/user/es/terraform.md)).
+- **Agente en Rust**: enrolamiento, heartbeat, builds, reconcile, aplicación de edge y mesh.
 
-   **`MIGRATION_DATABASE_URL` (Owner)**: Usado solo al arrancar para aplicar migraciones. Este rol debe ser el dueño de la DB (`POSTGRES_USER`).
-   **`DATABASE_URL` (App)**: Usado por la API. Este rol (`norix_app`) tiene privilegios restringidos y está sujeto a RLS.
+---
 
-> **Advertencia:** Nunca uses el rol Owner en `DATABASE_URL`. Hacerlo anulará el RLS y romperá el aislamiento.
+## Estructura del repositorio
+
+| Ruta | Rol |
+|---|---|
+| `control-plane/` | Servidor Connect en Go, migraciones, scheduler, runtime local |
+| `web/` | Dashboard React + Vite (embebido en los builds de producción) |
+| `agent/` | Agente de nodo en Rust |
+| `cli/` | CLI en Rust (`norix`) |
+| `mcp/` | Servidor MCP en Rust (`norix-mcp`) |
+| `terraform-provider-norix/` | Provider de Terraform (Go) |
+| `sdk/` | SDKs mínimos y experimentales (Go, Python, TypeScript) |
+| `deploy/norix/` | Stacks Compose de producción y desarrollo |
+| `scripts/` | Instaladores (`get-norix.sh`, `install-agent.sh`) y utilidades de CI |
+| `docs/` | Documentación; empieza por [`docs/README.md`](docs/README.md) |
+
+---
+
+## Base de datos y seguridad (RLS)
+
+Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres activado y forzado, y cada transacción fija el tenant. El control plane usa dos cadenas de conexión:
+
+- **`MIGRATION_DATABASE_URL` (rol owner)**: aplica las migraciones al arrancar y debe ser dueño de la base de datos (normalmente el `POSTGRES_USER` del stack Compose). Si no se define, las migraciones usan `DATABASE_URL`, lo que solo funciona cuando ese rol es dueño del esquema (desarrollo local).
+- **`DATABASE_URL` (rol de aplicación, `norix_app`)**: rol restringido al que se aplican las políticas RLS.
+
+> **Advertencia:** nunca apuntes `DATABASE_URL` al rol owner.
+
+> **Limitación conocida (beta):** el control plane todavía atiende la mayoría de los handlers RPC y HTTP con el pool del rol owner, no solo las migraciones. Cuando ese rol es superusuario de Postgres (lo habitual en modo Docker), RLS no se aplica a esas peticiones y el aislamiento depende de los filtros `organization_id` de la aplicación. Seguimiento en [#365](https://github.com/D2LE2/norix/issues/365). Permisos: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.md).
 
 ## Para colaboradores
 
@@ -141,7 +173,7 @@ Norix aísla los datos de los tenants usando RLS de Postgres. Para equilibrar la
 | [`docs/user/es/`](docs/user/es/README.md) | **Documentación oficial** para usuarios de la plataforma |
 | [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) | Gitflow (`main`), setup local, PRs |
 | [`docs/README.md`](docs/README.md) | Mapa de toda la documentación |
-| [`ISSUES.md`](ISSUES.md) | Triage del backlog (P0–P3) |
+| [`ISSUES.md`](ISSUES.md) | Cómo encontrar trabajo: milestones, epics y labels |
 | [`VISION.md`](VISION.md) | Madurez de features + roadmap |
 | [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md) | Estado vs plan S0–S22 |
 

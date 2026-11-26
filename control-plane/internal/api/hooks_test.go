@@ -66,3 +66,36 @@ func TestGitHubWebhookRequiresSignature(t *testing.T) {
 		t.Fatalf("valid sig status = %d", rec.Code)
 	}
 }
+
+func TestGitHubPushBuildRef(t *testing.T) {
+	cases := []struct {
+		name      string
+		event     string
+		payload   githubPushPayload
+		wantRef   string
+		buildable bool
+	}{
+		{name: "branch push", event: "push", payload: githubPushPayload{Ref: "refs/heads/feature/x"}, wantRef: "feature/x", buildable: true},
+		{name: "no event header treated as push", payload: githubPushPayload{Ref: "refs/heads/main"}, wantRef: "main", buildable: true},
+		{name: "empty ref defaults to main", event: "push", wantRef: "main", buildable: true},
+		{name: "ping ignored", event: "ping", payload: githubPushPayload{Ref: "refs/heads/main"}},
+		{name: "pull_request ignored", event: "pull_request"},
+		{name: "tag push ignored", event: "push", payload: githubPushPayload{Ref: "refs/tags/v1.0.0"}},
+		{name: "branch deletion ignored", event: "push", payload: githubPushPayload{Ref: "refs/heads/old", Deleted: true}},
+		{name: "bare refs/heads/ ignored", event: "push", payload: githubPushPayload{Ref: "refs/heads/"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ref, buildable, reason := githubPushBuildRef(tc.event, tc.payload)
+			if buildable != tc.buildable {
+				t.Fatalf("buildable = %v (reason %q), want %v", buildable, reason, tc.buildable)
+			}
+			if buildable && ref != tc.wantRef {
+				t.Fatalf("ref = %q, want %q", ref, tc.wantRef)
+			}
+			if !buildable && reason == "" {
+				t.Fatal("ignored delivery must carry a reason")
+			}
+		})
+	}
+}

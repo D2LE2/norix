@@ -57,6 +57,13 @@ cp web/.env.example web/.env
 docker compose --env-file .env -f deploy/norix/docker-compose.yml up -d postgres
 ```
 
+El control plane no arranca sin una clave de cifrado para los secretos. `dev-up.sh` la genera; en el camino manual, defínela tú:
+
+```bash
+sed -i "s/^NORIX_BUILD_SECRETS_KEY=.*/NORIX_BUILD_SECRETS_KEY=$(openssl rand -hex 32)/" control-plane/.env
+# alternativa solo para local (guarda secretos TOTP/WireGuard en claro): NORIX_ALLOW_INSECURE_DEV_SECRETS=1
+```
+
 ### 2. Control plane (host — no lo arranca `dev-up`)
 
 ```bash
@@ -104,6 +111,8 @@ cd control-plane && go test ./...
 cd web && npm ci && npm run lint && npm run build
 cd agent && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 cd cli && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+cd mcp && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+cd terraform-provider-norix && make test
 curl -sf http://127.0.0.1:8080/healthz
 ```
 

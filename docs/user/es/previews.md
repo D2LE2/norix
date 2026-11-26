@@ -1,5 +1,7 @@
 # Entornos preview
 
+> Resumen en español. La guía completa está en [inglés](../previews.md).
+
 Cada pull request puede desplegarse en una URL única (#21).
 
 ## Cómo funciona

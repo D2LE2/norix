@@ -1,6 +1,6 @@
 # Solución de problemas
 
-Guía completa (EN): [`../troubleshooting.md`](../troubleshooting.md).
+> Resumen en español. La guía completa está en [inglés](../troubleshooting.md).
 
 | Síntoma | Qué hacer |
 |---|---|
@@ -14,8 +14,8 @@ Guía completa (EN): [`../troubleshooting.md`](../troubleshooting.md).
 | Versiones de agent distintas | **Update agent** o `norix-agent update` |
 | Badge de versión vacío (Vite local) | Proxy `/status` |
 | Antes de instalar | `norix doctor` o `scripts/install.sh preflight` (#34) |
-| `Bind for 0.0.0.0:18xxx … port is already allocated` | `host_port` viejo en DB (pre-#239) o contenedor `norix-*` huérfano | Actualiza+reinicia el CP (#239/#243): desired migra puertos &lt;20000. O Redeploy. `docker rm -f` leftovers `norix-<id>` (no `norix-mn-*`). |
-| Puerto host preferido rechazado / `already allocated` | Fuera de 20000–28999 u ocupado (#244) | Déjalo vacío (auto) o elige un puerto libre en el rango en Crear/Editar/Deploy. |
+| `Bind for 0.0.0.0:18xxx … port is already allocated` | La causa es un `host_port` antiguo guardado en la base de datos (anterior a #239) o un contenedor `norix-*` huérfano. Actualiza y reinicia el control plane (#239/#243): el estado deseado migra automáticamente los puertos inferiores a 20000 al rango nuevo. También puedes hacer Redeploy. Elimina los contenedores sobrantes `norix-<id>` con `docker rm -f` (no toques los `norix-mn-*`). |
+| Puerto host preferido rechazado / `already allocated` | El puerto está fuera del rango 20000–28999 o ya está ocupado (#244). Déjalo vacío para que se asigne automáticamente, o elige un puerto libre dentro del rango en Crear, Editar o Deploy. |
 
 ```bash
 norix-control-plane check

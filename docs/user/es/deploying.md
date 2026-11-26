@@ -1,5 +1,7 @@
 # Desplegar
 
+> Resumen en español. La guía completa está en [inglés](../deploying.md).
+
 ## Requisitos
 
 ≥1 nodo online con Docker/containerd. Si no, el error es `no online node with Docker or containerd`.

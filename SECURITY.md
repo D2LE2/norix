@@ -4,6 +4,8 @@
 
 Report vulnerabilities **privately** to the maintainers. Do not open public issues for active exploits.
 
+The preferred channel is GitHub private vulnerability reporting: open a draft advisory at <https://github.com/D2LE2/norix/security/advisories/new>. Only the maintainers can see the report. Please include the affected version (`GET /status` or the release tag), the component (control plane, agent, CLI, web, installer), reproduction steps, and the impact you observed.
+
 ## Supported versions
 
 | Version | Supported |

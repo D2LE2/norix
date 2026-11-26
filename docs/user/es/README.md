@@ -31,19 +31,23 @@ Documentación oficial para quien **usa la plataforma** (dashboard), no para ins
 5d. [CLI (`norix`)](./cli.md) — CLI en Rust: deploy, logs, nodes, rollback
 5e. [Servidor MCP](./mcp.md) — clientes AI (Cursor / Claude): deploy, status, logs, rollback, scale (#53)
 5f. [Proveedor Terraform](./terraform.md) — proyectos, workloads, dominios, nodos (#57)
+5g. [Shell web](./web-shell.md) — terminales interactivos en el host del nodo y en workloads (owner/admin)
 6. [Dominios y TLS](./domains.md)
-7. [Bases de datos](./databases.md)
-8. [Red y edge](./network.md)
-8b. [Entornos preview](./previews.md) — PR → URL única (#21)
-9. [Ops y backups](./ops.md)
-9b. [Límites de escala](./scale-limits.md) — topes configurables (#45)
-9b2. [Autoscaler](./autoscaler.md) — HPA CPU/mem/RPS + UI (#49)
-9b3. [Runtime Wasm](./wasm.md) — OCI → Wasmtime + edge (#47)
-9c. [Huella de recursos](./footprint.md) — tamaño / RSS (#43)
-9d. [Pruebas de caos](./chaos.md) — crash agent, restart CP/DB, partición (#41)
-10. [Acceso y equipos](./access.md)
-11. [Solución de problemas](./troubleshooting.md)
-12. [Pruebas de carga (k6)](./load-tests.md) — smoke + escenarios API
+7. [TLS en producción](./production-tls.md) — dominio → DNS → certificados → panel HTTPS y apps
+8. [Bases de datos](./databases.md)
+9. [Red y edge](./network.md)
+9b. [Entornos preview](./previews.md) — PR → URL única (#21)
+10. [Ops y backups](./ops.md)
+10b. [Límites de escala](./scale-limits.md) — topes configurables (#45)
+10b2. [Autoscaler](./autoscaler.md) — HPA CPU/mem/RPS + UI (#49)
+10b3. [Runtime Wasm](./wasm.md) — OCI → Wasmtime + edge (#47)
+10c. [Huella de recursos](./footprint.md) — tamaño / RSS (#43)
+10d. [Pruebas de caos](./chaos.md) — crash agent, restart CP/DB, partición (#41)
+10e. [Sandboxes](./sandboxes.md) — entornos aislados y efímeros para comandos puntuales
+10f. [Aislamiento con micro-VM](./microvm-isolation.md) — runtime Cloud Hypervisor (experimental)
+11. [Acceso y equipos](./access.md)
+12. [Solución de problemas](./troubleshooting.md)
+13. [Pruebas de carga (k6)](./load-tests.md) — smoke + escenarios API
 
 ## Qué es Norix
 

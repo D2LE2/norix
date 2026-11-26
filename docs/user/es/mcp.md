@@ -1,5 +1,7 @@
 # Servidor MCP para clientes AI (#53)
 
+> Resumen en español. La guía completa está en [inglés](../mcp.md).
+
 `norix-mcp` expone deploy / status / logs / rollback / scale como tools del [Model Context Protocol](https://modelcontextprotocol.io/) para que Cursor u otros clientes operen Norix con un **PAT**.
 
 ## Requisitos

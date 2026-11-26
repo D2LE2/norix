@@ -1,13 +1,13 @@
 # Norix — Estado vs plan S0–S22
 
-**Fecha:** 2026-11-16  
-**Plan canónico:** [`docs/PLAN_SPRINTS_S0_S22.md`](./PLAN_SPRINTS_S0_S22.md)  
+**Fecha:** 2026-11-16 (revisión parcial 2026-11-25)  
+**Plan canónico:** [`docs/archive/sprints/PLAN_SPRINTS_S0_S22.md`](./archive/sprints/PLAN_SPRINTS_S0_S22.md)  
 **Visión / backlog:** [`VISION.md`](../VISION.md) · [`ISSUES.md`](../ISSUES.md)  
-**Changelog:** [`CHANGELOG.md`](../CHANGELOG.md) · **versión en árbol:** [`VERSION`](../VERSION) = `1.0.0-beta.4`  
+**Changelog:** [`CHANGELOG.md`](../CHANGELOG.md) · **versión en árbol:** [`VERSION`](../VERSION) = `1.0.0-beta.5`  
 **Guía de usuario:** [`docs/user/`](./user/)  
 **Colaborar:** [`CONTRIBUTING.md`](../CONTRIBUTING.md) · [`CONTRIBUTING.es.md`](../CONTRIBUTING.es.md) · [`README.es.md`](../README.es.md)  
 **Hito código:** **Beta** — **no GA**  
-**Hito release:** pre-release `v1.0.0-beta.5` desde `main`; tracking [#82](https://github.com/D2LE2/norix/issues/82)
+**Hito release:** `v1.0.0-beta.5` publicado; siguiente: [`v1.0.0-rc.1`](https://github.com/D2LE2/norix/milestone/2) (epic [#291](https://github.com/D2LE2/norix/issues/291))
 
 ---
 
@@ -18,13 +18,13 @@
 | **Fase plan** | S0–S22 en código; GA aplazado |
 | **Gitflow** | **Solo `main`**: issue → rama desde `main` → PR a `main`. `develop` retirada |
 | **Remoto** | Default branch = `main`; tags pre-release `v1.0.0-beta.1`…`beta.5` |
-| **CI** | Protecciones en `main`; alinear nombres de checks ([#67](https://github.com/D2LE2/norix/issues/67)); vuln scans + upgrade smoke en CI |
-| **Backlog** | beta.5 shipped; Stage 1+ diferido |
+| **CI** | Protecciones en `main`; escaneo de vulnerabilidades, upgrade smoke y E2E multinodo en CI (este último aún no es check obligatorio, #312) |
+| **Backlog** | beta.5 publicado; trabajo hacia rc.1 en el milestone `v1.0.0-rc.1` |
 
 ### Por qué Beta y no GA
 
-- Superficie S0–S22 amplia, Stage 0 mínimo para beta.5 cerrado; residual Stage 0 sigue abierto.
-- E2E multi-nodo aún no está en CI; features ops gated / Experimental.
+- La superficie S0–S22 es amplia. El mínimo de Stage 0 para beta.5 está cerrado, pero queda trabajo residual de seguridad (#319 y la label `stage/0`).
+- El E2E multinodo corre en CI pero todavía no es un check obligatorio (#312); varias funciones de operación siguen detrás de flags o en Experimental.
 - Beta comunica “usable en happy path, aún endureciendo”.
 
 ### Qué aporta beta.4 (ver `CHANGELOG`)
@@ -41,46 +41,11 @@
 
 ---
 
-## 2. Maturity matrix (canónica)
+## 2. Madurez de funcionalidades
 
-Misma taxonomía que [`VISION.md` §3](../VISION.md):
+La matriz de madurez canónica está en [`VISION.md` §3](../VISION.md). Este documento ya no la duplica: las dos copias se habían desincronizado (por ejemplo, Firecracker figuraba como «Planned» aquí y como «GA» en VISION). La reconciliación completa con el código se sigue en [#354](https://github.com/D2LE2/norix/issues/354).
 
-| Maturity | Meaning |
-|---|---|
-| **Stable** | Implemented, tested, documented |
-| **Beta** | Works on the happy path; gaps or limited tests |
-| **Experimental** | Behind a flag / partially wired; do not rely on it |
-| **Planned** | Not in code yet |
-
-| Capability | Maturity | Notes |
-|---|---|---|
-| Deploy from image | Stable | Docker / nerdctl via agent |
-| Deploy from Git (Dockerfile / Containerfile) | Beta | Needs worker with Docker/containerd; clearer unschedulable errors in beta.5 |
-| Compose stack deploy | Beta | Parsed into N workloads |
-| Scheduler, cordon / drain, desired / observed | Stable | Unit tests; multi-node E2E not in CI |
-| Multi-tenancy (RLS), RBAC, OIDC, TOTP, audit | Stable | RLS isolation test in CI |
-| Dashboard | Beta | Limited E2E |
-| Installer (docker / bare), join tokens | Beta | SHA256 verified; agent `--supervise` |
-| CP / agent check · update · uninstall | Beta | Documented in `docs/user/` + `UPDATE_AND_UNINSTALL.md` |
-| Git webhooks → build | Beta | HMAC signature hardening in beta.5 (#3) |
-| Domains + Caddy edge | Beta | Route health + rollback |
-| TLS / ACME | Experimental | DNS-01 exists; CP serves plain HTTP by default |
-| Preview environments | Experimental | Stub pipeline; webhook secret required (#11) |
-| Managed databases | Beta | Real Postgres/MySQL/Redis containers (#20) |
-| Postgres HA (Patroni lab) | Beta | Runbook + `test/patroni/failover.sh` + CI `patroni-failover` (#52); RPO async ~1 MiB |
-| Autoscaler | GA (flag) | `NORIX_AUTOSCALER=1`; per-workload CPU/mem/RPS + UI/API (#49) |
-| WireGuard mesh | GA (safe default) | Apply on by default; opt-out `NORIX_APPLY_WIREGUARD=0`; rollback + key rotate (#48) |
-| Wasm (Wasmtime) | GA | OCI→`.wasm`, fuel/mem limits, edge routes; opt-out `NORIX_WASM_SERVE=0` (#47) |
-| Micro-VM (Cloud Hypervisor) | Experimental | Needs KVM + artifacts — **not** “ready” |
-| Micro-VM (Firecracker) | Planned | Enum only |
-| App rollbacks / rolling updates / volumes | Beta | Named Docker volumes + sticky node (#16) |
-| Buildpacks (Railpack) | Beta | No-Dockerfile Git builds (#18) |
-| App catalog | Done (MVP #54) | embed YAML + List/Deploy + `/app-templates` |
-| CLI | Beta | Rust (`cli/`, [ADR-005](adr/ADR-005-rust-cli.md)): deploy, logs, env, domains, nodes, rollback (#28) |
-| SDKs | Fuera de este repo | TypeScript, Python, Go — repo propio; aquí solo el contrato proto |
-| User API tokens (PAT) | GA | Access → PATs (`norix_pat_…`) for CLI / MCP / Terraform |
-
-> **No etiquetar Experimental como “listo”.** Micro-VM sigue experimental. Wasm es GA (#47) con opt-out `NORIX_WASM_SERVE=0`.
+> **No etiquetar Experimental como «listo».** Micro-VM (Cloud Hypervisor y Firecracker) y Wasm son **Experimental** mientras sigan abiertos #340, #341 y #342.
 
 ---
 
@@ -89,7 +54,7 @@ Misma taxonomía que [`VISION.md` §3](../VISION.md):
 | Sprint | Estado doc | Notas |
 |---|---|---|
 | S0 | Parcial | Spikes KVM |
-| S1–S21 | Cerrado (código) | Ver `docs/SPRINT_*` |
+| S1–S21 | Cerrado (código) | Ver `docs/archive/sprints/SPRINT_*` |
 | S22 | Release abierto | Tags beta en curso |
 
 Flags útiles: `NORIX_APPLY_WIREGUARD`, `NORIX_MICROVM_*`, `NORIX_AUTOSCALER`, `NORIX_ACME_*`, `NORIX_BACKUP_S3_*`, `NORIX_TELEMETRY`, `NORIX_WASM_SERVE=0` (opt-out), `NORIX_ALLOW_INSECURE_DEV_SECRETS`, `NORIX_CORS_ALLOW_WILDCARD`.
@@ -111,11 +76,11 @@ Flags útiles: `NORIX_APPLY_WIREGUARD`, `NORIX_MICROVM_*`, `NORIX_AUTOSCALER`, `
 
 ### Stage 0 residual (rc)
 
-Ver [`ISSUES.md`](../ISSUES.md): #4–#6, #8, #10, #13 y vecinos — **no** bloquean beta.5.
+Los issues originales de Stage 0 (#3–#13) están cerrados. El residual se sigue en [#319](https://github.com/D2LE2/norix/issues/319) y en los issues con label [`stage/0`](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3Astage%2F0) (por ejemplo #365 RLS, #366 fuerza bruta en login, #368 bootstrap, #378 instalador).
 
 ### Antes de GA `v1.0.0`
 
-Stage 0 cerrado · E2E multi-nodo CI (#37) · upgrade N-1→N (#38) · docs upgrade probadas.
+Stage 0 cerrado · E2E multinodo como check obligatorio (#312) · upgrade N-1→N como check obligatorio (#313) · docs de upgrade probadas.
 
 ### Stage 4 (ecosystem) — en curso hacia `1.0.0`
 
@@ -125,7 +90,7 @@ Stage 0 cerrado · E2E multi-nodo CI (#37) · upgrade N-1→N (#38) · docs upgr
 - [x] SAML SSO (metadata import, ACS, SP metadata, login UI) (#55)
 - [x] Dashboard i18n ES + locale switch (#65) — auth/nav/projects/nodes join; resto ops puede seguir en EN
 - [x] Sandboxes API + CLI (`RunSandbox`, `norix sandbox run`, micro-VM when available) (#50)
-- [x] Micro-VM GA (OCI→rootfs, kernel fetch, TAP/logs, isolation docs, CI smoke) (#46)
+- [x] Micro-VM: OCI→rootfs, kernel fetch, TAP/logs, docs de aislamiento, smoke en CI (#46). **Experimental**: el guest aún no ejecuta el entrypoint (#342)
 - [x] Firecracker backend (same lifecycle as Cloud Hypervisor) (#51)
 - [x] App catalog (#54) — MVP: embed YAML, 3 starters, List/Deploy RPC, `/app-templates`
 

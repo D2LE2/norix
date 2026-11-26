@@ -583,9 +583,23 @@ fn read_state(path: &Path) -> Result<Option<NodeState>> {
     Ok(Some(state))
 }
 
+/// Persists node state. The file holds the node bearer token, so it is created
+/// (and re-tightened if it already exists) with mode 0600.
 fn write_state(path: &Path, state: &NodeState) -> Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let raw = serde_json::to_string_pretty(state).context("encode state")?;
-    std::fs::write(path, raw).with_context(|| format!("write state {}", path.display()))?;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)
+        .with_context(|| format!("open state {}", path.display()))?;
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))
+        .with_context(|| format!("chmod state {}", path.display()))?;
+    file.write_all(raw.as_bytes())
+        .with_context(|| format!("write state {}", path.display()))?;
     Ok(())
 }
 

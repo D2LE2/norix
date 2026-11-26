@@ -242,7 +242,7 @@ Abre UDP WireGuard entre nodos y verifica `wg show`. El scheduler multi-nodo fun
 ## 5. Límites honestos de Beta
 
 - Sin tag/release aún → instalar from source desde `main` (`make build` / `cargo build --release`).
-- Tip de integración: **`main`** (rama `develop` retirada). Preferir tag `v1.0.0-beta.5` cuando exista ([#62](https://github.com/D2LE2/norix/issues/62)).
+- Tip de integración: **`main`** (rama `develop` retirada). Preferir el tag `v1.0.0-beta.5`.
 - Workers necesitan **Docker/containerd** para builds Git ([#60](https://github.com/D2LE2/norix/issues/60), [#66](https://github.com/D2LE2/norix/issues/66)).
 - Mesh: apply on by default (#48); opt-out `=0`. micro-VM / DNS-01: opt-in. Patroni: smoke `#52`. Autoscaler: GA detrás de `NORIX_AUTOSCALER=1` (#49).
 - El `local` node embebido del CP puede aparecer en inventory si Docker está en node-1; el scheduler prioriza agents remotos. Puedes cordonar el local en UI si no quieres workloads ahí.
