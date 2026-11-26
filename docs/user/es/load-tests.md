@@ -1,6 +1,6 @@
 # Pruebas de carga (k6)
 
-Documentación canónica en inglés: [`../load-tests.md`](../load-tests.md).
+> Resumen en español. La guía completa está en [inglés](../load-tests.md).
 
 ## Resumen
 

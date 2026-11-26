@@ -61,6 +61,10 @@ resource "norix_domain" "local" {
 }
 ```
 
+## Known limits
+
+- Creating or updating a `norix_workload` only stores the workload definition. The provider does not call `Deploy` or `DeployFromGit` yet, so nothing runs until you deploy from the dashboard, the CLI (`norix deploy`) or the API ([#334](https://github.com/D2LE2/norix/issues/334)).
+
 ## Tests
 
 ```bash

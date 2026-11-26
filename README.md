@@ -3,7 +3,7 @@
 <p align="center">
   Open-source, self-hostable PaaS control plane.<br>
   Point it at a Git repo or container image — it builds, schedules, routes, and TLS-terminates your app.<br>
-  Drive it from the web dashboard; agents + edge on your own VPS.
+  Manage it from the web dashboard; agents and the edge proxy run on your own servers.
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@
 
 ## Install
 
-Norix runs on a Linux VPS you control. **One command** installs the control plane (OpenShip-style). Pick a mode:
+Norix runs on a Linux VPS you control. **One command** installs the control plane. Pick a mode:
 
 | Mode | Command | Needs Docker? |
 |---|---|---|
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/g
   | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare --supervise none
 ```
 
-Optional: `--port 8000`, `--public-url https://norix.example.com`. Re-runs are idempotent.
+Optional: `--port 8000`, `--public-url https://norix.example.com`, and `--panel-domain norix.example.com --acme-email you@example.com` to put the panel behind Caddy with automatic HTTPS ([production TLS](docs/user/production-tls.md)). Re-runs are idempotent and keep the existing configuration.
 
 Full bare walkthrough (TLS, upgrades, manual fallback): [`docs/runbooks/BARE_INSTALL.md`](docs/runbooks/BARE_INSTALL.md).
 
@@ -99,14 +99,16 @@ Both modes print a URL like `http://YOUR_IP:8000`. Create the **first admin** ov
 curl -sf http://127.0.0.1:8000/healthz
 ```
 
-Pin any branch/tag with `NORIX_REF=`. Integration tip (untagged tip): `main`.
+Pin any branch or tag with `NORIX_REF=`. To track unreleased changes, use `NORIX_REF=main`.
+
+> **Released vs. unreleased.** The install commands above pin `v1.0.0-beta.5`. Several features documented here (for example the MCP server, the Terraform provider, sandboxes and SAML) are listed under **Unreleased** in [`CHANGELOG.md`](CHANGELOG.md) and are only available on `main` until the next release.
 
 ### Add worker nodes
 
-Create a join token under **Nodes**, then on each worker:
+Create a join token under **Regions & nodes**, then on each worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/main/scripts/install-agent.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/install-agent.sh \
   | bash -s -- --control-plane https://norix.example.com --token '…'
 # auto: systemd on a real VPS; nohup in labs/containers without systemd
 # (--supervise none|systemd, --no-start, --foreground also supported)
@@ -128,7 +130,7 @@ Panel: `http://SERVER_IP:8000`. The **agent** mounts `/var/run/docker.sock` (not
 
 </details>
 
-Local development (Postgres + `go run` + Vite) lives in [`CONTRIBUTING.md`](CONTRIBUTING.md#local-development).
+Local development (Postgres + `go run` + Vite) lives in [`CONTRIBUTING.md`](CONTRIBUTING.md#local-development-full-path).
 
 ---
 
@@ -154,18 +156,21 @@ Deleting a workload marks it **deleting**, stops the container on the owning nod
 - **Rust CLI (`norix`)** — deploy, logs, nodes, rollback against the same API ([user guide](docs/user/cli.md), [ADR-005](docs/adr/ADR-005-rust-cli.md)).
 - **MCP server (`norix-mcp`)** — deploy / status / logs / rollback / scale for AI clients over stdio + PAT ([user guide](docs/user/mcp.md), [#53](https://github.com/D2LE2/norix/issues/53)).
 - **Rust agent** — enroll, heartbeat, build, reconcile, edge/mesh apply.
+- **Terraform provider** — projects and workloads as code ([user guide](docs/user/terraform.md), [`terraform-provider-norix/`](terraform-provider-norix/)).
 - **Embedded local runtime** — opt-in (`NORIX_EMBEDDED_RUNTIME=1` + socket mount); default Docker mode uses the **agent** for reconcile ([#10](https://github.com/D2LE2/norix/issues/10)).
 
 ---
 
 ## Database & Row-Level Security (RLS)
 
-Norix isolates tenants using Postgres RLS. To balance security and schema management, the Control Plane requires two distinct database connection URLs:
+Every tenant-scoped table has Postgres row-level security (RLS) enabled and forced, and queries run with the tenant set per transaction. The control plane takes two connection strings:
 
-   **`MIGRATION_DATABASE_URL` (Owner)**: Used only during startup to apply schema migrations. This role must own the database (usually the default `POSTGRES_USER`) to create tables and alter schemas.
-   **`DATABASE_URL` (App)**: Used by the API server and background workers. This role (`norix_app`) is restricted and forced through RLS policies.
+- **`MIGRATION_DATABASE_URL` (owner role)** — applies schema migrations at startup and must own the database (usually the `POSTGRES_USER` of the Compose stack). If it is unset, migrations run with `DATABASE_URL`, which only works when that role owns the schema (local development).
+- **`DATABASE_URL` (application role, `norix_app`)** — a restricted role that RLS policies apply to.
 
-> **Warning:** Never use the Owner role for `DATABASE_URL`. Doing so will bypass RLS and compromise tenant isolation.
+> **Warning:** never point `DATABASE_URL` at the owner role.
+
+> **Known gap (beta):** the control plane still serves most RPC and HTTP handlers through the owner-role connection pool, not only migrations. When that role is a Postgres superuser (the default in Docker mode), RLS is not enforced for those requests and tenant isolation relies on application-level `organization_id` filters. Tracked in [#365](https://github.com/D2LE2/norix/issues/365). Permission setup: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.md).
 
 ---
 
@@ -181,7 +186,7 @@ Norix isolates tenants using Postgres RLS. To balance security and schema manage
 | **Ops** | Postgres backups, node metrics, per-project notifications (webhook/Slack/Discord/email) for `deploy.*` / `node.down` |
 | **Tenancy** | Postgres RLS, sessions, RBAC (owner/admin/member) |
 | **Identity** | OIDC + TOTP (optional) |
-| **SDKs** | TypeScript, Python, Go |
+| **SDKs** | Minimal, experimental TypeScript, Python and Go clients in [`sdk/`](sdk/) |
 
 ---
 
@@ -208,12 +213,14 @@ Norix isolates tenants using Postgres RLS. To balance security and schema manage
 | `web/` | React + Vite dashboard (embedded in prod builds) |
 | `agent/` | Rust node agent |
 | `cli/` | Rust CLI (`norix`) — [ADR-005](docs/adr/ADR-005-rust-cli.md) |
+| `terraform-provider-norix/` | Terraform provider (Go) |
+| `sdk/` | Minimal experimental SDKs (Go, Python, TypeScript) |
 | `mcp/` | Rust MCP server (`norix-mcp`) for AI clients — [docs/user/mcp.md](docs/user/mcp.md) |
 | `deploy/norix/` | Compose prod/dev stacks |
 | `scripts/get-norix.sh` | Installer (`--mode docker\|bare`) |
 | `scripts/install-agent.sh` | Worker join (systemd or nohup) |
 | `docs/` | Plans and runbooks — start at [`docs/README.md`](docs/README.md) |
-| `VISION.md` / `ISSUES.md` | Product vision + GitHub issue triage |
+| `VISION.md` / `ISSUES.md` | Product vision and maturity matrix / how to find work in GitHub Issues |
 | `README.es.md` / `CONTRIBUTING.es.md` | Spanish collaborator docs |
 
 ---
@@ -222,7 +229,7 @@ Norix isolates tenants using Postgres RLS. To balance security and schema manage
 
 **Gitflow:** pick an issue → branch from **`main`** → PR to **`main`** (`develop` is retired).
 
-See **[`CONTRIBUTING.md`](CONTRIBUTING.md)** (EN) or **[`CONTRIBUTING.es.md`](CONTRIBUTING.es.md)** (ES). Local stack: Postgres + control-plane `:8080` + Vite `:5173` (+ optional agent). Doc map: [`docs/README.md`](docs/README.md). Pick work from [`ISSUES.md`](ISSUES.md) / [GitHub Issues](https://github.com/D2LE2/norix/issues).
+See **[`CONTRIBUTING.md`](CONTRIBUTING.md)** (EN) or **[`CONTRIBUTING.es.md`](CONTRIBUTING.es.md)** (ES). Local stack: Postgres + control-plane `:8080` + Vite `:5173` (+ optional agent). Doc map: [`docs/README.md`](docs/README.md). Pick work from [GitHub Issues](https://github.com/D2LE2/norix/issues) (see [`ISSUES.md`](ISSUES.md) for milestones and labels).
 
 ---
 

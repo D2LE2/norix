@@ -1,5 +1,7 @@
 # Proyectos y workloads
 
+> Resumen en español. La guía completa está en [inglés](../projects-workloads.md).
+
 **Proyecto** = agrupación de apps. **Entorno** = etapa dentro del proyecto (`production`, `staging`, …). **Workload** = aplicación desplegable (imagen, Git, Compose, etc.).
 
 Jerarquía: **Proyecto → Entorno → Aplicación**.

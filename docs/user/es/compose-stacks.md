@@ -101,7 +101,7 @@ Cada acción incrementa la generación del stack (`gen observed/desired` en la t
 
 ## Logs
 
-**Logs** en la tarjeta muestra las últimas líneas por servicio, más `deploy output` (clone, build y `up`). Las líneas siguen la política de [retención de logs](./ops.md#log-retention): cada servicio cuenta como un workload. Los valores secretos se redactan de la salida.
+**Logs** en la tarjeta muestra las últimas líneas por servicio, más `deploy output` (clone, build y `up`). Las líneas siguen la política de [retención de logs](./ops.md#retención-de-logs): cada servicio cuenta como un workload. Los valores secretos se redactan de la salida.
 
 ## Ubicación
 

@@ -3,8 +3,8 @@
 > The self-hosted PaaS with a real scheduler and hard multi-tenant isolation.
 > Not "Docker on one server with a nice UI" — a control plane that places, isolates and reconciles workloads across many nodes.
 
-Status: **1.0.0-beta.4** · Audit date: 2026-11-15 · License: Apache-2.0
-Living docs: this file (vision) · [`ISSUES.md`](ISSUES.md) (GitHub backlog triage) · [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md) (sprint detail)
+Status: **1.0.0-beta.5** · Last partial audit: 2026-11-25 (full maturity reconciliation tracked in [#354](https://github.com/D2LE2/norix/issues/354)) · License: Apache-2.0
+Living docs: this file (vision) · [`ISSUES.md`](ISSUES.md) (how to find work in GitHub Issues) · [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md) (sprint detail)
 
 ---
 
@@ -26,7 +26,7 @@ Most self-hosted PaaS tools are Compose-centric: one server (or SSH to several),
 
 1. **A real scheduler, not just "deploy to server X".** Spread / binpack, zones, affinity / anti-affinity, `require-KVM`, cordon / drain and orphan reclaim — in the control plane, with tests.
 2. **Multi-tenancy as a database property.** Postgres Row-Level Security (`FORCE`, 38 tables, cross-tenant isolation test in CI), plus RBAC, OIDC and TOTP. Tenancy is enforced below the application code.
-3. **Isolation beyond containers (in progress).** Cloud Hypervisor micro-VMs (experimental) and Wasmtime (GA, #47) are wired into the agent so untrusted or multi-tenant workloads don't have to share a kernel.
+3. **Isolation beyond containers (in progress).** Cloud Hypervisor / Firecracker micro-VMs and Wasmtime (both experimental) are wired into the agent so untrusted or multi-tenant workloads don't have to share a kernel.
 4. **Tiny footprint.** Rust agent (~4.4 MiB binary) and a single Go control-plane binary (~30 MiB, UI embedded). No Swarm, no Kubernetes.
 5. **One typed API for everything.** The dashboard, agent, CLI and SDKs speak the same protobuf contracts, so integrations and automation are first-class, not an afterthought.
 6. **Built-in HA and mesh primitives.** Control-plane leases, WireGuard mesh planning, and a Patroni deployment recipe for Postgres.
@@ -51,27 +51,27 @@ We label every capability so nobody has to guess. Source: repository audit of 20
 | Deploy from image | Stable | Docker / nerdctl runtime via the agent |
 | Deploy from Git (Dockerfile / Containerfile) | Beta | Fails when no Dockerfile or compose file is found |
 | Compose stack deploy | Beta | Parsed into N workloads |
-| Scheduler, cordon / drain, desired / observed reconcile | Stable | Unit tests; multi-node E2E not yet in CI |
-| Multi-tenancy (RLS), RBAC, OIDC, TOTP, audit log | Stable | RLS isolation test in CI |
-| Dashboard (projects, nodes, domains, ops, teams…) | Beta | One Playwright smoke test |
+| Scheduler, cordon / drain, desired / observed reconcile | Stable | Unit tests; multi-node E2E runs in CI but is not yet a required gate (#312) |
+| Multi-tenancy (RLS), RBAC, OIDC, TOTP, audit log | Beta | RLS isolation test in CI, but most handlers still use the owner-role pool, so RLS is not enforced at runtime when that role is a superuser (#365); login brute-force hardening pending (#366) |
+| Dashboard (projects, nodes, domains, ops, teams…) | Beta | Playwright smoke + lifecycle specs in `web/e2e/`, not yet wired into CI (#314) |
 | Installer (docker / bare), join tokens | Beta | Release **SHA256** verified; agent `--supervise` systemd/nohup |
-| Git webhooks → build | Beta | HMAC `X-Hub-Signature-256` required (path token = GitHub Secret; see #3) |
+| Git webhooks → build | Beta | HMAC `X-Hub-Signature-256` required; the secret is still the path token (#367) |
 | Domains + Caddy edge | Beta | Route health + rollback of edge upstreams |
-| TLS / ACME | Experimental | DNS-01 path exists; control plane itself serves plain HTTP |
-| Preview environments | Experimental | DB rows + TTL; deploy pipeline is a stub |
+| TLS / ACME | Beta | Panel HTTPS via `get-norix.sh --panel-domain … --acme-email …` (Caddy + ACME, #26); workload domains via the edge; DNS-01 path exists |
+| Preview environments | Beta | GitHub PR webhook creates the workload, queues a build and comments on the PR; only negative webhook tests so far (#350), name collision across repos (#377) |
 | Managed databases | Beta | Postgres/MySQL/Redis containers + URI (#20); Mongo not yet |
 | Autoscaler | GA (flag) | `NORIX_AUTOSCALER=1`; UI/API per-workload policy (#49) |
 | WireGuard mesh | GA (safe default) | Apply on; opt-out `=0`; rollback + key rotate (#48) |
-| Wasm (Wasmtime) | GA | OCI→`.wasm` + Wasmtime limits + edge; opt-out `NORIX_WASM_SERVE=0` (#47) |
-| Micro-VM (Cloud Hypervisor) | ✅ GA (#46) | OCI→rootfs + KVM; see isolation docs |
-| Micro-VM (Firecracker) | ✅ GA (#51) | Same lifecycle as CH via config-file |
+| Wasm (Wasmtime) | Experimental | OCI→`.wasm` + Wasmtime limits + edge; opt-out `NORIX_WASM_SERVE=0` (#47). `wasmtime serve` processes are not supervised yet (#341) |
+| Micro-VM (Cloud Hypervisor) | Experimental | OCI→rootfs + KVM; the guest does not run the image entrypoint yet (#342, #340); lifecycle bugs (#371) |
+| Micro-VM (Firecracker) | Experimental | Same lifecycle as Cloud Hypervisor via config file; same limits |
 | App rollbacks / release history | Beta | Immutable releases + one-click rollback API/UI |
 | Rolling / zero-downtime updates | Beta | rolling / recreate strategies, maxSurge / maxUnavailable |
 | Persistent volumes for apps | Beta | Named Docker mounts, sticky node, backup/delete (#16) |
 | Buildpacks / build without a Dockerfile | Beta | Railpack fallback when no Dockerfile (#18) |
 | One-click app catalog | Beta (MVP) | Embedded YAML starters + List/Deploy (#54); expanding (#281) |
 | CLI | Beta | Rust CLI: deploy, logs, env, domains, nodes, rollback (#28) |
-| SDKs (TS / Python / Go) | Fuera de este repo | Proto contract stays here; clients in dedicated repos (#29 closed) |
+| SDKs (TS / Python / Go) | Experimental | Minimal clients in `sdk/`; full typed SDKs are planned in dedicated repos (#29 closed) |
 | User API tokens (PAT) | GA | Access → Personal access tokens (`norix_pat_…`) for CLI/MCP/Terraform |
 
 ## 4. How we compare (Nov 2026)
@@ -83,14 +83,14 @@ Competitor data comes from their public docs and third-party reviews (Coolify's 
 | Deploy from Git / image | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (image) |
 | Build without a Dockerfile | ◐ Railpack (#18) | ✅ Nixpacks / Railpack | ✅ Nixpacks, Railpack, buildpacks | ◐ | ✅ buildpacks | ❌ |
 | Rollbacks | ✅ | ✅ | ✅ | ✅ | ◐ | ✅ |
-| Preview deployments | ◐ stub | ✅ | ✅ | — | ◐ | — |
+| Preview deployments | ◐ beta | ✅ | ✅ | — | ◐ | — |
 | One-click catalog | ◐ MVP starters (#54/#281) | ✅ 360+ | ✅ | ✅ | ❌ | ❌ |
 | Multi-node | ✅ agents | ◐ SSH, no scheduling | ✅ Swarm + remote servers | ✅ Swarm | ❌ | ◐ SSH hosts |
 | Placement control (spread / binpack / zones / affinity) | ✅ | ❌ | ◐ via Swarm | ◐ via Swarm | ❌ | ❌ |
 | Cordon / drain | ✅ | ❌ | ◐ via Swarm | ◐ via Swarm | ❌ | ❌ |
 | DB-enforced multi-tenancy (RLS) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | RBAC / SSO | ✅ RBAC, OIDC, SAML (#55), TOTP | ◐ team-wide roles | ◐ custom roles are Enterprise | ◐ 2FA in Pro | ❌ | ❌ |
-| Isolation beyond containers | ◐ micro-VM GA + Wasm GA (ops-heavy) | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Isolation beyond containers | ◐ micro-VM + Wasm (experimental) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | MCP server for AI agents | ✅ (#53) | ✅ | — | — | — | — |
 | Terraform provider | ✅ (#57) | ◐ | — | — | — | — |
 | Team quotas & usage metering | ✅ (#56) | ✅ | — | — | — | — |
@@ -98,25 +98,26 @@ Competitor data comes from their public docs and third-party reviews (Coolify's 
 | Persistent volumes / backups UX | ◐ app volumes + DB backups | ✅ | ✅ | ◐ | ✅ plugins | ◐ accessories |
 | Community / maturity | New (beta) | Very large (60K+ stars) | Large | Medium | Very large | Large |
 
-**Takeaway.** Norix will not win by matching Coolify's catalog first. It wins where others are structurally weak: placement, tenancy and isolation. But it must first close the "basics" gap (rollbacks, volumes, buildpacks, HTTPS out of the box), because those decide whether anyone gets far enough to care about the scheduler.
+**Takeaway.** Norix will not win by matching Coolify's catalog first. It wins where others are structurally weak: placement, tenancy and isolation. The "basics" (rollbacks, volumes, buildpacks, HTTPS out of the box) now exist in beta; the remaining gap is making them reliable (no ghost resources, honest error messages, E2E gates), because that decides whether anyone gets far enough to care about the scheduler.
 
 ## 5. Roadmap
 
 Stages are ordered by dependency and impact. Each stage has an **exit criterion** — a statement we can check, not a date. Issue numbers are **GitHub issues** (see [`ISSUES.md`](ISSUES.md)).
 
-### Stage 0 — Trust & safety (in progress through beta.3 → before rc.1)
+### Stage 0 — Trust & safety (residual work before rc.1)
 *Goal: nobody is surprised by what Norix does, and the obvious attack paths are closed.*
 - Webhook HMAC ([#3](https://github.com/D2LE2/norix/issues/3)), SSRF-safe Git clone ([#4](https://github.com/D2LE2/norix/issues/4)), installer/binary integrity ([#5](https://github.com/D2LE2/norix/issues/5) — SHA256 + cosign when bundle present), TLS-first admin bootstrap ([#6](https://github.com/D2LE2/norix/issues/6) — loopback/HTTPS or opt-in), fail-closed secrets ([#7](https://github.com/D2LE2/norix/issues/7)), encrypted env vars ([#8](https://github.com/D2LE2/norix/issues/8) — AES-GCM + API mask), safe CORS ([#9](https://github.com/D2LE2/norix/issues/9)), Docker-socket threat model ([#10](https://github.com/D2LE2/norix/issues/10)).
 - Vulnerability scanning in CI ([#12](https://github.com/D2LE2/norix/issues/12)).
 - Truthful docs: maturity table + status refresh ([#30](https://github.com/D2LE2/norix/issues/30), [#33](https://github.com/D2LE2/norix/issues/33)).
-- **Exit:** a security review finds no Critical/High open; every feature in the README matches its maturity label. *(Not claimed at beta.3.)*
+- Residual checklist: [#319](https://github.com/D2LE2/norix/issues/319); open findings from the 2026-11-25 audit: [`stage/0`](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3Astage%2F0).
+- **Exit:** a security review finds no Critical/High open; every feature in the README matches its maturity label. *(Not claimed at beta.5.)*
 
 ### Stage 1 — Table stakes (→ 1.0.0-rc.1)
 *Goal: a developer can take a normal app from repo to HTTPS in production and recover from a bad deploy.*
 - Release history + rollback ([#14](https://github.com/D2LE2/norix/issues/14)), rolling updates ([#15](https://github.com/D2LE2/norix/issues/15)), volumes ([#16](https://github.com/D2LE2/norix/issues/16)), probes ([#17](https://github.com/D2LE2/norix/issues/17)).
 - Build without Dockerfile ([#18](https://github.com/D2LE2/norix/issues/18)), real managed DBs ([#20](https://github.com/D2LE2/norix/issues/20)), env/secret UX ([#23](https://github.com/D2LE2/norix/issues/23)).
 - HTTPS out of the box ([#26](https://github.com/D2LE2/norix/issues/26)), user API tokens ([#22](https://github.com/D2LE2/norix/issues/22)).
-- Real CLI ([#28](https://github.com/D2LE2/norix/issues/28)) and typed SDKs ([#29](https://github.com/D2LE2/norix/issues/29)).
+- Real CLI ([#28](https://github.com/D2LE2/norix/issues/28)). Typed SDKs moved out of this repo ([#29](https://github.com/D2LE2/norix/issues/29)).
 - **Exit:** the 10-minute walkthrough (install → deploy → domain → HTTPS → rollback) works on a fresh VPS with no manual Caddy / ACME assembly.
 
 ### Stage 2 — Production confidence (→ 1.0.0 GA)

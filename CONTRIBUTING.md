@@ -66,6 +66,13 @@ cp web/.env.example web/.env
 docker compose --env-file .env -f deploy/norix/docker-compose.yml up -d postgres
 ```
 
+The control plane refuses to start without an encryption key for secrets. `dev-up.sh` writes one for you; on the manual path, set it yourself:
+
+```bash
+sed -i "s/^NORIX_BUILD_SECRETS_KEY=.*/NORIX_BUILD_SECRETS_KEY=$(openssl rand -hex 32)/" control-plane/.env
+# local-only alternative (stores TOTP/WireGuard secrets in plaintext): NORIX_ALLOW_INSECURE_DEV_SECRETS=1
+```
+
 ### 2. Control plane (host — not started by `dev-up`)
 
 ```bash
@@ -87,7 +94,7 @@ Open the UI → create the **first admin** → create a project.
 Needs Docker socket on the host.
 
 ```bash
-# In the UI: Nodes → Join token
+# In the UI: Regions & nodes → Join token
 cd agent && cargo build --release
 export NORIX_CONTROL_PLANE_URL=http://127.0.0.1:8080
 export NORIX_JOIN_TOKEN='…'          # one-time token from UI
@@ -133,6 +140,12 @@ cd agent && cargo fmt --check && cargo clippy --all-targets -- -D warnings && ca
 # CLI (Rust, ADR-005)
 cd cli && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 
+# MCP server (Rust)
+cd mcp && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+
+# Terraform provider (Go)
+cd terraform-provider-norix && make test
+
 # Protos (if you change proto/)
 make proto-lint
 buf breaking --against ".git#ref=origin/main"
@@ -159,7 +172,7 @@ Branch protection requires these job **`name:`** values from [`.github/workflows
 | Security vulnerability scans |
 | Build Control Plane (Go) |
 
-Do **not** rename jobs without updating branch protection (Settings → Branches → `main`).
+The **Build Rust MCP server** job also runs on every PR; confirm in Settings → Branches whether it is marked as required. Do **not** rename jobs without updating branch protection (Settings → Branches → `main`).
 
 ## Pull requests
 

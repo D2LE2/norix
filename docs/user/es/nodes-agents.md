@@ -1,5 +1,7 @@
 # Nodos y agents
 
+> Resumen en español. La guía completa está en [inglés](../nodes-agents.md).
+
 El estado deseado llega en el heartbeat **y** por long-poll `WatchDesired`, así el deploy converge en ~ms–1s en vez de esperar hasta `NORIX_HEARTBEAT_SECS`. Ver [Reconcile más rápido](./faster-reconcile.md).
 
 ## Unir un nodo

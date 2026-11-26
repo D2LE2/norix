@@ -34,6 +34,10 @@ provider "norix" {
 
 Data: `data.norix_nodes`.
 
+## Límites conocidos
+
+- Crear o actualizar un `norix_workload` solo guarda la definición del workload. El provider todavía no llama a `Deploy` ni a `DeployFromGit`, así que no se ejecuta nada hasta que despliegues desde el dashboard, la CLI (`norix deploy`) o la API ([#334](https://github.com/D2LE2/norix/issues/334)).
+
 ## Tests de aceptación
 
 ```bash

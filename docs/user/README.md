@@ -32,6 +32,7 @@ Official documentation for **people who run apps on Norix** — after the contro
 5d. [CLI (`norix`)](./cli.md) — Rust CLI: deploy, logs, nodes, rollback
 5e. [MCP server](./mcp.md) — AI clients (Cursor / Claude): deploy, status, logs, rollback, scale (#53)
 5f. [Terraform provider](./terraform.md) — projects, workloads, domains, nodes (#57)
+5g. [Web shell](./web-shell.md) — interactive terminals on node hosts and workloads (owner/admin)
 6. [Domains & TLS](./domains.md)
 7. [Production TLS](./production-tls.md) — domain → DNS → certs → HTTPS panel + apps
 8. [Databases](./databases.md)
@@ -43,6 +44,8 @@ Official documentation for **people who run apps on Norix** — after the contro
 10b3. [Wasm runtime](./wasm.md) — OCI → Wasmtime + edge (#47)
 10c. [Resource footprint](./footprint.md) — binary size / RSS (#43)
 10d. [Chaos tests](./chaos.md) — agent crash, CP/DB restart, partition (#41)
+10e. [Sandboxes](./sandboxes.md) — ephemeral isolated environments for one-off commands
+10f. [Micro-VM isolation](./microvm-isolation.md) — Cloud Hypervisor runtime (Experimental)
 11. [Access & teams](./access.md)
 12. [Troubleshooting](./troubleshooting.md)
 13. [Load tests (k6)](./load-tests.md) — smoke + full API scenarios

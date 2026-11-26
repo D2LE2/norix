@@ -17,14 +17,16 @@ norix sandbox list --project <project-id>
 norix sandbox destroy --id <sandbox-id>
 ```
 
-Flags útiles en `run` / `exec`:
+Flags útiles:
 
-| Flag | Default | Significado |
-|---|---|---|
-| `--timeout` | `60` | Tope blando de exec (segundos, máx. 600) |
-| `--template` | `blank` | Pista de imagen (`python` / `node` / `go` / `blank`). Usa `container` para forzar contenedor |
-| `--ttl` | `600` (`run`) / `3600` (`create`) | TTL de seguridad si falla el cleanup |
-| `--prefer-microvm` / `--no-prefer-microvm` | preferir | Intentar micro-VM si el CP tiene KVM + assets |
+| Flag | Se aplica a | Default | Significado |
+|---|---|---|---|
+| `--timeout` | `run`, `exec` | `60` | Tope blando de ejecución en segundos (máximo 600). |
+| `--template` | `run`, `create` | `blank` | Pista de imagen: `python`, `node`, `go`, `container` o `blank`. |
+| `--ttl` | `run`, `create` | `600` (`run`) / `3600` (`create`) | TTL de seguridad por si falla la limpieza. |
+| `--egress` | `run`, `create` | `restricted` | Modo de salida de red del sandbox. |
+
+La CLI siempre pide una micro-VM: `run` envía `preferMicrovm: true` y el servidor siempre prefiere micro-VM en `exec`. No existe el flag `--no-prefer-microvm`, y `--template container` no desactiva la preferencia cuando usas la CLI, porque la preferencia explícita tiene prioridad en el servidor. La micro-VM solo se usa si el control plane tiene configurados los assets de micro-VM (ver más abajo); en caso contrario, el comando se ejecuta en un contenedor. Para forzar un contenedor desde tu propio cliente, llama a `RunSandbox` con `template: "container"` y sin `preferMicrovm`, o deja sin definir `NORIX_MICROVM_KERNEL` / `NORIX_MICROVM_ROOTFS` en el control plane.
 
 Salida JSON: `norix --output json sandbox run …`.
 
@@ -45,7 +47,7 @@ Las cuotas blandas de equipo (`max_sandboxes`, CPU, memoria) responden `FailedPr
 | Runtime | Cuándo |
 |---|---|
 | **container** (docker/nerdctl) | Por defecto. Contenedores warm-pool `norix-sandbox-*` si existen; si no, `docker run --rm` con `--network none` salvo egress `allow`/`open` |
-| **microvm** | Preferido si existe `/dev/kvm` **y** `NORIX_MICROVM_KERNEL` + `NORIX_MICROVM_ROOTFS` apuntan a ficheros legibles **y** `cloud-hypervisor` está en `PATH`. Si falla, cae a contenedor. Firecracker GA completo está en `#51` / `#46` |
+| **microvm** | Preferido si existe `/dev/kvm` **y** `NORIX_MICROVM_KERNEL` + `NORIX_MICROVM_ROOTFS` apuntan a ficheros legibles **y** `cloud-hypervisor` está en `PATH`. Si falla, cae a contenedor. El aislamiento con micro-VM es **experimental**; el trabajo pendiente se sigue en `#340` y `#342` |
 
 Override de timeout en el control plane: `NORIX_SANDBOX_EXEC_TIMEOUT` (segundos o duración Go, p.ej. `90s`).
 
