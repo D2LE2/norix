@@ -263,7 +263,12 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 		}
 		env, envErr := decodeEnvironmentJSON(environmentText)
 		if envErr != nil {
-			return nil, envErr
+			// Wrong NORIX_BUILD_SECRETS_KEY must not break the whole list (lab key rotate).
+			// Callers still see the workload; env stays empty and LastError carries the hint.
+			if workload.LastError == "" {
+				workload.LastError = "env decrypt failed (check NORIX_BUILD_SECRETS_KEY)"
+			}
+			env = map[string]string{}
 		}
 		workload.Environment = env
 		workload.AffinityLabels = decodeLabels([]byte(affinityText))

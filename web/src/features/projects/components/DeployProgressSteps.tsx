@@ -16,6 +16,7 @@ const STEPS: DeployStep[] = [
   { id: 'routed', label: 'Routed' },
 ]
 
+/** Index of the in-progress step, or `STEPS.length` when the pipeline is fully complete. */
 function activeIndex(status: string, hasEndpoint: boolean, sourceKind: string): number {
   switch (status) {
     case 'pending':
@@ -25,7 +26,9 @@ function activeIndex(status: string, hasEndpoint: boolean, sourceKind: string): 
     case 'deploying':
       return 2
     case 'running':
-      return hasEndpoint ? 4 : 3
+      // With a published endpoint the route step is done — return past the last index
+      // so every step renders as checkmarks (no infinite spinner on "Routed").
+      return hasEndpoint ? STEPS.length : 3
     case 'failed':
       if (sourceKind === 'git') return 1
       return 2

@@ -41,32 +41,39 @@ issue → branch from main → PR → main → (optional) tag v*
 
 ## Local development (full path)
 
-### 1. Clone and env
+### 1. Clone and lab containers
 
 ```bash
 git clone https://github.com/D2LE2/norix.git && cd norix
 git checkout main
 
+./scripts/dev-up.sh
+# copies .env files if missing, starts postgres + pebble + caddy + registry,
+# applies migrations, prints next steps
+# tear down: ./scripts/dev-down.sh   # add --volumes to wipe data
+```
+
+Flags: `--minimal` (postgres only), `--no-registry`, `--no-migrate`.
+
+Preflight: **Docker is required** (fails). Optional host tools (`wasmtime`, `/dev/kvm`, `cloud-hypervisor`/`firecracker`, `wg`/`wg-quick`) are **warnings only**.
+
+Manual equivalent (postgres only):
+
+```bash
 cp .env.example .env
 cp control-plane/.env.example control-plane/.env
 cp web/.env.example web/.env
-# Optional: echo 'NORIX_VERSION=1.0.0-beta.5' >> control-plane/.env
-```
-
-### 2. Postgres
-
-```bash
 docker compose --env-file .env -f deploy/norix/docker-compose.yml up -d postgres
 ```
 
-### 3. Control plane
+### 2. Control plane (host — not started by `dev-up`)
 
 ```bash
 cd control-plane && set -a && . ./.env && set +a && go run ./cmd/server
 # → http://127.0.0.1:8080/healthz  and  /status
 ```
 
-### 4. Dashboard (second terminal)
+### 3. Dashboard (second terminal)
 
 ```bash
 cd web && npm install && npm run dev -- --host 127.0.0.1 --port 5173
@@ -75,7 +82,7 @@ cd web && npm install && npm run dev -- --host 127.0.0.1 --port 5173
 
 Open the UI → create the **first admin** → create a project.
 
-### 5. Agent on the same machine (optional, for real deploys)
+### 4. Agent on the same machine (optional, for real deploys)
 
 Needs Docker socket on the host.
 
@@ -93,7 +100,7 @@ Or use [`scripts/install-agent.sh`](scripts/install-agent.sh) with `--supervise 
 
 Confirm **Nodes** shows the agent `online` with `dockerSocket: true` before Git builds.
 
-### 6. Single binary (embedded UI)
+### 5. Single binary (embedded UI)
 
 ```bash
 make build
@@ -106,6 +113,8 @@ make build
 | Dashboard (Vite) | http://127.0.0.1:5173 |
 | Control plane | http://127.0.0.1:8080/healthz · `/status` |
 | Postgres | `127.0.0.1:5432` |
+| Caddy (lab) | http://127.0.0.1:8088 · https://127.0.0.1:8443 · admin `:2019` |
+| Registry (zot) | `127.0.0.1:5000` |
 
 Do not commit `.env`, join tokens, or `NORIX_BUILD_SECRETS_KEY`.
 

@@ -34,29 +34,36 @@ issue → rama desde main → PR → main → (opcional) tag v*
 
 ## Desarrollo local (camino completo)
 
-### 1. Clone y env
+### 1. Clone y lab (contenedores)
 
 ```bash
 git clone https://github.com/D2LE2/norix.git && cd norix
 git checkout main
+./scripts/dev-up.sh
+# copia .env si faltan, levanta postgres + pebble + caddy + registry,
+# aplica migraciones; NO arranca CP / UI / agent
+# bajar: ./scripts/dev-down.sh   # --volumes borra datos
+```
+
+Flags: `--minimal` (solo postgres), `--no-registry`, `--no-migrate`.
+Preflight: Docker obligatorio; `wasmtime` / KVM / hypervisors / WireGuard solo avisan.
+
+Equivalente manual (solo postgres):
+
+```bash
 cp .env.example .env
 cp control-plane/.env.example control-plane/.env
 cp web/.env.example web/.env
-```
-
-### 2. Postgres
-
-```bash
 docker compose --env-file .env -f deploy/norix/docker-compose.yml up -d postgres
 ```
 
-### 3. Control plane
+### 2. Control plane (host — no lo arranca `dev-up`)
 
 ```bash
 cd control-plane && set -a && . ./.env && set +a && go run ./cmd/server
 ```
 
-### 4. Dashboard (otra terminal)
+### 3. Dashboard (otra terminal)
 
 ```bash
 cd web && npm install && npm run dev -- --host 127.0.0.1 --port 5173
@@ -64,7 +71,7 @@ cd web && npm install && npm run dev -- --host 127.0.0.1 --port 5173
 
 Crea el **primer admin** en la UI.
 
-### 5. Agent (opcional, mismo host con Docker)
+### 4. Agent (opcional, mismo host con Docker)
 
 ```bash
 cd agent && cargo build --release
@@ -76,7 +83,7 @@ export NORIX_NODE_NAME="$(hostname -s)"
 
 Antes de DeployFromGit: nodo `online` y `dockerSocket: true` (ver [BARE_INSTALL](docs/runbooks/BARE_INSTALL.md#un-worker-online-no-acepta-builds-git)).
 
-### 6. Binario único
+### 5. Binario único
 
 ```bash
 make build && ./control-plane/bin/norix-control-plane
@@ -86,6 +93,9 @@ make build && ./control-plane/bin/norix-control-plane
 |---|---|
 | UI Vite | http://127.0.0.1:5173 |
 | API | http://127.0.0.1:8080/healthz · `/status` |
+| Postgres | `127.0.0.1:5432` |
+| Caddy (lab) | http://127.0.0.1:8088 · https://127.0.0.1:8443 · admin `:2019` |
+| Registry (zot) | `127.0.0.1:5000` |
 
 ## Pruebas (como CI)
 

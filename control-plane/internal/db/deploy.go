@@ -252,35 +252,53 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 	if err != nil {
 		return nil, fmt.Errorf("list desired workloads: %w", err)
 	}
-	defer rows.Close()
-	result := make([]DesiredWorkload, 0)
+	// Materialize the full result set before any nested tx queries.
+	// pgx returns "conn busy" if ResolveWorkloadEnv (or TeamIDForProjectTx) runs
+	// while this Rows cursor is still open on the same connection.
+	type desiredRow struct {
+		item          DesiredWorkload
+		envText       string
+		projectTeamID string
+		maxSurge      int32
+		probeRaw      string
+		environmentID string
+	}
+	pending := make([]desiredRow, 0)
+	for rows.Next() {
+		var row desiredRow
+		if err := rows.Scan(
+			&row.item.ID, &row.item.ProjectID, &row.item.Name, &row.item.Image, &row.envText, &row.projectTeamID,
+			&row.item.CPUShares, &row.item.MemoryLimitMB, &row.item.HostPort, &row.item.ContainerPort,
+			&row.item.DesiredGeneration, &row.item.Action, &row.item.Runtime,
+			&row.item.NetworkName, &row.item.NetworkAlias, &row.item.UpdateStrategy, &row.item.SurgeHostPort, &row.maxSurge,
+			&row.probeRaw, &row.item.WorkloadID, &row.item.VolumeMountsJSON, &row.item.VolumePendingOpJSON,
+			&row.environmentID,
+		); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		pending = append(pending, row)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	result := make([]DesiredWorkload, 0, len(pending))
 	type surgeNeed struct {
 		replicaID string
 		idx       int
 	}
 	needsSurge := make([]surgeNeed, 0)
-	for rows.Next() {
-		var item DesiredWorkload
-		var envText string
-		var projectTeamID string
-		var maxSurge int32
-		var probeRaw string
-		var environmentID string
-		if err := rows.Scan(
-			&item.ID, &item.ProjectID, &item.Name, &item.Image, &envText, &projectTeamID,
-			&item.CPUShares, &item.MemoryLimitMB, &item.HostPort, &item.ContainerPort,
-			&item.DesiredGeneration, &item.Action, &item.Runtime,
-			&item.NetworkName, &item.NetworkAlias, &item.UpdateStrategy, &item.SurgeHostPort, &maxSurge,
-			&probeRaw, &item.WorkloadID, &item.VolumeMountsJSON, &item.VolumePendingOpJSON,
-			&environmentID,
-		); err != nil {
-			return nil, err
-		}
-		env, envErr := decodeEnvironmentJSON(envText)
+	for _, row := range pending {
+		item := row.item
+		env, envErr := decodeEnvironmentJSON(row.envText)
 		if envErr != nil {
-			return nil, envErr
+			// Wrong secrets key must not break WatchDesired for the whole node.
+			env = map[string]string{}
 		}
-		teamID := projectTeamID
+		teamID := row.projectTeamID
 		if teamID == "" {
 			var teamErr error
 			teamID, teamErr = TeamIDForProjectTx(ctx, tx, organizationID, item.ProjectID)
@@ -292,16 +310,17 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 			OrganizationID: organizationID,
 			TeamID:         teamID,
 			ProjectID:      item.ProjectID,
-			EnvironmentID:  environmentID,
+			EnvironmentID:  row.environmentID,
 			WorkloadID:     item.WorkloadID,
 			WorkloadEnv:    env,
 		})
 		if resolveErr != nil {
-			return nil, resolveErr
+			return nil, fmt.Errorf("list desired workloads: %w", resolveErr)
 		}
 		item.Environment = resolved
+		maxSurge := row.maxSurge
 		item.UpdateStrategy, maxSurge, _ = NormalizeUpdateStrategy(item.UpdateStrategy, maxSurge, 0)
-		spec, _ := DecodeProbeSpec(probeRaw)
+		spec, _ := DecodeProbeSpec(row.probeRaw)
 		item.ProbeSpecJSON = ProbeSpecJSON(spec)
 		item.ReadinessPath = "/"
 		if spec.Readiness.Type == "http" && strings.TrimSpace(spec.Readiness.Path) != "" {
@@ -313,9 +332,6 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 			needsSurge = append(needsSurge, surgeNeed{replicaID: item.ID, idx: len(result)})
 		}
 		result = append(result, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	// Migrate pre-#239 publish ports (e.g. 18080) so agents stop binding lab/CP ports (#243).
 	for i := range result {
