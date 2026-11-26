@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+
+- Lab DB bootstrap hardening (#294): `postgres-init` script now grants default privileges to `norix_app` for RLS compatibility; dual-DSN documented in README / runbooks.
+- Local lab scripts [`scripts/dev-up.sh`](scripts/dev-up.sh) / [`dev-down.sh`](scripts/dev-down.sh): postgres + Pebble + Caddy + zot registry, migrate, host preflight (Docker required; wasmtime/KVM/WireGuard warnings); CP/UI/agent still run on the host (CONTRIBUTING EN/ES).
 - Shared `ResourceEmpty` for Projects / Nodes / Domains / Databases with primary next-step CTAs (#285).
 - Top-of-viewport route progress bar on dashboard navigation (GitHub-style thin `--primary` bar, `prefers-reduced-motion` aware; #280).
 - App templates Vaultwarden + Umami (#286).
@@ -11,6 +14,8 @@
 - Command palette ⌘K searches projects, applications, and nodes (#283).
 
 ### Changed
+
+- Database connections (#294): enforced split between `MIGRATION_DATABASE_URL` (Owner) and `DATABASE_URL` (App) for secure RLS.
 - Dashboard UX epic (#267): shared `LogViewer` with filter/follow (#227); Actions-style pipeline header on deploy steps (#228); Notifications moved to Access → Settings (`/settings/notifications`, #226); Network egress FormSelect + in-progress alert (#235); Teams Access console hint (#237); interactive volume rows (#224) and port publish preview (#245); environment hierarchy + FormSelect (#256 / #222).
 - Project UX (#256 / #222): Project → Environment → Apps breadcrumb strip, `?env=` deep-link, shared-variable scope badges + merge hint, create-app requires an environment; shadcn Select for strategy / update strategy / notification kind via `FormSelect`.
 - Web visual system (#267): Norix green is now `--primary` (not only sidebar); EnvVarsEditor, DeployProgressSteps, and Compose stacks panels use shadcn primitives; shell content uses a max-width page enter. Adds shadcn Select for later UX PRs.
@@ -29,6 +34,9 @@
 - Create/Edit/Deploy can set a **preferred host port** (0 = auto in 20000–28999); conflicts return a clear error (#244).
 
 ### Fixed
+
+- Control-plane startup failures on fresh volumes (#294): improved migration error handling with actionable hints for Postgres code 42501; added `MIGRATION_PERMISSIONS.md` runbook.
+- Deploy pipeline no longer spins forever on **Routed** when the workload is already `running` with an endpoint (#228 UX).
 - Overview agent metrics charts: dual Y-axes (CPU % / free RAM GB), units, legend, taller ResponsiveContainer, single-point padding, clearer empty states when offline or waiting for heartbeats (#225).
 - Domains list vs detail status mismatch: shared normalize (`error`→`failed`), TLS/edge phase + `last_error` only when present, Retry CTA, poll until active/failed (#234).
 - Agent online status: heartbeats stamp `last_seen_at` with Postgres `NOW()` (avoids CP↔DB clock skew marking healthy agents offline); stale timeout default 45s (`NORIX_NODE_STALE_SECS`); quieter shell-bridge logs when web shell is off; offline node detail shows last-seen hint (#236).

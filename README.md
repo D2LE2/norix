@@ -158,6 +158,17 @@ Deleting a workload marks it **deleting**, stops the container on the owning nod
 
 ---
 
+## Database & Row-Level Security (RLS)
+
+Norix isolates tenants using Postgres RLS. To balance security and schema management, the Control Plane requires two distinct database connection URLs:
+
+   **`MIGRATION_DATABASE_URL` (Owner)**: Used only during startup to apply schema migrations. This role must own the database (usually the default `POSTGRES_USER`) to create tables and alter schemas.
+   **`DATABASE_URL` (App)**: Used by the API server and background workers. This role (`norix_app`) is restricted and forced through RLS policies.
+
+> **Warning:** Never use the Owner role for `DATABASE_URL`. Doing so will bypass RLS and compromise tenant isolation.
+
+---
+
 ## Features
 
 | | |

@@ -125,6 +125,15 @@ También hay un **servidor MCP** (`norix-mcp`) para clientes AI (Cursor / Claude
 
 ---
 
+## Base de datos y Seguridad (RLS)
+
+Norix aísla los datos de los tenants usando RLS de Postgres. Para equilibrar la seguridad con las migraciones, el Control Plane requiere dos URLs distintas:
+
+   **`MIGRATION_DATABASE_URL` (Owner)**: Usado solo al arrancar para aplicar migraciones. Este rol debe ser el dueño de la DB (`POSTGRES_USER`).
+   **`DATABASE_URL` (App)**: Usado por la API. Este rol (`norix_app`) tiene privilegios restringidos y está sujeto a RLS.
+
+> **Advertencia:** Nunca uses el rol Owner en `DATABASE_URL`. Hacerlo anulará el RLS y romperá el aislamiento.
+
 ## Para colaboradores
 
 | Recurso | Uso |
