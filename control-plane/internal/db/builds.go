@@ -116,6 +116,9 @@ func CreateBuild(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, 
 			image_or_source = CASE WHEN image_or_source = '' OR image_or_source = 'pending-build' THEN 'pending-build' ELSE image_or_source END,
 			updated_at = NOW()
 		WHERE id = $1::uuid AND organization_id = $6::uuid
+		  -- A workload being deleted must not be flipped back to 'building' (#293):
+		  -- PurgeDeletingWorkloads only purges rows still in 'deleting'.
+		  AND status <> 'deleting'
 		RETURNING id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, env_vars::text,
 		          cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		          desired_generation, observed_generation, COALESCE(host_port, 0), container_port,

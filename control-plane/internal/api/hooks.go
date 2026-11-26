@@ -15,6 +15,7 @@ import (
 
 type githubPushPayload struct {
 	Ref        string `json:"ref"`
+	Deleted    bool   `json:"deleted"`
 	Repository struct {
 		CloneURL string `json:"clone_url"`
 		HTMLURL  string `json:"html_url"`
@@ -56,18 +57,25 @@ func GitHubWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "invalid json", http.StatusBadRequest)
 			return
 		}
-		ref := strings.TrimPrefix(payload.Ref, "refs/heads/")
-		if ref == "" {
-			ref = "main"
+		ref, buildable, reason := githubPushBuildRef(request.Header.Get("X-GitHub-Event"), payload)
+		if !buildable {
+			// 202 so GitHub does not retry; nothing to build (ping, tag, branch delete, …).
+			response.Header().Set("Content-Type", "application/json")
+			response.WriteHeader(http.StatusAccepted)
+			_ = json.NewEncoder(response).Encode(map[string]string{"status": "ignored", "reason": reason})
+			return
 		}
 		workload, err := db.GetWorkload(request.Context(), pool, orgID, workloadID)
 		if err != nil {
 			http.Error(response, "workload not found", http.StatusNotFound)
 			return
 		}
-		gitURL := payload.Repository.CloneURL
+		// The workload's configured repository wins: a signed payload must not be able
+		// to retarget the build to another repo. The payload URL is only a fallback
+		// for workloads that have no git_url yet.
+		gitURL := workload.GitURL
 		if gitURL == "" {
-			gitURL = workload.GitURL
+			gitURL = payload.Repository.CloneURL
 		}
 		build, err := db.CreateBuild(
 			request.Context(),
@@ -82,6 +90,10 @@ func GitHubWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 			db.AuditActor{Email: "github-webhook"},
 		)
 		if err != nil {
+			if strings.Contains(err.Error(), "workload not found") {
+				http.Error(response, "workload not found", http.StatusNotFound)
+				return
+			}
 			http.Error(response, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -112,9 +124,17 @@ func CreateWebhookTokenHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "session invalid", http.StatusUnauthorized)
 			return
 		}
+		if err := requireMutator(identity); err != nil {
+			http.Error(response, "owner or admin role required", http.StatusForbidden)
+			return
+		}
 		workloadID := strings.TrimSpace(request.PathValue("workloadID"))
 		if workloadID == "" {
 			http.Error(response, "workload id required", http.StatusBadRequest)
+			return
+		}
+		if _, err := db.GetWorkload(request.Context(), pool, identity.OrganizationID, workloadID); err != nil {
+			http.Error(response, "workload not found", http.StatusNotFound)
 			return
 		}
 		plain, _, err := auth.NewSessionToken()
@@ -124,7 +144,7 @@ func CreateWebhookTokenHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		}
 		sum := sha256.Sum256([]byte(plain))
 		if err := db.EnsureWebhookToken(request.Context(), pool, identity.OrganizationID, workloadID, hex.EncodeToString(sum[:])); err != nil {
-			http.Error(response, err.Error(), http.StatusBadRequest)
+			http.Error(response, "could not store webhook token", http.StatusInternalServerError)
 			return
 		}
 		response.Header().Set("Content-Type", "application/json")
@@ -135,4 +155,29 @@ func CreateWebhookTokenHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			"hint":        "Set GitHub webhook Secret to this token; Norix verifies X-Hub-Signature-256",
 		})
 	}
+}
+
+// githubPushBuildRef decides whether a GitHub delivery should trigger a build and
+// returns the branch to build. Only branch pushes build; ping events, tag pushes
+// and branch deletions are acknowledged and ignored. An empty event header is
+// treated as a push for compatibility with manual/curl deliveries.
+func githubPushBuildRef(event string, payload githubPushPayload) (ref string, buildable bool, reason string) {
+	event = strings.TrimSpace(event)
+	if event != "" && event != "push" {
+		return "", false, "event " + event + " ignored"
+	}
+	if payload.Deleted {
+		return "", false, "branch deletion ignored"
+	}
+	if payload.Ref == "" {
+		return "main", true, ""
+	}
+	if !strings.HasPrefix(payload.Ref, "refs/heads/") {
+		return "", false, "non-branch ref ignored"
+	}
+	ref = strings.TrimPrefix(payload.Ref, "refs/heads/")
+	if ref == "" {
+		return "", false, "empty branch ignored"
+	}
+	return ref, true, ""
 }

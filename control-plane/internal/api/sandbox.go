@@ -103,6 +103,9 @@ func (service SandboxService) DestroySandbox(ctx context.Context, request *paasv
 		return nil, err
 	}
 	if err := db.DestroySandbox(ctx, service.pool, identity.OrganizationID, request.GetId()); err != nil {
+		if errors.Is(err, db.ErrSandboxNotFound) {
+			return nil, connect.NewError(connect.CodeNotFound, "sandbox not found")
+		}
 		return nil, internalError("destroy sandbox", err)
 	}
 	return &paasv1.DestroySandboxResponse{}, nil
@@ -111,6 +114,10 @@ func (service SandboxService) DestroySandbox(ctx context.Context, request *paasv
 func (service SandboxService) ExecSandbox(ctx context.Context, request *paasv1.ExecSandboxRequest) (*paasv1.ExecSandboxResponse, error) {
 	identity, ok := SessionFromContext(ctx)
 	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	// Exec runs arbitrary commands on the sandbox host; same role bar as Create/Run/Destroy.
+	if err := requireMutator(identity); err != nil {
 		return nil, err
 	}
 	sandboxID := strings.TrimSpace(request.GetId())

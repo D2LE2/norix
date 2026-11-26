@@ -169,6 +169,9 @@ func GetSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID str
 	return item, tx.Commit(ctx)
 }
 
+// ErrSandboxNotFound is returned when the sandbox does not exist in the tenant.
+var ErrSandboxNotFound = errors.New("sandbox not found")
+
 func DestroySandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -185,7 +188,7 @@ func DestroySandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("sandbox not found")
+		return ErrSandboxNotFound
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err

@@ -347,7 +347,26 @@ EOF
 
 # ── source sync ────────────────────────────────────────────────────────────
 
+# sync_source replaces $SOURCE_DIR (rsync --delete, tar swap or fresh clone).
+# $ENV_FILE lives inside it and holds generated DB passwords and
+# NORIX_BUILD_SECRETS_KEY, so it is preserved across the sync: losing it would
+# make the existing Postgres volume and encrypted secrets unusable.
 sync_source() {
+  local env_backup=""
+  if [[ -f "$ENV_FILE" ]]; then
+    env_backup="$(mktemp "${NORIX_DATA:-/tmp}/.env.backup.XXXXXX" 2>/dev/null || mktemp)"
+    cp -p "$ENV_FILE" "$env_backup"
+  fi
+  sync_source_files
+  if [[ -n "$env_backup" ]]; then
+    mkdir -p "$(dirname "$ENV_FILE")"
+    cp -p "$env_backup" "$ENV_FILE"
+    chmod 600 "$ENV_FILE"
+    rm -f "$env_backup"
+  fi
+}
+
+sync_source_files() {
   ensure_git
   mkdir -p "$NORIX_DATA"/{backups,agent}
   chmod 700 "$NORIX_DATA"
@@ -359,14 +378,14 @@ sync_source() {
     mkdir -p "$SOURCE_DIR"
     if command -v rsync >/dev/null 2>&1; then
       rsync -a --delete \
-        --exclude '.git' --exclude '**/node_modules' --exclude 'agent/target' \
+        --exclude '/.env' --exclude '.git' --exclude '**/node_modules' --exclude 'agent/target' \
         --exclude 'control-plane/bin' --exclude 'web/dist' \
         "$here/" "$SOURCE_DIR/"
     else
       rm -rf "${SOURCE_DIR}.tmp"
       mkdir -p "${SOURCE_DIR}.tmp"
       tar -C "$here" \
-        --exclude='.git' --exclude='node_modules' --exclude='agent/target' \
+        --exclude='./.env' --exclude='.git' --exclude='node_modules' --exclude='agent/target' \
         --exclude='control-plane/bin' --exclude='web/dist' \
         -cf - . | tar -C "${SOURCE_DIR}.tmp" -xf -
       rm -rf "$SOURCE_DIR"
@@ -866,7 +885,9 @@ start_control_plane_systemd() {
   [[ -f "$unit_src" ]] || die "missing systemd unit under deploy/systemd/"
   cp "$unit_src" /etc/systemd/system/norix-control-plane.service
   systemctl daemon-reload
-  systemctl enable --now norix-control-plane
+  systemctl enable norix-control-plane
+  # restart (not enable --now) so re-runs/upgrades actually load the new binary.
+  systemctl restart norix-control-plane
   ok "systemd unit norix-control-plane enabled"
 }
 

@@ -431,7 +431,9 @@ stop_agent_none_if_running() {
 
 start_agent_systemd() {
   install_agent_unit
-  systemctl enable --now norix-agent
+  systemctl enable norix-agent
+  # restart (not enable --now) so --update / re-runs actually load the new binary.
+  systemctl restart norix-agent
   echo "norix-agent supervised by systemd (norix-agent.service)"
   systemctl --no-pager --full status norix-agent || true
 }
