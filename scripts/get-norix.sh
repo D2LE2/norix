@@ -352,13 +352,16 @@ EOF
 # NORIX_BUILD_SECRETS_KEY, so it is preserved across the sync: losing it would
 # make the existing Postgres volume and encrypted secrets unusable.
 sync_source() {
-  local env_backup=""
+  # Fixed path (outside $SOURCE_DIR) so a backup left behind by a sync that
+  # died half-way (e.g. rm -rf + failed clone) is recovered on the next run
+  # instead of a fresh .env with new passwords being generated.
+  local env_backup="${NORIX_DATA}/.env.sync-backup"
+  mkdir -p "$NORIX_DATA"
   if [[ -f "$ENV_FILE" ]]; then
-    env_backup="$(mktemp "${NORIX_DATA:-/tmp}/.env.backup.XXXXXX" 2>/dev/null || mktemp)"
-    cp -p "$ENV_FILE" "$env_backup"
+    (umask 077 && cp -p "$ENV_FILE" "$env_backup")
   fi
   sync_source_files
-  if [[ -n "$env_backup" ]]; then
+  if [[ -f "$env_backup" ]]; then
     mkdir -p "$(dirname "$ENV_FILE")"
     cp -p "$env_backup" "$ENV_FILE"
     chmod 600 "$ENV_FILE"

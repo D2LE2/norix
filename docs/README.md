@@ -6,8 +6,8 @@ Where to read / write docs in this repo. Collaborators: start at [`CONTRIBUTING.
 |---|---|
 | **Platform users** (dashboard) | **[`user/`](./user/README.md)** · [Español](./user/es/README.md) — official product guide |
 | **Operators** (install on a VPS) | [`README.md`](../README.md) · [`README.es.md`](../README.es.md) · [`runbooks/BARE_INSTALL.md`](./runbooks/BARE_INSTALL.md) |
-| **Collaborators / developers** | [`CONTRIBUTING.md`](../CONTRIBUTING.md) · [`CONTRIBUTING.es.md`](../CONTRIBUTING.es.md) — local: Postgres + CP `:8080` + Vite `:5173` (+ agent) |
-| **Product status / roadmap** | [`VISION.md`](../VISION.md) · [`ESTADO_Y_PLAN_V1.md`](./ESTADO_Y_PLAN_V1.md) · [`ISSUES.md`](../ISSUES.md) |
+| **Collaborators / developers** | [`CONTRIBUTING.md`](../CONTRIBUTING.md) · [`CONTRIBUTING.es.md`](../CONTRIBUTING.es.md) — local: Postgres + CP `:8080` + Vite `:5173` (+ agent) · **Map of the codebase (ES):** [`ESTRUCTURA_Y_ARQUITECTURA.md`](./ESTRUCTURA_Y_ARQUITECTURA.md) |
+| **Product status / roadmap** | [`VISION.md`](../VISION.md) · [`ESTADO_Y_PLAN_V1.md`](./ESTADO_Y_PLAN_V1.md) · [`ISSUES.md`](../ISSUES.md) · **Issue order (ES):** [`PLAN_DE_TRABAJO_ISSUES.md`](./PLAN_DE_TRABAJO_ISSUES.md) |
 | **Runbooks** | [`BARE_INSTALL.md`](./runbooks/BARE_INSTALL.md) · [`BETA1_3NODE_INSTALL.md`](./runbooks/BETA1_3NODE_INSTALL.md) (multi-node) · [`MIGRATION_PERMISSIONS.md`](./runbooks/MIGRATION_PERMISSIONS.md) (dual-DSN migrations, RLS) · [`S7_OPERATIONS.md`](./runbooks/S7_OPERATIONS.md) (backups, alerts, upgrades) · [`POSTGRES_HA_FAILOVER.md`](./runbooks/POSTGRES_HA_FAILOVER.md) / [ES](./runbooks/POSTGRES_HA_FAILOVER.es.md) (Patroni HA) |
 | **Agent in production** | [`AGENT_PRODUCTION_CHECKLIST.md`](./AGENT_PRODUCTION_CHECKLIST.md) |
 | **Architecture** | [`ARQUITECTURA_Y_BUENAS_PRACTICAS.md`](./ARQUITECTURA_Y_BUENAS_PRACTICAS.md) — where code lives and how web, control plane and agent connect |
