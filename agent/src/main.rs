@@ -584,22 +584,32 @@ fn read_state(path: &Path) -> Result<Option<NodeState>> {
 }
 
 /// Persists node state. The file holds the node bearer token, so it is created
-/// (and re-tightened if it already exists) with mode 0600.
+/// (and re-tightened if it already exists) with mode 0600. It is written to a
+/// sibling temp file and renamed into place so a crash mid-write cannot leave a
+/// truncated state file (and lose the node token).
 fn write_state(path: &Path, state: &NodeState) -> Result<()> {
     use std::io::Write;
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let raw = serde_json::to_string_pretty(state).context("encode state")?;
+    let mut tmp_name = path.as_os_str().to_owned();
+    tmp_name.push(".tmp");
+    let tmp_path = std::path::PathBuf::from(tmp_name);
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
         .mode(0o600)
-        .open(path)
-        .with_context(|| format!("open state {}", path.display()))?;
+        .open(&tmp_path)
+        .with_context(|| format!("open state {}", tmp_path.display()))?;
     file.set_permissions(std::fs::Permissions::from_mode(0o600))
-        .with_context(|| format!("chmod state {}", path.display()))?;
+        .with_context(|| format!("chmod state {}", tmp_path.display()))?;
     file.write_all(raw.as_bytes())
-        .with_context(|| format!("write state {}", path.display()))?;
+        .with_context(|| format!("write state {}", tmp_path.display()))?;
+    file.sync_all()
+        .with_context(|| format!("sync state {}", tmp_path.display()))?;
+    drop(file);
+    std::fs::rename(&tmp_path, path)
+        .with_context(|| format!("rename state {}", path.display()))?;
     Ok(())
 }
 
