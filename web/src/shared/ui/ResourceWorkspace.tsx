@@ -1,0 +1,82 @@
+import type { ReactNode } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { cn } from 'cn'
+import { useLocale } from '../i18n'
+import { StatusBadge } from './StatusBadge'
+import {
+  useResourceChrome,
+  type ResourceChrome,
+} from '../../features/dashboard/resource-chrome'
+
+/**
+ * Resource page frame (Coolify resource family). Registers the chrome so the
+ * sidebar shows the resource menu and the top bar shows status + actions (xl+).
+ * Below xl it renders the identity/actions in-flow; below md, where the sidebar
+ * is a drawer, it adds a scrollable section strip.
+ */
+export function ResourceWorkspace({
+  chrome,
+  summary,
+  children,
+}: {
+  chrome: ResourceChrome | null
+  /** Short line under the name (image, domain, node…). */
+  summary?: ReactNode
+  children: ReactNode
+}) {
+  const { t } = useLocale()
+  const location = useLocation()
+  useResourceChrome(chrome)
+  const items = chrome?.menu?.groups.flatMap((g) => g.items) ?? []
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      {chrome ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              {chrome.kind ? <p className="text-[12px] text-fg-faint xl:hidden">{chrome.kind}</p> : null}
+              {/* From xl the top bar carries the identity (Coolify); keep the heading for assistive tech. */}
+              <h1 className="truncate text-2xl leading-8 font-semibold tracking-tight text-fg xl:sr-only">{chrome.name}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-fg-faint">
+                {chrome.status ? (
+                  <span className="xl:hidden">
+                    <StatusBadge status={chrome.status} label={chrome.statusLabel} />
+                  </span>
+                ) : null}
+                {summary}
+              </div>
+            </div>
+            {chrome.actions ? <div className="flex flex-wrap items-center gap-2 xl:hidden">{chrome.actions}</div> : null}
+          </div>
+          {items.length > 1 ? (
+            <nav aria-label={t('shell.sectionNav')} className="-mx-4 overflow-x-auto px-4 md:hidden">
+              <ul className="flex w-max gap-1 border-b border-[var(--nx-divider)]">
+                {items.map((item, index) => {
+                  const end = item.end ?? index === 0
+                  const active = end ? location.pathname === item.to : location.pathname.startsWith(item.to)
+                  return (
+                    <li key={item.to}>
+                      <NavLink
+                        to={item.to}
+                        end={end}
+                        className={cn(
+                          '-mb-px flex h-10 items-center gap-1.5 border-b-2 px-3 text-[13px] font-medium whitespace-nowrap',
+                          active ? 'border-[var(--nx-brand-top)] text-fg' : 'border-transparent text-fg-faint hover:text-fg',
+                        )}
+                      >
+                        <item.icon className="size-3.5" aria-hidden />
+                        {item.label}
+                      </NavLink>
+                    </li>
+                  )
+                })}
+              </ul>
+            </nav>
+          ) : null}
+        </div>
+      ) : null}
+      {children}
+    </div>
+  )
+}

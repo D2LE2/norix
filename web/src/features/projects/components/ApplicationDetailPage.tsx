@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
-  ChevronRight,
+  FileText,
+  History,
+  KeyRound,
   Loader2Icon,
   Rocket,
+  Settings2,
+  SquareTerminal,
   TriangleAlert,
 } from 'lucide-react'
 import {
@@ -22,7 +26,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { nodeCanRunContainers, shortId, workloadHint } from '../../../shared/lib/format'
 import { ApplicationSummaryPanel } from './ApplicationSummaryPanel'
 import { DeployProgressSteps } from './DeployProgressSteps'
@@ -49,6 +52,9 @@ import {
 import { EnvVarsEditor, envMapToRows, envRowsToMap, type EnvRow } from './EnvVarsEditor'
 import { WorkloadSharedRefsPanel } from './WorkloadSharedRefsPanel'
 import { FormSelect } from '../../../shared/ui/FormSelect'
+import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
+import { SplitAction } from '../../../shared/ui/SplitAction'
+import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { LogViewer } from '../../../shared/ui/LogViewer'
 import { PortMappingPreview } from './PortMappingPreview'
 import { VolumeMountsEditor, volumeJsonToRows, volumeRowsToJson } from './VolumeMountsEditor'
@@ -64,12 +70,29 @@ import { useLocale } from '../../../shared/i18n'
 
 type DetailTab = 'summary' | 'build' | 'releases' | 'shell' | 'edit'
 
-function workloadStatusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  if (status === 'running') return 'default'
-  if (status === 'failed') return 'destructive'
-  if (status === 'building' || status === 'deploying' || status === 'pending') return 'secondary'
-  return 'outline'
+const SECTION_TO_TAB: Record<string, DetailTab> = {
+  general: 'summary',
+  '': 'summary',
+  logs: 'build',
+  build: 'build',
+  deployments: 'releases',
+  releases: 'releases',
+  terminal: 'shell',
+  shell: 'shell',
+  configuration: 'edit',
+  edit: 'edit',
+  'environment-variables': 'edit',
+  env: 'edit',
 }
+
+const TAB_TO_SECTION: Record<DetailTab, string> = {
+  summary: 'general',
+  build: 'logs',
+  releases: 'deployments',
+  shell: 'terminal',
+  edit: 'configuration',
+}
+
 
 function canDeployImage(workload: Workload) {
   const image = (workload.imageOrSource || '').trim()
@@ -94,8 +117,15 @@ function deployLabel(
 
 export function ApplicationDetailPage() {
   const { t, apiError } = useLocale()
-  const { projectId = '', workloadId = '' } = useParams()
+  const { projectId = '', workloadId = '', section: sectionParam } = useParams()
   const navigate = useNavigate()
+  const sectionKey = (sectionParam || 'general').toLowerCase()
+  const tab: DetailTab = SECTION_TO_TAB[sectionKey] ?? 'summary'
+  const basePath = `/projects/${projectId}/workloads/${workloadId}`
+  const goTab = (next: DetailTab) => {
+    const seg = TAB_TO_SECTION[next]
+    navigate(seg === 'general' ? basePath : `${basePath}/${seg}`)
+  }
   const [project, setProject] = useState<Project | null>(null)
   const [workload, setWorkload] = useState<Workload | null>(null)
   const [onlineNodes, setOnlineNodes] = useState(0)
@@ -106,7 +136,6 @@ export function ApplicationDetailPage() {
   const [busy, setBusy] = useState(false)
   const [gitBusy, setGitBusy] = useState(false)
   const [savingEdit, setSavingEdit] = useState(false)
-  const [tab, setTab] = useState<DetailTab>('summary')
   const [runtimeLines, setRuntimeLines] = useState<string[]>([])
   const [buildLines, setBuildLines] = useState<string[]>([])
   const [logsLoading, setLogsLoading] = useState(false)
@@ -224,9 +253,9 @@ export function ApplicationDetailPage() {
   useEffect(() => {
     if (!workload) return
     if ((workload.status === 'building' || workload.imageOrSource === 'pending-build') && tab !== 'build') {
-      setTab('build')
+      navigate(`${basePath}/logs`, { replace: true })
     }
-  }, [workload?.status, workload?.id, workload?.imageOrSource])
+  }, [workload?.status, workload?.id, workload?.imageOrSource, tab, basePath, navigate])
 
   useEffect(() => {
     if (tab !== 'releases') return
@@ -284,7 +313,6 @@ export function ApplicationDetailPage() {
     || busy
     || gitBusy
   )
-  const deployLocked = busy || gitBusy || workload?.status === 'building'
 
   async function onStop() {
     if (!workload) return
@@ -335,7 +363,7 @@ export function ApplicationDetailPage() {
       const env = await revealWorkloadEnv(workload.id)
       setEditEnvRows(envMapToRows(env))
       setNotice('Secrets revealed in the editor (audited). Save only if you intend to change them.')
-      setTab('edit')
+      goTab('edit')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not reveal env')
     } finally {
@@ -375,7 +403,7 @@ export function ApplicationDetailPage() {
         containerPort: workload.containerPort || 80,
       })
       setNotice(`Rebuild queued (${shortId(build.buildId)}).`)
-      setTab('build')
+      goTab('build')
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not rebuild from git')
@@ -469,7 +497,7 @@ export function ApplicationDetailPage() {
       setWorkload(updated)
       fillEdit(updated)
       setNotice('Details saved.')
-      setTab('summary')
+      goTab('summary')
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update')
@@ -491,67 +519,89 @@ export function ApplicationDetailPage() {
   }
 
   const workloadStatus = workload.status || 'pending'
+  const splitBusy = busy || gitBusy || selectedBusy
+
+  const chrome: ResourceChrome = {
+    id: workload.id,
+    name: workload.name,
+    kind: t('application.kind'),
+    status: workloadStatus,
+    statusLabel: workloadStatus,
+    crumbs: [
+      { label: t('nav.projects'), to: '/projects' },
+      { label: project.name, to: `/projects/${project.id}` },
+      { label: workload.name },
+    ],
+    actions: (
+      <SplitAction
+        label={deployLabel(workload, busy, t)}
+        icon={<Rocket className="size-3.5" aria-hidden />}
+        onClick={() => void onDeploy()}
+        busy={busy || gitBusy}
+        disabled={!hasOnlineNode || splitBusy || !canDeployImage(workload)}
+        items={[
+          ...((workload.sourceKind === 'git' || workload.gitUrl)
+            ? [{
+                label: t('application.action.rebuild'),
+                onSelect: () => void onRebuildGit(),
+                disabled: !hasOnlineNode || gitBusy,
+              }]
+            : []),
+          ...(workload.status === 'running'
+            ? [{
+                label: t('application.action.restart'),
+                onSelect: () => void onDeploy(),
+                disabled: !hasOnlineNode || splitBusy || !canDeployImage(workload),
+              }]
+            : []),
+          ...(['running', 'deploying', 'failed'].includes(workload.status || '')
+            ? [{
+                label: t('application.action.stop'),
+                onSelect: () => setStopConfirmOpen(true),
+                disabled: busy || gitBusy,
+                destructive: true as const,
+              }]
+            : []),
+          {
+            label: t('application.action.delete'),
+            onSelect: () => setDeleteConfirmOpen(true),
+            destructive: true,
+          },
+        ]}
+      />
+    ),
+    menu: {
+      backLabel: t('application.backProjects'),
+      groups: [
+        {
+          items: [
+            { to: basePath, label: t('application.menu.general'), icon: Settings2, end: true },
+            { to: `${basePath}/deployments`, label: t('application.menu.deployments'), icon: History },
+            { to: `${basePath}/logs`, label: t('application.menu.logs'), icon: FileText },
+            { to: `${basePath}/terminal`, label: t('application.menu.terminal'), icon: SquareTerminal },
+            { to: `${basePath}/configuration`, label: t('application.menu.configuration'), icon: Settings2 },
+            { to: `${basePath}/environment-variables`, label: t('application.menu.envVars'), icon: KeyRound },
+          ],
+        },
+      ],
+    },
+  }
 
   return (
+    <ResourceWorkspace
+      chrome={chrome}
+      summary={
+        <span>
+          {t('appDetail.subtitle', {
+            source: workload.sourceKind || 'image',
+            id: shortId(workload.id, 12),
+            online: onlineNodes,
+            total: totalNodes,
+          })}
+        </span>
+      }
+    >
     <section className="flex flex-col gap-4">
-      <header className="flex flex-col gap-3">
-        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
-          <Link className="hover:text-foreground" to="/projects">{t('nav.projects')}</Link>
-          <ChevronRight className="size-3.5" aria-hidden />
-          <Link className="hover:text-foreground" to={`/projects/${project.id}`}>{project.name}</Link>
-          <ChevronRight className="size-3.5" aria-hidden />
-          <span className="text-foreground font-medium">{workload.name}</span>
-        </nav>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{workload.name}</h1>
-            <p className="text-sm text-muted-foreground">
-              {t('appDetail.subtitle', {
-                source: workload.sourceKind || 'image',
-                id: shortId(workload.id, 12),
-                online: onlineNodes,
-                total: totalNodes,
-              })}
-            </p>
-            <Badge variant={workloadStatusBadgeVariant(workloadStatus)}>{workloadStatus}</Badge>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => navigate(`/projects/${project.id}`)}>
-              {t('appDetail.projectBtn')}
-            </Button>
-            {(workload.sourceKind === 'git' || workload.gitUrl) ? (
-              <Button type="button" variant="outline" size="sm" disabled={!hasOnlineNode || gitBusy} onClick={() => void onRebuildGit()}>
-                {t('appDetail.rebuild')}
-              </Button>
-            ) : null}
-            {['running', 'deploying', 'failed'].includes(workload.status || '') ? (
-              <Button type="button" variant="outline" size="sm" disabled={busy || gitBusy} onClick={() => setStopConfirmOpen(true)}>
-                {t('appDetail.stop')}
-              </Button>
-            ) : null}
-            {workload.status === 'running' ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!hasOnlineNode || deployLocked || !canDeployImage(workload)}
-                onClick={() => void onDeploy()}
-              >
-                {t('appDetail.restart')}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              disabled={!hasOnlineNode || deployLocked || !canDeployImage(workload)}
-              onClick={() => void onDeploy()}
-            >
-              <Rocket data-icon="inline-start" className="size-3.5" />
-              {deployLabel(workload, busy, t)}
-            </Button>
-          </div>
-        </div>
-      </header>
 
       {error ? (
         <Alert variant="destructive">
@@ -594,16 +644,8 @@ export function ApplicationDetailPage() {
         </Alert>
       ) : null}
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as DetailTab)}>
-        <TabsList aria-label={t('appDetail.sectionsAria')}>
-          <TabsTrigger value="summary">{t('appDetail.tab.summary')}</TabsTrigger>
-          <TabsTrigger value="build">{t('appDetail.tab.build')}</TabsTrigger>
-          <TabsTrigger value="releases">{t('appDetail.tab.releases')}</TabsTrigger>
-          <TabsTrigger value="shell">{t('appDetail.tab.shell')}</TabsTrigger>
-          <TabsTrigger value="edit">{t('appDetail.tab.edit')}</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="summary" className="flex flex-col gap-4">
+        {tab === 'summary' ? (
+        <div className="flex flex-col gap-4">
           <ApplicationSummaryPanel
             workload={workload}
             hasOnlineNode={hasOnlineNode}
@@ -612,15 +654,17 @@ export function ApplicationDetailPage() {
             runtimeLines={runtimeLines}
             logsLoading={logsLoading}
             t={t}
-            onOpenBuildLogs={() => setTab('build')}
-            onOpenEdit={() => setTab('edit')}
+            onOpenBuildLogs={() => goTab('build')}
+            onOpenEdit={() => goTab('edit')}
             onVolumeBackup={(name) => void onVolumeBackup(name)}
             onVolumeDeleteRequest={setVolumeDeleteName}
             onDeleteRequest={() => setDeleteConfirmOpen(true)}
           />
-        </TabsContent>
+        </div>
+        ) : null}
 
-        <TabsContent value="build">
+        {tab === 'build' ? (
+        <div>
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle>Build logs</CardTitle>
@@ -643,9 +687,11 @@ export function ApplicationDetailPage() {
               />
             </CardContent>
           </Card>
-        </TabsContent>
+        </div>
+        ) : null}
 
-        <TabsContent value="releases">
+        {tab === 'releases' ? (
+        <div>
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle>Release history</CardTitle>
@@ -693,9 +739,11 @@ export function ApplicationDetailPage() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
+        </div>
+        ) : null}
 
-        <TabsContent value="shell" className="mt-4">
+        {tab === 'shell' ? (
+        <div className="mt-4">
           <Card>
             <CardHeader>
               <CardTitle>{t('appDetail.shellTitle')}</CardTitle>
@@ -709,9 +757,11 @@ export function ApplicationDetailPage() {
               />
             </CardContent>
           </Card>
-        </TabsContent>
+        </div>
+        ) : null}
 
-        <TabsContent value="edit">
+        {tab === 'edit' ? (
+        <div>
           <Card>
             <form onSubmit={(event) => void onSaveEdit(event)}>
               <CardHeader>
@@ -875,13 +925,13 @@ export function ApplicationDetailPage() {
                 <WorkloadSharedRefsPanel workloadId={workload.id} />
                 <div className="flex flex-wrap gap-2 pt-2">
                   <Button type="submit" disabled={savingEdit}>{savingEdit ? 'Saving…' : 'Save changes'}</Button>
-                  <Button type="button" variant="outline" onClick={() => { fillEdit(workload); setTab('summary') }}>Cancel</Button>
+                  <Button type="button" variant="outline" onClick={() => { fillEdit(workload); goTab('summary') }}>Cancel</Button>
                 </div>
               </CardContent>
             </form>
           </Card>
-        </TabsContent>
-      </Tabs>
+        </div>
+        ) : null}
 
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent>
@@ -963,5 +1013,6 @@ export function ApplicationDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
     </section>
+    </ResourceWorkspace>
   )
 }

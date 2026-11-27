@@ -2,47 +2,27 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-#root {
-  min-height: 100vh;
-}
-
-button,
-input {
-  font: inherit;
-}
-
-button {
-  cursor: pointer;
-}
-
-img,
-svg {
-  display: block;
-  max-width: 100%;
-}
-
 @theme inline {
+  --color-fg: var(--nx-fg);
+  --color-fg-dim: var(--nx-fg-dim);
+  --color-fg-faint: var(--nx-fg-faint);
+  --color-brand: var(--nx-brand);
+  --color-brand-text: var(--nx-brand-text);
+  --color-ok: var(--nx-ok);
+  --color-warn: var(--nx-warn);
+  --color-err: var(--nx-err);
+  --color-info: var(--nx-info);
+  --color-well: var(--nx-well);
+  --color-card-outer: var(--nx-card-outer);
+  --color-divider: var(--nx-divider);
+  --color-hover: var(--nx-hover);
   --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -84,77 +64,166 @@ svg {
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  /* Norix green brand — CTAs and focus match sidebar accent */
-  --primary: oklch(0.45 0.14 145);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.96 0.02 145);
-  --accent-foreground: oklch(0.28 0.08 145);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.55 0.12 145);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.45 0.14 145);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Norix design tokens — see web/design/NORIX_UI.md */
+  --nx-canvas: #f5f6f5;
+  --nx-sidebar: #eef2ef;
+  --nx-sidebar-edge: rgb(0 0 0 / 7%);
+  --nx-card-outer: #eef0ee;
+  --nx-card-border: rgb(0 0 0 / 8%);
+  --nx-well: #ffffff;
+  --nx-well-border: rgb(0 0 0 / 7%);
+  --nx-hover: rgb(0 0 0 / 4%);
+  --nx-divider: rgb(0 0 0 / 7%);
+  --nx-control: #ffffff;
+  --nx-control-border: rgb(0 0 0 / 12%);
+  --nx-depth: rgb(0 0 0 / 14%);
+  --nx-fg: #151917;
+  --nx-fg-dim: #454d48;
+  --nx-fg-faint: #626a65;
+  --nx-brand: #1f7f47;
+  --nx-brand-top: #2a8f53;
+  --nx-brand-edge: #155c33;
+  --nx-brand-text: #1a6e3d;
+  --nx-brand-wash: rgb(31 127 71 / 9%);
+  --nx-ok: #1f8a4c;
+  --nx-warn: #a86f00;
+  --nx-err: #c2372c;
+  --nx-info: #2d6fc4;
+  --nx-idle: #7a827d;
+  --nx-log-bg: #f0f2f0;
+  --nx-menu-shadow: 0 4px 12px rgb(0 0 0 / 0.1), 0 2px 4px rgb(0 0 0 / 0.06);
+
+  --background: var(--nx-canvas);
+  --foreground: var(--nx-fg);
+  --card: var(--nx-well);
+  --card-foreground: var(--nx-fg);
+  --popover: #ffffff;
+  --popover-foreground: var(--nx-fg);
+  --primary: var(--nx-brand);
+  --primary-foreground: #ffffff;
+  --secondary: #eceeed;
+  --secondary-foreground: var(--nx-fg);
+  --muted: #eceeed;
+  --muted-foreground: var(--nx-fg-faint);
+  --accent: #e3efe7;
+  --accent-foreground: #134d2b;
+  --destructive: var(--nx-err);
+  --border: rgb(0 0 0 / 9%);
+  --input: rgb(0 0 0 / 12%);
+  --ring: #2a8f53;
+  --chart-1: #2a8f53;
+  --chart-2: #2d6fc4;
+  --chart-3: #a86f00;
+  --chart-4: #8a4fbf;
+  --chart-5: #c2372c;
+  --radius: 0.5rem;
+  --sidebar: var(--nx-sidebar);
+  --sidebar-foreground: var(--nx-fg);
+  --sidebar-primary: var(--nx-brand);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(0 0 0 / 5%);
+  --sidebar-accent-foreground: var(--nx-fg);
+  --sidebar-border: var(--nx-sidebar-edge);
+  --sidebar-ring: #2a8f53;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.62 0.17 145);
-  --primary-foreground: oklch(0.16 0.04 145);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.28 0.05 145);
-  --accent-foreground: oklch(0.92 0.04 145);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.62 0.14 145);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  /* Norix green accent (was purple-blue ~264) */
-  --sidebar-primary: oklch(0.62 0.17 145);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --nx-canvas: #0f1110;
+  --nx-sidebar: #0b1410;
+  --nx-sidebar-edge: rgb(127 217 163 / 9%);
+  --nx-card-outer: #0b0c0c;
+  --nx-card-border: rgb(255 255 255 / 6%);
+  --nx-well: #161917;
+  --nx-well-border: rgb(255 255 255 / 5%);
+  --nx-hover: rgb(255 255 255 / 4%);
+  --nx-divider: rgb(255 255 255 / 7%);
+  --nx-control: #1b1f1c;
+  --nx-control-border: rgb(255 255 255 / 10%);
+  --nx-depth: rgb(0 0 0 / 55%);
+  --nx-fg: #eceeed;
+  --nx-fg-dim: #b3bab5;
+  --nx-fg-faint: #858d88;
+  --nx-brand: #24864d;
+  --nx-brand-top: #2f9d5c;
+  --nx-brand-edge: #145430;
+  --nx-brand-text: #7fd9a3;
+  --nx-brand-wash: rgb(47 157 92 / 10%);
+  --nx-ok: #4cc47f;
+  --nx-warn: #e2b54b;
+  --nx-err: #f07167;
+  --nx-info: #6fa8ef;
+  --nx-idle: #858d88;
+  --nx-log-bg: #0c0e0d;
+  --nx-menu-shadow: 0 8px 24px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.4);
+
+  --background: var(--nx-canvas);
+  --foreground: var(--nx-fg);
+  --card: var(--nx-well);
+  --card-foreground: var(--nx-fg);
+  --popover: #1a1e1b;
+  --popover-foreground: var(--nx-fg);
+  --primary: var(--nx-brand);
+  --primary-foreground: #ffffff;
+  --secondary: #1f2420;
+  --secondary-foreground: var(--nx-fg);
+  --muted: #1c201d;
+  --muted-foreground: var(--nx-fg-faint);
+  --accent: #183224;
+  --accent-foreground: #c9f0d8;
+  --destructive: var(--nx-err);
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 11%);
+  --ring: #3fae6c;
+  --chart-1: #4cc47f;
+  --chart-2: #6fa8ef;
+  --chart-3: #e2b54b;
+  --chart-4: #b48ae6;
+  --chart-5: #f07167;
+  --sidebar: var(--nx-sidebar);
+  --sidebar-foreground: var(--nx-fg);
+  --sidebar-primary: var(--nx-brand);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(255 255 255 / 5%);
+  --sidebar-accent-foreground: var(--nx-fg);
+  --sidebar-border: var(--nx-sidebar-edge);
+  --sidebar-ring: #3fae6c;
 }
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  button,
+  input {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  img,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
   * {
     @apply border-border outline-ring/50;
   }
@@ -195,5 +264,269 @@ svg {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* ───────────────────────── Norix components (NORIX_UI.md §4) ───────────────────────── */
+@layer components {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Card: outer box + title row + well */
+  .nx-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--nx-card-border);
+    border-radius: 12px;
+    padding: 6px;
+    background: var(--nx-card-outer);
+  }
+  .nx-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 4px 8px 10px;
+    min-height: 34px;
+  }
+  .nx-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+    color: var(--nx-fg);
+  }
+  .nx-card-desc {
+    margin-top: 1px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--nx-fg-faint);
+  }
+  .nx-well {
+    position: relative;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--nx-well-border);
+    border-radius: 8px;
+    background: var(--nx-well);
+  }
+  .nx-well--flush {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* Dense table; stacks into cards under 640px using data-label */
+  .nx-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .nx-table thead th {
+    height: 40px;
+    padding: 0 16px;
+    text-align: left;
+    font-weight: 500;
+    color: var(--nx-fg-faint);
+    background: var(--nx-card-outer);
+    border-bottom: 1px solid var(--nx-divider);
+    white-space: nowrap;
+  }
+  .nx-table tbody td {
+    height: 48px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--nx-divider);
+    color: var(--nx-fg-dim);
+    vertical-align: middle;
+  }
+  .nx-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .nx-table tbody tr {
+    transition: background-color 150ms;
+  }
+  .nx-table tbody tr:hover {
+    background: var(--nx-hover);
+  }
+  .nx-table tbody tr[data-href] {
+    cursor: pointer;
+  }
+  .nx-table .nx-cell-primary {
+    color: var(--nx-fg);
+    font-weight: 500;
+  }
+  .nx-table .nx-cell-actions {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+  }
+  @media (max-width: 639px) {
+    .nx-table--stack thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    .nx-table--stack,
+    .nx-table--stack tbody,
+    .nx-table--stack tr,
+    .nx-table--stack td {
+      display: block;
+      width: 100%;
+    }
+    .nx-table--stack tbody tr {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--nx-divider);
+    }
+    .nx-table--stack tbody tr:last-child {
+      border-bottom: 0;
+    }
+    .nx-table--stack tbody td {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      height: auto;
+      min-height: 28px;
+      padding: 3px 0;
+      border: 0;
+      text-align: right;
+    }
+    .nx-table--stack tbody td[data-label]::before {
+      content: attr(data-label);
+      flex-shrink: 0;
+      color: var(--nx-fg-faint);
+      font-size: 12px;
+      text-align: left;
+    }
+    .nx-table--stack tbody td.nx-cell-primary {
+      justify-content: flex-start;
+      text-align: left;
+      font-size: 14px;
+    }
+    .nx-table--stack tbody td.nx-cell-primary::before {
+      content: none;
+    }
+    .nx-table--stack .nx-cell-actions {
+      justify-content: flex-end;
+      width: 100%;
+    }
+  }
+
+  /* Bare status badge: dot + text */
+  .nx-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 22px;
+    font-size: 13px;
+    line-height: 1;
+    color: var(--nx-fg);
+    white-space: nowrap;
+  }
+  .nx-status-dot {
+    position: relative;
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: var(--nx-status, var(--nx-idle));
+  }
+  .nx-status[data-tone='ok'] { --nx-status: var(--nx-ok); }
+  .nx-status[data-tone='warn'] { --nx-status: var(--nx-warn); }
+  .nx-status[data-tone='err'] { --nx-status: var(--nx-err); }
+  .nx-status[data-tone='busy'] { --nx-status: var(--nx-info); }
+  .nx-status[data-tone='idle'] { --nx-status: var(--nx-idle); }
+  .nx-status[data-tone='busy'] .nx-status-dot::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    border: 1.5px solid var(--nx-status);
+    animation: nx-pulse 1.4s ease-out infinite;
+  }
+  @keyframes nx-pulse {
+    from { opacity: 0.9; transform: scale(0.6); }
+    to { opacity: 0; transform: scale(1.6); }
+  }
+
+  /* Sidebar nav tile (3D) */
+  .nx-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    flex-shrink: 0;
+    border: 1px solid var(--nx-control-border);
+    border-radius: 8px;
+    background: var(--nx-control);
+    color: var(--nx-fg-dim);
+    box-shadow: 0 2px 0 var(--nx-depth);
+    transition: transform 80ms, box-shadow 80ms, border-color 120ms, background-color 120ms, color 120ms;
+  }
+  .nx-tile svg {
+    width: 16px;
+    height: 16px;
+    max-width: none;
+    stroke-width: 1.75;
+  }
+  .nx-nav-item:hover .nx-tile {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 var(--nx-depth);
+    color: var(--nx-fg);
+  }
+  .nx-nav-item:active .nx-tile {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+  .nx-nav-item[aria-current='page'] .nx-tile,
+  .nx-nav-item[data-active='true'] .nx-tile {
+    color: #fff;
+    border-color: var(--nx-brand-top);
+    background: linear-gradient(180deg, var(--nx-brand-top), var(--nx-brand));
+    box-shadow: 0 2px 0 var(--nx-brand-edge);
+  }
+
+  .nx-kbd {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 5px;
+    border: 1px solid var(--nx-control-border);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--nx-fg-faint);
+    background: var(--nx-well);
+  }
+
+  .nx-mono {
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .nx-skeleton-row {
+    height: 12px;
+    border-radius: 4px;
+    background: var(--nx-hover);
+  }
+}
+
+@layer components {
+  .locale-toggle select {
+    height: 32px;
+    padding: 0 28px 0 10px;
+    border: 1px solid var(--nx-control-border);
+    border-radius: 8px;
+    background: var(--nx-control);
+    color: var(--nx-fg);
+    font: inherit;
+    font-size: 13px;
   }
 }

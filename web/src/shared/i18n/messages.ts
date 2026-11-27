@@ -1,8 +1,20 @@
+import * as shellMod from './modules/shell'
+import * as overviewMod from './modules/overview'
+import * as projectsMod from './modules/projects'
+import * as applicationMod from './modules/application'
+import * as resourcesMod from './modules/resources'
+import * as infraMod from './modules/infra'
+import * as dataMod from './modules/data'
+import * as platformMod from './modules/platform'
+import * as accessMod from './modules/access'
+import * as settingsMod from './modules/settings'
+import * as authMod from './modules/auth'
+
 export type Locale = 'en' | 'es'
 
 export const LOCALE_STORAGE_KEY = 'norix-locale'
 
-const en = {
+const coreEn = {
   'lang.en': 'English',
   'lang.es': 'Español',
   'lang.switch': 'Language',
@@ -782,9 +794,24 @@ const en = {
   'error.quota': 'Team quota exceeded.',
 } as const
 
+const en = {
+  ...coreEn,
+  ...shellMod.en,
+  ...overviewMod.en,
+  ...projectsMod.en,
+  ...applicationMod.en,
+  ...resourcesMod.en,
+  ...infraMod.en,
+  ...dataMod.en,
+  ...platformMod.en,
+  ...accessMod.en,
+  ...settingsMod.en,
+  ...authMod.en,
+} as const
+
 export type MessageKey = keyof typeof en
 
-const es: Record<MessageKey, string> = {
+const coreEs: Record<keyof typeof coreEn, string> = {
   'lang.en': 'English',
   'lang.es': 'Español',
   'lang.switch': 'Idioma',
@@ -1563,6 +1590,21 @@ const es: Record<MessageKey, string> = {
   'error.unschedulable': 'Ningún nodo apto (unschedulable). Revisa agentes en línea y el runtime.',
   'error.noAgent': 'No hay agent enrollado; crea un token de join y enrolla un nodo primero.',
   'error.quota': 'Se superó la cuota del equipo.',
+}
+
+const es: Record<MessageKey, string> = {
+  ...coreEs,
+  ...shellMod.es,
+  ...overviewMod.es,
+  ...projectsMod.es,
+  ...applicationMod.es,
+  ...resourcesMod.es,
+  ...infraMod.es,
+  ...dataMod.es,
+  ...platformMod.es,
+  ...accessMod.es,
+  ...settingsMod.es,
+  ...authMod.es,
 }
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, es }

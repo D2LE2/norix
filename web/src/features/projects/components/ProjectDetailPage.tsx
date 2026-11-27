@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Layers, Loader2Icon, Plus, TriangleAlert } from 'lucide-react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import {
+  AppWindow,
+  ChevronRight,
+  LayoutGrid,
+  Loader2Icon,
+  Plus,
+  Search,
+  Share2,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,13 +33,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -65,9 +68,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ComposeStacksPanel } from './ComposeStacksPanel'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { FormSelect } from '../../../shared/ui/FormSelect'
+import { LayerCard, CardToolbar } from '../../../shared/ui/LayerCard'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
+import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { PortMappingPreview } from './PortMappingPreview'
 import { VolumeMountsEditor, volumeJsonToRows, volumeRowsToJson } from './VolumeMountsEditor'
 import { guidanceKeyForMode, inferDeploySource, type InferredDeployMode } from '../lib/infer-deploy-source'
+
+const PROJECT_SECTIONS = ['general', 'shared', 'danger'] as const
 
 function artifactLabel(workload: Workload) {
   if (workload.sourceKind === 'git' || workload.gitUrl) {
@@ -76,18 +86,22 @@ function artifactLabel(workload: Workload) {
   return workload.imageOrSource || '—'
 }
 
-function workloadStatusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  if (status === 'running') return 'default'
-  if (status === 'failed') return 'destructive'
-  if (status === 'building' || status === 'deploying' || status === 'pending') return 'secondary'
-  return 'outline'
-}
 
 export function ProjectDetailPage() {
   const { t } = useLocale()
-  const { projectId = '' } = useParams()
+  const { projectId = '', section: sectionParam } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
+  const sectionKey =
+    sectionParam && PROJECT_SECTIONS.includes(sectionParam as (typeof PROJECT_SECTIONS)[number])
+      ? sectionParam
+      : 'general'
+
+  useEffect(() => {
+    if (!sectionParam || PROJECT_SECTIONS.includes(sectionParam as (typeof PROJECT_SECTIONS)[number])) return
+    navigate(`/projects/${projectId}`, { replace: true })
+  }, [sectionParam, projectId, navigate])
+
   const [project, setProject] = useState<Project | null>(null)
   const [createStrategy, setCreateStrategy] = useState('spread')
   const [createContainerPort, setCreateContainerPort] = useState(80)
@@ -100,6 +114,7 @@ export function ProjectDetailPage() {
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
   const [modalMode, setModalMode] = useState<'newApp' | 'compose' | null>(null)
+  const [resourceQuery, setResourceQuery] = useState('')
   const [newAppMode, setNewAppMode] = useState<'image' | 'git'>('image')
   const [sourceInput, setSourceInput] = useState('')
   const [imagePrefill, setImagePrefill] = useState('')
@@ -209,9 +224,32 @@ export function ProjectDetailPage() {
 
   const selectedEnvironment = environments.find((item) => item.id === selectedEnvironmentId)
 
+  useEffect(() => {
+    if (searchParams.get('compose') !== '1') return
+    setComposeStep('repo')
+    setComposeServices([])
+    setComposeFile('docker-compose.yml')
+    setComposeGitUrl('')
+    setComposeGitRef('main')
+    setComposeStackName('')
+    setModalMode('compose')
+    const next = new URLSearchParams(searchParams)
+    next.delete('compose')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
+
   function onEnvironmentChange(id: string) {
     setSelectedEnvironmentId(id)
   }
+
+  const filteredWorkloads = useMemo(() => {
+    const q = resourceQuery.trim().toLowerCase()
+    if (!q) return workloads
+    return workloads.filter((workload) => {
+      const hay = `${workload.name} ${artifactLabel(workload)} ${workload.status || ''}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }, [workloads, resourceQuery])
 
   async function onCreateImage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -389,22 +427,6 @@ export function ProjectDetailPage() {
     { label: t('projectDetail.metric.agents'), value: loading ? null : `${onlineNodes}/${totalNodes}` },
   ], [t, loading, workloads.length, running, deploying, building, onlineNodes, totalNodes])
 
-  function openNewAppModal() {
-    if (!selectedEnvironmentId) {
-      setError(t('projectDetail.sharedVars.pickEnvironment'))
-      return
-    }
-    setCreateEnvRows([])
-    setCreateVolumesJson('[]')
-    setSourceInput('')
-    setImagePrefill('')
-    setGitUrlPrefill('')
-    setCreateStrategy('spread')
-    setCreateContainerPort(80)
-    setCreateHostPort(0)
-    setNewAppMode('image')
-    setModalMode('newApp')
-  }
 
   function onSourceInputChange(value: string) {
     setSourceInput(value)
@@ -469,61 +491,64 @@ export function ProjectDetailPage() {
 
   if (!project) {
     return (
-      <section className="flex flex-col gap-4">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          {loading ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
-          <span>{loading ? t('projectDetail.loading') : (error || t('projectDetail.notFound'))}</span>
+      <ResourceWorkspace chrome={null}>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            {loading ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
+            <span>{loading ? t('projectDetail.loading') : (error || t('projectDetail.notFound'))}</span>
+          </div>
+          <Button type="button" variant="outline" onClick={() => navigate('/projects')}>{t('common.back')}</Button>
         </div>
-        <Button type="button" variant="outline" onClick={() => navigate('/projects')}>{t('common.back')}</Button>
-      </section>
+      </ResourceWorkspace>
     )
   }
 
-  return (
-    <section className="flex flex-col gap-4">
-      <header className="flex flex-col gap-3">
-        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
-          <Link className="hover:text-foreground" to="/projects">{t('nav.projects')}</Link>
-          <ChevronRight className="size-3.5" aria-hidden />
-          <span className="text-foreground font-medium">{project.name}</span>
-        </nav>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
-            <p className="text-sm text-muted-foreground">
-              {t('projectDetail.subtitle', {
-                id: shortId(project.id, 12),
-                online: onlineNodes,
-                total: totalNodes,
-              })}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={openNewAppModal}>
-              <Plus data-icon="inline-start" />
-              {t('projectDetail.newApplication')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setComposeStep('repo')
-                setComposeServices([])
-                setComposeFile('docker-compose.yml')
-                setComposeGitUrl('')
-                setComposeGitRef('main')
-                setComposeStackName('')
-                setModalMode('compose')
-              }}
-            >
-              <Layers data-icon="inline-start" className="size-3.5" />
-              {t('projectDetail.composeStack')}
-            </Button>
-          </div>
-        </div>
-      </header>
+  const chrome: ResourceChrome = {
+    id: project.id,
+    name: project.name,
+    kind: t('projects.kind'),
+    crumbs: [
+      { label: t('projects.backProjects'), to: '/projects' },
+      { label: project.name },
+    ],
+    actions: (
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => navigate(`/projects/${project.id}/shared`)}>
+          {t('resources.list.sharedVars')}
+        </Button>
+        <Button type="button" size="sm" onClick={() => navigate(`/projects/${project.id}/new`)}>
+          <Plus data-icon="inline-start" />
+          {t('resources.list.new')}
+        </Button>
+      </div>
+    ),
+    menu: {
+      backLabel: t('projects.backProjects'),
+      groups: [
+        {
+          items: [
+            { to: `/projects/${project.id}`, label: t('projects.menu.general'), icon: LayoutGrid, end: true },
+            { to: `/projects/${project.id}/shared`, label: t('projects.menu.shared'), icon: Share2 },
+            { to: `/projects/${project.id}/danger`, label: t('projects.menu.danger'), icon: Trash2 },
+          ],
+        },
+      ],
+    },
+  }
 
+  return (
+    <ResourceWorkspace
+      chrome={chrome}
+      summary={
+        <span>
+          {t('projectDetail.subtitle', {
+            id: shortId(project.id, 12),
+            online: onlineNodes,
+            total: totalNodes,
+          })}
+        </span>
+      }
+    >
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -535,7 +560,7 @@ export function ProjectDetailPage() {
         </Alert>
       ) : null}
 
-      {down > 0 ? (
+      {sectionKey === 'general' && down > 0 ? (
         <Alert>
           <TriangleAlert className="size-4" />
           <AlertTitle>
@@ -546,7 +571,7 @@ export function ProjectDetailPage() {
           <AlertDescription>{t('projectDetail.alert.downDesc')}</AlertDescription>
         </Alert>
       ) : null}
-      {building > 0 ? (
+      {sectionKey === 'general' && building > 0 ? (
         <Alert>
           <AlertTitle>
             {building === 1
@@ -556,7 +581,7 @@ export function ProjectDetailPage() {
           <AlertDescription>{t('projectDetail.alert.buildingDesc')}</AlertDescription>
         </Alert>
       ) : null}
-      {deploying > 0 ? (
+      {sectionKey === 'general' && deploying > 0 ? (
         <Alert>
           <AlertTitle>
             {deploying === 1
@@ -566,7 +591,7 @@ export function ProjectDetailPage() {
           <AlertDescription>{t('projectDetail.alert.deployingDesc')}</AlertDescription>
         </Alert>
       ) : null}
-      {!hasOnlineNode ? (
+      {!hasOnlineNode && sectionKey === 'general' ? (
         <Alert>
           <TriangleAlert className="size-4" />
           <AlertTitle>{t('projectDetail.alert.noAgent')}</AlertTitle>
@@ -578,6 +603,30 @@ export function ProjectDetailPage() {
         </Alert>
       ) : null}
 
+      {sectionKey !== 'danger' ? (
+        <EnvironmentsSwitcher
+          projectId={projectId}
+          environments={environments}
+          selectedId={selectedEnvironmentId}
+          onChange={onEnvironmentChange}
+          onRefresh={async () => {
+            const items = await refreshEnvironments()
+            const envId = pickDefaultEnvironment(items)
+            if (!selectedEnvironmentId && envId) setSelectedEnvironmentId(envId)
+          }}
+        />
+      ) : null}
+
+      {sectionKey === 'shared' ? (
+        <ProjectSharedVariablesPanel
+          projectId={projectId}
+          environmentId={selectedEnvironmentId}
+          environmentName={selectedEnvironment?.name ?? ''}
+        />
+      ) : null}
+
+      {sectionKey === 'general' ? (
+      <>
       <Card size="sm" className="border-primary/20 bg-accent/30">
         <CardContent className="flex flex-wrap items-center gap-2 py-3 text-sm">
           <span className="font-medium">{project?.name ?? 'Project'}</span>
@@ -587,25 +636,6 @@ export function ProjectDetailPage() {
           <span className="text-muted-foreground">{t('projectDetail.metric.apps')}</span>
         </CardContent>
       </Card>
-
-      <EnvironmentsSwitcher
-        projectId={projectId}
-        environments={environments}
-        selectedId={selectedEnvironmentId}
-        onChange={onEnvironmentChange}
-        onRefresh={async () => {
-          const items = await refreshEnvironments()
-          const envId = pickDefaultEnvironment(items)
-          if (!selectedEnvironmentId && envId) setSelectedEnvironmentId(envId)
-        }}
-      />
-
-      <ProjectSharedVariablesPanel
-        projectId={projectId}
-        environmentId={selectedEnvironmentId}
-        environmentName={selectedEnvironment?.name ?? ''}
-      />
-
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {metricCards.map((item) => (
           <Card key={item.label} size="sm">
@@ -621,123 +651,144 @@ export function ProjectDetailPage() {
 
       <ComposeStacksPanel projectId={projectId} refreshKey={stackRefresh} />
 
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('projectDetail.metric.apps')}</CardTitle>
-          <CardDescription>
-            {loading
-              ? t('common.loading')
-              : workloads.length === 1
-                ? t('common.oneResult', { count: workloads.length })
-                : t('common.manyResults', { count: workloads.length })}
-            {' · '}
-            {t('projectDetail.appsDescHint')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : workloads.length === 0 ? (
-            <Empty className="border border-dashed py-10">
-              <EmptyHeader>
-                <EmptyTitle>{t('projectDetail.noAppsTitle')}</EmptyTitle>
-                <EmptyDescription>{t('projectDetail.noAppsDesc')}</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button type="button" size="sm" onClick={openNewAppModal}>
-                  <Plus data-icon="inline-start" />
-                  {t('projectDetail.newApplication')}
-                </Button>
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('projectDetail.table.application')}</TableHead>
-                    <TableHead>{t('projectDetail.table.status')}</TableHead>
-                    <TableHead>{t('projectDetail.table.gen')}</TableHead>
-                    <TableHead>{t('projectDetail.table.port')}</TableHead>
-                    <TableHead>{t('projectDetail.table.replicas')}</TableHead>
-                    <TableHead className="w-10"><span className="sr-only">{t('projectDetail.table.openSr')}</span></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {workloads.map((workload) => {
-                    const status = workload.status || 'pending'
-                    const subtitle = workload.composeService
-                      ? `compose · ${workload.composeService}${workload.stackId ? ` · stack ${shortId(workload.stackId, 8)}` : ''}`
-                      : shortId(artifactLabel(workload), 36)
-                    return (
-                      <TableRow
-                        key={workload.id}
-                        className="cursor-pointer"
-                        onClick={() => navigate(`/projects/${projectId}/workloads/${workload.id}`)}
-                      >
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-medium">{workload.name}</span>
-                            <span className="font-mono text-xs text-muted-foreground">{subtitle}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={workloadStatusBadgeVariant(status)}>{status}</Badge>
-                        </TableCell>
-                        <TableCell className="tabular-nums text-muted-foreground">
-                          {String(workload.observedGeneration)}/{String(workload.desiredGeneration)}
-                        </TableCell>
-                        <TableCell className="tabular-nums text-muted-foreground">
-                          {workload.hostPort ? `:${workload.hostPort}` : '—'}
-                        </TableCell>
-                        <TableCell className="tabular-nums text-muted-foreground">
-                          {String(workload.replicaCount || 1)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Open ${workload.name}`}
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              navigate(`/projects/${projectId}/workloads/${workload.id}`)
-                            }}
-                          >
-                            <ChevronRight />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card className="border-destructive/30 bg-destructive/5">
-        <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium">{t('projectDetail.deleteZoneTitle')}</p>
-            <p className="text-sm text-muted-foreground">{t('projectDetail.deleteZoneDesc')}</p>
-          </div>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={deleting}
-            onClick={() => setDeleteConfirmOpen(true)}
-          >
-            {t('projectDetail.deleteTitle')}
+      <LayerCard
+        flush
+        title={project.name}
+        description={
+          workloads.length === 1
+            ? t('resources.list.countOne', { project: project.name })
+            : t('resources.list.count', { count: workloads.length, project: project.name })
+        }
+        actions={
+          <Button type="button" size="sm" onClick={() => navigate(`/projects/${project.id}/new`)}>
+            <Plus data-icon="inline-start" />
+            {t('resources.list.new')}
           </Button>
-        </CardContent>
-      </Card>
+        }
+      >
+        <CardToolbar>
+          <label className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-faint" aria-hidden />
+            <Input
+              value={resourceQuery}
+              onChange={(event) => setResourceQuery(event.target.value)}
+              placeholder={t('resources.list.search')}
+              className="h-8 pl-8"
+              aria-label={t('resources.list.search')}
+            />
+          </label>
+        </CardToolbar>
+        {loading ? (
+          <div className="flex flex-col gap-2 p-4">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : filteredWorkloads.length === 0 ? (
+          <div className="p-6">
+            <ResourceEmpty
+              icon={<AppWindow />}
+              title={workloads.length === 0 ? t('resources.list.emptyTitle') : t('ui.noMatches', { query: resourceQuery })}
+              description={workloads.length === 0 ? t('resources.list.emptyDesc') : t('ui.clearSearch')}
+              actionLabel={workloads.length === 0 ? t('resources.list.emptyCta') : t('ui.clearSearch')}
+              onAction={
+                workloads.length === 0
+                  ? () => navigate(`/projects/${project.id}/new`)
+                  : () => setResourceQuery('')
+              }
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="nx-table nx-table--stack w-full">
+              <thead>
+                <tr>
+                  <th>{t('resources.list.col.resource')}</th>
+                  <th>{t('resources.list.col.type')}</th>
+                  <th>{t('resources.list.col.status')}</th>
+                  <th>{t('resources.list.col.endpoint')}</th>
+                  <th>{t('resources.list.col.node')}</th>
+                  <th className="w-10"><span className="sr-only">{t('projectDetail.table.openSr')}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredWorkloads.map((workload) => {
+                  const status = workload.status || 'pending'
+                  const subtitle = workload.composeService
+                    ? `compose · ${workload.composeService}${workload.stackId ? ` · stack ${shortId(workload.stackId, 8)}` : ''}`
+                    : shortId(artifactLabel(workload), 36)
+                  return (
+                    <tr
+                      key={workload.id}
+                      className="cursor-pointer"
+                      onClick={() => navigate(`/projects/${projectId}/workloads/${workload.id}`)}
+                    >
+                      <td data-label={t('resources.list.col.resource')}>
+                        <div className="flex items-center gap-3">
+                          <span className="nx-tile !size-8 shrink-0 [&_svg]:!size-3.5" aria-hidden>
+                            <AppWindow />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-[13px] font-medium text-fg">{workload.name}</div>
+                            <div className="nx-mono truncate text-[12px] text-fg-faint">{subtitle}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td data-label={t('resources.list.col.type')} className="text-[13px] text-fg-dim">
+                        {t('resources.list.type.application')}
+                      </td>
+                      <td data-label={t('resources.list.col.status')}>
+                        <StatusBadge status={status} />
+                      </td>
+                      <td data-label={t('resources.list.col.endpoint')} className="nx-mono text-[12px] text-fg-faint">
+                        {workload.endpoint || (workload.hostPort ? `:${workload.hostPort}` : '—')}
+                      </td>
+                      <td data-label={t('resources.list.col.node')} className="nx-mono text-[12px] text-fg-faint">
+                        {workload.assignedNodeId ? shortId(workload.assignedNodeId, 8) : '—'}
+                      </td>
+                      <td className="text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Open ${workload.name}`}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            navigate(`/projects/${projectId}/workloads/${workload.id}`)
+                          }}
+                        >
+                          <ChevronRight />
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </LayerCard>
+      </>
+      ) : null}
+
+      {sectionKey === 'danger' ? (
+        <Card className="border-destructive/30 bg-destructive/5">
+          <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium">{t('projectDetail.deleteZoneTitle')}</p>
+              <p className="text-sm text-muted-foreground">{t('projectDetail.deleteZoneDesc')}</p>
+            </div>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={deleting}
+              onClick={() => setDeleteConfirmOpen(true)}
+            >
+              {t('projectDetail.deleteTitle')}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent>
@@ -1114,6 +1165,6 @@ export function ProjectDetailPage() {
           )}
         </DialogContent>
       </Dialog>
-    </section>
+    </ResourceWorkspace>
   )
 }

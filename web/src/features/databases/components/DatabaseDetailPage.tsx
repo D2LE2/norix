@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ChevronRight, Loader2Icon } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Loader2Icon, Settings2 } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,7 +12,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { ManagedDatabase } from '../../../gen/v1/database_pb'
@@ -20,12 +19,13 @@ import { deleteManagedDatabase, getManagedDatabase } from '../services/databases
 import {
   databasePhase,
   dbStatus,
-  dbStatusVariant,
   engineLabel,
   isDatabaseInProgress,
   type DatabasePhase,
 } from '../lib/database-display'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
+import type { ResourceChrome } from '../../dashboard/resource-chrome'
 
 const PHASE_COPY: Record<DatabasePhase, MessageKey> = {
   queued: 'databases.phase.queued',
@@ -120,23 +120,25 @@ export function DatabaseDetailPage() {
 
   if (loading && !database) {
     return (
-      <section className="flex flex-col gap-4">
+      <ResourceWorkspace chrome={null}>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2Icon className="size-4 animate-spin" aria-hidden />
           <span>{t('common.loading')}</span>
         </div>
-      </section>
+      </ResourceWorkspace>
     )
   }
 
   if (!database) {
     return (
-      <section className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{error || t('databases.notFound')}</p>
-        <Button type="button" variant="outline" onClick={() => navigate('/databases')}>
-          {t('common.back')}
-        </Button>
-      </section>
+      <ResourceWorkspace chrome={null}>
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">{error || t('databases.notFound')}</p>
+          <Button type="button" variant="outline" onClick={() => navigate('/databases')}>
+            {t('common.back')}
+          </Button>
+        </div>
+      </ResourceWorkspace>
     )
   }
 
@@ -146,44 +148,59 @@ export function DatabaseDetailPage() {
   const lastError = (database.lastError || '').trim()
   const showUri = status === 'ready' || status === 'running' || status === 'active'
 
+  const chrome: ResourceChrome = {
+    id: database.id,
+    name: database.name,
+    kind: t('data.database.kind'),
+    status,
+    statusLabel: status,
+    crumbs: [
+      { label: t('data.databases.back'), to: '/databases' },
+      { label: database.name },
+    ],
+    actions: (
+      <Button
+        type="button"
+        size="sm"
+        variant="destructive"
+        disabled={actionBusy || status === 'deleting'}
+        onClick={() => setDeleteConfirmOpen(true)}
+      >
+        {actionBusy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+        {t('databases.delete')}
+      </Button>
+    ),
+    menu: {
+      backLabel: t('data.databases.back'),
+      groups: [
+        {
+          items: [
+            { to: `/databases/${database.id}`, label: t('data.database.menu.general'), icon: Settings2, end: true },
+          ],
+        },
+      ],
+    },
+  }
+
   return (
-    <section className="flex flex-col gap-4">
-      <header className="flex flex-col gap-3">
-        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
-          <Link className="hover:text-foreground" to="/databases">
-            {t('nav.databases')}
-          </Link>
-          <ChevronRight className="size-3.5" aria-hidden />
-          <span className="font-medium text-foreground">{database.name}</span>
-        </nav>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{database.name}</h1>
-            <Badge variant={dbStatusVariant(status)}>{status}</Badge>
-            {inProgress ? (
-              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground" role="status">
+    <ResourceWorkspace
+      chrome={chrome}
+      summary={
+        <span>
+          {engineLabel(database.engine)}
+          {database.hostPort ? ` · port ${database.hostPort}` : ''}
+          {inProgress ? (
+            <>
+              {' · '}
+              <span className="inline-flex items-center gap-1.5" role="status">
                 <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                 {t('databases.polling')}
               </span>
-            ) : null}
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="destructive"
-            disabled={actionBusy || status === 'deleting'}
-            onClick={() => setDeleteConfirmOpen(true)}
-          >
-            {actionBusy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-            {t('databases.delete')}
-          </Button>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {engineLabel(database.engine)}
-          {database.hostPort ? ` · port ${database.hostPort}` : ''}
-        </p>
-      </header>
-
+            </>
+          ) : null}
+        </span>
+      }
+    >
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -270,6 +287,6 @@ export function DatabaseDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </ResourceWorkspace>
   )
 }

@@ -1,115 +1,92 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, LogOut, Moon, Plus, Search, Sun } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
+import { Bell, Check, ChevronsUpDown, Menu, Plus, Search } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from '@/components/ui/sidebar'
-import { Separator } from '@/components/ui/separator'
+import { Button } from '@/components/ui/button'
+import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import type { SessionUser } from '../auth/services/session'
 import { renewSession } from '../auth/services/auth-api'
 import { sessionStore } from '../auth/services/session'
 import { listNodes } from '../nodes/services/nodes-api'
-import { listProjects } from '../projects/services/projects-api'
 import { fetchControlPlaneStatus } from '../../shared/lib/status'
-import { LanguageToggle, useLocale } from '../../shared/i18n'
-import type { MessageKey } from '../../shared/i18n'
-import { AppSidebar } from './AppSidebar'
+import { useLocale, type MessageKey } from '../../shared/i18n'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { LoadingRows } from '../../shared/ui/States'
+import { AppSidebar, NorixMark } from './AppSidebar'
 import { CommandPalette } from './CommandPalette'
 import { NavProgress } from './NavProgress'
+import { useActiveResourceChrome, type Crumb } from './resource-chrome'
 
 interface DashboardShellProps {
   user: SessionUser
   onSignOut: () => void
 }
 
-function roleKey(role: number): MessageKey {
-  if (role === 1) return 'nav.role.owner'
-  if (role === 2) return 'nav.role.admin'
-  if (role === 3) return 'nav.role.member'
-  return 'nav.role.user'
-}
-
-function initials(user: SessionUser) {
-  const source = user.name || user.email || 'N'
-  return source
-    .split(/[\s@]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('')
-}
-
-function orgSlug(user: SessionUser) {
-  const source = (user.name || user.email || 'workspace').toLowerCase()
-  return source.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'workspace'
-}
-
 function readSidebarOpen() {
-  return window.localStorage.getItem('norix-sidebar') !== 'collapsed'
+  try {
+    return window.localStorage.getItem('norix-sidebar') !== 'collapsed'
+  } catch {
+    return true
+  }
 }
 
-const CRUMB_LABELS: Record<string, string> = {
-  overview: 'Overview',
-  projects: 'Projects',
-  ops: 'Deployments',
-  databases: 'Databases',
-  domains: 'Domains',
-  nodes: 'Nodes',
-  network: 'Networks',
-  sandboxes: 'Sandboxes',
-  previews: 'Previews',
-  wasm: 'Runtimes',
-  observability: 'Observability',
-  teams: 'Access',
-  settings: 'Settings',
-  notifications: 'Notifications',
+function readDark() {
+  try {
+    return window.localStorage.getItem('norix-theme') !== 'light'
+  } catch {
+    return true
+  }
+}
+
+const CRUMB_KEYS: Record<string, MessageKey> = {
+  overview: 'shell.dashboard',
+  projects: 'nav.projects',
+  ops: 'nav.backups',
+  databases: 'nav.databases',
+  domains: 'nav.domains',
+  nodes: 'shell.nodes',
+  network: 'nav.networks',
+  sandboxes: 'nav.sandboxes',
+  previews: 'nav.previews',
+  wasm: 'nav.runtimes',
+  observability: 'nav.observability',
+  teams: 'shell.teamAccess',
+  access: 'shell.teamAccess',
+  settings: 'nav.settings',
+  notifications: 'shell.notifications',
+  'app-templates': 'shell.services',
+  new: 'shell.newResource',
 }
 
 export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
-  const { t } = useLocale()
-  const location = useLocation()
-  const navigate = useNavigate()
-  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' && readSidebarOpen())
-  const [dark, setDark] = useState(() => {
-    if (typeof window === 'undefined') return true
-    const stored = window.localStorage.getItem('norix-theme')
-    if (stored === 'light') return false
-    return true
-  })
-  const [projectCount, setProjectCount] = useState(0)
+  const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
+  const [dark, setDark] = useState(readDark)
   const [nodesOnline, setNodesOnline] = useState(0)
   const [nodesTotal, setNodesTotal] = useState(0)
   const [cpVersion, setCpVersion] = useState('')
   const [commandOpen, setCommandOpen] = useState(false)
+  const { t } = useLocale()
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    window.localStorage.setItem('norix-theme', dark ? 'dark' : 'light')
+    try {
+      window.localStorage.setItem('norix-theme', dark ? 'dark' : 'light')
+    } catch {
+      /* storage unavailable */
+    }
   }, [dark])
 
   useEffect(() => {
-    window.localStorage.setItem('norix-sidebar', sidebarOpen ? 'expanded' : 'collapsed')
+    try {
+      window.localStorage.setItem('norix-sidebar', sidebarOpen ? 'expanded' : 'collapsed')
+    } catch {
+      /* storage unavailable */
+    }
   }, [sidebarOpen])
 
   useEffect(() => {
@@ -127,21 +104,23 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   }, [onSignOut])
 
   useEffect(() => {
+    let cancelled = false
     async function fleetPulse() {
       try {
-        const [projects, nodes] = await Promise.all([listProjects(), listNodes()])
-        setProjectCount(projects.length)
+        const nodes = await listNodes()
+        if (cancelled) return
         setNodesTotal(nodes.length)
         setNodesOnline(nodes.filter((node) => node.status === 'online').length)
       } catch {
-        /* ignore */
+        /* the pages surface their own errors */
       }
     }
     void fleetPulse()
-    const timer = window.setInterval(() => {
-      void fleetPulse()
-    }, 8000)
-    return () => window.clearInterval(timer)
+    const timer = window.setInterval(() => void fleetPulse(), 15000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
   }, [])
 
   useEffect(() => {
@@ -156,156 +135,169 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
     }
   }, [])
 
-  const org = orgSlug(user)
-  const crumbs = useMemo(() => {
-    const parts = location.pathname.split('/').filter(Boolean)
-    if (parts.length === 0) return [{ label: 'Overview', to: '/overview', current: true }]
-    return parts.map((part, index) => {
-      const to = `/${parts.slice(0, index + 1).join('/')}`
-      const label = CRUMB_LABELS[part] ?? (part.length > 10 ? `${part.slice(0, 8)}…` : part)
-      return { label, to, current: index === parts.length - 1 }
-    })
-  }, [location.pathname])
-
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>
       <NavProgress />
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring"
       >
-        Skip to content
+        {t('shell.skip')}
       </a>
       <AppSidebar
-        org={org}
+        user={user}
+        onSignOut={onSignOut}
         cpVersion={cpVersion}
-        projectCount={projectCount}
         nodesOnline={nodesOnline}
         nodesTotal={nodesTotal}
+        dark={dark}
+        onThemeChange={setDark}
+        onOpenSearch={() => setCommandOpen(true)}
       />
-      <SidebarInset className="min-h-svh">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-backdrop-filter:bg-background/80 md:px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-1 hidden h-4 sm:block" />
-          <Breadcrumb className="hidden min-w-0 sm:block">
-            <BreadcrumbList>
-              {crumbs.map((crumb, index) => (
-                <BreadcrumbItem key={crumb.to}>
-                  {index > 0 ? <BreadcrumbSeparator /> : null}
-                  {crumb.current ? (
-                    <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
-                  ) : (
-                    <BreadcrumbLink asChild>
-                      <Link to={crumb.to}>{crumb.label}</Link>
-                    </BreadcrumbLink>
-                  )}
-                </BreadcrumbItem>
-              ))}
-            </BreadcrumbList>
-          </Breadcrumb>
-
-          <div className="ml-auto flex items-center gap-1.5 md:gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="hidden max-w-56 gap-2 text-muted-foreground lg:inline-flex"
-              onClick={() => setCommandOpen(true)}
-              aria-label={t('nav.search')}
-            >
-              <Search className="size-3.5" aria-hidden />
-              <span className="truncate">{t('nav.search')}</span>
-              <kbd className="rounded border bg-background px-1.5 font-mono text-[10px]">⌘K</kbd>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="lg:hidden"
-              onClick={() => setCommandOpen(true)}
-              aria-label={t('nav.search')}
-            >
-              <Search />
-            </Button>
-
-            <Button asChild size="sm" className="hidden sm:inline-flex">
-              <Link to="/projects">
-                <Plus data-icon="inline-start" />
-                {t('nav.newApp')}
-              </Link>
-            </Button>
-
-            <LanguageToggle className="locale-toggle topbar-locale" />
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('nav.alerts')}
-              title={t('nav.observability')}
-              asChild
-            >
-              <Link to="/observability">
-                <Bell />
-              </Link>
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={dark ? t('nav.lightMode') : t('nav.darkMode')}
-              onClick={() => setDark((value) => !value)}
-            >
-              {dark ? <Sun /> : <Moon />}
-            </Button>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-2 px-1.5">
-                  <Avatar className="size-7">
-                    <AvatarFallback className="text-[10px]">{initials(user)}</AvatarFallback>
-                  </Avatar>
-                  <span className="hidden max-w-28 truncate text-left text-xs md:inline">
-                    {user.name || user.email}
-                  </span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="font-normal">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-sm font-medium">{user.name || user.email}</span>
-                      <span className="text-xs text-muted-foreground">{t(roleKey(user.role))}</span>
-                    </div>
-                  </DropdownMenuLabel>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={() => navigate('/teams')}>
-                    {t('nav.access')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/projects')}>
-                    {t('nav.projects')}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={onSignOut}>
-                  <LogOut />
-                  {t('nav.signOut')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+      <SidebarInset className="min-h-svh min-w-0 bg-background">
+        <TopBar onOpenSearch={() => setCommandOpen(true)} />
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 pt-5 pb-10 outline-none sm:px-6 lg:px-8 lg:pt-6">
+          <div className="mx-auto w-full max-w-[1400px]">
+            <Suspense fallback={<LoadingRows rows={6} />}>
+              <Outlet />
+            </Suspense>
           </div>
-        </header>
-
-        <div id="main-content" className="content flex-1 p-3 md:p-5 lg:p-6">
-          <div className="page-enter mx-auto w-full max-w-7xl" key={location.pathname}>
-            <Outlet />
-          </div>
-        </div>
+        </main>
       </SidebarInset>
       <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
     </SidebarProvider>
+  )
+}
+
+function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
+  const { t } = useLocale()
+  const location = useLocation()
+  const chrome = useActiveResourceChrome()
+  const { toggleSidebar } = useSidebar()
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  const crumbs: Crumb[] = useMemo(() => {
+    if (chrome?.crumbs?.length) return chrome.crumbs
+    const parts = location.pathname.split('/').filter(Boolean)
+    return parts
+      .map((part, index) => {
+        const key = CRUMB_KEYS[part]
+        if (!key && index > 0) return null
+        return {
+          label: key ? t(key) : part,
+          to: `/${parts.slice(0, index + 1).join('/')}`,
+        }
+      })
+      .filter((c): c is { label: string; to: string } => c !== null)
+  }, [chrome?.crumbs, location.pathname, t])
+
+  const pageLabel = chrome?.name ?? crumbs[crumbs.length - 1]?.label ?? 'Norix'
+
+  return (
+    <header
+      className={`sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 transition-[background-color,box-shadow,border-color] md:h-12 md:px-6 lg:px-8 ${
+        scrolled
+          ? 'border-b border-[var(--nx-divider)] bg-background/85 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md'
+          : 'border-b border-transparent bg-background'
+      }`}
+    >
+      {/* Mobile: logo tile + current page */}
+      <div className="flex min-w-0 items-center gap-2 md:hidden">
+        <Link to="/overview" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-hover" aria-label="Norix">
+          <NorixMark className="size-[18px] text-brand-text" />
+        </Link>
+        <span className="truncate text-sm font-medium text-fg">{pageLabel}</span>
+      </div>
+
+      {/* Desktop: breadcrumb */}
+      <nav aria-label={t('shell.breadcrumb')} className="hidden min-w-0 md:block">
+        <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
+          {crumbs.map((crumb, index) => {
+            const last = index === crumbs.length - 1
+            return (
+              <li key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
+                {index > 0 ? (
+                  <span className="text-fg-faint" aria-hidden>
+                    /
+                  </span>
+                ) : null}
+                {last || !crumb.to ? (
+                  <span aria-current={last ? 'page' : undefined} className="truncate font-medium text-fg">
+                    {crumb.label}
+                  </span>
+                ) : (
+                  <Link to={crumb.to} className="truncate font-medium text-fg-dim transition-colors hover:text-fg">
+                    {crumb.label}
+                  </Link>
+                )}
+                {crumb.switcher && crumb.switcher.length > 1 ? <CrumbSwitcher label={crumb.label} items={crumb.switcher} /> : null}
+              </li>
+            )
+          })}
+        </ol>
+      </nav>
+
+      {chrome?.status ? (
+        <div className="ml-2 hidden xl:block">
+          <StatusBadge status={chrome.status} label={chrome.statusLabel} live />
+        </div>
+      ) : null}
+
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        {chrome?.actions ? <div className="hidden items-center gap-2 xl:flex">{chrome.actions}</div> : null}
+        {!chrome?.actions ? (
+          <Button asChild size="sm" className="hidden sm:inline-flex">
+            <Link to="/new">
+              <Plus data-icon="inline-start" aria-hidden />
+              {t('shell.newResource')}
+            </Link>
+          </Button>
+        ) : null}
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onOpenSearch} aria-label={t('nav.search')} className="md:hidden">
+          <Search aria-hidden />
+        </Button>
+        <Button type="button" variant="ghost" size="icon-sm" asChild>
+          <Link to="/observability" aria-label={t('nav.alerts')} title={t('nav.alerts')}>
+            <Bell aria-hidden />
+          </Link>
+        </Button>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={toggleSidebar} aria-label={t('shell.openMenu')} className="md:hidden">
+          <Menu aria-hidden />
+        </Button>
+      </div>
+    </header>
+  )
+}
+
+function CrumbSwitcher({ label, items }: { label: string; items: NonNullable<Crumb['switcher']> }) {
+  const navigate = useNavigate()
+  const { t } = useLocale()
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="-ml-0.5 flex size-6 items-center justify-center rounded text-fg-faint hover:bg-hover hover:text-fg"
+          aria-label={t('shell.switchFrom', { name: label })}
+        >
+          <ChevronsUpDown className="size-3.5" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-80 min-w-52">
+        {items.map((item) => (
+          <DropdownMenuItem key={item.to} onSelect={() => navigate(item.to)} className="justify-between">
+            <span className="truncate">{item.label}</span>
+            {item.current ? <Check className="text-brand-text" aria-hidden /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
