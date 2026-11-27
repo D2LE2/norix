@@ -1,0 +1,134 @@
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useLocale } from '../i18n'
+
+/**
+ * Destructive confirmation (Vercel/Heroku pattern): lists consequences and, when
+ * `confirmText` is set, requires typing it. Focus starts in the input; the action
+ * stays disabled until it matches. Errors stay inside the dialog (#292).
+ */
+export function ConfirmDestructiveDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  consequences,
+  confirmText,
+  actionLabel,
+  busyLabel,
+  onConfirm,
+  error,
+  children,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description?: ReactNode
+  consequences?: string[]
+  /** Resource name the user must type. Omit for low-risk confirmations. */
+  confirmText?: string
+  actionLabel: string
+  busyLabel?: string
+  onConfirm: () => Promise<void> | void
+  error?: string | null
+  children?: ReactNode
+}) {
+  const { t } = useLocale()
+  const inputId = useId()
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!open) {
+      setTyped('')
+      setBusy(false)
+    }
+  }, [open])
+
+  const matches = !confirmText || typed.trim() === confirmText
+  async function run() {
+    if (!matches || busy) return
+    setBusy(true)
+    try {
+      await onConfirm()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
+        </AlertDialogHeader>
+        {consequences && consequences.length > 0 ? (
+          <div className="text-[13px] text-fg-dim">
+            <p className="mb-1.5 font-medium text-fg">{t('ui.confirm.consequences')}</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {consequences.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {children}
+        {confirmText ? (
+          <form
+            className="flex flex-col gap-1.5"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void run()
+            }}
+          >
+            <label htmlFor={inputId} className="text-[13px] text-fg-dim">
+              {(() => {
+                const [before, after = ''] = t('ui.confirm.typeToConfirm').split('{name}')
+                return (
+                  <>
+                    {before}
+                    <code className="nx-mono rounded bg-hover px-1.5 py-0.5 text-fg">{confirmText}</code>
+                    {after}
+                  </>
+                )
+              })()}
+            </label>
+            <Input
+              id={inputId}
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              aria-invalid={typed.length > 0 && !matches}
+            />
+          </form>
+        ) : null}
+        {error ? (
+          <p role="alert" className="rounded-md bg-[color-mix(in_srgb,var(--nx-err)_10%,transparent)] px-3 py-2 text-[13px] text-err">
+            {error}
+          </p>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>{t('ui.cancel')}</AlertDialogCancel>
+          <Button type="button" variant="destructive" disabled={!matches || busy} onClick={() => void run()}>
+            {busy ? <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden /> : null}
+            {busy && busyLabel ? busyLabel : actionLabel}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

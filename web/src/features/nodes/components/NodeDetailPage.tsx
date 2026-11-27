@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { ChevronRight, Loader2Icon, TriangleAlert } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { LayoutDashboard, Loader2Icon, Terminal, TriangleAlert } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +17,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Node } from '../../../gen/v1/agent_pb'
 import { Role } from '../../../gen/v1/auth_pb'
 import { sessionStore } from '../../auth/services/session'
@@ -35,8 +34,10 @@ import {
 } from '../services/nodes-api'
 import { useLocale } from '../../../shared/i18n'
 import { relativeAge } from '../../../shared/lib/format'
-import { NodeDetailFields, nodeFleetStatusLabel, nodeStatusVariant, scheduleBadge } from '../lib/node-display'
+import { NodeDetailFields, nodeFleetStatusLabel, scheduleBadge } from '../lib/node-display'
 import { NodeShellPanel } from './NodeShellPanel'
+import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
+import type { ResourceChrome } from '../../dashboard/resource-chrome'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
@@ -46,10 +47,18 @@ function canManageFleet(): boolean {
   return role === Role.OWNER || role === Role.ADMIN
 }
 
+const NODE_SECTIONS = ['overview', 'shell'] as const
+
 export function NodeDetailPage() {
   const { t, apiError } = useLocale()
-  const { nodeId = '' } = useParams()
+  const { nodeId = '', section } = useParams()
   const navigate = useNavigate()
+  const activeSection =
+    section && NODE_SECTIONS.includes(section as (typeof NODE_SECTIONS)[number]) ? section : 'overview'
+  useEffect(() => {
+    if (!section || NODE_SECTIONS.includes(section as (typeof NODE_SECTIONS)[number])) return
+    navigate(`/nodes/${nodeId}`, { replace: true })
+  }, [section, nodeId, navigate])
   const [node, setNode] = useState<Node | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -243,51 +252,76 @@ export function NodeDetailPage() {
     }
   }
 
+  const chrome = useMemo((): ResourceChrome | null => {
+    if (!node) return null
+    const base = `/nodes/${node.id}`
+    return {
+      id: node.id,
+      name: node.name,
+      kind: t('infra.node.kind'),
+      status: node.status || 'offline',
+      statusLabel: nodeFleetStatusLabel(node),
+      crumbs: [
+        { label: t('infra.nodes.back'), to: '/nodes' },
+        { label: node.name },
+      ],
+      menu: {
+        backLabel: t('infra.nodes.back'),
+        groups: [
+          {
+            items: [
+              { to: base, label: t('infra.node.menu.overview'), icon: LayoutDashboard, end: true },
+              { to: `${base}/shell`, label: t('infra.node.menu.shell'), icon: Terminal },
+            ],
+          },
+        ],
+      },
+    }
+  }, [node, t])
+
   if (loading && !node) {
     return (
-      <section className="flex flex-col gap-4">
+      <ResourceWorkspace chrome={null}>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2Icon className="size-4 animate-spin" aria-hidden />
           <span>{t('common.loading')}</span>
         </div>
-      </section>
+      </ResourceWorkspace>
     )
   }
 
   if (!node) {
     return (
-      <section className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{error || t('nodes.notFound')}</p>
-        <Button type="button" variant="outline" onClick={() => navigate('/nodes')}>
-          {t('common.back')}
-        </Button>
-      </section>
+      <ResourceWorkspace chrome={null}>
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">{error || t('nodes.notFound')}</p>
+          <Button type="button" variant="outline" onClick={() => navigate('/nodes')}>
+            {t('common.back')}
+          </Button>
+        </div>
+      </ResourceWorkspace>
     )
   }
 
   const sched = scheduleBadge(node)
 
   return (
-    <section className="flex flex-col gap-4">
-      <header className="flex flex-col gap-3">
-        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
-          <Link className="hover:text-foreground" to="/nodes">
-            {t('nodes.title')}
-          </Link>
-          <ChevronRight className="size-3.5" aria-hidden />
-          <span className="font-medium text-foreground">{node.name}</span>
-        </nav>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{node.name}</h1>
-          <Badge variant={nodeStatusVariant(node.status || 'offline')}>{nodeFleetStatusLabel(node)}</Badge>
-          {sched.label !== 'ok' ? <Badge variant={sched.variant}>{sched.label}</Badge> : null}
-        </div>
-        <p className="text-sm text-muted-foreground">
+    <ResourceWorkspace
+      chrome={chrome}
+      summary={
+        <span>
           {node.isLocal ? t('nodes.localHost') : t('nodes.remoteAgent')}
           {' · '}
-          <span className="text-muted-foreground">{t('nodes.pollEvery')}</span>
-        </p>
-      </header>
+          {t('nodes.pollEvery')}
+          {sched.label !== 'ok' ? (
+            <>
+              {' · '}
+              <Badge variant={sched.variant}>{sched.label}</Badge>
+            </>
+          ) : null}
+        </span>
+      }
+    >
 
       {error ? (
         <Alert variant="destructive">
@@ -330,12 +364,7 @@ export function NodeDetailPage() {
         </Alert>
       ) : null}
 
-      <Tabs defaultValue="overview">
-        <TabsList>
-          <TabsTrigger value="overview">{t('nodes.shell.tabOverview')}</TabsTrigger>
-          <TabsTrigger value="shell">{t('nodes.shell.tabShell')}</TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview" className="mt-4">
+      {activeSection === 'overview' ? (
       <Card>
         <CardContent className="flex flex-col gap-4 pt-6">
           {node.capabilities && !node.capabilities.dockerSocket ? (
@@ -495,15 +524,13 @@ export function NodeDetailPage() {
           </form>
         </CardContent>
       </Card>
-        </TabsContent>
-        <TabsContent value="shell" className="mt-4">
-          <Card>
-            <CardContent className="pt-6">
-              <NodeShellPanel nodeId={node.id} mode="host" />
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+      ) : (
+        <Card>
+          <CardContent className="pt-6">
+            <NodeShellPanel nodeId={node.id} mode="host" />
+          </CardContent>
+        </Card>
+      )}
 
       <AlertDialog open={drainConfirmOpen} onOpenChange={setDrainConfirmOpen}>
         <AlertDialogContent>
@@ -594,6 +621,6 @@ export function NodeDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </ResourceWorkspace>
   )
 }
