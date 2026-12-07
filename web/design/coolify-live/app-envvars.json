@@ -1,0 +1,184 @@
+{
+  "url": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/environment-variables",
+  "title": "api-develo... > Configuration | Coolify",
+  "headings": [
+    "Cannot connect to real-time service",
+    "Love Coolify? Support our work.",
+    "No notifications enabled",
+    "api-develop",
+    "Environment variables",
+    "Secret manager",
+    "No secret manager tokens",
+    "New project",
+    "New team",
+    "New S3 storage",
+    "New private key",
+    "New GitHub app",
+    "New Team",
+    "New Team",
+    "How can we help?",
+    "How can we help?",
+    "New Team",
+    "New Team",
+    "How can we help?",
+    "Configuration changes",
+    "Confirm Application Stopping?",
+    "Confirm Application Restart?",
+    "New Environment Variable"
+  ],
+  "buttons": [
+    "Acknowledge & disable",
+    "Maybe next time",
+    "Accept and close",
+    "Global",
+    "This page",
+    "M Meridiam",
+    "R Root Team",
+    "M Meridiam",
+    "New team",
+    "M",
+    "R Root Team",
+    "M Meridiam",
+    "New team",
+    "Running (no healthcheck)",
+    "Changes pending",
+    "View changes",
+    "2",
+    "Links",
+    "Redeploy",
+    "Redeploy (without cache)",
+    "Stop",
+    "Search Ctrl+K",
+    "Dashboard",
+    "Monitoring",
+    "Integrations",
+    "Shared Variables",
+    "Team",
+    "Notifications",
+    "Keys & Tokens",
+    "Settings",
+    "api-develop",
+    "Monitoring",
+    "Integrations",
+    "Shared Variables",
+    "Team",
+    "Notifications",
+    "Keys & Tokens",
+    "Settings",
+    "L Livan Ramos Moreno",
+    "What's New 9+"
+  ],
+  "rows": [],
+  "cards": [],
+  "links": [
+    {
+      "t": "GitHub Sponsors",
+      "h": "https://github.com/sponsors/coollabsio"
+    },
+    {
+      "t": "v4.7.9",
+      "h": "https://github.com/coollabsio/coolify/releases/tag/v4.7.9"
+    },
+    {
+      "t": "api-develop",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx"
+    },
+    {
+      "t": "Deploying…",
+      "h": "/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/deployment/e1kgvtqgl25skyaqdrwhmz89"
+    },
+    {
+      "t": "General",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx"
+    },
+    {
+      "t": "Domains",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/domains"
+    },
+    {
+      "t": "Environment Variables",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/environment-variables"
+    },
+    {
+      "t": "Persistent Storage",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/persistent-storage"
+    },
+    {
+      "t": "Advanced",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/advanced"
+    },
+    {
+      "t": "Runtime Logs",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/logs"
+    },
+    {
+      "t": "Deployment Logs",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/deployment"
+    },
+    {
+      "t": "Terminal",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/terminal"
+    },
+    {
+      "t": "Files",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/files"
+    },
+    {
+      "t": "Metrics",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/metrics"
+    },
+    {
+      "t": "Analytics",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/analytics"
+    },
+    {
+      "t": "Security",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/vulnerabilities"
+    },
+    {
+      "t": "Git Source",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/source"
+    },
+    {
+      "t": "Servers",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/servers"
+    },
+    {
+      "t": "Preview Deployments",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/preview-deployments"
+    },
+    {
+      "t": "Scheduled Tasks",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/scheduled-tasks"
+    },
+    {
+      "t": "Webhooks",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/webhooks"
+    },
+    {
+      "t": "Backups",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/backups"
+    },
+    {
+      "t": "Resource Operations",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/resource-operations"
+    },
+    {
+      "t": "Maintenance Mode",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/maintenance"
+    },
+    {
+      "t": "Rollback",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/rollback"
+    },
+    {
+      "t": "Tags",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/tags"
+    },
+    {
+      "t": "Danger Zone",
+      "h": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/application/sjset9nqqd48jwaaabrqwucx/danger"
+    }
+  ],
+  "mainSnippet": "Environment variables Developer View Build secrets Standard build arguments Include Coolify default variables Environment values in logs Hide all values Filter Add Loading environment variables Secret manager No secret manager tokens Add a Doppler, Infisical, or HashiCorp Vault token first. Integration Tokens"
+}

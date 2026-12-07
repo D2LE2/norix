@@ -1,0 +1,325 @@
+{
+  "url": "http://212.56.35.28:8000/project/wbmy0xyptysr2p9mxrvqaoum/environment/723by8slq0vhwyshulpgdxjr/new",
+  "title": "Dexiriam > New | Coolify",
+  "headings": [
+    "Cannot connect to real-time service",
+    "Love Coolify? Support our work.",
+    "No notifications enabled",
+    "Choose a resource",
+    "Deploy canvas",
+    "Applications",
+    "Public Git Repository",
+    "Private Git Repository (with Deploy Key)",
+    "Git Repository (with GitHub App)",
+    "Git Repository (with GitLab App)",
+    "Git Repository (with Gitea / Forgejo App)",
+    "Dockerfile",
+    "Docker Compose",
+    "Docker Image",
+    "Databases",
+    "PostgreSQL",
+    "MySQL",
+    "MariaDB",
+    "Redis / Valkey",
+    "KeyDB",
+    "Dragonfly",
+    "MongoDB",
+    "ClickHouse",
+    "SQLite",
+    "Services",
+    "9Router",
+    "Activepieces",
+    "Actualbudget",
+    "Affine",
+    "Alexandrie"
+  ],
+  "buttons": [
+    "Acknowledge & disable",
+    "Maybe next time",
+    "Accept and close",
+    "Global",
+    "This page",
+    "M Meridiam",
+    "R Root Team",
+    "M Meridiam",
+    "New team",
+    "M",
+    "R Root Team",
+    "M Meridiam",
+    "New team",
+    "2",
+    "Search Ctrl+K",
+    "Monitoring",
+    "Integrations",
+    "Shared Variables",
+    "Team",
+    "Notifications",
+    "Keys & Tokens",
+    "Settings",
+    "Monitoring",
+    "Integrations",
+    "Shared Variables",
+    "Team",
+    "Notifications",
+    "Keys & Tokens",
+    "Settings",
+    "L Livan Ramos Moreno",
+    "What's New 9+",
+    "Log out",
+    "Search Ctrl+K",
+    "Monitoring",
+    "Integrations",
+    "Shared Variables",
+    "Team",
+    "Notifications",
+    "Keys & Tokens",
+    "Settings"
+  ],
+  "rows": [],
+  "cards": [
+    "Deploy canvas Connect a server, a source, and its settings step by step, then deploy every resource at once. Try It"
+  ],
+  "links": [
+    {
+      "t": "GitHub Sponsors",
+      "h": "https://github.com/sponsors/coollabsio"
+    },
+    {
+      "t": "v4.7.9",
+      "h": "https://github.com/coollabsio/coolify/releases/tag/v4.7.9"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/applications/ci-cd"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/applications/ci-cd/github/deploy-key"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/applications/ci-cd/github/setup-app"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/applications/build-packs/dockerfile"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/applications/build-packs/docker-compose"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/applications"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/9router"
+    },
+    {
+      "t": "",
+      "h": "https://github.com/decolua/9router?ref=coolify.io"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/activepieces"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/actualbudget"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/affine"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/alexandrie"
+    },
+    {
+      "t": "",
+      "h": "https://github.com/Smaug6739/Alexandrie?ref=coolify.io"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/anythingllm"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/appflowy"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/apprise-api"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/appsmith"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/appwrite"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/argilla"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/audiobookshelf"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/authentik"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/autobase"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/babybuddy"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/bento-pdf"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/beszel"
+    },
+    {
+      "t": "",
+      "h": "https://github.com/henrygd/beszel?ref=coolify.io"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/beszel-agent"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/bitcoin-core"
+    },
+    {
+      "t": "",
+      "h": "https://hub.docker.com/r/ruimarinho/bitcoin-core?ref=coolify.io"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/bluesky-pds"
+    },
+    {
+      "t": "",
+      "h": "https://github.com/bluesky-social/pds?ref=coolify.io"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/bookstack"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/browserless"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/budibase"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/bugsink"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/bulwark"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/buzz"
+    },
+    {
+      "t": "",
+      "h": "https://github.com/block/buzz?ref=coolify.io"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/calibre-web"
+    },
+    {
+      "t": "",
+      "h": "https://github.com/linuxserver/docker-calibre-web?ref=coolify.io"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/calibre-web-automated-book-downloader"
+    },
+    {
+      "t": "",
+      "h": "https://github.com/calibrain/calibre-web-automated-book-downloader?ref=coolify.io"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/cap"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/cap-captcha"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/castopod"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/celld"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/changedetection"
+    },
+    {
+      "t": "",
+      "h": "https://github.com/dgtlmoon/changedetection.io?ref=coolify.io"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/chatwoot"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/checkmate"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/chibisafe"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/chroma"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/classicpress-with-mariadb"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/classicpress-with-mysql"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/classicpress-without-database"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/cloudbeaver"
+    },
+    {
+      "t": "",
+      "h": "https://coolify.io/docs/services/cloudflare-ddns"
+    },
+    {
+      "t": "",
+      "h": "https://github.com/favonia/cloudflare-ddns?ref=coolify.io"
+    }
+  ],
+  "mainSnippet": "Choose a resource Reload Filter All Categories Deploy canvas Connect a server, a source, and its settings step by step, then deploy every resource at once. Try It Applications Public Git Repository Git source Deploy any public Git repository. Coolify builds it from source, no credentials required. Configure Private Git Repository (with Deploy Key) Git source Deploy a private repository over SSH with a repository-scoped deploy key. Set the URL and branch manually, no automatic deploys. Configure Git Repository (with GitHub App) Git source Deploy public or private GitHub repositories through a GitHub App, with automatic webhooks and pull request previews. Configure Git Repository (with GitLab App) Git source Deploy public or private GitLab projects through a GitLab App, with automatic webhooks and merge request previews. Configure Git Repository (with Gitea / Forgejo App) Git source Deploy public or private Gitea, Forgejo, or Codeberg repositories through a Gitea / Forgejo App, with automatic webhooks and pull request previews. Configure Dockerfile Docker source Deploy an application using a Dockerfile, without a Git repository. Configure Docker Compose Docker source Deploy a multi-container application using a Docker Compose file, without a Git repository. Configure Docker Image Docker source Deploy an application using a prebuilt image from any Docker registry, without a Git repository. Configure Databases PostgreSQL An extensible relational database with strong SQL support. Configure MySQL A relational database for web and general-purpose applications. Configure MariaDB A relational database and drop-in replacement for MySQL. Configure Redis / Valkey An in-memory key-value store for caching, queues, and sessions. Configure KeyDB A multithreaded, Redis-compatible in-memory store. Configure Dragonfly An in-memory datastore compatible with Redis and Memcached. Configure MongoDB A NoSQL database that stores JSON-like documents. Configure ClickHouse A column-oriented database for real-time analytics. Configure SQLite A lightweight relational database stored in a single file. Configure Services Updated Nov 27, 2026 16:39 Trademarks policy The respective trademarks mentioned here are owned by the respective companies, and use of them does not imply any affiliation or endorsement. 9Router Updated Nov 16, 2026 07:50 Free AI coding gateway. Routes Claude Code, Codex, Cursor, Cline, Copilot requests to 40+ LLM providers with auto-fallback and token savings. Configur"
+}

@@ -1,0 +1,54 @@
+{
+  "sections": [
+    {
+      "title": "Choose a resource",
+      "items": []
+    },
+    {
+      "title": "Applications",
+      "items": []
+    },
+    {
+      "title": "Public Git Repository",
+      "items": []
+    },
+    {
+      "title": "Dockerfile",
+      "items": []
+    },
+    {
+      "title": "Docker Compose",
+      "items": []
+    },
+    {
+      "title": "Docker Image",
+      "items": []
+    },
+    {
+      "title": "Databases",
+      "items": []
+    },
+    {
+      "title": "PostgreSQL",
+      "items": []
+    },
+    {
+      "title": "Services",
+      "items": []
+    },
+    {
+      "title": "Directus With Postgresql",
+      "items": []
+    },
+    {
+      "title": "Docker Registry",
+      "items": []
+    },
+    {
+      "title": "Drupal With Postgresql",
+      "items": []
+    }
+  ],
+  "tiles": [],
+  "body": "Choose a resource Reload Filter All Categories Deploy canvas Connect a server, a source, and its settings step by step, then deploy every resource at once. Try It Applications Public Git Repository Git source Deploy any public Git repository. Coolify builds it from source, no credentials required. Configure Private Git Repository (with Deploy Key) Git source Deploy a private repository over SSH with a repository-scoped deploy key. Set the URL and branch manually, no automatic deploys. Configure Git Repository (with GitHub App) Git source Deploy public or private GitHub repositories through a GitHub App, with automatic webhooks and pull request previews. Configure Git Repository (with GitLab App) Git source Deploy public or private GitLab projects through a GitLab App, with automatic webhooks and merge request previews. Configure Git Repository (with Gitea / Forgejo App) Git source Deploy public or private Gitea, Forgejo, or Codeberg repositories through a Gitea / Forgejo App, with automatic webhooks and pull request previews. Configure Dockerfile Docker source Deploy an application using a Dockerfile, without a Git repository. Configure Docker Compose Docker source Deploy a multi-container application using a Docker Compose file, without a Git repository. Configure Docker Image Docker source Deploy an application using a prebuilt image from any Docker registry, without a Git repository. Configure Databases PostgreSQL An extensible relational database with strong SQL support. Configure MySQL A relational database for web and general-purpose applications. Configure MariaDB A relational database and drop-in replacement for MySQL. Configure Redis / Valkey An in-memory key-value store for caching, queues, and sessions. Configure KeyDB A multithreaded, Redis-compatible in-memory store. Configure Dragonfly An in-memory datastore compatible with Redis and Memcached. Configure MongoDB A NoSQL database that stores JSON-like documents. Configure ClickHouse A column-oriented database for real-time analytics. Configure SQLite A lightweight relational database stored in a single file. Configure Services Updated Nov 27, 2026 16:39 Trademarks policy The respective trademarks mentioned here are owned by the respective companies, and use of them does not imply any affiliation or endorsement. 9Router Updated Nov 16, 2026 07:50 Free AI coding gateway. Routes Claude Code, Codex, Cursor, Cline, Copilot requests to 40+ LLM providers with auto-fallback and token savings. Configure Activepieces Updated Nov 16, 2026 15:19 Open source no-code business automation. Configure Actualbudget Updated Nov 16, 2026 07:50 A local-first personal finance app. Configure Affine Updated Nov 17, 2026 12:17 Outdated Affine is an open-source, all-in-one workspace and OS for knowledge management, a Notion/Miro alternative. Configure Alexandrie Updated Nov 16, 2026 07:50 A powerful Markdown workspace designed for speed, clarity, and creativity. Configure Anythingllm Updated Nov 17, 2026 09:58 AnythingLLM is the easiest to use, all-in-one AI application that can do RAG, AI Agents, and much more with no code or infrastructure headaches. Configure Appflowy Updated Nov 16, 2026 15:19 AppFlowy is the AI collaborative workspace where you achieve more without losing control of your data. Configure Apprise Api Updated Nov 16, 2026 07:50 Push Notifications API Configure Appsmith Updated Nov 16, 2026 07:50 A low-code application platform for building internal tools. Configure Appwrite Updated"
+}

@@ -561,7 +561,7 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 | `docs/AGENT_PRODUCTION_CHECKLIST.md` | Checklist | Agente en producción. |
 | `docs/UPGRADE.md`, `docs/UPDATE_AND_UNINSTALL.md` | Operación | Actualizar y desinstalar. |
 | `docs/threat-model-s19.md` | Seguridad | Modelo de amenazas STRIDE. |
-| `docs/adr/` | ADR | ADR-001 (stack) a ADR-007 (almacenes de variables). |
+| `docs/adr/` | ADR | ADR-001 (stack) a ADR-007 (variables); ADR-009–011 sandboxes (Proposed, epic #338); ADR-008 reservado Functions (#356). |
 | `docs/runbooks/` | Runbooks | Instalación bare, 3 nodos, permisos de migración, failover de Postgres (EN/ES), operaciones S7. |
 | `docs/user/` | Guía de usuario | Una página por funcionalidad; `docs/user/es/` tiene la versión en español. |
 | `docs/proposals/SELFHOST_INSTALL.md` | Propuesta | Instalador self-host (ya implementado como `get-norix.sh`). |
@@ -703,7 +703,7 @@ Se leen en `agent/src/config.rs` salvo que se indique. Tabla completa en [agent/
 - [README](../README.md) · [README en español](../README.es.md)
 - [Guía de contribución](../CONTRIBUTING.es.md) · [English](../CONTRIBUTING.md)
 - [Visión y madurez](../VISION.md) · [Estado y plan v1](./ESTADO_Y_PLAN_V1.md) · [ISSUES.md](../ISSUES.md)
-- ADR: [001 stack](./adr/ADR-001-stack.md) · [002 Postgres](./adr/ADR-002-postgres-only-v1.md) · [003 secretos de build](./adr/ADR-003-build-secrets.md) · [004 auth del agente](./adr/ADR-004-agent-auth.md) · [005 CLI en Rust](./adr/ADR-005-rust-cli.md) · [006 web shell](./adr/ADR-006-node-web-shell.md) · [007 almacenes de variables](./adr/ADR-007-scoped-variable-stores.md)
+- ADR: [001 stack](./adr/ADR-001-stack.md) · [002 Postgres](./adr/ADR-002-postgres-only-v1.md) · [003 secretos de build](./adr/ADR-003-build-secrets.md) · [004 auth del agente](./adr/ADR-004-agent-auth.md) · [005 CLI en Rust](./adr/ADR-005-rust-cli.md) · [006 web shell](./adr/ADR-006-node-web-shell.md) · [007 almacenes de variables](./adr/ADR-007-scoped-variable-stores.md) · [009 sandboxes alcance](./adr/ADR-009-sandboxes-scope-and-releases.md) · [010 aislamiento](./adr/ADR-010-sandbox-isolation-tiers.md) · [011 canal/guest/snapshots](./adr/ADR-011-sandbox-control-plane-guest-snapshots.md)
 - READMEs de componentes: [control-plane](../control-plane/README.md) · [agent](../agent/README.md) · [cli](../cli/README.md) · [mcp](../mcp/README.md) · [web](../web/README.md) · [terraform](../terraform-provider-norix/README.md) · [examples](../examples/README.md)
 - Runbooks: [instalación bare](./runbooks/BARE_INSTALL.md) · [3 nodos](./runbooks/BETA1_3NODE_INSTALL.md) · [permisos de migración y RLS](./runbooks/MIGRATION_PERMISSIONS.md) · [operaciones S7](./runbooks/S7_OPERATIONS.md) · [failover de Postgres](./runbooks/POSTGRES_HA_FAILOVER.es.md)
 - [Auth OIDC/TOTP](./AUTH_OIDC_TOTP.md) · [Modelo de amenazas](./threat-model-s19.md) · [Seguridad](../SECURITY.md)

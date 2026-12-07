@@ -12,6 +12,8 @@ Spanish contributor guide: [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) · English
 |---|---|
 | [`v1.0.0-rc.1`](https://github.com/D2LE2/norix/milestone/2) | Usable platform without ghost resources, honest maturity matrix, dense UX, minimum E2E gates. Tracking epic: [#291](https://github.com/D2LE2/norix/issues/291). |
 | [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3) | GA, including Serverless Functions ([#355](https://github.com/D2LE2/norix/issues/355)). Starts once rc.1 is green. |
+| [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) | Sandboxes: useful, honest, isolated ([ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)). Epic: [#383](https://github.com/D2LE2/norix/issues/383) (`SBX-100`). Parent: [#338](https://github.com/D2LE2/norix/issues/338). |
+| [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5) | Sandboxes: fast, persistent, integrated ([ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)). Epic: [#422](https://github.com/D2LE2/norix/issues/422) (`SBX-200`). |
 
 ## Epics
 
@@ -19,7 +21,9 @@ Spanish contributor guide: [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) · English
 |---|---|
 | [#291](https://github.com/D2LE2/norix/issues/291) | Path to `1.0.0-rc.1` |
 | [#343](https://github.com/D2LE2/norix/issues/343) | Stabilise core platform features (teams, nodes, domains, databases, mesh, ops, previews, CLI, MCP, variables) |
-| [#338](https://github.com/D2LE2/norix/issues/338) | Stabilise sandboxes, Wasm and micro-VM runtimes |
+| [#338](https://github.com/D2LE2/norix/issues/338) | Stabilise sandboxes, Wasm and micro-VM runtimes (rc.1 honesty); parent of sandbox release epics |
+| [#383](https://github.com/D2LE2/norix/issues/383) | Sandboxes **v1.1.0** (`SBX-100`) — Useful, honest, isolated |
+| [#422](https://github.com/D2LE2/norix/issues/422) | Sandboxes **v1.2.0** (`SBX-200`) — Fast, persistent, integrated |
 | [#333](https://github.com/D2LE2/norix/issues/333) | Terraform provider to Stable |
 | [#321](https://github.com/D2LE2/norix/issues/321) | "New resource" / "Choose a resource" flow in the dashboard |
 | [#355](https://github.com/D2LE2/norix/issues/355) | Serverless Functions (Wasm + scale-to-zero) |
@@ -38,7 +42,8 @@ Spanish contributor guide: [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) · English
 | Family | Values | Meaning |
 |---|---|---|
 | `priority/*` | `P0` … `P3` | P0 = release blocker (trust, safety, data loss). P1 = needed for the milestone. P2 = confidence and UX. P3 = differentiation. |
-| `area/*` | `control-plane`, `agent`, `web`, `cli`, `sdk`, `installer`, `ci`, `docs`, `security` | Component the change touches. |
+| `area/*` | `control-plane`, `agent`, `web`, `cli`, `sdk`, `installer`, `ci`, `docs`, `security`, `sandbox` | Component the change touches. |
+| `sandbox/*` | `runtime`, `guest`, `network`, `snapshots`, `api`, `sdk`, `cli`, `ui`, `security`, `obs`, `docs`, `integration` | Sandbox sub-area (use with `area/sandbox`). |
 | `type/*` | `bug`, `feature`, `hardening` | Kind of work. `hardening` = tests, limits and docs needed to call a feature Stable. |
 | `size/*` | `S`, `M`, `L`, `XL` | Rough effort: S ≈ a day, M ≈ a few days, L ≈ a week or more, XL = epic. |
 | `stage/*` | `0` … `4` | Roadmap stage from [`VISION.md`](VISION.md) (0 = trust and safety). |
