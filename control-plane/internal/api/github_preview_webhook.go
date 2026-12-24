@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -233,18 +234,11 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 }
 
 func destroyPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID string, payload githubPREvent) error {
-	name := db.PreviewWorkloadName(payload.Number)
-	if workload, err := db.FindWorkloadByName(ctx, pool, orgID, projectID, name); err == nil {
-		_ = db.DeleteWorkload(ctx, pool, orgID, workload.ID, db.AuditActor{Email: "github-preview-webhook"})
+	stored, err := db.DestroyPRPreview(ctx, pool, orgID, projectID, payload.Repo.FullName, payload.Number,
+		db.AuditActor{Email: "github-preview-webhook"})
+	if errors.Is(err, db.ErrPreviewNotFound) {
+		return nil
 	}
-	stored, err := db.UpsertPRPreview(ctx, pool, orgID, db.PRPreview{
-		ProjectID:  projectID,
-		Repo:       payload.Repo.FullName,
-		PRNumber:   payload.Number,
-		Status:     "destroyed",
-		PreviewURL: "",
-		TTLSeconds: previewTTLSeconds(),
-	})
 	if err != nil {
 		return err
 	}
