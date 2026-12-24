@@ -83,7 +83,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
       - name: Create application role
@@ -289,7 +289,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
       - name: Install psql client
@@ -452,7 +452,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
       - name: govulncheck (control-plane)
@@ -603,7 +603,7 @@ jobs:
         if: steps.skip.outputs.skip != 'true'
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
       - name: Install Rust toolchain
@@ -662,7 +662,7 @@ jobs:
         if: steps.skip.outputs.skip != 'true'
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
       - name: Install jq
@@ -717,7 +717,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
       - name: Install Rust toolchain
@@ -784,7 +784,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
       - name: Download dependencies and test Go packages
