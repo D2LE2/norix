@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -21,10 +23,11 @@ type AuthService struct {
 	appPool         *pgxpool.Pool
 	systemPool      *pgxpool.Pool
 	sessionDuration int
+	attempts        *RateLimiter
 }
 
 func NewAuthService(appPool, systemPool *pgxpool.Pool) AuthService {
-	return AuthService{appPool: appPool, systemPool: systemPool, sessionDuration: 12}
+	return AuthService{appPool: appPool, systemPool: systemPool, sessionDuration: 12, attempts: newAuthAttempts()}
 }
 
 // AppPool serves requests of a known tenant, under RLS.
@@ -45,16 +48,29 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "database is not configured")
 	}
 
+	account := accountKey(request.GetEmail())
+	if err := service.attempts.startAttempt(account); err != nil {
+		return nil, err
+	}
 	user, err := db.FindUserByEmail(ctx, service.systemPool, request.GetEmail())
-	if err != nil {
+	ambiguous := errors.Is(err, db.ErrEmailInSeveralOrganizations)
+	if err != nil && !ambiguous && !errors.Is(err, db.ErrUserNotFound) {
+		service.attempts.refund(account)
+		return nil, internalError("find user", err)
+	}
+	// The same work and the same answer for a wrong password, an unknown email and an SSO account:
+	// the login must not say which emails exist (#366).
+	hash := user.PasswordHash
+	if err != nil && !ambiguous || hash == db.SSOPasswordPlaceholder {
+		hash = unknownUserHash()
+	}
+	valid, err := auth.VerifyPassword(request.GetPassword(), hash)
+	if err != nil || !valid || hash != user.PasswordHash {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "invalid email or password")
 	}
-	if user.PasswordHash == db.SSOPasswordPlaceholder {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "this account uses SSO; sign in with your identity provider")
-	}
-	valid, err := auth.VerifyPassword(request.GetPassword(), user.PasswordHash)
-	if err != nil || !valid {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "invalid email or password")
+	if ambiguous {
+		service.attempts.refund(account)
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "this email belongs to several organizations; sign in with SSO")
 	}
 
 	totpEnabled, err := db.UserTOTPEnabled(ctx, service.appPool, user.OrganizationID, user.ID)
@@ -66,11 +82,13 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 		return nil, connect.NewError(connect.CodeInternal, "could not check organization 2fa policy")
 	}
 	if mandatory && !totpEnabled {
+		service.attempts.refund(account)
 		return service.startTOTPEnrollment(ctx, user)
 	}
 	if totpEnabled {
 		code := strings.TrimSpace(request.GetTotpCode())
 		if code == "" {
+			service.attempts.refund(account)
 			return nil, connect.NewError(connect.CodeFailedPrecondition, totpRequiredMessage)
 		}
 		ok, validateErr := db.ValidateUserTOTP(ctx, service.appPool, user.OrganizationID, user.ID, code)
@@ -79,6 +97,7 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 		}
 	}
 
+	service.attempts.forgive(account)
 	token, tokenHash, err := auth.NewSessionToken()
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not create session")
@@ -102,6 +121,19 @@ func (service AuthService) startTOTPEnrollment(ctx context.Context, user db.Auth
 	}
 	return &paasv1.LoginResponse{TotpEnrollmentToken: token}, nil
 }
+
+// unknownUserHash is a real hash that no password matches, to spend the same time on it.
+var unknownUserHash = sync.OnceValue(func() string {
+	token, _, err := auth.NewSessionToken()
+	if err != nil {
+		panic(err)
+	}
+	hash, err := auth.HashPassword(token)
+	if err != nil {
+		panic(err)
+	}
+	return hash
+})
 
 func roleUser(user db.AuthUser) *paasv1.User {
 	role := paasv1.Role_ROLE_MEMBER

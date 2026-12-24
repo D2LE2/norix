@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -77,27 +78,34 @@ type AuthUser struct {
 	PasswordHash   string
 }
 
+var (
+	ErrUserNotFound                = errors.New("user not found")
+	ErrEmailInSeveralOrganizations = errors.New("email belongs to several organizations")
+)
+
+// FindUserByEmail looks in every organization. If the email is in more than one, it returns the
+// oldest user together with ErrEmailInSeveralOrganizations: do not sign that user in.
 func FindUserByEmail(ctx context.Context, pool *pgxpool.Pool, email string) (AuthUser, error) {
-	var user AuthUser
-	err := pool.QueryRow(ctx, `
+	rows, err := pool.Query(ctx, `
 		SELECT id::text, organization_id::text, email, name, role, password_hash
 		FROM users
 		WHERE email_normalized = $1
-		LIMIT 2`, strings.TrimSpace(strings.ToLower(email))).Scan(
-		&user.ID,
-		&user.OrganizationID,
-		&user.Email,
-		&user.Name,
-		&user.Role,
-		&user.PasswordHash,
-	)
+		ORDER BY created_at, id
+		LIMIT 2`, strings.TrimSpace(strings.ToLower(email)))
 	if err != nil {
-		if err == pgx.ErrNoRows {
-			return AuthUser{}, fmt.Errorf("invalid credentials")
-		}
 		return AuthUser{}, fmt.Errorf("find user by email: %w", err)
 	}
-	return user, nil
+	users, err := pgx.CollectRows(rows, pgx.RowToStructByPos[AuthUser])
+	if err != nil {
+		return AuthUser{}, fmt.Errorf("find user by email: %w", err)
+	}
+	switch len(users) {
+	case 0:
+		return AuthUser{}, ErrUserNotFound
+	case 1:
+		return users[0], nil
+	}
+	return users[0], ErrEmailInSeveralOrganizations
 }
 
 func CreateSession(ctx context.Context, pool *pgxpool.Pool, organizationID, userID string, tokenHash []byte, expiresAt time.Time) error {

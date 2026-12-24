@@ -39,7 +39,7 @@ func newHandler(authService api.AuthService) http.Handler {
 	mux := http.NewServeMux()
 	apiMux := http.NewServeMux()
 	var interceptors []connect.ServerInterceptor
-	interceptors = append(interceptors, api.NewRateLimiter(10).Interceptor())
+	interceptors = append(interceptors, api.NewRateLimiter(30).Interceptor())
 	if systemPool != nil {
 		interceptors = append(interceptors, api.WithAuthentication(systemPool))
 	}

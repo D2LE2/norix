@@ -49,7 +49,7 @@ func TestTOTPEnrollment(t *testing.T) {
 		VALUES ($1::uuid, $2, $2, 'Owner', 'owner', $3) RETURNING id::text`, org, email, hash).Scan(&user); err != nil {
 		t.Fatal(err)
 	}
-	authService, teams := NewAuthService(appPool, systemPool), TeamService{pool: appPool}
+	authService, teams := NewAuthService(appPool, systemPool), NewTeamService(appPool)
 	login := func(code string) (*paasv1.LoginResponse, error) {
 		return authService.Login(ctx, &paasv1.LoginRequest{Email: email, Password: password, TotpCode: code})
 	}
@@ -66,6 +66,13 @@ func TestTOTPEnrollment(t *testing.T) {
 			return "111111"
 		}
 		return "000000"
+	}
+	// The test cannot wait 30 seconds for the next code.
+	forgetLastCode := func() {
+		t.Helper()
+		if _, err := systemPool.Exec(ctx, `UPDATE user_totp_secrets SET last_step = 0 WHERE user_id = $1::uuid`, user); err != nil {
+			t.Fatal(err)
+		}
 	}
 	wantCode := func(what string, err error, want connect.Code) {
 		t.Helper()
@@ -111,6 +118,11 @@ func TestTOTPEnrollment(t *testing.T) {
 	if done, err := login(code(first.GetSecret())); err != nil || done.GetToken() == "" {
 		t.Fatalf("login after enrolling = %v, %v", done, err)
 	}
+	_, err = login(code(first.GetSecret()))
+	wantCode("the same code again", err, connect.CodeUnauthenticated)
+	_, err = teams.EnableTOTP(session, &paasv1.EnableTOTPRequest{CurrentCode: code(first.GetSecret())})
+	wantCode("the same code again to replace", err, connect.CodeInvalidArgument)
+	forgetLastCode()
 
 	// 2FA is on: the session alone cannot replace it.
 	_, err = teams.EnableTOTP(session, &paasv1.EnableTOTPRequest{})
@@ -125,6 +137,7 @@ func TestTOTPEnrollment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	forgetLastCode()
 	if _, err := login(code(first.GetSecret())); err != nil {
 		t.Fatalf("old authenticator before verifying the new one: %v", err)
 	}
@@ -138,6 +151,13 @@ func TestTOTPEnrollment(t *testing.T) {
 	}
 	_, err = login(code(first.GetSecret()))
 	wantCode("old authenticator after the change", err, connect.CodeUnauthenticated)
+
+	for range authAttemptLimit {
+		_, _ = login("000000")
+	}
+	forgetLastCode()
+	_, err = login(code(second.GetSecret()))
+	wantCode("right code after too many wrong ones", err, connect.CodeResourceExhausted)
 
 	var enabled, replaced int
 	if err := systemPool.QueryRow(ctx, `

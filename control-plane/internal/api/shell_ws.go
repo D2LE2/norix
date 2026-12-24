@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -39,18 +38,6 @@ func bearerFromRequest(r *http.Request) string {
 		return t
 	}
 	return ""
-}
-
-func clientIP(r *http.Request) string {
-	ip := r.RemoteAddr
-	if host, _, err := net.SplitHostPort(ip); err == nil {
-		ip = host
-	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[0])
-	}
-	return ip
 }
 
 func originPatterns() []string {
@@ -111,7 +98,7 @@ func ShellBrowserWSHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		_ = db.RecordAudit(r.Context(), appPool, identity.OrganizationID, "shell.attach", "node", sess.NodeID, db.AuditActor{
 			UserID: identity.UserID,
 			Email:  identity.Email,
-		}, map[string]string{"session_id": sessionID, "client_ip": clientIP(r)})
+		}, map[string]string{"session_id": sessionID, "client_ip": clientAddress(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), trustedProxies())})
 
 		relayBrowser(r.Context(), conn, sess)
 	}
