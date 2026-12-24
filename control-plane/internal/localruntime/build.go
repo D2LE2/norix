@@ -208,14 +208,12 @@ func (runtime *Runtime) buildDockerfile(ctx context.Context, cloneDir, dockerfil
 	}
 
 	args := []string{"build", "--progress=plain", "--network=host", "-f", dockerfileArg, "-t", build.ImageTag}
-	for key, value := range build.BuildArgs {
-		args = append(args, "--build-arg", fmt.Sprintf("%s=%s", key, value))
-	}
-	args = append(args, ".")
+	buildArgs, buildEnv := buildArgFlags(build.BuildArgs)
+	args = append(append(args, buildArgs...), ".")
 	appendLog(fmt.Sprintf("docker %s", strings.Join(args, " ")))
 	cmd := exec.CommandContext(ctx, string(runtime.engine), args...)
 	cmd.Dir = buildCtx
-	cmd.Env = append(os.Environ(), "DOCKER_BUILDKIT=1", "BUILDKIT_PROGRESS=plain")
+	cmd.Env = append(append(os.Environ(), buildEnv...), "DOCKER_BUILDKIT=1", "BUILDKIT_PROGRESS=plain")
 	return streamCommand(ctx, cmd, appendLog, "docker build failed")
 }
 
