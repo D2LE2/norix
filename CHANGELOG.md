@@ -12,6 +12,9 @@
 
 ### Fixed
 
+- Restarting the agent or the control plane no longer recreates running workloads or hits `port is already allocated` (#315). The agent scans and reports its containers before applying anything, never runs a second container for a replica that has one, and starts a stopped container instead of replacing it. The control plane adopts the reported containers without a new generation and ignores obsolete inventories (migration 000043). Runbook [EN](docs/runbooks/AGENT_CP_RESTART_ADOPT.md) / [ES](docs/runbooks/AGENT_CP_RESTART_ADOPT.es.md).
+- A volume backup no longer recreates a running workload or wakes up a stopped one (#315).
+- A failed image pull no longer removes the container that was running (#315).
 - Builds and webhooks no longer flip a workload in `deleting` back to `building`, which prevented its purge (#293).
 - `DestroySandbox` returns `NotFound` instead of `Internal` for an unknown sandbox.
 - `norix logs --follow` kept printing nothing once the log reached `--tail` lines; it now diffs the sliding window.
@@ -39,6 +42,7 @@
 
 ### Changed
 
+- **Stop** keeps the stopped container, and **Start** reuses it when its spec did not change (#315). Delete and node drain still remove it. Needs both control plane and agent upgraded; with either one older, Stop removes the container as before.
 - Database connections (#294): enforced split between `MIGRATION_DATABASE_URL` (Owner) and `DATABASE_URL` (App) for secure RLS.
 - Dashboard UX epic (#267): shared `LogViewer` with filter/follow (#227); Actions-style pipeline header on deploy steps (#228); Notifications moved to Access → Settings (`/settings/notifications`, #226); Network egress FormSelect + in-progress alert (#235); Teams Access console hint (#237); interactive volume rows (#224) and port publish preview (#245); environment hierarchy + FormSelect (#256 / #222).
 - Project UX (#256 / #222): Project → Environment → Apps breadcrumb strip, `?env=` deep-link, shared-variable scope badges + merge hint, create-app requires an environment; shadcn Select for strategy / update strategy / notification kind via `FormSelect`.

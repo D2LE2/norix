@@ -711,9 +711,20 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		}
 	}
 
-	node, err := PickScheduledNode(ctx, pool, tenantID, req)
-	if err != nil {
-		return err
+	// A stopped replica keeps its container on the node: go back there so Start reuses it (#315).
+	var node Node
+	picked := false
+	if replica.Status == "stopped" && replica.ContainerID != "" && replica.AssignedNodeID != "" && req.RequireNodeID == "" {
+		sticky := req
+		sticky.RequireNodeID = replica.AssignedNodeID
+		if node, err = PickScheduledNode(ctx, pool, tenantID, sticky); err == nil {
+			picked = true
+		}
+	}
+	if !picked {
+		if node, err = PickScheduledNode(ctx, pool, tenantID, req); err != nil {
+			return err
+		}
 	}
 	hostPort := replica.HostPort
 	if HostPortNeedsRealloc(hostPort) {
@@ -832,7 +843,8 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		if nodeOnline && item.NodeDraining {
 			needsStop := item.DesiredAction == "run" ||
 				(item.DesiredAction == "none" && (item.Status == "running" || item.Status == "deploying")) ||
-				(item.DesiredAction != "stop" && item.ContainerID != "" && item.Status != "stopped")
+				// Includes stopped replicas: their kept container must not stay behind (#315).
+				(item.DesiredAction != "stop" && item.ContainerID != "")
 			if needsStop {
 				txStop, err := pool.Begin(ctx)
 				if err != nil {
@@ -856,7 +868,8 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 				_ = txStop.Commit(ctx)
 				continue
 			}
-			waiting := item.DesiredAction == "stop" && item.Status != "stopped" && item.ContainerID != ""
+			// StopWorkload sets status "stopped" before the agent acts; only the ack clears the id.
+			waiting := item.DesiredAction == "stop" && item.ContainerID != ""
 			if waiting {
 				continue
 			}

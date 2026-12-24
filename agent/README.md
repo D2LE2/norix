@@ -72,7 +72,7 @@ Micro-VM settings (Experimental):
 5. **Wasm** — `DesiredWasmPlan` → OCI/HTTP materialize → Wasmtime fuel/mem + default `serve` → edge listen_port → `ReportWasm` (#47; opt-out `NORIX_WASM_SERVE=0`)
 6. **Micro-VM** — KVM check; OCI→ext4; Cloud Hypervisor **or** Firecracker + TAP/logs (#46/#51)
 
-Heartbeat sends `running_workload_ids` from containers labeled `norix.workload_id`.
+Every heartbeat carries a versioned inventory of the containers labeled `norix.workload_id`. On start-up the agent applies nothing until the control plane accepts the first one, so a restart adopts running containers ([runbook](../docs/runbooks/AGENT_CP_RESTART_ADOPT.md)).
 
 ## Installer
 

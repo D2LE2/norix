@@ -64,6 +64,36 @@ pub struct DesiredWorkload {
     /// Parent workload id for stable Docker volume names.
     #[serde(default)]
     pub workload_id: String,
+    /// With action=stop: keep the stopped container. Absent (older control plane) = remove (#315).
+    #[serde(default)]
+    pub keep_container: bool,
+}
+
+/// One replica found on the node by label scan (#315).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedReplica {
+    pub workload_id: String,
+    pub replica_id: String,
+    /// running | stopped | unhealthy
+    pub state: String,
+    pub container_id: String,
+    pub image: String,
+    pub spec_hash: String,
+    pub generation: i64,
+    pub host_port: i32,
+    pub restart_count: i32,
+    /// Extra containers of the same replica (0 = healthy).
+    pub duplicates: i32,
+}
+
+/// Versioned node inventory: the control plane drops the ones that arrive out of order (I3).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NodeInventory {
+    pub boot_id: String,
+    pub sequence: i64,
+    pub replicas: Vec<ObservedReplica>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -110,6 +140,9 @@ struct HeartbeatRequest<'a> {
     running_workload_ids: Vec<String>,
     #[serde(default, skip_serializing_if = "slice_is_empty")]
     observed_managed_databases: &'a [ObservedManagedDatabase],
+    /// None = the scan failed: unknown, not empty.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    inventory: Option<&'a NodeInventory>,
 }
 
 fn slice_is_empty<T>(value: &&[T]) -> bool {
@@ -600,9 +633,18 @@ impl AgentClient {
         capabilities: &Capabilities,
         memory_free_mb: i64,
         cpu_usage_percent: f64,
-        running_workload_ids: Vec<String>,
+        inventory: Option<&NodeInventory>,
         observed_managed_databases: &[ObservedManagedDatabase],
     ) -> Result<HeartbeatResult> {
+        let running_workload_ids = inventory
+            .map(|inv| {
+                inv.replicas
+                    .iter()
+                    .filter(|replica| replica.state == "running")
+                    .map(|replica| replica.workload_id.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
         let body = HeartbeatRequest {
             node_id: &state.node_id,
             cpu_usage_percent,
@@ -611,6 +653,7 @@ impl AgentClient {
             capabilities,
             running_workload_ids,
             observed_managed_databases,
+            inventory,
         };
         let response = self
             .post_json("/v1.AgentService/Heartbeat", Some(&state.node_token), &body)

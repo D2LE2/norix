@@ -15,6 +15,8 @@
 | Badge de versión vacío (Vite local) | Proxy `/status` |
 | Antes de instalar | `norix doctor` o `scripts/install.sh preflight` (#34) |
 | `Bind for 0.0.0.0:18xxx … port is already allocated` | La causa es un `host_port` antiguo guardado en la base de datos (anterior a #239) o un contenedor `norix-*` huérfano. Actualiza y reinicia el control plane (#239/#243): el estado deseado migra automáticamente los puertos inferiores a 20000 al rango nuevo. También puedes hacer Redeploy. Elimina los contenedores sobrantes `norix-<id>` con `docker rm -f` (no toques los `norix-mn-*`). |
+| `port is already allocated` tras reiniciar el agent o el control plane | Un agent anterior a #315 lanzó un segundo contenedor. Actualiza el agent: adopta el que ya corre. **No** hagas `docker rm`: perderías su capa writable. [Runbook](../../runbooks/AGENT_CP_RESTART_ADOPT.es.md) |
+| Error del workload `duplicate containers for this replica: …` | Hay más de un contenedor con el mismo label `norix.replica_id`. Comprueba cuál necesitas y elimina con `docker rm -f` los que aparecen en el mensaje. Norix sigue usando el más reciente en marcha y no crea más. |
 | Puerto host preferido rechazado / `already allocated` | El puerto está fuera del rango 20000–28999 o ya está ocupado (#244). Déjalo vacío para que se asigne automáticamente, o elige un puerto libre dentro del rango en Crear, Editar o Deploy. |
 
 ```bash

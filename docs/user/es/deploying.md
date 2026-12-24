@@ -10,6 +10,12 @@
 
 Workload → imagen (p. ej. `nginx:alpine`) → **Deploy**.
 
+## Stop y Restart
+
+- **Stop** conserva el workload y el contenedor parado en el nodo. **Start** arranca ese mismo contenedor si no cambiaron la imagen, las variables, los puertos ni los mounts; si cambiaron, crea uno nuevo.
+- **Restart** y **Redeploy** encolan otro deploy (generation + 1). El agent reemplaza el contenedor.
+- Reiniciar el agent o el control plane no toca los contenedores en marcha ([runbook](../../runbooks/AGENT_CP_RESTART_ADOPT.es.md)).
+
 ## Git
 
 URL + ref + Dockerfile → **Deploy from Git** (build en un nodo con Docker, luego schedule).

@@ -142,6 +142,10 @@ message DesiredWorkload {
   string volume_pending_op_json = 20;
   // Parent workload id (stable Docker volume naming).
   string workload_id = 21;
+  // With action=stop: true = stop and keep the container so the next run can start the same
+  // one; false = stop and remove it (delete, drain). Older control planes never set it, so
+  // the default keeps their meaning of stop (#315).
+  bool keep_container = 22;
 }
 
 message DesiredWasmFunction {
@@ -182,7 +186,15 @@ message ReportWasmRequest {
 
 message ReportWasmResponse {}
 
+// Report of one replica after reconcile. It is also the ack of a stop or delete (#315, I4):
+//   - stop with keep_container: status "stopped" only when no container of the replica runs.
+//   - stop without it (delete):  status "stopped" and empty container_id only after inspect
+//     confirmed that the container is gone.
+// If the engine refuses, the agent reports "running" plus a message and the control plane
+// keeps asking. observed_generation is the desired_generation that was served; the control
+// plane compares it by equality and ignores acks of any other generation.
 message ObservedWorkload {
+  // Replica id (workload_replicas.id), same value as DesiredWorkload.id.
   string id = 1;
   string status = 2;
   string container_id = 3;
@@ -194,6 +206,35 @@ message ObservedWorkload {
   string probe_status_json = 9;
 }
 
+// One replica found on the node by container label, whatever the control plane believes (#315).
+message ObservedReplica {
+  string workload_id = 1;
+  // workload_replicas.id. Reconcile identity.
+  string replica_id = 2;
+  // running | stopped | unhealthy (restart loop or OOM-killed)
+  string state = 3;
+  string container_id = 4;
+  string image = 5;
+  // Hash of the effective spec the container was created with. Empty before #315.
+  string spec_hash = 6;
+  // desired_generation the container was created for.
+  int64 generation = 7;
+  int32 host_port = 8;
+  int32 restart_count = 9;
+  // Extra containers of the same replica. 0 is the healthy value.
+  int32 duplicates = 10;
+}
+
+// Versioned view of the node. The control plane drops an inventory whose sequence is not
+// newer within the same boot_id, or whose boot_id was already replaced by another.
+message NodeInventory {
+  // Random per agent process.
+  string boot_id = 1;
+  // Starts at 1 and grows with every scan of that process.
+  int64 sequence = 2;
+  repeated ObservedReplica replicas = 3;
+}
+
 message HeartbeatRequest {
   string node_id = 1;
   double cpu_usage_percent = 2;
@@ -203,6 +244,8 @@ message HeartbeatRequest {
   NodeCapabilities capabilities = 6;
   // Observed managed database containers (#20).
   repeated ObservedManagedDatabase observed_managed_databases = 7;
+  // Unset = unknown (older agent, or the scan failed). It never means "no containers".
+  NodeInventory inventory = 8;
 }
 
 // Desired managed DB engine container for a node (#20).

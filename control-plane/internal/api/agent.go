@@ -141,6 +141,18 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		}
 		return nil, internalError("heartbeat", err)
 	}
+	// Adopt what already runs before computing desired state, so a control plane that just
+	// restarted answers from the real view of the node (#315).
+	if inventory := request.GetInventory(); inventory != nil {
+		accepted, err := db.AdoptNodeInventory(ctx, service.pool, node.OrganizationID, node.ID, inventoryFromProto(inventory))
+		if err != nil {
+			return nil, internalError("adopt node inventory", err)
+		}
+		if !accepted {
+			agentLogger.Warn("obsolete node inventory ignored", "node_id", node.ID,
+				"boot_id", inventory.GetBootId(), "sequence", inventory.GetSequence())
+		}
+	}
 	if _, err := db.ReclaimDesiredWorkloads(ctx, service.pool, node.OrganizationID, node.ID); err != nil {
 		return nil, internalError("reclaim desired workloads", err)
 	}
@@ -617,6 +629,17 @@ func (service AgentService) ConnectStream(ctx context.Context, stream paasv1conn
 	}
 }
 
+func inventoryFromProto(input *paasv1.NodeInventory) db.NodeInventory {
+	out := db.NodeInventory{BootID: strings.TrimSpace(input.GetBootId()), Sequence: input.GetSequence()}
+	for _, item := range input.GetReplicas() {
+		out.Replicas = append(out.Replicas, db.ObservedReplica{
+			ReplicaID: item.GetReplicaId(), State: item.GetState(), ContainerID: item.GetContainerId(),
+			Generation: item.GetGeneration(), RestartCount: item.GetRestartCount(),
+		})
+	}
+	return out
+}
+
 func capabilitiesFromProto(input *paasv1.NodeCapabilities) db.NodeCapabilities {
 	if input == nil {
 		return db.NodeCapabilities{}
@@ -782,7 +805,7 @@ func desiredWorkloadToProto(item db.DesiredWorkload) *paasv1.DesiredWorkload {
 		UpdateStrategy: item.UpdateStrategy, SurgeHostPort: item.SurgeHostPort, ReadinessPath: item.ReadinessPath,
 		ProbeSpecJson:    item.ProbeSpecJSON,
 		VolumeMountsJson: item.VolumeMountsJSON, VolumePendingOpJson: item.VolumePendingOpJSON,
-		WorkloadId: item.WorkloadID,
+		WorkloadId: item.WorkloadID, KeepContainer: item.KeepContainer,
 	}
 }
 

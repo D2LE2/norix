@@ -18,8 +18,9 @@ If no online node has Docker or containerd, deploys fail with `no online node wi
 
 On the application page:
 
-- **Stop** keeps the workload and tells the agent to remove the container. **Start** deploys it again.
-- **Restart** and **Redeploy** queue another deploy (generation + 1). The agent recreates the container.
+- **Stop** keeps the workload and the stopped container on the node. **Start** starts that same container if the image, variables, ports and mounts did not change; otherwise it creates a new one.
+- **Restart** and **Redeploy** queue another deploy (generation + 1). The agent replaces the container.
+- Restarting the agent or the control plane does not touch running containers ([runbook](../runbooks/AGENT_CP_RESTART_ADOPT.md)).
 - **Pause** is not implemented. Stop is the way to halt a container without deleting the row.
 
 ## Deploy from Git
