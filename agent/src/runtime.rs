@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use tokio::process::Command;
 use tracing::{info, warn};
 
-use crate::client::{DesiredWorkload, ObservedWorkload};
+use crate::client::{DesiredWorkload, ObservedReplica, ObservedWorkload};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Engine {
@@ -466,15 +466,31 @@ impl<R: CommandRunner> Runtime<R> {
         Ok(parsed.iter().map(ScannedContainer::from_inspect).collect())
     }
 
-    /// Workload ids of the running containers, for the heartbeat.
-    pub async fn list_running_workload_ids(&self) -> Vec<String> {
-        self.scan_containers()
-            .await
-            .unwrap_or_default()
+    /// Inventory for the heartbeat: one entry per replica present on the node.
+    pub async fn inventory(&self) -> Result<Vec<ObservedReplica>> {
+        let scanned = self.scan_containers().await?;
+        let mut replica_ids: Vec<&str> = scanned.iter().map(|c| c.replica_id.as_str()).collect();
+        replica_ids.sort_unstable();
+        replica_ids.dedup();
+        Ok(replica_ids
             .into_iter()
-            .filter(|c| c.observed.state == ContainerState::Running)
-            .map(|c| c.workload_id)
-            .collect()
+            .filter_map(|replica_id| {
+                let containers = ReplicaContainers::select(&scanned, replica_id);
+                let primary = containers.primary()?;
+                Some(ObservedReplica {
+                    workload_id: primary.workload_id.clone(),
+                    replica_id: replica_id.to_string(),
+                    state: primary.observed.state.as_str().into(),
+                    container_id: primary.id.clone(),
+                    image: primary.observed.image.clone(),
+                    spec_hash: primary.observed.spec_hash.clone(),
+                    generation: primary.observed.generation,
+                    host_port: primary.host_port,
+                    restart_count: primary.restart_count,
+                    duplicates: containers.duplicates().len() as i32,
+                })
+            })
+            .collect())
     }
 
     async fn reconcile_one(

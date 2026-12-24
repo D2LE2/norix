@@ -1,3 +1,4 @@
+mod boot_adopt;
 mod build;
 mod capabilities;
 mod client;
@@ -12,6 +13,8 @@ mod network;
 mod probes;
 mod proto_num;
 mod runtime;
+#[cfg(test)]
+mod runtime_adopt_test;
 mod shell;
 mod update;
 mod wasm;
@@ -27,6 +30,7 @@ use tokio::sync::{mpsc, Mutex};
 use tokio::time::{sleep, Instant};
 use tracing::{info, warn};
 
+use crate::boot_adopt::InventoryVersion;
 use crate::capabilities::detect;
 use crate::client::{
     AgentClient, DesiredBuild, HeartbeatResult, NodeState, ObservedBuild, WatchDesiredResult,
@@ -202,6 +206,51 @@ async fn main() -> Result<()> {
     let apply_lock = Arc::new(Mutex::new(()));
     let last_watch_fp = Arc::new(Mutex::new(String::new()));
 
+    // I1 (#315): scan → report → only then apply. The watch and the heartbeat loop start
+    // after this, so nothing can touch a container before the first accepted report.
+    let inventory_version = InventoryVersion::new();
+    {
+        let mut state_guard = state.lock().await;
+        let snapshot = state_guard.clone();
+        let boot = boot_adopt::report_then_apply(
+            || {
+                send_heartbeat(
+                    &client,
+                    &snapshot,
+                    &caps,
+                    runtime.as_ref(),
+                    &inventory_version,
+                    &[],
+                    ScanFailure::Abort,
+                )
+            },
+            |desired| async {
+                let desired = desired;
+                apply_desired(
+                    &config,
+                    &client,
+                    &mut state_guard,
+                    &caps,
+                    runtime.as_ref(),
+                    compose_stacks.as_ref(),
+                    &desired,
+                    &mut last_observed_dbs,
+                    "boot",
+                )
+                .await;
+            },
+            backoff,
+            max_backoff,
+        );
+        tokio::select! {
+            _ = signal::ctrl_c() => {
+                info!("shutdown signal received");
+                return Ok(());
+            }
+            _ = boot => {}
+        }
+    }
+
     // WatchDesired long-poll (#44): parallel with heartbeats; wakes on desired change.
     let (watch_tx, mut watch_rx) = mpsc::channel::<WatchDesiredResult>(4);
     if config.watch_desired {
@@ -283,24 +332,17 @@ async fn main() -> Result<()> {
                 .await;
             }
             _ = sleep(heartbeat) => {
-                let memory_free = memory_free_mb();
-                let cpu_usage = cpu_usage_percent();
-                let running_ids = if let Some(runtime) = runtime.as_ref() {
-                    runtime.list_running_workload_ids().await
-                } else {
-                    Vec::new()
-                };
                 let state_snapshot = state.lock().await.clone();
-                match client
-                    .heartbeat(
-                        &state_snapshot,
-                        &caps,
-                        memory_free,
-                        cpu_usage,
-                        running_ids,
-                        &last_observed_dbs,
-                    )
-                    .await
+                match send_heartbeat(
+                    &client,
+                    &state_snapshot,
+                    &caps,
+                    runtime.as_ref(),
+                    &inventory_version,
+                    &last_observed_dbs,
+                    ScanFailure::ReportWithoutInventory,
+                )
+                .await
                 {
                     Ok(desired) => {
                         if backoff > Duration::from_secs(1) {
@@ -333,6 +375,50 @@ async fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// What to do with a heartbeat when the container scan fails.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ScanFailure {
+    /// Boot: no inventory, no report, so nothing gets applied.
+    Abort,
+    /// Steady state: the node is alive, say so without claiming it is empty.
+    ReportWithoutInventory,
+}
+
+/// Scans the node and reports it (I5: a fresh scan every cycle). Returns the desired state.
+async fn send_heartbeat(
+    client: &AgentClient,
+    state: &NodeState,
+    caps: &capabilities::Capabilities,
+    runtime: Option<&Runtime>,
+    version: &InventoryVersion,
+    observed_dbs: &[client::ObservedManagedDatabase],
+    on_scan_failure: ScanFailure,
+) -> Result<HeartbeatResult> {
+    let inventory = match runtime {
+        None => None,
+        Some(runtime) => match runtime.inventory().await {
+            Ok(replicas) => Some(version.stamp(replicas)),
+            Err(error) if on_scan_failure == ScanFailure::Abort => {
+                return Err(error.context("scan containers"));
+            }
+            Err(error) => {
+                warn!(%error, "container scan failed; heartbeat goes without inventory");
+                None
+            }
+        },
+    };
+    client
+        .heartbeat(
+            state,
+            caps,
+            memory_free_mb(),
+            cpu_usage_percent(),
+            inventory.as_ref(),
+            observed_dbs,
+        )
+        .await
 }
 
 /// Applies desired state from Heartbeat or WatchDesired. Serialized by the caller (#44).
@@ -608,8 +694,7 @@ fn write_state(path: &Path, state: &NodeState) -> Result<()> {
     file.sync_all()
         .with_context(|| format!("sync state {}", tmp_path.display()))?;
     drop(file);
-    std::fs::rename(&tmp_path, path)
-        .with_context(|| format!("rename state {}", path.display()))?;
+    std::fs::rename(&tmp_path, path).with_context(|| format!("rename state {}", path.display()))?;
     Ok(())
 }
 
