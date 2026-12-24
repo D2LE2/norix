@@ -201,11 +201,13 @@ export function TeamsPage() {
     setActionBusy('totp')
     setError('')
     try {
-      const result = await enableTOTP()
+      const result = await enableTOTP(totpCode)
       setTotpSecret(result.secret)
+      setTotpCode('')
       toast.message(t('teams.totpEnrollHint'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('teams.totpEnableFailed'))
+      const message = cause instanceof Error ? cause.message : t('teams.totpEnableFailed')
+      setError(message.includes('TOTP_CODE_REQUIRED') ? t('teams.totpCurrentCode') : message)
     } finally {
       setActionBusy('')
     }
@@ -216,8 +218,11 @@ export function TeamsPage() {
     setError('')
     try {
       const result = await verifyTOTP(totpCode)
-      if (result.verified) toast.success(t('teams.totpVerified'))
-      else setError(t('teams.totpVerifyFailed'))
+      if (result.verified) {
+        toast.success(t('teams.totpVerified'))
+        setTotpSecret('')
+        setTotpCode('')
+      } else setError(t('teams.totpVerifyFailed'))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('teams.totpVerifyFailed'))
     } finally {

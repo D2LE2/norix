@@ -264,14 +264,14 @@ func (service TeamService) UpsertSSOProvider(ctx context.Context, request *paasv
 	return &paasv1.UpsertSSOProviderResponse{Provider: ssoProviderToProto(stored)}, nil
 }
 
-func (service TeamService) EnableTOTP(ctx context.Context, _ *paasv1.EnableTOTPRequest) (*paasv1.EnableTOTPResponse, error) {
+func (service TeamService) EnableTOTP(ctx context.Context, request *paasv1.EnableTOTPRequest) (*paasv1.EnableTOTPResponse, error) {
 	identity, ok := SessionFromContext(ctx)
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
-	enroll, err := db.EnableTOTP(ctx, service.pool, identity.OrganizationID, identity.UserID, identity.Email)
+	enroll, err := db.EnableTOTP(ctx, service.pool, identity.OrganizationID, identity.UserID, identity.Email, request.GetCurrentCode())
 	if err != nil {
-		return nil, internalError("enable totp", err)
+		return nil, totpError("enable totp", err)
 	}
 	return &paasv1.EnableTOTPResponse{Secret: enroll.Secret, OtpauthUrl: enroll.OTPAUTHURL}, nil
 }
@@ -281,14 +281,21 @@ func (service TeamService) VerifyTOTP(ctx context.Context, request *paasv1.Verif
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
-	okVerified, err := db.VerifyTOTP(ctx, service.pool, identity.OrganizationID, identity.UserID, request.GetCode())
-	if err != nil {
-		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "invalid") || strings.Contains(err.Error(), "not enabled") {
-			return nil, invalidArgument(err.Error())
-		}
-		return nil, internalError("verify totp", err)
+	actor := db.AuditActor{UserID: identity.UserID, Email: identity.Email}
+	if err := db.VerifyTOTP(ctx, service.pool, identity.OrganizationID, identity.UserID, request.GetCode(), actor); err != nil {
+		return nil, totpError("verify totp", err)
 	}
-	return &paasv1.VerifyTOTPResponse{Verified: okVerified}, nil
+	return &paasv1.VerifyTOTPResponse{Verified: true}, nil
+}
+
+func totpError(action string, err error) error {
+	switch {
+	case errors.Is(err, db.ErrTOTPCodeRequired):
+		return connect.NewError(connect.CodeFailedPrecondition, "TOTP_CODE_REQUIRED: "+err.Error())
+	case errors.Is(err, db.ErrTOTPInvalidCode), errors.Is(err, db.ErrTOTPNotStarted):
+		return invalidArgument(err.Error())
+	}
+	return internalError(action, err)
 }
 
 func sharedVariableToProto(entry db.SharedVariableEntry) *paasv1.SharedVariableEntry {

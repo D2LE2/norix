@@ -163,8 +163,8 @@ export async function upsertSSOProvider(input: {
   return response.provider
 }
 
-export async function enableTOTP() {
-  return teamClient.enableTOTP(create(EnableTOTPRequestSchema, {}))
+export async function enableTOTP(currentCode = '') {
+  return teamClient.enableTOTP(create(EnableTOTPRequestSchema, { currentCode }))
 }
 
 export async function verifyTOTP(code: string) {

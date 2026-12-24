@@ -3,7 +3,9 @@ import { create } from '@bufbuild/protobuf'
 import { ConnectError, Code } from '@connectrpc/connect'
 import { Loader2Icon } from 'lucide-react'
 import { authClient } from '../../../auth-client'
+import { teamClient } from '../../../api/clients'
 import { GetCurrentUserRequestSchema, LoginRequestSchema } from '../../../gen/v1/auth_pb'
+import { EnableTOTPRequestSchema, VerifyTOTPRequestSchema } from '../../../gen/v1/team_pb'
 import { sessionStore, type SessionUser } from '../services/session'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -29,6 +31,8 @@ function apiOrigin() {
   return ''
 }
 
+const bearer = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } })
+
 export function LoginForm({ onAuthenticated }: LoginFormProps) {
   const { t, apiError } = useLocale()
   const [error, setError] = useState('')
@@ -38,6 +42,8 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [totpCode, setTotpCode] = useState('')
+  // Set while a user who must have 2FA is setting it up.
+  const [enrollment, setEnrollment] = useState<{ token: string; secret: string } | null>(null)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -92,11 +98,25 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
     setLoading(true)
 
     try {
+      if (enrollment) {
+        await teamClient.verifyTOTP(create(VerifyTOTPRequestSchema, { code: totpCode }), bearer(enrollment.token))
+        setEnrollment(null)
+      }
       const response = await authClient.login(create(LoginRequestSchema, {
         email,
         password,
         totpCode: needsTotp ? totpCode : '',
       }))
+      if (response.totpEnrollmentToken) {
+        const { secret } = await teamClient.enableTOTP(
+          create(EnableTOTPRequestSchema, {}),
+          bearer(response.totpEnrollmentToken),
+        )
+        setEnrollment({ token: response.totpEnrollmentToken, secret })
+        setTotpCode('')
+        setNeedsTotp(true)
+        return
+      }
       const user: SessionUser = {
         id: response.user?.id ?? '',
         email: response.user?.email ?? '',
@@ -161,6 +181,14 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
             onChange={(event) => setPassword(event.target.value)}
           />
         </Field>
+        {enrollment ? (
+          <Alert>
+            <AlertDescription>
+              {t('auth.totpEnroll')}
+              <code className="mt-2 block break-all font-mono text-xs">{enrollment.secret}</code>
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {needsTotp ? (
           <Field>
             <FieldLabel htmlFor="login-totp">{t('auth.totp')}</FieldLabel>

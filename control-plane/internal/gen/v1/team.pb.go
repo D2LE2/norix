@@ -1181,7 +1181,9 @@ func (x *UpsertSSOProviderResponse) GetProvider() *SSOProvider {
 }
 
 type EnableTOTPRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Required when 2FA is already on: a valid code of the current authenticator.
+	CurrentCode   string `protobuf:"bytes,1,opt,name=current_code,json=currentCode,proto3" json:"current_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1214,6 +1216,13 @@ func (x *EnableTOTPRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use EnableTOTPRequest.ProtoReflect.Descriptor instead.
 func (*EnableTOTPRequest) Descriptor() ([]byte, []int) {
 	return file_v1_team_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *EnableTOTPRequest) GetCurrentCode() string {
+	if x != nil {
+		return x.CurrentCode
+	}
+	return ""
 }
 
 type EnableTOTPResponse struct {
@@ -2328,8 +2337,9 @@ const file_v1_team_proto_rawDesc = "" +
 	"\bprovider\x18\x01 \x01(\v2\x0f.v1.SSOProviderR\bprovider\x12#\n" +
 	"\rclient_secret\x18\x02 \x01(\tR\fclientSecret\"H\n" +
 	"\x19UpsertSSOProviderResponse\x12+\n" +
-	"\bprovider\x18\x01 \x01(\v2\x0f.v1.SSOProviderR\bprovider\"\x13\n" +
-	"\x11EnableTOTPRequest\"M\n" +
+	"\bprovider\x18\x01 \x01(\v2\x0f.v1.SSOProviderR\bprovider\"6\n" +
+	"\x11EnableTOTPRequest\x12!\n" +
+	"\fcurrent_code\x18\x01 \x01(\tR\vcurrentCode\"M\n" +
 	"\x12EnableTOTPResponse\x12\x16\n" +
 	"\x06secret\x18\x01 \x01(\tR\x06secret\x12\x1f\n" +
 	"\votpauth_url\x18\x02 \x01(\tR\n" +

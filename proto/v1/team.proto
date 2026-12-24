@@ -118,7 +118,10 @@ message UpsertSSOProviderResponse {
   SSOProvider provider = 1;
 }
 
-message EnableTOTPRequest {}
+message EnableTOTPRequest {
+  // Required when 2FA is already on: a valid code of the current authenticator.
+  string current_code = 1;
+}
 
 message EnableTOTPResponse {
   string secret = 1;

@@ -14,7 +14,7 @@ import { loadingBus } from '../shared/lib/loading'
 
 const authInterceptor: Interceptor = (next) => async (request) => {
   const token = sessionStore.getToken()
-  if (token) {
+  if (token && !request.header.has('Authorization')) {
     request.header.set('Authorization', `Bearer ${token}`)
   }
   return next(request)

@@ -203,11 +203,15 @@ func (x *LoginRequest) GetTotpCode() string {
 }
 
 type LoginResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	User          *User                  `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when totp_enrollment_token is set.
+	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	User  *User  `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
+	// Set when the organization requires 2FA and the user has not enrolled yet. It lasts 10 minutes
+	// and only allows EnableTOTP and VerifyTOTP. Sign in again with a code afterwards.
+	TotpEnrollmentToken string `protobuf:"bytes,3,opt,name=totp_enrollment_token,json=totpEnrollmentToken,proto3" json:"totp_enrollment_token,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *LoginResponse) Reset() {
@@ -252,6 +256,13 @@ func (x *LoginResponse) GetUser() *User {
 		return x.User
 	}
 	return nil
+}
+
+func (x *LoginResponse) GetTotpEnrollmentToken() string {
+	if x != nil {
+		return x.TotpEnrollmentToken
+	}
+	return ""
 }
 
 type GetCurrentUserRequest struct {
@@ -1097,10 +1108,11 @@ const file_v1_auth_proto_rawDesc = "" +
 	"\fLoginRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1b\n" +
-	"\ttotp_code\x18\x03 \x01(\tR\btotpCode\"C\n" +
+	"\ttotp_code\x18\x03 \x01(\tR\btotpCode\"w\n" +
 	"\rLoginResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1c\n" +
-	"\x04user\x18\x02 \x01(\v2\b.v1.UserR\x04user\"\x17\n" +
+	"\x04user\x18\x02 \x01(\v2\b.v1.UserR\x04user\x122\n" +
+	"\x15totp_enrollment_token\x18\x03 \x01(\tR\x13totpEnrollmentToken\"\x17\n" +
 	"\x15GetCurrentUserRequest\"6\n" +
 	"\x16GetCurrentUserResponse\x12\x1c\n" +
 	"\x04user\x18\x01 \x01(\v2\b.v1.UserR\x04user\"\x1b\n" +
