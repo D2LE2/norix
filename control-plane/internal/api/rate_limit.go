@@ -21,16 +21,25 @@ type bucket struct {
 }
 
 type RateLimiter struct {
-	mu      sync.Mutex
-	limit   int
-	buckets map[string]*bucket
+	mu        sync.Mutex
+	limit     int
+	window    time.Duration
+	nextSweep time.Time
+	buckets   map[string]*bucket
 }
 
+// maxRateLimitBuckets bounds the memory of a limiter: anyone can send new keys.
+const maxRateLimitBuckets = 50_000
+
 func NewRateLimiter(limit int) *RateLimiter {
+	return newRateLimiter(limit, publicRateLimitWindow)
+}
+
+func newRateLimiter(limit int, window time.Duration) *RateLimiter {
 	if limit < 1 {
 		limit = 10
 	}
-	return &RateLimiter{limit: limit, buckets: make(map[string]*bucket)}
+	return &RateLimiter{limit: limit, window: window, buckets: make(map[string]*bucket)}
 }
 
 func (limiter *RateLimiter) Interceptor() connect.ServerInterceptor {
@@ -41,10 +50,8 @@ func (limiter *RateLimiter) Interceptor() connect.ServerInterceptor {
 				if !ok {
 					return next(ctx, spec, stream)
 				}
-				key := callInfo.PeerAddr
-				if key == "" {
-					key = "unknown"
-				}
+				address := clientAddress(callInfo.PeerAddr, callInfo.RequestHeader().Values("X-Forwarded-For"), trustedProxies())
+				key := spec.Procedure + " " + addressGroup(address)
 				if !limiter.allow(key, limiter.limit) {
 					return connect.NewError(connect.CodeResourceExhausted, "too many login or bootstrap attempts")
 				}
@@ -75,9 +82,23 @@ func (limiter *RateLimiter) allow(key string, limit int) bool {
 	limiter.mu.Lock()
 	defer limiter.mu.Unlock()
 	now := time.Now()
+	if now.After(limiter.nextSweep) {
+		for name, old := range limiter.buckets {
+			if now.After(old.refillAt) {
+				delete(limiter.buckets, name)
+			}
+		}
+		limiter.nextSweep = now.Add(limiter.window)
+	}
 	current := limiter.buckets[key]
 	if current == nil || now.After(current.refillAt) {
-		limiter.buckets[key] = &bucket{count: 1, refillAt: now.Add(publicRateLimitWindow)}
+		if current == nil && len(limiter.buckets) >= maxRateLimitBuckets {
+			for name := range limiter.buckets { // any one: map order is random
+				delete(limiter.buckets, name)
+				break
+			}
+		}
+		limiter.buckets[key] = &bucket{count: 1, refillAt: now.Add(limiter.window)}
 		return true
 	}
 	if current.count >= limit {

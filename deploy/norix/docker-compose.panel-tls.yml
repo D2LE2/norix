@@ -15,6 +15,8 @@ services:
       NORIX_PUBLIC_URL: ${NORIX_PUBLIC_URL:-https://${NORIX_PANEL_DOMAIN}}
       NORIX_WEB_ORIGIN: ${NORIX_WEB_ORIGIN:-https://${NORIX_PANEL_DOMAIN}}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://${NORIX_PANEL_DOMAIN}}
+      # panel-caddy is on the Docker network: without this, every user would share one login limit.
+      NORIX_TRUSTED_PROXIES: ${NORIX_TRUSTED_PROXIES:-172.16.0.0/12}
       # Prefer TLS path for bootstrap once panel HTTPS is up.
       NORIX_ALLOW_INSECURE_BOOTSTRAP: ${NORIX_ALLOW_INSECURE_BOOTSTRAP:-0}
 

@@ -13,11 +13,12 @@ import (
 )
 
 type TeamService struct {
-	pool *pgxpool.Pool
+	pool     *pgxpool.Pool
+	attempts *RateLimiter
 }
 
 func NewTeamService(pool *pgxpool.Pool) TeamService {
-	return TeamService{pool: pool}
+	return TeamService{pool: pool, attempts: newAuthAttempts()}
 }
 
 func teamToProto(item db.Team) *paasv1.Team {
@@ -269,10 +270,14 @@ func (service TeamService) EnableTOTP(ctx context.Context, request *paasv1.Enabl
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
+	if err := service.attempts.startAttempt(identity.UserID); err != nil {
+		return nil, err
+	}
 	enroll, err := db.EnableTOTP(ctx, service.pool, identity.OrganizationID, identity.UserID, identity.Email, request.GetCurrentCode())
 	if err != nil {
-		return nil, totpError("enable totp", err)
+		return nil, service.totpError(identity.UserID, "enable totp", err)
 	}
+	service.attempts.refund(identity.UserID)
 	return &paasv1.EnableTOTPResponse{Secret: enroll.Secret, OtpauthUrl: enroll.OTPAUTHURL}, nil
 }
 
@@ -282,13 +287,21 @@ func (service TeamService) VerifyTOTP(ctx context.Context, request *paasv1.Verif
 		return nil, err
 	}
 	actor := db.AuditActor{UserID: identity.UserID, Email: identity.Email}
-	if err := db.VerifyTOTP(ctx, service.pool, identity.OrganizationID, identity.UserID, request.GetCode(), actor); err != nil {
-		return nil, totpError("verify totp", err)
+	if err := service.attempts.startAttempt(identity.UserID); err != nil {
+		return nil, err
 	}
+	if err := db.VerifyTOTP(ctx, service.pool, identity.OrganizationID, identity.UserID, request.GetCode(), actor); err != nil {
+		return nil, service.totpError(identity.UserID, "verify totp", err)
+	}
+	service.attempts.forgive(identity.UserID)
 	return &paasv1.VerifyTOTPResponse{Verified: true}, nil
 }
 
-func totpError(action string, err error) error {
+// totpError leaves the attempt counted only when the code was wrong.
+func (service TeamService) totpError(userID, action string, err error) error {
+	if !errors.Is(err, db.ErrTOTPInvalidCode) {
+		service.attempts.refund(userID)
+	}
 	switch {
 	case errors.Is(err, db.ErrTOTPCodeRequired):
 		return connect.NewError(connect.CodeFailedPrecondition, "TOTP_CODE_REQUIRED: "+err.Error())

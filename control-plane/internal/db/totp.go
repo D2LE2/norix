@@ -20,24 +20,48 @@ type TOTPEnrollment struct {
 	OTPAUTHURL string
 }
 
+const totpPeriod = 30
+
 // ValidateTOTPCode checks a 6-digit code against a base32 secret using a ±1 step window.
 func ValidateTOTPCode(secret, code string, at time.Time) bool {
+	_, ok := totpStep(secret, code, at)
+	return ok
+}
+
+// totpStep returns the 30-second step the code belongs to.
+func totpStep(secret, code string, at time.Time) (int64, bool) {
 	code = strings.TrimSpace(code)
 	if len(code) != 6 {
-		return false
+		return 0, false
 	}
-	for _, c := range code {
-		if c < '0' || c > '9' {
-			return false
+	now := at.Unix() / totpPeriod
+	for step := now - 1; step <= now+1; step++ {
+		ok, err := totp.ValidateCustom(code, secret, time.Unix(step*totpPeriod, 0), totp.ValidateOpts{
+			Period:    totpPeriod,
+			Digits:    otp.DigitsSix,
+			Algorithm: otp.AlgorithmSHA1,
+		})
+		if err == nil && ok {
+			return step, true
 		}
 	}
-	ok, err := totp.ValidateCustom(code, secret, at, totp.ValidateOpts{
-		Period:    30,
-		Skew:      1,
-		Digits:    otp.DigitsSix,
-		Algorithm: otp.AlgorithmSHA1,
-	})
-	return err == nil && ok
+	return 0, false
+}
+
+// useTOTPCode accepts each code once (RFC 6238, 5.2). The caller must hold the row lock from
+// loadTOTPSecret and commit.
+func useTOTPCode(ctx context.Context, tx pgx.Tx, organizationID, userID, secret, code string) (bool, error) {
+	step, ok := totpStep(secret, code, time.Now())
+	if !ok {
+		return false, nil
+	}
+	tag, err := tx.Exec(ctx, `
+		UPDATE user_totp_secrets SET last_step = $3
+		WHERE organization_id = $1::uuid AND user_id = $2::uuid AND last_step < $3`, organizationID, userID, step)
+	if err != nil {
+		return false, fmt.Errorf("record totp step: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 func encryptTOTPSecret(plain string) (enc string, nonce []byte, err error) {
@@ -113,7 +137,11 @@ func EnableTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID,
 		if strings.TrimSpace(currentCode) == "" {
 			return TOTPEnrollment{}, ErrTOTPCodeRequired
 		}
-		if !ValidateTOTPCode(current, currentCode, time.Now()) {
+		ok, err := useTOTPCode(ctx, tx, organizationID, userID, current, currentCode)
+		if err != nil {
+			return TOTPEnrollment{}, err
+		}
+		if !ok {
 			return TOTPEnrollment{}, ErrTOTPInvalidCode
 		}
 	}
@@ -184,7 +212,7 @@ func VerifyTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID,
 		UPDATE user_totp_secrets
 		SET secret_enc = pending_secret_enc, secret_nonce = pending_secret_nonce,
 		    pending_secret_enc = NULL, pending_secret_nonce = NULL,
-		    enabled = TRUE, verified_at = NOW()
+		    enabled = TRUE, verified_at = NOW(), last_step = 0
 		WHERE organization_id = $1::uuid AND user_id = $2::uuid`, organizationID, userID); err != nil {
 		return fmt.Errorf("mark totp verified: %w", err)
 	}
@@ -201,7 +229,7 @@ func VerifyTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID,
 	return nil
 }
 
-// ValidateUserTOTP verifies a login-time code without changing enrollment state.
+// ValidateUserTOTP verifies a login-time code. The same code is not accepted again.
 func ValidateUserTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID, code string) (bool, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -221,7 +249,14 @@ func ValidateUserTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, u
 	if !enabled {
 		return false, fmt.Errorf("totp is not verified for this user")
 	}
-	return ValidateTOTPCode(secret, code, time.Now()), nil
+	ok, err := useTOTPCode(ctx, tx, organizationID, userID, secret, code)
+	if err != nil || !ok {
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit totp step: %w", err)
+	}
+	return true, nil
 }
 
 func UserTOTPEnabled(ctx context.Context, pool *pgxpool.Pool, organizationID, userID string) (bool, error) {
