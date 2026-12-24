@@ -43,7 +43,7 @@ func pgDumpArgs(dsn, path string) []string {
 // statements can be applied again. pg_dump without --clean hits
 // "relation already exists" (psql exit 3) on the second restore.
 func publicSchemaResetSQL() string {
-	return `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid(); DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public AUTHORIZATION CURRENT_USER; GRANT ALL ON SCHEMA public TO PUBLIC;`
+	return `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public AUTHORIZATION CURRENT_USER;`
 }
 
 func BackupDir() string {
@@ -277,6 +277,11 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 		}
 	}
 
+	if restoreErr == nil {
+		// The dump has no grants and may come from an older version: without this the runtime
+		// roles cannot read the restored tables (#365).
+		restoreErr = Migrate(dsn)
+	}
 	if restoreErr != nil {
 		status = "failed"
 		message = fmt.Sprintf("restore failed: %v (%s)", restoreErr, message)
