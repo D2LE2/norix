@@ -51,7 +51,10 @@ pub async fn apply_edge(plan: &DesiredEdgePlan) -> ObservedEdge {
         .await
         .unwrap_or(previous.last_config.clone());
 
-    let (config, mut route_statuses, build_logs) = match build_config(plan) {
+    let (config, mut route_statuses, build_logs) = match build_config(
+        plan,
+        admin_config(&previous_config, &admin_listen_override()),
+    ) {
         Ok(value) => value,
         Err(error) => {
             return ObservedEdge {
@@ -151,7 +154,31 @@ pub async fn apply_edge(plan: &DesiredEdgePlan) -> ObservedEdge {
     }
 }
 
-fn build_config(plan: &DesiredEdgePlan) -> Result<(String, HashMap<String, String>, Vec<String>)> {
+fn admin_listen_override() -> String {
+    std::env::var("NORIX_CADDY_ADMIN_LISTEN").unwrap_or_default()
+}
+
+/// The admin API has no authentication, so Norix never opens it wider than the operator did (#369).
+/// It keeps the settings Caddy already has. `None` leaves Caddy its own default: `CADDY_ADMIN` or
+/// `localhost:2019`.
+fn admin_config(current_config: &str, listen_override: &str) -> Option<Value> {
+    let current = serde_json::from_str::<Value>(current_config)
+        .ok()
+        .and_then(|config| config.get("admin").cloned())
+        .filter(Value::is_object);
+    let listen = listen_override.trim();
+    if listen.is_empty() {
+        return current;
+    }
+    let mut admin = current.unwrap_or_else(|| json!({}));
+    admin["listen"] = json!(listen);
+    Some(admin)
+}
+
+fn build_config(
+    plan: &DesiredEdgePlan,
+    admin: Option<Value>,
+) -> Result<(String, HashMap<String, String>, Vec<String>)> {
     let mut logs = Vec::new();
     let mut route_statuses = HashMap::new();
     let mut routes: Vec<Value> = Vec::new();
@@ -232,11 +259,10 @@ fn build_config(plan: &DesiredEdgePlan) -> Result<(String, HashMap<String, Strin
         apps["tls"] = json!({"automation": {"policies": policies}});
     }
 
-    // Keep admin reachable from the published host port after /load.
-    let payload = json!({
-        "admin": {"listen": "0.0.0.0:2019"},
-        "apps": apps
-    });
+    let mut payload = json!({"apps": apps});
+    if let Some(admin) = admin {
+        payload["admin"] = admin;
+    }
     Ok((payload.to_string(), route_statuses, logs))
 }
 
@@ -339,5 +365,42 @@ fn read_state(path: &PathBuf) -> EdgeState {
 fn write_state(path: &PathBuf, state: &EdgeState) {
     if let Ok(raw) = serde_json::to_string_pretty(state) {
         let _ = std::fs::write(path, raw);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn admin_api_is_never_opened_by_norix() {
+        let previous = r#"{"admin":{"listen":"10.0.0.5:2019","enforce_origin":true},"apps":{}}"#;
+        for (current, listen, want) in [
+            ("", "", None),
+            ("null", "", None),
+            ("{\"apps\":{}}", " ", None),
+            (
+                previous,
+                "",
+                Some(json!({"listen": "10.0.0.5:2019", "enforce_origin": true})),
+            ),
+            (
+                previous,
+                "127.0.0.1:2019",
+                Some(json!({"listen": "127.0.0.1:2019", "enforce_origin": true})),
+            ),
+            (
+                "null",
+                "127.0.0.1:2019",
+                Some(json!({"listen": "127.0.0.1:2019"})),
+            ),
+        ] {
+            let admin = admin_config(current, listen);
+            assert_eq!(admin, want, "current={current} listen={listen}");
+            let (config, _, _) = build_config(&DesiredEdgePlan::default(), admin).unwrap();
+            let config: Value = serde_json::from_str(&config).unwrap();
+            assert_eq!(config.get("admin").cloned(), want);
+            assert!(config["apps"]["http"]["servers"]["norix"].is_object());
+        }
     }
 }

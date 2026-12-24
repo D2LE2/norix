@@ -45,6 +45,7 @@ Core settings (read in `agent/src/config.rs` unless noted):
 | `NORIX_WASM_SERVE` | on | Set `0`/`false`/`off`/`no` to skip `wasmtime serve` (#47). |
 | `NORIX_NODE_HOST_SHELL` | off | Set `1`/`true`/`yes`/`on` to allow the web shell on the node host (`agent/src/shell.rs`, ADR-006). |
 | `NORIX_EDGE_STATE_DIR` | `$TMPDIR/norix-edge` | Where the edge (Caddy) state file is kept. |
+| `NORIX_CADDY_ADMIN_LISTEN` | what Caddy already uses | Address of Caddy's admin API, sent with every edge change. It has no authentication: keep it on loopback or a private Docker network. |
 | `NORIX_AGENT_CLIENT_CERT` / `NORIX_AGENT_CLIENT_KEY` | unset | Optional mTLS client identity, both required (#13; `agent/src/client.rs`). |
 | `NORIX_AGENT_CA_CERT` | unset | Optional PEM CA bundle used to trust the control plane. |
 

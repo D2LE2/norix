@@ -46,7 +46,7 @@ func (runtime *Runtime) ApplyEdge(ctx context.Context, plan db.DesiredEdgePlan) 
 		previousConfig = prev.LastConfig
 	}
 
-	configJSON, routeStatuses, buildLogs, err := buildCaddyConfig(plan)
+	configJSON, routeStatuses, buildLogs, err := buildCaddyConfig(plan, adminConfig(previousConfig, os.Getenv("NORIX_CADDY_ADMIN_LISTEN")))
 	logs = append(logs, buildLogs...)
 	if err != nil {
 		return db.ObservedEdge{
@@ -126,7 +126,24 @@ func (runtime *Runtime) ApplyEdge(ctx context.Context, plan db.DesiredEdgePlan) 
 	}
 }
 
-func buildCaddyConfig(plan db.DesiredEdgePlan) (string, map[string]string, []string, error) {
+// adminConfig keeps the admin settings Caddy already has: the admin API has no authentication, so
+// Norix never opens it wider than the operator did (#369). nil leaves Caddy its own default:
+// CADDY_ADMIN or localhost:2019.
+func adminConfig(currentConfig, listenOverride string) map[string]any {
+	var current struct {
+		Admin map[string]any `json:"admin"`
+	}
+	_ = json.Unmarshal([]byte(currentConfig), &current)
+	if listen := strings.TrimSpace(listenOverride); listen != "" {
+		if current.Admin == nil {
+			current.Admin = map[string]any{}
+		}
+		current.Admin["listen"] = listen
+	}
+	return current.Admin
+}
+
+func buildCaddyConfig(plan db.DesiredEdgePlan, admin map[string]any) (string, map[string]string, []string, error) {
 	logs := []string{}
 	routeStatuses := map[string]string{}
 	apps := map[string]any{
@@ -220,10 +237,9 @@ func buildCaddyConfig(plan db.DesiredEdgePlan) (string, map[string]string, []str
 	}
 	_ = hasACME
 
-	// Keep admin on all interfaces so host-published :2019 keeps working after /load.
-	payload := map[string]any{
-		"admin": map[string]any{"listen": "0.0.0.0:2019"},
-		"apps":  apps,
+	payload := map[string]any{"apps": apps}
+	if admin != nil {
+		payload["admin"] = admin
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
