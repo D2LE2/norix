@@ -38,6 +38,25 @@ func TestBootstrapTransportAllowed(t *testing.T) {
 			insecure: "1",
 			want:     true,
 		},
+		{
+			name:   "public client behind a loopback proxy, http",
+			remote: "127.0.0.1:1",
+			header: http.Header{"X-Forwarded-For": []string{"203.0.113.5"}, "X-Forwarded-Proto": []string{"http"}},
+			want:   false,
+		},
+		{
+			name:   "public client that says it is loopback",
+			remote: "127.0.0.1:1",
+			header: http.Header{"X-Forwarded-For": []string{"127.0.0.1, 203.0.113.5"}},
+			want:   false,
+		},
+		{
+			name:   "https through a trusted proxy in Docker",
+			remote: "172.18.0.4:1",
+			header: http.Header{"X-Forwarded-For": []string{"203.0.113.5"}, "X-Forwarded-Proto": []string{"https"}},
+			want:   true,
+		},
+		{name: "no address", remote: "", want: false},
 		{name: "direct tls", remote: "203.0.113.9:1", tls: true, want: true},
 	}
 
@@ -48,19 +67,10 @@ func TestBootstrapTransportAllowed(t *testing.T) {
 			if header == nil {
 				header = http.Header{}
 			}
-			got := BootstrapTransportAllowed(tt.remote, header, tt.tls)
+			got := BootstrapTransportAllowed(tt.remote, header, tt.tls, parseTrustedProxies("172.18.0.0/16"))
 			if got != tt.want {
 				t.Fatalf("got %v want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestPeerIP(t *testing.T) {
-	if got := peerIP("127.0.0.1:9"); got == nil || !got.IsLoopback() {
-		t.Fatalf("peerIP loopback = %v", got)
-	}
-	if got := peerIP("[::1]:9"); got == nil || !got.IsLoopback() {
-		t.Fatalf("peerIP v6 = %v", got)
 	}
 }

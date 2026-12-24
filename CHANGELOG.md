@@ -19,6 +19,8 @@
 - Norix no longer opens Caddy's admin API, which has no authentication, on all interfaces with every route change (#369). It keeps the address Caddy already uses, or `NORIX_CADDY_ADMIN_LISTEN`. **If Caddy runs on the host or on the host network, restart it after upgrading.** The `caddy-pebble` lab publishes port 2019 only on loopback.
 - Sign-in is protected against guessing (#366): 5 failed passwords or codes per account every 15 minutes, 30 sign-ins per minute per address (the limit no longer depends on the client port), and each authenticator code works once. The answer and its timing no longer say if an email exists.
 - **New setting:** `NORIX_TRUSTED_PROXIES`, for a proxy that is not on the same host. Without it, all the users behind that proxy share one limit (#366). The address in the shell audit log follows the same rule and can no longer be forged.
+- **Behaviour change:** creating the first admin needs a one-time installation token, so the first visitor of a new panel cannot take the owner account (#368). The installer prints it, and it is in the control plane log (`bootstrap_token`). API clients send `bootstrap_token` in `CreateInitialAdmin`. Existing installations are not affected.
+- The check of the first admin looks at the real client behind a proxy on the same host, and accepts HTTPS from the proxies in `NORIX_TRUSTED_PROXIES`. Before, the panel HTTPS compose file rejected its own proxy (#368).
 
 ### Fixed
 

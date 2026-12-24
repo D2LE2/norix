@@ -42,6 +42,7 @@ export function BootstrapForm({ onConfigured }: BootstrapFormProps) {
         adminName: String(form.get('name') ?? ''),
         adminEmail: String(form.get('email') ?? ''),
         adminPassword: password,
+        bootstrapToken: String(form.get('token') ?? ''),
       }))
       const user: SessionUser | null = response.user ? {
         id: response.user.id,
@@ -52,7 +53,9 @@ export function BootstrapForm({ onConfigured }: BootstrapFormProps) {
       if (response.token && user) sessionStore.save(response.token, user)
       onConfigured(user)
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('auth.createAdminFailed'))
+      const message = cause instanceof Error ? cause.message : ''
+      if (message.includes('BOOTSTRAP_TOKEN')) setError(t('auth.bootstrapTokenWrong'))
+      else setError(message ? apiError(message) : t('auth.createAdminFailed'))
     } finally {
       setLoading(false)
     }
@@ -67,6 +70,11 @@ export function BootstrapForm({ onConfigured }: BootstrapFormProps) {
       ) : null}
 
       <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="setup-token">{t('auth.bootstrapToken')}</FieldLabel>
+          <Input id="setup-token" name="token" required autoComplete="off" aria-describedby="setup-token-help" />
+          <p id="setup-token-help" className="text-xs text-muted-foreground">{t('auth.bootstrapTokenHelp')}</p>
+        </Field>
         <Field>
           <FieldLabel htmlFor="setup-organization">{t('auth.org')}</FieldLabel>
           <Input id="setup-organization" name="organization" required autoComplete="organization" />

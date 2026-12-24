@@ -51,6 +51,8 @@ message CreateInitialAdminRequest {
   string admin_name = 2;
   string admin_email = 3;
   string admin_password = 4;
+  // One-time token from the log of the control plane. get-norix.sh prints it at the end.
+  string bootstrap_token = 5;
 }
 
 message CreateInitialAdminResponse {

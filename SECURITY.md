@@ -20,7 +20,7 @@ The preferred channel is GitHub private vulnerability reporting: open a draft ad
 
 ## First-admin bootstrap
 
-`CreateInitialAdmin` requires a **loopback** client, **HTTPS** (trusted loopback proxy + `X-Forwarded-Proto`), or explicit `NORIX_ALLOW_INSECURE_BOOTSTRAP=1`. Docker one-click sets the opt-in for published ports; remove it after TLS. See [getting started](docs/user/getting-started.md) / [ES](docs/user/es/getting-started.md).
+`CreateInitialAdmin` always requires the one-time **installation token**, printed by the installer and in the control plane log until the first admin exists. It also requires a **loopback** client, **HTTPS** (`X-Forwarded-Proto` from a proxy on the same host or in `NORIX_TRUSTED_PROXIES`), or explicit `NORIX_ALLOW_INSECURE_BOOTSTRAP=1`. Docker one-click sets the opt-in for published ports; remove it after TLS. See [getting started](docs/user/getting-started.md) / [ES](docs/user/es/getting-started.md).
 
 ## Installer / release integrity
 

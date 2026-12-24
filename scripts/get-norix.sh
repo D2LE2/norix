@@ -525,6 +525,7 @@ LOG_LEVEL=info
 NORIX_INSTALL_MODE=docker
 # Docker published ports rarely look like loopback inside the container — allow
 # first-admin bootstrap over HTTP until you put TLS in front, then remove this.
+# The installation token is still required, but it and the password travel unencrypted.
 NORIX_ALLOW_INSECURE_BOOTSTRAP=1
 EOF
   if [[ -n "${NORIX_PANEL_DOMAIN}" ]]; then
@@ -981,6 +982,19 @@ wait_health() {
   die "not healthy — check: docker compose -f $SOURCE_DIR/$COMPOSE_FILE logs control-plane"
 }
 
+# The control plane logs this token while there is no administrator (#368). Older versions do not.
+read_bootstrap_token() {
+  {
+    if [[ "$NORIX_MODE" != "bare" ]]; then
+      (cd "$SOURCE_DIR" && docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" logs --no-color control-plane)
+    elif [[ "${SUPERVISE_MODE:-}" == "none" ]]; then
+      cat "$BARE_LOG_FILE"
+    else
+      journalctl -u norix-control-plane --no-pager
+    fi
+  } 2>/dev/null | grep -oE 'bootstrap_token=[0-9a-f]{32}' | tail -n 1 | cut -d= -f2 || true
+}
+
 print_next() {
   local public_url mode_note supervise_note=""
   if [[ -f "$ENV_FILE" ]]; then
@@ -1012,6 +1026,15 @@ print_next() {
   After first admin, the Compose agent enrolls via NORIX_BOOTSTRAP_JOIN_TOKEN."
   fi
 
+  local bootstrap_token token_note
+  bootstrap_token="$(read_bootstrap_token)"
+  if [[ -n "$bootstrap_token" ]]; then
+    token_note="Installation token (needed to create the first admin, works once):
+    ${bootstrap_token}"
+  else
+    token_note="If the panel asks for an installation token, look for bootstrap_token in the control plane log."
+  fi
+
   cat <<EOF
 
 $(printf '\033[32m✔\033[0m') Norix is ready.
@@ -1022,6 +1045,8 @@ $(printf '\033[32m✔\033[0m') Norix is ready.
   ${mode_note}
 
 Next (first admin / bootstrap):
+  ${token_note}
+
   Bootstrap only accepts HTTPS or a loopback client (unless NORIX_ALLOW_INSECURE_BOOTSTRAP=1).
 
   Preferred — domain + TLS in front of the panel:

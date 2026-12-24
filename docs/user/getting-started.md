@@ -6,7 +6,16 @@ Assumes Norix is already installed and you can open the dashboard URL (for examp
 
 On a fresh install the UI asks you to create the **first admin** (bootstrap). That user owns the first organization.
 
-Bootstrap only works over **HTTPS** (trusted reverse proxy) or from a **loopback** client (`http://127.0.0.1:…`). From a public HTTP URL the API returns a clear error unless `NORIX_ALLOW_INSECURE_BOOTSTRAP=1` (labs / Docker one-click only — remove after TLS).
+You need the **installation token**, so nobody else can take the account before you. The installer prints it at the end. It is also in the control plane log until the first admin exists:
+
+```bash
+# Docker (in the folder of the installation)
+docker compose --env-file .env -f deploy/norix/docker-compose.prod.yml logs control-plane | grep bootstrap_token
+# Bare
+journalctl -u norix-control-plane | grep bootstrap_token
+```
+
+The token is always required. In addition, bootstrap only works over **HTTPS** (trusted reverse proxy) or from a **loopback** client (`http://127.0.0.1:…`). From a public HTTP URL the API returns a clear error unless `NORIX_ALLOW_INSECURE_BOOTSTRAP=1` (labs / Docker one-click only — remove after TLS).
 
 Secure options:
 

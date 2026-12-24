@@ -6,7 +6,16 @@ Norix ya debe estar instalado y accesible en el navegador (p. ej. `http://TU_IP:
 
 En una instalación nueva la UI pide crear el **primer admin** (bootstrap).
 
-El bootstrap solo funciona por **HTTPS** (proxy de confianza) o desde **loopback** (`http://127.0.0.1:…`). Por HTTP público la API rechaza la creación salvo `NORIX_ALLOW_INSECURE_BOOTSTRAP=1` (labs / Docker one-click; quítalo tras TLS).
+Necesitas el **código de instalación**, para que nadie se quede con la cuenta antes que tú. El instalador lo muestra al terminar. También está en el log del control plane hasta que exista el primer admin:
+
+```bash
+# Docker (en la carpeta de la instalación)
+docker compose --env-file .env -f deploy/norix/docker-compose.prod.yml logs control-plane | grep bootstrap_token
+# Bare
+journalctl -u norix-control-plane | grep bootstrap_token
+```
+
+El código es obligatorio siempre. Además, el bootstrap solo funciona por **HTTPS** (proxy de confianza) o desde **loopback** (`http://127.0.0.1:…`). Por HTTP público la API rechaza la creación salvo `NORIX_ALLOW_INSECURE_BOOTSTRAP=1` (labs / Docker one-click; quítalo tras TLS).
 
 ```bash
 # Túnel SSH y luego abre http://127.0.0.1:8000

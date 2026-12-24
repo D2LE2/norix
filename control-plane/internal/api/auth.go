@@ -219,6 +219,9 @@ func (service AuthService) CreateInitialAdmin(ctx context.Context, request *paas
 	if exists {
 		return nil, connect.NewError(connect.CodeAlreadyExists, "the initial administrator has already been created")
 	}
+	if !validBootstrapToken(request.GetBootstrapToken()) {
+		return nil, connect.NewError(connect.CodePermissionDenied, "BOOTSTRAP_TOKEN: the installation token is missing or wrong; it is in the installer output and in the control plane log")
+	}
 
 	if len(request.GetAdminPassword()) < 12 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "administrator password must contain at least 12 characters")
