@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -56,6 +57,26 @@ func ListSSOProviders(ctx context.Context, pool *pgxpool.Pool, organizationID st
 	return out, rows.Err()
 }
 
+// ssoProviderMetadata returns "" when the provider does not exist yet.
+func ssoProviderMetadata(ctx context.Context, pool *pgxpool.Pool, organizationID, name string) (string, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return "", fmt.Errorf("begin read sso metadata: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, organizationID); err != nil {
+		return "", err
+	}
+	var metadata string
+	err = tx.QueryRow(ctx, `
+		SELECT metadata::text FROM sso_providers
+		WHERE organization_id = $1::uuid AND name = $2`, organizationID, name).Scan(&metadata)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("read sso metadata: %w", err)
+	}
+	return metadata, nil
+}
+
 func UpsertSSOProvider(ctx context.Context, pool *pgxpool.Pool, organizationID string, provider SSOProvider, clientSecret string) (SSOProvider, error) {
 	name := strings.TrimSpace(provider.Name)
 	kind := strings.TrimSpace(strings.ToLower(provider.Kind))
@@ -71,10 +92,10 @@ func UpsertSSOProvider(ctx context.Context, pool *pgxpool.Pool, organizationID s
 	}
 	if kind == "saml" {
 		if strings.TrimSpace(metadata[samlauth.MetaIDPMetadataXML]) == "" {
-			var existingMeta string
-			_ = pool.QueryRow(ctx, `
-				SELECT metadata::text FROM sso_providers
-				WHERE organization_id = $1::uuid AND name = $2`, organizationID, name).Scan(&existingMeta)
+			existingMeta, err := ssoProviderMetadata(ctx, pool, organizationID, name)
+			if err != nil {
+				return SSOProvider{}, err
+			}
 			var prev map[string]string
 			if existingMeta != "" {
 				_ = json.Unmarshal([]byte(existingMeta), &prev)

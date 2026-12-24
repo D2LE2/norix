@@ -24,7 +24,7 @@ type githubPushPayload struct {
 }
 
 // GitHubWebhook handles POST /hooks/github/{token}
-func GitHubWebhook(pool *pgxpool.Pool) http.HandlerFunc {
+func GitHubWebhook(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
@@ -37,7 +37,7 @@ func GitHubWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 		}
 		sum := sha256.Sum256([]byte(token))
 		tokenHash := hex.EncodeToString(sum[:])
-		orgID, workloadID, err := db.FindWebhookToken(request.Context(), pool, tokenHash)
+		orgID, workloadID, err := db.FindWebhookToken(request.Context(), systemPool, tokenHash)
 		if err != nil {
 			http.Error(response, "unknown webhook token", http.StatusUnauthorized)
 			return
@@ -65,7 +65,7 @@ func GitHubWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 			_ = json.NewEncoder(response).Encode(map[string]string{"status": "ignored", "reason": reason})
 			return
 		}
-		workload, err := db.GetWorkload(request.Context(), pool, orgID, workloadID)
+		workload, err := db.GetWorkload(request.Context(), appPool, orgID, workloadID)
 		if err != nil {
 			http.Error(response, "workload not found", http.StatusNotFound)
 			return
@@ -79,7 +79,7 @@ func GitHubWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 		}
 		build, err := db.CreateBuild(
 			request.Context(),
-			pool,
+			appPool,
 			orgID,
 			workloadID,
 			gitURL,
@@ -107,7 +107,7 @@ func GitHubWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 }
 
 // CreateWebhookTokenHandler returns a token for GitHub push hooks.
-func CreateWebhookTokenHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func CreateWebhookTokenHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
@@ -119,7 +119,7 @@ func CreateWebhookTokenHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		token := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
-		identity, err := findActiveSession(request.Context(), pool, auth.HashSessionToken(token))
+		identity, err := findActiveSession(request.Context(), systemPool, auth.HashSessionToken(token))
 		if err != nil {
 			http.Error(response, "session invalid", http.StatusUnauthorized)
 			return
@@ -133,7 +133,7 @@ func CreateWebhookTokenHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "workload id required", http.StatusBadRequest)
 			return
 		}
-		if _, err := db.GetWorkload(request.Context(), pool, identity.OrganizationID, workloadID); err != nil {
+		if _, err := db.GetWorkload(request.Context(), appPool, identity.OrganizationID, workloadID); err != nil {
 			http.Error(response, "workload not found", http.StatusNotFound)
 			return
 		}
@@ -143,7 +143,7 @@ func CreateWebhookTokenHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		sum := sha256.Sum256([]byte(plain))
-		if err := db.EnsureWebhookToken(request.Context(), pool, identity.OrganizationID, workloadID, hex.EncodeToString(sum[:])); err != nil {
+		if err := db.EnsureWebhookToken(request.Context(), appPool, identity.OrganizationID, workloadID, hex.EncodeToString(sum[:])); err != nil {
 			http.Error(response, "could not store webhook token", http.StatusInternalServerError)
 			return
 		}

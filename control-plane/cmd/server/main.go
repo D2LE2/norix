@@ -35,26 +35,26 @@ import (
 var logger = slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 func newHandler(authService api.AuthService) http.Handler {
+	appPool, systemPool := authService.AppPool(), authService.SystemPool()
 	mux := http.NewServeMux()
 	apiMux := http.NewServeMux()
 	var interceptors []connect.ServerInterceptor
 	interceptors = append(interceptors, api.NewRateLimiter(10).Interceptor())
-	if authService.BootstrapPool() != nil {
-		interceptors = append(interceptors, api.WithAuthentication(authService.BootstrapPool()))
+	if systemPool != nil {
+		interceptors = append(interceptors, api.WithAuthentication(systemPool))
 	}
 	server := connect.NewServer(interceptors...)
 	paasv1connect.RegisterAuthServiceHandler(server, authService)
-	if authService.BootstrapPool() != nil {
-		paasv1connect.RegisterProjectServiceHandler(server, api.NewProjectService(authService.BootstrapPool()))
-		paasv1connect.RegisterWorkloadServiceHandler(server, api.NewWorkloadService(authService.BootstrapPool()))
-		paasv1connect.RegisterAgentServiceHandler(server, api.NewAgentService(authService.BootstrapPool()))
-		pool := authService.BootstrapPool()
-		paasv1connect.RegisterMetricsServiceHandler(server, api.NewMetricsService(pool))
-		paasv1connect.RegisterDatabaseServiceHandler(server, api.NewDatabaseService(pool))
-		paasv1connect.RegisterSandboxServiceHandler(server, api.NewSandboxService(pool))
-		paasv1connect.RegisterPreviewServiceHandler(server, api.NewPreviewService(pool))
-		paasv1connect.RegisterWasmServiceHandler(server, api.NewWasmService(pool))
-		paasv1connect.RegisterTeamServiceHandler(server, api.NewTeamService(pool))
+	if systemPool != nil {
+		paasv1connect.RegisterProjectServiceHandler(server, api.NewProjectService(appPool))
+		paasv1connect.RegisterWorkloadServiceHandler(server, api.NewWorkloadService(appPool))
+		paasv1connect.RegisterAgentServiceHandler(server, api.NewAgentService(appPool, systemPool))
+		paasv1connect.RegisterMetricsServiceHandler(server, api.NewMetricsService(appPool))
+		paasv1connect.RegisterDatabaseServiceHandler(server, api.NewDatabaseService(appPool))
+		paasv1connect.RegisterSandboxServiceHandler(server, api.NewSandboxService(appPool))
+		paasv1connect.RegisterPreviewServiceHandler(server, api.NewPreviewService(appPool))
+		paasv1connect.RegisterWasmServiceHandler(server, api.NewWasmService(appPool))
+		paasv1connect.RegisterTeamServiceHandler(server, api.NewTeamService(appPool))
 	}
 	connecthttp.Mount(apiMux, server)
 	mux.Handle("/api/", http.StripPrefix("/api", apiMux))
@@ -64,31 +64,30 @@ func newHandler(authService api.AuthService) http.Handler {
 		response.WriteHeader(http.StatusOK)
 		_, _ = response.Write([]byte("ok\n"))
 	})
-	mux.HandleFunc("GET /status", statuspage.Handler(authService.BootstrapPool(), version.Current()))
-	mux.HandleFunc("GET /api/status", statuspage.Handler(authService.BootstrapPool(), version.Current()))
-	if authService.BootstrapPool() != nil {
-		pool := authService.BootstrapPool()
-		mux.HandleFunc("POST /hooks/github/{token}", api.GitHubWebhook(pool))
-		mux.HandleFunc("POST /api/webhooks/workloads/{workloadID}", api.CreateWebhookTokenHandler(pool))
-		mux.HandleFunc("GET /api/ops/backups", api.OpsBackupsHandler(pool))
-		mux.HandleFunc("POST /api/ops/backups", api.OpsBackupsHandler(pool))
-		mux.HandleFunc("GET /api/ops/backups/{backupID}/download", api.OpsBackupDownloadHandler(pool))
-		mux.HandleFunc("POST /api/ops/backups/{backupID}/restore", api.OpsRestoreHandler(pool))
-		mux.HandleFunc("GET /api/ops/alerts", api.OpsAlertsHandler(pool))
-		mux.HandleFunc("POST /api/ops/logs/ingest", api.OpsLogsIngestHandler(pool))
-		mux.HandleFunc("POST /api/webhooks/github", api.GitHubPreviewWebhook(pool))
-		mux.HandleFunc("GET /metrics", api.PrometheusMetricsHandler(pool))
-		mux.HandleFunc("GET /api/ops/audit/export", api.OpsAuditExportHandler(pool))
-		mux.HandleFunc("GET /api/ops/usage/export", api.OpsUsageExportHandler(pool))
-		mux.HandleFunc("GET /api/shell/ws", api.ShellBrowserWSHandler(pool))
-		mux.HandleFunc("GET /api/agent/shell-ws", api.ShellAgentWSHandler(pool))
-		mux.HandleFunc("GET /auth/oidc/providers", api.OIDCProvidersHandler(pool))
-		mux.HandleFunc("GET /auth/oidc/start", api.OIDCStartHandler(pool))
-		mux.HandleFunc("GET /auth/oidc/callback", api.OIDCCallbackHandler(pool))
-		mux.HandleFunc("GET /auth/saml/providers", api.SAMLProvidersHandler(pool))
-		mux.HandleFunc("GET /auth/saml/start", api.SAMLStartHandler(pool))
-		mux.HandleFunc("GET /auth/saml/metadata", api.SAMLMetadataHandler(pool))
-		mux.HandleFunc("POST /auth/saml/acs", api.SAMLACSHandler(pool))
+	mux.HandleFunc("GET /status", statuspage.Handler(appPool, version.Current()))
+	mux.HandleFunc("GET /api/status", statuspage.Handler(appPool, version.Current()))
+	if systemPool != nil {
+		mux.HandleFunc("POST /hooks/github/{token}", api.GitHubWebhook(appPool, systemPool))
+		mux.HandleFunc("POST /api/webhooks/workloads/{workloadID}", api.CreateWebhookTokenHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))
+		mux.HandleFunc("POST /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/ops/backups/{backupID}/download", api.OpsBackupDownloadHandler(appPool, systemPool))
+		mux.HandleFunc("POST /api/ops/backups/{backupID}/restore", api.OpsRestoreHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/ops/alerts", api.OpsAlertsHandler(appPool, systemPool))
+		mux.HandleFunc("POST /api/ops/logs/ingest", api.OpsLogsIngestHandler(appPool, systemPool))
+		mux.HandleFunc("POST /api/webhooks/github", api.GitHubPreviewWebhook(appPool))
+		mux.HandleFunc("GET /metrics", api.PrometheusMetricsHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/ops/audit/export", api.OpsAuditExportHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/ops/usage/export", api.OpsUsageExportHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/shell/ws", api.ShellBrowserWSHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/agent/shell-ws", api.ShellAgentWSHandler(appPool, systemPool))
+		mux.HandleFunc("GET /auth/oidc/providers", api.OIDCProvidersHandler(systemPool))
+		mux.HandleFunc("GET /auth/oidc/start", api.OIDCStartHandler(systemPool))
+		mux.HandleFunc("GET /auth/oidc/callback", api.OIDCCallbackHandler(systemPool))
+		mux.HandleFunc("GET /auth/saml/providers", api.SAMLProvidersHandler(systemPool))
+		mux.HandleFunc("GET /auth/saml/start", api.SAMLStartHandler(systemPool))
+		mux.HandleFunc("GET /auth/saml/metadata", api.SAMLMetadataHandler(systemPool))
+		mux.HandleFunc("POST /auth/saml/acs", api.SAMLACSHandler(systemPool))
 	}
 	mux.Handle("/", webui.Handler())
 
@@ -162,26 +161,29 @@ func main() {
 		}
 		defer appPool.Close()
 
-		bootstrapPool := appPool
-		if migrationURL != databaseURL {
-			bootstrapPool, err = norixdb.Open(ctx, migrationURL)
-			if err != nil {
-				logger.Error("bootstrap database connection failed", "error", err)
-				os.Exit(1)
-			}
-			defer bootstrapPool.Close()
+		if role, bypasses, err := norixdb.RoleBypassesRLS(ctx, appPool); err != nil {
+			logger.Error("could not check the database role", "error", err)
+			os.Exit(1)
+		} else if bypasses {
+			logger.Error("DATABASE_URL uses a role that ignores row level security: tenants are not isolated by the database. Use "+norixdb.AppRole+" there and the owner only in MIGRATION_DATABASE_URL", "role", role)
 		}
-		authService = api.NewAuthService(appPool, bootstrapPool)
+		systemPool, err := norixdb.OpenSystem(ctx, migrationURL)
+		if err != nil {
+			logger.Error("system database connection failed", "error", err)
+			os.Exit(1)
+		}
+		defer systemPool.Close()
+		authService = api.NewAuthService(appPool, systemPool)
 		logger.Info("database connected")
 
-		if n, err := norixdb.BackfillEncryptWorkloadEnvs(ctx, bootstrapPool); err != nil {
+		if n, err := norixdb.BackfillEncryptWorkloadEnvs(ctx, systemPool); err != nil {
 			logger.Error("workload env encryption backfill failed", "error", err)
 			os.Exit(1)
 		} else if n > 0 {
 			logger.Info("encrypted legacy plaintext workload env_vars", "rows", n)
 		}
 
-		if n, err := norixdb.SeedBootstrapJoinToken(ctx, bootstrapPool); err != nil {
+		if n, err := norixdb.SeedBootstrapJoinToken(ctx, systemPool); err != nil {
 			logger.Warn("bootstrap join token seed failed", "error", err)
 		} else if n > 0 {
 			logger.Info("seeded bootstrap join token for agent enroll", "tokens", n)
@@ -195,19 +197,19 @@ func main() {
 
 		// HTTP always serves; background reconcile/cleanup/autoscaler are leader-only (S17).
 		holderID := haHolderID()
-		go ha.RunElection(backgroundCtx, bootstrapPool, ha.ElectionConfig{
+		go ha.RunElection(backgroundCtx, systemPool, ha.ElectionConfig{
 			Name:       "control-plane",
 			HolderID:   holderID,
 			TTL:        ha.DefaultLeaseTTL(),
 			RenewEvery: 5 * time.Second,
 			RetryEvery: 5 * time.Second,
 		}, logger, func(leaderCtx context.Context) {
-			go localruntime.Start(leaderCtx, bootstrapPool, logger)
-			go ops.Start(leaderCtx, bootstrapPool, logger)
-			go runLeaderCleanup(leaderCtx, bootstrapPool, logger)
+			go localruntime.Start(leaderCtx, systemPool, logger)
+			go ops.Start(leaderCtx, systemPool, logger)
+			go runLeaderCleanup(leaderCtx, systemPool, logger)
 			if autoscaler.Enabled() {
 				logger.Info("autoscaler enabled", "env", "NORIX_AUTOSCALER")
-				go autoscaler.Start(leaderCtx, bootstrapPool, logger)
+				go autoscaler.Start(leaderCtx, systemPool, logger)
 			}
 		})
 	}
@@ -266,8 +268,8 @@ func haHolderID() string {
 }
 
 // runLeaderCleanup owns session expiry, stale nodes, orphan reschedule, and purge.
-// Uses bootstrapPool (migration/owner DSN) so maintenance bypasses FORCE RLS on tenant tables.
-func runLeaderCleanup(ctx context.Context, bootstrapPool *pgxpool.Pool, logger *slog.Logger) {
+// It covers all tenants, so it needs the system pool.
+func runLeaderCleanup(ctx context.Context, systemPool *pgxpool.Pool, logger *slog.Logger) {
 	sessionTicker := time.NewTicker(time.Hour)
 	// 15s tick + 30s stale ⇒ orphan reschedule typically < 60s (S7 DoD).
 	nodeTicker := time.NewTicker(15 * time.Second)
@@ -275,12 +277,12 @@ func runLeaderCleanup(ctx context.Context, bootstrapPool *pgxpool.Pool, logger *
 	defer nodeTicker.Stop()
 
 	cleanupSessions := func() {
-		removed, err := norixdb.CleanupExpiredSessions(context.Background(), bootstrapPool)
+		removed, err := norixdb.CleanupExpiredSessions(context.Background(), systemPool)
 		if err != nil {
 			logger.Error("session cleanup failed", "error", err)
 			return
 		}
-		if oidcRemoved, oidcErr := norixdb.CleanupExpiredOIDCLoginStates(context.Background(), bootstrapPool); oidcErr != nil {
+		if oidcRemoved, oidcErr := norixdb.CleanupExpiredOIDCLoginStates(context.Background(), systemPool); oidcErr != nil {
 			logger.Error("oidc state cleanup failed", "error", oidcErr)
 		} else if oidcRemoved > 0 {
 			logger.Info("oidc state cleanup completed", "removed", oidcRemoved)
@@ -288,7 +290,7 @@ func runLeaderCleanup(ctx context.Context, bootstrapPool *pgxpool.Pool, logger *
 		logger.Info("session cleanup completed", "removed", removed)
 	}
 	cleanupNodes := func() {
-		marked, err := norixdb.MarkStaleNodesOffline(context.Background(), bootstrapPool, norixdb.NodeStaleAfter())
+		marked, err := norixdb.MarkStaleNodesOffline(context.Background(), systemPool, norixdb.NodeStaleAfter())
 		if err != nil {
 			logger.Error("stale node cleanup failed", "error", err)
 			return
@@ -296,7 +298,7 @@ func runLeaderCleanup(ctx context.Context, bootstrapPool *pgxpool.Pool, logger *
 		if marked > 0 {
 			logger.Info("marked stale nodes offline", "count", marked)
 		}
-		moved, rescheduleErr := norixdb.RescheduleAllOrphans(context.Background(), bootstrapPool)
+		moved, rescheduleErr := norixdb.RescheduleAllOrphans(context.Background(), systemPool)
 		if rescheduleErr != nil {
 			logger.Error("replica reschedule failed", "error", rescheduleErr)
 			return
@@ -304,7 +306,7 @@ func runLeaderCleanup(ctx context.Context, bootstrapPool *pgxpool.Pool, logger *
 		if moved > 0 {
 			logger.Info("rescheduled orphan replicas", "count", moved)
 		}
-		purged, purgeErr := norixdb.PurgeAllDeletingWorkloads(context.Background(), bootstrapPool)
+		purged, purgeErr := norixdb.PurgeAllDeletingWorkloads(context.Background(), systemPool)
 		if purgeErr != nil {
 			logger.Error("purge deleting workloads failed", "error", purgeErr)
 			return

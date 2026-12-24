@@ -37,7 +37,7 @@ bash -s -- --mode bare --port 8000 --public-url https://norix.example.com
 1. Preflight (arch, systemd, puerto, RAM cgroup)
 2. Clona/sync del repo en `/data/norix/source`
 3. Instala/arranca PostgreSQL
-4. Crea DB `norix` + roles `norix` / `norix_app` (idempotente, sin depender de `sudo`)
+4. Crea DB `norix` + roles `norix` (sin superusuario) / `norix_app` / `norix_system` (idempotente, sin depender de `sudo`)
 5. Descarga el binario del release y verifica **SHA256SUMS** (+ **cosign** si el release trae `.cosign.bundle`; no compila)
 6. Escribe `/etc/norix/control-plane.env` (se conserva en re-runs)
 7. Activa `norix-control-plane.service` **o** nohup si `--supervise none`
@@ -86,7 +86,8 @@ Solo si necesitas depurar. Preferir el one-liner.
 sudo apt-get update && sudo apt-get install -y postgresql postgresql-contrib
 sudo systemctl enable --now postgresql
 
-sudo -u postgres createuser -s norix   # o CREATE ROLE …
+sudo -u postgres createuser norix
+sudo -u postgres psql -c "ALTER ROLE norix PASSWORD '…' BYPASSRLS; CREATE ROLE norix_system NOLOGIN; GRANT norix_system, pg_signal_backend TO norix;"
 sudo -u postgres createdb -O norix norix
 # Crear norix_app con password y grants (ver scripts/get-norix.sh ensure_norix_db_bare)
 ```

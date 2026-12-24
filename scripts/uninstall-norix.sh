@@ -85,10 +85,10 @@ uninstall_bare() {
     log "purging local Postgres roles/db (best-effort)…"
     if command -v sudo >/dev/null 2>&1; then
       sudo -u postgres psql -v ON_ERROR_STOP=0 -c "DROP DATABASE IF EXISTS norix;" 2>/dev/null || true
-      sudo -u postgres psql -v ON_ERROR_STOP=0 -c "DROP ROLE IF EXISTS norix_app; DROP ROLE IF EXISTS norix;" 2>/dev/null || true
+      sudo -u postgres psql -v ON_ERROR_STOP=0 -c "DROP ROLE IF EXISTS norix_app; DROP ROLE IF EXISTS norix_system; DROP ROLE IF EXISTS norix;" 2>/dev/null || true
     else
       su - postgres -c "psql -c 'DROP DATABASE IF EXISTS norix;'" 2>/dev/null || true
-      su - postgres -c "psql -c 'DROP ROLE IF EXISTS norix_app; DROP ROLE IF EXISTS norix;'" 2>/dev/null || true
+      su - postgres -c "psql -c 'DROP ROLE IF EXISTS norix_app; DROP ROLE IF EXISTS norix_system; DROP ROLE IF EXISTS norix;'" 2>/dev/null || true
     fi
   fi
 

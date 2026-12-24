@@ -16,24 +16,29 @@ import (
 // A backup holds the whole database, so a member must not create, read or restore one.
 // The backup id does not exist: an allowed role gets past the check and then fails to find it.
 func TestOpsEndpointsAuthorization(t *testing.T) {
-	ownerURL := os.Getenv("NORIX_TEST_DATABASE_URL")
-	if ownerURL == "" {
-		t.Skip("NORIX_TEST_DATABASE_URL required")
+	ownerURL, appURL := os.Getenv("NORIX_TEST_DATABASE_URL"), os.Getenv("NORIX_TEST_APP_DATABASE_URL")
+	if ownerURL == "" || appURL == "" {
+		t.Skip("NORIX_TEST_DATABASE_URL and NORIX_TEST_APP_DATABASE_URL required")
 	}
 	ctx := context.Background()
 	if err := db.Migrate(ownerURL); err != nil {
 		t.Fatal(err)
 	}
-	pool, err := db.Open(ctx, ownerURL)
+	appPool, err := db.Open(ctx, appURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	defer appPool.Close()
+	systemPool, err := db.OpenSystem(ctx, ownerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer systemPool.Close()
 
 	stamp := time.Now().Format("150405.000000")
 	newOrg := func(name string) (id string) {
 		t.Helper()
-		if err := pool.QueryRow(ctx, `INSERT INTO organizations (name, slug) VALUES ($1, $2) RETURNING id::text`, name, name+stamp).Scan(&id); err != nil {
+		if err := systemPool.QueryRow(ctx, `INSERT INTO organizations (name, slug) VALUES ($1, $2) RETURNING id::text`, name, name+stamp).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		return id
@@ -45,12 +50,12 @@ func TestOpsEndpointsAuthorization(t *testing.T) {
 			t.Fatal(err)
 		}
 		var user string
-		if err := pool.QueryRow(ctx, `
+		if err := systemPool.QueryRow(ctx, `
 			INSERT INTO users (organization_id, email, email_normalized, name, role, password_hash)
 			VALUES ($1::uuid, $2, $2, $3, $3, 'x') RETURNING id::text`, org, role+stamp+"@example.com", role).Scan(&user); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.CreateSession(ctx, pool, org, user, hash, time.Now().Add(time.Hour)); err != nil {
+		if err := db.CreateSession(ctx, systemPool, org, user, hash, time.Now().Add(time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 		return token
@@ -60,11 +65,11 @@ func TestOpsEndpointsAuthorization(t *testing.T) {
 
 	const backup = "/api/ops/backups/00000000-0000-0000-0000-000000000000"
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/ops/backups", OpsBackupsHandler(pool))
-	mux.HandleFunc("/api/ops/backups/{backupID}/download", OpsBackupDownloadHandler(pool))
-	mux.HandleFunc("/api/ops/backups/{backupID}/restore", OpsRestoreHandler(pool))
-	mux.HandleFunc("/api/ops/logs/ingest", OpsLogsIngestHandler(pool))
-	mux.HandleFunc("/metrics", PrometheusMetricsHandler(pool))
+	mux.HandleFunc("/api/ops/backups", OpsBackupsHandler(appPool, systemPool))
+	mux.HandleFunc("/api/ops/backups/{backupID}/download", OpsBackupDownloadHandler(appPool, systemPool))
+	mux.HandleFunc("/api/ops/backups/{backupID}/restore", OpsRestoreHandler(appPool, systemPool))
+	mux.HandleFunc("/api/ops/logs/ingest", OpsLogsIngestHandler(appPool, systemPool))
+	mux.HandleFunc("/metrics", PrometheusMetricsHandler(appPool, systemPool))
 	do := func(who, method, path string) int {
 		request := httptest.NewRequest(method, path, strings.NewReader("{}"))
 		if tokens[who] != "" {

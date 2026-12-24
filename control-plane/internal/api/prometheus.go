@@ -12,9 +12,9 @@ import (
 // PrometheusMetricsHandler exposes recent metric_samples as Prometheus text (optional).
 // It needs a session or, for a scraper, a personal access token. The organization comes from it:
 // org_id is optional and only has to match.
-func PrometheusMetricsHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func PrometheusMetricsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
-		identity, err := identityFromRequest(request, pool)
+		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
 			http.Error(response, "a session or personal access token is required", http.StatusUnauthorized)
 			return
@@ -24,7 +24,7 @@ func PrometheusMetricsHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "org_id is not your organization", http.StatusForbidden)
 			return
 		}
-		samples, err := db.ListMetricSamples(request.Context(), pool, orgID, "", "", 50)
+		samples, err := db.ListMetricSamples(request.Context(), appPool, orgID, "", "", 50)
 		if err != nil {
 			http.Error(response, "metrics error", http.StatusInternalServerError)
 			return

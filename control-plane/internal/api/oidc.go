@@ -60,13 +60,13 @@ func randomURLToken(nbytes int) (string, error) {
 }
 
 // OIDCProvidersHandler lists enabled OIDC providers for the login UI (no secrets).
-func OIDCProvidersHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OIDCProvidersHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		items, err := db.ListEnabledOIDCProviders(request.Context(), pool)
+		items, err := db.ListEnabledOIDCProviders(request.Context(), systemPool)
 		if err != nil {
 			http.Error(response, "could not list providers", http.StatusInternalServerError)
 			return
@@ -85,7 +85,7 @@ func OIDCProvidersHandler(pool *pgxpool.Pool) http.HandlerFunc {
 }
 
 // OIDCStartHandler redirects the browser to the IdP authorization endpoint.
-func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OIDCStartHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
@@ -96,7 +96,7 @@ func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "provider_id is required", http.StatusBadRequest)
 			return
 		}
-		provider, err := db.GetSSOProviderByID(request.Context(), pool, providerID)
+		provider, err := db.GetSSOProviderByID(request.Context(), systemPool, providerID)
 		if err != nil || !provider.Enabled || provider.Kind != "oidc" {
 			http.Error(response, "oidc provider not found or disabled", http.StatusNotFound)
 			return
@@ -128,7 +128,7 @@ func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "could not create nonce", http.StatusInternalServerError)
 			return
 		}
-		if err := db.StoreOIDCLoginState(request.Context(), pool, db.OIDCLoginState{
+		if err := db.StoreOIDCLoginState(request.Context(), systemPool, db.OIDCLoginState{
 			State:          state,
 			Nonce:          nonce,
 			ProviderID:     provider.ID,
@@ -145,7 +145,7 @@ func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 }
 
 // OIDCCallbackHandler exchanges the authorization code, creates a session, and redirects to the web UI.
-func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OIDCCallbackHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
@@ -162,12 +162,12 @@ func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "code and state are required", http.StatusBadRequest)
 			return
 		}
-		loginState, err := db.ConsumeOIDCLoginState(request.Context(), pool, stateToken)
+		loginState, err := db.ConsumeOIDCLoginState(request.Context(), systemPool, stateToken)
 		if err != nil {
 			http.Error(response, "invalid or expired oidc state", http.StatusBadRequest)
 			return
 		}
-		provider, err := db.GetSSOProviderByID(request.Context(), pool, loginState.ProviderID)
+		provider, err := db.GetSSOProviderByID(request.Context(), systemPool, loginState.ProviderID)
 		if err != nil || !provider.Enabled || provider.Kind != "oidc" {
 			http.Error(response, "oidc provider not found or disabled", http.StatusNotFound)
 			return
@@ -221,7 +221,7 @@ func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			name = claims.PreferredUsername
 		}
 
-		user, err := db.FindOrCreateSSOUser(request.Context(), pool, provider.OrganizationID, email, name)
+		user, err := db.FindOrCreateSSOUser(request.Context(), systemPool, provider.OrganizationID, email, name)
 		if err != nil {
 			http.Error(response, "could not provision user", http.StatusInternalServerError)
 			return
@@ -233,7 +233,7 @@ func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		expiresAt := time.Now().UTC().Add(12 * time.Hour)
-		if err := db.CreateSession(request.Context(), pool, user.OrganizationID, user.ID, tokenHash, expiresAt); err != nil {
+		if err := db.CreateSession(request.Context(), systemPool, user.OrganizationID, user.ID, tokenHash, expiresAt); err != nil {
 			http.Error(response, "could not create session", http.StatusInternalServerError)
 			return
 		}

@@ -10,7 +10,7 @@ Este documento no repite las reglas de diseño. Para eso, lee:
 
 > **Dos avisos que conviene tener presentes desde el principio**
 >
-> - **RLS y el pool del owner (#365).** La mayoría de los handlers RPC y HTTP usan el pool de conexiones del rol propietario (`BootstrapPool()`), no el del rol restringido `norix_app`. Si ese rol es superusuario de Postgres (lo habitual en modo Docker), las políticas RLS no se aplican a esas peticiones y el aislamiento entre organizaciones depende de los filtros `organization_id` en el SQL. Ver [issue #365](https://github.com/D2LE2/norix/issues/365) y [MIGRATION_PERMISSIONS.md](./runbooks/MIGRATION_PERMISSIONS.md).
+> - **Dos pools con roles distintos (#365).** Los handlers usan `AppPool()` (`norix_app`), siempre bajo RLS. `SystemPool()` (`norix_system`) es solo para lo que ocurre antes de conocer el tenant y para las tareas de fondo. Si una función nueva no llama a `db.WithTenant`, con `AppPool()` no verá ninguna fila. Ver [MIGRATION_PERMISSIONS.md](./runbooks/MIGRATION_PERMISSIONS.md).
 > - **Micro-VM y Wasm son Experimental.** El código existe (agente y control plane), pero no se debe contar con él en producción. Ver la matriz en [VISION.md](../VISION.md).
 
 ## Índice
@@ -139,7 +139,7 @@ flowchart LR
 2. **Login.** `AuthService.Login` verifica la contraseña, rechaza cuentas SSO, aplica TOTP si está activado o es obligatorio en la organización (`db.ValidateUserTOTP`), genera un token aleatorio (`auth.NewSessionToken`) y guarda solo su hash (`db.CreateSession`, 12 h). La web guarda el token en `sessionStore` (`web/src/features/auth/services/session.ts`). OIDC y SAML usan los handlers HTTP `/auth/oidc/*` y `/auth/saml/*` ([AUTH_OIDC_TOTP.md](./AUTH_OIDC_TOTP.md)).
 3. **Cada petición.** `WithAuthentication` (`internal/api/middleware.go`) deja pasar los procedimientos públicos (`Login`, `GetBootstrapStatus`, `CreateInitialAdmin`, `EnrollNode`). Para procedimientos de agente busca el nodo por hash del token (`db.FindNodeByTokenHash`) o por huella del certificado mTLS. Para el resto busca la sesión (`findActiveSession`) o, si no existe, un PAT (`db.FindIdentityByPATHash`), y guarda la identidad en el contexto (`contextWithSession`).
 4. **RBAC.** Los handlers llaman a `SessionFromContext`, `requireSession` y, para mutaciones, `requireMutator` (`internal/api/rbac.go`: solo `owner` o `admin`; `member` es de lectura).
-5. **RLS.** Cada función de `internal/db` abre una transacción y llama a `db.WithTenant` (`internal/db/tenant.go`), que ejecuta `set_config('app.current_tenant_id', $1, true)`. Las políticas de las migraciones filtran por ese valor. Como se ha dicho arriba, la mayoría de handlers usan `BootstrapPool()` (rol owner), y en ese caso RLS no se aplica si el owner es superusuario ([#365](https://github.com/D2LE2/norix/issues/365)). Hoy solo las operaciones de PAT de `AuthService` usan el pool `appPool` (`norix_app`).
+5. **RLS.** Cada función de `internal/db` abre una transacción y llama a `db.WithTenant` (`internal/db/tenant.go`), que ejecuta `set_config('app.current_tenant_id', $1, true)`. Las políticas de las migraciones filtran por ese valor. Los handlers usan `AppPool()` (`norix_app`), así que una consulta sin filtro de organización tampoco devuelve filas de otra ([#365](https://github.com/D2LE2/norix/issues/365)).
 
 ### Flujo complementario: enrolamiento del agente
 
@@ -306,7 +306,7 @@ Ver también [control-plane/README.md](../control-plane/README.md).
 | `control-plane/Dockerfile` | Imagen de desarrollo | Compila la web y el servidor; la usa `deploy/norix/docker-compose.yml`. |
 | `control-plane/Dockerfile.prod` | Imagen de producción | UI embebida + CLI de Docker; la usa `docker-compose.prod.yml`. |
 | `control-plane/README.md` | Documentación | Responsabilidades, ejecución local, subcomandos, notas de seguridad. |
-| `control-plane/cmd/server/main.go` | Binario principal | Lee los DSN, migra con el rol owner, abre `appPool` y `bootstrapPool`, exige la clave de secretos, cifra env heredadas, siembra el join token, arranca la elección de líder y sus bucles, monta rutas (`newHandler`), TLS/mTLS opcional y apagado ordenado. Contiene `runLeaderCleanup`. |
+| `control-plane/cmd/server/main.go` | Binario principal | Lee los DSN, migra con el rol owner, abre `appPool` y `systemPool`, exige la clave de secretos, cifra env heredadas, siembra el join token, arranca la elección de líder y sus bucles, monta rutas (`newHandler`), TLS/mTLS opcional y apagado ordenado. Contiene `runLeaderCleanup`. |
 | `control-plane/cmd/server/lifecycle.go` | Subcomandos | `check`, `update` (descarga y verifica `SHA256SUMS`) y `uninstall` para instalaciones bare. |
 | `control-plane/cmd/server/main_test.go` | Test | Pruebas del handler raíz. |
 | `control-plane/cmd/demo-deploy/main.go` | Utilidad | Crea proyecto y workloads de demostración directamente con `internal/db` y los despliega. |
@@ -615,7 +615,7 @@ Las listas completas están en los `.env.example` y READMEs de cada componente. 
 | Variable | Dónde se lee | Para qué |
 |---|---|---|
 | `DATABASE_URL` | `cmd/server/main.go` | DSN del rol de aplicación `norix_app` (`appPool`). |
-| `MIGRATION_DATABASE_URL` | `cmd/server/main.go` | DSN del rol owner: migraciones y `bootstrapPool` (el que usa la mayoría de handlers, #365). Si falta, se usa `DATABASE_URL`. |
+| `MIGRATION_DATABASE_URL` | `cmd/server/main.go` | DSN del rol owner: migraciones, backups y `systemPool`, que cambia a `norix_system` al conectar. Si falta, se usa `DATABASE_URL`. |
 | `HTTP_ADDR` | `cmd/server/main.go` | Dirección de escucha (por defecto `:8080`). |
 | `NORIX_TLS_CERT`, `NORIX_TLS_KEY` | `cmd/server/main.go` | HTTPS directo en el CP. |
 | `NORIX_AGENT_MTLS_CA`, `NORIX_REQUIRE_AGENT_MTLS` | `internal/api/client_cert.go` | mTLS de agentes (opcional u obligatorio). |

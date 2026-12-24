@@ -17,6 +17,8 @@ IMAGE="${IMAGE:-nginx:alpine}"
 CONTAINER_PORT="${CONTAINER_PORT:-80}"
 PG_PORT="${PG_PORT:-55432}"
 CP_PORT="${CP_PORT:-18315}"
+# On a busy machine heartbeats can be 10 s apart: a lower limit marks a healthy node as offline.
+STALE_SECS="${STALE_SECS:-20}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
 # shellcheck source=../lib/rpc.sh
@@ -74,7 +76,7 @@ start_cp() {
     MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none \
     NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
-    NORIX_SANDBOX_WARM_POOL_SIZE=0 NORIX_NODE_STALE_SECS=5 NORIX_DELETE_ORPHAN_AFTER=3s NORIX_ALLOW_INSECURE_BOOTSTRAP=1 "$NORIX_CP_BIN" >>"$WORK/cp.log" 2>&1 &
+    NORIX_SANDBOX_WARM_POOL_SIZE=0 NORIX_NODE_STALE_SECS="$STALE_SECS" NORIX_DELETE_ORPHAN_AFTER=3s NORIX_ALLOW_INSECURE_BOOTSTRAP=1 "$NORIX_CP_BIN" >>"$WORK/cp.log" 2>&1 &
   CP_PID=$!
 }
 start_agent() {

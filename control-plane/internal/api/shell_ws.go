@@ -58,7 +58,7 @@ func originPatterns() []string {
 }
 
 // ShellBrowserWSHandler upgrades a browser session to a shell WebSocket (#196).
-func ShellBrowserWSHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func ShellBrowserWSHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !shellhub.Enabled() {
 			http.Error(w, "web shell disabled", http.StatusPreconditionFailed)
@@ -70,9 +70,9 @@ func ShellBrowserWSHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		hash := auth.HashSessionToken(token)
-		identity, err := findActiveSession(r.Context(), pool, hash)
+		identity, err := findActiveSession(r.Context(), systemPool, hash)
 		if err != nil {
-			patIdentity, patErr := db.FindIdentityByPATHash(r.Context(), pool, hash)
+			patIdentity, patErr := db.FindIdentityByPATHash(r.Context(), systemPool, hash)
 			if patErr != nil {
 				http.Error(w, "session is invalid or expired", http.StatusUnauthorized)
 				return
@@ -108,7 +108,7 @@ func ShellBrowserWSHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		sess.MarkBrowser()
 		sess.Touch()
-		_ = db.RecordAudit(r.Context(), pool, identity.OrganizationID, "shell.attach", "node", sess.NodeID, db.AuditActor{
+		_ = db.RecordAudit(r.Context(), appPool, identity.OrganizationID, "shell.attach", "node", sess.NodeID, db.AuditActor{
 			UserID: identity.UserID,
 			Email:  identity.Email,
 		}, map[string]string{"session_id": sessionID, "client_ip": clientIP(r)})
@@ -169,7 +169,7 @@ func relayBrowser(ctx context.Context, conn *websocket.Conn, sess *shellhub.Sess
 }
 
 // ShellAgentWSHandler lets the agent claim and drive shell sessions for its node (#196).
-func ShellAgentWSHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func ShellAgentWSHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !shellhub.Enabled() {
 			http.Error(w, "web shell disabled", http.StatusPreconditionFailed)
@@ -181,7 +181,7 @@ func ShellAgentWSHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		hash := auth.HashSessionToken(token)
-		node, err := db.FindNodeByTokenHash(r.Context(), pool, hash)
+		node, err := db.FindNodeByTokenHash(r.Context(), systemPool, hash)
 		if err != nil {
 			http.Error(w, "node credential is invalid", http.StatusUnauthorized)
 			return

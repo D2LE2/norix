@@ -13,16 +13,16 @@ import (
 	"github.com/D2LE2/norix/control-plane/internal/db"
 )
 
-func OpsBackupsHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OpsBackupsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
-		identity, err := sessionFromRequest(request, pool)
+		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
 			http.Error(response, err.Error(), http.StatusUnauthorized)
 			return
 		}
 		switch request.Method {
 		case http.MethodGet:
-			items, listErr := db.ListBackups(request.Context(), pool, identity.OrganizationID)
+			items, listErr := db.ListBackups(request.Context(), appPool, identity.OrganizationID)
 			if listErr != nil {
 				http.Error(response, listErr.Error(), http.StatusInternalServerError)
 				return
@@ -34,7 +34,7 @@ func OpsBackupsHandler(pool *pgxpool.Pool) http.HandlerFunc {
 				http.Error(response, "owner or admin role required", http.StatusForbidden)
 				return
 			}
-			backup, createErr := db.CreatePostgresBackup(request.Context(), pool, identity.OrganizationID, identity.Email)
+			backup, createErr := db.CreatePostgresBackup(request.Context(), appPool, identity.OrganizationID, identity.Email)
 			if createErr != nil && backup.ID == "" {
 				http.Error(response, createErr.Error(), http.StatusBadRequest)
 				return
@@ -51,13 +51,13 @@ func OpsBackupsHandler(pool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
-func OpsRestoreHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OpsRestoreHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		identity, err := sessionFromRequest(request, pool)
+		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
 			http.Error(response, err.Error(), http.StatusUnauthorized)
 			return
@@ -67,7 +67,7 @@ func OpsRestoreHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		backupID := strings.TrimSpace(request.PathValue("backupID"))
-		backup, restoreErr := db.RestorePostgresBackup(request.Context(), pool, identity.OrganizationID, backupID)
+		backup, restoreErr := db.RestorePostgresBackup(request.Context(), appPool, identity.OrganizationID, backupID)
 		if restoreErr != nil && backup.ID == "" {
 			http.Error(response, restoreErr.Error(), http.StatusBadRequest)
 			return
@@ -81,13 +81,13 @@ func OpsRestoreHandler(pool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
-func OpsBackupDownloadHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OpsBackupDownloadHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		identity, err := sessionFromRequest(request, pool)
+		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
 			http.Error(response, err.Error(), http.StatusUnauthorized)
 			return
@@ -97,7 +97,7 @@ func OpsBackupDownloadHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		backupID := strings.TrimSpace(request.PathValue("backupID"))
-		backup, err := db.GetBackup(request.Context(), pool, identity.OrganizationID, backupID)
+		backup, err := db.GetBackup(request.Context(), appPool, identity.OrganizationID, backupID)
 		if err != nil {
 			http.Error(response, err.Error(), http.StatusNotFound)
 			return
@@ -117,18 +117,18 @@ func OpsBackupDownloadHandler(pool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
-func OpsAlertsHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OpsAlertsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		identity, err := sessionFromRequest(request, pool)
+		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
 			http.Error(response, err.Error(), http.StatusUnauthorized)
 			return
 		}
-		items, listErr := db.ListAlerts(request.Context(), pool, identity.OrganizationID, 50)
+		items, listErr := db.ListAlerts(request.Context(), appPool, identity.OrganizationID, 50)
 		if listErr != nil {
 			http.Error(response, listErr.Error(), http.StatusInternalServerError)
 			return
@@ -137,23 +137,23 @@ func OpsAlertsHandler(pool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
-func sessionFromRequest(request *http.Request, pool *pgxpool.Pool) (auth.SessionIdentity, error) {
+func sessionFromRequest(request *http.Request, systemPool *pgxpool.Pool) (auth.SessionIdentity, error) {
 	header := request.Header.Get("Authorization")
 	if !strings.HasPrefix(header, "Bearer ") {
 		return auth.SessionIdentity{}, errUnauthorized
 	}
 	token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
-	return findActiveSession(request.Context(), pool, auth.HashSessionToken(token))
+	return findActiveSession(request.Context(), systemPool, auth.HashSessionToken(token))
 }
 
 // identityFromRequest also accepts a personal access token, for clients that are not a browser.
-func identityFromRequest(request *http.Request, pool *pgxpool.Pool) (auth.SessionIdentity, error) {
-	identity, err := sessionFromRequest(request, pool)
+func identityFromRequest(request *http.Request, systemPool *pgxpool.Pool) (auth.SessionIdentity, error) {
+	identity, err := sessionFromRequest(request, systemPool)
 	if err == nil || errors.Is(err, errUnauthorized) {
 		return identity, err
 	}
 	token := strings.TrimSpace(strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer "))
-	return db.FindIdentityByPATHash(request.Context(), pool, auth.HashSessionToken(token))
+	return db.FindIdentityByPATHash(request.Context(), systemPool, auth.HashSessionToken(token))
 }
 
 var errUnauthorized = &httpError{message: "Bearer token required"}

@@ -165,12 +165,12 @@ Deleting a workload marks it **deleting**, stops the container on the owning nod
 
 Every tenant-scoped table has Postgres row-level security (RLS) enabled and forced, and queries run with the tenant set per transaction. The control plane takes two connection strings:
 
-- **`MIGRATION_DATABASE_URL` (owner role)** — applies schema migrations at startup and must own the database (usually the `POSTGRES_USER` of the Compose stack). If it is unset, migrations run with `DATABASE_URL`, which only works when that role owns the schema (local development).
+- **`MIGRATION_DATABASE_URL` (owner role)** — applies schema migrations at startup, takes backups, and must own the database (usually the `POSTGRES_USER` of the Compose stack). If it is unset, migrations run with `DATABASE_URL`, which only works when that role owns the schema (local development).
 - **`DATABASE_URL` (application role, `norix_app`)** — a restricted role that RLS policies apply to.
 
 > **Warning:** never point `DATABASE_URL` at the owner role.
 
-> **Known gap (beta):** the control plane still serves most RPC and HTTP handlers through the owner-role connection pool, not only migrations. When that role is a Postgres superuser (the default in Docker mode), RLS is not enforced for those requests and tenant isolation relies on application-level `organization_id` filters. Tracked in [#365](https://github.com/D2LE2/norix/issues/365). Permission setup: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.md).
+> Requests run as `norix_app`. Work that starts before the tenant is known (sign-in, finding a session or a node by its token) and background loops run as `norix_system`, a role that the control plane creates and that sees every tenant only while no tenant is set. Neither role is a superuser or can bypass RLS. Details: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.md).
 
 ---
 

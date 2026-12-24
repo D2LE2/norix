@@ -11,6 +11,7 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -18,6 +19,10 @@ import (
 var migrationFiles embed.FS
 
 func Open(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
+	return open(ctx, databaseURL, nil)
+}
+
+func open(ctx context.Context, databaseURL string, afterConnect func(context.Context, *pgx.Conn) error) (*pgxpool.Pool, error) {
 	config, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse database URL: %w", err)
@@ -27,6 +32,7 @@ func Open(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	config.MaxConnLifetime = 30 * time.Minute
 	config.MaxConnIdleTime = 5 * time.Minute
 	config.HealthCheckPeriod = 30 * time.Second
+	config.AfterConnect = afterConnect
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
@@ -79,5 +85,5 @@ func Migrate(databaseURL string) error {
 		}
 		return fmt.Errorf("apply migrations: %w", err)
 	}
-	return nil
+	return ensureRuntimeAccess(context.Background(), databaseURL)
 }
