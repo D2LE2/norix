@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -253,12 +254,12 @@ func (runtime *Runtime) run(ctx context.Context, desired db.DesiredWorkload, nam
 			args = append(args, "--network-alias", alias)
 		}
 	}
-	for key, value := range desired.Environment {
-		args = append(args, "-e", fmt.Sprintf("%s=%s", key, value))
-	}
-	args = append(args, desired.Image)
+	envArgs, stdin, env := runEnvArgs(desired.Environment)
+	args = append(append(args, envArgs...), desired.Image)
 
 	cmd := exec.CommandContext(ctx, runtime.bin(), args...)
+	cmd.Env = append(os.Environ(), env...)
+	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

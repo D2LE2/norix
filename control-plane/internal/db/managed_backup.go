@@ -224,7 +224,7 @@ func dumpMySQL(ctx context.Context, item ManagedDatabase, dest, stamp string) er
 		container := ManagedDBContainerName(item.ID)
 		dbName := sanitizeDBName(item.Name)
 		cmd := exec.CommandContext(ctx, "docker", "exec", container,
-			"sh", "-c", fmt.Sprintf("mysqldump -u norix -p\"$MYSQL_PASSWORD\" %s", dbName))
+			"sh", "-c", fmt.Sprintf("MYSQL_PWD=\"$MYSQL_PASSWORD\" mysqldump -u norix %s", dbName))
 		out, runErr := cmd.CombinedOutput()
 		if runErr == nil {
 			return os.WriteFile(dest, out, 0o640)
@@ -248,7 +248,7 @@ func dumpRedis(ctx context.Context, item ManagedDatabase, dest, stamp string) er
 	if _, err := exec.LookPath("docker"); err == nil {
 		container := ManagedDBContainerName(item.ID)
 		cmd := exec.CommandContext(ctx, "docker", "exec", container,
-			"sh", "-c", `redis-cli -a "$REDISCLI_AUTH" --rdb /data/dump.rdb >/dev/null 2>&1 || redis-cli SAVE; cat /data/dump.rdb 2>/dev/null || echo REDIS-SAVE-OK`)
+			"sh", "-c", `redis-cli --rdb /data/dump.rdb >/dev/null 2>&1 || redis-cli SAVE; cat /data/dump.rdb 2>/dev/null || echo REDIS-SAVE-OK`)
 		out, runErr := cmd.CombinedOutput()
 		if runErr == nil && len(out) > 0 {
 			return os.WriteFile(dest, out, 0o640)

@@ -261,6 +261,7 @@ Ver también [agent/README.md](../agent/README.md) y [AGENT_PRODUCTION_CHECKLIST
 | `agent/src/gitssrf.rs` | Seguridad | Valida URLs Git contra SSRF (igual que `internal/gitssrf` del CP); `NORIX_GIT_SSRF_ALLOWLIST`. |
 | `agent/src/compose.rs` | Stacks Compose | Aplica un stack como unidad con `docker compose` en `<workdir>/stacks/<id>/`, override, `.env` temporal, estado y logs; `ReportComposeStack`. |
 | `agent/src/compose_model.rs` | Lógica pura de Compose | Genera el override YAML (`ports: !reset []` en servicios internos), parsea la config, genera secretos, rechaza bind mounts fuera del checkout. |
+| `agent/src/fsutil.rs`, `private_args.rs` | Secretos | Ficheros 0600 y valores fuera de los argumentos de `docker`. |
 | `agent/src/managed_db.rs` | Bases de datos gestionadas | `reconcile_managed_databases`: contenedores Postgres/MySQL/Redis. |
 | `agent/src/edge.rs` | Edge | `apply_edge`: configura Caddy por su API admin (`/load`) con rollback. |
 | `agent/src/network.rs` | Malla | `apply_network`: escribe `wg-norix.conf`, `norix.nft`, hosts DNS y certificados; aplica con `wg-quick`/`nft` si se pide y revierte si falla. |
@@ -655,6 +656,7 @@ Se leen en `agent/src/config.rs` salvo que se indique. Tabla completa en [agent/
 | `NORIX_BUILD_CONCURRENCY`, `NORIX_BUILD_TIMEOUT_SECS`, `NORIX_BUILDKIT_*` | Builds (`build.rs`). |
 | `NORIX_GIT_SSRF_ALLOWLIST` | Excepciones anti-SSRF (`gitssrf.rs`). |
 | `NORIX_COMPOSE_BIND_ALLOWLIST`, `NORIX_COMPOSE_UP_TIMEOUT_SECS` | Stacks Compose. |
+| `NORIX_MANAGED_DB_BIND` | IP donde escuchan las bases de datos gestionadas nuevas (`127.0.0.1`). |
 | `NORIX_EDGE_STATE_DIR` | Estado del edge. |
 | `NORIX_WASM_SERVE` | Desactivar `wasmtime serve`. |
 | `NORIX_NODE_HOST_SHELL` | Shell del host (`shell.rs`). |

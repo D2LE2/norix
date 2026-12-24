@@ -119,7 +119,10 @@ func engineRuntimeSpec(engine, name, password string) (image string, env map[str
 		env["MYSQL_ROOT_PASSWORD"] = password
 		return image, env, nil, 3306, "/var/lib/mysql", nil
 	case "redis":
-		cmd = []string{"redis-server", "--requirepass", password, "--appendonly", "yes"}
+		// The password goes in the environment and reaches Redis through its stdin, so it is not in
+		// the arguments of any process (#370). redis-cli reads REDISCLI_AUTH by itself.
+		env["REDISCLI_AUTH"] = password
+		cmd = []string{"sh", "-c", "exec docker-entrypoint.sh redis-server - --appendonly yes <<EOF\nrequirepass $REDISCLI_AUTH\nEOF"}
 		return image, env, cmd, 6379, "/data", nil
 	default:
 		return "", nil, nil, 0, "", fmt.Errorf("engine %q not provisioned yet", engine)

@@ -9,7 +9,6 @@
 //! generation and `last_error` the last failed apply.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -163,7 +162,7 @@ impl ComposeStacks {
                     },
                 };
             }
-            let _ = fs::create_dir_all(&dir).await;
+            let _ = crate::fsutil::private_dir(&dir);
             match &result {
                 Ok(()) => {
                     let _ = fs::remove_file(dir.join("last_error")).await;
@@ -229,7 +228,7 @@ impl ComposeStacks {
                 let env_path = dir.join("stack.env");
                 let env: BTreeMap<String, String> = stack.env.clone().into_iter().collect();
                 let secrets = secret_values(&env);
-                let _ = fs::create_dir_all(dir).await;
+                let _ = crate::fsutil::private_dir(dir);
                 write_private_file(&env_path, format_env(&env).as_bytes()).await?;
                 let mut args = vec!["down", "--remove-orphans"];
                 if stack.purge_volumes {
@@ -275,7 +274,7 @@ impl ComposeStacks {
         logs: &mut Vec<String>,
     ) -> Result<BTreeMap<String, String>> {
         gitssrf::validate_git_url(&stack.git_url)?;
-        fs::create_dir_all(dir).await.context("create stack dir")?;
+        crate::fsutil::private_dir(dir).context("create stack dir")?;
         let src = dir.join("src");
         sync_checkout(&stack.git_url, &stack.git_ref, &src, logs).await?;
         let compose_file = safe_compose_file(&src, &stack.compose_path)?;
@@ -715,20 +714,11 @@ async fn write_generated_env(dir: &Path, values: &BTreeMap<String, String>) -> R
 
 /// Writes a file readable only by the agent user. Used for `.env` and generated secrets.
 async fn write_private_file(path: &Path, contents: &[u8]) -> Result<()> {
-    use std::os::unix::fs::OpenOptionsExt;
     let path = path.to_path_buf();
     let contents = contents.to_vec();
-    tokio::task::spawn_blocking(move || -> Result<()> {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&path)
-            .with_context(|| format!("open {}", path.display()))?;
-        file.write_all(&contents)
-            .with_context(|| format!("write {}", path.display()))?;
-        Ok(())
+    tokio::task::spawn_blocking(move || {
+        crate::fsutil::write_private(&path, contents)
+            .with_context(|| format!("write {}", path.display()))
     })
     .await
     .context("write private file task")?
