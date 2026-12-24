@@ -288,8 +288,9 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 	return result, rows.Err()
 }
 
-// StopWorkload asks the assigned agent to remove the container and keeps the row.
-// Start/Deploy brings it back. This is not a delete and not a Docker pause.
+// StopWorkload asks the assigned agent to stop the container; the row and the stopped
+// container stay. Start brings the same container back if its spec did not change (#315).
+// This is not a delete and not a Docker pause.
 func StopWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, actor AuditActor) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {

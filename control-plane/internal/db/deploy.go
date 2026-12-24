@@ -32,6 +32,8 @@ type DesiredWorkload struct {
 	WorkloadID          string
 	VolumeMountsJSON    string
 	VolumePendingOpJSON string
+	// KeepContainer: with Action "stop", keep the stopped container for a later start.
+	KeepContainer bool
 }
 
 type ObservedWorkload struct {
@@ -211,7 +213,11 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		       CASE WHEN wr.replica_index = 0 THEN w.name ELSE w.name || '-r' || wr.replica_index::text END,
 		       w.image_or_source, w.env_vars::text, COALESCE(p.team_id::text, ''),
 		       w.cpu_shares, w.memory_limit_mb, COALESCE(wr.host_port, 0), wr.container_port,
-		       wr.desired_generation, wr.desired_action,
+		       wr.desired_generation,
+		       -- A stopped replica is listed only for a pending volume op: do not wake it up.
+		       CASE WHEN wr.desired_action = 'none' AND wr.status = 'stopped' THEN 'stop' ELSE wr.desired_action END,
+		       -- Stop keeps the container. Delete and drain must leave nothing on the node (#315).
+		       w.status <> 'deleting' AND NOT n.draining,
 		       COALESCE(NULLIF(w.runtime, ''), 'container'),
 		       CASE
 		         WHEN w.stack_id IS NULL THEN ''
@@ -229,6 +235,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		FROM workload_replicas wr
 		JOIN workloads w ON w.id = wr.workload_id
 		JOIN projects p ON p.id = w.project_id AND p.organization_id = w.organization_id
+		JOIN nodes n ON n.id = wr.assigned_node_id
 		WHERE wr.assigned_node_id = $1::uuid
 		  AND (
 			-- Explicit mutate intents.
@@ -269,7 +276,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		if err := rows.Scan(
 			&row.item.ID, &row.item.ProjectID, &row.item.Name, &row.item.Image, &row.envText, &row.projectTeamID,
 			&row.item.CPUShares, &row.item.MemoryLimitMB, &row.item.HostPort, &row.item.ContainerPort,
-			&row.item.DesiredGeneration, &row.item.Action, &row.item.Runtime,
+			&row.item.DesiredGeneration, &row.item.Action, &row.item.KeepContainer, &row.item.Runtime,
 			&row.item.NetworkName, &row.item.NetworkAlias, &row.item.UpdateStrategy, &row.item.SurgeHostPort, &row.maxSurge,
 			&row.probeRaw, &row.item.WorkloadID, &row.item.VolumeMountsJSON, &row.item.VolumePendingOpJSON,
 			&row.environmentID,
@@ -335,7 +342,8 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 	}
 	// Migrate pre-#239 publish ports (e.g. 18080) so agents stop binding lab/CP ports (#243).
 	for i := range result {
-		if !HostPortNeedsRealloc(result[i].HostPort) {
+		// Moving the port means action=run, which would revive a replica being stopped.
+		if result[i].Action == "stop" || !HostPortNeedsRealloc(result[i].HostPort) {
 			continue
 		}
 		port, allocErr := allocateHostPortTx(ctx, tx)
@@ -421,7 +429,9 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 		}
 		err := tx.QueryRow(ctx, `
 			UPDATE workload_replicas SET
-				status = CASE WHEN status = 'deleting' AND $2 = 'stopped' THEN 'stopped' ELSE $2 END,
+				-- An ack counts only for the generation it served: the "stopped" of an earlier
+				-- Stop (container kept) must not complete a later Delete (#315, I4).
+				status = CASE WHEN status = 'deleting' AND $2 = 'stopped' AND $3 <> desired_generation THEN status ELSE $2 END,
 				observed_generation = $3,
 				container_id = CASE
 					WHEN $2 = 'stopped' THEN COALESCE($4, '')
@@ -438,7 +448,7 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 				updated_at = NOW(),
 				desired_action = CASE
 					WHEN $2 IN ('running', 'unready', 'stopped', 'failed') AND desired_action = 'run' AND $3 >= desired_generation THEN 'none'
-					WHEN $2 = 'stopped' AND desired_action = 'stop' THEN 'none'
+					WHEN $2 = 'stopped' AND desired_action = 'stop' AND $3 = desired_generation THEN 'none'
 					ELSE desired_action
 				END
 			WHERE id = $1::uuid
