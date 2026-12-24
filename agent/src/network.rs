@@ -5,6 +5,7 @@ use std::process::Command;
 use tracing::{info, warn};
 
 use crate::client::{DesiredNetworkPlan, ObservedNetwork};
+use crate::fsutil::{private_dir, write_private};
 
 pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> ObservedNetwork {
     let mut logs = vec![format!(
@@ -16,28 +17,30 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
         plan.apply
     )];
     let dir = workdir.join("network");
-    if let Err(error) = fs::create_dir_all(&dir) {
+    if let Err(error) = private_dir(&dir) {
         return fail(plan, logs, error.to_string());
     }
     let wg_path = dir.join("wg-norix.conf");
     let nft_path = dir.join("norix.nft");
     let dns_path = dir.join("dns-hosts");
     let cert_dir = dir.join("certs");
-    let _ = fs::create_dir_all(&cert_dir);
+    if let Err(error) = private_dir(&cert_dir) {
+        return fail(plan, logs, error.to_string());
+    }
 
     let prev_wg = fs::read(&wg_path).ok();
     let prev_nft = fs::read(&nft_path).ok();
 
-    if let Err(error) = fs::write(&wg_path, &plan.wg_config) {
+    if let Err(error) = write_private(&wg_path, &plan.wg_config) {
         return fail(plan, logs, error.to_string());
     }
     logs.push(format!("wrote {}", wg_path.display()));
-    if let Err(error) = fs::write(&nft_path, &plan.nftables) {
+    if let Err(error) = write_private(&nft_path, &plan.nftables) {
         return fail(plan, logs, error.to_string());
     }
     logs.push(format!("wrote {}", nft_path.display()));
     let hosts = render_hosts(&plan.dns_records);
-    if let Err(error) = fs::write(&dns_path, hosts) {
+    if let Err(error) = write_private(&dns_path, hosts) {
         return fail(plan, logs, error.to_string());
     }
     logs.push(format!(
@@ -47,10 +50,10 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
     ));
     for cert in &plan.certificates {
         let name = sanitize_file(&cert.hostname);
-        if let Err(error) = fs::write(cert_dir.join(format!("{name}.crt")), &cert.cert_pem) {
+        if let Err(error) = write_private(&cert_dir.join(format!("{name}.crt")), &cert.cert_pem) {
             return fail(plan, logs, error.to_string());
         }
-        if let Err(error) = fs::write(cert_dir.join(format!("{name}.key")), &cert.key_pem) {
+        if let Err(error) = write_private(&cert_dir.join(format!("{name}.key")), &cert.key_pem) {
             return fail(plan, logs, error.to_string());
         }
         logs.push(format!("wrote cert {}", cert.hostname));
@@ -84,7 +87,7 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
     if let Err(error) = run_wg_quick(&wg_path) {
         logs.push(format!("wg-quick: {error}"));
         if let Some(prev) = prev_wg.as_ref() {
-            let _ = fs::write(&wg_path, prev);
+            let _ = write_private(&wg_path, prev);
             match run_wg_quick(&wg_path) {
                 Ok(()) => logs.push("wg rolled back to previous conf".into()),
                 Err(rb) => logs.push(format!("wg rollback failed: {rb}")),
@@ -101,7 +104,7 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
     if let Err(error) = run_nft(&nft_path) {
         logs.push(format!("nft: {error}"));
         if let Some(prev) = prev_nft.as_ref() {
-            let _ = fs::write(&nft_path, prev);
+            let _ = write_private(&nft_path, prev);
             match run_nft(&nft_path) {
                 Ok(()) => logs.push("nft rolled back to previous ruleset".into()),
                 Err(rb) => logs.push(format!("nft rollback failed: {rb}")),
@@ -259,6 +262,36 @@ mod tests {
         }];
         let hosts = render_hosts(&records);
         assert!(hosts.contains("10.88.0.2 api.demo.norix.internal"));
+    }
+
+    #[tokio::test]
+    async fn keys_are_private_also_after_an_upgrade() {
+        use crate::fsutil::mode;
+        let workdir = std::env::temp_dir().join(format!("norix-network-{}", std::process::id()));
+        let certs = workdir.join("network/certs");
+        fs::create_dir_all(&certs).unwrap();
+        fs::write(
+            workdir.join("network/wg-norix.conf"),
+            "written by an older version",
+        )
+        .unwrap();
+        let plan: DesiredNetworkPlan = serde_json::from_value(serde_json::json!({
+            "wgConfig": "PrivateKey = x",
+            "certificates": [{"hostname": "a.example.com", "certPem": "c", "keyPem": "k"}],
+        }))
+        .unwrap();
+
+        assert_eq!(apply_network(&plan, &workdir).await.status, "ready");
+
+        for (path, want) in [
+            ("network", 0o700),
+            ("network/certs", 0o700),
+            ("network/wg-norix.conf", 0o600),
+            ("network/certs/a.example.com.key", 0o600),
+        ] {
+            assert_eq!(mode(&workdir.join(path)), want, "{path}");
+        }
+        fs::remove_dir_all(&workdir).unwrap();
     }
 
     #[test]

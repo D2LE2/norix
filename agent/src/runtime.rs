@@ -8,6 +8,7 @@ use tokio::process::Command;
 use tracing::{info, warn};
 
 use crate::client::{DesiredWorkload, ObservedReplica, ObservedWorkload};
+use crate::private_args;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Engine {
@@ -287,9 +288,8 @@ impl CommandRunner for CliRunner {
     }
 
     async fn exec(&self, args: &[String]) -> Result<CommandOutput> {
-        let output = Command::new(self.binary())
-            .args(args)
-            .output()
+        let (command, stdin) = private_args::command(self.binary(), args);
+        let output = private_args::output(command, stdin)
             .await
             .with_context(|| {
                 let verb = args.first().map(String::as_str).unwrap_or_default();
@@ -817,9 +817,8 @@ impl<R: CommandRunner> Runtime<R> {
         args: &[String],
         dir: Option<&std::path::Path>,
     ) -> Result<(bool, String)> {
-        let mut command = Command::new(self.bin());
+        let (mut command, stdin) = private_args::command(self.bin(), args);
         command
-            .args(args)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             // A build that hits its timeout drops this future; the child must not outlive it.
@@ -827,7 +826,9 @@ impl<R: CommandRunner> Runtime<R> {
         if let Some(path) = dir {
             command.current_dir(path);
         }
-        let output = command.output().await.context("engine command")?;
+        let output = private_args::output(command, stdin)
+            .await
+            .context("engine command")?;
         let mut text = String::from_utf8_lossy(&output.stdout).to_string();
         text.push_str(&String::from_utf8_lossy(&output.stderr));
         Ok((output.status.success(), text))

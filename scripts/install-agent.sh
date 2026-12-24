@@ -282,7 +282,8 @@ case "$NORIX_SUPERVISE" in
   *) die "invalid --supervise / NORIX_SUPERVISE: $NORIX_SUPERVISE (use auto|systemd|none)" ;;
 esac
 
-mkdir -p "$WORKDIR"
+[[ -d "$WORKDIR" ]] || install -d -m 700 "$WORKDIR"
+if [[ "$WORKDIR" == "/var/lib/norix-agent" ]]; then chmod 700 "$WORKDIR"; fi
 mkdir -p "$INSTALL_DIR"
 
 # --update: reuse existing enrollment/env; join token optional.

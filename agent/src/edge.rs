@@ -3,12 +3,13 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tracing::{info, warn};
 
 use crate::client::DesiredEdgePlan;
 use crate::client::ObservedEdge;
+use crate::fsutil::{create_private_dir, private_dir, write_private};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct EdgeState {
@@ -16,7 +17,7 @@ struct EdgeState {
     last_config: String,
 }
 
-pub async fn apply_edge(plan: &DesiredEdgePlan) -> ObservedEdge {
+pub async fn apply_edge(plan: &DesiredEdgePlan, workdir: &Path) -> ObservedEdge {
     let mut logs = vec![format!(
         "edge generation {} routes={}",
         plan.generation,
@@ -45,7 +46,7 @@ pub async fn apply_edge(plan: &DesiredEdgePlan) -> ObservedEdge {
         };
     }
 
-    let state_path = edge_state_path();
+    let state_path = edge_state_path(workdir);
     let previous = read_state(&state_path);
     let previous_config = fetch_config(&client, &admin)
         .await
@@ -343,34 +344,56 @@ async fn health_check(client: &Client, upstream: &str) -> Result<()> {
     Ok(())
 }
 
-fn edge_state_path() -> PathBuf {
-    let dir = std::env::var("NORIX_EDGE_STATE_DIR").unwrap_or_else(|_| {
-        std::env::temp_dir()
-            .join("norix-edge")
-            .display()
-            .to_string()
-    });
-    let path = PathBuf::from(dir);
-    let _ = std::fs::create_dir_all(&path);
-    path.join("state.json")
+/// The state has the whole Caddy config. `/tmp` is not safe for it: any local user can create the
+/// directory first (#370).
+fn edge_state_path(workdir: &Path) -> PathBuf {
+    let result = match std::env::var("NORIX_EDGE_STATE_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => {
+            let dir = PathBuf::from(dir);
+            create_private_dir(&dir).map(|()| dir)
+        }
+        _ => {
+            let dir = workdir.join("edge");
+            private_dir(&dir).map(|()| dir)
+        }
+    };
+    result
+        .unwrap_or_else(|error| {
+            warn!(%error, "could not create the edge state directory");
+            workdir.to_path_buf()
+        })
+        .join("state.json")
 }
 
-fn read_state(path: &PathBuf) -> EdgeState {
+fn read_state(path: &Path) -> EdgeState {
     std::fs::read_to_string(path)
         .ok()
         .and_then(|raw| serde_json::from_str(&raw).ok())
         .unwrap_or_default()
 }
 
-fn write_state(path: &PathBuf, state: &EdgeState) {
+fn write_state(path: &Path, state: &EdgeState) {
     if let Ok(raw) = serde_json::to_string_pretty(state) {
-        let _ = std::fs::write(path, raw);
+        if let Err(error) = write_private(path, raw) {
+            warn!(%error, "could not save the edge state");
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn state_is_private_and_inside_the_workdir() {
+        let workdir = std::env::temp_dir().join(format!("norix-edge-{}", std::process::id()));
+        let path = edge_state_path(&workdir);
+        assert_eq!(path, workdir.join("edge/state.json"));
+        write_state(&path, &EdgeState::default());
+        assert_eq!(crate::fsutil::mode(&path), 0o600);
+        assert_eq!(crate::fsutil::mode(&workdir.join("edge")), 0o700);
+        std::fs::remove_dir_all(&workdir).unwrap();
+    }
 
     #[test]
     fn admin_api_is_never_opened_by_norix() {

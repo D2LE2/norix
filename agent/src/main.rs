@@ -6,10 +6,12 @@ mod compose;
 mod compose_model;
 mod config;
 mod edge;
+mod fsutil;
 mod gitssrf;
 mod managed_db;
 mod microvm;
 mod network;
+mod private_args;
 mod probes;
 mod proto_num;
 mod runtime;
@@ -555,7 +557,7 @@ async fn apply_desired(
     }
     if let Some(plan) = desired.desired_edge.as_ref() {
         info!(generation = plan.generation, source, "applying edge plan");
-        let observed = edge::apply_edge(plan).await;
+        let observed = edge::apply_edge(plan, &config.workdir).await;
         if let Err(error) = retry_operation(
             "report_edge",
             || client.report_edge(state, &observed),

@@ -84,7 +84,7 @@ impl Config {
     }
 
     pub fn ensure_workdir(&self) -> Result<()> {
-        std::fs::create_dir_all(&self.workdir)
+        crate::fsutil::create_private_dir(&self.workdir)
             .with_context(|| format!("create workdir {}", self.workdir.display()))
     }
 
