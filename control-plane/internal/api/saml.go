@@ -29,13 +29,13 @@ func samlProviderSP(request *http.Request, provider db.SSOProvider) (*saml.Servi
 }
 
 // SAMLProvidersHandler lists enabled SAML providers for the login UI.
-func SAMLProvidersHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func SAMLProvidersHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		items, err := db.ListEnabledSAMLProviders(request.Context(), pool)
+		items, err := db.ListEnabledSAMLProviders(request.Context(), systemPool)
 		if err != nil {
 			http.Error(response, "could not list providers", http.StatusInternalServerError)
 			return
@@ -55,7 +55,7 @@ func SAMLProvidersHandler(pool *pgxpool.Pool) http.HandlerFunc {
 }
 
 // SAMLMetadataHandler returns SP metadata for one provider (register this URL at the IdP).
-func SAMLMetadataHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func SAMLMetadataHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
@@ -66,7 +66,7 @@ func SAMLMetadataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "provider_id is required", http.StatusBadRequest)
 			return
 		}
-		provider, err := db.GetSSOProviderByID(request.Context(), pool, providerID)
+		provider, err := db.GetSSOProviderByID(request.Context(), systemPool, providerID)
 		if err != nil || provider.Kind != "saml" {
 			http.Error(response, "saml provider not found", http.StatusNotFound)
 			return
@@ -88,7 +88,7 @@ func SAMLMetadataHandler(pool *pgxpool.Pool) http.HandlerFunc {
 }
 
 // SAMLStartHandler redirects the browser to the IdP SSO endpoint.
-func SAMLStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func SAMLStartHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
@@ -99,7 +99,7 @@ func SAMLStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "provider_id is required", http.StatusBadRequest)
 			return
 		}
-		provider, err := db.GetSSOProviderByID(request.Context(), pool, providerID)
+		provider, err := db.GetSSOProviderByID(request.Context(), systemPool, providerID)
 		if err != nil || !provider.Enabled || provider.Kind != "saml" {
 			http.Error(response, "saml provider not found or disabled", http.StatusNotFound)
 			return
@@ -129,7 +129,7 @@ func SAMLStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "could not create relay state", http.StatusInternalServerError)
 			return
 		}
-		if err := db.StoreOIDCLoginState(request.Context(), pool, db.OIDCLoginState{
+		if err := db.StoreOIDCLoginState(request.Context(), systemPool, db.OIDCLoginState{
 			State:          relayState,
 			Nonce:          authReq.ID,
 			ProviderID:     provider.ID,
@@ -154,7 +154,7 @@ func SAMLStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 }
 
 // SAMLACSHandler accepts the IdP assertion (HTTP-POST), creates a session, redirects to web UI.
-func SAMLACSHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func SAMLACSHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
@@ -172,7 +172,7 @@ func SAMLACSHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "provider_id is required", http.StatusBadRequest)
 			return
 		}
-		provider, err := db.GetSSOProviderByID(request.Context(), pool, providerID)
+		provider, err := db.GetSSOProviderByID(request.Context(), systemPool, providerID)
 		if err != nil || !provider.Enabled || provider.Kind != "saml" {
 			http.Error(response, "saml provider not found or disabled", http.StatusNotFound)
 			return
@@ -186,7 +186,7 @@ func SAMLACSHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		relayState := strings.TrimSpace(request.FormValue("RelayState"))
 		var possibleRequestIDs []string
 		if relayState != "" {
-			loginState, err := db.ConsumeOIDCLoginState(request.Context(), pool, relayState)
+			loginState, err := db.ConsumeOIDCLoginState(request.Context(), systemPool, relayState)
 			if err != nil {
 				http.Error(response, "invalid or expired saml relay state", http.StatusBadRequest)
 				return
@@ -213,7 +213,7 @@ func SAMLACSHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, err.Error(), http.StatusBadRequest)
 			return
 		}
-		user, err := db.FindOrCreateSSOUser(request.Context(), pool, provider.OrganizationID, email, name)
+		user, err := db.FindOrCreateSSOUser(request.Context(), systemPool, provider.OrganizationID, email, name)
 		if err != nil {
 			http.Error(response, "could not provision user", http.StatusInternalServerError)
 			return
@@ -224,7 +224,7 @@ func SAMLACSHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		expiresAt := time.Now().UTC().Add(12 * time.Hour)
-		if err := db.CreateSession(request.Context(), pool, user.OrganizationID, user.ID, tokenHash, expiresAt); err != nil {
+		if err := db.CreateSession(request.Context(), systemPool, user.OrganizationID, user.ID, tokenHash, expiresAt); err != nil {
 			http.Error(response, "could not create session", http.StatusInternalServerError)
 			return
 		}

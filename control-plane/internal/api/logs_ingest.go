@@ -18,13 +18,13 @@ type logIngestRequest struct {
 }
 
 // OpsLogsIngestHandler accepts batched log lines (agent or scripts) into log_segments (+ workload_logs when workload_id is set).
-func OpsLogsIngestHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OpsLogsIngestHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		identity, err := sessionFromRequest(request, pool)
+		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
 			http.Error(response, err.Error(), http.StatusUnauthorized)
 			return
@@ -47,7 +47,7 @@ func OpsLogsIngestHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			payload.Lines = payload.Lines[:500]
 		}
 		level := strings.ToLower(strings.TrimSpace(payload.Level))
-		inserted, err := db.InsertLogSegmentsBatch(request.Context(), pool, identity.OrganizationID, payload.ProjectID, payload.WorkloadID, payload.Lines, level)
+		inserted, err := db.InsertLogSegmentsBatch(request.Context(), appPool, identity.OrganizationID, payload.ProjectID, payload.WorkloadID, payload.Lines, level)
 		if err != nil {
 			http.Error(response, err.Error(), http.StatusInternalServerError)
 			return

@@ -10,7 +10,7 @@ import (
 	"github.com/D2LE2/norix/control-plane/internal/db"
 )
 
-func WithAuthentication(pool *pgxpool.Pool) connect.ServerInterceptor {
+func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			if isPublicProcedure(spec.Procedure) {
@@ -28,11 +28,11 @@ func WithAuthentication(pool *pgxpool.Pool) connect.ServerInterceptor {
 			hash := auth.HashSessionToken(token)
 
 			if isAgentProcedure(spec.Procedure) {
-				node, err := db.FindNodeByTokenHash(ctx, pool, hash)
+				node, err := db.FindNodeByTokenHash(ctx, systemPool, hash)
 				if err != nil {
 					// Optional mTLS: authenticate by client-cert fingerprint (#13).
 					if fp, ok := ClientCertFingerprintFromContext(ctx); ok {
-						node, err = db.FindNodeByClientCertSHA256(ctx, pool, fp)
+						node, err = db.FindNodeByClientCertSHA256(ctx, systemPool, fp)
 					}
 				}
 				if err != nil {
@@ -44,7 +44,7 @@ func WithAuthentication(pool *pgxpool.Pool) connect.ServerInterceptor {
 						return connect.NewError(connect.CodeUnauthenticated, "agent mTLS client certificate required")
 					}
 					// Fingerprint must match the node bound to this credential.
-					bound, ferr := db.FindNodeByClientCertSHA256(ctx, pool, fp)
+					bound, ferr := db.FindNodeByClientCertSHA256(ctx, systemPool, fp)
 					if ferr != nil || bound.ID != node.ID {
 						return connect.NewError(connect.CodeUnauthenticated, "agent mTLS client certificate mismatch")
 					}
@@ -52,10 +52,10 @@ func WithAuthentication(pool *pgxpool.Pool) connect.ServerInterceptor {
 				return next(contextWithNode(ctx, node), spec, stream)
 			}
 
-			identity, err := findActiveSession(ctx, pool, hash)
+			identity, err := findActiveSession(ctx, systemPool, hash)
 			if err != nil {
 				// Personal access tokens (#22) use the same Bearer header.
-				patIdentity, patErr := db.FindIdentityByPATHash(ctx, pool, hash)
+				patIdentity, patErr := db.FindIdentityByPATHash(ctx, systemPool, hash)
 				if patErr != nil {
 					return connect.NewError(connect.CodeUnauthenticated, "session is invalid or expired")
 				}

@@ -24,9 +24,11 @@ var agentLogger = slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 type AgentService struct {
 	pool *pgxpool.Pool
+	// systemPool only finds the join token in EnrollNode: the tenant is not known before that.
+	systemPool *pgxpool.Pool
 }
 
-func NewAgentService(pool *pgxpool.Pool) AgentService {
+func NewAgentService(pool, systemPool *pgxpool.Pool) AgentService {
 	return AgentService{pool: pool}
 }
 
@@ -69,7 +71,7 @@ func (service AgentService) EnrollNode(ctx context.Context, request *paasv1.Enro
 	// Node cap is checked inside EnrollNode after the join token resolves the org (#45).
 	node, organizationID, err := db.EnrollNode(
 		ctx,
-		service.pool,
+		service.systemPool,
 		auth.HashSessionToken(joinToken),
 		nodeHash,
 		request.GetNodeName(),

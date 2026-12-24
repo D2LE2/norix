@@ -18,27 +18,33 @@ const totpRequiredMessage = "TOTP_REQUIRED: enter your authenticator code"
 // AuthService provides authentication and first-admin bootstrap behavior.
 type AuthService struct {
 	appPool         *pgxpool.Pool
-	bootstrapPool   *pgxpool.Pool
+	systemPool      *pgxpool.Pool
 	sessionDuration int
 }
 
-func NewAuthService(appPool, bootstrapPool *pgxpool.Pool) AuthService {
-	return AuthService{appPool: appPool, bootstrapPool: bootstrapPool, sessionDuration: 12}
+func NewAuthService(appPool, systemPool *pgxpool.Pool) AuthService {
+	return AuthService{appPool: appPool, systemPool: systemPool, sessionDuration: 12}
 }
 
-func (service AuthService) BootstrapPool() *pgxpool.Pool {
-	return service.bootstrapPool
+// AppPool serves requests of a known tenant, under RLS.
+func (service AuthService) AppPool() *pgxpool.Pool {
+	return service.appPool
+}
+
+// SystemPool is only for work without a tenant yet: see db.SystemRole.
+func (service AuthService) SystemPool() *pgxpool.Pool {
+	return service.systemPool
 }
 
 func (service AuthService) Login(ctx context.Context, request *paasv1.LoginRequest) (*paasv1.LoginResponse, error) {
 	if request.GetEmail() == "" || request.GetPassword() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "email and password are required")
 	}
-	if service.bootstrapPool == nil {
+	if service.systemPool == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "database is not configured")
 	}
 
-	user, err := db.FindUserByEmail(ctx, service.bootstrapPool, request.GetEmail())
+	user, err := db.FindUserByEmail(ctx, service.systemPool, request.GetEmail())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "invalid email or password")
 	}
@@ -50,11 +56,11 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 		return nil, connect.NewError(connect.CodeUnauthenticated, "invalid email or password")
 	}
 
-	totpEnabled, err := db.UserTOTPEnabled(ctx, service.bootstrapPool, user.OrganizationID, user.ID)
+	totpEnabled, err := db.UserTOTPEnabled(ctx, service.appPool, user.OrganizationID, user.ID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not check totp status")
 	}
-	mandatory, err := db.OrganizationMandatory2FA(ctx, service.bootstrapPool, user.OrganizationID)
+	mandatory, err := db.OrganizationMandatory2FA(ctx, service.systemPool, user.OrganizationID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not check organization 2fa policy")
 	}
@@ -66,7 +72,7 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 		if !totpEnabled {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, "TOTP_ENROLLMENT_REQUIRED: enable authenticator before signing in")
 		}
-		ok, validateErr := db.ValidateUserTOTP(ctx, service.bootstrapPool, user.OrganizationID, user.ID, code)
+		ok, validateErr := db.ValidateUserTOTP(ctx, service.appPool, user.OrganizationID, user.ID, code)
 		if validateErr != nil || !ok {
 			return nil, connect.NewError(connect.CodeUnauthenticated, "invalid authenticator code")
 		}
@@ -77,7 +83,7 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 		return nil, connect.NewError(connect.CodeInternal, "could not create session")
 	}
 	expiresAt := time.Now().UTC().Add(12 * time.Hour)
-	if err := db.CreateSession(ctx, service.bootstrapPool, user.OrganizationID, user.ID, tokenHash, expiresAt); err != nil {
+	if err := db.CreateSession(ctx, service.systemPool, user.OrganizationID, user.ID, tokenHash, expiresAt); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not create session")
 	}
 
@@ -99,10 +105,10 @@ func (service AuthService) Logout(ctx context.Context, request *paasv1.LogoutReq
 	if request.GetToken() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "session token is required")
 	}
-	if service.bootstrapPool == nil {
+	if service.systemPool == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "database is not configured")
 	}
-	if err := db.RevokeSession(ctx, service.bootstrapPool, auth.HashSessionToken(request.GetToken())); err != nil {
+	if err := db.RevokeSession(ctx, service.systemPool, auth.HashSessionToken(request.GetToken())); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not revoke session")
 	}
 	return &paasv1.LogoutResponse{}, nil
@@ -112,10 +118,10 @@ func (service AuthService) RenewSession(ctx context.Context, request *paasv1.Ren
 	if request.GetToken() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "session token is required")
 	}
-	if service.bootstrapPool == nil {
+	if service.systemPool == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "database is not configured")
 	}
-	expiresAt, err := db.RenewSession(ctx, service.bootstrapPool, auth.HashSessionToken(request.GetToken()), time.Now().UTC().Add(12*time.Hour))
+	expiresAt, err := db.RenewSession(ctx, service.systemPool, auth.HashSessionToken(request.GetToken()), time.Now().UTC().Add(12*time.Hour))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "session is invalid or expired")
 	}
@@ -143,10 +149,10 @@ func (service AuthService) GetCurrentUser(ctx context.Context, _ *paasv1.GetCurr
 }
 
 func (service AuthService) GetBootstrapStatus(ctx context.Context, _ *paasv1.GetBootstrapStatusRequest) (*paasv1.GetBootstrapStatusResponse, error) {
-	if service.bootstrapPool == nil {
+	if service.systemPool == nil {
 		return &paasv1.GetBootstrapStatusResponse{Configured: false}, nil
 	}
-	exists, err := db.OwnerExists(ctx, service.bootstrapPool)
+	exists, err := db.OwnerExists(ctx, service.systemPool)
 	if err != nil {
 		return nil, internalError("bootstrap status", err)
 	}
@@ -154,14 +160,14 @@ func (service AuthService) GetBootstrapStatus(ctx context.Context, _ *paasv1.Get
 }
 
 func (service AuthService) CreateInitialAdmin(ctx context.Context, request *paasv1.CreateInitialAdminRequest) (*paasv1.CreateInitialAdminResponse, error) {
-	if service.bootstrapPool == nil {
+	if service.systemPool == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "database is not configured")
 	}
 	if err := requireSecureBootstrap(ctx); err != nil {
 		return nil, err
 	}
 
-	exists, err := db.OwnerExists(ctx, service.bootstrapPool)
+	exists, err := db.OwnerExists(ctx, service.systemPool)
 	if err != nil {
 		return nil, internalError("bootstrap check", err)
 	}
@@ -176,14 +182,14 @@ func (service AuthService) CreateInitialAdmin(ctx context.Context, request *paas
 	if err != nil {
 		return nil, invalidArgument("administrator password is invalid")
 	}
-	owner, err := db.CreateInitialOwner(ctx, service.bootstrapPool, request.GetOrganizationName(), request.GetAdminName(), request.GetAdminEmail(), passwordHash)
+	owner, err := db.CreateInitialOwner(ctx, service.systemPool, request.GetOrganizationName(), request.GetAdminName(), request.GetAdminEmail(), passwordHash)
 	if err != nil {
 		if strings.Contains(err.Error(), "already been created") {
 			return nil, connect.NewError(connect.CodeAlreadyExists, "the initial administrator has already been created")
 		}
 		return nil, internalError("create initial admin", err)
 	}
-	created, err := db.FindUserByEmail(ctx, service.bootstrapPool, owner.Email)
+	created, err := db.FindUserByEmail(ctx, service.systemPool, owner.Email)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not load initial administrator")
 	}
@@ -191,12 +197,12 @@ func (service AuthService) CreateInitialAdmin(ctx context.Context, request *paas
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not create session")
 	}
-	if err := db.CreateSession(ctx, service.bootstrapPool, created.OrganizationID, created.ID, tokenHash, time.Now().UTC().Add(12*time.Hour)); err != nil {
+	if err := db.CreateSession(ctx, service.systemPool, created.OrganizationID, created.ID, tokenHash, time.Now().UTC().Add(12*time.Hour)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not create session")
 	}
 
 	// Docker Compose agent uses NORIX_BOOTSTRAP_JOIN_TOKEN / NORIX_JOIN_TOKEN (#10).
-	if n, err := db.SeedBootstrapJoinToken(ctx, service.bootstrapPool); err == nil && n > 0 {
+	if n, err := db.SeedBootstrapJoinToken(ctx, service.systemPool); err == nil && n > 0 {
 		slog.Info("seeded bootstrap join token after initial admin", "tokens", n)
 	}
 

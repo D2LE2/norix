@@ -17,6 +17,9 @@ func RecordAudit(ctx context.Context, pool *pgxpool.Pool, organizationID, action
 		return fmt.Errorf("begin audit tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := WithTenant(ctx, tx, organizationID); err != nil {
+		return err
+	}
 	if err := writeAudit(ctx, tx, organizationID, action, resourceType, resourceID, actor, metadata); err != nil {
 		return err
 	}
