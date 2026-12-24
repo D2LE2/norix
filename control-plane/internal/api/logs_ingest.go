@@ -29,6 +29,10 @@ func OpsLogsIngestHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, err.Error(), http.StatusUnauthorized)
 			return
 		}
+		if err := requireMutator(identity); err != nil {
+			http.Error(response, "owner or admin role required", http.StatusForbidden)
+			return
+		}
 		body, err := io.ReadAll(io.LimitReader(request.Body, 2<<20))
 		if err != nil {
 			http.Error(response, "read body", http.StatusBadRequest)
