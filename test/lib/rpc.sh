@@ -120,3 +120,9 @@ wait_node_status() {
   echo "error: node $node_id did not become $want_status within ${timeout_s}s (last=$status)" >&2
   return 1
 }
+
+# Token to create the first admin, from NORIX_BUILD_SECRETS_KEY. The control plane derives the same
+# one (bootstrap_token.go) and writes it to its log.
+norix_bootstrap_token() {
+  printf 'norix first admin' | openssl dgst -sha256 -mac HMAC -macopt "hexkey:$1" | sed 's/.*= //' | cut -c1-32
+}

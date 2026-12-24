@@ -36,6 +36,7 @@ export async function ensureSessionToken(request: APIRequestContext): Promise<st
       adminName: 'Owner',
       adminEmail: email,
       adminPassword: password,
+      bootstrapToken: process.env.NORIX_E2E_BOOTSTRAP_TOKEN ?? '', // in the control plane log
     })
     expect(boot.ok()).toBeTruthy()
     const bootBody = await boot.json() as { token?: string }
@@ -63,6 +64,7 @@ export async function uiLogin(page: Page) {
   const title = await heading.textContent()
 
   if (title?.match(/Create administrator|Crear administrador/i)) {
+    await page.locator('#setup-token').fill(process.env.NORIX_E2E_BOOTSTRAP_TOKEN ?? '')
     await page.getByLabel('Organization').fill('Norix E2E')
     await page.getByLabel('Administrator name').fill('Owner')
     await page.getByLabel('Email').fill(email)

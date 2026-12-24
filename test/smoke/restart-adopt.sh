@@ -89,7 +89,7 @@ start_agent() {
 start_cp
 wait_http_ok "$NORIX_CP_URL/healthz" 60
 TOKEN="$(norix_rpc_ok v1.AuthService/CreateInitialAdmin \
-  '{"organizationName":"smoke","adminName":"Smoke","adminEmail":"smoke@norix.test","adminPassword":"RestartSmoke1!"}' | jq -r .token)"
+  "{\"organizationName\":\"smoke\",\"adminName\":\"Smoke\",\"adminEmail\":\"smoke@norix.test\",\"adminPassword\":\"RestartSmoke1!\",\"bootstrapToken\":\"$(norix_bootstrap_token "$SECRETS_KEY")\"}" | jq -r .token)"
 JOIN="$(norix_rpc_ok v1.AgentService/CreateJoinToken '{"nodeName":"smoke","ttlSeconds":3600}' "$TOKEN" | jq -r .token)"
 start_agent
 for _ in $(seq 60); do

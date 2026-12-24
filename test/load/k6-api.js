@@ -86,6 +86,7 @@ export function setup() {
         adminName: 'Load Admin',
         adminEmail: email,
         adminPassword: password,
+        bootstrapToken: __ENV.NORIX_LOAD_BOOTSTRAP_TOKEN || '', // in the control plane log
       });
       const bootBody = parseJSON(boot);
       check(boot, { 'bootstrap 200': (r) => r.status === 200 });

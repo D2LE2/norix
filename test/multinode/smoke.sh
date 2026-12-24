@@ -92,9 +92,11 @@ bootstrap_admin() {
       | jq -r '.token')"
   else
     log "creating initial admin"
+    local key
+    key="$(grep -E '^NORIX_BUILD_SECRETS_KEY=' "$DIR/.env" | cut -d= -f2-)"
     token="$(norix_rpc_ok "v1.AuthService/CreateInitialAdmin" \
-      "$(jq -nc --arg e "$ADMIN_EMAIL" --arg p "$ADMIN_PASSWORD" \
-        '{organizationName:"multinode-lab",adminName:"MN Admin",adminEmail:$e,adminPassword:$p}')" \
+      "$(jq -nc --arg e "$ADMIN_EMAIL" --arg p "$ADMIN_PASSWORD" --arg t "$(norix_bootstrap_token "$key")" \
+        '{organizationName:"multinode-lab",adminName:"MN Admin",adminEmail:$e,adminPassword:$p,bootstrapToken:$t}')" \
       | jq -r '.token')"
   fi
   [[ -n "$token" && "$token" != "null" ]] || fail "no session token"

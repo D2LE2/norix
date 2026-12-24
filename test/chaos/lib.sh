@@ -69,8 +69,8 @@ EOF
       "$(jq -nc --arg e "$ADMIN_EMAIL" --arg p "$ADMIN_PASSWORD" '{email:$e,password:$p}')" | jq -r '.token')"
   else
     token="$(norix_rpc_ok "v1.AuthService/CreateInitialAdmin" \
-      "$(jq -nc --arg e "$ADMIN_EMAIL" --arg p "$ADMIN_PASSWORD" \
-        '{organizationName:"chaos-lab",adminName:"Chaos Admin",adminEmail:$e,adminPassword:$p}')" | jq -r '.token')"
+      "$(jq -nc --arg e "$ADMIN_EMAIL" --arg p "$ADMIN_PASSWORD" --arg t "$(norix_bootstrap_token "$key")" \
+        '{organizationName:"chaos-lab",adminName:"Chaos Admin",adminEmail:$e,adminPassword:$p,bootstrapToken:$t}')" | jq -r '.token')"
   fi
   export CHAOS_SESSION="$token"
 
