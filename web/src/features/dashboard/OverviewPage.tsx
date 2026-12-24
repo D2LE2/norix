@@ -26,6 +26,7 @@ import type { SessionUser } from '../auth/services/session'
 import type { Project, Workload } from '../../gen/v1/workload_pb'
 import type { Node } from '../../gen/v1/agent_pb'
 import type { ObservabilityAlertEvent } from '../../gen/v1/metrics_pb'
+import { isRemoving } from '../projects/lib/removal'
 import { listProjects, listWorkloads } from '../projects/services/projects-api'
 import { listNodes } from '../nodes/services/nodes-api'
 import { getClusterMetrics, listAlerts } from '../observability/services/observability-api'
@@ -139,7 +140,7 @@ export function OverviewPage({ user }: OverviewPageProps) {
           try {
             const workloads = await listWorkloads(project.id)
             for (const workload of workloads) {
-              if (workload.status === 'deleting') continue
+              if (isRemoving(workload.status)) continue
               rows.push(toAppRow(workload, project, nodeItems))
             }
           } catch {

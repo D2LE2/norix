@@ -1,3 +1,4 @@
+import { isRemoving } from '../../projects/lib/removal'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Loader2Icon, Network, Plus, TriangleAlert } from 'lucide-react'
@@ -96,7 +97,8 @@ export function NetworkPage() {
       return
     }
     void listWorkloads(projectId)
-      .then((items) => {
+      .then((all) => {
+        const items = all.filter((item) => !isRemoving(item.status))
         setWorkloads(items)
         setWorkloadId((current) =>
           current && items.some((item) => item.id === current) ? current : (items[0]?.id ?? ''),

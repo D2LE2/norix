@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -456,6 +457,14 @@ func ApplyObservedBuild(ctx context.Context, pool *pgxpool.Pool, organizationID 
 		  AND id < COALESCE((
 			SELECT id FROM build_logs WHERE build_id = $1::uuid ORDER BY id DESC OFFSET GREATEST($2::int - 1, 0) LIMIT 1
 		  ), 0)`, observed.ID, BuildLogMaxLines())
+
+	// A build that ends during a delete must not touch the application: "deploying" would revive
+	// it, and "failed" would drop the pending stop and purge the row with the container alive.
+	if err := lockLiveWorkload(ctx, tx, workloadID); errors.Is(err, ErrWorkloadDeleting) {
+		return tx.Commit(ctx)
+	} else if err != nil {
+		return err
+	}
 
 	if status == "succeeded" && strings.TrimSpace(observed.Image) != "" {
 		_, err = tx.Exec(ctx, `

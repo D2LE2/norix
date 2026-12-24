@@ -714,9 +714,14 @@ func (x *UpdateWorkloadResponse) GetWorkload() *Workload {
 	return nil
 }
 
+// Deleting is asynchronous: the workload stays listed as "deleting" until its node confirms
+// that the container is gone, and as "orphaned" when an offline node does not answer.
 type DeleteWorkloadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Remove an "orphaned" workload without that confirmation. Its container may still exist on
+	// the node. Rejected with FAILED_PRECONDITION in any other state.
+	Force         bool `protobuf:"varint,2,opt,name=force,proto3" json:"force,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -756,6 +761,13 @@ func (x *DeleteWorkloadRequest) GetId() string {
 		return x.Id
 	}
 	return ""
+}
+
+func (x *DeleteWorkloadRequest) GetForce() bool {
+	if x != nil {
+		return x.Force
+	}
+	return false
 }
 
 type StopWorkloadRequest struct {
@@ -7310,9 +7322,10 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\x15UpdateWorkloadRequest\x12(\n" +
 	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\"B\n" +
 	"\x16UpdateWorkloadResponse\x12(\n" +
-	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\"'\n" +
+	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\"=\n" +
 	"\x15DeleteWorkloadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"6\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05force\x18\x02 \x01(\bR\x05force\"6\n" +
 	"\x13StopWorkloadRequest\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\".\n" +

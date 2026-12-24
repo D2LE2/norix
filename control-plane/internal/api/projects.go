@@ -79,6 +79,9 @@ func (service ProjectService) DeleteProject(ctx context.Context, request *paasv1
 		if strings.Contains(err.Error(), "project not found") {
 			return nil, connect.NewError(connect.CodeNotFound, "project not found")
 		}
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
+		}
 		return nil, internalError("delete project", err)
 	}
 	return &paasv1.DeleteProjectResponse{}, nil

@@ -2,10 +2,12 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -160,11 +162,20 @@ func GCExpiredPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 	}
 	for _, item := range items {
 		name := PreviewWorkloadName(item.pr)
-		_, _ = tx.Exec(ctx, `
-			UPDATE workloads
-			SET status = 'deleting', desired_action = 'stop', updated_at = NOW()
-			WHERE project_id = $1::uuid AND name = $2 AND status <> 'deleting'`,
-			item.projectID, name)
+		var workloadID string
+		err := tx.QueryRow(ctx, `
+			SELECT id::text FROM workloads
+			WHERE project_id = $1::uuid AND name = $2 AND status <> 'deleting' FOR UPDATE`,
+			item.projectID, name).Scan(&workloadID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err == nil {
+			err = markWorkloadDeleting(ctx, tx, tenantID, workloadID)
+		}
+		if err != nil {
+			return 0, fmt.Errorf("gc preview %s: %w", name, err)
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err

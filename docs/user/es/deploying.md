@@ -15,6 +15,22 @@ Workload → imagen (p. ej. `nginx:alpine`) → **Deploy**.
 - **Stop** conserva el workload y el contenedor parado en el nodo. **Start** arranca ese mismo contenedor si no cambiaron la imagen, las variables, los puertos ni los mounts; si cambiaron, crea uno nuevo.
 - **Restart** y **Redeploy** encolan otro deploy (generation + 1). El agent reemplaza el contenedor.
 - Reiniciar el agent o el control plane no toca los contenedores en marcha ([runbook](../../runbooks/AGENT_CP_RESTART_ADOPT.es.md)).
+- Una aplicación parada sigue parada, y conserva su dominio, aunque se caiga su nodo.
+- **Pause** no está. Parar sin borrar la fila es **Stop**.
+
+## Delete
+
+**Delete** tiene dos fases. La aplicación sigue en la lista hasta que su contenedor ya no existe de verdad:
+
+| Estado | Significado |
+|---|---|
+| `deleting` | El nodo está quitando el contenedor y el proxy, la ruta. Se rechazan deploy, edición y rollback. |
+| (no aparece) | El nodo confirmó. El borrado está completo. |
+| `orphaned` | El nodo lleva más de 5 minutos desconectado y nadie puede confirmar. Si vuelve, el borrado termina solo. |
+
+Una aplicación `orphaned` ofrece **Eliminar de todos modos**. El contenedor puede seguir en ese nodo: ver el [runbook](../../runbooks/STUCK_DELETING.es.md).
+
+Los [volúmenes con nombre](./volumes.md) se conservan. Un proyecto solo se puede borrar cuando no tiene aplicaciones, stacks ni bases de datos.
 
 ## Git
 
@@ -53,14 +69,6 @@ Los builds corren en paralelo en cada nodo, hasta `NORIX_BUILD_CONCURRENCY` (por
 ## Stacks Compose
 
 Un `docker-compose.yml` de Git corre como una unidad con `docker compose up` en un agente, con volúmenes, comandos, healthchecks y jobs de una sola ejecución. Ver [Stacks Compose](./compose-stacks.md).
-
-## Parar y reiniciar
-
-En la página de la aplicación:
-
-- **Stop** conserva el workload y pide al agent que borre el contenedor. **Start** lo vuelve a desplegar.
-- **Restart** y **Redeploy** encolan otro deploy (generación + 1). El agent recrea el contenedor.
-- **Pause** no está. Parar sin borrar la fila es **Stop**.
 
 ## Después
 

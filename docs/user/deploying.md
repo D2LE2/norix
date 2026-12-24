@@ -21,7 +21,22 @@ On the application page:
 - **Stop** keeps the workload and the stopped container on the node. **Start** starts that same container if the image, variables, ports and mounts did not change; otherwise it creates a new one.
 - **Restart** and **Redeploy** queue another deploy (generation + 1). The agent replaces the container.
 - Restarting the agent or the control plane does not touch running containers ([runbook](../runbooks/AGENT_CP_RESTART_ADOPT.md)).
+- A stopped application stays stopped, and keeps its domain, even if its node goes down.
 - **Pause** is not implemented. Stop is the way to halt a container without deleting the row.
+
+## Delete
+
+**Delete** has two phases. The application stays in the list until its container is really gone:
+
+| Status | Meaning |
+|---|---|
+| `deleting` | The node is removing the container and the proxy is removing the route. Deploy, edit and rollback are rejected. |
+| (not listed) | The node confirmed. The delete is complete. |
+| `orphaned` | The node has been offline for more than 5 minutes and nobody can confirm. If it comes back, the delete finishes by itself. |
+
+An `orphaned` application offers **Delete anyway**. The container may still exist on that node: see the [runbook](../runbooks/STUCK_DELETING.md).
+
+[Named volumes](./volumes.md) are kept. A project can be deleted only when it has no applications, stacks or databases.
 
 ## Deploy from Git
 

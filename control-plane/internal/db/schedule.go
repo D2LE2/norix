@@ -552,6 +552,9 @@ func deployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, w
 		return Deployment{}, Workload{}, err
 	}
 
+	if err := lockLiveWorkload(ctx, tx, workloadID); err != nil {
+		return Deployment{}, Workload{}, err
+	}
 	_, _ = tx.Exec(ctx, `
 		UPDATE workloads SET
 			replica_count = $2,
@@ -648,7 +651,7 @@ func markWorkloadUnschedulable(ctx context.Context, pool *pgxpool.Pool, tenantID
 	}
 	_, err = tx.Exec(ctx, `
 		UPDATE workloads SET status = 'failed', last_error = $2, updated_at = NOW()
-		WHERE id = $1::uuid`, workloadID, truncate(message, 500))
+		WHERE id = $1::uuid AND status <> 'deleting'`, workloadID, truncate(message, 500))
 	if err != nil {
 		return err
 	}
@@ -742,6 +745,10 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	if err := WithTenant(ctx, tx2, tenantID); err != nil {
 		return err
 	}
+	// Again: the delete may have started since the deploy transaction committed.
+	if err := lockLiveWorkload(ctx, tx2, workload.ID); err != nil {
+		return err
+	}
 	_, err = tx2.Exec(ctx, `
 		UPDATE workload_replicas SET
 			assigned_node_id = $2::uuid,
@@ -779,7 +786,8 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		FROM workload_replicas wr
 		JOIN workloads w ON w.id = wr.workload_id
 		LEFT JOIN nodes n ON n.id = wr.assigned_node_id
-		WHERE w.status <> 'building'
+		-- An application being deleted waits for its own node, it never moves (#293).
+		WHERE w.status NOT IN ('building', 'deleting')
 		  AND w.image_or_source <> 'pending-build'
 		  AND (
 			wr.assigned_node_id IS NULL
@@ -787,6 +795,9 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			OR n.status <> 'online'
 			OR n.draining = TRUE
 		)
+		-- Stopped by the user: do not start it elsewhere because its node died. A drain also
+		-- stops replicas, but those do have to move.
+		AND NOT (wr.status = 'stopped' AND COALESCE(n.status <> 'online' AND NOT n.draining, FALSE))
 		AND (
 			-- Explicit mutate intents.
 			wr.desired_action IN ('run', 'stop')
@@ -910,6 +921,10 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			continue
 		}
 		if err := WithTenant(ctx, tx2, tenantID); err != nil {
+			_ = tx2.Rollback(ctx)
+			continue
+		}
+		if err := lockLiveWorkload(ctx, tx2, item.WorkloadID); err != nil {
 			_ = tx2.Rollback(ctx)
 			continue
 		}

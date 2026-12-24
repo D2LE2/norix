@@ -57,7 +57,7 @@ An inventory is dropped, with a `obsolete node inventory ignored` warning, when 
 - Every ack carries the replica id and the `observed_generation` it served. The control plane compares it by equality, so the ack of an earlier Stop cannot complete a later Delete.
 - If the engine refuses to stop or remove, the agent reports `running` with a message, and the request stays pending.
 - The row is purged only after the ack of the current generation.
-- **Pending in #293:** a node that never answers. The agreed behaviour is a timeout that ends in a visible `orphaned` state for the operator to resolve. Today the workload stays in `deleting`.
+- A node that never answers: after `NORIX_DELETE_ORPHAN_AFTER` (5 minutes) the workload is shown as `orphaned`, and the operator resolves it ([runbook](./STUCK_DELETING.md)).
 
 ## Check it
 

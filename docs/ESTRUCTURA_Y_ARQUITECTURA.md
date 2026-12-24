@@ -383,7 +383,7 @@ Los 44 archivos `*_test.go` de `api/` y `db/` incluyen pruebas unitarias y prueb
 | Bases de datos gestionadas | `managed_databases.go`, `managed_db_provision.go` | CRUD y aprovisionamiento. |
 | Equipos, cuotas, variables | `teams.go`, `quotas.go`, `variable_stores.go`, `variable_entries_org.go`, `variable_entries_team.go`, `variable_entries_project.go`, `variable_entries_scoped.go`, `variable_entries_resolve.go`, `workload_variable_refs.go` | Equipos y miembros, cuotas, almacenes de variables por ámbito y su resolución al desplegar. |
 
-**Migraciones** (`internal/db/migrations/`): 43 pares numerados `NNNNNN_nombre.up.sql` / `NNNNNN_nombre.down.sql` (de `000001_create_auth` a `000043_node_inventory`). Se embeben en el binario (`//go:embed`) y se aplican al arrancar con el DSN owner (`MIGRATION_DATABASE_URL`), o solas con `-migrate-only`. Para un cambio de esquema, añade el siguiente número con su `down`. Las políticas RLS usan `current_setting('app.current_tenant_id')`.
+**Migraciones** (`internal/db/migrations/`): 44 pares numerados `NNNNNN_nombre.up.sql` / `NNNNNN_nombre.down.sql` (de `000001_create_auth` a `000044_replica_unready_status`). Se embeben en el binario (`//go:embed`) y se aplican al arrancar con el DSN owner (`MIGRATION_DATABASE_URL`), o solas con `-migrate-only`. Para un cambio de esquema, añade el siguiente número con su `down`. Las políticas RLS usan `current_setting('app.current_tenant_id')`.
 
 ### 3.8 `web/` (panel)
 
@@ -627,6 +627,7 @@ Las listas completas están en los `.env.example` y READMEs de cada componente. 
 | `NORIX_ACME_EMAIL`, `NORIX_ACME_DNS_PROVIDER`, `NORIX_PLATFORM_HOSTNAME` | `internal/network/certs*.go` | Certificados de plataforma (DNS-01). |
 | `NORIX_REGISTRY` | `internal/db/builds.go` | Registro al que se publican las imágenes construidas. |
 | `NORIX_NODE_STALE_SECS` | `internal/db/nodes.go` | Cuándo un nodo pasa a offline. |
+| `NORIX_DELETE_ORPHAN_AFTER` | `internal/db/workloads_delete.go` | Cuánto espera un borrado a un nodo offline antes de mostrarse `orphaned` (5m). |
 | `NORIX_APPLY_WIREGUARD` | `internal/db/network.go` | Aplicar la malla (por defecto sí) o solo escribir configs. |
 | `NORIX_EMBEDDED_RUNTIME` | `internal/localruntime/embedded.go` | Reconciliar contenedores desde el CP. |
 | `NORIX_AUTOSCALER`, `NORIX_AUTOSCALER_*` | `internal/autoscaler/loop.go` | Activar y ajustar el autoscaler. |

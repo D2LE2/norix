@@ -13,6 +13,14 @@
 ### Fixed
 
 - Restarting the agent or the control plane no longer recreates running workloads or hits `port is already allocated` (#315). The agent scans and reports its containers before applying anything, never runs a second container for a replica that has one, and starts a stopped container instead of replacing it. The control plane adopts the reported containers without a new generation and ignores obsolete inventories (migration 000043). Runbook [EN](docs/runbooks/AGENT_CP_RESTART_ADOPT.md) / [ES](docs/runbooks/AGENT_CP_RESTART_ADOPT.es.md).
+- Deleting an application now has two phases that you can see (#293). It stays listed as `deleting` until its node confirms that the container is gone, and as `orphaned` when an offline node does not answer in `NORIX_DELETE_ORPHAN_AFTER` (5m); only then `DeleteWorkload` accepts `force`. Runbook [EN](docs/runbooks/STUCK_DELETING.md) / [ES](docs/runbooks/STUCK_DELETING.es.md). **API clients:** `ListWorkloads` now returns applications in `deleting` and `orphaned`.
+- **Behaviour change:** a project can be deleted only when it has no applications, stacks or databases. Before, their containers kept running without an owner (#293).
+- When a node goes down, applications that were stopped or being deleted are no longer started on another node (#293).
+- Deploy, edit, rollback, volume operations, domains and finished builds can no longer revive an application that is being deleted (#293).
+- Expired PR previews now stop their container (#293).
+- Stopping an application no longer loses its domain, and deleting one removes its route from the proxy (#293).
+- A failing readiness probe no longer discards the whole report of the node (migration 000044) (#293).
+- Terraform: destroying a `norix_workload` waits until it is gone (#293).
 - A volume backup no longer recreates a running workload or wakes up a stopped one (#315).
 - A failed image pull no longer removes the container that was running (#315).
 - Builds and webhooks no longer flip a workload in `deleting` back to `building`, which prevented its purge (#293).

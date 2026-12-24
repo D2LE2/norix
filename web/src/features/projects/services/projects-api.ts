@@ -399,6 +399,11 @@ export async function deleteWorkload(id: string): Promise<void> {
   await workloadClient.deleteWorkload(create(DeleteWorkloadRequestSchema, { id }))
 }
 
+/** Only accepted for an "orphaned" workload: its node is offline and never confirmed. */
+export async function forceDeleteWorkload(id: string): Promise<void> {
+  await workloadClient.deleteWorkload(create(DeleteWorkloadRequestSchema, { id, force: true }))
+}
+
 export async function updateWorkload(input: {
   id: string
   projectId: string

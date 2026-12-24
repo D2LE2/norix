@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -154,7 +155,7 @@ func (r *workloadResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	w, ok := client.FindWorkload(items, state.ID.ValueString())
-	if !ok {
+	if !ok || w.Removing() {
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -185,6 +186,12 @@ func (r *workloadResource) Delete(ctx context.Context, req resource.DeleteReques
 	}
 	if err := r.client.DeleteWorkload(ctx, state.ID.ValueString()); err != nil {
 		resp.Diagnostics.AddError("Delete workload failed", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
+	if err := r.client.WaitWorkloadGone(ctx, state.ProjectID.ValueString(), state.ID.ValueString(), 3*time.Second); err != nil {
+		resp.Diagnostics.AddError("Delete workload not confirmed", err.Error())
 	}
 }
 

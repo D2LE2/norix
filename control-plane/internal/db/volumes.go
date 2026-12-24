@@ -206,6 +206,9 @@ func EnqueueVolumeOp(ctx context.Context, pool *pgxpool.Pool, tenantID, workload
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return VolumePendingOp{}, err
 	}
+	if err := lockLiveWorkload(ctx, tx, workloadID); err != nil {
+		return VolumePendingOp{}, err
+	}
 	var mountsRaw, pendingRaw string
 	var assigned string
 	if err := tx.QueryRow(ctx, `

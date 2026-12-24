@@ -86,6 +86,11 @@ func ListProjects(ctx context.Context, pool *pgxpool.Pool, organizationID string
 	return projects, rows.Err()
 }
 
+// ErrProjectNotEmpty blocks the delete of a project that still owns containers.
+var ErrProjectNotEmpty = errors.New("project is not empty")
+
+// DeleteProject removes an empty project. The rows of its applications would go in cascade
+// without anyone stopping their containers, so those must be deleted first (#293).
 func DeleteProject(ctx context.Context, pool *pgxpool.Pool, organizationID, projectID string, actor AuditActor) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -94,6 +99,22 @@ func DeleteProject(ctx context.Context, pool *pgxpool.Pool, organizationID, proj
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, organizationID); err != nil {
 		return err
+	}
+	// Lock first, so nothing can be created in the project between the check and the delete.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM projects WHERE id = $1::uuid FOR UPDATE`, projectID); err != nil {
+		return fmt.Errorf("lock project: %w", err)
+	}
+	var apps, stacks, databases int
+	if err := tx.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM workloads WHERE project_id = $1::uuid),
+		       (SELECT count(*) FROM compose_stacks WHERE project_id = $1::uuid AND status <> 'removed'),
+		       (SELECT count(*) FROM managed_databases WHERE project_id = $1::uuid)`, projectID,
+	).Scan(&apps, &stacks, &databases); err != nil {
+		return fmt.Errorf("count project resources: %w", err)
+	}
+	if apps+stacks+databases > 0 {
+		return fmt.Errorf("%w: delete its %d application(s), %d stack(s) and %d database(s) first, and wait until they are gone",
+			ErrProjectNotEmpty, apps, stacks, databases)
 	}
 	command, err := tx.Exec(ctx, `DELETE FROM projects WHERE id = $1::uuid`, projectID)
 	if err != nil {

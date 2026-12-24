@@ -122,12 +122,8 @@ func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID,
 		return DomainRoute{}, err
 	}
 
-	var exists bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM workloads WHERE id = $1::uuid)`, workloadID).Scan(&exists); err != nil {
+	if err := lockLiveWorkload(ctx, tx, workloadID); err != nil {
 		return DomainRoute{}, err
-	}
-	if !exists {
-		return DomainRoute{}, fmt.Errorf("workload not found")
 	}
 
 	var generation int64
@@ -430,13 +426,18 @@ func ApplyObservedEdge(ctx context.Context, pool *pgxpool.Pool, organizationID s
 		case "active":
 			_, _ = tx.Exec(ctx, `
 				UPDATE domain_routes SET status = 'active', last_error = '', updated_at = NOW()
-				WHERE id = $1::uuid`, domainID)
+				WHERE id = $1::uuid AND status <> 'deleting'`, domainID)
 		case "deleted":
-			_, _ = tx.Exec(ctx, `DELETE FROM domain_routes WHERE id = $1::uuid`, domainID)
+			// The proxy also drops the route of an application that is stopped or not ready.
+			// That domain is still wanted: "pending" publishes it again when it is back (#293).
+			_, _ = tx.Exec(ctx, `DELETE FROM domain_routes WHERE id = $1::uuid AND status = 'deleting'`, domainID)
+			_, _ = tx.Exec(ctx, `
+				UPDATE domain_routes SET status = 'pending', updated_at = NOW()
+				WHERE id = $1::uuid AND status <> 'pending'`, domainID)
 		case "failed":
 			_, _ = tx.Exec(ctx, `
 				UPDATE domain_routes SET status = 'failed', last_error = $2, updated_at = NOW()
-				WHERE id = $1::uuid`, domainID, observed.Message)
+				WHERE id = $1::uuid AND status <> 'deleting'`, domainID, observed.Message)
 		}
 	}
 

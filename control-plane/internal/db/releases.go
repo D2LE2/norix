@@ -239,6 +239,9 @@ func RollbackWorkloadToRelease(ctx context.Context, pool *pgxpool.Pool, tenantID
 	if err != nil {
 		return Deployment{}, Workload{}, WorkloadRelease{}, err
 	}
+	if err := lockLiveWorkload(ctx, tx, rel.WorkloadID); err != nil {
+		return Deployment{}, Workload{}, WorkloadRelease{}, err
+	}
 	tag, err := tx.Exec(ctx, `
 		UPDATE workloads SET
 			image_or_source = $2,
