@@ -4,7 +4,7 @@
 
 ### Security
 
-- Go 1.27.5, `go-jose/v4` 4.1.6 and `golang.org/x/net` 0.64.0: fixes the 9 vulnerabilities `govulncheck` reported in the control plane.
+- Go 1.27.5, `go-jose/v4` 4.1.6 and `golang.org/x/net` 0.64.0: fixes the 9 vulnerabilities `govulncheck` reported in the control plane. Also `serde_json` 1.0.157 (agent, CLI, MCP) and `vite` 8.3.8.
 - `SandboxService.ExecSandbox` now requires the owner or admin role, like Create, Run and Destroy. Members could previously run arbitrary commands in sandboxes on the control-plane host.
 - `POST /api/webhooks/workloads/{id}` (push webhook token) now requires owner/admin and checks that the workload belongs to the organization. It no longer echoes raw database errors.
 - GitHub push webhook (`/hooks/github/{token}`): `ping` and other non-`push` events, tag pushes and branch deletions are acknowledged with `202` and ignored instead of triggering builds. A signed payload can no longer replace the workload's configured `git_url` (#367).
