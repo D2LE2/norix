@@ -16,6 +16,7 @@
 - **Behaviour change:** `GET /metrics` needs a session or a personal access token (`Authorization: Bearer …`), and returns the metrics of its organization. `org_id` is optional. Add a token to your Prometheus `authorization` settings.
 - 2FA can no longer be replaced or turned off with only an open session (#504): `EnableTOTP` asks for a code of the current authenticator (`current_code`), and the current one keeps working until the new one is verified. Enrolling and replacing are written to the audit log.
 - With `mandatory_2fa`, a user without an authenticator can now set it up while signing in, instead of being locked out (#504). `Login` returns `totp_enrollment_token`, valid for 10 minutes and only for `EnableTOTP` and `VerifyTOTP`.
+- Norix no longer opens Caddy's admin API, which has no authentication, on all interfaces with every route change (#369). It keeps the address Caddy already uses, or `NORIX_CADDY_ADMIN_LISTEN`. **If Caddy runs on the host or on the host network, restart it after upgrading.** The `caddy-pebble` lab publishes port 2019 only on loopback.
 
 ### Fixed
 
