@@ -670,10 +670,16 @@ ensure_norix_db_bare() {
 DO \$\$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${db_owner}') THEN
-    CREATE ROLE ${db_owner} LOGIN PASSWORD '${owner_pw}' SUPERUSER;
+    CREATE ROLE ${db_owner} LOGIN PASSWORD '${owner_pw}' NOSUPERUSER BYPASSRLS;
   ELSE
-    ALTER ROLE ${db_owner} WITH LOGIN PASSWORD '${owner_pw}' SUPERUSER;
+    ALTER ROLE ${db_owner} WITH LOGIN PASSWORD '${owner_pw}' NOSUPERUSER BYPASSRLS;
   END IF;
+  -- Requests run as ${db_app} and background work as norix_system (#365). The owner only runs
+  -- migrations and backups: it needs BYPASSRLS for pg_dump, and pg_signal_backend to restore.
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'norix_system') THEN
+    CREATE ROLE norix_system NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+  END IF;
+  GRANT norix_system, pg_signal_backend TO ${db_owner};
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${db_app}') THEN
     CREATE ROLE ${db_app} LOGIN PASSWORD '${app_pw}' NOINHERIT;
   ELSE
@@ -690,9 +696,8 @@ SQL
   # App role needs connect + schema rights for RLS runtime.
   psql_as_postgres -d "$db_name" <<SQL
 GRANT CONNECT ON DATABASE ${db_name} TO ${db_app};
-GRANT USAGE, CREATE ON SCHEMA public TO ${db_app};
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${db_app};
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ${db_app};
+REVOKE CREATE ON SCHEMA public FROM ${db_app};
+GRANT USAGE ON SCHEMA public TO ${db_app};
 SQL
   ok "Database ${db_name} and roles ready"
 }
