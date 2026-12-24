@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -28,6 +29,11 @@ func OpsBackupsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			}
 			writeJSON(response, map[string]any{"backups": items})
 		case http.MethodPost:
+			// A backup holds the whole database, not only what a member may read.
+			if err := requireMutator(identity); err != nil {
+				http.Error(response, "owner or admin role required", http.StatusForbidden)
+				return
+			}
 			backup, createErr := db.CreatePostgresBackup(request.Context(), appPool, identity.OrganizationID, identity.Email)
 			if createErr != nil && backup.ID == "" {
 				http.Error(response, createErr.Error(), http.StatusBadRequest)
@@ -56,6 +62,10 @@ func OpsRestoreHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, err.Error(), http.StatusUnauthorized)
 			return
 		}
+		if err := requireMutator(identity); err != nil {
+			http.Error(response, "owner or admin role required", http.StatusForbidden)
+			return
+		}
 		backupID := strings.TrimSpace(request.PathValue("backupID"))
 		backup, restoreErr := db.RestorePostgresBackup(request.Context(), appPool, identity.OrganizationID, backupID)
 		if restoreErr != nil && backup.ID == "" {
@@ -80,6 +90,10 @@ func OpsBackupDownloadHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFun
 		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
 			http.Error(response, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		if err := requireMutator(identity); err != nil {
+			http.Error(response, "owner or admin role required", http.StatusForbidden)
 			return
 		}
 		backupID := strings.TrimSpace(request.PathValue("backupID"))
@@ -130,6 +144,16 @@ func sessionFromRequest(request *http.Request, systemPool *pgxpool.Pool) (auth.S
 	}
 	token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 	return findActiveSession(request.Context(), systemPool, auth.HashSessionToken(token))
+}
+
+// identityFromRequest also accepts a personal access token, for clients that are not a browser.
+func identityFromRequest(request *http.Request, systemPool *pgxpool.Pool) (auth.SessionIdentity, error) {
+	identity, err := sessionFromRequest(request, systemPool)
+	if err == nil || errors.Is(err, errUnauthorized) {
+		return identity, err
+	}
+	token := strings.TrimSpace(strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer "))
+	return db.FindIdentityByPATHash(request.Context(), systemPool, auth.HashSessionToken(token))
 }
 
 var errUnauthorized = &httpError{message: "Bearer token required"}

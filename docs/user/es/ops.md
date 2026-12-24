@@ -1,5 +1,9 @@
 # Ops y backups
 
+> Un backup contiene toda la base de datos del control plane. Solo los roles **owner** y **admin** pueden crearlo, descargarlo o restaurarlo; los miembros solo ven la lista.
+>
+> `GET /metrics` (formato Prometheus) necesita un [token de acceso personal](access.md): `Authorization: Bearer <token>`. Devuelve las métricas de la organización del token.
+
 El ítem del sidebar **Backups** (`/ops`) cubre:
 
 - listar / crear **backups** del **Postgres del control plane** (orgs, workloads, config — no bases gestionadas ni volúmenes Docker)

@@ -76,7 +76,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /api/ops/alerts", api.OpsAlertsHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/ops/logs/ingest", api.OpsLogsIngestHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/webhooks/github", api.GitHubPreviewWebhook(appPool))
-		mux.HandleFunc("GET /metrics", api.PrometheusMetricsHandler(appPool))
+		mux.HandleFunc("GET /metrics", api.PrometheusMetricsHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/ops/audit/export", api.OpsAuditExportHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/ops/usage/export", api.OpsUsageExportHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/shell/ws", api.ShellBrowserWSHandler(appPool, systemPool))
