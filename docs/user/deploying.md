@@ -36,7 +36,7 @@ On the application page:
 
 An `orphaned` application offers **Delete anyway**. The container may still exist on that node: see the [runbook](../runbooks/STUCK_DELETING.md).
 
-Named volumes are kept. A project can be deleted only when it has no applications, stacks or databases.
+[Named volumes](./volumes.md) are kept. A project can be deleted only when it has no applications, stacks or databases.
 
 ## Deploy from Git
 

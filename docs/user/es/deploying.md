@@ -30,7 +30,7 @@ Workload → imagen (p. ej. `nginx:alpine`) → **Deploy**.
 
 Una aplicación `orphaned` ofrece **Eliminar de todos modos**. El contenedor puede seguir en ese nodo: ver el [runbook](../../runbooks/STUCK_DELETING.es.md).
 
-Los volúmenes con nombre se conservan. Un proyecto solo se puede borrar cuando no tiene aplicaciones, stacks ni bases de datos.
+Los [volúmenes con nombre](./volumes.md) se conservan. Un proyecto solo se puede borrar cuando no tiene aplicaciones, stacks ni bases de datos.
 
 ## Git
 
