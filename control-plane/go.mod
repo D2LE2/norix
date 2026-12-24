@@ -3,8 +3,8 @@ module github.com/D2LE2/norix/control-plane
 go 1.27.5
 
 require (
-	connectrpc.com/connect/v2 v2.0.2
-	github.com/coder/websocket v1.8.14
+	connectrpc.com/connect/v2 v2.2.0
+	github.com/coder/websocket v1.8.15
 	github.com/coreos/go-oidc/v3 v3.14.1
 	github.com/crewjam/saml v0.6.3
 	github.com/go-acme/lego/v4 v4.25.2
