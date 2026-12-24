@@ -16,16 +16,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -67,6 +57,7 @@ import { EnvVarsEditor, envRowsToMap, type EnvRow } from './EnvVarsEditor'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ComposeStacksPanel } from './ComposeStacksPanel'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { LayerCard, CardToolbar } from '../../../shared/ui/LayerCard'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
@@ -88,7 +79,7 @@ function artifactLabel(workload: Workload) {
 
 
 export function ProjectDetailPage() {
-  const { t, apiError } = useLocale()
+  const { t } = useLocale()
   const { projectId = '', section: sectionParam } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -131,7 +122,6 @@ export function ProjectDetailPage() {
   const [createEnvRows, setCreateEnvRows] = useState<EnvRow[]>([])
   const [createVolumesJson, setCreateVolumesJson] = useState('[]')
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
-  const [deleting, setDeleting] = useState(false)
   const [environments, setEnvironments] = useState<Environment[]>([])
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState('')
 
@@ -468,22 +458,6 @@ export function ProjectDetailPage() {
 
   const inferNotice = inferNoticeKey(inferredSourceMode)
 
-  async function onDeleteProject() {
-    if (!projectId) return
-    setDeleting(true)
-    setError('')
-    setNotice('')
-    try {
-      await deleteProject(projectId)
-      setDeleteConfirmOpen(false)
-      navigate('/projects')
-    } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not delete project')
-      setDeleteConfirmOpen(false)
-    } finally {
-      setDeleting(false)
-    }
-  }
 
   if (!project) {
     return (
@@ -777,7 +751,6 @@ export function ProjectDetailPage() {
               type="button"
               variant="destructive"
               size="sm"
-              disabled={deleting}
               onClick={() => setDeleteConfirmOpen(true)}
             >
               {t('projectDetail.deleteTitle')}
@@ -786,22 +759,16 @@ export function ProjectDetailPage() {
         </Card>
       ) : null}
 
-      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('projectDetail.deleteTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('projectDetail.deleteBody', { name: project.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={deleting} onClick={() => void onDeleteProject()}>
-              {t('common.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        title={t('projectDetail.deleteTitle')}
+        description={t('projectDetail.deleteBody', { name: project.name })}
+        actionLabel={t('common.delete')}
+        onConfirm={() => deleteProject(project.id)}
+        success={t('destroy.project', { name: project.name })}
+        onDone={() => navigate('/projects')}
+      />
 
       <Dialog open={modalMode === 'newApp'} onOpenChange={(open) => { if (!open) setModalMode(null) }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">

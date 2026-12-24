@@ -69,6 +69,7 @@ import {
 } from '../lib/autoscale-env'
 import type { WorkloadRelease } from '../../../gen/v1/workload_pb'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 
 type DetailTab = 'summary' | 'build' | 'releases' | 'shell' | 'edit'
 
@@ -421,19 +422,6 @@ export function ApplicationDetailPage() {
     }
   }
 
-  async function onDelete() {
-    if (!workload) return
-    setDeleteConfirmOpen(false)
-    setBusy(true)
-    setError('')
-    try {
-      await deleteWorkload(workload.id)
-      navigate(`/projects/${projectId}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not delete')
-      setBusy(false)
-    }
-  }
 
   async function onVolumeBackup(name: string) {
     if (!workload) return
@@ -451,22 +439,6 @@ export function ApplicationDetailPage() {
     }
   }
 
-  async function onVolumeDelete(name: string) {
-    if (!workload) return
-    setVolumeDeleteName(null)
-    setVolumeOpBusy(`delete:${name}`)
-    setError('')
-    setNotice('')
-    try {
-      const result = await deleteWorkloadVolume(workload.id, name)
-      setNotice(`Volume delete queued (${result.opId}).`)
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not delete volume')
-    } finally {
-      setVolumeOpBusy('')
-    }
-  }
 
   async function onSaveEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -951,27 +923,23 @@ export function ApplicationDetailPage() {
         </div>
         ) : null}
 
-      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete application</AlertDialogTitle>
-            <AlertDialogDescription>
-              Delete application “{workload.name}”? This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => void onDelete()}>Delete</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        title={t('appDetail.deleteAppTitle')}
+        description={t('appDetail.deleteAppDesc')}
+        actionLabel={t('common.delete')}
+        onConfirm={() => deleteWorkload(workload.id)}
+        success={t('destroy.app', { name: workload.name })}
+        onDone={() => navigate(`/projects/${projectId}`)}
+      />
 
       <AlertDialog open={stopConfirmOpen} onOpenChange={setStopConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Stop application</AlertDialogTitle>
             <AlertDialogDescription>
-              Stop queues removal of the container on the next agent heartbeat. Use Start to bring it back.
+              {t('appDetail.stopBody')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1011,25 +979,17 @@ export function ApplicationDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={volumeDeleteName !== null} onOpenChange={(open) => { if (!open) setVolumeDeleteName(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete volume</AlertDialogTitle>
-            <AlertDialogDescription>
-              Delete Docker volume “{volumeDeleteName}”? Data on the node is removed after the agent stops using it.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => volumeDeleteName && void onVolumeDelete(volumeDeleteName)}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={volumeDeleteName !== null}
+        onOpenChange={(open) => { if (!open) setVolumeDeleteName(null) }}
+        title={t('destroy.volumeTitle')}
+        description={t('destroy.volumeBody', { name: volumeDeleteName ?? '' })}
+        confirmText={volumeDeleteName ?? undefined}
+        actionLabel={t('common.delete')}
+        onConfirm={async () => { if (volumeDeleteName) await deleteWorkloadVolume(workload.id, volumeDeleteName) }}
+        success={t('destroy.volume')}
+        onDone={refresh}
+      />
     </section>
     </ResourceWorkspace>
   )

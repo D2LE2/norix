@@ -9,20 +9,9 @@ import { forceDeleteWorkload } from '../services/projects-api'
 
 /** Replaces the page of an application while it is being deleted: nothing else can be done to it. */
 export function ApplicationRemovalPanel({ workload, onRemoved }: { workload: Workload; onRemoved: () => void }) {
-  const { t, apiError } = useLocale()
+  const { t } = useLocale()
   const [open, setOpen] = useState(false)
-  const [error, setError] = useState('')
   const node = workload.assignedNodeId || '—'
-
-  async function onForce() {
-    setError('')
-    try {
-      await forceDeleteWorkload(workload.id)
-      onRemoved()
-    } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('appRemoval.forceFailed'))
-    }
-  }
 
   if (workload.status !== 'orphaned') {
     return (
@@ -57,8 +46,9 @@ export function ApplicationRemovalPanel({ workload, onRemoved }: { workload: Wor
         consequences={[t('appRemoval.forceContainer'), t('appRemoval.forceVolumes')]}
         confirmText={workload.name}
         actionLabel={t('appRemoval.force')}
-        onConfirm={onForce}
-        error={error}
+        onConfirm={() => forceDeleteWorkload(workload.id)}
+        success={t('appRemoval.forced', { name: workload.name })}
+        onDone={onRemoved}
       >
         <p className="text-[13px] text-fg-dim">{t('appRemoval.forceCommand')}</p>
         <code className="nx-mono block overflow-x-auto rounded bg-hover px-2 py-1.5 text-[12px]">

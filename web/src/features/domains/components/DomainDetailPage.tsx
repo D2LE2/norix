@@ -1,16 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink, Loader2Icon, Settings2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -24,6 +14,7 @@ import {
   type DomainTlsPhase,
 } from '../lib/domain-display'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 
@@ -110,20 +101,6 @@ export function DomainDetailPage() {
     }
   }
 
-  async function onRemove() {
-    if (!route) return
-    setActionBusy(true)
-    setError('')
-    try {
-      await unassignDomain(route.id)
-      setRemoveConfirmOpen(false)
-      navigate('/domains')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not delete')
-    } finally {
-      setActionBusy(false)
-    }
-  }
 
   if (loading && !route) {
     return (
@@ -297,28 +274,16 @@ export function DomainDetailPage() {
         </CardContent>
       </Card>
 
-      <AlertDialog open={removeConfirmOpen} onOpenChange={setRemoveConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('domains.removeTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('domains.removeBody', { hostname: route.hostname })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={actionBusy}>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={actionBusy}
-              onClick={(event) => {
-                event.preventDefault()
-                void onRemove()
-              }}
-            >
-              {t('common.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={removeConfirmOpen}
+        onOpenChange={setRemoveConfirmOpen}
+        title={t('domains.removeTitle')}
+        description={t('domains.removeBody', { hostname: route.hostname })}
+        actionLabel={t('common.delete')}
+        onConfirm={() => unassignDomain(route.id)}
+        success={t('destroy.domain', { name: route.hostname })}
+        onDone={() => navigate('/domains')}
+      />
     </ResourceWorkspace>
   )
 }

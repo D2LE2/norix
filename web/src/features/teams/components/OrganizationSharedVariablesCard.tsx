@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { ENV_MASK } from '../../projects/components/EnvVarsEditor'
 import { sessionStore } from '../../auth/services/session'
 import {
@@ -34,6 +35,7 @@ export function OrganizationSharedVariablesCard() {
   const mutator = canMutateOrgSettings()
   const [entries, setEntries] = useState<SharedVariableItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [deleteKey, setDeleteKey] = useState('')
   const [busy, setBusy] = useState('')
   const [form, setForm] = useState({ key: '', value: '', isSecret: true })
 
@@ -74,18 +76,6 @@ export function OrganizationSharedVariablesCard() {
     }
   }
 
-  async function onDelete(key: string) {
-    setBusy(key)
-    try {
-      await deleteOrganizationSharedVariable(key)
-      toast.success(t('teams.sharedVars.deleted'))
-      await refresh()
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t('teams.sharedVars.deleteFailed'))
-    } finally {
-      setBusy('')
-    }
-  }
 
   return (
     <Card>
@@ -106,7 +96,7 @@ export function OrganizationSharedVariablesCard() {
             entries={entries}
             mutator={mutator}
             busy={busy}
-            onDelete={(key: string) => void onDelete(key)}
+            onDelete={setDeleteKey}
           />
         )}
 
@@ -156,6 +146,16 @@ export function OrganizationSharedVariablesCard() {
           <p className="text-sm text-muted-foreground border-t pt-4">{t('teams.sharedVars.readOnly')}</p>
         )}
       </CardContent>
+      <ConfirmDestructiveDialog
+        open={!!deleteKey}
+        onOpenChange={(open) => { if (!open) setDeleteKey('') }}
+        title={t('destroy.variableTitle')}
+        description={t('destroy.variableBody', { name: deleteKey })}
+        actionLabel={t('common.delete')}
+        onConfirm={() => deleteOrganizationSharedVariable(deleteKey)}
+        success={t('teams.sharedVars.deleted')}
+        onDone={refresh}
+      />
     </Card>
   )
 }

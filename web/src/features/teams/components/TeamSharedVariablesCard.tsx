@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { ENV_MASK } from '../../projects/components/EnvVarsEditor'
 import { sessionStore } from '../../auth/services/session'
 import {
@@ -45,6 +46,7 @@ export function TeamSharedVariablesCard({ teamId, members }: TeamSharedVariables
   const mutator = canMutateTeamSharedVars(members)
   const [entries, setEntries] = useState<SharedVariableItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [deleteKey, setDeleteKey] = useState('')
   const [busy, setBusy] = useState('')
   const [form, setForm] = useState({ key: '', value: '', isSecret: true })
 
@@ -86,18 +88,6 @@ export function TeamSharedVariablesCard({ teamId, members }: TeamSharedVariables
     }
   }
 
-  async function onDelete(key: string) {
-    setBusy(key)
-    try {
-      await deleteTeamSharedVariable(teamId, key)
-      toast.success(t('teams.teamSharedVars.deleted'))
-      await refresh()
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t('teams.teamSharedVars.deleteFailed'))
-    } finally {
-      setBusy('')
-    }
-  }
 
   return (
     <Card>
@@ -118,7 +108,7 @@ export function TeamSharedVariablesCard({ teamId, members }: TeamSharedVariables
             entries={entries}
             mutator={mutator}
             busy={busy}
-            onDelete={(key: string) => void onDelete(key)}
+            onDelete={setDeleteKey}
           />
         )}
 
@@ -168,6 +158,16 @@ export function TeamSharedVariablesCard({ teamId, members }: TeamSharedVariables
           <p className="text-sm text-muted-foreground border-t pt-4">{t('teams.teamSharedVars.readOnly')}</p>
         )}
       </CardContent>
+      <ConfirmDestructiveDialog
+        open={!!deleteKey}
+        onOpenChange={(open) => { if (!open) setDeleteKey('') }}
+        title={t('destroy.variableTitle')}
+        description={t('destroy.variableBody', { name: deleteKey })}
+        actionLabel={t('common.delete')}
+        onConfirm={() => deleteTeamSharedVariable(teamId, deleteKey)}
+        success={t('teams.teamSharedVars.deleted')}
+        onDone={refresh}
+      />
     </Card>
   )
 }

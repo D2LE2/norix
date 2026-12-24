@@ -33,6 +33,7 @@ import {
   updateNodeSchedule,
 } from '../services/nodes-api'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { relativeAge } from '../../../shared/lib/format'
 import { NodeDetailFields, nodeFleetStatusLabel, scheduleBadge } from '../lib/node-display'
 import { NodeShellPanel } from './NodeShellPanel'
@@ -204,36 +205,7 @@ export function NodeDetailPage() {
     }
   }
 
-  async function onRevokeToken() {
-    if (!node || node.isLocal) return
-    setActionBusy('revoke')
-    setError('')
-    setNotice('')
-    try {
-      await revokeNodeToken(node.id)
-      setNotice(t('nodes.revokeNotice'))
-      await refreshNode()
-    } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not revoke token')
-    } finally {
-      setActionBusy('')
-    }
-  }
 
-  async function onDeleteNode() {
-    if (!node || node.isLocal) return
-    setActionBusy('delete')
-    setError('')
-    setNotice('')
-    try {
-      await deleteNode(node.id)
-      navigate('/nodes', { replace: true })
-    } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('nodes.removeFailed'))
-    } finally {
-      setActionBusy('')
-    }
-  }
 
   async function onSaveClientCert(event: FormEvent) {
     event.preventDefault()
@@ -455,7 +427,7 @@ export function NodeDetailPage() {
                   disabled={!mutator || !!actionBusy || node.tokenRevoked}
                   onClick={() => setRevokeConfirmOpen(true)}
                 >
-                  Revoke token
+                  {t('destroy.revokeNodeAction')}
                 </Button>
                 {mutator ? (
                   <Button
@@ -465,7 +437,6 @@ export function NodeDetailPage() {
                     disabled={!!actionBusy}
                     onClick={() => setDeleteConfirmOpen(true)}
                   >
-                    {actionBusy === 'delete' ? <Loader2Icon className="size-4 animate-spin" /> : null}
                     {t('nodes.remove')}
                   </Button>
                 ) : null}
@@ -576,51 +547,27 @@ export function NodeDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={revokeConfirmOpen} onOpenChange={setRevokeConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Revoke token</AlertDialogTitle>
-            <AlertDialogDescription>
-              Revoke credentials for “{node.name}”? Agent stops until you re-enroll with a new join token.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setRevokeConfirmOpen(false)
-                void onRevokeToken()
-              }}
-            >
-              Revoke token
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={revokeConfirmOpen}
+        onOpenChange={setRevokeConfirmOpen}
+        title={t('destroy.revokeNodeTitle')}
+        description={t('destroy.revokeNodeBody', { name: node.name })}
+        actionLabel={t('destroy.revokeNodeAction')}
+        onConfirm={() => revokeNodeToken(node.id)}
+        success={t('nodes.revokeNotice')}
+        onDone={refreshNode}
+      />
 
-      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('nodes.removeTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('nodes.removeDesc', { name: node.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setDeleteConfirmOpen(false)
-                void onDeleteNode()
-              }}
-            >
-              {t('nodes.remove')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        title={t('nodes.removeTitle')}
+        description={t('nodes.removeDesc', { name: node.name })}
+        actionLabel={t('nodes.remove')}
+        onConfirm={() => deleteNode(node.id)}
+        success={t('nodes.removed')}
+        onDone={() => navigate('/nodes', { replace: true })}
+      />
     </ResourceWorkspace>
   )
 }

@@ -2,16 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Download, KeyRound, Loader2Icon, Plus, Users } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -44,6 +34,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import {
   auditExportUrl,
   createTeam,
@@ -255,20 +246,6 @@ export function TeamsPage() {
     }
   }
 
-  async function confirmRevokePat() {
-    if (!revokePatId) return
-    setActionBusy(`rev-${revokePatId}`)
-    try {
-      await revokePersonalAccessToken(revokePatId)
-      toast.success(t('teams.patRevoked'))
-      setRevokePatId('')
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('teams.patRevokeFailed'))
-    } finally {
-      setActionBusy('')
-    }
-  }
 
   const defaults = teams.filter((team) => team.isDefault).length
   const revokePat = pats.find((tok) => tok.id === revokePatId)
@@ -577,7 +554,7 @@ export function TeamsPage() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          disabled={!!tok.revokedAt || actionBusy === `rev-${tok.id}`}
+                          disabled={!!tok.revokedAt}
                           onClick={() => setRevokePatId(tok.id)}
                         >
                           {t('teams.patRevoke')}
@@ -618,28 +595,16 @@ export function TeamsPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!revokePatId} onOpenChange={(open) => { if (!open) setRevokePatId('') }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('teams.patRevokeTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {revokePat ? t('teams.patRevokeConfirm', { name: revokePat.name, prefix: revokePat.tokenPrefix }) : t('teams.patRevokeGeneric')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!actionBusy}>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!revokePatId || !!actionBusy}
-              onClick={(event) => {
-                event.preventDefault()
-                void confirmRevokePat()
-              }}
-            >
-              {t('teams.patRevoke')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={!!revokePatId}
+        onOpenChange={(open) => { if (!open) setRevokePatId('') }}
+        title={t('teams.patRevokeTitle')}
+        description={revokePat ? t('teams.patRevokeConfirm', { name: revokePat.name, prefix: revokePat.tokenPrefix }) : t('teams.patRevokeGeneric')}
+        actionLabel={t('teams.patRevoke')}
+        onConfirm={() => revokePersonalAccessToken(revokePatId)}
+        success={t('teams.patRevoked')}
+        onDone={refresh}
+      />
     </section>
   )
 }

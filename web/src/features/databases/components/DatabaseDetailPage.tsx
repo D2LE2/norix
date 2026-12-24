@@ -1,16 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Loader2Icon, Settings2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -24,6 +14,7 @@ import {
   type DatabasePhase,
 } from '../lib/database-display'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 
@@ -47,7 +38,6 @@ export function DatabaseDetailPage() {
   const [database, setDatabase] = useState<ManagedDatabase | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [actionBusy, setActionBusy] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
 
   async function refresh() {
@@ -94,29 +84,6 @@ export function DatabaseDetailPage() {
     return () => window.clearInterval(timer)
   }, [databaseId, database?.status, navigate])
 
-  async function onDelete() {
-    if (!database) return
-    setActionBusy(true)
-    setError('')
-    try {
-      const result = await deleteManagedDatabase(database.id)
-      setDeleteConfirmOpen(false)
-      if (!result || result.status === 'deleting') {
-        // Soft-delete in progress: keep polling, or navigate if already purged.
-        try {
-          await refresh()
-        } catch {
-          navigate('/databases')
-        }
-      } else {
-        setDatabase(result)
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not delete database')
-    } finally {
-      setActionBusy(false)
-    }
-  }
 
   if (loading && !database) {
     return (
@@ -163,10 +130,9 @@ export function DatabaseDetailPage() {
         type="button"
         size="sm"
         variant="destructive"
-        disabled={actionBusy || status === 'deleting'}
+        disabled={status === 'deleting'}
         onClick={() => setDeleteConfirmOpen(true)}
       >
-        {actionBusy ? <Loader2Icon className="size-4 animate-spin" /> : null}
         {t('databases.delete')}
       </Button>
     ),
@@ -264,29 +230,17 @@ export function DatabaseDetailPage() {
         </Card>
       </div>
 
-      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('databases.deleteTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('databases.deleteBody', { name: database.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={actionBusy}>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={actionBusy}
-              onClick={(event) => {
-                event.preventDefault()
-                void onDelete()
-              }}
-            >
-              {t('databases.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        title={t('databases.deleteTitle')}
+        description={t('databases.deleteBody', { name: database.name })}
+        confirmText={database.name}
+        actionLabel={t('databases.delete')}
+        onConfirm={() => deleteManagedDatabase(database.id)}
+        success={t('destroy.database', { name: database.name })}
+        onDone={() => refresh().catch(() => navigate('/databases'))}
+      />
     </ResourceWorkspace>
   )
 }
