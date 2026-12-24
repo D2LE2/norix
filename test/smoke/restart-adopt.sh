@@ -74,7 +74,7 @@ start_cp() {
     MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none \
     NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
-    NORIX_SANDBOX_WARM_POOL_SIZE=0 NORIX_ALLOW_INSECURE_BOOTSTRAP=1 "$NORIX_CP_BIN" >>"$WORK/cp.log" 2>&1 &
+    NORIX_SANDBOX_WARM_POOL_SIZE=0 NORIX_NODE_STALE_SECS=5 NORIX_DELETE_ORPHAN_AFTER=3s NORIX_ALLOW_INSECURE_BOOTSTRAP=1 "$NORIX_CP_BIN" >>"$WORK/cp.log" 2>&1 &
   CP_PID=$!
 }
 start_agent() {
@@ -173,7 +173,20 @@ done
 [[ "$(docker exec "$(container)" cat /smoke/data)" == volume ]] || fail "volume lost"
 log "OK explicit Restart: container replaced once, volume intact"
 
+# Delete with the node down (#293): nothing may claim that the container is gone.
+listed_status() {
+  norix_rpc_ok v1.WorkloadService/ListWorkloads "{\"projectId\":\"$PROJECT\"}" "$TOKEN" \
+    | jq -r --arg id "$WORKLOAD" '.workloads[]? | select(.id == $id) | .status'
+}
+stop_pid "$AGENT_PID"; AGENT_PID=""
 norix_rpc_ok v1.WorkloadService/DeleteWorkload "{\"id\":\"$WORKLOAD\"}" "$TOKEN" >/dev/null
+[[ "$(listed_status)" == deleting ]] || fail "expected deleting, got '$(listed_status)'"
+for _ in $(seq 120); do [[ "$(listed_status)" == orphaned ]] && break; sleep 0.5; done
+[[ "$(listed_status)" == orphaned ]] || fail "expected orphaned, got '$(listed_status)'"
+[[ -n "$(container)" ]] || fail "the container disappeared without an agent"
+log "OK Delete with the node down: shown as orphaned, container still there"
+
+start_agent
 for _ in $(seq 80); do
   [[ -z "$(container)" && "$(sql "select count(*) from workloads where id='$WORKLOAD'")" == 0 ]] && break
   sleep 0.25
