@@ -159,12 +159,12 @@ Al borrar un workload se marca como **deleting**, se detiene el contenedor en su
 
 Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres activado y forzado, y cada transacción fija el tenant. El control plane usa dos cadenas de conexión:
 
-- **`MIGRATION_DATABASE_URL` (rol owner)**: aplica las migraciones al arrancar y debe ser dueño de la base de datos (normalmente el `POSTGRES_USER` del stack Compose). Si no se define, las migraciones usan `DATABASE_URL`, lo que solo funciona cuando ese rol es dueño del esquema (desarrollo local).
+- **`MIGRATION_DATABASE_URL` (rol owner)**: aplica las migraciones al arrancar, hace los backups y debe ser dueño de la base de datos (normalmente el `POSTGRES_USER` del stack Compose). Si no se define, las migraciones usan `DATABASE_URL`, lo que solo funciona cuando ese rol es dueño del esquema (desarrollo local).
 - **`DATABASE_URL` (rol de aplicación, `norix_app`)**: rol restringido al que se aplican las políticas RLS.
 
 > **Advertencia:** nunca apuntes `DATABASE_URL` al rol owner.
 
-> **Limitación conocida (beta):** el control plane todavía atiende la mayoría de los handlers RPC y HTTP con el pool del rol owner, no solo las migraciones. Cuando ese rol es superusuario de Postgres (lo habitual en modo Docker), RLS no se aplica a esas peticiones y el aislamiento depende de los filtros `organization_id` de la aplicación. Seguimiento en [#365](https://github.com/D2LE2/norix/issues/365). Permisos: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.md).
+> Las peticiones se ejecutan como `norix_app`. Lo que empieza antes de conocer el tenant (iniciar sesión, buscar una sesión o un nodo por su token) y las tareas de fondo se ejecutan como `norix_system`, un rol que crea el control plane y que solo ve todos los tenants mientras no se ha fijado ninguno. Ninguno de los dos es superusuario ni puede saltarse RLS. Detalles: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.md).
 
 ## Para colaboradores
 

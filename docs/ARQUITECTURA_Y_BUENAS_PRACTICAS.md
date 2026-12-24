@@ -145,8 +145,9 @@ Usar códigos Connect para transport:
 ## PostgreSQL y RLS
 
 ```text
-norix          -> migraciones y bootstrap privilegiado
-norix_app      -> operaciones normales sin superusuario
+norix          -> migraciones y backups
+norix_app      -> peticiones, siempre con tenant
+norix_system   -> antes de conocer el tenant y tareas de fondo
 RLS tenant     -> aislamiento por organization_id
 ```
 

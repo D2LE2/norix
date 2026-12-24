@@ -9,6 +9,9 @@
 - `POST /api/webhooks/workloads/{id}` (push webhook token) now requires owner/admin and checks that the workload belongs to the organization. It no longer echoes raw database errors.
 - GitHub push webhook (`/hooks/github/{token}`): `ping` and other non-`push` events, tag pushes and branch deletions are acknowledged with `202` and ignored instead of triggering builds. A signed payload can no longer replace the workload's configured `git_url` (#367).
 - Agent: `node-state.json` (node bearer token) is written with mode `0600` (#370).
+- Requests now run as the restricted `norix_app` role, so Postgres RLS isolates tenants even if a query forgets its filter (#365). Before, almost every handler used the owner connection, which ignores RLS when it is a superuser. Sign-in, token lookups and background loops use the new `norix_system` role, which the control plane creates. **Upgrade note:** if the owner cannot create roles (managed Postgres), create `norix_system` first: see `docs/runbooks/MIGRATION_PERMISSIONS.md`.
+- Bare installs no longer create the database owner as a superuser, and `norix_app` can no longer create objects in the schema (#365, part of #378). Run `get-norix.sh` again to change an existing install.
+- Restoring a backup gives the runtime roles their grants back and applies pending migrations (#365).
 
 ### Fixed
 
