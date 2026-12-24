@@ -1,6 +1,10 @@
 package client
 
-import "context"
+import (
+	"context"
+	"fmt"
+	"time"
+)
 
 // JSON uses proto3 JSON names (camelCase), matching Connect JSON.
 
@@ -103,6 +107,34 @@ func (c *Client) ListWorkloads(ctx context.Context, projectID string) ([]Workloa
 
 func (c *Client) DeleteWorkload(ctx context.Context, id string) error {
 	return c.Call(ctx, "v1.WorkloadService/DeleteWorkload", map[string]any{"id": id}, nil)
+}
+
+// Removing is true while the server waits for the node to confirm a delete.
+func (w Workload) Removing() bool {
+	return w.Status == "deleting" || w.Status == "orphaned"
+}
+
+// WaitWorkloadGone blocks until the workload is no longer listed: DeleteWorkload only starts the
+// delete, and a project cannot be deleted while it still has workloads.
+func (c *Client) WaitWorkloadGone(ctx context.Context, projectID, id string, every time.Duration) error {
+	for {
+		items, err := c.ListWorkloads(ctx, projectID)
+		if err != nil {
+			return err
+		}
+		workload, found := FindWorkload(items, id)
+		if !found {
+			return nil
+		}
+		if workload.Status == "orphaned" {
+			return fmt.Errorf("the node of workload %q is offline and cannot confirm that the container is gone; bring it back, or force the delete in the Norix UI", workload.Name)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("workload %q is still being deleted: %w", workload.Name, ctx.Err())
+		case <-time.After(every):
+		}
+	}
 }
 
 func (c *Client) AssignDomain(ctx context.Context, workloadID, hostname, tlsMode string) (DomainRoute, error) {

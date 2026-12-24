@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestCallBearerAndPath(t *testing.T) {
@@ -50,5 +51,39 @@ func TestCallBearerAndPath(t *testing.T) {
 func TestNewRequiresToken(t *testing.T) {
 	if _, err := New("http://127.0.0.1:8080", ""); err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestWaitWorkloadGone(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		answers []string
+		wantErr bool
+	}{
+		{"confirmed", []string{"deleting", "deleting", ""}, false},
+		{"node offline", []string{"deleting", "orphaned"}, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			calls := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				status := test.answers[min(calls, len(test.answers)-1)]
+				calls++
+				w.Header().Set("Content-Type", "application/json")
+				if status == "" {
+					_, _ = w.Write([]byte(`{}`))
+					return
+				}
+				_, _ = w.Write([]byte(`{"workloads":[{"id":"w1","name":"web","status":"` + status + `"}]}`))
+			}))
+			defer server.Close()
+			c, err := New(server.URL, "token")
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = c.WaitWorkloadGone(context.Background(), "p1", "w1", time.Millisecond)
+			if (err != nil) != test.wantErr || calls != len(test.answers) {
+				t.Fatalf("err = %v after %d calls", err, calls)
+			}
+		})
 	}
 }
