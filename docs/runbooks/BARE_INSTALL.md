@@ -43,7 +43,7 @@ bash -s -- --mode bare --port 8000 --public-url https://norix.example.com
 7. Activa `norix-control-plane.service` **o** nohup si `--supervise none`
 8. Espera `http://127.0.0.1:8000/healthz` y escribe `/var/lib/norix/install-state.json`
 
-Abre la URL impresa → bootstrap del primer admin.
+Abre la URL impresa → bootstrap del primer admin, con el código de instalación que muestra el instalador.
 
 > Bare **no** activa `NORIX_ALLOW_INSECURE_BOOTSTRAP` por defecto. Usa HTTPS ([production TLS](../user/production-tls.md)) o un túnel:
 > `ssh -L 8000:127.0.0.1:8000 user@host` → `http://127.0.0.1:8000`.

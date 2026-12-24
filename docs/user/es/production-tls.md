@@ -2,7 +2,7 @@
 
 > Resumen en español. La guía completa está en [inglés](../production-tls.md).
 
-**Bootstrap del primer admin (#6):** solo loopback, HTTPS (proxy local con `X-Forwarded-Proto: https`) o `NORIX_ALLOW_INSECURE_BOOTSTRAP=1`. Preferible terminar TLS (esta guía) o un túnel SSH antes de crear el owner.
+**Bootstrap del primer admin (#6):** con el [código de instalación](./getting-started.md#1-primer-admin), y solo por loopback, HTTPS (`X-Forwarded-Proto: https` de un proxy en el mismo host o en `NORIX_TRUSTED_PROXIES`) o `NORIX_ALLOW_INSECURE_BOOTSTRAP=1`. Preferible terminar TLS (esta guía) o un túnel SSH antes de crear el owner.
 
 Resumen:
 
