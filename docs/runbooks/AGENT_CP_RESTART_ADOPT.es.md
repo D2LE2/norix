@@ -57,7 +57,7 @@ Un inventario se descarta, con el aviso `obsolete node inventory ignored`, si su
 - Cada ack lleva el id de réplica y la `observed_generation` atendida. El control plane la compara por igualdad: el ack de un Stop anterior no puede completar un Delete posterior.
 - Si el motor se niega a parar o eliminar, el Agent reporta `running` con un mensaje y la petición sigue pendiente.
 - La fila se purga solo tras el ack de la generation vigente.
-- **Pendiente en #293:** un nodo que nunca responde. Lo acordado es un timeout que termina en un estado visible `orphaned`, que resuelve el operador. Hoy el workload se queda en `deleting`.
+- Un nodo que nunca responde: pasado `NORIX_DELETE_ORPHAN_AFTER` (5 minutos) el workload se muestra como `orphaned` y lo resuelve el operador ([runbook](./STUCK_DELETING.es.md)).
 
 ## Comprobarlo
 
