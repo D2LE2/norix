@@ -14,6 +14,8 @@
 - Restoring a backup gives the runtime roles their grants back and applies pending migrations (#365).
 - Creating, downloading and restoring a control plane backup, and `POST /api/ops/logs/ingest`, now need the owner or admin role. Members can still list backups.
 - **Behaviour change:** `GET /metrics` needs a session or a personal access token (`Authorization: Bearer …`), and returns the metrics of its organization. `org_id` is optional. Add a token to your Prometheus `authorization` settings.
+- 2FA can no longer be replaced or turned off with only an open session (#504): `EnableTOTP` asks for a code of the current authenticator (`current_code`), and the current one keeps working until the new one is verified. Enrolling and replacing are written to the audit log.
+- With `mandatory_2fa`, a user without an authenticator can now set it up while signing in, instead of being locked out (#504). `Login` returns `totp_enrollment_token`, valid for 10 minutes and only for `EnableTOTP` and `VerifyTOTP`.
 
 ### Fixed
 
