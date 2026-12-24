@@ -9,6 +9,8 @@
 - `POST /api/webhooks/workloads/{id}` (push webhook token) now requires owner/admin and checks that the workload belongs to the organization. It no longer echoes raw database errors.
 - GitHub push webhook (`/hooks/github/{token}`): `ping` and other non-`push` events, tag pushes and branch deletions are acknowledged with `202` and ignored instead of triggering builds. A signed payload can no longer replace the workload's configured `git_url` (#367).
 - Agent: `node-state.json` (node bearer token) is written with mode `0600` (#370).
+- Creating, downloading and restoring a control plane backup, and `POST /api/ops/logs/ingest`, now need the owner or admin role. Members can still list backups.
+- **Behaviour change:** `GET /metrics` needs a session or a personal access token (`Authorization: Bearer …`), and returns the metrics of its organization. `org_id` is optional. Add a token to your Prometheus `authorization` settings.
 
 ### Fixed
 
