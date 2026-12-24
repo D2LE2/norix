@@ -1,15 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -24,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Environment } from '../../../gen/v1/workload_pb'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { createEnvironment, deleteEnvironment } from '../services/projects-api'
 
 type Props = {
@@ -59,23 +50,11 @@ export function EnvironmentsSwitcher({ projectId, environments, selectedId, onCh
     }
   }
 
-  async function onDeleteConfirm() {
-    if (!deleteTarget) return
-    setBusy(true)
-    setError('')
-    try {
-      await deleteEnvironment(deleteTarget.id)
-      setDeleteTarget(null)
-      await onRefresh()
-      if (selectedId === deleteTarget.id) {
-        const fallback = environments.find((e) => e.slug === 'production') ?? environments[0]
-        if (fallback && fallback.id !== deleteTarget.id) onChange(fallback.id)
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('projectEnvironments.deleteFailed'))
-    } finally {
-      setBusy(false)
-    }
+  async function onDeleted(id: string) {
+    await onRefresh()
+    if (selectedId !== id) return
+    const fallback = environments.find((e) => e.slug === 'production') ?? environments[0]
+    if (fallback && fallback.id !== id) onChange(fallback.id)
   }
 
   if (environments.length === 0) return null
@@ -132,22 +111,16 @@ export function EnvironmentsSwitcher({ projectId, environments, selectedId, onCh
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('projectEnvironments.deleteTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('projectEnvironments.deleteBody', { name: deleteTarget?.name ?? '' })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void onDeleteConfirm()} disabled={busy}>
-              {t('projectEnvironments.deleteConfirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        title={t('projectEnvironments.deleteTitle')}
+        description={t('projectEnvironments.deleteBody', { name: deleteTarget?.name ?? '' })}
+        actionLabel={t('projectEnvironments.deleteConfirm')}
+        onConfirm={async () => { if (deleteTarget) await deleteEnvironment(deleteTarget.id) }}
+        success={t('destroy.environment', { name: deleteTarget?.name ?? '' })}
+        onDone={async () => { if (deleteTarget) await onDeleted(deleteTarget.id) }}
+      />
   </>
   )
 }

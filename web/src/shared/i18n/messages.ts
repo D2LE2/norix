@@ -339,7 +339,7 @@ const coreEn = {
   'appRemoval.forceContainer': 'Remove the application without checking its container, which may run again when the node starts.',
   'appRemoval.forceVolumes': 'Leave its volumes on the node.',
   'appRemoval.forceCommand': 'To find what is left, run this on the node:',
-  'appRemoval.forceFailed': 'Could not delete the application',
+  'appRemoval.forced': '{name} deleted without confirmation from its node',
   'appDetail.deleteAppTitle': 'Delete application',
   'appDetail.deleteAppDesc':
     'Stops the container and removes this workload. Named Docker volumes are kept until you Delete them explicitly on Summary.',
@@ -800,6 +800,41 @@ const coreEn = {
   'appTemplates.secretPlaceholder': 'Required secret value',
 
   'error.generic': 'Something went wrong',
+  'error.network': 'Could not reach the server, so we cannot tell if the change was made. Check your connection and try again.',
+  'error.internal': 'The server failed. Nothing you typed is wrong: try again, and check the control plane logs if it keeps happening.',
+  'error.session': 'Your session is not valid. Sign in again.',
+  'error.permission': 'Your role does not allow this. Ask an owner or an admin.',
+  'error.notFound': 'It no longer exists. Reload the page.',
+  'error.deleting': 'This application is being deleted and cannot be changed.',
+  'error.notOrphaned': 'Its node may still confirm the removal, so it cannot be forced yet.',
+  'error.projectNotEmpty': 'The project is not empty. Delete its applications, stacks and databases first, and wait until they are gone.',
+  'error.environmentInUse': 'The environment still has applications. Delete or move them first.',
+  'error.nodeInUse': 'The node still has applications or stacks. Drain it or delete them first.',
+  'destroy.app': 'Deleting {name}. It leaves the list when its node confirms.',
+  'destroy.volumeTitle': 'Delete volume',
+  'destroy.volumeBody': 'Delete the Docker volume “{name}”? Its data is removed from the node and cannot be recovered.',
+  'destroy.volume': 'Volume delete requested. The node removes the data.',
+  'destroy.domain': 'Removing {name}. It leaves the list when the proxy confirms.',
+  'destroy.database': 'Deleting database {name}',
+  'destroy.sandboxTitle': 'Destroy sandbox?',
+  'destroy.sandboxBody': 'Destroy “{name}” and its files? This cannot be undone.',
+  'destroy.sandbox': 'Sandbox {name} destroyed',
+  'destroy.previewTitle': 'Destroy preview?',
+  'destroy.previewBody': 'Delete the application of {repo} PR #{pr} and its URL? The next push to the PR creates it again.',
+  'destroy.preview': 'Preview destroyed. Its application is being deleted.',
+  'destroy.action': 'Destroy',
+  'destroy.project': 'Project {name} deleted',
+  'destroy.environment': 'Environment {name} deleted',
+  'destroy.revokeNodeTitle': 'Revoke node token?',
+  'destroy.revokeNodeBody': 'Revoke the credentials of “{name}”? Its agent stops working until you enroll it again with a new join token.',
+  'destroy.revokeNodeAction': 'Revoke token',
+  'destroy.variableTitle': 'Delete shared variable?',
+  'destroy.variableBody': 'Delete “{name}”? Applications that use it lose it on their next deploy.',
+  'destroy.refTitle': 'Remove reference?',
+  'destroy.refBody': 'Stop using “{name}” in this application? The shared variable itself is kept.',
+  'destroy.refAction': 'Remove',
+  'destroy.ref': 'Reference removed. It applies on the next deploy.',
+  'appDetail.stopBody': 'The agent stops the container on its next heartbeat. The container and the domain are kept: Start brings it back.',
   'error.unschedulable': 'No suitable node (unschedulable). Check online agents and runtime.',
   'error.noAgent': 'No runtime agent enrolled; create a join token and enroll a node first.',
   'error.quota': 'Team quota exceeded.',
@@ -1147,7 +1182,7 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'appRemoval.forceContainer': 'Quitar la aplicación sin comprobar su contenedor, que puede volver a arrancar cuando el nodo se encienda.',
   'appRemoval.forceVolumes': 'Dejar sus volúmenes en el nodo.',
   'appRemoval.forceCommand': 'Para ver lo que queda, ejecuta esto en el nodo:',
-  'appRemoval.forceFailed': 'No se pudo eliminar la aplicación',
+  'appRemoval.forced': '{name} eliminada sin confirmación de su nodo',
   'appDetail.deleteAppTitle': 'Borrar aplicación',
   'appDetail.deleteAppDesc':
     'Para el contenedor y elimina este workload. Los volúmenes Docker con nombre se conservan hasta que los borres en Summary.',
@@ -1609,6 +1644,41 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'appTemplates.secretPlaceholder': 'Valor secreto requerido',
 
   'error.generic': 'Algo salió mal',
+  'error.network': 'No se pudo conectar con el servidor, así que no sabemos si el cambio se hizo. Revisa tu conexión e inténtalo de nuevo.',
+  'error.internal': 'Falló el servidor. No has escrito nada mal: inténtalo de nuevo y, si sigue pasando, mira los logs del control plane.',
+  'error.session': 'Tu sesión no es válida. Vuelve a iniciar sesión.',
+  'error.permission': 'Tu rol no permite hacer esto. Pídeselo a un owner o a un admin.',
+  'error.notFound': 'Ya no existe. Recarga la página.',
+  'error.deleting': 'Esta aplicación se está eliminando y no se puede cambiar.',
+  'error.notOrphaned': 'Su nodo todavía puede confirmar el borrado, así que aún no se puede forzar.',
+  'error.projectNotEmpty': 'El proyecto no está vacío. Borra antes sus aplicaciones, stacks y bases de datos, y espera a que desaparezcan.',
+  'error.environmentInUse': 'El entorno todavía tiene aplicaciones. Bórralas o muévelas antes.',
+  'error.nodeInUse': 'El nodo todavía tiene aplicaciones o stacks. Vacíalo con drain o bórralos antes.',
+  'destroy.app': 'Eliminando {name}. Sale de la lista cuando su nodo lo confirme.',
+  'destroy.volumeTitle': 'Eliminar volumen',
+  'destroy.volumeBody': '¿Eliminar el volumen Docker “{name}”? Sus datos se borran del nodo y no se pueden recuperar.',
+  'destroy.volume': 'Borrado del volumen solicitado. El nodo elimina los datos.',
+  'destroy.domain': 'Quitando {name}. Sale de la lista cuando el proxy lo confirme.',
+  'destroy.database': 'Eliminando la base de datos {name}',
+  'destroy.sandboxTitle': '¿Destruir sandbox?',
+  'destroy.sandboxBody': '¿Destruir “{name}” y sus archivos? No se puede deshacer.',
+  'destroy.sandbox': 'Sandbox {name} destruido',
+  'destroy.previewTitle': '¿Destruir preview?',
+  'destroy.previewBody': '¿Eliminar la aplicación del PR #{pr} de {repo} y su URL? El siguiente push al PR la vuelve a crear.',
+  'destroy.preview': 'Preview destruida. Su aplicación se está eliminando.',
+  'destroy.action': 'Destruir',
+  'destroy.project': 'Proyecto {name} borrado',
+  'destroy.environment': 'Entorno {name} eliminado',
+  'destroy.revokeNodeTitle': '¿Revocar el token del nodo?',
+  'destroy.revokeNodeBody': '¿Revocar las credenciales de “{name}”? Su agent deja de funcionar hasta que lo registres otra vez con un token nuevo.',
+  'destroy.revokeNodeAction': 'Revocar token',
+  'destroy.variableTitle': '¿Eliminar variable compartida?',
+  'destroy.variableBody': '¿Eliminar “{name}”? Las aplicaciones que la usan la pierden en su próximo deploy.',
+  'destroy.refTitle': '¿Quitar referencia?',
+  'destroy.refBody': '¿Dejar de usar “{name}” en esta aplicación? La variable compartida se conserva.',
+  'destroy.refAction': 'Quitar',
+  'destroy.ref': 'Referencia quitada. Se aplica en el próximo deploy.',
+  'appDetail.stopBody': 'El agent para el contenedor en su próximo heartbeat. El contenedor y el dominio se conservan: Start lo vuelve a arrancar.',
   'error.unschedulable': 'Ningún nodo apto (unschedulable). Revisa agentes en línea y el runtime.',
   'error.noAgent': 'No hay agent enrollado; crea un token de join y enrolla un nodo primero.',
   'error.quota': 'Se superó la cuota del equipo.',
@@ -1652,11 +1722,31 @@ export function formatMessage(
 }
 
 /** Map common control-plane English errors to locale keys when possible. */
-export function localizeApiError(locale: Locale, raw: string): string {
-  const msg = raw.trim()
-  const lower = msg.toLowerCase()
-  if (lower.includes('unschedulable')) return formatMessage(locale, 'error.unschedulable')
-  if (lower.includes('no runtime agent enrolled')) return formatMessage(locale, 'error.noAgent')
-  if (lower.includes('quota')) return formatMessage(locale, 'error.quota')
+const NETWORK_ERROR = /failed to fetch|networkerror|load failed|network request failed/i
+
+/** Server messages that the user can act on, with their translation. */
+const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
+  [/unschedulable/i, 'error.unschedulable'],
+  [/no runtime agent enrolled/i, 'error.noAgent'],
+  [/quota/i, 'error.quota'],
+  [/application is being deleted/i, 'error.deleting'],
+  [/only an orphaned application/i, 'error.notOrphaned'],
+  [/project is not empty/i, 'error.projectNotEmpty'],
+  [/environment still has applications/i, 'error.environmentInUse'],
+  [/node still has assigned workloads/i, 'error.nodeInUse'],
+  [/session is (invalid|required)/i, 'error.session'],
+]
+
+/** Turns anything thrown by an API call into a sentence for the user, never into a code. */
+export function localizeApiError(locale: Locale, cause: unknown): string {
+  const raw = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : ''
+  const code = /^\[([a-z_]+)\] /.exec(raw)?.[1]
+  const msg = raw.replace(/^\[[a-z_]+\] /, '').trim()
+  if (NETWORK_ERROR.test(msg) || code === 'unavailable') return formatMessage(locale, 'error.network')
+  const known = KNOWN_ERRORS.find(([pattern]) => pattern.test(msg))
+  if (known) return formatMessage(locale, known[1])
+  if (code === 'internal' || code === 'unknown') return formatMessage(locale, 'error.internal')
+  if (code === 'not_found') return formatMessage(locale, 'error.notFound')
+  if (code === 'permission_denied') return formatMessage(locale, 'error.permission')
   return msg || formatMessage(locale, 'error.generic')
 }

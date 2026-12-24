@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { ENV_MASK } from './EnvVarsEditor'
 import { sessionStore } from '../../auth/services/session'
 import {
@@ -48,6 +49,7 @@ function SharedVariablesScopeCard({ config, disabled }: { config: ScopeConfig; d
   const mutator = canMutateOrgSettings() && !disabled
   const [entries, setEntries] = useState<ScopedVariableItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [deleteKey, setDeleteKey] = useState('')
   const [busy, setBusy] = useState('')
   const [form, setForm] = useState({ key: '', value: '', isSecret: true })
   const formId = config.title.replace(/\s+/g, '-')
@@ -95,18 +97,6 @@ function SharedVariablesScopeCard({ config, disabled }: { config: ScopeConfig; d
     }
   }
 
-  async function onDelete(key: string) {
-    setBusy(key)
-    try {
-      await config.remove(key)
-      toast.success(t('projectDetail.sharedVars.deleted'))
-      await refresh()
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t('projectDetail.sharedVars.deleteFailed'))
-    } finally {
-      setBusy('')
-    }
-  }
 
   return (
     <Card>
@@ -157,7 +147,7 @@ function SharedVariablesScopeCard({ config, disabled }: { config: ScopeConfig; d
                           size="icon"
                           disabled={busy === entry.key}
                           aria-label={t('projectDetail.sharedVars.delete')}
-                          onClick={() => void onDelete(entry.key)}
+                          onClick={() => setDeleteKey(entry.key)}
                         >
                           <Trash2 className="size-4" />
                         </Button>
@@ -222,6 +212,16 @@ function SharedVariablesScopeCard({ config, disabled }: { config: ScopeConfig; d
           <p className="text-sm text-muted-foreground border-t pt-4">{config.readOnly}</p>
         )}
       </CardContent>
+      <ConfirmDestructiveDialog
+        open={!!deleteKey}
+        onOpenChange={(open) => { if (!open) setDeleteKey('') }}
+        title={t('destroy.variableTitle')}
+        description={t('destroy.variableBody', { name: deleteKey })}
+        actionLabel={t('common.delete')}
+        onConfirm={() => config.remove(deleteKey)}
+        success={t('projectDetail.sharedVars.deleted')}
+        onDone={refresh}
+      />
     </Card>
   )
 }

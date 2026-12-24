@@ -896,6 +896,9 @@ func (service AgentService) RevokeNodeToken(ctx context.Context, request *paasv1
 		UserID: identity.UserID, Email: identity.Email,
 	})
 	if err != nil {
+		if strings.Contains(err.Error(), "node not found") {
+			return nil, connect.NewError(connect.CodeNotFound, err.Error())
+		}
 		return nil, invalidArgument(err.Error())
 	}
 	return &paasv1.RevokeNodeTokenResponse{Node: nodeToProto(node)}, nil

@@ -5,6 +5,8 @@
 | Symptom | Likely cause | What to do |
 |---|---|---|
 | Deploy / DeployFromGit fails with `no online node with Docker or containerd` | Agents online but no runtime socket | Install Docker on a worker; restart agent; Nodes → Docker = yes |
+| A delete says it could not reach the server | Network cut; the change may or may not have been made | Reload the page to see the real state, then try again |
+| A project, environment or node cannot be deleted | It still has applications, stacks or databases | Delete them first and wait until they leave the list; for a node, drain it |
 | Opaque “internal error” on deploy | Older CP hid scheduler reasons | Upgrade control plane; check cordon/drain / runtime |
 | Agent offline | Process dead, wrong URL, firewall, or CP↔DB clock skew on `last_seen_at` | `norix-agent check`; agent logs; allow worker → CP. CP uses Postgres `NOW()` for heartbeats (#236); raise `NORIX_NODE_STALE_SECS` (default 45) if needed. |
 | UI version badge missing (local Vite) | `/status` not proxied | Vite must proxy `/status` |

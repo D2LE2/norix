@@ -6,16 +6,32 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/D2LE2/norix/control-plane/internal/db"
 )
 
+// invalidTextRepresentation is what Postgres answers to an id that is not a UUID.
+const invalidTextRepresentation = "22P02"
+
 func internalError(operation string, err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == invalidTextRepresentation {
+		return connect.NewError(connect.CodeInvalidArgument, "invalid id")
+	}
 	slog.Error("request failed", "operation", operation, "error", err)
 	return connect.NewError(connect.CodeInternal, "internal error")
 }
 
+// invalidArgument sends message to the client. Many callers pass err.Error(), so a database error
+// is caught here: it means nothing to the user and shows internals (#292).
 func invalidArgument(message string) error {
+	if strings.Contains(message, "(SQLSTATE "+invalidTextRepresentation+")") {
+		return connect.NewError(connect.CodeInvalidArgument, "invalid id")
+	}
+	if strings.Contains(message, "(SQLSTATE ") {
+		return internalError("invalid argument", errors.New(message))
+	}
 	return connect.NewError(connect.CodeInvalidArgument, message)
 }
 

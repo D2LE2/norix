@@ -1,16 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight, ExternalLink, Loader2Icon } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import type { PRPreview } from '../../../gen/v1/preview_pb'
 import { destroyPreview, listPreviews } from '../services/previews-api'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 
 function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
   const key = (status || '').toLowerCase()
@@ -34,9 +25,7 @@ export function PreviewDetailPage() {
   const navigate = useNavigate()
   const [preview, setPreview] = useState<PRPreview | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
-  const [actionBusy, setActionBusy] = useState(false)
   const [destroyConfirmOpen, setDestroyConfirmOpen] = useState(false)
 
   async function refresh() {
@@ -70,21 +59,6 @@ export function PreviewDetailPage() {
     }
   }, [previewId])
 
-  async function onDestroy() {
-    if (!preview) return
-    setActionBusy(true)
-    setError('')
-    try {
-      await destroyPreview(preview)
-      setNotice('Preview marked as destroyed')
-      setDestroyConfirmOpen(false)
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not destroy preview')
-    } finally {
-      setActionBusy(false)
-    }
-  }
 
   if (loading && !preview) {
     return (
@@ -130,7 +104,6 @@ export function PreviewDetailPage() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {notice ? <p className="text-sm text-muted-foreground" role="status">{notice}</p> : null}
 
       <Card>
         <CardContent className="flex flex-col gap-3 pt-6 text-sm">
@@ -164,39 +137,25 @@ export function PreviewDetailPage() {
               type="button"
               size="sm"
               variant="destructive"
-              disabled={actionBusy || preview.status === 'destroyed'}
+              disabled={preview.status === 'destroyed'}
               onClick={() => setDestroyConfirmOpen(true)}
             >
-              {actionBusy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              Destroy
+              {t('destroy.action')}
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      <AlertDialog open={destroyConfirmOpen} onOpenChange={setDestroyConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Destroy preview?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Mark {preview.repo} PR #{preview.prNumber} as destroyed.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={actionBusy}>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={actionBusy}
-              onClick={(event) => {
-                event.preventDefault()
-                void onDestroy()
-              }}
-            >
-              Destroy
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={destroyConfirmOpen}
+        onOpenChange={setDestroyConfirmOpen}
+        title={t('destroy.previewTitle')}
+        description={t('destroy.previewBody', { repo: preview.repo, pr: preview.prNumber })}
+        actionLabel={t('destroy.action')}
+        onConfirm={() => destroyPreview(preview)}
+        success={t('destroy.preview')}
+        onDone={refresh}
+      />
     </section>
   )
 }

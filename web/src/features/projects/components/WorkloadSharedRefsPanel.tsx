@@ -9,6 +9,8 @@ import {
   type SharedVariableCatalogItem,
   type WorkloadVariableRefItem,
 } from '../services/projects-api'
+import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 type Props = {
   workloadId: string
 }
@@ -17,6 +19,8 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
   const [refs, setRefs] = useState<WorkloadVariableRefItem[]>([])
   const [catalog, setCatalog] = useState<SharedVariableCatalogItem[]>([])
   const [loading, setLoading] = useState(true)
+  const { t } = useLocale()
+  const [removeTarget, setRemoveTarget] = useState<WorkloadVariableRefItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [pick, setPick] = useState('')
@@ -71,18 +75,6 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
     }
   }
 
-  async function onRemove(ref: WorkloadVariableRefItem) {
-    setBusy(true)
-    setError('')
-    try {
-      await deleteWorkloadVariableRef(workloadId, ref.storeId, ref.entryKey)
-      await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border/70 p-3">
@@ -106,7 +98,7 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
                 {ref.alias ? ` → ${ref.alias}` : ''}
                 {ref.isSecret ? ' · secret' : ''}
               </span>
-              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void onRemove(ref)}>
+              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setRemoveTarget(ref)}>
                 Remove
               </Button>
             </li>
@@ -141,6 +133,16 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
           Attach
         </Button>
       </div>
+      <ConfirmDestructiveDialog
+        open={removeTarget !== null}
+        onOpenChange={(open) => { if (!open) setRemoveTarget(null) }}
+        title={t('destroy.refTitle')}
+        description={t('destroy.refBody', { name: removeTarget?.entryKey ?? '' })}
+        actionLabel={t('destroy.refAction')}
+        onConfirm={async () => { if (removeTarget) await deleteWorkloadVariableRef(workloadId, removeTarget.storeId, removeTarget.entryKey) }}
+        success={t('destroy.ref')}
+        onDone={refresh}
+      />
     </div>
   )
 }

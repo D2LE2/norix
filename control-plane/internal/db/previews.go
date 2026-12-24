@@ -120,6 +120,78 @@ func UpsertPRPreview(ctx context.Context, pool *pgxpool.Pool, tenantID string, p
 	return preview, tx.Commit(ctx)
 }
 
+// ErrPreviewNotFound is returned when there is neither a preview nor its application.
+var ErrPreviewNotFound = errors.New("preview not found")
+
+// DestroyPRPreview marks the preview as destroyed and starts the delete of its application, both
+// or none: a preview shown as destroyed must not leave its container running (#292).
+func DestroyPRPreview(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, repo string, prNumber int32, actor AuditActor) (PRPreview, error) {
+	repo = strings.TrimSpace(repo)
+	if projectID == "" || repo == "" || prNumber <= 0 {
+		return PRPreview{}, fmt.Errorf("project, repo and pr_number are required")
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return PRPreview{}, err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return PRPreview{}, err
+	}
+	var preview PRPreview
+	err = tx.QueryRow(ctx, `
+		UPDATE pr_previews SET status = 'destroyed', preview_url = '', updated_at = NOW()
+		WHERE organization_id = $1::uuid AND project_id = $2::uuid AND repo = $3 AND pr_number = $4
+		RETURNING id::text, organization_id::text, project_id::text, repo, pr_number, status,
+		          preview_url, github_comment_id, ttl_seconds, expires_at, created_at`,
+		tenantID, projectID, repo, prNumber,
+	).Scan(
+		&preview.ID, &preview.OrganizationID, &preview.ProjectID, &preview.Repo, &preview.PRNumber, &preview.Status,
+		&preview.PreviewURL, &preview.GithubCommentID, &preview.TTLSeconds, &preview.ExpiresAt, &preview.CreatedAt,
+	)
+	found := err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return PRPreview{}, fmt.Errorf("destroy preview: %w", err)
+	}
+	workloadID, err := markPreviewWorkloadDeleting(ctx, tx, tenantID, projectID, prNumber)
+	if err != nil {
+		return PRPreview{}, err
+	}
+	if !found && workloadID == "" {
+		return PRPreview{}, ErrPreviewNotFound
+	}
+	if err := writeAudit(ctx, tx, tenantID, "preview.destroyed", "preview", preview.ID, actor, map[string]string{
+		"repo": repo, "pr": fmt.Sprint(prNumber), "workload_id": workloadID,
+	}); err != nil {
+		return PRPreview{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return PRPreview{}, err
+	}
+	_, _ = PurgeDeletingWorkloads(ctx, pool, tenantID)
+	return preview, nil
+}
+
+// markPreviewWorkloadDeleting returns "" when the preview has no live application.
+func markPreviewWorkloadDeleting(ctx context.Context, tx pgx.Tx, tenantID, projectID string, prNumber int32) (string, error) {
+	name := PreviewWorkloadName(prNumber)
+	var workloadID string
+	err := tx.QueryRow(ctx, `
+		SELECT id::text FROM workloads
+		WHERE project_id = $1::uuid AND name = $2 AND status <> 'deleting' FOR UPDATE`,
+		projectID, name).Scan(&workloadID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err == nil {
+		err = markWorkloadDeleting(ctx, tx, tenantID, workloadID)
+	}
+	if err != nil {
+		return "", fmt.Errorf("delete preview application %s: %w", name, err)
+	}
+	return workloadID, nil
+}
+
 // GCExpiredPRPreviews marks ready/building/pending previews past expires_at as destroyed
 // and deletes the matching pr-N workloads (#21).
 func GCExpiredPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID string) (int64, error) {
@@ -161,20 +233,8 @@ func GCExpiredPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		return 0, err
 	}
 	for _, item := range items {
-		name := PreviewWorkloadName(item.pr)
-		var workloadID string
-		err := tx.QueryRow(ctx, `
-			SELECT id::text FROM workloads
-			WHERE project_id = $1::uuid AND name = $2 AND status <> 'deleting' FOR UPDATE`,
-			item.projectID, name).Scan(&workloadID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue
-		}
-		if err == nil {
-			err = markWorkloadDeleting(ctx, tx, tenantID, workloadID)
-		}
-		if err != nil {
-			return 0, fmt.Errorf("gc preview %s: %w", name, err)
+		if _, err := markPreviewWorkloadDeleting(ctx, tx, tenantID, item.projectID, item.pr); err != nil {
+			return 0, err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

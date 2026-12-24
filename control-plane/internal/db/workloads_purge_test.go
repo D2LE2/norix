@@ -281,3 +281,30 @@ func TestProjectWithApplicationsIsNotDeleted(t *testing.T) {
 	f.ack("stopped", "")
 	f.must(remove())
 }
+
+// Destroying a preview by hand must stop its container, like the TTL does (#292).
+func TestDestroyedPreviewStopsItsContainer(t *testing.T) {
+	f := newAdoptFixture(t)
+	var project string
+	f.must(f.admin.QueryRow(f.ctx, `SELECT project_id::text FROM workloads WHERE id = $1::uuid`, f.workload).Scan(&project))
+	destroy := func(pr int32) (db.PRPreview, error) {
+		return db.DestroyPRPreview(f.ctx, f.app, f.org, project, "acme/web", pr, db.AuditActor{})
+	}
+	if _, err := destroy(7); !errors.Is(err, db.ErrPreviewNotFound) {
+		t.Fatalf("unknown preview: %v", err)
+	}
+	f.exec(`UPDATE workloads SET name = 'pr-7' WHERE id = $1::uuid`, f.workload)
+	f.exec(`INSERT INTO pr_previews (organization_id, project_id, repo, pr_number, status, github_comment_id, expires_at)
+		SELECT organization_id, project_id, 'acme/web', 7, 'ready', 99, NOW() + INTERVAL '1 hour' FROM workloads WHERE id = $1::uuid`, f.workload)
+	preview, err := destroy(7)
+	f.must(err)
+	if preview.Status != "destroyed" || preview.GithubCommentID != 99 {
+		t.Fatalf("preview = %+v", preview)
+	}
+	if got := f.desired(); got.Action != "stop" || got.KeepContainer {
+		t.Fatalf("preview container keeps running: %+v", got)
+	}
+	if _, err := destroy(7); err != nil {
+		t.Fatalf("second destroy: %v", err)
+	}
+}

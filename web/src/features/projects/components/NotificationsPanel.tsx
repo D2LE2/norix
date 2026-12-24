@@ -1,15 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Bell, Plus, Trash2 } from 'lucide-react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -34,6 +24,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import type { NotificationChannel } from '../../../gen/v1/workload_pb'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import {
   deleteNotificationChannel,
@@ -187,20 +178,6 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
     }
   }
 
-  async function onDelete(channelId: string) {
-    setBusy(true)
-    setError('')
-    try {
-      await deleteNotificationChannel(channelId)
-      setDeleteTarget(null)
-      setNotice(t('notify.deleted'))
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('notify.deleteFailed'))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <Card>
@@ -387,26 +364,16 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('notify.deleteChannel')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTarget ? t('notify.deleteConfirm', { name: deleteTarget.name }) : ''}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={busy || !deleteTarget}
-              onClick={() => deleteTarget && void onDelete(deleteTarget.id)}
-            >
-              {t('common.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        title={t('notify.deleteChannel')}
+        description={deleteTarget ? t('notify.deleteConfirm', { name: deleteTarget.name }) : ''}
+        actionLabel={t('common.delete')}
+        onConfirm={async () => { if (deleteTarget) await deleteNotificationChannel(deleteTarget.id) }}
+        success={t('notify.deleted')}
+        onDone={refresh}
+      />
     </Card>
   )
 }

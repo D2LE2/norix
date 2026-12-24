@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -16,7 +17,12 @@ import { useLocale } from '../i18n'
 /**
  * Destructive confirmation (Vercel/Heroku pattern): lists consequences and, when
  * `confirmText` is set, requires typing it. Focus starts in the input; the action
- * stays disabled until it matches. Errors stay inside the dialog (#292).
+ * stays disabled until it matches.
+ *
+ * Every destructive action goes through here, so all of them keep the same contract (#292):
+ * `onConfirm` only calls the API and lets it throw. An error is shown inside the dialog, which
+ * stays open: behind it nobody can read it. On success it shows `success`, closes, and only
+ * then runs `onDone` to navigate or reload.
  */
 export function ConfirmDestructiveDialog({
   open,
@@ -28,7 +34,8 @@ export function ConfirmDestructiveDialog({
   actionLabel,
   busyLabel,
   onConfirm,
-  error,
+  success,
+  onDone,
   children,
 }: {
   open: boolean
@@ -40,19 +47,23 @@ export function ConfirmDestructiveDialog({
   confirmText?: string
   actionLabel: string
   busyLabel?: string
-  onConfirm: () => Promise<void> | void
-  error?: string | null
+  onConfirm: () => Promise<unknown>
+  /** Say what really happened: many deletes are only accepted here and finish later. */
+  success: string
+  onDone?: () => Promise<unknown> | void
   children?: ReactNode
 }) {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const inputId = useId()
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     if (!open) {
       setTyped('')
       setBusy(false)
+      setError('')
     }
   }, [open])
 
@@ -60,10 +71,22 @@ export function ConfirmDestructiveDialog({
   async function run() {
     if (!matches || busy) return
     setBusy(true)
+    setError('')
     try {
       await onConfirm()
-    } finally {
+    } catch (cause) {
+      setError(apiError(cause))
       setBusy(false)
+      return
+    }
+    toast.success(success)
+    setBusy(false)
+    onOpenChange(false)
+    try {
+      await onDone?.()
+    } catch (cause) {
+      // The action worked; only the reload failed. Do not report it as a failed delete.
+      toast.error(apiError(cause))
     }
   }
 

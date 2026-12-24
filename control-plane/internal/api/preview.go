@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"errors"
 	"strings"
 
+	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
@@ -58,13 +60,28 @@ func (service PreviewService) UpsertPreview(ctx context.Context, request *paasv1
 	if preview == nil {
 		return nil, invalidArgument("preview is required")
 	}
+	if preview.GetStatus() == "destroyed" {
+		// Before the quota check: an organization over its quota must be able to free previews.
+		stored, err := db.DestroyPRPreview(ctx, service.pool, identity.OrganizationID, preview.GetProjectId(),
+			preview.GetRepo(), preview.GetPrNumber(), db.AuditActor{UserID: identity.UserID, Email: identity.Email})
+		if errors.Is(err, db.ErrPreviewNotFound) {
+			return nil, connect.NewError(connect.CodeNotFound, err.Error())
+		}
+		if err != nil {
+			if strings.Contains(err.Error(), "are required") {
+				return nil, invalidArgument(err.Error())
+			}
+			return nil, internalError("destroy preview", err)
+		}
+		return &paasv1.UpsertPreviewResponse{Preview: previewToProto(stored)}, nil
+	}
 	if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, preview.GetProjectId(), db.QuotaDelta{
 		AdditionalPreviews: 1,
 	}); err != nil {
 		return nil, err
 	}
 	previewURL := preview.GetPreviewUrl()
-	if previewURL == "" && preview.GetStatus() != "destroyed" {
+	if previewURL == "" {
 		// Best-effort public URL when callers omit it.
 		previewURL = db.PreviewPublicURL(db.PreviewHostname(preview.GetRepo(), preview.GetPrNumber()))
 	}

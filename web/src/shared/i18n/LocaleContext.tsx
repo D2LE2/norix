@@ -22,7 +22,7 @@ interface LocaleContextValue {
   locale: Locale
   setLocale: (locale: Locale) => void
   t: TFn
-  apiError: (raw: string) => string
+  apiError: (cause: unknown) => string
 }
 
 const LocaleContext = createContext<LocaleContextValue | null>(null)
@@ -46,7 +46,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   )
 
   const apiError = useCallback(
-    (raw: string) => localizeApiError(locale, raw),
+    (cause: unknown) => localizeApiError(locale, cause),
     [locale],
   )
 

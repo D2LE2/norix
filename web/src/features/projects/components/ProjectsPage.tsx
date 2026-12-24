@@ -1,16 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronRight, FolderKanban, LayoutTemplate, Loader2Icon, Plus, Search, Trash2 } from 'lucide-react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -48,6 +38,7 @@ import { statusBadgeVariant } from '../../../shared/ui/status-badge'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { createProject, deleteProject, listProjects, listWorkloads } from '../services/projects-api'
 import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 
 interface ProjectSummary extends Project {
   workloadCount: number
@@ -88,7 +79,6 @@ export function ProjectsPage() {
   const [creating, setCreating] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null)
-  const [deleting, setDeleting] = useState(false)
 
   async function load() {
     const items = await listProjects()
@@ -148,21 +138,6 @@ export function ProjectsPage() {
     }
   }
 
-  async function onConfirmDeleteProject() {
-    if (!deleteTarget) return
-    setDeleting(true)
-    setError('')
-    try {
-      await deleteProject(deleteTarget.id)
-      setDeleteTarget(null)
-      await load()
-    } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('projects.loadFailed'))
-      setDeleteTarget(null)
-    } finally {
-      setDeleting(false)
-    }
-  }
 
   return (
     <section className="flex flex-col gap-4">
@@ -335,24 +310,16 @@ export function ProjectsPage() {
         </CardContent>
       </Card>
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete project</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTarget
-                ? `Delete project “${deleteTarget.name}” and all applications in it? This cannot be undone.`
-                : 'Delete this project.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={deleting} onClick={() => void onConfirmDeleteProject()}>
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDestructiveDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        title={t('projectDetail.deleteTitle')}
+        description={t('projectDetail.deleteBody', { name: deleteTarget?.name ?? '' })}
+        actionLabel={t('common.delete')}
+        onConfirm={async () => { if (deleteTarget) await deleteProject(deleteTarget.id) }}
+        success={t('destroy.project', { name: deleteTarget?.name ?? '' })}
+        onDone={load}
+      />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
