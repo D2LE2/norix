@@ -29,7 +29,7 @@ type AgentService struct {
 }
 
 func NewAgentService(pool, systemPool *pgxpool.Pool) AgentService {
-	return AgentService{pool: pool}
+	return AgentService{pool: pool, systemPool: systemPool}
 }
 
 func (service AgentService) CreateJoinToken(ctx context.Context, request *paasv1.CreateJoinTokenRequest) (*paasv1.CreateJoinTokenResponse, error) {
