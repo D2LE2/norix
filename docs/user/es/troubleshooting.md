@@ -5,6 +5,8 @@
 | Síntoma | Qué hacer |
 |---|---|
 | Deploy / `no online node with Docker or containerd` | Docker en un worker + agent online |
+| Un borrado dice que no pudo conectar con el servidor | El cambio pudo hacerse o no: recarga para ver el estado real e inténtalo de nuevo |
+| No se puede borrar un proyecto, entorno o nodo | Todavía tiene aplicaciones, stacks o bases de datos. Bórralos y espera a que salgan de la lista; en un nodo, usa drain |
 | Agent offline | `norix-agent check`; URL del CP; firewall; skew de reloj CP↔DB (`last_seen_at` usa `NOW()` de Postgres, #236; `NORIX_NODE_STALE_SECS`) |
 | Installer / CP no arranca | `NORIX_BUILD_SECRETS_KEY` (64 hex) o docs de bare/docker |
 | Env muestra `********` | Normal (#8): cifrado en reposo; el agent recibe el valor al aplicar |
