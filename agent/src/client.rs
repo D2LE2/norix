@@ -64,6 +64,9 @@ pub struct DesiredWorkload {
     /// Parent workload id for stable Docker volume names.
     #[serde(default)]
     pub workload_id: String,
+    /// With action=stop: keep the stopped container. Absent (older control plane) = remove (#315).
+    #[serde(default)]
+    pub keep_container: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

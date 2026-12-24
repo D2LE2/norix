@@ -1,6 +1,9 @@
+use std::future::Future;
 use std::process::Stdio;
+use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
+use sha2::{Digest, Sha256};
 use tokio::process::Command;
 use tracing::{info, warn};
 
@@ -23,45 +26,88 @@ pub(crate) fn prefer_engine(docker_ok: bool, nerdctl_ok: bool) -> Option<Engine>
     }
 }
 
+/// Lifecycle state of a container as the reconciler cares about it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ContainerState {
+    /// Up and not crash-looping.
+    Running,
+    /// Created, stopped or exited: it can be brought back with `start`.
+    Stopped,
+    /// Restart loop or OOM-killed: `start` would not help.
+    Unhealthy,
+}
+
+impl ContainerState {
+    /// Name sent to the control plane in the inventory.
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            ContainerState::Running => "running",
+            ContainerState::Stopped => "stopped",
+            ContainerState::Unhealthy => "unhealthy",
+        }
+    }
+}
+
 /// Snapshot of a container used by pure reconcile decisions (no Docker I/O).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ObservedContainer {
-    pub running: bool,
+    pub state: ContainerState,
     pub generation: i64,
     pub image: String,
+    /// `norix.spec_hash` label. Empty on containers created before #315.
+    pub spec_hash: String,
 }
 
-/// What reconcile should do for one desired workload given local observation.
+/// What reconcile should do for one desired replica given local observation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ReconcileDecision {
-    /// `action=stop` → remove container.
+    /// `action=stop` + `keep_container` → stop, keep the container for a later `Start`.
     Stop,
-    /// Already at desired generation + image → leave running.
+    /// `action=stop` without `keep_container` (delete, drain) → stop and remove.
+    Remove,
+    /// Already satisfies desired → leave running.
     Noop,
-    /// No usable container → pull + run.
+    /// Stopped container that satisfies desired → `start` it, same container id.
+    Start,
+    /// No container at all → pull + run. Never returned when one exists.
     Run,
-    /// Wrong generation/image (or unhealthy) → remove then run.
+    /// Container does not satisfy desired → remove then run.
     Recreate,
-    /// Wrong generation/image with rolling strategy → surge then cut over.
+    /// Same as `Recreate` with rolling strategy → surge then cut over.
     Rolling,
-    /// Present but unhealthy on ensure-only tick → report failed, remove.
+    /// Present but crash-looping on ensure-only tick → report failed, remove.
     ReportUnhealthy,
 }
 
-/// Decide run/stop/noop/recreate without talking to the container engine.
+/// Decision tree I2 (#315), without talking to the container engine.
+///
+/// Golden rule: `Run` only when `observed` is `None`.
 pub(crate) fn decide_reconcile(
     desired: &DesiredWorkload,
     observed: Option<&ObservedContainer>,
 ) -> ReconcileDecision {
     if desired.action == "stop" {
-        return ReconcileDecision::Stop;
+        return if desired.keep_container {
+            ReconcileDecision::Stop
+        } else {
+            ReconcileDecision::Remove
+        };
     }
-    let ensure_only = desired.action == "none" || desired.action.is_empty();
-    match observed {
-        Some(obs) if obs.running => {
-            if obs.generation == desired.desired_generation
-                && image_matches(&obs.image, &desired.image)
-            {
+    let Some(obs) = observed else {
+        return ReconcileDecision::Run;
+    };
+    let ensure_only = is_ensure_only(desired);
+    let satisfied = satisfies_spec(desired, obs);
+    match obs.state {
+        ContainerState::Stopped if satisfied => ReconcileDecision::Start,
+        ContainerState::Stopped => ReconcileDecision::Recreate,
+        ContainerState::Unhealthy if ensure_only => ReconcileDecision::ReportUnhealthy,
+        ContainerState::Unhealthy => ReconcileDecision::Recreate,
+        ContainerState::Running => {
+            // A new generation with action=run is an explicit Deploy/Restart from the
+            // operator, documented to replace the container even if the spec is equal.
+            let rollout_requested = !ensure_only && obs.generation != desired.desired_generation;
+            if satisfied && !rollout_requested {
                 ReconcileDecision::Noop
             } else if is_rolling(desired) {
                 ReconcileDecision::Rolling
@@ -69,38 +115,91 @@ pub(crate) fn decide_reconcile(
                 ReconcileDecision::Recreate
             }
         }
-        Some(_) => {
-            if ensure_only {
-                ReconcileDecision::ReportUnhealthy
-            } else {
-                ReconcileDecision::Recreate
-            }
-        }
-        None => ReconcileDecision::Run,
+    }
+}
+
+/// `action=none`: nobody asked for a change, only keep the replica up.
+fn is_ensure_only(desired: &DesiredWorkload) -> bool {
+    desired.action == "none" || desired.action.is_empty()
+}
+
+/// Does the existing container already satisfy the desired spec?
+fn satisfies_spec(desired: &DesiredWorkload, obs: &ObservedContainer) -> bool {
+    if is_ensure_only(desired) {
+        // Config drift (an edited shared variable, a control plane that restarted with
+        // the wrong secrets key and sends an empty env) waits for an explicit deploy.
+        return image_matches(&obs.image, &desired.image);
+    }
+    if obs.spec_hash.is_empty() {
+        // Created before #315: fall back to the old rule so an upgrade adopts it.
+        return obs.generation == desired.desired_generation
+            && image_matches(&obs.image, &desired.image);
+    }
+    if obs.spec_hash == spec_hash(desired) {
+        return true;
+    }
+    // A finished roll publishes on the surge port until the control plane learns about it.
+    let mut surged = desired.clone();
+    surged.host_port = surge_port(desired);
+    obs.spec_hash == spec_hash(&surged)
+}
+
+fn surge_port(desired: &DesiredWorkload) -> i32 {
+    if desired.surge_host_port > 0 {
+        desired.surge_host_port
+    } else {
+        desired.host_port.saturating_add(1000).max(19000)
+    }
+}
+
+/// Hash of the effective spec: every `run` argument except identity labels.
+/// Derived from the argv itself, so it cannot drift from what is really executed.
+pub(crate) fn spec_hash(desired: &DesiredWorkload) -> String {
+    let mut hasher = Sha256::new();
+    for arg in build_spec_argv(desired) {
+        // Length prefix: ["ab","c"] and ["a","bc"] must not collide.
+        hasher.update((arg.len() as u64).to_le_bytes());
+        hasher.update(arg.as_bytes());
+    }
+    let digest = hasher.finalize();
+    digest[..16].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn parent_workload_id(desired: &DesiredWorkload) -> &str {
+    let parent = desired.workload_id.trim();
+    if parent.is_empty() {
+        desired.id.as_str()
+    } else {
+        parent
     }
 }
 
 /// Builds `docker`/`nerdctl run …` argv (without the binary). Side-effect free.
 pub(crate) fn build_run_argv(desired: &DesiredWorkload, name: &str) -> Vec<String> {
-    let port = format!("{}:{}", desired.host_port, desired.container_port.max(1));
-    let memory = format!("{}m", desired.memory_limit_mb.max(64));
-    let mut args = vec![
-        "run".into(),
-        "-d".into(),
-        "--name".into(),
-        name.into(),
+    let mut args: Vec<String> = vec!["run".into(), "-d".into(), "--name".into(), name.into()];
+    for label in [
+        format!("norix.workload_id={}", parent_workload_id(desired)),
+        format!("norix.replica_id={}", desired.id),
+        format!("norix.spec_hash={}", spec_hash(desired)),
+        format!("norix.generation={}", desired.desired_generation),
+        format!("norix.project_id={}", desired.project_id),
+    ] {
+        args.push("--label".into());
+        args.push(label);
+    }
+    args.extend(build_spec_argv(desired));
+    args
+}
+
+/// The part of the `run` argv that defines the workload; input of [`spec_hash`].
+fn build_spec_argv(desired: &DesiredWorkload) -> Vec<String> {
+    let mut args: Vec<String> = vec![
         "--restart".into(),
         "unless-stopped".into(),
         "-p".into(),
-        port,
+        format!("{}:{}", desired.host_port, desired.container_port.max(1)),
         "--memory".into(),
-        memory,
-        "--label".into(),
-        format!("norix.workload_id={}", desired.id),
-        "--label".into(),
-        format!("norix.generation={}", desired.desired_generation),
-        "--label".into(),
-        format!("norix.project_id={}", desired.project_id),
+        format!("{}m", desired.memory_limit_mb.max(64)),
     ];
     if desired.cpu_shares > 0 {
         args.push("--cpu-shares".into());
@@ -114,15 +213,14 @@ pub(crate) fn build_run_argv(desired: &DesiredWorkload, name: &str) -> Vec<Strin
             args.push(desired.network_alias.trim().into());
         }
     }
-    for (key, value) in &desired.env_vars {
+    // HashMap order is random; sort so equal specs always hash the same.
+    let mut env: Vec<_> = desired.env_vars.iter().collect();
+    env.sort();
+    for (key, value) in env {
         args.push("-e".into());
         args.push(format!("{key}={value}"));
     }
-    let workload_id = if desired.workload_id.trim().is_empty() {
-        desired.id.as_str()
-    } else {
-        desired.workload_id.trim()
-    };
+    let workload_id = parent_workload_id(desired);
     for mount in parse_volume_mounts(&desired.volume_mounts_json) {
         let docker_name = docker_volume_name(workload_id, &mount.name);
         let spec = if mount.read_only {
@@ -160,19 +258,68 @@ pub(crate) trait ContainerCommandBuilder {
     }
 }
 
+/// Result of one engine CLI call.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct CommandOutput {
+    pub success: bool,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// Seam between the reconciler and the engine CLI, so tests can use an in-memory engine.
+pub(crate) trait CommandRunner {
+    fn binary(&self) -> &'static str;
+    fn exec(&self, args: &[String]) -> impl Future<Output = Result<CommandOutput>> + Send;
+}
+
+/// Runs the real `docker` / `nerdctl` binary.
 #[derive(Clone)]
-pub struct Runtime {
+pub(crate) struct CliRunner {
     engine: Engine,
 }
 
-impl ContainerCommandBuilder for Runtime {
+impl CommandRunner for CliRunner {
     fn binary(&self) -> &'static str {
         match self.engine {
             Engine::Docker => "docker",
             Engine::Nerdctl => "nerdctl",
         }
     }
+
+    async fn exec(&self, args: &[String]) -> Result<CommandOutput> {
+        let output = Command::new(self.binary())
+            .args(args)
+            .output()
+            .await
+            .with_context(|| {
+                let verb = args.first().map(String::as_str).unwrap_or_default();
+                format!("{} {verb}", self.binary())
+            })?;
+        Ok(CommandOutput {
+            success: output.status.success(),
+            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
+            stderr: String::from_utf8_lossy(&output.stderr).to_string(),
+        })
+    }
 }
+
+#[derive(Clone)]
+pub struct Runtime<R = CliRunner> {
+    runner: R,
+}
+
+impl<R: CommandRunner> ContainerCommandBuilder for Runtime<R> {
+    fn binary(&self) -> &'static str {
+        self.runner.binary()
+    }
+}
+
+/// Time a fresh container gets before we check it did not exit right away.
+const SETTLE: Duration = if cfg!(test) {
+    Duration::ZERO
+} else {
+    Duration::from_secs(2)
+};
 
 /// Test double that constructs argv without calling Docker/nerdctl.
 #[cfg(test)]
@@ -196,13 +343,17 @@ impl Runtime {
             Some(Engine::Docker) => {
                 info!("using docker runtime");
                 Ok(Self {
-                    engine: Engine::Docker,
+                    runner: CliRunner {
+                        engine: Engine::Docker,
+                    },
                 })
             }
             Some(Engine::Nerdctl) => {
                 info!("using nerdctl/containerd runtime");
                 Ok(Self {
-                    engine: Engine::Nerdctl,
+                    runner: CliRunner {
+                        engine: Engine::Nerdctl,
+                    },
                 })
             }
             None => {
@@ -210,8 +361,25 @@ impl Runtime {
             }
         }
     }
+}
 
+impl<R: CommandRunner> Runtime<R> {
+    #[cfg(test)]
+    pub(crate) fn with_runner(runner: R) -> Self {
+        Self { runner }
+    }
+
+    /// Reconciles the desired replicas against a fresh scan of the node (I5): what exists is
+    /// read from the engine every cycle, never remembered from a previous one.
     pub async fn reconcile(&self, desired: &[DesiredWorkload]) -> Vec<ObservedWorkload> {
+        let inventory = match self.scan_containers().await {
+            Ok(value) => value,
+            Err(error) => {
+                // Unknown is not absent: acting now could `run` a duplicate.
+                warn!(%error, "container scan failed; skipping workload reconcile this cycle");
+                return Vec::new();
+            }
+        };
         let mut observed = Vec::with_capacity(desired.len());
         for item in desired {
             if is_wasm_runtime(&item.runtime) {
@@ -229,7 +397,8 @@ impl Runtime {
                 });
                 continue;
             }
-            match self.reconcile_one(item).await {
+            let containers = ReplicaContainers::select(&inventory, &item.id);
+            match self.reconcile_one(item, containers).await {
                 Ok(mut value) => {
                     if let Some(op_msg) = self.apply_volume_op(item).await {
                         if value.message.is_empty() {
@@ -263,33 +432,56 @@ impl Runtime {
         observed
     }
 
-    /// List workload IDs from containers labeled norix.workload_id (for heartbeat inventory).
-    pub async fn list_running_workload_ids(&self) -> Vec<String> {
-        let output = Command::new(self.bin())
-            .args([
+    /// Lists every Norix workload container on the node, stopped ones included.
+    ///
+    /// An error means "unknown", which callers must not treat as "nothing is running".
+    pub(crate) async fn scan_containers(&self) -> Result<Vec<ScannedContainer>> {
+        let listed = self
+            .exec_args(&[
                 "ps",
+                "-a",
+                "--no-trunc",
                 "--filter",
                 "label=norix.workload_id",
                 "--format",
-                "{{.Label \"norix.workload_id\"}}",
+                "{{.ID}}",
             ])
-            .output()
-            .await;
-        let Ok(output) = output else {
-            return Vec::new();
-        };
-        if !output.status.success() {
-            return Vec::new();
+            .await?;
+        if !listed.success {
+            bail!("list containers failed: {}", listed.stderr.trim());
         }
-        String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .map(str::to_string)
+        let ids: Vec<&str> = listed.stdout.split_whitespace().collect();
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut args = vec!["inspect"];
+        args.extend(&ids);
+        let inspected = self.exec_args(&args).await?;
+        // A container removed between both calls fails the command, but the rest is printed.
+        if !inspected.success && !is_not_found(&inspected.stderr) {
+            bail!("inspect containers failed: {}", inspected.stderr.trim());
+        }
+        let parsed: Vec<serde_json::Value> =
+            serde_json::from_str(&inspected.stdout).context("parse inspect json")?;
+        Ok(parsed.iter().map(ScannedContainer::from_inspect).collect())
+    }
+
+    /// Workload ids of the running containers, for the heartbeat.
+    pub async fn list_running_workload_ids(&self) -> Vec<String> {
+        self.scan_containers()
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|c| c.observed.state == ContainerState::Running)
+            .map(|c| c.workload_id)
             .collect()
     }
 
-    async fn reconcile_one(&self, desired: &DesiredWorkload) -> Result<ObservedWorkload> {
+    async fn reconcile_one(
+        &self,
+        desired: &DesiredWorkload,
+        mut containers: ReplicaContainers,
+    ) -> Result<ObservedWorkload> {
         if !is_container_runtime(&desired.runtime) && !is_microvm_runtime(&desired.runtime) {
             bail!(
                 "unsupported runtime {:?} for container engine",
@@ -297,148 +489,215 @@ impl Runtime {
             );
         }
         let name = container_name(&desired.id);
+        if desired.action != "stop" || desired.keep_container {
+            self.finish_interrupted_cutover(&mut containers, &name)
+                .await?;
+        }
+        let duplicates = containers.duplicate_message();
+        let mut observed = self.apply_decision(desired, &name, &containers).await?;
+        if let Some(message) = duplicates {
+            warn!(replica = %desired.id, %message, "duplicate containers for one replica");
+            observed.message = if observed.message.is_empty() {
+                message
+            } else {
+                format!("{}; {message}", observed.message)
+            };
+        }
+        Ok(observed)
+    }
 
-        let running = self.inspect_running(&name).await?;
-        let any = if running.is_some() {
-            None
-        } else {
-            self.inspect_any(&name).await?
+    /// The agent may die between "remove old" and "rename next" of a roll. The surge container
+    /// is then the only one left: give it the canonical name instead of running another.
+    async fn finish_interrupted_cutover(
+        &self,
+        containers: &mut ReplicaContainers,
+        name: &str,
+    ) -> Result<()> {
+        if !containers.main.is_empty() {
+            return Ok(());
+        }
+        let Some(mut surge) = containers.surge.take() else {
+            return Ok(());
         };
-        let observed = running
-            .as_ref()
-            .map(|existing| ObservedContainer {
-                running: true,
-                generation: label_generation(existing),
-                image: config_image(existing).to_string(),
-            })
-            .or_else(|| {
-                any.as_ref().map(|info| ObservedContainer {
-                    running: false,
-                    generation: label_generation(info),
-                    image: config_image(info).to_string(),
-                })
-            });
+        info!(container = %surge.id, %name, "adopting surge container of an interrupted roll");
+        self.rename(&surge.name, name).await?;
+        surge.name = name.to_string();
+        containers.main.push(surge);
+        Ok(())
+    }
 
-        match decide_reconcile(desired, observed.as_ref()) {
-            ReconcileDecision::Stop => {
-                let _ = self.remove_container(&name).await;
-                return Ok(ObservedWorkload {
-                    id: desired.id.clone(),
-                    status: "stopped".into(),
-                    container_id: String::new(),
-                    observed_generation: desired.desired_generation,
-                    message: String::new(),
-                    host_port: desired.host_port,
-                    log_lines: vec![format!("stopped {}", name)],
-                    ready: true,
-                    probe_status_json: "{}".into(),
-                });
+    async fn apply_decision(
+        &self,
+        desired: &DesiredWorkload,
+        name: &str,
+        containers: &ReplicaContainers,
+    ) -> Result<ObservedWorkload> {
+        let primary = containers.primary();
+        let decision = decide_reconcile(desired, primary.map(|c| &c.observed));
+        match (decision, primary) {
+            (ReconcileDecision::Stop, _) => self.stop_replica(desired, name, containers).await,
+            (ReconcileDecision::Remove, _) => self.remove_replica(desired, name, containers).await,
+            (ReconcileDecision::Noop, Some(existing)) => {
+                self.keep_running(desired, name, existing).await
             }
-            ReconcileDecision::Noop => {
-                let existing = running.expect("noop requires a running container");
-                let logs = self.logs(&name, 40).await.unwrap_or_default();
-                let container_id = existing
-                    .get("Id")
-                    .and_then(|value| value.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                // Clean leftover surge container after a completed roll.
-                let _ = self.remove_container(&format!("{name}-next")).await;
-                let (ready, probe_status) = crate::probes::evaluate_probes(desired, &name).await;
-                let mut observed = ObservedWorkload {
-                    id: desired.id.clone(),
-                    status: "running".into(),
-                    container_id,
-                    observed_generation: desired.desired_generation,
-                    message: probe_status.message.clone(),
-                    host_port: desired.host_port,
-                    log_lines: logs,
-                    ready,
-                    probe_status_json: crate::probes::probe_status_json(&probe_status),
+            (ReconcileDecision::Start, Some(existing)) => {
+                info!(replica = %desired.id, container = %existing.id, "starting existing container");
+                self.remove_surge(containers).await?;
+                let output = self.exec_args(&["start", &existing.id]).await?;
+                if !output.success {
+                    // Keep the container: its writable layer may be the only copy of the data.
+                    let mut failed = observed_as(desired, "failed", &existing.id);
+                    failed.message = format!("start failed: {}", output.stderr.trim());
+                    failed.log_lines = self.logs(&existing.id, 40).await.unwrap_or_default();
+                    return Ok(failed);
+                }
+                let effective = existing.with_published_port(desired);
+                self.settle(&effective, &existing.id, &existing.id).await
+            }
+            (ReconcileDecision::Rolling, _) => {
+                info!(replica = %desired.id, "rolling replica to the desired spec");
+                self.reconcile_rolling(desired, name, &containers.main)
+                    .await
+            }
+            (ReconcileDecision::ReportUnhealthy, Some(existing)) => {
+                let mut failed = observed_as(desired, "failed", &existing.id);
+                failed.log_lines = self.logs(&existing.id, 40).await.unwrap_or_default();
+                failed.message = match self.inspect_any(&existing.id).await? {
+                    Some(info) => unhealthy_message(&info),
+                    None => "container unhealthy".into(),
                 };
-                if probe_status.liveness == "fail" {
-                    // Liveness failure: recreate container (#17).
-                    let _ = self.remove_container(&name).await;
-                    self.pull(&desired.image).await?;
-                    let container_id = self.run(desired, &name).await?;
-                    observed.container_id = container_id;
-                    observed.status = "deploying".into();
-                    observed.ready = false;
-                    observed.message =
-                        format!("liveness failed; restarted: {}", probe_status.message);
+                self.remove_container(&existing.id).await?;
+                Ok(failed)
+            }
+            (ReconcileDecision::Recreate, _) => {
+                info!(replica = %desired.id, "recreating replica with the desired spec");
+                // Pull first: a bad image must not cost us the container we have.
+                self.pull(&desired.image).await?;
+                for container in containers.all() {
+                    self.remove_container(&container.id).await?;
                 }
-                return Ok(observed);
+                self.run_replica(desired, name).await
             }
-            ReconcileDecision::Rolling => {
-                return self.reconcile_rolling(desired, &name).await;
-            }
-            ReconcileDecision::ReportUnhealthy => {
-                let info = any.expect("report unhealthy requires a present container");
-                let logs = self.logs(&name, 40).await.unwrap_or_default();
-                let container_id = info
-                    .get("Id")
-                    .and_then(|value| value.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                let message = unhealthy_message(&info);
-                let _ = self.remove_container(&name).await;
-                return Ok(ObservedWorkload {
-                    id: desired.id.clone(),
-                    status: "failed".into(),
-                    container_id,
-                    observed_generation: desired.desired_generation,
-                    message,
-                    host_port: desired.host_port,
-                    log_lines: logs,
-                    ready: true,
-                    probe_status_json: "{}".into(),
-                });
-            }
-            ReconcileDecision::Recreate => {
-                let _ = self.remove_container(&name).await;
-            }
-            ReconcileDecision::Run => {
-                let ensure_only = desired.action == "none" || desired.action.is_empty();
-                if !ensure_only {
-                    let _ = self.remove_container(&name).await;
-                }
+            // `decide_reconcile` returns Noop/Start/ReportUnhealthy only for an existing container.
+            (_, _) => {
+                info!(replica = %desired.id, "running new container");
+                self.pull(&desired.image).await?;
+                self.run_replica(desired, name).await
             }
         }
+    }
 
-        self.pull(&desired.image).await?;
-        let container_id = self.run(desired, &name).await?;
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-        if self.inspect_running(&name).await?.is_some() {
-            let logs = self.logs(&name, 40).await.unwrap_or_default();
-            return Ok(ObservedWorkload {
-                id: desired.id.clone(),
-                status: "running".into(),
-                container_id,
-                observed_generation: desired.desired_generation,
-                message: String::new(),
-                host_port: desired.host_port,
-                log_lines: logs,
-                ready: true,
-                probe_status_json: "{}".into(),
-            });
-        }
-        let logs = self.logs(&name, 40).await.unwrap_or_default();
-        let message = if let Some(info) = self.inspect_any(&name).await? {
-            unhealthy_message(&info)
-        } else {
-            "container exited or is restarting after start".into()
-        };
-        Ok(ObservedWorkload {
-            id: desired.id.clone(),
-            status: "failed".into(),
+    async fn run_replica(&self, desired: &DesiredWorkload, name: &str) -> Result<ObservedWorkload> {
+        let container_id = self.run(desired, name).await?;
+        self.settle(desired, name, &container_id).await
+    }
+
+    /// Waits a moment after run/start and reports whether the container stayed up.
+    async fn settle(
+        &self,
+        desired: &DesiredWorkload,
+        target: &str,
+        container_id: &str,
+    ) -> Result<ObservedWorkload> {
+        tokio::time::sleep(SETTLE).await;
+        let info = self.inspect_any(target).await?;
+        let running = info
+            .as_ref()
+            .is_some_and(|info| container_state(info) == ContainerState::Running);
+        let mut observed = observed_as(
+            desired,
+            if running { "running" } else { "failed" },
             container_id,
-            observed_generation: desired.desired_generation,
-            message,
-            host_port: desired.host_port,
-            log_lines: logs,
-            ready: true,
-            probe_status_json: "{}".into(),
-        })
+        );
+        observed.log_lines = self.logs(target, 40).await.unwrap_or_default();
+        if !running {
+            observed.message = match info {
+                Some(info) => unhealthy_message(&info),
+                None => "container exited or is restarting after start".into(),
+            };
+        }
+        Ok(observed)
+    }
+
+    async fn keep_running(
+        &self,
+        desired: &DesiredWorkload,
+        name: &str,
+        existing: &ScannedContainer,
+    ) -> Result<ObservedWorkload> {
+        // Clean leftover surge container after a completed roll.
+        let _ = self.remove_container(&format!("{name}-next")).await;
+        // Report the port really published: after a roll whose report was lost, the control
+        // plane still believes in the old one.
+        let effective = existing.with_published_port(desired);
+        let (ready, probe_status) =
+            crate::probes::evaluate_probes(&effective, &existing.name).await;
+        let mut observed = observed_as(&effective, "running", &existing.id);
+        observed.log_lines = self.logs(&existing.id, 40).await.unwrap_or_default();
+        observed.message = probe_status.message.clone();
+        observed.ready = ready;
+        observed.probe_status_json = crate::probes::probe_status_json(&probe_status);
+        if probe_status.liveness == "fail" {
+            // Liveness failure: recreate container (#17).
+            self.pull(&desired.image).await?;
+            self.remove_container(&existing.id).await?;
+            observed.container_id = self.run(&effective, &existing.name).await?;
+            observed.status = "deploying".into();
+            observed.ready = false;
+            observed.message = format!("liveness failed; restarted: {}", probe_status.message);
+        }
+        Ok(observed)
+    }
+
+    /// Ack `stopped` (I4): sent only when no container of the replica is running.
+    async fn stop_replica(
+        &self,
+        desired: &DesiredWorkload,
+        name: &str,
+        containers: &ReplicaContainers,
+    ) -> Result<ObservedWorkload> {
+        self.remove_surge(containers).await?;
+        for container in &containers.main {
+            if container.observed.state != ContainerState::Stopped {
+                let _ = self.exec_args(&["stop", &container.id]).await?;
+            }
+            let still_up = self
+                .inspect_any(&container.id)
+                .await?
+                .is_some_and(|info| container_state(&info) != ContainerState::Stopped);
+            if still_up {
+                return Ok(not_stopped(desired, container, "stop"));
+            }
+        }
+        let container_id = containers.primary().map(|c| c.id.as_str());
+        let mut observed = observed_as(desired, "stopped", container_id.unwrap_or_default());
+        observed.log_lines = vec![format!("stopped {name}")];
+        Ok(observed)
+    }
+
+    /// Ack for delete/drain (I4): sent only after inspect confirms every container is gone.
+    async fn remove_replica(
+        &self,
+        desired: &DesiredWorkload,
+        name: &str,
+        containers: &ReplicaContainers,
+    ) -> Result<ObservedWorkload> {
+        for container in containers.all() {
+            self.remove_container(&container.id).await?;
+            if self.inspect_any(&container.id).await?.is_some() {
+                return Ok(not_stopped(desired, container, "remove"));
+            }
+        }
+        let mut observed = observed_as(desired, "stopped", "");
+        observed.log_lines = vec![format!("removed {name}")];
+        Ok(observed)
+    }
+
+    async fn remove_surge(&self, containers: &ReplicaContainers) -> Result<()> {
+        if let Some(surge) = &containers.surge {
+            self.remove_container(&surge.id).await?;
+        }
+        Ok(())
     }
 
     /// Start-before-stop: bring up `{name}-next` on surge port, health-check, swap, drop old.
@@ -446,24 +705,15 @@ impl Runtime {
         &self,
         desired: &DesiredWorkload,
         name: &str,
+        old: &[ScannedContainer],
     ) -> Result<ObservedWorkload> {
         let next = format!("{name}-next");
-        let surge = if desired.surge_host_port > 0 {
-            desired.surge_host_port
-        } else {
-            desired.host_port.saturating_add(1000).max(19000)
-        };
+        let surge = surge_port(desired);
         let mut surge_desired = desired.clone();
         surge_desired.host_port = surge;
 
         if let Some(existing_next) = self.inspect_running(&next).await? {
-            let generation = existing_next
-                .get("Config")
-                .and_then(|cfg| cfg.get("Labels"))
-                .and_then(|labels| labels.get("norix.generation"))
-                .and_then(|value| value.as_str())
-                .and_then(|value| value.parse::<i64>().ok())
-                .unwrap_or(0);
+            let generation = label_generation(&existing_next);
             if generation != desired.desired_generation {
                 let _ = self.remove_container(&next).await;
             }
@@ -473,7 +723,7 @@ impl Runtime {
             self.pull(&desired.image).await?;
             let _ = self.remove_container(&next).await;
             let _ = self.run(&surge_desired, &next).await?;
-            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            tokio::time::sleep(SETTLE).await;
         }
 
         if self.inspect_running(&next).await?.is_none() {
@@ -515,13 +765,10 @@ impl Runtime {
         }
 
         // Ready: cut over host_port to surge, stop old, rename next → canonical.
-        let _ = self.remove_container(name).await;
-        let _ = Command::new(self.bin())
-            .args(["rename", &next, name])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await;
+        for container in old {
+            self.remove_container(&container.id).await?;
+        }
+        self.rename(&next, name).await?;
         let logs = self.logs(name, 40).await.unwrap_or_default();
         let container_id = self
             .inspect_running(name)
@@ -571,13 +818,9 @@ impl Runtime {
     }
 
     async fn image_exists(&self, image: &str) -> bool {
-        Command::new(self.bin())
-            .args(["image", "inspect", image])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
+        self.exec_args(&["image", "inspect", image])
             .await
-            .map(|status| status.success())
+            .map(|output| output.success)
             .unwrap_or(false)
     }
 
@@ -586,15 +829,8 @@ impl Runtime {
         if self.image_exists(image).await {
             return Ok(());
         }
-        let args = build_pull_argv(image);
-        let status = Command::new(self.bin())
-            .args(&args)
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .status()
-            .await
-            .with_context(|| format!("pull {image}"))?;
-        if !status.success() {
+        let output = self.runner.exec(&build_pull_argv(image)).await?;
+        if !output.success {
             bail!("pull {image} failed");
         }
         Ok(())
@@ -604,45 +840,37 @@ impl Runtime {
         if !desired.network_name.trim().is_empty() {
             let _ = self.ensure_network(desired.network_name.trim()).await;
         }
-        let workload_id = if desired.workload_id.trim().is_empty() {
-            desired.id.as_str()
-        } else {
-            desired.workload_id.trim()
-        };
+        let workload_id = parent_workload_id(desired);
         for mount in parse_volume_mounts(&desired.volume_mounts_json) {
             let docker_name = docker_volume_name(workload_id, &mount.name);
-            let _ = Command::new(self.bin())
-                .args(["volume", "create", &docker_name])
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status()
-                .await;
+            let _ = self.exec_args(&["volume", "create", &docker_name]).await;
         }
         let args = build_run_argv(desired, name);
 
-        let output = Command::new(self.bin())
-            .args(&args)
-            .output()
-            .await
-            .context("docker/nerdctl run")?;
-        if !output.status.success() {
-            bail!(
-                "run failed: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            );
+        let output = self.runner.exec(&args).await?;
+        if !output.success {
+            bail!("run failed: {}", output.stderr.trim());
         }
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+        Ok(output.stdout.trim().to_string())
     }
 
     async fn remove_container(&self, name: &str) -> Result<()> {
-        let args = build_remove_argv(name);
-        let _ = Command::new(self.bin())
-            .args(&args)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await;
+        // Callers verify removal with inspect when it matters (delete ack).
+        let _ = self.runner.exec(&build_remove_argv(name)).await?;
         Ok(())
+    }
+
+    async fn rename(&self, from: &str, to: &str) -> Result<()> {
+        let output = self.exec_args(&["rename", from, to]).await?;
+        if !output.success {
+            bail!("rename {from} to {to} failed: {}", output.stderr.trim());
+        }
+        Ok(())
+    }
+
+    async fn exec_args(&self, args: &[&str]) -> Result<CommandOutput> {
+        let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+        self.runner.exec(&args).await
     }
 
     /// Runs pending backup/delete; returns norix-volume-op:… message for the control plane.
@@ -658,11 +886,7 @@ impl Runtime {
         if id.is_empty() || name.is_empty() {
             return None;
         }
-        let workload_id = if desired.workload_id.trim().is_empty() {
-            desired.id.as_str()
-        } else {
-            desired.workload_id.trim()
-        };
+        let workload_id = parent_workload_id(desired);
         let docker_name = docker_volume_name(workload_id, name);
         match kind.as_str() {
             "backup" => match self.backup_named_volume(&docker_name, id).await {
@@ -670,9 +894,11 @@ impl Runtime {
                 Err(err) => Some(format!("norix-volume-op:{id}:failed:{err}")),
             },
             "delete" => {
-                // Best-effort stop container using the volume, then rm volume.
-                let cname = container_name(&desired.id);
-                let _ = self.remove_container(&cname).await;
+                // Best-effort remove containers using the volume, then rm volume.
+                let inventory = self.scan_containers().await.unwrap_or_default();
+                for container in ReplicaContainers::select(&inventory, &desired.id).all() {
+                    let _ = self.remove_container(&container.id).await;
+                }
                 let output = Command::new(self.bin())
                     .args(["volume", "rm", "-f", &docker_name])
                     .output()
@@ -762,16 +988,15 @@ impl Runtime {
     }
 
     async fn inspect_any(&self, name: &str) -> Result<Option<serde_json::Value>> {
-        let output = Command::new(self.bin())
-            .args(["inspect", name])
-            .output()
-            .await
-            .context("inspect container")?;
-        if !output.status.success() {
-            return Ok(None);
+        let output = self.exec_args(&["inspect", name]).await?;
+        if !output.success {
+            if is_not_found(&output.stderr) {
+                return Ok(None);
+            }
+            bail!("inspect {name} failed: {}", output.stderr.trim());
         }
         let parsed: serde_json::Value =
-            serde_json::from_slice(&output.stdout).context("parse inspect json")?;
+            serde_json::from_str(&output.stdout).context("parse inspect json")?;
         let Some(first) = parsed.as_array().and_then(|items| items.first()) else {
             return Ok(None);
         };
@@ -782,19 +1007,7 @@ impl Runtime {
         let Some(first) = self.inspect_any(name).await? else {
             return Ok(None);
         };
-        let running = first
-            .pointer("/State/Running")
-            .and_then(|value| value.as_bool())
-            .unwrap_or(false);
-        let restarting = first
-            .pointer("/State/Restarting")
-            .and_then(|value| value.as_bool())
-            .unwrap_or(false);
-        let oom_killed = first
-            .pointer("/State/OOMKilled")
-            .and_then(|value| value.as_bool())
-            .unwrap_or(false);
-        if running && !restarting && !oom_killed {
+        if container_state(&first) == ContainerState::Running {
             Ok(Some(first))
         } else {
             Ok(None)
@@ -802,16 +1015,10 @@ impl Runtime {
     }
 
     async fn logs(&self, name: &str, tail: usize) -> Result<Vec<String>> {
-        let output = Command::new(self.bin())
-            .args(["logs", "--tail", &tail.to_string(), name])
-            .output()
-            .await
-            .context("container logs")?;
-        let combined = format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
+        let output = self
+            .exec_args(&["logs", "--tail", &tail.to_string(), name])
+            .await?;
+        let combined = format!("{}\n{}", output.stdout, output.stderr);
         Ok(combined
             .lines()
             .map(str::trim)
@@ -819,6 +1026,139 @@ impl Runtime {
             .map(str::to_string)
             .collect())
     }
+}
+
+/// A Norix workload container found on the node.
+#[derive(Debug, Clone)]
+pub(crate) struct ScannedContainer {
+    pub id: String,
+    pub name: String,
+    pub workload_id: String,
+    pub replica_id: String,
+    pub observed: ObservedContainer,
+    pub host_port: i32,
+    pub restart_count: i32,
+    created: String,
+}
+
+impl ScannedContainer {
+    fn from_inspect(info: &serde_json::Value) -> Self {
+        let text = |key: &str| {
+            info.get(key)
+                .and_then(|value| value.as_str())
+                .unwrap_or_default()
+                .to_string()
+        };
+        let workload_id = label(info, "norix.workload_id").to_string();
+        // Before #315 `norix.workload_id` held the replica id.
+        let replica_id = match label(info, "norix.replica_id") {
+            "" => workload_id.clone(),
+            value => value.to_string(),
+        };
+        Self {
+            id: text("Id"),
+            name: text("Name").trim_start_matches('/').to_string(),
+            workload_id,
+            replica_id,
+            observed: ObservedContainer {
+                state: container_state(info),
+                generation: label_generation(info),
+                image: config_image(info).to_string(),
+                spec_hash: label(info, "norix.spec_hash").to_string(),
+            },
+            host_port: published_port(info),
+            restart_count: info
+                .get("RestartCount")
+                .and_then(|value| value.as_i64())
+                .unwrap_or(0) as i32,
+            created: text("Created"),
+        }
+    }
+
+    fn with_published_port(&self, desired: &DesiredWorkload) -> DesiredWorkload {
+        let mut effective = desired.clone();
+        if self.host_port > 0 {
+            effective.host_port = self.host_port;
+        }
+        effective
+    }
+}
+
+/// Containers of one replica, identified by label and not by name.
+#[derive(Debug, Default)]
+pub(crate) struct ReplicaContainers {
+    /// Best candidate first: running before the rest, then most recent.
+    main: Vec<ScannedContainer>,
+    /// `<name>-next`, alive only while a roll is in progress.
+    surge: Option<ScannedContainer>,
+}
+
+impl ReplicaContainers {
+    fn select(inventory: &[ScannedContainer], replica_id: &str) -> Self {
+        let (mut surge, mut main): (Vec<_>, Vec<_>) = inventory
+            .iter()
+            .filter(|c| c.replica_id == replica_id)
+            .cloned()
+            .partition(|c| c.name.ends_with("-next"));
+        main.sort_by(|a, b| {
+            let running = |c: &ScannedContainer| c.observed.state == ContainerState::Running;
+            (running(b), &b.created).cmp(&(running(a), &a.created))
+        });
+        Self {
+            main,
+            surge: surge.pop(),
+        }
+    }
+
+    fn primary(&self) -> Option<&ScannedContainer> {
+        self.main.first().or(self.surge.as_ref())
+    }
+
+    fn duplicates(&self) -> &[ScannedContainer] {
+        self.main.get(1..).unwrap_or_default()
+    }
+
+    fn all(&self) -> impl Iterator<Item = &ScannedContainer> {
+        self.main.iter().chain(self.surge.as_ref())
+    }
+
+    fn duplicate_message(&self) -> Option<String> {
+        let names: Vec<&str> = self.duplicates().iter().map(|c| c.name.as_str()).collect();
+        if names.is_empty() {
+            return None;
+        }
+        Some(format!(
+            "duplicate containers for this replica: {} (using {})",
+            names.join(", "),
+            self.main[0].name
+        ))
+    }
+}
+
+fn observed_as(desired: &DesiredWorkload, status: &str, container_id: &str) -> ObservedWorkload {
+    ObservedWorkload {
+        id: desired.id.clone(),
+        status: status.into(),
+        container_id: container_id.into(),
+        observed_generation: desired.desired_generation,
+        message: String::new(),
+        host_port: desired.host_port,
+        log_lines: Vec::new(),
+        ready: true,
+        probe_status_json: "{}".into(),
+    }
+}
+
+/// The engine refused: report what is true (still there) so the control plane keeps asking.
+/// `failed` would be wrong here, because it can trigger an automatic rollback.
+fn not_stopped(
+    desired: &DesiredWorkload,
+    container: &ScannedContainer,
+    verb: &str,
+) -> ObservedWorkload {
+    let mut observed = observed_as(desired, "running", &container.id);
+    observed.message = format!("could not {verb} container {}", container.name);
+    observed
 }
 
 #[derive(Debug, Clone)]
@@ -905,13 +1245,49 @@ pub fn container_name_for_shell(workload_id: &str) -> String {
     container_name(workload_id)
 }
 
-fn label_generation(info: &serde_json::Value) -> i64 {
+fn label<'a>(info: &'a serde_json::Value, key: &str) -> &'a str {
     info.get("Config")
         .and_then(|cfg| cfg.get("Labels"))
-        .and_then(|labels| labels.get("norix.generation"))
+        .and_then(|labels| labels.get(key))
         .and_then(|value| value.as_str())
-        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or_default()
+}
+
+fn label_generation(info: &serde_json::Value) -> i64 {
+    label(info, "norix.generation").parse().unwrap_or(0)
+}
+
+fn container_state(info: &serde_json::Value) -> ContainerState {
+    let flag = |path: &str| {
+        info.pointer(path)
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false)
+    };
+    // Docker reports Running=true while Restarting=true during crash loops.
+    if flag("/State/Restarting") || (flag("/State/Running") && flag("/State/OOMKilled")) {
+        ContainerState::Unhealthy
+    } else if flag("/State/Running") {
+        ContainerState::Running
+    } else {
+        ContainerState::Stopped
+    }
+}
+
+/// First published host port; 0 when the engine does not expose it.
+fn published_port(info: &serde_json::Value) -> i32 {
+    // HostConfig survives a stop; NetworkSettings is only filled while running.
+    ["/HostConfig/PortBindings", "/NetworkSettings/Ports"]
+        .iter()
+        .filter_map(|path| info.pointer(path)?.as_object())
+        .flat_map(|ports| ports.values())
+        .filter_map(|bindings| bindings.as_array()?.first()?.get("HostPort")?.as_str())
+        .find_map(|port| port.parse().ok())
         .unwrap_or(0)
+}
+
+fn is_not_found(stderr: &str) -> bool {
+    let text = stderr.to_ascii_lowercase();
+    text.contains("no such") || text.contains("not found")
 }
 
 fn config_image(info: &serde_json::Value) -> &str {
@@ -1058,8 +1434,9 @@ async fn command_ok(bin: &str, args: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        build_run_argv, container_name, decide_reconcile, image_matches, prefer_engine,
-        ContainerCommandBuilder, Engine, FakeRuntime, ObservedContainer, ReconcileDecision,
+        build_run_argv, container_name, decide_reconcile, image_matches, prefer_engine, spec_hash,
+        ContainerCommandBuilder, ContainerState, Engine, FakeRuntime, ObservedContainer,
+        ReconcileDecision,
     };
     use crate::client::DesiredWorkload;
     use std::collections::HashMap;
@@ -1087,6 +1464,7 @@ mod tests {
             volume_mounts_json: String::new(),
             volume_pending_op_json: String::new(),
             workload_id: String::new(),
+            keep_container: false,
         }
     }
 
@@ -1136,55 +1514,217 @@ mod tests {
         assert!(!super::is_microvm_runtime("container"));
     }
 
+    /// A container created by this agent from `desired`.
+    fn container_of(desired: &DesiredWorkload, state: ContainerState) -> ObservedContainer {
+        ObservedContainer {
+            state,
+            generation: desired.desired_generation,
+            image: desired.image.clone(),
+            spec_hash: spec_hash(desired),
+        }
+    }
+
     #[test]
-    fn decide_reconcile_stop_run_noop_recreate_rolling() {
-        let stop = desired("stop", 1, "nginx:1");
-        assert_eq!(decide_reconcile(&stop, None), ReconcileDecision::Stop);
+    fn decide_reconcile_follows_i2_tree() {
+        use ContainerState::{Running, Stopped, Unhealthy};
+        use ReconcileDecision as D;
 
-        let deploy = desired("deploy", 2, "nginx:2");
-        assert_eq!(decide_reconcile(&deploy, None), ReconcileDecision::Run);
-
-        let matched = ObservedContainer {
-            running: true,
-            generation: 2,
-            image: "nginx:2".into(),
+        let run = desired("run", 2, "nginx:2");
+        let none = desired("none", 2, "nginx:2");
+        let remove = desired("stop", 2, "nginx:2");
+        let stop = DesiredWorkload {
+            keep_container: true,
+            ..remove.clone()
         };
-        assert_eq!(
-            decide_reconcile(&deploy, Some(&matched)),
-            ReconcileDecision::Noop
-        );
-
-        let stale = ObservedContainer {
-            running: true,
-            generation: 1,
-            image: "nginx:1".into(),
+        let recreate = DesiredWorkload {
+            update_strategy: "recreate".into(),
+            ..run.clone()
         };
-        assert_eq!(
-            decide_reconcile(&deploy, Some(&stale)),
-            ReconcileDecision::Rolling
-        );
-
-        let mut recreate = deploy.clone();
-        recreate.update_strategy = "recreate".into();
-        assert_eq!(
-            decide_reconcile(&recreate, Some(&stale)),
-            ReconcileDecision::Recreate
-        );
-
-        let ensure = desired("none", 1, "nginx:1");
-        let unhealthy = ObservedContainer {
-            running: false,
-            generation: 1,
-            image: "nginx:1".into(),
+        let mut other_env = run.clone();
+        other_env.env_vars.insert("A".into(), "1".into());
+        let other_env = |state| container_of(&other_env, state);
+        let other_image = |state| container_of(&desired("run", 2, "nginx:1"), state);
+        let same = |state| container_of(&run, state);
+        let older = |state| container_of(&desired("run", 1, "nginx:2"), state);
+        let legacy = |generation, state| ObservedContainer {
+            generation,
+            spec_hash: String::new(),
+            ..same(state)
         };
-        assert_eq!(
-            decide_reconcile(&ensure, Some(&unhealthy)),
-            ReconcileDecision::ReportUnhealthy
-        );
-        assert_eq!(
-            decide_reconcile(&deploy, Some(&unhealthy)),
-            ReconcileDecision::Recreate
-        );
+
+        let cases = [
+            ("absent + run", &run, None, D::Run),
+            ("absent + ensure", &none, None, D::Run),
+            ("running, same spec", &run, Some(same(Running)), D::Noop),
+            (
+                "running, other env",
+                &run,
+                Some(other_env(Running)),
+                D::Rolling,
+            ),
+            (
+                "running, other env, recreate strategy",
+                &recreate,
+                Some(other_env(Running)),
+                D::Recreate,
+            ),
+            (
+                "running, explicit restart",
+                &run,
+                Some(older(Running)),
+                D::Rolling,
+            ),
+            ("stopped, same spec", &run, Some(same(Stopped)), D::Start),
+            (
+                "stopped, same spec, stop+start bumped generation",
+                &run,
+                Some(older(Stopped)),
+                D::Start,
+            ),
+            (
+                "stopped, other env",
+                &run,
+                Some(other_env(Stopped)),
+                D::Recreate,
+            ),
+            ("unhealthy + run", &run, Some(same(Unhealthy)), D::Recreate),
+            ("ensure: running", &none, Some(same(Running)), D::Noop),
+            (
+                "ensure: generation bumped by a volume backup",
+                &none,
+                Some(older(Running)),
+                D::Noop,
+            ),
+            (
+                "ensure: env drift waits for a deploy",
+                &none,
+                Some(other_env(Running)),
+                D::Noop,
+            ),
+            (
+                "ensure: other image",
+                &none,
+                Some(other_image(Running)),
+                D::Rolling,
+            ),
+            (
+                "ensure: stopped by hand",
+                &none,
+                Some(same(Stopped)),
+                D::Start,
+            ),
+            (
+                "ensure: crash loop",
+                &none,
+                Some(same(Unhealthy)),
+                D::ReportUnhealthy,
+            ),
+            (
+                "legacy container, same generation",
+                &run,
+                Some(legacy(2, Running)),
+                D::Noop,
+            ),
+            (
+                "legacy container, new generation",
+                &run,
+                Some(legacy(1, Running)),
+                D::Rolling,
+            ),
+            (
+                "legacy container, stopped",
+                &run,
+                Some(legacy(2, Stopped)),
+                D::Start,
+            ),
+            ("stop, absent", &stop, None, D::Stop),
+            ("stop, running", &stop, Some(same(Running)), D::Stop),
+            ("delete, absent", &remove, None, D::Remove),
+            ("delete, running", &remove, Some(same(Running)), D::Remove),
+        ];
+        for (name, desired, observed, expected) in cases {
+            assert_eq!(
+                decide_reconcile(desired, observed.as_ref()),
+                expected,
+                "{name}"
+            );
+        }
+    }
+
+    /// Property: whatever the desired and observed state, an existing container never yields
+    /// `Run`. The input space is small, so check all of it instead of sampling.
+    #[test]
+    fn existing_container_never_yields_run() {
+        let mut checked = 0;
+        for action in ["run", "none", "", "stop", "deploy", "unknown"] {
+            for strategy in ["rolling", "recreate", ""] {
+                for keep_container in [true, false] {
+                    for surge_host_port in [0, 20001] {
+                        let want = DesiredWorkload {
+                            update_strategy: strategy.into(),
+                            keep_container,
+                            surge_host_port,
+                            ..desired(action, 5, "nginx:2")
+                        };
+                        for state in [
+                            ContainerState::Running,
+                            ContainerState::Stopped,
+                            ContainerState::Unhealthy,
+                        ] {
+                            for generation in [0, 4, 5, 6] {
+                                for image in ["nginx:2", "nginx:1", ""] {
+                                    for hash in [spec_hash(&want), "other".into(), String::new()] {
+                                        let observed = ObservedContainer {
+                                            state,
+                                            generation,
+                                            image: image.into(),
+                                            spec_hash: hash,
+                                        };
+                                        assert_ne!(
+                                            decide_reconcile(&want, Some(&observed)),
+                                            ReconcileDecision::Run,
+                                            "{want:?} {observed:?}"
+                                        );
+                                        checked += 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 6 * 3 * 2 * 2 * 3 * 4 * 3 * 3);
+    }
+
+    #[test]
+    fn spec_hash_depends_on_the_spec_only() {
+        let mut base = desired("run", 1, "nginx:1");
+        for i in 0..20 {
+            base.env_vars.insert(format!("K{i}"), i.to_string());
+        }
+        // Same content inserted in another order, other generation and action.
+        let mut same = desired("none", 9, "nginx:1");
+        for i in (0..20).rev() {
+            same.env_vars.insert(format!("K{i}"), i.to_string());
+        }
+        assert_eq!(spec_hash(&base), spec_hash(&same));
+
+        let changes: [fn(&mut DesiredWorkload); 6] = [
+            |d| d.image = "nginx:2".into(),
+            |d| d.host_port += 1,
+            |d| d.container_port += 1,
+            |d| d.memory_limit_mb += 1,
+            |d| d.volume_mounts_json = r#"[{"name":"d","mount_path":"/d"}]"#.into(),
+            |d| {
+                d.env_vars.insert("K1".into(), "changed".into());
+            },
+        ];
+        for (index, change) in changes.iter().enumerate() {
+            let mut other = base.clone();
+            change(&mut other);
+            assert_ne!(spec_hash(&base), spec_hash(&other), "change {index}");
+        }
     }
 
     #[test]
