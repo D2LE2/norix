@@ -27,6 +27,13 @@ En **Summary**, usa **Backup** / **Delete** por volumen (hace falta nodo asignad
 
 Patrón de nombre Docker: `norix-wv-<12hex>-<logical>`.
 
+## Qué sobrevive
+
+| | Reinicio del agent / control plane | Stop + Start | Restart, spec nueva o `docker rm` | Borrar workload |
+|---|---|---|---|---|
+| Volumen con nombre (`norix-wv-…`) | Se conserva | Se conserva | Se conserva | Se conserva |
+| Archivos escritos en otro sitio del contenedor | Se conservan | Se conservan si la spec no cambió | **Se pierden** | **Se pierden** |
+
 ## Ops
 
 1. Prefiere **replica_count = 1** para estado escribible.

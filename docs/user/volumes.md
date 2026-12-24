@@ -27,6 +27,13 @@ On **Summary**, use **Backup** / **Delete** per volume (requires an assigned nod
 
 Docker volume name pattern: `norix-wv-<12hex>-<logical>`.
 
+## What survives
+
+| | Agent / control-plane restart | Stop + Start | Restart, new spec or `docker rm` | Delete workload |
+|---|---|---|---|---|
+| Named volume (`norix-wv-…`) | Kept | Kept | Kept | Kept |
+| Files written elsewhere in the container | Kept | Kept if the spec did not change | **Lost** | **Lost** |
+
 ## Ops tips
 
 1. Prefer **replica_count = 1** for writable state.
