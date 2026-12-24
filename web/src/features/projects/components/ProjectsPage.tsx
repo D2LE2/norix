@@ -95,12 +95,11 @@ export function ProjectsPage() {
     const summaries = await Promise.all(items.map(async (project) => {
       try {
         const workloads = await listWorkloads(project.id)
-        const visible = workloads.filter((item) => item.status !== 'deleting')
         return {
           ...project,
-          workloadCount: visible.length,
-          runningCount: visible.filter((item) => item.status === 'running').length,
-          failedCount: visible.filter((item) => item.status === 'failed').length,
+          workloadCount: workloads.length,
+          runningCount: workloads.filter((item) => item.status === 'running').length,
+          failedCount: workloads.filter((item) => item.status === 'failed').length,
         } satisfies ProjectSummary
       } catch {
         return { ...project, workloadCount: 0, runningCount: 0, failedCount: 0 } satisfies ProjectSummary

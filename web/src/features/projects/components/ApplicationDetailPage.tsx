@@ -27,6 +27,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { nodeCanRunContainers, shortId, workloadHint } from '../../../shared/lib/format'
+import { ApplicationRemovalPanel } from './ApplicationRemovalPanel'
+import { isRemoving } from '../lib/removal'
 import { ApplicationSummaryPanel } from './ApplicationSummaryPanel'
 import { DeployProgressSteps } from './DeployProgressSteps'
 import type { Project, Workload } from '../../../gen/v1/workload_pb'
@@ -169,6 +171,8 @@ export function ApplicationDetailPage() {
   const [volumeDeleteName, setVolumeDeleteName] = useState<string | null>(null)
   const tabRef = useRef(tab)
   tabRef.current = tab
+  // The row disappears when the delete is confirmed: that is the end of this page, not an error.
+  const removingRef = useRef(false)
 
   async function refreshReleases() {
     if (!workloadId) return
@@ -218,7 +222,12 @@ export function ApplicationDetailPage() {
       listNodes(),
     ])
     const foundProject = projects.find((item) => item.id === projectId) ?? null
-    const foundWorkload = items.find((item) => item.id === workloadId && item.status !== 'deleting') ?? null
+    const foundWorkload = items.find((item) => item.id === workloadId) ?? null
+    if (foundProject && !foundWorkload && removingRef.current) {
+      navigate(`/projects/${projectId}`, { replace: true })
+      return
+    }
+    removingRef.current = isRemoving(foundWorkload?.status)
     setProject(foundProject)
     setWorkload(foundWorkload)
     setTotalNodes(nodes.length)
@@ -322,7 +331,7 @@ export function ApplicationDetailPage() {
     setBusy(true)
     try {
       await stopWorkload(workload.id)
-      setNotice('Stop queued. The agent removes the container on the next heartbeat. Start brings it back.')
+      setNotice('Stop queued. The agent stops the container on the next heartbeat. Start brings it back.')
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not stop')
@@ -520,6 +529,7 @@ export function ApplicationDetailPage() {
 
   const workloadStatus = workload.status || 'pending'
   const splitBusy = busy || gitBusy || selectedBusy
+  const removing = isRemoving(workloadStatus)
 
   const chrome: ResourceChrome = {
     id: workload.id,
@@ -532,7 +542,7 @@ export function ApplicationDetailPage() {
       { label: project.name, to: `/projects/${project.id}` },
       { label: workload.name },
     ],
-    actions: (
+    actions: removing ? undefined : (
       <SplitAction
         label={deployLabel(workload, busy, t)}
         icon={<Rocket className="size-3.5" aria-hidden />}
@@ -585,6 +595,14 @@ export function ApplicationDetailPage() {
         },
       ],
     },
+  }
+
+  if (removing) {
+    return (
+      <ResourceWorkspace chrome={chrome}>
+        <ApplicationRemovalPanel workload={workload} onRemoved={() => navigate(`/projects/${projectId}`)} />
+      </ResourceWorkspace>
+    )
   }
 
   return (

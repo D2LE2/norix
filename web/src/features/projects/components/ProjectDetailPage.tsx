@@ -88,7 +88,7 @@ function artifactLabel(workload: Workload) {
 
 
 export function ProjectDetailPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { projectId = '', section: sectionParam } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -135,10 +135,6 @@ export function ProjectDetailPage() {
   const [environments, setEnvironments] = useState<Environment[]>([])
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState('')
 
-  function visibleWorkloads(items: Workload[]) {
-    return items.filter((item) => item.status !== 'deleting')
-  }
-
   function pickDefaultEnvironment(items: Environment[]): string {
     return items.find((e) => e.slug === 'production')?.id ?? items[0]?.id ?? ''
   }
@@ -156,7 +152,7 @@ export function ProjectDetailPage() {
     try {
       const envId = selectedEnvironmentId || pickDefaultEnvironment(environments)
       const [items, nodes] = await Promise.all([listWorkloads(projectId, envId), listNodes()])
-      setWorkloads(visibleWorkloads(items))
+      setWorkloads(items)
       setTotalNodes(nodes.length)
       setOnlineNodes(nodes.filter((node) => nodeCanRunContainers(node)).length)
     } catch (cause) {
@@ -482,7 +478,7 @@ export function ProjectDetailPage() {
       setDeleteConfirmOpen(false)
       navigate('/projects')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not delete project')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not delete project')
       setDeleteConfirmOpen(false)
     } finally {
       setDeleting(false)
