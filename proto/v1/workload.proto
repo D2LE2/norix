@@ -93,8 +93,13 @@ message UpdateWorkloadResponse {
   Workload workload = 1;
 }
 
+// Deleting is asynchronous: the workload stays listed as "deleting" until its node confirms
+// that the container is gone, and as "orphaned" when an offline node does not answer.
 message DeleteWorkloadRequest {
   string id = 1;
+  // Remove an "orphaned" workload without that confirmation. Its container may still exist on
+  // the node. Rejected with FAILED_PRECONDITION in any other state.
+  bool force = 2;
 }
 
 message StopWorkloadRequest {

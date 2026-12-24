@@ -1,10 +1,13 @@
 package api
 
 import (
+	"errors"
 	"log/slog"
 	"strings"
 
 	"connectrpc.com/connect/v2"
+
+	"github.com/D2LE2/norix/control-plane/internal/db"
 )
 
 func internalError(operation string, err error) error {
@@ -16,12 +19,16 @@ func invalidArgument(message string) error {
 	return connect.NewError(connect.CodeInvalidArgument, message)
 }
 
-// placementFailedPrecondition maps scheduler / runtime placement errors to
-// FailedPrecondition so clients see the real reason instead of "internal error".
+// placementFailedPrecondition maps scheduler / runtime placement errors, and changes that the
+// state of the resource does not allow (#293), to FailedPrecondition so clients see the real
+// reason instead of "internal error".
 // Returns nil when err is not a placement failure.
 func placementFailedPrecondition(err error) error {
 	if err == nil {
 		return nil
+	}
+	if errors.Is(err, db.ErrWorkloadDeleting) || errors.Is(err, db.ErrWorkloadNotOrphaned) || errors.Is(err, db.ErrProjectNotEmpty) {
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
 	msg := err.Error()
 	if strings.Contains(msg, "unschedulable") ||

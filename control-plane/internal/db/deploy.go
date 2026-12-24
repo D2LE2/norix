@@ -215,7 +215,8 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		       w.cpu_shares, w.memory_limit_mb, COALESCE(wr.host_port, 0), wr.container_port,
 		       wr.desired_generation,
 		       -- A stopped replica is listed only for a pending volume op: do not wake it up.
-		       CASE WHEN wr.desired_action = 'none' AND wr.status = 'stopped' THEN 'stop' ELSE wr.desired_action END,
+		       CASE WHEN w.status = 'deleting' OR (wr.desired_action = 'none' AND wr.status = 'stopped')
+		            THEN 'stop' ELSE wr.desired_action END,
 		       -- Stop keeps the container. Delete and drain must leave nothing on the node (#315).
 		       w.status <> 'deleting' AND NOT n.draining,
 		       COALESCE(NULLIF(w.runtime, ''), 'container'),

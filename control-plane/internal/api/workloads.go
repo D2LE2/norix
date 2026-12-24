@@ -281,6 +281,9 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") {
 			return nil, invalidArgument(err.Error())
 		}
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
+		}
 		return nil, internalError("update workload", err)
 	}
 	NotifyDesiredChanged("")
@@ -298,12 +301,19 @@ func (service WorkloadService) DeleteWorkload(ctx context.Context, request *paas
 	if request.GetId() == "" {
 		return nil, invalidArgument("workload id is required")
 	}
-	if err := db.DeleteWorkload(ctx, service.pool, identity.OrganizationID, request.GetId(), db.AuditActor{
+	remove := db.DeleteWorkload
+	if request.GetForce() {
+		remove = db.ForceDeleteWorkload
+	}
+	if err := remove(ctx, service.pool, identity.OrganizationID, request.GetId(), db.AuditActor{
 		UserID: identity.UserID,
 		Email:  identity.Email,
 	}); err != nil {
 		if strings.Contains(err.Error(), "workload not found") {
 			return nil, connect.NewError(connect.CodeNotFound, "workload not found")
+		}
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
 		}
 		return nil, internalError("delete workload", err)
 	}
@@ -558,6 +568,9 @@ func (service WorkloadService) AssignDomain(ctx context.Context, request *paasv1
 		if strings.Contains(err.Error(), "workload not found") {
 			return nil, connect.NewError(connect.CodeNotFound, "workload not found")
 		}
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
+		}
 		return nil, internalError("assign domain", err)
 	}
 	return &paasv1.AssignDomainResponse{Route: domainToProto(route)}, nil
@@ -702,6 +715,9 @@ func (service WorkloadService) BackupWorkloadVolume(ctx context.Context, request
 		UserID: identity.UserID, Email: identity.Email,
 	})
 	if err != nil {
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
+		}
 		return nil, invalidArgument(err.Error())
 	}
 	return &paasv1.BackupWorkloadVolumeResponse{OpId: op.ID, Status: "pending"}, nil
@@ -727,6 +743,9 @@ func (service WorkloadService) DeleteWorkloadVolume(ctx context.Context, request
 		UserID: identity.UserID, Email: identity.Email,
 	})
 	if err != nil {
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
+		}
 		return nil, invalidArgument(err.Error())
 	}
 	return &paasv1.DeleteWorkloadVolumeResponse{OpId: op.ID, Status: "pending"}, nil

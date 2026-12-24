@@ -207,6 +207,8 @@ func mapToJSON(values map[string]string) []byte {
 	return encoded
 }
 
+// ListWorkloads includes applications being deleted: hiding them would claim that containers
+// which still run are gone (#293).
 func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, environmentID string) ([]Workload, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -218,7 +220,8 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 	}
 	query := `
 		SELECT id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, env_vars::text,
-		       cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
+		       cpu_shares, memory_limit_mb, COALESCE(domain, ''),
+		       CASE WHEN ` + orphanedPredicate(2) + ` THEN 'orphaned' ELSE status END,
 		       desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		       COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
 		       source_kind, git_url, git_ref, dockerfile_path, COALESCE(latest_build_id::text, ''),
@@ -227,11 +230,12 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 		       COALESCE(stack_id::text, ''), COALESCE(compose_service, ''), COALESCE(compose_spec::text, '{}'),
 		       COALESCE(NULLIF(update_strategy, ''), 'rolling'), COALESCE(max_surge, 1), COALESCE(max_unavailable, 0),
 		       COALESCE(probe_spec::text, '{}'),
-		       COALESCE(volume_mounts::text, '[]'), COALESCE(volume_pending_op::text, ''), COALESCE(volume_backups::text, '[]')
-		FROM workloads WHERE project_id = $1::uuid AND status <> 'deleting'`
-	args := []any{projectID}
+		       COALESCE(volume_mounts::text, '[]'), COALESCE(volume_pending_op::text, ''), COALESCE(volume_backups::text, '[]'),
+		       COALESCE(preferred_host_port, 0)
+		FROM workloads w WHERE project_id = $1::uuid`
+	args := []any{projectID, DeleteOrphanAfter().Seconds()}
 	if strings.TrimSpace(environmentID) != "" {
-		query += ` AND environment_id = $2::uuid`
+		query += ` AND environment_id = $3::uuid`
 		args = append(args, environmentID)
 	}
 	query += ` ORDER BY created_at, name`
@@ -257,7 +261,7 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 			&affinityText, &antiText, &workload.IsolationMode, &workload.ExecutionRuntime,
 			&workload.StackID, &workload.ComposeService, &workload.ComposeSpecJSON,
 			&workload.UpdateStrategy, &workload.MaxSurge, &workload.MaxUnavailable, &probeRaw,
-			&mountsRaw, &workload.VolumePendingOpJSON, &workload.VolumeBackupsJSON,
+			&mountsRaw, &workload.VolumePendingOpJSON, &workload.VolumeBackupsJSON, &workload.PreferredHostPort,
 		); err != nil {
 			return nil, err
 		}
@@ -281,7 +285,6 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 		if mounts, err := DecodeVolumeMounts(mountsRaw); err == nil {
 			workload.VolumeMounts = mounts
 		}
-		_ = tx.QueryRow(ctx, `SELECT COALESCE(preferred_host_port, 0) FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(&workload.PreferredHostPort)
 		workload.Ready = workload.Status == "running"
 		result = append(result, workload)
 	}
@@ -301,7 +304,7 @@ func StopWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID 
 		return err
 	}
 	var status string
-	err = tx.QueryRow(ctx, `SELECT status FROM workloads WHERE id = $1::uuid`, workloadID).Scan(&status)
+	err = tx.QueryRow(ctx, `SELECT status FROM workloads WHERE id = $1::uuid FOR UPDATE`, workloadID).Scan(&status)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return fmt.Errorf("workload not found")
@@ -344,123 +347,6 @@ func StopWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID 
 		return err
 	}
 	return tx.Commit(ctx)
-}
-
-// DeleteWorkload soft-deletes: asks agents to stop containers, then PurgeDeletingWorkloads
-// removes the row once replicas report stopped (or never had a container).
-func DeleteWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, actor AuditActor) error {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return err
-	}
-	tag, err := tx.Exec(ctx, `
-		UPDATE workloads SET
-			status = 'deleting',
-			desired_action = 'stop',
-			desired_generation = desired_generation + 1,
-			updated_at = NOW()
-		WHERE id = $1::uuid`, workloadID)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("workload not found")
-	}
-	_, err = tx.Exec(ctx, `
-		UPDATE workload_replicas SET
-			desired_action = 'stop',
-			desired_generation = desired_generation + 1,
-			status = CASE
-				WHEN container_id = '' AND status IN ('pending', 'stopped', 'failed') THEN 'stopped'
-				ELSE 'deleting'
-			END,
-			updated_at = NOW()
-		WHERE workload_id = $1::uuid`, workloadID)
-	if err != nil {
-		return err
-	}
-	if err := writeAudit(ctx, tx, tenantID, "workload.deleting", "workload", workloadID, actor, nil); err != nil {
-		return err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return err
-	}
-	_, _ = PurgeDeletingWorkloads(ctx, pool, tenantID)
-	return nil
-}
-
-// PurgeDeletingWorkloads hard-deletes workloads whose containers have been stopped.
-func PurgeDeletingWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID string) (int64, error) {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return 0, err
-	}
-	rows, err := tx.Query(ctx, `
-		SELECT w.id::text
-		FROM workloads w
-		WHERE w.status = 'deleting'
-		  AND NOT EXISTS (
-			SELECT 1 FROM workload_replicas wr
-			WHERE wr.workload_id = w.id
-			  AND wr.desired_action = 'stop'
-		  )
-		  AND NOT EXISTS (
-			SELECT 1 FROM workload_replicas wr
-			WHERE wr.workload_id = w.id
-			  AND wr.status NOT IN ('stopped', 'failed', 'pending')
-		  )`)
-	if err != nil {
-		return 0, err
-	}
-	ids := make([]string, 0)
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		ids = append(ids, id)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return 0, err
-	}
-	var purged int64
-	for _, id := range ids {
-		tag, err := tx.Exec(ctx, `DELETE FROM workloads WHERE id = $1::uuid AND status = 'deleting'`, id)
-		if err != nil {
-			return purged, err
-		}
-		purged += tag.RowsAffected()
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return purged, err
-	}
-	return purged, nil
-}
-
-func PurgeAllDeletingWorkloads(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
-	orgs, err := ListOrganizationIDs(ctx, pool)
-	if err != nil {
-		return 0, err
-	}
-	var total int64
-	for _, orgID := range orgs {
-		n, err := PurgeDeletingWorkloads(ctx, pool, orgID)
-		if err != nil {
-			continue
-		}
-		total += n
-	}
-	return total, nil
 }
 
 func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, workload Workload, actor AuditActor) (Workload, error) {
@@ -512,6 +398,9 @@ func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 	}
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return Workload{}, err
+	}
+	if err := lockLiveWorkload(ctx, tx, workload.ID); err != nil {
 		return Workload{}, err
 	}
 	var affinityOut, antiOut string
