@@ -383,7 +383,7 @@ Los 44 archivos `*_test.go` de `api/` y `db/` incluyen pruebas unitarias y prueb
 | Bases de datos gestionadas | `managed_databases.go`, `managed_db_provision.go` | CRUD y aprovisionamiento. |
 | Equipos, cuotas, variables | `teams.go`, `quotas.go`, `variable_stores.go`, `variable_entries_org.go`, `variable_entries_team.go`, `variable_entries_project.go`, `variable_entries_scoped.go`, `variable_entries_resolve.go`, `workload_variable_refs.go` | Equipos y miembros, cuotas, almacenes de variables por ámbito y su resolución al desplegar. |
 
-**Migraciones** (`internal/db/migrations/`): 45 pares numerados `NNNNNN_nombre.up.sql` / `NNNNNN_nombre.down.sql` (de `000001_create_auth` a `000045_totp_enrollment`). Se embeben en el binario (`//go:embed`) y se aplican al arrancar con el DSN owner (`MIGRATION_DATABASE_URL`), o solas con `-migrate-only`. Para un cambio de esquema, añade el siguiente número con su `down`. Las políticas RLS usan `current_setting('app.current_tenant_id')`.
+**Migraciones** (`internal/db/migrations/`): 46 pares numerados `NNNNNN_nombre.up.sql` / `NNNNNN_nombre.down.sql` (de `000001_create_auth` a `000046_totp_last_step`). Se embeben en el binario (`//go:embed`) y se aplican al arrancar con el DSN owner (`MIGRATION_DATABASE_URL`), o solas con `-migrate-only`. Para un cambio de esquema, añade el siguiente número con su `down`. Las políticas RLS usan `current_setting('app.current_tenant_id')`.
 
 ### 3.8 `web/` (panel)
 

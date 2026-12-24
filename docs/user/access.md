@@ -24,6 +24,20 @@ On **Teams / Access**, select a team to view live usage and set soft caps:
 
 Hard org/project caps from env (`NORIX_MAX_*`) still apply — see [scale limits](./scale-limits.md).
 
+## Sign-in limits
+
+| What | Limit |
+|---|---|
+| Failed passwords or authenticator codes of one account | 5 every 15 minutes, from any address |
+| Sign-ins from one address (IPv4, or IPv6 /64) | 30 per minute |
+
+- A locked account answers "too many failed attempts", even with the right password. Open sessions and SSO keep working. Anyone who knows an email can lock its password login for 15 minutes; use SSO if that is a problem.
+- Each authenticator code works once. If you just used one, wait for the next.
+- A wrong password, an unknown email and an SSO account get the same answer.
+- The counters are in the memory of each control plane: they restart with it, and with several replicas each one counts apart.
+
+**Behind a proxy:** set `NORIX_TRUSTED_PROXIES` to its addresses (`10.0.0.5,172.16.0.0/12`). Norix then reads the client from `X-Forwarded-For`; without it, all users share the limit of the proxy. A proxy on the same host needs nothing, and the panel HTTPS compose file already sets it.
+
 ## Personal access tokens
 
 1. Open **Teams / Access** → **Personal access tokens**.
