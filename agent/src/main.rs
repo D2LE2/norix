@@ -608,8 +608,7 @@ fn write_state(path: &Path, state: &NodeState) -> Result<()> {
     file.sync_all()
         .with_context(|| format!("sync state {}", tmp_path.display()))?;
     drop(file);
-    std::fs::rename(&tmp_path, path)
-        .with_context(|| format!("rename state {}", path.display()))?;
+    std::fs::rename(&tmp_path, path).with_context(|| format!("rename state {}", path.display()))?;
     Ok(())
 }
 
