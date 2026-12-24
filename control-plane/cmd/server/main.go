@@ -175,6 +175,10 @@ func main() {
 		defer systemPool.Close()
 		authService = api.NewAuthService(appPool, systemPool)
 		logger.Info("database connected")
+		if err := authService.LogBootstrapToken(ctx, logger); err != nil {
+			logger.Error("could not check for an administrator", "error", err)
+			os.Exit(1)
+		}
 
 		if n, err := norixdb.BackfillEncryptWorkloadEnvs(ctx, systemPool); err != nil {
 			logger.Error("workload env encryption backfill failed", "error", err)

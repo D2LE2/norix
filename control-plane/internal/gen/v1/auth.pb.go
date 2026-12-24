@@ -431,8 +431,10 @@ type CreateInitialAdminRequest struct {
 	AdminName        string                 `protobuf:"bytes,2,opt,name=admin_name,json=adminName,proto3" json:"admin_name,omitempty"`
 	AdminEmail       string                 `protobuf:"bytes,3,opt,name=admin_email,json=adminEmail,proto3" json:"admin_email,omitempty"`
 	AdminPassword    string                 `protobuf:"bytes,4,opt,name=admin_password,json=adminPassword,proto3" json:"admin_password,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// One-time token from the log of the control plane. get-norix.sh prints it at the end.
+	BootstrapToken string `protobuf:"bytes,5,opt,name=bootstrap_token,json=bootstrapToken,proto3" json:"bootstrap_token,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CreateInitialAdminRequest) Reset() {
@@ -489,6 +491,13 @@ func (x *CreateInitialAdminRequest) GetAdminEmail() string {
 func (x *CreateInitialAdminRequest) GetAdminPassword() string {
 	if x != nil {
 		return x.AdminPassword
+	}
+	return ""
+}
+
+func (x *CreateInitialAdminRequest) GetBootstrapToken() string {
+	if x != nil {
+		return x.BootstrapToken
 	}
 	return ""
 }
@@ -1120,14 +1129,15 @@ const file_v1_auth_proto_rawDesc = "" +
 	"\x1aGetBootstrapStatusResponse\x12\x1e\n" +
 	"\n" +
 	"configured\x18\x01 \x01(\bR\n" +
-	"configured\"\xaf\x01\n" +
+	"configured\"\xd8\x01\n" +
 	"\x19CreateInitialAdminRequest\x12+\n" +
 	"\x11organization_name\x18\x01 \x01(\tR\x10organizationName\x12\x1d\n" +
 	"\n" +
 	"admin_name\x18\x02 \x01(\tR\tadminName\x12\x1f\n" +
 	"\vadmin_email\x18\x03 \x01(\tR\n" +
 	"adminEmail\x12%\n" +
-	"\x0eadmin_password\x18\x04 \x01(\tR\radminPassword\"P\n" +
+	"\x0eadmin_password\x18\x04 \x01(\tR\radminPassword\x12'\n" +
+	"\x0fbootstrap_token\x18\x05 \x01(\tR\x0ebootstrapToken\"P\n" +
 	"\x1aCreateInitialAdminResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1c\n" +
 	"\x04user\x18\x02 \x01(\v2\b.v1.UserR\x04user\"%\n" +
