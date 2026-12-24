@@ -14,6 +14,7 @@ import (
 )
 
 const totpRequiredMessage = "TOTP_REQUIRED: enter your authenticator code"
+const totpEnrollmentDuration = 10 * time.Minute
 
 // AuthService provides authentication and first-admin bootstrap behavior.
 type AuthService struct {
@@ -64,13 +65,13 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not check organization 2fa policy")
 	}
-	if totpEnabled || mandatory {
+	if mandatory && !totpEnabled {
+		return service.startTOTPEnrollment(ctx, user)
+	}
+	if totpEnabled {
 		code := strings.TrimSpace(request.GetTotpCode())
 		if code == "" {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, totpRequiredMessage)
-		}
-		if !totpEnabled {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, "TOTP_ENROLLMENT_REQUIRED: enable authenticator before signing in")
 		}
 		ok, validateErr := db.ValidateUserTOTP(ctx, service.appPool, user.OrganizationID, user.ID, code)
 		if validateErr != nil || !ok {
@@ -88,6 +89,18 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 	}
 
 	return &paasv1.LoginResponse{Token: token, User: roleUser(user)}, nil
+}
+
+// startTOTPEnrollment lets a user who must have 2FA set it up, and nothing else.
+func (service AuthService) startTOTPEnrollment(ctx context.Context, user db.AuthUser) (*paasv1.LoginResponse, error) {
+	token, tokenHash, err := auth.NewSessionToken()
+	if err != nil {
+		return nil, internalError("create totp enrollment session", err)
+	}
+	if err := db.CreateTOTPEnrollmentSession(ctx, service.systemPool, user.OrganizationID, user.ID, tokenHash, time.Now().UTC().Add(totpEnrollmentDuration)); err != nil {
+		return nil, internalError("create totp enrollment session", err)
+	}
+	return &paasv1.LoginResponse{TotpEnrollmentToken: token}, nil
 }
 
 func roleUser(user db.AuthUser) *paasv1.User {

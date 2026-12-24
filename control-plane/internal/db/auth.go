@@ -109,12 +109,23 @@ func CreateSession(ctx context.Context, pool *pgxpool.Pool, organizationID, user
 	return nil
 }
 
+// CreateTOTPEnrollmentSession creates a session that may only enrol a second factor (#504).
+func CreateTOTPEnrollmentSession(ctx context.Context, pool *pgxpool.Pool, organizationID, userID string, tokenHash []byte, expiresAt time.Time) error {
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO sessions (organization_id, user_id, token_hash, expires_at, totp_enrollment)
+		VALUES ($1::uuid, $2::uuid, $3, $4, TRUE)`, organizationID, userID, tokenHash, expiresAt); err != nil {
+		return fmt.Errorf("create totp enrollment session: %w", err)
+	}
+	return nil
+}
+
 func RenewSession(ctx context.Context, pool *pgxpool.Pool, tokenHash []byte, expiresAt time.Time) (time.Time, error) {
 	var renewedAt time.Time
 	err := pool.QueryRow(ctx, `
 		UPDATE sessions
 		SET expires_at = $2
 		WHERE token_hash = $1
+		  AND NOT totp_enrollment
 		  AND revoked_at IS NULL
 		  AND expires_at > NOW()
 		RETURNING expires_at`, tokenHash, expiresAt).Scan(&renewedAt)

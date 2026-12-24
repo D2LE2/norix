@@ -52,7 +52,7 @@ func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
 				return next(contextWithNode(ctx, node), spec, stream)
 			}
 
-			identity, err := findActiveSession(ctx, systemPool, hash)
+			identity, err := findSessionFor(ctx, systemPool, spec.Procedure, hash)
 			if err != nil {
 				// Personal access tokens (#22) use the same Bearer header.
 				patIdentity, patErr := db.FindIdentityByPATHash(ctx, systemPool, hash)

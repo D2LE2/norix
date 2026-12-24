@@ -26,8 +26,12 @@ message LoginRequest {
 }
 
 message LoginResponse {
+  // Empty when totp_enrollment_token is set.
   string token = 1;
   User user = 2;
+  // Set when the organization requires 2FA and the user has not enrolled yet. It lasts 10 minutes
+  // and only allows EnableTOTP and VerifyTOTP. Sign in again with a code afterwards.
+  string totp_enrollment_token = 3;
 }
 
 message GetCurrentUserRequest {}
