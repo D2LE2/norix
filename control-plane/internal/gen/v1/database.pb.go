@@ -87,7 +87,7 @@ type ManagedDatabase struct {
 	VolumePath     string                 `protobuf:"bytes,7,opt,name=volume_path,json=volumePath,proto3" json:"volume_path,omitempty"`
 	BackupSchedule string                 `protobuf:"bytes,8,opt,name=backup_schedule,json=backupSchedule,proto3" json:"backup_schedule,omitempty"`
 	LastBackupAt   int64                  `protobuf:"varint,9,opt,name=last_backup_at,json=lastBackupAt,proto3" json:"last_backup_at,omitempty"`
-	// Populated after provision (redacted password unless reveal/owner path).
+	// Without the password. RevealManagedDatabaseUri returns the complete one.
 	ConnectionUri string `protobuf:"bytes,10,opt,name=connection_uri,json=connectionUri,proto3" json:"connection_uri,omitempty"`
 	HostPort      int32  `protobuf:"varint,11,opt,name=host_port,json=hostPort,proto3" json:"host_port,omitempty"`
 	ContainerId   string `protobuf:"bytes,12,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
@@ -351,8 +351,10 @@ func (x *GetManagedDatabaseRequest) GetId() string {
 }
 
 type GetManagedDatabaseResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Database      *ManagedDatabase       `protobuf:"bytes,1,opt,name=database,proto3" json:"database,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Database *ManagedDatabase       `protobuf:"bytes,1,opt,name=database,proto3" json:"database,omitempty"`
+	// Last backups and restores, newest first.
+	Operations    []*ManagedDatabaseOperation `protobuf:"bytes,2,rep,name=operations,proto3" json:"operations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -394,19 +396,236 @@ func (x *GetManagedDatabaseResponse) GetDatabase() *ManagedDatabase {
 	return nil
 }
 
+func (x *GetManagedDatabaseResponse) GetOperations() []*ManagedDatabaseOperation {
+	if x != nil {
+		return x.Operations
+	}
+	return nil
+}
+
+// A backup or a restore. The agent on the server of the database runs it.
+type ManagedDatabaseOperation struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind   string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`     // backup | restore
+	Status string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"` // pending | running | done | failed
+	// For a restore, the backup it reads.
+	BackupId string `protobuf:"bytes,4,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"`
+	File     string `protobuf:"bytes,5,opt,name=file,proto3" json:"file,omitempty"`
+	// Why it failed.
+	Error string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	// The backup is also in S3.
+	Remote        bool  `protobuf:"varint,7,opt,name=remote,proto3" json:"remote,omitempty"`
+	SizeBytes     int64 `protobuf:"varint,8,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	CreatedAt     int64 `protobuf:"varint,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	FinishedAt    int64 `protobuf:"varint,10,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ManagedDatabaseOperation) Reset() {
+	*x = ManagedDatabaseOperation{}
+	mi := &file_v1_database_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManagedDatabaseOperation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManagedDatabaseOperation) ProtoMessage() {}
+
+func (x *ManagedDatabaseOperation) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_database_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManagedDatabaseOperation.ProtoReflect.Descriptor instead.
+func (*ManagedDatabaseOperation) Descriptor() ([]byte, []int) {
+	return file_v1_database_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ManagedDatabaseOperation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ManagedDatabaseOperation) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ManagedDatabaseOperation) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ManagedDatabaseOperation) GetBackupId() string {
+	if x != nil {
+		return x.BackupId
+	}
+	return ""
+}
+
+func (x *ManagedDatabaseOperation) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *ManagedDatabaseOperation) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *ManagedDatabaseOperation) GetRemote() bool {
+	if x != nil {
+		return x.Remote
+	}
+	return false
+}
+
+func (x *ManagedDatabaseOperation) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *ManagedDatabaseOperation) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+func (x *ManagedDatabaseOperation) GetFinishedAt() int64 {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return 0
+}
+
+type RevealManagedDatabaseUriRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevealManagedDatabaseUriRequest) Reset() {
+	*x = RevealManagedDatabaseUriRequest{}
+	mi := &file_v1_database_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevealManagedDatabaseUriRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevealManagedDatabaseUriRequest) ProtoMessage() {}
+
+func (x *RevealManagedDatabaseUriRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_database_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevealManagedDatabaseUriRequest.ProtoReflect.Descriptor instead.
+func (*RevealManagedDatabaseUriRequest) Descriptor() ([]byte, []int) {
+	return file_v1_database_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RevealManagedDatabaseUriRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RevealManagedDatabaseUriResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Includes the password. Works from the apps of the same project on the same server.
+	ConnectionUri string `protobuf:"bytes,1,opt,name=connection_uri,json=connectionUri,proto3" json:"connection_uri,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevealManagedDatabaseUriResponse) Reset() {
+	*x = RevealManagedDatabaseUriResponse{}
+	mi := &file_v1_database_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevealManagedDatabaseUriResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevealManagedDatabaseUriResponse) ProtoMessage() {}
+
+func (x *RevealManagedDatabaseUriResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_database_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevealManagedDatabaseUriResponse.ProtoReflect.Descriptor instead.
+func (*RevealManagedDatabaseUriResponse) Descriptor() ([]byte, []int) {
+	return file_v1_database_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RevealManagedDatabaseUriResponse) GetConnectionUri() string {
+	if x != nil {
+		return x.ConnectionUri
+	}
+	return ""
+}
+
 type CreateManagedDatabaseRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId      string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Engine         ManagedDatabaseEngine  `protobuf:"varint,2,opt,name=engine,proto3,enum=v1.ManagedDatabaseEngine" json:"engine,omitempty"`
-	Name           string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	BackupSchedule string                 `protobuf:"bytes,4,opt,name=backup_schedule,json=backupSchedule,proto3" json:"backup_schedule,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Engine    ManagedDatabaseEngine  `protobuf:"varint,2,opt,name=engine,proto3,enum=v1.ManagedDatabaseEngine" json:"engine,omitempty"`
+	Name      string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Not available yet: must be empty.
+	BackupSchedule string `protobuf:"bytes,4,opt,name=backup_schedule,json=backupSchedule,proto3" json:"backup_schedule,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CreateManagedDatabaseRequest) Reset() {
 	*x = CreateManagedDatabaseRequest{}
-	mi := &file_v1_database_proto_msgTypes[5]
+	mi := &file_v1_database_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -418,7 +637,7 @@ func (x *CreateManagedDatabaseRequest) String() string {
 func (*CreateManagedDatabaseRequest) ProtoMessage() {}
 
 func (x *CreateManagedDatabaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_database_proto_msgTypes[5]
+	mi := &file_v1_database_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -431,7 +650,7 @@ func (x *CreateManagedDatabaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateManagedDatabaseRequest.ProtoReflect.Descriptor instead.
 func (*CreateManagedDatabaseRequest) Descriptor() ([]byte, []int) {
-	return file_v1_database_proto_rawDescGZIP(), []int{5}
+	return file_v1_database_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateManagedDatabaseRequest) GetProjectId() string {
@@ -471,7 +690,7 @@ type CreateManagedDatabaseResponse struct {
 
 func (x *CreateManagedDatabaseResponse) Reset() {
 	*x = CreateManagedDatabaseResponse{}
-	mi := &file_v1_database_proto_msgTypes[6]
+	mi := &file_v1_database_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -483,7 +702,7 @@ func (x *CreateManagedDatabaseResponse) String() string {
 func (*CreateManagedDatabaseResponse) ProtoMessage() {}
 
 func (x *CreateManagedDatabaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_database_proto_msgTypes[6]
+	mi := &file_v1_database_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -496,7 +715,7 @@ func (x *CreateManagedDatabaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateManagedDatabaseResponse.ProtoReflect.Descriptor instead.
 func (*CreateManagedDatabaseResponse) Descriptor() ([]byte, []int) {
-	return file_v1_database_proto_rawDescGZIP(), []int{6}
+	return file_v1_database_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CreateManagedDatabaseResponse) GetDatabase() *ManagedDatabase {
@@ -515,7 +734,7 @@ type DeleteManagedDatabaseRequest struct {
 
 func (x *DeleteManagedDatabaseRequest) Reset() {
 	*x = DeleteManagedDatabaseRequest{}
-	mi := &file_v1_database_proto_msgTypes[7]
+	mi := &file_v1_database_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -527,7 +746,7 @@ func (x *DeleteManagedDatabaseRequest) String() string {
 func (*DeleteManagedDatabaseRequest) ProtoMessage() {}
 
 func (x *DeleteManagedDatabaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_database_proto_msgTypes[7]
+	mi := &file_v1_database_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -540,7 +759,7 @@ func (x *DeleteManagedDatabaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteManagedDatabaseRequest.ProtoReflect.Descriptor instead.
 func (*DeleteManagedDatabaseRequest) Descriptor() ([]byte, []int) {
-	return file_v1_database_proto_rawDescGZIP(), []int{7}
+	return file_v1_database_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteManagedDatabaseRequest) GetId() string {
@@ -559,7 +778,7 @@ type DeleteManagedDatabaseResponse struct {
 
 func (x *DeleteManagedDatabaseResponse) Reset() {
 	*x = DeleteManagedDatabaseResponse{}
-	mi := &file_v1_database_proto_msgTypes[8]
+	mi := &file_v1_database_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -571,7 +790,7 @@ func (x *DeleteManagedDatabaseResponse) String() string {
 func (*DeleteManagedDatabaseResponse) ProtoMessage() {}
 
 func (x *DeleteManagedDatabaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_database_proto_msgTypes[8]
+	mi := &file_v1_database_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -584,7 +803,7 @@ func (x *DeleteManagedDatabaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteManagedDatabaseResponse.ProtoReflect.Descriptor instead.
 func (*DeleteManagedDatabaseResponse) Descriptor() ([]byte, []int) {
-	return file_v1_database_proto_rawDescGZIP(), []int{8}
+	return file_v1_database_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteManagedDatabaseResponse) GetDatabase() *ManagedDatabase {
@@ -603,7 +822,7 @@ type BackupManagedDatabaseRequest struct {
 
 func (x *BackupManagedDatabaseRequest) Reset() {
 	*x = BackupManagedDatabaseRequest{}
-	mi := &file_v1_database_proto_msgTypes[9]
+	mi := &file_v1_database_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -615,7 +834,7 @@ func (x *BackupManagedDatabaseRequest) String() string {
 func (*BackupManagedDatabaseRequest) ProtoMessage() {}
 
 func (x *BackupManagedDatabaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_database_proto_msgTypes[9]
+	mi := &file_v1_database_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -628,7 +847,7 @@ func (x *BackupManagedDatabaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupManagedDatabaseRequest.ProtoReflect.Descriptor instead.
 func (*BackupManagedDatabaseRequest) Descriptor() ([]byte, []int) {
-	return file_v1_database_proto_rawDescGZIP(), []int{9}
+	return file_v1_database_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *BackupManagedDatabaseRequest) GetId() string {
@@ -647,7 +866,7 @@ type BackupManagedDatabaseResponse struct {
 
 func (x *BackupManagedDatabaseResponse) Reset() {
 	*x = BackupManagedDatabaseResponse{}
-	mi := &file_v1_database_proto_msgTypes[10]
+	mi := &file_v1_database_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -659,7 +878,7 @@ func (x *BackupManagedDatabaseResponse) String() string {
 func (*BackupManagedDatabaseResponse) ProtoMessage() {}
 
 func (x *BackupManagedDatabaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_database_proto_msgTypes[10]
+	mi := &file_v1_database_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -672,7 +891,7 @@ func (x *BackupManagedDatabaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupManagedDatabaseResponse.ProtoReflect.Descriptor instead.
 func (*BackupManagedDatabaseResponse) Descriptor() ([]byte, []int) {
-	return file_v1_database_proto_rawDescGZIP(), []int{10}
+	return file_v1_database_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *BackupManagedDatabaseResponse) GetDatabase() *ManagedDatabase {
@@ -683,15 +902,17 @@ func (x *BackupManagedDatabaseResponse) GetDatabase() *ManagedDatabase {
 }
 
 type RestoreManagedDatabaseRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Empty: the newest backup.
+	BackupId      string `protobuf:"bytes,2,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RestoreManagedDatabaseRequest) Reset() {
 	*x = RestoreManagedDatabaseRequest{}
-	mi := &file_v1_database_proto_msgTypes[11]
+	mi := &file_v1_database_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -703,7 +924,7 @@ func (x *RestoreManagedDatabaseRequest) String() string {
 func (*RestoreManagedDatabaseRequest) ProtoMessage() {}
 
 func (x *RestoreManagedDatabaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_database_proto_msgTypes[11]
+	mi := &file_v1_database_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -716,12 +937,19 @@ func (x *RestoreManagedDatabaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreManagedDatabaseRequest.ProtoReflect.Descriptor instead.
 func (*RestoreManagedDatabaseRequest) Descriptor() ([]byte, []int) {
-	return file_v1_database_proto_rawDescGZIP(), []int{11}
+	return file_v1_database_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RestoreManagedDatabaseRequest) GetId() string {
 	if x != nil {
 		return x.Id
+	}
+	return ""
+}
+
+func (x *RestoreManagedDatabaseRequest) GetBackupId() string {
+	if x != nil {
+		return x.BackupId
 	}
 	return ""
 }
@@ -735,7 +963,7 @@ type RestoreManagedDatabaseResponse struct {
 
 func (x *RestoreManagedDatabaseResponse) Reset() {
 	*x = RestoreManagedDatabaseResponse{}
-	mi := &file_v1_database_proto_msgTypes[12]
+	mi := &file_v1_database_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -747,7 +975,7 @@ func (x *RestoreManagedDatabaseResponse) String() string {
 func (*RestoreManagedDatabaseResponse) ProtoMessage() {}
 
 func (x *RestoreManagedDatabaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_database_proto_msgTypes[12]
+	mi := &file_v1_database_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -760,7 +988,7 @@ func (x *RestoreManagedDatabaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreManagedDatabaseResponse.ProtoReflect.Descriptor instead.
 func (*RestoreManagedDatabaseResponse) Descriptor() ([]byte, []int) {
-	return file_v1_database_proto_rawDescGZIP(), []int{12}
+	return file_v1_database_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RestoreManagedDatabaseResponse) GetDatabase() *ManagedDatabase {
@@ -799,9 +1027,31 @@ const file_v1_database_proto_rawDesc = "" +
 	"\x1cListManagedDatabasesResponse\x121\n" +
 	"\tdatabases\x18\x01 \x03(\v2\x13.v1.ManagedDatabaseR\tdatabases\"+\n" +
 	"\x19GetManagedDatabaseRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"M\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x8b\x01\n" +
 	"\x1aGetManagedDatabaseResponse\x12/\n" +
-	"\bdatabase\x18\x01 \x01(\v2\x13.v1.ManagedDatabaseR\bdatabase\"\xad\x01\n" +
+	"\bdatabase\x18\x01 \x01(\v2\x13.v1.ManagedDatabaseR\bdatabase\x12<\n" +
+	"\n" +
+	"operations\x18\x02 \x03(\v2\x1c.v1.ManagedDatabaseOperationR\n" +
+	"operations\"\x94\x02\n" +
+	"\x18ManagedDatabaseOperation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12\x1b\n" +
+	"\tbackup_id\x18\x04 \x01(\tR\bbackupId\x12\x12\n" +
+	"\x04file\x18\x05 \x01(\tR\x04file\x12\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\x12\x16\n" +
+	"\x06remote\x18\a \x01(\bR\x06remote\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\b \x01(\x03R\tsizeBytes\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\t \x01(\x03R\tcreatedAt\x12\x1f\n" +
+	"\vfinished_at\x18\n" +
+	" \x01(\x03R\n" +
+	"finishedAt\"1\n" +
+	"\x1fRevealManagedDatabaseUriRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"I\n" +
+	" RevealManagedDatabaseUriResponse\x12%\n" +
+	"\x0econnection_uri\x18\x01 \x01(\tR\rconnectionUri\"\xad\x01\n" +
 	"\x1cCreateManagedDatabaseRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x121\n" +
@@ -817,9 +1067,10 @@ const file_v1_database_proto_rawDesc = "" +
 	"\x1cBackupManagedDatabaseRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"P\n" +
 	"\x1dBackupManagedDatabaseResponse\x12/\n" +
-	"\bdatabase\x18\x01 \x01(\v2\x13.v1.ManagedDatabaseR\bdatabase\"/\n" +
+	"\bdatabase\x18\x01 \x01(\v2\x13.v1.ManagedDatabaseR\bdatabase\"L\n" +
 	"\x1dRestoreManagedDatabaseRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"Q\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tbackup_id\x18\x02 \x01(\tR\bbackupId\"Q\n" +
 	"\x1eRestoreManagedDatabaseResponse\x12/\n" +
 	"\bdatabase\x18\x01 \x01(\v2\x13.v1.ManagedDatabaseR\bdatabase*\xd1\x01\n" +
 	"\x15ManagedDatabaseEngine\x12'\n" +
@@ -827,14 +1078,15 @@ const file_v1_database_proto_rawDesc = "" +
 	" MANAGED_DATABASE_ENGINE_POSTGRES\x10\x01\x12!\n" +
 	"\x1dMANAGED_DATABASE_ENGINE_MYSQL\x10\x02\x12!\n" +
 	"\x1dMANAGED_DATABASE_ENGINE_REDIS\x10\x03\x12#\n" +
-	"\x1fMANAGED_DATABASE_ENGINE_MONGODB\x10\x042\xbc\x04\n" +
+	"\x1fMANAGED_DATABASE_ENGINE_MONGODB\x10\x042\xa3\x05\n" +
 	"\x0fDatabaseService\x12Y\n" +
 	"\x14ListManagedDatabases\x12\x1f.v1.ListManagedDatabasesRequest\x1a .v1.ListManagedDatabasesResponse\x12S\n" +
 	"\x12GetManagedDatabase\x12\x1d.v1.GetManagedDatabaseRequest\x1a\x1e.v1.GetManagedDatabaseResponse\x12\\\n" +
 	"\x15CreateManagedDatabase\x12 .v1.CreateManagedDatabaseRequest\x1a!.v1.CreateManagedDatabaseResponse\x12\\\n" +
 	"\x15DeleteManagedDatabase\x12 .v1.DeleteManagedDatabaseRequest\x1a!.v1.DeleteManagedDatabaseResponse\x12\\\n" +
 	"\x15BackupManagedDatabase\x12 .v1.BackupManagedDatabaseRequest\x1a!.v1.BackupManagedDatabaseResponse\x12_\n" +
-	"\x16RestoreManagedDatabase\x12!.v1.RestoreManagedDatabaseRequest\x1a\".v1.RestoreManagedDatabaseResponseB|\n" +
+	"\x16RestoreManagedDatabase\x12!.v1.RestoreManagedDatabaseRequest\x1a\".v1.RestoreManagedDatabaseResponse\x12e\n" +
+	"\x18RevealManagedDatabaseUri\x12#.v1.RevealManagedDatabaseUriRequest\x1a$.v1.RevealManagedDatabaseUriResponseB|\n" +
 	"\x06com.v1B\rDatabaseProtoP\x01Z;github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
@@ -850,49 +1102,55 @@ func file_v1_database_proto_rawDescGZIP() []byte {
 }
 
 var file_v1_database_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_v1_database_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_v1_database_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_v1_database_proto_goTypes = []any{
-	(ManagedDatabaseEngine)(0),             // 0: v1.ManagedDatabaseEngine
-	(*ManagedDatabase)(nil),                // 1: v1.ManagedDatabase
-	(*ListManagedDatabasesRequest)(nil),    // 2: v1.ListManagedDatabasesRequest
-	(*ListManagedDatabasesResponse)(nil),   // 3: v1.ListManagedDatabasesResponse
-	(*GetManagedDatabaseRequest)(nil),      // 4: v1.GetManagedDatabaseRequest
-	(*GetManagedDatabaseResponse)(nil),     // 5: v1.GetManagedDatabaseResponse
-	(*CreateManagedDatabaseRequest)(nil),   // 6: v1.CreateManagedDatabaseRequest
-	(*CreateManagedDatabaseResponse)(nil),  // 7: v1.CreateManagedDatabaseResponse
-	(*DeleteManagedDatabaseRequest)(nil),   // 8: v1.DeleteManagedDatabaseRequest
-	(*DeleteManagedDatabaseResponse)(nil),  // 9: v1.DeleteManagedDatabaseResponse
-	(*BackupManagedDatabaseRequest)(nil),   // 10: v1.BackupManagedDatabaseRequest
-	(*BackupManagedDatabaseResponse)(nil),  // 11: v1.BackupManagedDatabaseResponse
-	(*RestoreManagedDatabaseRequest)(nil),  // 12: v1.RestoreManagedDatabaseRequest
-	(*RestoreManagedDatabaseResponse)(nil), // 13: v1.RestoreManagedDatabaseResponse
+	(ManagedDatabaseEngine)(0),               // 0: v1.ManagedDatabaseEngine
+	(*ManagedDatabase)(nil),                  // 1: v1.ManagedDatabase
+	(*ListManagedDatabasesRequest)(nil),      // 2: v1.ListManagedDatabasesRequest
+	(*ListManagedDatabasesResponse)(nil),     // 3: v1.ListManagedDatabasesResponse
+	(*GetManagedDatabaseRequest)(nil),        // 4: v1.GetManagedDatabaseRequest
+	(*GetManagedDatabaseResponse)(nil),       // 5: v1.GetManagedDatabaseResponse
+	(*ManagedDatabaseOperation)(nil),         // 6: v1.ManagedDatabaseOperation
+	(*RevealManagedDatabaseUriRequest)(nil),  // 7: v1.RevealManagedDatabaseUriRequest
+	(*RevealManagedDatabaseUriResponse)(nil), // 8: v1.RevealManagedDatabaseUriResponse
+	(*CreateManagedDatabaseRequest)(nil),     // 9: v1.CreateManagedDatabaseRequest
+	(*CreateManagedDatabaseResponse)(nil),    // 10: v1.CreateManagedDatabaseResponse
+	(*DeleteManagedDatabaseRequest)(nil),     // 11: v1.DeleteManagedDatabaseRequest
+	(*DeleteManagedDatabaseResponse)(nil),    // 12: v1.DeleteManagedDatabaseResponse
+	(*BackupManagedDatabaseRequest)(nil),     // 13: v1.BackupManagedDatabaseRequest
+	(*BackupManagedDatabaseResponse)(nil),    // 14: v1.BackupManagedDatabaseResponse
+	(*RestoreManagedDatabaseRequest)(nil),    // 15: v1.RestoreManagedDatabaseRequest
+	(*RestoreManagedDatabaseResponse)(nil),   // 16: v1.RestoreManagedDatabaseResponse
 }
 var file_v1_database_proto_depIdxs = []int32{
 	0,  // 0: v1.ManagedDatabase.engine:type_name -> v1.ManagedDatabaseEngine
 	1,  // 1: v1.ListManagedDatabasesResponse.databases:type_name -> v1.ManagedDatabase
 	1,  // 2: v1.GetManagedDatabaseResponse.database:type_name -> v1.ManagedDatabase
-	0,  // 3: v1.CreateManagedDatabaseRequest.engine:type_name -> v1.ManagedDatabaseEngine
-	1,  // 4: v1.CreateManagedDatabaseResponse.database:type_name -> v1.ManagedDatabase
-	1,  // 5: v1.DeleteManagedDatabaseResponse.database:type_name -> v1.ManagedDatabase
-	1,  // 6: v1.BackupManagedDatabaseResponse.database:type_name -> v1.ManagedDatabase
-	1,  // 7: v1.RestoreManagedDatabaseResponse.database:type_name -> v1.ManagedDatabase
-	2,  // 8: v1.DatabaseService.ListManagedDatabases:input_type -> v1.ListManagedDatabasesRequest
-	4,  // 9: v1.DatabaseService.GetManagedDatabase:input_type -> v1.GetManagedDatabaseRequest
-	6,  // 10: v1.DatabaseService.CreateManagedDatabase:input_type -> v1.CreateManagedDatabaseRequest
-	8,  // 11: v1.DatabaseService.DeleteManagedDatabase:input_type -> v1.DeleteManagedDatabaseRequest
-	10, // 12: v1.DatabaseService.BackupManagedDatabase:input_type -> v1.BackupManagedDatabaseRequest
-	12, // 13: v1.DatabaseService.RestoreManagedDatabase:input_type -> v1.RestoreManagedDatabaseRequest
-	3,  // 14: v1.DatabaseService.ListManagedDatabases:output_type -> v1.ListManagedDatabasesResponse
-	5,  // 15: v1.DatabaseService.GetManagedDatabase:output_type -> v1.GetManagedDatabaseResponse
-	7,  // 16: v1.DatabaseService.CreateManagedDatabase:output_type -> v1.CreateManagedDatabaseResponse
-	9,  // 17: v1.DatabaseService.DeleteManagedDatabase:output_type -> v1.DeleteManagedDatabaseResponse
-	11, // 18: v1.DatabaseService.BackupManagedDatabase:output_type -> v1.BackupManagedDatabaseResponse
-	13, // 19: v1.DatabaseService.RestoreManagedDatabase:output_type -> v1.RestoreManagedDatabaseResponse
-	14, // [14:20] is the sub-list for method output_type
-	8,  // [8:14] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	6,  // 3: v1.GetManagedDatabaseResponse.operations:type_name -> v1.ManagedDatabaseOperation
+	0,  // 4: v1.CreateManagedDatabaseRequest.engine:type_name -> v1.ManagedDatabaseEngine
+	1,  // 5: v1.CreateManagedDatabaseResponse.database:type_name -> v1.ManagedDatabase
+	1,  // 6: v1.DeleteManagedDatabaseResponse.database:type_name -> v1.ManagedDatabase
+	1,  // 7: v1.BackupManagedDatabaseResponse.database:type_name -> v1.ManagedDatabase
+	1,  // 8: v1.RestoreManagedDatabaseResponse.database:type_name -> v1.ManagedDatabase
+	2,  // 9: v1.DatabaseService.ListManagedDatabases:input_type -> v1.ListManagedDatabasesRequest
+	4,  // 10: v1.DatabaseService.GetManagedDatabase:input_type -> v1.GetManagedDatabaseRequest
+	9,  // 11: v1.DatabaseService.CreateManagedDatabase:input_type -> v1.CreateManagedDatabaseRequest
+	11, // 12: v1.DatabaseService.DeleteManagedDatabase:input_type -> v1.DeleteManagedDatabaseRequest
+	13, // 13: v1.DatabaseService.BackupManagedDatabase:input_type -> v1.BackupManagedDatabaseRequest
+	15, // 14: v1.DatabaseService.RestoreManagedDatabase:input_type -> v1.RestoreManagedDatabaseRequest
+	7,  // 15: v1.DatabaseService.RevealManagedDatabaseUri:input_type -> v1.RevealManagedDatabaseUriRequest
+	3,  // 16: v1.DatabaseService.ListManagedDatabases:output_type -> v1.ListManagedDatabasesResponse
+	5,  // 17: v1.DatabaseService.GetManagedDatabase:output_type -> v1.GetManagedDatabaseResponse
+	10, // 18: v1.DatabaseService.CreateManagedDatabase:output_type -> v1.CreateManagedDatabaseResponse
+	12, // 19: v1.DatabaseService.DeleteManagedDatabase:output_type -> v1.DeleteManagedDatabaseResponse
+	14, // 20: v1.DatabaseService.BackupManagedDatabase:output_type -> v1.BackupManagedDatabaseResponse
+	16, // 21: v1.DatabaseService.RestoreManagedDatabase:output_type -> v1.RestoreManagedDatabaseResponse
+	8,  // 22: v1.DatabaseService.RevealManagedDatabaseUri:output_type -> v1.RevealManagedDatabaseUriResponse
+	16, // [16:23] is the sub-list for method output_type
+	9,  // [9:16] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_v1_database_proto_init() }
@@ -906,7 +1164,7 @@ func file_v1_database_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_database_proto_rawDesc), len(file_v1_database_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -31,13 +31,11 @@ import { listProjects } from '../../projects/services/projects-api'
 import { createManagedDatabase, listManagedDatabases } from '../services/databases-api'
 import {
   DB_CATALOG,
-  backupLabel,
   dbStatus,
   dbStatusVariant,
   engineLabel,
   isDatabaseInProgress,
-  regionLabel,
-  storageLabel,
+  timeLabel,
 } from '../lib/database-display'
 import { useLocale } from '../../../shared/i18n'
 
@@ -47,7 +45,7 @@ const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
 
 export function DatabasesPage() {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const navigate = useNavigate()
   const [projects, setProjects] = useState<Project[]>([])
   const [items, setItems] = useState<Awaited<ReturnType<typeof listManagedDatabases>>>([])
@@ -124,7 +122,6 @@ export function DatabasesPage() {
         projectId: String(form.get('projectId') ?? projectId),
         name: String(form.get('name') ?? ''),
         engine: catalog.engine,
-        backupSchedule: '0 */6 * * *',
       })
       setNotice('Provisioning queued')
       setModalOpen(false)
@@ -138,10 +135,12 @@ export function DatabasesPage() {
   }
 
   const metrics = [
-    { label: 'Databases', value: loading ? null : String(items.length) },
-    { label: 'Storage', value: loading ? null : `${Math.max(items.length * 32, 0)} GB` },
-    { label: 'Backups', value: loading ? null : String(items.length * 3) },
-    { label: 'Connections', value: loading ? null : String(active * 21) },
+    { label: t('databases.metric.count'), value: loading ? null : String(items.length) },
+    { label: t('databases.metric.ready'), value: loading ? null : String(active) },
+    {
+      label: t('databases.metric.noBackup'),
+      value: loading ? null : String(items.filter((item) => !item.lastBackupAt).length),
+    },
   ]
 
   return (
@@ -168,7 +167,7 @@ export function DatabasesPage() {
         </p>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3">
         {metrics.map((item) => (
           <Card key={item.label} size="sm">
             <CardHeader className="pb-2">
@@ -253,9 +252,7 @@ export function DatabasesPage() {
                       <TableHead>Name</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Engine</TableHead>
-                      <TableHead>Region</TableHead>
-                      <TableHead>Storage</TableHead>
-                      <TableHead>Backup</TableHead>
+                      <TableHead>{t('databases.lastBackup')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -277,9 +274,11 @@ export function DatabasesPage() {
                             <Badge variant={dbStatusVariant(status)}>{status}</Badge>
                           </TableCell>
                           <TableCell>{engineLabel(item.engine)}</TableCell>
-                          <TableCell>{regionLabel(item)}</TableCell>
-                          <TableCell>{storageLabel(item)}</TableCell>
-                          <TableCell>{backupLabel(item)}</TableCell>
+                          <TableCell>
+                            {item.lastBackupAt
+                              ? timeLabel(item.lastBackupAt, locale)
+                              : t('databases.noBackupYet')}
+                          </TableCell>
                         </TableRow>
                       )
                     })}

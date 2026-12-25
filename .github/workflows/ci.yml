@@ -116,8 +116,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 46 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=46 dirty=false';
+            IF NOT (SELECT version = 47 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=47 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -149,6 +149,11 @@ jobs:
                   'variable_stores', 'variable_entries', 'workload_variable_refs')
                   AND relrowsecurity AND relforcerowsecurity) <> 3 THEN
               RAISE EXCEPTION 'variable store tables must force RLS (#249 / 000040)';
+            END IF;
+            -- 000047: backups and restores of managed databases (#511).
+            IF (SELECT count(*) FROM pg_class WHERE relname = 'managed_database_operations'
+                  AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
+              RAISE EXCEPTION 'managed_database_operations must force RLS (#511 / 000047)';
             END IF;
             -- 000041: project environments (#223).
             IF (SELECT count(*) FROM pg_class WHERE relname IN ('environments')
@@ -605,6 +610,36 @@ jobs:
           DB_PASSWORD: ci-only-not-a-secret
         run: docker compose -f examples/compose-multi-service/docker-compose.yml down -v
 
+  managed-databases:
+    name: Managed databases smoke (#511, #512)
+    runs-on: ubuntu-latest
+    needs: validate-protos
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: control-plane/go.sum
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: agent
+
+      - name: Back up, restore and connect with every engine
+        run: |
+          mkdir -p control-plane/internal/webui/dist
+          echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
+          test/smoke/managed-databases.sh
+
   multinode-e2e:
     name: Multi-node E2E (#37)
     runs-on: ubuntu-latest
@@ -796,7 +831,7 @@ jobs:
   build-control-plane:
     name: Build Control Plane (Go)
     runs-on: ubuntu-latest
-    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke]
+    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke, managed-databases]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

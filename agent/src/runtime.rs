@@ -8,6 +8,7 @@ use tokio::process::Command;
 use tracing::{info, warn};
 
 use crate::client::{DesiredWorkload, ObservedReplica, ObservedWorkload};
+use crate::compose_model::project_network_name;
 use crate::private_args;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -841,7 +842,7 @@ impl<R: CommandRunner> Runtime<R> {
             .unwrap_or(false)
     }
 
-    async fn pull(&self, image: &str) -> Result<()> {
+    pub(crate) async fn pull(&self, image: &str) -> Result<()> {
         // Local builds tag images on the node; don't require a reachable registry.
         if self.image_exists(image).await {
             return Ok(());
@@ -854,9 +855,19 @@ impl<R: CommandRunner> Runtime<R> {
     }
 
     async fn run(&self, desired: &DesiredWorkload, name: &str) -> Result<String> {
+        let mut desired = desired.clone();
         if !desired.network_name.trim().is_empty() {
             let _ = self.ensure_network(desired.network_name.trim()).await;
+        } else if let Ok(network) = project_network_name(&desired.project_id) {
+            // Shared with the databases and the Compose stacks of the project (#512).
+            match self.ensure_network(&network).await {
+                Ok(()) => desired.network_name = network,
+                Err(error) => {
+                    warn!(%error, workload_id = %desired.id, "app starts without the project network")
+                }
+            }
         }
+        let desired = &desired;
         let workload_id = parent_workload_id(desired);
         for mount in parse_volume_mounts(&desired.volume_mounts_json) {
             let docker_name = docker_volume_name(workload_id, &mount.name);
@@ -971,7 +982,7 @@ impl<R: CommandRunner> Runtime<R> {
         Ok(host_path_str)
     }
 
-    async fn ensure_network(&self, name: &str) -> Result<()> {
+    pub(crate) async fn ensure_network(&self, name: &str) -> Result<()> {
         let inspect = Command::new(self.bin())
             .args(["network", "inspect", name])
             .stdout(Stdio::null())

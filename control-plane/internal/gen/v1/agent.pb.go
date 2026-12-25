@@ -2028,8 +2028,15 @@ type DesiredManagedDatabase struct {
 	VolumeName      string                 `protobuf:"bytes,10,opt,name=volume_name,json=volumeName,proto3" json:"volume_name,omitempty"`
 	VolumeMountPath string                 `protobuf:"bytes,11,opt,name=volume_mount_path,json=volumeMountPath,proto3" json:"volume_mount_path,omitempty"`
 	Action          string                 `protobuf:"bytes,12,opt,name=action,proto3" json:"action,omitempty"` // run | stop
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Backup or restore to run once (#511).
+	Operation   string `protobuf:"bytes,13,opt,name=operation,proto3" json:"operation,omitempty"` // backup | restore
+	OperationId string `protobuf:"bytes,14,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	BackupFile  string `protobuf:"bytes,15,opt,name=backup_file,json=backupFile,proto3" json:"backup_file,omitempty"`
+	// URL to upload the backup (PUT) or to download it (GET). Empty: only on the node.
+	TransferUrl   string `protobuf:"bytes,16,opt,name=transfer_url,json=transferUrl,proto3" json:"transfer_url,omitempty"`
+	TransferError string `protobuf:"bytes,17,opt,name=transfer_error,json=transferError,proto3" json:"transfer_error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DesiredManagedDatabase) Reset() {
@@ -2146,15 +2153,54 @@ func (x *DesiredManagedDatabase) GetAction() string {
 	return ""
 }
 
+func (x *DesiredManagedDatabase) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *DesiredManagedDatabase) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *DesiredManagedDatabase) GetBackupFile() string {
+	if x != nil {
+		return x.BackupFile
+	}
+	return ""
+}
+
+func (x *DesiredManagedDatabase) GetTransferUrl() string {
+	if x != nil {
+		return x.TransferUrl
+	}
+	return ""
+}
+
+func (x *DesiredManagedDatabase) GetTransferError() string {
+	if x != nil {
+		return x.TransferError
+	}
+	return ""
+}
+
 type ObservedManagedDatabase struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"` // ready | provisioning | failed | stopped
-	ContainerId   string                 `protobuf:"bytes,3,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
-	Message       string                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
-	HostPort      int32                  `protobuf:"varint,5,opt,name=host_port,json=hostPort,proto3" json:"host_port,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status             string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"` // ready | provisioning | failed | stopped
+	ContainerId        string                 `protobuf:"bytes,3,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
+	Message            string                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	HostPort           int32                  `protobuf:"varint,5,opt,name=host_port,json=hostPort,proto3" json:"host_port,omitempty"`
+	OperationId        string                 `protobuf:"bytes,6,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	OperationStatus    string                 `protobuf:"bytes,7,opt,name=operation_status,json=operationStatus,proto3" json:"operation_status,omitempty"` // running | done | failed
+	OperationError     string                 `protobuf:"bytes,8,opt,name=operation_error,json=operationError,proto3" json:"operation_error,omitempty"`
+	OperationSizeBytes int64                  `protobuf:"varint,9,opt,name=operation_size_bytes,json=operationSizeBytes,proto3" json:"operation_size_bytes,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ObservedManagedDatabase) Reset() {
@@ -2218,6 +2264,34 @@ func (x *ObservedManagedDatabase) GetMessage() string {
 func (x *ObservedManagedDatabase) GetHostPort() int32 {
 	if x != nil {
 		return x.HostPort
+	}
+	return 0
+}
+
+func (x *ObservedManagedDatabase) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ObservedManagedDatabase) GetOperationStatus() string {
+	if x != nil {
+		return x.OperationStatus
+	}
+	return ""
+}
+
+func (x *ObservedManagedDatabase) GetOperationError() string {
+	if x != nil {
+		return x.OperationError
+	}
+	return ""
+}
+
+func (x *ObservedManagedDatabase) GetOperationSizeBytes() int64 {
+	if x != nil {
+		return x.OperationSizeBytes
 	}
 	return 0
 }
@@ -5956,7 +6030,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x14running_workload_ids\x18\x05 \x03(\tR\x12runningWorkloadIds\x128\n" +
 	"\fcapabilities\x18\x06 \x01(\v2\x14.v1.NodeCapabilitiesR\fcapabilities\x12Y\n" +
 	"\x1aobserved_managed_databases\x18\a \x03(\v2\x1b.v1.ObservedManagedDatabaseR\x18observedManagedDatabases\x12/\n" +
-	"\tinventory\x18\b \x01(\v2\x11.v1.NodeInventoryR\tinventory\"\xcc\x03\n" +
+	"\tinventory\x18\b \x01(\v2\x11.v1.NodeInventoryR\tinventory\"\xf8\x04\n" +
 	"\x16DesiredManagedDatabase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -5972,16 +6046,26 @@ const file_v1_agent_proto_rawDesc = "" +
 	" \x01(\tR\n" +
 	"volumeName\x12*\n" +
 	"\x11volume_mount_path\x18\v \x01(\tR\x0fvolumeMountPath\x12\x16\n" +
-	"\x06action\x18\f \x01(\tR\x06action\x1a:\n" +
+	"\x06action\x18\f \x01(\tR\x06action\x12\x1c\n" +
+	"\toperation\x18\r \x01(\tR\toperation\x12!\n" +
+	"\foperation_id\x18\x0e \x01(\tR\voperationId\x12\x1f\n" +
+	"\vbackup_file\x18\x0f \x01(\tR\n" +
+	"backupFile\x12!\n" +
+	"\ftransfer_url\x18\x10 \x01(\tR\vtransferUrl\x12%\n" +
+	"\x0etransfer_error\x18\x11 \x01(\tR\rtransferError\x1a:\n" +
 	"\fEnvVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9b\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc4\x02\n" +
 	"\x17ObservedManagedDatabase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12!\n" +
 	"\fcontainer_id\x18\x03 \x01(\tR\vcontainerId\x12\x18\n" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12\x1b\n" +
-	"\thost_port\x18\x05 \x01(\x05R\bhostPort\"\xd1\x02\n" +
+	"\thost_port\x18\x05 \x01(\x05R\bhostPort\x12!\n" +
+	"\foperation_id\x18\x06 \x01(\tR\voperationId\x12)\n" +
+	"\x10operation_status\x18\a \x01(\tR\x0foperationStatus\x12'\n" +
+	"\x0foperation_error\x18\b \x01(\tR\x0eoperationError\x120\n" +
+	"\x14operation_size_bytes\x18\t \x01(\x03R\x12operationSizeBytes\"\xd1\x02\n" +
 	"\fDesiredBuild\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +

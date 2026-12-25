@@ -167,9 +167,11 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 			items = append(items, db.ObservedManagedDatabase{
 				ID: item.GetId(), Status: item.GetStatus(), ContainerID: item.GetContainerId(),
 				Message: item.GetMessage(), HostPort: item.GetHostPort(),
+				OperationID: item.GetOperationId(), OperationStatus: item.GetOperationStatus(),
+				OperationError: item.GetOperationError(), OperationSize: item.GetOperationSizeBytes(),
 			})
 		}
-		if err := db.ApplyObservedManagedDatabases(ctx, service.pool, node.OrganizationID, items); err != nil {
+		if err := db.ApplyObservedManagedDatabases(ctx, service.pool, node.OrganizationID, node.ID, items); err != nil {
 			return nil, internalError("apply managed databases", err)
 		}
 	}

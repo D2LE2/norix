@@ -153,13 +153,11 @@ fn slice_is_empty<T>(value: &&[T]) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct DesiredManagedDatabase {
     pub id: String,
-    #[allow(dead_code)]
     #[serde(default)]
     pub project_id: String,
     #[allow(dead_code)]
     #[serde(default)]
     pub name: String,
-    #[allow(dead_code)]
     #[serde(default)]
     pub engine: String,
     #[serde(default)]
@@ -178,6 +176,17 @@ pub struct DesiredManagedDatabase {
     pub volume_mount_path: String,
     #[serde(default)]
     pub action: String,
+    /// Backup or restore to run once (#511).
+    #[serde(default)]
+    pub operation: String,
+    #[serde(default)]
+    pub operation_id: String,
+    #[serde(default)]
+    pub backup_file: String,
+    #[serde(default)]
+    pub transfer_url: String,
+    #[serde(default)]
+    pub transfer_error: String,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -188,6 +197,10 @@ pub struct ObservedManagedDatabase {
     pub container_id: String,
     pub message: String,
     pub host_port: i32,
+    pub operation_id: String,
+    pub operation_status: String,
+    pub operation_error: String,
+    pub operation_size_bytes: i64,
 }
 
 #[derive(Debug, Clone, Deserialize)]

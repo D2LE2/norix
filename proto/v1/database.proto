@@ -22,7 +22,7 @@ message ManagedDatabase {
   string volume_path = 7;
   string backup_schedule = 8;
   int64 last_backup_at = 9;
-  // Populated after provision (redacted password unless reveal/owner path).
+  // Without the password. RevealManagedDatabaseUri returns the complete one.
   string connection_uri = 10;
   int32 host_port = 11;
   string container_id = 12;
@@ -44,12 +44,41 @@ message GetManagedDatabaseRequest {
 
 message GetManagedDatabaseResponse {
   ManagedDatabase database = 1;
+  // Last backups and restores, newest first.
+  repeated ManagedDatabaseOperation operations = 2;
+}
+
+// A backup or a restore. The agent on the server of the database runs it.
+message ManagedDatabaseOperation {
+  string id = 1;
+  string kind = 2; // backup | restore
+  string status = 3; // pending | running | done | failed
+  // For a restore, the backup it reads.
+  string backup_id = 4;
+  string file = 5;
+  // Why it failed.
+  string error = 6;
+  // The backup is also in S3.
+  bool remote = 7;
+  int64 size_bytes = 8;
+  int64 created_at = 9;
+  int64 finished_at = 10;
+}
+
+message RevealManagedDatabaseUriRequest {
+  string id = 1;
+}
+
+message RevealManagedDatabaseUriResponse {
+  // Includes the password. Works from the apps of the same project on the same server.
+  string connection_uri = 1;
 }
 
 message CreateManagedDatabaseRequest {
   string project_id = 1;
   ManagedDatabaseEngine engine = 2;
   string name = 3;
+  // Not available yet: must be empty.
   string backup_schedule = 4;
 }
 
@@ -75,6 +104,8 @@ message BackupManagedDatabaseResponse {
 
 message RestoreManagedDatabaseRequest {
   string id = 1;
+  // Empty: the newest backup.
+  string backup_id = 2;
 }
 
 message RestoreManagedDatabaseResponse {
@@ -88,4 +119,5 @@ service DatabaseService {
   rpc DeleteManagedDatabase(DeleteManagedDatabaseRequest) returns (DeleteManagedDatabaseResponse);
   rpc BackupManagedDatabase(BackupManagedDatabaseRequest) returns (BackupManagedDatabaseResponse);
   rpc RestoreManagedDatabase(RestoreManagedDatabaseRequest) returns (RestoreManagedDatabaseResponse);
+  rpc RevealManagedDatabaseUri(RevealManagedDatabaseUriRequest) returns (RevealManagedDatabaseUriResponse);
 }

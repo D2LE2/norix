@@ -59,7 +59,7 @@ We label every capability so nobody has to guess. Source: repository audit of 20
 | Domains + Caddy edge | Beta | Route health + rollback of edge upstreams |
 | TLS / ACME | Beta | Panel HTTPS via `get-norix.sh --panel-domain … --acme-email …` (Caddy + ACME, #26); workload domains via the edge; DNS-01 path exists |
 | Preview environments | Beta | GitHub PR webhook creates the workload, queues a build and comments on the PR; only negative webhook tests so far (#350), name collision across repos (#377) |
-| Managed databases | Beta | Postgres/MySQL/Redis containers + URI (#20); Mongo not yet |
+| Managed databases | Beta | Postgres/MySQL/Redis containers, private network with the apps of the project (#512), checked backup and restore on demand (#511); no scheduled backups, same server only; Mongo not yet |
 | Autoscaler | GA (flag) | `NORIX_AUTOSCALER=1`; UI/API per-workload policy (#49) |
 | WireGuard mesh | GA (safe default) | Apply on; opt-out `=0`; rollback + key rotate (#48) |
 | Wasm (Wasmtime) | Experimental | OCI→`.wasm` + Wasmtime limits + edge; opt-out `NORIX_WASM_SERVE=0` (#47). `wasmtime serve` processes are not supervised yet (#341) |

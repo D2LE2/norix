@@ -9,6 +9,7 @@ mod edge;
 mod fsutil;
 mod gitssrf;
 mod managed_db;
+mod managed_db_ops;
 mod microvm;
 mod network;
 mod private_args;
@@ -543,7 +544,7 @@ async fn apply_desired(
                 source, "reconciling managed databases"
             );
             *last_observed_dbs = runtime
-                .reconcile_managed_databases(&desired.desired_managed_databases)
+                .reconcile_managed_databases(&desired.desired_managed_databases, &config.workdir)
                 .await;
         }
     } else if !desired.desired_workloads.is_empty()

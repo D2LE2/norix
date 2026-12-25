@@ -8,14 +8,26 @@
 2. Elige proyecto + motor + nombre
 3. El estado empieza en `provisioning` hasta que el agent crea el contenedor
 4. La página de detalle muestra el **progreso de aprovisionamiento** (cola → asignación → arranque) y hace poll hasta `ready` o `failed`
-5. Cuando está `ready`, copia el **connection URI** (la contraseña aparece como `******` en la UI)
+5. Cuando está `ready`, [conecta tu app](#conectar-una-app)
 6. Si falla, el detalle muestra el **último error** del agent
 
 Las credenciales van cifradas en reposo (`NORIX_BUILD_SECRETS_KEY`). Los datos viven en un **volumen Docker con nombre** en el nodo asignado — no se replican entre nodos.
 
+## Conectar una app
+
+1. Abre la base de datos y pulsa **Mostrar contraseña** (owner o admin; queda en la auditoría).
+2. Copia la dirección en una variable de la app, por ejemplo `DATABASE_URL`.
+3. Despliega la app.
+
+La app tiene que estar en el **mismo proyecto** y en el **mismo servidor** que la base de datos. Comparten una red privada, en la que la base de datos tiene un nombre fijo (`norix-mdb-…`). Las apps de otros proyectos están en otras redes y no llegan a ella.
+
+- Una app que ya estaba en marcha antes de actualizar Norix entra en la red en su próximo despliegue.
+- Si la app está en otro servidor, usa la dirección del servidor de la base de datos y su puerto, y define `NORIX_MANAGED_DB_BIND` (mira [Acceso por red](#acceso-por-red)).
+- Para conectarte desde el propio servidor, usa `127.0.0.1` y el puerto que aparece en su página.
+
 ## Acceso por red
 
-Una base de datos nueva solo acepta conexiones de la misma máquina (`127.0.0.1`). Docker publica los puertos saltándose `ufw`, así que una base de datos abierta sería accesible desde internet.
+Desde fuera de su proyecto, una base de datos nueva solo acepta conexiones de la misma máquina (`127.0.0.1`), en el puerto que aparece en su página. Docker publica los puertos saltándose `ufw`, así que una base de datos abierta sería accesible desde internet.
 
 Para usar otra dirección, como la IP privada del nodo en tu mesh, define `NORIX_MANAGED_DB_BIND` en `agent.env` y reinicia el agent. Con `0.0.0.0` acepta conexiones de cualquier sitio. El ajuste se aplica a los contenedores creados después del cambio.
 
@@ -44,13 +56,45 @@ MongoDB está en el catálogo pero **aún no** se provisiona.
 
 ## Backups
 
-> **No dependas todavía de estos backups.** Si el volcado falla, Norix puede guardar un fichero vacío y decir que ha ido bien, y restaurar puede no hacer nada ([#511](https://github.com/D2LE2/norix/issues/511)). Hasta que se corrija, haz tu propio volcado en el nodo y compruébalo.
+Abre la base de datos y pulsa **Hacer backup ahora**. La página muestra cuándo termina, cuánto ocupa o por qué ha fallado.
 
-Usa **Backup** sobre una instancia `ready`. El control plane hace dump con `docker exec` (`pg_dump` / `mysqldump` / Redis SAVE).
+- El agent hace el backup en el servidor de la base de datos, con la herramienta de cada motor (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
+- El fichero cuenta como backup solo después de comprobarlo. PostgreSQL lo lee entero, Redis comprueba su suma de control y en MySQL Norix busca la línea que `mysqldump` escribe al final.
+- Los ficheros están en `db-backups/`, dentro del directorio de trabajo del agent (`NORIX_AGENT_WORKDIR`), y solo puede leerlos el usuario del agent. **Un fichero en el mismo servidor no te protege si pierdes el servidor**, así que usa también S3.
+
+**Los backups no son automáticos**, y Norix no borra los antiguos. Inícialos tú o desde tu propia tarea programada con la API (`BackupManagedDatabase`).
+
+### Copia en S3
+
+Define estas variables en el control plane. El agent nunca recibe las claves: recibe una URL que vale para un solo fichero.
+
+| Variable | Valor |
+|---|---|
+| `NORIX_BACKUP_S3_BUCKET` | Nombre del bucket |
+| `NORIX_BACKUP_S3_ACCESS_KEY_ID`, `NORIX_BACKUP_S3_SECRET_ACCESS_KEY` | Claves que pueden leer y escribir en él |
+| `NORIX_BACKUP_S3_REGION` | `us-east-1` si está vacía |
+| `NORIX_BACKUP_S3_ENDPOINT` | Para otros servicios compatibles con S3. Los servidores tienen que llegar a él |
+
+Cada fichero es una sola subida, y S3 acepta así hasta 5 GB.
+
+## Restaurar
+
+Pulsa **Restaurar** junto a un backup. Lo guardado después de ese backup se pierde: haz antes otro si lo necesitas.
+
+| Motor | Durante la restauración | Si falla |
+|---|---|---|
+| PostgreSQL | La base de datos sigue en marcha | No cambia nada: es una sola transacción |
+| MySQL | Sigue en marcha, y las apps pueden verla a medio restaurar | Norix recupera una copia que hace antes de empezar |
+| Redis | Se para unos segundos | Norix recupera los datos anteriores |
+
+En PostgreSQL y MySQL, las tablas creadas después del backup se quedan. Si alguna depende de una tabla del backup, PostgreSQL rechaza la restauración y dice cuál.
+
+### Backups hechos antes de la 1.0.0-beta.6
+
+Norix no los ofrece. Podían ser ficheros vacíos que parecían buenos ([#511](https://github.com/D2LE2/norix/issues/511)). Siguen en `NORIX_BACKUP_DIR`, en el servidor del control plane. **Haz un backup nuevo después de actualizar.**
 
 ## Ops
 
 1. Los datos son locales al nodo.
-2. Problema conocido: el URI que se muestra lleva la contraseña oculta y apunta a `127.0.0.1`, así que una app no puede conectarse con él ([#512](https://github.com/D2LE2/norix/issues/512)).
-3. El Postgres del control plane (instalación) es distinto de estas DBs de app.
-4. Lista y detalle usan los mismos estados (`provisioning` / `ready` / `failed` / `deleting`).
+2. El Postgres del control plane (instalación) es distinto de estas DBs de app.
+3. Lista y detalle usan los mismos estados (`provisioning` / `ready` / `failed` / `deleting`).

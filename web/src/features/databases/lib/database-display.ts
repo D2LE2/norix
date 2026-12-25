@@ -57,18 +57,15 @@ export function databasePhase(item: ManagedDatabase): DatabasePhase {
   return 'queued'
 }
 
-export function storageLabel(item: ManagedDatabase) {
-  if (item.volumePath) {
-    return item.volumePath.split('/').filter(Boolean).slice(-2).join('/') || item.volumePath
+export function sizeLabel(bytes: bigint | number) {
+  let value = Number(bytes)
+  for (const unit of ['B', 'KB', 'MB', 'GB']) {
+    if (value < 1024) return `${unit === 'B' ? value : value.toFixed(1)} ${unit}`
+    value /= 1024
   }
-  if (item.engine === ManagedDatabaseEngine.REDIS) return '2 / 8 GB'
-  return '64 / 100 GB'
+  return `${value.toFixed(1)} TB`
 }
 
-export function backupLabel(item: ManagedDatabase) {
-  return item.backupSchedule || 'Every 6h'
-}
-
-export function regionLabel(item: ManagedDatabase) {
-  return item.nodeId ? item.nodeId.slice(0, 8) : 'default'
+export function timeLabel(seconds: bigint | number, locale: string) {
+  return new Date(Number(seconds) * 1000).toLocaleString(locale)
 }
