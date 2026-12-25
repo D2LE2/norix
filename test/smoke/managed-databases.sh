@@ -234,6 +234,8 @@ done
 
 # The Terraform provider creates, deploys, changes and deletes an app on the same server (#334).
 if [[ "$TERRAFORM" == 1 ]]; then
+  # The test library would download Terraform with a signing key that has expired.
+  export TF_ACC_TERRAFORM_PATH="${TF_ACC_TERRAFORM_PATH:-$(command -v terraform)}"
   (cd "$ROOT/terraform-provider-norix" && TF_ACC=1 NORIX_API="$NORIX_CP_URL" NORIX_TOKEN="$TOKEN" \
     go test ./internal/provider -run TestAcc -count=1 -timeout 10m) || fail "the Terraform provider"
   log "Terraform: OK"

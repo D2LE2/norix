@@ -650,6 +650,11 @@ jobs:
         with:
           workspaces: agent
 
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
       - name: Back up, restore and connect with every engine
         run: |
           mkdir -p control-plane/internal/webui/dist
