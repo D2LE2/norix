@@ -542,6 +542,11 @@ enable_edge() {
   set_env_value COMPOSE_PROFILES edge
 }
 
+# public_port FILE OLD: the public address follows --port, unless it uses another port (a proxy).
+public_port() {
+  sed -i -E "s#^((NORIX_PUBLIC_URL|NORIX_WEB_ORIGIN)=https?://.*:)$2/?\$#\1${NORIX_HTTP_PORT}#" "$1"
+}
+
 write_env_docker() {
   local public_url app_pw owner_pw secrets_key
   public_url="$(detect_public_url)"
@@ -549,6 +554,7 @@ write_env_docker() {
   if [[ -f "$ENV_FILE" ]]; then
     log "Keeping existing $ENV_FILE (upgrade-safe)"
     if [[ -n "$PORT_GIVEN" ]] || ! grep -q '^NORIX_HTTP_PORT=' "$ENV_FILE"; then
+      public_port "$ENV_FILE" "$(sed -nE 's|^NORIX_HTTP_PORT=([0-9]+)$|\1|p' "$ENV_FILE" | tail -n 1)"
       set_env_value NORIX_HTTP_PORT "$NORIX_HTTP_PORT"
     fi
     ensure_build_secrets_key "$ENV_FILE"
@@ -912,6 +918,7 @@ write_env_bare() {
     fi
     # Only the port: the address can be 127.0.0.1, behind a proxy of the operator.
     if [[ -n "$PORT_GIVEN" ]]; then
+      public_port "$BARE_ENV" "$(sed -nE 's|^HTTP_ADDR=.*:([0-9]+)$|\1|p' "$BARE_ENV" | tail -n 1)"
       sed -i -E "s|^(HTTP_ADDR=.*:)[0-9]+\$|\1${NORIX_HTTP_PORT}|" "$BARE_ENV"
     fi
     ensure_build_secrets_key "$BARE_ENV"

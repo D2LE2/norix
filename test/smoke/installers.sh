@@ -111,7 +111,7 @@ ok "only the agent is stopped"
 
 # Functions of get-norix.sh. The whole script needs root.
 get_norix() { sed -n "/^$1() {/,/^}/p" "$ROOT/scripts/get-norix.sh"; }
-eval "$(get_norix url_ip; get_norix keep_bare_port)"
+eval "$(get_norix url_ip; get_norix keep_bare_port; get_norix public_port)"
 [[ "$(url_ip 203.0.113.7)" == 203.0.113.7 && "$(url_ip 2001:db8::1)" == '[2001:db8::1]' ]] || fail "IP addresses"
 [[ -z "$(url_ip '<html>error</html>')$(url_ip 'a;id')$(url_ip '')" ]] || fail "accepted something that is not an address"
 BARE_ENV="$WORK/bare.env"; echo 'HTTP_ADDR=127.0.0.1:9000' >"$BARE_ENV"
@@ -119,6 +119,10 @@ PORT_GIVEN="" NORIX_HTTP_PORT=8000; keep_bare_port
 [[ "$NORIX_HTTP_PORT" == 9000 ]] || fail "a new run changes the port to $NORIX_HTTP_PORT"
 PORT_GIVEN=1 NORIX_HTTP_PORT=8001; keep_bare_port
 [[ "$NORIX_HTTP_PORT" == 8001 ]] || fail "--port ignored"
+printf '%s\n' NORIX_PUBLIC_URL=http://192.0.2.1:9000 NORIX_WEB_ORIGIN=https://panel.example.com >"$WORK/port.env"
+public_port "$WORK/port.env" 9000
+[[ "$(paste -sd' ' "$WORK/port.env")" == "NORIX_PUBLIC_URL=http://192.0.2.1:8001 NORIX_WEB_ORIGIN=https://panel.example.com" ]] \
+  || fail "public address: $(cat "$WORK/port.env")"
 for name in find_cosign verify_signature; do
   diff <(get_norix "$name") <(sed -n "/^$name() {/,/^}/p" "$ROOT/scripts/install-agent.sh") \
     || fail "$name is not the same in the two installers"
