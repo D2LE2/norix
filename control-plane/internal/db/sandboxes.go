@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -27,32 +26,64 @@ type Sandbox struct {
 	PoolReady      bool
 }
 
-func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, sandbox Sandbox) (Sandbox, error) {
+const (
+	defaultSandboxMemoryMB = 512
+	maxSandboxTTLSeconds   = 7 * 86400
+)
+
+// ErrInvalidSandbox wraps the reasons why the settings of a sandbox are refused.
+var ErrInvalidSandbox = errors.New("invalid sandbox")
+
+// NormalizeSandbox applies the defaults and checks the limits. Use it before the quota, or a sandbox
+// without a size would count as zero (#376).
+func NormalizeSandbox(sandbox Sandbox) (Sandbox, error) {
 	sandbox.Name = strings.TrimSpace(sandbox.Name)
 	if sandbox.ProjectID == "" || sandbox.Name == "" {
-		return Sandbox{}, fmt.Errorf("project and name are required")
+		return Sandbox{}, fmt.Errorf("%w: project and name are required", ErrInvalidSandbox)
 	}
-	if sandbox.TTLSeconds <= 0 {
-		sandbox.TTLSeconds = 3600
+	for _, setting := range []struct {
+		name          string
+		value         *int32
+		initial, high int32
+	}{
+		{"ttl_seconds", &sandbox.TTLSeconds, 3600, maxSandboxTTLSeconds},
+		{"cpu", &sandbox.CPU, 1, 64},
+		{"memory_mb", &sandbox.MemoryMB, defaultSandboxMemoryMB, 262144},
+	} {
+		if *setting.value == 0 {
+			*setting.value = setting.initial
+		}
+		if *setting.value < 0 || *setting.value > setting.high {
+			return Sandbox{}, fmt.Errorf("%w: %s must be between 1 and %d", ErrInvalidSandbox, setting.name, setting.high)
+		}
 	}
-	if sandbox.CPU <= 0 {
-		sandbox.CPU = 1
-	}
-	if sandbox.MemoryMB <= 0 {
-		sandbox.MemoryMB = 512
-	}
-	if sandbox.Template == "" {
-		sandbox.Template = "blank"
-	}
-	if sandbox.EgressMode == "" {
+	sandbox.Template = firstNonEmpty(sandbox.Template, "blank")
+	switch sandbox.EgressMode {
+	case "", "restricted":
 		sandbox.EgressMode = "restricted"
+	case "allow", "open":
+		sandbox.EgressMode = "open"
+	case "deny", "none":
+		sandbox.EgressMode = "deny"
+	default:
+		return Sandbox{}, fmt.Errorf("%w: egress_mode must be restricted, open or deny", ErrInvalidSandbox)
+	}
+	return sandbox, nil
+}
+
+func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, sandbox Sandbox) (Sandbox, error) {
+	sandbox, err := NormalizeSandbox(sandbox)
+	if err != nil {
+		return Sandbox{}, err
+	}
+	if _, err := containerEngine(); err != nil {
+		return Sandbox{}, err
 	}
 
 	// Prefer claiming a warm-pool sandbox (already pool_ready + container).
 	if !strings.HasPrefix(sandbox.Name, warmPoolNamePrefix) {
 		if claimed, ok, claimErr := ClaimWarmPoolSandbox(ctx, pool, tenantID, sandbox); claimErr == nil && ok {
-			_ = EnsureSandboxContainer(ctx, claimed)
-			return claimed, nil
+			return claimed, nil // The container starts again with the first command, if it is gone.
 		}
 	}
 
@@ -64,6 +95,12 @@ func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, san
 	}
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return Sandbox{}, err
+	}
+	// The name of a finished sandbox is free.
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM sandboxes WHERE project_id = $1::uuid AND name = $2 AND status IN ('destroyed', 'expired')`,
+		sandbox.ProjectID, sandbox.Name); err != nil {
 		return Sandbox{}, err
 	}
 	err = tx.QueryRow(ctx, `
@@ -84,16 +121,15 @@ func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, san
 		return Sandbox{}, err
 	}
 
-	poolReady := true
 	if err := EnsureSandboxContainer(ctx, sandbox); err != nil {
-		// Container runtime optional in CI; still mark ready so API stays usable.
-		poolReady = false
+		_ = DestroySandbox(context.WithoutCancel(ctx), pool, tenantID, sandbox.ID)
+		return Sandbox{}, err
 	}
-	if err := MarkSandboxReady(ctx, pool, tenantID, sandbox.ID, poolReady); err != nil {
+	if err := MarkSandboxReady(ctx, pool, tenantID, sandbox.ID, true); err != nil {
 		return Sandbox{}, err
 	}
 	sandbox.Status = "ready"
-	sandbox.PoolReady = poolReady
+	sandbox.PoolReady = true
 	return sandbox, nil
 }
 
@@ -193,10 +229,8 @@ func DestroySandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	if engine, engErr := containerEngine(); engErr == nil {
-		_ = exec.CommandContext(ctx, engine, "rm", "-f", SandboxContainerName(sandboxID)).Run()
-	}
-	return nil
+	// RemoveSandboxLeftovers tries again if this fails.
+	return removeSandboxContainer(ctx, SandboxContainerName(sandboxID))
 }
 
 func GCExpiredSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string) (int64, error) {
@@ -215,4 +249,39 @@ func GCExpiredSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		return 0, err
 	}
 	return tag.RowsAffected(), tx.Commit(ctx)
+}
+
+// RemoveSandboxLeftovers removes the containers of finished sandboxes: after an error, after a stopped
+// control plane, or from versions that did not remove them. Containers of other installations on
+// the same Docker are not in this database, so they stay.
+func RemoveSandboxLeftovers(ctx context.Context, pool *pgxpool.Pool, tenantID string) (int, error) {
+	names, err := sandboxContainers(ctx)
+	if err != nil || len(names) == 0 {
+		return 0, err
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return 0, err
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT found.name FROM unnest($1::text[]) AS found(name)
+		JOIN sandboxes s ON starts_with(found.name, 'norix-sandbox-' || left(replace(s.id::text, '-', ''), 12))
+		WHERE s.status IN ('destroyed', 'expired')`, names)
+	if err != nil {
+		return 0, err
+	}
+	leftovers, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, err
+	}
+	for i, name := range leftovers {
+		if err := removeSandboxContainer(ctx, name); err != nil {
+			return i, err
+		}
+	}
+	return len(leftovers), nil
 }

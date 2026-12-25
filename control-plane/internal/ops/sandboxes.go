@@ -12,7 +12,7 @@ import (
 func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
-	for {
+	for tick := 0; ; tick++ {
 		orgs, err := db.ListOrganizationIDs(ctx, pool)
 		if err == nil {
 			for _, orgID := range orgs {
@@ -21,6 +21,11 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 					logger.Warn("sandbox gc", "org", orgID, "error", gcErr)
 				} else if count > 0 {
 					logger.Info("expired sandboxes", "org", orgID, "count", count)
+				}
+				if count > 0 || tick%20 == 0 { // Each search starts a process: not every 30 seconds.
+					if _, err := db.RemoveSandboxLeftovers(ctx, pool, orgID); err != nil {
+						logger.Warn("sandbox containers", "org", orgID, "error", err)
+					}
 				}
 				previews, previewErr := db.GCExpiredPRPreviews(ctx, pool, orgID)
 				if previewErr != nil {
