@@ -401,3 +401,186 @@ async fn crash_loop_is_reported_on_ensure() {
     assert_eq!(observed[0].status, "failed");
     assert_eq!(docker.count("run"), 0);
 }
+
+const PROJECT: &str = "99999999-8888-7777-6666-555555555555";
+
+fn update(strategy: &str, generation: i64, image: &str, surge: i32) -> DesiredWorkload {
+    let mut want = desired("run", generation);
+    want.project_id = PROJECT.into();
+    want.update_strategy = strategy.into();
+    want.image = image.into();
+    want.surge_host_port = surge;
+    want
+}
+
+/// #527: the project network was part of the stored hash, but not of the compared one.
+#[tokio::test]
+async fn the_same_order_twice_does_not_touch_the_container() {
+    for strategy in ["rolling", "recreate"] {
+        let docker = FakeDocker::default();
+        let want = update(strategy, 1, "nginx:1", 20001);
+        docker
+            .runtime()
+            .reconcile(std::slice::from_ref(&want))
+            .await;
+        let before = docker.only().id;
+        docker.runtime().reconcile(&[want]).await;
+        assert_eq!(docker.only().id, before, "{strategy}");
+        assert_eq!(docker.count("run"), 1, "{strategy}");
+    }
+}
+
+#[tokio::test]
+async fn the_replaced_container_lives_until_the_proxy_changes() {
+    let docker = FakeDocker::default();
+    let runtime = docker.runtime();
+    runtime
+        .reconcile(&[update("rolling", 1, "nginx:1", 20001)])
+        .await;
+    let old = docker.only().id;
+    let mut want = update("rolling", 2, "nginx:2", 20001);
+    let observed = runtime.reconcile(std::slice::from_ref(&want)).await;
+    assert_eq!(
+        (observed[0].status.as_str(), observed[0].host_port),
+        ("running", 20001),
+        "{}",
+        observed[0].message
+    );
+    let alive = || {
+        docker.with(|e| {
+            e.containers
+                .iter()
+                .filter(|c| c.running)
+                .map(|c| c.name.clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    let both = [format!("{NAME}-old"), NAME.to_string()];
+
+    // The control plane still has the old port, or the proxy refused the plan.
+    runtime
+        .remove_replaced(std::slice::from_ref(&want), true)
+        .await;
+    assert_eq!(alive(), both);
+    want.host_port = 20001;
+    want.action = "none".into();
+    runtime.reconcile(std::slice::from_ref(&want)).await;
+    runtime
+        .remove_replaced(std::slice::from_ref(&want), false)
+        .await;
+    assert_eq!(alive(), both);
+
+    docker.forget_calls();
+    runtime.remove_replaced(&[want], true).await;
+    assert_eq!(docker.only().image, "nginx:2");
+    assert_ne!(docker.only().id, old);
+    assert_eq!(docker.count("stop"), 1, "it can finish its requests");
+}
+
+/// The proxy never confirms, and the agent restarted meanwhile.
+#[tokio::test]
+async fn the_replaced_container_does_not_live_forever() {
+    let docker = FakeDocker::default();
+    docker
+        .runtime()
+        .reconcile(&[update("rolling", 1, "nginx:1", 20001)])
+        .await;
+    let want = update("rolling", 2, "nginx:2", 20001);
+    docker
+        .runtime()
+        .reconcile(std::slice::from_ref(&want))
+        .await;
+    let restarted = docker.runtime();
+    restarted.reconcile(std::slice::from_ref(&want)).await;
+    tokio::time::sleep(Duration::from_millis(60)).await;
+    restarted.remove_replaced(&[want], false).await;
+    assert_eq!(docker.only().image, "nginx:2");
+}
+
+/// #372: a refused rename used to cost the only working container.
+#[tokio::test]
+async fn a_failed_update_keeps_the_old_container() {
+    for (strategy, broken) in [
+        ("rolling", "rename"),
+        ("rolling", "run"),
+        ("recreate", "run"),
+    ] {
+        let docker = FakeDocker::default();
+        docker
+            .runtime()
+            .reconcile(&[update(strategy, 1, "nginx:1", 20001)])
+            .await;
+        let old = docker.only().id;
+        docker.with(|e| e.broken.push(broken));
+        let observed = docker
+            .runtime()
+            .reconcile(&[update(strategy, 2, "nginx:2", 20001)])
+            .await;
+        let left = docker.only();
+        assert_eq!((left.id, left.running), (old.clone(), true), "{broken}");
+        assert_eq!(left.name, NAME);
+        let seen = &observed[0];
+        assert_eq!(
+            (seen.status.as_str(), seen.ready, seen.host_port),
+            ("failed", true, 20000)
+        );
+        assert_eq!(seen.container_id, old);
+        assert!(seen.message.contains("daemon refused"), "{}", seen.message);
+    }
+}
+
+#[tokio::test]
+async fn three_updates_in_a_row() {
+    let docker = FakeDocker::default();
+    let runtime = docker.runtime();
+    let mut port = 20000;
+    for generation in 1..=4 {
+        // As the control plane does: the surge port is free, and it learns the new one.
+        let surge = if port == 20000 { 20001 } else { 20000 };
+        let mut want = update("rolling", generation, &format!("nginx:{generation}"), surge);
+        want.host_port = port;
+        let observed = runtime.reconcile(std::slice::from_ref(&want)).await;
+        assert_eq!(observed[0].status, "running", "{}", observed[0].message);
+        port = observed[0].host_port;
+        want.host_port = port;
+        runtime.remove_replaced(&[want], true).await;
+        assert_eq!(docker.only().image, format!("nginx:{generation}"));
+    }
+}
+
+/// The agent died between both renames, or while it waited for the proxy.
+#[tokio::test]
+async fn an_interrupted_update_continues() {
+    let docker = FakeDocker::default();
+    let want = update("recreate", 1, "nginx:1", 0);
+    docker
+        .runtime()
+        .reconcile(std::slice::from_ref(&want))
+        .await;
+    let id = docker.only().id;
+    docker.with(|e| {
+        e.containers[0].name = format!("{NAME}-old");
+        e.containers[0].running = false;
+    });
+    docker.runtime().reconcile(&[want]).await;
+    let left = docker.only();
+    assert_eq!(
+        (left.id, left.name.as_str(), left.running),
+        (id, NAME, true)
+    );
+
+    let docker = FakeDocker::default();
+    for generation in [1, 2] {
+        docker
+            .runtime()
+            .reconcile(&[update("rolling", generation, "nginx:1", 20001)])
+            .await;
+    }
+    assert_eq!(docker.with(|e| e.containers.len()), 2);
+    let observed = docker.runtime().reconcile(&[desired("stop", 3)]).await;
+    assert_eq!(observed[0].status, "stopped");
+    assert!(
+        docker.with(|e| e.containers.is_empty()),
+        "delete removes both"
+    );
+}

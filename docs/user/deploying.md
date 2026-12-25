@@ -44,6 +44,13 @@ An `orphaned` application offers **Delete anyway**. The container may still exis
 2. Dockerfile path if not default
 3. **Deploy from Git** — a build runs on a capable node, then the resulting image is scheduled
 
+The build uses only files of the repository. Norix refuses with `path outside repository`:
+
+- a Dockerfile or Compose path that is absolute, contains `..`, or is a symbolic link to another place;
+- a Compose service whose build folder or build secret is outside the repository.
+
+The address must use HTTPS or SSH. The temporary copy is removed when the build ends, also when it fails.
+
 ### Railpack (no Dockerfile)
 
 If the repo has **no** Dockerfile / Containerfile / compose file, Norix falls back to **[Railpack](https://railpack.com/)** when it finds:

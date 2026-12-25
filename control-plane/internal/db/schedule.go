@@ -465,6 +465,7 @@ func reserveHostPort(ctx context.Context, tx pgx.Tx, preferred int32) (int32, er
 			SELECT 1 FROM workloads WHERE host_port = $1
 			UNION ALL
 			SELECT 1 FROM workload_replicas WHERE host_port = $1 OR surge_host_port = $1
+			   OR (previous_host_port = $1 AND previous_port_until > NOW())
 			UNION ALL
 			SELECT 1 FROM managed_databases WHERE host_port = $1
 			UNION ALL
@@ -493,6 +494,8 @@ func allocateHostPort(ctx context.Context, tx pgx.Tx) (int32, error) {
 			SELECT host_port FROM workload_replicas WHERE host_port IS NOT NULL
 			UNION
 			SELECT surge_host_port FROM workload_replicas WHERE surge_host_port IS NOT NULL
+			UNION
+			SELECT previous_host_port FROM workload_replicas WHERE previous_host_port IS NOT NULL AND previous_port_until > NOW()
 			UNION
 			SELECT host_port FROM managed_databases WHERE host_port IS NOT NULL
 			UNION
@@ -531,7 +534,8 @@ func ClaimHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID
 		return 0, err
 	}
 	if _, err := tx.Exec(ctx, `
-		UPDATE workloads SET host_port = $2, updated_at = NOW() WHERE id = $1::uuid`, workloadID, port); err != nil {
+		-- Other services have this address in their variables, so updates must not change it.
+		UPDATE workloads SET host_port = $2, preferred_host_port = $2, updated_at = NOW() WHERE id = $1::uuid`, workloadID, port); err != nil {
 		return 0, err
 	}
 	return port, tx.Commit(ctx)
@@ -812,6 +816,12 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	if err := tx2.QueryRow(ctx, `
 		SELECT COALESCE(host_port, 0) FROM workload_replicas WHERE id = $1::uuid FOR UPDATE`, replica.ID).Scan(&hostPort); err != nil {
 		return fmt.Errorf("load replica port: %w", err)
+	}
+	// Earlier versions moved a chosen port with every rolling update: go back to it when it is free.
+	if wanted := workload.PreferredHostPort; replica.ReplicaIndex == 0 && wanted > 0 && wanted != hostPort {
+		if port, err := reserveHostPort(ctx, tx2, wanted); err == nil {
+			hostPort = port
+		}
 	}
 	move := HostPortNeedsRealloc(hostPort)
 	if !move {

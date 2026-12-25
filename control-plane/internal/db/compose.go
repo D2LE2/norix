@@ -5,14 +5,15 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/composeparse"
+	"github.com/D2LE2/norix/control-plane/internal/gitrepo"
 	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
@@ -37,10 +38,10 @@ func AnalyzeComposeFromGit(gitURL, gitRef, composePath string) (composeparse.Sta
 	}
 	defer os.RemoveAll(workdir)
 	cloneDir := filepath.Join(workdir, "src")
-	cmd := exec.Command("git", "clone", "--depth", "1", "--branch", gitRef, gitURL, cloneDir)
+	cmd := gitrepo.Clone(context.Background(), gitURL, gitRef, cloneDir)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		_ = os.RemoveAll(cloneDir)
-		cmd = exec.Command("git", "clone", "--depth", "1", gitURL, cloneDir)
+		cmd = gitrepo.Clone(context.Background(), gitURL, "", cloneDir)
 		if out2, err2 := cmd.CombinedOutput(); err2 != nil {
 			msg := strings.TrimSpace(string(out) + "\n" + string(out2))
 			if len(msg) > 400 {
@@ -49,14 +50,17 @@ func AnalyzeComposeFromGit(gitURL, gitRef, composePath string) (composeparse.Sta
 			return composeparse.Stack{}, fmt.Errorf("git clone: %w (%s)", err2, msg)
 		}
 	}
-	raw, err := os.ReadFile(filepath.Join(cloneDir, composePath))
+	raw, err := gitrepo.ReadFile(cloneDir, composePath)
+	if errors.Is(err, gitrepo.ErrOutside) {
+		return composeparse.Stack{}, err
+	}
 	if err != nil {
 		// try common alternates
 		for _, alt := range []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"} {
 			if alt == composePath {
 				continue
 			}
-			if data, readErr := os.ReadFile(filepath.Join(cloneDir, alt)); readErr == nil {
+			if data, readErr := gitrepo.ReadFile(cloneDir, alt); readErr == nil {
 				raw = data
 				composePath = alt
 				err = nil

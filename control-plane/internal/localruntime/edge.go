@@ -80,7 +80,7 @@ func (runtime *Runtime) ApplyEdge(ctx context.Context, plan db.DesiredEdgePlan) 
 		}
 	}
 
-	// Health-check upserted upstreams; rollback if any fail.
+	var unhealthy []string
 	for _, route := range plan.Routes {
 		if route.Action != "upsert" || route.Upstream == "" {
 			continue
@@ -92,25 +92,10 @@ func (runtime *Runtime) ApplyEdge(ctx context.Context, plan db.DesiredEdgePlan) 
 		}
 		if err := healthCheck(ctx, healthUpstreamURL(route.Upstream)); err != nil {
 			logs = append(logs, fmt.Sprintf("health check failed for %s → %s: %v", route.Hostname, route.Upstream, err))
-			if previousConfig != "" {
-				_ = loadCaddyConfig(ctx, admin, previousConfig)
-				logs = append(logs, "rolled back previous caddy config after health failure")
-				return db.ObservedEdge{
-					Generation:    plan.Generation,
-					Status:        "rolled_back",
-					Message:       err.Error(),
-					LogLines:      logs,
-					RouteStatuses: failAll(plan, err.Error()),
-				}
-			}
+			// Only this domain has a problem. Going back would also undo the changes of the others.
 			routeStatuses[route.DomainID] = "failed"
-			return db.ObservedEdge{
-				Generation:    plan.Generation,
-				Status:        "failed",
-				Message:       err.Error(),
-				LogLines:      logs,
-				RouteStatuses: routeStatuses,
-			}
+			unhealthy = append(unhealthy, route.Hostname+": "+err.Error())
+			continue
 		}
 		routeStatuses[route.DomainID] = "active"
 		logs = append(logs, fmt.Sprintf("healthy %s → %s", route.Hostname, route.Upstream))
@@ -121,6 +106,7 @@ func (runtime *Runtime) ApplyEdge(ctx context.Context, plan db.DesiredEdgePlan) 
 	return db.ObservedEdge{
 		Generation:    plan.Generation,
 		Status:        "active",
+		Message:       strings.Join(unhealthy, "; "),
 		LogLines:      logs,
 		RouteStatuses: routeStatuses,
 	}
@@ -171,14 +157,7 @@ func buildCaddyConfig(plan db.DesiredEdgePlan, admin map[string]any) (string, ma
 			continue
 		}
 		handler := map[string]any{
-			"handle": []any{
-				map[string]any{
-					"handler": "reverse_proxy",
-					"upstreams": []any{
-						map[string]any{"dial": strings.TrimPrefix(strings.TrimPrefix(route.Upstream, "http://"), "https://")},
-					},
-				},
-			},
+			"handle": []any{appProxy(route)},
 			"match": []any{
 				map[string]any{"host": []string{route.Hostname}},
 			},
@@ -310,6 +289,31 @@ func loadCaddyConfig(ctx context.Context, admin, configJSON string) error {
 		return fmt.Errorf("load status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	return nil
+}
+
+// appProxy is the same handler as app_proxy in agent/src/edge.rs.
+func appProxy(route db.DesiredEdgeRoute) map[string]any {
+	upstreams := route.Upstreams
+	if len(upstreams) == 0 {
+		upstreams = []string{route.Upstream}
+	}
+	dials := make([]any, 0, len(upstreams))
+	for _, upstream := range upstreams {
+		dials = append(dials, map[string]any{"dial": strings.TrimPrefix(strings.TrimPrefix(upstream, "http://"), "https://")})
+	}
+	proxy := map[string]any{
+		"handler":   "reverse_proxy",
+		"upstreams": dials,
+		"load_balancing": map[string]any{
+			"selection_policy": map[string]any{"policy": "round_robin"},
+			"try_duration":     "5s",
+		},
+		"stream_close_delay": "5m",
+	}
+	if len(dials) > 1 {
+		proxy["health_checks"] = map[string]any{"passive": map[string]any{"fail_duration": "10s"}}
+	}
+	return proxy
 }
 
 func healthUpstreamURL(upstream string) string {

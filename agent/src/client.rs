@@ -1,5 +1,6 @@
 use anyhow::{anyhow, bail, Context, Result};
 use reqwest::Client;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -243,6 +244,9 @@ pub struct DesiredEdgeRoute {
     pub hostname: String,
     #[serde(default)]
     pub upstream: String,
+    /// Empty from control planes older than #517.
+    #[serde(default)]
+    pub upstreams: Vec<String>,
     #[serde(default)]
     pub tls_mode: String,
     #[allow(dead_code)]
@@ -520,57 +524,48 @@ pub struct WatchDesiredResult {
     pub desired: HeartbeatResult,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct WatchDesiredResponse {
-    #[serde(default)]
-    fingerprint: String,
-    #[serde(default)]
-    changed: bool,
-    #[serde(default)]
-    timed_out: bool,
-    #[serde(default)]
-    desired_workloads: Vec<DesiredWorkload>,
-    #[serde(default)]
-    desired_builds: Vec<DesiredBuild>,
-    #[serde(default)]
-    desired_edge: Option<DesiredEdgePlan>,
-    #[serde(default)]
-    desired_network: Option<DesiredNetworkPlan>,
-    #[serde(default)]
-    desired_wasm: Option<DesiredWasmPlan>,
-    #[serde(default)]
-    desired_agent_version: Option<String>,
-    #[serde(default)]
-    desired_managed_databases: Vec<DesiredManagedDatabase>,
-    #[serde(default)]
-    desired_compose_stacks: Vec<DesiredComposeStack>,
+/// Reads each part of the desired state on its own: one bad item must not cost the others, and
+/// above all not the new token of the node, which is sent only once (#375).
+fn decode_desired(response: &Value) -> HeartbeatResult {
+    HeartbeatResult {
+        desired_workloads: items(response, "desiredWorkloads"),
+        desired_builds: items(response, "desiredBuilds"),
+        desired_edge: part(response, "desiredEdge"),
+        desired_network: part(response, "desiredNetwork")
+            .filter(|plan: &DesiredNetworkPlan| plan.generation > 0),
+        desired_wasm: part(response, "desiredWasm")
+            .filter(|plan: &DesiredWasmPlan| !plan.functions.is_empty()),
+        desired_agent_version: text(response, "desiredAgentVersion"),
+        rotated_node_token: text(response, "rotatedNodeToken"),
+        desired_managed_databases: items(response, "desiredManagedDatabases"),
+        desired_compose_stacks: items(response, "desiredComposeStacks"),
+    }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct HeartbeatResponse {
-    #[serde(default)]
-    #[allow(dead_code)]
-    node_id: String,
-    #[serde(default)]
-    desired_workloads: Vec<DesiredWorkload>,
-    #[serde(default)]
-    desired_builds: Vec<DesiredBuild>,
-    #[serde(default)]
-    desired_edge: Option<DesiredEdgePlan>,
-    #[serde(default)]
-    desired_network: Option<DesiredNetworkPlan>,
-    #[serde(default)]
-    desired_wasm: Option<DesiredWasmPlan>,
-    #[serde(default)]
-    desired_agent_version: Option<String>,
-    #[serde(default)]
-    rotated_node_token: Option<String>,
-    #[serde(default)]
-    desired_managed_databases: Vec<DesiredManagedDatabase>,
-    #[serde(default)]
-    desired_compose_stacks: Vec<DesiredComposeStack>,
+fn text(response: &Value, field: &str) -> Option<String> {
+    let text = response.get(field)?.as_str()?.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+fn part<T: DeserializeOwned>(response: &Value, field: &str) -> Option<T> {
+    let value = response.get(field).filter(|value| !value.is_null())?;
+    T::deserialize(value)
+        .inspect_err(|error| tracing::error!(field, %error, "ignoring a part of the desired state"))
+        .ok()
+}
+
+fn items<T: DeserializeOwned>(response: &Value, field: &str) -> Vec<T> {
+    let values = response.get(field).and_then(Value::as_array);
+    let decode = |item: &Value| {
+        T::deserialize(item)
+            // Never the item: it can have passwords.
+            .inspect_err(|error| {
+                let id = item.get("id").and_then(Value::as_str).unwrap_or_default();
+                tracing::error!(field, id, %error, "ignoring an item of the desired state");
+            })
+            .ok()
+    };
+    values.into_iter().flatten().filter_map(decode).collect()
 }
 
 #[derive(Serialize)]
@@ -671,113 +666,7 @@ impl AgentClient {
         let response = self
             .post_json("/v1.AgentService/Heartbeat", Some(&state.node_token), &body)
             .await?;
-        match serde_json::from_value::<HeartbeatResponse>(response.clone()) {
-            Ok(parsed) => Ok(HeartbeatResult {
-                desired_workloads: parsed.desired_workloads,
-                desired_builds: parsed.desired_builds,
-                desired_edge: parsed.desired_edge,
-                desired_network: parsed.desired_network.filter(|plan| plan.generation > 0),
-                desired_wasm: parsed
-                    .desired_wasm
-                    .filter(|plan| !plan.functions.is_empty()),
-                desired_agent_version: parsed
-                    .desired_agent_version
-                    .map(|v| v.trim().to_string())
-                    .filter(|v| !v.is_empty()),
-                rotated_node_token: parsed
-                    .rotated_node_token
-                    .map(|v| v.trim().to_string())
-                    .filter(|v| !v.is_empty()),
-                desired_managed_databases: parsed.desired_managed_databases,
-                desired_compose_stacks: parsed.desired_compose_stacks,
-            }),
-            Err(error) => {
-                let mut result = HeartbeatResult::default();
-                if let Some(items) = response
-                    .get("desiredWorkloads")
-                    .or_else(|| response.get("desired_workloads"))
-                    .and_then(|value| value.as_array())
-                {
-                    for item in items {
-                        match serde_json::from_value::<DesiredWorkload>(item.clone()) {
-                            Ok(workload) => result.desired_workloads.push(workload),
-                            Err(item_error) => {
-                                tracing::warn!(%item_error, item = %item, "skip undecodable desired workload");
-                            }
-                        }
-                    }
-                }
-                if let Some(items) = response
-                    .get("desiredBuilds")
-                    .or_else(|| response.get("desired_builds"))
-                    .and_then(|value| value.as_array())
-                {
-                    for item in items {
-                        match serde_json::from_value::<DesiredBuild>(item.clone()) {
-                            Ok(build) => result.desired_builds.push(build),
-                            Err(item_error) => {
-                                tracing::warn!(%item_error, item = %item, "skip undecodable desired build");
-                            }
-                        }
-                    }
-                }
-                if let Some(edge) = response
-                    .get("desiredEdge")
-                    .or_else(|| response.get("desired_edge"))
-                {
-                    if let Ok(parsed) = serde_json::from_value::<DesiredEdgePlan>(edge.clone()) {
-                        if parsed.generation > 0 {
-                            result.desired_edge = Some(parsed);
-                        }
-                    }
-                }
-                if let Some(network) = response
-                    .get("desiredNetwork")
-                    .or_else(|| response.get("desired_network"))
-                {
-                    if let Ok(parsed) =
-                        serde_json::from_value::<DesiredNetworkPlan>(network.clone())
-                    {
-                        if parsed.generation > 0 {
-                            result.desired_network = Some(parsed);
-                        }
-                    }
-                }
-                if let Some(wasm) = response
-                    .get("desiredWasm")
-                    .or_else(|| response.get("desired_wasm"))
-                {
-                    if let Ok(parsed) = serde_json::from_value::<DesiredWasmPlan>(wasm.clone()) {
-                        if !parsed.functions.is_empty() {
-                            result.desired_wasm = Some(parsed);
-                        }
-                    }
-                }
-                if let Some(items) = response
-                    .get("desiredComposeStacks")
-                    .or_else(|| response.get("desired_compose_stacks"))
-                    .and_then(|value| value.as_array())
-                {
-                    for item in items {
-                        match serde_json::from_value::<DesiredComposeStack>(item.clone()) {
-                            Ok(stack) => result.desired_compose_stacks.push(stack),
-                            Err(item_error) => {
-                                tracing::warn!(%item_error, "skip undecodable desired compose stack");
-                            }
-                        }
-                    }
-                }
-                if result.desired_workloads.is_empty()
-                    && result.desired_builds.is_empty()
-                    && result.desired_edge.is_none()
-                    && result.desired_network.is_none()
-                    && result.desired_wasm.is_none()
-                {
-                    tracing::warn!(%error, body = %response, "heartbeat decode partial; treating desired as empty");
-                }
-                Ok(result)
-            }
-        }
+        Ok(decode_desired(&response))
     }
 
     /// Long-poll desired state (#44). Blocks until fingerprint changes or timeout.
@@ -808,28 +697,13 @@ impl AgentClient {
                 &body,
             )
             .await?;
-        let parsed: WatchDesiredResponse =
-            serde_json::from_value(response).context("decode WatchDesired response")?;
+        let mut desired = decode_desired(&response);
+        desired.rotated_node_token = None; // Only the heartbeat rotates it.
         Ok(WatchDesiredResult {
-            fingerprint: parsed.fingerprint,
-            changed: parsed.changed,
-            timed_out: parsed.timed_out,
-            desired: HeartbeatResult {
-                desired_workloads: parsed.desired_workloads,
-                desired_builds: parsed.desired_builds,
-                desired_edge: parsed.desired_edge,
-                desired_network: parsed.desired_network.filter(|plan| plan.generation > 0),
-                desired_wasm: parsed
-                    .desired_wasm
-                    .filter(|plan| !plan.functions.is_empty()),
-                desired_agent_version: parsed
-                    .desired_agent_version
-                    .map(|v| v.trim().to_string())
-                    .filter(|v| !v.is_empty()),
-                rotated_node_token: None,
-                desired_managed_databases: parsed.desired_managed_databases,
-                desired_compose_stacks: parsed.desired_compose_stacks,
-            },
+            fingerprint: text(&response, "fingerprint").unwrap_or_default(),
+            changed: response["changed"] == true,
+            timed_out: response["timedOut"] == true,
+            desired,
         })
     }
 
@@ -998,5 +872,33 @@ impl AgentClient {
             ));
         }
         Ok(payload)
+    }
+}
+
+#[cfg(test)]
+mod decode_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// #375: the token is sent once, and the previous one no longer works.
+    #[test]
+    fn one_bad_item_does_not_cost_the_rest() {
+        let desired = decode_desired(&json!({
+            "rotatedNodeToken": " new-token ",
+            "desiredAgentVersion": "1.0.0",
+            "desiredWorkloads": [{"id": 5}, {"id": "app", "hostPort": "wrong"}],
+            "desiredManagedDatabases": [{"id": "good"}, {"id": "bad", "hostPort": {}}],
+            "desiredEdge": {"generation": []},
+            "desiredNetwork": null,
+        }));
+        assert_eq!(desired.rotated_node_token.as_deref(), Some("new-token"));
+        assert_eq!(desired.desired_agent_version.as_deref(), Some("1.0.0"));
+        assert!(desired.desired_workloads.is_empty() && desired.desired_edge.is_none());
+        let databases: Vec<_> = desired
+            .desired_managed_databases
+            .iter()
+            .map(|database| database.id.as_str())
+            .collect();
+        assert_eq!(databases, ["good"]);
     }
 }

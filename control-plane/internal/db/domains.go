@@ -29,6 +29,7 @@ type DesiredEdgeRoute struct {
 	DomainID       string
 	Hostname       string
 	Upstream       string
+	Upstreams      []string // every ready replica on the node; Upstream is the first one
 	TLSMode        string
 	EdgeGeneration int64
 	Action         string
@@ -280,7 +281,13 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 	rows, err := tx.Query(ctx, `
 		SELECT d.id::text, d.hostname, d.tls_mode, d.edge_generation, d.status,
 		       COALESCE(w.host_port, 0), COALESCE(w.assigned_node_id::text, ''), d.updated_at,
-		       COALESCE(w.status, ''), COALESCE(wr.ready, TRUE)
+		       COALESCE(w.status, ''), COALESCE(wr.ready, TRUE),
+		       -- The domain follows the first replica; the others on the same node share its traffic (#517).
+		       ARRAY(SELECT r.host_port FROM workload_replicas r
+		             WHERE r.workload_id = w.id AND r.assigned_node_id = w.assigned_node_id
+		               AND r.ready AND r.container_id <> '' AND r.host_port > 0
+		               AND r.status IN ('running', 'deploying', 'failed')
+		             ORDER BY r.replica_index)
 		FROM domain_routes d
 		JOIN workloads w ON w.id = d.workload_id
 		LEFT JOIN workload_replicas wr ON wr.workload_id = w.id AND wr.replica_index = 0
@@ -306,11 +313,12 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 		updatedAt      time.Time
 		workloadStatus string
 		ready          bool
+		readyPorts     []int32
 	}
 	pending := make([]pendingRow, 0)
 	for rows.Next() {
 		var item pendingRow
-		if err := rows.Scan(&item.route.DomainID, &item.route.Hostname, &item.route.TLSMode, &item.route.EdgeGeneration, &item.status, &item.hostPort, &item.assignedNode, &item.updatedAt, &item.workloadStatus, &item.ready); err != nil {
+		if err := rows.Scan(&item.route.DomainID, &item.route.Hostname, &item.route.TLSMode, &item.route.EdgeGeneration, &item.status, &item.hostPort, &item.assignedNode, &item.updatedAt, &item.workloadStatus, &item.ready, &item.readyPorts); err != nil {
 			return DesiredEdgePlan{}, err
 		}
 		if item.status == "pending" || item.status == "provisioning" || item.status == "deleting" {
@@ -354,16 +362,8 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 			plan.Routes = append(plan.Routes, route)
 			continue
 		}
-		switch item.status {
-		case "failed":
-			if item.hostPort <= 0 || time.Since(item.updatedAt) < 30*time.Second {
-				continue
-			}
-		case "pending", "provisioning", "active":
-			// include
-		default:
-			continue
-		}
+		// The proxy replaces its whole configuration, so a failed route has to be in every plan:
+		// without it, a change in another app would take this domain away.
 		if item.hostPort <= 0 {
 			continue
 		}
@@ -371,13 +371,19 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 			continue
 		}
 		// Readiness failing (#17): remove from edge instead of serving dead upstream.
-		if item.workloadStatus == "unready" || !item.ready {
+		if len(item.readyPorts) == 0 && (item.workloadStatus == "unready" || !item.ready) {
 			route.Action = "delete"
 			plan.Routes = append(plan.Routes, route)
 			continue
 		}
 		route.Action = "upsert"
-		route.Upstream = fmt.Sprintf("http://%s:%d", EdgeUpstreamHost(), item.hostPort)
+		if len(item.readyPorts) == 0 {
+			item.readyPorts = []int32{item.hostPort} // first deploy: the container is starting
+		}
+		for _, port := range item.readyPorts {
+			route.Upstreams = append(route.Upstreams, fmt.Sprintf("http://%s:%d", EdgeUpstreamHost(), port))
+		}
+		route.Upstream = route.Upstreams[0]
 		plan.Routes = append(plan.Routes, route)
 	}
 	plan.Routes = append(plan.Routes, composeRoutes...)

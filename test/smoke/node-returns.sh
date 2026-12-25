@@ -130,7 +130,7 @@ running() { on "$1" ps -q --filter "label=norix.workload_id=$WORKLOAD" | wc -l |
 placed() { replica | grep -cE ' running$'; }
 until_is 1 placed
 OLD="$(replica | cut -d' ' -f1)"; NEW=one; [[ "$OLD" == two ]] || NEW=two
-# A few heartbeats, and the end of a second start that a deploy can cause: then nothing may change.
+# A few more heartbeats: the state must not change.
 sleep 6
 until_is 1 running "$OLD"
 [[ "$(running "$NEW")" == 0 ]] || fail "first deploy: $(replica)"

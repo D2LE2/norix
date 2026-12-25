@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/gitrepo"
 	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
@@ -96,7 +97,7 @@ func (runtime *Runtime) runBuild(ctx context.Context, build db.DesiredBuild, onL
 		ref = "main"
 	}
 	appendLog(fmt.Sprintf("cloning (depth=1, branch=%s)…", ref))
-	clone := exec.CommandContext(ctx, "git", "clone", "--depth", "1", "--branch", ref, build.GitURL, cloneDir)
+	clone := gitrepo.Clone(ctx, build.GitURL, ref, cloneDir)
 	cloneOut, cloneErr := clone.CombinedOutput()
 	for _, line := range truncateLines(string(cloneOut), 40) {
 		appendLog(line)
@@ -104,7 +105,7 @@ func (runtime *Runtime) runBuild(ctx context.Context, build db.DesiredBuild, onL
 	if cloneErr != nil {
 		_ = os.RemoveAll(cloneDir)
 		appendLog("branch clone failed; retrying without --branch")
-		clone = exec.CommandContext(ctx, "git", "clone", "--depth", "1", build.GitURL, cloneDir)
+		clone = gitrepo.Clone(ctx, build.GitURL, "", cloneDir)
 		cloneOut, cloneErr = clone.CombinedOutput()
 		for _, line := range truncateLines(string(cloneOut), 40) {
 			appendLog(line)
@@ -115,12 +116,22 @@ func (runtime *Runtime) runBuild(ctx context.Context, build db.DesiredBuild, onL
 	}
 	appendLog("clone complete")
 
+	if err := gitrepo.Check(cloneDir, strings.TrimSpace(build.DockerfilePath)); build.DockerfilePath != "" && err != nil {
+		return db.ObservedBuild{}, err
+	}
 	kind, path, discoverLogs := resolveBuildSource(cloneDir, build.DockerfilePath)
 	for _, line := range discoverLogs {
 		appendLog(line)
 	}
 	if kind == "" {
 		return db.ObservedBuild{ID: build.ID, Status: "failed", Message: "no Dockerfile, compose, or Railpack source found", LogLines: logs}, fmt.Errorf("no Dockerfile, compose, or Railpack source found")
+	}
+
+	if kind != "railpack" {
+		// Also the detected files: they can be symbolic links.
+		if err := gitrepo.Check(cloneDir, path); err != nil {
+			return db.ObservedBuild{}, err
+		}
 	}
 
 	var buildErr error
@@ -243,7 +254,7 @@ func (runtime *Runtime) tryHostNodeBuild(ctx context.Context, cloneDir, dockerfi
 	// Only for CRA/Vite static apps (production nginx Dockerfiles).
 	lowerDockerfile := strings.ToLower(dockerfile)
 	if !strings.Contains(lowerDockerfile, "multi") && !strings.Contains(lowerDockerfile, "nginx") {
-		raw, readErr := os.ReadFile(filepath.Join(cloneDir, dockerfile))
+		raw, readErr := gitrepo.ReadFile(cloneDir, dockerfile)
 		if readErr != nil || !strings.Contains(strings.ToLower(string(raw)), "nginx") {
 			return false, nil
 		}
@@ -275,9 +286,8 @@ func (runtime *Runtime) tryHostNodeBuild(ctx context.Context, cloneDir, dockerfi
 		return true, fmt.Errorf("no static output dir (build/dist/out) after npm run build")
 	}
 	appendLog(fmt.Sprintf("packaging static dir %s into nginx:alpine", staticDir))
-	df := filepath.Join(cloneDir, "Dockerfile.norix-host")
 	content := fmt.Sprintf("FROM nginx:alpine\nCOPY %s /usr/share/nginx/html\nEXPOSE 80\nCMD [\"nginx\",\"-g\",\"daemon off;\"]\n", staticDir)
-	if err := os.WriteFile(df, []byte(content), 0o644); err != nil {
+	if err := gitrepo.WriteFile(cloneDir, "Dockerfile.norix-host", []byte(content)); err != nil {
 		return true, err
 	}
 	args := []string{"build", "--progress=plain", "--network=host", "-f", "Dockerfile.norix-host", "-t", build.ImageTag, "."}
@@ -311,6 +321,9 @@ func rewriteNpmDockerfilesForCompose(cloneDir string, appendLog func(string)) {
 			return nil
 		}
 		name := d.Name()
+		if !d.Type().IsRegular() {
+			return nil
+		}
 		if name != "Dockerfile" && name != "dockerfile" && name != "Containerfile" {
 			return nil
 		}
@@ -322,12 +335,11 @@ func rewriteNpmDockerfilesForCompose(cloneDir string, appendLog func(string)) {
 		if rewriteErr != nil || !changed {
 			return nil
 		}
-		rewritten := filepath.Join(cloneDir, outName)
-		data, readErr := os.ReadFile(rewritten)
+		data, readErr := gitrepo.ReadFile(cloneDir, outName)
 		if readErr != nil {
 			return nil
 		}
-		if err := os.WriteFile(walkPath, data, 0o644); err != nil {
+		if err := gitrepo.WriteFile(cloneDir, rel, data); err != nil {
 			appendLog(fmt.Sprintf("could not apply npm rewrite to %s: %v", rel, err))
 			return nil
 		}
@@ -340,8 +352,7 @@ func rewriteNpmDockerfilesForCompose(cloneDir string, appendLog func(string)) {
 // Also pins bare `redis` to redis@3 — many sample apps still use the v3 callback API.
 // When package-lock.json is missing next to the Dockerfile, rewrites `npm ci` → `npm install`.
 func maybeRewriteNpmDockerfile(cloneDir, dockerfile string, appendLog func(string)) (string, bool, error) {
-	srcPath := filepath.Join(cloneDir, dockerfile)
-	raw, err := os.ReadFile(srcPath)
+	raw, err := gitrepo.ReadFile(cloneDir, dockerfile)
 	if err != nil {
 		return dockerfile, false, err
 	}
@@ -379,8 +390,7 @@ func maybeRewriteNpmDockerfile(cloneDir, dockerfile string, appendLog func(strin
 		return dockerfile, false, nil
 	}
 	outName := dockerfile + ".norix"
-	outPath := filepath.Join(cloneDir, outName)
-	if err := os.WriteFile(outPath, []byte(text), 0o644); err != nil {
+	if err := gitrepo.WriteFile(cloneDir, outName, []byte(text)); err != nil {
 		return dockerfile, false, err
 	}
 	appendLog(fmt.Sprintf("rewrote %s → %s with npm fetch retries", dockerfile, outName))
@@ -391,8 +401,7 @@ func maybeRewriteNpmDockerfile(cloneDir, dockerfile string, appendLog func(strin
 // Samples like dockersamples/todolist-node expose 3000 but inherit `CMD ["node"]`
 // from the base image, which exits immediately and never serves the app.
 func ensureDockerfileStartCmd(cloneDir, dockerfile string, appendLog func(string)) (string, bool, error) {
-	srcPath := filepath.Join(cloneDir, dockerfile)
-	raw, err := os.ReadFile(srcPath)
+	raw, err := gitrepo.ReadFile(cloneDir, dockerfile)
 	if err != nil {
 		return dockerfile, false, err
 	}
@@ -413,8 +422,7 @@ func ensureDockerfileStartCmd(cloneDir, dockerfile string, appendLog func(string
 	if !strings.HasSuffix(outName, ".norix") && !strings.HasSuffix(outName, ".norix-cmd") {
 		outName = dockerfile + ".norix-cmd"
 	}
-	outPath := filepath.Join(cloneDir, outName)
-	if err := os.WriteFile(outPath, []byte(text), 0o644); err != nil {
+	if err := gitrepo.WriteFile(cloneDir, outName, []byte(text)); err != nil {
 		return dockerfile, false, err
 	}
 	return outName, true, nil
@@ -516,6 +524,14 @@ func (runtime *Runtime) buildCompose(ctx context.Context, cloneDir, composeFile 
 		return runtime.buildDockerfile(ctx, cloneDir, dfRel, build, appendLog)
 	}
 
+	config, err := composeArgs("config", "--format", "json").Output()
+	if err != nil {
+		return fmt.Errorf("compose config failed: %w", err)
+	}
+	if err := gitrepo.CheckComposeBuild(cloneDir, config, service); err != nil {
+		return err
+	}
+
 	// Inject build.network=host into a temp compose override when possible.
 	overridePath := filepath.Join(cloneDir, "docker-compose.norix-build.yml")
 	if err := writeComposeHostNetworkOverride(overridePath, services); err == nil {
@@ -564,7 +580,7 @@ func (runtime *Runtime) buildCompose(ctx context.Context, cloneDir, composeFile 
 
 // composeServiceDockerfile resolves context/dockerfile for a named compose service.
 func composeServiceDockerfile(cloneDir, composeFile, service string) (string, bool) {
-	raw, err := os.ReadFile(filepath.Join(cloneDir, composeFile))
+	raw, err := gitrepo.ReadFile(cloneDir, composeFile)
 	if err != nil {
 		return "", false
 	}
@@ -655,7 +671,7 @@ func writeComposeHostNetworkOverride(path string, services []string) error {
 		b.WriteString(svc)
 		b.WriteString(":\n    build:\n      network: host\n")
 	}
-	return os.WriteFile(path, []byte(b.String()), 0o644)
+	return gitrepo.WriteFile(filepath.Dir(path), filepath.Base(path), []byte(b.String()))
 }
 
 func composeImageCandidates(project, service string, composeArgs func(args ...string) *exec.Cmd) []string {

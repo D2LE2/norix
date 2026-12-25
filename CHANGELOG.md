@@ -24,15 +24,26 @@
 - **Behaviour change:** new managed databases listen on `127.0.0.1` instead of all interfaces (#370). Use `NORIX_MANAGED_DB_BIND` for another address. **Databases that already exist stay open until you recreate their container:** see [Databases](docs/user/databases.md#network-access).
 - Other users of the node can no longer read secrets of the agent (#370). WireGuard and TLS keys are written with mode `0600`. The values of variables and build arguments, and the Redis password, are no longer in the arguments of `docker` (`ps`). The Caddy state moves from `/tmp` to the agent directory.
 - The build log of the embedded runtime no longer shows the values of the build arguments (#370).
+- **Behaviour change:** a repository can use only its own files (#374). A Dockerfile path or a Compose path that is absolute, has `..`, or is a symbolic link to another place is refused. The same applies to the folders, the build secrets and the local build cache of a Compose file. Before, a repository could read files of the server.
+- Git only uses HTTPS and SSH, also after a redirect, and never reads a repository address as an option (#374).
+- The agent log no longer shows the content of an app that it cannot read, because it can have passwords (#375).
 
 ### Fixed
 
 - A server that comes back no longer keeps a second copy of the apps that moved away (#501). Norix removes the old copy when the new one runs. It does the same after a deploy that chooses another server and after scaling down, where the extra containers stayed running. An app deleted while its previous server is down stays in the list until that server confirms. **Copies left by earlier versions are not removed:** Norix does not know them. Look for them with `docker ps --filter label=norix.workload_id`.
 - An app that is not ready (`unready`) moves to another server when its own goes down or is drained (#526). Before, it stayed on the dead server.
+- Updating an app no longer interrupts its domain (#517). The old container keeps answering until the proxy uses the new one, and it can finish its requests. Before, the domain answered 502 for some seconds.
+- If an update fails, the previous container keeps working, or starts again (#372). Before, some failures left the app without any container, or with a temporary one. The check of the new container uses your own command when the app has one.
+- A domain shares its traffic among all the ready replicas on the server of the first one (#517). Before, only the first replica got traffic.
+- A domain with a failing app no longer undoes the changes of the other domains, and open WebSockets survive the changes of other apps (#517).
+- A deploy no longer starts the app twice (#527). Before, the agent could replace the container it had just started.
+- **Behaviour change:** apps with a persistent volume, a preferred host port, or a public port of a Compose stack stop before they start again (#517). Two containers wrote to the same volume before, and the chosen port changed with every update.
 - A late report from the previous server of an app no longer changes the state of the new copy (#501).
 - Two apps never get the same host port, also when they are deployed at the same time (#523). Before, one of them failed to start: with 10 apps at once, 5 failed. It also covers the temporary port of a rolling update and managed databases. **If an app failed with `driver failed programming external connectivity`, deploy it again:** it moves to a free port.
 - **Behaviour change:** Terraform deploys an app when it creates or changes it, and waits until it runs (#334). Before, it only saved the settings. An update keeps the volumes, variables and health checks set in the dashboard; before, it removed them. Apps from Git no longer fail with "inconsistent result after apply".
 - A sandbox always runs your command (#340). Before, with micro-VMs configured, it started a virtual machine, ignored the command and reported success. Commands now run in a container, and the output says so when you asked for a micro-VM.
+- A failed or cancelled build no longer leaves the repository in the temporary folder of the node, where it filled the disk (#374). The agent also removes the old ones.
+- A server no longer loses its new token when the control plane sends something the agent cannot read (#375). Before, the server stayed offline until you added it again. One unreadable app or database no longer affects the others.
 - Every public service of a Compose stack gets its own port, and the variables with the public address of a service show the port that Norix really uses (#523).
 - The domains of the apps work after installing with Docker (#518). The installer starts one proxy (Caddy) for the panel and the apps, with ports 80 and 443. Before, there was none for the apps, and the one of the panel used the ports.
 - **Behaviour change:** a new public domain asks for a Let's Encrypt certificate (#518). Before, it got an internal one that browsers reject, unless `NORIX_FORCE_ACME=1`. Local names keep the internal one, and `NORIX_FORCE_ACME=0` keeps it for all. Domains that already exist do not change: assign them again.

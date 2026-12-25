@@ -3,7 +3,9 @@
 use std::fs::{self, DirBuilder, OpenOptions, Permissions};
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
+
+use anyhow::{bail, Context, Result};
 
 /// Writes `path` with mode 0600, also when an older version left it open to everybody.
 pub(crate) fn write_private(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
@@ -29,6 +31,24 @@ pub(crate) fn create_private_dir(path: &Path) -> io::Result<()> {
     DirBuilder::new().recursive(true).mode(0o700).create(path)
 }
 
+/// The real path of a file of a repository. The repository belongs to the user, so its paths and
+/// its symbolic links must not reach other files of the server (#374).
+pub(crate) fn confine_to(root: &Path, path: &str) -> Result<PathBuf> {
+    let relative = Path::new(path);
+    if relative.is_absolute() || relative.components().any(|c| c == Component::ParentDir) {
+        bail!("path outside repository: {path}");
+    }
+    let root = root.canonicalize().context("resolve checkout")?;
+    let resolved = root
+        .join(relative)
+        .canonicalize()
+        .with_context(|| format!("{path} not found in repository"))?;
+    if !resolved.starts_with(&root) {
+        bail!("path outside repository: {path}");
+    }
+    Ok(resolved)
+}
+
 #[cfg(test)]
 pub(crate) fn mode(path: &Path) -> u32 {
     fs::metadata(path).unwrap().permissions().mode() & 0o777
@@ -37,6 +57,31 @@ pub(crate) fn mode(path: &Path) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_repository_reaches_only_its_own_files() {
+        let dir = std::env::temp_dir().join(format!("norix-confine-{}", std::process::id()));
+        let root = dir.join("src");
+        fs::create_dir_all(root.join("docker")).unwrap();
+        fs::write(root.join("docker/Dockerfile"), "FROM scratch").unwrap();
+        fs::write(dir.join("secret"), "x").unwrap();
+        std::os::unix::fs::symlink("../secret", root.join("Dockerfile")).unwrap();
+        std::os::unix::fs::symlink("docker/Dockerfile", root.join("inside")).unwrap();
+
+        assert!(confine_to(&root, "docker/Dockerfile").is_ok());
+        assert!(confine_to(&root, "inside").is_ok());
+        for path in [
+            "/etc/passwd",
+            "../secret",
+            "docker/../../secret",
+            "Dockerfile",
+        ] {
+            let error = confine_to(&root, path).unwrap_err().to_string();
+            assert!(error.contains("outside repository"), "{path}: {error}");
+        }
+        assert!(confine_to(&root, "missing").is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn closes_files_and_directories_left_open() {

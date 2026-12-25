@@ -158,7 +158,7 @@ async fn run_probe(
         "tcp" => {
             timeout(
                 Duration::from_secs(timeout_secs),
-                TcpStream::connect(("127.0.0.1", port as u16)),
+                TcpStream::connect(("127.0.0.1", crate::runtime::checked_port(port)?)),
             )
             .await
             .context("tcp timeout")?
