@@ -1,6 +1,6 @@
 [package]
 name = "norix-mcp"
-version = "1.0.0-beta.5"
+version = "1.0.0-rc.1"
 edition = "2021"
 license = "Apache-2.0"
 description = "Norix MCP server — deploy, status, logs, rollback, scale via PAT"

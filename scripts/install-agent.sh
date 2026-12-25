@@ -37,7 +37,7 @@ Options:
   --workdir PATH        Agent state directory (default: /var/lib/norix-agent)
   --install-dir PATH    Binary install directory (default: /usr/local/bin)
   --from-source         Build with cargo from this repository
-  --version TAG         Download release binary for TAG (e.g. v1.0.0-beta.5); verifies SHA256SUMS and the cosign signature
+  --version TAG         Download release binary for TAG (e.g. v1.0.0-rc.1); verifies SHA256SUMS and the cosign signature
   --update              In-place upgrade: keep the settings of agent.env and the enrollment (join token optional)
   --sums PATH|URL       SHA256SUMS file or https URL (default: GitHub release asset for --version)
   --asset-url URL       Direct URL to norix-agent-linux-{amd64,arm64} binary
@@ -56,7 +56,7 @@ Env:
   NORIX_SKIP_COSIGN, NORIX_COSIGN_IDENTITY_REGEXP, NORIX_COSIGN_OIDC_ISSUER
 
 Update (same host, keep enrollment):
-  install-agent.sh --update --version v1.0.0-beta.5
+  install-agent.sh --update --version v1.0.0-rc.1
 
 Production (3 nodes): see docs/runbooks/BETA1_3NODE_INSTALL.md and deploy/systemd/.
 Uninstall: scripts/uninstall-agent.sh
@@ -149,7 +149,7 @@ resolve_version_tag() {
   fi
   # When installed via curl|bash there is no local VERSION — pin to published beta.
   if [[ -z "$v" ]]; then
-    v="v1.0.0-beta.5"
+    v="v1.0.0-rc.1"
   fi
   case "$v" in
     v*) echo "$v" ;;

@@ -387,6 +387,11 @@ jobs:
           set -euo pipefail
           NOTES="$(mktemp)"
           {
+            # The summary of this version: from its heading in the changelog to the first list of changes.
+            awk -v v="${VERSION}" '/^##+ /{ if (on) exit; on = ($1 == "##" && $2 == v); next } on' CHANGELOG.md \
+              | sed "s#](docs/#](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/#g"
+            echo "[All the changes](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md)"
+            echo
             cat <<'EOF'
           ## Artifacts
           Multi-arch Linux binaries (`amd64`, `arm64`) for control-plane, agent, and CLI.
@@ -399,7 +404,7 @@ jobs:
           # Cosign (keyless OIDC; identity matches this repo's Actions)
           cosign verify-blob \
             --bundle norix-control-plane-linux-amd64.cosign.bundle \
-            --certificate-identity-regexp 'https://github.com/.*/\.github/workflows/release\.yml@.*' \
+            --certificate-identity-regexp '^https://github[.]com/D2LE2/norix/[.]github/workflows/release[.]yml@.*' \
             --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
             norix-control-plane-linux-amd64
           ```

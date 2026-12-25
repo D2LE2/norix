@@ -7,7 +7,7 @@ El CLI de Norix está escrito en **Rust** ([ADR-005](../../adr/ADR-005-rust-cli.
 Desde el fichero de la release (`norix-cli-linux-amd64` o `arm64`):
 
 ```bash
-TAG=v1.0.0-beta.5
+TAG=v1.0.0-rc.1
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/norix-cli-linux-${ARCH}"
 curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"

@@ -6,7 +6,7 @@
 
 1. Control plane reachable (`curl -s http://127.0.0.1:8080/healthz`).
 2. A PAT from **Team & access → Personal access tokens** (`norix_pat_…`) — see [access.md](./access.md).
-3. The `norix-mcp` program: `norix-mcp-linux-amd64` or `arm64` in the releases after 1.0.0-beta.5, or build it with `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
+3. The `norix-mcp` program: `norix-mcp-linux-amd64` or `arm64` in the releases, from 1.0.0-rc.1, or build it with `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
 
 ## Environment
 

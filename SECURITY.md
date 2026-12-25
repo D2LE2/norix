@@ -10,7 +10,8 @@ The preferred channel is GitHub private vulnerability reporting: open a draft ad
 
 | Version | Supported |
 |---|---|
-| 1.0.0-beta.x | Best effort (current: beta.5) |
+| 1.0.0-rc.x | Yes: fixes go in the next candidate |
+| 1.0.0-beta.x | No: [update](docs/UPGRADE.md) |
 | 1.0.x (GA) | Yes, once released |
 | < 1.0 / alpha | Best effort |
 

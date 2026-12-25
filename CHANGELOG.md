@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 1.0.0-rc.1 - 2026-12-25
+
+The first version we recommend trying on your own servers. There was no beta.6: its changes are here.
+
+- Apps keep running when Norix restarts or updates, and an update of an app does not stop its domain.
+- Requests run with a restricted database role, the first administrator needs a one-time token, and the installers and updates check signatures.
+- Managed databases have checked backups, and the apps can reach them on a private network.
+- Domains with HTTPS work right after a Docker install.
+- Norix, its database and 10 apps: 97 MiB of memory for Norix ([measured](docs/user/footprint.md)).
+
+**Before you update** from 1.0.0-beta.5: make a backup, and follow the [upgrade guide](docs/UPGRADE.md). Use the installer of this version, not the `update` command of beta.5, which does not check signatures. In the list of changes, look for **Behaviour change**: Compose stacks, push webhooks, domains and Terraform have the most important ones.
+
 ### Security
 
 - App templates (#546): PostgreSQL and RabbitMQ need a password (PostgreSQL used `changeme` when the field was empty), and Norix makes the internal keys of n8n and Umami. The Redis template is gone: its image ignored `REDIS_PASSWORD`, so it ran without a password. **If you deployed one of these two templates, change the PostgreSQL password, and replace that Redis with a managed one in Databases.** MinIO and Plausible are gone too: their images no longer exist.
@@ -36,6 +48,115 @@
 - Installing again in bare mode keeps the address and port of the panel (#378). Before, a panel that listened only on `127.0.0.1` was opened to all the interfaces.
 - A push webhook has its own secret, which is not in its address (#367). Before, anyone who saw the address could start builds. The secrets are encrypted, and the panel can list, create and revoke webhooks. Webhooks from earlier versions still work, with a warning, until v1.1.0: **create new ones**.
 - The agent log no longer shows the content of an app that it cannot read, because it can have passwords (#375).
+
+### Added
+
+- Releases include the MCP server: `norix-mcp-linux-amd64` and `arm64` (#516).
+- Lab DB bootstrap hardening (#294): `postgres-init` script now grants default privileges to `norix_app` for RLS compatibility; dual-DSN documented in README / runbooks.
+- Local lab scripts [`scripts/dev-up.sh`](scripts/dev-up.sh) / [`dev-down.sh`](scripts/dev-down.sh): postgres + Pebble + Caddy + zot registry, migrate, host preflight (Docker required; wasmtime/KVM/WireGuard warnings); CP/UI/agent still run on the host (CONTRIBUTING EN/ES).
+- Shared `ResourceEmpty` for Projects / Nodes / Domains / Databases with primary next-step CTAs (#285).
+- Top-of-viewport route progress bar on dashboard navigation (GitHub-style thin `--primary` bar, `prefers-reduced-motion` aware; #280).
+- App templates Vaultwarden + Umami (#286).
+- App template starters (#281): n8n, MinIO, RabbitMQ, Gitea, Plausible (docs EN/ES).
+- Docs maturity refresh (#282): VISION / ESTADO labels for PAT, catalog, rollbacks, CLI, SDKs.
+- Command palette ⌘K searches projects, applications, and nodes (#283).
+- App template catalog MVP (#54): embedded YAML loader (`control-plane/internal/apptemplates/`), starters Redis / Postgres image / Uptime Kuma; `ProjectService.ListAppTemplates` + `DeployAppTemplate`; UI `/app-templates` + Projects CTA; docs EN/ES.
+- Hierarchical env resolve + app refs (#250 / #254 / #255 / #257): `ResolveWorkloadEnv` merges org→team→project→environment→app store→refs→`env_vars` (optional `NORIX_ENV_STRICT`); `WorkloadService` application variables, shared catalog, and refs CRUD; Overview usage stats via `TeamService.GetSharedVariableUsageStats`; EN/ES guide `docs/user/environments-variables.md`.
+- Team shared variables (#252): `TeamService` list/upsert/delete for `scope_type=team`; org owner/admin or team owner/admin write; team detail UI (EN/ES); `ResolveWorkloadEnv` merges org then team on agent desired state.
+- Application detail **Summary** tab (#229 / epic #267): single dense panel — inline metrics strip, sectioned placement/network/env/volumes, endpoint CTA above the fold; removes redundant metric Cards + nested summary Card; EN/ES i18n.
+- Project and environment shared variables (#253): `ProjectService` list/upsert/delete for `scope_type=project` and `environment`, validation against `projects` / `environments`, masked secrets, owner/admin write; project detail UI (project + selected env panels); docs EN/ES. Merge order: project → environment (env wins on key collision).
+- Organization shared variables (#251): `TeamService` list/upsert/delete for `scope_type=organization`, masked secrets, owner/admin write / member read; Access → Teams UI + docs EN/ES (#249 schema).
+- Project **environments** (#223): `environments` table + RLS; workloads carry `environment_id` (migration 000041 backfills `production`); Create/List/Update/Delete environment API; project detail env tabs + new apps scoped to selected env; docs EN/ES.
+- Scoped variable stores schema (ADR-007, migration 000040): `variable_stores`, `variable_entries`, `workload_variable_refs` with tenant RLS, AES-GCM per entry via `NORIX_BUILD_SECRETS_KEY`, merge/mask helpers (#249); short user notes. Team/project/env/app CRUD is #254.
+- Managed databases: provisioning progress UI (phase + poll + last error), `GetManagedDatabase` / `DeleteManagedDatabase` RPCs, soft-delete lifecycle (`deleting` → agent stop → purge), list↔detail status consistency (#233).
+- Create/Edit/Deploy can set a **preferred host port** (0 = auto in 20000–28999); conflicts return a clear error (#244).
+- Node fleet remove (#221): `DeleteNode` RPC (owner/admin, RLS, audit `node.deleted`) hard-deletes a remote node after drain/stop (FailedPrecondition while assigned); UI Remove AlertDialog + revoked/draining lifecycle badges; docs EN/ES how to remove a worker.
+- Split web shells (#220): Nodes → Shell is host-only (gated by `NORIX_NODE_HOST_SHELL` + confirm); Application detail → Shell opens workload `docker exec` on the assigned node; same CP↔agent hub from #196; docs EN/ES.
+- Secure node web shell (#196): `NORIX_WEB_SHELL=1` enables Nodes → Shell (xterm); browser⇄CP⇄agent WebSocket hub; workload `docker exec` default; host shell opt-in (`NORIX_NODE_HOST_SHELL`); owner/admin + audit; docs EN/ES + ADR-006 accepted.
+- ADR-006 + threat-model notes for secure node web shell (#196): browser⇄CP⇄agent proxy, role gate, no SSRF, host shell opt-in; feature off until implementation PR.
+- Web list → detail for remaining sidebar resources (#213): `/sandboxes/:id`, `/previews/:id`, `/network/policies/:id`, `/network/nodes/:id`, `/ops/backups/:id` (teams already via #202). Lists drop side panels; Destroy/Restore stay AlertDialog-gated on detail.
+- Web Nodes fleet density (#203): Coolify-*inspired* (not a clone) resource cards with CPU/RAM meters, schedule badges, and one-click Open / Cordon; Drain stays AlertDialog-gated. Empty → Create join token CTA unchanged.
+- Access / Teams UX (#202): sectioned Access page (Teams, Members, PATs, SSO), `/teams/:teamId` detail with invite dialog (email + role), member table with badges, Sonner toasts, `ListTeamMembers` RPC; docs note that add-member requires an existing Norix account (no email invite).
+- Web list → detail routes for nodes, domains, and databases (#195): row click navigates to `/resource/:id`; detail pages reuse former side-panel actions with breadcrumbs.
+- Project detail: single primary **New application** CTA with smart deploy wizard (image vs git inference from Source field, Compose stack secondary) (#201).
+- Project detail “New application” wizard (#201): unified Image/Git dialog with smart source inference, ES i18n, and compose hand-off.
+- Web Spanish i18n for high-traffic pages (#197) and polished project Notifications panel (#199): `messages.ts` keys, shadcn Empty/Dialog, masked webhook hints, SMTP docs link.
+- Dashboard redesign epic (#172) shared UX (#181–#183): status→Badge helper, Ctrl/Cmd+K command palette, Sonner Toaster docs, green sidebar accent, dark-mode select contrast, skip-link + reduced-motion, user docs EN/ES.
+- Overview command center redesign (#176 / epic #172): Card metrics, Skeleton loading, Empty states, Badge status, Recharts in Card, onboarding + quick actions; less dense than the prior compass CSS layout.
+- Auth screens on shadcn Card/Field/Alert (#175 / epic #172): login + bootstrap first-admin keep ConnectRPC/i18n/SSO/TOTP; skeleton while checking bootstrap; destructive Alert for errors.
+- Web app shell on shadcn Sidebar (#174 / epic #172): grouped nav (Apps / Infrastructure / Platform / Access), breadcrumbs, user menu, mobile Sheet via `SidebarProvider`, collapse persistence (`norix-sidebar`), primary New app CTA; removed duplicate Settings nav entry.
+- Web design-system foundation (#173 / epic #172): Tailwind CSS v4, shadcn/ui (`radix-nova`) with `components.json`, core primitives (`button`, `card`, `badge`, `separator`, `skeleton`, `sonner`, `tooltip`), `@/` alias, and global `Toaster` + `TooltipProvider`. Legacy `shared/ui` remains until page migrations.
+- Firecracker backend (#51): agent `NORIX_MICROVM_HYPERVISOR=firecracker|auto`, JSON `--config-file` lifecycle (same create/stop/logs/TAP as CH), optional jailer, sandbox one-shot FC path, `fetch-firecracker-kernel.sh` + smoke.
+- Micro-VM runtime GA (#46): `scripts/microvm/oci-to-rootfs.sh` + `fetch-kernel.sh`, agent OCI→ext4 materialization, TAP/DNAT + `ch.log` tails, isolation docs EN/ES, CI `microvm-smoke` (KVM boot when available).
+- Sandboxes API + CLI (#50): `norix sandbox {list,create,exec,destroy,run}`, Connect `RunSandbox` / `ExecSandbox.timeout_seconds`, container default with micro-VM preference when KVM + `NORIX_MICROVM_*` + cloud-hypervisor; quotas/TTL/cleanup; docs EN/ES.
+- Dashboard i18n (#65): `en`/`es` LocaleProvider, language toggle (localStorage `norix-locale`), translated auth/onboarding, nav, projects, nodes join, and common deploy errors.
+- SAML SSO (#55): `crewjam/saml` SP with metadata import (URL + XML paste), `/auth/saml/{providers,start,acs,metadata}`, Teams UI + login buttons, TestShib + Keycloak-shaped fixture tests; SP cert via `NORIX_SAML_SP_*_PEM` (ephemeral fallback for local).
+- Team quota enforcement (#56): `max_workloads` / `max_replicas` on `team_quotas` (migration 000037), CPU/RAM counted per replica, Create/UpdateWorkload + autoscaler scale-up return `FailedPrecondition` when over cap; `GetTeamUsage` exposes workloads/replicas used; Teams UI form + docs EN/ES.
+- Terraform provider (`terraform-provider-norix/`): `norix_project` / `norix_workload` / `norix_domain` / `norix_join_token` / `norix_node` + `data.norix_nodes` over Connect JSON + PAT; unit + TF_ACC tests; docs EN/ES; local install / Registry notes (#57).
+- MCP server (`mcp/`, binary `norix-mcp`) for AI clients (#53): stdio + PAT (`NORIX_TOKEN` / `~/.norix/token`), tools `norix_deploy` / `norix_status` / `norix_logs` / `norix_rollback` / `norix_scale` over Connect JSON; docs EN/ES `docs/user/mcp.md`.
+- Wasm runtime GA (#47): OCI materialization (oras/docker, no silent `.ref` stub), Wasmtime fuel/memory limits, default `wasmtime serve` (opt-out `NORIX_WASM_SERVE=0`), listen_port + hostname + edge routes, migration 000036, docs EN/ES.
+- WireGuard mesh safe default-on (#48): apply unless `NORIX_APPLY_WIREGUARD=0`; skip when tools missing; rollback previous wg/nft on failure; `RotateNodeWireGuardKeys` RPC; connectivity contract tests + `test/mesh/connectivity.sh`; docs EN/ES.
+- Autoscaler GA behind `NORIX_AUTOSCALER=1` (#49): per-workload CPU / memory / RPS targets, min/max, cooldown (anti-flap tests), Edit → Autoscaler UI writing `NORIX_AUTOSCALE_*` env; docs EN/ES `docs/user/autoscaler.md`.
+- Postgres HA runbook + automated Patroni failover smoke (`test/patroni/failover.sh`, docs EN/ES): proves HAProxy promotion, marker data within documented RPO (~1 MiB async lag), and control-plane reconnect (`/healthz` + `GetBootstrapStatus`). CI job `patroni-failover` (skippable via `SKIP_PATRONI_FAILOVER=1`) (#52).
+- Faster reconcile via `WatchDesired` long-poll (#44): agents receive desired-state changes without waiting for the next heartbeat; in-process wake hub + fingerprint for reconnect safety. Docs EN/ES `docs/user/faster-reconcile.md`. Opt out with `NORIX_WATCH_DESIRED=0`.
+- Multi-node E2E smoke in CI (`test/multinode/`, job `multinode-e2e`): postgres + control plane + 3 agents (shared `docker.sock`), bootstrap, `replica_count=2`, cordon/drain, kill agent → offline. Skippable with `SKIP_MULTINODE_E2E=1` / repo variable (#37).
+- Chaos scenarios + nightly workflow (`test/chaos/`, `docs/user/chaos.md` EN/ES, `.github/workflows/chaos-nightly.yml`): agent crash, control-plane restart, Postgres restart, network partition via `docker network disconnect` (#41).
+- End-to-end PR preview environments (#21): `pull_request` webhook creates/updates `pr-<n>` git workloads, queues builds, sets a unique preview URL, comments on the PR (`NORIX_GITHUB_TOKEN`), and cleans up on close or TTL.
+- Real k6 load tests (#40): `test/load/k6-smoke.js` (health CI smoke + mock), `k6-api.js` scenarios for login/bootstrap, CreateWorkload/Deploy pressure, API reads, and simulated agent fan-out; docs EN/ES + sample results in `docs/user/load-tests.md`.
+- Playwright lifecycle E2E (#42): bootstrap → project → image app → domain → logs → delete (`web/e2e/lifecycle.spec.ts`); Docker Deploy gated on `NORIX_E2E_FULL=1`; API assertions always under `NORIX_E2E=1`.
+- Agent unit tests for reconcile decisions, backoff, runtime detection, and docker command construction via a `FakeRuntime` trait; CI `build-agent` runs `cargo test` and prints `cargo llvm-cov --summary-only` (#39)
+- Resource footprint script and CI budgets (`scripts/measure-footprint.sh`, docs EN/ES) for control-plane and agent binary size / idle RSS (#43).
+- Configurable hard scale limits: `NORIX_MAX_NODES_PER_ORG`, `NORIX_MAX_PROJECTS_PER_ORG`, `NORIX_MAX_WORKLOADS_PER_PROJECT`, `NORIX_MAX_REPLICAS`, `NORIX_MAX_AUTOSCALER_REPLICAS` (defaults 32 / 100 / 100 / 32 / 8) with docs EN/ES (#45).
+- Per-project deployment notifications (#27): webhook, Slack, Discord, and email (SMTP). Channels store encrypted targets, subscribe to `deploy.succeeded` / `deploy.failed` / `node.down`, and deliver through a transactional outbox with retries. Webhook URLs reuse the Git SSRF denylist (`NORIX_GIT_SSRF_ALLOWLIST`). Email needs `NORIX_SMTP_ADDR` and `NORIX_SMTP_FROM`. UI: Project → Notifications.
+- Compose stacks share a project network (`norix-p-<project id>`). Every service gets the aliases `<service>` and `<compose project>-<service>`, and `external: true` networks keep their aliases (#144).
+- Compose stack variables: set `NAME=value` in the form or in Settings. Values are write-only and stored encrypted, and `${VAR}`, `${VAR:-default}` and `${VAR:?}` interpolate through `--env-file`. `SERVICE_PASSWORD_*` and `SERVICE_BASE64_*` secrets are generated once and reused (#145).
+- Compose stacks: services are internal by default (host ports removed with `!reset`). **Public services** keeps them. **Domains** route `service=hostname` through Caddy with HTTPS/WSS (#146).
+- Compose stacks: the card lists named and bind volumes. Delete keeps volumes by default; **Purge volumes on delete** runs `down --volumes` and removes the checkout (#147).
+
+- Example apps: `examples/compose-multi-service` (db, api, web) is a Compose stack example. CI starts it with `docker compose up --wait` and checks that api reaches db over the service alias (#35).
+
+- `norix doctor` (Rust CLI) and `scripts/install.sh preflight`: read-only checks for Docker, Compose v2, overlay, ports, disk, RAM, KVM, DNS (`--domain`). Each non-pass result prints a fix. `up` runs the preflight first; `NORIX_SKIP_PREFLIGHT=1` skips it (#34).
+
+- Parallel builds per node (`NORIX_BUILD_CONCURRENCY`, default 2). Builds over the limit show `queued` in the Build tab. `NORIX_BUILD_TIMEOUT_SECS` caps each build and kills its children. `NORIX_BUILDKIT_CPUS`/`NORIX_BUILDKIT_MEMORY` limit the shared BuildKit container. Concurrent Railpack builds no longer race to start BuildKit (#24).
+- Compose stacks run as one unit: the agent clones the repo and runs `docker compose -p norix-<id> up -d --build --remove-orphans` in the background (heartbeats keep flowing). It reports per-service state, health and exit code, plus per-service logs. Start/Stop/Redeploy/Delete act on the whole stack, and Delete keeps named volumes. New `compose_stacks` / `compose_stack_logs` tables with forced RLS (migration 000033). `NORIX_COMPOSE_UP_TIMEOUT_SECS` sets the agent timeout. The old per-service split remains as "legacy" (#143).
+- Log retention by age, line count, and bytes (`NORIX_LOG_RETENTION_DAYS`, `NORIX_*_MAX_LINES`, `NORIX_*_RETENTION_BYTES`). The leader prunes `workload_logs`, `build_logs`, and `log_segments` (#25).
+- Workload **Stop** and **Restart** on the application page. Stop keeps the row and asks the agent to remove the container; Restart redeploys (new generation). Pause is not a runtime state.
+- Rust CLI (`norix`): deploy, logs -f, env, domains, nodes, releases, rollback, completions, `--output json`; ADR-005; replaces Go stub (#28)
+- Managed databases actually provision Postgres/MySQL/Redis containers via the agent (named volume, connection URI, docker-exec backups) (#20)
+- Git builds without Dockerfile fall back to Railpack (Node/Go/Python/static markers); examples + CI; docs EN/ES (#18)
+- Persistent named volumes for workloads: declare mounts, sticky node placement, drain warnings, Backup/Delete API + UI, docs EN/ES (#16)
+- Personal access tokens (`norix_pat_…`): Create/List/Revoke API + Teams UI; Bearer auth after session miss; hashed at rest (#22)
+- Env UX: bulk `.env` import in the editor + audited `RevealWorkloadEnv` (owner/admin) (#23)
+- Installer `--panel-domain` / `--acme-email` wires Caddy in front of the panel with ACME HTTP-01 (`docker-compose.panel-tls.yml`); Pebble overlay + smoke script (#26)
+- Workload liveness/readiness probes (HTTP/TCP/exec); unready removes edge routing; liveness restarts container; UI probe JSON + Ready status (#17)
+- Docs EN/ES: probes.md (#17)
+- Rolling updates: start-before-stop with surge host port + readiness HTTP/TCP; workload knobs `update_strategy` / `max_surge` / `max_unavailable`; edge refresh on host_port change (#15)
+- Docs EN/ES: rolling-updates.md (#15)
+- Immutable workload release history + one-click rollback (API/UI); retention `NORIX_RELEASE_RETENTION`; optional `NORIX_AUTO_ROLLBACK` on failed apply (#14)
+- Docs EN/ES: releases-rollback.md (#14)
+- Installer/agent verify cosign bundles when present on GitHub Releases; README EN/ES download → verify → run (#5)
+- Offline smoke `scripts/test-release-verify.sh` for SHA256 fail-closed behavior (#5)
+- Installer prints SSH-tunnel / TLS next steps for secure bootstrap (#6)
+- Dashboard env vars editor on create/edit workloads; Summary shows masked `********` (#8, partial #23)
+- `NORIX_BOOTSTRAP_JOIN_TOKEN` seed + Compose agent by default; opt-in `docker-compose.embedded-runtime.yml` (#10)
+- Docs EN/ES: Docker socket threat model, proxy/rootless notes (#10)
+
+### Changed
+
+- **Stop** keeps the stopped container, and **Start** reuses it when its spec did not change (#315). Delete and node drain still remove it. Needs both control plane and agent upgraded; with either one older, Stop removes the container as before.
+- Database connections (#294): enforced split between `MIGRATION_DATABASE_URL` (Owner) and `DATABASE_URL` (App) for secure RLS.
+- Dashboard UX epic (#267): shared `LogViewer` with filter/follow (#227); Actions-style pipeline header on deploy steps (#228); Notifications moved to Access → Settings (`/settings/notifications`, #226); Network egress FormSelect + in-progress alert (#235); Teams Access console hint (#237); interactive volume rows (#224) and port publish preview (#245); environment hierarchy + FormSelect (#256 / #222).
+- Project UX (#256 / #222): Project → Environment → Apps breadcrumb strip, `?env=` deep-link, shared-variable scope badges + merge hint, create-app requires an environment; shadcn Select for strategy / update strategy / notification kind via `FormSelect`.
+- Web visual system (#267): Norix green is now `--primary` (not only sidebar); EnvVarsEditor, DeployProgressSteps, and Compose stacks panels use shadcn primitives; shell content uses a max-width page enter. Adds shadcn Select for later UX PRs.
+- Repository ownership paths now use `D2LE2/norix` (Go modules, protos, install scripts, GHCR `ghcr.io/d2le2/…`, docs, and Terraform provider source). GitHub redirects from the previous owner remain valid.
+- Compose stacks: `norix.override.json` is replaced by `norix.override.yml` (generated YAML). Bind mounts must stay inside the checkout or in `NORIX_COMPOSE_BIND_ALLOWLIST`. A failed `git fetch` keeps the checkout instead of deleting it (#147).
+- Docs: bare/agent integrity notes (EN + ES), `SECURITY.md` installer section (#5)
+- Docs EN/ES: getting-started + production-tls bootstrap rules (#6)
+- Docker one-click writes `NORIX_ALLOW_INSECURE_BOOTSTRAP=1` (remove after TLS) (#6)
+- Docs EN/ES: workload env encryption + key rotation (projects-workloads, S7 ops, ADR-003, SECURITY) (#8)
+- Docs EN/ES: dashboard env editor steps in projects-workloads (#8)
+- Docs EN/ES: docker-socket.md; embedded runtime gated by `NORIX_EMBEDDED_RUNTIME` (#10)
+- ADR-004 + docs EN/ES agent auth (rotate/revoke/mTLS) (#13)
 
 ### Fixed
 
@@ -109,53 +230,6 @@
 - `norix logs --follow` kept printing nothing once the log reached `--tail` lines; it now diffs the sliding window.
 - `install-agent.sh --update` and re-running `get-norix.sh` in bare mode now restart the systemd service, so the new binary is actually loaded (#378).
 - Re-running `get-norix.sh` from a local checkout no longer deletes or overwrites the Docker-mode `.env` (DB passwords, `NORIX_BUILD_SECRETS_KEY`) (#378).
-
-### Documentation
-
-- The user guide and the runbooks are complete in English and Spanish, and describe the current menu of the panel (#318). New: [from an empty server to your first app](docs/user/walkthrough.md). CI checks the links and that both languages have the same sections.
-- The Patroni guide no longer connects the control plane as a superuser, which turned off the isolation between organizations (#318).
-- The [maturity table](VISION.md#3-honest-status-feature-maturity) was checked row by row against the code and CI (#354). The status page and the work plan only list open work (#457).
-- Proposed sandbox ADRs (#338): [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md) (scope / v1.1–v1.2), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md) (isolation tiers), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) (control channel, guest agent, snapshots). ADR-008 remains reserved for Functions (#356).
-- Sandbox backlog filed: milestones [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) / [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5); epics [#383](https://github.com/D2LE2/norix/issues/383) (`SBX-100`) and [#422](https://github.com/D2LE2/norix/issues/422) (`SBX-200`); `SBX-108` maps to existing [#340](https://github.com/D2LE2/norix/issues/340)/[#342](https://github.com/D2LE2/norix/issues/342).
-- README (EN/ES): accurate RLS / dual-DSN section with the known owner-pool gap (#365), released vs. unreleased features, Interfaces / layout in Spanish, pinned agent installer, fixed broken anchor.
-- `ISSUES.md` rewritten as a stable guide to milestones, epics and labels; VISION is the single maturity matrix (micro-VM and Wasm → Experimental, previews and TLS → Beta); ESTADO no longer duplicates it (#354).
-- Sprint closure docs moved to `docs/archive/sprints/`; doc map, user-guide indexes, CLI/agent/web/SDK READMEs, sandboxes flags and `SECURITY.md` reporting channel corrected.
-
-### Added
-
-- Releases include the MCP server: `norix-mcp-linux-amd64` and `arm64` (#516).
-- Lab DB bootstrap hardening (#294): `postgres-init` script now grants default privileges to `norix_app` for RLS compatibility; dual-DSN documented in README / runbooks.
-- Local lab scripts [`scripts/dev-up.sh`](scripts/dev-up.sh) / [`dev-down.sh`](scripts/dev-down.sh): postgres + Pebble + Caddy + zot registry, migrate, host preflight (Docker required; wasmtime/KVM/WireGuard warnings); CP/UI/agent still run on the host (CONTRIBUTING EN/ES).
-- Shared `ResourceEmpty` for Projects / Nodes / Domains / Databases with primary next-step CTAs (#285).
-- Top-of-viewport route progress bar on dashboard navigation (GitHub-style thin `--primary` bar, `prefers-reduced-motion` aware; #280).
-- App templates Vaultwarden + Umami (#286).
-- App template starters (#281): n8n, MinIO, RabbitMQ, Gitea, Plausible (docs EN/ES).
-- Docs maturity refresh (#282): VISION / ESTADO labels for PAT, catalog, rollbacks, CLI, SDKs.
-- Command palette ⌘K searches projects, applications, and nodes (#283).
-
-### Changed
-
-- **Stop** keeps the stopped container, and **Start** reuses it when its spec did not change (#315). Delete and node drain still remove it. Needs both control plane and agent upgraded; with either one older, Stop removes the container as before.
-- Database connections (#294): enforced split between `MIGRATION_DATABASE_URL` (Owner) and `DATABASE_URL` (App) for secure RLS.
-- Dashboard UX epic (#267): shared `LogViewer` with filter/follow (#227); Actions-style pipeline header on deploy steps (#228); Notifications moved to Access → Settings (`/settings/notifications`, #226); Network egress FormSelect + in-progress alert (#235); Teams Access console hint (#237); interactive volume rows (#224) and port publish preview (#245); environment hierarchy + FormSelect (#256 / #222).
-- Project UX (#256 / #222): Project → Environment → Apps breadcrumb strip, `?env=` deep-link, shared-variable scope badges + merge hint, create-app requires an environment; shadcn Select for strategy / update strategy / notification kind via `FormSelect`.
-- Web visual system (#267): Norix green is now `--primary` (not only sidebar); EnvVarsEditor, DeployProgressSteps, and Compose stacks panels use shadcn primitives; shell content uses a max-width page enter. Adds shadcn Select for later UX PRs.
-- Repository ownership paths now use `D2LE2/norix` (Go modules, protos, install scripts, GHCR `ghcr.io/d2le2/…`, docs, and Terraform provider source). GitHub redirects from the previous owner remain valid.
-
-### Added
-- App template catalog MVP (#54): embedded YAML loader (`control-plane/internal/apptemplates/`), starters Redis / Postgres image / Uptime Kuma; `ProjectService.ListAppTemplates` + `DeployAppTemplate`; UI `/app-templates` + Projects CTA; docs EN/ES.
-- Hierarchical env resolve + app refs (#250 / #254 / #255 / #257): `ResolveWorkloadEnv` merges org→team→project→environment→app store→refs→`env_vars` (optional `NORIX_ENV_STRICT`); `WorkloadService` application variables, shared catalog, and refs CRUD; Overview usage stats via `TeamService.GetSharedVariableUsageStats`; EN/ES guide `docs/user/environments-variables.md`.
-- Team shared variables (#252): `TeamService` list/upsert/delete for `scope_type=team`; org owner/admin or team owner/admin write; team detail UI (EN/ES); `ResolveWorkloadEnv` merges org then team on agent desired state.
-- Application detail **Summary** tab (#229 / epic #267): single dense panel — inline metrics strip, sectioned placement/network/env/volumes, endpoint CTA above the fold; removes redundant metric Cards + nested summary Card; EN/ES i18n.
-- Project and environment shared variables (#253): `ProjectService` list/upsert/delete for `scope_type=project` and `environment`, validation against `projects` / `environments`, masked secrets, owner/admin write; project detail UI (project + selected env panels); docs EN/ES. Merge order: project → environment (env wins on key collision).
-- Organization shared variables (#251): `TeamService` list/upsert/delete for `scope_type=organization`, masked secrets, owner/admin write / member read; Access → Teams UI + docs EN/ES (#249 schema).
-- Project **environments** (#223): `environments` table + RLS; workloads carry `environment_id` (migration 000041 backfills `production`); Create/List/Update/Delete environment API; project detail env tabs + new apps scoped to selected env; docs EN/ES.
-- Scoped variable stores schema (ADR-007, migration 000040): `variable_stores`, `variable_entries`, `workload_variable_refs` with tenant RLS, AES-GCM per entry via `NORIX_BUILD_SECRETS_KEY`, merge/mask helpers (#249); short user notes. Team/project/env/app CRUD is #254.
-- Managed databases: provisioning progress UI (phase + poll + last error), `GetManagedDatabase` / `DeleteManagedDatabase` RPCs, soft-delete lifecycle (`deleting` → agent stop → purge), list↔detail status consistency (#233).
-- Create/Edit/Deploy can set a **preferred host port** (0 = auto in 20000–28999); conflicts return a clear error (#244).
-
-### Fixed
-
 - Control-plane startup failures on fresh volumes (#294): improved migration error handling with actionable hints for Postgres code 42501; added `MIGRATION_PERMISSIONS.md` runbook.
 - Deploy pipeline no longer spins forever on **Routed** when the workload is already `running` with an endpoint (#228 UX).
 - Overview agent metrics charts: dual Y-axes (CPU % / free RAM GB), units, legend, taller ResponsiveContainer, single-point padding, clearer empty states when offline or waiting for heartbeats (#225).
@@ -166,70 +240,6 @@
 - Nodes sidebar: replace ambiguous green dot with `online/total` badge + tooltip (#231).
 - Ops nav labeled **Backups** (was Deployments); restore discovers `norix-postgres` / `NORIX_PG_DOCKER`, requires dump on disk, prefers `MIGRATION_DATABASE_URL`, and docs clarify control-plane Postgres scope only (#232).
 - Host port allocation no longer starts at `18080` (collided with multinode lab CP publish and leftover `:18081` binds). Workloads / managed DBs / compose now use **20000–28999**, excluding surge + managed DB ports; multinode smoke prunes orphan `norix-*` containers and re-resolves agent names before kill (#239).
-
-### Added
-- Node fleet remove (#221): `DeleteNode` RPC (owner/admin, RLS, audit `node.deleted`) hard-deletes a remote node after drain/stop (FailedPrecondition while assigned); UI Remove AlertDialog + revoked/draining lifecycle badges; docs EN/ES how to remove a worker.
-- Split web shells (#220): Nodes → Shell is host-only (gated by `NORIX_NODE_HOST_SHELL` + confirm); Application detail → Shell opens workload `docker exec` on the assigned node; same CP↔agent hub from #196; docs EN/ES.
-- Secure node web shell (#196): `NORIX_WEB_SHELL=1` enables Nodes → Shell (xterm); browser⇄CP⇄agent WebSocket hub; workload `docker exec` default; host shell opt-in (`NORIX_NODE_HOST_SHELL`); owner/admin + audit; docs EN/ES + ADR-006 accepted.
-- ADR-006 + threat-model notes for secure node web shell (#196): browser⇄CP⇄agent proxy, role gate, no SSRF, host shell opt-in; feature off until implementation PR.
-- Web list → detail for remaining sidebar resources (#213): `/sandboxes/:id`, `/previews/:id`, `/network/policies/:id`, `/network/nodes/:id`, `/ops/backups/:id` (teams already via #202). Lists drop side panels; Destroy/Restore stay AlertDialog-gated on detail.
-- Web Nodes fleet density (#203): Coolify-*inspired* (not a clone) resource cards with CPU/RAM meters, schedule badges, and one-click Open / Cordon; Drain stays AlertDialog-gated. Empty → Create join token CTA unchanged.
-- Access / Teams UX (#202): sectioned Access page (Teams, Members, PATs, SSO), `/teams/:teamId` detail with invite dialog (email + role), member table with badges, Sonner toasts, `ListTeamMembers` RPC; docs note that add-member requires an existing Norix account (no email invite).
-- Web list → detail routes for nodes, domains, and databases (#195): row click navigates to `/resource/:id`; detail pages reuse former side-panel actions with breadcrumbs.
-- Project detail: single primary **New application** CTA with smart deploy wizard (image vs git inference from Source field, Compose stack secondary) (#201).
-- Project detail “New application” wizard (#201): unified Image/Git dialog with smart source inference, ES i18n, and compose hand-off.
-- Web Spanish i18n for high-traffic pages (#197) and polished project Notifications panel (#199): `messages.ts` keys, shadcn Empty/Dialog, masked webhook hints, SMTP docs link.
-- Dashboard redesign epic (#172) shared UX (#181–#183): status→Badge helper, Ctrl/Cmd+K command palette, Sonner Toaster docs, green sidebar accent, dark-mode select contrast, skip-link + reduced-motion, user docs EN/ES.
-- Overview command center redesign (#176 / epic #172): Card metrics, Skeleton loading, Empty states, Badge status, Recharts in Card, onboarding + quick actions; less dense than the prior compass CSS layout.
-- Auth screens on shadcn Card/Field/Alert (#175 / epic #172): login + bootstrap first-admin keep ConnectRPC/i18n/SSO/TOTP; skeleton while checking bootstrap; destructive Alert for errors.
-- Web app shell on shadcn Sidebar (#174 / epic #172): grouped nav (Apps / Infrastructure / Platform / Access), breadcrumbs, user menu, mobile Sheet via `SidebarProvider`, collapse persistence (`norix-sidebar`), primary New app CTA; removed duplicate Settings nav entry.
-- Web design-system foundation (#173 / epic #172): Tailwind CSS v4, shadcn/ui (`radix-nova`) with `components.json`, core primitives (`button`, `card`, `badge`, `separator`, `skeleton`, `sonner`, `tooltip`), `@/` alias, and global `Toaster` + `TooltipProvider`. Legacy `shared/ui` remains until page migrations.
-- Firecracker backend (#51): agent `NORIX_MICROVM_HYPERVISOR=firecracker|auto`, JSON `--config-file` lifecycle (same create/stop/logs/TAP as CH), optional jailer, sandbox one-shot FC path, `fetch-firecracker-kernel.sh` + smoke.
-- Micro-VM runtime GA (#46): `scripts/microvm/oci-to-rootfs.sh` + `fetch-kernel.sh`, agent OCI→ext4 materialization, TAP/DNAT + `ch.log` tails, isolation docs EN/ES, CI `microvm-smoke` (KVM boot when available).
-- Sandboxes API + CLI (#50): `norix sandbox {list,create,exec,destroy,run}`, Connect `RunSandbox` / `ExecSandbox.timeout_seconds`, container default with micro-VM preference when KVM + `NORIX_MICROVM_*` + cloud-hypervisor; quotas/TTL/cleanup; docs EN/ES.
-- Dashboard i18n (#65): `en`/`es` LocaleProvider, language toggle (localStorage `norix-locale`), translated auth/onboarding, nav, projects, nodes join, and common deploy errors.
-- SAML SSO (#55): `crewjam/saml` SP with metadata import (URL + XML paste), `/auth/saml/{providers,start,acs,metadata}`, Teams UI + login buttons, TestShib + Keycloak-shaped fixture tests; SP cert via `NORIX_SAML_SP_*_PEM` (ephemeral fallback for local).
-- Team quota enforcement (#56): `max_workloads` / `max_replicas` on `team_quotas` (migration 000037), CPU/RAM counted per replica, Create/UpdateWorkload + autoscaler scale-up return `FailedPrecondition` when over cap; `GetTeamUsage` exposes workloads/replicas used; Teams UI form + docs EN/ES.
-- Terraform provider (`terraform-provider-norix/`): `norix_project` / `norix_workload` / `norix_domain` / `norix_join_token` / `norix_node` + `data.norix_nodes` over Connect JSON + PAT; unit + TF_ACC tests; docs EN/ES; local install / Registry notes (#57).
-- MCP server (`mcp/`, binary `norix-mcp`) for AI clients (#53): stdio + PAT (`NORIX_TOKEN` / `~/.norix/token`), tools `norix_deploy` / `norix_status` / `norix_logs` / `norix_rollback` / `norix_scale` over Connect JSON; docs EN/ES `docs/user/mcp.md`.
-- Wasm runtime GA (#47): OCI materialization (oras/docker, no silent `.ref` stub), Wasmtime fuel/memory limits, default `wasmtime serve` (opt-out `NORIX_WASM_SERVE=0`), listen_port + hostname + edge routes, migration 000036, docs EN/ES.
-- WireGuard mesh safe default-on (#48): apply unless `NORIX_APPLY_WIREGUARD=0`; skip when tools missing; rollback previous wg/nft on failure; `RotateNodeWireGuardKeys` RPC; connectivity contract tests + `test/mesh/connectivity.sh`; docs EN/ES.
-- Autoscaler GA behind `NORIX_AUTOSCALER=1` (#49): per-workload CPU / memory / RPS targets, min/max, cooldown (anti-flap tests), Edit → Autoscaler UI writing `NORIX_AUTOSCALE_*` env; docs EN/ES `docs/user/autoscaler.md`.
-- Postgres HA runbook + automated Patroni failover smoke (`test/patroni/failover.sh`, docs EN/ES): proves HAProxy promotion, marker data within documented RPO (~1 MiB async lag), and control-plane reconnect (`/healthz` + `GetBootstrapStatus`). CI job `patroni-failover` (skippable via `SKIP_PATRONI_FAILOVER=1`) (#52).
-- Faster reconcile via `WatchDesired` long-poll (#44): agents receive desired-state changes without waiting for the next heartbeat; in-process wake hub + fingerprint for reconnect safety. Docs EN/ES `docs/user/faster-reconcile.md`. Opt out with `NORIX_WATCH_DESIRED=0`.
-- Multi-node E2E smoke in CI (`test/multinode/`, job `multinode-e2e`): postgres + control plane + 3 agents (shared `docker.sock`), bootstrap, `replica_count=2`, cordon/drain, kill agent → offline. Skippable with `SKIP_MULTINODE_E2E=1` / repo variable (#37).
-- Chaos scenarios + nightly workflow (`test/chaos/`, `docs/user/chaos.md` EN/ES, `.github/workflows/chaos-nightly.yml`): agent crash, control-plane restart, Postgres restart, network partition via `docker network disconnect` (#41).
-- End-to-end PR preview environments (#21): `pull_request` webhook creates/updates `pr-<n>` git workloads, queues builds, sets a unique preview URL, comments on the PR (`NORIX_GITHUB_TOKEN`), and cleans up on close or TTL.
-- Real k6 load tests (#40): `test/load/k6-smoke.js` (health CI smoke + mock), `k6-api.js` scenarios for login/bootstrap, CreateWorkload/Deploy pressure, API reads, and simulated agent fan-out; docs EN/ES + sample results in `docs/user/load-tests.md`.
-- Playwright lifecycle E2E (#42): bootstrap → project → image app → domain → logs → delete (`web/e2e/lifecycle.spec.ts`); Docker Deploy gated on `NORIX_E2E_FULL=1`; API assertions always under `NORIX_E2E=1`.
-- Agent unit tests for reconcile decisions, backoff, runtime detection, and docker command construction via a `FakeRuntime` trait; CI `build-agent` runs `cargo test` and prints `cargo llvm-cov --summary-only` (#39)
-- Resource footprint script and CI budgets (`scripts/measure-footprint.sh`, docs EN/ES) for control-plane and agent binary size / idle RSS (#43).
-- Configurable hard scale limits: `NORIX_MAX_NODES_PER_ORG`, `NORIX_MAX_PROJECTS_PER_ORG`, `NORIX_MAX_WORKLOADS_PER_PROJECT`, `NORIX_MAX_REPLICAS`, `NORIX_MAX_AUTOSCALER_REPLICAS` (defaults 32 / 100 / 100 / 32 / 8) with docs EN/ES (#45).
-- Per-project deployment notifications (#27): webhook, Slack, Discord, and email (SMTP). Channels store encrypted targets, subscribe to `deploy.succeeded` / `deploy.failed` / `node.down`, and deliver through a transactional outbox with retries. Webhook URLs reuse the Git SSRF denylist (`NORIX_GIT_SSRF_ALLOWLIST`). Email needs `NORIX_SMTP_ADDR` and `NORIX_SMTP_FROM`. UI: Project → Notifications.
-- Compose stacks share a project network (`norix-p-<project id>`). Every service gets the aliases `<service>` and `<compose project>-<service>`, and `external: true` networks keep their aliases (#144).
-- Compose stack variables: set `NAME=value` in the form or in Settings. Values are write-only and stored encrypted, and `${VAR}`, `${VAR:-default}` and `${VAR:?}` interpolate through `--env-file`. `SERVICE_PASSWORD_*` and `SERVICE_BASE64_*` secrets are generated once and reused (#145).
-- Compose stacks: services are internal by default (host ports removed with `!reset`). **Public services** keeps them. **Domains** route `service=hostname` through Caddy with HTTPS/WSS (#146).
-- Compose stacks: the card lists named and bind volumes. Delete keeps volumes by default; **Purge volumes on delete** runs `down --volumes` and removes the checkout (#147).
-
-- Example apps: `examples/compose-multi-service` (db, api, web) is a Compose stack example. CI starts it with `docker compose up --wait` and checks that api reaches db over the service alias (#35).
-
-- `norix doctor` (Rust CLI) and `scripts/install.sh preflight`: read-only checks for Docker, Compose v2, overlay, ports, disk, RAM, KVM, DNS (`--domain`). Each non-pass result prints a fix. `up` runs the preflight first; `NORIX_SKIP_PREFLIGHT=1` skips it (#34).
-
-- Parallel builds per node (`NORIX_BUILD_CONCURRENCY`, default 2). Builds over the limit show `queued` in the Build tab. `NORIX_BUILD_TIMEOUT_SECS` caps each build and kills its children. `NORIX_BUILDKIT_CPUS`/`NORIX_BUILDKIT_MEMORY` limit the shared BuildKit container. Concurrent Railpack builds no longer race to start BuildKit (#24).
-
-### Changed
-- Compose stacks: `norix.override.json` is replaced by `norix.override.yml` (generated YAML). Bind mounts must stay inside the checkout or in `NORIX_COMPOSE_BIND_ALLOWLIST`. A failed `git fetch` keeps the checkout instead of deleting it (#147).
-
-### Added
-- Compose stacks run as one unit: the agent clones the repo and runs `docker compose -p norix-<id> up -d --build --remove-orphans` in the background (heartbeats keep flowing). It reports per-service state, health and exit code, plus per-service logs. Start/Stop/Redeploy/Delete act on the whole stack, and Delete keeps named volumes. New `compose_stacks` / `compose_stack_logs` tables with forced RLS (migration 000033). `NORIX_COMPOSE_UP_TIMEOUT_SECS` sets the agent timeout. The old per-service split remains as "legacy" (#143).
-- Log retention by age, line count, and bytes (`NORIX_LOG_RETENTION_DAYS`, `NORIX_*_MAX_LINES`, `NORIX_*_RETENTION_BYTES`). The leader prunes `workload_logs`, `build_logs`, and `log_segments` (#25).
-- Workload **Stop** and **Restart** on the application page. Stop keeps the row and asks the agent to remove the container; Restart redeploys (new generation). Pause is not a runtime state.
-- Rust CLI (`norix`): deploy, logs -f, env, domains, nodes, releases, rollback, completions, `--output json`; ADR-005; replaces Go stub (#28)
-- Managed databases actually provision Postgres/MySQL/Redis containers via the agent (named volume, connection URI, docker-exec backups) (#20)
-- Git builds without Dockerfile fall back to Railpack (Node/Go/Python/static markers); examples + CI; docs EN/ES (#18)
-- Persistent named volumes for workloads: declare mounts, sticky node placement, drain warnings, Backup/Delete API + UI, docs EN/ES (#16)
-
-### Fixed
 - Multi-node / chaos Connect helpers (`test/lib/rpc.sh`) POST to `/api/v1.Service/Method` (same as Playwright and k6). Bare `/v1.…` hit the embedded SPA HTML and broke bootstrap with `jq: parse error` / `no session token`. Also fixed bash `"${2:-{}}"` which appended a stray `}` to every JSON body (#37).
 - Multi-node smoke: `log`/`chaos_log` write to stderr so `$()` token capture is not polluted (Bearer with embedded newlines → HTTP 400); agent runtime image uses `debian:trixie-slim` for glibc ≥ 2.39 (#37).
 - A git build no longer blocks the agent heartbeat. Deletes, compose actions and image deploys keep flowing while `docker build` runs, and a workload stays `building` (Build logs tab) until the image exists.
@@ -245,31 +255,16 @@
 - Workload `env_vars` encrypted at rest (AES-GCM); API masks values; startup backfill for legacy plaintext (#8)
 - Docker Compose no longer mounts `docker.sock` into the control plane; agent holds the socket (#10)
 
-### Added
-- Personal access tokens (`norix_pat_…`): Create/List/Revoke API + Teams UI; Bearer auth after session miss; hashed at rest (#22)
-- Env UX: bulk `.env` import in the editor + audited `RevealWorkloadEnv` (owner/admin) (#23)
-- Installer `--panel-domain` / `--acme-email` wires Caddy in front of the panel with ACME HTTP-01 (`docker-compose.panel-tls.yml`); Pebble overlay + smoke script (#26)
-- Workload liveness/readiness probes (HTTP/TCP/exec); unready removes edge routing; liveness restarts container; UI probe JSON + Ready status (#17)
-- Docs EN/ES: probes.md (#17)
-- Rolling updates: start-before-stop with surge host port + readiness HTTP/TCP; workload knobs `update_strategy` / `max_surge` / `max_unavailable`; edge refresh on host_port change (#15)
-- Docs EN/ES: rolling-updates.md (#15)
-- Immutable workload release history + one-click rollback (API/UI); retention `NORIX_RELEASE_RETENTION`; optional `NORIX_AUTO_ROLLBACK` on failed apply (#14)
-- Docs EN/ES: releases-rollback.md (#14)
-- Installer/agent verify cosign bundles when present on GitHub Releases; README EN/ES download → verify → run (#5)
-- Offline smoke `scripts/test-release-verify.sh` for SHA256 fail-closed behavior (#5)
-- Installer prints SSH-tunnel / TLS next steps for secure bootstrap (#6)
-- Dashboard env vars editor on create/edit workloads; Summary shows masked `********` (#8, partial #23)
-- `NORIX_BOOTSTRAP_JOIN_TOKEN` seed + Compose agent by default; opt-in `docker-compose.embedded-runtime.yml` (#10)
-- Docs EN/ES: Docker socket threat model, proxy/rootless notes (#10)
+### Documentation
 
-### Changed
-- Docs: bare/agent integrity notes (EN + ES), `SECURITY.md` installer section (#5)
-- Docs EN/ES: getting-started + production-tls bootstrap rules (#6)
-- Docker one-click writes `NORIX_ALLOW_INSECURE_BOOTSTRAP=1` (remove after TLS) (#6)
-- Docs EN/ES: workload env encryption + key rotation (projects-workloads, S7 ops, ADR-003, SECURITY) (#8)
-- Docs EN/ES: dashboard env editor steps in projects-workloads (#8)
-- Docs EN/ES: docker-socket.md; embedded runtime gated by `NORIX_EMBEDDED_RUNTIME` (#10)
-- ADR-004 + docs EN/ES agent auth (rotate/revoke/mTLS) (#13)
+- The user guide and the runbooks are complete in English and Spanish, and describe the current menu of the panel (#318). New: [from an empty server to your first app](docs/user/walkthrough.md). CI checks the links and that both languages have the same sections.
+- The Patroni guide no longer connects the control plane as a superuser, which turned off the isolation between organizations (#318).
+- The [maturity table](VISION.md#3-honest-status-feature-maturity) was checked row by row against the code and CI (#354). The status page and the work plan only list open work (#457).
+- Proposed sandbox ADRs (#338): [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md) (scope / v1.1–v1.2), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md) (isolation tiers), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) (control channel, guest agent, snapshots). ADR-008 remains reserved for Functions (#356).
+- Sandbox backlog filed: milestones [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) / [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5); epics [#383](https://github.com/D2LE2/norix/issues/383) (`SBX-100`) and [#422](https://github.com/D2LE2/norix/issues/422) (`SBX-200`); `SBX-108` maps to existing [#340](https://github.com/D2LE2/norix/issues/340)/[#342](https://github.com/D2LE2/norix/issues/342).
+- README (EN/ES): accurate RLS / dual-DSN section with the known owner-pool gap (#365), released vs. unreleased features, Interfaces / layout in Spanish, pinned agent installer, fixed broken anchor.
+- `ISSUES.md` rewritten as a stable guide to milestones, epics and labels; VISION is the single maturity matrix (micro-VM and Wasm → Experimental, previews and TLS → Beta); ESTADO no longer duplicates it (#354).
+- Sprint closure docs moved to `docs/archive/sprints/`; doc map, user-guide indexes, CLI/agent/web/SDK READMEs, sandboxes flags and `SECURITY.md` reporting channel corrected.
 
 ## 1.0.0-beta.5 — 2026-11-16
 

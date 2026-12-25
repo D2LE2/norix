@@ -1,6 +1,6 @@
 # Norix: estado hacia la v1.0.0
 
-**Fecha:** 2026-12-25 · **Versión publicada:** `v1.0.0-beta.5` · **Siguiente:** [`v1.0.0-rc.1`](https://github.com/D2LE2/norix/milestone/2) (epic [#291](https://github.com/D2LE2/norix/issues/291))
+**Fecha:** 2026-12-25 · **Versión publicada:** `v1.0.0-rc.1` · **Siguiente:** [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3)
 
 | Documento | Para qué |
 |---|---|
@@ -14,7 +14,7 @@
 
 ## 1. Dónde estamos
 
-Norix es **beta**: el camino normal funciona y está probado, pero todavía cambian cosas entre versiones. La v1.0.0-beta.6 no se publica: sus cambios van en la rc.1.
+Norix está en **versión candidata**: el camino normal funciona y está probado en CI. La v1.0.0-beta.6 no se publicó: sus cambios están en la rc.1.
 
 | Área | Estado para la rc.1 |
 |---|---|

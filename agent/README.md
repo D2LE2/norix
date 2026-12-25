@@ -90,7 +90,7 @@ Run the installer from the **repository root**, not from `agent/`. The script pa
 |---------|--------------|
 | `norix-agent` | Runs the agent (enroll on first start, then heartbeat and reconcile). |
 | `norix-agent check` (or `--check`) | Validates the configuration, probes `GET /healthz` on the control plane and detects the container runtime, then exits. It needs no join token. |
-| `norix-agent update --version TAG` | Self-updates to the given release tag (for example `v1.0.0-beta.5`). Without `--version`, it uses `NORIX_VERSION` or `NORIX_AGENT_VERSION`. |
+| `norix-agent update --version TAG` | Self-updates to the given release tag (for example `v1.0.0-rc.1`). Without `--version`, it uses `NORIX_VERSION` or `NORIX_AGENT_VERSION`. |
 | `norix-agent uninstall [--purge]` | Runs `scripts/uninstall-agent.sh` (the local copy when run from a checkout, otherwise the one from GitHub) to remove the binary and service. `--purge` also deletes the state directory. |
 
 ## Honest v1 limits

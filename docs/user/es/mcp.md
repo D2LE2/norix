@@ -6,7 +6,7 @@
 
 1. Un control plane al que llegues (`curl -s http://127.0.0.1:8080/healthz`).
 2. Un token de **Equipo y acceso → Tokens de acceso personal** (`norix_pat_…`): consulta [Acceso y equipos](./access.md).
-3. El programa `norix-mcp`: `norix-mcp-linux-amd64` o `arm64` en las versiones posteriores a la 1.0.0-beta.5, o compílalo con `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
+3. El programa `norix-mcp`: `norix-mcp-linux-amd64` o `arm64` en las releases, desde la 1.0.0-rc.1, o compílalo con `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
 
 ## Variables
 

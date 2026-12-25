@@ -49,7 +49,7 @@ export function NodesPage() {
   const [drainTarget, setDrainTarget] = useState<Node | null>(null)
   const agentRelease = controlPlaneVersion
     ? controlPlaneVersion.startsWith('v') ? controlPlaneVersion : `v${controlPlaneVersion}`
-    : 'v1.0.0-beta.5'
+    : 'v1.0.0-rc.1'
 
   useEffect(() => {
     let cancelled = false

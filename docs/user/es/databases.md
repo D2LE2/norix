@@ -89,7 +89,7 @@ Pulsa **Restaurar** junto a un backup. Lo guardado después de ese backup se pie
 
 En PostgreSQL y MySQL, las tablas creadas después del backup se quedan. Si alguna depende de una tabla del backup, PostgreSQL rechaza la restauración y dice cuál.
 
-### Backups hechos antes de la 1.0.0-beta.6
+### Backups hechos antes de la 1.0.0-rc.1
 
 Norix no los ofrece. Podían ser ficheros vacíos que parecían buenos ([#511](https://github.com/D2LE2/norix/issues/511)). Siguen en `NORIX_BACKUP_DIR`, en el servidor del control plane. **Haz un backup nuevo después de actualizar.**
 

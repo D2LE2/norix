@@ -17,8 +17,8 @@ Instala el **control plane** de Norix como binario + PostgreSQL del sistema. **U
 ## One-click
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare
 ```
 
 Desde `main` (tip sin tag):
@@ -58,7 +58,7 @@ Si PID 1 no es systemd (p. ej. lab Docker `sleep infinity`):
 
 ```bash
 curl -fsSL …/get-norix.sh \
-  | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare --supervise none
+  | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare --supervise none
 ```
 
 - Logs: `/var/lib/norix/norix-control-plane.log`
@@ -99,7 +99,7 @@ DB gestionada (RDS, Neon, etc.): solo necesitas dos URLs con SSL según el prove
 ### 2. Binario del control plane
 
 ```bash
-TAG=v1.0.0-beta.5
+TAG=v1.0.0-rc.1
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 ASSET="norix-control-plane-linux-${ARCH}"
 curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}"
