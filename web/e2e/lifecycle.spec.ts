@@ -136,7 +136,8 @@ test.describe('Norix lifecycle', () => {
     await page.locator('#domain-workload').selectOption({ index: 1 })
     await page.locator('#hostname').fill(hostname)
     await page.getByRole('dialog').locator('button[type=submit]').click()
-    await expect(page.getByText(hostname).first()).toBeVisible()
+    // Norix opens the page of the new domain.
+    await expect(page.getByRole('heading', { name: hostname })).toBeVisible()
 
     // The application is shown as "deleting" until the agent removes its container (#293).
     const { id, projectId } = await find()
