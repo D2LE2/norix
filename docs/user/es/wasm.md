@@ -1,13 +1,33 @@
-# Runtime Wasm (GA) (#47)
+# Runtime Wasm (#47)
 
-Registra funciones en **Runtimes**. El CP envía `DesiredWasmPlan`; el agent materializa `.wasm` y lo ejecuta con **Wasmtime** (fuel + memoria).
+> **Experimental.** El agent no vuelve a arrancar un proceso `wasmtime serve` que se para ([#341](https://github.com/D2LE2/norix/issues/341)).
 
-## Materialización
+Registra funciones Wasm en la página **Runtimes** del panel. El control plane envía el plan a los agents en cada aviso. Los agents descargan los ficheros `.wasm` y los ejecutan con **Wasmtime**, con límites de cómputo (*fuel*) y de memoria.
 
-Rutas locales / HTTP, o OCI vía `oras` → `docker cp` → `docker export`. Sin stub `.ref` silencioso.
+## De dónde sale el fichero
 
-## Serve y edge
+| `image_ref` | Qué hace |
+|---|---|
+| Ruta local o `http(s)://…/*.wasm` | Copia o `curl` |
+| Referencia OCI | `oras pull` y busca el `.wasm`; si no, `docker create` y `docker cp` de rutas conocidas; si no, busca `*.wasm` en `docker export` |
 
-`wasmtime serve` por defecto (`NORIX_WASM_SERVE=0` para desactivar). Puerto estable 19000–19999 + hostname; el edge apunta Caddy a ese upstream.
+Si no se consigue el fichero, la función queda en `failed`.
 
-Guía EN: [wasm.md](../wasm.md).
+## Límites y servicio
+
+- Fuel: `fuel_limit` (por defecto 1e8)
+- Memoria: `memory_limit_mb` (por defecto 128)
+- Puerto: `listen_port` fijo entre **19000 y 19999**, calculado con el id de la función; nombre del tipo `*.wasm.norix.internal`
+
+`wasmtime serve` arranca solo si está instalado. Para desactivarlo, pon `NORIX_WASM_SERVE=0` en el agent.
+
+## Proxy
+
+El plan del proxy incluye el nombre de cada función hacia `http://<EdgeUpstreamHost>:<listen_port>`, así que Caddy lleva el tráfico HTTP al servidor WASI.
+
+## Pruebas
+
+```bash
+cd agent && cargo test wasm
+cd control-plane && go test ./internal/db/ -run Wasm -count=1
+```

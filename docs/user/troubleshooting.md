@@ -49,7 +49,7 @@ scripts/install.sh preflight              # same core checks, from the installer
 
 ## Agent enrollment
 
-1. Mint a join token in **Regions & nodes**.
+1. Mint a join token in **Nodes**.
 2. Run `install-agent.sh` with `--control-plane` and `--token`.
 3. If you see a **WARNING** about missing Docker/containerd sockets, enroll still works but this node will not schedule builds/deploys until a runtime exists ([Nodes](./nodes-agents.md)).
 4. Confirm **online** in the UI.
@@ -112,7 +112,7 @@ NORIX_CONTROL_PLANE_URL=https://YOUR_CP norix-agent check
 
 ## Personal access tokens (PAT) — list API (#198)
 
-**Teams / Access** loads teams and SSO first; a failing `ListPersonalAccessTokens` call shows an error only in the PAT card (the rest of the page still loads).
+**Team & access** loads teams and SSO first; a failing `ListPersonalAccessTokens` call shows an error only in the PAT card (the rest of the page still loads).
 
 To debug the control plane directly, call Connect through the **same `/api` prefix** the Vite dev server proxies to the CP. Hitting the UI host without `/api` returns SPA HTML, not JSON.
 

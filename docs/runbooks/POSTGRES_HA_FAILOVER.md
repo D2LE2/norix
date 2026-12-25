@@ -24,14 +24,20 @@ docker compose -f docker-compose.patroni.yml up -d
 PGPASSWORD=norix-patroni psql -h 127.0.0.1 -p 5435 -U postgres -c 'SELECT 1'
 ```
 
-Point the control plane at the VIP:
+Create the database and the role of the application once. Do not use `postgres` for both URLs: a superuser ignores the isolation between organizations (see [migration permissions](./MIGRATION_PERMISSIONS.md)).
 
 ```bash
-export DATABASE_URL='postgres://postgres:norix-patroni@127.0.0.1:5435/norix?sslmode=disable'
-export MIGRATION_DATABASE_URL="$DATABASE_URL"
+export PGPASSWORD=norix-patroni
+psql -h 127.0.0.1 -p 5435 -U postgres -c 'CREATE DATABASE norix'
+psql -h 127.0.0.1 -p 5435 -U postgres -c "CREATE ROLE norix_app LOGIN PASSWORD 'CHANGE_APP'"
 ```
 
-Create the app DB once (`CREATE DATABASE norix;`) if it does not exist, then migrate and start the CP as usual.
+Point the control plane at the VIP, and start it as usual. It creates the tables and the grants:
+
+```bash
+export DATABASE_URL='postgres://norix_app:CHANGE_APP@127.0.0.1:5435/norix?sslmode=disable'
+export MIGRATION_DATABASE_URL='postgres://postgres:norix-patroni@127.0.0.1:5435/norix?sslmode=disable'
+```
 
 ## RPO / RTO (documented)
 

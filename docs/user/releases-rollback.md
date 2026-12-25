@@ -4,7 +4,7 @@ Every successful **Deploy** / **Start** / compose replica deploy records an immu
 
 ## Dashboard
 
-1. Open a workload → **Releases** tab.
+1. Open an application → **Deployments**.
 2. History is newest-first. The top row is **latest**.
 3. Pick an older release → **Roll back** → confirm. Norix restores that snapshot and redeploys.
 
@@ -28,4 +28,4 @@ Auto-rollback is best-effort and intentionally conservative (no loop after an au
 
 - Prefer image tags with digests (`@sha256:…`) so rollbacks pin the exact bits.
 - Keep retention high enough for your deploy cadence; very low values leave little history.
-- Combine with [#15](https://github.com/D2LE2/norix/issues/15) rolling updates once available for safer forward deploys.
+- [Rolling updates](./rolling-updates.md) keep the old version answering while the new one starts.

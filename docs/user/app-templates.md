@@ -21,7 +21,7 @@ Further starters are welcome as good-first-issue PRs adding one YAML under `cont
 
 ## Deploy from the UI
 
-1. Open **App templates** (sidebar) or **Projects → Browse templates**
+1. Open **Services** in the menu or **Projects → Browse templates**
 2. Select **project** and **environment**
 3. Click **Deploy** on a card
 4. Fill **secret** env vars when prompted (listed values are masked as `********` in the catalog API)

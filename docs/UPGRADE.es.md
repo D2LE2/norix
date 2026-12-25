@@ -1,6 +1,6 @@
 # Guía de actualización (N-1 → N)
 
-[English](./UPGRADE.md) · Comandos de cada modo de instalación y cómo desinstalar: [`UPDATE_AND_UNINSTALL.md`](./UPDATE_AND_UNINSTALL.md).
+[English](./UPGRADE.md) · Comandos de cada modo de instalación y cómo desinstalar: [`UPDATE_AND_UNINSTALL.es.md`](./UPDATE_AND_UNINSTALL.es.md).
 
 Norix se prueba actualizando desde la **versión publicada anterior**. Si la tuya es más antigua, actualiza de versión en versión.
 
@@ -23,7 +23,7 @@ Norix se prueba actualizando desde la **versión publicada anterior**. Si la tuy
 
 | Qué ves | Qué hacer |
 |---|---|
-| `permission denied` o `must be owner` durante la migración | [`MIGRATION_PERMISSIONS.md`](./runbooks/MIGRATION_PERMISSIONS.md) |
+| `permission denied` o `must be owner` durante la migración | [`MIGRATION_PERMISSIONS.es.md`](./runbooks/MIGRATION_PERMISSIONS.es.md) |
 | `Dirty database version` | La migración se quedó a medias. Restaura la copia y actualiza de nuevo |
 | `/status` muestra la versión anterior | El proceso anterior sigue en marcha. Reinicia el control plane |
 | Un agent sigue en la versión anterior | Mira [`troubleshooting.md`](./user/es/troubleshooting.md) |

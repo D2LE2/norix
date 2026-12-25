@@ -21,7 +21,7 @@
   <a href="CONTRIBUTING.es.md">Contribuir</a>
 </p>
 
-> Traducción orientada a **colaboradores e instaladores** en español. El README canónico en inglés es [`README.md`](README.md).
+> La [guía de usuario](docs/user/es/README.md) está completa en español. In English: [`README.md`](README.md).
 
 ---
 
@@ -86,7 +86,7 @@ curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/g
 
 Opcional: `--port 8000`, `--public-url https://norix.example.com`, y `--panel-domain norix.example.com --acme-email tu@example.com` para poner el panel detrás de Caddy con HTTPS automático ([TLS en producción](docs/user/es/production-tls.md)). Volver a ejecutar el instalador es idempotente y conserva la configuración existente.
 
-Guía bare (TLS, upgrades): [`docs/runbooks/BARE_INSTALL.md`](docs/runbooks/BARE_INSTALL.md).
+Guía bare (TLS, upgrades): [`docs/runbooks/BARE_INSTALL.md`](docs/runbooks/BARE_INSTALL.es.md).
 
 Ambos modos imprimen una URL tipo `http://TU_IP:8000`. Crea el **primer admin** por HTTPS o desde loopback / túnel SSH. El modo Docker permite crear el primer admin sin TLS hasta que lo configures; hazlo cuanto antes ([Primeros pasos](docs/user/es/getting-started.md)).
 
@@ -100,7 +100,7 @@ Para seguir los cambios aún no publicados, usa `NORIX_REF=main`.
 
 ### Añadir nodos worker
 
-Crea un join token en **Regiones y nodos** y luego, en cada worker:
+Crea un join token en **Nodos** y luego, en cada worker:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/install-agent.sh \
@@ -164,7 +164,7 @@ Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres
 
 > **Advertencia:** nunca apuntes `DATABASE_URL` al rol owner.
 
-> Las peticiones se ejecutan como `norix_app`. Lo que empieza antes de conocer el tenant (iniciar sesión, buscar una sesión o un nodo por su token) y las tareas de fondo se ejecutan como `norix_system`, un rol que crea el control plane y que solo ve todos los tenants mientras no se ha fijado ninguno. Ninguno de los dos es superusuario ni puede saltarse RLS. Detalles: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.md).
+> Las peticiones se ejecutan como `norix_app`. Lo que empieza antes de conocer el tenant (iniciar sesión, buscar una sesión o un nodo por su token) y las tareas de fondo se ejecutan como `norix_system`, un rol que crea el control plane y que solo ve todos los tenants mientras no se ha fijado ninguno. Ninguno de los dos es superusuario ni puede saltarse RLS. Detalles: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.es.md).
 
 ## Para colaboradores
 

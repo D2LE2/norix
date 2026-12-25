@@ -21,7 +21,7 @@ Más starters como good-first issues: un YAML en `control-plane/internal/apptemp
 
 ## Desplegar desde la UI
 
-1. Abre **Plantillas** en la barra lateral o **Proyectos → Ver plantillas**
+1. Abre **Servicios** en el menú o **Proyectos → Ver plantillas**
 2. Elige **proyecto** y **entorno**
 3. Pulsa **Desplegar** en una tarjeta
 4. Completa variables **secretas** si las pide (en la API van como `********`)

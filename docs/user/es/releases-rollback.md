@@ -4,7 +4,7 @@ Cada **Deploy** / **Start** / deploy de réplicas Compose guarda un **release** 
 
 ## Panel
 
-1. Abre un workload → pestaña **Releases**.
+1. Abre una aplicación → **Despliegues**.
 2. El historial va de más nuevo a más viejo. La primera fila es **latest**.
 3. Elige un release anterior → **Roll back** → confirma. Norix restaura ese snapshot y vuelve a desplegar.
 
@@ -28,4 +28,4 @@ El auto-rollback es best-effort y conservador (no entra en bucle tras un rollbac
 
 - Prefiere imágenes con digest (`@sha256:…`) para fijar bits exactos.
 - Mantén retención acorde a tu ritmo de deploys.
-- Combínalo con [#15](https://github.com/D2LE2/norix/issues/15) (rolling) cuando esté listo.
+- Con [Actualizaciones sin corte](./rolling-updates.md), la versión anterior responde mientras arranca la nueva.
