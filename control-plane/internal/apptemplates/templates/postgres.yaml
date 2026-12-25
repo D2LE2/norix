@@ -21,6 +21,8 @@ env:
     value: app
     secret: false
     description: Default database created on first start.
+volumes:
+  - name: data
+    path: /var/lib/postgresql/data
 notes: |
-  Image-only starter — data lives in the container unless you add a volume.
-  For managed Postgres with backups and connection URIs, use Databases in the sidebar instead.
+  For backups, a connection URI and a private port, use Databases in the menu instead.

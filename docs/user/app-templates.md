@@ -24,7 +24,7 @@ For Redis, use [Databases](./databases.md): it has a password and a private port
 4. The page of the application opens. Without a server online, it waits for one.
 
 > - The port of an application is open to anyone who can reach the server. Finish the setup of Gitea or Uptime Kuma right after you deploy: until then, anyone can do it.
-> - Without a [volume](./volumes.md), the data is lost when the container is replaced.
+> - The data of each template is in a [volume](./volumes.md), so it stays when you change the application. RabbitMQ does not have one: its queues are lost when the container is replaced.
 
 ## API
 
@@ -39,6 +39,7 @@ One file in `control-plane/internal/apptemplates/templates/`:
 |---|---|
 | `id`, `name`, `category`, `description`, `notes` | What the catalog shows |
 | `image`, `container_port`, `cpu_shares`, `memory_limit_mb`, `default_workload_name` | The application |
+| `volumes[]`: `name`, `path` | Folders that keep their data |
 | `env[]`: `key`, `value`, `description` | Variables |
 | `env[].secret` | Hidden, and in the form |
 | `env[].required` | The application is not deployed without it. Use it for every password |

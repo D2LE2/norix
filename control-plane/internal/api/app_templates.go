@@ -78,7 +78,12 @@ func (service ProjectService) DeployAppTemplate(ctx context.Context, request *pa
 	}); err != nil {
 		return nil, err
 	}
+	mounts := make([]db.VolumeMount, 0, len(tpl.Volumes))
+	for _, volume := range tpl.Volumes {
+		mounts = append(mounts, db.VolumeMount{Name: volume.Name, MountPath: volume.Path})
+	}
 	workload := db.Workload{
+		VolumeMounts:    mounts,
 		ProjectID:       projectID,
 		EnvironmentID:   envID,
 		Name:            workloadName,

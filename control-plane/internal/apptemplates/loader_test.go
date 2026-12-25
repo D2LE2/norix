@@ -47,7 +47,7 @@ func TestNoTemplateHasAKnownPassword(t *testing.T) {
 func TestEnvMap(t *testing.T) {
 	tpl := Template{Env: []EnvVar{
 		{Key: "PASSWORD", Secret: true, Required: true}, {Key: "KEY", Secret: true, Generate: true},
-		{Key: "TOKEN", Secret: true}, {Key: "USER", Value: "app"},
+		{Key: "TOKEN", Secret: true}, {Key: "DOMAIN"}, {Key: "USER", Value: "app"},
 	}}
 	for _, empty := range []map[string]string{nil, {"PASSWORD": " "}} {
 		if _, err := tpl.EnvMap(empty); err == nil || !strings.Contains(err.Error(), "PASSWORD is required") {
@@ -60,7 +60,8 @@ func TestEnvMap(t *testing.T) {
 	}
 	two, _ := tpl.EnvMap(map[string]string{"PASSWORD": "secret", "KEY": "mine"})
 	_, token := one["TOKEN"]
-	if one["PASSWORD"] != "secret" || one["USER"] != "app" || len(one["KEY"]) < 40 || token || two["KEY"] != "mine" {
+	_, domain := one["DOMAIN"]
+	if one["PASSWORD"] != "secret" || one["USER"] != "app" || len(one["KEY"]) < 40 || token || domain || two["KEY"] != "mine" {
 		t.Errorf("variables: %v / %v", one, two)
 	}
 }

@@ -26,6 +26,12 @@ type EnvVar struct {
 	Generate bool `yaml:"generate"`
 }
 
+// Volume keeps a folder of the container when it is replaced.
+type Volume struct {
+	Name string `yaml:"name"`
+	Path string `yaml:"path"`
+}
+
 // Template is the on-disk YAML shape for a starter app (#54).
 type Template struct {
 	ID                   string   `yaml:"id"`
@@ -38,6 +44,7 @@ type Template struct {
 	MemoryLimitMB        int64    `yaml:"memory_limit_mb"`
 	DefaultWorkloadName  string   `yaml:"default_workload_name"`
 	Env                  []EnvVar `yaml:"env"`
+	Volumes              []Volume `yaml:"volumes"`
 	Notes                string   `yaml:"notes"`
 }
 
@@ -141,8 +148,8 @@ func (t Template) EnvMap(overrides map[string]string) (map[string]string, error)
 			return nil, fmt.Errorf("%s is required", k)
 		case e.Generate:
 			out[k] = strings.ToLower(rand.Text() + rand.Text())
-		case e.Secret:
-			// An optional secret that nobody set is not a variable with an empty value.
+		default:
+			// Nobody set it. Some images do not start with an empty value (Vaultwarden and DOMAIN).
 			delete(out, k)
 		}
 	}

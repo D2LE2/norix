@@ -21,4 +21,7 @@ env:
     secret: true
     generate: true
     description: Encrypts the credentials that n8n stores. Norix makes a random one if you leave it empty.
-notes: Persist /home/node/.n8n with a volume when you need durable workflows.
+volumes:
+  - name: data
+    path: /home/node/.n8n
+notes: Create the owner account on the first visit.

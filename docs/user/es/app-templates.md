@@ -24,7 +24,7 @@ Para Redis usa [Bases de datos](./databases.md): tiene contraseña y un puerto p
 4. Se abre la página de la aplicación. Si no hay ningún servidor conectado, espera a que haya uno.
 
 > - El puerto de una aplicación está abierto para cualquiera que llegue al servidor. Termina la configuración de Gitea o Uptime Kuma nada más desplegar: hasta entonces puede hacerla cualquiera.
-> - Sin un [volumen](./volumes.md), los datos se pierden cuando se sustituye el contenedor.
+> - Los datos de cada plantilla están en un [volumen](./volumes.md), así que siguen ahí cuando cambias la aplicación. RabbitMQ no tiene: sus colas se pierden cuando se sustituye el contenedor.
 
 ## API
 
@@ -39,6 +39,7 @@ Un fichero en `control-plane/internal/apptemplates/templates/`:
 |---|---|
 | `id`, `name`, `category`, `description`, `notes` | Lo que muestra el catálogo |
 | `image`, `container_port`, `cpu_shares`, `memory_limit_mb`, `default_workload_name` | La aplicación |
+| `volumes[]`: `name`, `path` | Carpetas que conservan sus datos |
 | `env[]`: `key`, `value`, `description` | Variables |
 | `env[].secret` | Oculta, y sale en el formulario |
 | `env[].required` | Sin ella no se despliega. Úsalo en todas las contraseñas |

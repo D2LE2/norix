@@ -63,8 +63,14 @@ func TestEveryTemplateStarts(t *testing.T) {
 			for key, value := range env {
 				args = append(args, "-e", key+"="+value)
 			}
+			for _, volume := range tpl.Volumes {
+				args = append(args, "-v", name+"-"+volume.Name+":"+volume.Path)
+			}
 			t.Cleanup(func() {
 				_, _ = docker("rm", "-fv", name)
+				for _, volume := range tpl.Volumes {
+					_, _ = docker("volume", "rm", name+"-"+volume.Name)
+				}
 				if !hadImage {
 					_, _ = docker("rmi", tpl.Image)
 				}
