@@ -607,7 +607,17 @@ impl<R: CommandRunner> Runtime<R> {
                 self.settle(&effective, &existing.id, &existing.id).await
             }
             (ReconcileDecision::Rolling, _) => {
-                info!(replica = %desired.id, "rolling replica to the desired spec");
+                if let Some(current) = containers.main.first() {
+                    info!(
+                        replica = %desired.id,
+                        generation = desired.desired_generation,
+                        current_generation = current.observed.generation,
+                        port = desired.host_port,
+                        current_port = current.host_port,
+                        new_port = surge_port(desired),
+                        "rolling replica to the desired spec"
+                    );
+                }
                 self.reconcile_rolling(desired, name, containers).await
             }
             (ReconcileDecision::ReportUnhealthy, Some(existing)) => {

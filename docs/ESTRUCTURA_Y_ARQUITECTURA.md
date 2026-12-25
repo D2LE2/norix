@@ -221,7 +221,7 @@ Convención: los archivos `*_test.go` (Go), `*.test.ts` (web) y los módulos `mo
 |---|---|---|
 | `.github/PULL_REQUEST_TEMPLATE.md` | Plantilla de PR | Pide descripción, issue y la sección "Cómo probarlo". |
 | `.github/dependabot.yml` | Dependabot | Actualizaciones de `gomod` (`/control-plane`), `cargo` (`/cli`, `/agent`), `npm` (`/web`) y GitHub Actions. |
-| `.github/workflows/ci.yml` | Pipeline de CI | Jobs: validación de protos, migraciones y RLS en Postgres, upgrade smoke N-1→N, build web, build agente/CLI/MCP, auditoría de seguridad, ejemplos Railpack y Compose, E2E multinodo, failover Patroni, smoke de micro-VM, footprint, k6, build del control plane. |
+| `.github/workflows/ci.yml` | Pipeline de CI | Jobs: validación de protos, migraciones y RLS en Postgres, upgrade smoke N-1→N, pruebas de navegador con agent real, build web, build agente/CLI/MCP, auditoría de seguridad, ejemplos Railpack y Compose, E2E multinodo, failover Patroni, smoke de micro-VM, footprint, k6, build del control plane. |
 | `.github/workflows/release.yml` | Pipeline de release | Al hacer push de un tag `v*`: binarios multi-arquitectura (Go, agente, CLI), SBOM, `SHA256SUMS` y firma cosign *keyless*. |
 | `.github/workflows/chaos-nightly.yml` | Chaos nocturno | Ejecuta los escenarios de `test/chaos/` cada noche (cron `17 5 * * *`). |
 
@@ -487,10 +487,11 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 | `scripts/uninstall-norix.sh` | Desinstalador | Quita el control plane (bare o Compose). |
 | `scripts/backup-postgres.sh`, `restore-postgres.sh` | Backups | Volcado y restauración de la base de datos. |
 | `scripts/dev-up.sh`, `dev-down.sh` | Laboratorio local | Levanta/para Postgres, Pebble, Caddy y registro (no el CP ni la web). |
-| `scripts/ci-upgrade-smoke.sh` | CI | Migra desde la release anterior a la actual y comprueba que los datos sobreviven. |
+| `scripts/ci-upgrade-smoke.sh` | CI | Arranca la última release publicada, crea datos con su API, arranca la versión actual y comprueba sesión, contraseña, aplicación y variables (#313). |
 | `scripts/measure-footprint.sh` | Medición | Tamaño de binarios y RSS en reposo. |
 | `scripts/sbom.sh` | SBOM | Genera SBOM (syft/CycloneDX). |
 | `test/smoke/install-domains.sh` | Smoke (CI) | Instala Norix y abre el panel y una app en sus dominios por HTTPS (#518). |
+| `test/smoke/browser.sh` | Smoke (CI) | Pruebas de Playwright con un control plane, su web y un agent reales (#314). |
 | `test/smoke/installers.sh` | Smoke | Comprueba los instaladores sin red: checksums, firmas, `agent.env` y actualización. |
 | `scripts/microvm/fetch-kernel.sh` | Micro-VM | Descarga kernel + initramfs para Cloud Hypervisor. |
 | `scripts/microvm/fetch-firecracker-kernel.sh` | Micro-VM | Descarga `vmlinux` para Firecracker. |
@@ -558,7 +559,7 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 | `docs/ESTADO_Y_PLAN_V1.md` | Estado | Estado frente al plan S0–S22. |
 | `docs/AUTH_OIDC_TOTP.md` | Auth | Configuración de TOTP y OIDC. |
 | `docs/AGENT_PRODUCTION_CHECKLIST.md` | Checklist | Agente en producción. |
-| `docs/UPGRADE.md`, `docs/UPDATE_AND_UNINSTALL.md` | Operación | Actualizar y desinstalar. |
+| `docs/UPGRADE.md` (y `.es.md`), `docs/UPDATE_AND_UNINSTALL.md` | Operación | Actualizar y desinstalar. |
 | `docs/threat-model-s19.md` | Seguridad | Modelo de amenazas STRIDE. |
 | `docs/adr/` | ADR | ADR-001 (stack) a ADR-007 (variables); ADR-009–011 sandboxes (Proposed, epic #338); ADR-008 reservado Functions (#356). |
 | `docs/runbooks/` | Runbooks | Instalación bare, 3 nodos, permisos de migración, failover de Postgres (EN/ES), operaciones S7. |
