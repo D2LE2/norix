@@ -54,6 +54,7 @@
 - **Behaviour change:** a push webhook only builds the branch of the application (#367). Before, a push to any branch replaced the running application.
 - Opening the Configuration tab of an application with a direct link shows its saved values (#514). Before, the form was empty, and saving it could erase them.
 - An application whose first build failed lets you open its configuration, for example to correct the Git address (#514). Before, every tab went back to the build log.
+- The panel no longer stays blank when a part of it cannot be downloaded, for example after an update of Norix with the panel open (#549). It reloads once, and then shows a message.
 - The panel keeps the session open when the page reloads, the network drops or Norix restarts (#533). Before, any failed renewal signed the user out. When the database does not answer, the API returns `Unavailable` instead of `Unauthenticated`.
 - A server that comes back no longer keeps a second copy of the apps that moved away (#501). Norix removes the old copy when the new one runs. It does the same after a deploy that chooses another server and after scaling down, where the extra containers stayed running. An app deleted while its previous server is down stays in the list until that server confirms. **Copies left by earlier versions are not removed:** Norix does not know them. Look for them with `docker ps --filter label=norix.workload_id`.
 - An app that is not ready (`unready`) moves to another server when its own goes down or is drained (#526). Before, it stayed on the dead server.

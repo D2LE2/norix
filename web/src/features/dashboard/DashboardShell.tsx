@@ -16,6 +16,7 @@ import { sessionStore } from '../auth/services/session'
 import { listNodes } from '../nodes/services/nodes-api'
 import { fetchControlPlaneStatus } from '../../shared/lib/status'
 import { useLocale, type MessageKey } from '../../shared/i18n'
+import { ErrorBoundary } from '../../shared/ui/ErrorBoundary'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { LoadingRows } from '../../shared/ui/States'
 import { AppSidebar, NorixMark } from './AppSidebar'
@@ -71,6 +72,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   const [nodesTotal, setNodesTotal] = useState(0)
   const [cpVersion, setCpVersion] = useState('')
   const [commandOpen, setCommandOpen] = useState(false)
+  const location = useLocation()
   const { t } = useLocale()
 
   useEffect(() => {
@@ -161,9 +163,11 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
         <TopBar onOpenSearch={() => setCommandOpen(true)} />
         <main id="main-content" tabIndex={-1} className="flex-1 px-4 pt-5 pb-10 outline-none sm:px-6 lg:px-8 lg:pt-6">
           <div className="mx-auto w-full max-w-[1400px]">
-            <Suspense fallback={<LoadingRows rows={6} />}>
-              <Outlet />
-            </Suspense>
+            <ErrorBoundary page={location.pathname}>
+              <Suspense fallback={<LoadingRows rows={6} />}>
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         </main>
       </SidebarInset>

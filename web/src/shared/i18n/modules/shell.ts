@@ -1,6 +1,9 @@
 /** i18n keys for the app shell and shared UI primitives (EN + ES). */
 export const en = {
   'shell.skip': 'Skip to content',
+  'shell.loadError': 'This page could not be loaded',
+  'shell.loadErrorHint': 'Check your connection to Norix and reload. Your applications keep running.',
+  'shell.reload': 'Reload',
   'shell.dashboard': 'Dashboard',
   'shell.group.infrastructure': 'Infrastructure',
   'shell.group.data': 'Data',
@@ -86,6 +89,9 @@ export const en = {
 
 export const es: Record<keyof typeof en, string> = {
   'shell.skip': 'Saltar al contenido',
+  'shell.loadError': 'No se pudo cargar esta página',
+  'shell.loadErrorHint': 'Comprueba tu conexión con Norix y recarga. Tus aplicaciones siguen funcionando.',
+  'shell.reload': 'Recargar',
   'shell.dashboard': 'Panel',
   'shell.group.infrastructure': 'Infraestructura',
   'shell.group.data': 'Datos',
