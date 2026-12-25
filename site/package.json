@@ -1,0 +1,7 @@
+{
+  "name": "norix-site",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "marked": "16.4.1" }
+}

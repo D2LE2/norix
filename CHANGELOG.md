@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- The project has a website, in English and Spanish, with the guide, the screens and a blog: <https://d2le2.github.io/norix/> (#561). It also serves the installers of the last release.
+
 ## 1.0.0-rc.1 - 2026-12-25
 
 The first version we recommend trying on your own servers. There was no beta.6: its changes are here.
