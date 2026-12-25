@@ -8,6 +8,19 @@ set -euo pipefail
 
 [[ "${CI:-}" == true || "${NORIX_SMOKE_INSTALL:-0}" == 1 ]] || { echo "only for CI or a disposable machine" >&2; exit 2; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+# Some CI machines have a program of their own on port 443. Then all of it runs in a container
+# that has its own Docker and its own network.
+if [[ -z "${NORIX_SMOKE_INSIDE:-}" ]] && ss -Hlnt | grep -qE ':(80|443) '; then
+  echo "[install-domains] ports 80 or 443 are in use here: running in a container"
+  MACHINE="norix-smoke-machine-$$"
+  trap 'docker rm -fv "$MACHINE" >/dev/null 2>&1 || true' EXIT
+  docker run -d --privileged --name "$MACHINE" -v "$ROOT:/repo:ro" docker:29-dind >/dev/null
+  docker exec "$MACHINE" apk add -q bash curl git grep iproute2 jq openssl tar
+  for _ in $(seq 60); do docker exec "$MACHINE" docker info >/dev/null 2>&1 && break; sleep 1; done
+  docker exec -e CI=true -e NORIX_SMOKE_INSIDE=1 "$MACHINE" bash /repo/test/smoke/install-domains.sh
+  exit
+fi
 PANEL=panel.norix-smoke.dev
 APP=app.norix-smoke.dev
 LOCAL=app.norix-smoke.localhost
@@ -45,7 +58,6 @@ git -c safe.directory='*' -C "$ROOT" archive HEAD | tar -x -C "$WORK/source"
 git -C "$WORK/source" init -q -b smoke
 git -C "$WORK/source" add -A
 git -C "$WORK/source" -c user.name=smoke -c user.email=smoke@norix.test commit -qm smoke
-ss -lntp | grep -E ':(80|443) ' && log "a program of this machine uses the ports above" || true
 log "installing"
 NORIX_REPO="$WORK/source" NORIX_REF=smoke "$ROOT/scripts/get-norix.sh" --panel-domain "$PANEL" --acme-email smoke@norix-smoke.dev
 
