@@ -46,10 +46,25 @@ Team soft quotas (`max_sandboxes`, CPU, memory) return `FailedPrecondition` when
 
 | Runtime | When |
 |---|---|
-| **container** (docker/nerdctl) | Always. Warm-pool `norix-sandbox-*` containers when available; otherwise `docker run --rm` with `--network none` unless egress is `allow`/`open` |
+| **container** (docker/nerdctl) | Always. One container per sandbox, without network unless egress is `open` |
 | **microvm** | Not available for sandboxes yet. A micro-VM starts, but it cannot receive your command ([#342](https://github.com/D2LE2/norix/issues/342)) |
 
 A container shares the kernel of the server. Do not use sandboxes for code that you do not trust.
+
+## Limits
+
+| Setting | Default | Maximum |
+|---|---|---|
+| CPU | 1 | 64 |
+| Memory | 512 MB | 262144 MB |
+| TTL | 1 hour | 7 days |
+| Output of a command | | 1 MiB; the rest is dropped |
+| Processes | | 512 |
+
+- Sandboxes run on the server of the control plane and need Docker there. If the control plane has no access to Docker, creating a sandbox fails. See [Docker socket](./docker-socket.md).
+- The container is removed when the sandbox is destroyed, and ends on its own when the TTL is over.
+- A command that takes too long is stopped and returns exit code 124. Programs that it left in the background can live until the sandbox ends.
+- `NORIX_SANDBOX_WARM_POOL_SIZE` keeps some sandboxes started for each organization, so new ones with the default settings are ready sooner. They use memory all the time. The default is 0.
 
 Control-plane exec timeout override: `NORIX_SANDBOX_EXEC_TIMEOUT` (seconds or Go duration, e.g. `90s`).
 

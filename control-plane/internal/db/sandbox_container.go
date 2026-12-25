@@ -1,0 +1,170 @@
+package db
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// maxSandboxOutput is what a command can print. The rest is dropped, or one command could fill the
+// memory of the control plane.
+const maxSandboxOutput = 1 << 20
+
+// ErrNoContainerEngine means that this server cannot run sandboxes.
+var ErrNoContainerEngine = errors.New("sandboxes need Docker on the server of the control plane")
+
+// SandboxContainerName is the docker/nerdctl name for a sandbox.
+func SandboxContainerName(sandboxID string) string {
+	id := strings.ReplaceAll(sandboxID, "-", "")
+	if len(id) > 12 {
+		id = id[:12]
+	}
+	return "norix-sandbox-" + id
+}
+
+func containerEngine() (string, error) {
+	for _, engine := range []string{"docker", "nerdctl"} {
+		if _, err := exec.LookPath(engine); err == nil {
+			return engine, nil
+		}
+	}
+	return "", ErrNoContainerEngine
+}
+
+func sandboxImageForTemplate(template string) string {
+	switch strings.ToLower(strings.TrimSpace(template)) {
+	case "python", "python3":
+		return "python:3.12-alpine"
+	case "node", "nodejs":
+		return "node:20-alpine"
+	case "go", "golang":
+		return "golang:1.22-alpine"
+	default:
+		return "alpine:3.20"
+	}
+}
+
+// EnsureSandboxContainer starts the container of a sandbox if it is not running. The container ends
+// on its own when the sandbox expires, also when no control plane is there to remove it (#376).
+func EnsureSandboxContainer(ctx context.Context, item Sandbox) error {
+	engine, err := containerEngine()
+	if err != nil {
+		return err
+	}
+	left := int(math.Ceil(time.Until(item.ExpiresAt).Seconds()))
+	if left <= 0 {
+		return fmt.Errorf("sandbox %s has expired", item.Name)
+	}
+	name := SandboxContainerName(item.ID)
+	out, err := exec.CommandContext(ctx, engine, "inspect", "-f", "{{.State.Running}}", name).CombinedOutput()
+	if err == nil && strings.TrimSpace(string(out)) == "true" {
+		return nil
+	}
+	_ = exec.CommandContext(ctx, engine, "rm", "-f", name).Run()
+
+	memory := fmt.Sprintf("%dm", item.MemoryMB)
+	args := []string{
+		"run", "-d", "--rm", "--init",
+		"--name", name,
+		"--memory", memory, "--memory-swap", memory,
+		"--cpus", strconv.Itoa(int(item.CPU)),
+		"--pids-limit", "512",
+		"--security-opt", "no-new-privileges",
+		"--cap-drop", "ALL",
+		"--label", "norix.sandbox_id=" + item.ID,
+		"--label", "norix.sandbox=1",
+	}
+	// What installing packages needs.
+	for _, capability := range []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"} {
+		args = append(args, "--cap-add", capability)
+	}
+	if item.EgressMode != "open" {
+		args = append(args, "--network", "none")
+	}
+	args = append(args, sandboxImageForTemplate(item.Template), "sleep", strconv.Itoa(left))
+	if out, err := exec.CommandContext(ctx, engine, args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("start sandbox container: %w (%s)", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// ExecInSandbox runs a command in the container of the sandbox. The exit code is 124 when it takes
+// more than timeout; the command is stopped inside the container too.
+func ExecInSandbox(ctx context.Context, item Sandbox, argv []string, timeout time.Duration) (string, int32, error) {
+	engine, err := containerEngine()
+	if err != nil {
+		return "", 1, err
+	}
+	if err := EnsureSandboxContainer(ctx, item); err != nil {
+		return "", 1, err
+	}
+	seconds := strconv.Itoa(max(int(timeout.Seconds()), 1))
+	args := append([]string{"exec", SandboxContainerName(item.ID), "timeout", "-s", "KILL", seconds}, argv...)
+	runCtx, cancel := context.WithTimeout(ctx, timeout+5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(runCtx, engine, args...)
+	output := &limitedOutput{}
+	cmd.Stdout, cmd.Stderr = output, output
+	started := time.Now()
+	err = cmd.Run()
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return output.String(), 0, nil
+	case time.Since(started) >= timeout:
+		return output.String() + fmt.Sprintf("\n(stopped after %ss)\n", seconds), 124, nil
+	case errors.As(err, &exit):
+		return output.String(), int32(exit.ExitCode()), nil
+	default:
+		return output.String(), 1, err
+	}
+}
+
+// removeSandboxContainer works also when the request was cancelled.
+func removeSandboxContainer(ctx context.Context, name string) error {
+	engine, err := containerEngine()
+	if err != nil {
+		return nil // Nothing can be running.
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, engine, "rm", "-f", name).CombinedOutput()
+	if err != nil && !strings.Contains(strings.ToLower(string(out)), "no such container") {
+		return fmt.Errorf("remove %s: %w (%s)", name, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// sandboxContainers lists the names of the sandbox containers of this server.
+func sandboxContainers(ctx context.Context) ([]string, error) {
+	engine, err := containerEngine()
+	if err != nil {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, engine, "ps", "-a", "--filter", "label=norix.sandbox=1", "--format", "{{.Names}}").Output()
+	return strings.Fields(string(out)), err
+}
+
+type limitedOutput struct{ buf bytes.Buffer }
+
+func (o *limitedOutput) Write(p []byte) (int, error) {
+	if free := maxSandboxOutput - o.buf.Len(); free > 0 {
+		o.buf.Write(p[:min(free, len(p))])
+	}
+	return len(p), nil
+}
+
+func (o *limitedOutput) String() string {
+	if o.buf.Len() >= maxSandboxOutput {
+		return o.buf.String() + "\n(output cut at 1 MiB)\n"
+	}
+	return o.buf.String()
+}

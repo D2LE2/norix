@@ -46,10 +46,25 @@ Las cuotas blandas de equipo (`max_sandboxes`, CPU, memoria) responden `FailedPr
 
 | Runtime | Cuándo |
 |---|---|
-| **container** (docker/nerdctl) | Siempre. Contenedores warm-pool `norix-sandbox-*` si existen; si no, `docker run --rm` con `--network none` salvo egress `allow`/`open` |
+| **container** (docker/nerdctl) | Siempre. Un contenedor por sandbox, sin red salvo con egress `open` |
 | **microvm** | Todavía no disponible para sandboxes. La micro-VM arranca, pero no puede recibir tu comando ([#342](https://github.com/D2LE2/norix/issues/342)) |
 
 Un contenedor comparte el kernel del servidor. No uses los sandboxes para código en el que no confías.
+
+## Límites
+
+| Ajuste | Por defecto | Máximo |
+|---|---|---|
+| CPU | 1 | 64 |
+| Memoria | 512 MB | 262144 MB |
+| TTL | 1 hora | 7 días |
+| Salida de un comando | | 1 MiB; el resto se descarta |
+| Procesos | | 512 |
+
+- Los sandboxes se ejecutan en el servidor del control plane y necesitan Docker allí. Si el control plane no tiene acceso a Docker, crear un sandbox falla. Consulta [socket de Docker](./docker-socket.md).
+- El contenedor se elimina al destruir el sandbox, y termina solo cuando acaba el TTL.
+- Un comando que tarda demasiado se detiene y devuelve el código de salida 124. Los programas que deje en segundo plano pueden seguir hasta que acabe el sandbox.
+- `NORIX_SANDBOX_WARM_POOL_SIZE` mantiene algunos sandboxes arrancados por organización, para que los nuevos con los ajustes por defecto estén listos antes. Consumen memoria todo el tiempo. El valor por defecto es 0.
 
 Override de timeout en el control plane: `NORIX_SANDBOX_EXEC_TIMEOUT` (segundos o duración Go, p.ej. `90s`).
 
