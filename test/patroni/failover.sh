@@ -228,6 +228,16 @@ for c in norix-patroni-1 norix-patroni-2; do
   docker exec -u root "$c" sh -c 'chmod -R 700 /home/postgres/pgdata 2>/dev/null || true' >/dev/null 2>&1 || true
 done
 
+# The role "replica" also covers a copy that is still being made. Replication is asynchronous, so
+# without this wait the test could kill the only server that has the data.
+say "wait until the replica has the data"
+lsn="$(psql_haproxy -d postgres -Atc "SELECT pg_current_wal_lsn()")"
+for i in $(seq 1 60); do
+  [[ "$(psql_haproxy -d postgres -Atc "SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming' AND replay_lsn >= '${lsn}'")" == 0 ]] || break
+  (( i < 60 )) || fail "the replica never received the data"
+  sleep 2
+done
+
 say "killing primary $PRIMARY (SIGKILL - simulates hard crash)"
 docker kill "$PRIMARY" >/dev/null
 

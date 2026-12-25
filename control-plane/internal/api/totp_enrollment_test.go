@@ -112,15 +112,17 @@ func TestTOTPEnrollment(t *testing.T) {
 	}
 	_, err = teams.VerifyTOTP(session, &paasv1.VerifyTOTPRequest{Code: wrong(first.GetSecret())})
 	wantCode("verify with a wrong code", err, connect.CodeInvalidArgument)
-	if _, err := teams.VerifyTOTP(session, &paasv1.VerifyTOTPRequest{Code: code(first.GetSecret())}); err != nil {
+	// Made once: 30 seconds later there is another valid code.
+	used := code(first.GetSecret())
+	if _, err := teams.VerifyTOTP(session, &paasv1.VerifyTOTPRequest{Code: used}); err != nil {
 		t.Fatal(err)
 	}
-	if done, err := login(code(first.GetSecret())); err != nil || done.GetToken() == "" {
+	if done, err := login(used); err != nil || done.GetToken() == "" {
 		t.Fatalf("login after enrolling = %v, %v", done, err)
 	}
-	_, err = login(code(first.GetSecret()))
+	_, err = login(used)
 	wantCode("the same code again", err, connect.CodeUnauthenticated)
-	_, err = teams.EnableTOTP(session, &paasv1.EnableTOTPRequest{CurrentCode: code(first.GetSecret())})
+	_, err = teams.EnableTOTP(session, &paasv1.EnableTOTPRequest{CurrentCode: used})
 	wantCode("the same code again to replace", err, connect.CodeInvalidArgument)
 	forgetLastCode()
 
