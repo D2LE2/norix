@@ -52,7 +52,7 @@ Owner/admin (mutator roles) can **Delete** from the database detail page (AlertD
 | MySQL | `mysql:8.4` | → 3306 |
 | Redis | `redis:7-alpine` | → 6379 |
 
-MongoDB catalog entry exists but is **not** provisioned yet.
+Norix does not create MongoDB databases. You can run one as an application or in a [Compose stack](./compose-stacks.md).
 
 ## Backups
 

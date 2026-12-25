@@ -108,15 +108,6 @@ const OPTIONS: ChooserOption[] = [
     to: () => '/databases',
   },
   {
-    id: 'mongo',
-    category: 'databases',
-    titleKey: 'resources.choose.mongo',
-    kindKey: 'resources.choose.section.databases',
-    descKey: 'resources.choose.mongoDesc',
-    icon: Database,
-    to: () => '/databases',
-  },
-  {
     id: 'templates',
     category: 'services',
     titleKey: 'resources.choose.templates',
