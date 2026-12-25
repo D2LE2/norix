@@ -31,7 +31,11 @@ declare -A AGENT_PID=() JOIN=()
 log() { printf '[node-returns] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
-  for name in one two cp; do echo "--- $name log" >&2; tail -15 "$WORK/$name.log" >&2 || true; done
+  echo "replica: $(replica 2>&1 || true) $(why 2>&1 || true)" >&2
+  for name in one two cp; do
+    echo "--- $name log" >&2
+    grep -v 'applying network plan' "$WORK/$name.log" 2>/dev/null | tail -25 >&2 || true
+  done
   exit 1
 }
 # The Docker of each server.
@@ -129,7 +133,7 @@ OLD="$(replica | cut -d' ' -f1)"; NEW=one; [[ "$OLD" == two ]] || NEW=two
 [[ "$(running "$OLD")" == 1 && "$(running "$NEW")" == 0 ]] || fail "first deploy: $(replica)"
 # A few more heartbeats: the state must not change.
 sleep 4
-[[ "$(replica)" == "$OLD running" ]] || fail "the app is not stable: $(replica) $(why)"
+[[ "$(replica)" == "$OLD running" ]] || fail "the app is not stable: $(replica)"
 log "app on server $OLD"
 
 stop_agent "$OLD"
