@@ -103,16 +103,24 @@ Allowlisting a hostname still does **not** reopen blocked schemes (`http://`, et
 
 ## GitHub push webhook
 
-Mint a token (`POST /api/webhooks/workloads/{workloadID}` with a session Bearer). Response includes `webhook_url` and `secret` (same value as the path token).
+Norix can build and deploy an application after each push to its branch.
 
-In GitHub → repo → **Settings → Webhooks → Add webhook**:
+1. In the panel, open the application → **Configuration** → **Deploy on push** → **Create webhook**. You need the owner or admin role.
+2. Copy the **Payload URL** and the **Secret**. Norix does not show the secret again.
+3. In GitHub → repo → **Settings → Webhooks → Add webhook**, paste both. Content type: `application/json`. Event: just the `push` event.
 
-1. **Payload URL** — `https://YOUR_CP/hooks/github/<token>`
-2. **Content type** — `application/json`
-3. **Secret** — paste the same `<token>` (Norix verifies `X-Hub-Signature-256`)
-4. Event — just the `push` event
+- Only a push to the branch of the application starts a build. Pushes to other branches, tags and other events get **202** and do nothing.
+- Requests without a valid signature (`X-Hub-Signature-256`) get **401**.
+- To change the secret, create a new webhook, update GitHub, and revoke the old one.
+- `NORIX_BUILD_SECRETS_KEY` encrypts the secrets. If it changes, create the webhooks again.
 
-Requests without a valid signature receive **401**.
+**Webhooks from versions before 1.0.0-rc.1** use the token of their address as their secret, so anyone who sees the address (for example, in the log of a proxy) can start builds. They still work and the panel marks them as **Insecure**. Create new ones: they stop working in v1.1.0.
+
+| API (session Bearer, owner or admin) | |
+|---|---|
+| `GET /api/webhooks/workloads/{workloadID}` | List, with the last use. Never shows secrets |
+| `POST /api/webhooks/workloads/{workloadID}` | Create. Returns `webhook_url` and `secret` |
+| `DELETE /api/webhooks/workloads/{workloadID}/{id}` | Revoke |
 
 ## Compose stacks
 

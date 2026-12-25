@@ -4,13 +4,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/auth"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type githubPushPayload struct {
@@ -37,20 +39,36 @@ func GitHubWebhook(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		sum := sha256.Sum256([]byte(token))
 		tokenHash := hex.EncodeToString(sum[:])
-		orgID, workloadID, err := db.FindWebhookToken(request.Context(), systemPool, tokenHash)
-		if err != nil {
+		hook, err := db.FindWebhookToken(request.Context(), systemPool, tokenHash)
+		if errors.Is(err, db.ErrWebhookNotFound) {
 			http.Error(response, "unknown webhook token", http.StatusUnauthorized)
 			return
 		}
+		if err != nil {
+			slog.Error("find webhook", "error", err)
+			http.Error(response, "could not read the webhook", http.StatusInternalServerError)
+			return
+		}
+		orgID, workloadID := hook.OrganizationID, hook.WorkloadID
 		body, err := io.ReadAll(io.LimitReader(request.Body, 1<<20))
 		if err != nil {
 			http.Error(response, "read body", http.StatusBadRequest)
 			return
 		}
-		// Per-webhook secret = path token (configure the same value as GitHub "Secret").
-		if !verifyGitHubSignature(token, request.Header.Get("X-Hub-Signature-256"), body) {
+		secret := hook.Secret
+		if hook.Legacy {
+			secret = token
+		}
+		if !verifyGitHubSignature(secret, request.Header.Get("X-Hub-Signature-256"), body) {
 			http.Error(response, "invalid signature", http.StatusUnauthorized)
 			return
+		}
+		if hook.Legacy {
+			slog.Warn("push webhook signed with its own address: create a new one, this kind stops working in v1.1.0",
+				"workload_id", workloadID, "webhook_id", hook.ID)
+		}
+		if err := db.TouchWebhookToken(request.Context(), appPool, hook); err != nil {
+			slog.Warn("update webhook", "webhook_id", hook.ID, "error", err)
 		}
 		var payload githubPushPayload
 		if err := json.Unmarshal(body, &payload); err != nil {
@@ -58,17 +76,30 @@ func GitHubWebhook(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		ref, buildable, reason := githubPushBuildRef(request.Header.Get("X-GitHub-Event"), payload)
-		if !buildable {
+		ignore := func(reason string) {
 			// 202 so GitHub does not retry; nothing to build (ping, tag, branch delete, …).
 			response.Header().Set("Content-Type", "application/json")
 			response.WriteHeader(http.StatusAccepted)
 			_ = json.NewEncoder(response).Encode(map[string]string{"status": "ignored", "reason": reason})
+		}
+		if !buildable {
+			ignore(reason)
 			return
 		}
 		workload, err := db.GetWorkload(request.Context(), appPool, orgID, workloadID)
 		if err != nil {
 			http.Error(response, "workload not found", http.StatusNotFound)
 			return
+		}
+		// Only the branch of the application: work in progress must not reach production.
+		if branch := strings.TrimPrefix(workload.GitRef, "refs/heads/"); branch != "" {
+			if ref == "" {
+				ref = branch
+			}
+			if ref != branch {
+				ignore("branch " + ref + " is not the one of the application")
+				return
+			}
 		}
 		// The workload's configured repository wins: a signed payload must not be able
 		// to retarget the build to another repo. The payload URL is only a fallback
@@ -106,20 +137,19 @@ func GitHubWebhook(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
-// CreateWebhookTokenHandler returns a token for GitHub push hooks.
-func CreateWebhookTokenHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+// WebhookTokensHandler lists, creates and revokes the push webhooks of an application.
+//
+//	GET, POST /api/webhooks/workloads/{workloadID}
+//	DELETE    /api/webhooks/workloads/{workloadID}/{webhookID}
+func WebhookTokensHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodPost {
-			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		authHeader := request.Header.Get("Authorization")
-		if !strings.HasPrefix(authHeader, "Bearer ") {
+		bearer, found := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
+		if !found {
 			http.Error(response, "Bearer token required", http.StatusUnauthorized)
 			return
 		}
-		token := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
-		identity, err := findActiveSession(request.Context(), systemPool, auth.HashSessionToken(token))
+		ctx := request.Context()
+		identity, err := findActiveSession(ctx, systemPool, auth.HashSessionToken(strings.TrimSpace(bearer)))
 		if err != nil {
 			http.Error(response, "session invalid", http.StatusUnauthorized)
 			return
@@ -129,31 +159,63 @@ func CreateWebhookTokenHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFu
 			return
 		}
 		workloadID := strings.TrimSpace(request.PathValue("workloadID"))
-		if workloadID == "" {
-			http.Error(response, "workload id required", http.StatusBadRequest)
-			return
-		}
-		if _, err := db.GetWorkload(request.Context(), appPool, identity.OrganizationID, workloadID); err != nil {
+		if _, err := db.GetWorkload(ctx, appPool, identity.OrganizationID, workloadID); err != nil {
 			http.Error(response, "workload not found", http.StatusNotFound)
 			return
 		}
-		plain, _, err := auth.NewSessionToken()
-		if err != nil {
-			http.Error(response, "token mint failed", http.StatusInternalServerError)
-			return
+		actor := db.AuditActor{UserID: identity.UserID, Email: identity.Email}
+		answer := func(body any) {
+			response.Header().Set("Content-Type", "application/json")
+			response.Header().Set("Cache-Control", "no-store")
+			_ = json.NewEncoder(response).Encode(body)
 		}
-		sum := sha256.Sum256([]byte(plain))
-		if err := db.EnsureWebhookToken(request.Context(), appPool, identity.OrganizationID, workloadID, hex.EncodeToString(sum[:])); err != nil {
-			http.Error(response, "could not store webhook token", http.StatusInternalServerError)
-			return
+		failed := func(action string, err error) {
+			slog.Error(action, "workload_id", workloadID, "error", err)
+			http.Error(response, "could not "+action, http.StatusInternalServerError)
 		}
-		response.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(response).Encode(map[string]string{
-			"token":       plain,
-			"webhook_url": "/hooks/github/" + plain,
-			"secret":      plain,
-			"hint":        "Set GitHub webhook Secret to this token; Norix verifies X-Hub-Signature-256",
-		})
+
+		switch request.Method {
+		case http.MethodGet:
+			items, err := db.ListWebhookTokens(ctx, appPool, identity.OrganizationID, workloadID)
+			if err != nil {
+				failed("list webhooks", err)
+				return
+			}
+			answer(map[string]any{"webhooks": items})
+		case http.MethodPost:
+			token, _, err := auth.NewSessionToken()
+			if err != nil {
+				failed("create webhook", err)
+				return
+			}
+			secret, _, err := auth.NewSessionToken()
+			if err != nil {
+				failed("create webhook", err)
+				return
+			}
+			sum := sha256.Sum256([]byte(token))
+			if err := db.CreateWebhookToken(ctx, appPool, identity.OrganizationID, workloadID, hex.EncodeToString(sum[:]), secret, actor); err != nil {
+				failed("create webhook", err)
+				return
+			}
+			answer(map[string]string{
+				"token":       token,
+				"webhook_url": "/hooks/github/" + token,
+				"secret":      secret,
+				"hint":        "Copy the secret now: Norix does not show it again. Set it as the Secret of the GitHub webhook",
+			})
+		case http.MethodDelete:
+			err := db.RevokeWebhookToken(ctx, appPool, identity.OrganizationID, workloadID, request.PathValue("webhookID"), actor)
+			if errors.Is(err, db.ErrWebhookNotFound) {
+				http.Error(response, err.Error(), http.StatusNotFound)
+				return
+			}
+			if err != nil {
+				failed("revoke webhook", err)
+				return
+			}
+			answer(map[string]string{})
+		}
 	}
 }
 
@@ -170,7 +232,7 @@ func githubPushBuildRef(event string, payload githubPushPayload) (ref string, bu
 		return "", false, "branch deletion ignored"
 	}
 	if payload.Ref == "" {
-		return "main", true, ""
+		return "", true, ""
 	}
 	if !strings.HasPrefix(payload.Ref, "refs/heads/") {
 		return "", false, "non-branch ref ignored"

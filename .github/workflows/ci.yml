@@ -116,8 +116,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 49 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=49 dirty=false';
+            IF NOT (SELECT version = 50 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=50 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -275,7 +275,7 @@ jobs:
           NORIX_TEST_EMPTY_DATABASE_URL: postgres://norix:ci-postgres-password@127.0.0.1:5432/norix_empty?sslmode=disable
         run: |
           PGPASSWORD=ci-postgres-password psql -h 127.0.0.1 -U norix -d norix -c 'CREATE DATABASE norix_empty'
-          go test ./internal/db ./internal/api -run 'TestBootstrap|TestRLSCrossTenantIsolation|TestOpsEndpoints|TestTOTPEnrollment|TestLoginAttempts|TestRuntime|TestPruneStoredLogs|TestAdoptInventory|TestStopKeepsContainer|TestDrainRemoves|TestVolumeOpDoesNot|TestDelete|TestStoppedApp|TestDeployCannotRevive|TestReadinessFailure|TestStopKeepsTheDomain|TestPurge|TestOrphaned|TestExpiredPreview|TestDestroyedPreview|TestBuildThatEnds|TestProjectWith|TestHostPorts|TestSurgePort|TestDeployLeavesASharedPort|TestClaimHostPort|TestMovedReplica|TestReplicaThatReturns|TestDeployOnAnotherNode|TestScaleDown|TestPortOfALeftover|TestUnreadyReplica|TestRollingUpdate|TestDomainReaches|TestVolumesAndChosenPorts|TestNormalizeSandbox|TestSandbox|TestWarmSandbox' -count=1
+          go test ./internal/db ./internal/api -run 'TestBootstrap|TestRLSCrossTenantIsolation|TestOpsEndpoints|TestTOTPEnrollment|TestLoginAttempts|TestRuntime|TestPruneStoredLogs|TestAdoptInventory|TestStopKeepsContainer|TestDrainRemoves|TestVolumeOpDoesNot|TestDelete|TestStoppedApp|TestDeployCannotRevive|TestReadinessFailure|TestStopKeepsTheDomain|TestPurge|TestOrphaned|TestExpiredPreview|TestDestroyedPreview|TestBuildThatEnds|TestProjectWith|TestHostPorts|TestSurgePort|TestDeployLeavesASharedPort|TestClaimHostPort|TestMovedReplica|TestReplicaThatReturns|TestDeployOnAnotherNode|TestScaleDown|TestPortOfALeftover|TestUnreadyReplica|TestRollingUpdate|TestDomainReaches|TestVolumesAndChosenPorts|TestNormalizeSandbox|TestSandbox|TestWarmSandbox|TestPushWebhook' -count=1
 
   upgrade-smoke:
     name: Upgrade smoke (N-1 → N)

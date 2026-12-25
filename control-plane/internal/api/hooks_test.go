@@ -77,7 +77,7 @@ func TestGitHubPushBuildRef(t *testing.T) {
 	}{
 		{name: "branch push", event: "push", payload: githubPushPayload{Ref: "refs/heads/feature/x"}, wantRef: "feature/x", buildable: true},
 		{name: "no event header treated as push", payload: githubPushPayload{Ref: "refs/heads/main"}, wantRef: "main", buildable: true},
-		{name: "empty ref defaults to main", event: "push", wantRef: "main", buildable: true},
+		{name: "empty ref uses the branch of the application", event: "push", buildable: true},
 		{name: "ping ignored", event: "ping", payload: githubPushPayload{Ref: "refs/heads/main"}},
 		{name: "pull_request ignored", event: "pull_request"},
 		{name: "tag push ignored", event: "push", payload: githubPushPayload{Ref: "refs/tags/v1.0.0"}},

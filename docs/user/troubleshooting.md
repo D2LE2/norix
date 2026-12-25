@@ -75,11 +75,11 @@ Common failures: wrong CP URL, clock skew, firewall blocking worker → CP, expi
 
 Deploy webhook: `POST /hooks/github/{token}`
 
-1. Mint token via `POST /api/webhooks/workloads/{id}` (session Bearer).
-2. GitHub → Webhooks: Payload URL = `https://YOUR_CP/hooks/github/<token>`.
-3. **Secret** = the same `<token>` (HMAC `X-Hub-Signature-256` required).
-4. Content type `application/json`; event `push`.
-5. Delivery → 401 means bad/missing signature; 404 workload; 400 build/create errors.
+1. Create it in the panel: application → **Configuration** → **Deploy on push**. The panel shows when it was last used.
+2. **401**: the webhook was revoked, or the **Secret** in GitHub is not the one that Norix showed. Create a new one.
+3. **202** with `ignored`: the push was to another branch, or it was a tag or another event.
+4. **500**: `NORIX_BUILD_SECRETS_KEY` is missing or changed. See the control plane log.
+5. Content type must be `application/json`.
 
 Preview webhook (`/api/webhooks/github`) requires `NORIX_GITHUB_WEBHOOK_SECRET` (503 if unset).
 

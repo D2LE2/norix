@@ -68,7 +68,10 @@ func newHandler(authService api.AuthService) http.Handler {
 	mux.HandleFunc("GET /api/status", statuspage.Handler(appPool, version.Current()))
 	if systemPool != nil {
 		mux.HandleFunc("POST /hooks/github/{token}", api.GitHubWebhook(appPool, systemPool))
-		mux.HandleFunc("POST /api/webhooks/workloads/{workloadID}", api.CreateWebhookTokenHandler(appPool, systemPool))
+		webhookTokens := api.WebhookTokensHandler(appPool, systemPool)
+		mux.HandleFunc("GET /api/webhooks/workloads/{workloadID}", webhookTokens)
+		mux.HandleFunc("POST /api/webhooks/workloads/{workloadID}", webhookTokens)
+		mux.HandleFunc("DELETE /api/webhooks/workloads/{workloadID}/{webhookID}", webhookTokens)
 		mux.HandleFunc("GET /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/ops/backups/{backupID}/download", api.OpsBackupDownloadHandler(appPool, systemPool))
