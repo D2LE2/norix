@@ -2,6 +2,8 @@
 
 PR previews deploy a unique URL for each pull request (#21).
 
+> **Beta.** Use one repository per control plane: two repositories with a pull request of the same number use the same application name ([#377](https://github.com/D2LE2/norix/issues/377)).
+
 ## How it works
 
 1. Configure the control plane with a target org/project and GitHub secrets.

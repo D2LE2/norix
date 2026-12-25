@@ -62,7 +62,7 @@ If the repo has **no** Dockerfile / Containerfile / compose file, Norix falls ba
 | `pyproject.toml` / `requirements.txt` / `Pipfile` | Python |
 | `index.html` | Static site |
 
-The builder node needs `railpack` on `PATH` and a BuildKit daemon (`BUILDKIT_HOST`, or Norix starts a `norix-buildkit` container). Install:
+The agent installed with Docker already has it. Other builder nodes need `railpack` on `PATH` and a BuildKit daemon (`BUILDKIT_HOST`, or Norix starts a `norix-buildkit` container). Install:
 
 ```bash
 curl -sSL https://railpack.com/install.sh | sh

@@ -8,7 +8,7 @@ Norix supports **shared** variables and secrets at multiple levels (organization
 
 | Scope | Meaning |
 |-------|---------|
-| **organization** | Platform-wide defaults for the whole server (one store per org). **CRUD:** Access → Teams → **Organization shared variables**; `TeamService` org variable RPCs. |
+| **organization** | Platform-wide defaults for the whole server (one store per org). **CRUD:** Team & access → **Organization shared variables**; `TeamService` org variable RPCs. |
 | **team** | Shared inside a team. **CRUD:** team detail → **Team shared variables**; `TeamService` team variable RPCs. |
 | **project** | Shared inside a project. **CRUD:** project detail → **Project shared variables**; `ProjectService` project variable RPCs. |
 | **environment** | Shared inside a project environment. **CRUD:** same project page for the selected env; `ProjectService` environment variable RPCs. |

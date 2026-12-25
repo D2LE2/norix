@@ -1,8 +1,10 @@
 # Dominios y TLS
 
-> Resumen en español. La guía completa está en [inglés](../domains.md).
+## Asignar un dominio
 
-**Domains** → hostname → workload. El DNS debe apuntar al servidor en el que está la app.
+1. Abre **Dominios** → **Añadir dominio**
+2. Elige el proyecto y la aplicación, y escribe el nombre
+3. Apunta el DNS de ese nombre al servidor donde corre la aplicación (A/AAAA o CNAME)
 
 ## Estado (lista + detalle)
 
@@ -41,4 +43,8 @@ Norix cambia las rutas mediante la API de administración de Caddy (puerto 2019)
 - El proxy del instalador está en la red del host, así que la API solo está en `localhost`. Si usas tu propio Caddy en una red de Docker, debe escuchar en `0.0.0.0:2019` **dentro** del contenedor. Publica el puerto solo en loopback: `127.0.0.1:2019:2019`.
 - **Al actualizar desde 1.0.0-beta.5 o anterior**, con Caddy en el host o en la red del host: reinicia Caddy, porque las versiones anteriores dejaban la API abierta en todas las interfaces. Compruébalo con `ss -ltnp | grep 2019`: debe mostrar `127.0.0.1`. Si ejecutas Caddy con `--resume`, define también `NORIX_CADDY_ADMIN_LISTEN`.
 
-Guía completa de TLS en producción: [Production TLS](../production-tls.md) (EN).
+## Consejos
+
+- Si el panel está detrás de TLS, ábrelo con la dirección pública que mostró el instalador (`NORIX_PUBLIC_URL`).
+- Después de cambiar una ruta, espera unos segundos a que se aplique. Mira la fase de TLS en el detalle, no solo el campo de error.
+- Instalación completa con HTTPS: [TLS en producción](./production-tls.md).

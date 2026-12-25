@@ -1,5 +1,7 @@
 # Update & uninstall
 
+Español: [UPDATE_AND_UNINSTALL.es.md](./UPDATE_AND_UNINSTALL.es.md)
+
 Operator runbook for in-place upgrades and clean removal. Tracks [#78](https://github.com/D2LE2/norix/issues/78) / [#73](https://github.com/D2LE2/norix/issues/73).
 
 Target release examples use **`v1.0.0-beta.5`** — pin whatever tag you want.

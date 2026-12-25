@@ -29,7 +29,7 @@ The cut lasts as long as the new container takes to start. The proxy holds the r
 
 A domain shares its traffic among the ready replicas on the same server as the first one. Replicas on other servers do not get traffic from the domain yet.
 
-## Settings (Edit tab)
+## Settings (Configuration)
 
 | Field | Default | Meaning |
 |---|---|---|
