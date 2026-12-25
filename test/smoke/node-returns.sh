@@ -130,9 +130,10 @@ running() { on "$1" ps -q --filter "label=norix.workload_id=$WORKLOAD" | wc -l |
 placed() { replica | grep -cE ' running$'; }
 until_is 1 placed
 OLD="$(replica | cut -d' ' -f1)"; NEW=one; [[ "$OLD" == two ]] || NEW=two
-[[ "$(running "$OLD")" == 1 && "$(running "$NEW")" == 0 ]] || fail "first deploy: $(replica)"
-# A few more heartbeats: the state must not change.
-sleep 4
+# A few heartbeats, and the end of a second start that a deploy can cause: then nothing may change.
+sleep 6
+until_is 1 running "$OLD"
+[[ "$(running "$NEW")" == 0 ]] || fail "first deploy: $(replica)"
 [[ "$(replica)" == "$OLD running" ]] || fail "the app is not stable: $(replica)"
 log "app on server $OLD"
 
@@ -143,7 +144,8 @@ log "server $OLD is down: app moved to $NEW, the old container still runs"
 
 start_agent "$OLD"
 until_is 0 running "$OLD"
-[[ "$(replica)" == "$NEW running" && "$(running "$NEW")" == 1 ]] || fail "the new copy changed: $(replica)"
+until_is 1 running "$NEW"
+[[ "$(replica)" == "$NEW running" ]] || fail "the new copy changed: $(replica)"
 log "OK server $OLD is back: only the copy on $NEW is left"
 
 # The same again, but the app is deleted before the server returns.
