@@ -31,6 +31,10 @@ type Workload struct {
 	ReplicaCount  int32  `json:"replicaCount"`
 	Status        string `json:"status"`
 	Endpoint      string `json:"endpoint"`
+	LastError     string `json:"lastError,omitempty"`
+
+	DesiredGeneration  int64 `json:"desiredGeneration,string,omitempty"`
+	ObservedGeneration int64 `json:"observedGeneration,string,omitempty"`
 }
 
 type DomainRoute struct {
@@ -86,11 +90,38 @@ func (c *Client) CreateWorkload(ctx context.Context, w Workload) (Workload, erro
 	return resp.Workload, nil
 }
 
+// UpdateWorkload changes only the settings that the provider has. The API replaces the whole
+// workload, so the others, such as volumes and health checks, are sent back as they are.
 func (c *Client) UpdateWorkload(ctx context.Context, w Workload) (Workload, error) {
+	var list struct {
+		Workloads []map[string]any `json:"workloads"`
+	}
+	if err := c.Call(ctx, "v1.WorkloadService/ListWorkloads", map[string]any{"projectId": w.ProjectID}, &list); err != nil {
+		return Workload{}, err
+	}
+	var body map[string]any
+	for _, item := range list.Workloads {
+		if item["id"] == w.ID {
+			body = item
+		}
+	}
+	if body == nil {
+		return Workload{}, fmt.Errorf("workload %s not found", w.ID)
+	}
+	for key, value := range map[string]any{
+		"name": w.Name, "sourceKind": w.SourceKind, "gitUrl": w.GitURL, "gitRef": w.GitRef,
+		"dockerfilePath": w.DockerfilePath, "cpuShares": w.CPUShares, "memoryLimitMb": fmt.Sprint(w.MemoryLimitMB),
+		"containerPort": w.ContainerPort, "replicaCount": w.ReplicaCount,
+	} {
+		body[key] = value
+	}
+	if w.SourceKind != "git" { // The image of a Git workload is the one of its last build.
+		body["imageOrSource"] = w.ImageOrSource
+	}
 	var resp struct {
 		Workload Workload `json:"workload"`
 	}
-	if err := c.Call(ctx, "v1.WorkloadService/UpdateWorkload", map[string]any{"workload": w}, &resp); err != nil {
+	if err := c.Call(ctx, "v1.WorkloadService/UpdateWorkload", map[string]any{"workload": body}, &resp); err != nil {
 		return Workload{}, err
 	}
 	return resp.Workload, nil
@@ -104,6 +135,88 @@ func (c *Client) ListWorkloads(ctx context.Context, projectID string) ([]Workloa
 		return nil, err
 	}
 	return resp.Workloads, nil
+}
+
+// Deploy starts the workload, or builds it first when it comes from Git, and waits until it runs.
+func (c *Client) Deploy(ctx context.Context, w Workload, every time.Duration) (Workload, error) {
+	if w.SourceKind == "git" {
+		var build struct {
+			ID string `json:"buildId"`
+		}
+		err := c.Call(ctx, "v1.WorkloadService/DeployFromGit", map[string]any{
+			"workloadId": w.ID, "gitUrl": w.GitURL, "gitRef": w.GitRef,
+			"dockerfilePath": w.DockerfilePath, "containerPort": w.ContainerPort,
+		}, &build)
+		if err != nil {
+			return Workload{}, err
+		}
+		if err := c.waitBuild(ctx, w.ID, build.ID, every); err != nil {
+			return Workload{}, err
+		}
+	} else if err := c.Call(ctx, "v1.WorkloadService/Deploy", map[string]any{
+		"workload": map[string]any{"id": w.ID}, "containerPort": w.ContainerPort,
+	}, nil); err != nil {
+		return Workload{}, err
+	}
+	for {
+		items, err := c.ListWorkloads(ctx, w.ProjectID)
+		if err != nil {
+			return Workload{}, err
+		}
+		current, found := FindWorkload(items, w.ID)
+		if !found {
+			return Workload{}, fmt.Errorf("workload %q was deleted during the deploy", w.Name)
+		}
+		if current.ObservedGeneration >= current.DesiredGeneration {
+			switch current.Status {
+			case "running":
+				return current, nil
+			case "failed":
+				return current, fmt.Errorf("workload %q does not start: %s", current.Name, current.LastError)
+			}
+		}
+		if err := pause(ctx, every); err != nil {
+			return current, fmt.Errorf("workload %q is still %s: %s: %w", current.Name, current.Status, current.LastError, err)
+		}
+	}
+}
+
+func (c *Client) waitBuild(ctx context.Context, workloadID, buildID string, every time.Duration) error {
+	for {
+		var list struct {
+			Builds []struct {
+				ID        string `json:"id"`
+				Status    string `json:"status"`
+				LastError string `json:"lastError"`
+			} `json:"builds"`
+		}
+		if err := c.Call(ctx, "v1.WorkloadService/ListBuilds", map[string]any{"workloadId": workloadID}, &list); err != nil {
+			return err
+		}
+		for _, build := range list.Builds {
+			if build.ID != buildID {
+				continue
+			}
+			switch build.Status {
+			case "succeeded":
+				return nil
+			case "failed":
+				return fmt.Errorf("the build failed: %s", build.LastError)
+			}
+		}
+		if err := pause(ctx, every); err != nil {
+			return fmt.Errorf("the build has not finished: %w", err)
+		}
+	}
+}
+
+func pause(ctx context.Context, wait time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(wait):
+		return nil
+	}
 }
 
 func (c *Client) DeleteWorkload(ctx context.Context, id string) error {

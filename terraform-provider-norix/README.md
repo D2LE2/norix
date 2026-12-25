@@ -9,7 +9,7 @@ Talks Connect JSON + PAT (`norix_pat_…`), same contract as the Rust CLI and MC
 | Resource | API |
 |---|---|
 | `norix_project` | CreateProject / ListProjects / DeleteProject |
-| `norix_workload` | Create / Update / Delete / ListWorkloads |
+| `norix_workload` | Create / Update / Deploy / DeployFromGit / Delete / ListWorkloads |
 | `norix_domain` | AssignDomain / UnassignDomain / ListDomains |
 | `norix_join_token` | CreateJoinToken (agent enroll) |
 | `norix_node` | UpdateNodeSchedule / RevokeNodeToken (import enrolled node) |
@@ -63,7 +63,7 @@ resource "norix_domain" "local" {
 
 ## Known limits
 
-- Creating or updating a `norix_workload` only stores the workload definition. The provider does not call `Deploy` or `DeployFromGit` yet, so nothing runs until you deploy from the dashboard, the CLI (`norix deploy`) or the API ([#334](https://github.com/D2LE2/norix/issues/334)).
+- The provider cannot set variables, volumes, health checks or the update strategy. An update keeps the ones set in the dashboard.
 
 ## Tests
 

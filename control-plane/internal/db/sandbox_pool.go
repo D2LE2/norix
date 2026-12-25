@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -14,20 +13,19 @@ import (
 
 const warmPoolNamePrefix = "warm-"
 
-// SandboxWarmPoolSize / WarmPoolTarget — how many warm sandboxes to keep ready per org.
-func SandboxWarmPoolSize() int { return WarmPoolTarget() }
-
+// WarmPoolTarget is how many started sandboxes to keep per organization. They use memory all the
+// time, so the default is none.
 func WarmPoolTarget() int {
 	raw := strings.TrimSpace(firstNonEmpty(
 		os.Getenv("NORIX_SANDBOX_WARM_POOL_SIZE"),
 		os.Getenv("NORIX_SANDBOX_WARM_POOL"),
 	))
 	if raw == "" {
-		return 2
+		return 0
 	}
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < 0 {
-		return 2
+		return 0
 	}
 	if n > 32 {
 		return 32
@@ -38,7 +36,18 @@ func WarmPoolTarget() int {
 // EnsureSandboxWarmPool keeps N ready+pool_ready warm sandboxes and their containers.
 func EnsureSandboxWarmPool(ctx context.Context, pool *pgxpool.Pool, tenantID string) error {
 	target := WarmPoolTarget()
-	if target == 0 {
+	items, err := listWarmPoolSandboxes(ctx, pool, tenantID)
+	if err != nil {
+		return err
+	}
+	// The setting can be lower now, or none.
+	for len(items) > target {
+		if err := DestroySandbox(ctx, pool, tenantID, items[0].ID); err != nil {
+			return err
+		}
+		items = items[1:]
+	}
+	if _, err := containerEngine(); err != nil || target == 0 {
 		return nil
 	}
 	projectID, err := firstProjectID(ctx, pool, tenantID)
@@ -50,31 +59,23 @@ func EnsureSandboxWarmPool(ctx context.Context, pool *pgxpool.Pool, tenantID str
 		return err
 	}
 	for ready < int64(target) {
-		item, createErr := CreateSandbox(ctx, pool, tenantID, Sandbox{
+		_, createErr := CreateSandbox(ctx, pool, tenantID, Sandbox{
 			ProjectID:  projectID,
 			Name:       fmt.Sprintf("%s%d-%d", warmPoolNamePrefix, time.Now().UTC().UnixNano(), ready),
 			Template:   warmPoolTemplate(),
 			TTLSeconds: 86400,
 			CPU:        1,
-			MemoryMB:   256,
+			MemoryMB:   defaultSandboxMemoryMB, // or no request would match it
 			EgressMode: "restricted",
 		})
 		if createErr != nil {
 			return createErr
 		}
-		_ = EnsureSandboxContainer(ctx, item)
-		if !item.PoolReady {
-			_ = MarkSandboxReady(ctx, pool, tenantID, item.ID, true)
-		}
 		ready++
 	}
-	items, listErr := listWarmPoolSandboxes(ctx, pool, tenantID)
-	if listErr != nil {
-		return listErr
-	}
 	for _, item := range items {
-		if item.Status == "ready" {
-			_ = EnsureSandboxContainer(ctx, item)
+		if err := EnsureSandboxContainer(ctx, item); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -166,7 +167,8 @@ func listWarmPoolSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID str
 	return out, tx.Commit(ctx)
 }
 
-// ClaimWarmPoolSandbox renames a warm pool sandbox into a user sandbox when available.
+// ClaimWarmPoolSandbox gives a started sandbox to the user. Its container cannot change, so it must
+// have what the user asked for, and live long enough.
 func ClaimWarmPoolSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, want Sandbox) (Sandbox, bool, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -185,11 +187,12 @@ func ClaimWarmPoolSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID stri
 		  AND name LIKE $2
 		  AND status = 'ready'
 		  AND pool_ready = TRUE
-		  AND expires_at > NOW()
+		  AND template = $3 AND cpu = $4 AND memory_mb = $5 AND egress_mode = $6
+		  AND expires_at > NOW() + $7 * INTERVAL '1 second'
 		ORDER BY created_at
 		LIMIT 1
 		FOR UPDATE SKIP LOCKED`,
-		tenantID, warmPoolNamePrefix+"%",
+		tenantID, warmPoolNamePrefix+"%", want.Template, want.CPU, want.MemoryMB, want.EgressMode, want.TTLSeconds,
 	).Scan(
 		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.Status,
 		&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.ExpiresAt, &item.PoolReady,
@@ -198,32 +201,20 @@ func ClaimWarmPoolSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID stri
 		_ = tx.Rollback(ctx)
 		return Sandbox{}, false, nil
 	}
-	ttl := want.TTLSeconds
-	if ttl <= 0 {
-		ttl = 3600
-	}
-	expires := time.Now().UTC().Add(time.Duration(ttl) * time.Second)
-	template := want.Template
-	if template == "" {
-		template = item.Template
-	}
+	expires := time.Now().UTC().Add(time.Duration(want.TTLSeconds) * time.Second)
 	err = tx.QueryRow(ctx, `
 		UPDATE sandboxes SET
 			project_id = $2::uuid,
 			name = $3,
-			template = $4,
-			ttl_seconds = $5,
-			cpu = COALESCE(NULLIF($6, 0), cpu),
-			memory_mb = COALESCE(NULLIF($7, 0), memory_mb),
-			egress_mode = CASE WHEN $8 = '' THEN egress_mode ELSE $8 END,
-			expires_at = $9,
+			ttl_seconds = $4,
+			expires_at = $5,
 			status = 'ready',
 			pool_ready = TRUE,
 			updated_at = NOW()
 		WHERE id = $1::uuid
 		RETURNING id::text, organization_id::text, project_id::text, name, template, status,
 		          ttl_seconds, cpu, memory_mb, egress_mode, expires_at, pool_ready`,
-		item.ID, want.ProjectID, want.Name, template, ttl, want.CPU, want.MemoryMB, want.EgressMode, expires,
+		item.ID, want.ProjectID, want.Name, want.TTLSeconds, expires,
 	).Scan(
 		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.Status,
 		&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.ExpiresAt, &item.PoolReady,
@@ -252,75 +243,6 @@ func MarkSandboxReady(ctx context.Context, pool *pgxpool.Pool, tenantID, sandbox
 		return err
 	}
 	return tx.Commit(ctx)
-}
-
-// SandboxContainerName is the docker/nerdctl name for a sandbox.
-func SandboxContainerName(sandboxID string) string {
-	id := strings.ReplaceAll(sandboxID, "-", "")
-	if len(id) > 12 {
-		id = id[:12]
-	}
-	return "norix-sandbox-" + id
-}
-
-// EnsureSandboxContainer starts a long-lived warm container for the sandbox when docker is available.
-func EnsureSandboxContainer(ctx context.Context, item Sandbox) error {
-	engine, err := containerEngine()
-	if err != nil {
-		return err
-	}
-	name := SandboxContainerName(item.ID)
-	inspect := exec.CommandContext(ctx, engine, "inspect", "-f", "{{.State.Running}}", name)
-	if out, err := inspect.CombinedOutput(); err == nil && strings.TrimSpace(string(out)) == "true" {
-		return nil
-	}
-	_ = exec.CommandContext(ctx, engine, "rm", "-f", name).Run()
-
-	image := sandboxImageForTemplate(item.Template)
-	mem := fmt.Sprintf("%dm", item.MemoryMB)
-	if item.MemoryMB <= 0 {
-		mem = "256m"
-	}
-	args := []string{
-		"run", "-d",
-		"--name", name,
-		"--memory", mem,
-		"--label", "norix.sandbox_id=" + item.ID,
-		"--label", "norix.sandbox=1",
-		"--label", "norix.warm_pool=1",
-	}
-	if item.EgressMode != "allow" && item.EgressMode != "open" {
-		args = append(args, "--network", "none")
-	}
-	args = append(args, image, "sleep", "infinity")
-	cmd := exec.CommandContext(ctx, engine, args...)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("start sandbox container: %w (%s)", err, strings.TrimSpace(string(out)))
-	}
-	return nil
-}
-
-func containerEngine() (string, error) {
-	if _, err := exec.LookPath("docker"); err == nil {
-		return "docker", nil
-	}
-	if _, err := exec.LookPath("nerdctl"); err == nil {
-		return "nerdctl", nil
-	}
-	return "", fmt.Errorf("docker/nerdctl not available")
-}
-
-func sandboxImageForTemplate(template string) string {
-	switch strings.ToLower(strings.TrimSpace(template)) {
-	case "python", "python3":
-		return "python:3.12-alpine"
-	case "node", "nodejs":
-		return "node:20-alpine"
-	case "go", "golang":
-		return "golang:1.22-alpine"
-	default:
-		return "alpine:3.20"
-	}
 }
 
 func firstNonEmpty(values ...string) string {

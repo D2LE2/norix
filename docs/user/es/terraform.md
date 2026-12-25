@@ -27,17 +27,20 @@ provider "norix" {
 | Tipo | Notas |
 |---|---|
 | `norix_project` | Create / delete; renombrar = replace |
-| `norix_workload` | Imagen o git; update réplicas/imagen |
+| `norix_workload` | Imagen o Git. Crear y actualizar también despliegan, y esperan a que la app funcione (30 minutos como máximo) |
 | `norix_domain` | Asigna hostname; necesita `project_id` para Read |
 | `norix_join_token` | Token de enroll del agent |
 | `norix_node` | Schedule + revoke; importar id ya enrollado |
 
 Data: `data.norix_nodes`.
 
+Si un despliegue falla, `terraform apply` muestra el error de la app o de la compilación. Terraform marca la app que falla en su primer despliegue, y el siguiente `apply` la crea de nuevo.
+
+Para crear una app hace falta un nodo conectado.
+
 ## Límites conocidos
 
-- Actualizar un `norix_workload` reemplaza toda su definición. Los ajustes que el provider no tiene, como volúmenes, comprobaciones de salud o estrategia de actualización, vuelven a sus valores por defecto. Cambia esas apps desde el dashboard.
-- Crear o actualizar un `norix_workload` solo guarda la definición del workload. El provider todavía no llama a `Deploy` ni a `DeployFromGit`, así que no se ejecuta nada hasta que despliegues desde el dashboard, la CLI (`norix deploy`) o la API ([#334](https://github.com/D2LE2/norix/issues/334)).
+- El provider no puede definir variables, volúmenes, comprobaciones de salud ni la estrategia de actualización. Hazlo desde el dashboard: una actualización de Terraform los conserva.
 
 ## Tests de aceptación
 

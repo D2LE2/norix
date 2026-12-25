@@ -2,12 +2,15 @@ package api
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"strings"
 
 	"connectrpc.com/connect/v2"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/auth"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
@@ -57,13 +60,25 @@ func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
 				// Personal access tokens (#22) use the same Bearer header.
 				patIdentity, patErr := db.FindIdentityByPATHash(ctx, systemPool, hash)
 				if patErr != nil {
-					return connect.NewError(connect.CodeUnauthenticated, "session is invalid or expired")
+					return sessionError(err, patErr)
 				}
 				identity = patIdentity
 			}
 			return next(contextWithSession(ctx, identity), spec, stream)
 		}
 	}
+}
+
+// sessionError tells a session that has ended from a database that does not answer. Clients sign the
+// user out only with the first one.
+func sessionError(lookups ...error) error {
+	for _, err := range lookups {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			slog.Error("look up session", "error", err)
+			return connect.NewError(connect.CodeUnavailable, "could not check the session, try again")
+		}
+	}
+	return connect.NewError(connect.CodeUnauthenticated, "session is invalid or expired")
 }
 
 func isPublicProcedure(procedure string) bool {

@@ -1,0 +1,136 @@
+package db_test
+
+import (
+	"context"
+	"errors"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/D2LE2/norix/control-plane/internal/db"
+)
+
+func TestNormalizeSandbox(t *testing.T) {
+	base := db.Sandbox{ProjectID: "p", Name: "s"}
+	got, err := db.NormalizeSandbox(base)
+	if err != nil || got.CPU != 1 || got.MemoryMB != 512 || got.TTLSeconds != 3600 || got.EgressMode != "restricted" {
+		t.Fatalf("defaults: %+v %v", got, err)
+	}
+	for name, change := range map[string]func(*db.Sandbox){
+		"no name": func(s *db.Sandbox) { s.Name = " " },
+		"cpu":     func(s *db.Sandbox) { s.CPU = -1 },
+		"memory":  func(s *db.Sandbox) { s.MemoryMB = -5 },
+		"ttl":     func(s *db.Sandbox) { s.TTLSeconds = 8 * 86400 },
+		"egress":  func(s *db.Sandbox) { s.EgressMode = "everything" },
+	} {
+		item := base
+		change(&item)
+		if _, err := db.NormalizeSandbox(item); !errors.Is(err, db.ErrInvalidSandbox) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// sandboxFixture needs a real Docker: what matters is what stays on the server.
+func sandboxFixture(t *testing.T) (*adoptFixture, func(db.Sandbox) db.Sandbox) {
+	t.Helper()
+	if exec.Command("docker", "info").Run() != nil {
+		t.Skip("Docker required")
+	}
+	f := newAdoptFixture(t)
+	var project string
+	f.must(f.admin.QueryRow(f.ctx, `SELECT project_id::text FROM workloads WHERE id = $1::uuid`, f.workload).Scan(&project))
+	return f, func(want db.Sandbox) db.Sandbox {
+		t.Helper()
+		want.ProjectID, want.MemoryMB = project, 64
+		item, err := db.CreateSandbox(f.ctx, f.app, f.org, want)
+		f.must(err)
+		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", db.SandboxContainerName(item.ID)).Run() })
+		return item
+	}
+}
+
+func sandboxExists(item db.Sandbox) bool {
+	return exec.Command("docker", "inspect", db.SandboxContainerName(item.ID)).Run() == nil
+}
+
+func TestSandboxRunsCommandsWithLimits(t *testing.T) {
+	f, create := sandboxFixture(t)
+	item := create(db.Sandbox{Name: "lab"})
+	run := func(timeout time.Duration, argv ...string) (string, int32) {
+		t.Helper()
+		out, code, err := db.ExecInSandbox(f.ctx, item, argv, timeout)
+		f.must(err)
+		return out, code
+	}
+	if out, code := run(time.Minute, "echo", "hello"); code != 0 || strings.TrimSpace(out) != "hello" {
+		t.Fatalf("%q %d", out, code)
+	}
+	if _, code := run(time.Minute, "sh", "-c", "exit 7"); code != 7 {
+		t.Fatalf("exit code %d", code)
+	}
+	if _, code := run(time.Second, "sleep", "987"); code != 124 {
+		t.Fatalf("timeout: code %d", code)
+	}
+	if out, _ := run(time.Minute, "ps"); strings.Contains(out, "sleep 987") {
+		t.Fatalf("the command still runs:\n%s", out)
+	}
+	if out, _ := run(time.Minute, "head", "-c", "3000000", "/dev/zero"); len(out) > 1<<20+100 || !strings.Contains(out, "cut at") {
+		t.Fatalf("%d bytes of output", len(out))
+	}
+	if out, _ := run(time.Minute, "grep", "CapEff", "/proc/self/status"); !strings.Contains(out, "00000000000000eb") {
+		t.Fatalf("more privileges than expected: %s", out)
+	}
+}
+
+func TestSandboxesLeaveNoContainers(t *testing.T) {
+	f, create := sandboxFixture(t)
+	cancelled, cancel := context.WithCancel(f.ctx)
+	cancel()
+
+	expired := create(db.Sandbox{Name: "expired"})
+	_, err := f.admin.Exec(f.ctx, `UPDATE sandboxes SET expires_at = NOW() - INTERVAL '1 second' WHERE id = $1::uuid`, expired.ID)
+	f.must(err)
+	alive := create(db.Sandbox{Name: "alive"})
+	if n, err := db.GCExpiredSandboxes(f.ctx, f.app, f.org); err != nil || n != 1 {
+		t.Fatalf("expired %d, %v", n, err)
+	}
+	if n, err := db.RemoveSandboxLeftovers(f.ctx, f.app, f.org); err != nil || n != 1 {
+		t.Fatalf("removed %d, %v", n, err)
+	}
+	if sandboxExists(expired) || !sandboxExists(alive) {
+		t.Fatal("wrong container removed")
+	}
+
+	f.must(db.DestroySandbox(context.WithoutCancel(cancelled), f.app, f.org, alive.ID))
+	if sandboxExists(alive) {
+		t.Fatal("destroyed sandbox still has a container")
+	}
+	// The name is free again, and the container ends without the control plane.
+	short := create(db.Sandbox{Name: "alive", TTLSeconds: 1})
+	for range 50 {
+		if !sandboxExists(short) {
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatal("the container outlived its sandbox")
+}
+
+func TestWarmSandboxIsWhatTheUserAsked(t *testing.T) {
+	f, create := sandboxFixture(t)
+	warm := create(db.Sandbox{Name: "warm-1", TTLSeconds: 86400})
+	if got := create(db.Sandbox{Name: "other", CPU: 2}); got.ID == warm.ID {
+		t.Fatal("got a started sandbox with other limits")
+	}
+	if got := create(db.Sandbox{Name: "same"}); got.ID != warm.ID || got.Name != "same" {
+		t.Fatalf("did not use the started sandbox: %+v", got)
+	}
+	// Without the setting, none stays started.
+	extra := create(db.Sandbox{Name: "warm-2", TTLSeconds: 86400})
+	f.must(db.EnsureSandboxWarmPool(f.ctx, f.app, f.org))
+	if sandboxExists(extra) {
+		t.Fatal("started sandbox not removed")
+	}
+}

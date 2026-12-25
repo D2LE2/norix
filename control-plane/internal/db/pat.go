@@ -163,12 +163,12 @@ func FindIdentityByPATHash(ctx context.Context, pool *pgxpool.Pool, tokenHash []
 	_ = tokenID
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return auth.SessionIdentity{}, fmt.Errorf("pat not found")
+			return auth.SessionIdentity{}, fmt.Errorf("pat not found: %w", err)
 		}
 		return auth.SessionIdentity{}, err
 	}
 	if expiresAt != nil && expiresAt.Before(time.Now().UTC()) {
-		return auth.SessionIdentity{}, fmt.Errorf("pat expired")
+		return auth.SessionIdentity{}, fmt.Errorf("pat expired: %w", pgx.ErrNoRows)
 	}
 	identity.ExpiresAt = time.Now().UTC().Add(24 * time.Hour)
 	if expiresAt != nil {

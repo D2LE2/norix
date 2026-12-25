@@ -139,7 +139,7 @@ func RenewSession(ctx context.Context, pool *pgxpool.Pool, tokenHash []byte, exp
 		RETURNING expires_at`, tokenHash, expiresAt).Scan(&renewedAt)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return time.Time{}, fmt.Errorf("session inactive")
+			return time.Time{}, fmt.Errorf("session inactive: %w", err)
 		}
 		return time.Time{}, fmt.Errorf("renew session: %w", err)
 	}

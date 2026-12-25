@@ -514,7 +514,7 @@ type ExecSandboxResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Output   string                 `protobuf:"bytes,1,opt,name=output,proto3" json:"output,omitempty"`
 	ExitCode int32                  `protobuf:"varint,2,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
-	// container | microvm — which runtime actually ran the command.
+	// Which runtime ran the command. Always container for now (#342).
 	Runtime       string `protobuf:"bytes,3,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -583,7 +583,7 @@ type RunSandboxRequest struct {
 	EgressMode     string                 `protobuf:"bytes,7,opt,name=egress_mode,json=egressMode,proto3" json:"egress_mode,omitempty"`
 	Command        []string               `protobuf:"bytes,8,rep,name=command,proto3" json:"command,omitempty"`
 	TimeoutSeconds int32                  `protobuf:"varint,9,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
-	// When true (default), prefer micro-VM if KVM + kernel/rootfs are available.
+	// Accepted but not used yet: commands always run in a container (#342).
 	PreferMicrovm bool `protobuf:"varint,10,opt,name=prefer_microvm,json=preferMicrovm,proto3" json:"prefer_microvm,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

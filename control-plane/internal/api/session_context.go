@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/auth"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func contextWithSession(ctx context.Context, identity auth.SessionIdentity) context.Context {
@@ -52,7 +53,7 @@ func findSession(ctx context.Context, pool *pgxpool.Pool, tokenHash []byte, allo
 		return auth.SessionIdentity{}, fmt.Errorf("lookup active session: %w", err)
 	}
 	if identity.ExpiresAt.Before(time.Now().UTC()) {
-		return auth.SessionIdentity{}, fmt.Errorf("session expired")
+		return auth.SessionIdentity{}, fmt.Errorf("session expired: %w", pgx.ErrNoRows)
 	}
 	return identity, nil
 }

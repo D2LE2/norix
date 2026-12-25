@@ -275,7 +275,7 @@ jobs:
           NORIX_TEST_EMPTY_DATABASE_URL: postgres://norix:ci-postgres-password@127.0.0.1:5432/norix_empty?sslmode=disable
         run: |
           PGPASSWORD=ci-postgres-password psql -h 127.0.0.1 -U norix -d norix -c 'CREATE DATABASE norix_empty'
-          go test ./internal/db ./internal/api -run 'TestBootstrap|TestRLSCrossTenantIsolation|TestOpsEndpoints|TestTOTPEnrollment|TestLoginAttempts|TestRuntime|TestPruneStoredLogs|TestAdoptInventory|TestStopKeepsContainer|TestDrainRemoves|TestVolumeOpDoesNot|TestDelete|TestStoppedApp|TestDeployCannotRevive|TestReadinessFailure|TestStopKeepsTheDomain|TestPurge|TestOrphaned|TestExpiredPreview|TestDestroyedPreview|TestBuildThatEnds|TestProjectWith|TestHostPorts|TestSurgePort|TestDeployLeavesASharedPort|TestClaimHostPort|TestMovedReplica|TestReplicaThatReturns|TestDeployOnAnotherNode|TestScaleDown|TestPortOfALeftover|TestUnreadyReplica|TestRollingUpdate|TestDomainReaches|TestVolumesAndChosenPorts|TestPushWebhook' -count=1
+          go test ./internal/db ./internal/api -run 'TestBootstrap|TestRLSCrossTenantIsolation|TestOpsEndpoints|TestTOTPEnrollment|TestLoginAttempts|TestRuntime|TestPruneStoredLogs|TestAdoptInventory|TestStopKeepsContainer|TestDrainRemoves|TestVolumeOpDoesNot|TestDelete|TestStoppedApp|TestDeployCannotRevive|TestReadinessFailure|TestStopKeepsTheDomain|TestPurge|TestOrphaned|TestExpiredPreview|TestDestroyedPreview|TestBuildThatEnds|TestProjectWith|TestHostPorts|TestSurgePort|TestDeployLeavesASharedPort|TestClaimHostPort|TestMovedReplica|TestReplicaThatReturns|TestDeployOnAnotherNode|TestScaleDown|TestPortOfALeftover|TestUnreadyReplica|TestRollingUpdate|TestDomainReaches|TestVolumesAndChosenPorts|TestNormalizeSandbox|TestSandbox|TestWarmSandbox|TestPushWebhook' -count=1
 
   upgrade-smoke:
     name: Upgrade smoke (N-1 → N)
@@ -650,11 +650,16 @@ jobs:
         with:
           workspaces: agent
 
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
       - name: Back up, restore and connect with every engine
         run: |
           mkdir -p control-plane/internal/webui/dist
           echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
-          test/smoke/managed-databases.sh
+          TERRAFORM=1 test/smoke/managed-databases.sh
 
   multinode-e2e:
     name: Multi-node E2E (#37)

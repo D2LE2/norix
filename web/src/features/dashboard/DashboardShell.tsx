@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Check, ChevronsUpDown, Menu, Plus, Search } from 'lucide-react'
@@ -93,7 +94,9 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
     const token = sessionStore.getToken()
     if (!token) return
     const renew = () => {
-      void renewSession(token).catch(() => {
+      void renewSession(token).catch((cause) => {
+        // Reloading the page, losing the network or updating Norix also ends here.
+        if (ConnectError.from(cause).code !== Code.Unauthenticated) return
         sessionStore.clear()
         onSignOut()
       })
