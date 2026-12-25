@@ -177,22 +177,6 @@ func ReclaimDesiredWorkloads(ctx context.Context, pool *pgxpool.Pool, organizati
 	return RescheduleOrphanReplicas(ctx, pool, organizationID)
 }
 
-func AllocateHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID string) (int32, error) {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return 0, err
-	}
-	port, err := allocateHostPortTx(ctx, tx)
-	if err != nil {
-		return 0, err
-	}
-	return port, tx.Commit(ctx)
-}
-
 func DeployWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, nodeID string, hostPort, containerPort int32, actor AuditActor) (Deployment, Workload, error) {
 	_ = nodeID
 	_ = hostPort
@@ -347,7 +331,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		if result[i].Action == "stop" || !HostPortNeedsRealloc(result[i].HostPort) {
 			continue
 		}
-		port, allocErr := allocateHostPortTx(ctx, tx)
+		port, allocErr := allocateHostPort(ctx, tx)
 		if allocErr != nil {
 			return nil, allocErr
 		}
@@ -372,13 +356,17 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		result[i].Action = "run"
 	}
 	for _, need := range needsSurge {
-		port, allocErr := allocateHostPortTx(ctx, tx)
+		port, allocErr := allocateHostPort(ctx, tx)
 		if allocErr != nil {
 			return nil, allocErr
 		}
-		if _, err := tx.Exec(ctx, `
-			UPDATE workload_replicas SET surge_host_port = $2, updated_at = NOW()
-			WHERE id = $1::uuid`, need.replicaID, port); err != nil {
+		// The heartbeat and the long poll ask at the same time: the first one decides the port.
+		if err := tx.QueryRow(ctx, `
+			UPDATE workload_replicas SET
+				surge_host_port = CASE WHEN surge_host_port > 0 THEN surge_host_port ELSE $2 END,
+				updated_at = NOW()
+			WHERE id = $1::uuid
+			RETURNING surge_host_port`, need.replicaID, port).Scan(&port); err != nil {
 			return nil, err
 		}
 		result[need.idx].SurgeHostPort = port

@@ -263,12 +263,6 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 			continue
 		}
 		hostPort := row.HostPort
-		if HostPortNeedsRealloc(hostPort) {
-			hostPort, err = AllocateHostPort(ctx, pool, tenantID)
-			if err != nil {
-				continue
-			}
-		}
 		tx2, err := pool.Begin(ctx)
 		if err != nil {
 			continue
@@ -277,9 +271,22 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 			_ = tx2.Rollback(ctx)
 			continue
 		}
-		_, _ = tx2.Exec(ctx, `
-			UPDATE managed_databases SET host_port = $2, node_id = $3::uuid, updated_at = NOW()
-			WHERE id = $1::uuid AND status <> 'deleting'`, row.ID, hostPort, nodeID)
+		if HostPortNeedsRealloc(hostPort) {
+			if hostPort, err = allocateHostPort(ctx, tx2); err != nil {
+				_ = tx2.Rollback(ctx)
+				continue
+			}
+		}
+		// A plan that ran at the same time may have saved a port first: keep that one.
+		if err := tx2.QueryRow(ctx, `
+			UPDATE managed_databases SET
+				host_port = CASE WHEN host_port BETWEEN $4 AND $5 THEN host_port ELSE $2 END,
+				node_id = $3::uuid, updated_at = NOW()
+			WHERE id = $1::uuid AND status <> 'deleting'
+			RETURNING host_port`, row.ID, hostPort, nodeID, HostPortMin, HostPortMax).Scan(&hostPort); err != nil {
+			_ = tx2.Rollback(ctx)
+			continue
+		}
 		item := DesiredManagedDatabase{ID: row.ID}
 		if err := attachManagedOperation(ctx, tx2, &item); err != nil {
 			_ = tx2.Rollback(ctx)

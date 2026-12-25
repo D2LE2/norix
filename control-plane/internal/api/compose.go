@@ -75,65 +75,15 @@ func (service WorkloadService) DeployComposeStack(ctx context.Context, request *
 	// Dependencies first so sibling discovery / API URLs resolve in a stable order.
 	enabled = orderComposeServices(enabled)
 
-	// Pre-allocate host ports so browser-facing env (REACT_APP_*) can point at
-	// the published backend URL, not docker-network aliases (useless in the browser).
+	// Create every service with its port before the first deploy: browser-facing env (REACT_APP_*) must
+	// point at the published backend URL, not docker-network aliases (useless in the browser).
 	hostPorts := map[string]int32{}
+	workloads := map[string]db.Workload{}
 	for _, svc := range enabled {
-		if !svc.ExposePublic {
-			hostPorts[svc.Name] = 0
-			continue
-		}
-		hostPort := svc.HostPort
-		if hostPort < 1024 || hostPort >= 60000 {
-			allocated, err := db.AllocateHostPort(ctx, service.pool, identity.OrganizationID)
-			if err != nil {
-				return nil, internalError("allocate host port", err)
-			}
-			hostPort = allocated
-		}
-		hostPorts[svc.Name] = hostPort
-	}
-
-	discovery := map[string]string{}
-	for _, svc := range enabled {
-		port := svc.ContainerPort
-		if port <= 0 {
-			port = 80
-		}
-		discovery[fmt.Sprintf("NORIX_SERVICE_%s_HOST", sanitizeEnv(svc.Name))] = svc.Name
-		discovery[fmt.Sprintf("NORIX_SERVICE_%s_PORT", sanitizeEnv(svc.Name))] = fmt.Sprintf("%d", port)
-		discovery[fmt.Sprintf("NORIX_SERVICE_%s_URL", sanitizeEnv(svc.Name))] = fmt.Sprintf("http://%s:%d", svc.Name, port)
-		if hp := hostPorts[svc.Name]; hp > 0 {
-			discovery[fmt.Sprintf("NORIX_SERVICE_%s_PUBLIC_URL", sanitizeEnv(svc.Name))] = fmt.Sprintf("http://127.0.0.1:%d", hp)
-		}
-	}
-
-	for _, svc := range enabled {
-		hostPort := hostPorts[svc.Name]
 		containerPort := svc.ContainerPort
 		if containerPort <= 0 {
 			containerPort = 80
 		}
-		env := map[string]string{}
-		for k, v := range svc.Environment {
-			env[k] = v
-		}
-		for k, v := range discovery {
-			if _, exists := env[k]; !exists {
-				env[k] = v
-			}
-		}
-		env["NORIX_STACK_ID"] = stackID
-		env["NORIX_COMPOSE_SERVICE"] = svc.Name
-		// CRA / Vite / Next bind localhost by default — unreachable via docker -p.
-		if _, ok := env["HOST"]; !ok {
-			env["HOST"] = "0.0.0.0"
-		}
-		if _, ok := env["DANGEROUSLY_DISABLE_HOST_CHECK"]; !ok {
-			env["DANGEROUSLY_DISABLE_HOST_CHECK"] = "true"
-		}
-		rewriteBrowserAPIURLs(env, hostPorts, enabled)
-
 		dockerfilePath := "Dockerfile"
 		if svc.HasBuild {
 			df := svc.Dockerfile
@@ -153,7 +103,7 @@ func (service WorkloadService) DeployComposeStack(ctx context.Context, request *
 			ProjectID:      projectID,
 			Name:           name,
 			Runtime:        "docker-compose",
-			Environment:    env,
+			Environment:    svc.Environment,
 			ContainerPort:  containerPort,
 			SourceKind:     "git",
 			GitURL:         gitURL,
@@ -175,27 +125,70 @@ func (service WorkloadService) DeployComposeStack(ctx context.Context, request *
 		if err := db.AttachStackMetadata(ctx, service.pool, identity.OrganizationID, createdWL.ID, stackID, svc.Name, svc); err != nil {
 			return nil, internalError("attach stack metadata", err)
 		}
+		if svc.ExposePublic {
+			hostPorts[svc.Name], err = db.ClaimHostPort(ctx, service.pool, identity.OrganizationID, createdWL.ID, svc.HostPort)
+			if err != nil {
+				return nil, internalError("assign host port", err)
+			}
+		}
 		createdWL.StackID = stackID
 		createdWL.ComposeService = svc.Name
+		workloads[svc.Name] = createdWL
+	}
 
-		if wl.SourceKind == "git" {
+	discovery := map[string]string{}
+	for _, svc := range enabled {
+		port := svc.ContainerPort
+		if port <= 0 {
+			port = 80
+		}
+		discovery[fmt.Sprintf("NORIX_SERVICE_%s_HOST", sanitizeEnv(svc.Name))] = svc.Name
+		discovery[fmt.Sprintf("NORIX_SERVICE_%s_PORT", sanitizeEnv(svc.Name))] = fmt.Sprintf("%d", port)
+		discovery[fmt.Sprintf("NORIX_SERVICE_%s_URL", sanitizeEnv(svc.Name))] = fmt.Sprintf("http://%s:%d", svc.Name, port)
+		if hp := hostPorts[svc.Name]; hp > 0 {
+			discovery[fmt.Sprintf("NORIX_SERVICE_%s_PUBLIC_URL", sanitizeEnv(svc.Name))] = fmt.Sprintf("http://127.0.0.1:%d", hp)
+		}
+	}
+
+	for _, svc := range enabled {
+		createdWL := workloads[svc.Name]
+		env := map[string]string{}
+		for k, v := range svc.Environment {
+			env[k] = v
+		}
+		for k, v := range discovery {
+			if _, exists := env[k]; !exists {
+				env[k] = v
+			}
+		}
+		env["NORIX_STACK_ID"] = stackID
+		env["NORIX_COMPOSE_SERVICE"] = svc.Name
+		// CRA / Vite / Next bind localhost by default — unreachable via docker -p.
+		if _, ok := env["HOST"]; !ok {
+			env["HOST"] = "0.0.0.0"
+		}
+		if _, ok := env["DANGEROUSLY_DISABLE_HOST_CHECK"]; !ok {
+			env["DANGEROUSLY_DISABLE_HOST_CHECK"] = "true"
+		}
+		rewriteBrowserAPIURLs(env, hostPorts, enabled)
+		if err := db.SetWorkloadEnvironment(ctx, service.pool, identity.OrganizationID, createdWL.ID, env); err != nil {
+			return nil, internalError("set service variables", err)
+		}
+
+		if createdWL.SourceKind == "git" {
 			_, err := db.CreateBuild(
 				ctx, service.pool, identity.OrganizationID, createdWL.ID,
-				gitURL, gitRef, dockerfilePath, containerPort, nil, actor,
+				gitURL, gitRef, createdWL.DockerfilePath, createdWL.ContainerPort, nil, actor,
 			)
 			if err != nil {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("build %s: %v", svc.Name, err))
 			}
 		} else {
-			_, _, err := db.DeployWorkloadReplicas(ctx, service.pool, identity.OrganizationID, createdWL.ID, containerPort, actor)
+			_, _, err := db.DeployWorkloadReplicas(ctx, service.pool, identity.OrganizationID, createdWL.ID, createdWL.ContainerPort, actor)
 			if err != nil {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("deploy %s: %v", svc.Name, err))
 			}
 		}
-		if hostPort > 0 {
-			_ = db.PreferHostPort(ctx, service.pool, identity.OrganizationID, createdWL.ID, hostPort)
-		}
-
 		fresh, _ := db.GetWorkload(ctx, service.pool, identity.OrganizationID, createdWL.ID)
 		if fresh.ID != "" {
 			createdWL = fresh

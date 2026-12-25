@@ -39,13 +39,13 @@ func TestHostPortNeedsRealloc(t *testing.T) {
 	}
 }
 
-func TestReserveOrAllocateHostPortRejectsOutOfRange(t *testing.T) {
+func TestReserveHostPortRejectsOutOfRange(t *testing.T) {
 	// preferred validation is pure before DB; out-of-range must fail without a pool.
-	_, err := ReserveOrAllocateHostPort(t.Context(), nil, "00000000-0000-0000-0000-000000000001", 18080)
+	_, err := reserveHostPort(t.Context(), nil, 18080)
 	if err == nil || !strings.Contains(err.Error(), "out of range") {
 		t.Fatalf("expected out of range for 18080, got %v", err)
 	}
-	_, err = ReserveOrAllocateHostPort(t.Context(), nil, "00000000-0000-0000-0000-000000000001", 30000)
+	_, err = reserveHostPort(t.Context(), nil, 30000)
 	if err == nil || !strings.Contains(err.Error(), "out of range") {
 		t.Fatalf("expected out of range for 30000, got %v", err)
 	}
