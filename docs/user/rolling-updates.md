@@ -1,17 +1,44 @@
-# Rolling / zero-downtime updates
+# Updates without downtime
 
-By default Norix uses a **rolling** update strategy: when a replica’s generation or image changes, the agent starts a **surge** container on a temporary host port, waits for readiness (HTTP `GET /` with TCP fallback), switches the published port, then stops the old container. The control plane refreshes domain/edge upstreams when `host_port` changes.
+When you deploy an app that is already running, Norix starts the new container before it stops the old one:
 
-## Knobs (Edit tab)
+1. The new container starts on a free temporary port.
+2. Norix waits until it is ready: HTTP, TCP or your own command, as set in **Health checks**.
+3. The proxy sends the traffic of the domain to the new container.
+4. The old container gets its stop signal, finishes its requests and is removed.
+
+If the new container does not start, or never becomes ready, the old one keeps working and the deploy shows the error.
+
+## Use a domain
+
+The port on the server changes with every update, because two containers cannot have the same one. A [domain](./domains.md) always reaches the right container.
+
+If you need a fixed port, set **Preferred host port**. Norix then stops the old container before it starts the new one, so there is a short cut.
+
+## Apps that stop before they start
+
+| Case | Why |
+|---|---|
+| `update_strategy` is `recreate` | You chose it |
+| The app has a [persistent volume](./volumes.md) | Two containers writing the same data can damage it |
+| The app has a preferred host port, or is a public service of a Compose stack | Two containers cannot have the same port |
+
+The cut lasts as long as the new container takes to start. The proxy holds the requests of the domain for up to 5 seconds before it answers with an error. If the new container does not start, Norix starts the previous one again.
+
+## Several replicas
+
+A domain shares its traffic among the ready replicas on the same server as the first one. Replicas on other servers do not get traffic from the domain yet.
+
+## Settings (Edit tab)
 
 | Field | Default | Meaning |
 |---|---|---|
-| `update_strategy` | `rolling` | `rolling` = start-before-stop; `recreate` = stop then start (brief downtime). |
-| `max_surge` | `1` | Allows allocating a surge publish port. `0` with `max_unavailable=0` is coerced to surge `1` for rolling. |
-| `max_unavailable` | `0` | Reserved for multi-replica wave control; per-replica rolls still prefer start-before-stop when surge &gt; 0. |
+| `update_strategy` | `rolling` | `rolling` starts before it stops; `recreate` stops before it starts |
+| `max_surge` | `1` | Reserves the temporary port. `0` together with `max_unavailable` `0` counts as `1` |
+| `max_unavailable` | `0` | Reserved for updates in groups. It has no effect yet |
 
-## Ops notes
+## Good to know
 
-- Prefer images that answer quickly on the container port (or `/`) so readiness passes before cutover.
-- Full configurable probes (HTTP/TCP/exec, liveness vs readiness) are tracked in [#17](https://github.com/D2LE2/norix/issues/17).
-- Combine with [release rollback](./releases-rollback.md) if a roll fails after cutover.
+- During an update, the app uses the memory of two containers.
+- Close connections when your app gets `SIGTERM`. Docker waits 10 seconds before it kills the container.
+- To go back to an earlier version, see [releases and rollback](./releases-rollback.md).

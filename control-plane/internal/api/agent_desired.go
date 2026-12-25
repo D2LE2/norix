@@ -57,7 +57,7 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 		routes := make([]*paasv1.DesiredEdgeRoute, 0, len(edgePlan.Routes))
 		for _, route := range edgePlan.Routes {
 			routes = append(routes, &paasv1.DesiredEdgeRoute{
-				DomainId: route.DomainID, Hostname: route.Hostname, Upstream: route.Upstream,
+				DomainId: route.DomainID, Hostname: route.Hostname, Upstream: route.Upstream, Upstreams: route.Upstreams,
 				TlsMode: route.TLSMode, EdgeGeneration: route.EdgeGeneration, Action: route.Action,
 			})
 		}

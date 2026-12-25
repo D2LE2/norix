@@ -1,6 +1,8 @@
+use std::collections::HashMap;
 use std::future::Future;
 use std::process::Stdio;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context, Result};
 use sha2::{Digest, Sha256};
@@ -150,7 +152,13 @@ fn surge_port(desired: &DesiredWorkload) -> i32 {
     if desired.surge_host_port > 0 {
         desired.surge_host_port
     } else {
-        desired.host_port.saturating_add(1000).max(19000)
+        // Only control planes older than #44 do not send the port.
+        let next = desired.host_port.saturating_add(1000).max(19000);
+        if next > i32::from(u16::MAX) {
+            desired.host_port - 1000
+        } else {
+            next
+        }
     }
 }
 
@@ -165,6 +173,16 @@ pub(crate) fn spec_hash(desired: &DesiredWorkload) -> String {
     }
     let digest = hasher.finalize();
     digest[..16].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Apps share a network with the databases and the Compose stacks of their project (#512). It is
+/// part of the spec, so it has to be there before anything compares hashes (#527).
+fn with_project_network(desired: &DesiredWorkload) -> DesiredWorkload {
+    let mut desired = desired.clone();
+    if desired.network_name.trim().is_empty() {
+        desired.network_name = project_network_name(&desired.project_id).unwrap_or_default();
+    }
+    desired
 }
 
 fn parent_workload_id(desired: &DesiredWorkload) -> &str {
@@ -307,6 +325,8 @@ impl CommandRunner for CliRunner {
 #[derive(Clone)]
 pub struct Runtime<R = CliRunner> {
     runner: R,
+    /// Replaced containers that still run, by id, and when they were first seen (#517).
+    replaced: Arc<Mutex<HashMap<String, Instant>>>,
 }
 
 impl<R: CommandRunner> ContainerCommandBuilder for Runtime<R> {
@@ -314,6 +334,13 @@ impl<R: CommandRunner> ContainerCommandBuilder for Runtime<R> {
         self.runner.binary()
     }
 }
+
+/// Longest life of a replaced container when the proxy does not confirm the change.
+const REPLACED_MAX: Duration = if cfg!(test) {
+    Duration::from_millis(50)
+} else {
+    Duration::from_secs(120)
+};
 
 /// Time a fresh container gets before we check it did not exit right away.
 const SETTLE: Duration = if cfg!(test) {
@@ -347,6 +374,7 @@ impl Runtime {
                     runner: CliRunner {
                         engine: Engine::Docker,
                     },
+                    replaced: Arc::default(),
                 })
             }
             Some(Engine::Nerdctl) => {
@@ -355,6 +383,7 @@ impl Runtime {
                     runner: CliRunner {
                         engine: Engine::Nerdctl,
                     },
+                    replaced: Arc::default(),
                 })
             }
             None => {
@@ -367,7 +396,10 @@ impl Runtime {
 impl<R: CommandRunner> Runtime<R> {
     #[cfg(test)]
     pub(crate) fn with_runner(runner: R) -> Self {
-        Self { runner }
+        Self {
+            runner,
+            replaced: Arc::default(),
+        }
     }
 
     /// Reconciles the desired replicas against a fresh scan of the node (I5): what exists is
@@ -381,8 +413,10 @@ impl<R: CommandRunner> Runtime<R> {
                 return Vec::new();
             }
         };
+        self.track_replaced(&inventory);
         let mut observed = Vec::with_capacity(desired.len());
         for item in desired {
+            let item = &with_project_network(item);
             if is_wasm_runtime(&item.runtime) {
                 observed.push(ObservedWorkload {
                     id: item.id.clone(),
@@ -424,7 +458,7 @@ impl<R: CommandRunner> Runtime<R> {
                         message,
                         host_port: item.host_port,
                         log_lines: vec![format!("reconcile error: {error}")],
-                        ready: true,
+                        ready: false,
                         probe_status_json: "{}".into(),
                     });
                 }
@@ -523,8 +557,8 @@ impl<R: CommandRunner> Runtime<R> {
         Ok(observed)
     }
 
-    /// The agent may die between "remove old" and "rename next" of a roll. The surge container
-    /// is then the only one left: give it the canonical name instead of running another.
+    /// The agent may die in the middle of an update, when no container has the canonical name.
+    /// Give it to the new one, or to the old one if there is no other, instead of running another.
     async fn finish_interrupted_cutover(
         &self,
         containers: &mut ReplicaContainers,
@@ -533,13 +567,13 @@ impl<R: CommandRunner> Runtime<R> {
         if !containers.main.is_empty() {
             return Ok(());
         }
-        let Some(mut surge) = containers.surge.take() else {
+        let Some(mut left) = containers.surge.take().or(containers.replaced.take()) else {
             return Ok(());
         };
-        info!(container = %surge.id, %name, "adopting surge container of an interrupted roll");
-        self.rename(&surge.name, name).await?;
-        surge.name = name.to_string();
-        containers.main.push(surge);
+        info!(container = %left.id, %name, "adopting the container of an interrupted update");
+        self.rename(&left.name, name).await?;
+        left.name = name.to_string();
+        containers.main.push(left);
         Ok(())
     }
 
@@ -559,11 +593,12 @@ impl<R: CommandRunner> Runtime<R> {
             }
             (ReconcileDecision::Start, Some(existing)) => {
                 info!(replica = %desired.id, container = %existing.id, "starting existing container");
-                self.remove_surge(containers).await?;
+                self.remove_extra(containers).await?;
                 let output = self.exec_args(&["start", &existing.id]).await?;
                 if !output.success {
                     // Keep the container: its writable layer may be the only copy of the data.
                     let mut failed = observed_as(desired, "failed", &existing.id);
+                    failed.ready = false;
                     failed.message = format!("start failed: {}", output.stderr.trim());
                     failed.log_lines = self.logs(&existing.id, 40).await.unwrap_or_default();
                     return Ok(failed);
@@ -573,11 +608,11 @@ impl<R: CommandRunner> Runtime<R> {
             }
             (ReconcileDecision::Rolling, _) => {
                 info!(replica = %desired.id, "rolling replica to the desired spec");
-                self.reconcile_rolling(desired, name, &containers.main)
-                    .await
+                self.reconcile_rolling(desired, name, containers).await
             }
             (ReconcileDecision::ReportUnhealthy, Some(existing)) => {
                 let mut failed = observed_as(desired, "failed", &existing.id);
+                failed.ready = false;
                 failed.log_lines = self.logs(&existing.id, 40).await.unwrap_or_default();
                 failed.message = match self.inspect_any(&existing.id).await? {
                     Some(info) => unhealthy_message(&info),
@@ -588,12 +623,7 @@ impl<R: CommandRunner> Runtime<R> {
             }
             (ReconcileDecision::Recreate, _) => {
                 info!(replica = %desired.id, "recreating replica with the desired spec");
-                // Pull first: a bad image must not cost us the container we have.
-                self.pull(&desired.image).await?;
-                for container in containers.all() {
-                    self.remove_container(&container.id).await?;
-                }
-                self.run_replica(desired, name).await
+                self.recreate(desired, name, containers).await
             }
             // `decide_reconcile` returns Noop/Start/ReportUnhealthy only for an existing container.
             (_, _) => {
@@ -602,6 +632,48 @@ impl<R: CommandRunner> Runtime<R> {
                 self.run_replica(desired, name).await
             }
         }
+    }
+
+    /// Stop before start, for apps that cannot have two containers at once. The old container
+    /// comes back if the new one does not start.
+    async fn recreate(
+        &self,
+        desired: &DesiredWorkload,
+        name: &str,
+        containers: &ReplicaContainers,
+    ) -> Result<ObservedWorkload> {
+        // Pull first: a bad image must not cost us the container we have.
+        self.pull(&desired.image).await?;
+        self.remove_extra(containers).await?;
+        let Some(old) = containers.main.first() else {
+            return self.run_replica(desired, name).await;
+        };
+        for duplicate in containers.duplicates() {
+            self.remove_gracefully(&duplicate.id).await?;
+        }
+        if old.observed.state != ContainerState::Running {
+            self.remove_gracefully(&old.id).await?;
+            return self.run_replica(desired, name).await;
+        }
+        let parked = format!("{name}-old");
+        self.rename(&old.id, &parked).await?;
+        let _ = self.exec_args(&["stop", &old.id]).await;
+        let mut result = match self.run_replica(desired, name).await {
+            Ok(observed) if observed.status == "running" => {
+                self.remove_container(&old.id).await?;
+                return Ok(observed);
+            }
+            Ok(observed) => observed,
+            Err(error) => failed_as(desired, error.to_string()),
+        };
+        warn!(replica = %desired.id, message = %result.message, "update failed; starting the previous container");
+        self.remove_container(name).await?;
+        self.rename(&old.id, name).await?;
+        let restored = self.exec_args(&["start", &old.id]).await?;
+        result.container_id = old.id.clone();
+        result.host_port = old.host_port;
+        result.ready = restored.success;
+        Ok(result)
     }
 
     async fn run_replica(&self, desired: &DesiredWorkload, name: &str) -> Result<ObservedWorkload> {
@@ -626,6 +698,7 @@ impl<R: CommandRunner> Runtime<R> {
             if running { "running" } else { "failed" },
             container_id,
         );
+        observed.ready = running;
         observed.log_lines = self.logs(target, 40).await.unwrap_or_default();
         if !running {
             observed.message = match info {
@@ -673,7 +746,7 @@ impl<R: CommandRunner> Runtime<R> {
         name: &str,
         containers: &ReplicaContainers,
     ) -> Result<ObservedWorkload> {
-        self.remove_surge(containers).await?;
+        self.remove_extra(containers).await?;
         for container in &containers.main {
             if container.observed.state != ContainerState::Stopped {
                 let _ = self.exec_args(&["stop", &container.id]).await?;
@@ -710,20 +783,83 @@ impl<R: CommandRunner> Runtime<R> {
         Ok(observed)
     }
 
-    async fn remove_surge(&self, containers: &ReplicaContainers) -> Result<()> {
-        if let Some(surge) = &containers.surge {
-            self.remove_container(&surge.id).await?;
+    /// Removes what an update left: the surge container and the replaced one.
+    async fn remove_extra(&self, containers: &ReplicaContainers) -> Result<()> {
+        for container in containers.surge.iter().chain(&containers.replaced) {
+            self.remove_container(&container.id).await?;
         }
         Ok(())
     }
 
-    /// Start-before-stop: bring up `{name}-next` on surge port, health-check, swap, drop old.
+    /// The app gets its stop signal and time to finish its requests.
+    async fn remove_gracefully(&self, id: &str) -> Result<()> {
+        let _ = self.exec_args(&["stop", id]).await;
+        self.remove_container(id).await
+    }
+
+    /// Removes the containers replaced by a rolling update once nobody sends them traffic: the
+    /// control plane knows the new port and the proxy uses it. Call it after applying the proxy
+    /// plan of the same cycle. `REPLACED_MAX` is the limit when the proxy never confirms (#517).
+    pub async fn remove_replaced(&self, desired: &[DesiredWorkload], proxy_ready: bool) {
+        if self.replaced.lock().unwrap().is_empty() {
+            return;
+        }
+        let Ok(inventory) = self.scan_containers().await else {
+            return;
+        };
+        for old in inventory.iter().filter(|c| c.name.ends_with("-old")) {
+            let containers = ReplicaContainers::select(&inventory, &old.replica_id);
+            let Some(current) = containers.main.first() else {
+                continue; // The next cycle gives it its name back.
+            };
+            let switched = proxy_ready
+                && desired
+                    .iter()
+                    .any(|d| d.id == old.replica_id && d.host_port == current.host_port);
+            let since = self.replaced.lock().unwrap().get(&old.id).copied();
+            if switched || since.is_some_and(|seen| seen.elapsed() > REPLACED_MAX) {
+                info!(replica = %old.replica_id, container = %old.id, "removing the replaced container");
+                if let Err(error) = self.remove_gracefully(&old.id).await {
+                    warn!(%error, container = %old.id, "could not remove the replaced container");
+                }
+            }
+        }
+    }
+
+    /// Remembers the replaced containers of this scan, also after an agent restart.
+    fn track_replaced(&self, inventory: &[ScannedContainer]) {
+        let mut replaced = self.replaced.lock().unwrap();
+        let found = |id: &str| {
+            inventory
+                .iter()
+                .any(|c| c.id == id && c.name.ends_with("-old"))
+        };
+        replaced.retain(|id, _| found(id));
+        for old in inventory.iter().filter(|c| c.name.ends_with("-old")) {
+            replaced.entry(old.id.clone()).or_insert_with(Instant::now);
+        }
+    }
+
+    /// Start-before-stop: bring up `{name}-next` on the surge port, check it, then swap names.
+    /// The old container keeps running as `{name}-old` until the proxy sends its traffic to the
+    /// new one: see [`Runtime::remove_replaced`].
     async fn reconcile_rolling(
         &self,
         desired: &DesiredWorkload,
         name: &str,
-        old: &[ScannedContainer],
+        containers: &ReplicaContainers,
     ) -> Result<ObservedWorkload> {
+        let Some(old) = containers.main.first() else {
+            return self.run_replica(desired, name).await;
+        };
+        // While the new container is not in charge, the old one is what the user has.
+        let not_yet = |status: &str, message: String, logs: Vec<String>| {
+            let mut observed = observed_as(desired, status, &old.id);
+            observed.host_port = old.host_port;
+            observed.message = message;
+            observed.log_lines = logs;
+            observed
+        };
         let next = format!("{name}-next");
         let surge = surge_port(desired);
         let mut surge_desired = desired.clone();
@@ -737,9 +873,16 @@ impl<R: CommandRunner> Runtime<R> {
         }
 
         if self.inspect_running(&next).await?.is_none() {
-            self.pull(&desired.image).await?;
-            let _ = self.remove_container(&next).await;
-            let _ = self.run(&surge_desired, &next).await?;
+            let started = async {
+                self.pull(&desired.image).await?;
+                self.remove_container(&next).await?;
+                self.run(&surge_desired, &next).await
+            }
+            .await;
+            if let Err(error) = started {
+                let _ = self.remove_container(&next).await;
+                return Ok(not_yet("failed", error.to_string(), Vec::new()));
+            }
             tokio::time::sleep(SETTLE).await;
         }
 
@@ -751,42 +894,42 @@ impl<R: CommandRunner> Runtime<R> {
                 "rolling surge container exited".into()
             };
             let _ = self.remove_container(&next).await;
-            return Ok(ObservedWorkload {
-                id: desired.id.clone(),
-                status: "failed".into(),
-                container_id: String::new(),
-                observed_generation: desired.desired_generation,
-                message,
-                host_port: desired.host_port,
-                log_lines: logs,
-                ready: true,
-                probe_status_json: "{}".into(),
-            });
+            return Ok(not_yet("failed", message, logs));
         }
 
-        if let Err(error) =
-            readiness_check(surge, desired.container_port, &desired.readiness_path).await
-        {
+        if let Err(error) = surge_ready(&surge_desired, &next).await {
             let logs = self.logs(&next, 40).await.unwrap_or_default();
-            return Ok(ObservedWorkload {
-                id: desired.id.clone(),
-                status: "deploying".into(),
-                container_id: String::new(),
-                observed_generation: desired.desired_generation.saturating_sub(1),
-                message: format!("rolling readiness pending: {error}"),
-                host_port: desired.host_port,
-                log_lines: logs,
-                ready: true,
-                probe_status_json: "{}".into(),
-            });
+            let mut waiting = not_yet(
+                "deploying",
+                format!("rolling readiness pending: {error}"),
+                logs,
+            );
+            waiting.observed_generation = desired.desired_generation.saturating_sub(1);
+            return Ok(waiting);
         }
 
-        // Ready: cut over host_port to surge, stop old, rename next → canonical.
-        for container in old {
-            self.remove_container(&container.id).await?;
+        // A second update can start before the previous one ended.
+        if let Some(replaced) = &containers.replaced {
+            self.remove_gracefully(&replaced.id).await?;
         }
-        self.rename(&next, name).await?;
-        let logs = self.logs(name, 40).await.unwrap_or_default();
+        for duplicate in containers.duplicates() {
+            self.remove_gracefully(&duplicate.id).await?;
+        }
+        // Nothing is removed until both names are right, so a refused rename costs nothing (#372).
+        if let Err(error) = self.rename(&old.id, &format!("{name}-old")).await {
+            let _ = self.remove_container(&next).await;
+            return Ok(not_yet("failed", error.to_string(), Vec::new()));
+        }
+        if let Err(error) = self.rename(&next, name).await {
+            self.rename(&old.id, name).await?;
+            let _ = self.remove_container(&next).await;
+            return Ok(not_yet("failed", error.to_string(), Vec::new()));
+        }
+        self.replaced
+            .lock()
+            .unwrap()
+            .insert(old.id.clone(), Instant::now());
+
         let container_id = self
             .inspect_running(name)
             .await?
@@ -796,17 +939,11 @@ impl<R: CommandRunner> Runtime<R> {
                     .map(str::to_string)
             })
             .unwrap_or_default();
-        Ok(ObservedWorkload {
-            id: desired.id.clone(),
-            status: "running".into(),
-            container_id,
-            observed_generation: desired.desired_generation,
-            message: format!("rolled via surge port {surge}"),
-            host_port: surge,
-            log_lines: logs,
-            ready: true,
-            probe_status_json: "{}".into(),
-        })
+        let mut observed = observed_as(desired, "running", &container_id);
+        observed.log_lines = self.logs(name, 40).await.unwrap_or_default();
+        observed.message = format!("rolled via surge port {surge}");
+        observed.host_port = surge;
+        Ok(observed)
     }
 
     pub(crate) fn bin(&self) -> &'static str {
@@ -857,14 +994,12 @@ impl<R: CommandRunner> Runtime<R> {
     async fn run(&self, desired: &DesiredWorkload, name: &str) -> Result<String> {
         let mut desired = desired.clone();
         if !desired.network_name.trim().is_empty() {
-            let _ = self.ensure_network(desired.network_name.trim()).await;
-        } else if let Ok(network) = project_network_name(&desired.project_id) {
-            // Shared with the databases and the Compose stacks of the project (#512).
-            match self.ensure_network(&network).await {
-                Ok(()) => desired.network_name = network,
-                Err(error) => {
-                    warn!(%error, workload_id = %desired.id, "app starts without the project network")
-                }
+            let created = self.ensure_network(desired.network_name.trim()).await;
+            let of_project = project_network_name(&desired.project_id)
+                .is_ok_and(|network| network == desired.network_name);
+            if let (Err(error), true) = (created, of_project) {
+                warn!(%error, workload_id = %desired.id, "app starts without the project network");
+                desired.network_name.clear();
             }
         }
         let desired = &desired;
@@ -1119,6 +1254,8 @@ pub(crate) struct ReplicaContainers {
     main: Vec<ScannedContainer>,
     /// `<name>-next`, alive only while a roll is in progress.
     surge: Option<ScannedContainer>,
+    /// `<name>-old`, already replaced, alive until the proxy stops using it.
+    replaced: Option<ScannedContainer>,
 }
 
 impl ReplicaContainers {
@@ -1128,6 +1265,9 @@ impl ReplicaContainers {
             .filter(|c| c.replica_id == replica_id)
             .cloned()
             .partition(|c| c.name.ends_with("-next"));
+        let (mut replaced, rest): (Vec<_>, Vec<_>) =
+            main.into_iter().partition(|c| c.name.ends_with("-old"));
+        main = rest;
         main.sort_by(|a, b| {
             let running = |c: &ScannedContainer| c.observed.state == ContainerState::Running;
             (running(b), &b.created).cmp(&(running(a), &a.created))
@@ -1135,11 +1275,15 @@ impl ReplicaContainers {
         Self {
             main,
             surge: surge.pop(),
+            replaced: replaced.pop(),
         }
     }
 
     fn primary(&self) -> Option<&ScannedContainer> {
-        self.main.first().or(self.surge.as_ref())
+        self.main
+            .first()
+            .or(self.surge.as_ref())
+            .or(self.replaced.as_ref())
     }
 
     fn duplicates(&self) -> &[ScannedContainer] {
@@ -1147,7 +1291,7 @@ impl ReplicaContainers {
     }
 
     fn all(&self) -> impl Iterator<Item = &ScannedContainer> {
-        self.main.iter().chain(self.surge.as_ref())
+        self.main.iter().chain(&self.surge).chain(&self.replaced)
     }
 
     fn duplicate_message(&self) -> Option<String> {
@@ -1175,6 +1319,13 @@ fn observed_as(desired: &DesiredWorkload, status: &str, container_id: &str) -> O
         ready: true,
         probe_status_json: "{}".into(),
     }
+}
+
+fn failed_as(desired: &DesiredWorkload, message: String) -> ObservedWorkload {
+    let mut failed = observed_as(desired, "failed", "");
+    failed.message = message;
+    failed.ready = false;
+    failed
 }
 
 /// The engine refused: report what is true (still there) so the control plane keeps asking.
@@ -1330,6 +1481,26 @@ fn is_rolling(desired: &DesiredWorkload) -> bool {
     strategy.is_empty() || strategy == "rolling"
 }
 
+/// Same check as after the update: an app that would be `unready` does not replace one that works.
+async fn surge_ready(desired: &DesiredWorkload, name: &str) -> Result<()> {
+    let spec = crate::probes::parse_probe_spec(&desired.probe_spec_json);
+    match spec.readiness.r#type.trim().to_ascii_lowercase().as_str() {
+        "none" | "off" => Ok(()),
+        "exec" => match crate::probes::evaluate_probes(desired, name).await {
+            (true, _) => Ok(()),
+            (false, status) => bail!("{}", status.message),
+        },
+        _ => {
+            readiness_check(
+                desired.host_port,
+                desired.container_port,
+                &desired.readiness_path,
+            )
+            .await
+        }
+    }
+}
+
 async fn readiness_check(host_port: i32, _container_port: i32, path: &str) -> Result<()> {
     let path = if path.trim().is_empty() {
         "/"
@@ -1350,9 +1521,17 @@ async fn readiness_check(host_port: i32, _container_port: i32, path: &str) -> Re
     }
 }
 
+/// `as u16` would silently check another port.
+pub(crate) fn checked_port(port: i32) -> Result<u16> {
+    u16::try_from(port)
+        .ok()
+        .filter(|port| *port > 0)
+        .with_context(|| format!("port {port} is out of range"))
+}
+
 async fn tcp_ready(host_port: i32) -> Result<()> {
     use tokio::net::TcpStream;
-    match TcpStream::connect(("127.0.0.1", host_port as u16)).await {
+    match TcpStream::connect(("127.0.0.1", checked_port(host_port)?)).await {
         Ok(_) => Ok(()),
         Err(err) => bail!("readiness TCP {host_port}: {err}"),
     }
