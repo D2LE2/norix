@@ -8,4 +8,7 @@ cpu_shares: 512
 memory_limit_mb: 512
 default_workload_name: uptime-kuma
 env: []
+volumes:
+  - name: data
+    path: /app/data
 notes: After deploy, open the published host port and complete the first-time setup wizard.

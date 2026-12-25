@@ -1,38 +1,52 @@
-# Plantillas de apps
+# Plantillas de aplicaciones
 
-Las **plantillas de apps** son YAML embebidos en el plano de control. El panel las lista y permite desplegar un **workload contenedor** en un proyecto y entorno.
+Aplicaciones ya preparadas que despliegas con un clic. Cada una es una aplicación normal de un proyecto: puedes cambiarla, darle un dominio o borrarla.
 
 ## Catálogo
 
-| Plantilla | Imagen | Notas |
-|---|---|---|
-| Redis 7 | `redis:7-alpine` | `REDIS_PASSWORD` opcional; para Redis gestionado usa **Bases de datos** |
-| PostgreSQL 16 (imagen) | `postgres:16-alpine` | Solo imagen; mejor **Bases de datos** para Postgres gestionado |
-| Uptime Kuma | `louislam/uptime-kuma:1` | UI de monitorización en el puerto 3001 |
-| n8n | `n8nio/n8n:1` | Pon `N8N_ENCRYPTION_KEY` en producción; volumen `/home/node/.n8n` |
-| MinIO | `bitnami/minio:2024` | API S3 en 9000; define `MINIO_ROOT_PASSWORD` |
-| RabbitMQ | `rabbitmq:3-management-alpine` | UI gestión 15672; AMQP 5672 dentro |
-| Gitea | `gitea/gitea:1.22` | Instalador en el primer acceso; persiste `/data` |
-| Plausible Analytics | `plausible/analytics:v2.1.1` | Requiere URLs de Postgres + ClickHouse antes de arrancar |
-| Vaultwarden | `vaultwarden/server:1.32.5` | Persiste `/data`; define `DOMAIN` + HTTPS |
-| Umami | `ghcr.io/umami-software/umami:postgresql-v2.15.1` | Requiere `DATABASE_URL` de Postgres |
+| Plantilla | Imagen | Escribes | Conviene saber |
+|---|---|---|---|
+| Gitea | `gitea/gitea:1.22` | — | Instalador en la primera visita. Datos en `/data` |
+| n8n | `n8nio/n8n:1` | — | Datos en `/home/node/.n8n` |
+| PostgreSQL 16 | `postgres:16-alpine` | Contraseña | [Bases de datos](./databases.md) además hace copias y mantiene privado el puerto |
+| RabbitMQ | `rabbitmq:3-management-alpine` | Contraseña | Panel en el 15672. AMQP (5672) solo es para las aplicaciones del mismo proyecto |
+| Umami | `ghcr.io/umami-software/umami:postgresql-v2.15.1` | `DATABASE_URL` | Crea antes el PostgreSQL. El primer usuario es `admin` / `umami`: cámbialo |
+| Uptime Kuma | `louislam/uptime-kuma:1` | — | Datos en `/app/data` |
+| Vaultwarden | `vaultwarden/server:1.32.5` | — | Necesita HTTPS: añade un dominio. Datos en `/data` |
 
-Más starters como good-first issues: un YAML en `control-plane/internal/apptemplates/templates/`.
+Para Redis usa [Bases de datos](./databases.md): tiene contraseña y un puerto privado.
 
-## Desplegar desde la UI
+## Desplegar
 
-1. Abre **Servicios** en el menú o **Proyectos → Ver plantillas**
-2. Elige **proyecto** y **entorno**
-3. Pulsa **Desplegar** en una tarjeta
-4. Completa variables **secretas** si las pide (en la API van como `********`)
-5. Redirige al detalle del workload; el deploy se encola si hay un agente enrollado
+1. Abre **Servicios** en el menú.
+2. Elige el **proyecto** y el **entorno**.
+3. Pulsa **Desplegar** y rellena el formulario. Norix crea las claves internas de n8n y Umami si las dejas vacías.
+4. Se abre la página de la aplicación. Si no hay ningún servidor conectado, espera a que haya uno.
+
+> - El puerto de una aplicación está abierto para cualquiera que llegue al servidor. Termina la configuración de Gitea o Uptime Kuma nada más desplegar: hasta entonces puede hacerla cualquiera.
+> - Los datos de cada plantilla están en un [volumen](./volumes.md), así que siguen ahí cuando cambias la aplicación. RabbitMQ no tiene: sus colas se pierden cuando se sustituye el contenedor.
 
 ## API
 
-`ProjectService.ListAppTemplates` — metadatos con secretos enmascarados.
+- `ProjectService.ListAppTemplates`: el catálogo. `required` dice qué variables necesitan un valor.
+- `ProjectService.DeployAppTemplate`: crea y despliega la aplicación. Responde `InvalidArgument` si falta un valor obligatorio.
 
-`ProjectService.DeployAppTemplate` — crea el workload como **Create workload** y llama a **Deploy** cuando hay runtime.
+## Añadir una plantilla
 
-## Formato (operadores)
+Un fichero en `control-plane/internal/apptemplates/templates/`:
 
-Ficheros en `control-plane/internal/apptemplates/templates/*.yaml`, cargados con `go:embed`.
+| Campo | Significado |
+|---|---|
+| `id`, `name`, `category`, `description`, `notes` | Lo que muestra el catálogo |
+| `image`, `container_port`, `cpu_shares`, `memory_limit_mb`, `default_workload_name` | La aplicación |
+| `volumes[]`: `name`, `path` | Carpetas que conservan sus datos |
+| `env[]`: `key`, `value`, `description` | Variables |
+| `env[].secret` | Oculta, y sale en el formulario |
+| `env[].required` | Sin ella no se despliega. Úsalo en todas las contraseñas |
+| `env[].generate` | Norix crea un valor aleatorio si está vacía |
+
+La imagen debe arrancar sin argumentos. Comprueba que todas las plantillas arrancan:
+
+```bash
+cd control-plane && NORIX_TEST_TEMPLATES=1 go test ./internal/apptemplates -run TestEveryTemplateStarts -v -timeout 40m
+```

@@ -1,31 +1,25 @@
-# Release history & rollback
+# Release history and rollback
 
-Every successful **Deploy** / **Start** / compose replica deploy records an immutable **release** snapshot: image (and digest when present), masked env keys, container port, CPU/memory limits, and generation.
+Norix keeps a copy of each version of an application: the first one, and one more for every deploy. A copy has the image, the variables, the port, and the processor and memory limits. It does not have the probes, the volumes or the number of replicas.
 
-## Dashboard
+## In the panel
 
-1. Open an application → **Deployments**.
-2. History is newest-first. The top row is **latest**.
-3. Pick an older release → **Roll back** → confirm. Norix restores that snapshot and redeploys.
+1. Open the application → **Deployments**. The newest version is at the top, marked **latest**.
+2. Choose an older version → **Roll back** → confirm.
 
-Env values in the list stay masked (`********`). Rollback restores the encrypted secrets that were stored with that release.
+Norix deploys that version again, with the same [update without downtime](./rolling-updates.md). The values of the variables are never shown, but they come back too.
+
+> - Rolling back does not undo changes in your data. If the new version changed the tables of a database, restore a [backup](./databases.md#backups).
+> - Use a different tag or a digest (`@sha256:…`) for each version. If you reuse a tag such as `latest`, the old image may not be there any more.
 
 ## API
 
-- `ListWorkloadReleases` — history for a workload (`limit` optional).
-- `RollbackWorkload` — `workload_id` + `release_id` (mutator role).
+- `WorkloadService.ListWorkloadReleases`: the history. `limit` is optional.
+- `WorkloadService.RollbackWorkload`: `workload_id` and `release_id`. It needs the owner or admin role.
 
-## Ops knobs
+## Settings of the control plane
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `NORIX_RELEASE_RETENTION` | `10` | Max releases kept per workload (1–100). Older rows are pruned after each record. |
-| `NORIX_AUTO_ROLLBACK` | off | When `1`/`true`, a reported `failed` status after apply triggers rollback to the previous **deploy** snapshot (skips if latest is already a rollback). |
-
-Auto-rollback is best-effort and intentionally conservative (no loop after an auto/manual rollback snapshot).
-
-## Tips
-
-- Prefer image tags with digests (`@sha256:…`) so rollbacks pin the exact bits.
-- Keep retention high enough for your deploy cadence; very low values leave little history.
-- [Rolling updates](./rolling-updates.md) keep the old version answering while the new one starts.
+| `NORIX_RELEASE_RETENTION` | `10` | Versions kept for each application, from 1 to 100. The oldest ones are deleted |
+| `NORIX_AUTO_ROLLBACK` | off | With `1`, a deploy that fails goes back to the previous version by itself. It does it once: a failed rollback does not start another one |
