@@ -249,12 +249,6 @@ func TestUnreadyReplicaLeavesItsNode(t *testing.T) {
 		second := f.addNode("node-2")
 		_, err := db.SetNodeDrain(f.ctx, f.app, f.org, f.node, true, db.AuditActor{})
 		f.must(err)
-		reschedule(f)
-		if got := f.desired(); got.Action != "stop" || got.KeepContainer {
-			t.Fatalf("drain: %+v", got)
-		}
-		f.ack("stopped", "")
-		reschedule(f)
 		if f.assigned() != second {
 			t.Fatal("the replica stayed on the draining node")
 		}

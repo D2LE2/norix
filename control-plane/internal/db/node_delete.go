@@ -104,8 +104,17 @@ func DeleteNode(ctx context.Context, pool *pgxpool.Pool, organizationID, nodeID 
 		  AND desired_action IN ('up', 'stop')`, nodeID).Scan(&stackCount); err != nil {
 		return fmt.Errorf("count assigned compose stacks: %w", err)
 	}
-	if replicaCount+stackCount > 0 {
-		return fmt.Errorf("%w (%d assignment(s))", ErrNodeHasActiveWorkloads, replicaCount+stackCount)
+	// The old copies of a drain still answer until the new ones work (#578). A node that is gone cannot
+	// confirm anything, so it does not wait.
+	var leavingCount int
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*)::int
+		FROM replica_leftovers l JOIN nodes n ON n.id = l.node_id
+		WHERE l.node_id = $1::uuid AND n.status = 'online'`, nodeID).Scan(&leavingCount); err != nil {
+		return fmt.Errorf("count replicas that are leaving: %w", err)
+	}
+	if active := replicaCount + stackCount + leavingCount; active > 0 {
+		return fmt.Errorf("%w (%d assignment(s))", ErrNodeHasActiveWorkloads, active)
 	}
 
 	tag, err := tx.Exec(ctx, `

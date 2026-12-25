@@ -33,7 +33,7 @@ Node credentials: **Rotate token** / **Revoke token** and optional mTLS fingerpr
 ## Schedule controls
 
 - **Cordon** — no new workloads
-- **Drain** — evacuate then cordon behavior for migration. Warns if workloads with [persistent volumes](./volumes.md) are on the node (data is node-local and not auto-moved)
+- **Drain** — moves its applications to other nodes and takes no new ones. Each old copy keeps running until the new one works, so an application is not interrupted; its address changes, because it has the IP and the port of the node. Without another node, nothing stops. Warns if workloads with [persistent volumes](./volumes.md) are on the node (data is node-local and not auto-moved: they keep running there)
 - **Role / zone** — scheduling hints (`worker` / `edge`, zone labels)
 
 ## Update agents
@@ -72,7 +72,7 @@ Norix removes only the copies it moved itself. It never removes a container it d
 
 Revoke alone leaves an **offline / revoked** row in Nodes. To clear it:
 
-1. **Drain** the node (AlertDialog) — wait until assigned workloads reschedule or stop. Stateful volumes are **not** auto-moved; stop or backup first.
+1. **Drain** the node (AlertDialog) — wait until its applications run on other nodes. Those with volumes are **not** moved: back them up, then stop them.
 2. On the host: `norix-agent uninstall [--purge]` (optional but recommended).
 3. Nodes → open the node → **Revoke token** (if still enrolled) → **Remove node** (owner/admin; AlertDialog).
 4. The API returns `FailedPrecondition` if replicas/stacks are still assigned — finish drain/stop, then retry.
