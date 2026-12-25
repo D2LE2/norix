@@ -2,8 +2,10 @@ package api
 
 import (
 	"errors"
+	"io"
 	"log/slog"
 	"strings"
+	"syscall"
 
 	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -20,7 +22,21 @@ func internalError(operation string, err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, "invalid id")
 	}
 	slog.Error("request failed", "operation", operation, "error", err)
+	if databaseDown(err) {
+		return connect.NewError(connect.CodeUnavailable, "the database does not answer, try again")
+	}
 	return connect.NewError(connect.CodeInternal, "internal error")
+}
+
+// databaseDown is true when PostgreSQL is starting, stopping or out of reach: the request was fine.
+func databaseDown(err error) bool {
+	var connection *pgconn.ConnectError
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		// 57P01-57P03: shutting down, crashed, starting. 08: connection exception.
+		return strings.HasPrefix(pg.Code, "57P0") || strings.HasPrefix(pg.Code, "08")
+	}
+	return errors.As(err, &connection) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET)
 }
 
 // invalidArgument sends message to the client. Many callers pass err.Error(), so a database error

@@ -198,7 +198,7 @@ func CompleteNodeTokenRotationIfRequested(ctx context.Context, pool *pgxpool.Poo
 func FindNodeByClientCertSHA256(ctx context.Context, pool *pgxpool.Pool, sha256Hex string) (Node, error) {
 	sha256Hex = strings.ToLower(strings.TrimSpace(sha256Hex))
 	if sha256Hex == "" {
-		return Node{}, fmt.Errorf("empty client cert fingerprint")
+		return Node{}, fmt.Errorf("empty client cert fingerprint: %w", pgx.ErrNoRows)
 	}
 	var node Node
 	var lastSeen *time.Time
@@ -222,7 +222,7 @@ func FindNodeByClientCertSHA256(ctx context.Context, pool *pgxpool.Pool, sha256H
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return Node{}, fmt.Errorf("node credential not found")
+			return Node{}, fmt.Errorf("node credential not found: %w", err)
 		}
 		return Node{}, fmt.Errorf("lookup node by client cert: %w", err)
 	}

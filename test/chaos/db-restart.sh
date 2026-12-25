@@ -31,7 +31,17 @@ if ! curl -sf "${NORIX_CP_URL}/healthz" >/dev/null 2>&1; then
 fi
 wait_http_ok "${NORIX_CP_URL}/healthz" 120
 
+# /healthz does not use the database, so the first sign-ins may still find it starting. The answer must
+# be "unavailable", never "wrong password".
 unset CHAOS_SESSION
-SESSION="$(chaos_session)"
+SESSION=""
+for _ in $(seq 30); do
+  answer="$(norix_rpc "v1.AuthService/Login" "$(jq -nc --arg e "$ADMIN_EMAIL" --arg p "$ADMIN_PASSWORD" '{email:$e,password:$p}')" || true)"
+  SESSION="$(jq -r '.token // empty' <<<"$answer")"
+  [[ -n "$SESSION" ]] && break
+  [[ "$(jq -r '.code // empty' <<<"$answer")" == unavailable ]] || chaos_fail "sign in with the database down: $answer"
+  sleep 1
+done
+[[ -n "$SESSION" ]] || chaos_fail "cannot sign in after the database restart"
 wait_nodes_online "$SESSION" 1 180 >/dev/null
 chaos_log "OK db-restart: healthz + ≥1 online agent"
