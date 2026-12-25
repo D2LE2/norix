@@ -1,5 +1,7 @@
 # Security Policy
 
+**Español:** [`SECURITY.es.md`](SECURITY.es.md)
+
 ## Reporting
 
 Report vulnerabilities **privately** to the maintainers. Do not open public issues for active exploits.

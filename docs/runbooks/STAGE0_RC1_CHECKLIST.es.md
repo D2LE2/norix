@@ -28,4 +28,4 @@ Lo mínimo antes de poner Norix en una dirección pública (#319). Se ejecuta an
 - El agent controla Docker, así que quien controla el agent controla su servidor. Consulta [Socket de Docker](../user/es/docker-socket.md).
 - Un proveedor OIDC puede estar en una red privada, porque es donde lo suelen tener las empresas.
 
-Consulta también el [modelo de amenazas](../threat-model-s19.md) y [SECURITY.md](../../SECURITY.md).
+Consulta también el [modelo de amenazas](../threat-model-s19.md) y [SECURITY.es.md](../../SECURITY.es.md).

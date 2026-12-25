@@ -59,7 +59,15 @@ english, spanish = ({p.name: p for p in folder.glob("*.md")} for folder in (guid
 for name in sorted(english.keys() ^ spanish.keys()):
     errors.append(f"docs/user: {name} is only in {'English' if name in english else 'Spanish'}")
 pairs = [(english[name], spanish[name]) for name in english.keys() & spanish.keys()]
-pairs += [(Path(str(p).replace(".es.md", ".md")), p) for p in pages if p.name.endswith(".es.md") and "docs" in p.parts]
+for page in pages:
+    if page.name.endswith(".es.md"):
+        base = str(page).removesuffix(".es.md")
+        # The articles of the website are .en.md and .es.md.
+        pairs.append((Path(f"{base}.en.md") if Path(f"{base}.en.md").exists() else Path(f"{base}.md"), page))
+# What someone needs to install, operate, report a problem or contribute has a Spanish page.
+for name in ("README", "CONTRIBUTING", "SECURITY", "docs/README", "docs/UPGRADE", "docs/UPDATE_AND_UNINSTALL", "docs/AUTH_OIDC_TOTP"):
+    if not (ROOT / f"{name}.es.md").exists():
+        errors.append(f"{name}.es.md is missing")
 for en, es in pairs:
     levels = [[len(mark) for mark, _ in headings(p.read_text())] if p.exists() else None for p in (en, es)]
     if levels[0] != levels[1]:

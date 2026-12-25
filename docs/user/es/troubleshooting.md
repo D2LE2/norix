@@ -132,5 +132,5 @@ Lo correcto es un HTTP 200 y un JSON con la lista `tokens`. `401`: falta la sesi
 ## Pide ayuda
 
 - Issues de GitHub: https://github.com/D2LE2/norix/issues
-- Seguridad: [`SECURITY.md`](../../../SECURITY.md) (solo en privado)
+- Seguridad: [`SECURITY.es.md`](../../../SECURITY.es.md) (solo en privado)
 - Estado y madurez: [`ESTADO_Y_PLAN_V1.md`](../../ESTADO_Y_PLAN_V1.md)
