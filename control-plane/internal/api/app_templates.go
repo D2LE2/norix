@@ -61,6 +61,10 @@ func (service ProjectService) DeployAppTemplate(ctx context.Context, request *pa
 	if workloadName == "" {
 		workloadName = tpl.ID
 	}
+	env, err := tpl.EnvMap(request.GetEnvOverrides())
+	if err != nil {
+		return nil, invalidArgument(err.Error())
+	}
 	if err := db.EnsureScaleRoom(ctx, service.pool, identity.OrganizationID, projectID, "workload"); err != nil {
 		return nil, invalidArgument(err.Error())
 	}
@@ -74,14 +78,19 @@ func (service ProjectService) DeployAppTemplate(ctx context.Context, request *pa
 	}); err != nil {
 		return nil, err
 	}
+	mounts := make([]db.VolumeMount, 0, len(tpl.Volumes))
+	for _, volume := range tpl.Volumes {
+		mounts = append(mounts, db.VolumeMount{Name: volume.Name, MountPath: volume.Path})
+	}
 	workload := db.Workload{
+		VolumeMounts:    mounts,
 		ProjectID:       projectID,
 		EnvironmentID:   envID,
 		Name:            workloadName,
 		Runtime:         "container",
 		ImageOrSource:   tpl.Image,
 		SourceKind:      "image",
-		Environment:     tpl.EnvMap(request.GetEnvOverrides()),
+		Environment:     env,
 		CPUShares:       tpl.CPUShares,
 		MemoryLimitMB:   tpl.MemoryLimitMB,
 		ContainerPort:   tpl.ContainerPort,
@@ -164,6 +173,7 @@ func templateToProto(tpl apptemplates.Template, maskSecrets bool) *paasv1.AppTem
 			Value:       val,
 			Secret:      e.Secret,
 			Description: e.Description,
+			Required:    e.Required,
 		})
 	}
 	return &paasv1.AppTemplate{

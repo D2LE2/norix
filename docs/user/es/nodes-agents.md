@@ -1,12 +1,12 @@
 # Nodos y agents
 
-> Resumen en español. La guía completa está en [inglés](../nodes-agents.md).
+Los agents son procesos que corren en tus máquinas: se registran en el control plane, le dicen que siguen vivos y mantienen los contenedores como deben estar.
 
-El estado deseado llega en el heartbeat **y** por long-poll `WatchDesired`, así el deploy converge en ~ms–1s en vez de esperar hasta `NORIX_HEARTBEAT_SECS`. Ver [Reconcile más rápido](./faster-reconcile.md).
+El estado deseado llega en el heartbeat **y** por long-poll `WatchDesired`, así un despliegue llega en menos de un segundo en vez de esperar hasta `NORIX_HEARTBEAT_SECS`. Ver [Reconcile más rápido](./faster-reconcile.md).
 
 ## Unir un nodo
 
-1. **Regions & nodes** → join token  
+1. **Nodos** → **Crear token de join** (puedes sugerir un nombre)
 2. En el worker:
 
 ```bash
@@ -28,17 +28,32 @@ Si el socket **sí** está, el agent lo monta — es potente (≈ root del host 
 
 Credenciales: **Rotate token** / **Revoke token** y mTLS opcional — [Autenticación del agent](./agent-auth.md).
 
+3. Comprueba que aparece **online**, con su nombre, la **versión del agent** y **Docker = sí**.
+
 ## Controles
 
-Cordon · Drain · role/zone.
+- **Cordon**: no recibe aplicaciones nuevas.
+- **Drain**: mueve sus aplicaciones a otros nodos y no recibe nuevas. Avisa si hay aplicaciones con [volúmenes persistentes](./volumes.md): sus datos están en ese nodo y no se mueven solos.
+- **Rol y zona**: ayudan a decidir dónde va cada aplicación (`worker` / `edge` y etiquetas de zona).
 
-## Actualizar
+## Actualizar los agents
 
-- UI → **Update agent**  
-- `norix-agent check` (sin token)  
-- `norix-agent update --version v1.0.0-beta.5`  
+Usa en los agents la misma versión que en el control plane.
 
-Ver [`UPDATE_AND_UNINSTALL.md`](../../UPDATE_AND_UNINSTALL.md).
+| Vía | Cómo |
+|---|---|
+| **Panel** | Elige el nodo → **Update agent**. El agent se actualiza solo en el siguiente aviso |
+| **CLI en el nodo** | `norix-agent update --version v1.0.0-beta.5` o `install-agent.sh --update --version …` |
+| **Comprobación** | `norix-agent check` (no necesita token) |
+
+Más detalle: [`UPDATE_AND_UNINSTALL.es.md`](../../UPDATE_AND_UNINSTALL.es.md).
+
+## Desinstalar un agent
+
+```bash
+norix-agent uninstall [--purge]
+# o scripts/uninstall-agent.sh
+```
 
 ## Cuando un nodo se cae
 
@@ -64,12 +79,5 @@ Revocar el token deja una fila **offline / revoked** en Nodes. Para limpiarla:
 5. Los members no pueden eliminar nodos. Evento de audit: `node.deleted`.
 
 Para volver a unirlo: **Join token** nuevo.
-
-## Quitar un worker de la UI (#221)
-
-1. **Drain** del nodo y espera a que los workloads paren o se muevan.
-2. Opcional: **Revoke token** para que el agent no vuelva a conectar.
-3. En el host: `norix-agent uninstall`.
-4. **Eliminar nodo** (owner/admin) en el detalle — borra la fila. Bloqueado si aún hay workloads/stacks asignados.
 
 El nodo local del control plane no se puede eliminar.

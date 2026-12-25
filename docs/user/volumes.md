@@ -4,7 +4,7 @@ Workloads can declare **named Docker volumes**. Data lives on the **pinned worke
 
 ## Configure (UI)
 
-Application → **Edit** → **Volumes (JSON)** → Save → Deploy. Example:
+Application → **Configuration** → **Volumes (JSON)** → Save → Deploy. Example:
 
 ```json
 [{"name": "data", "mount_path": "/var/lib/app"}]
@@ -12,7 +12,7 @@ Application → **Edit** → **Volumes (JSON)** → Save → Deploy. Example:
 
 Optional `read_only: true`. Names: `[a-zA-Z0-9._-]`, max 63. Mount paths must be clean absolute paths (not `/`).
 
-On **Summary**, use **Backup** / **Delete** per volume (requires an assigned node). Delete asks for confirmation and removes the Docker volume on the node after the agent applies the op.
+On **General**, use **Backup** / **Delete** per volume (requires an assigned node). Delete asks for confirmation and removes the Docker volume on the node after the agent applies the op.
 
 ## Behaviour
 

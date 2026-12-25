@@ -88,7 +88,7 @@ export NORIX_NODE_NAME="$(hostname -s)"
 ./target/release/norix-agent
 ```
 
-Antes de DeployFromGit: nodo `online` y `dockerSocket: true` (ver [BARE_INSTALL](docs/runbooks/BARE_INSTALL.md#un-worker-online-no-acepta-builds-git)).
+Antes de DeployFromGit: nodo `online` y `dockerSocket: true` (ver [BARE_INSTALL](docs/runbooks/BARE_INSTALL.es.md#un-worker-online-no-acepta-builds-git)).
 
 ### 5. Binario único
 

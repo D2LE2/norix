@@ -19,7 +19,7 @@ Each project has at least one **environment** (default slug `production`). Use e
 - **Add environment** — Name only; the API derives a URL-safe slug (unique per project).
 - **Delete** — Only when the environment has no applications (non-`production` environments).
 
-Environment-scoped env vars / domains are a follow-up; today env vars remain per workload.
+Each environment has its own [shared variables](./environments-variables.md), and each application its own private ones.
 
 ## Workloads (applications)
 
@@ -33,17 +33,17 @@ Typical fields:
 - CPU / memory limits
 - ports
 
-From the workload view you can **Deploy**, view logs, assign domains, trigger **Deploy from Git** when configured, open **Releases** to roll back (see [Release history & rollback](./releases-rollback.md)), and set **Update strategy** on the Edit tab ([Rolling updates](./rolling-updates.md)).
+From the workload view you can **Deploy**, view logs, assign domains, trigger **Deploy from Git** when configured, open **Deployments** to roll back (see [Release history & rollback](./releases-rollback.md)), and set **Update strategy** in **Configuration** ([Rolling updates](./rolling-updates.md)).
 
 ### Environment variables (dashboard)
 
-1. **Create** — Projects → **New application** (image or git) → **Environment variables** → **Add** → key/value (e.g. `FOO` / `secret`) → Create.
-2. **View** — Application → **Summary** lists keys with values masked as `********` (never plaintext).
-3. **Edit** — **Edit** tab → change a value or leave `********` to keep the current secret → **Save changes**. Remove a row to delete that key.
+1. **Create** — Project → **New resource** (image or Git) → **Environment variables** → **Add** → key/value (e.g. `FOO` / `secret`) → Create.
+2. **View** — Application → **General** lists keys with values masked as `********` (never plaintext).
+3. **Edit** — Application → **Environment variables** → change a value or leave `********` to keep the current secret → **Save changes**. Remove a row to delete that key.
 
 Values are stored encrypted at rest; the API merge treats `********` as “unchanged”.
 
-**Import `.env`** — Edit → **Import .env** merges keys into the editor (then Save).
+**Import `.env`** — **Import .env** merges keys into the editor (then Save).
 
 **Reveal** — owner/admin only; loads plaintext into the editor and writes `workload.env_revealed` to the audit log. Confirm before revealing.
 
@@ -52,4 +52,4 @@ Values are stored encrypted at rest; the API merge treats `********` as “uncha
 - Prefer small, reviewable env changes; avoid putting secrets in Git (use build secrets / env in the UI when available).
 - Workload **env vars are encrypted at rest** (AES-GCM, `NORIX_BUILD_SECRETS_KEY`). API/UI responses mask values as `********`. Agents still receive plaintext when applying containers. See [S7 operations](../runbooks/S7_OPERATIONS.md) for key rotation.
 - Before removing a node, **drain** it so replicas move (Nodes). Workloads with [persistent volumes](./volumes.md) stay pinned; drain only warns.
-- Deleting a workload removes its desired state; agents stop/reconcile containers on the next heartbeat.
+- **Delete** keeps the application in the list until its server confirms that the container is gone: see [Deploying](./deploying.md#delete).

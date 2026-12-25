@@ -1,6 +1,8 @@
 # Getting started
 
-Assumes Norix is already installed and you can open the dashboard URL (for example `http://YOUR_IP:8000` or `https://norix.example.com`).
+For the full path from an empty server, follow the [walkthrough](./walkthrough.md).
+
+This page assumes that Norix is already installed and you can open the dashboard URL (for example `http://YOUR_IP:8000` or `https://norix.example.com`).
 
 ## 1. First admin
 
@@ -37,7 +39,7 @@ If you already have an account: **Login** with email/password (or SSO if your ad
 
 Git builds and image deploys need at least one node with **Docker** (or containerd) and an online **agent**.
 
-1. Open **Regions & nodes**
+1. Open **Nodes**
 2. **Create join token**
 3. On the worker host run the install command shown in the UI (or see [Nodes & agents](./nodes-agents.md))
 4. Wait until the node is **online** and **Docker = yes**
@@ -47,8 +49,8 @@ Without a schedulable runtime, Deploy / DeployFromGit stays pending or returns u
 ## 4. Create a project and deploy
 
 1. **Projects** → create a project
-2. Add a workload (application)
-3. Deploy with an image (e.g. `nginx:alpine`) or **Deploy from Git**
+2. **New resource** → **Docker image** (for example `nginx:alpine`) or **Public Git repository**
+3. **Create**, and wait for `running`
 4. Open the assigned URL / port, or attach a [domain](./domains.md)
 
 Details: [Projects & workloads](./projects-workloads.md) · [Deploying](./deploying.md)

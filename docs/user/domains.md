@@ -2,8 +2,8 @@
 
 ## Assign a domain
 
-1. Open **Domains** (or assign from a workload)
-2. Choose hostname and target workload / upstream
+1. Open **Domains** → **Add domain**
+2. Choose the project and the app, and write the name
 3. Point the DNS of the name to the server where the app runs (A/AAAA or CNAME)
 
 ## Status (list + detail)

@@ -1,6 +1,6 @@
 # Access & teams
 
-**Access / Settings** manages who can use the organization:
+**Team & access** manages who can use the organization:
 
 - team members and roles (owner / admin / member as exposed in UI). **Add member** links an **existing** Norix user by email (`TeamService.AddTeamMember`); there is no invite email, pending invite list, or accept link yet (#202 follow-up).
 - SSO / OIDC and **SAML** (#55) providers when configured
@@ -10,7 +10,7 @@
 
 ## Team quotas
 
-On **Teams / Access**, select a team to view live usage and set soft caps:
+On **Team & access**, select a team to view live usage and set soft caps:
 
 | Cap | Metered as | Enforced on |
 |---|---|---|
@@ -40,7 +40,7 @@ Hard org/project caps from env (`NORIX_MAX_*`) still apply — see [scale limits
 
 ## Personal access tokens
 
-1. Open **Teams / Access** → **Personal access tokens**.
+1. Open **Team & access** → **Personal access tokens**.
 2. **Create token** (name e.g. `cli` or `mcp`) → copy the `norix_pat_…` value once.
 3. Call the API with `Authorization: Bearer <token>` (same as a session cookie bearer).
 4. **Revoke** when done; hashes are stored, plaintext never again.

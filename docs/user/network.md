@@ -2,6 +2,8 @@
 
 ## WireGuard mesh (#48)
 
+> **Beta.** CI does not test the connection between real servers yet ([#348](https://github.com/D2LE2/norix/issues/348)).
+
 Overlay `10.88.0.0/16` with FQDN `*.norix.internal`. The control plane includes a DesiredNetworkPlan on heartbeats.
 
 | Mode | How |

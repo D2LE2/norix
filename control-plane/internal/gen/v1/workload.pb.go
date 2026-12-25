@@ -6820,11 +6820,13 @@ func (*DeleteEnvironmentSharedVariableResponse) Descriptor() ([]byte, []int) {
 
 // App template catalog (#54): embedded YAML starters, deploy as container workloads.
 type AppTemplateEnvVar struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
-	Secret        bool                   `protobuf:"varint,3,opt,name=secret,proto3" json:"secret,omitempty"`
-	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Key         string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Value       string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	Secret      bool                   `protobuf:"varint,3,opt,name=secret,proto3" json:"secret,omitempty"`
+	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	// The application is not deployed without a value.
+	Required      bool `protobuf:"varint,5,opt,name=required,proto3" json:"required,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6885,6 +6887,13 @@ func (x *AppTemplateEnvVar) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *AppTemplateEnvVar) GetRequired() bool {
+	if x != nil {
+		return x.Required
+	}
+	return false
 }
 
 type AppTemplate struct {
@@ -7802,12 +7811,13 @@ const file_v1_workload_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
 	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12\x10\n" +
 	"\x03key\x18\x03 \x01(\tR\x03key\")\n" +
-	"'DeleteEnvironmentSharedVariableResponse\"u\n" +
+	"'DeleteEnvironmentSharedVariableResponse\"\x91\x01\n" +
 	"\x11AppTemplateEnvVar\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12\x16\n" +
 	"\x06secret\x18\x03 \x01(\bR\x06secret\x12 \n" +
-	"\vdescription\x18\x04 \x01(\tR\vdescription\"\xe6\x02\n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1a\n" +
+	"\brequired\x18\x05 \x01(\bR\brequired\"\xe6\x02\n" +
 	"\vAppTemplate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +

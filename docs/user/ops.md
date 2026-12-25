@@ -15,7 +15,7 @@ Set `NORIX_PG_DOCKER` if Postgres runs in a container whose name is not `norix-p
 
 ## Project notifications
 
-Each project can send deploy and node events to webhook, Slack, Discord, or email. Open **Projects → project → Notifications**.
+Each project can send deploy and node events to webhook, Slack, Discord, or email. Open **Notifications** in the menu.
 
 | Kind | Target | Notes |
 |---|---|---|

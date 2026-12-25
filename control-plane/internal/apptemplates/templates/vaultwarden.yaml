@@ -20,4 +20,7 @@ env:
     value: ""
     secret: true
     description: Optional admin panel token (generate a long random string).
-notes: Persist /data with a volume. Prefer HTTPS via a Norix domain before enabling sync from clients.
+volumes:
+  - name: data
+    path: /data
+notes: Add a domain with HTTPS before you use it. Set SIGNUPS_ALLOWED to false after you create your account.

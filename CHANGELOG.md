@@ -4,6 +4,8 @@
 
 ### Security
 
+- App templates (#546): PostgreSQL and RabbitMQ need a password (PostgreSQL used `changeme` when the field was empty), and Norix makes the internal keys of n8n and Umami. The Redis template is gone: its image ignored `REDIS_PASSWORD`, so it ran without a password. **If you deployed one of these two templates, change the PostgreSQL password, and replace that Redis with a managed one in Databases.** MinIO and Plausible are gone too: their images no longer exist.
+- App templates keep their data in a volume, and Vaultwarden starts (#546). Before, Gitea, n8n, PostgreSQL and Uptime Kuma lost their data with every change.
 - Go 1.27.5, `go-jose/v4` 4.1.6 and `golang.org/x/net` 0.64.0: fixes the 9 vulnerabilities `govulncheck` reported in the control plane. Also `serde_json` 1.0.157 (agent, CLI, MCP) and `vite` 8.3.8.
 - `SandboxService.ExecSandbox` now requires the owner or admin role, like Create, Run and Destroy. Members could previously run arbitrary commands in sandboxes on the control-plane host.
 - `POST /api/webhooks/workloads/{id}` (push webhook token) now requires owner/admin and checks that the workload belongs to the organization. It no longer echoes raw database errors.
@@ -37,7 +39,7 @@
 
 ### Fixed
 
-- The first version of an application is in **Deployments**, so you can go back to it after the first change (#544). Applications created before this version get their first entry with their next deploy.
+- **New resource** no longer offers MongoDB, which Norix cannot create (#354).
 - The control plane needs about 30 MiB of memory instead of 96 MiB after someone signs in, and all of Norix with 10 applications about 97 MiB instead of 167 MiB (#542). It gives back the memory that a password check needs, and checks at most two at the same time, so many sign-ins together cannot fill a small server.
 - `scripts/benchmark.py` measures a real Norix: memory, processor, deploy time, API and lost requests (#542). CI runs it on every pull request. The [footprint](docs/user/footprint.md) page has measured results.
 - An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.
@@ -59,6 +61,7 @@
 - A domain shares its traffic among all the ready replicas on the server of the first one (#517). Before, only the first replica got traffic.
 - A domain with a failing app no longer undoes the changes of the other domains, and open WebSockets survive the changes of other apps (#517).
 - A deploy no longer starts the app twice (#527). Before, the agent could replace the container it had just started.
+- The first version of an application is in **Deployments**, so you can go back to it after the first change (#544). Applications created before this version get their first entry with their next deploy.
 - **Behaviour change:** apps with a persistent volume, a preferred host port, or a public port of a Compose stack stop before they start again (#517). Two containers wrote to the same volume before, and the chosen port changed with every update.
 - A late report from the previous server of an app no longer changes the state of the new copy (#501).
 - Two apps never get the same host port, also when they are deployed at the same time (#523). Before, one of them failed to start: with 10 apps at once, 5 failed. It also covers the temporary port of a rolling update and managed databases. **If an app failed with `driver failed programming external connectivity`, deploy it again:** it moves to a free port.
@@ -107,6 +110,9 @@
 
 ### Documentation
 
+- The user guide and the runbooks are complete in English and Spanish, and describe the current menu of the panel (#318). New: [from an empty server to your first app](docs/user/walkthrough.md). CI checks the links and that both languages have the same sections.
+- The Patroni guide no longer connects the control plane as a superuser, which turned off the isolation between organizations (#318).
+- The [maturity table](VISION.md#3-honest-status-feature-maturity) was checked row by row against the code and CI (#354). The status page and the work plan only list open work (#457).
 - Proposed sandbox ADRs (#338): [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md) (scope / v1.1–v1.2), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md) (isolation tiers), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) (control channel, guest agent, snapshots). ADR-008 remains reserved for Functions (#356).
 - Sandbox backlog filed: milestones [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) / [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5); epics [#383](https://github.com/D2LE2/norix/issues/383) (`SBX-100`) and [#422](https://github.com/D2LE2/norix/issues/422) (`SBX-200`); `SBX-108` maps to existing [#340](https://github.com/D2LE2/norix/issues/340)/[#342](https://github.com/D2LE2/norix/issues/342).
 - README (EN/ES): accurate RLS / dual-DSN section with the known owner-pool gap (#365), released vs. unreleased features, Interfaces / layout in Spanish, pinned agent installer, fixed broken anchor.

@@ -10,11 +10,13 @@ El ítem del sidebar **Backups** (`/ops`) cubre:
 - descargar / restaurar esos dumps en `NORIX_BACKUP_DIR`
 - alertas y exports de auditoría / usage (API)
 
-Haz backup **antes** de actualizar ([guía](../../UPDATE_AND_UNINSTALL.md)). Verifica `/healthz` y agents online después. Si Postgres va en Docker con otro nombre, usa `NORIX_PG_DOCKER`. Prefiere `MIGRATION_DATABASE_URL` para el restore.
+## Costumbre recomendada
+
+Haz backup **antes** de actualizar ([guía](../../UPDATE_AND_UNINSTALL.es.md)). Verifica `/healthz` y agents online después. Si Postgres va en Docker con otro nombre, usa `NORIX_PG_DOCKER`. Para restaurar usa `MIGRATION_DATABASE_URL`, porque hace falta permiso para `DROP SCHEMA`. También puedes usar `scripts/backup-postgres.sh` o `pg_dump` en el servidor.
 
 ## Notificaciones de proyecto
 
-Cada proyecto puede avisar deploys y nodos caídos a webhook, Slack, Discord o email. En la UI: **Projects → proyecto → Notifications**.
+Cada proyecto puede avisar deploys y nodos caídos a webhook, Slack, Discord o email. Ábrelas en **Notificaciones**, en el menú.
 
 | Tipo | Destino | Notas |
 |---|---|---|
@@ -25,7 +27,7 @@ Cada proyecto puede avisar deploys y nodos caídos a webhook, Slack, Discord o e
 
 Eventos: `deploy.succeeded`, `deploy.failed`, `node.down`. El control plane escribe una fila de outbox en la misma transacción del tenant y un worker la entrega con reintentos (hasta 6). El destino se cifra; la API solo devuelve una pista del host (o el email), nunca la ruta secreta.
 
-Las URLs de webhook pasan por la misma validación SSRF que los clones Git. Destinos privados o loopback necesitan `NORIX_GIT_SSRF_ALLOWLIST`. `NORIX_ALERT_WEBHOOK_URL` sigue siendo el webhook global de ops; los canales de proyecto son la ruta por app.
+Las URLs de webhook pasan por la misma validación SSRF que los clones Git, y Norix comprueba otra vez la dirección al conectar. Destinos privados o loopback necesitan `NORIX_GIT_SSRF_ALLOWLIST`. `NORIX_ALERT_WEBHOOK_URL` sigue siendo el webhook global de ops; los canales de proyecto son la ruta por app.
 
 ## Retención de logs
 
@@ -41,7 +43,7 @@ El líder del control plane poda `workload_logs`, `build_logs` y `log_segments` 
 | `NORIX_BUILD_LOG_RETENTION_BYTES` | `33554432` | Bytes más nuevos por build. |
 | `NORIX_LOG_SEGMENT_RETENTION_BYTES` | `67108864` (64 MiB) | Bytes más nuevos por organización. |
 
-Un valor no numérico vuelve al default. El tope de líneas se recorta a su rango. Un tope de bytes fuera de 0–10 GiB vuelve al default. El tope de líneas también se aplica cuando el agente reporta logs.
+Un valor no numérico vuelve al default. El tope de líneas se recorta a su rango. Un tope de bytes fuera de 0–10 GiB vuelve al default. El tope de líneas también se aplica cuando el agent envía logs, así que un pico no espera a la siguiente limpieza. Reinicia el control plane después de cambiar estas variables.
 
 ## Restaurar
 

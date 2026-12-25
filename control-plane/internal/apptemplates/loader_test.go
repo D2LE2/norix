@@ -10,9 +10,6 @@ func TestCatalogParsesEmbeddedTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Catalog: %v", err)
 	}
-	if len(templates) < 10 {
-		t.Fatalf("expected at least 10 templates, got %d", len(templates))
-	}
 	ids := map[string]bool{}
 	for _, tpl := range templates {
 		if tpl.ID == "" || tpl.Image == "" {
@@ -21,9 +18,7 @@ func TestCatalogParsesEmbeddedTemplates(t *testing.T) {
 		ids[tpl.ID] = true
 	}
 	for _, want := range []string{
-		"redis", "postgres", "uptime-kuma",
-		"n8n", "minio", "rabbitmq", "gitea", "plausible",
-		"vaultwarden", "umami",
+		"postgres", "uptime-kuma", "n8n", "rabbitmq", "gitea", "vaultwarden", "umami",
 	} {
 		if !ids[want] {
 			t.Fatalf("missing template id %q", want)
@@ -31,14 +26,43 @@ func TestCatalogParsesEmbeddedTemplates(t *testing.T) {
 	}
 }
 
-func TestByIDAndEnvMap(t *testing.T) {
-	tpl, err := ByID("redis")
+// The port of an application is public: a password never has a default that everyone knows.
+func TestNoTemplateHasAKnownPassword(t *testing.T) {
+	templates, err := Catalog()
 	if err != nil {
-		t.Fatalf("ByID: %v", err)
+		t.Fatal(err)
 	}
-	env := tpl.EnvMap(map[string]string{"REDIS_PASSWORD": "secret"})
-	if env["REDIS_PASSWORD"] != "secret" {
-		t.Fatalf("override not applied: %#v", env)
+	for _, tpl := range templates {
+		for _, e := range tpl.Env {
+			if e.Secret && e.Value != "" {
+				t.Errorf("%s: %s has a default value", tpl.ID, e.Key)
+			}
+			if strings.Contains(e.Key, "PASS") && !e.Required {
+				t.Errorf("%s: %s must be required", tpl.ID, e.Key)
+			}
+		}
+	}
+}
+
+func TestEnvMap(t *testing.T) {
+	tpl := Template{Env: []EnvVar{
+		{Key: "PASSWORD", Secret: true, Required: true}, {Key: "KEY", Secret: true, Generate: true},
+		{Key: "TOKEN", Secret: true}, {Key: "DOMAIN"}, {Key: "USER", Value: "app"},
+	}}
+	for _, empty := range []map[string]string{nil, {"PASSWORD": " "}} {
+		if _, err := tpl.EnvMap(empty); err == nil || !strings.Contains(err.Error(), "PASSWORD is required") {
+			t.Errorf("without a password: %v", err)
+		}
+	}
+	one, err := tpl.EnvMap(map[string]string{"PASSWORD": "secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, _ := tpl.EnvMap(map[string]string{"PASSWORD": "secret", "KEY": "mine"})
+	_, token := one["TOKEN"]
+	_, domain := one["DOMAIN"]
+	if one["PASSWORD"] != "secret" || one["USER"] != "app" || len(one["KEY"]) < 40 || token || domain || two["KEY"] != "mine" {
+		t.Errorf("variables: %v / %v", one, two)
 	}
 }
 

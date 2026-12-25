@@ -749,6 +749,8 @@ message AppTemplateEnvVar {
   string value = 2;
   bool secret = 3;
   string description = 4;
+  // The application is not deployed without a value.
+  bool required = 5;
 }
 
 message AppTemplate {
