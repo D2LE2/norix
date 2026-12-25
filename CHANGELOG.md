@@ -26,10 +26,13 @@
 - The build log of the embedded runtime no longer shows the values of the build arguments (#370).
 - **Behaviour change:** a repository can use only its own files (#374). A Dockerfile path or a Compose path that is absolute, has `..`, or is a symbolic link to another place is refused. The same applies to the folders, the build secrets and the local build cache of a Compose file. Before, a repository could read files of the server.
 - Git only uses HTTPS and SSH, also after a redirect, and never reads a repository address as an option (#374).
+- A push webhook has its own secret, which is not in its address (#367). Before, anyone who saw the address could start builds. The secrets are encrypted, and the panel can list, create and revoke webhooks. Webhooks from earlier versions still work, with a warning, until v1.1.0: **create new ones**.
 - The agent log no longer shows the content of an app that it cannot read, because it can have passwords (#375).
 
 ### Fixed
 
+- **Behaviour change:** a push webhook only builds the branch of the application (#367). Before, a push to any branch replaced the running application.
+- Opening the Configuration tab of an application with a direct link shows its saved values (#514). Before, the form was empty, and saving it could erase them.
 - A server that comes back no longer keeps a second copy of the apps that moved away (#501). Norix removes the old copy when the new one runs. It does the same after a deploy that chooses another server and after scaling down, where the extra containers stayed running. An app deleted while its previous server is down stays in the list until that server confirms. **Copies left by earlier versions are not removed:** Norix does not know them. Look for them with `docker ps --filter label=norix.workload_id`.
 - An app that is not ready (`unready`) moves to another server when its own goes down or is drained (#526). Before, it stayed on the dead server.
 - Updating an app no longer interrupts its domain (#517). The old container keeps answering until the proxy uses the new one, and it can finish its requests. Before, the domain answered 502 for some seconds.

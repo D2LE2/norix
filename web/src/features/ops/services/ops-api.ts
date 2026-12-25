@@ -1,8 +1,8 @@
 import { sessionStore } from '../../auth/services/session'
 
-const apiBase = (import.meta.env.VITE_NORIX_API_URL as string | undefined)?.replace(/\/$/, '') || '/api'
+export const apiBase = (import.meta.env.VITE_NORIX_API_URL as string | undefined)?.replace(/\/$/, '') || '/api'
 
-async function opsFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function opsFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = sessionStore.getToken()
   const response = await fetch(`${apiBase}${path}`, {
     ...init,

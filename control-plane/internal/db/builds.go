@@ -545,35 +545,6 @@ func FindWorkloadByGitURL(ctx context.Context, pool *pgxpool.Pool, tenantID, git
 	return workload, tx.Commit(ctx)
 }
 
-func FindWebhookToken(ctx context.Context, pool *pgxpool.Pool, tokenHash string) (orgID, workloadID string, err error) {
-	err = pool.QueryRow(ctx, `
-		SELECT organization_id::text, workload_id::text
-		FROM webhook_tokens WHERE token_hash = $1`, tokenHash).Scan(&orgID, &workloadID)
-	if err == pgx.ErrNoRows {
-		return "", "", fmt.Errorf("webhook token not found")
-	}
-	return orgID, workloadID, err
-}
-
-func EnsureWebhookToken(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, tokenHash string) error {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `
-		INSERT INTO webhook_tokens (organization_id, workload_id, token_hash)
-		VALUES ($1::uuid, $2::uuid, $3)
-		ON CONFLICT (token_hash) DO NOTHING`, tenantID, workloadID, tokenHash)
-	if err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
-}
-
 func sanitizeImageName(name string) string {
 	name = strings.ToLower(strings.TrimSpace(name))
 	var b strings.Builder

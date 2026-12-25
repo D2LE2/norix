@@ -52,6 +52,7 @@ import {
   updateWorkload,
 } from '../services/projects-api'
 import { EnvVarsEditor, envMapToRows, envRowsToMap, type EnvRow } from './EnvVarsEditor'
+import { WebhooksPanel } from './WebhooksPanel'
 import { WorkloadSharedRefsPanel } from './WorkloadSharedRefsPanel'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
@@ -172,6 +173,9 @@ export function ApplicationDetailPage() {
   const [volumeDeleteName, setVolumeDeleteName] = useState<string | null>(null)
   const tabRef = useRef(tab)
   tabRef.current = tab
+  // Application whose saved values are in the Edit form.
+  const filledRef = useRef('')
+  const shownBuildRef = useRef('')
   // The row disappears when the delete is confirmed: that is the end of this page, not an error.
   const removingRef = useRef(false)
 
@@ -188,6 +192,7 @@ export function ApplicationDetailPage() {
   }
 
   function fillEdit(item: Workload) {
+    filledRef.current = item.id
     setEditName(item.name)
     setEditImage(item.imageOrSource || '')
     setEditPort(item.containerPort || 80)
@@ -233,8 +238,9 @@ export function ApplicationDetailPage() {
     setWorkload(foundWorkload)
     setTotalNodes(nodes.length)
     setOnlineNodes(nodes.filter((node) => nodeCanRunContainers(node)).length)
-    // Don't clobber the Edit form while the user is typing (env values especially).
-    if (foundWorkload && tabRef.current !== 'edit') fillEdit(foundWorkload)
+    // Don't clobber the Edit form while the user is typing (env values especially), but fill it the
+    // first time: a direct link opens this tab with an empty form (#514).
+    if (foundWorkload && (tabRef.current !== 'edit' || filledRef.current !== foundWorkload.id)) fillEdit(foundWorkload)
     if (!foundProject) setError('Project not found')
     else if (!foundWorkload) setError('Application not found')
   }
@@ -261,11 +267,12 @@ export function ApplicationDetailPage() {
   }, [projectId, workloadId])
 
   useEffect(() => {
-    if (!workload) return
-    if ((workload.status === 'building' || workload.imageOrSource === 'pending-build') && tab !== 'build') {
-      navigate(`${basePath}/logs`, { replace: true })
-    }
-  }, [workload?.status, workload?.id, workload?.imageOrSource, tab, basePath, navigate])
+    // Show the log of a new build once. The other tabs stay open to the user: an application whose first
+    // build failed needs its configuration to correct it (#514).
+    if (workload?.status !== 'building' || shownBuildRef.current === workload.latestBuildId) return
+    shownBuildRef.current = workload.latestBuildId
+    if (tab === 'summary') navigate(`${basePath}/logs`, { replace: true })
+  }, [workload?.status, workload?.latestBuildId, tab, basePath, navigate])
 
   useEffect(() => {
     if (tab !== 'releases') return
@@ -751,7 +758,7 @@ export function ApplicationDetailPage() {
         ) : null}
 
         {tab === 'edit' ? (
-        <div>
+        <div className="flex flex-col gap-4">
           <Card>
             <form onSubmit={(event) => void onSaveEdit(event)}>
               <CardHeader>
@@ -920,6 +927,7 @@ export function ApplicationDetailPage() {
               </CardContent>
             </form>
           </Card>
+          {workload.sourceKind === 'git' ? <WebhooksPanel key={workload.id} workloadId={workload.id} branch={workload.gitRef || 'main'} /> : null}
         </div>
         ) : null}
 

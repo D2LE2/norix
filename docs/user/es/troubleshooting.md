@@ -10,7 +10,8 @@
 | Agent offline | `norix-agent check`; URL del CP; firewall; skew de reloj CP↔DB (`last_seen_at` usa `NOW()` de Postgres, #236; `NORIX_NODE_STALE_SECS`) |
 | Installer / CP no arranca | `NORIX_BUILD_SECRETS_KEY` (64 hex) o docs de bare/docker |
 | Env muestra `********` | Normal (#8): cifrado en reposo; el agent recibe el valor al aplicar |
-| Webhook 401 | Secret de GitHub = token del path; firma HMAC |
+| Webhook 401 | El webhook se revocó, o el **Secret** de GitHub no es el que mostró Norix. Crea otro en la aplicación → **Configuración** → **Desplegar con cada push** |
+| Webhook 202 `ignored` | El push fue a otra rama, o era un tag u otro evento |
 | TLS / login loop | `NORIX_PUBLIC_URL` / `NORIX_WEB_ORIGIN` en HTTPS ([TLS prod](./production-tls.md)) |
 | Micro-VM / KVM | Experimental; hace falta `/dev/kvm` en el nodo |
 | Versiones de agent distintas | **Update agent** o `norix-agent update` |

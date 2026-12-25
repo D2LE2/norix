@@ -73,6 +73,27 @@ Los builds corren en paralelo en cada nodo, hasta `NORIX_BUILD_CONCURRENCY` (por
 
 `docker build` corre en el daemon de Docker y estas variables no lo limitan. Para esa vía usa los límites propios de Docker.
 
+## Webhook de push de GitHub
+
+Norix puede construir y desplegar una aplicación después de cada push a su rama.
+
+1. En el panel, abre la aplicación → **Configuración** → **Desplegar con cada push** → **Crear webhook**. Necesitas el rol owner o admin.
+2. Copia la **URL de destino** y el **secreto**. Norix no vuelve a mostrar el secreto.
+3. En GitHub → repositorio → **Settings → Webhooks → Add webhook**, pega ambos. Content type: `application/json`. Evento: solo `push`.
+
+- Solo un push a la rama de la aplicación lanza un build. Los push a otras ramas, los tags y los demás eventos reciben **202** y no hacen nada.
+- Las peticiones sin una firma válida (`X-Hub-Signature-256`) reciben **401**.
+- Para cambiar el secreto, crea un webhook nuevo, actualiza GitHub y revoca el anterior.
+- `NORIX_BUILD_SECRETS_KEY` cifra los secretos. Si cambia, crea los webhooks de nuevo.
+
+**Los webhooks de versiones anteriores a 1.0.0-rc.1** usan como secreto el token de su dirección, así que quien vea la dirección (por ejemplo, en el log de un proxy) puede lanzar builds. Siguen funcionando y el panel los marca como **Inseguro**. Crea otros nuevos: dejarán de funcionar en v1.1.0.
+
+| API (Bearer de sesión, owner o admin) | |
+|---|---|
+| `GET /api/webhooks/workloads/{workloadID}` | Lista, con el último uso. Nunca muestra secretos |
+| `POST /api/webhooks/workloads/{workloadID}` | Crea. Devuelve `webhook_url` y `secret` |
+| `DELETE /api/webhooks/workloads/{workloadID}/{id}` | Revoca |
+
 ## Stacks Compose
 
 Un `docker-compose.yml` de Git corre como una unidad con `docker compose up` en un agente, con volúmenes, comandos, healthchecks y jobs de una sola ejecución. Ver [Stacks Compose](./compose-stacks.md).
