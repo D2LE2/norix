@@ -33,7 +33,7 @@ Credenciales: **Rotate token** / **Revoke token** y mTLS opcional — [Autentica
 ## Controles
 
 - **Cordon**: no recibe aplicaciones nuevas.
-- **Drain**: mueve sus aplicaciones a otros nodos y no recibe nuevas. Avisa si hay aplicaciones con [volúmenes persistentes](./volumes.md): sus datos están en ese nodo y no se mueven solos.
+- **Drain**: mueve sus aplicaciones a otros nodos y no recibe nuevas. Cada copia antigua sigue en marcha hasta que la nueva funciona, así que la aplicación no se corta; su dirección cambia, porque lleva la IP y el puerto del nodo. Sin otro nodo, no se para nada. Avisa si hay aplicaciones con [volúmenes persistentes](./volumes.md): sus datos están en ese nodo y no se mueven solos, así que siguen en marcha allí.
 - **Rol y zona**: ayudan a decidir dónde va cada aplicación (`worker` / `edge` y etiquetas de zona).
 
 ## Actualizar los agents
@@ -72,7 +72,7 @@ Norix solo elimina las copias que movió él. Nunca elimina un contenedor que no
 
 Revocar el token deja una fila **offline / revoked** en Nodes. Para limpiarla:
 
-1. **Drain** del nodo (AlertDialog) — espera a que los workloads se reubiquen o paren. Los volúmenes stateful **no** se mueven solos; para o haz backup antes.
+1. **Drain** del nodo (AlertDialog) — espera a que sus aplicaciones funcionen en otros nodos. Las que tienen volúmenes **no** se mueven: haz un backup y después páralas.
 2. En el host: `norix-agent uninstall [--purge]` (recomendado).
 3. Nodes → abrir el nodo → **Revoke token** (si sigue enrollado) → **Eliminar nodo** (owner/admin; AlertDialog).
 4. La API responde `FailedPrecondition` si aún hay réplicas/stacks asignados — termina el drain/stop y reintenta.

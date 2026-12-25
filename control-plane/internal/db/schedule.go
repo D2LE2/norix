@@ -859,8 +859,8 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 const settledReplica = `wr.status IN ('running', 'unready', 'deploying', 'stopped', 'failed', 'pending')`
 
 // RescheduleOrphanReplicas moves replicas off offline/draining nodes.
-// Online draining nodes get an ordered stop first; only after the agent reports
-// stopped (or there is no container) is the replica reassigned elsewhere.
+// The old copy on a draining node keeps running until the new one works: see replica_leftovers (#578).
+// Only a stopped replica is removed first, because nothing else would remove its kept container.
 func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID string) (int64, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -948,14 +948,15 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 
 	var moved int64
 	for _, item := range orphans {
+		// Persistent volumes are node-local — never auto-move data (#16). The application keeps running
+		// there, also during a drain: stopping it would leave it down with nobody to start it (#578).
+		if item.HasVolumes {
+			continue
+		}
 		nodeOnline := item.NodeID != "" && item.NodeStatus == "online"
-		// Ordered drain: ask the still-online agent to stop before reassigning.
-		if nodeOnline && item.NodeDraining {
-			needsStop := item.DesiredAction == "run" ||
-				(item.DesiredAction == "none" && (item.Status == "running" || item.Status == "unready" || item.Status == "deploying")) ||
-				// Includes stopped replicas: their kept container must not stay behind (#315).
-				(item.DesiredAction != "stop" && item.ContainerID != "")
-			if needsStop {
+		if nodeOnline && item.NodeDraining && (item.Status == "stopped" || item.DesiredAction == "stop") {
+			// The kept container of a stopped replica must not stay behind (#315).
+			if item.DesiredAction != "stop" && item.ContainerID != "" {
 				txStop, err := pool.Begin(ctx)
 				if err != nil {
 					continue
@@ -985,10 +986,6 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			}
 		}
 
-		// Persistent volumes are node-local — never auto-move data (#16).
-		if item.HasVolumes {
-			continue
-		}
 		workload, err := GetWorkload(ctx, pool, tenantID, item.WorkloadID)
 		if err != nil {
 			continue
