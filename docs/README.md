@@ -1,5 +1,7 @@
 # Documentation map
 
+**Español:** [`README.es.md`](./README.es.md)
+
 Where to read / write docs in this repo. Collaborators: start at [`CONTRIBUTING.md`](../CONTRIBUTING.md) / [`.es.md`](../CONTRIBUTING.es.md).
 
 | Audience | Start here |
@@ -11,8 +13,8 @@ Where to read / write docs in this repo. Collaborators: start at [`CONTRIBUTING.
 | **Runbooks** | [`STAGE0_RC1_CHECKLIST.md`](./runbooks/STAGE0_RC1_CHECKLIST.md) / [ES](./runbooks/STAGE0_RC1_CHECKLIST.es.md) (security checklist) · [`BARE_INSTALL.md`](./runbooks/BARE_INSTALL.md) / [ES](./runbooks/BARE_INSTALL.es.md) · [`BETA1_3NODE_INSTALL.md`](./runbooks/BETA1_3NODE_INSTALL.md) (multi-node, in Spanish) · [`AGENT_CP_RESTART_ADOPT.md`](./runbooks/AGENT_CP_RESTART_ADOPT.md) / [ES](./runbooks/AGENT_CP_RESTART_ADOPT.es.md) (restart, adoption, acks) · [`STUCK_DELETING.md`](./runbooks/STUCK_DELETING.md) / [ES](./runbooks/STUCK_DELETING.es.md) (`deleting`, `orphaned`) · [`MIGRATION_PERMISSIONS.md`](./runbooks/MIGRATION_PERMISSIONS.md) / [ES](./runbooks/MIGRATION_PERMISSIONS.es.md) (dual-DSN migrations, RLS) · [`S7_OPERATIONS.md`](./runbooks/S7_OPERATIONS.md) / [ES](./runbooks/S7_OPERATIONS.es.md) (backups, alerts, upgrades) · [`POSTGRES_HA_FAILOVER.md`](./runbooks/POSTGRES_HA_FAILOVER.md) / [ES](./runbooks/POSTGRES_HA_FAILOVER.es.md) (Patroni HA) |
 | **Agent in production** | [`AGENT_PRODUCTION_CHECKLIST.md`](./AGENT_PRODUCTION_CHECKLIST.md) |
 | **Architecture** | [`ARQUITECTURA_Y_BUENAS_PRACTICAS.md`](./ARQUITECTURA_Y_BUENAS_PRACTICAS.md) — where code lives and how web, control plane and agent connect |
-| **Auth (TOTP / OIDC)** | [`AUTH_OIDC_TOTP.md`](./AUTH_OIDC_TOTP.md) |
-| **Security** | [`SECURITY.md`](../SECURITY.md) · [`threat-model-s19.md`](./threat-model-s19.md) |
+| **Auth (TOTP / OIDC)** | [`AUTH_OIDC_TOTP.md`](./AUTH_OIDC_TOTP.md) / [ES](./AUTH_OIDC_TOTP.es.md) |
+| **Security** | [`SECURITY.md`](../SECURITY.md) / [ES](../SECURITY.es.md) · [`threat-model-s19.md`](./threat-model-s19.md) |
 | **Upgrade / uninstall** | [`UPDATE_AND_UNINSTALL.md`](./UPDATE_AND_UNINSTALL.md) · [ES](./UPDATE_AND_UNINSTALL.es.md) · [`UPGRADE.md`](./UPGRADE.md) · [ES](./UPGRADE.es.md) |
 | **Component READMEs** | [`agent/`](../agent/README.md) · [`cli/`](../cli/README.md) (Rust) · [`control-plane/`](../control-plane/README.md) · [`web/`](../web/README.md) · [`mcp/`](../mcp/README.md) · [`terraform-provider-norix/`](../terraform-provider-norix/README.md) · SDKs: [`sdk/go`](../sdk/go/README.md), [`sdk/python`](../sdk/python/README.md), [`sdk/typescript`](../sdk/typescript/README.md) |
 | **Archive** | [`archive/`](./archive/README.md) — sprint closure notes and the original S0–S22 plan (historical; prefer VISION / ESTADO) |
@@ -23,7 +25,7 @@ Where to read / write docs in this repo. Collaborators: start at [`CONTRIBUTING.
 ## Language
 
 - English is canonical for code comments and most `docs/`.
-- Spanish entry points: `README.es.md`, `CONTRIBUTING.es.md`, and [`user/es/`](./user/es/README.md) for the user guide. Every page of the user guide exists in both languages; CI checks it.
+- Spanish entry points: `README.es.md`, `CONTRIBUTING.es.md`, and [`user/es/`](./user/es/README.md) for the user guide. Every page of the user guide exists in both languages, and every `.es.md` page has the sections of the English one; CI checks both.
 - Runbooks may be Spanish when they target the local ops audience.
 
 ## Writing rules

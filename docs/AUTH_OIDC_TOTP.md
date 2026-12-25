@@ -1,5 +1,7 @@
 # Auth: TOTP and OIDC
 
+**Español:** [`AUTH_OIDC_TOTP.es.md`](./AUTH_OIDC_TOTP.es.md)
+
 ## TOTP (authenticator 2FA)
 
 1. Sign in, open **Teams → SSO and 2FA → Enable TOTP**.
@@ -14,13 +16,6 @@ Enforcement:
 - `mandatory_2fa` has no screen or RPC yet: `UPDATE organizations SET mandatory_2fa = TRUE WHERE id = '…';`. It covers password logins, not SSO.
 
 Changing the authenticator: type a code of the current one in **TOTP code**, press **Enable TOTP**, add the new secret and **Verify**. The current authenticator works until the new one is verified. The audit log records `user.totp_enabled` and `user.totp_replaced`.
-
-### En español
-
-- Con 2FA activo, cambiar de autenticador exige un código del actual: escríbelo en **Código TOTP**, pulsa **Activar TOTP**, añade el secreto nuevo y **Verificar**. El autenticador actual sigue valiendo hasta que verificas el nuevo.
-- Con `mandatory_2fa = true`, quien no tenga autenticador lo configura al iniciar sesión. `Login` devuelve `totp_enrollment_token`, que dura 10 minutos y solo permite `EnableTOTP` y `VerifyTOTP`. Hasta que esa persona se dé de alta, cualquiera que tenga su contraseña puede hacerlo en su lugar: pide a todos que se den de alta antes de activar la política.
-- `mandatory_2fa` todavía no tiene pantalla ni RPC: se activa en la base de datos. Solo afecta al login con contraseña, no al SSO.
-- La auditoría registra `user.totp_enabled` y `user.totp_replaced`.
 
 Secrets are AES-GCM encrypted with `NORIX_BUILD_SECRETS_KEY` (64 hex chars). The control plane **fails closed** at startup if the key is missing. Local/dev plaintext (`dev-nonce`) is only allowed when `NORIX_ALLOW_INSECURE_DEV_SECRETS=1` is set explicitly.
 

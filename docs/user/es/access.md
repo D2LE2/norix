@@ -1,6 +1,6 @@
 # Acceso y equipos
 
-**Equipo y acceso**: miembros, roles, SSO/OIDC, **SAML** (#55), TOTP, PAT y **cuotas de equipo** (#56). Detalle operador (OIDC + SAML + TOTP): [`AUTH_OIDC_TOTP.md`](../../AUTH_OIDC_TOTP.md).
+**Equipo y acceso**: miembros, roles, SSO/OIDC, **SAML** (#55), TOTP, PAT y **cuotas de equipo** (#56). Detalle operador (OIDC + SAML + TOTP): [`AUTH_OIDC_TOTP.es.md`](../../AUTH_OIDC_TOTP.es.md).
 
 **Añadir miembro** enlaza un usuario Norix **ya existente** por correo (`TeamService.AddTeamMember`). No hay email de invitación, lista de invitaciones pendientes ni enlace de aceptación (#202).
 

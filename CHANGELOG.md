@@ -6,6 +6,10 @@
 
 - The project has a website, in English and Spanish, with the guide, the screens and a blog: <https://d2le2.github.io/norix/> (#561). It also serves the installers of the last release.
 
+### Documentation
+
+- The security policy, sign-in with 2FA, OIDC and SAML, and the documentation map are in Spanish too, and the Spanish README and contributing guide have all the sections (#564). CI fails when one of these pages is missing.
+
 ## 1.0.0-rc.1 - 2026-12-25
 
 The first version we recommend trying on your own servers. There was no beta.6: its changes are here.

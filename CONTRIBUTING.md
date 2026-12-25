@@ -160,7 +160,7 @@ curl -sf http://127.0.0.1:8080/status | jq .
 
 ### Required status checks on `main`
 
-Branch protection requires these job **`name:`** values from [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — keep them in sync if you rename jobs:
+Do not merge before these jobs of [`.github/workflows/ci.yml`](.github/workflows/ci.yml) pass. GitHub does not enforce it yet: `main` has no branch protection.
 
 | Required check |
 |---|
@@ -172,7 +172,7 @@ Branch protection requires these job **`name:`** values from [`.github/workflows
 | Security vulnerability scans |
 | Build Control Plane (Go) |
 
-The **Build Rust MCP server** job also runs on every PR; confirm in Settings → Branches whether it is marked as required. Do **not** rename jobs without updating branch protection (Settings → Branches → `main`).
+The other jobs of a PR must pass too. If you rename a job, update this list.
 
 ## Pull requests
 

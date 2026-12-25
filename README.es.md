@@ -110,6 +110,7 @@ curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/ins
 
 **Importante:** el control plane bare puede vivir sin Docker, pero los **workers necesitan Docker (o containerd)** para builds Git y contenedores. Si los nodos están `online` pero DeployFromGit falla, revisa `docker_socket` / `containerd_socket`.
 
+
 ---
 
 ## Cómo funciona
@@ -125,6 +126,7 @@ Apunta Norix a un origen (una **imagen de contenedor** o un **repo Git**) y reco
 
 Al borrar un workload se marca como **deleting**, se detiene el contenedor en su nodo y después se purga la fila, para no dejar contenedores huérfanos.
 
+
 ---
 
 ## Interfaces
@@ -135,6 +137,51 @@ Al borrar un workload se marca como **deleting**, se detiene el contenedor en su
 - **Servidor MCP (`norix-mcp`)**: deploy / status / logs / rollback / scale para clientes de IA por stdio con un PAT ([guía](docs/user/es/mcp.md)).
 - **Provider de Terraform**: proyectos y workloads como código ([guía](docs/user/es/terraform.md)).
 - **Agente en Rust**: enrolamiento, heartbeat, builds, reconcile, aplicación de edge y mesh.
+
+
+---
+
+## Base de datos y seguridad (RLS)
+
+Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres activado y forzado, y cada transacción fija el tenant. El control plane usa dos cadenas de conexión:
+
+- **`MIGRATION_DATABASE_URL` (rol owner)**: aplica las migraciones al arrancar, hace los backups y debe ser dueño de la base de datos (normalmente el `POSTGRES_USER` del stack Compose). Si no se define, las migraciones usan `DATABASE_URL`, lo que solo funciona cuando ese rol es dueño del esquema (desarrollo local).
+- **`DATABASE_URL` (rol de aplicación, `norix_app`)**: rol restringido al que se aplican las políticas RLS.
+
+> **Advertencia:** nunca apuntes `DATABASE_URL` al rol owner.
+
+> Las peticiones se ejecutan como `norix_app`. Lo que empieza antes de conocer el tenant (iniciar sesión, buscar una sesión o un nodo por su token) y las tareas de fondo se ejecutan como `norix_system`, un rol que crea el control plane y que solo ve todos los tenants mientras no se ha fijado ninguno. Ninguno de los dos es superusuario ni puede saltarse RLS. Detalles: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.es.md).
+
+
+---
+
+## Características
+
+| | |
+|---|---|
+| **De Git a la app** | Detecta `Dockerfile` / `Containerfile`, usa Compose si no hay, y muestra los logs del build en el panel |
+| **Desplegar una imagen** | Imágenes públicas (por ejemplo `nginx:alpine`), con un puerto que asigna Norix |
+| **Varias copias** | Reparto spread / binpack, zonas, afinidad y KVM para las micro-VM |
+| **Cordon / drain** | Un servidor deja de recibir apps, o las mueve a otros en orden |
+| **Dominios y TLS** | Proxy Caddy con certificados ACME para HTTPS |
+| **Operación** | Backups de Postgres, métricas de los nodos y avisos por proyecto (webhook, Slack, Discord, correo) de `deploy.*` y `node.down` |
+| **Organizaciones** | RLS de Postgres, sesiones y roles (owner / admin / member) |
+| **Identidad** | OIDC y TOTP, opcionales |
+| **SDK** | Clientes mínimos y experimentales de TypeScript, Python y Go en [`sdk/`](sdk/) |
+
+---
+
+## Dónde funciona
+
+- En cualquier VPS o servidor físico con Linux (amd64 / arm64)
+- En varios servidores: un control plane y un agent en cada worker ([guía de 3 servidores](docs/runbooks/BETA1_3NODE_INSTALL.md))
+
+---
+
+## Estado
+
+**Candidata a versión final** (`1.0.0-rc.1`): la primera que recomendamos probar en tus servidores. Nadie de fuera del proyecto ha revisado todavía su seguridad. Detalle: [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md).
+
 
 ---
 
@@ -151,20 +198,10 @@ Al borrar un workload se marca como **deleting**, se detiene el contenedor en su
 | `sdk/` | SDKs mínimos y experimentales (Go, Python, TypeScript) |
 | `deploy/norix/` | Stacks Compose de producción y desarrollo |
 | `scripts/` | Instaladores (`get-norix.sh`, `install-agent.sh`) y utilidades de CI |
-| `docs/` | Documentación; empieza por [`docs/README.md`](docs/README.md) |
+| `docs/` | Documentación; empieza por [`docs/README.es.md`](docs/README.es.md) |
+
 
 ---
-
-## Base de datos y seguridad (RLS)
-
-Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres activado y forzado, y cada transacción fija el tenant. El control plane usa dos cadenas de conexión:
-
-- **`MIGRATION_DATABASE_URL` (rol owner)**: aplica las migraciones al arrancar, hace los backups y debe ser dueño de la base de datos (normalmente el `POSTGRES_USER` del stack Compose). Si no se define, las migraciones usan `DATABASE_URL`, lo que solo funciona cuando ese rol es dueño del esquema (desarrollo local).
-- **`DATABASE_URL` (rol de aplicación, `norix_app`)**: rol restringido al que se aplican las políticas RLS.
-
-> **Advertencia:** nunca apuntes `DATABASE_URL` al rol owner.
-
-> Las peticiones se ejecutan como `norix_app`. Lo que empieza antes de conocer el tenant (iniciar sesión, buscar una sesión o un nodo por su token) y las tareas de fondo se ejecutan como `norix_system`, un rol que crea el control plane y que solo ve todos los tenants mientras no se ha fijado ninguno. Ninguno de los dos es superusuario ni puede saltarse RLS. Detalles: [`docs/runbooks/MIGRATION_PERMISSIONS.md`](docs/runbooks/MIGRATION_PERMISSIONS.es.md).
 
 ## Para colaboradores
 
@@ -172,7 +209,7 @@ Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres
 |---|---|
 | [`docs/user/es/`](docs/user/es/README.md) | **Documentación oficial** para usuarios de la plataforma |
 | [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) | Gitflow (`main`), setup local, PRs |
-| [`docs/README.md`](docs/README.md) | Mapa de toda la documentación |
+| [`docs/README.es.md`](docs/README.es.md) | Mapa de toda la documentación |
 | [`ISSUES.md`](ISSUES.md) | Cómo encontrar trabajo: milestones, epics y labels |
 | [`VISION.md`](VISION.md) | Madurez de features + roadmap |
 | [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md) | Estado vs plan S0–S22 |
@@ -182,6 +219,7 @@ Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres
 **Local (resumen):** Postgres (`deploy/norix` compose) → `go run` control-plane `:8080` → Vite `:5173` → (opcional) agent con join token. Detalle en CONTRIBUTING.es.
 
 Buenos puntos de entrada: labels **good first issue** y **priority/P0**.
+
 
 ---
 
@@ -198,22 +236,19 @@ Buenos puntos de entrada: labels **good first issue** y **priority/P0**.
 
 Para aparecer: mergear un PR a `main` y/o aceptar invitación en **Settings → Collaborators**. Ver [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md#colaboradores-y-contributors).
 
----
-
-## Estado
-
-**Candidata a versión final** (`1.0.0-rc.1`): la primera que recomendamos probar en tus servidores. Nadie de fuera del proyecto ha revisado todavía su seguridad. Detalle: [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md).
 
 ---
 
 ## Seguridad
 
-Reporta vulnerabilidades **en privado** a los maintainers — no en issues públicos. Política: [`SECURITY.md`](SECURITY.md).
+Reporta vulnerabilidades **en privado** a los maintainers — no en issues públicos. Política: [`SECURITY.es.md`](SECURITY.es.md).
 
 El modo Docker monta el socket de Docker del host en el **agent** (no en el control plane): trata ese VPS como de confianza ([docker-socket.md](docs/user/es/docker-socket.md)).
+
 
 ---
 
 ## Licencia
 
 [Apache License 2.0](LICENSE).
+

@@ -120,7 +120,7 @@ function page(lang, name, title, body, description = text[lang].description) {
 </nav></header>
 <main>${body}</main>
 <footer class="wrap end"><h2>${t.end.h}</h2><p>${t.end.p}</p><ul>
-<li><a href="${repo}/issues">${t.end.issues}</a></li><li><a href="${repo}/blob/main/CHANGELOG.md">${t.end.changes}</a></li><li><a href="${repo}/blob/main/SECURITY.md">${t.end.security}</a></li></ul></footer>
+<li><a href="${repo}/issues">${t.end.issues}</a></li><li><a href="${repo}/blob/main/CHANGELOG.md">${t.end.changes}</a></li><li><a href="${repo}/blob/main/SECURITY${lang === 'es' ? '.es' : ''}.md">${t.end.security}</a></li></ul></footer>
 <script src="${base}assets/site.js" defer></script>
 </body>
 </html>
