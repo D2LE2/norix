@@ -1,6 +1,6 @@
 # Scale limits
 
-Hard caps for a single organization (#45). Defaults match beta.6 supported scale; raise them with env vars on the control plane.
+Hard caps for a single organization (#45). The defaults are the scale that Norix 1.0 supports; raise them with env vars on the control plane.
 
 | Resource | Default | Env override |
 |---|---:|---|

@@ -37,6 +37,8 @@
 
 ### Fixed
 
+- The control plane needs about 30 MiB of memory instead of 96 MiB after someone signs in, and all of Norix with 10 applications about 97 MiB instead of 167 MiB (#542). It gives back the memory that a password check needs, and checks at most two at the same time, so many sign-ins together cannot fill a small server.
+- `scripts/benchmark.py` measures a real Norix: memory, processor, deploy time, API and lost requests (#542). CI runs it on every pull request. The [footprint](docs/user/footprint.md) page has measured results.
 - An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.
 - The bare installer and the agent installer work on a server without `cosign` (#378). Before, they stopped, because every release is signed. They download a fixed version, check its hash and remove it at the end.
 - `install-agent.sh --update` keeps the address of the control plane and the settings of `agent.env` (#378). Before, it changed the address to `http://127.0.0.1:8080`, so the server went offline, unless you passed `--control-plane`.

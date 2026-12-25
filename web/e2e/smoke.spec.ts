@@ -16,7 +16,7 @@ test.describe('Norix smoke', () => {
   test('bootstrap, login shell and create project', async ({ page }) => {
     await uiLogin(page)
 
-    await page.getByRole('link', { name: 'Projects', exact: true }).click()
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Projects', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible({ timeout: 15000 })
 
     const projectName = `demo-${Date.now()}`
