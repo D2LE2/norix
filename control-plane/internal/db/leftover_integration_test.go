@@ -199,3 +199,64 @@ func TestPortOfALeftoverIsNotFree(t *testing.T) {
 		t.Fatalf("claimed %d; the old copy has %d and the new one %d", port, old, next)
 	}
 }
+
+// An app that runs but is not ready leaves a dead or draining node like any other (#526).
+func TestUnreadyReplicaLeavesItsNode(t *testing.T) {
+	unready := func(f *adoptFixture) {
+		f.t.Helper()
+		f.must(db.ApplyObservedWorkloads(f.ctx, f.app, f.org, f.node, []db.ObservedWorkload{{
+			ID: f.replica, Status: "unready", ContainerID: "c1", ObservedGeneration: f.row().Generation,
+		}}))
+		if got := f.row(); got.Status != "unready" || got.Action != "none" {
+			f.t.Fatalf("fixture: %+v", got)
+		}
+	}
+	reschedule := func(f *adoptFixture) {
+		f.t.Helper()
+		_, err := db.RescheduleOrphanReplicas(f.ctx, f.app, f.org)
+		f.must(err)
+	}
+
+	t.Run("offline", func(t *testing.T) {
+		f := newAdoptFixture(t)
+		unready(f)
+		f.moved()
+	})
+	t.Run("healthy node", func(t *testing.T) {
+		f := newAdoptFixture(t)
+		unready(f)
+		f.addNode("node-2")
+		reschedule(f)
+		if f.assigned() != f.node || f.row().Action != "none" {
+			t.Fatalf("a replica on a healthy node moved: %+v", f.row())
+		}
+	})
+	t.Run("volume", func(t *testing.T) {
+		f := newAdoptFixture(t)
+		unready(f)
+		f.addNode("node-2")
+		f.setNode(f.node, "offline")
+		_, err := f.admin.Exec(f.ctx, `UPDATE workloads SET volume_mounts = '[{"name":"data","mount_path":"/data"}]' WHERE id = $1::uuid`, f.workload)
+		f.must(err)
+		reschedule(f)
+		if f.assigned() != f.node {
+			t.Fatal("a replica with a volume moved away from its data")
+		}
+	})
+	t.Run("drain", func(t *testing.T) {
+		f := newAdoptFixture(t)
+		unready(f)
+		second := f.addNode("node-2")
+		_, err := db.SetNodeDrain(f.ctx, f.app, f.org, f.node, true, db.AuditActor{})
+		f.must(err)
+		reschedule(f)
+		if got := f.desired(); got.Action != "stop" || got.KeepContainer {
+			t.Fatalf("drain: %+v", got)
+		}
+		f.ack("stopped", "")
+		reschedule(f)
+		if f.assigned() != second {
+			t.Fatal("the replica stayed on the draining node")
+		}
+	})
+}
