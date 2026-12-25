@@ -293,6 +293,7 @@ func SetNodeCordon(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID str
 	return GetNode(ctx, pool, tenantID, nodeID)
 }
 
+// SetNodeDrain also cordons the node, and the end of the drain makes it available again (#580).
 func SetNodeDrain(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, draining bool, actor AuditActor) (Node, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -303,7 +304,7 @@ func SetNodeDrain(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID stri
 		return Node{}, err
 	}
 	tag, err := tx.Exec(ctx, `
-		UPDATE nodes SET draining = $2, cordoned = CASE WHEN $2 THEN TRUE ELSE cordoned END, updated_at = NOW()
+		UPDATE nodes SET draining = $2, cordoned = $2, updated_at = NOW()
 		WHERE id = $1::uuid`, nodeID, draining)
 	if err != nil {
 		return Node{}, err
