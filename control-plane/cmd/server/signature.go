@@ -54,7 +54,7 @@ func findCosign(dir, arch string) (string, error) {
 	if path, err := exec.LookPath("cosign"); err == nil {
 		return path, nil
 	}
-	fmt.Printf("downloading cosign %s to check the signature (about 100 MB, removed at the end)\n", cosignVersion)
+	fmt.Printf("downloading cosign %s to check the signature (about 150 MB, removed at the end)\n", cosignVersion)
 	path := filepath.Join(dir, "cosign")
 	url := fmt.Sprintf("https://github.com/sigstore/cosign/releases/download/%s/cosign-linux-%s", cosignVersion, arch)
 	if err := downloadFile(url, path); err != nil {

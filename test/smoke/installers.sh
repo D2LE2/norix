@@ -128,5 +128,10 @@ for name in find_cosign verify_signature; do
   diff <(get_norix "$name") <(sed -n "/^$name() {/,/^}/p" "$ROOT/scripts/install-agent.sh") \
     || fail "$name is not the same in the two installers"
 done
+# cosign does not fit in a /tmp that is in memory, and a slow download must not have a time limit (#563).
+for script in get-norix.sh install-agent.sh; do
+  sed -n '/^verify_signature() {/,/^}/p' "$ROOT/scripts/$script" | grep -q 'mktemp -d /var/tmp/' || fail "$script: cosign goes to /tmp"
+  ! grep -- '--max-time [0-9]\{3,\}' "$ROOT/scripts/$script" || fail "$script: a slow download is cut"
+done
 ok "get-norix.sh"
 echo "installers: all checks passed"
