@@ -27,6 +27,10 @@
 
 ### Fixed
 
+- The CLI, the MCP server and Terraform can create apps (#516). They do not send a runtime, and the control plane rejected it. The fix is in the control plane, so the CLI of 1.0.0-beta.5 works too.
+- `norix deploy --workload-id … --image …` and `norix_deploy` with `workload_id` now use the new image. Before, they ignored it and deployed the old one (#516).
+- Deploying an app that exists without `--port` keeps its port, instead of changing it to 80 (#516).
+- Terraform reads the memory limit that the API returns (#516).
 - Backups of new managed Redis databases have the data (#370). Before, the password was missing, and an empty file was saved as a good backup. Existing Redis databases need a new container. Other cases are still open in #511.
 - Restarting the agent or the control plane no longer recreates running workloads or hits `port is already allocated` (#315). The agent scans and reports its containers before applying anything, never runs a second container for a replica that has one, and starts a stopped container instead of replacing it. The control plane adopts the reported containers without a new generation and ignores obsolete inventories (migration 000043). Runbook [EN](docs/runbooks/AGENT_CP_RESTART_ADOPT.md) / [ES](docs/runbooks/AGENT_CP_RESTART_ADOPT.es.md).
 - Every delete in the web follows the same steps (#292): confirm, wait, and then a message that says what happened, or an error you can read inside the dialog, in English and Spanish. Before, on four pages the error was hidden behind the dialog. Shared variables and variable references now ask for confirmation; databases and volumes ask you to type their name.
@@ -58,6 +62,7 @@
 
 ### Added
 
+- Releases include the MCP server: `norix-mcp-linux-amd64` and `arm64` (#516).
 - Lab DB bootstrap hardening (#294): `postgres-init` script now grants default privileges to `norix_app` for RLS compatibility; dual-DSN documented in README / runbooks.
 - Local lab scripts [`scripts/dev-up.sh`](scripts/dev-up.sh) / [`dev-down.sh`](scripts/dev-down.sh): postgres + Pebble + Caddy + zot registry, migrate, host preflight (Docker required; wasmtime/KVM/WireGuard warnings); CP/UI/agent still run on the host (CONTRIBUTING EN/ES).
 - Shared `ResourceEmpty` for Projects / Nodes / Domains / Databases with primary next-step CTAs (#285).

@@ -15,21 +15,22 @@ type Project struct {
 }
 
 type Workload struct {
-	ID            string            `json:"id"`
-	ProjectID     string            `json:"projectId"`
-	Name          string            `json:"name"`
-	ImageOrSource string            `json:"imageOrSource"`
-	SourceKind    string            `json:"sourceKind"`
-	GitURL        string            `json:"gitUrl"`
-	GitRef        string            `json:"gitRef"`
-	DockerfilePath string           `json:"dockerfilePath"`
-	EnvVars       map[string]string `json:"envVars"`
-	CPUShares     int32             `json:"cpuShares"`
-	MemoryLimitMB int64             `json:"memoryLimitMb"`
-	ContainerPort int32             `json:"containerPort"`
-	ReplicaCount  int32             `json:"replicaCount"`
-	Status        string            `json:"status"`
-	Endpoint      string            `json:"endpoint"`
+	ID             string            `json:"id"`
+	ProjectID      string            `json:"projectId"`
+	Name           string            `json:"name"`
+	ImageOrSource  string            `json:"imageOrSource"`
+	SourceKind     string            `json:"sourceKind"`
+	GitURL         string            `json:"gitUrl"`
+	GitRef         string            `json:"gitRef"`
+	DockerfilePath string            `json:"dockerfilePath"`
+	EnvVars        map[string]string `json:"envVars"`
+	CPUShares      int32             `json:"cpuShares"`
+	// Protobuf JSON writes int64 as a string.
+	MemoryLimitMB int64  `json:"memoryLimitMb,string"`
+	ContainerPort int32  `json:"containerPort"`
+	ReplicaCount  int32  `json:"replicaCount"`
+	Status        string `json:"status"`
+	Endpoint      string `json:"endpoint"`
 }
 
 type DomainRoute struct {
@@ -42,13 +43,13 @@ type DomainRoute struct {
 }
 
 type Node struct {
-	ID     string            `json:"id"`
-	Name   string            `json:"name"`
-	Status string            `json:"status"`
-	Role   string            `json:"role"`
-	Zone   string            `json:"zone"`
-	Labels map[string]string `json:"labels"`
-	Cordoned bool            `json:"cordoned"`
+	ID       string            `json:"id"`
+	Name     string            `json:"name"`
+	Status   string            `json:"status"`
+	Role     string            `json:"role"`
+	Zone     string            `json:"zone"`
+	Labels   map[string]string `json:"labels"`
+	Cordoned bool              `json:"cordoned"`
 }
 
 func (c *Client) CreateProject(ctx context.Context, name string) (Project, error) {

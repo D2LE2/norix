@@ -36,6 +36,7 @@ Data: `data.norix_nodes`.
 
 ## Límites conocidos
 
+- Actualizar un `norix_workload` reemplaza toda su definición. Los ajustes que el provider no tiene, como volúmenes, comprobaciones de salud o estrategia de actualización, vuelven a sus valores por defecto. Cambia esas apps desde el dashboard.
 - Crear o actualizar un `norix_workload` solo guarda la definición del workload. El provider todavía no llama a `Deploy` ni a `DeployFromGit`, así que no se ejecuta nada hasta que despliegues desde el dashboard, la CLI (`norix deploy`) o la API ([#334](https://github.com/D2LE2/norix/issues/334)).
 
 ## Tests de aceptación
