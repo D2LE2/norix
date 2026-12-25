@@ -186,14 +186,23 @@ async fn main() -> Result<()> {
     let compose_stacks = runtime
         .as_ref()
         .map(|rt| compose::ComposeStacks::new(rt.bin(), &config.workdir));
-    let state = Arc::new(Mutex::new(load_or_enroll(&client, &config, &caps).await?));
+    // Before enrolling: the first admin is created through the panel, and this agent can only enroll
+    // after that (#518).
+    tokio::spawn(edge::keep_panel(config.workdir.clone()));
+    let state = loop {
+        match load_or_enroll(&client, &config, &caps).await {
+            Ok(state) => break Arc::new(Mutex::new(state)),
+            Err(error) if edge::next_to_panel() => {
+                info!(reason = %format!("{error:#}"), "waiting for the first admin to join");
+                tokio::time::sleep(Duration::from_secs(10)).await;
+            }
+            Err(error) => return Err(error),
+        }
+    };
     {
         let guard = state.lock().await;
         info!(node_id = %guard.node_id, "agent enrolled");
     }
-
-    // Before anything needs the control plane: with HTTPS, this is how a person opens the panel.
-    tokio::spawn(edge::keep_panel(config.workdir.clone()));
 
     // Web shell bridge (#196) — reconnects when NORIX_WEB_SHELL is enabled on CP.
     {

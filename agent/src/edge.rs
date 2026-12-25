@@ -198,6 +198,11 @@ impl Panel {
     }
 }
 
+/// The agent that the installer starts next to the control plane.
+pub fn next_to_panel() -> bool {
+    std::env::var("NORIX_PANEL_UPSTREAM").is_ok_and(|upstream| !upstream.trim().is_empty())
+}
+
 /// Puts the panel in Caddy when it is not there: at the first start, after its domain changes, or if
 /// Caddy lost its configuration. It also brings back the routes of the apps from the last good one.
 pub async fn keep_panel(workdir: PathBuf) {
