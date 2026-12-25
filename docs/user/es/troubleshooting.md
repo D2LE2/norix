@@ -59,6 +59,8 @@ NORIX_CONTROL_PLANE_URL=https://TU_CP norix-agent check
 # Logs: journalctl -u norix-agent -f   o   tail -f /var/lib/norix-agent/norix-agent.log
 ```
 
+**El servidor no llega al panel:** `--control-plane` tiene una dirección que ese servidor no puede usar. Un panel detrás de un router suele mostrar la dirección pública del router. Si los dos servidores están en la misma red privada, cambia **Dirección de este panel** en **Nodos** por la dirección privada y copia otra vez el comando. El instalador comprueba la dirección antes de instalar nada, y el token sigue valiendo.
+
 Fallos habituales: URL equivocada, relojes distintos, un firewall entre el worker y el control plane, o un token caducado o ya usado.
 
 ## Builds que fallan

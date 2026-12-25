@@ -1084,6 +1084,17 @@ read_bootstrap_token() {
   } 2>/dev/null | grep -oE 'bootstrap_token=[0-9a-f]{32}' | tail -n 1 | cut -d= -f2 || true
 }
 
+# private_url URL: prints the address for the nodes of the same network when the IP of URL is not of this
+# server: it is of a router, and a node behind the same router may not reach it (#567).
+private_url() {
+  local host="${1#*://}" ips
+  host="${host%:*}"
+  [[ "$host" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && "$host" != 127.* ]] || return 0
+  ips=" $(hostname -I 2>/dev/null || true) "
+  [[ "$ips" != *" $host "* && -n "${ips// /}" ]] || return 0
+  printf 'http://%s:%s' "$(url_ip "$(awk '{print $1}' <<<"$ips")")" "$NORIX_HTTP_PORT"
+}
+
 print_next() {
   local public_url mode_note supervise_note=""
   if [[ -f "$ENV_FILE" ]]; then
@@ -1124,11 +1135,20 @@ print_next() {
     token_note="If the panel asks for an installation token, look for bootstrap_token in the control plane log."
   fi
 
+  local private private_note=""
+  private="$(private_url "$public_url")"
+  if [[ -n "$private" ]]; then
+    private_note="
+  Same network: ${private}
+              This server is behind a router or a cloud address. Nodes on the same private
+              network join with this address, not with the one above."
+  fi
+
   cat <<EOF
 
 $(printf '\033[32m✔\033[0m') Norix is ready.
 
-  UI / API:   ${public_url}
+  UI / API:   ${public_url}${private_note}
   Health:     http://127.0.0.1:${NORIX_HTTP_PORT}/healthz
   Data:       ${NORIX_DATA}
   ${mode_note}

@@ -59,6 +59,8 @@ NORIX_CONTROL_PLANE_URL=https://YOUR_CP norix-agent check
 # Logs: journalctl -u norix-agent -f   or   tail -f /var/lib/norix-agent/norix-agent.log
 ```
 
+**The server cannot reach the panel:** `--control-plane` has an address that this server cannot use. A panel behind a router often shows the public address of the router. If both servers are on the same private network, change **Address of this panel** in **Nodes** to the private address, and copy the command again. The installer checks the address before it installs anything, and the token stays valid.
+
 Common failures: wrong CP URL, clock skew, firewall blocking worker → CP, expired/used join token.
 
 ## Builds failing
