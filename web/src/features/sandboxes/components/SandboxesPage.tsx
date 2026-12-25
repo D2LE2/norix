@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Box, Loader2Icon, Plus } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { useLocale } from '../../../shared/i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -49,6 +50,7 @@ function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'd
 
 export function SandboxesPage() {
   const navigate = useNavigate()
+  const { t } = useLocale()
   const [projects, setProjects] = useState<Project[]>([])
   const [items, setItems] = useState<Awaited<ReturnType<typeof listSandboxes>>>([])
   const [projectId, setProjectId] = useState('')
@@ -124,7 +126,7 @@ export function SandboxesPage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Sandboxes</h1>
-          <p className="text-sm text-muted-foreground">Ephemeral micro-VMs with TTL, pools, and KVM isolation</p>
+          <p className="text-sm text-muted-foreground">{t('platform.sandboxes.subtitle')}</p>
         </div>
         <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
           <Plus data-icon="inline-start" />
@@ -132,6 +134,9 @@ export function SandboxesPage() {
         </Button>
       </header>
 
+      <Alert>
+        <AlertDescription>{t('platform.sandboxes.warning')}</AlertDescription>
+      </Alert>
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>

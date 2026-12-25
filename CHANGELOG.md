@@ -71,6 +71,7 @@
 - **Behaviour change:** Terraform deploys an app when it creates or changes it, and waits until it runs (#334). Before, it only saved the settings. An update keeps the volumes, variables and health checks set in the dashboard; before, it removed them. Apps from Git no longer fail with "inconsistent result after apply".
 - A sandbox always runs your command (#340). Before, with micro-VMs configured, it started a virtual machine, ignored the command and reported success. Commands now run in a container, and the output says so when you asked for a micro-VM.
 - A failed or cancelled build no longer leaves the repository in the temporary folder of the node, where it filled the disk (#374). The agent also removes the old ones.
+- The **Sandboxes** page says what a sandbox is today: a container that is not safe for code you do not trust (#556). Before, it promised a virtual machine.
 - A server no longer loses its new token when the control plane sends something the agent cannot read (#375). Before, the server stayed offline until you added it again. One unreadable app or database no longer affects the others.
 - Sandboxes no longer leave containers behind (#376). They are removed when the sandbox ends, when a command takes too long and when the client disconnects, and they end on their own when the TTL is over.
 - **Behaviour change:** creating a sandbox fails when the control plane cannot use Docker (#376). Before, it said "ready" and no command worked.

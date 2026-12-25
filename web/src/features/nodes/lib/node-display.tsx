@@ -82,11 +82,11 @@ export function NodeDetailFields({
         </dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">CPU uso</dt>
+        <dt className="text-muted-foreground">CPU use</dt>
         <dd>{Number(selected.cpuUsagePercent || 0).toFixed(1)}%</dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">RAM libre</dt>
+        <dt className="text-muted-foreground">Free RAM</dt>
         <dd>{String(selected.memoryFreeMb || 0)} MB</dd>
       </div>
       <div>
