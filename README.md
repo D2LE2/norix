@@ -37,13 +37,13 @@ Norix runs on a Linux VPS you control. **One command** installs the control plan
 | Mode | Command | Needs Docker? |
 |---|---|---|
 | **Docker** (default) | `… \| bash` | Yes — installs Engine if missing; panel + Postgres in Compose; this host can run workloads via `docker.sock` |
-| **Bare** | `… \| bash -s -- --mode bare` | No — system Postgres + release binary (SHA256 + cosign when available) + systemd. Add Docker/agent later for container workloads |
+| **Bare** | `… \| bash -s -- --mode bare` | No — system Postgres + release binary (SHA256 and signature checked) + systemd. Add Docker/agent later for container workloads |
 
 Until `get.norix.dev` exists, the installer is served from this GitHub repo.
 
 ### Verify release binaries (download → verify → run)
 
-Prefer pinning a release tag. The bare installer and `install-agent.sh` already verify **SHA256SUMS** and, when a `.cosign.bundle` exists on the release, **cosign** (fail-closed). Manual flow:
+Prefer pinning a release tag. The bare installer and `install-agent.sh` check **SHA256SUMS** and the **cosign** signature, and stop if either fails or cannot be downloaded. If the server has no `cosign`, they download a fixed version (about 100–150 MB), check its hash and remove it at the end. Manual flow:
 
 ```bash
 TAG=v1.0.0-beta.5
@@ -52,21 +52,21 @@ ASSET=norix-control-plane-linux-${ARCH}
 
 curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}"
 curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"
-curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}.cosign.bundle" || true
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}.cosign.bundle"
 
 sha256sum -c SHA256SUMS --ignore-missing   # must succeed
 
-# When the bundle exists (and cosign is installed):
+# Needs cosign: https://docs.sigstore.dev/cosign/system_config/installation/
 cosign verify-blob \
   --bundle "${ASSET}.cosign.bundle" \
-  --certificate-identity-regexp 'https://github.com/D2LE2/norix/\.github/workflows/release\.yml@.*' \
+  --certificate-identity-regexp '^https://github[.]com/D2LE2/norix/[.]github/workflows/release[.]yml@.*' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
   "${ASSET}"
 
 sudo install -m 755 "${ASSET}" /usr/local/bin/norix-control-plane
 ```
 
-Labs only: `NORIX_SKIP_CHECKSUM=1` (with local `NORIX_BINARY_FILE`) or `NORIX_SKIP_COSIGN=1` / `install-agent.sh --skip-cosign`. Do not use these in production.
+Only for your own builds: `NORIX_SKIP_CHECKSUM=1` (with local `NORIX_BINARY_FILE`) or `NORIX_SKIP_COSIGN=1` / `install-agent.sh --skip-cosign`. Do not use these in production.
 
 ### Docker mode
 

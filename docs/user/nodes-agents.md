@@ -18,7 +18,9 @@ curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/i
 
 Labs without systemd: add `--supervise none`.
 
-Release installs verify **SHA256SUMS** and **cosign** when a `.cosign.bundle` exists (`--skip-cosign` / `NORIX_SKIP_COSIGN=1` for labs only).
+The installer checks **SHA256SUMS** and the **cosign** signature, and stops if either fails or cannot be downloaded. If the server has no `cosign`, it downloads a fixed version, checks its hash and removes it at the end. `--skip-cosign` is only for your own builds.
+
+Installing again or updating keeps the settings that you added to `/var/lib/norix-agent/agent.env`.
 
 If the host has no `/var/run/docker.sock` (and no containerd socket), `install-agent.sh` prints a **WARNING** and the agent logs the same — enroll still succeeds so you can add Docker later. Without a runtime this node will not receive builds/deploys.
 
