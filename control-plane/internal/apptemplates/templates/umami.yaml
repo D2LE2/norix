@@ -11,9 +11,11 @@ env:
   - key: DATABASE_URL
     value: ""
     secret: true
+    required: true
     description: Postgres connection string (create via Norix Databases first).
   - key: APP_SECRET
     value: ""
     secret: true
-    description: Random secret for session encryption.
+    generate: true
+    description: Secret for sessions. Norix makes a random one if you leave it empty.
 notes: Deploy managed Postgres, then paste DATABASE_URL here. Default login after first boot is typically admin / umami — change it immediately.
