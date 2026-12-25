@@ -485,6 +485,45 @@ WARNING (#10): the Compose agent mounts /var/run/docker.sock (≈ host root on r
 EOF
 }
 
+# Replaces the value, or adds it: compose uses the last one, but two lines confuse people.
+set_env_value() {
+  local key="$1" value="$2"
+  sed -i "/^${key}=/d" "$ENV_FILE"
+  printf '%s=%s\n' "$key" "$value" >>"$ENV_FILE"
+}
+
+# Also for an install that already exists, so a domain can be added later (#518).
+write_panel_domain() {
+  [[ -n "${NORIX_PANEL_DOMAIN}" ]] || return 0
+  set_env_value NORIX_PANEL_DOMAIN "${NORIX_PANEL_DOMAIN}"
+  set_env_value NORIX_ACME_EMAIL "${NORIX_ACME_EMAIL}"
+  set_env_value NORIX_ACME_CA "${NORIX_ACME_CA}"
+  set_env_value NORIX_PUBLIC_URL "https://${NORIX_PANEL_DOMAIN}"
+  set_env_value NORIX_WEB_ORIGIN "https://${NORIX_PANEL_DOMAIN}"
+  set_env_value CORS_ALLOWED_ORIGINS "https://${NORIX_PANEL_DOMAIN}"
+  # With HTTPS, the first admin no longer needs plain HTTP.
+  set_env_value NORIX_ALLOW_INSECURE_BOOTSTRAP 0
+}
+
+# The proxy of the apps and the panel needs ports 80 and 443 (#518).
+enable_edge() {
+  # Until 1.0.0-beta.5 the panel had its own Caddy on these ports. Its certificates are kept.
+  docker ps -aq --filter label=com.docker.compose.project=norix \
+    --filter label=com.docker.compose.service=panel-caddy | xargs -r docker rm -f >/dev/null
+  if grep -q '^COMPOSE_PROFILES=' "$ENV_FILE"; then
+    return 0   # chosen before, by this script or by the operator
+  fi
+  local busy
+  busy="$(ss -Hlnt 2>/dev/null | awk '{print $4}' | grep -oE ':(80|443)$' | sort -u | tr -d ':' | paste -sd' ' || true)"
+  if [[ -n "$busy" ]]; then
+    [[ -z "${NORIX_PANEL_DOMAIN}" ]] || die "port ${busy} is already in use, and HTTPS needs 80 and 443. Stop the program that uses it and run this again"
+    warn "port ${busy} is already in use, so Norix does not start its proxy: the domains of your apps will not work.
+  Stop the program that uses it and run this again."
+    return 0
+  fi
+  set_env_value COMPOSE_PROFILES edge
+}
+
 write_env_docker() {
   local public_url app_pw owner_pw secrets_key
   public_url="$(detect_public_url)"
@@ -494,6 +533,7 @@ write_env_docker() {
     grep -q '^NORIX_HTTP_PORT=' "$ENV_FILE" || echo "NORIX_HTTP_PORT=$NORIX_HTTP_PORT" >>"$ENV_FILE"
     ensure_build_secrets_key "$ENV_FILE"
     ensure_join_token_env "$ENV_FILE"
+    write_panel_domain
     return
   fi
 
@@ -528,18 +568,7 @@ NORIX_INSTALL_MODE=docker
 # The installation token is still required, but it and the password travel unencrypted.
 NORIX_ALLOW_INSECURE_BOOTSTRAP=1
 EOF
-  if [[ -n "${NORIX_PANEL_DOMAIN}" ]]; then
-    cat >>"$ENV_FILE" <<EOF
-NORIX_PANEL_DOMAIN=${NORIX_PANEL_DOMAIN}
-NORIX_ACME_EMAIL=${NORIX_ACME_EMAIL}
-NORIX_ACME_CA=${NORIX_ACME_CA}
-NORIX_PUBLIC_URL=https://${NORIX_PANEL_DOMAIN}
-NORIX_WEB_ORIGIN=https://${NORIX_PANEL_DOMAIN}
-CORS_ALLOWED_ORIGINS=https://${NORIX_PANEL_DOMAIN}
-# Panel Caddy terminates TLS — prefer secure bootstrap.
-NORIX_ALLOW_INSECURE_BOOTSTRAP=0
-EOF
-  fi
+  write_panel_domain
   chmod 600 "$ENV_FILE"
   ok "Wrote $ENV_FILE"
 }
@@ -548,11 +577,12 @@ start_stack_docker() {
   [[ -f "$SOURCE_DIR/$COMPOSE_FILE" ]] || die "missing $SOURCE_DIR/$COMPOSE_FILE"
   cd "$SOURCE_DIR"
   log "Building and starting Norix (first run may take several minutes)…"
+  enable_edge
   local compose_args=(-f "$COMPOSE_FILE")
   if [[ -n "${NORIX_PANEL_DOMAIN}" ]] || grep -q '^NORIX_PANEL_DOMAIN=.\+' "$ENV_FILE" 2>/dev/null; then
     [[ -f deploy/norix/docker-compose.panel-tls.yml ]] || die "missing panel-tls compose overlay"
     compose_args+=(-f deploy/norix/docker-compose.panel-tls.yml)
-    log "Panel TLS enabled (Caddy + ACME for ${NORIX_PANEL_DOMAIN:-$(grep NORIX_PANEL_DOMAIN "$ENV_FILE" | cut -d= -f2-)})"
+    log "HTTPS for the panel at ${NORIX_PANEL_DOMAIN:-$(grep NORIX_PANEL_DOMAIN "$ENV_FILE" | cut -d= -f2-)}"
   fi
   docker compose --env-file "$ENV_FILE" "${compose_args[@]}" up -d --build
   ok "Compose is up"

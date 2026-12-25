@@ -2,7 +2,7 @@
 
 One path from domain → DNS → certificates → panel HTTPS → app domains, for **Docker** and **bare** installs.
 
-Norix control plane listens on plain HTTP by default (`HTTP_ADDR`). Put TLS in front (Caddy/nginx) or enable ACME DNS-01 for **app** hostnames via the edge. Do not expose an unauthenticated admin UI on the public internet over plain HTTP.
+Norix control plane listens on plain HTTP by default (`HTTP_ADDR`). Put TLS in front (the installer does it with `--panel-domain`, or use your own Caddy/nginx). Do not expose an unauthenticated admin UI on the public internet over plain HTTP.
 
 **First-admin bootstrap (#6):** `CreateInitialAdmin` needs the [installation token](./getting-started.md#1-first-admin), and is allowed only from loopback, over HTTPS (with `X-Forwarded-Proto: https` from a proxy on the same host or in `NORIX_TRUSTED_PROXIES`), or when `NORIX_ALLOW_INSECURE_BOOTSTRAP=1`. Prefer finishing TLS (this guide) or an SSH tunnel before creating the owner account.
 
@@ -34,9 +34,9 @@ Wait for propagation before requesting certificates.
 
 ## 3. Certificates for the panel
 
-### Option A — installer panel Caddy (HTTP-01) (#26)
+### Option A — the installer (Docker mode)
 
-Point DNS `A/AAAA` for the panel hostname at the VPS, open **:80** and **:443**, then:
+Point the DNS of the panel to the server, open ports **80** and **443**, then:
 
 ```bash
 curl -fsSL …/get-norix.sh | bash -s -- \
@@ -44,12 +44,9 @@ curl -fsSL …/get-norix.sh | bash -s -- \
   --acme-email ops@example.com
 ```
 
-This adds `deploy/norix/docker-compose.panel-tls.yml` (Caddy → `control-plane:8080`), sets
-`NORIX_PUBLIC_URL` / CORS to `https://…`, and clears insecure bootstrap once TLS is intended.
-Certificates come from Let’s Encrypt via **HTTP-01**.
+The panel and the apps share one proxy (Caddy) and get their certificates from Let’s Encrypt. You can also run this on a server that already has Norix: it keeps your data and adds the domain.
 
-Lab / Pebble: set `NORIX_ACME_CA=https://pebble:14000/dir` and also `-f docker-compose.panel-tls-pebble.yml`.
-Smoke: `scripts/test-panel-tls-pebble.sh`.
+Another certificate authority: set `NORIX_ACME_CA` to its directory URL. If its own certificate is private, put the root certificate where the `edge` container can read it, and set `NORIX_EDGE_CA_FILE` to that path.
 
 ### Option B — reverse proxy you manage
 
@@ -72,10 +69,6 @@ norix.example.com {
 
 Issue Let’s Encrypt via the proxy’s ACME (HTTP-01 on :80 or DNS-01).
 
-### Option C — Docker Compose edge profile (apps)
-
-Lab Compose may use **Pebble** (fake CA) for the **app** edge. For production app domains, use a real CA / DNS-01 (`NORIX_ACME_DNS_PROVIDER` + `NORIX_ACME_EMAIL`). See [`BETA1_3NODE_INSTALL.md`](../runbooks/BETA1_3NODE_INSTALL.md).
-
 ### Docker mode checklist
 
 1. Install with `get-norix.sh` (prefer `--panel-domain` + `--acme-email`).
@@ -93,18 +86,8 @@ Lab Compose may use **Pebble** (fake CA) for the **app** edge. For production ap
 ## 4. Certificates for app domains
 
 1. Create the domain in the dashboard ([Domains](./domains.md)) targeting a workload.
-2. DNS for that hostname → edge / CP host.
-3. When Caddy edge + ACME are configured, certificates are requested for assigned hostnames.
-
-DNS-01 (control plane) example:
-
-```bash
-NORIX_ACME_DNS_PROVIDER=cloudflare
-NORIX_ACME_EMAIL=ops@example.com
-# plus provider token env as documented in the 3-node runbook
-```
-
-Without ACME, terminate TLS on your own reverse proxy to the published container port / edge upstream.
+2. Point the DNS of that name to the server where the app runs.
+3. In Docker mode, the proxy asks for the certificate by itself. In bare mode, or on other servers, [start the proxy first](./domains.md#other-servers).
 
 ## 5. Verify
 

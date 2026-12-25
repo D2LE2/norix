@@ -131,7 +131,7 @@ flowchart LR
 2. El snapshot del nodo incluye el plan de edge (`db.GetDesiredEdgePlan`): rutas hostname → upstream (puerto de host del workload en su nodo, `EdgeUpstreamHost`), CA ACME (`ACMECA`, `NORIX_ACME_CA`) y URL de administración de Caddy (`CaddyAdminURL`, `NORIX_CADDY_ADMIN_URL`).
 3. El agente ejecuta `edge::apply_edge` (`agent/src/edge.rs`): hace ping a la API admin de Caddy, guarda la configuración previa, carga la nueva con `POST /load` y, si falla o el upstream no responde, restaura la anterior.
 4. El agente envía `ReportEdge` → `db.ApplyObservedEdge`, que pasa las rutas a `active` o `failed` y guarda el snapshot.
-5. El panel en sí puede ir detrás de Caddy con HTTPS (`deploy/norix/docker-compose.panel-tls.yml`, `Caddyfile.panel`, [production-tls.md](./user/production-tls.md)). Los certificados de plataforma para la malla los emite `internal/network/certs.go` (DNS-01 con lego o autofirmado).
+5. El panel comparte el proxy con las apps: el agente añade su ruta (`NORIX_PANEL_DOMAIN`, `edge::keep_panel`) y la repone si falta ([production-tls.md](./user/production-tls.md)). Los certificados de plataforma para la malla los emite `internal/network/certs.go` (DNS-01 con lego o autofirmado).
 
 ### Flujo (e): autenticación, sesiones, RBAC y RLS
 
@@ -461,13 +461,11 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 | Ruta | Qué es | Para qué sirve |
 |---|---|---|
 | `deploy/norix/docker-compose.yml` | Stack de laboratorio | Postgres, control plane (Dockerfile de desarrollo), registro (zot), Pebble y Caddy. |
-| `deploy/norix/docker-compose.prod.yml` | Stack de producción | Postgres + control plane + agente; lo usa `get-norix.sh --mode docker`. |
+| `deploy/norix/docker-compose.prod.yml` | Stack de producción | Postgres + control plane + agente + proxy (perfil `edge`); lo usa `get-norix.sh --mode docker`. |
 | `deploy/norix/docker-compose.embedded-runtime.yml` | Override opcional | Monta `docker.sock` en el CP y activa `NORIX_EMBEDDED_RUNTIME`. Mayor riesgo. |
-| `deploy/norix/docker-compose.panel-tls.yml` | Override | Panel HTTPS con Caddy delante del CP. |
-| `deploy/norix/docker-compose.panel-tls-pebble.yml` | Override de laboratorio | Pebble como CA ACME para probar el TLS del panel. |
+| `deploy/norix/docker-compose.panel-tls.yml` | Override | URL pública y proxies de confianza cuando el panel tiene dominio. |
 | `deploy/norix/docker-compose.patroni.yml` | Stack HA | etcd + 2 Patroni + HAProxy. |
 | `deploy/norix/Caddyfile.bootstrap` | Caddyfile | Config inicial del Caddy de edge: abre la admin API en `:2019` y responde "norix edge ready" en `:80` hasta que el agente carga las rutas. |
-| `deploy/norix/Caddyfile.panel`, `Caddyfile.panel-pebble` | Caddyfiles | Proxy HTTPS del panel (ACME real o Pebble). |
 | `deploy/norix/env.production.example` | Plantilla | Variables del stack de producción. |
 | `deploy/norix/postgres-init/001-create-app-role.sh` | Init de Postgres | Crea o actualiza el rol `norix_app` (NOINHERIT) en el primer arranque. |
 | `deploy/norix/zot-config.json` | Config | Registro de imágenes zot del laboratorio. |
@@ -492,7 +490,7 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 | `scripts/ci-upgrade-smoke.sh` | CI | Migra desde la release anterior a la actual y comprueba que los datos sobreviven. |
 | `scripts/measure-footprint.sh` | Medición | Tamaño de binarios y RSS en reposo. |
 | `scripts/sbom.sh` | SBOM | Genera SBOM (syft/CycloneDX). |
-| `scripts/test-panel-tls-pebble.sh` | Smoke | Overlays de TLS del panel. |
+| `test/smoke/install-domains.sh` | Smoke (CI) | Instala Norix y abre el panel y una app en sus dominios por HTTPS (#518). |
 | `scripts/test-release-verify.sh` | Smoke | Verificación *fail-closed* de checksums. |
 | `scripts/microvm/fetch-kernel.sh` | Micro-VM | Descarga kernel + initramfs para Cloud Hypervisor. |
 | `scripts/microvm/fetch-firecracker-kernel.sh` | Micro-VM | Descarga `vmlinux` para Firecracker. |

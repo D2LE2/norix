@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -76,7 +77,7 @@ func DomainPublicURL(hostname string) string {
 	}
 	port := strings.TrimSpace(os.Getenv("NORIX_EDGE_HTTPS_PORT"))
 	if port == "" {
-		port = "8443"
+		port = "443"
 	}
 	if port == "443" {
 		return "https://" + hostname
@@ -97,13 +98,23 @@ func ChooseTLSMode(hostname, requested string) string {
 	if requested == "internal" || requested == "acme" {
 		return requested
 	}
-	if strings.HasSuffix(hostname, ".localhost") || hostname == "localhost" || strings.HasSuffix(hostname, ".local") {
+	if isLocalName(hostname) || os.Getenv("NORIX_FORCE_ACME") == "0" {
 		return "internal"
 	}
-	if ACMECA() != "" || os.Getenv("NORIX_FORCE_ACME") == "1" {
-		return "acme"
+	// A browser rejects the internal certificate, so a public name gets a public one (#518).
+	return "acme"
+}
+
+// isLocalName reports names that no public authority can certify.
+func isLocalName(hostname string) bool {
+	if net.ParseIP(hostname) != nil || !strings.Contains(hostname, ".") {
+		return true
 	}
-	return "internal"
+	switch hostname[strings.LastIndex(hostname, ".")+1:] {
+	case "localhost", "local", "internal", "test", "example", "invalid", "lan", "home", "arpa":
+		return true
+	}
+	return false
 }
 
 func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, hostname, tlsMode string, actor AuditActor) (DomainRoute, error) {

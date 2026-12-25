@@ -142,7 +142,7 @@ Point Norix at a source — a **container image** or a **Git repo** — and it r
 2. **Build (git).** An online node clones the repo, auto-detects a `Dockerfile` / `Containerfile` or `compose.yaml`, builds an image, and optionally pushes to a registry.
 3. **Schedule.** The control plane places replicas across online, non-cordoned workers (spread / binpack, zones, KVM filter).
 4. **Reconcile.** Agents (or the embedded local runtime) apply desired `run` / `stop` until observed state matches.
-5. **Route + TLS.** Domains map through the Caddy edge; ACME for HTTPS when configured.
+5. **Route + TLS.** Domains map through the Caddy proxy that the installer starts, with a Let's Encrypt certificate for public names.
 6. **Operate.** Heartbeats, metrics, backups, and alerts under Ops. Cordon/drain evacuates workloads before reschedule.
 
 Deleting a workload marks it **deleting**, stops the container on the owning node, then purges the row — so Docker containers are not left behind.
