@@ -137,8 +137,9 @@ type Workload struct {
 	// Node where the replicas go while it can take them; empty is automatic. In an update, a request
 	// without this field keeps the saved value (#574).
 	PreferredNodeId *string `protobuf:"bytes,44,opt,name=preferred_node_id,json=preferredNodeId,proto3,oneof" json:"preferred_node_id,omitempty"`
-	// Where each replica is (read-only, only in list responses).
-	Replicas      []*WorkloadReplica `protobuf:"bytes,45,rep,name=replicas,proto3" json:"replicas,omitempty"`
+	// Where each replica is (read-only, only in list responses). Not "replicas": some
+	// clients send that name with a number, and it has to stay ignored.
+	Placements    []*WorkloadReplica `protobuf:"bytes,45,rep,name=placements,proto3" json:"placements,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -481,9 +482,9 @@ func (x *Workload) GetPreferredNodeId() string {
 	return ""
 }
 
-func (x *Workload) GetReplicas() []*WorkloadReplica {
+func (x *Workload) GetPlacements() []*WorkloadReplica {
 	if x != nil {
-		return x.Replicas
+		return x.Placements
 	}
 	return nil
 }
@@ -7360,7 +7361,7 @@ var File_v1_workload_proto protoreflect.FileDescriptor
 
 const file_v1_workload_proto_rawDesc = "" +
 	"\n" +
-	"\x11v1/workload.proto\x12\x02v1\"\xd3\x0f\n" +
+	"\x11v1/workload.proto\x12\x02v1\"\xd7\x0f\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -7411,8 +7412,10 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\x13volume_backups_json\x18) \x01(\tR\x11volumeBackupsJson\x12.\n" +
 	"\x13preferred_host_port\x18* \x01(\x05R\x11preferredHostPort\x12%\n" +
 	"\x0eenvironment_id\x18+ \x01(\tR\renvironmentId\x12/\n" +
-	"\x11preferred_node_id\x18, \x01(\tH\x00R\x0fpreferredNodeId\x88\x01\x01\x12/\n" +
-	"\breplicas\x18- \x03(\v2\x13.v1.WorkloadReplicaR\breplicas\x1a:\n" +
+	"\x11preferred_node_id\x18, \x01(\tH\x00R\x0fpreferredNodeId\x88\x01\x01\x123\n" +
+	"\n" +
+	"placements\x18- \x03(\v2\x13.v1.WorkloadReplicaR\n" +
+	"placements\x1a:\n" +
 	"\fEnvVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aA\n" +
@@ -8183,7 +8186,7 @@ var file_v1_workload_proto_depIdxs = []int32{
 	122, // 2: v1.Workload.affinity_labels:type_name -> v1.Workload.AffinityLabelsEntry
 	123, // 3: v1.Workload.anti_affinity_labels:type_name -> v1.Workload.AntiAffinityLabelsEntry
 	3,   // 4: v1.Workload.volume_mounts:type_name -> v1.VolumeMount
-	2,   // 5: v1.Workload.replicas:type_name -> v1.WorkloadReplica
+	2,   // 5: v1.Workload.placements:type_name -> v1.WorkloadReplica
 	1,   // 6: v1.ListWorkloadsResponse.workloads:type_name -> v1.Workload
 	1,   // 7: v1.UpdateWorkloadRequest.workload:type_name -> v1.Workload
 	1,   // 8: v1.UpdateWorkloadResponse.workload:type_name -> v1.Workload

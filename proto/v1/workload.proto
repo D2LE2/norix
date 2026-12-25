@@ -70,8 +70,9 @@ message Workload {
   // Node where the replicas go while it can take them; empty is automatic. In an update, a request
   // without this field keeps the saved value (#574).
   optional string preferred_node_id = 44;
-  // Where each replica is (read-only, only in list responses).
-  repeated WorkloadReplica replicas = 45;
+  // Where each replica is (read-only, only in list responses). Not "replicas": some
+  // clients send that name with a number, and it has to stay ignored.
+  repeated WorkloadReplica placements = 45;
 }
 
 message WorkloadReplica {

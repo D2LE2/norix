@@ -124,13 +124,13 @@ export function ApplicationSummaryPanel({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-6 pt-6">
-        {workload.replicas.length > 1 ? (
+        {workload.placements.length > 1 ? (
           <section aria-labelledby="app-summary-replicas">
             <h3 id="app-summary-replicas" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {t('appDetail.field.replicas')}
             </h3>
             <ul className="divide-y rounded-lg border">
-              {workload.replicas.map((replica) => (
+              {workload.placements.map((replica) => (
                 <li key={replica.index} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
                   <span className="min-w-24 font-medium">{replica.nodeName || t('appDetail.replica.noNode')}</span>
                   <StatusBadge status={replica.status} />
@@ -151,7 +151,7 @@ export function ApplicationSummaryPanel({
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <SummaryField label={t('appDetail.field.assignedNode')}>
               <span className="font-mono text-xs">
-                {workload.replicas.find((replica) => replica.nodeId && replica.nodeId === workload.assignedNodeId)?.nodeName || workload.assignedNodeId || '—'}
+                {workload.placements.find((replica) => replica.nodeId && replica.nodeId === workload.assignedNodeId)?.nodeName || workload.assignedNodeId || '—'}
               </span>
             </SummaryField>
             <SummaryField label={t('appDetail.field.container')}>

@@ -174,7 +174,7 @@ func workloadToProto(workload db.Workload) *paasv1.Workload {
 		UpdateStrategy: workload.UpdateStrategy, MaxSurge: workload.MaxSurge, MaxUnavailable: workload.MaxUnavailable,
 		ProbeSpecJson: db.ProbeSpecJSON(workload.ProbeSpec), Ready: workload.Ready, ProbeStatusJson: workload.ProbeStatusJSON,
 		PreferredNodeId:     workload.PreferredNodeID,
-		Replicas:            replicasToProto(workload.Replicas),
+		Placements:          replicasToProto(workload.Replicas),
 		VolumeMounts:        volumeMountsToProto(workload.VolumeMounts),
 		VolumePendingOpJson: workload.VolumePendingOpJSON, VolumeBackupsJson: workload.VolumeBackupsJSON,
 	}
