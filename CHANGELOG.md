@@ -26,12 +26,17 @@
 - The build log of the embedded runtime no longer shows the values of the build arguments (#370).
 - **Behaviour change:** a repository can use only its own files (#374). A Dockerfile path or a Compose path that is absolute, has `..`, or is a symbolic link to another place is refused. The same applies to the folders, the build secrets and the local build cache of a Compose file. Before, a repository could read files of the server.
 - Git only uses HTTPS and SSH, also after a redirect, and never reads a repository address as an option (#374).
+- **Behaviour change:** the installers stop when they cannot download the signature of a release (#378). Before, they went on with only the checksum. Checksums are only accepted over HTTPS.
+- Installing again in bare mode keeps the address and port of the panel (#378). Before, a panel that listened only on `127.0.0.1` was opened to all the interfaces.
 - A push webhook has its own secret, which is not in its address (#367). Before, anyone who saw the address could start builds. The secrets are encrypted, and the panel can list, create and revoke webhooks. Webhooks from earlier versions still work, with a warning, until v1.1.0: **create new ones**.
 - The agent log no longer shows the content of an app that it cannot read, because it can have passwords (#375).
 
 ### Fixed
 
 - An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.
+- The bare installer and the agent installer work on a server without `cosign` (#378). Before, they stopped, because every release is signed. They download a fixed version, check its hash and remove it at the end.
+- `install-agent.sh --update` keeps the address of the control plane and the settings of `agent.env` (#378). Before, it changed the address to `http://127.0.0.1:8080`, so the server went offline, unless you passed `--control-plane`.
+- Installers: values with spaces, quotes or `$` are kept as they are, an old pid file no longer stops another program, and the agent starts on a server that has only containerd (#378).
 - An application no longer stays in "Deploying" forever because Norix placed it on the control plane, where nothing runs containers unless you turn on the embedded runtime (#536). It could happen on bare installs with Docker. Applications that are stuck there move to a server with an agent after the update.
 - When no server has enough free memory for an application, the error says it (#536).
 - **Behaviour change:** a push webhook only builds the branch of the application (#367). Before, a push to any branch replaced the running application.

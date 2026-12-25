@@ -30,7 +30,7 @@
 #   NORIX_MIN_RAM_MB      bare preflight soft warning threshold (default: 900)
 #   NORIX_BINARY_FILE     local path to norix-control-plane binary (skip download)
 #   NORIX_SKIP_CHECKSUM   if 1, skip SHA256 when using NORIX_BINARY_FILE only
-#   NORIX_SKIP_COSIGN     if 1, skip cosign verify when a .cosign.bundle is present
+#   NORIX_SKIP_COSIGN     if 1, do not check the cosign signature (own builds only)
 #   NORIX_COSIGN_IDENTITY_REGEXP  override certificate identity regexp (keyless)
 
 set -euo pipefail
@@ -38,6 +38,7 @@ set -euo pipefail
 NORIX_REPO="${NORIX_REPO:-https://github.com/D2LE2/norix.git}"
 NORIX_REF="${NORIX_REF:-main}"
 NORIX_DATA="${NORIX_DATA:-/data/norix}"
+PORT_GIVEN="${NORIX_HTTP_PORT:+1}"   # a new run without --port keeps the port of the installation
 NORIX_HTTP_PORT="${NORIX_HTTP_PORT:-8000}"
 NORIX_SKIP_DOCKER="${NORIX_SKIP_DOCKER:-0}"
 NORIX_PULL_POLICY="${NORIX_PULL_POLICY:-build}"
@@ -53,7 +54,7 @@ NORIX_ACME_CA="${NORIX_ACME_CA:-}"
 NORIX_SKIP_COSIGN="${NORIX_SKIP_COSIGN:-0}"
 NORIX_COSIGN_OIDC_ISSUER="${NORIX_COSIGN_OIDC_ISSUER:-https://token.actions.githubusercontent.com}"
 # Keyless Sigstore identity for artifacts signed by this repo's release.yml.
-NORIX_COSIGN_IDENTITY_REGEXP="${NORIX_COSIGN_IDENTITY_REGEXP:-https://github.com/${NORIX_GITHUB_REPO}/\\.github/workflows/release\\.yml@.*}"
+NORIX_COSIGN_IDENTITY_REGEXP="${NORIX_COSIGN_IDENTITY_REGEXP:-^https://github[.]com/${NORIX_GITHUB_REPO}/[.]github/workflows/release[.]yml@.*}"
 
 SOURCE_DIR="${NORIX_DATA}/source"
 ENV_FILE="${SOURCE_DIR}/.env"
@@ -124,10 +125,12 @@ while [[ $# -gt 0 ]]; do
     --port)
       NORIX_HTTP_PORT="${2:-}"
       [[ -n "$NORIX_HTTP_PORT" ]] || die "--port requires a value"
+      PORT_GIVEN=1
       shift 2
       ;;
     --port=*)
       NORIX_HTTP_PORT="${1#--port=}"
+      PORT_GIVEN=1
       shift
       ;;
     --public-url)
@@ -173,6 +176,12 @@ fi
 if [[ -n "${NORIX_PANEL_DOMAIN}" && -z "${NORIX_PUBLIC_URL:-}" ]]; then
   NORIX_PUBLIC_URL="https://${NORIX_PANEL_DOMAIN}"
 fi
+
+[[ "$NORIX_HTTP_PORT" =~ ^[0-9]{1,5}$ ]] || die "invalid port: ${NORIX_HTTP_PORT}"
+# These values go into files that bash and Compose read.
+for value in "${NORIX_PUBLIC_URL:-}" "${NORIX_PANEL_DOMAIN}" "${NORIX_ACME_EMAIL}" "${NORIX_ACME_CA}"; do
+  [[ "$value" =~ ^[]A-Za-z0-9._:/@%+=,~[-]*$ ]] || die "invalid character in: ${value}"
+done
 
 case "$NORIX_MODE" in
   docker|bare) ;;
@@ -226,15 +235,24 @@ detect_arch() {
   esac
 }
 
+# Prints an IP address as it goes in a URL. An error page of the service is not an address.
+url_ip() {
+  if [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+    printf '%s' "$1"
+  elif [[ "$1" =~ ^[0-9A-Fa-f:]+$ && "$1" == *:*:* ]]; then
+    printf '[%s]' "$1"
+  fi
+}
+
 detect_public_url() {
   if [[ -n "${NORIX_PUBLIC_URL:-}" ]]; then
     printf '%s' "$NORIX_PUBLIC_URL"
     return
   fi
   local ip=""
-  ip="$(curl -fsS --max-time 3 https://ifconfig.me 2>/dev/null || true)"
+  ip="$(url_ip "$(curl -fsS --max-time 3 https://ifconfig.me/ip 2>/dev/null || true)")"
   if [[ -z "$ip" ]]; then
-    ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+    ip="$(url_ip "$(hostname -I 2>/dev/null | awk '{print $1}')")"
   fi
   if [[ -z "$ip" ]]; then
     ip="127.0.0.1"
@@ -279,7 +297,7 @@ has_working_systemd() {
   local comm
   comm="$(cat /proc/1/comm 2>/dev/null || true)"
   [[ "$comm" == "systemd" ]] || return 1
-  systemctl is-system-running >/dev/null 2>&1 || systemctl is-system-running 2>/dev/null | grep -Eq 'running|degraded'
+  systemctl is-system-running >/dev/null 2>&1 || systemctl is-system-running 2>/dev/null | grep -E 'running|degraded' >/dev/null
 }
 
 resolve_supervise() {
@@ -524,13 +542,21 @@ enable_edge() {
   set_env_value COMPOSE_PROFILES edge
 }
 
+# public_port FILE OLD: the public address follows --port, unless it uses another port (a proxy).
+public_port() {
+  sed -i -E "s#^((NORIX_PUBLIC_URL|NORIX_WEB_ORIGIN)=https?://.*:)$2/?\$#\1${NORIX_HTTP_PORT}#" "$1"
+}
+
 write_env_docker() {
   local public_url app_pw owner_pw secrets_key
   public_url="$(detect_public_url)"
 
   if [[ -f "$ENV_FILE" ]]; then
     log "Keeping existing $ENV_FILE (upgrade-safe)"
-    grep -q '^NORIX_HTTP_PORT=' "$ENV_FILE" || echo "NORIX_HTTP_PORT=$NORIX_HTTP_PORT" >>"$ENV_FILE"
+    if [[ -n "$PORT_GIVEN" ]] || ! grep -q '^NORIX_HTTP_PORT=' "$ENV_FILE"; then
+      public_port "$ENV_FILE" "$(sed -nE 's|^NORIX_HTTP_PORT=([0-9]+)$|\1|p' "$ENV_FILE" | tail -n 1)"
+      set_env_value NORIX_HTTP_PORT "$NORIX_HTTP_PORT"
+    fi
     ensure_build_secrets_key "$ENV_FILE"
     ensure_join_token_env "$ENV_FILE"
     write_panel_domain
@@ -590,8 +616,17 @@ start_stack_docker() {
 
 # ── bare mode ──────────────────────────────────────────────────────────────
 
+# The port of an installation that exists, unless the caller asks for another one.
+keep_bare_port() {
+  local port
+  [[ -z "$PORT_GIVEN" && -f "$BARE_ENV" ]] || return 0
+  port="$(sed -nE 's|^HTTP_ADDR=.*:([0-9]+)$|\1|p' "$BARE_ENV" | tail -n 1)"
+  NORIX_HTTP_PORT="${port:-$NORIX_HTTP_PORT}"
+}
+
 preflight_bare() {
   step "Preflight"
+  keep_bare_port
   detect_arch >/dev/null
   command -v curl >/dev/null 2>&1 || die "curl is required"
   command -v openssl >/dev/null 2>&1 || die "openssl is required"
@@ -605,9 +640,9 @@ preflight_bare() {
     fi
   fi
 
-  if ss -lnt 2>/dev/null | awk '{print $4}' | grep -Eq "[:.]${NORIX_HTTP_PORT}\$"; then
+  if ss -lnt 2>/dev/null | awk '{print $4}' | grep -E "[:.]${NORIX_HTTP_PORT}\$" >/dev/null; then
     # Allow re-run if our own process already holds the port.
-    if [[ -f "$BARE_PID_FILE" ]] && kill -0 "$(cat "$BARE_PID_FILE")" 2>/dev/null; then
+    if [[ -f "$BARE_PID_FILE" ]] && is_ours "$(cat "$BARE_PID_FILE")" norix-control-plane; then
       ok "Port ${NORIX_HTTP_PORT} already served by existing Norix PID $(cat "$BARE_PID_FILE")"
     elif has_working_systemd && systemctl is-active --quiet norix-control-plane 2>/dev/null; then
       ok "Port ${NORIX_HTTP_PORT} already served by norix-control-plane.service"
@@ -658,8 +693,7 @@ start_postgres_service() {
     done
   fi
 
-  local i
-  for i in $(seq 1 30); do
+  for _ in $(seq 1 30); do
     pg_isready -h 127.0.0.1 >/dev/null 2>&1 && return 0
     sleep 1
   done
@@ -720,7 +754,7 @@ END
 \$\$;
 SQL
 
-  if ! run_as_postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${db_name}'" | grep -q 1; then
+  if ! run_as_postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${db_name}'" | grep 1 >/dev/null; then
     run_as_postgres createdb -O "${db_owner}" "${db_name}"
   fi
 
@@ -733,48 +767,72 @@ SQL
   ok "Database ${db_name} and roles ready"
 }
 
-curl_retry() {
-  # Retries help flaky GitHub Releases / DNS in labs.
-  curl -fsSL --connect-timeout 15 --max-time 300 --retry 5 --retry-delay 2 --retry-all-errors "$@"
+# is_ours PID NAME: a pid file can be old, and its number can now be another program.
+is_ours() {
+  local argv0=""
+  [[ "$1" =~ ^[0-9]+$ ]] || return 1
+  IFS= read -r -d '' argv0 2>/dev/null <"/proc/$1/cmdline" || true
+  [[ "${argv0##*/}" == "$2" ]]
 }
 
-# Verify a Sigstore cosign bundle when present (fail-closed). SHA256 is checked separately.
+# Only https, also after a redirect: what this downloads decides if the rest can be trusted.
+download() {
+  curl_retry --proto '=https' --proto-redir '=https' -o "$2" "$1"
+}
+
+curl_retry() {
+  # Retries help flaky GitHub Releases / DNS in labs.
+  curl -fsSL --connect-timeout 15 --max-time 600 --retry 5 --retry-delay 2 --retry-all-errors "$@"
+}
+
+# Prints the path of cosign: the installed one, or a fixed version whose hash is in this script.
+# Almost no server has cosign, and without it the signature could not be checked (#378).
+COSIGN_VERSION=v3.1.7
+find_cosign() {
+  local dir="$1" arch want
+  if command -v cosign; then return 0; fi
+  arch="$(detect_arch)" || return 1
+  case "$arch" in
+    amd64) want=51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe ;;
+    arm64) want=c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977 ;;
+  esac
+  echo "downloading cosign ${COSIGN_VERSION} to check the signature (about 100 MB, removed at the end)" >&2
+  download "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-${arch}" "$dir/cosign" \
+    || die "could not download cosign. Try again, or install it: https://docs.sigstore.dev/cosign/system_config/installation/"
+  echo "${want}  ${dir}/cosign" | sha256sum -c --status - || die "the cosign that was downloaded is not the expected one: not using it"
+  chmod 700 "$dir/cosign"
+  printf '%s\n' "$dir/cosign"
+}
+
+# Every release is signed, so a signature that cannot be downloaded is an error, not a reason to go on.
+verify_signature() {
+  local file="$1" asset_name="$2" bundle_url="$3" dir cosign
+  dir="$(mktemp -d)"
+  if ! download "$bundle_url" "$dir/bundle"; then
+    rm -rf "$dir"
+    die "could not download the signature of ${asset_name}: ${bundle_url}
+  Try again. For your own builds, which have no signature, use NORIX_SKIP_COSIGN=1."
+  fi
+  cosign="$(find_cosign "$dir")" || { rm -rf "$dir"; exit 1; }
+  if ! HOME="$dir" "$cosign" verify-blob \
+    --bundle "$dir/bundle" \
+    --certificate-identity-regexp "${NORIX_COSIGN_IDENTITY_REGEXP}" \
+    --certificate-oidc-issuer "${NORIX_COSIGN_OIDC_ISSUER}" \
+    "$file" >&2; then
+    rm -rf "$dir"
+    die "the signature of ${asset_name} is not valid: refusing to install"
+  fi
+  rm -rf "$dir"
+}
+
 verify_cosign_bundle() {
-  local binary_path="$1" asset_name="$2" bundle_url="$3" bundle_path="$4"
+  local binary_path="$1" asset_name="$2" bundle_url="$3"
   if [[ "${NORIX_SKIP_COSIGN}" == "1" ]]; then
     warn "Skipping cosign verification (NORIX_SKIP_COSIGN=1)"
     return 0
   fi
-
-  local fetched=0
-  if [[ -n "$bundle_path" && -f "$bundle_path" && -s "$bundle_path" ]]; then
-    fetched=1
-  elif [[ -n "$bundle_url" ]]; then
-    if curl_retry -o "${bundle_path}" "$bundle_url" 2>/dev/null; then
-      fetched=1
-    else
-      rm -f "${bundle_path}"
-      warn "No cosign bundle for ${asset_name} — continuing with SHA256 only"
-      return 0
-    fi
-  else
-    warn "No cosign bundle URL for ${asset_name} — continuing with SHA256 only"
-    return 0
-  fi
-
-  [[ "$fetched" -eq 1 ]] || return 0
-  command -v cosign >/dev/null 2>&1 || die "cosign bundle present for ${asset_name} but cosign is not installed.
-  Install: https://docs.sigstore.dev/cosign/system_config/installation/
-  Or re-run with NORIX_SKIP_COSIGN=1 (labs only; not for production)."
-
-  log "Verifying cosign bundle for ${asset_name}"
-  if ! cosign verify-blob \
-    --bundle "$bundle_path" \
-    --certificate-identity-regexp "${NORIX_COSIGN_IDENTITY_REGEXP}" \
-    --certificate-oidc-issuer "${NORIX_COSIGN_OIDC_ISSUER}" \
-    "$binary_path"; then
-    die "cosign verification failed for ${asset_name} — refusing to install"
-  fi
+  log "Verifying the signature of ${asset_name}"
+  verify_signature "$binary_path" "$asset_name" "$bundle_url"
   ok "Cosign OK (${asset_name})"
 }
 
@@ -829,15 +887,13 @@ install_control_plane_binary_bare() {
     ok "Checksum OK (${actual:0:12}…)"
   fi
 
-  # Cosign when the release published a bundle (fail-closed if present + cosign fails).
   if [[ "${NORIX_SKIP_CHECKSUM:-0}" == "1" && -n "${NORIX_BINARY_FILE:-}" ]]; then
     :
   else
     verify_cosign_bundle \
       "${tmpdir}/${asset}" \
       "$asset" \
-      "$bundle_url" \
-      "${tmpdir}/${asset}.cosign.bundle"
+      "$bundle_url"
   fi
 
   install -m 755 "${tmpdir}/${asset}" "$dest"
@@ -859,8 +915,10 @@ write_env_bare() {
       sed -i "s|^NORIX_PUBLIC_URL=.*|NORIX_PUBLIC_URL=${NORIX_PUBLIC_URL}|" "$BARE_ENV" || true
       sed -i "s|^NORIX_WEB_ORIGIN=.*|NORIX_WEB_ORIGIN=${NORIX_PUBLIC_URL}|" "$BARE_ENV" || true
     fi
-    if grep -q '^HTTP_ADDR=' "$BARE_ENV"; then
-      sed -i "s|^HTTP_ADDR=.*|HTTP_ADDR=0.0.0.0:${NORIX_HTTP_PORT}|" "$BARE_ENV" || true
+    # Only the port: the address can be 127.0.0.1, behind a proxy of the operator.
+    if [[ -n "$PORT_GIVEN" ]]; then
+      public_port "$BARE_ENV" "$(sed -nE 's|^HTTP_ADDR=.*:([0-9]+)$|\1|p' "$BARE_ENV" | tail -n 1)"
+      sed -i -E "s|^(HTTP_ADDR=.*:)[0-9]+\$|\1${NORIX_HTTP_PORT}|" "$BARE_ENV"
     fi
     ensure_build_secrets_key "$BARE_ENV"
     mkdir -p "$SOURCE_DIR"
@@ -908,7 +966,7 @@ stop_bare_daemon_if_running() {
   if [[ -f "$BARE_PID_FILE" ]]; then
     local old
     old="$(cat "$BARE_PID_FILE" 2>/dev/null || true)"
-    if [[ -n "$old" ]] && kill -0 "$old" 2>/dev/null; then
+    if is_ours "$old" norix-control-plane; then
       log "Stopping previous norix-control-plane PID $old"
       kill "$old" 2>/dev/null || true
       sleep 1
@@ -985,14 +1043,14 @@ start_control_plane_bare() {
 # ── shared ─────────────────────────────────────────────────────────────────
 
 wait_health() {
-  local url i
+  local url
   url="http://127.0.0.1:${NORIX_HTTP_PORT}/healthz"
   if [[ "$NORIX_MODE" == "bare" ]]; then
     step "Health check"
   else
     log "Waiting for control plane at $url …"
   fi
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     if curl -fsS "$url" >/dev/null 2>&1; then
       ok "Healthy (${url})"
       return
@@ -1111,11 +1169,6 @@ run_bare() {
   write_env_bare
   # shellcheck disable=SC1090
   set -a && source "$BARE_ENV" && set +a
-  # Prefer CLI/env port over stale HTTP_ADDR if both differ — write_env already synced.
-  if [[ -n "${HTTP_ADDR:-}" && "$HTTP_ADDR" =~ :([0-9]+)$ ]]; then
-    NORIX_HTTP_PORT="${NORIX_HTTP_PORT:-${BASH_REMATCH[1]}}"
-  fi
-  NORIX_HTTP_PORT="${NORIX_HTTP_PORT:-8000}"
   install_control_plane_binary_bare
   start_control_plane_bare
   wait_health
