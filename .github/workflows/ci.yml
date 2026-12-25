@@ -710,18 +710,19 @@ jobs:
           cp agent/target/release/norix-agent test/multinode/bin/norix-agent
           chmod +x test/multinode/bin/*
 
-      - name: Run multinode smoke
-        if: steps.skip.outputs.skip != 'true'
-        run: |
-          chmod +x test/multinode/smoke.sh test/lib/rpc.sh
-          ./test/multinode/smoke.sh
-
+      # First: the next smoke leaves containers that use the same host ports.
       - name: Node that returns (#501)
         if: steps.skip.outputs.skip != 'true'
         env:
           NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
         run: ./test/smoke/node-returns.sh
+
+      - name: Run multinode smoke
+        if: steps.skip.outputs.skip != 'true'
+        run: |
+          chmod +x test/multinode/smoke.sh test/lib/rpc.sh
+          ./test/multinode/smoke.sh
 
   patroni-failover:
     name: Patroni failover (#52)
