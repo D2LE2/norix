@@ -221,3 +221,13 @@ func TestExcludeOfflineNodeOnReschedule(t *testing.T) {
 		t.Fatalf("want live, got %s", picked.ID)
 	}
 }
+
+func TestSelectSaysWhenMemoryIsTheReason(t *testing.T) {
+	nodes := []Node{
+		{ID: "agent", Status: "online", MemoryTotalMB: 1000, MemoryFreeMB: 300, DockerSocket: true},
+		{ID: "cp", Status: "online", IsLocal: true, MemoryFreeMB: 9000},
+	}
+	if _, err := Select(nodes, Request{MemoryLimitMB: 512}); err == nil || err.Error() != ErrInsufficientMemory {
+		t.Fatalf("err = %v", err)
+	}
+}

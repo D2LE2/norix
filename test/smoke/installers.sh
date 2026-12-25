@@ -117,6 +117,7 @@ eval "$(get_norix url_ip; get_norix keep_bare_port; get_norix public_port)"
 BARE_ENV="$WORK/bare.env"; echo 'HTTP_ADDR=127.0.0.1:9000' >"$BARE_ENV"
 PORT_GIVEN="" NORIX_HTTP_PORT=8000; keep_bare_port
 [[ "$NORIX_HTTP_PORT" == 9000 ]] || fail "a new run changes the port to $NORIX_HTTP_PORT"
+# shellcheck disable=SC2034 # used by the functions above
 PORT_GIVEN=1 NORIX_HTTP_PORT=8001; keep_bare_port
 [[ "$NORIX_HTTP_PORT" == 8001 ]] || fail "--port ignored"
 printf '%s\n' NORIX_PUBLIC_URL=http://192.0.2.1:9000 NORIX_WEB_ORIGIN=https://panel.example.com >"$WORK/port.env"

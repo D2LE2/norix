@@ -26,6 +26,19 @@ func localAgentVersion() string {
 
 const localNodeName = "control-plane"
 
+// EmbeddedRuntimeEnv opts into running containers from the control plane, with docker.sock mounted.
+// Default is off (#10): workloads run via agent.
+const EmbeddedRuntimeEnv = "NORIX_EMBEDDED_RUNTIME"
+
+// EmbeddedRuntimeEnabled reports whether the control plane runs containers itself.
+func EmbeddedRuntimeEnabled() bool {
+	v := strings.TrimSpace(strings.ToLower(os.Getenv(EmbeddedRuntimeEnv)))
+	return v == "1" || v == "true" || v == "yes" || v == "on"
+}
+
+// idleLocalNode is true for the row of the control plane in nodes n when nothing runs containers there.
+const idleLocalNode = `(n.is_local AND NOT n.docker_socket AND NOT n.containerd_socket)`
+
 // ListOrganizationIDs returns every organization (bypass RLS; use bootstrap/admin pool).
 func ListOrganizationIDs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 	rows, err := pool.Query(ctx, `SELECT id::text FROM organizations ORDER BY created_at`)
@@ -146,6 +159,11 @@ func detectKVMLevel() uint32 {
 func EnsureLocalNode(ctx context.Context, pool *pgxpool.Pool, organizationID string, caps NodeCapabilities) (Node, error) {
 	if caps.Hostname == "" {
 		caps = DetectHostCapabilities()
+	}
+	// Docker on this machine is not enough: without the embedded runtime nobody would start what the
+	// scheduler places here, and the application would stay in "deploying" forever.
+	if !EmbeddedRuntimeEnabled() {
+		caps.DockerSocket, caps.ContainerdSocket = false, false
 	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {

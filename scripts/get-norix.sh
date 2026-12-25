@@ -1051,7 +1051,7 @@ wait_health() {
   else
     log "Waiting for control plane at $url …"
   fi
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     if curl -fsS "$url" >/dev/null 2>&1; then
       ok "Healthy (${url})"
       return

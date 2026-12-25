@@ -48,8 +48,9 @@ func DeleteOrphanAfter() time.Duration {
 }
 
 // replicaPending is true while the container of replica wr may still exist. A replica without
-// a node has nobody left to ask, so it never blocks.
+// a node, or on a control plane that runs no containers, has nobody left to ask: it never blocks.
 const replicaPending = `(wr.assigned_node_id IS NOT NULL
+	AND NOT EXISTS (SELECT 1 FROM nodes n WHERE n.id = wr.assigned_node_id AND ` + idleLocalNode + `)
 	AND (wr.desired_action = 'stop' OR wr.status NOT IN ('stopped', 'failed', 'pending')))`
 
 // orphanedPredicate needs a workloads row aliased w and the timeout in seconds as argument n.

@@ -174,7 +174,7 @@ verify_agent_checksum() {
   [[ "$SKIP_VERIFY" -eq 1 ]] && return 0
   command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required for release verification (or pass --skip-verify)"
 
-  local sums tmp line want got
+  local tmp line want got
   tmp="$(mktemp)"
   if [[ -n "${NORIX_SHA256SUMS}" && -f "${NORIX_SHA256SUMS}" ]]; then
     cp "${NORIX_SHA256SUMS}" "$tmp"

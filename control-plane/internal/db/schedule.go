@@ -877,7 +877,13 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		       jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0
 		FROM workload_replicas wr
 		JOIN workloads w ON w.id = wr.workload_id
-		LEFT JOIN nodes n ON n.id = wr.assigned_node_id
+		-- Earlier versions could place a replica on the control plane, where nothing starts it: that
+		-- node counts as offline for a replica that still has to run.
+		LEFT JOIN LATERAL (
+			SELECT n.id, n.draining,
+			       CASE WHEN wr.desired_action = 'run' AND `+idleLocalNode+` THEN 'offline' ELSE n.status END AS status
+			FROM nodes n WHERE n.id = wr.assigned_node_id
+		) n ON TRUE
 		-- An application being deleted waits for its own node, it never moves (#293).
 		WHERE w.status NOT IN ('building', 'deleting')
 		  AND w.image_or_source <> 'pending-build'
