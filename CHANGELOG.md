@@ -37,6 +37,7 @@
 
 ### Fixed
 
+- **New resource** no longer offers MongoDB, which Norix cannot create (#354).
 - An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.
 - The bare installer and the agent installer work on a server without `cosign` (#378). Before, they stopped, because every release is signed. They download a fixed version, check its hash and remove it at the end.
 - `install-agent.sh --update` keeps the address of the control plane and the settings of `agent.env` (#378). Before, it changed the address to `http://127.0.0.1:8080`, so the server went offline, unless you passed `--control-plane`.
@@ -104,6 +105,7 @@
 
 ### Documentation
 
+- The [maturity table](VISION.md#3-honest-status-feature-maturity) was checked row by row against the code and CI (#354). The status page and the work plan only list open work (#457).
 - Proposed sandbox ADRs (#338): [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md) (scope / v1.1–v1.2), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md) (isolation tiers), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) (control channel, guest agent, snapshots). ADR-008 remains reserved for Functions (#356).
 - Sandbox backlog filed: milestones [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) / [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5); epics [#383](https://github.com/D2LE2/norix/issues/383) (`SBX-100`) and [#422](https://github.com/D2LE2/norix/issues/422) (`SBX-200`); `SBX-108` maps to existing [#340](https://github.com/D2LE2/norix/issues/340)/[#342](https://github.com/D2LE2/norix/issues/342).
 - README (EN/ES): accurate RLS / dual-DSN section with the known owner-pool gap (#365), released vs. unreleased features, Interfaces / layout in Spanish, pinned agent installer, fixed broken anchor.
