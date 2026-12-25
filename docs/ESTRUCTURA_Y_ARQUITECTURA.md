@@ -212,7 +212,7 @@ Convención: los archivos `*_test.go` (Go), `*.test.ts` (web) y los módulos `mo
 | `Makefile` | Tareas | Ver [sección 4](#4-contratos-y-generación-de-código). |
 | `README.md`, `README.es.md` | Portada del repo | Instalación (docker/bare), cómo funciona, interfaces, RLS, estado. |
 | `SECURITY.md` | Política de seguridad | Cómo reportar vulnerabilidades en privado. |
-| `VERSION` | Versión | `1.0.0-beta.5`; `make control-plane` la copia a `internal/version/VERSION` y la inyecta por `-ldflags`. |
+| `VERSION` | Versión | `1.0.0-rc.1`; `make control-plane` la copia a `internal/version/VERSION` y la inyecta por `-ldflags`. |
 | `VISION.md` | Visión y madurez | Matriz Stable/Beta/Experimental por capacidad. |
 
 ### 3.2 `.github/`

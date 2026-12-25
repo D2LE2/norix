@@ -10,8 +10,8 @@ Desired state is delivered on the heartbeat **and** via a `WatchDesired` long-po
 2. On the worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/install-agent.sh \
-  | bash -s -- --version v1.0.0-beta.5 \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/install-agent.sh \
+  | bash -s -- --version v1.0.0-rc.1 \
       --control-plane 'https://YOUR_CP' \
       --token 'JOIN_TOKEN'
 ```
@@ -43,7 +43,7 @@ Keep agent versions aligned with the control plane.
 | Path | How |
 |---|---|
 | **UI** | Select node → **Update agent** (pins `desired_agent_version`; agent self-updates on heartbeat) |
-| **CLI on the node** | `norix-agent update --version v1.0.0-beta.5` or `install-agent.sh --update --version …` |
+| **CLI on the node** | `norix-agent update --version v1.0.0-rc.1` or `install-agent.sh --update --version …` |
 | **Check** | `norix-agent check` (no join token required) |
 
 Full detail: [`UPDATE_AND_UNINSTALL.md`](../UPDATE_AND_UNINSTALL.md).

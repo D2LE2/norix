@@ -10,8 +10,8 @@ El estado deseado llega en el heartbeat **y** por long-poll `WatchDesired`, así
 2. En el worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/install-agent.sh \
-  | bash -s -- --version v1.0.0-beta.5 \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/install-agent.sh \
+  | bash -s -- --version v1.0.0-rc.1 \
       --control-plane 'https://TU_CP' \
       --token 'JOIN_TOKEN'
 ```
@@ -43,7 +43,7 @@ Usa en los agents la misma versión que en el control plane.
 | Vía | Cómo |
 |---|---|
 | **Panel** | Elige el nodo → **Update agent**. El agent se actualiza solo en el siguiente aviso |
-| **CLI en el nodo** | `norix-agent update --version v1.0.0-beta.5` o `install-agent.sh --update --version …` |
+| **CLI en el nodo** | `norix-agent update --version v1.0.0-rc.1` o `install-agent.sh --update --version …` |
 | **Comprobación** | `norix-agent check` (no necesita token) |
 
 Más detalle: [`UPDATE_AND_UNINSTALL.es.md`](../../UPDATE_AND_UNINSTALL.es.md).

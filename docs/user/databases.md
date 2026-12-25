@@ -89,7 +89,7 @@ Select **Restore** next to a backup. What was saved after that backup is lost, s
 
 In PostgreSQL and MySQL, tables created after the backup stay. If one of them depends on a table of the backup, PostgreSQL refuses the restore and says which one.
 
-### Backups made before 1.0.0-beta.6
+### Backups made before 1.0.0-rc.1
 
 Norix does not offer them. They could be empty files that looked like good backups ([#511](https://github.com/D2LE2/norix/issues/511)). They are still in `NORIX_BACKUP_DIR`, on the server of the control plane. **Make a new backup after you update.**
 

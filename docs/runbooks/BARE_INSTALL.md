@@ -17,8 +17,8 @@ Installs the Norix **control plane** as a binary, with the PostgreSQL of the sys
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare
 ```
 
 From `main`, without a release:
@@ -56,7 +56,7 @@ It is **safe** to run the same command again, to upgrade or to continue. It keep
 
 ```bash
 curl -fsSL …/get-norix.sh \
-  | NORIX_REF=v1.0.0-beta.5 bash -s -- --mode bare --supervise none
+  | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare --supervise none
 ```
 
 - Logs: `/var/lib/norix/norix-control-plane.log`
@@ -97,7 +97,7 @@ With a managed database (RDS, Neon…) you only need two URLs, with the SSL opti
 ### 2. Binary of the control plane
 
 ```bash
-TAG=v1.0.0-beta.5
+TAG=v1.0.0-rc.1
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 ASSET="norix-control-plane-linux-${ARCH}"
 curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}"
