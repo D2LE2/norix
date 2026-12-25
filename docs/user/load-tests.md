@@ -86,37 +86,19 @@ GitHub Actions job **k6 health smoke** (see `.github/workflows/ci.yml`):
 
 The full `k6-api.js` run is **manual** (needs DB + auth state). Do not enable it on every PR without a dedicated load environment.
 
-## Sample results
+## Measured results
 
-Captured on a quiet lab laptop (2026-11-20) against local control plane `http://127.0.0.1:8080`, `NORIX_LOAD_DURATION=30s`, defaults otherwise. Numbers are illustrative — re-run on your hardware and paste into the PR or ops notes.
+On 2026-12-25, against a real control plane and PostgreSQL on the same machine as k6: AMD A9-9410 (2 cores, 2016), 7.2 GiB of memory, Debian 13, k6 1.4. Default settings.
 
-### Smoke (`k6-smoke.js`)
+| Measure | `k6-smoke.js` | `k6-api.js` |
+|---|---:|---:|
+| Requests | 150 | 18,059 (426 per second) |
+| Response time, median | 1.2 ms | 2.4 ms |
+| Response time, p95 | 4.4 ms | 13.2 ms |
+| `ListProjects`, p95 | — | 19 ms |
+| Failed checks | 0 | 2 of 18,548 |
 
-```
-checks.........................: 100.00% ✓ 150 ✗ 0
-http_req_duration..............: avg=1.2ms  p(95)=3.1ms
-http_reqs......................: 150     10/s
-```
-
-### Full API (`k6-api.js`, excerpt)
-
-```
-scenarios: (100.00%) 4 scenarios, 45 max VUs, 1m0s max duration
-
-✓ health 200
-✓ login 200 / bootstrap 200
-✓ list projects 200
-✓ create workload 200
-✓ fan-out health 200
-✓ fan-out list 200
-
-checks.........................: 98.xx% …
-http_req_duration..............: avg=~12ms p(95)=~80ms
-norix_list_projects_ms.........: p(95)<2000 ✓
-norix_create_workload_ok.......: > 0
-```
-
-Publish your own run output under `docs/` or attach the k6 end-of-test summary to the release checklist when tuning SLOs (rc.1 confidence train).
+The 2 failed checks are one application that was not created: the script creates and deploys, 120 changes in 30 seconds, and Norix accepts 120 changes per minute from one session. The control plane used 39 MiB of memory at the end.
 
 ## Related
 
