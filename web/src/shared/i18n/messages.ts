@@ -859,6 +859,7 @@ const coreEn = {
   'destroy.refAction': 'Remove',
   'destroy.ref': 'Reference removed. It applies on the next deploy.',
   'appDetail.stopBody': 'The agent stops the container on its next heartbeat. The container and the domain are kept: Start brings it back.',
+  'error.noMemory': 'No server has enough free memory for this application. Lower its memory limit or free memory on the server.',
   'error.unschedulable': 'No suitable node (unschedulable). Check online agents and runtime.',
   'error.noAgent': 'No runtime agent enrolled; create a join token and enroll a node first.',
   'error.quota': 'Team quota exceeded.',
@@ -1727,6 +1728,7 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'destroy.refAction': 'Quitar',
   'destroy.ref': 'Referencia quitada. Se aplica en el próximo deploy.',
   'appDetail.stopBody': 'El agent para el contenedor en su próximo heartbeat. El contenedor y el dominio se conservan: Start lo vuelve a arrancar.',
+  'error.noMemory': 'Ningún servidor tiene memoria libre suficiente para esta aplicación. Baja su límite de memoria o libera memoria en el servidor.',
   'error.unschedulable': 'Ningún nodo apto (unschedulable). Revisa agentes en línea y el runtime.',
   'error.noAgent': 'No hay agent enrollado; crea un token de join y enrolla un nodo primero.',
   'error.quota': 'Se superó la cuota del equipo.',
@@ -1774,6 +1776,7 @@ const NETWORK_ERROR = /failed to fetch|networkerror|load failed|network request 
 
 /** Server messages that the user can act on, with their translation. */
 const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
+  [/enough free memory/i, 'error.noMemory'],
   [/unschedulable/i, 'error.unschedulable'],
   [/no runtime agent enrolled/i, 'error.noAgent'],
   [/quota/i, 'error.quota'],

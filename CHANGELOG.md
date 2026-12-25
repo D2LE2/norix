@@ -31,6 +31,8 @@
 
 ### Fixed
 
+- An application no longer stays in "Deploying" forever because Norix placed it on the control plane, where nothing runs containers unless you turn on the embedded runtime (#536). It could happen on bare installs with Docker. Applications that are stuck there move to a server with an agent after the update.
+- When no server has enough free memory for an application, the error says it (#536).
 - **Behaviour change:** a push webhook only builds the branch of the application (#367). Before, a push to any branch replaced the running application.
 - Opening the Configuration tab of an application with a direct link shows its saved values (#514). Before, the form was empty, and saving it could erase them.
 - An application whose first build failed lets you open its configuration, for example to correct the Git address (#514). Before, every tab went back to the build log.
