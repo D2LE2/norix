@@ -113,10 +113,11 @@ func NewStackID() string {
 	return fmt.Sprintf("%s-%s-%s-%s-%s", hexed[0:8], hexed[8:12], hexed[12:16], hexed[16:20], hexed[20:32])
 }
 
-// PreferHostPort stores the intended published port on the workload and its replicas.
-func PreferHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, hostPort int32) error {
-	if hostPort <= 0 {
-		return nil
+// SetWorkloadEnvironment replaces the variables of a workload.
+func SetWorkloadEnvironment(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, env map[string]string) error {
+	encoded, err := encodeEnvironmentJSON(env)
+	if err != nil {
+		return err
 	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -126,18 +127,13 @@ func PreferHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadI
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `
-		UPDATE workloads SET host_port = $3, updated_at = NOW()
-		WHERE organization_id = $1::uuid AND id = $2::uuid`,
-		tenantID, workloadID, hostPort,
-	)
+	tag, err := tx.Exec(ctx, `
+		UPDATE workloads SET env_vars = $2, updated_at = NOW() WHERE id = $1::uuid`, workloadID, encoded)
 	if err != nil {
 		return err
 	}
-	_, _ = tx.Exec(ctx, `
-		UPDATE workload_replicas SET host_port = $3, updated_at = NOW()
-		WHERE organization_id = $1::uuid AND workload_id = $2::uuid`,
-		tenantID, workloadID, hostPort,
-	)
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("workload not found")
+	}
 	return tx.Commit(ctx)
 }

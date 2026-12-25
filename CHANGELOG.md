@@ -27,6 +27,8 @@
 
 ### Fixed
 
+- Two apps never get the same host port, also when they are deployed at the same time (#523). Before, one of them failed to start: with 10 apps at once, 5 failed. It also covers the temporary port of a rolling update and managed databases. **If an app failed with `driver failed programming external connectivity`, deploy it again:** it moves to a free port.
+- Every public service of a Compose stack gets its own port, and the variables with the public address of a service show the port that Norix really uses (#523).
 - The domains of the apps work after installing with Docker (#518). The installer starts one proxy (Caddy) for the panel and the apps, with ports 80 and 443. Before, there was none for the apps, and the one of the panel used the ports.
 - **Behaviour change:** a new public domain asks for a Let's Encrypt certificate (#518). Before, it got an internal one that browsers reject, unless `NORIX_FORCE_ACME=1`. Local names keep the internal one, and `NORIX_FORCE_ACME=0` keeps it for all. Domains that already exist do not change: assign them again.
 - **Behaviour change:** in Docker mode the agent container uses the network of the host, so it reaches the apps for their probes and the admin API of the proxy (#518).

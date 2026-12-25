@@ -432,62 +432,116 @@ func HostPortNeedsRealloc(port int32) bool {
 	return port <= 0 || port < HostPortMin || port > HostPortMax
 }
 
-// ReserveOrAllocateHostPort uses preferred when free and in range; otherwise auto-allocates (#244).
-func ReserveOrAllocateHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID string, preferred int32) (int32, error) {
-	if preferred > 0 {
-		if preferred < HostPortMin || preferred > HostPortMax {
-			return 0, fmt.Errorf("host port %d out of range (%d–%d)", preferred, HostPortMin, HostPortMax)
-		}
-		tx, err := pool.Begin(ctx)
-		if err != nil {
-			return 0, err
-		}
-		defer tx.Rollback(ctx)
-		if err := WithTenant(ctx, tx, tenantID); err != nil {
-			return 0, err
-		}
-		var taken bool
-		err = tx.QueryRow(ctx, `
-			SELECT EXISTS(
-				SELECT 1 FROM workloads WHERE host_port = $1
-				UNION ALL
-				SELECT 1 FROM workload_replicas WHERE host_port = $1 OR surge_host_port = $1
-				UNION ALL
-				SELECT 1 FROM managed_databases WHERE host_port = $1
-			)`, preferred).Scan(&taken)
-		if err != nil {
-			return 0, err
-		}
-		if taken {
-			return 0, fmt.Errorf("host port %d is already allocated", preferred)
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return 0, err
-		}
-		return preferred, nil
+// lockHostPorts makes the transactions of an organization that assign ports wait for each other, until
+// they end. Save the port in the same transaction: until then, another one would pick it too (#523).
+//
+// Take it before any row lock. A transaction that waits here must not hold a row the owner needs.
+func lockHostPorts(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, `
+		SELECT pg_advisory_xact_lock(hashtextextended('norix.host_ports:' || current_setting('app.current_tenant_id'), 0))`); err != nil {
+		return fmt.Errorf("lock host ports: %w", err)
 	}
-	return AllocateHostPort(ctx, pool, tenantID)
+	return nil
 }
 
-func allocateHostPortTx(ctx context.Context, tx pgx.Tx) (int32, error) {
+// reserveHostPort returns preferred when it is free and in range, or the first free port when it is 0
+// (#244). The caller saves it in tx.
+func reserveHostPort(ctx context.Context, tx pgx.Tx, preferred int32) (int32, error) {
+	if preferred <= 0 {
+		return allocateHostPort(ctx, tx)
+	}
+	if preferred < HostPortMin || preferred > HostPortMax {
+		return 0, fmt.Errorf("host port %d out of range (%d–%d)", preferred, HostPortMin, HostPortMax)
+	}
+	if err := lockHostPorts(ctx, tx); err != nil {
+		return 0, err
+	}
+	var taken bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM workloads WHERE host_port = $1
+			UNION ALL
+			SELECT 1 FROM workload_replicas WHERE host_port = $1 OR surge_host_port = $1
+			UNION ALL
+			SELECT 1 FROM managed_databases WHERE host_port = $1
+		)`, preferred).Scan(&taken); err != nil {
+		return 0, err
+	}
+	if taken {
+		return 0, fmt.Errorf("host port %d is already allocated", preferred)
+	}
+	return preferred, nil
+}
+
+// allocateHostPort returns the first free port. The caller saves it in tx.
+func allocateHostPort(ctx context.Context, tx pgx.Tx) (int32, error) {
+	if err := lockHostPorts(ctx, tx); err != nil {
+		return 0, err
+	}
 	var port int32
 	err := tx.QueryRow(ctx, `
-		SELECT COALESCE(
-			(SELECT MIN(candidate)
-			 FROM generate_series($1::int, $2::int) candidate
-			 WHERE candidate NOT IN (
-				SELECT host_port FROM workloads WHERE host_port IS NOT NULL
-				UNION
-				SELECT host_port FROM workload_replicas WHERE host_port IS NOT NULL
-				UNION
-				SELECT surge_host_port FROM workload_replicas WHERE surge_host_port IS NOT NULL AND surge_host_port > 0
-				UNION
-				SELECT host_port FROM managed_databases WHERE host_port IS NOT NULL AND host_port > 0
-			 )), $1::int)`, HostPortMin, HostPortMax).Scan(&port)
+		SELECT COALESCE(MIN(candidate), 0)
+		FROM generate_series($1::int, $2::int) candidate
+		WHERE candidate NOT IN (
+			SELECT host_port FROM workloads WHERE host_port IS NOT NULL
+			UNION
+			SELECT host_port FROM workload_replicas WHERE host_port IS NOT NULL
+			UNION
+			SELECT surge_host_port FROM workload_replicas WHERE surge_host_port IS NOT NULL
+			UNION
+			SELECT host_port FROM managed_databases WHERE host_port IS NOT NULL
+		)`, HostPortMin, HostPortMax).Scan(&port)
 	if err != nil {
 		return 0, fmt.Errorf("allocate host port: %w", err)
 	}
+	if port == 0 {
+		return 0, fmt.Errorf("no free host port (%d–%d)", HostPortMin, HostPortMax)
+	}
 	return port, nil
+}
+
+// ClaimHostPort gives a workload its port before its first deploy, for services that need the address of
+// another one. It takes preferred if it is free.
+func ClaimHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, preferred int32) (int32, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return 0, err
+	}
+	port, err := reserveHostPort(ctx, tx, preferred)
+	if err != nil && preferred > 0 {
+		port, err = allocateHostPort(ctx, tx)
+	}
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE workload_replicas SET host_port = $2, updated_at = NOW()
+		WHERE workload_id = $1::uuid AND replica_index = 0`, workloadID, port); err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE workloads SET host_port = $2, updated_at = NOW() WHERE id = $1::uuid`, workloadID, port); err != nil {
+		return 0, err
+	}
+	return port, tx.Commit(ctx)
+}
+
+// hostPortShared is true when something else on the node has the port, which versions before #523 could
+// cause. Among replicas of one workload, the first one keeps it.
+func hostPortShared(ctx context.Context, tx pgx.Tx, replica WorkloadReplica, nodeID string, port int32) (shared bool, err error) {
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM workload_replicas
+			WHERE assigned_node_id = $1::uuid AND id <> $2::uuid AND (host_port = $3 OR surge_host_port = $3)
+			  AND (workload_id <> $4::uuid OR replica_index < $5)
+			UNION ALL
+			SELECT 1 FROM managed_databases WHERE node_id = $1::uuid AND host_port = $3
+		)`, nodeID, replica.ID, port, replica.WorkloadID, replica.ReplicaIndex).Scan(&shared)
+	return shared, err
 }
 
 func syncParentFromPrimary(ctx context.Context, tx pgx.Tx, workloadID string) error {
@@ -729,14 +783,6 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 			return err
 		}
 	}
-	hostPort := replica.HostPort
-	if HostPortNeedsRealloc(hostPort) {
-		hostPort, err = ReserveOrAllocateHostPort(ctx, pool, tenantID, workload.PreferredHostPort)
-		if err != nil {
-			return err
-		}
-	}
-
 	tx2, err := pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -745,9 +791,29 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	if err := WithTenant(ctx, tx2, tenantID); err != nil {
 		return err
 	}
+	if err := lockHostPorts(ctx, tx2); err != nil {
+		return err
+	}
 	// Again: the delete may have started since the deploy transaction committed.
 	if err := lockLiveWorkload(ctx, tx2, workload.ID); err != nil {
 		return err
+	}
+	// Again too: a rolling update that ended meanwhile changes the port.
+	var hostPort int32
+	if err := tx2.QueryRow(ctx, `
+		SELECT COALESCE(host_port, 0) FROM workload_replicas WHERE id = $1::uuid FOR UPDATE`, replica.ID).Scan(&hostPort); err != nil {
+		return fmt.Errorf("load replica port: %w", err)
+	}
+	move := HostPortNeedsRealloc(hostPort)
+	if !move {
+		if move, err = hostPortShared(ctx, tx2, replica, node.ID, hostPort); err != nil {
+			return err
+		}
+	}
+	if move {
+		if hostPort, err = reserveHostPort(ctx, tx2, workload.PreferredHostPort); err != nil {
+			return err
+		}
 	}
 	_, err = tx2.Exec(ctx, `
 		UPDATE workload_replicas SET
@@ -912,15 +978,16 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		if err != nil {
 			continue
 		}
-		hostPort, err := AllocateHostPort(ctx, pool, tenantID)
-		if err != nil {
-			continue
-		}
 		tx2, err := pool.Begin(ctx)
 		if err != nil {
 			continue
 		}
 		if err := WithTenant(ctx, tx2, tenantID); err != nil {
+			_ = tx2.Rollback(ctx)
+			continue
+		}
+		hostPort, err := allocateHostPort(ctx, tx2)
+		if err != nil {
 			_ = tx2.Rollback(ctx)
 			continue
 		}

@@ -495,14 +495,7 @@ func ApplyObservedBuild(ctx context.Context, pool *pgxpool.Pool, organizationID 
 		if getErr != nil {
 			return getErr
 		}
-		hostPort := workload.HostPort
-		if hostPort <= 0 {
-			hostPort, getErr = AllocateHostPort(ctx, pool, organizationID)
-			if getErr != nil {
-				return getErr
-			}
-		}
-		_, _, deployErr := DeployWorkload(ctx, pool, organizationID, workloadID, node.ID, hostPort, workload.ContainerPort, actor)
+		_, _, deployErr := DeployWorkload(ctx, pool, organizationID, workloadID, node.ID, workload.HostPort, workload.ContainerPort, actor)
 		return deployErr
 	}
 
