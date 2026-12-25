@@ -62,6 +62,7 @@
 - A domain shares its traffic among all the ready replicas on the server of the first one (#517). Before, only the first replica got traffic.
 - A domain with a failing app no longer undoes the changes of the other domains, and open WebSockets survive the changes of other apps (#517).
 - A deploy no longer starts the app twice (#527). Before, the agent could replace the container it had just started.
+- The first version of an application is in **Deployments**, so you can go back to it after the first change (#544). Applications created before this version get their first entry with their next deploy.
 - **Behaviour change:** apps with a persistent volume, a preferred host port, or a public port of a Compose stack stop before they start again (#517). Two containers wrote to the same volume before, and the chosen port changed with every update.
 - A late report from the previous server of an app no longer changes the state of the new copy (#501).
 - Two apps never get the same host port, also when they are deployed at the same time (#523). Before, one of them failed to start: with 10 apps at once, 5 failed. It also covers the temporary port of a rolling update and managed databases. **If an app failed with `driver failed programming external connectivity`, deploy it again:** it moves to a free port.

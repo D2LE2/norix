@@ -1052,6 +1052,10 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			continue
 		}
 		moved++
+		if item.Index == 0 {
+			// Best-effort, as in a deploy: the application already runs.
+			_ = recordFirstRelease(ctx, pool, tenantID, item.WorkloadID)
+		}
 	}
 	return moved, nil
 }

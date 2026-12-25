@@ -128,6 +128,21 @@ func RecordWorkloadRelease(ctx context.Context, pool *pgxpool.Pool, tenantID str
 	return rel, nil
 }
 
+// recordFirstRelease stores the version of an application that the scheduler started, so there is
+// something to roll back to after the first change. It does nothing when there is a history.
+func recordFirstRelease(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string) error {
+	releases, err := ListWorkloadReleases(ctx, pool, tenantID, workloadID, 1)
+	if err != nil || len(releases) > 0 {
+		return err
+	}
+	workload, err := GetWorkload(ctx, pool, tenantID, workloadID)
+	if err != nil {
+		return err
+	}
+	_, err = RecordWorkloadRelease(ctx, pool, tenantID, workload, "", "deploy")
+	return err
+}
+
 func extractImageDigest(image string) string {
 	image = strings.TrimSpace(image)
 	if i := strings.Index(image, "@sha256:"); i >= 0 {
