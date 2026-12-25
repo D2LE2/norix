@@ -116,8 +116,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 47 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=47 dirty=false';
+            IF NOT (SELECT version = 48 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=48 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -154,6 +154,11 @@ jobs:
             IF (SELECT count(*) FROM pg_class WHERE relname = 'managed_database_operations'
                   AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
               RAISE EXCEPTION 'managed_database_operations must force RLS (#511 / 000047)';
+            END IF;
+            -- 000048: containers left on a previous node (#501).
+            IF (SELECT count(*) FROM pg_class WHERE relname = 'replica_leftovers'
+                  AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
+              RAISE EXCEPTION 'replica_leftovers must force RLS (#501 / 000048)';
             END IF;
             -- 000041: project environments (#223).
             IF (SELECT count(*) FROM pg_class WHERE relname IN ('environments')
@@ -270,7 +275,7 @@ jobs:
           NORIX_TEST_EMPTY_DATABASE_URL: postgres://norix:ci-postgres-password@127.0.0.1:5432/norix_empty?sslmode=disable
         run: |
           PGPASSWORD=ci-postgres-password psql -h 127.0.0.1 -U norix -d norix -c 'CREATE DATABASE norix_empty'
-          go test ./internal/db ./internal/api -run 'TestBootstrap|TestRLSCrossTenantIsolation|TestOpsEndpoints|TestTOTPEnrollment|TestLoginAttempts|TestRuntime|TestPruneStoredLogs|TestAdoptInventory|TestStopKeepsContainer|TestDrainRemoves|TestVolumeOpDoesNot|TestDelete|TestStoppedApp|TestDeployCannotRevive|TestReadinessFailure|TestStopKeepsTheDomain|TestPurge|TestOrphaned|TestExpiredPreview|TestDestroyedPreview|TestBuildThatEnds|TestProjectWith|TestHostPorts|TestSurgePort|TestDeployLeavesASharedPort|TestClaimHostPort' -count=1
+          go test ./internal/db ./internal/api -run 'TestBootstrap|TestRLSCrossTenantIsolation|TestOpsEndpoints|TestTOTPEnrollment|TestLoginAttempts|TestRuntime|TestPruneStoredLogs|TestAdoptInventory|TestStopKeepsContainer|TestDrainRemoves|TestVolumeOpDoesNot|TestDelete|TestStoppedApp|TestDeployCannotRevive|TestReadinessFailure|TestStopKeepsTheDomain|TestPurge|TestOrphaned|TestExpiredPreview|TestDestroyedPreview|TestBuildThatEnds|TestProjectWith|TestHostPorts|TestSurgePort|TestDeployLeavesASharedPort|TestClaimHostPort|TestMovedReplica|TestReplicaThatReturns|TestDeployOnAnotherNode|TestScaleDown|TestPortOfALeftover' -count=1
 
   upgrade-smoke:
     name: Upgrade smoke (N-1 → N)
@@ -704,6 +709,14 @@ jobs:
           (cd agent && cargo build --release -q)
           cp agent/target/release/norix-agent test/multinode/bin/norix-agent
           chmod +x test/multinode/bin/*
+
+      # First: the next smoke leaves containers that use the same host ports.
+      - name: Node that returns (#501)
+        if: steps.skip.outputs.skip != 'true'
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+        run: ./test/smoke/node-returns.sh
 
       - name: Run multinode smoke
         if: steps.skip.outputs.skip != 'true'

@@ -391,6 +391,9 @@ func EnsureWorkloadReplicas(ctx context.Context, tx pgx.Tx, tenantID string, wor
 			return fmt.Errorf("ensure replica %d: %w", i, err)
 		}
 	}
+	if err := rememberScaleDown(ctx, tx, workload.ID, count); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `
 		DELETE FROM workload_replicas
 		WHERE workload_id = $1::uuid AND replica_index >= $2`, workload.ID, count)
@@ -464,6 +467,8 @@ func reserveHostPort(ctx context.Context, tx pgx.Tx, preferred int32) (int32, er
 			SELECT 1 FROM workload_replicas WHERE host_port = $1 OR surge_host_port = $1
 			UNION ALL
 			SELECT 1 FROM managed_databases WHERE host_port = $1
+			UNION ALL
+			SELECT 1 FROM replica_leftovers WHERE host_port = $1
 		)`, preferred).Scan(&taken); err != nil {
 		return 0, err
 	}
@@ -490,6 +495,8 @@ func allocateHostPort(ctx context.Context, tx pgx.Tx) (int32, error) {
 			SELECT surge_host_port FROM workload_replicas WHERE surge_host_port IS NOT NULL
 			UNION
 			SELECT host_port FROM managed_databases WHERE host_port IS NOT NULL
+			UNION
+			SELECT host_port FROM replica_leftovers
 		)`, HostPortMin, HostPortMax).Scan(&port)
 	if err != nil {
 		return 0, fmt.Errorf("allocate host port: %w", err)
@@ -540,6 +547,8 @@ func hostPortShared(ctx context.Context, tx pgx.Tx, replica WorkloadReplica, nod
 			  AND (workload_id <> $4::uuid OR replica_index < $5)
 			UNION ALL
 			SELECT 1 FROM managed_databases WHERE node_id = $1::uuid AND host_port = $3
+			UNION ALL
+			SELECT 1 FROM replica_leftovers WHERE node_id = $1::uuid AND host_port = $3 AND replica_id <> $2::uuid
 		)`, nodeID, replica.ID, port, replica.WorkloadID, replica.ReplicaIndex).Scan(&shared)
 	return shared, err
 }
@@ -815,6 +824,9 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 			return err
 		}
 	}
+	if err := rememberMove(ctx, tx2, replica.ID, node.ID); err != nil {
+		return err
+	}
 	_, err = tx2.Exec(ctx, `
 		UPDATE workload_replicas SET
 			assigned_node_id = $2::uuid,
@@ -992,6 +1004,10 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			continue
 		}
 		if err := lockLiveWorkload(ctx, tx2, item.WorkloadID); err != nil {
+			_ = tx2.Rollback(ctx)
+			continue
+		}
+		if err := rememberMove(ctx, tx2, item.ID, node.ID); err != nil {
 			_ = tx2.Rollback(ctx)
 			continue
 		}

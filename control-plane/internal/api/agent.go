@@ -552,7 +552,7 @@ func (service AgentService) ReportObserved(ctx context.Context, request *paasv1.
 			ProbeStatusJSON:    item.GetProbeStatusJson(),
 		})
 	}
-	if err := db.ApplyObservedWorkloads(ctx, service.pool, node.OrganizationID, observed); err != nil {
+	if err := db.ApplyObservedWorkloads(ctx, service.pool, node.OrganizationID, node.ID, observed); err != nil {
 		return nil, internalError("report observed", err)
 	}
 	return &paasv1.ReportObservedResponse{}, nil

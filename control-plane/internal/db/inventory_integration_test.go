@@ -102,7 +102,7 @@ func (f *adoptFixture) row() (r replicaRow) {
 
 func (f *adoptFixture) report(status, container string, generation int64) {
 	f.t.Helper()
-	f.must(db.ApplyObservedWorkloads(f.ctx, f.app, f.org, []db.ObservedWorkload{{
+	f.must(db.ApplyObservedWorkloads(f.ctx, f.app, f.org, f.node, []db.ObservedWorkload{{
 		ID: f.replica, Status: status, ContainerID: container, ObservedGeneration: generation, Ready: true,
 	}}))
 }

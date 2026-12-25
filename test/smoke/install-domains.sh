@@ -45,6 +45,7 @@ git -c safe.directory='*' -C "$ROOT" archive HEAD | tar -x -C "$WORK/source"
 git -C "$WORK/source" init -q -b smoke
 git -C "$WORK/source" add -A
 git -C "$WORK/source" -c user.name=smoke -c user.email=smoke@norix.test commit -qm smoke
+ss -lntp | grep -E ':(80|443) ' && log "a program of this machine uses the ports above" || true
 log "installing"
 NORIX_REPO="$WORK/source" NORIX_REF=smoke "$ROOT/scripts/get-norix.sh" --panel-domain "$PANEL" --acme-email smoke@norix-smoke.dev
 

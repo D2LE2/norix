@@ -69,7 +69,7 @@ func TestDeployCannotReviveADeletedApp(t *testing.T) {
 
 func TestReadinessFailureIsStored(t *testing.T) {
 	f := newAdoptFixture(t)
-	f.must(db.ApplyObservedWorkloads(f.ctx, f.app, f.org, []db.ObservedWorkload{{
+	f.must(db.ApplyObservedWorkloads(f.ctx, f.app, f.org, f.node, []db.ObservedWorkload{{
 		ID: f.replica, Status: "unready", ContainerID: "c1", ObservedGeneration: f.row().Generation, ProbeStatusJSON: `{"readiness":"fail"}`,
 	}}))
 }

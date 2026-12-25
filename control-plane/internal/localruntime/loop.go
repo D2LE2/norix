@@ -103,7 +103,7 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, runtime *Runtime, logger *
 			logger.Warn("list desired for local node", "org", orgID, "error", err)
 		} else if len(desired) > 0 {
 			observed := runtime.Reconcile(ctx, desired)
-			if err := db.ApplyObservedWorkloads(ctx, pool, orgID, observed); err != nil {
+			if err := db.ApplyObservedWorkloads(ctx, pool, orgID, node.ID, observed); err != nil {
 				logger.Warn("apply observed local workloads", "org", orgID, "error", err)
 			}
 		}

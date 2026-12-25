@@ -1,0 +1,201 @@
+package db_test
+
+import (
+	"testing"
+
+	"github.com/D2LE2/norix/control-plane/internal/db"
+)
+
+func (f *adoptFixture) plan(node string) []db.DesiredWorkload {
+	f.t.Helper()
+	items, err := db.ListDesiredWorkloadsForNode(f.ctx, f.app, f.org, node)
+	f.must(err)
+	return items
+}
+
+func (f *adoptFixture) reportFrom(node, replica, status, container string, generation int64) {
+	f.t.Helper()
+	f.must(db.ApplyObservedWorkloads(f.ctx, f.app, f.org, node, []db.ObservedWorkload{{
+		ID: replica, Status: status, ContainerID: container, ObservedGeneration: generation, Ready: true,
+	}}))
+}
+
+func (f *adoptFixture) setNode(node, status string) {
+	f.t.Helper()
+	_, err := f.admin.Exec(f.ctx, `UPDATE nodes SET status = $2 WHERE id = $1::uuid`, node, status)
+	f.must(err)
+}
+
+func (f *adoptFixture) assigned() (node string) {
+	f.t.Helper()
+	f.must(f.admin.QueryRow(f.ctx, `SELECT assigned_node_id::text FROM workload_replicas WHERE id = $1::uuid`, f.replica).Scan(&node))
+	return node
+}
+
+// moved leaves the replica on a second node, with its first container on f.node, which is offline.
+func (f *adoptFixture) moved() (second string) {
+	f.t.Helper()
+	second = f.addNode("node-2")
+	f.setNode(f.node, "offline")
+	_, err := db.RescheduleOrphanReplicas(f.ctx, f.app, f.org)
+	f.must(err)
+	if f.assigned() != second {
+		f.t.Fatal("the replica did not move")
+	}
+	return second
+}
+
+func (f *adoptFixture) mustRemove(node, replica string) db.DesiredWorkload {
+	f.t.Helper()
+	items := f.plan(node)
+	if len(items) != 1 || items[0].ID != replica || items[0].Action != "stop" || items[0].KeepContainer {
+		f.t.Fatalf("plan of the old node = %+v, want one removal", items)
+	}
+	return items[0]
+}
+
+// A node that comes back removes its old copy, but only when the new one works (#501).
+func TestMovedReplicaIsRemovedFromTheOldNode(t *testing.T) {
+	f := newAdoptFixture(t)
+	second := f.moved()
+	f.setNode(f.node, "online")
+	if items := f.plan(f.node); len(items) != 0 {
+		t.Fatalf("removal before the new copy runs: %+v", items)
+	}
+	// A late report of the old node says nothing about the new copy.
+	f.reportFrom(f.node, f.replica, "running", "c1", f.row().Generation)
+	if got := f.row(); got.Status != "deploying" || got.ContainerID != "" {
+		t.Fatalf("the old node changed the new copy: %+v", got)
+	}
+
+	f.reportFrom(second, f.replica, "running", "c2", f.row().Generation)
+	order := f.mustRemove(f.node, f.replica)
+	// Docker refuses once: the order stays.
+	f.reportFrom(f.node, f.replica, "failed", "c1", order.DesiredGeneration)
+	f.mustRemove(f.node, f.replica)
+	f.reportFrom(f.node, f.replica, "stopped", "", order.DesiredGeneration)
+	if items := f.plan(f.node); len(items) != 0 {
+		t.Fatalf("removal after the confirmation: %+v", items)
+	}
+	if got := f.row(); got.Status != "running" || got.ContainerID != "c2" {
+		t.Fatalf("the new copy changed: %+v", got)
+	}
+}
+
+func TestDeleteWaitsForTheOldNode(t *testing.T) {
+	f := newAdoptFixture(t)
+	second := f.moved()
+	f.reportFrom(second, f.replica, "running", "c2", f.row().Generation)
+	f.must(db.DeleteWorkload(f.ctx, f.app, f.org, f.workload, db.AuditActor{}))
+	f.reportFrom(second, f.replica, "stopped", "", f.row().Generation)
+
+	var project string
+	f.must(f.admin.QueryRow(f.ctx, `SELECT project_id::text FROM workloads WHERE id = $1::uuid`, f.workload).Scan(&project))
+	status := func() string {
+		items, err := db.ListWorkloads(f.ctx, f.app, f.org, project, "")
+		f.must(err)
+		for _, item := range items {
+			if item.ID == f.workload {
+				return item.Status
+			}
+		}
+		return "gone"
+	}
+	if got := status(); got != "deleting" {
+		t.Fatalf("status = %q while the old copy may run", got)
+	}
+	_, err := f.admin.Exec(f.ctx, `UPDATE workloads SET updated_at = NOW() - interval '1 hour' WHERE id = $1::uuid`, f.workload)
+	f.must(err)
+	if got := status(); got != db.WorkloadStatusOrphaned {
+		t.Fatalf("status = %q with the old node offline", got)
+	}
+	f.setNode(f.node, "online")
+	order := f.mustRemove(f.node, f.replica)
+	f.reportFrom(f.node, f.replica, "stopped", "", order.DesiredGeneration)
+	if got := status(); got != "gone" {
+		t.Fatalf("status = %q after both nodes confirmed", got)
+	}
+}
+
+// The first node gets the replica again: its container is no longer a leftover.
+func TestReplicaThatReturnsIsNotRemoved(t *testing.T) {
+	f := newAdoptFixture(t)
+	second := f.moved()
+	f.setNode(f.node, "online")
+	f.setNode(second, "offline")
+	_, err := db.RescheduleOrphanReplicas(f.ctx, f.app, f.org)
+	f.must(err)
+	if f.assigned() != f.node {
+		t.Fatal("the replica did not return")
+	}
+	f.reportFrom(f.node, f.replica, "running", "c3", f.row().Generation)
+	for _, item := range f.plan(f.node) {
+		if item.Action == "stop" {
+			t.Fatalf("the current copy would be removed: %+v", item)
+		}
+	}
+	f.setNode(second, "online")
+	f.mustRemove(second, f.replica)
+}
+
+// A deploy can choose another node while the first one is healthy.
+func TestDeployOnAnotherNodeRemovesTheOldCopy(t *testing.T) {
+	f := newAdoptFixture(t)
+	second := f.addNode("node-2")
+	_, err := f.admin.Exec(f.ctx, `UPDATE nodes SET cordoned = TRUE WHERE id = $1::uuid`, f.node)
+	f.must(err)
+	f.deploy()
+	if f.assigned() != second {
+		t.Fatal("the replica did not move")
+	}
+	f.reportFrom(second, f.replica, "running", "c2", f.row().Generation)
+	f.mustRemove(f.node, f.replica)
+}
+
+func TestScaleDownRemovesTheContainer(t *testing.T) {
+	f := newAdoptFixture(t)
+	scale := func(count int32) {
+		workload, err := db.GetWorkload(f.ctx, f.app, f.org, f.workload)
+		f.must(err)
+		workload.ReplicaCount = count
+		_, err = db.UpdateWorkload(f.ctx, f.app, f.org, workload, db.AuditActor{})
+		f.must(err)
+	}
+	scale(2)
+	f.deploy()
+	var extra string
+	f.must(f.admin.QueryRow(f.ctx, `SELECT id::text FROM workload_replicas WHERE workload_id = $1::uuid AND replica_index = 1`, f.workload).Scan(&extra))
+	f.ack("running", "c1")
+	f.reportFrom(f.node, extra, "running", "c2", 1)
+	scale(1)
+	removed, generation := false, int64(0)
+	for _, item := range f.plan(f.node) {
+		if item.ID == extra {
+			generation = item.DesiredGeneration
+			removed = item.Action == "stop" && !item.KeepContainer
+		} else if item.Action == "stop" {
+			t.Fatalf("the remaining replica would stop: %+v", item)
+		}
+	}
+	if !removed {
+		t.Fatal("nobody removes the container of the extra replica")
+	}
+	f.reportFrom(f.node, extra, "stopped", "", generation)
+	if items := f.plan(f.node); len(items) != 1 || items[0].ID != f.replica {
+		t.Fatalf("plan after the confirmation: %+v", items)
+	}
+}
+
+// Until the old container is gone, its port is not free on that node.
+func TestPortOfALeftoverIsNotFree(t *testing.T) {
+	f := newAdoptFixture(t)
+	var old, next int32
+	f.must(f.admin.QueryRow(f.ctx, `SELECT host_port FROM workload_replicas WHERE id = $1::uuid`, f.replica).Scan(&old))
+	f.moved()
+	port, err := db.ClaimHostPort(f.ctx, f.app, f.org, f.addWorkload("later"), 0)
+	f.must(err)
+	f.must(f.admin.QueryRow(f.ctx, `SELECT host_port FROM workload_replicas WHERE id = $1::uuid`, f.replica).Scan(&next))
+	if port == old || port == next {
+		t.Fatalf("claimed %d; the old copy has %d and the new one %d", port, old, next)
+	}
+}

@@ -371,13 +371,19 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		}
 		result[need.idx].SurgeHostPort = port
 	}
+	leftovers, err := listLeftoversForNode(ctx, tx, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	result = append(result, leftovers...)
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
 	return result, nil
 }
 
-func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizationID string, observed []ObservedWorkload) error {
+// ApplyObservedWorkloads saves what nodeID says about its replicas.
+func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizationID, nodeID string, observed []ObservedWorkload) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -392,6 +398,11 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 		workloadID, opID, status, detail string
 	}, 0)
 	for _, item := range observed {
+		if leftover, err := reportOfLeftover(ctx, tx, nodeID, item); err != nil {
+			return err
+		} else if leftover {
+			continue
+		}
 		status := strings.TrimSpace(item.Status)
 		if status == "" {
 			status = "deploying"
