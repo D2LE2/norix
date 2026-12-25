@@ -46,6 +46,7 @@
 - An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.
 - The bare installer and the agent installer work on a server without `cosign` (#378). Before, they stopped, because every release is signed. They download a fixed version, check its hash and remove it at the end.
 - `install-agent.sh --update` keeps the address of the control plane and the settings of `agent.env` (#378). Before, it changed the address to `http://127.0.0.1:8080`, so the server went offline, unless you passed `--control-plane`.
+- Two deploys in a row no longer leave the application in `failed` with `port is already allocated` (#548). The second one got the port of the first one.
 - Installers: values with spaces, quotes or `$` are kept as they are, an old pid file no longer stops another program, and the agent starts on a server that has only containerd (#378).
 - A Git build that fails no longer marks as failed the version that keeps running (#540).
 - A node stays online while its agent downloads an update, and a failed update is tried again after 30 minutes, not on every heartbeat (#540).

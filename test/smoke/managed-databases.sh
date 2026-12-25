@@ -176,7 +176,7 @@ for engine in $ENGINES; do
   # A damaged file does not change the data. Redis finds the extra bytes only when it starts, so
   # there it also proves that the previous data comes back.
   file="$(ls "$WORK/agent/db-backups/$id/"*.dump)"
-  if [[ "$engine" == redis ]]; then head -c 40 /dev/urandom >>"$file"; else truncate -s -60 "$file"; fi
+  if [[ "$engine" == redis ]]; then printf 'these bytes are not a redis command' >>"$file"; else truncate -s -60 "$file"; fi
   query "$engine" "$(save "$engine" later)" >/dev/null
   rpc DatabaseService/RestoreManagedDatabase "{\"id\":\"$id\"}" >/dev/null
   until_failed "$id"

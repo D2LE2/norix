@@ -430,6 +430,35 @@ async fn the_same_order_twice_does_not_touch_the_container() {
     }
 }
 
+/// The order was read before the control plane knew about the previous update: its new port is the
+/// one that the application already uses. Wait for the next order instead of failing.
+#[tokio::test]
+async fn an_order_with_the_port_in_use_waits() {
+    let docker = FakeDocker::default();
+    let runtime = docker.runtime();
+    runtime
+        .reconcile(&[update("rolling", 1, "nginx:1", 20001)])
+        .await;
+    runtime
+        .reconcile(&[update("rolling", 2, "nginx:2", 20001)])
+        .await;
+    let runs = docker.count("run");
+    let observed = runtime
+        .reconcile(&[update("rolling", 3, "nginx:3", 20001)])
+        .await;
+    assert_eq!(
+        (
+            observed[0].status.as_str(),
+            observed[0].observed_generation,
+            observed[0].host_port
+        ),
+        ("deploying", 2, 20001),
+        "{}",
+        observed[0].message
+    );
+    assert_eq!(docker.count("run"), runs);
+}
+
 #[tokio::test]
 async fn the_replaced_container_lives_until_the_proxy_changes() {
     let docker = FakeDocker::default();
