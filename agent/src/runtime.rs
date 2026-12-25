@@ -875,6 +875,17 @@ impl<R: CommandRunner> Runtime<R> {
         let mut surge_desired = desired.clone();
         surge_desired.host_port = surge;
 
+        // This order is older than the last update: the next one brings a free port (#548).
+        if [Some(old), containers.replaced.as_ref()]
+            .into_iter()
+            .flatten()
+            .any(|container| container.host_port == surge)
+        {
+            let mut waiting = not_yet("deploying", "waiting for a free port".into(), Vec::new());
+            waiting.observed_generation = desired.desired_generation.saturating_sub(1);
+            return Ok(waiting);
+        }
+
         if let Some(existing_next) = self.inspect_running(&next).await? {
             let generation = label_generation(&existing_next);
             if generation != desired.desired_generation {

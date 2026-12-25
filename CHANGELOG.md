@@ -167,6 +167,7 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 - An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.
 - The bare installer and the agent installer work on a server without `cosign` (#378). Before, they stopped, because every release is signed. They download a fixed version, check its hash and remove it at the end.
 - `install-agent.sh --update` keeps the address of the control plane and the settings of `agent.env` (#378). Before, it changed the address to `http://127.0.0.1:8080`, so the server went offline, unless you passed `--control-plane`.
+- Two deploys in a row no longer leave the application in `failed` with `port is already allocated` (#548). The second one got the port of the first one.
 - Installers: values with spaces, quotes or `$` are kept as they are, an old pid file no longer stops another program, and the agent starts on a server that has only containerd (#378).
 - A Git build that fails no longer marks as failed the version that keeps running (#540).
 - A node stays online while its agent downloads an update, and a failed update is tried again after 30 minutes, not on every heartbeat (#540).
@@ -175,6 +176,7 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 - **Behaviour change:** a push webhook only builds the branch of the application (#367). Before, a push to any branch replaced the running application.
 - Opening the Configuration tab of an application with a direct link shows its saved values (#514). Before, the form was empty, and saving it could erase them.
 - An application whose first build failed lets you open its configuration, for example to correct the Git address (#514). Before, every tab went back to the build log.
+- The panel no longer stays blank when a part of it cannot be downloaded, for example after an update of Norix with the panel open (#549). It reloads once, and then shows a message.
 - The panel keeps the session open when the page reloads, the network drops or Norix restarts (#533). Before, any failed renewal signed the user out. When the database does not answer, the API returns `Unavailable` instead of `Unauthenticated`.
 - A server that comes back no longer keeps a second copy of the apps that moved away (#501). Norix removes the old copy when the new one runs. It does the same after a deploy that chooses another server and after scaling down, where the extra containers stayed running. An app deleted while its previous server is down stays in the list until that server confirms. **Copies left by earlier versions are not removed:** Norix does not know them. Look for them with `docker ps --filter label=norix.workload_id`.
 - An app that is not ready (`unready`) moves to another server when its own goes down or is drained (#526). Before, it stayed on the dead server.

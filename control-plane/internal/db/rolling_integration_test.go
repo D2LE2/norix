@@ -69,6 +69,23 @@ func TestRollingUpdateKeepsTheDomain(t *testing.T) {
 	}
 }
 
+// Two deploys in a row: the first one ends when the second one is already ordered. The port that the
+// first one took cannot be the port of the second one, or the application stays "failed".
+func TestTheNextUpdateGetsItsOwnPort(t *testing.T) {
+	f := newAdoptFixture(t)
+	f.deploy()
+	first := f.desired()
+	f.deploy()
+	f.observe(f.replica, db.ObservedWorkload{Status: "running", ContainerID: "c2", ObservedGeneration: first.DesiredGeneration, HostPort: first.SurgeHostPort, Ready: true})
+	second := f.desired()
+	if second.DesiredGeneration <= first.DesiredGeneration || second.HostPort != first.SurgeHostPort {
+		t.Fatalf("first %+v, second %+v", first, second)
+	}
+	if second.SurgeHostPort <= 0 || second.SurgeHostPort == second.HostPort || second.SurgeHostPort == first.HostPort {
+		t.Fatalf("ports in use: %d and %d; the update gets %d", second.HostPort, first.HostPort, second.SurgeHostPort)
+	}
+}
+
 func TestDomainReachesEveryReadyReplica(t *testing.T) {
 	f := newAdoptFixture(t)
 	f.domain()
