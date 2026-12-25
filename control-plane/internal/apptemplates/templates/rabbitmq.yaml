@@ -15,5 +15,6 @@ env:
   - key: RABBITMQ_DEFAULT_PASS
     value: ""
     secret: true
-    description: Password (required for non-dev use).
+    required: true
+    description: Password for the panel and AMQP.
 notes: Management UI on 15672; AMQP is 5672 inside the container — add another published port if clients need AMQP from the host.

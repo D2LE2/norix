@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { AppTemplate, Environment, Project } from '../../../gen/v1/workload_pb'
@@ -244,19 +244,27 @@ export function AppTemplatesPage() {
                 <FieldLabel>{t('appTemplates.workloadName')}</FieldLabel>
                 <Input value={workloadName} onChange={(e) => setWorkloadName(e.target.value)} required />
               </Field>
-              {Object.keys(secretValues).map((key) => (
-                <Field key={key}>
-                  <FieldLabel>{key}</FieldLabel>
+              {(deployTarget?.env ?? []).filter((entry) => entry.secret).map((entry) => (
+                <Field key={entry.key}>
+                  <FieldLabel htmlFor={`template-${entry.key}`}>{entry.key}</FieldLabel>
                   <Input
+                    id={`template-${entry.key}`}
                     type="password"
                     autoComplete="off"
-                    value={secretValues[key] ?? ''}
-                    onChange={(e) => setSecretValues((prev) => ({ ...prev, [key]: e.target.value }))}
-                    placeholder={t('appTemplates.secretPlaceholder')}
+                    required={entry.required}
+                    value={secretValues[entry.key] ?? ''}
+                    onChange={(e) => setSecretValues((prev) => ({ ...prev, [entry.key]: e.target.value }))}
+                    placeholder={t(entry.required ? 'appTemplates.secretPlaceholder' : 'appTemplates.optionalPlaceholder')}
                   />
+                  {entry.description ? <FieldDescription>{entry.description}</FieldDescription> : null}
                 </Field>
               ))}
             </FieldGroup>
+            {error ? (
+              <Alert variant="destructive" className="mb-4">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDeployTarget(null)}>
                 {t('common.cancel')}

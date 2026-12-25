@@ -320,7 +320,7 @@ Ver también [control-plane/README.md](../control-plane/README.md).
 | `internal/api/` | Capa de transporte | Handlers Connect RPC y HTTP, autenticación, RBAC, CORS, rate limit. Detalle abajo. |
 | `internal/db/` | Capa de datos | Todo el SQL, migraciones embebidas, `WithTenant`, auditoría, scheduler con estado. Detalle abajo. |
 | `internal/gen/` | Código generado | `v1/*.pb.go`, `*_grpc.pb.go` y `v1/paasv1connect/*.connect.go`. **No editar a mano.** |
-| `internal/apptemplates/` | Catálogo de apps | `loader.go` carga plantillas YAML embebidas (`templates/`: gitea, minio, n8n, plausible, postgres, rabbitmq, redis, umami, uptime-kuma, vaultwarden) para el catálogo de un clic. |
+| `internal/apptemplates/` | Catálogo de apps | `loader.go` carga plantillas YAML embebidas (`templates/`: gitea, n8n, postgres, rabbitmq, umami, uptime-kuma, vaultwarden) para el catálogo de un clic. |
 | `internal/auth/` | Primitivas de auth | `password.go` (Argon2id), `token.go` (tokens aleatorios y su hash), `session.go` (`SessionIdentity`). |
 | `internal/autoscaler/` | Autoscaler | `policy.go` calcula réplicas deseadas por CPU/RPS/memoria; `loop.go` lo ejecuta en el líder si `NORIX_AUTOSCALER=1`. |
 | `internal/chaos/` | Catálogo de chaos | `scenarios.go` enumera los escenarios de fallo usados en los runbooks. |
