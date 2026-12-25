@@ -1,15 +1,19 @@
-use std::path::{Path, PathBuf};
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
+use serde_json::Value;
 use tokio::fs;
 use tokio::process::Command;
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 use tracing::info;
 
 use crate::client::{DesiredBuild, ObservedBuild};
+use crate::compose::{clone_args, run_git};
+use crate::fsutil::confine_to;
 use crate::gitssrf;
 use crate::runtime::Runtime;
 
@@ -122,41 +126,20 @@ impl Runtime {
     async fn run_build(&self, build: &DesiredBuild) -> Result<ObservedBuild> {
         let mut logs = vec![format!("building {} @ {}", build.git_url, build.git_ref)];
         gitssrf::validate_git_url(&build.git_url)?;
-        let workdir = tempfile_dir().await?;
-        let clone_dir = workdir.join("src");
+        let workdir = BuildDir::new(&std::env::temp_dir())?;
+        let clone_dir = workdir.0.join("src");
+        let clone_path = clone_dir.to_string_lossy();
         let ref_name = if build.git_ref.is_empty() {
             "main"
         } else {
             build.git_ref.as_str()
         };
 
-        let (ok, out) = run_capture(
-            "git",
-            &[
-                "clone",
-                "--depth",
-                "1",
-                "--branch",
-                ref_name,
-                &build.git_url,
-                clone_dir.to_str().unwrap(),
-            ],
-        )
-        .await;
+        let (ok, out) = run_git(&clone_args(&build.git_url, Some(ref_name), &clone_path)).await;
         logs.extend(truncate_lines(&out, 40));
         if !ok {
             let _ = fs::remove_dir_all(&clone_dir).await;
-            let (ok2, out2) = run_capture(
-                "git",
-                &[
-                    "clone",
-                    "--depth",
-                    "1",
-                    &build.git_url,
-                    clone_dir.to_str().unwrap(),
-                ],
-            )
-            .await;
+            let (ok2, out2) = run_git(&clone_args(&build.git_url, None, &clone_path)).await;
             logs.extend(truncate_lines(&out2, 40));
             if !ok2 {
                 bail!("git clone failed");
@@ -164,8 +147,12 @@ impl Runtime {
         }
 
         let (kind, path, discover_logs) =
-            resolve_build_source(&clone_dir, &build.dockerfile_path).await;
+            resolve_build_source(&clone_dir, &build.dockerfile_path).await?;
         logs.extend(discover_logs);
+        if matches!(kind.as_str(), "dockerfile" | "compose") {
+            // Also the detected files: they can be symbolic links.
+            confine_to(&clone_dir, &path)?;
+        }
         match kind.as_str() {
             "dockerfile" => {
                 logs.push(format!("using Dockerfile {path}"));
@@ -196,7 +183,6 @@ impl Runtime {
         }
 
         logs.push("build succeeded".into());
-        let _ = fs::remove_dir_all(&workdir).await;
         Ok(ObservedBuild {
             id: build.id.clone(),
             status: "succeeded".into(),
@@ -317,6 +303,16 @@ impl Runtime {
         }
         let service = pick_compose_service(&services).to_string();
         logs.push(format!("building compose service {service}"));
+        let config_args: Vec<String> = ["compose", "-p", &project, "-f", compose_file]
+            .into_iter()
+            .chain(["config", "--format", "json"])
+            .map(String::from)
+            .collect();
+        let (ok, config) = self.engine_capture(&config_args, Some(clone_dir)).await?;
+        if !ok {
+            bail!("compose config failed");
+        }
+        check_compose_build(clone_dir, &config, &service)?;
 
         let build_args = vec![
             "compose".into(),
@@ -391,24 +387,24 @@ impl Runtime {
     }
 }
 
-async fn resolve_build_source(clone_dir: &Path, hint: &str) -> (String, String, Vec<String>) {
+async fn resolve_build_source(
+    clone_dir: &Path,
+    hint: &str,
+) -> Result<(String, String, Vec<String>)> {
     let mut logs = Vec::new();
     let hint = hint.trim();
     if !hint.is_empty() {
-        let candidate = clone_dir.join(hint);
-        if candidate.is_file() {
-            if is_compose_name(hint) {
-                return (
-                    "compose".into(),
-                    hint.to_string(),
-                    vec![format!("hint {hint} is a compose file")],
-                );
+        match confine_to(clone_dir, hint) {
+            Ok(file) if file.is_file() => {
+                let (kind, log) = if is_compose_name(hint) {
+                    ("compose", format!("hint {hint} is a compose file"))
+                } else {
+                    ("dockerfile", format!("using hinted Dockerfile {hint}"))
+                };
+                return Ok((kind.into(), hint.to_string(), vec![log]));
             }
-            return (
-                "dockerfile".into(),
-                hint.to_string(),
-                vec![format!("using hinted Dockerfile {hint}")],
-            );
+            Err(error) if error.to_string().contains("outside repository") => return Err(error),
+            _ => {}
         }
         logs.push(format!("hinted path {hint} not found; auto-detecting"));
     }
@@ -423,7 +419,7 @@ async fn resolve_build_source(clone_dir: &Path, hint: &str) -> (String, String, 
     ] {
         if clone_dir.join(name).is_file() {
             logs.push(format!("auto-detected Dockerfile {name}"));
-            return ("dockerfile".into(), name.to_string(), logs);
+            return Ok(("dockerfile".into(), name.to_string(), logs));
         }
     }
 
@@ -445,7 +441,7 @@ async fn resolve_build_source(clone_dir: &Path, hint: &str) -> (String, String, 
                 let rel = format!("{name}/{file}");
                 if clone_dir.join(&rel).is_file() {
                     logs.push(format!("auto-detected Dockerfile {rel}"));
-                    return ("dockerfile".into(), rel, logs);
+                    return Ok(("dockerfile".into(), rel, logs));
                 }
             }
         }
@@ -459,7 +455,7 @@ async fn resolve_build_source(clone_dir: &Path, hint: &str) -> (String, String, 
     ] {
         if clone_dir.join(name).is_file() {
             logs.push(format!("auto-detected compose {name}"));
-            return ("compose".into(), name.to_string(), logs);
+            return Ok(("compose".into(), name.to_string(), logs));
         }
     }
 
@@ -467,11 +463,11 @@ async fn resolve_build_source(clone_dir: &Path, hint: &str) -> (String, String, 
         logs.push(format!(
             "no Dockerfile/compose; falling back to Railpack for {reason}"
         ));
-        return ("railpack".into(), reason, logs);
+        return Ok(("railpack".into(), reason, logs));
     }
 
     logs.push("no Dockerfile, compose file, or Railpack-detectable source found in repo".into());
-    (String::new(), String::new(), logs)
+    Ok((String::new(), String::new(), logs))
 }
 
 async fn detect_railpack_source(clone_dir: &Path) -> Option<String> {
@@ -518,21 +514,121 @@ fn sanitize_project(id: &str) -> String {
     cleaned.chars().take(8).collect()
 }
 
-async fn tempfile_dir() -> Result<PathBuf> {
-    let path = std::env::temp_dir().join(format!("norix-build-{}", uuid_like()));
-    fs::create_dir_all(&path)
-        .await
-        .with_context(|| format!("create {}", path.display()))?;
-    Ok(path)
+/// A compose file can name any folder of the server as the source of an image, or any file as a
+/// build secret. Only those of the repository are allowed (#374).
+fn check_compose_build(clone_dir: &Path, config: &str, service: &str) -> Result<()> {
+    // Warnings can follow the JSON.
+    let json = &config[config.find('{').unwrap_or(0)..];
+    let config: Value = serde_json::Deserializer::from_str(json)
+        .into_iter()
+        .next()
+        .context("compose config is empty")?
+        .context("read compose config")?;
+    let root = clone_dir.canonicalize().context("resolve checkout")?;
+    let inside = |path: &str| {
+        let path = root.join(path);
+        let real = path.canonicalize().unwrap_or(path);
+        let up = real.components().any(|c| c == Component::ParentDir);
+        if up || !real.starts_with(&root) {
+            bail!("path outside repository in the build of {service}");
+        }
+        Ok(())
+    };
+    let remote = |source: &str| source.contains("://") || source.starts_with("service:");
+    let build = &config["services"][service]["build"];
+    let contexts = build["additional_contexts"].as_object();
+    for source in contexts
+        .into_iter()
+        .flat_map(|named| named.values())
+        .chain([&build["context"]])
+        .filter_map(Value::as_str)
+        .filter(|source| !remote(source))
+    {
+        inside(source)?;
+    }
+    if let (Some(context), Some(file)) = (build["context"].as_str(), build["dockerfile"].as_str()) {
+        if !remote(context) {
+            inside(&root.join(context).join(file).to_string_lossy())?;
+        }
+    }
+    for secret in build["secrets"].as_array().into_iter().flatten() {
+        let name = secret["source"].as_str().unwrap_or_default();
+        let secret = &config["secrets"][name];
+        if secret["environment"].is_string() {
+            bail!("build secret {name} reads the environment of the server");
+        }
+        if let Some(file) = secret["file"].as_str() {
+            inside(file)?;
+        }
+    }
+    for cache in ["cache_from", "cache_to"] {
+        let entries = build[cache].as_array().into_iter().flatten();
+        if entries
+            .filter_map(Value::as_str)
+            .any(|c| c.contains("type=local"))
+        {
+            bail!("{cache} cannot use a folder of the server");
+        }
+    }
+    Ok(())
 }
 
-fn uuid_like() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    format!("{nanos:x}")
+const BUILD_DIR_PREFIX: &str = "norix-build-";
+
+/// The temporary folder of one build. It goes away however the build ends (#374).
+struct BuildDir(PathBuf);
+
+impl BuildDir {
+    fn new(parent: &Path) -> Result<Self> {
+        remove_stale_build_dirs(parent);
+        let id = crate::compose_model::random_bytes(8)?;
+        let id: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
+        let path = parent.join(format!("{BUILD_DIR_PREFIX}{id}"));
+        // Not recursive: it fails if somebody else created the folder first.
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&path)
+            .with_context(|| format!("create {}", path.display()))?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for BuildDir {
+    fn drop(&mut self) {
+        if std::fs::remove_dir_all(&self.0).is_ok() || !self.0.exists() {
+            return;
+        }
+        // After a timeout, git can still write for a moment.
+        let path = std::mem::take(&mut self.0);
+        std::thread::spawn(move || {
+            for _ in 0..10 {
+                std::thread::sleep(Duration::from_secs(1));
+                if std::fs::remove_dir_all(&path).is_ok() || !path.exists() {
+                    return;
+                }
+            }
+            tracing::warn!(path = %path.display(), "could not remove the folder of a build");
+        });
+    }
+}
+
+/// Folders of builds that a stopped agent, or an older version, left behind.
+fn remove_stale_build_dirs(parent: &Path) {
+    let limit = Duration::from_secs(MAX_BUILD_TIMEOUT_SECS + 3600);
+    for entry in std::fs::read_dir(parent).into_iter().flatten().flatten() {
+        let old = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .is_ok_and(|time| time.elapsed().is_ok_and(|age| age > limit));
+        if old
+            && entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(BUILD_DIR_PREFIX)
+        {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
 }
 
 async fn ensure_buildkit_host(logs: &mut Vec<String>) -> Result<String> {
@@ -649,5 +745,111 @@ mod slot_tests {
     fn zero_limit_is_raised_to_one() {
         let slots = BuildSlots::new(0, Duration::from_secs(60));
         assert_eq!(slots.limit(), 1);
+    }
+}
+
+#[cfg(test)]
+mod source_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn parent(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("norix-test-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_build_never_leaves_its_folder() {
+        let dir = parent("builddir");
+        let stale = dir.join("norix-build-old");
+        std::fs::create_dir(&stale).unwrap();
+        std::fs::File::open(&stale)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(8 * 3600))
+            .unwrap();
+        let failed: Result<()> = (|| {
+            let build = BuildDir::new(&dir)?;
+            assert_eq!(crate::fsutil::mode(&build.0), 0o700);
+            std::fs::create_dir_all(build.0.join("src/.git"))?;
+            bail!("git clone failed")
+        })();
+        assert!(failed.is_err());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_hint_stays_in_the_repository() {
+        let dir = parent("hint");
+        std::fs::create_dir_all(dir.join("api")).unwrap();
+        std::fs::write(dir.join("api/Dockerfile"), "FROM scratch").unwrap();
+        let (kind, path, _) = resolve_build_source(&dir, "api/Dockerfile").await.unwrap();
+        assert_eq!(
+            (kind.as_str(), path.as_str()),
+            ("dockerfile", "api/Dockerfile")
+        );
+        // A missing file is not an attack: the detection still works.
+        let (kind, _, _) = resolve_build_source(&dir, "missing").await.unwrap();
+        assert_eq!(kind, "dockerfile");
+        for hint in ["/etc/passwd", "../../etc/passwd"] {
+            let error = resolve_build_source(&dir, hint).await.unwrap_err();
+            assert!(error.to_string().contains("outside repository"), "{error}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_compose_build_uses_only_the_repository() {
+        let dir = parent("compose-build");
+        let root = dir.canonicalize().unwrap();
+        let check = |build: Value| {
+            let config = json!({
+                "services": {"web": {"build": build}},
+                "secrets": {"key": {"file": "/etc/shadow"}, "env": {"environment": "TOKEN"}}
+            });
+            check_compose_build(&dir, &format!("{config}\nWARN[0000] a warning"), "web")
+        };
+        let context = root.to_string_lossy();
+        check(json!({"context": context, "dockerfile": "Dockerfile"})).unwrap();
+        check(json!({"context": "https://github.com/a/b.git"})).unwrap();
+        check(Value::Null).unwrap(); // Only an image.
+        for build in [
+            json!({"context": "/"}),
+            json!({"context": context, "dockerfile": "../../etc/passwd"}),
+            json!({"context": context, "additional_contexts": {"host": "/etc"}}),
+            json!({"context": context, "secrets": [{"source": "key"}]}),
+            json!({"context": context, "secrets": [{"source": "env"}]}),
+            json!({"context": context, "cache_to": ["type=local,dest=/etc"]}),
+        ] {
+            assert!(check(build.clone()).is_err(), "{build}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_url_is_never_an_option() {
+        assert_eq!(
+            clone_args("--upload-pack=x", Some("main"), "/tmp/src"),
+            [
+                "clone",
+                "--depth",
+                "1",
+                "--branch",
+                "main",
+                "--",
+                "--upload-pack=x",
+                "/tmp/src"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn git_refuses_other_protocols() {
+        let dir = parent("protocol");
+        let target = dir.join("out");
+        let (ok, out) = run_git(&clone_args("file:///etc", None, &target.to_string_lossy())).await;
+        assert!(!ok && out.contains("not allowed"), "{out}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

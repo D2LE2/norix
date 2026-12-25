@@ -36,6 +36,13 @@ Los [volúmenes con nombre](./volumes.md) se conservan. Un proyecto solo se pued
 
 URL + ref + Dockerfile → **Deploy from Git** (build en un nodo con Docker, luego schedule).
 
+La compilación usa solo ficheros del repositorio. Norix rechaza con `path outside repository`:
+
+- una ruta de Dockerfile o de Compose absoluta, con `..`, o que sea un enlace simbólico a otro sitio;
+- un servicio de Compose cuya carpeta o secreto de compilación esté fuera del repositorio.
+
+La dirección debe usar HTTPS o SSH. La copia temporal se borra al terminar la compilación, también si falla.
+
 ### Railpack (sin Dockerfile)
 
 Si el repo **no** tiene Dockerfile / Containerfile / compose, Norix usa **[Railpack](https://railpack.com/)** al detectar `package.json`, `go.mod`, `requirements.txt` / `pyproject.toml` / `Pipfile`, o `index.html`. El nodo builder necesita `railpack` en `PATH` y BuildKit (`BUILDKIT_HOST` o contenedor `norix-buildkit`):

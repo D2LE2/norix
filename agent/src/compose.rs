@@ -745,6 +745,26 @@ async fn read_generation(dir: &Path) -> i64 {
         .unwrap_or(0)
 }
 
+/// Only the protocols that `gitssrf` accepts, also after a redirect or in a submodule.
+const GIT_PROTOCOLS: [&str; 6] = [
+    "-c",
+    "protocol.allow=never",
+    "-c",
+    "protocol.https.allow=always",
+    "-c",
+    "protocol.ssh.allow=always",
+];
+
+/// Clones only the last commit. `--` keeps a URL from being read as an option.
+pub(crate) fn clone_args<'a>(url: &'a str, git_ref: Option<&'a str>, dir: &'a str) -> Vec<&'a str> {
+    let mut args = vec!["clone", "--depth", "1"];
+    if let Some(git_ref) = git_ref {
+        args.extend(["--branch", git_ref]);
+    }
+    args.extend(["--", url, dir]);
+    args
+}
+
 async fn sync_checkout(
     git_url: &str,
     git_ref: &str,
@@ -761,7 +781,8 @@ async fn sync_checkout(
     }
     if src.join(".git").is_dir() {
         let src_str = src.to_string_lossy().to_string();
-        let (ok, out) = run_git(&["-C", &src_str, "remote", "set-url", "origin", git_url]).await;
+        let (ok, out) =
+            run_git(&["-C", &src_str, "remote", "set-url", "--", "origin", git_url]).await;
         logs.extend(tail_lines(&out, 10));
         if ok {
             let (ok, out) =
@@ -779,10 +800,7 @@ async fn sync_checkout(
         bail!("git fetch failed for {git_ref}; fix the repository and redeploy (checkout kept)");
     }
     let src_str = src.to_string_lossy().to_string();
-    let (ok, out) = run_git(&[
-        "clone", "--depth", "1", "--branch", git_ref, git_url, &src_str,
-    ])
-    .await;
+    let (ok, out) = run_git(&clone_args(git_url, Some(git_ref), &src_str)).await;
     logs.extend(tail_lines(&out, 20));
     if ok {
         return Ok(());
@@ -790,7 +808,7 @@ async fn sync_checkout(
     if src.exists() {
         bail!("git clone failed: {}", last_line(&out));
     }
-    let (ok, out) = run_git(&["clone", "--depth", "1", git_url, &src_str]).await;
+    let (ok, out) = run_git(&clone_args(git_url, None, &src_str)).await;
     logs.extend(tail_lines(&out, 20));
     if !ok {
         bail!("git clone failed: {}", last_line(&out));
@@ -798,8 +816,9 @@ async fn sync_checkout(
     Ok(())
 }
 
-async fn run_git(args: &[&str]) -> (bool, String) {
+pub(crate) async fn run_git(args: &[&str]) -> (bool, String) {
     let output = Command::new("git")
+        .args(GIT_PROTOCOLS)
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .kill_on_drop(true)
@@ -870,23 +889,7 @@ pub fn safe_compose_file(src: &Path, compose_path: &str) -> Result<PathBuf> {
     } else {
         rel
     };
-    let rel_path = Path::new(rel);
-    if rel_path.is_absolute()
-        || rel_path
-            .components()
-            .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
-        bail!("compose path must stay inside the repository");
-    }
-    let candidate = src.join(rel_path);
-    let root = src.canonicalize().context("resolve checkout")?;
-    let resolved = candidate
-        .canonicalize()
-        .with_context(|| format!("compose file {rel} not found in repository"))?;
-    if !resolved.starts_with(&root) {
-        bail!("compose path must stay inside the repository");
-    }
-    Ok(resolved)
+    crate::fsutil::confine_to(src, rel)
 }
 
 /// Parses `docker compose ps --format json` (NDJSON in recent releases, a JSON array in older ones).
