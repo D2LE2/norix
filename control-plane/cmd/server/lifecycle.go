@@ -175,7 +175,8 @@ func runUpdate(args []string) int {
 	binURL := base + "/" + asset
 	sumsURL := base + "/SHA256SUMS"
 
-	staging, err := os.MkdirTemp("", "norix-cp-update-*")
+	// Not in /tmp, which can be in memory and too small for cosign (#563).
+	staging, err := os.MkdirTemp("/var/tmp", "norix-cp-update-*")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -313,7 +314,7 @@ func downloadFile(url, dest string) error {
 		return fmt.Errorf("only https is allowed: %s", url)
 	}
 	client := &http.Client{
-		Timeout: 30 * time.Minute,
+		Timeout: 2 * time.Hour, // cosign is 150 MB, and some servers have a slow connection (#563)
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if req.URL.Scheme != "https" || len(via) >= 10 {
 				return fmt.Errorf("redirect to %s refused", req.URL)

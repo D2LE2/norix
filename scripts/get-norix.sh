@@ -781,8 +781,8 @@ download() {
 }
 
 curl_retry() {
-  # Retries help flaky GitHub Releases / DNS in labs.
-  curl -fsSL --connect-timeout 15 --max-time 600 --retry 5 --retry-delay 2 --retry-all-errors "$@"
+  # Retries help flaky GitHub Releases / DNS in labs. A slow download goes on, one that stops does not (#563).
+  curl -fsSL --connect-timeout 15 --speed-limit 1024 --speed-time 60 --retry 5 --retry-delay 2 --retry-all-errors "$@"
 }
 
 # Prints the path of cosign: the installed one, or a fixed version whose hash is in this script.
@@ -796,7 +796,7 @@ find_cosign() {
     amd64) want=51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe ;;
     arm64) want=c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977 ;;
   esac
-  echo "downloading cosign ${COSIGN_VERSION} to check the signature (about 100 MB, removed at the end)" >&2
+  echo "downloading cosign ${COSIGN_VERSION} to check the signature (about 150 MB, removed at the end)" >&2
   download "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-${arch}" "$dir/cosign" \
     || die "could not download cosign. Try again, or install it: https://docs.sigstore.dev/cosign/system_config/installation/"
   echo "${want}  ${dir}/cosign" | sha256sum -c --status - || die "the cosign that was downloaded is not the expected one: not using it"
@@ -807,7 +807,8 @@ find_cosign() {
 # Every release is signed, so a signature that cannot be downloaded is an error, not a reason to go on.
 verify_signature() {
   local file="$1" asset_name="$2" bundle_url="$3" dir cosign
-  dir="$(mktemp -d)"
+  # cosign is big, and /tmp can be in memory: Debian 13 gives it half of the RAM (#563).
+  dir="$(mktemp -d /var/tmp/norix.XXXXXX)"
   if ! download "$bundle_url" "$dir/bundle"; then
     rm -rf "$dir"
     die "could not download the signature of ${asset_name}: ${bundle_url}
@@ -847,7 +848,7 @@ install_control_plane_binary_bare() {
   sums_url="https://github.com/${NORIX_GITHUB_REPO}/releases/download/${tag}/SHA256SUMS"
   bundle_url="https://github.com/${NORIX_GITHUB_REPO}/releases/download/${tag}/${asset}.cosign.bundle"
 
-  tmpdir="$(mktemp -d)"
+  tmpdir="$(mktemp -d /var/tmp/norix.XXXXXX)"
   # shellcheck disable=SC2064
   trap "rm -rf '$tmpdir'" RETURN
 

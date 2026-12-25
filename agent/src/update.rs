@@ -221,7 +221,7 @@ async fn download_file(url: &str, dest: &Path) -> Result<()> {
         .user_agent(format!("norix-agent-updater/{}", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(30))
         .read_timeout(Duration::from_secs(60))
-        .timeout(Duration::from_secs(30 * 60))
+        .timeout(Duration::from_secs(2 * 60 * 60))
         .https_only(true)
         .build()?;
     let mut response = client
