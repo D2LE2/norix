@@ -64,7 +64,8 @@ TOKEN="$(curl -fsS --cacert "$WORK/root.pem" --resolve "$PANEL:443:127.0.0.1" -H
   -d "$admin" "https://$PANEL/api/v1.AuthService/CreateInitialAdmin" | jq -r .token)"
 [[ -n "$TOKEN" && "$TOKEN" != null ]] || fail "could not create the first admin"
 rpc() { norix_rpc_ok "v1.$1" "$2" "$TOKEN"; }
-online() { [[ "$(rpc AgentService/ListNodes '{}' | jq '[.nodes[]? | select(.status == "online")] | length')" -ge 1 ]]; }
+# The control plane is in the list too, but it does not run apps.
+online() { rpc AgentService/ListNodes "{}" | jq -e 'any(.nodes[]?; .status == "online" and .capabilities.dockerSocket)'; }
 eventually 90 online
 PROJECT="$(rpc ProjectService/CreateProject '{"name":"smoke"}' | jq -r .project.id)"
 WORKLOAD="$(rpc WorkloadService/CreateWorkload "{\"workload\":{\"projectId\":\"$PROJECT\",\"name\":\"web\",\"imageOrSource\":\"nginx:alpine\",\"replicas\":1}}" | jq -r .workload.id)"
