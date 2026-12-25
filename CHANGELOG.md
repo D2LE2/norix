@@ -37,6 +37,7 @@
 
 ### Fixed
 
+- The first version of an application is in **Deployments**, so you can go back to it after the first change (#544). Applications created before this version get their first entry with their next deploy.
 - The control plane needs about 30 MiB of memory instead of 96 MiB after someone signs in, and all of Norix with 10 applications about 97 MiB instead of 167 MiB (#542). It gives back the memory that a password check needs, and checks at most two at the same time, so many sign-ins together cannot fill a small server.
 - `scripts/benchmark.py` measures a real Norix: memory, processor, deploy time, API and lost requests (#542). CI runs it on every pull request. The [footprint](docs/user/footprint.md) page has measured results.
 - An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.

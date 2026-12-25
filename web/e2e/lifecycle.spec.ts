@@ -93,9 +93,9 @@ test.describe('Norix lifecycle', () => {
   })
 
   // Everything through the web, with a real agent: what a person does the first day.
-  test('UI: create, deploy, open, assign a domain and delete an application', async ({ page, request }) => {
+  test('UI: create, deploy, open, change, roll back, assign a domain and delete an application', async ({ page, request }) => {
     test.skip(!fullStackEnabled(), 'NORIX_E2E_FULL=1 and an online agent required')
-    test.setTimeout(300_000)
+    test.setTimeout(420_000)
     const stamp = Date.now()
     const project = `e2e-ui-${stamp}`
     const app = `web-${stamp}`
@@ -129,6 +129,22 @@ test.describe('Norix lifecycle', () => {
     await expect.poll(async () => (await find()).status, { timeout: 90_000 }).toBe('running')
     const { hostPort } = await find()
     expect((await request.get(`http://127.0.0.1:${hostPort}/`)).ok()).toBeTruthy()
+
+    // A new version, and back to the first one (docs/user/walkthrough.md, step 5).
+    const running = async () => {
+      const app = await find()
+      return app.status === 'running' && app.observedGeneration === app.desiredGeneration ? app.imageOrSource : app.status
+    }
+    await page.getByRole('link', { name: 'Configuration' }).click()
+    await page.locator('#edit-image').fill('nginx:stable-alpine')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText('Details saved.')).toBeVisible()
+    await page.getByRole('button', { name: 'Redeploy' }).first().click()
+    await expect.poll(running, { timeout: 120_000 }).toBe('nginx:stable-alpine')
+    await page.getByRole('link', { name: 'Deployments' }).click()
+    await page.getByRole('button', { name: 'Roll back' }).nth(1).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Roll back' }).click()
+    await expect.poll(running, { timeout: 120_000 }).toBe('nginx:alpine')
 
     await page.goto('/domains')
     await page.getByRole('button', { name: 'Add domain' }).click()
