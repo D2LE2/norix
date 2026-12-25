@@ -149,7 +149,7 @@ export function NodeResourceCard({
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy || node.cordoned}
+            disabled={busy}
             onClick={onDrainRequest}
           >
             {t('nodes.card.drain')}
