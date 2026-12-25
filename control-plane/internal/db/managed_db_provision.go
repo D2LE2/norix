@@ -3,9 +3,11 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/secrets"
 )
@@ -15,9 +17,6 @@ type ManagedConnSecret struct {
 	User     string `json:"user"`
 	Password string `json:"password"`
 	Database string `json:"database,omitempty"`
-	Host     string `json:"host,omitempty"`
-	Port     int32  `json:"port,omitempty"`
-	URI      string `json:"uri,omitempty"`
 }
 
 // DesiredManagedDatabase is sent to the agent to run an engine container.
@@ -34,6 +33,12 @@ type DesiredManagedDatabase struct {
 	VolumeName      string
 	VolumeMountPath string
 	Action          string
+	// Backup or restore in progress (#511).
+	Operation     string
+	OperationID   string
+	BackupFile    string
+	TransferURL   string
+	TransferError string
 }
 
 // ObservedManagedDatabase is reported by the agent after reconcile.
@@ -43,6 +48,11 @@ type ObservedManagedDatabase struct {
 	ContainerID string
 	Message     string
 	HostPort    int32
+
+	OperationID     string
+	OperationStatus string // running | done | failed
+	OperationError  string
+	OperationSize   int64
 }
 
 func ManagedDBContainerName(id string) string {
@@ -57,28 +67,65 @@ func ManagedDBVolumeName(id string) string {
 	return ManagedDBContainerName(id) + "-data"
 }
 
-func buildManagedSecret(engine, name, password string, hostPort int32) (ManagedConnSecret, string, error) {
-	user := "norix"
-	dbName := sanitizeDBName(name)
-	secret := ManagedConnSecret{User: user, Password: password, Database: dbName, Host: "127.0.0.1", Port: hostPort}
-	var uri, redacted string
+func buildManagedSecret(engine, name, password string) (ManagedConnSecret, error) {
+	switch engine {
+	case "postgres", "mysql":
+		return ManagedConnSecret{User: "norix", Password: password, Database: sanitizeDBName(name)}, nil
+	case "redis":
+		return ManagedConnSecret{Password: password, Database: "0"}, nil
+	default:
+		return ManagedConnSecret{}, fmt.Errorf("engine %q not provisioned yet", engine)
+	}
+}
+
+const redactedPassword = "******"
+
+// managedURI is the address for the apps of the same project: the agent puts the database in the
+// private network of the project, where the name of its container resolves (#512).
+func managedURI(engine, id, name, password string) string {
+	host := ManagedDBContainerName(id)
 	switch engine {
 	case "postgres":
-		uri = fmt.Sprintf("postgres://%s:%s@127.0.0.1:%d/%s?sslmode=disable", user, password, hostPort, dbName)
-		redacted = fmt.Sprintf("postgres://%s:******@127.0.0.1:%d/%s?sslmode=disable", user, hostPort, dbName)
+		return fmt.Sprintf("postgres://norix:%s@%s:5432/%s?sslmode=disable", password, host, sanitizeDBName(name))
 	case "mysql":
-		uri = fmt.Sprintf("mysql://%s:%s@127.0.0.1:%d/%s", user, password, hostPort, dbName)
-		redacted = fmt.Sprintf("mysql://%s:******@127.0.0.1:%d/%s", user, hostPort, dbName)
+		return fmt.Sprintf("mysql://norix:%s@%s:3306/%s", password, host, sanitizeDBName(name))
 	case "redis":
-		uri = fmt.Sprintf("redis://:%s@127.0.0.1:%d/0", password, hostPort)
-		redacted = fmt.Sprintf("redis://:******@127.0.0.1:%d/0", hostPort)
-		secret.User = ""
-		secret.Database = "0"
+		// With the user: redis-cli rejects an empty one.
+		return fmt.Sprintf("redis://default:%s@%s:6379/0", password, host)
 	default:
-		return ManagedConnSecret{}, "", fmt.Errorf("engine %q not provisioned yet", engine)
+		return ""
 	}
-	secret.URI = uri
-	return secret, redacted, nil
+}
+
+// RevealManagedDatabaseURI returns the address with its password and writes an audit event (#512).
+func RevealManagedDatabaseURI(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID string, actor AuditActor) (string, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return "", err
+	}
+	var engine, name string
+	var enc, nonce []byte
+	err = tx.QueryRow(ctx, `
+		SELECT engine, name, connection_secret_enc, connection_secret_nonce
+		FROM managed_databases WHERE id = $1::uuid`, databaseID).Scan(&engine, &name, &enc, &nonce)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("managed database not found")
+	}
+	if err != nil {
+		return "", err
+	}
+	secret, err := DecryptManagedSecret(enc, nonce)
+	if err != nil {
+		return "", err
+	}
+	if err := writeAudit(ctx, tx, tenantID, "database.uri_revealed", "managed_database", databaseID, actor, map[string]string{"name": name}); err != nil {
+		return "", err
+	}
+	return managedURI(engine, databaseID, name, secret.Password), tx.Commit(ctx)
 }
 
 func sanitizeDBName(name string) string {
@@ -233,23 +280,29 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 		_, _ = tx2.Exec(ctx, `
 			UPDATE managed_databases SET host_port = $2, node_id = $3::uuid, updated_at = NOW()
 			WHERE id = $1::uuid AND status <> 'deleting'`, row.ID, hostPort, nodeID)
-		_ = tx2.Commit(ctx)
+		item := DesiredManagedDatabase{ID: row.ID}
+		if err := attachManagedOperation(ctx, tx2, &item); err != nil {
+			_ = tx2.Rollback(ctx)
+			return nil, fmt.Errorf("operation of database %s: %w", row.ID, err)
+		}
+		if err := tx2.Commit(ctx); err != nil {
+			return nil, err
+		}
 
 		image, env, cmd, cport, mount, err := engineRuntimeSpec(row.Engine, row.Name, secret.Password)
 		if err != nil {
 			continue
 		}
-		out = append(out, DesiredManagedDatabase{
-			ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, Engine: row.Engine, Image: image,
-			EnvVars: env, Command: cmd, HostPort: hostPort, ContainerPort: cport,
-			VolumeName: ManagedDBVolumeName(row.ID), VolumeMountPath: mount, Action: "run",
-		})
+		item.ProjectID, item.Name, item.Engine, item.Image = row.ProjectID, row.Name, row.Engine, image
+		item.EnvVars, item.Command, item.HostPort, item.ContainerPort = env, cmd, hostPort, cport
+		item.VolumeName, item.VolumeMountPath, item.Action = ManagedDBVolumeName(row.ID), mount, "run"
+		out = append(out, item)
 	}
 	return out, nil
 }
 
 // ApplyObservedManagedDatabases updates status / container / connection URI from agent reports.
-func ApplyObservedManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID string, observed []ObservedManagedDatabase) error {
+func ApplyObservedManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, observed []ObservedManagedDatabase) error {
 	for _, item := range observed {
 		id := strings.TrimSpace(item.ID)
 		if id == "" {
@@ -263,13 +316,12 @@ func ApplyObservedManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tena
 			_ = tx.Rollback(ctx)
 			return err
 		}
-		var enc, nonce []byte
 		var engine, name, currentStatus string
 		var hostPort int32
 		err = tx.QueryRow(ctx, `
-			SELECT engine, name, status, COALESCE(host_port, 0),
-			       connection_secret_enc, connection_secret_nonce
-			FROM managed_databases WHERE id = $1::uuid`, id).Scan(&engine, &name, &currentStatus, &hostPort, &enc, &nonce)
+			SELECT engine, name, status, COALESCE(host_port, 0)
+			FROM managed_databases
+			WHERE id = $1::uuid AND (node_id IS NULL OR node_id = $2::uuid) FOR UPDATE`, id, nodeID).Scan(&engine, &name, &currentStatus, &hostPort)
 		if err != nil {
 			_ = tx.Rollback(ctx)
 			continue
@@ -304,16 +356,16 @@ func ApplyObservedManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tena
 		}
 		redacted := ""
 		if status == "ready" {
-			if secret, err := DecryptManagedSecret(enc, nonce); err == nil {
-				if rebuilt, red, err := buildManagedSecret(engine, name, secret.Password, hostPort); err == nil {
-					redacted = red
-					if enc2, nonce2, err := encryptManagedSecret(rebuilt); err == nil {
-						_, _ = tx.Exec(ctx, `
-							UPDATE managed_databases SET connection_secret_enc = $2, connection_secret_nonce = $3
-							WHERE id = $1::uuid`, id, enc2, nonce2)
-					}
-				}
-			}
+			redacted = managedURI(engine, id, name, redactedPassword)
+		}
+		// The container can be stopped on purpose during a restore, so the operation decides.
+		operationStatus, err := applyManagedOperation(ctx, tx, id, item)
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			return err
+		}
+		if operationStatus != "" {
+			status = operationStatus
 		}
 		_, err = tx.Exec(ctx, `
 			UPDATE managed_databases SET

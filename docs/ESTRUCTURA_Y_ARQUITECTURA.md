@@ -634,7 +634,7 @@ Las listas completas están en los `.env.example` y READMEs de cada componente. 
 | `NORIX_AUTOSCALER`, `NORIX_AUTOSCALER_*` | `internal/autoscaler/loop.go` | Activar y ajustar el autoscaler. |
 | `NORIX_MAX_*` | `internal/limits/limits.go` | Límites duros. |
 | `NORIX_GITHUB_WEBHOOK_SECRET`, `NORIX_GITHUB_TOKEN` | `internal/api/github_preview_webhook.go`, `internal/notify/github_comment.go` | Previews de PR. |
-| `NORIX_BACKUP_DIR`, `NORIX_BACKUP_S3_*` | `internal/db/ops.go`, `managed_backup.go` | Backups. |
+| `NORIX_BACKUP_DIR`, `NORIX_BACKUP_S3_*` | `internal/db/ops.go`, `managed_backup.go` | Backups del control plane, y copia en S3 de los de las bases de datos (los ficheros locales están en el agent, `agent/src/managed_db_ops.rs`). |
 | `NORIX_ALERT_WEBHOOK_URL`, `NORIX_SMTP_*` | `internal/ops/alerts.go`, `internal/notify/deliver.go` | Alertas y email. |
 | `NORIX_LOG_RETENTION_DAYS`, `NORIX_LOG_RETENTION_BYTES` | `internal/db/log_retention.go` | Retención de logs. |
 | `NORIX_WEB_SHELL`, `NORIX_NODE_HOST_SHELL`, `NORIX_SHELL_AUDIT_IO` | `internal/shellhub/features.go` | Web shell. |

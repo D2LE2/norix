@@ -262,6 +262,13 @@ message DesiredManagedDatabase {
   string volume_name = 10;
   string volume_mount_path = 11;
   string action = 12; // run | stop
+  // Backup or restore to run once (#511).
+  string operation = 13; // backup | restore
+  string operation_id = 14;
+  string backup_file = 15;
+  // URL to upload the backup (PUT) or to download it (GET). Empty: only on the node.
+  string transfer_url = 16;
+  string transfer_error = 17;
 }
 
 message ObservedManagedDatabase {
@@ -270,6 +277,10 @@ message ObservedManagedDatabase {
   string container_id = 3;
   string message = 4;
   int32 host_port = 5;
+  string operation_id = 6;
+  string operation_status = 7; // running | done | failed
+  string operation_error = 8;
+  int64 operation_size_bytes = 9;
 }
 
 message DesiredBuild {

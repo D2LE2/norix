@@ -1,20 +1,24 @@
 use anyhow::{bail, Result};
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::Path;
 use std::sync::Mutex;
-use tracing::{info, warn};
+use tracing::warn;
 
 use crate::client::{DesiredManagedDatabase, ObservedManagedDatabase};
+use crate::compose_model::project_network_name;
+use crate::managed_db_ops;
 use crate::runtime::Runtime;
 
 impl Runtime {
     pub async fn reconcile_managed_databases(
         &self,
         desired: &[DesiredManagedDatabase],
+        workdir: &Path,
     ) -> Vec<ObservedManagedDatabase> {
         let mut out = Vec::with_capacity(desired.len());
         for item in desired {
-            match self.reconcile_managed_one(item).await {
+            match self.reconcile_managed_one(item, workdir).await {
                 Ok(obs) => out.push(obs),
                 Err(error) => out.push(ObservedManagedDatabase {
                     id: item.id.clone(),
@@ -22,6 +26,7 @@ impl Runtime {
                     container_id: String::new(),
                     message: error.to_string(),
                     host_port: item.host_port,
+                    ..Default::default()
                 }),
             }
         }
@@ -31,6 +36,7 @@ impl Runtime {
     async fn reconcile_managed_one(
         &self,
         desired: &DesiredManagedDatabase,
+        workdir: &Path,
     ) -> Result<ObservedManagedDatabase> {
         let name = format!(
             "norix-mdb-{}",
@@ -51,8 +57,17 @@ impl Runtime {
                 container_id: String::new(),
                 message: String::new(),
                 host_port: desired.host_port,
+                ..Default::default()
             });
         }
+        // A restore stops the container on purpose, so nothing else may touch it meanwhile.
+        if let Some(observed) = managed_db_ops::poll(self.bin(), workdir, &name, desired) {
+            return Ok(observed);
+        }
+
+        // Apps of the project reach the database by the name of its container (#512).
+        let network = project_network_name(&desired.project_id)?;
+        self.ensure_network(&network).await?;
 
         if !desired.volume_name.is_empty() {
             let _ = self
@@ -72,7 +87,7 @@ impl Runtime {
                 &[
                     "inspect".into(),
                     "-f".into(),
-                    "{{.State.Running}} {{.Id}} {{range .HostConfig.PortBindings}}{{range .}}{{.HostIp}}{{end}}{{end}}"
+                    "{{.State.Running}} {{.Id}} ,{{range $name, $_ := .NetworkSettings.Networks}}{{$name}},{{end}} {{range .HostConfig.PortBindings}}{{range .}}{{.HostIp}}{{end}}{{end}}"
                         .into(),
                     name.clone(),
                 ],
@@ -85,13 +100,25 @@ impl Runtime {
                 .nth(1)
                 .unwrap_or_default()
                 .to_string();
-            warn_if_public(&name, inspect.split_whitespace().nth(2));
+            warn_if_public(&name, inspect.split_whitespace().nth(3));
+            // Containers from older versions join without a restart.
+            let mut message = String::new();
+            if !inspect.contains(&format!(",{network},")) {
+                let args =
+                    ["network", "connect", network.as_str(), name.as_str()].map(String::from);
+                let (joined, out) = self.engine_capture(&args, None).await?;
+                if !joined {
+                    message = format!("apps cannot reach this database: {}", out.trim());
+                    warn!(container = %name, %network, error = %out.trim(), "database is not in the project network");
+                }
+            }
             return Ok(ObservedManagedDatabase {
                 id: desired.id.clone(),
                 status: "ready".into(),
                 container_id: cid,
-                message: String::new(),
+                message,
                 host_port: desired.host_port,
+                ..Default::default()
             });
         }
 
@@ -99,14 +126,12 @@ impl Runtime {
             .engine_capture(&["rm".into(), "-f".into(), name.clone()], None)
             .await;
 
-        let (ok_pull, pull_out) = self
-            .engine_capture(&["pull".into(), desired.image.clone()], None)
-            .await?;
-        if !ok_pull {
-            info!(image = %desired.image, out = %pull_out, "managed db pull soft-failed; trying run");
+        // An image that is already here is enough: a registry that is down must not stop a database.
+        if let Err(error) = self.pull(&desired.image).await {
+            warn!(image = %desired.image, %error, "could not pull the image; trying to run it");
         }
 
-        let args = build_run_argv(desired, &name, bind_address());
+        let args = build_run_argv(desired, &name, bind_address(), &network);
         let (ok, out) = self.engine_capture(&args, None).await?;
         if !ok {
             bail!("docker run managed db failed: {}", out.trim());
@@ -120,6 +145,7 @@ impl Runtime {
             container_id: cid,
             message: String::new(),
             host_port: desired.host_port,
+            ..Default::default()
         })
     }
 }
@@ -160,7 +186,12 @@ fn warn_if_public(name: &str, host_ip: Option<&str>) {
     }
 }
 
-fn build_run_argv(desired: &DesiredManagedDatabase, name: &str, bind: IpAddr) -> Vec<String> {
+fn build_run_argv(
+    desired: &DesiredManagedDatabase,
+    name: &str,
+    bind: IpAddr,
+    network: &str,
+) -> Vec<String> {
     let host = SocketAddr::new(bind, desired.host_port as u16);
     let mut args = vec![
         "run".into(),
@@ -171,6 +202,8 @@ fn build_run_argv(desired: &DesiredManagedDatabase, name: &str, bind: IpAddr) ->
         "unless-stopped".into(),
         "--label".into(),
         format!("norix.managed_database_id={}", desired.id),
+        "--network".into(),
+        network.into(),
         "-p".into(),
         format!("{host}:{}", desired.container_port),
     ];
@@ -207,7 +240,13 @@ mod tests {
             ("::1", "[::1]:18500:6379"),
             ("0.0.0.0", "0.0.0.0:18500:6379"),
         ] {
-            let args = build_run_argv(&desired, "norix-mdb-x", parse_bind(bind).unwrap());
+            let args = build_run_argv(
+                &desired,
+                "norix-mdb-x",
+                parse_bind(bind).unwrap(),
+                "norix-p-1",
+            );
+            assert!(args.windows(2).any(|w| w == ["--network", "norix-p-1"]));
             assert!(args.windows(2).any(|w| w == ["-p", port]), "{args:?}");
             let visible = crate::private_args::hide_values(&args).args;
             assert!(!visible.iter().any(|arg| arg.contains("s3cret")));

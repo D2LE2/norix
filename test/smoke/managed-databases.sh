@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# Managed databases smoke (#511, #512): for each engine, saves a value, makes a backup, deletes the
+# value and restores it. Then an app connects with the address that Norix shows.
+#
+#   test/smoke/managed-databases.sh
+#   ENGINES="postgres redis" S3=0 test/smoke/managed-databases.sh
+#
+# Runs both processes on this host, with a disposable Postgres and its own ports. It only removes
+# what it created.
+#
+# Env: ENGINES, S3 (1: also through an S3 server), NORIX_CP_BIN, NORIX_AGENT_BIN (built when unset)
+set -euo pipefail
+
+ENGINES="${ENGINES:-postgres mysql redis}"
+S3="${S3:-1}"
+PG_PORT="${PG_PORT:-55433}"
+CP_PORT="${CP_PORT:-18316}"
+S3_PORT="${S3_PORT:-18317}"
+APP_IMAGE=postgres:16-alpine
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
+# shellcheck source=../lib/rpc.sh
+source "$ROOT/test/lib/rpc.sh"
+
+for tool in docker jq curl openssl python3; do
+  command -v "$tool" >/dev/null || { echo "error: $tool required" >&2; exit 1; }
+done
+
+WORK="$(mktemp -d)"
+PG="norix-smoke-512-$$"
+CP_PID="" AGENT_PID="" S3_PID="" PROJECTS=""
+
+log() { printf '[managed-databases] %s\n' "$*"; }
+fail() {
+  echo "error: $*" >&2
+  echo "--- agent log" >&2; tail -30 "$WORK/agent.log" >&2 || true
+  echo "--- control plane log" >&2; tail -15 "$WORK/cp.log" >&2 || true
+  exit 1
+}
+cleanup() {
+  local pid id
+  for pid in $AGENT_PID $CP_PID $S3_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
+  for id in $(sql "select id from managed_databases" 2>/dev/null); do
+    docker rm -f "$(container "$id")" >/dev/null 2>&1 || true
+    docker volume rm "$(container "$id")-data" >/dev/null 2>&1 || true
+  done
+  for id in $(sql "select id from workloads" 2>/dev/null); do
+    docker ps -aq --filter "label=norix.workload_id=$id" | xargs -r docker rm -fv >/dev/null
+  done
+  for id in $PROJECTS; do docker network rm "norix-p-${id//-/}" >/dev/null 2>&1 || true; done
+  docker rm -fv "$PG" >/dev/null 2>&1 || true
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+sql() { docker exec "$PG" psql -h 127.0.0.1 -U norix -d norix -Atqc "$1"; }
+container() { local hex="${1//-/}"; echo "norix-mdb-${hex:0:12}"; }
+rpc() { norix_rpc_ok "v1.$1" "$2" "$TOKEN"; }
+# Polls until the command prints the value.
+until_is() {
+  local want="$1" got=""; shift
+  for _ in $(seq 240); do
+    got="$("$@" 2>/dev/null || true)"
+    [[ "$got" == "$want" ]] && return 0
+    [[ "$want" != "done " || "$got" != failed* ]] || fail "$got"
+    sleep 0.5
+  done
+  fail "expected '$want', got '$got' from: $*"
+}
+
+if [[ -z "${NORIX_CP_BIN:-}" ]]; then
+  NORIX_CP_BIN="$WORK/norix-control-plane"
+  (cd "$ROOT/control-plane" && go build -o "$NORIX_CP_BIN" ./cmd/server)
+fi
+if [[ -z "${NORIX_AGENT_BIN:-}" ]]; then
+  NORIX_AGENT_BIN="$(cd "$ROOT/agent" && cargo build --message-format=json-render-diagnostics \
+    | jq -r 'select(.executable != null) | .executable' | tail -1)"
+fi
+
+S3_ENV=()
+if [[ "$S3" == 1 ]]; then
+  # Keeps the objects in a directory. The signature is checked in the Go tests.
+  mkdir "$WORK/s3"
+  python3 - "$S3_PORT" "$WORK/s3" >"$WORK/s3.log" 2>&1 <<'PY' &
+import http.server, os, sys
+class Handler(http.server.BaseHTTPRequestHandler):
+    def path_of(self):
+        assert "X-Amz-Signature=" in self.path
+        return os.path.join(sys.argv[2], self.path.split("?")[0].strip("/").replace("/", "_"))
+    def do_PUT(self):
+        data = self.rfile.read(int(self.headers["Content-Length"]))
+        open(self.path_of(), "wb").write(data)
+        self.send_response(200); self.send_header("Content-Length", "0"); self.end_headers()
+    def do_GET(self):
+        data = open(self.path_of(), "rb").read()
+        self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers()
+        self.wfile.write(data)
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+PY
+  S3_PID=$!
+  S3_ENV=(NORIX_BACKUP_S3_BUCKET=norix "NORIX_BACKUP_S3_ENDPOINT=http://127.0.0.1:${S3_PORT}"
+    NORIX_BACKUP_S3_ACCESS_KEY_ID=smoke NORIX_BACKUP_S3_SECRET_ACCESS_KEY=smoke)
+fi
+
+docker run -d --name "$PG" -e POSTGRES_DB=norix -e POSTGRES_USER=norix -e POSTGRES_PASSWORD=smoke \
+  -p "127.0.0.1:${PG_PORT}:5432" postgres:16-alpine >/dev/null
+for _ in $(seq 60); do sql 'select 1' >/dev/null 2>&1 && break; sleep 0.5; done
+sql "CREATE ROLE norix_app LOGIN PASSWORD 'smoke'" >/dev/null
+
+SECRETS_KEY="$(openssl rand -hex 32)"
+# From an empty directory: the control plane reads the .env of the current one.
+(cd "$WORK" && exec env DATABASE_URL="postgres://norix_app:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
+  MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
+  HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none \
+  NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
+  NORIX_SANDBOX_WARM_POOL_SIZE=0 "${S3_ENV[@]}" "$NORIX_CP_BIN" >"$WORK/cp.log" 2>&1) &
+CP_PID=$!
+wait_http_ok "$NORIX_CP_URL/healthz" 60
+TOKEN="$(norix_rpc_ok v1.AuthService/CreateInitialAdmin \
+  "{\"organizationName\":\"smoke\",\"adminName\":\"Smoke\",\"adminEmail\":\"smoke@norix.test\",\"adminPassword\":\"ManagedSmoke1!\",\"bootstrapToken\":\"$(norix_bootstrap_token "$SECRETS_KEY")\"}" | jq -r .token)"
+JOIN="$(rpc AgentService/CreateJoinToken '{"nodeName":"smoke","ttlSeconds":3600}' | jq -r .token)"
+start_agent() {
+  env NORIX_CONTROL_PLANE_URL="$NORIX_CP_URL" NORIX_JOIN_TOKEN="$JOIN" NORIX_NODE_NAME=smoke \
+    NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=1 "$NORIX_AGENT_BIN" >>"$WORK/agent.log" 2>&1 &
+  AGENT_PID=$!
+}
+start_agent
+until_is 1 sql "select count(*) from nodes where status='online' and docker_socket"
+PROJECT="$(rpc ProjectService/CreateProject '{"name":"smoke"}' | jq -r .project.id)"
+OTHER="$(rpc ProjectService/CreateProject '{"name":"other"}' | jq -r .project.id)"
+PROJECTS="$PROJECT $OTHER"
+
+declare -A DB URI
+status() { sql "select status from managed_databases where id='$1'"; }
+last_operation() { sql "select status || ' ' || error from managed_database_operations where database_id='$1' order by created_at desc limit 1"; }
+until_failed() { until_is failed sql "select status from managed_database_operations where database_id='$1' order by created_at desc limit 1"; }
+# Runs a command of the engine inside its container and prints the answer.
+query() {
+  local engine="$1" name; name="$(container "${DB[$1]}")"
+  case "$engine" in
+    postgres) docker exec "$name" psql -U norix -d smoke_postgres -Atqc "$2" ;;
+    mysql) docker exec "$name" sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u norix -N smoke_mysql -e "$1"' _ "$2" ;;
+    redis) docker exec "$name" sh -c 'redis-cli '"$2" ;;
+  esac
+}
+save() { [[ $1 == redis ]] && echo "SET note $2" || echo "INSERT INTO notes VALUES ('$2')"; }
+read_all() { [[ $1 == redis ]] && echo "GET note" || echo "SELECT text FROM notes"; }
+
+for engine in $ENGINES; do
+  DB[$engine]="$(rpc DatabaseService/CreateManagedDatabase \
+    "{\"projectId\":\"$PROJECT\",\"name\":\"smoke-$engine\",\"engine\":\"MANAGED_DATABASE_ENGINE_${engine^^}\"}" | jq -r .database.id)"
+done
+for engine in $ENGINES; do
+  id="${DB[$engine]}"
+  until_is ready status "$id"
+  # The container is ready before the engine: MySQL needs some seconds the first time.
+  case "$engine" in
+    redis) until_is PONG query redis PING ;;
+    *) until_is 1 query "$engine" "SELECT 1"; query "$engine" "CREATE TABLE notes (text VARCHAR(50))" ;;
+  esac
+  query "$engine" "$(save "$engine" before)" >/dev/null
+  rpc DatabaseService/BackupManagedDatabase "{\"id\":\"$id\"}" >/dev/null
+  until_is "done " last_operation "$id"
+  if [[ "$engine" == redis ]]; then query redis "SET note after" >/dev/null
+  else query "$engine" "DELETE FROM notes" >/dev/null; query "$engine" "$(save "$engine" after)" >/dev/null; fi
+  # With S3, the copy of the server is not needed.
+  [[ "$S3" != 1 ]] || rm -f "$WORK/agent/db-backups/$id/"*.dump
+  rpc DatabaseService/RestoreManagedDatabase "{\"id\":\"$id\"}" >/dev/null
+  until_is "done " last_operation "$id"
+  until_is before query "$engine" "$(read_all "$engine")"
+  # Also after a restart, when Redis reads its files again.
+  docker restart "$(container "$id")" >/dev/null
+  until_is before query "$engine" "$(read_all "$engine")"
+  # A damaged file does not change the data. Redis finds the extra bytes only when it starts, so
+  # there it also proves that the previous data comes back.
+  file="$(ls "$WORK/agent/db-backups/$id/"*.dump)"
+  if [[ "$engine" == redis ]]; then head -c 40 /dev/urandom >>"$file"; else truncate -s -60 "$file"; fi
+  query "$engine" "$(save "$engine" later)" >/dev/null
+  rpc DatabaseService/RestoreManagedDatabase "{\"id\":\"$id\"}" >/dev/null
+  until_failed "$id"
+  [[ "$(query "$engine" "$(read_all "$engine")" | tail -1)" == later ]] || fail "$engine: a damaged backup changed the data"
+  log "$engine: backup and restore OK; a damaged file is refused: $(last_operation "$id" | cut -c1-160)"
+  query "$engine" "$([[ $engine == redis ]] && echo "SET note before" || echo "DELETE FROM notes WHERE text='later'")" >/dev/null
+done
+
+# A failure is a failure, and there is no file that looks like a backup.
+engine="${ENGINES%% *}" id="${DB[${ENGINES%% *}]}"
+files() { find "$WORK/agent/db-backups/$id" -type f ! -name 'restored-*' | wc -l; }
+before="$(files)"
+docker pause "$(container "$id")" >/dev/null
+rpc DatabaseService/BackupManagedDatabase "{\"id\":\"$id\"}" >/dev/null
+until_failed "$id"
+docker unpause "$(container "$id")" >/dev/null
+[[ "$(files)" == "$before" ]] || fail "a failed backup left a file"
+until_is ready status "$id"
+log "failed backup is reported: $(last_operation "$id")"
+
+# An app of the project connects with the address that Norix gives; another project does not.
+for engine in $ENGINES; do
+  URI[$engine]="$(rpc DatabaseService/RevealManagedDatabaseUri "{\"id\":\"${DB[$engine]}\"}" | jq -r .connectionUri)"
+done
+app() {
+  local id
+  id="$(rpc WorkloadService/CreateWorkload "$(jq -nc --arg p "$1" --arg i "$APP_IMAGE" --arg u "${URI[postgres]:-none}" \
+    '{workload:{projectId:$p,name:"app",imageOrSource:$i,replicas:1,envVars:{POSTGRES_PASSWORD:"x",DATABASE_URL:$u}}}')" | jq -r .workload.id)"
+  rpc WorkloadService/Deploy "{\"workload\":{\"id\":\"$id\"},\"containerPort\":5432}" >/dev/null
+  [[ -n "$id" && "$id" != null ]] || fail "the app was not created"
+  echo "$id"
+}
+app_container() { docker ps -q --filter "label=norix.workload_id=$1" | head -1; }
+MINE="$(app "$PROJECT")"
+THEIRS="$(app "$OTHER")"
+for id in "$MINE" "$THEIRS"; do
+  for _ in $(seq 240); do [[ -n "$(app_container "$id")" ]] && break; sleep 0.5; done
+  [[ -n "$(app_container "$id")" ]] || fail "the app did not start"
+done
+for engine in $ENGINES; do
+  case "$engine" in
+    postgres) client=(docker exec APP sh -c 'PGCONNECT_TIMEOUT=5 psql "$DATABASE_URL" -Atqc "SELECT text FROM notes"') ;;
+    redis) client=(docker run --rm --network container:APP redis:7-alpine redis-cli --no-auth-warning -u "${URI[redis]}" GET note) ;;
+    mysql) client=(docker run --rm --network container:APP mysql:8.4 mysqlsh --version) ;;
+  esac
+  if [[ "$engine" == mysql ]]; then
+    rest="${URI[mysql]#mysql://norix:}"
+    client=(docker run --rm --network container:APP -e "MYSQL_PWD=${rest%%@*}" mysql:8.4
+      mysql -h "$(sed -E 's/.*@([^:]+):.*/\1/' <<<"$rest")" -u norix -N smoke_mysql -e "SELECT text FROM notes")
+  fi
+  until_is before "${client[@]/APP/$(app_container "$MINE")}"
+  if out="$("${client[@]/APP/$(app_container "$THEIRS")}" 2>&1)"; then fail "another project reached $engine: $out"; fi
+  log "$engine: the app connects, another project does not"
+done
+log OK

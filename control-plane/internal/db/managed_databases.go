@@ -88,7 +88,7 @@ func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 		return ManagedDatabase{}, fmt.Errorf("mongodb provisioning is not implemented yet; use postgres, mysql, or redis")
 	}
 	password := randomPassword(24)
-	secret, _, err := buildManagedSecret(engine, name, password, 0)
+	secret, err := buildManagedSecret(engine, name, password)
 	if err != nil {
 		return ManagedDatabase{}, err
 	}
@@ -263,40 +263,6 @@ func EnsureProvisioningDatabases(ctx context.Context, pool *pgxpool.Pool, tenant
 		return 0, err
 	}
 	return tag.RowsAffected(), tx.Commit(ctx)
-}
-
-// finishManagedDatabaseOperation marks a managed DB ready after backup/restore I/O.
-func finishManagedDatabaseOperation(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID string, touchBackup bool) (ManagedDatabase, error) {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return ManagedDatabase{}, err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return ManagedDatabase{}, err
-	}
-	query := `
-		UPDATE managed_databases SET status = 'ready', updated_at = NOW()`
-	if touchBackup {
-		query += `, last_backup_at = NOW()`
-	}
-	query += `
-		WHERE id = $1::uuid AND organization_id = $2::uuid
-		RETURNING id::text, organization_id::text, project_id::text, engine, name, status,
-		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
-		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, '')`
-	var item ManagedDatabase
-	var lastBackup *time.Time
-	err = tx.QueryRow(ctx, query, databaseID, tenantID).Scan(
-		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Engine, &item.Name, &item.Status,
-		&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
-		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError,
-	)
-	if err != nil {
-		return ManagedDatabase{}, fmt.Errorf("finish managed database operation: %w", err)
-	}
-	item.LastBackupAt = lastBackup
-	return item, tx.Commit(ctx)
 }
 
 func randomPassword(length int) string {
