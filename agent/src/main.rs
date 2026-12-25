@@ -568,9 +568,11 @@ async fn apply_desired(
             "desired builds/workloads/DBs pending but no container runtime; degraded mode active"
         );
     }
+    let mut proxy_ready = true;
     if let Some(plan) = desired.desired_edge.as_ref() {
         info!(generation = plan.generation, source, "applying edge plan");
         let observed = edge::apply_edge(plan, &config.workdir).await;
+        proxy_ready = observed.status == "active";
         if let Err(error) = retry_operation(
             "report_edge",
             || client.report_edge(state, &observed),
@@ -581,6 +583,11 @@ async fn apply_desired(
         {
             warn!(%error, "report edge failed after retries");
         }
+    }
+    if let Some(runtime) = runtime {
+        runtime
+            .remove_replaced(&desired.desired_workloads, proxy_ready)
+            .await;
     }
     if let Some(plan) = desired.desired_network.as_ref() {
         info!(

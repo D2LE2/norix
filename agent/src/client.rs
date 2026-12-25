@@ -243,6 +243,9 @@ pub struct DesiredEdgeRoute {
     pub hostname: String,
     #[serde(default)]
     pub upstream: String,
+    /// Empty from control planes older than #517.
+    #[serde(default)]
+    pub upstreams: Vec<String>,
     #[serde(default)]
     pub tls_mode: String,
     #[allow(dead_code)]

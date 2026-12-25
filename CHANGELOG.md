@@ -29,6 +29,12 @@
 
 - A server that comes back no longer keeps a second copy of the apps that moved away (#501). Norix removes the old copy when the new one runs. It does the same after a deploy that chooses another server and after scaling down, where the extra containers stayed running. An app deleted while its previous server is down stays in the list until that server confirms. **Copies left by earlier versions are not removed:** Norix does not know them. Look for them with `docker ps --filter label=norix.workload_id`.
 - An app that is not ready (`unready`) moves to another server when its own goes down or is drained (#526). Before, it stayed on the dead server.
+- Updating an app no longer interrupts its domain (#517). The old container keeps answering until the proxy uses the new one, and it can finish its requests. Before, the domain answered 502 for some seconds.
+- If an update fails, the previous container keeps working, or starts again (#372). Before, some failures left the app without any container, or with a temporary one. The check of the new container uses your own command when the app has one.
+- A domain shares its traffic among all the ready replicas on the server of the first one (#517). Before, only the first replica got traffic.
+- A domain with a failing app no longer undoes the changes of the other domains, and open WebSockets survive the changes of other apps (#517).
+- A deploy no longer starts the app twice (#527). Before, the agent could replace the container it had just started.
+- **Behaviour change:** apps with a persistent volume, a preferred host port, or a public port of a Compose stack stop before they start again (#517). Two containers wrote to the same volume before, and the chosen port changed with every update.
 - A late report from the previous server of an app no longer changes the state of the new copy (#501).
 - Two apps never get the same host port, also when they are deployed at the same time (#523). Before, one of them failed to start: with 10 apps at once, 5 failed. It also covers the temporary port of a rolling update and managed databases. **If an app failed with `driver failed programming external connectivity`, deploy it again:** it moves to a free port.
 - Every public service of a Compose stack gets its own port, and the variables with the public address of a service show the port that Norix really uses (#523).

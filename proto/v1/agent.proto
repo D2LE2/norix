@@ -309,6 +309,8 @@ message DesiredEdgeRoute {
   string tls_mode = 4;
   int64 edge_generation = 5;
   string action = 6; // upsert | delete
+  // Every ready replica on the node of the proxy; upstream is the first one.
+  repeated string upstreams = 7;
 }
 
 message DesiredEdgePlan {

@@ -7,8 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tracing::{info, warn};
 
-use crate::client::DesiredEdgePlan;
-use crate::client::ObservedEdge;
+use crate::client::{DesiredEdgePlan, DesiredEdgeRoute, ObservedEdge};
 use crate::fsutil::{create_private_dir, private_dir, write_private};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -95,6 +94,7 @@ pub async fn apply_edge(plan: &DesiredEdgePlan, workdir: &Path) -> ObservedEdge 
         };
     }
 
+    let mut unhealthy = Vec::new();
     for route in &plan.routes {
         if route.action != "upsert" || route.upstream.is_empty() {
             continue;
@@ -114,25 +114,10 @@ pub async fn apply_edge(plan: &DesiredEdgePlan, workdir: &Path) -> ObservedEdge 
                 "health check failed for {} → {}: {error}",
                 route.hostname, route.upstream
             ));
-            if !previous_config.is_empty() {
-                let _ = load_config(&client, &admin, &previous_config).await;
-                logs.push("rolled back previous caddy config after health failure".into());
-                return ObservedEdge {
-                    generation: plan.generation,
-                    status: "rolled_back".into(),
-                    message: error.to_string(),
-                    log_lines: logs,
-                    route_statuses: fail_all(plan),
-                };
-            }
+            // Only this domain has a problem. Going back would also undo the changes of the others.
             route_statuses.insert(route.domain_id.clone(), "failed".into());
-            return ObservedEdge {
-                generation: plan.generation,
-                status: "failed".into(),
-                message: error.to_string(),
-                log_lines: logs,
-                route_statuses,
-            };
+            unhealthy.push(format!("{}: {error}", route.hostname));
+            continue;
         }
         route_statuses.insert(route.domain_id.clone(), "active".into());
         logs.push(format!("healthy {} → {}", route.hostname, route.upstream));
@@ -150,7 +135,7 @@ pub async fn apply_edge(plan: &DesiredEdgePlan, workdir: &Path) -> ObservedEdge 
     ObservedEdge {
         generation: plan.generation,
         status: "active".into(),
-        message: String::new(),
+        message: unhealthy.join("; "),
         log_lines: logs,
         route_statuses,
     }
@@ -347,6 +332,39 @@ fn acme_issuer(ca: &str) -> Value {
     issuer
 }
 
+/// Sends the traffic of a domain to its replicas. A request waits a few seconds for a container
+/// that is starting, and the reloads for other apps do not close open WebSockets.
+fn app_proxy(route: &DesiredEdgeRoute) -> Value {
+    let upstreams = if route.upstreams.is_empty() {
+        std::slice::from_ref(&route.upstream)
+    } else {
+        &route.upstreams
+    };
+    let dials: Vec<Value> = upstreams
+        .iter()
+        .map(|upstream| {
+            let dial = upstream
+                .trim_start_matches("http://")
+                .trim_start_matches("https://");
+            json!({"dial": dial})
+        })
+        .collect();
+    let mut proxy = json!({
+        "handler": "reverse_proxy",
+        "upstreams": dials,
+        "load_balancing": {
+            "selection_policy": {"policy": "round_robin"},
+            "try_duration": "5s"
+        },
+        "stream_close_delay": "5m"
+    });
+    if dials.len() > 1 {
+        // A replica that refuses connections gets no traffic for a while.
+        proxy["health_checks"] = json!({"passive": {"fail_duration": "10s"}});
+    }
+    proxy
+}
+
 fn build_config(
     plan: &DesiredEdgePlan,
     panel: Option<&Panel>,
@@ -396,17 +414,9 @@ fn build_config(
             logs.push(format!("skip {} (no upstream)", route.hostname));
             continue;
         }
-        let dial = route
-            .upstream
-            .trim_start_matches("http://")
-            .trim_start_matches("https://")
-            .to_string();
         routes.push(json!({
             "match": [{"host": [route.hostname]}],
-            "handle": [{
-                "handler": "reverse_proxy",
-                "upstreams": [{"dial": dial}]
-            }]
+            "handle": [app_proxy(route)]
         }));
         if route.tls_mode == "acme" {
             acme_hosts.push(route.hostname.clone());
@@ -641,6 +651,37 @@ mod tests {
             })
             .collect::<Vec<_>>();
         serde_json::from_value(json!({"generation": 1, "routes": routes})).unwrap()
+    }
+
+    #[test]
+    fn a_domain_reaches_every_ready_replica() {
+        let dials = |plan: &DesiredEdgePlan| {
+            let (config, _, _) = build_config(plan, None, None).unwrap();
+            let config: Value = serde_json::from_str(&config).unwrap();
+            let proxy =
+                config["apps"]["http"]["servers"]["norix"]["routes"][0]["handle"][0].clone();
+            let dials: Vec<String> = proxy["upstreams"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|u| u["dial"].as_str().unwrap().to_string())
+                .collect();
+            (dials, proxy.get("health_checks").is_some())
+        };
+        let mut plan = plan(&[("b.localhost", "internal")]);
+        // A control plane that only knows one upstream.
+        assert_eq!(dials(&plan), (vec!["127.0.0.1:20000".into()], false));
+        plan.routes[0].upstreams = vec![
+            "http://127.0.0.1:20000".into(),
+            "http://127.0.0.1:20001".into(),
+        ];
+        assert_eq!(
+            dials(&plan),
+            (
+                vec!["127.0.0.1:20000".into(), "127.0.0.1:20001".into()],
+                true
+            )
+        );
     }
 
     #[test]

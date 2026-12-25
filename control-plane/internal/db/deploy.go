@@ -209,7 +209,10 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		         ELSE 'norix-stack-' || substr(replace(w.stack_id::text, '-', ''), 1, 12)
 		       END,
 		       COALESCE(NULLIF(w.compose_service, ''), ''),
-		       COALESCE(NULLIF(w.update_strategy, ''), 'rolling'),
+		       -- Two containers cannot share a volume or a port that the user chose (#517).
+		       CASE WHEN jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0
+		              OR (wr.replica_index = 0 AND COALESCE(w.preferred_host_port, 0) > 0) THEN 'recreate'
+		            ELSE COALESCE(NULLIF(w.update_strategy, ''), 'rolling') END,
 		       COALESCE(wr.surge_host_port, 0),
 		       COALESCE(w.max_surge, 1),
 		       COALESCE(w.probe_spec::text, '{}'),
@@ -408,7 +411,10 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 			status = "deploying"
 		}
 		var prevHostPort int32
-		_ = tx.QueryRow(ctx, `SELECT COALESCE(host_port, 0) FROM workload_replicas WHERE id = $1::uuid`, item.ID).Scan(&prevHostPort)
+		var prevReady, prevStarted bool
+		_ = tx.QueryRow(ctx, `
+			SELECT COALESCE(host_port, 0), ready, container_id <> '' FROM workload_replicas WHERE id = $1::uuid`,
+			item.ID).Scan(&prevHostPort, &prevReady, &prevStarted)
 		var workloadID string
 		probeStatus := strings.TrimSpace(item.ProbeStatusJSON)
 		if probeStatus == "" {
@@ -424,7 +430,13 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 			}
 		case "unready":
 			ready = false
-		case "failed", "stopped", "deploying":
+		case "failed":
+			// After a failed update, the previous container is still the one that answers (#372).
+			ready = item.Ready && item.ContainerID != ""
+		case "deploying":
+			// The old container works until the new one is ready.
+			ready = prevReady
+		case "stopped":
 			ready = false
 		}
 		err := tx.QueryRow(ctx, `
@@ -438,6 +450,9 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 					ELSE COALESCE(NULLIF($4, ''), container_id)
 				END,
 				host_port = CASE WHEN $5 > 0 THEN $5 ELSE host_port END,
+				-- The replaced container keeps its port until the proxy stops using it.
+				previous_host_port = CASE WHEN $5 > 0 AND $5 <> host_port THEN host_port ELSE previous_host_port END,
+				previous_port_until = CASE WHEN $5 > 0 AND $5 <> host_port THEN NOW() + INTERVAL '5 minutes' ELSE previous_port_until END,
 				surge_host_port = CASE
 					WHEN $2 IN ('running', 'unready') AND $3 >= desired_generation THEN NULL
 					ELSE surge_host_port
@@ -501,7 +516,7 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 		if item.HostPort > 0 && prevHostPort > 0 && item.HostPort != prevHostPort && workloadID != "" {
 			edgeRefreshWorkloadIDs[workloadID] = struct{}{}
 		}
-		if status == "unready" && workloadID != "" {
+		if workloadID != "" && (ready != prevReady || (item.ContainerID != "") != prevStarted) {
 			edgeRefreshWorkloadIDs[workloadID] = struct{}{}
 		}
 		if status == "running" || status == "failed" || status == "stopped" || status == "unready" {
@@ -547,7 +562,7 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 			INSERT INTO edge_snapshots (organization_id, generation, status, message)
 			SELECT $1::uuid,
 			       COALESCE((SELECT MAX(generation) FROM edge_snapshots WHERE organization_id = $1::uuid), 0) + 1,
-			       'pending', 'host_port changed during rolling update'`, organizationID)
+			       'pending', 'the replicas behind a domain changed'`, organizationID)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err

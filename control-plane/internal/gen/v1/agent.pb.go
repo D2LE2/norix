@@ -2480,8 +2480,10 @@ type DesiredEdgeRoute struct {
 	TlsMode        string                 `protobuf:"bytes,4,opt,name=tls_mode,json=tlsMode,proto3" json:"tls_mode,omitempty"`
 	EdgeGeneration int64                  `protobuf:"varint,5,opt,name=edge_generation,json=edgeGeneration,proto3" json:"edge_generation,omitempty"`
 	Action         string                 `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"` // upsert | delete
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Every ready replica on the node of the proxy; upstream is the first one.
+	Upstreams     []string `protobuf:"bytes,7,rep,name=upstreams,proto3" json:"upstreams,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DesiredEdgeRoute) Reset() {
@@ -2554,6 +2556,13 @@ func (x *DesiredEdgeRoute) GetAction() string {
 		return x.Action
 	}
 	return ""
+}
+
+func (x *DesiredEdgeRoute) GetUpstreams() []string {
+	if x != nil {
+		return x.Upstreams
+	}
+	return nil
 }
 
 type DesiredEdgePlan struct {
@@ -6085,14 +6094,15 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x14\n" +
 	"\x05image\x18\x03 \x01(\tR\x05image\x12\x18\n" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12\x1b\n" +
-	"\tlog_lines\x18\x05 \x03(\tR\blogLines\"\xc3\x01\n" +
+	"\tlog_lines\x18\x05 \x03(\tR\blogLines\"\xe1\x01\n" +
 	"\x10DesiredEdgeRoute\x12\x1b\n" +
 	"\tdomain_id\x18\x01 \x01(\tR\bdomainId\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x1a\n" +
 	"\bupstream\x18\x03 \x01(\tR\bupstream\x12\x19\n" +
 	"\btls_mode\x18\x04 \x01(\tR\atlsMode\x12'\n" +
 	"\x0fedge_generation\x18\x05 \x01(\x03R\x0eedgeGeneration\x12\x16\n" +
-	"\x06action\x18\x06 \x01(\tR\x06action\"\xa0\x01\n" +
+	"\x06action\x18\x06 \x01(\tR\x06action\x12\x1c\n" +
+	"\tupstreams\x18\a \x03(\tR\tupstreams\"\xa0\x01\n" +
 	"\x0fDesiredEdgePlan\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\x03R\n" +

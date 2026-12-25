@@ -8,6 +8,19 @@ set -euo pipefail
 
 [[ "${CI:-}" == true || "${NORIX_SMOKE_INSTALL:-0}" == 1 ]] || { echo "only for CI or a disposable machine" >&2; exit 2; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+# Some CI machines have a program of their own on port 443. Then all of it runs in a container
+# that has its own Docker and its own network.
+if [[ -z "${NORIX_SMOKE_INSIDE:-}" ]] && ss -Hlnt | grep -qE ':(80|443) '; then
+  echo "[install-domains] ports 80 or 443 are in use here: running in a container"
+  MACHINE="norix-smoke-machine-$$"
+  trap 'docker rm -fv "$MACHINE" >/dev/null 2>&1 || true' EXIT
+  docker run -d --privileged --name "$MACHINE" -v "$ROOT:/repo:ro" docker:29-dind >/dev/null
+  docker exec "$MACHINE" apk add -q bash curl git grep iproute2 jq openssl tar
+  for _ in $(seq 60); do docker exec "$MACHINE" docker info >/dev/null 2>&1 && break; sleep 1; done
+  docker exec -e CI=true -e NORIX_SMOKE_INSIDE=1 "$MACHINE" bash /repo/test/smoke/install-domains.sh
+  exit
+fi
 PANEL=panel.norix-smoke.dev
 APP=app.norix-smoke.dev
 LOCAL=app.norix-smoke.localhost
@@ -45,13 +58,12 @@ git -c safe.directory='*' -C "$ROOT" archive HEAD | tar -x -C "$WORK/source"
 git -C "$WORK/source" init -q -b smoke
 git -C "$WORK/source" add -A
 git -C "$WORK/source" -c user.name=smoke -c user.email=smoke@norix.test commit -qm smoke
-ss -lntp | grep -E ':(80|443) ' && log "a program of this machine uses the ports above" || true
 log "installing"
 NORIX_REPO="$WORK/source" NORIX_REF=smoke "$ROOT/scripts/get-norix.sh" --panel-domain "$PANEL" --acme-email smoke@norix-smoke.dev
 
 eventually 60 curl -fsS -o /dev/null "https://127.0.0.1:15000/roots/0" -k
 curl -fsSk https://127.0.0.1:15000/roots/0 >"$WORK/root.pem"
-https() { curl -fsS --max-time 10 --cacert "$WORK/root.pem" --resolve "$1:443:127.0.0.1" "https://$1$2"; }
+https() { curl -fsS --max-time 10 --cacert "$WORK/root.pem" --resolve "$1:443:127.0.0.1" "https://$1$2" "${@:3}"; }
 eventually 90 https "$PANEL" /healthz
 log "panel: HTTPS with a certificate of the authority"
 location="$(curl -sS --resolve "$PANEL:80:127.0.0.1" -o /dev/null -w '%{redirect_url}' "http://$PANEL/login")"
@@ -92,4 +104,19 @@ docker start norix-edge-1 >/dev/null
 eventually 60 https "$PANEL" /healthz
 eventually 20 serves https "$APP" /
 log "after losing its configuration: OK"
+
+# Updates without a failed request (#517): one every 0.1 s during three deploys in a row.
+state() { rpc WorkloadService/ListWorkloads "{\"projectId\":\"$PROJECT\"}" | jq -r --arg id "$WORKLOAD" '.workloads[] | select(.id == $id) | "\(.status) \(.observedGeneration == .desiredGeneration) \(.hostPort)"'; }
+settled() { [[ "$(state)" == "running true "* && "$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD" | wc -l)" == 1 ]]; }
+eventually 60 settled
+(while [[ ! -e "$WORK/stop" ]]; do https "$APP" / -o /dev/null -w '%{http_code}\n' 2>/dev/null || echo failed; sleep 0.1; done) >"$WORK/codes" &
+for update in 1 2 3; do
+  before="$(state)"
+  rpc WorkloadService/Deploy "{\"workload\":{\"id\":\"$WORKLOAD\"},\"containerPort\":80}" >/dev/null
+  eventually 60 settled
+  [[ "$(state)" != "$before" ]] || fail "update $update changed nothing: $before"
+done
+touch "$WORK/stop"; wait $!
+[[ "$(sort -u "$WORK/codes" | paste -sd' ')" == 200 ]] || fail "requests during the updates: $(sort "$WORK/codes" | uniq -c | paste -sd' ')"
+log "three updates, $(wc -l <"$WORK/codes") requests, none failed"
 log OK
