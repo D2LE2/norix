@@ -22,6 +22,7 @@ type NodeCapabilities struct {
 	KVMLevel         uint32
 	Hostname         string
 	AgentVersion     string
+	Address          string // The IP that the panel sees. Empty keeps the previous one.
 }
 
 type Node struct {
@@ -373,12 +374,13 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 						AND regexp_replace(lower($10), '^v', '') = regexp_replace(lower(desired_agent_version), '^v', '')
 					THEN ''
 					ELSE desired_agent_version
-				END
+				END,
+				address = CASE WHEN $15 = '' THEN address ELSE $15 END
 			WHERE id = $1::uuid AND organization_id = $2::uuid`,
 			nodeID, organizationID, status,
 			caps.CPUCores, caps.MemoryTotalMB, caps.DockerSocket, caps.ContainerdSocket,
 			int32(caps.KVMLevel), caps.Hostname, caps.AgentVersion,
-			cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs,
+			cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs, caps.Address,
 		)
 		if execErr != nil {
 			return fmt.Errorf("update heartbeat: %w", execErr)

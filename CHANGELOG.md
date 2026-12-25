@@ -11,6 +11,7 @@
 - The installers and `norix-control-plane update` work on a server with little memory and on a slow connection (#563). They keep cosign (150 MB) on disk and not in `/tmp`. The installers only stop a download that does not move, and the updates of the control plane and the agent wait up to 2 hours.
 - A node of a private network can join a panel that is behind a router (#567). **Nodes** lets you change the address of the panel in the join command, and warns when only the panel's own server can use it. The installer of the agent checks the address before it installs anything, and the installer of the panel also shows its private address.
 - A server stays online while its agent downloads an image or applies any other long change (#569). The agent sent no heartbeats meanwhile, so after 45 seconds the panel marked the server offline and moved its applications. When a download fails, the panel now shows the reason that Docker gives.
+- The address of an application is the one of its server (#571). It was always `127.0.0.1`, so the link did not open an application on another server.
 
 ### Documentation
 

@@ -34,6 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { appUrl } from '../../../shared/lib/app-url'
 import { nodeCanRunContainers, shortId } from '../../../shared/lib/format'
 import type { ComposeServiceSpec, Environment, Project, Workload } from '../../../gen/v1/workload_pb'
 import { EnvironmentsSwitcher } from './EnvironmentsSwitcher'
@@ -710,7 +711,7 @@ export function ProjectDetailPage() {
                         <StatusBadge status={status} />
                       </td>
                       <td data-label={t('resources.list.col.endpoint')} className="nx-mono text-[12px] text-fg-faint">
-                        {workload.endpoint || (workload.hostPort ? `:${workload.hostPort}` : '—')}
+                        {appUrl(workload.endpoint) || (workload.hostPort ? `:${workload.hostPort}` : '—')}
                       </td>
                       <td data-label={t('resources.list.col.node')} className="nx-mono text-[12px] text-fg-faint">
                         {workload.assignedNodeId ? shortId(workload.assignedNodeId, 8) : '—'}

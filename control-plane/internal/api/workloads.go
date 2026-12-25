@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -146,17 +145,13 @@ func workloadToProto(workload db.Workload) *paasv1.Workload {
 	case "static-site":
 		runtime = paasv1.RuntimeType_RUNTIME_TYPE_STATIC_SITE
 	}
-	endpoint := ""
-	if workload.HostPort > 0 {
-		endpoint = fmt.Sprintf("http://127.0.0.1:%d", workload.HostPort)
-	}
 	return &paasv1.Workload{
 		Id: workload.ID, ProjectId: workload.ProjectID, EnvironmentId: workload.EnvironmentID, Name: workload.Name, Runtime: runtime,
 		ImageOrSource: workload.ImageOrSource, EnvVars: db.MaskEnvironment(workload.Environment), CpuShares: workload.CPUShares,
 		MemoryLimitMb: workload.MemoryLimitMB, Domain: workload.Domain, Status: status,
 		DesiredGeneration: workload.DesiredGeneration, ObservedGeneration: workload.ObservedGeneration,
 		HostPort: workload.HostPort, PreferredHostPort: workload.PreferredHostPort, ContainerPort: workload.ContainerPort,
-		AssignedNodeId: workload.AssignedNodeID, Endpoint: endpoint,
+		AssignedNodeId: workload.AssignedNodeID, Endpoint: appEndpoint(workload.NodeAddress, workload.HostPort, ownPrefixes()),
 		LastError: workload.LastError, ContainerId: workload.ContainerID,
 		SourceKind: workload.SourceKind, GitUrl: workload.GitURL, GitRef: workload.GitRef,
 		DockerfilePath: workload.DockerfilePath, LatestBuildId: workload.LatestBuildID,
