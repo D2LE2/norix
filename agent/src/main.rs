@@ -30,7 +30,7 @@ use std::time::Duration;
 use anyhow::{bail, Context, Result};
 use std::future::Future;
 use tokio::signal;
-use tokio::sync::{mpsc, Mutex};
+use tokio::sync::{mpsc, oneshot, Mutex};
 use tokio::time::{sleep, Instant};
 use tracing::{info, warn};
 
@@ -219,15 +219,13 @@ async fn main() -> Result<()> {
     let max_backoff = Duration::from_secs(30);
     let heartbeat = Duration::from_secs(config.heartbeat_secs);
     let mut last_observed_dbs: Vec<client::ObservedManagedDatabase> = Vec::new();
-    let apply_lock = Arc::new(Mutex::new(()));
     let last_watch_fp = Arc::new(Mutex::new(String::new()));
 
     // I1 (#315): scan → report → only then apply. The watch and the heartbeat loop start
     // after this, so nothing can touch a container before the first accepted report.
     let inventory_version = InventoryVersion::new();
     {
-        let mut state_guard = state.lock().await;
-        let snapshot = state_guard.clone();
+        let snapshot = state.lock().await.clone();
         let boot = boot_adopt::report_then_apply(
             || {
                 send_heartbeat(
@@ -242,10 +240,10 @@ async fn main() -> Result<()> {
             },
             |desired| async {
                 let desired = desired;
-                apply_desired(
+                apply_with_heartbeats(
                     &config,
                     &client,
-                    &mut state_guard,
+                    &state,
                     &caps,
                     runtime.as_ref(),
                     compose_stacks.as_ref(),
@@ -331,13 +329,15 @@ async fn main() -> Result<()> {
                 info!("shutdown signal received");
                 break;
             }
-            Some(watch) = watch_rx.recv() => {
-                let _guard = apply_lock.lock().await;
-                let mut state_guard = state.lock().await;
-                apply_desired(
+            Some(mut watch) = watch_rx.recv() => {
+                // Each answer has the whole desired state: after a long apply only the last one counts.
+                while let Ok(newer) = watch_rx.try_recv() {
+                    watch = newer;
+                }
+                apply_with_heartbeats(
                     &config,
                     &client,
-                    &mut state_guard,
+                    &state,
                     &caps,
                     runtime.as_ref(),
                     compose_stacks.as_ref(),
@@ -365,12 +365,10 @@ async fn main() -> Result<()> {
                             info!("heartbeat restored");
                         }
                         backoff = Duration::from_secs(1);
-                        let _guard = apply_lock.lock().await;
-                        let mut state_guard = state.lock().await;
-                        apply_desired(
+                        apply_with_heartbeats(
                             &config,
                             &client,
-                            &mut state_guard,
+                            &state,
                             &caps,
                             runtime.as_ref(),
                             compose_stacks.as_ref(),
@@ -437,27 +435,119 @@ async fn send_heartbeat(
         .await
 }
 
-/// Applies desired state from Heartbeat or WatchDesired. Serialized by the caller (#44).
+/// Runs `work` and calls `beat` every `every` until it ends. It has its own task, so work that blocks
+/// its thread does not stop it. A beat that started always finishes: its answer can have the new token
+/// of the node, which is sent only once.
+async fn with_heartbeats<B, F, W>(every: Duration, beat: B, work: W) -> W::Output
+where
+    B: Fn() -> F + Send + 'static,
+    F: Future<Output = ()> + Send + 'static,
+    W: Future,
+{
+    let (done, mut stop) = oneshot::channel::<()>();
+    let beats = tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                _ = &mut stop => return,
+                _ = sleep(every) => {}
+            }
+            beat().await;
+        }
+    });
+    let output = work.await;
+    drop(done);
+    let _ = beats.await;
+    output
+}
+
+/// Saves the new token of the node, if the answer has one.
+async fn keep_rotated_token(config: &Config, state: &Mutex<NodeState>, desired: &HeartbeatResult) {
+    let Some(new_token) = desired.rotated_node_token.as_deref() else {
+        return;
+    };
+    let mut state = state.lock().await;
+    state.node_token = new_token.to_string();
+    if let Err(error) = write_state(&config.state_path(), &state) {
+        warn!(%error, "failed to persist rotated node token");
+    } else {
+        info!("persisted rotated node token from control plane");
+    }
+}
+
+/// Applies the desired state and says meanwhile that the node is alive. An image can take many minutes
+/// to download, and a node that says nothing is marked offline and loses its applications (#569).
 #[allow(clippy::too_many_arguments)]
-async fn apply_desired(
+async fn apply_with_heartbeats(
     config: &Config,
     client: &AgentClient,
-    state: &mut NodeState,
-    _caps: &capabilities::Capabilities,
+    state: &Arc<Mutex<NodeState>>,
+    caps: &capabilities::Capabilities,
     runtime: Option<&Runtime>,
     compose_stacks: Option<&compose::ComposeStacks>,
     desired: &HeartbeatResult,
     last_observed_dbs: &mut Vec<client::ObservedManagedDatabase>,
     source: &str,
 ) {
-    if let Some(new_token) = desired.rotated_node_token.as_deref() {
-        state.node_token = new_token.to_string();
-        if let Err(error) = write_state(&config.state_path(), state) {
-            warn!(%error, "failed to persist rotated node token");
-        } else {
-            info!("persisted rotated node token from control plane");
+    keep_rotated_token(config, state, desired).await;
+    let snapshot = state.lock().await.clone();
+    let beat = {
+        let (config, client) = (config.clone(), client.clone());
+        let (state, caps) = (Arc::clone(state), caps.clone());
+        move || {
+            let (config, client) = (config.clone(), client.clone());
+            let (state, caps) = (Arc::clone(&state), caps.clone());
+            async move {
+                let snapshot = state.lock().await.clone();
+                // Without inventory: a container that is being replaced would look lost. What the answer
+                // asks for is applied by the next cycle.
+                match client
+                    .heartbeat(
+                        &snapshot,
+                        &caps,
+                        memory_free_mb(),
+                        cpu_usage_percent(),
+                        None,
+                        &[],
+                    )
+                    .await
+                {
+                    Ok(answer) => keep_rotated_token(&config, &state, &answer).await,
+                    Err(error) => {
+                        warn!(%error, "heartbeat failed while applying the desired state")
+                    }
+                }
+            }
         }
-    }
+    };
+    with_heartbeats(
+        Duration::from_secs(config.heartbeat_secs),
+        beat,
+        apply_desired(
+            config,
+            client,
+            &snapshot,
+            runtime,
+            compose_stacks,
+            desired,
+            last_observed_dbs,
+            source,
+        ),
+    )
+    .await;
+}
+
+/// Applies desired state from Heartbeat or WatchDesired. Serialized by the caller (#44).
+#[allow(clippy::too_many_arguments)]
+async fn apply_desired(
+    config: &Config,
+    client: &AgentClient,
+    state: &NodeState,
+    runtime: Option<&Runtime>,
+    compose_stacks: Option<&compose::ComposeStacks>,
+    desired: &HeartbeatResult,
+    last_observed_dbs: &mut Vec<client::ObservedManagedDatabase>,
+    source: &str,
+) {
     if let Some(target) = desired
         .desired_agent_version
         .as_deref()
@@ -770,7 +860,7 @@ fn cpu_usage_percent() -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{next_backoff, retry_operation};
+    use super::{next_backoff, retry_operation, with_heartbeats};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
@@ -788,6 +878,43 @@ mod tests {
         assert_eq!(
             next_backoff(Duration::from_secs(30), max),
             Duration::from_secs(30)
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_node_says_it_is_alive_while_it_works() {
+        let (started, finished) = (
+            std::sync::Arc::new(AtomicUsize::new(0)),
+            std::sync::Arc::new(AtomicUsize::new(0)),
+        );
+        let (s, f) = (started.clone(), finished.clone());
+        let beat = move || {
+            let (s, f) = (s.clone(), f.clone());
+            async move {
+                s.fetch_add(1, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(30)).await;
+                f.fetch_add(1, Ordering::SeqCst);
+            }
+        };
+        // Work that blocks its thread, as some commands do.
+        let output = with_heartbeats(Duration::from_millis(20), beat, async {
+            std::thread::sleep(Duration::from_millis(400));
+            7
+        })
+        .await;
+        assert_eq!(output, 7);
+        let beats = started.load(Ordering::SeqCst);
+        assert!(beats >= 2, "only {beats} heartbeats");
+        assert_eq!(
+            beats,
+            finished.load(Ordering::SeqCst),
+            "a heartbeat was cut"
+        );
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        assert_eq!(
+            beats,
+            started.load(Ordering::SeqCst),
+            "it goes on after the work"
         );
     }
 
