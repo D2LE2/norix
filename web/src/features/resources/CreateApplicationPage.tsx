@@ -10,6 +10,7 @@ import { LayerCard } from '../../shared/ui/LayerCard'
 import { FormSelect } from '../../shared/ui/FormSelect'
 import { useLocale } from '../../shared/i18n'
 import { MemoryField } from '../projects/components/MemoryField'
+import { NodeField } from '../projects/components/NodeField'
 import { nodeCanRunContainers } from '../../shared/lib/format'
 import { listNodes } from '../nodes/services/nodes-api'
 import {
@@ -44,6 +45,7 @@ export function CreateApplicationPage() {
   const [environments, setEnvironments] = useState<{ id: string; name: string }[]>([])
   const [hasOnlineNode, setHasOnlineNode] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [nodeId, setNodeId] = useState('')
   const [error, setError] = useState('')
   const [envRows, setEnvRows] = useState<EnvRow[]>([])
   const [volumesJson, setVolumesJson] = useState('[]')
@@ -91,6 +93,7 @@ export function CreateApplicationPage() {
         imageOrSource: String(form.get('image') ?? image),
         containerPort: Number(form.get('port') || containerPort || 80),
         memoryLimitMb: Number(form.get('memory')) || undefined,
+        preferredNodeId: nodeId,
         preferredHostPort: Number(form.get('hostPort') || hostPort || 0),
         replicaCount: Math.max(1, Number(form.get('replicas') || 1)),
         scheduleStrategy: String(form.get('strategy') || strategy),
@@ -126,6 +129,7 @@ export function CreateApplicationPage() {
         dockerfilePath,
         containerPort: port,
         memoryLimitMb: Number(form.get('memory')) || undefined,
+        preferredNodeId: nodeId,
         preferredHostPort: Number(form.get('hostPort') || 0),
         envVars: envRowsToMap(envRows),
       })
@@ -245,6 +249,7 @@ export function CreateApplicationPage() {
                 />
               </Field>
               <MemoryField id="workload-memory" disabled={creating} />
+              <NodeField id="workload-node" value={nodeId} onChange={setNodeId} disabled={creating} />
               <Field>
                 <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
                 <Input id="workload-replicas" name="replicas" type="number" defaultValue={1} min={1} max={32} disabled={creating} />
@@ -335,6 +340,7 @@ export function CreateApplicationPage() {
                 <Input id="git-host-port" name="hostPort" type="number" disabled={creating} />
               </Field>
               <MemoryField id="git-memory" disabled={creating} />
+              <NodeField id="git-node" value={nodeId} onChange={setNodeId} disabled={creating} />
             </FieldGroup>
             <EnvVarsEditor
               idPrefix="create-git-env"

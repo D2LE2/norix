@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/table'
 import { appUrl } from '../../../shared/lib/app-url'
 import { MemoryField } from './MemoryField'
+import { NodeField } from './NodeField'
 import { nodeCanRunContainers, shortId } from '../../../shared/lib/format'
 import type { ComposeServiceSpec, Environment, Project, Workload } from '../../../gen/v1/workload_pb'
 import { EnvironmentsSwitcher } from './EnvironmentsSwitcher'
@@ -106,6 +107,7 @@ export function ProjectDetailPage() {
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
+  const [nodeId, setNodeId] = useState('')
   const [modalMode, setModalMode] = useState<'newApp' | 'compose' | null>(null)
   const [resourceQuery, setResourceQuery] = useState('')
   const [newAppMode, setNewAppMode] = useState<'image' | 'git'>('image')
@@ -253,6 +255,7 @@ export function ProjectDetailPage() {
         imageOrSource: String(form.get('image') ?? ''),
         containerPort: Number(form.get('port') || 80),
         memoryLimitMb: Number(form.get('memory')) || undefined,
+        preferredNodeId: nodeId,
         preferredHostPort: Number(form.get('hostPort') || 0),
         replicaCount: Math.max(1, Number(form.get('replicas') || 1)),
         scheduleStrategy: String(form.get('strategy') || 'spread'),
@@ -293,6 +296,7 @@ export function ProjectDetailPage() {
         dockerfilePath,
         containerPort,
         memoryLimitMb: Number(form.get('memory')) || undefined,
+        preferredNodeId: nodeId,
         preferredHostPort: Number(form.get('hostPort') || 0),
         envVars: envRowsToMap(createEnvRows),
       })
@@ -850,6 +854,7 @@ export function ProjectDetailPage() {
                       <Input id="workload-host-port" name="hostPort" type="number" placeholder="auto (20000+)" value={createHostPort || ''} onChange={(e) => setCreateHostPort(Number(e.target.value || 0))} disabled={creating} />
                     </Field>
                     <MemoryField id="workload-memory" disabled={creating} />
+                    <NodeField id="workload-node" value={nodeId} onChange={setNodeId} disabled={creating} />
                     <Field>
                       <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
                       <Input id="workload-replicas" name="replicas" type="number" placeholder="1" defaultValue={1} min={1} max={32} disabled={creating} />
@@ -942,6 +947,7 @@ export function ProjectDetailPage() {
                       <Input id="git-host-port" name="hostPort" type="number" placeholder="auto (20000+)" disabled={creating} />
                     </Field>
                     <MemoryField id="git-memory" disabled={creating} />
+                    <NodeField id="git-node" value={nodeId} onChange={setNodeId} disabled={creating} />
                   </FieldGroup>
                   <EnvVarsEditor
                     idPrefix="create-git-env"

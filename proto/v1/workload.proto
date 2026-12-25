@@ -67,6 +67,21 @@ message Workload {
   int32 preferred_host_port = 42;
   // Project environment (staging, production, …). Empty on create → default for project.
   string environment_id = 43;
+  // Node where the replicas go while it can take them; empty is automatic. In an update, a request
+  // without this field keeps the saved value (#574).
+  optional string preferred_node_id = 44;
+  // Where each replica is (read-only, only in list responses). Not "replicas": some
+  // clients send that name with a number, and it has to stay ignored.
+  repeated WorkloadReplica placements = 45;
+}
+
+message WorkloadReplica {
+  int32 index = 1;
+  string node_id = 2;
+  string node_name = 3;
+  string status = 4;
+  string endpoint = 5;
+  bool ready = 6;
 }
 
 message VolumeMount {

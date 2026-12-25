@@ -92,6 +92,7 @@ func workloadFromProto(workload *paasv1.Workload) (db.Workload, error) {
 		MaxUnavailable:     workload.GetMaxUnavailable(),
 		ProbeSpec:          decodeProbeSpecFromJSON(workload.GetProbeSpecJson()),
 		VolumeMounts:       volumeMountsFromProto(workload.GetVolumeMounts()),
+		PreferredNodeID:    workload.PreferredNodeId,
 	}, nil
 }
 
@@ -132,6 +133,17 @@ func decodeProbeSpecFromJSON(raw string) db.ProbeSpec {
 	return spec
 }
 
+func replicasToProto(in []db.ReplicaPlace) []*paasv1.WorkloadReplica {
+	out := make([]*paasv1.WorkloadReplica, 0, len(in))
+	for _, r := range in {
+		out = append(out, &paasv1.WorkloadReplica{
+			Index: r.Index, NodeId: r.NodeID, NodeName: r.NodeName, Status: r.Status, Ready: r.Ready,
+			Endpoint: appEndpoint(r.NodeAddress, r.HostPort, ownPrefixes()),
+		})
+	}
+	return out
+}
+
 func workloadToProto(workload db.Workload) *paasv1.Workload {
 	status := workload.Status
 	runtime := paasv1.RuntimeType_RUNTIME_TYPE_CONTAINER
@@ -161,6 +173,8 @@ func workloadToProto(workload db.Workload) *paasv1.Workload {
 		StackId: workload.StackID, ComposeService: workload.ComposeService, ComposeSpecJson: workload.ComposeSpecJSON,
 		UpdateStrategy: workload.UpdateStrategy, MaxSurge: workload.MaxSurge, MaxUnavailable: workload.MaxUnavailable,
 		ProbeSpecJson: db.ProbeSpecJSON(workload.ProbeSpec), Ready: workload.Ready, ProbeStatusJson: workload.ProbeStatusJSON,
+		PreferredNodeId:     workload.PreferredNodeID,
+		Placements:          replicasToProto(workload.Replicas),
 		VolumeMounts:        volumeMountsToProto(workload.VolumeMounts),
 		VolumePendingOpJson: workload.VolumePendingOpJSON, VolumeBackupsJson: workload.VolumeBackupsJSON,
 	}
@@ -204,7 +218,7 @@ func (service WorkloadService) CreateWorkload(ctx context.Context, request *paas
 		Email:  identity.Email,
 	})
 	if err != nil {
-		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrEnvironmentInvalid) {
+		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrEnvironmentInvalid) || errors.Is(err, db.ErrPreferredNodeNotFound) {
 			return nil, invalidArgument(err.Error())
 		}
 		return nil, internalError("create workload", err)
@@ -279,7 +293,7 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 		Email:  identity.Email,
 	})
 	if err != nil {
-		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") {
+		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrPreferredNodeNotFound) {
 			return nil, invalidArgument(err.Error())
 		}
 		if mapped := placementFailedPrecondition(err); mapped != nil {

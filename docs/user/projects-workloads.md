@@ -31,7 +31,10 @@ Typical fields:
 - image (for image deploys)
 - env vars
 - memory limit of each replica, in MB (512 by default, 64 at least); a change is applied on the next deploy
+- server: **Automatic** spreads the replicas; a chosen server gets all of them while it is online and has room, and otherwise they go to another one. They come back to it on the next deploy, not before
 - ports
+
+With several replicas, the workload page lists the server, the state and the address of each one.
 
 From the workload view you can **Deploy**, view logs, assign domains, trigger **Deploy from Git** when configured, open **Deployments** to roll back (see [Release history & rollback](./releases-rollback.md)), and set **Update strategy** in **Configuration** ([Rolling updates](./rolling-updates.md)).
 

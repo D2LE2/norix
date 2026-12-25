@@ -31,7 +31,10 @@ Campos habituales:
 - imagen
 - variables de entorno
 - memoria máxima de cada réplica, en MB (512 por defecto, 64 como mínimo); un cambio se aplica en el siguiente despliegue
+- servidor: **Automático** reparte las réplicas; un servidor elegido las recibe todas mientras esté online y tenga sitio, y si no, van a otro. Vuelven a él en el siguiente despliegue, no antes
 - puertos
+
+Con varias réplicas, la página de la aplicación muestra el servidor, el estado y la dirección de cada una.
 
 Desde la aplicación puedes desplegar, ver logs, asignar dominios, construir desde Git, abrir **Despliegues** para volver a una versión anterior ([guía](./releases-rollback.md)) y elegir la **estrategia de actualización** en **Configuración** ([guía](./rolling-updates.md)).
 

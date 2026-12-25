@@ -30,6 +30,8 @@ type Workload struct {
 	ContainerPort       int32
 	AssignedNodeID      string
 	NodeAddress         string // Only in ListWorkloads.
+	PreferredNodeID     *string // Nil in an update keeps the saved one.
+	Replicas            []ReplicaPlace // Only in ListWorkloads.
 	ContainerID         string
 	LastError           string
 	DesiredAction       string
@@ -187,6 +189,9 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 	if err := EnsureWorkloadReplicas(ctx, tx, tenantID, workload); err != nil {
 		return Workload{}, err
 	}
+	if err := savePreferredNode(ctx, tx, &workload); err != nil {
+		return Workload{}, err
+	}
 	_ = tx.QueryRow(ctx, `SELECT COALESCE(preferred_host_port, 0) FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(&workload.PreferredHostPort)
 	if err := writeAudit(ctx, tx, tenantID, "workload.created", "workload", workload.ID, actor, map[string]string{
 		"name":    workload.Name,
@@ -234,6 +239,7 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 		       COALESCE(volume_mounts::text, '[]'), COALESCE(volume_pending_op::text, ''), COALESCE(volume_backups::text, '[]'),
 		       COALESCE(preferred_host_port, 0),
 		       COALESCE((SELECT n.address FROM nodes n WHERE n.id = w.assigned_node_id), ''),
+		       COALESCE(w.preferred_node_id::text, ''),
 		       -- After a failed update, the previous version is still the one that answers (#576).
 		       w.status = 'running' OR (w.status = 'failed' AND EXISTS (
 		           SELECT 1 FROM workload_replicas wr JOIN nodes n ON n.id = wr.assigned_node_id
@@ -268,7 +274,7 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 			&workload.StackID, &workload.ComposeService, &workload.ComposeSpecJSON,
 			&workload.UpdateStrategy, &workload.MaxSurge, &workload.MaxUnavailable, &probeRaw,
 			&mountsRaw, &workload.VolumePendingOpJSON, &workload.VolumeBackupsJSON, &workload.PreferredHostPort,
-			&workload.NodeAddress, &workload.Ready,
+			&workload.NodeAddress, &workload.PreferredNodeID, &workload.Ready,
 		); err != nil {
 			return nil, err
 		}
@@ -294,7 +300,10 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 		}
 		result = append(result, workload)
 	}
-	return result, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, addReplicaPlaces(ctx, tx, projectID, result)
 }
 
 // StopWorkload asks the assigned agent to stop the container; the row and the stopped
@@ -453,6 +462,9 @@ func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		workload.VolumeMounts = mounts
 	}
 	if err := EnsureWorkloadReplicas(ctx, tx, tenantID, workload); err != nil {
+		return Workload{}, err
+	}
+	if err := savePreferredNode(ctx, tx, &workload); err != nil {
 		return Workload{}, err
 	}
 	_ = tx.QueryRow(ctx, `SELECT COALESCE(preferred_host_port, 0) FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(&workload.PreferredHostPort)

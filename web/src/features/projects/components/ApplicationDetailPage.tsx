@@ -71,6 +71,7 @@ import {
 import type { WorkloadRelease } from '../../../gen/v1/workload_pb'
 import { useLocale } from '../../../shared/i18n'
 import { DEFAULT_MEMORY_MB, MemoryField } from './MemoryField'
+import { NodeField } from './NodeField'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 
 type DetailTab = 'summary' | 'build' | 'releases' | 'shell' | 'edit'
@@ -150,6 +151,7 @@ export function ApplicationDetailPage() {
   const [editPort, setEditPort] = useState(80)
   const [editHostPort, setEditHostPort] = useState(0)
   const [editReplicas, setEditReplicas] = useState(1)
+  const [editNodeId, setEditNodeId] = useState('')
   const [editMemory, setEditMemory] = useState(DEFAULT_MEMORY_MB)
   const [editStrategy, setEditStrategy] = useState('spread')
   const [editZone, setEditZone] = useState('default')
@@ -200,6 +202,7 @@ export function ApplicationDetailPage() {
     setEditPort(item.containerPort || 80)
     setEditHostPort(item.preferredHostPort || 0)
     setEditReplicas(item.replicaCount || 1)
+    setEditNodeId(item.preferredNodeId ?? '')
     setEditMemory(Number(item.memoryLimitMb) || DEFAULT_MEMORY_MB)
     setEditStrategy(item.scheduleStrategy || 'spread')
     setEditZone(item.preferredZone || 'default')
@@ -476,6 +479,7 @@ export function ApplicationDetailPage() {
         gitUrl: editGitUrl,
         gitRef: editGitRef,
         dockerfilePath: editDockerfile,
+        preferredNodeId: editNodeId,
         memoryLimitMb: editMemory || DEFAULT_MEMORY_MB,
         cpuShares: workload.cpuShares || 1024,
         envVars: applyAutoscaleToEnv(envRowsToMap(editEnvRows), editAutoscale),
@@ -802,6 +806,7 @@ export function ApplicationDetailPage() {
                     <p className="text-xs text-muted-foreground">{t('appDetail.field.hostPortHint')}</p>
                   </Field>
                   <MemoryField id="edit-memory" value={editMemory} onChange={setEditMemory} />
+                  <NodeField id="edit-node" value={editNodeId} onChange={setEditNodeId} />
                   <Field>
                     <FieldLabel htmlFor="edit-replicas">Replicas</FieldLabel>
                     <Input id="edit-replicas" type="number" min={1} max={32} value={editReplicas} onChange={(e) => setEditReplicas(Number(e.target.value || 1))} />

@@ -231,3 +231,18 @@ func TestSelectSaysWhenMemoryIsTheReason(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestSelectChosenNode(t *testing.T) {
+	nodes := []Node{
+		{ID: "a", Name: "a", Status: "online", DockerSocket: true, MemoryFreeMB: 8000},
+		{ID: "b", Name: "b", Status: "online", DockerSocket: true, MemoryFreeMB: 200, AssignedCount: 30},
+	}
+	req := Request{MemoryLimitMB: 128, PreferredNodeID: "b", AvoidNodesWithSame: map[string]struct{}{"b": {}}}
+	if got, err := Select(nodes, req); err != nil || got.ID != "b" {
+		t.Fatalf("got %s, %v; want the chosen node", got.ID, err)
+	}
+	req.MemoryLimitMB = 512 // It does not fit.
+	if got, err := Select(nodes, req); err != nil || got.ID != "a" {
+		t.Fatalf("got %s, %v; want the other node", got.ID, err)
+	}
+}
