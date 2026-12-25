@@ -19,5 +19,6 @@ env:
   - key: N8N_ENCRYPTION_KEY
     value: ""
     secret: true
-    description: Required in production to encrypt credentials at rest.
-notes: Set N8N_ENCRYPTION_KEY before production use. Persist /home/node/.n8n with a volume when you need durable workflows.
+    generate: true
+    description: Encrypts the credentials that n8n stores. Norix makes a random one if you leave it empty.
+notes: Persist /home/node/.n8n with a volume when you need durable workflows.

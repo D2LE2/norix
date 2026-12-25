@@ -9,8 +9,9 @@ memory_limit_mb: 1024
 default_workload_name: postgres
 env:
   - key: POSTGRES_PASSWORD
-    value: changeme
+    value: ""
     secret: true
+    required: true
     description: Superuser password for user postgres.
   - key: POSTGRES_USER
     value: postgres

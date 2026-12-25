@@ -1,6 +1,7 @@
 package apptemplates
 
 import (
+	"crypto/rand"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -19,6 +20,10 @@ type EnvVar struct {
 	Value       string `yaml:"value"`
 	Secret      bool   `yaml:"secret"`
 	Description string `yaml:"description"`
+	// Required values have no safe default: the person must write one.
+	Required bool `yaml:"required"`
+	// Generate makes a random value when the person leaves it empty.
+	Generate bool `yaml:"generate"`
 }
 
 // Template is the on-disk YAML shape for a starter app (#54).
@@ -115,22 +120,31 @@ func validateTemplate(tpl *Template) error {
 	return nil
 }
 
-// EnvMap builds the workload env map, applying overrides (overrides win).
-func (t Template) EnvMap(overrides map[string]string) map[string]string {
+// EnvMap builds the variables of the application: defaults, then overrides, then generated secrets.
+func (t Template) EnvMap(overrides map[string]string) (map[string]string, error) {
 	out := make(map[string]string)
 	for _, e := range t.Env {
-		k := strings.TrimSpace(e.Key)
-		if k == "" {
-			continue
+		if k := strings.TrimSpace(e.Key); k != "" {
+			out[k] = e.Value
 		}
-		out[k] = e.Value
 	}
 	for k, v := range overrides {
-		k = strings.TrimSpace(k)
-		if k == "" {
-			continue
+		if k = strings.TrimSpace(k); k != "" {
+			out[k] = v
 		}
-		out[k] = v
 	}
-	return out
+	for _, e := range t.Env {
+		k := strings.TrimSpace(e.Key)
+		switch {
+		case strings.TrimSpace(out[k]) != "":
+		case e.Required:
+			return nil, fmt.Errorf("%s is required", k)
+		case e.Generate:
+			out[k] = strings.ToLower(rand.Text() + rand.Text())
+		case e.Secret:
+			// An optional secret that nobody set is not a variable with an empty value.
+			delete(out, k)
+		}
+	}
+	return out, nil
 }
