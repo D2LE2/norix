@@ -1,37 +1,47 @@
-# Autoscaler (GA detrás de flag) (#49)
+# Autoscaler (#49)
 
-Escalado horizontal de workloads contenedor. El **líder** del control plane ejecuta un bucle cada 10 s si `NORIX_AUTOSCALER=1`.
+> **Beta**, desactivado por defecto.
 
-## Activar
+Cambia el número de réplicas de una aplicación según su carga. El control plane **líder** lo revisa cada 10 s si `NORIX_AUTOSCALER=1`.
+
+## Activarlo
 
 ```bash
+# control plane
 export NORIX_AUTOSCALER=1
+# valores generales, opcionales
 export NORIX_AUTOSCALER_MIN=1
-export NORIX_AUTOSCALER_MAX=8
+export NORIX_AUTOSCALER_MAX=8          # también limitado por NORIX_MAX_AUTOSCALER_REPLICAS (#45)
 export NORIX_AUTOSCALER_CPU_TARGET=70
-export NORIX_AUTOSCALER_MEM_TARGET=0   # % memoria del nodo; 0 = off
+export NORIX_AUTOSCALER_MEM_TARGET=0   # % de memoria usada del nodo; 0 = desactivado
 export NORIX_AUTOSCALER_RPS_TARGET=0
 export NORIX_AUTOSCALER_COOLDOWN_MS=30000
-# NORIX_AUTOSCALER_ALL=0 exige opt-in por workload (NORIX_AUTOSCALE=1)
+# con NORIX_AUTOSCALER_ALL=0, cada aplicación debe pedirlo con NORIX_AUTOSCALE=1
 ```
 
-## Política por workload (API / UI)
+## Ajustes de cada aplicación
 
-Se guarda en **variables de entorno** del workload (`UpdateWorkload` o panel Edit → Autoscaler):
+Son **variables de la aplicación** (con `UpdateWorkload` o en **Configuración** → Autoscaler):
 
-| Env | Significado |
+| Variable | Significado |
 |---|---|
-| `NORIX_AUTOSCALE` | `1` / `0` activar / excluir |
-| `NORIX_AUTOSCALE_MIN` / `_MAX` | rango de réplicas |
-| `NORIX_AUTOSCALE_CPU_TARGET` | CPU % del nodo |
-| `NORIX_AUTOSCALE_MEM_TARGET` | memoria usada % del nodo |
-| `NORIX_AUTOSCALE_RPS_TARGET` | métrica RPS del workload |
-| `NORIX_AUTOSCALE_COOLDOWN_MS` | anti-flapping entre acciones |
+| `NORIX_AUTOSCALE` | `1` / `0`: activar o excluir |
+| `NORIX_AUTOSCALE_MIN` / `_MAX` | Mínimo y máximo de réplicas |
+| `NORIX_AUTOSCALE_CPU_TARGET` | Sube cuando la CPU del nodo pasa de este % |
+| `NORIX_AUTOSCALE_MEM_TARGET` | Sube cuando la memoria usada del nodo pasa de este % |
+| `NORIX_AUTOSCALE_RPS_TARGET` | Sube cuando la métrica `workload_rps` o `workload_http_rps` pasa de este valor |
+| `NORIX_AUTOSCALE_COOLDOWN_MS` | Tiempo mínimo entre dos cambios |
 
-UI: **Projects → app → Edit → Autoscaler**.
+## Qué mira
 
-## Señales y flapping
+- CPU: `cpu_usage_percent` del nodo asignado, o la métrica `node_cpu_usage_percent`
+- Memoria: `(memory_total_mb - memory_free_mb) / memory_total_mb`, o la métrica `node_memory_usage_percent`
+- Peticiones por segundo: la última muestra de `workload_rps` o `workload_http_rps` con la etiqueta `workload_id`
 
-CPU / memoria del nodo asignado + métricas RPS. El cooldown evita subir y bajar en el mismo ciclo. Tests: `go test ./internal/autoscaler/ -count=1`.
+## Subir y bajar sin parar
 
-Guía EN: [autoscaler.md](../autoscaler.md). Límites duros: [scale-limits.md](../scale-limits.md).
+El tiempo mínimo entre cambios evita bajar justo después de subir, y al revés. Test: `go test ./internal/autoscaler/ -count=1` (`TestFlappingBlockedByCooldown`).
+
+## Límites
+
+El máximo no puede pasar de `NORIX_MAX_AUTOSCALER_REPLICAS` ni de `NORIX_MAX_REPLICAS`: consulta [Límites de escala](./scale-limits.md).

@@ -1,23 +1,33 @@
-# Red y edge
+# Red y proxy
 
-## Mesh WireGuard (#48)
+## Red privada WireGuard (#48)
 
-Overlay `10.88.0.0/16` y FQDN `*.norix.internal`. El control plane envía `DesiredNetworkPlan` en cada heartbeat.
+> **Beta.** CI todavía no prueba la conexión entre servidores reales ([#348](https://github.com/D2LE2/norix/issues/348)).
+
+Los nodos comparten la red `10.88.0.0/16`, con nombres `*.norix.internal`. El control plane envía el plan de red a cada agent con sus avisos.
 
 | Modo | Cómo |
 |---|---|
-| **Apply activo (por defecto)** | `NORIX_APPLY_WIREGUARD` vacío / `1` — el agent ejecuta `wg-quick` + `nft` si existen |
-| **Dry-run** | `NORIX_APPLY_WIREGUARD=0` (`false` / `off` / `dry-run`) — solo escribe configs |
-| **Host sin herramientas** | Si faltan `wg-quick` o `nft`, se omite el apply (seguro) |
+| **Activo (por defecto)** | `NORIX_APPLY_WIREGUARD` sin definir, `1` o `true`: los agents ejecutan `wg-quick` y `nft` si están instalados |
+| **Solo escribir** | `NORIX_APPLY_WIREGUARD=0` (o `false`, `off`, `dry-run`): solo se escriben `wg-norix.conf`, `norix.nft` y la copia del DNS |
+| **Faltan herramientas** | Sin `wg-quick` o `nft` no se aplica nada; los ficheros se escriben igual |
 
-Si el apply falla, el agent **revierte** a la conf WireGuard/nft anterior cuando existe.
+Si algo falla al aplicar, el agent **vuelve** a la configuración anterior de WireGuard y de nft, si existe.
 
-### Rotación de claves
+### Cambio de claves
 
-RPC `RotateNodeWireGuardKeys`: nueva keypair, misma dirección overlay, audit `node.wg_rotate`, bump de `network_generation` en la org.
+`AgentService.RotateNodeWireGuardKeys` (owner o admin) cambia las claves de un nodo y conserva su dirección. Queda registrado como `node.wg_rotate`, y el resto de los nodos de la organización reciben la clave nueva.
 
-### Conectividad
+### Conexión entre aplicaciones
 
-DNS de workload → IP overlay del peer en `AllowedIPs`. Tests: `go test ./internal/network/ -run Connectivity -count=1` · `./test/mesh/connectivity.sh`.
+El nombre interno de una aplicación (`ServiceFQDN`) apunta a la dirección de su nodo en la red privada, que está en los `AllowedIPs` de WireGuard. Test: `go test ./internal/network/ -run Connectivity -count=1`. Laboratorio: `./test/mesh/connectivity.sh`.
 
-Guía EN: [network.md](../network.md).
+## Página Red
+
+La página **Red** del panel muestra el estado (`GetNetworkStatus`), también si se aplica o solo se escribe (`apply_enabled`).
+
+## Proxy
+
+Caddy termina el TLS y envía el tráfico a las aplicaciones. Los agents aplican las rutas en los nodos que hacen de proxy.
+
+Si los enlaces HTTPS salen mal, revisa `NORIX_EDGE_HTTPS_PORT` (por defecto `443`; en Vite local, `VITE_EDGE_HTTPS_PORT`) y los puertos de tu proxy.

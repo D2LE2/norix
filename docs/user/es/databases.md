@@ -52,7 +52,7 @@ Owner/admin (roles mutadores) pueden **Eliminar** desde el detalle (confirmació
 | MySQL | `mysql:8.4` | → 3306 |
 | Redis | `redis:7-alpine` | → 6379 |
 
-MongoDB está en el catálogo pero **aún no** se provisiona.
+Norix no crea bases de datos MongoDB. Puedes ejecutar una como aplicación o en un [stack de Compose](./compose-stacks.md).
 
 ## Backups
 

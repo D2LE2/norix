@@ -105,7 +105,7 @@ Pin any branch or tag with `NORIX_REF=`. To track unreleased changes, use `NORIX
 
 ### Add worker nodes
 
-Create a join token under **Regions & nodes**, then on each worker:
+Create a join token under **Nodes**, then on each worker:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-beta.5/scripts/install-agent.sh \

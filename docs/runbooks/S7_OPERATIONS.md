@@ -1,10 +1,12 @@
 # Runbook S7 — backups, alerts, upgrades
 
+Español: [S7_OPERATIONS.es.md](./S7_OPERATIONS.es.md)
+
 ## Backup
 
 ```bash
 ./scripts/backup-postgres.sh
-# or from UI: Ops → Create backup
+# or in the panel: Backups
 ```
 
 Files land in `NORIX_BACKUP_DIR` (default `~/.norix/backups` via script, or temp dir from API).
@@ -44,6 +46,6 @@ Set `NORIX_ALERT_WEBHOOK_URL` to receive JSON posts for platform-wide ops alerts
 - `node.down` — remote agent heartbeat older than 45s
 - `deploy.failed` — workload status became `failed`
 
-UI: **Ops → Alerts**.
+In the panel: the **Alerts** icon of the top bar.
 
-For per-project channels (webhook / Slack / Discord / email) with retries, use **Projects → project → Notifications** (#27). Email delivery needs `NORIX_SMTP_ADDR` and `NORIX_SMTP_FROM`. Webhook URLs share the Git SSRF allowlist (`NORIX_GIT_SSRF_ALLOWLIST`).
+For per-project channels (webhook / Slack / Discord / email) with retries, use **Notifications** in the menu (#27). Email delivery needs `NORIX_SMTP_ADDR` and `NORIX_SMTP_FROM`. Webhook URLs share the Git SSRF allowlist (`NORIX_GIT_SSRF_ALLOWLIST`).

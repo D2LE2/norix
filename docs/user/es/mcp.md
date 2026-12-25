@@ -1,27 +1,33 @@
-# Servidor MCP para clientes AI (#53)
+# Servidor MCP para clientes de IA (#53)
 
-> Resumen en español. La guía completa está en [inglés](../mcp.md).
-
-`norix-mcp` expone deploy / status / logs / rollback / scale como tools del [Model Context Protocol](https://modelcontextprotocol.io/) para que Cursor u otros clientes operen Norix con un **PAT**.
+`norix-mcp` permite que Cursor, Claude Desktop y otros clientes manejen Norix: desplegar, ver el estado y los logs, volver a una versión anterior y escalar. Usa el [Model Context Protocol](https://modelcontextprotocol.io/) y un **token de acceso personal**.
 
 ## Requisitos
 
-1. Control plane arriba (`curl -s http://127.0.0.1:8080/healthz`).
-2. PAT en **Teams / Access → Personal access tokens** (`norix_pat_…`) — [access.md](../access.md) / [ES access](./access.md).
-3. El programa `norix-mcp`: `norix-mcp-linux-amd64` o `arm64` en las releases posteriores a la 1.0.0-beta.5, o compílalo con `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
+1. Un control plane al que llegues (`curl -s http://127.0.0.1:8080/healthz`).
+2. Un token de **Equipo y acceso → Tokens de acceso personal** (`norix_pat_…`): consulta [Acceso y equipos](./access.md).
+3. El programa `norix-mcp`: `norix-mcp-linux-amd64` o `arm64` en las versiones posteriores a la 1.0.0-beta.5, o compílalo con `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
 
-## Entorno
+## Variables
 
-| Variable | Uso |
+| Variable | Significado |
 |---|---|
-| `NORIX_TOKEN` | PAT (o `~/.norix/token`) |
-| `NORIX_API` / `NORIX_URL` | Base del CP (default `http://127.0.0.1:8080`) |
+| `NORIX_TOKEN` | El token (o `~/.norix/token`, que crea `norix login`) |
+| `NORIX_API` / `NORIX_URL` | Dirección del control plane (por defecto `http://127.0.0.1:8080`) |
 
-## Tools
+## Herramientas
 
-`norix_deploy`, `norix_status`, `norix_logs`, `norix_rollback`, `norix_scale` — mismo contrato Connect que la CLI. **Sin** revelar env/secrets.
+| Herramienta | Llamada de la API |
+|---|---|
+| `norix_deploy` | `CreateWorkload` + `Deploy`; con `workload_id` e `image`, `UpdateWorkload` + `Deploy` |
+| `norix_status` | `ListWorkloads` (filtra por id) |
+| `norix_logs` | `GetWorkloadLogs` |
+| `norix_rollback` | `RollbackWorkload` |
+| `norix_scale` | `UpdateWorkload` (`replicaCount`) |
 
-## Cursor
+**No** hay ninguna herramienta que muestre las variables: los secretos no llegan al modelo.
+
+## Cursor (`mcp.json`)
 
 ```json
 {
@@ -37,6 +43,19 @@
 }
 ```
 
+Pide, por ejemplo: «estado de la aplicación `<uuid>` del proyecto `<uuid>`» o «sube esa aplicación a 2 réplicas».
+
 ## Seguridad
 
-PAT revocable, stdio local, y asumir que el modelo puede mutar workloads. Guía EN: [mcp.md](../mcp.md).
+- Un token tiene todos los permisos de su usuario. Para un cliente que no deba cambiar mucho, crea un usuario con el rol member.
+- Usa tokens de poca duración y revócalos después de una demo.
+- Ejecuta el servidor MCP en tu máquina. No lo publiques en la red.
+- El modelo puede hacer cambios: trata esa conversación como una terminal con acceso a producción.
+
+## Compilar y probar
+
+```bash
+cd mcp
+cargo test
+cargo build --release
+```

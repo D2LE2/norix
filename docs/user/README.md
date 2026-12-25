@@ -13,6 +13,7 @@ Official documentation for **people who run apps on Norix** — after the contro
 
 ## Contents
 
+0. [From an empty server to your first app](./walkthrough.md) — install, deploy, HTTPS, roll back, delete
 1. [Getting started](./getting-started.md) — first login, org, project
 2. [Dashboard overview](./dashboard.md) — navigation map
 3. [Projects & workloads](./projects-workloads.md)
@@ -41,7 +42,7 @@ Official documentation for **people who run apps on Norix** — after the contro
 10. [Ops & backups](./ops.md)
 10b. [Scale limits](./scale-limits.md) — configurable hard caps (#45)
 10b2. [Autoscaler](./autoscaler.md) — HPA CPU/mem/RPS + UI (#49)
-10b3. [Wasm runtime](./wasm.md) — OCI → Wasmtime + edge (#47)
+10b3. [Wasm runtime](./wasm.md) — OCI → Wasmtime + edge (Experimental)
 10c. [Resource footprint](./footprint.md) — binary size / RSS (#43)
 10d. [Chaos tests](./chaos.md) — agent crash, CP/DB restart, partition (#41)
 10e. [Sandboxes](./sandboxes.md) — ephemeral isolated environments for one-off commands
@@ -60,4 +61,4 @@ Norix is a **self-hosted PaaS control plane**. You (or your admin) install it on
 - run **agents** on one or more machines that execute containers
 - manage **databases**, **sandboxes**, **previews**, and **ops** (backups / alerts)
 
-Beta status: see [`ESTADO_Y_PLAN_V1.md`](../ESTADO_Y_PLAN_V1.md). Version pin today: **1.0.0-beta.5** (check the badge under the logo in the UI, or `GET /status`).
+What is stable and what is not: [maturity table](../../VISION.md#3-honest-status-feature-maturity). Your version is under the logo of the panel, and in `GET /status`.

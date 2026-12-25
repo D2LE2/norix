@@ -4,7 +4,6 @@ export const DB_CATALOG = [
   { engine: ManagedDatabaseEngine.POSTGRES, label: 'PostgreSQL 16', key: 'postgres' },
   { engine: ManagedDatabaseEngine.MYSQL, label: 'MySQL 8', key: 'mysql' },
   { engine: ManagedDatabaseEngine.REDIS, label: 'Redis 7', key: 'redis' },
-  { engine: ManagedDatabaseEngine.MONGODB, label: 'MongoDB 7', key: 'mongodb' },
 ] as const
 
 export type DatabasePhase =
