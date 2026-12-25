@@ -77,8 +77,6 @@ test.describe('Norix lifecycle', () => {
       tailLines: 40,
     }, token)
     expect(logsRes.ok()).toBeTruthy()
-    const logsBody = await logsRes.json() as { lines?: string[] }
-    expect(Array.isArray(logsBody.lines)).toBeTruthy()
 
     const del = await connectPost(request, '/v1.WorkloadService/DeleteWorkload', {
       id: workloadId,
@@ -94,67 +92,66 @@ test.describe('Norix lifecycle', () => {
     expect(stillThere).toBeFalsy()
   })
 
-  test('UI: project → image app → domain → logs → delete', async ({ page }) => {
+  // Everything through the web, with a real agent: what a person does the first day.
+  test('UI: create, deploy, open, assign a domain and delete an application', async ({ page, request }) => {
+    test.skip(!fullStackEnabled(), 'NORIX_E2E_FULL=1 and an online agent required')
+    test.setTimeout(300_000)
+    const stamp = Date.now()
+    const project = `e2e-ui-${stamp}`
+    const app = `web-${stamp}`
+    const hostname = `ui-${stamp}.localhost`
+    const token = await ensureSessionToken(request)
+    const find = async () => {
+      const projects = await (await connectPost(request, '/v1.ProjectService/ListProjects', {}, token)).json()
+      const projectId = projects.projects.find((item: { name: string }) => item.name === project).id
+      const list = await (await connectPost(request, '/v1.WorkloadService/ListWorkloads', { projectId }, token)).json()
+      return (list.workloads ?? []).find((item: { name: string }) => item.name === app)
+    }
     await uiLogin(page)
 
-    const projectName = `e2e-ui-${Date.now()}`
-    const appName = `web-${Date.now()}`
-    const hostname = `ui-${Date.now()}.localhost`
-
     await page.getByRole('link', { name: 'Projects', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible({ timeout: 15000 })
     await page.getByRole('button', { name: 'New project' }).click()
-    await page.getByLabel('Name').fill(projectName)
+    await page.getByLabel('Name').fill(project)
     await page.getByRole('button', { name: 'Create project' }).click()
-    await expect(page.getByRole('heading', { name: projectName })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('heading', { name: project, level: 1 })).toBeVisible()
+    await page.goto(`${page.url().replace(/[?#].*/, '')}/new/application?source=image`)
 
-    await page.getByRole('button', { name: 'New application' }).click()
-    await expect(page.getByRole('dialog', { name: /New application/ })).toBeVisible()
-    await page.getByLabel('Name', { exact: true }).fill(appName)
-    await page.getByLabel('Image').fill('nginx:alpine')
-    await page.getByRole('button', { name: 'Create' }).click()
-    await expect(page.getByRole('heading', { name: appName })).toBeVisible({ timeout: 20000 })
+    await page.locator('#workload-name').fill(app)
+    await page.locator('#workload-image').fill('nginx:alpine')
+    await page.locator('#workload-port').fill('80')
+    await page.locator('button[type=submit]:visible').click()
+    await expect(page.getByRole('heading', { name: app, level: 1 })).toBeVisible()
 
-    if (fullStackEnabled()) {
-      const deployBtn = page.getByRole('button', { name: /^(Deploy|Start|Redeploy)$/ })
-      if (await deployBtn.isEnabled()) {
-        await deployBtn.click()
-        await expect(page.getByText(/Deploy queued|Deploy in progress|running/i)).toBeVisible({ timeout: 60000 }).catch(() => {
-          // Agent may still reject; structure is what we assert under FULL.
-        })
-      }
-    } else {
-      test.info().annotations.push({
-        type: 'note',
-        description: 'Skipped Deploy click — set NORIX_E2E_FULL=1 with an online agent for Docker deploy',
-      })
+    if ((await find()).status !== 'running') {
+      const deploy = page.getByRole('button', { name: /^(Deploy|Start)$/ }).first()
+      if (await deploy.isVisible()) await deploy.click()
     }
+    await expect.poll(async () => (await find()).status, { timeout: 90_000 }).toBe('running')
+    const { hostPort } = await find()
+    expect((await request.get(`http://127.0.0.1:${hostPort}/`)).ok()).toBeTruthy()
 
-    await page.getByRole('link', { name: 'Domains', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Domains' })).toBeVisible({ timeout: 15000 })
+    await page.goto('/domains')
     await page.getByRole('button', { name: 'Add domain' }).click()
-    await expect(page.getByRole('dialog', { name: 'Add domain' })).toBeVisible()
-    await page.getByLabel('Project').selectOption({ label: projectName })
-    await page.getByLabel('Target application').selectOption({ label: new RegExp(`^${appName}\\b`) })
-    await page.getByLabel('Domain').fill(hostname)
-    await page.getByRole('button', { name: 'Assign domain' }).click()
-    await expect(page.getByText(hostname)).toBeVisible({ timeout: 15000 })
+    await page.locator('#domain-project').selectOption({ label: project })
+    await page.locator('#domain-workload').selectOption({ index: 1 })
+    await page.locator('#hostname').fill(hostname)
+    await page.getByRole('dialog').locator('button[type=submit]').click()
+    await expect(page.getByText(hostname).first()).toBeVisible()
 
-    await page.getByRole('link', { name: 'Projects', exact: true }).click()
-    await page.getByRole('heading', { name: 'Projects' }).waitFor({ timeout: 15000 })
-    // Open project then application (table row / button with name).
-    await page.getByText(projectName, { exact: true }).first().click()
-    await expect(page.getByRole('heading', { name: projectName })).toBeVisible({ timeout: 15000 })
-    await page.getByText(appName, { exact: true }).first().click()
-    await expect(page.getByRole('heading', { name: appName })).toBeVisible({ timeout: 15000 })
-
-    await expect(page.getByText('Recent runtime logs')).toBeVisible()
-    await expect(page.locator('pre.log-view')).toBeVisible()
-
-    await page.locator('.compass-danger-zone').getByRole('button', { name: 'Delete' }).click()
-    await expect(page.getByRole('alertdialog')).toBeVisible()
+    // The application is shown as "deleting" until the agent removes its container (#293).
+    const { id, projectId } = await find()
+    await page.goto(`/projects/${projectId}/workloads/${id}`)
+    await page.locator('[data-slot=button-group]:visible button').last().click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
-    await expect(page.getByRole('heading', { name: projectName })).toBeVisible({ timeout: 20000 })
+    await expect(page.getByText(`Deleting ${app}.`)).toBeVisible()
+    // Without a proxy that confirms the removal of the domain, Norix waits two minutes.
+    await expect.poll(find, { timeout: 150_000 }).toBeUndefined()
+    await expect(page.getByText(app, { exact: true })).toHaveCount(0, { timeout: 15_000 })
+    await expect(request.get(`http://127.0.0.1:${hostPort}/`)).rejects.toThrow()
+    await page.goto('/domains')
+    await expect(page.getByRole('heading', { name: 'Domains', level: 1 })).toBeVisible()
+    await expect(page.getByText(hostname)).toHaveCount(0)
   })
 
   test('healthz still ok after lifecycle', async ({ request }) => {

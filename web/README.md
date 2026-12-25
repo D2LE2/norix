@@ -40,3 +40,16 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
 The dev server proxies `/api` (including WebSockets, used by the web shell), `/auth`, `/healthz` and `/status` to `http://127.0.0.1:8080` (see [`vite.config.ts`](./vite.config.ts)).
+
+### Browser tests
+
+`test/smoke/browser.sh` (from the root of the repository) builds Norix, starts it with a disposable database and a real agent, and runs the Playwright tests of `e2e/`: create, deploy, open, assign a domain and delete an application, sign-in, 2FA, and the errors of each delete. CI runs it on every change (#314).
+
+```bash
+cd web && npm ci && npx playwright install chromium && cd ..
+test/smoke/browser.sh                      # everything, about 5 minutes
+test/smoke/browser.sh lifecycle -g UI      # one test; the arguments go to playwright
+npx --prefix web playwright show-trace web/test-results/<test>/trace.zip   # what happened, step by step
+```
+
+It needs Docker, Go, Rust, `jq`, `curl` and `openssl`, and only removes the containers that it creates.

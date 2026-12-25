@@ -260,3 +260,15 @@ func TestUnreadyReplicaLeavesItsNode(t *testing.T) {
 		}
 	})
 }
+
+// An application deleted while the agent worked does not reject the report of the others (#314).
+func TestReportWithADeletedReplicaSavesTheOthers(t *testing.T) {
+	f := newAdoptFixture(t)
+	f.must(db.ApplyObservedWorkloads(f.ctx, f.app, f.org, f.node, []db.ObservedWorkload{
+		{ID: "00000000-0000-4000-8000-000000000001", Status: "running", LogLines: []string{"bye"}},
+		{ID: f.replica, Status: "failed", Message: "saved", ObservedGeneration: f.row().Generation},
+	}))
+	if got := f.row().Status; got != "failed" {
+		t.Fatalf("status = %s, want failed", got)
+	}
+}

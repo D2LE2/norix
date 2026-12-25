@@ -4,11 +4,11 @@ Pragmatic CI stack: **Postgres + control plane + 3 agents** on one Docker host.
 
 ## Limitation
 
-All agents mount the **same host `docker.sock`**. This proves enroll, heartbeats, cordon/drain, and offline-after-kill. It does **not** prove true multi-host scheduling or per-node Docker isolation (that would need DinD / VMs).
+All agents mount the **same host `docker.sock`**. This proves enroll, heartbeats, cordon/drain, and offline-after-kill. It proves placement and moves between agents, but **not** the network between machines or per-node Docker isolation (that would need DinD / VMs).
 
 The agent image is `debian:trixie-slim` so host-built binaries (ubuntu-latest / Debian 13, glibc ≥ 2.39) can run inside the container.
 
-**Ports:** the lab CP publishes on host **18080**. Workload host ports are allocated in **20000–28999** (Wasm uses 19000–19999). Smoke removes orphan `norix-*` containers before start so leftover publishes do not fail Deploy (#239).
+**Ports:** the lab CP publishes on host **18080**. Workload host ports are allocated in **20000–28999** (Wasm uses 19000–19999). The smoke only removes the containers that it creates.
 
 ## Quick start
 
@@ -23,7 +23,6 @@ Optional:
 |---|---|
 | `NORIX_MN_KEEP=1` | Leave compose up after the smoke |
 | `NORIX_CP_URL` | Override API base (default `http://127.0.0.1:18080`) |
-| `SKIP_MULTINODE_E2E=1` | CI job no-op |
 
 ## What the smoke asserts
 
@@ -31,10 +30,13 @@ Optional:
 2. First-admin bootstrap (or login) via Connect JSON `POST /api/v1.AuthService/…` (`test/lib/rpc.sh`)  
 3. Three join tokens → three agents → **3 online** nodes  
 4. Project + workload with `replicaCount=2`  
-5. Deploy (best-effort; `failed_precondition` tolerated when shared-socket runtime is awkward)  
+5. Deploy → two replicas with a container on **two different agents**  
 6. Cordon + drain on one node  
 7. `docker kill` one agent → status **offline** within ~2 min; ≥2 nodes remain online  
-8. Tear down  
+8. Both replicas end on the agent that is left  
+9. Tear down  
+
+When it fails: [`MULTINODE_E2E_FAILURES.md`](../../docs/runbooks/MULTINODE_E2E_FAILURES.md)
 
 ## Compose only
 

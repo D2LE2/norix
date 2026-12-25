@@ -24,6 +24,6 @@ test.describe('Norix smoke', () => {
     await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible()
     await page.getByLabel('Name').fill(projectName)
     await page.getByRole('button', { name: 'Create project' }).click()
-    await expect(page.getByRole('heading', { name: projectName })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('heading', { name: projectName, level: 1 })).toBeVisible({ timeout: 15000 })
   })
 })

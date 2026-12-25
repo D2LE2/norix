@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Multi-node E2E smoke (#37): 3 agents, replica_count=2, cordon/drain, kill agent → offline.
+# Multi-node E2E smoke (#37, #312): 3 agents, two replicas on two servers, drain one, kill the other,
+# and both replicas end on the third.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -16,7 +17,29 @@ KEEP="${NORIX_MN_KEEP:-0}"
 
 # stderr only — bootstrap_admin / helpers are captured with $() for tokens.
 log() { printf '==> %s\n' "$*" >&2; }
-fail() { echo "error: $*" >&2; exit 1; }
+sql() { "${COMPOSE[@]}" exec -T postgres psql -U norix -d norix -Atqc "$1"; }
+replicas() { sql "select r.replica_index, n.name, r.status, r.container_id <> '' from workload_replicas r
+  left join nodes n on n.id = r.assigned_node_id order by 1" | tr '\n' ' '; }
+fail() {
+  echo "error: $*" >&2
+  echo "--- replicas: $(replicas 2>/dev/null)" >&2
+  local name
+  for name in control-plane agent-1 agent-2 agent-3; do
+    echo "--- $name" >&2
+    "${COMPOSE[@]}" logs --no-log-prefix --tail 200 "$name" 2>/dev/null | grep -v 'applying network plan' | tail -20 >&2 || true
+  done
+  exit 1
+}
+# until_sql WANT SECONDS QUERY WHAT
+until_sql() {
+  local got="" end=$((SECONDS + $2))
+  while (( SECONDS < end )); do
+    got="$(sql "$3" 2>/dev/null || true)"
+    [[ "$got" == "$1" ]] && return 0
+    sleep 2
+  done
+  fail "$4: got '${got}', want '$1'"
+}
 
 cleanup() {
   if [[ "$KEEP" == "1" ]]; then
@@ -24,6 +47,14 @@ cleanup() {
     return 0
   fi
   log "tearing down"
+  # Only what belongs to this run: other Norix containers of this machine are not ours.
+  local id
+  for id in $(sql "select id from workloads" 2>/dev/null); do
+    docker ps -aq --filter "label=norix.workload_id=$id" | xargs -r docker rm -fv >/dev/null || true
+  done
+  for id in $(sql "select id from projects" 2>/dev/null); do
+    docker network rm "norix-p-${id//-/}" >/dev/null 2>&1 || true
+  done
   "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -123,25 +154,8 @@ set -a
 source "$DIR/.env"
 set +a
 
-# Drop leftover published workload containers from prior runs on this docker host.
-# Agents share the host sock, so stale norix-<id> binds (e.g. :18081) break Deploy.
-prune_orphan_workload_containers() {
-  local name
-  while IFS= read -r name; do
-    [[ -z "$name" ]] && continue
-    case "$name" in
-      norix-mn-*|norix-multinode*|norix_mn_*) ;;
-      norix-*)
-        log "removing orphan container $name"
-        docker rm -f "$name" >/dev/null 2>&1 || true
-        ;;
-    esac
-  done < <(docker ps -aq --format '{{.Names}}' 2>/dev/null || true)
-}
-
 log "starting postgres + control-plane"
 "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
-prune_orphan_workload_containers
 "${COMPOSE[@]}" up -d --build postgres control-plane
 wait_http_ok "${NORIX_CP_URL}/healthz" 180
 log "control-plane healthy"
@@ -219,19 +233,15 @@ REPLICA_COUNT="$(echo "$WL" | jq -r '.workload.replicaCount')"
 [[ "$REPLICA_COUNT" == "2" ]] || fail "expected replicaCount=2 got $REPLICA_COUNT"
 
 log "deploy workload"
-DEPLOY="$(norix_rpc "v1.WorkloadService/Deploy" \
+DEPLOY="$(norix_rpc_ok "v1.WorkloadService/Deploy" \
   "$(jq -nc --arg id "$WORKLOAD_ID" '{workload:{id:$id},containerPort:80}')" \
-  "$SESSION")"
-if echo "$DEPLOY" | jq -e 'has("code")' >/dev/null 2>&1; then
-  code="$(echo "$DEPLOY" | jq -r '.code')"
-  # Shared docker.sock / placement can fail in CI; still prove the API path.
-  if [[ "$code" != "failed_precondition" && "$code" != "internal" ]]; then
-    fail "Deploy failed: $DEPLOY"
-  fi
-  log "Deploy returned $code (documented CI limitation) — continuing cordon/drain/offline"
-else
-  log "Deploy ok: $(echo "$DEPLOY" | jq -c '{status,assignedNodeId,hostPort}')"
-fi
+  "$SESSION")" || fail "Deploy"
+log "Deploy ok: $(echo "$DEPLOY" | jq -c '{status,assignedNodeId,hostPort}')"
+# The agents run in containers, so their probe cannot reach the port of the application: what counts
+# here is the container, on two different servers.
+CREATED="select count(*) || ' ' || count(distinct assigned_node_id) from workload_replicas where container_id <> ''"
+until_sql "2 2" 120 "$CREATED" "two replicas on two servers"
+log "two replicas on two servers: $(replicas)"
 
 TARGET_ID="$(echo "$NODES_JSON" | jq -r '.nodes[] | select(.name=="agent-1") | .id' | head -1)"
 [[ -n "$TARGET_ID" && "$TARGET_ID" != "null" ]] || TARGET_ID="$(echo "$NODES_JSON" | jq -r '.nodes[0].id')"
@@ -266,5 +276,10 @@ REMAINING="$(norix_rpc_ok "v1.AgentService/ListNodes" "{}" "$SESSION" \
   | jq '[.nodes[] | select(.status=="online")] | length')"
 [[ "$REMAINING" -ge 2 ]] || fail "expected ≥2 online nodes after kill, got $REMAINING"
 log "convergence check: $REMAINING nodes still online"
+
+# agent-1 is drained and agent-2 is dead: only agent-3 is left.
+until_sql "2 agent-3" 180 "select count(*) || ' ' || string_agg(distinct n.name, ',') from workload_replicas r
+  join nodes n on n.id = r.assigned_node_id where r.container_id <> ''" "both replicas on agent-3"
+log "both replicas moved to agent-3"
 
 log "OK multinode smoke (#37)"

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/scheduler"
 )
@@ -472,7 +473,8 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 		).Scan(&workloadID)
 		if err == pgx.ErrNoRows {
 			// Back-compat: observed id may still be the parent workload id.
-			_, err = tx.Exec(ctx, `
+			var tag pgconn.CommandTag
+			tag, err = tx.Exec(ctx, `
 				UPDATE workloads SET
 					status = $2,
 					observed_generation = $3,
@@ -490,6 +492,10 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 			)
 			if err != nil {
 				return fmt.Errorf("apply observed %s: %w", item.ID, err)
+			}
+			// Deleted while the agent worked. Its report must not reject the ones of the other applications.
+			if tag.RowsAffected() == 0 {
+				continue
 			}
 			workloadID = item.ID
 			_, _ = tx.Exec(ctx, `

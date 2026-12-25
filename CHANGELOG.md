@@ -31,6 +31,7 @@
 
 ### Fixed
 
+- An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.
 - An application no longer stays in "Deploying" forever because Norix placed it on the control plane, where nothing runs containers unless you turn on the embedded runtime (#536). It could happen on bare installs with Docker. Applications that are stuck there move to a server with an agent after the update.
 - When no server has enough free memory for an application, the error says it (#536).
 - **Behaviour change:** a push webhook only builds the branch of the application (#367). Before, a push to any branch replaced the running application.
