@@ -109,7 +109,7 @@ test.describe('Norix lifecycle', () => {
     }
     await uiLogin(page)
 
-    await page.getByRole('link', { name: 'Projects', exact: true }).click()
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Projects', exact: true }).click()
     await page.getByRole('button', { name: 'New project' }).click()
     await page.getByLabel('Name').fill(project)
     await page.getByRole('button', { name: 'Create project' }).click()

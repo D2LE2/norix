@@ -538,12 +538,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # The same version and hash as agent/Dockerfile, so CI tests what the agent uses.
       - name: Install Railpack
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Pin avoids GitHub API 403 rate limits on anonymous latest lookup.
-          RAILPACK_VERSION: "0.17.1"
-        run: curl -sSL https://railpack.com/install.sh | sh
+        run: |
+          set -euo pipefail
+          version=$(grep -oP 'version=\K[0-9.]+(?=; arch=)' agent/Dockerfile)
+          sum=$(grep -oP 'x86_64\) sum=\K[0-9a-f]{64}' agent/Dockerfile)
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/railpack.tar.gz \
+            "https://github.com/railwayapp/railpack/releases/download/v${version}/railpack-v${version}-x86_64-unknown-linux-musl.tar.gz"
+          echo "$sum  /tmp/railpack.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/railpack.tar.gz -C /usr/local/bin railpack
+          railpack --version
 
       - name: Start BuildKit
         run: |
@@ -800,12 +805,19 @@ jobs:
           ./test/microvm/smoke-firecracker.sh
 
   footprint:
-    name: Binary footprint (#43)
+    name: Footprint and benchmark (#43)
     runs-on: ubuntu-latest
-    needs: validate-protos
+    needs: [validate-protos, build-web]
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Download web dist
+        uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: control-plane/internal/webui/dist
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -825,11 +837,25 @@ jobs:
 
       - name: Build release binaries and check budgets
         run: |
-          mkdir -p control-plane/internal/webui/dist
-          echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
-          (cd control-plane && CGO_ENABLED=0 go build -o bin/norix-control-plane ./cmd/server)
+          (cd control-plane && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/norix-control-plane ./cmd/server)
           (cd agent && cargo build --release -q)
           ./scripts/measure-footprint.sh --check
+
+      - name: Measure a real Norix; fail if restarting it loses app requests
+        env:
+          NORIX_CP_BIN: control-plane/bin/norix-control-plane
+          NORIX_AGENT_BIN: agent/target/release/norix-agent
+        run: |
+          set -o pipefail
+          python3 scripts/benchmark.py --check --json benchmark.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload benchmark
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark
+          path: benchmark.json
+          if-no-files-found: ignore
 
   k6-smoke:
     name: k6 health smoke (#40)

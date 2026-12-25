@@ -20,4 +20,7 @@ env:
     value: "false"
     secret: false
     description: Leave false for first-run installer; set true after setup.
-notes: Complete the web installer on first visit. Persist /data with a volume for repos and config. For SSH clone, publish container port 22 separately.
+volumes:
+  - name: data
+    path: /data
+notes: Complete the web installer on first visit. For SSH clone, publish container port 22 separately.

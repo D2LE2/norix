@@ -4,6 +4,8 @@
 
 ### Security
 
+- App templates (#546): PostgreSQL and RabbitMQ need a password (PostgreSQL used `changeme` when the field was empty), and Norix makes the internal keys of n8n and Umami. The Redis template is gone: its image ignored `REDIS_PASSWORD`, so it ran without a password. **If you deployed one of these two templates, change the PostgreSQL password, and replace that Redis with a managed one in Databases.** MinIO and Plausible are gone too: their images no longer exist.
+- App templates keep their data in a volume, and Vaultwarden starts (#546). Before, Gitea, n8n, PostgreSQL and Uptime Kuma lost their data with every change.
 - Go 1.27.5, `go-jose/v4` 4.1.6 and `golang.org/x/net` 0.64.0: fixes the 9 vulnerabilities `govulncheck` reported in the control plane. Also `serde_json` 1.0.157 (agent, CLI, MCP) and `vite` 8.3.8.
 - `SandboxService.ExecSandbox` now requires the owner or admin role, like Create, Run and Destroy. Members could previously run arbitrary commands in sandboxes on the control-plane host.
 - `POST /api/webhooks/workloads/{id}` (push webhook token) now requires owner/admin and checks that the workload belongs to the organization. It no longer echoes raw database errors.
@@ -38,6 +40,8 @@
 ### Fixed
 
 - **New resource** no longer offers MongoDB, which Norix cannot create (#354).
+- The control plane needs about 30 MiB of memory instead of 96 MiB after someone signs in, and all of Norix with 10 applications about 97 MiB instead of 167 MiB (#542). It gives back the memory that a password check needs, and checks at most two at the same time, so many sign-ins together cannot fill a small server.
+- `scripts/benchmark.py` measures a real Norix: memory, processor, deploy time, API and lost requests (#542). CI runs it on every pull request. The [footprint](docs/user/footprint.md) page has measured results.
 - An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.
 - The bare installer and the agent installer work on a server without `cosign` (#378). Before, they stopped, because every release is signed. They download a fixed version, check its hash and remove it at the end.
 - `install-agent.sh --update` keeps the address of the control plane and the settings of `agent.env` (#378). Before, it changed the address to `http://127.0.0.1:8080`, so the server went offline, unless you passed `--control-plane`.
