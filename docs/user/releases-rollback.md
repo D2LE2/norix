@@ -2,6 +2,8 @@
 
 Norix keeps a copy of each version of an application: the first one, and one more for every deploy. A copy has the image, the variables, the port, and the processor and memory limits. It does not have the probes, the volumes or the number of replicas.
 
+When an update fails, the application page says whether the previous version is still running, and has a button that opens this list.
+
 ## In the panel
 
 1. Open the application → **Deployments**. The newest version is at the top, marked **latest**.

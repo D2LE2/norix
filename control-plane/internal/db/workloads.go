@@ -233,7 +233,11 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 		       COALESCE(probe_spec::text, '{}'),
 		       COALESCE(volume_mounts::text, '[]'), COALESCE(volume_pending_op::text, ''), COALESCE(volume_backups::text, '[]'),
 		       COALESCE(preferred_host_port, 0),
-		       COALESCE((SELECT n.address FROM nodes n WHERE n.id = w.assigned_node_id), '')
+		       COALESCE((SELECT n.address FROM nodes n WHERE n.id = w.assigned_node_id), ''),
+		       -- After a failed update, the previous version is still the one that answers (#576).
+		       w.status = 'running' OR (w.status = 'failed' AND EXISTS (
+		           SELECT 1 FROM workload_replicas wr JOIN nodes n ON n.id = wr.assigned_node_id
+		           WHERE wr.workload_id = w.id AND wr.ready AND wr.container_id <> '' AND n.status = 'online'))
 		FROM workloads w WHERE project_id = $1::uuid`
 	args := []any{projectID, DeleteOrphanAfter().Seconds()}
 	if strings.TrimSpace(environmentID) != "" {
@@ -264,7 +268,7 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 			&workload.StackID, &workload.ComposeService, &workload.ComposeSpecJSON,
 			&workload.UpdateStrategy, &workload.MaxSurge, &workload.MaxUnavailable, &probeRaw,
 			&mountsRaw, &workload.VolumePendingOpJSON, &workload.VolumeBackupsJSON, &workload.PreferredHostPort,
-			&workload.NodeAddress,
+			&workload.NodeAddress, &workload.Ready,
 		); err != nil {
 			return nil, err
 		}
@@ -288,7 +292,6 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 		if mounts, err := DecodeVolumeMounts(mountsRaw); err == nil {
 			workload.VolumeMounts = mounts
 		}
-		workload.Ready = workload.Status == "running"
 		result = append(result, workload)
 	}
 	return result, rows.Err()

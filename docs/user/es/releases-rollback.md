@@ -2,6 +2,8 @@
 
 Norix guarda una copia de cada versión de una aplicación: la primera y una más por cada despliegue. La copia tiene la imagen, las variables, el puerto y los límites de procesador y memoria. No tiene las probes, los volúmenes ni el número de réplicas.
 
+Cuando falla una actualización, la página de la aplicación dice si la versión anterior sigue funcionando y tiene un botón que abre esta lista.
+
 ## En el panel
 
 1. Abre la aplicación → **Despliegues**. La versión más nueva está arriba, con la marca **latest**.
