@@ -38,6 +38,19 @@ Cordon · Drain · role/zone.
 
 Ver [`UPDATE_AND_UNINSTALL.md`](../../UPDATE_AND_UNINSTALL.md).
 
+## Cuando un nodo se cae
+
+Tras unos 45 segundos sin respuesta, el nodo pasa a `offline` y sus aplicaciones se mueven a otro nodo. Las que tienen [volúmenes persistentes](./volumes.md) no se mueven: sus datos están en ese nodo.
+
+Los contenedores de un nodo que perdió la conexión pueden seguir funcionando allí. Norix los recuerda y, cuando el nodo vuelve:
+
+1. Espera a que la copia nueva funcione. Si no arranca, no pierdes también la antigua.
+2. Elimina la copia antigua. La nueva no se toca.
+
+Si borras la aplicación antes de que el nodo vuelva, sigue en la lista como `deleting` y después `orphaned` hasta que el nodo confirme. Consulta [borrados atascados](../../runbooks/STUCK_DELETING.es.md).
+
+Norix solo elimina las copias que movió él. Nunca elimina un contenedor que no conoce.
+
 ## Quitar un worker del fleet (#221)
 
 Revocar el token deja una fila **offline / revoked** en Nodes. Para limpiarla:

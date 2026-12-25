@@ -10,7 +10,7 @@ Norix quita una aplicación de la lista solo cuando su nodo confirma que el cont
 | `deleting` hasta 2 minutos, aplicación con dominio | El proxy no ha confirmado que quitó la ruta | Esperar: a los 2 minutos la purga sigue sin él. Después, revisa Caddy |
 | `deleting` con un mensaje de error | Docker se niega a parar o eliminar el contenedor | Corrige la causa en el nodo. El Agent reintenta |
 | `deleting`, nodo online, sin error | El Agent no informa | `journalctl -u norix-agent` en el nodo |
-| `orphaned` | El nodo está desconectado | Ver abajo |
+| `orphaned` | El nodo está desconectado. También puede ser el nodo donde estaba la aplicación antes de moverse | Ver abajo |
 
 ## `orphaned`
 

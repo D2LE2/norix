@@ -56,9 +56,14 @@ const replicaPending = `(wr.assigned_node_id IS NOT NULL
 func orphanedPredicate(n int) string {
 	return fmt.Sprintf(`(w.status = 'deleting' AND EXISTS (
 		SELECT 1 FROM workload_replicas wr JOIN nodes n ON n.id = wr.assigned_node_id
-		WHERE wr.workload_id = w.id AND %s
+		WHERE wr.workload_id = w.id AND %[1]s
 		  AND n.status = 'offline'
-		  AND wr.updated_at < NOW() - make_interval(secs => $%d)))`, replicaPending, n)
+		  AND wr.updated_at < NOW() - make_interval(secs => $%[2]d)
+		UNION ALL
+		SELECT 1 FROM replica_leftovers l JOIN nodes n ON n.id = l.node_id
+		WHERE l.workload_id = w.id
+		  AND n.status = 'offline'
+		  AND w.updated_at < NOW() - make_interval(secs => $%[2]d)))`, replicaPending, n)
 }
 
 // lockLiveWorkload locks the row for the rest of tx and fails if it is gone or being deleted,
@@ -164,6 +169,7 @@ func PurgeDeletingWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID st
 		WHERE w.status = 'deleting'
 		  AND w.organization_id = $1::uuid
 		  AND NOT EXISTS (SELECT 1 FROM workload_replicas wr WHERE wr.workload_id = w.id AND `+replicaPending+`)
+		  AND NOT EXISTS (SELECT 1 FROM replica_leftovers l WHERE l.workload_id = w.id)
 		  AND NOT EXISTS (
 			SELECT 1 FROM domain_routes d
 			WHERE d.workload_id = w.id AND d.updated_at > NOW() - make_interval(secs => $2)
@@ -207,9 +213,13 @@ func ForceDeleteWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, work
 	var left string
 	err = tx.QueryRow(ctx, `
 		SELECT `+orphanedPredicate(2)+`, COALESCE((
-			SELECT string_agg(n.name || ':' || COALESCE(NULLIF(wr.container_id, ''), 'unknown'), ', ')
-			FROM workload_replicas wr JOIN nodes n ON n.id = wr.assigned_node_id
-			WHERE wr.workload_id = w.id AND `+replicaPending+`), '')
+			SELECT string_agg(place, ', ') FROM (
+				SELECT n.name || ':' || COALESCE(NULLIF(wr.container_id, ''), 'unknown') AS place
+				FROM workload_replicas wr JOIN nodes n ON n.id = wr.assigned_node_id
+				WHERE wr.workload_id = w.id AND `+replicaPending+`
+				UNION ALL
+				SELECT n.name || ':unknown' FROM replica_leftovers l JOIN nodes n ON n.id = l.node_id
+				WHERE l.workload_id = w.id) places), '')
 		FROM workloads w WHERE w.id = $1::uuid FOR UPDATE OF w`,
 		workloadID, DeleteOrphanAfter().Seconds()).Scan(&orphaned, &left)
 	if errors.Is(err, pgx.ErrNoRows) {

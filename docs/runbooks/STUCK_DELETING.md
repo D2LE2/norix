@@ -10,7 +10,7 @@ Norix removes an application from the list only when its node confirms that the 
 | `deleting` for up to 2 minutes, application with a domain | The proxy has not confirmed that the route is gone | Wait: after 2 minutes the purge goes on without it. Then check Caddy |
 | `deleting` with an error message | Docker refuses to stop or remove the container | Fix the cause on the node. The agent retries |
 | `deleting`, node online, no error | The agent does not report | `journalctl -u norix-agent` on the node |
-| `orphaned` | The node is offline | See below |
+| `orphaned` | The node is offline. It can also be the node where the application was before it moved | See below |
 
 ## `orphaned`
 

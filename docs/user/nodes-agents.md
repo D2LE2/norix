@@ -53,6 +53,19 @@ norix-agent uninstall [--purge]
 # or scripts/uninstall-agent.sh
 ```
 
+## When a node goes down
+
+After about 45 seconds without an answer, the node is `offline` and its applications move to another node. Applications with [persistent volumes](./volumes.md) do not move: their data is on that node.
+
+The containers of a node that lost its connection can still run there. Norix remembers them, and when the node comes back:
+
+1. It waits until the new copy runs. A copy that fails to start never costs you the old one.
+2. It removes the old copy. The new one is not touched.
+
+If you delete the application before the node comes back, it stays in the list as `deleting`, then `orphaned`, until the node confirms. See [stuck deletes](../runbooks/STUCK_DELETING.md).
+
+Norix removes only the copies it moved itself. It never removes a container it does not know.
+
 ## Remove a worker from the fleet (#221)
 
 Revoke alone leaves an **offline / revoked** row in Nodes. To clear it:

@@ -27,6 +27,8 @@
 
 ### Fixed
 
+- A server that comes back no longer keeps a second copy of the apps that moved away (#501). Norix removes the old copy when the new one runs. It does the same after a deploy that chooses another server and after scaling down, where the extra containers stayed running. An app deleted while its previous server is down stays in the list until that server confirms. **Copies left by earlier versions are not removed:** Norix does not know them. Look for them with `docker ps --filter label=norix.workload_id`.
+- A late report from the previous server of an app no longer changes the state of the new copy (#501).
 - Two apps never get the same host port, also when they are deployed at the same time (#523). Before, one of them failed to start: with 10 apps at once, 5 failed. It also covers the temporary port of a rolling update and managed databases. **If an app failed with `driver failed programming external connectivity`, deploy it again:** it moves to a free port.
 - Every public service of a Compose stack gets its own port, and the variables with the public address of a service show the port that Norix really uses (#523).
 - The domains of the apps work after installing with Docker (#518). The installer starts one proxy (Caddy) for the panel and the apps, with ports 80 and 443. Before, there was none for the apps, and the one of the panel used the ports.
