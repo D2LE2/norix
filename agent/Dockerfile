@@ -3,6 +3,8 @@ FROM rust:1.88-bookworm AS build
 WORKDIR /src
 COPY agent/Cargo.toml agent/Cargo.lock ./
 COPY agent/src ./src
+# Part of the binary (`norix-agent uninstall`).
+COPY scripts/uninstall-agent.sh /scripts/uninstall-agent.sh
 RUN cargo build --release
 
 FROM debian:bookworm-slim

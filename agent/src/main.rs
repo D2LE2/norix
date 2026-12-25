@@ -3,6 +3,7 @@ mod build;
 mod capabilities;
 mod client;
 mod compose;
+mod compose_guard;
 mod compose_model;
 mod config;
 mod edge;
@@ -466,8 +467,7 @@ async fn apply_desired(
         let current = config.agent_version.trim().trim_start_matches('v');
         let want = target.trim_start_matches('v');
         if !want.is_empty() && want != current {
-            info!(from = %current, to = %want, source, "control plane requested agent update");
-            if let Err(error) = update::apply_desired_version(config, target).await {
+            if let Err(error) = update::request_version(config, target) {
                 warn!(%error, "agent self-update failed");
             }
         }

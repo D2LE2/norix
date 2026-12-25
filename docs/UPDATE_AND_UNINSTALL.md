@@ -80,7 +80,7 @@ norix-agent update --version v1.0.0-beta.5
 norix-agent uninstall [--purge]
 ```
 
-Both paths download the release, check SHA256SUMS, and replace the binary. `install-agent.sh` also checks the cosign signature; **Update agent** and `norix-agent update` do not. Then they set `NORIX_*_VERSION` and restart (systemd or nohup).
+Every path downloads the release, checks SHA256SUMS and the cosign signature, and replaces the binary. Without `cosign` on the server, it downloads a fixed version (about 100 MB) and removes it at the end. **Update agent** downloads in the background, so the node stays online, and after a failure it waits 30 minutes before it tries again. For your own builds, which have no signature, set `NORIX_SKIP_COSIGN=1`. Then they set `NORIX_*_VERSION` and restart (systemd or nohup).
 
 ### 4. Verify
 

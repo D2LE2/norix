@@ -81,6 +81,22 @@ Define variables en el formulario o en **Settings** de la tarjeta. Los valores s
 
 Norix pasa sus variables con `--env-file`, así que un `.env` versionado en el repo **no** se lee. Pon los valores por defecto no secretos en el archivo compose (`${VAR:-default}`).
 
+## Qué no puede pedir un stack
+
+El archivo viene de un repositorio, así que Norix rechaza las opciones que dan el control del servidor o acceso a archivos de fuera del repositorio. El despliegue falla antes de arrancar nada y el error dice qué opción es.
+
+| No se permite | Ejemplos |
+|---|---|
+| Acceso al servidor | `privileged`, `devices`, `use_api_socket`, `pid: host`, `ipc: host`, `network_mode: host`, `userns_mode: host`, la red `host`, `security_opt` distinto de `no-new-privileges` |
+| Contenedores, volúmenes y redes de otros | `network_mode: container:…`, `volumes_from: container:…`, volúmenes y redes cuyo nombre empieza por `norix-`, etiquetas que empiezan por `norix.` |
+| Archivos de fuera del repositorio | `env_file`, `include`, `extends`, `secrets`, `configs`, contextos de build y volúmenes con `driver_opts` que apuntan a una carpeta del servidor |
+| Rutas que solo se conocen después | Variables o direcciones remotas en `include`, `extends` y `env_file` |
+| Permisos extra al construir | `build.privileged`, `build.ssh`, `build.entitlements`, `build.network: host` |
+
+`cap_add` acepta las capacidades que Docker da por defecto y `IPC_LOCK`, `NET_ADMIN`, `NET_BROADCAST`, `SYS_NICE`, `SYS_PTRACE` y `SYS_RESOURCE`.
+
+Si confías en todos los repositorios que despliegas en un servidor, pon `NORIX_COMPOSE_ALLOW_HOST_ACCESS=1` en el entorno de su agent y reinícialo. Esto desactiva todas las comprobaciones de esta sección en ese servidor. Los bind mounts tienen su propia lista (consulta [Volúmenes y borrado](#volúmenes-y-borrado)).
+
 ## Volúmenes y borrado
 
 La tarjeta lista cada volumen que usa el stack como `named` o `bind`.

@@ -1,0 +1,63 @@
+package gitssrf
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"syscall"
+	"time"
+)
+
+// HTTPClient returns a client that checks the address of every connection when it opens it. Checking
+// only the URL is not enough: a redirect, or a name that changes its address after the check, could
+// still reach the private network (#540).
+//
+// A proxy of the operator (HTTPS_PROXY) does its own name lookup, so only the URL is checked then.
+func (p Policy) HTTPClient(timeout time.Duration) *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DisableKeepAlives = true
+	proxied := func(address string) bool {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return false
+		}
+		for _, scheme := range []string{"http", "https"} {
+			target := &http.Request{URL: &url.URL{Scheme: scheme, Host: "norix.invalid"}}
+			if proxy, err := http.ProxyFromEnvironment(target); err == nil && proxy != nil && proxy.Hostname() == host {
+				return true
+			}
+		}
+		return false
+	}
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		dialer := &net.Dialer{Timeout: 10 * time.Second}
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, err
+		}
+		if !hostAllowlisted(host, p.Allowlist) && !proxied(address) {
+			dialer.Control = func(_, remote string, _ syscall.RawConn) error {
+				addr, err := netip.ParseAddrPort(remote)
+				if err != nil {
+					return err
+				}
+				if err := checkIP(net.IP(addr.Addr().AsSlice()), p.Allowlist); err != nil {
+					return fmt.Errorf("host %s: %w", host, err)
+				}
+				return nil
+			}
+		}
+		return dialer.DialContext(ctx, network, address)
+	}
+	return &http.Client{Timeout: timeout, Transport: transport}
+}
+
+// WithPrivateNetworks also accepts the private ranges, but never this machine nor the metadata address
+// of a cloud provider. For services that companies usually run inside, such as sign-in.
+func (p Policy) WithPrivateNetworks() Policy {
+	p.Allowlist = append([]string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"}, p.Allowlist...)
+	return p
+}

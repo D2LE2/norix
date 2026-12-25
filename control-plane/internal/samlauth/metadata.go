@@ -82,7 +82,7 @@ func FetchIdPMetadata(ctx context.Context, rawURL string) (ImportedIdP, error) {
 		return ImportedIdP{}, err
 	}
 	req.Header.Set("Accept", "application/samlmetadata+xml, application/xml, text/xml, */*")
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := gitssrf.PolicyFromEnv().HTTPClient(15 * time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return ImportedIdP{}, fmt.Errorf("fetch idp metadata: %w", err)

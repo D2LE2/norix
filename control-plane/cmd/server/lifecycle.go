@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,7 +23,7 @@ func printCLIUsage() {
 
 Commands:
   check                 Verify version, DB (if configured), and local /healthz if listening
-  update [--version TAG] Download release binary, verify SHA256SUMS, replace self, restart
+  update [--version TAG] Download release binary, verify SHA256SUMS and signature, replace self, restart
   uninstall [--purge] [--purge-db]  Remove bare/docker install (delegates to uninstall-norix.sh)
 
 Env:
@@ -199,6 +197,10 @@ func runUpdate(args []string) int {
 		fmt.Fprintf(os.Stderr, "checksum: %v\n", err)
 		return 1
 	}
+	if err := verifySignature(staging, tmpBin, binURL+".cosign.bundle", repo, arch); err != nil {
+		fmt.Fprintf(os.Stderr, "signature: %v\n", err)
+		return 1
+	}
 
 	exe, err := os.Executable()
 	if err != nil {
@@ -307,7 +309,18 @@ func envOr(key, fallback string) string {
 }
 
 func downloadFile(url, dest string) error {
-	client := &http.Client{Timeout: 120 * time.Second}
+	if !strings.HasPrefix(url, "https://") {
+		return fmt.Errorf("only https is allowed: %s", url)
+	}
+	client := &http.Client{
+		Timeout: 30 * time.Minute,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if req.URL.Scheme != "https" || len(via) >= 10 {
+				return fmt.Errorf("redirect to %s refused", req.URL)
+			}
+			return nil
+		},
+	}
 	resp, err := client.Get(url)
 	if err != nil {
 		return err
@@ -341,7 +354,7 @@ func verifySHA256File(sumsPath, binPath, assetName string) error {
 			continue
 		}
 		name := strings.TrimPrefix(fields[1], "*")
-		if name == assetName || strings.HasSuffix(name, assetName) {
+		if name == assetName {
 			want = strings.ToLower(fields[0])
 			break
 		}
@@ -349,16 +362,10 @@ func verifySHA256File(sumsPath, binPath, assetName string) error {
 	if want == "" {
 		return fmt.Errorf("SHA256SUMS missing %s", assetName)
 	}
-	f, err := os.Open(binPath)
+	got, err := fileSHA256(binPath)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return err
-	}
-	got := hex.EncodeToString(h.Sum(nil))
 	if got != want {
 		return fmt.Errorf("mismatch for %s: got %s want %s", assetName, got, want)
 	}

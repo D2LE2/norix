@@ -24,7 +24,7 @@ The preferred channel is GitHub private vulnerability reporting: open a draft ad
 
 ## Installer / release integrity
 
-Bare install and agent install verify **SHA256SUMS** before installing release binaries. When a Sigstore **cosign** bundle is published on the GitHub Release, verification is required (fail-closed) unless you explicitly set `NORIX_SKIP_COSIGN=1` / `--skip-cosign` (labs only).
+The installers, **Update agent**, `norix-agent update` and `norix-control-plane update` verify **SHA256SUMS** and the Sigstore **cosign** signature before they install a binary. They stop when the signature is missing or was made by another repository. `NORIX_SKIP_COSIGN=1` / `--skip-cosign` turns it off, only for your own builds.
 
 Manual download → verify → run: see [README](README.md#verify-release-binaries-download--verify--run) / [README.es.md](README.es.md#verificar-binarios-del-release-bajar--verificar--ejecutar).
 
@@ -35,6 +35,14 @@ Node bearers can be **rotated** (next heartbeat) or **revoked** from the dashboa
 ## Docker socket
 
 Mounting `/var/run/docker.sock` into a container is effectively host root on a rootful daemon. Production Compose mounts the socket on the **agent** only — not the control plane. Opt-in embedded runtime (`NORIX_EMBEDDED_RUNTIME=1`) is documented in [docker-socket.md](docs/user/docker-socket.md) / [ES](docs/user/es/docker-socket.md). Optional hardening: socket proxy, rootless Engine.
+
+## Repositories
+
+A repository can use only its own files, and a Compose stack cannot ask for access to the server. See [Compose stacks](docs/user/compose-stacks.md#what-a-stack-cannot-ask-for) / [ES](docs/user/es/compose-stacks.md). The code of the repository still runs: a container shares the kernel of the server, so do not use Norix to run code that you do not trust.
+
+## Release checklist
+
+Before each release candidate we run the [Stage 0 checklist](docs/runbooks/STAGE0_RC1_CHECKLIST.md) / [ES](docs/runbooks/STAGE0_RC1_CHECKLIST.es.md).
 
 ## Secrets
 

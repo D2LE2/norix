@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/auth"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 	"golang.org/x/oauth2"
 )
 
@@ -178,7 +179,7 @@ func OIDCCallbackHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "oidc discovery failed: "+err.Error(), http.StatusBadGateway)
 			return
 		}
-		token, err := oauth2Config.Exchange(request.Context(), code)
+		token, err := oauth2Config.Exchange(oidcContext(request.Context()), code)
 		if err != nil {
 			http.Error(response, "oidc token exchange failed", http.StatusBadGateway)
 			return
@@ -243,9 +244,15 @@ func OIDCCallbackHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
+// oidcContext keeps the requests to the identity provider away from this machine and from the metadata
+// address of a cloud provider. A provider inside the private network of a company is normal.
+func oidcContext(ctx context.Context) context.Context {
+	return oidc.ClientContext(ctx, gitssrf.PolicyFromEnv().WithPrivateNetworks().HTTPClient(15*time.Second))
+}
+
 func buildOIDCConfig(ctx context.Context, provider db.SSOProvider, redirectURI string) (*oauth2.Config, *oidc.IDTokenVerifier, error) {
 	issuer := strings.TrimRight(strings.TrimSpace(provider.IssuerURL), "/")
-	oidcProvider, err := oidc.NewProvider(ctx, issuer)
+	oidcProvider, err := oidc.NewProvider(oidcContext(ctx), issuer)
 	if err != nil {
 		return nil, nil, err
 	}

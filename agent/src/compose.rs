@@ -24,6 +24,7 @@ use crate::client::{
     AgentClient, ComposeVolume, DesiredComposeStack, NodeState, ObservedComposeLogLine,
     ObservedComposeService, ObservedComposeStack,
 };
+use crate::compose_guard;
 use crate::compose_model::{
     self, bind_allowlist_from_env, bind_rejected, build_override_yaml, format_env,
     generated_secret_names, parse_compose_config, project_network_name, redact_secrets,
@@ -344,6 +345,10 @@ impl ComposeStacks {
         env: &BTreeMap<String, String>,
         logs: &mut Vec<String>,
     ) -> Result<()> {
+        let guarded = !compose_guard::host_access_allowed();
+        if guarded {
+            compose_guard::check_files(src, compose_file, project_dir)?;
+        }
         let secrets = secret_values(env);
         let (ok, out) = self
             .compose_with_env(
@@ -375,6 +380,15 @@ impl ComposeStacks {
                     volume.source
                 );
             }
+        }
+        if guarded {
+            compose_guard::check_model(
+                &compose_model::config_json(&out)?,
+                src,
+                &allowlist,
+                &stack.compose_project,
+                &project_network_name(&stack.project_id)?,
+            )?;
         }
 
         // #144: one network per project; external networks the file declares must exist.

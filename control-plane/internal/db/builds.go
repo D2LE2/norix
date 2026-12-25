@@ -501,15 +501,21 @@ func ApplyObservedBuild(ctx context.Context, pool *pgxpool.Pool, organizationID 
 
 	if status == "failed" {
 		_, _ = tx.Exec(ctx, `
-			UPDATE workloads SET status = 'failed', last_error = $2, desired_action = 'none', updated_at = NOW()
-			WHERE id = $1::uuid`, workloadID, observed.Message)
+			UPDATE workloads w SET
+				-- The version that was running still runs: only the build failed.
+				status = COALESCE((SELECT wr.status FROM workload_replicas wr
+					WHERE wr.workload_id = w.id AND wr.replica_index = 0 AND wr.container_id <> ''), 'failed'),
+				desired_action = COALESCE((SELECT wr.desired_action FROM workload_replicas wr
+					WHERE wr.workload_id = w.id AND wr.replica_index = 0 AND wr.container_id <> ''), 'none'),
+				last_error = $2, updated_at = NOW()
+			WHERE id = $1::uuid AND status <> 'deleting'`, workloadID, observed.Message)
 		_, _ = tx.Exec(ctx, `
 			UPDATE workload_replicas SET
 				desired_action = 'none',
 				status = 'failed',
 				last_error = $2,
 				updated_at = NOW()
-			WHERE workload_id = $1::uuid AND desired_action IN ('run', 'stop')`, workloadID, observed.Message)
+			WHERE workload_id = $1::uuid AND desired_action IN ('run', 'stop') AND container_id = ''`, workloadID, observed.Message)
 		_ = writeAudit(ctx, tx, organizationID, "build.failed", "build", observed.ID, actor, map[string]string{
 			"error": observed.Message,
 		})

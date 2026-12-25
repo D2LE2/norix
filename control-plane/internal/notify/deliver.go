@@ -102,12 +102,9 @@ func postJSON(ctx context.Context, target string, body []byte, policy gitssrf.Po
 		return fmt.Errorf("build request")
 	}
 	req.Header.Set("Content-Type", "application/json")
-	client := &http.Client{
-		Timeout: 8 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			// A redirect can point at a private address after the first check.
-			return fmt.Errorf("redirects are not followed")
-		},
+	client := policy.HTTPClient(8 * time.Second)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return fmt.Errorf("redirects are not followed")
 	}
 	resp, err := client.Do(req)
 	if err != nil {

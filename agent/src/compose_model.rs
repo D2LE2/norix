@@ -91,15 +91,20 @@ pub fn build_override_yaml(
     Ok(out)
 }
 
-pub fn parse_compose_config(raw: &str) -> Result<ComposeModel> {
-    let value: Value = serde_json::from_str(raw.trim()).or_else(|_| {
+/// The JSON document printed by `docker compose config --format json`.
+pub fn config_json(raw: &str) -> Result<Value> {
+    serde_json::from_str(raw.trim()).or_else(|_| {
         // `compose config` may print warnings before the JSON document.
         let start = raw
             .find('{')
             .ok_or_else(|| anyhow::anyhow!("compose config is not JSON"))?;
         serde_json::from_str(&raw[start..])
             .map_err(|err| anyhow::anyhow!("parse compose config: {err}"))
-    })?;
+    })
+}
+
+pub fn parse_compose_config(raw: &str) -> Result<ComposeModel> {
+    let value = config_json(raw)?;
     let services_obj = value
         .get("services")
         .and_then(Value::as_object)

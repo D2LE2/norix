@@ -654,7 +654,7 @@ Se leen en `agent/src/config.rs` salvo que se indique. Tabla completa en [agent/
 | `NORIX_AGENT_CLIENT_CERT`, `NORIX_AGENT_CLIENT_KEY`, `NORIX_AGENT_CA_CERT` | mTLS (`client.rs`). |
 | `NORIX_BUILD_CONCURRENCY`, `NORIX_BUILD_TIMEOUT_SECS`, `NORIX_BUILDKIT_*` | Builds (`build.rs`). |
 | `NORIX_GIT_SSRF_ALLOWLIST` | Excepciones anti-SSRF (`gitssrf.rs`). |
-| `NORIX_COMPOSE_BIND_ALLOWLIST`, `NORIX_COMPOSE_UP_TIMEOUT_SECS` | Stacks Compose. |
+| `NORIX_COMPOSE_BIND_ALLOWLIST`, `NORIX_COMPOSE_ALLOW_HOST_ACCESS`, `NORIX_COMPOSE_UP_TIMEOUT_SECS` | Stacks Compose. |
 | `NORIX_MANAGED_DB_BIND` | IP donde escuchan las bases de datos gestionadas nuevas (`127.0.0.1`). |
 | `NORIX_EDGE_STATE_DIR` | Estado del edge. |
 | `NORIX_WASM_SERVE` | Desactivar `wasmtime serve`. |
