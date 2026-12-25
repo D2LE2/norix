@@ -1,31 +1,25 @@
-# Historial de releases y rollback
+# Historial de versiones y vuelta atrás
 
-Cada **Deploy** / **Start** / deploy de réplicas Compose guarda un **release** inmutable: imagen (y digest si existe), claves de env enmascaradas, puerto del contenedor, límites CPU/memoria y generación.
+Norix guarda una copia de cada versión de una aplicación: la primera y una más por cada despliegue. La copia tiene la imagen, las variables, el puerto y los límites de procesador y memoria. No tiene las probes, los volúmenes ni el número de réplicas.
 
-## Panel
+## En el panel
 
-1. Abre un workload → pestaña **Releases**.
-2. El historial va de más nuevo a más viejo. La primera fila es **latest**.
-3. Elige un release anterior → **Roll back** → confirma. Norix restaura ese snapshot y vuelve a desplegar.
+1. Abre la aplicación → **Despliegues**. La versión más nueva está arriba, con la marca **latest**.
+2. Elige una versión anterior → **Roll back** → confirma.
 
-Los valores de env en la lista siguen enmascarados (`********`). El rollback restaura los secretos cifrados que se guardaron con ese release.
+Norix despliega otra vez esa versión, con la misma [actualización sin corte](./rolling-updates.md). Los valores de las variables nunca se muestran, pero también vuelven.
+
+> - Volver atrás no deshace cambios en tus datos. Si la versión nueva cambió las tablas de una base de datos, restaura una [copia](./databases.md#backups).
+> - Usa una etiqueta distinta o un digest (`@sha256:…`) para cada versión. Si reutilizas una etiqueta como `latest`, puede que la imagen antigua ya no exista.
 
 ## API
 
-- `ListWorkloadReleases` — historial de un workload (`limit` opcional).
-- `RollbackWorkload` — `workload_id` + `release_id` (rol mutator).
+- `WorkloadService.ListWorkloadReleases`: el historial. `limit` es opcional.
+- `WorkloadService.RollbackWorkload`: `workload_id` y `release_id`. Necesita el rol owner o admin.
 
-## Variables de ops
+## Ajustes del control plane
 
 | Variable | Por defecto | Significado |
 |---|---|---|
-| `NORIX_RELEASE_RETENTION` | `10` | Máximo de releases por workload (1–100). Se podan los más viejos al grabar. |
-| `NORIX_AUTO_ROLLBACK` | off | Con `1`/`true`, un status `failed` tras apply dispara rollback al snapshot **deploy** anterior (se omite si el último ya es rollback). |
-
-El auto-rollback es best-effort y conservador (no entra en bucle tras un rollback auto/manual).
-
-## Consejos
-
-- Prefiere imágenes con digest (`@sha256:…`) para fijar bits exactos.
-- Mantén retención acorde a tu ritmo de deploys.
-- Combínalo con [#15](https://github.com/D2LE2/norix/issues/15) (rolling) cuando esté listo.
+| `NORIX_RELEASE_RETENTION` | `10` | Versiones que se guardan de cada aplicación, de 1 a 100. Las más antiguas se borran |
+| `NORIX_AUTO_ROLLBACK` | desactivado | Con `1`, un despliegue que falla vuelve solo a la versión anterior. Lo hace una vez: si falla la vuelta atrás, no empieza otra |

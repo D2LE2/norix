@@ -1,14 +1,18 @@
 # Desplegar
 
-> Resumen en español. La guía completa está en [inglés](../deploying.md).
-
 ## Requisitos
 
-≥1 nodo online con Docker/containerd. Si no, el error es `no online node with Docker or containerd`.
+- Al menos un nodo **online** con Docker o containerd
+- Una aplicación creada en un proyecto
 
-## Imagen
+Si ningún nodo tiene Docker, el despliegue falla con `no online node with Docker or containerd`. Instala Docker en un worker y comprueba que el agent lo detecta: consulta [Nodos](./nodes-agents.md).
 
-Workload → imagen (p. ej. `nginx:alpine`) → **Deploy**.
+## Desplegar una imagen
+
+1. Abre la aplicación
+2. Escribe la imagen (por ejemplo `nginx:alpine`)
+3. **Deploy**
+4. Espera a que el estado sea `running`; si tarda, mira los logs
 
 ## Stop y Restart
 
@@ -32,9 +36,11 @@ Una aplicación `orphaned` ofrece **Eliminar de todos modos**. El contenedor pue
 
 Los [volúmenes con nombre](./volumes.md) se conservan. Un proyecto solo se puede borrar cuando no tiene aplicaciones, stacks ni bases de datos.
 
-## Git
+## Desplegar desde Git
 
-URL + ref + Dockerfile → **Deploy from Git** (build en un nodo con Docker, luego schedule).
+1. Escribe la URL de Git y la rama
+2. Escribe la ruta del Dockerfile si no es la normal
+3. **Deploy from Git**: un nodo con Docker construye la imagen y después Norix la despliega
 
 La compilación usa solo ficheros del repositorio. Norix rechaza con `path outside repository`:
 
@@ -45,7 +51,16 @@ La dirección debe usar HTTPS o SSH. La copia temporal se borra al terminar la c
 
 ### Railpack (sin Dockerfile)
 
-Si el repo **no** tiene Dockerfile / Containerfile / compose, Norix usa **[Railpack](https://railpack.com/)** al detectar `package.json`, `go.mod`, `requirements.txt` / `pyproject.toml` / `Pipfile`, o `index.html`. El nodo builder necesita `railpack` en `PATH` y BuildKit (`BUILDKIT_HOST` o contenedor `norix-buildkit`):
+Si el repositorio **no** tiene Dockerfile, Containerfile ni fichero de Compose, Norix usa **[Railpack](https://railpack.com/)** cuando encuentra:
+
+| Fichero | Se detecta como |
+|---|---|
+| `package.json` | Node.js |
+| `go.mod` | Go |
+| `pyproject.toml` / `requirements.txt` / `Pipfile` | Python |
+| `index.html` | Sitio estático |
+
+El agent instalado con Docker ya lo incluye. En otros nodos hace falta `railpack` en el `PATH` y BuildKit (`BUILDKIT_HOST`, o Norix arranca un contenedor `norix-buildkit`):
 
 ```bash
 curl -sSL https://railpack.com/install.sh | sh
@@ -53,13 +68,15 @@ curl -sSL https://railpack.com/install.sh | sh
 
 Ejemplos: [`examples/`](../../../examples/).
 
-Por defecto solo se permiten remotes `https://`, `ssh://` y `git@host:path`. Se rechazan `http://`/`file://`/`git://` y hosts que resuelvan a loopback, RFC1918, link-local, CGNAT o ULA (SSRF). Para Git privado en lab:
+### Direcciones de Git permitidas (SSRF)
+
+Por defecto solo se permiten direcciones `https://`, `ssh://` y `git@host:path`. Se rechazan `http://`/`file://`/`git://` y hosts que resuelvan a loopback, RFC1918, link-local, CGNAT o ULA (SSRF). Para Git privado en lab:
 
 ```bash
 export NORIX_GIT_SSRF_ALLOWLIST=git.interno.example,10.10.0.0/16
 ```
 
-(En control-plane y agent. Detalle en la [guía EN](../deploying.md#git-url-ssrf-controls).)
+Defínela en el control plane **y** en el agent. Permitir un nombre no permite los esquemas rechazados (`http://`, etc.).
 
 ### Concurrencia y límites de builds (#24)
 
@@ -98,6 +115,7 @@ Norix puede construir y desplegar una aplicación después de cada push a su ram
 
 Un `docker-compose.yml` de Git corre como una unidad con `docker compose up` en un agente, con volúmenes, comandos, healthchecks y jobs de una sola ejecución. Ver [Stacks Compose](./compose-stacks.md).
 
-## Después
+## Después de desplegar
 
-Puerto publicado o [dominio](./domains.md) con TLS.
+- Entra por la IP del nodo y el puerto publicado, o
+- Añade un [dominio](./domains.md) con HTTPS

@@ -13,7 +13,7 @@ Los rolling updates (#15) reutilizan el path HTTP de readiness (o TCP si el path
 
 ## Configurar (UI)
 
-Application → **Edit** → **Probes (JSON)** → Save. Ejemplo:
+Aplicación → **Configuración** → **Probes (JSON)** → Save changes. Ejemplo:
 
 ```json
 {
@@ -26,4 +26,4 @@ Application → **Edit** → **Probes (JSON)** → Save. Ejemplo:
 
 ## Estado
 
-Summary muestra **Ready** sí/no y el último JSON `probe_status` del agent.
+**General** muestra **Ready** sí/no y el último JSON `probe_status` del agent.

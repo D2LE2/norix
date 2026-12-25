@@ -1,5 +1,7 @@
 # Runbook: Database Migrations & Permissions
 
+Español: [MIGRATION_PERMISSIONS.es.md](./MIGRATION_PERMISSIONS.es.md)
+
 Norix uses **Row-Level Security (RLS)** to isolate tenant data. The control plane uses three database roles (#365):
 
 | Role | Connection | Used for | What it sees |

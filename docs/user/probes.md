@@ -13,7 +13,7 @@ Rolling updates (#15) reuse the readiness HTTP path (or TCP if path empty).
 
 ## Configure (UI)
 
-Application → **Edit** → **Probes (JSON)** → Save. Example:
+Application → **Configuration** → **Probes (JSON)** → Save. Example:
 
 ```json
 {

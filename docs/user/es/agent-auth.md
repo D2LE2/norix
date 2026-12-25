@@ -6,7 +6,7 @@ Tras el enroll, el CP devuelve un **node token**. El agent lo guarda en `node-st
 
 ### Rotar
 
-**Nodes** → agent → **Rotate token**. El siguiente heartbeat entrega el token nuevo; el anterior vale ~15 minutos.
+**Nodos** → agent → **Rotate token**. El siguiente heartbeat entrega el token nuevo; el anterior vale ~15 minutos.
 
 ### Revocar
 
@@ -18,9 +18,9 @@ Revocar deja una fila offline/revoked en Nodes. Para quitar el nodo de la org tr
 
 1. Certificado cliente del nodo (CA externa).
 2. SHA-256 del DER: `openssl x509 -in node.crt -outform DER | sha256sum`.
-3. Nodes → pegar fingerprint → **Save client cert**.
+3. Nodos → pegar fingerprint → **Save client cert**.
 4. CP en HTTPS: `NORIX_TLS_CERT`, `NORIX_TLS_KEY`, `NORIX_AGENT_MTLS_CA`.
-5. Agent: `NORIX_AGENT_CLIENT_CERT`, `NORIX_AGENT_CLIENT_KEY`.
+5. Agent: `NORIX_AGENT_CLIENT_CERT`, `NORIX_AGENT_CLIENT_KEY` y, si hace falta, `NORIX_AGENT_CA_CERT`.
 6. Estricto: `NORIX_REQUIRE_AGENT_MTLS=1`.
 
 Diseño: [ADR-004](../../adr/ADR-004-agent-auth.md).

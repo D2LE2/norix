@@ -6,7 +6,7 @@ Desired state is delivered on the heartbeat **and** via a `WatchDesired` long-po
 
 ## Join a node
 
-1. **Regions & nodes** → **Create join token** (optional suggested name)
+1. **Nodes** → **Create join token** (optional suggested name)
 2. On the worker:
 
 ```bash
@@ -79,12 +79,5 @@ Revoke alone leaves an **offline / revoked** row in Nodes. To clear it:
 5. Members cannot remove nodes (owner/admin only). Audit event: `node.deleted`.
 
 Re-enroll later with a fresh **Join token**.
-
-## Remove a worker from the UI (#221)
-
-1. **Drain** the node (Nodes → open node → Drain) and wait until workloads stop or move.
-2. Optionally **Revoke token** so the agent cannot reconnect.
-3. On the host: `norix-agent uninstall` (see above).
-4. **Remove node** (owner/admin) on the node detail page — hard-deletes the row. Blocked while workloads/compose stacks are still assigned.
 
 The local control-plane node cannot be removed.

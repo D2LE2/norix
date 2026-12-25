@@ -7,7 +7,7 @@ Interactive terminals for operators (owner/admin). Design: [ADR-006](../adr/ADR-
 | Where | Mode | Notes |
 |---|---|---|
 | **Nodes → node → Shell** | Host | Opt-in only (`NORIX_NODE_HOST_SHELL=1` on CP **and** agent). UI asks for a second confirmation. No workload ID field. |
-| **Projects → app → Shell** | Workload | `docker exec` into that application’s container on its assigned node. |
+| **Projects → app → Terminal** | Workload | `docker exec` into that application’s container on its assigned node. |
 
 Traffic path: **browser → control plane (session/PAT) → agent (node token)**. The browser never dials the agent.
 
@@ -27,4 +27,4 @@ Restart the control plane. `GET /status` → `features.web_shell: true` (and `ho
 - Mutator role only (`owner` / `admin`); member is deny.
 - Allowlisted shells: `/bin/sh`, `/bin/bash`, `/bin/ash`.
 - Sessions idle-expire (~30 minutes); audit events `shell.open` / `shell.attach` / `shell.close` include `mode=host|workload`.
-- Prefer Application → Shell (container exec). Host shell ≈ root on the worker.
+- Prefer Application → Terminal (container exec). Host shell ≈ root on the worker.

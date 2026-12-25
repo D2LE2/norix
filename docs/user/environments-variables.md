@@ -12,7 +12,7 @@ See also: [getting started](./getting-started.md), [variable stores overview](./
 
 | Layer | Where you edit | Who sees it |
 |-------|----------------|-------------|
-| Organization | Access → Teams → Organization shared variables | Whole tenant |
+| Organization | Team & access → Organization shared variables | Whole tenant |
 | Team | Team detail → Team shared variables | That team |
 | Project | Project → Project shared variables | That project |
 | Environment | Project → selected env → Environment shared variables | That env only |

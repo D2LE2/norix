@@ -1,32 +1,54 @@
-# Proyectos y workloads
+# Proyectos y aplicaciones
 
-> Resumen en español. La guía completa está en [inglés](../projects-workloads.md).
+## Proyectos
 
-**Proyecto** = agrupación de apps. **Entorno** = etapa dentro del proyecto (`production`, `staging`, …). **Workload** = aplicación desplegable (imagen, Git, Compose, etc.).
+Un **proyecto** agrupa las aplicaciones relacionadas de tu organización.
 
-Jerarquía: **Proyecto → Entorno → Aplicación**.
+1. Abre **Proyectos**
+2. Crea un proyecto (solo necesita un nombre)
+3. Ábrelo para gestionar sus aplicaciones
 
-1. **Projects** → crear proyecto (incluye entorno `production` por defecto)
-2. Abrir el proyecto → elegir entorno en las pestañas → crear workload  
-3. Deploy / logs / dominios desde la ficha del workload; pestaña **Releases** para rollback ([guía](./releases-rollback.md)); **Edit** → update strategy ([rolling](./rolling-updates.md))
+### Entornos (#223)
 
-### Variables de entorno (dashboard)
+El orden es: **Proyecto → Entorno → Aplicación**.
 
-1. **Crear** — Projects → **New application** (imagen o git) → **Environment variables** → **Add** → clave/valor (p. ej. `FOO` / `secret`) → Create.
-2. **Ver** — Application → **Summary**: keys con valor `********` (nunca plaintext).
-3. **Editar** — pestaña **Edit** → cambiar el valor o dejar `********` para conservar el secreto → **Save changes**. Quitar la fila elimina esa key.
+Cada proyecto tiene al menos un **entorno** (`production` por defecto). Sirven para separar producción, pruebas o demos sin duplicar el proyecto.
 
-Se guardan cifradas en reposo; la API trata `********` como “sin cambio”.
+- **Cambiar**: las pestañas del proyecto filtran las aplicaciones por entorno.
+- **Nueva aplicación**: se crea en el entorno elegido.
+- **Añadir entorno**: solo pide un nombre; Norix crea un identificador único en el proyecto.
+- **Eliminar**: solo cuando no tiene aplicaciones, y nunca `production`.
 
-**Import `.env`** — Edit → **Import .env** fusiona claves (luego Save).
+Cada entorno tiene sus [variables compartidas](./environments-variables.md) y cada aplicación, las suyas privadas.
 
-**Reveal** — solo owner/admin; carga plaintext y escribe `workload.env_revealed` en auditoría.
+## Aplicaciones (workloads)
 
-- **Nuevo entorno** — botón en la ficha del proyecto; slug derivado del nombre.
-- **Borrar entorno** — solo si no quedan aplicaciones (no borres `production` si es el único).
+Una **aplicación** (*workload*) es lo que se despliega: una imagen, una imagen construida desde Git, un servicio de Compose u otro runtime.
 
-Variables por entorno (mapas distintos staging/prod): pendiente; las env vars siguen siendo por workload.
+Campos habituales:
 
-Antes de retirar un nodo: **drain**. Workloads con [volúmenes persistentes](./volumes.md) quedan fijados al nodo; el drain solo avisa. Los secrets no van en Git.
+- nombre
+- imagen
+- variables de entorno
+- límites de CPU y memoria
+- puertos
 
-Las **env del workload se cifran en reposo** (AES-GCM, `NORIX_BUILD_SECRETS_KEY`). API/UI muestran `********`; el agent recibe el valor real al aplicar contenedores. Rotación de key: [S7 operations](../../runbooks/S7_OPERATIONS.md).
+Desde la aplicación puedes desplegar, ver logs, asignar dominios, construir desde Git, abrir **Despliegues** para volver a una versión anterior ([guía](./releases-rollback.md)) y elegir la **estrategia de actualización** en **Configuración** ([guía](./rolling-updates.md)).
+
+### Variables de entorno
+
+1. **Crear**: proyecto → **Nuevo recurso** (imagen o Git) → **Environment variables** → **Add** → clave y valor.
+2. **Ver**: aplicación → **General** muestra las claves con el valor `********`, nunca el real.
+3. **Editar**: aplicación → **Variables de entorno** → cambia el valor, o deja `********` para conservarlo → **Save changes**. Para borrar una clave, quita su fila.
+
+Los valores se guardan cifrados. Para la API, `********` significa «sin cambios».
+
+- **Import .env** añade las claves de un fichero al editor. Después, guarda.
+- **Reveal** (solo owner o admin) muestra los valores reales en el editor y lo anota en la auditoría como `workload.env_revealed`. Pide confirmación.
+
+## Consejos
+
+- Haz cambios pequeños en las variables, y no guardes secretos en Git.
+- Las variables están **cifradas en la base de datos** (AES-GCM, `NORIX_BUILD_SECRETS_KEY`). El agent recibe el valor real al crear el contenedor. Para cambiar la clave, consulta [Operaciones S7](../../runbooks/S7_OPERATIONS.es.md).
+- Antes de quitar un nodo, usa **Drain** para mover sus aplicaciones. Las que tienen [volúmenes persistentes](./volumes.md) se quedan: drain solo avisa.
+- Al borrar una aplicación, sigue en la lista hasta que su servidor confirma que el contenedor ya no existe: consulta [Desplegar](./deploying.md#delete).
