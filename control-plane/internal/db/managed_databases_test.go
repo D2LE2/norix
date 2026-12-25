@@ -1,7 +1,6 @@
 package db
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -29,18 +28,18 @@ func TestDefaultBackupPath(t *testing.T) {
 	}
 }
 
-func TestBuildManagedSecret(t *testing.T) {
-	secret, redacted, err := buildManagedSecret("postgres", "app-db", "secret", 5433)
-	if err != nil {
-		t.Fatal(err)
+func TestManagedURI(t *testing.T) {
+	const id = "abcdef12-3456-7890-abcd-ef1234567890"
+	for engine, want := range map[string]string{
+		"postgres": "postgres://norix:pw@norix-mdb-abcdef123456:5432/app_db?sslmode=disable",
+		"mysql":    "mysql://norix:pw@norix-mdb-abcdef123456:3306/app_db",
+		"redis":    "redis://default:pw@norix-mdb-abcdef123456:6379/0",
+	} {
+		if got := managedURI(engine, id, "app-db", "pw"); got != want {
+			t.Errorf("%s = %q, want %q", engine, got, want)
+		}
 	}
-	if secret.URI == "" || !strings.Contains(secret.URI, "5433") {
-		t.Fatalf("uri=%q", secret.URI)
-	}
-	if !strings.Contains(redacted, "******") {
-		t.Fatalf("redacted=%q", redacted)
-	}
-	if _, _, err := buildManagedSecret("mongodb", "x", "y", 1); err == nil {
+	if _, err := buildManagedSecret("mongodb", "x", "y"); err == nil {
 		t.Fatal("expected mongodb error")
 	}
 }

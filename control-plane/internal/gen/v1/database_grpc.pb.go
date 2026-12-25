@@ -19,12 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DatabaseService_ListManagedDatabases_FullMethodName   = "/v1.DatabaseService/ListManagedDatabases"
-	DatabaseService_GetManagedDatabase_FullMethodName     = "/v1.DatabaseService/GetManagedDatabase"
-	DatabaseService_CreateManagedDatabase_FullMethodName  = "/v1.DatabaseService/CreateManagedDatabase"
-	DatabaseService_DeleteManagedDatabase_FullMethodName  = "/v1.DatabaseService/DeleteManagedDatabase"
-	DatabaseService_BackupManagedDatabase_FullMethodName  = "/v1.DatabaseService/BackupManagedDatabase"
-	DatabaseService_RestoreManagedDatabase_FullMethodName = "/v1.DatabaseService/RestoreManagedDatabase"
+	DatabaseService_ListManagedDatabases_FullMethodName     = "/v1.DatabaseService/ListManagedDatabases"
+	DatabaseService_GetManagedDatabase_FullMethodName       = "/v1.DatabaseService/GetManagedDatabase"
+	DatabaseService_CreateManagedDatabase_FullMethodName    = "/v1.DatabaseService/CreateManagedDatabase"
+	DatabaseService_DeleteManagedDatabase_FullMethodName    = "/v1.DatabaseService/DeleteManagedDatabase"
+	DatabaseService_BackupManagedDatabase_FullMethodName    = "/v1.DatabaseService/BackupManagedDatabase"
+	DatabaseService_RestoreManagedDatabase_FullMethodName   = "/v1.DatabaseService/RestoreManagedDatabase"
+	DatabaseService_RevealManagedDatabaseUri_FullMethodName = "/v1.DatabaseService/RevealManagedDatabaseUri"
 )
 
 // DatabaseServiceClient is the client API for DatabaseService service.
@@ -37,6 +38,7 @@ type DatabaseServiceClient interface {
 	DeleteManagedDatabase(ctx context.Context, in *DeleteManagedDatabaseRequest, opts ...grpc.CallOption) (*DeleteManagedDatabaseResponse, error)
 	BackupManagedDatabase(ctx context.Context, in *BackupManagedDatabaseRequest, opts ...grpc.CallOption) (*BackupManagedDatabaseResponse, error)
 	RestoreManagedDatabase(ctx context.Context, in *RestoreManagedDatabaseRequest, opts ...grpc.CallOption) (*RestoreManagedDatabaseResponse, error)
+	RevealManagedDatabaseUri(ctx context.Context, in *RevealManagedDatabaseUriRequest, opts ...grpc.CallOption) (*RevealManagedDatabaseUriResponse, error)
 }
 
 type databaseServiceClient struct {
@@ -107,6 +109,16 @@ func (c *databaseServiceClient) RestoreManagedDatabase(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *databaseServiceClient) RevealManagedDatabaseUri(ctx context.Context, in *RevealManagedDatabaseUriRequest, opts ...grpc.CallOption) (*RevealManagedDatabaseUriResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevealManagedDatabaseUriResponse)
+	err := c.cc.Invoke(ctx, DatabaseService_RevealManagedDatabaseUri_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DatabaseServiceServer is the server API for DatabaseService service.
 // All implementations must embed UnimplementedDatabaseServiceServer
 // for forward compatibility.
@@ -117,6 +129,7 @@ type DatabaseServiceServer interface {
 	DeleteManagedDatabase(context.Context, *DeleteManagedDatabaseRequest) (*DeleteManagedDatabaseResponse, error)
 	BackupManagedDatabase(context.Context, *BackupManagedDatabaseRequest) (*BackupManagedDatabaseResponse, error)
 	RestoreManagedDatabase(context.Context, *RestoreManagedDatabaseRequest) (*RestoreManagedDatabaseResponse, error)
+	RevealManagedDatabaseUri(context.Context, *RevealManagedDatabaseUriRequest) (*RevealManagedDatabaseUriResponse, error)
 	mustEmbedUnimplementedDatabaseServiceServer()
 }
 
@@ -144,6 +157,9 @@ func (UnimplementedDatabaseServiceServer) BackupManagedDatabase(context.Context,
 }
 func (UnimplementedDatabaseServiceServer) RestoreManagedDatabase(context.Context, *RestoreManagedDatabaseRequest) (*RestoreManagedDatabaseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RestoreManagedDatabase not implemented")
+}
+func (UnimplementedDatabaseServiceServer) RevealManagedDatabaseUri(context.Context, *RevealManagedDatabaseUriRequest) (*RevealManagedDatabaseUriResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevealManagedDatabaseUri not implemented")
 }
 func (UnimplementedDatabaseServiceServer) mustEmbedUnimplementedDatabaseServiceServer() {}
 func (UnimplementedDatabaseServiceServer) testEmbeddedByValue()                         {}
@@ -274,6 +290,24 @@ func _DatabaseService_RestoreManagedDatabase_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DatabaseService_RevealManagedDatabaseUri_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevealManagedDatabaseUriRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DatabaseServiceServer).RevealManagedDatabaseUri(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DatabaseService_RevealManagedDatabaseUri_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DatabaseServiceServer).RevealManagedDatabaseUri(ctx, req.(*RevealManagedDatabaseUriRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DatabaseService_ServiceDesc is the grpc.ServiceDesc for DatabaseService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -304,6 +338,10 @@ var DatabaseService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RestoreManagedDatabase",
 			Handler:    _DatabaseService_RestoreManagedDatabase_Handler,
+		},
+		{
+			MethodName: "RevealManagedDatabaseUri",
+			Handler:    _DatabaseService_RevealManagedDatabaseUri_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

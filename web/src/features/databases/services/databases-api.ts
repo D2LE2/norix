@@ -1,12 +1,16 @@
 import { create } from '@bufbuild/protobuf'
 import { databaseClient } from '../../../api/clients'
 import {
+  BackupManagedDatabaseRequestSchema,
   CreateManagedDatabaseRequestSchema,
   DeleteManagedDatabaseRequestSchema,
   GetManagedDatabaseRequestSchema,
   ListManagedDatabasesRequestSchema,
   ManagedDatabaseEngine,
+  RestoreManagedDatabaseRequestSchema,
+  RevealManagedDatabaseUriRequestSchema,
   type ManagedDatabase,
+  type ManagedDatabaseOperation,
 } from '../../../gen/v1/database_pb'
 
 export async function listManagedDatabases(projectId = ''): Promise<ManagedDatabase[]> {
@@ -16,26 +20,44 @@ export async function listManagedDatabases(projectId = ''): Promise<ManagedDatab
   return response.databases
 }
 
-export async function getManagedDatabase(id: string): Promise<ManagedDatabase> {
+export async function getManagedDatabase(
+  id: string,
+): Promise<{ database: ManagedDatabase; operations: ManagedDatabaseOperation[] }> {
   const response = await databaseClient.getManagedDatabase(
     create(GetManagedDatabaseRequestSchema, { id }),
   )
   if (!response.database) throw new Error('Database was not returned')
-  return response.database
+  return { database: response.database, operations: response.operations }
+}
+
+/** Both only start the operation: the agent runs it, and its end is in the operations. */
+export async function backupManagedDatabase(id: string) {
+  await databaseClient.backupManagedDatabase(create(BackupManagedDatabaseRequestSchema, { id }))
+}
+
+export async function restoreManagedDatabase(id: string, backupId: string) {
+  await databaseClient.restoreManagedDatabase(
+    create(RestoreManagedDatabaseRequestSchema, { id, backupId }),
+  )
+}
+
+export async function revealManagedDatabaseUri(id: string): Promise<string> {
+  const response = await databaseClient.revealManagedDatabaseUri(
+    create(RevealManagedDatabaseUriRequestSchema, { id }),
+  )
+  return response.connectionUri
 }
 
 export async function createManagedDatabase(input: {
   projectId: string
   name: string
   engine: ManagedDatabaseEngine
-  backupSchedule?: string
 }): Promise<ManagedDatabase> {
   const response = await databaseClient.createManagedDatabase(
     create(CreateManagedDatabaseRequestSchema, {
       projectId: input.projectId,
       name: input.name,
       engine: input.engine,
-      backupSchedule: input.backupSchedule ?? '',
     }),
   )
   if (!response.database) throw new Error('Database was not returned')

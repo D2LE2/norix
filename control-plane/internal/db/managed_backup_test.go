@@ -1,78 +1,11 @@
 package db
 
 import (
-	"context"
-	"os"
-	"path/filepath"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
-
-func TestManagedBackupDirUsesNORIX_BACKUP_DIR(t *testing.T) {
-	t.Setenv("NORIX_BACKUP_DIR", "/tmp/norix-test-backups")
-	item := ManagedDatabase{ID: "db-abc", VolumePath: "/ignored"}
-	got := managedBackupDir(item)
-	want := filepath.Join("/tmp/norix-test-backups", "managed", "db-abc")
-	if got != want {
-		t.Fatalf("managedBackupDir = %q, want %q", got, want)
-	}
-}
-
-func TestWriteManagedDumpLocalFallback(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("NORIX_BACKUP_DIR", dir)
-	t.Setenv("NORIX_MANAGED_PG_DSN", "")
-	t.Setenv("NORIX_BACKUP_S3_BUCKET", "")
-
-	item := ManagedDatabase{
-		ID:         "11111111-1111-1111-1111-111111111111",
-		Engine:     "postgres",
-		Name:       "appdb",
-		VolumePath: filepath.Join(dir, "vol"),
-	}
-	path, err := writeManagedDump(context.Background(), item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(path, filepath.Join(dir, "managed", item.ID)) {
-		t.Fatalf("dump path %q not under backup dir", path)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "engine=postgres") && !strings.Contains(string(data), "PostgreSQL") {
-		snippet := string(data)
-		if len(snippet) > 80 {
-			snippet = snippet[:80]
-		}
-		t.Fatalf("expected postgres dump marker, got %q", snippet)
-	}
-	newest, err := newestManagedDump(item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if newest != path {
-		t.Fatalf("newest = %q, want %q", newest, path)
-	}
-}
-
-func TestWriteManagedDumpRedisLocal(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("NORIX_BACKUP_DIR", dir)
-	item := ManagedDatabase{ID: "redis-1", Engine: "redis", Name: "cache"}
-	path, err := writeManagedDump(context.Background(), item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "NORIX-REDIS-BACKUP") {
-		t.Fatalf("unexpected redis dump: %s", data)
-	}
-}
 
 func TestBackupS3PrefixDefault(t *testing.T) {
 	t.Setenv("NORIX_BACKUP_S3_PREFIX", "")
@@ -86,14 +19,28 @@ func TestBackupS3PrefixDefault(t *testing.T) {
 	}
 }
 
-func TestApplyManagedDumpWithoutDSN(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "x.dump")
-	if err := os.WriteFile(path, []byte("-- dump\n"), 0o600); err != nil {
+// The example of the AWS documentation, "Authenticating Requests: Using Query Parameters".
+func TestPresignS3MatchesTheAWSExample(t *testing.T) {
+	for _, key := range []string{"NORIX_BACKUP_S3_REGION", "NORIX_BACKUP_S3_ENDPOINT", "AWS_ENDPOINT_URL", "NORIX_BACKUP_S3_PATH_STYLE",
+		"NORIX_BACKUP_S3_SESSION_TOKEN", "AWS_SESSION_TOKEN"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("NORIX_BACKUP_S3_BUCKET", "examplebucket")
+	t.Setenv("NORIX_BACKUP_S3_ACCESS_KEY_ID", "AKIAIOSFODNN7EXAMPLE")
+	t.Setenv("NORIX_BACKUP_S3_SECRET_ACCESS_KEY", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+	t.Setenv("AWS_REGION", "us-east-1")
+	got, err := presignS3("GET", "test.txt", time.Date(2013, 5, 24, 0, 0, 0, 0, time.UTC), 24*time.Hour)
+	if err != nil {
 		t.Fatal(err)
 	}
-	item := ManagedDatabase{Engine: "postgres", Name: "x"}
-	if err := applyManagedDump(context.Background(), item, path); err != nil {
+	parsed, err := url.Parse(got)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if signature := parsed.Query().Get("X-Amz-Signature"); signature != "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404" {
+		t.Fatalf("signature = %s", signature)
+	}
+	if strings.Contains(got, "wJalr") {
+		t.Fatal("the URL has the secret key")
 	}
 }

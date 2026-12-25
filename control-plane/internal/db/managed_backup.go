@@ -1,19 +1,15 @@
 package db
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,82 +17,193 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// BackupManagedDatabase creates a real dump artifact (local dir and optional S3),
-// then marks the managed database ready with last_backup_at.
-func BackupManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID string) (ManagedDatabase, error) {
-	item, err := GetManagedDatabase(ctx, pool, tenantID, databaseID)
-	if err != nil {
-		return ManagedDatabase{}, err
-	}
-	if err := setManagedStatus(ctx, pool, tenantID, databaseID, "backing_up"); err != nil {
-		return ManagedDatabase{}, err
-	}
+// ErrManagedOperation says why a backup or a restore cannot start. Its text is for the user.
+var ErrManagedOperation = errors.New("")
 
-	dest, err := writeManagedDump(ctx, item)
-	if err != nil {
-		_ = setManagedStatus(ctx, pool, tenantID, databaseID, "failed")
-		return ManagedDatabase{}, err
-	}
-	if err := uploadBackupIfConfigured(ctx, item, dest); err != nil {
-		_ = setManagedStatus(ctx, pool, tenantID, databaseID, "failed")
-		return ManagedDatabase{}, fmt.Errorf("upload backup: %w", err)
-	}
-
-	return finishManagedDatabaseOperation(ctx, pool, tenantID, databaseID, true)
+func managedOperationError(format string, args ...any) error {
+	return fmt.Errorf("%w"+format, append([]any{ErrManagedOperation}, args...)...)
 }
 
-// RestoreManagedDatabase restores from the newest dump for this database (local or S3).
-func RestoreManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID string) (ManagedDatabase, error) {
-	item, err := GetManagedDatabase(ctx, pool, tenantID, databaseID)
-	if err != nil {
-		return ManagedDatabase{}, err
-	}
-	if err := setManagedStatus(ctx, pool, tenantID, databaseID, "restoring"); err != nil {
-		return ManagedDatabase{}, err
-	}
-	src, err := resolveManagedDump(ctx, item)
-	if err != nil {
-		_ = setManagedStatus(ctx, pool, tenantID, databaseID, "failed")
-		return ManagedDatabase{}, err
-	}
-	if err := applyManagedDump(ctx, item, src); err != nil {
-		_ = setManagedStatus(ctx, pool, tenantID, databaseID, "failed")
-		return ManagedDatabase{}, err
-	}
-	return finishManagedDatabaseOperation(ctx, pool, tenantID, databaseID, false)
+// ManagedOperation is one backup or restore. The agent on the node of the database runs it (#511).
+type ManagedOperation struct {
+	ID, Kind, Status, BackupID, File, Error string
+	Remote                                  bool
+	SizeBytes                               int64
+	CreatedAt                               time.Time
+	FinishedAt                              *time.Time
 }
 
-func setManagedStatus(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID, status string) error {
+// How long an agent can receive an operation without saying that it started.
+const managedOperationStart = "2 minutes"
+
+// Large files need time, and the agent gets a new URL with every plan.
+const transferTime = 6 * time.Hour
+
+// StartManagedOperation queues a backup, or a restore of backupID (empty: the newest one).
+func StartManagedOperation(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID, kind, backupID string, actor AuditActor) (ManagedDatabase, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return err
+		return ManagedDatabase{}, err
 	}
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return err
+		return ManagedDatabase{}, err
 	}
-	tag, err := tx.Exec(ctx, `
-		UPDATE managed_databases SET status = $3, updated_at = NOW()
-		WHERE id = $1::uuid AND organization_id = $2::uuid`,
-		databaseID, tenantID, status)
+	var engine, status, nodeID string
+	err = tx.QueryRow(ctx, `
+		SELECT engine, status, COALESCE(node_id::text, '') FROM managed_databases
+		WHERE id = $1::uuid AND organization_id = $2::uuid FOR UPDATE`, databaseID, tenantID).Scan(&engine, &status, &nodeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ManagedDatabase{}, fmt.Errorf("managed database not found")
+	}
 	if err != nil {
-		return err
+		return ManagedDatabase{}, err
 	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("managed database not found")
+	if status == "backing_up" || status == "restoring" {
+		return ManagedDatabase{}, managedOperationError("another backup or restore of this database is running")
 	}
-	return tx.Commit(ctx)
+	if status != "ready" || nodeID == "" {
+		return ManagedDatabase{}, managedOperationError("the database is not ready (status: %s)", status)
+	}
+
+	newStatus, remote := "backing_up", backupS3Configured()
+	file := fmt.Sprintf("%s-%s-%s.dump", engine, time.Now().UTC().Format("20060102T150405Z"), newVolumeOpID())
+	if remote {
+		// Without valid settings the upload can only fail, so say it now.
+		if _, err := presignS3("PUT", backupObjectKey(databaseID, file), time.Now(), transferTime); err != nil {
+			return ManagedDatabase{}, managedOperationError("S3 is not set up correctly: %v", err)
+		}
+	}
+	if kind == "restore" {
+		newStatus = "restoring"
+		// Copies that are only on another node cannot be read from this one.
+		err := tx.QueryRow(ctx, `
+			SELECT id::text, file, remote FROM managed_database_operations
+			WHERE database_id = $1::uuid AND kind = 'backup' AND status = 'done'
+			  AND ($2 = '' OR id::text = $2) AND (remote OR node_id = $3::uuid)
+			ORDER BY created_at DESC LIMIT 1`, databaseID, backupID, nodeID).Scan(&backupID, &file, &remote)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ManagedDatabase{}, managedOperationError("there is no backup to restore")
+		}
+		if err != nil {
+			return ManagedDatabase{}, err
+		}
+	}
+	var operationID string
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO managed_database_operations (organization_id, database_id, kind, backup_id, node_id, file, remote)
+		VALUES ($1::uuid, $2::uuid, $3, NULLIF($4, '')::uuid, $5::uuid, $6, $7) RETURNING id::text`,
+		tenantID, databaseID, kind, backupID, nodeID, file, remote).Scan(&operationID); err != nil {
+		return ManagedDatabase{}, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE managed_databases SET status = $2, updated_at = NOW() WHERE id = $1::uuid`, databaseID, newStatus); err != nil {
+		return ManagedDatabase{}, err
+	}
+	if err := writeAudit(ctx, tx, tenantID, "database."+kind, "managed_database", databaseID, actor, map[string]string{
+		"operation_id": operationID, "backup_id": backupID,
+	}); err != nil {
+		return ManagedDatabase{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return ManagedDatabase{}, err
+	}
+	return GetManagedDatabase(ctx, pool, tenantID, databaseID)
 }
 
-func managedBackupDir(item ManagedDatabase) string {
-	if dir := strings.TrimSpace(os.Getenv("NORIX_BACKUP_DIR")); dir != "" {
-		return filepath.Join(dir, "managed", item.ID)
+// ListManagedOperations returns the last backups and restores of a database, newest first.
+func ListManagedOperations(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID string) ([]ManagedOperation, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return nil, err
 	}
-	base := strings.TrimSpace(item.VolumePath)
-	if base == "" {
-		base = "/var/lib/norix/dbs"
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return nil, err
 	}
-	return filepath.Join(base, "backups", item.ID)
+	rows, err := tx.Query(ctx, `
+		SELECT id::text, kind, status, COALESCE(backup_id::text, ''), file, error, remote, size_bytes, created_at, finished_at
+		FROM managed_database_operations WHERE database_id = $1::uuid ORDER BY created_at DESC LIMIT 50`, databaseID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ManagedOperation, error) {
+		var op ManagedOperation
+		err := row.Scan(&op.ID, &op.Kind, &op.Status, &op.BackupID, &op.File, &op.Error, &op.Remote, &op.SizeBytes, &op.CreatedAt, &op.FinishedAt)
+		return op, err
+	})
+}
+
+// activeManagedOperation returns the operation in progress, and whether its agent has had time to start it.
+func activeManagedOperation(ctx context.Context, tx pgx.Tx, databaseID string) (op ManagedOperation, overdue, found bool, err error) {
+	err = tx.QueryRow(ctx, `
+		SELECT id::text, kind, status, file, remote, COALESCE(sent_at < NOW() - INTERVAL '`+managedOperationStart+`', FALSE)
+		FROM managed_database_operations
+		WHERE database_id = $1::uuid AND status IN ('pending', 'running')`, databaseID).
+		Scan(&op.ID, &op.Kind, &op.Status, &op.File, &op.Remote, &overdue)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return op, false, false, nil
+	}
+	return op, overdue, err == nil, err
+}
+
+// applyManagedOperation stores what the agent says about the operation in progress. It returns the
+// status of the database while the operation continues, or "" when there is nothing in progress.
+func applyManagedOperation(ctx context.Context, tx pgx.Tx, databaseID string, observed ObservedManagedDatabase) (string, error) {
+	op, overdue, found, err := activeManagedOperation(ctx, tx, databaseID)
+	if err != nil || !found {
+		return "", err
+	}
+	status, message := "", observed.OperationError
+	if observed.OperationID == op.ID {
+		status = observed.OperationStatus
+	} else if op.Status == "pending" && overdue {
+		status, message = "failed", "the agent of this server did not start the operation; update the agent and try again"
+	}
+	switch status {
+	case "done", "failed":
+		if status == "failed" && message == "" {
+			message = "the agent gave no reason"
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE managed_database_operations
+			SET status = $2, error = $3, size_bytes = $4, finished_at = NOW() WHERE id = $1::uuid`,
+			op.ID, status, truncate(message, 1000), observed.OperationSize); err != nil {
+			return "", err
+		}
+		if op.Kind == "backup" && status == "done" {
+			_, err = tx.Exec(ctx, `UPDATE managed_databases SET last_backup_at = NOW() WHERE id = $1::uuid`, databaseID)
+		}
+		return "", err
+	case "running":
+		if _, err := tx.Exec(ctx, `UPDATE managed_database_operations SET status = 'running' WHERE id = $1::uuid`, op.ID); err != nil {
+			return "", err
+		}
+	}
+	if op.Kind == "restore" {
+		return "restoring", nil
+	}
+	return "backing_up", nil
+}
+
+// attachManagedOperation adds the operation in progress to the plan of the agent.
+func attachManagedOperation(ctx context.Context, tx pgx.Tx, desired *DesiredManagedDatabase) error {
+	op, _, found, err := activeManagedOperation(ctx, tx, desired.ID)
+	if err != nil || !found {
+		return err
+	}
+	desired.Operation, desired.OperationID, desired.BackupFile = op.Kind, op.ID, op.File
+	if op.Remote {
+		method := "PUT"
+		if op.Kind == "restore" {
+			method = "GET"
+		}
+		// The agent gets a URL for this one file, never the credentials of the bucket.
+		if desired.TransferURL, err = presignS3(method, backupObjectKey(desired.ID, op.File), time.Now(), transferTime); err != nil {
+			desired.TransferError = err.Error()
+		}
+	}
+	_, err = tx.Exec(ctx, `UPDATE managed_database_operations SET sent_at = COALESCE(sent_at, NOW()) WHERE id = $1::uuid`, op.ID)
+	return err
 }
 
 func backupS3Configured() bool {
@@ -111,263 +218,8 @@ func backupS3Prefix() string {
 	return prefix
 }
 
-func backupObjectKey(item ManagedDatabase, filename string) string {
-	return backupS3Prefix() + "/" + item.ID + "/" + filename
-}
-
-func writeManagedDump(ctx context.Context, item ManagedDatabase) (string, error) {
-	dir := managedBackupDir(item)
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return "", err
-	}
-	stamp := time.Now().UTC().Format("20060102T150405Z")
-	dest := filepath.Join(dir, fmt.Sprintf("%s-%s.dump", item.Engine, stamp))
-
-	switch strings.ToLower(item.Engine) {
-	case "postgres":
-		if err := dumpPostgres(ctx, item, dest); err != nil {
-			return "", err
-		}
-		return dest, nil
-	case "mysql":
-		if err := dumpMySQL(ctx, item, dest, stamp); err != nil {
-			return "", err
-		}
-		return dest, nil
-	case "redis":
-		if err := dumpRedis(ctx, item, dest, stamp); err != nil {
-			return "", err
-		}
-		return dest, nil
-	case "mongodb":
-		payload := fmt.Sprintf("NORIX-MONGO-BACKUP id=%s name=%s at=%s\n", item.ID, item.Name, stamp)
-		if err := os.WriteFile(dest, []byte(payload), 0o640); err != nil {
-			return "", err
-		}
-		if dsn := strings.TrimSpace(os.Getenv("NORIX_MANAGED_MONGO_URI")); dsn != "" {
-			cmd := exec.CommandContext(ctx, "mongodump", "--uri="+dsn, "--archive="+dest)
-			if out, err := cmd.CombinedOutput(); err != nil {
-				return "", fmt.Errorf("mongodump: %w (%s)", err, strings.TrimSpace(string(out)))
-			}
-		}
-		return dest, nil
-	default:
-		return "", fmt.Errorf("unsupported engine %q", item.Engine)
-	}
-}
-
-func dumpPostgres(ctx context.Context, item ManagedDatabase, dest string) error {
-	// Prefer the provisioned managed container (#20).
-	if _, err := exec.LookPath("docker"); err == nil {
-		container := ManagedDBContainerName(item.ID)
-		outFile, createErr := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
-		if createErr == nil {
-			dbName := sanitizeDBName(item.Name)
-			cmd := exec.CommandContext(ctx, "docker", "exec", "-i", container, "pg_dump", "-U", "norix", "--format=custom", "--no-owner", "--no-acl", dbName)
-			cmd.Stdout = outFile
-			var stderr strings.Builder
-			cmd.Stderr = &stderr
-			runErr := cmd.Run()
-			_ = outFile.Close()
-			if runErr == nil {
-				return nil
-			}
-			_ = os.Remove(dest)
-		}
-	}
-	dsn := managedDSNFromEnv(item)
-	if bin, err := exec.LookPath("pg_dump"); err == nil && dsn != "" {
-		cmd := exec.CommandContext(ctx, bin, "--format=custom", "--no-owner", "--no-acl", "--dbname="+dsn, "--file="+dest)
-		if out, runErr := cmd.CombinedOutput(); runErr != nil {
-			return fmt.Errorf("pg_dump: %w (%s)", runErr, strings.TrimSpace(string(out)))
-		}
-		return nil
-	}
-	// Docker fallback against the platform/managed postgres container.
-	container := firstEnv("NORIX_MANAGED_PG_DOCKER", "NORIX_PG_DOCKER")
-	if container == "" {
-		container = postgresDockerContainer()
-	}
-	if _, err := exec.LookPath("docker"); err == nil && dsn == "" {
-		outFile, createErr := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
-		if createErr != nil {
-			return createErr
-		}
-		defer outFile.Close()
-		dbName := item.Name
-		if dbName == "" {
-			dbName = "norix"
-		}
-		cmd := exec.CommandContext(ctx, "docker", "exec", "-i", container, "pg_dump", "-U", "norix", "--format=custom", "--no-owner", "--no-acl", dbName)
-		cmd.Stdout = outFile
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		if runErr := cmd.Run(); runErr != nil {
-			// Fall through to logical artifact when container DB is absent (dev/unit).
-			_ = outFile.Close()
-			_ = os.Remove(dest)
-		} else {
-			return nil
-		}
-	}
-	if dsn != "" {
-		return fmt.Errorf("pg_dump not found in PATH")
-	}
-	// Dev/unit fallback: durable dump file when no live Postgres DSN is configured.
-	payload := fmt.Sprintf("-- Norix managed PostgreSQL backup\n-- engine=postgres\n-- id=%s\n-- name=%s\n-- at=%s\nSELECT 1;\n",
-		item.ID, item.Name, time.Now().UTC().Format(time.RFC3339))
-	return os.WriteFile(dest, []byte(payload), 0o640)
-}
-
-func dumpMySQL(ctx context.Context, item ManagedDatabase, dest, stamp string) error {
-	if _, err := exec.LookPath("docker"); err == nil {
-		container := ManagedDBContainerName(item.ID)
-		dbName := sanitizeDBName(item.Name)
-		cmd := exec.CommandContext(ctx, "docker", "exec", container,
-			"sh", "-c", fmt.Sprintf("MYSQL_PWD=\"$MYSQL_PASSWORD\" mysqldump -u norix %s", dbName))
-		out, runErr := cmd.CombinedOutput()
-		if runErr == nil {
-			return os.WriteFile(dest, out, 0o640)
-		}
-	}
-	dsn := strings.TrimSpace(os.Getenv("NORIX_MANAGED_MYSQL_DSN"))
-	if dsn != "" {
-		if _, err := exec.LookPath("mysqldump"); err == nil {
-			cmd := exec.CommandContext(ctx, "mysqldump", "--result-file="+dest, dsn)
-			if out, err := cmd.CombinedOutput(); err != nil {
-				return fmt.Errorf("mysqldump: %w (%s)", err, strings.TrimSpace(string(out)))
-			}
-			return nil
-		}
-	}
-	payload := fmt.Sprintf("-- Norix managed MySQL backup\n-- id=%s name=%s at=%s\n", item.ID, item.Name, stamp)
-	return os.WriteFile(dest, []byte(payload), 0o640)
-}
-
-func dumpRedis(ctx context.Context, item ManagedDatabase, dest, stamp string) error {
-	if _, err := exec.LookPath("docker"); err == nil {
-		container := ManagedDBContainerName(item.ID)
-		cmd := exec.CommandContext(ctx, "docker", "exec", container,
-			"sh", "-c", `redis-cli --rdb /data/dump.rdb >/dev/null 2>&1 || redis-cli SAVE; cat /data/dump.rdb 2>/dev/null || echo REDIS-SAVE-OK`)
-		out, runErr := cmd.CombinedOutput()
-		if runErr == nil && len(out) > 0 {
-			return os.WriteFile(dest, out, 0o640)
-		}
-	}
-	if host := strings.TrimSpace(os.Getenv("NORIX_MANAGED_REDIS_HOST")); host != "" {
-		if _, err := exec.LookPath("redis-cli"); err == nil {
-			cmd := exec.CommandContext(ctx, "redis-cli", "-h", host, "--rdb", dest)
-			if out, err := cmd.CombinedOutput(); err != nil {
-				return fmt.Errorf("redis-cli: %w (%s)", err, strings.TrimSpace(string(out)))
-			}
-			return nil
-		}
-	}
-	payload := fmt.Sprintf("NORIX-REDIS-BACKUP id=%s name=%s at=%s\n", item.ID, item.Name, stamp)
-	return os.WriteFile(dest, []byte(payload), 0o640)
-}
-
-func newestManagedDump(item ManagedDatabase) (string, error) {
-	dir := managedBackupDir(item)
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return "", fmt.Errorf("no backups in %s: %w", dir, err)
-	}
-	var newest string
-	var newestMod time.Time
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".dump") {
-			continue
-		}
-		info, err := e.Info()
-		if err != nil {
-			continue
-		}
-		if newest == "" || info.ModTime().After(newestMod) {
-			newest = filepath.Join(dir, e.Name())
-			newestMod = info.ModTime()
-		}
-	}
-	if newest == "" {
-		return "", fmt.Errorf("no .dump backups found for managed database %s", item.ID)
-	}
-	return newest, nil
-}
-
-func resolveManagedDump(ctx context.Context, item ManagedDatabase) (string, error) {
-	src, err := newestManagedDump(item)
-	if err == nil {
-		return src, nil
-	}
-	if !backupS3Configured() {
-		return "", err
-	}
-	// Download newest object listed under the managed DB prefix into local dir.
-	localDir := managedBackupDir(item)
-	if mkErr := os.MkdirAll(localDir, 0o750); mkErr != nil {
-		return "", mkErr
-	}
-	key := backupObjectKey(item, "latest.dump")
-	dest := filepath.Join(localDir, "latest.dump")
-	if dlErr := s3GetObject(ctx, key, dest); dlErr != nil {
-		return "", fmt.Errorf("%v; s3 download: %w", err, dlErr)
-	}
-	return dest, nil
-}
-
-func applyManagedDump(ctx context.Context, item ManagedDatabase, src string) error {
-	if _, err := os.Stat(src); err != nil {
-		return err
-	}
-	switch strings.ToLower(item.Engine) {
-	case "postgres":
-		dsn := managedDSNFromEnv(item)
-		if dsn == "" {
-			return nil
-		}
-		if _, err := exec.LookPath("pg_restore"); err == nil {
-			cmd := exec.CommandContext(ctx, "pg_restore", "--clean", "--if-exists", "--dbname="+dsn, src)
-			if out, runErr := cmd.CombinedOutput(); runErr != nil {
-				// Plain SQL fallback for custom-format-less artifacts.
-				if psql, lookErr := exec.LookPath("psql"); lookErr == nil {
-					cmd = exec.CommandContext(ctx, psql, dsn, "-f", src)
-					if out2, err2 := cmd.CombinedOutput(); err2 != nil {
-						return fmt.Errorf("pg_restore: %v (%s); psql: %w (%s)", runErr, strings.TrimSpace(string(out)), err2, strings.TrimSpace(string(out2)))
-					}
-					return nil
-				}
-				return fmt.Errorf("pg_restore: %w (%s)", runErr, strings.TrimSpace(string(out)))
-			}
-			return nil
-		}
-		return fmt.Errorf("pg_restore not found")
-	default:
-		return nil
-	}
-}
-
-func managedDSNFromEnv(item ManagedDatabase) string {
-	nameKey := "NORIX_MANAGED_PG_DSN_" + strings.ToUpper(strings.ReplaceAll(item.Name, "-", "_"))
-	if v := strings.TrimSpace(os.Getenv(nameKey)); v != "" {
-		return v
-	}
-	if v := strings.TrimSpace(os.Getenv("NORIX_MANAGED_PG_DSN")); v != "" {
-		return v
-	}
-	return ""
-}
-
-func uploadBackupIfConfigured(ctx context.Context, item ManagedDatabase, localPath string) error {
-	if !backupS3Configured() {
-		return nil
-	}
-	key := backupObjectKey(item, filepath.Base(localPath))
-	if err := s3PutObject(ctx, key, localPath); err != nil {
-		return err
-	}
-	// Also publish a stable latest pointer for restore without listing.
-	latest := backupObjectKey(item, "latest.dump")
-	return s3PutObject(ctx, latest, localPath)
+func backupObjectKey(databaseID, filename string) string {
+	return backupS3Prefix() + "/" + databaseID + "/" + filename
 }
 
 func firstEnv(keys ...string) string {
@@ -400,69 +252,6 @@ func s3Credentials() (accessKey, secretKey, region, endpoint, bucket string, pat
 	return
 }
 
-func s3PutObject(ctx context.Context, key, localPath string) error {
-	body, err := os.ReadFile(localPath)
-	if err != nil {
-		return err
-	}
-	return s3Do(ctx, http.MethodPut, key, body, "application/octet-stream")
-}
-
-func s3GetObject(ctx context.Context, key, dest string) error {
-	accessKey, secretKey, region, endpoint, bucket, pathStyle, err := s3Credentials()
-	if err != nil {
-		return err
-	}
-	reqURL, host := s3ObjectURL(endpoint, bucket, key, pathStyle)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
-	if err != nil {
-		return err
-	}
-	signAWSV4(req, host, region, accessKey, secretKey, nil)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("s3 GET %s: %s (%s)", key, resp.Status, strings.TrimSpace(string(b)))
-	}
-	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-	_, err = io.Copy(out, resp.Body)
-	return err
-}
-
-func s3Do(ctx context.Context, method, key string, body []byte, contentType string) error {
-	accessKey, secretKey, region, endpoint, bucket, pathStyle, err := s3Credentials()
-	if err != nil {
-		return err
-	}
-	reqURL, host := s3ObjectURL(endpoint, bucket, key, pathStyle)
-	req, err := http.NewRequestWithContext(ctx, method, reqURL, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	signAWSV4(req, host, region, accessKey, secretKey, body)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("s3 %s %s: %s (%s)", method, key, resp.Status, strings.TrimSpace(string(b)))
-	}
-	return nil
-}
-
 func s3ObjectURL(endpoint, bucket, key string, pathStyle bool) (string, string) {
 	key = strings.TrimPrefix(key, "/")
 	if endpoint == "" {
@@ -485,62 +274,36 @@ func s3ObjectURL(endpoint, bucket, key string, pathStyle bool) (string, string) 
 	return u.String(), host
 }
 
-func signAWSV4(req *http.Request, host, region, accessKey, secretKey string, payload []byte) {
-	now := time.Now().UTC()
-	amzDate := now.Format("20060102T150405Z")
-	dateStamp := now.Format("20060102")
-	payloadHash := sha256Hex(payload)
-	req.Header.Set("Host", host)
-	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
-	req.Header.Set("X-Amz-Date", amzDate)
-
-	canonicalHeaders, signedHeaders := canonicalAWSHeaders(req)
-	canonicalRequest := strings.Join([]string{
-		req.Method,
-		req.URL.EscapedPath(),
-		req.URL.RawQuery,
-		canonicalHeaders,
-		signedHeaders,
-		payloadHash,
-	}, "\n")
-	credentialScope := dateStamp + "/" + region + "/s3/aws4_request"
-	stringToSign := strings.Join([]string{
-		"AWS4-HMAC-SHA256",
-		amzDate,
-		credentialScope,
-		sha256Hex([]byte(canonicalRequest)),
-	}, "\n")
-	signingKey := awsSigningKey(secretKey, dateStamp, region, "s3")
-	signature := hex.EncodeToString(hmacSHA256(signingKey, []byte(stringToSign)))
-	req.Header.Set("Authorization", fmt.Sprintf(
-		"AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
-		accessKey, credentialScope, signedHeaders, signature,
-	))
-}
-
-func canonicalAWSHeaders(req *http.Request) (string, string) {
-	headers := map[string]string{}
-	for k, vals := range req.Header {
-		lk := strings.ToLower(k)
-		headers[lk] = strings.TrimSpace(strings.Join(vals, ","))
+// presignS3 returns a URL that allows one request on one object for a time (SigV4 in the query).
+func presignS3(method, key string, now time.Time, valid time.Duration) (string, error) {
+	accessKey, secretKey, region, endpoint, bucket, pathStyle, err := s3Credentials()
+	if err != nil {
+		return "", err
 	}
-	headers["host"] = req.Host
-	if headers["host"] == "" {
-		headers["host"] = req.URL.Host
+	rawURL, host := s3ObjectURL(endpoint, bucket, key, pathStyle)
+	target, err := url.Parse(rawURL)
+	if err != nil {
+		return "", err
 	}
-	keys := make([]string, 0, len(headers))
-	for k := range headers {
-		keys = append(keys, k)
+	stamp := now.UTC().Format("20060102T150405Z")
+	scope := stamp[:8] + "/" + region + "/s3/aws4_request"
+	query := url.Values{
+		"X-Amz-Algorithm":     {"AWS4-HMAC-SHA256"},
+		"X-Amz-Credential":    {accessKey + "/" + scope},
+		"X-Amz-Date":          {stamp},
+		"X-Amz-Expires":       {strconv.Itoa(int(valid.Seconds()))},
+		"X-Amz-SignedHeaders": {"host"},
 	}
-	sort.Strings(keys)
-	var b strings.Builder
-	for _, k := range keys {
-		b.WriteString(k)
-		b.WriteByte(':')
-		b.WriteString(headers[k])
-		b.WriteByte('\n')
+	if token := firstEnv("NORIX_BACKUP_S3_SESSION_TOKEN", "AWS_SESSION_TOKEN"); token != "" {
+		query.Set("X-Amz-Security-Token", token)
 	}
-	return b.String(), strings.Join(keys, ";")
+	// Encode sorts the keys, as the signature needs; it writes spaces as "+", which S3 does not accept.
+	canonicalQuery := strings.ReplaceAll(query.Encode(), "+", "%20")
+	request := strings.Join([]string{method, target.EscapedPath(), canonicalQuery, "host:" + host + "\n", "host", "UNSIGNED-PAYLOAD"}, "\n")
+	toSign := strings.Join([]string{"AWS4-HMAC-SHA256", stamp, scope, sha256Hex([]byte(request))}, "\n")
+	signature := hex.EncodeToString(hmacSHA256(awsSigningKey(secretKey, stamp[:8], region, "s3"), []byte(toSign)))
+	target.RawQuery = canonicalQuery + "&X-Amz-Signature=" + signature
+	return target.String(), nil
 }
 
 func awsSigningKey(secret, dateStamp, region, service string) []byte {

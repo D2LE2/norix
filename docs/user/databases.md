@@ -8,14 +8,26 @@
 2. Pick project + engine + name
 3. Status starts as `provisioning` until the agent creates the container
 4. The detail page shows **provisioning progress** (queued → assigned → starting) and polls until `ready` or `failed`
-5. When `ready`, copy the **connection URI** (password shown as `******` in the UI)
+5. When it is `ready`, [connect your app](#connect-an-app)
 6. On failure, the detail page shows **last error** from the agent
 
 Credentials are encrypted at rest (`NORIX_BUILD_SECRETS_KEY`). Data lives in a **named Docker volume** on the assigned node (`norix-mdb-<id>-data`) — not replicated across nodes.
 
+## Connect an app
+
+1. Open the database and select **Show password** (owner or admin; Norix writes it in the audit log).
+2. Copy the address into a variable of the app, for example `DATABASE_URL`.
+3. Deploy the app.
+
+The app must be in the **same project** and on the **same server** as the database. They share a private network, where the database has a fixed name (`norix-mdb-…`). Apps of other projects are in other networks and cannot reach it.
+
+- An app that was running before you updated Norix joins the network at its next deploy.
+- If the app is on another server, use the address of the server of the database and its port, and set `NORIX_MANAGED_DB_BIND` (see [Network access](#network-access)).
+- To connect from the server itself, use `127.0.0.1` and the port of the detail page.
+
 ## Network access
 
-A new database only accepts connections from the same machine (`127.0.0.1`). Docker publishes ports past `ufw`, so an open database would be reachable from the internet.
+From outside its project, a new database only accepts connections from the same machine (`127.0.0.1`), on the port shown in the detail page. Docker publishes ports past `ufw`, so an open database would be reachable from the internet.
 
 To use another address, such as the private address of the node in your mesh, set `NORIX_MANAGED_DB_BIND` in `agent.env` and restart the agent. `0.0.0.0` accepts connections from everywhere. The setting applies to containers created after the change.
 
@@ -30,7 +42,7 @@ If an app connects through the address of the node, it stops working when you cl
 
 ## Delete
 
-Owner/admin (mutator roles) can **Delete** from the database detail page (AlertDialog confirm). Norix marks the row `deleting`, asks the agent to `stop` (remove) the container, then purges the API record. The named Docker volume may remain on the node until cleaned up manually.
+Owner/admin (mutator roles) can **Delete** from the database detail page (AlertDialog confirm). Norix marks the row `deleting`, asks the agent to `stop` (remove) the container, then purges the API record. The backup files and the named Docker volume may remain on the node until you remove them.
 
 ## Engines
 
@@ -44,13 +56,45 @@ MongoDB catalog entry exists but is **not** provisioned yet.
 
 ## Backups
 
-> **Do not rely on these backups yet.** If the dump fails, Norix can save an empty file and report success, and a restore may do nothing ([#511](https://github.com/D2LE2/norix/issues/511)). Until it is fixed, make your own dump on the node and check it.
+Open the database and select **Back up now**. The page shows when it ends, its size, or why it failed.
 
-Use **Backup** on a ready instance. The control plane runs `docker exec` dump tools against the managed container (`pg_dump` / `mysqldump` / Redis SAVE). Artifacts land under `NORIX_BACKUP_DIR` (or the volume backups path) and can upload to S3 when configured.
+- The agent makes the backup on the server of the database, with the tool of each engine (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
+- The file counts as a backup only after a check. PostgreSQL reads all of it, Redis checks its checksum, and for MySQL Norix looks for the line that `mysqldump` writes at the end.
+- The files are in `db-backups/` inside the working directory of the agent (`NORIX_AGENT_WORKDIR`), and only the user of the agent can read them. **A file on the same server does not protect you if you lose the server**, so use S3 too.
+
+**Backups are not automatic**, and Norix does not delete old ones. Start them yourself or from your own scheduled task with the API (`BackupManagedDatabase`).
+
+### Copy to S3
+
+Set these variables in the control plane. The agent never gets the keys: it gets a URL that is valid for one file.
+
+| Variable | Value |
+|---|---|
+| `NORIX_BACKUP_S3_BUCKET` | Name of the bucket |
+| `NORIX_BACKUP_S3_ACCESS_KEY_ID`, `NORIX_BACKUP_S3_SECRET_ACCESS_KEY` | Keys that can read and write in it |
+| `NORIX_BACKUP_S3_REGION` | `us-east-1` if empty |
+| `NORIX_BACKUP_S3_ENDPOINT` | For other services that are compatible with S3. The servers must reach it |
+
+Each file is one upload, and S3 accepts up to 5 GB that way.
+
+## Restore
+
+Select **Restore** next to a backup. What was saved after that backup is lost, so make another one first if you need it.
+
+| Engine | During the restore | If it fails |
+|---|---|---|
+| PostgreSQL | The database keeps running | Nothing changes: it is one transaction |
+| MySQL | The database keeps running, and apps can see it half restored | Norix puts back a copy it makes before starting |
+| Redis | It stops for some seconds | Norix puts back the previous data |
+
+In PostgreSQL and MySQL, tables created after the backup stay. If one of them depends on a table of the backup, PostgreSQL refuses the restore and says which one.
+
+### Backups made before 1.0.0-beta.6
+
+Norix does not offer them. They could be empty files that looked like good backups ([#511](https://github.com/D2LE2/norix/issues/511)). They are still in `NORIX_BACKUP_DIR`, on the server of the control plane. **Make a new backup after you update.**
 
 ## Ops tips
 
 1. Prefer one writable replica node; drain warns for stateful app volumes — managed DBs are similarly node-local.
-2. Known problem: the URI shown has the password hidden and points to `127.0.0.1`, so an app can't connect with it ([#512](https://github.com/D2LE2/norix/issues/512)).
-3. Control-plane Postgres (install docs) is separate from these app databases.
-4. List and detail use the same status strings (`provisioning` / `ready` / `failed` / `deleting`).
+2. Control-plane Postgres (install docs) is separate from these app databases.
+3. List and detail use the same status strings (`provisioning` / `ready` / `failed` / `deleting`).
