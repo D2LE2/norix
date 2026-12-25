@@ -81,6 +81,22 @@ Set variables in the form or in **Settings** on the card. Values are write-only:
 
 Norix passes its variables with `--env-file`, so a `.env` committed in the repo is **not** read. Put non-secret defaults in the compose file (`${VAR:-default}`).
 
+## What a stack cannot ask for
+
+The file comes from a repository, so Norix refuses the options that give control of the server, or access to files outside the repository. The apply fails before anything starts, and the error names the option.
+
+| Not allowed | Examples |
+|---|---|
+| Access to the server | `privileged`, `devices`, `use_api_socket`, `pid: host`, `ipc: host`, `network_mode: host`, `userns_mode: host`, the `host` network, `security_opt` other than `no-new-privileges` |
+| Containers, volumes and networks of others | `network_mode: container:…`, `volumes_from: container:…`, volumes and networks whose name starts with `norix-`, labels that start with `norix.` |
+| Files outside the repository | `env_file`, `include`, `extends`, `secrets`, `configs`, build contexts, and volumes with `driver_opts` that point to a folder of the server |
+| Paths known only later | Variables or remote addresses in `include`, `extends` and `env_file` |
+| Extra build rights | `build.privileged`, `build.ssh`, `build.entitlements`, `build.network: host` |
+
+`cap_add` accepts the capabilities that Docker gives by default, and `IPC_LOCK`, `NET_ADMIN`, `NET_BROADCAST`, `SYS_NICE`, `SYS_PTRACE` and `SYS_RESOURCE`.
+
+If you trust every repository that you deploy on a server, set `NORIX_COMPOSE_ALLOW_HOST_ACCESS=1` in the environment of its agent and restart it. This turns off all the checks of this section on that server. Bind mounts keep their own list (see [Volumes and delete](#volumes-and-delete)).
+
 ## Volumes and delete
 
 The card lists each volume the stack uses as `named` or `bind`.

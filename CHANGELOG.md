@@ -25,6 +25,10 @@
 - Other users of the node can no longer read secrets of the agent (#370). WireGuard and TLS keys are written with mode `0600`. The values of variables and build arguments, and the Redis password, are no longer in the arguments of `docker` (`ps`). The Caddy state moves from `/tmp` to the agent directory.
 - The build log of the embedded runtime no longer shows the values of the build arguments (#370).
 - **Behaviour change:** a repository can use only its own files (#374). A Dockerfile path or a Compose path that is absolute, has `..`, or is a symbolic link to another place is refused. The same applies to the folders, the build secrets and the local build cache of a Compose file. Before, a repository could read files of the server.
+- **Behaviour change:** a Compose stack can no longer ask for access to the server or use files outside its repository (#540). Norix refuses `privileged`, `devices`, the network and processes of the host, volumes that point to a folder of the server, `env_file` or `include` outside the repository, and [other options](docs/user/compose-stacks.md#what-a-stack-cannot-ask-for). If you trust all your repositories, set `NORIX_COMPOSE_ALLOW_HOST_ACCESS=1` on the agent.
+- **Behaviour change:** **Update agent**, `norix-agent update` and `norix-control-plane update` check the signature of the release, like the installers (#540). Before, they only checked the hash that comes with the download.
+- `norix-agent uninstall` no longer downloads its script from the Internet: it is part of the binary (#540).
+- Notifications, SAML metadata and OIDC check the address of every connection, so a redirect or a name that changes cannot reach the server itself (#540).
 - Git only uses HTTPS and SSH, also after a redirect, and never reads a repository address as an option (#374).
 - **Behaviour change:** the installers stop when they cannot download the signature of a release (#378). Before, they went on with only the checksum. Checksums are only accepted over HTTPS.
 - Installing again in bare mode keeps the address and port of the panel (#378). Before, a panel that listened only on `127.0.0.1` was opened to all the interfaces.
@@ -37,6 +41,8 @@
 - The bare installer and the agent installer work on a server without `cosign` (#378). Before, they stopped, because every release is signed. They download a fixed version, check its hash and remove it at the end.
 - `install-agent.sh --update` keeps the address of the control plane and the settings of `agent.env` (#378). Before, it changed the address to `http://127.0.0.1:8080`, so the server went offline, unless you passed `--control-plane`.
 - Installers: values with spaces, quotes or `$` are kept as they are, an old pid file no longer stops another program, and the agent starts on a server that has only containerd (#378).
+- A Git build that fails no longer marks as failed the version that keeps running (#540).
+- A node stays online while its agent downloads an update, and a failed update is tried again after 30 minutes, not on every heartbeat (#540).
 - An application no longer stays in "Deploying" forever because Norix placed it on the control plane, where nothing runs containers unless you turn on the embedded runtime (#536). It could happen on bare installs with Docker. Applications that are stuck there move to a server with an agent after the update.
 - When no server has enough free memory for an application, the error says it (#536).
 - **Behaviour change:** a push webhook only builds the branch of the application (#367). Before, a push to any branch replaced the running application.
