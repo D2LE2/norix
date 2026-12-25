@@ -3,12 +3,14 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/auth"
 	"github.com/D2LE2/norix/control-plane/internal/db"
@@ -170,6 +172,10 @@ func ShellAgentWSHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		hash := auth.HashSessionToken(token)
 		node, err := db.FindNodeByTokenHash(r.Context(), systemPool, hash)
 		if err != nil {
+			if !errors.Is(err, pgx.ErrNoRows) {
+				http.Error(w, "could not check the node, try again", http.StatusServiceUnavailable)
+				return
+			}
 			http.Error(w, "node credential is invalid", http.StatusUnauthorized)
 			return
 		}

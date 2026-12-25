@@ -39,6 +39,9 @@ func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
 					}
 				}
 				if err != nil {
+					if !errors.Is(err, pgx.ErrNoRows) {
+						return internalError("look up node", err)
+					}
 					return connect.NewError(connect.CodeUnauthenticated, "node credential is invalid")
 				}
 				if AgentMTLSRequired() {

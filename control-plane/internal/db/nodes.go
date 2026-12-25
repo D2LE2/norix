@@ -234,7 +234,7 @@ func FindNodeByTokenHash(ctx context.Context, pool *pgxpool.Pool, tokenHash []by
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return Node{}, fmt.Errorf("node credential not found")
+			return Node{}, fmt.Errorf("node credential not found: %w", err)
 		}
 		return Node{}, fmt.Errorf("lookup node credential: %w", err)
 	}

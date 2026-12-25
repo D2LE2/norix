@@ -75,11 +75,11 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 
 	totpEnabled, err := db.UserTOTPEnabled(ctx, service.appPool, user.OrganizationID, user.ID)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not check totp status")
+		return nil, internalError("check totp status", err)
 	}
 	mandatory, err := db.OrganizationMandatory2FA(ctx, service.systemPool, user.OrganizationID)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not check organization 2fa policy")
+		return nil, internalError("check organization 2fa policy", err)
 	}
 	if mandatory && !totpEnabled {
 		service.attempts.refund(account)
@@ -100,11 +100,11 @@ func (service AuthService) Login(ctx context.Context, request *paasv1.LoginReque
 	service.attempts.forgive(account)
 	token, tokenHash, err := auth.NewSessionToken()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not create session")
+		return nil, internalError("create session", err)
 	}
 	expiresAt := time.Now().UTC().Add(12 * time.Hour)
 	if err := db.CreateSession(ctx, service.systemPool, user.OrganizationID, user.ID, tokenHash, expiresAt); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not create session")
+		return nil, internalError("create session", err)
 	}
 
 	return &paasv1.LoginResponse{Token: token, User: roleUser(user)}, nil
@@ -154,7 +154,7 @@ func (service AuthService) Logout(ctx context.Context, request *paasv1.LogoutReq
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "database is not configured")
 	}
 	if err := db.RevokeSession(ctx, service.systemPool, auth.HashSessionToken(request.GetToken())); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not revoke session")
+		return nil, internalError("revoke session", err)
 	}
 	return &paasv1.LogoutResponse{}, nil
 }
@@ -239,14 +239,14 @@ func (service AuthService) CreateInitialAdmin(ctx context.Context, request *paas
 	}
 	created, err := db.FindUserByEmail(ctx, service.systemPool, owner.Email)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not load initial administrator")
+		return nil, internalError("load initial administrator", err)
 	}
 	token, tokenHash, err := auth.NewSessionToken()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not create session")
+		return nil, internalError("create session", err)
 	}
 	if err := db.CreateSession(ctx, service.systemPool, created.OrganizationID, created.ID, tokenHash, time.Now().UTC().Add(12*time.Hour)); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not create session")
+		return nil, internalError("create session", err)
 	}
 
 	// Docker Compose agent uses NORIX_BOOTSTRAP_JOIN_TOKEN / NORIX_JOIN_TOKEN (#10).
