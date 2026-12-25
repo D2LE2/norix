@@ -1044,7 +1044,7 @@ start_control_plane_bare() {
 # ── shared ─────────────────────────────────────────────────────────────────
 
 wait_health() {
-  local url i
+  local url
   url="http://127.0.0.1:${NORIX_HTTP_PORT}/healthz"
   if [[ "$NORIX_MODE" == "bare" ]]; then
     step "Health check"
