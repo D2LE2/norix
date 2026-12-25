@@ -639,8 +639,15 @@ export function ApplicationDetailPage() {
       {workload.lastError ? (
         <Alert variant="destructive">
           <TriangleAlert className="size-4" />
-          <AlertTitle>{t('appDetail.lastError')}</AlertTitle>
-          <AlertDescription className="font-mono whitespace-pre-wrap">{workload.lastError}</AlertDescription>
+          <AlertTitle>
+            {t(workload.status !== 'failed' ? 'appDetail.lastError' : workload.ready ? 'appDetail.failedStillRunning' : 'appDetail.failedNotRunning')}
+          </AlertTitle>
+          <AlertDescription className="flex flex-col items-start gap-2">
+            <span className="font-mono whitespace-pre-wrap">{workload.lastError}</span>
+            {workload.status === 'failed' && workload.ready && tab !== 'releases' ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => goTab('releases')}>{t('appDetail.failedOpenReleases')}</Button>
+            ) : null}
+          </AlertDescription>
         </Alert>
       ) : null}
 
