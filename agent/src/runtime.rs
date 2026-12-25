@@ -1007,7 +1007,10 @@ impl<R: CommandRunner> Runtime<R> {
         }
         let output = self.runner.exec(&build_pull_argv(image)).await?;
         if !output.success {
-            bail!("pull {image} failed");
+            // The last line is the reason. The panel shows it, so it has to be short.
+            let reason = output.stderr.trim().lines().last().unwrap_or_default();
+            let reason: String = reason.chars().take(300).collect();
+            bail!("pull {image} failed: {reason}");
         }
         Ok(())
     }
