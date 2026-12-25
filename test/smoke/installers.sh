@@ -22,6 +22,8 @@ while [[ $# -gt 0 ]]; do
   case "$1" in -o) dest="$2"; shift ;; http*) url="$1" ;; esac
   shift
 done
+[[ "$url" != http://unreachable:* ]] || exit 7
+[[ "$url" != */healthz ]] || exit 0
 cp "$RELEASE/${url##*/}" "$dest" 2>/dev/null || exit 22
 SH
 cat >"$WORK/cosign" <<'SH'
@@ -66,6 +68,12 @@ install own-build --token t --no-start --skip-cosign || fail "--skip-cosign"
 ok "own build with --skip-cosign"
 new_release
 refused http-sums 'https:// URL' --sums http://example.com/SHA256SUMS
+
+# An address that does not answer: no binary and no service that starts again and again (#567).
+! install far --token t --control-plane http://unreachable:8000 || fail "a panel that does not answer was accepted"
+grep -q 'cannot reach the panel' "$WORK/out" || fail "far: another error"
+[[ ! -e "$WORK/far/bin/norix-agent" && ! -e "$WORK/far/state/agent.env" ]] || fail "far: something was installed"
+ok "refused: a panel that does not answer"
 
 # Without cosign on the server, only the expected cosign is used.
 if ! PATH=/usr/bin:/bin command -v cosign >/dev/null; then
@@ -130,8 +138,15 @@ for name in find_cosign verify_signature; do
 done
 # cosign does not fit in a /tmp that is in memory, and a slow download must not have a time limit (#563).
 for script in get-norix.sh install-agent.sh; do
-  sed -n '/^verify_signature() {/,/^}/p' "$ROOT/scripts/$script" | grep -q 'mktemp -d /var/tmp/' || fail "$script: cosign goes to /tmp"
+  grep -q 'mktemp -d /var/tmp/' <<<"$(sed -n '/^verify_signature() {/,/^}/p' "$ROOT/scripts/$script")" || fail "$script: cosign goes to /tmp"
   ! grep -- '--max-time [0-9]\{3,\}' "$ROOT/scripts/$script" || fail "$script: a slow download is cut"
 done
+eval "$(get_norix private_url)"
+hostname() { echo "192.168.1.5 172.17.0.1 "; }
+NORIX_HTTP_PORT=8000
+[[ "$(private_url http://203.0.113.7:8000)" == http://192.168.1.5:8000 ]] || fail "private address behind a router"
+[[ -z "$(private_url http://192.168.1.5:8000)$(private_url https://panel.example.com)$(private_url http://127.0.0.1:8000)" ]] \
+  || fail "a private address that is not needed"
+unset -f hostname
 ok "get-norix.sh"
 echo "installers: all checks passed"

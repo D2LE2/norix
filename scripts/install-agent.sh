@@ -350,6 +350,23 @@ if [[ -z "$NODE_NAME" ]]; then
   NODE_NAME="$(hostname -s 2>/dev/null || hostname)"
 fi
 
+# Without this check the service starts, fails and starts again, and the reason is only in its log (#567).
+# Any answer is enough. With https, the certificate and the client certificate are for the agent to check.
+check_control_plane() {
+  local code=0
+  command -v curl >/dev/null 2>&1 || return 0
+  curl -sSk --connect-timeout 10 --max-time 20 -o /dev/null "${CONTROL_PLANE%/}/healthz" || code=$?
+  case "$CONTROL_PLANE:$code" in
+    *:0) return 0 ;;
+    https:*:5|https:*:6|https:*:7|https:*:28|http:*) ;;
+    *) return 0 ;;
+  esac
+  die "this server cannot reach the panel at ${CONTROL_PLANE}. Nothing was installed.
+  If both are on the same private network, use the private address of the panel: --control-plane http://PRIVATE_IP:PORT
+  If not, open the port of the panel in its firewall. The join token was not used."
+}
+if [[ "$UPDATE_ONLY" -eq 0 && "$NO_START" -eq 0 ]]; then check_control_plane; fi
+
 # Placeholder token for env file rewrite on update when token was one-time consumed.
 if [[ -z "$JOIN_TOKEN" && "$UPDATE_ONLY" -eq 1 ]]; then
   JOIN_TOKEN="already-enrolled"

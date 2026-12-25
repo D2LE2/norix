@@ -146,8 +146,11 @@ export function NodesPage() {
 
   const online = nodes.filter((node) => node.status === 'online').length
   const installCommand = joinToken
-    ? `curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/${agentRelease}/scripts/install-agent.sh \\\n  | bash -s -- --version ${agentRelease} \\\n      --control-plane '${controlPlaneUrl}' \\\n      --token '${joinToken.token}'`
+    ? `curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/${agentRelease}/scripts/install-agent.sh \\\n  | bash -s -- --version ${agentRelease} \\\n      --control-plane '${controlPlaneUrl.trim().replace(/['\s]/g, '')}' \\\n      --token '${joinToken.token}'`
     : ''
+
+  // A tunnel or a panel opened on its own server gives an address that only that server can use.
+  const loopbackUrl = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(controlPlaneUrl.trim())
 
   const cardNodes = useMemo(() => nodes, [nodes])
 
@@ -202,6 +205,22 @@ export function NodesPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">{t('nodes.installHelp')}</p>
+            <Field>
+              <FieldLabel htmlFor="join-control-plane-url">{t('nodes.panelAddress')}</FieldLabel>
+              <Input
+                id="join-control-plane-url"
+                type="url"
+                value={controlPlaneUrl}
+                onChange={(event) => setControlPlaneUrl(event.target.value)}
+                aria-describedby="join-control-plane-url-help"
+              />
+              <p
+                id="join-control-plane-url-help"
+                className={loopbackUrl ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+              >
+                {t(loopbackUrl ? 'nodes.panelAddressLoopback' : 'nodes.panelAddressHelp')}
+              </p>
+            </Field>
             <code className="block break-all rounded-lg border bg-muted/40 p-3 font-mono text-xs">{joinToken.token}</code>
             <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
               {installCommand}
