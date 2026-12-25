@@ -444,6 +444,29 @@ jobs:
           cargo test
           cargo build --release
 
+  build-terraform-provider:
+    name: Build Terraform provider
+    runs-on: ubuntu-latest
+    needs: validate-protos
+    defaults:
+      run:
+        working-directory: terraform-provider-norix
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: terraform-provider-norix/go.mod
+          cache-dependency-path: terraform-provider-norix/go.sum
+
+      - name: Vet, test, and build the provider
+        run: |
+          go vet ./...
+          go test ./internal/... -count=1
+          go build -o /dev/null .
+
   security-audit:
     name: Security vulnerability scans
     runs-on: ubuntu-latest

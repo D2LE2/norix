@@ -4,7 +4,17 @@ The Norix CLI is written in **Rust** ([ADR-005](../adr/ADR-005-rust-cli.md)). It
 
 ## Install
 
-From a release asset (`norix-cli-linux-amd64` / `arm64`), or build from source:
+From a release asset (`norix-cli-linux-amd64` or `arm64`):
+
+```bash
+TAG=v1.0.0-beta.5
+ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/norix-cli-linux-${ARCH}"
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"
+sha256sum -c SHA256SUMS --ignore-missing && sudo install -m 755 "norix-cli-linux-${ARCH}" /usr/local/bin/norix
+```
+
+Or build it from source:
 
 ```bash
 cd cli && cargo build --release
@@ -27,6 +37,14 @@ norix logs --workload-id "$WORKLOAD_ID" --follow
 norix rollback --workload-id "$WORKLOAD_ID"   # previous release
 ```
 
+To put a new image in an app that exists, use its id. Without `--port` it keeps the port it has:
+
+```bash
+norix deploy --project "$PROJECT_ID" --name web --workload-id "$WORKLOAD_ID" --image nginx:1.27-alpine
+```
+
+An app that deploys from Git does not accept `--image`.
+
 ## Commands
 
 Global options: `--api` (env `NORIX_API`, default `http://127.0.0.1:8080`), `--token` (env `NORIX_TOKEN`, falls back to `~/.norix/token`) and `--output text|json`. Run `norix <command> --help` for every flag.
@@ -37,7 +55,7 @@ Global options: `--api` (env `NORIX_API`, default `http://127.0.0.1:8080`), `--t
 | `norix login --token <PAT>` | Saves the token to `~/.norix/token` (mode `0600`). |
 | `norix projects list` | Lists the projects you can see. |
 | `norix workloads list --project <id>` | Lists the workloads of a project. |
-| `norix deploy --project <id> --name <name> [--image <ref>] [--port 80] [--workload-id <id>]` | Creates the workload if needed and deploys an image. |
+| `norix deploy --project <id> --name <name> [--image <ref>] [--port <n>] [--workload-id <id>]` | Creates a workload and deploys it, or deploys the one in `--workload-id`. A new one uses port 80 by default. |
 | `norix stop --workload-id <id>` | Asks the agent to remove the container; the workload row stays. |
 | `norix logs --workload-id <id> [--tail 100] [--follow] [--interval 2]` | Prints the last runtime log lines; `--follow` (`-f`) keeps polling every `--interval` seconds. |
 | `norix env --workload-id <id>` | Reveals plaintext environment variables (owner/admin; audited). |

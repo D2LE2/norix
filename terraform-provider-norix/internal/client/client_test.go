@@ -87,3 +87,18 @@ func TestWaitWorkloadGone(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateWorkloadReadsInt64AsString(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"workload":{"id":"w1","memoryLimitMb":"256"}}`))
+	}))
+	defer srv.Close()
+	c, err := New(srv.URL, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	workload, err := c.CreateWorkload(context.Background(), Workload{MemoryLimitMB: 256})
+	if err != nil || workload.MemoryLimitMB != 256 {
+		t.Fatalf("memory = %d, err = %v", workload.MemoryLimitMB, err)
+	}
+}

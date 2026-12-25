@@ -72,12 +72,15 @@ enum Commands {
         project: String,
         #[arg(long)]
         name: String,
+        /// Image to run; with --workload-id it replaces the current one
         #[arg(long)]
         image: Option<String>,
+        /// Deploy this workload instead of creating one
         #[arg(long)]
         workload_id: Option<String>,
-        #[arg(long, default_value_t = 80)]
-        port: i32,
+        /// Container port [default: 80 for a new workload, the current one with --workload-id]
+        #[arg(long)]
+        port: Option<i32>,
     },
     /// Stream or tail workload runtime logs
     Logs {
@@ -314,6 +317,9 @@ fn run() -> Result<()> {
         } => {
             client.require_token()?;
             let id = if let Some(id) = workload_id {
+                if let Some(image) = image {
+                    set_image(&client, &project, &id, &image)?;
+                }
                 id
             } else {
                 let image = image.context("--image is required when creating a new workload")?;
@@ -324,7 +330,7 @@ fn run() -> Result<()> {
                             "projectId": project,
                             "name": name,
                             "imageOrSource": image,
-                            "containerPort": port,
+                            "containerPort": port.unwrap_or(80),
                             "sourceKind": "image",
                             "replicaCount": 1,
                             "memoryLimitMb": "512",
@@ -342,7 +348,7 @@ fn run() -> Result<()> {
                 "/v1.WorkloadService/Deploy",
                 &json!({
                     "workload": { "id": id },
-                    "containerPort": port
+                    "containerPort": port.unwrap_or(0)
                 }),
             )?;
             print_value(cli.output, &deployed)?;
@@ -577,6 +583,30 @@ fn new_log_lines_start(previous: &[String], window: &[String]) -> usize {
         .unwrap_or(0)
 }
 
+/// Changes the image of a workload and keeps the rest of its settings.
+fn set_image(client: &ApiClient, project: &str, id: &str, image: &str) -> Result<()> {
+    let body = client.connect_json(
+        "/v1.WorkloadService/ListWorkloads",
+        &json!({ "projectId": project }),
+    )?;
+    let mut workload = body
+        .get("workloads")
+        .and_then(Value::as_array)
+        .and_then(|list| list.iter().find(|w| w["id"] == id))
+        .cloned()
+        .with_context(|| format!("workload {id} not found in project {project}"))?;
+    anyhow::ensure!(
+        workload["sourceKind"] != "git",
+        "workload {id} deploys from Git: --image cannot replace it"
+    );
+    workload["imageOrSource"] = json!(image);
+    client.connect_json(
+        "/v1.WorkloadService/UpdateWorkload",
+        &json!({ "workload": workload }),
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     fn strings(items: &[&str]) -> Vec<String> {
@@ -643,6 +673,29 @@ mod tests {
             .unwrap();
         assert_eq!(body["projects"][0]["name"], "demo");
         mock.assert();
+    }
+
+    #[test]
+    fn set_image_keeps_the_other_settings() {
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/v1.WorkloadService/ListWorkloads");
+            then.status(200).body(
+                r#"{"workloads":[{"id":"w1","imageOrSource":"app:1","containerPort":3000,"replicaCount":2},{"id":"w2","sourceKind":"git"}]}"#,
+            );
+        });
+        let update = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/v1.WorkloadService/UpdateWorkload")
+                .json_body(json!({"workload": {"id": "w1", "imageOrSource": "app:2", "containerPort": 3000, "replicaCount": 2}}));
+            then.status(200).body("{}");
+        });
+        let client = ApiClient::new(&server.base_url(), Some("t".into())).unwrap();
+        set_image(&client, "p1", "w1", "app:2").unwrap();
+        update.assert();
+        assert!(set_image(&client, "p1", "w2", "app:2").is_err());
+        assert!(set_image(&client, "p1", "missing", "app:2").is_err());
     }
 
     #[test]

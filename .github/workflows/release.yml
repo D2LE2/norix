@@ -191,7 +191,7 @@ jobs:
           if-no-files-found: error
 
   build-cli:
-    name: Build CLI (${{ matrix.target }})
+    name: Build CLI and MCP server (${{ matrix.target }})
     needs: meta
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -220,7 +220,9 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: cli
+          workspaces: |
+            cli
+            mcp
           key: release-cli-${{ matrix.target }}
 
       - name: Build CLI release
@@ -232,11 +234,21 @@ jobs:
           cp "target/${{ matrix.target }}/release/norix" "${GITHUB_WORKSPACE}/dist/${OUT}"
           chmod +x "${GITHUB_WORKSPACE}/dist/${OUT}"
 
-      - name: Upload CLI artifact
+      - name: Build MCP server release
+        working-directory: mcp
+        run: |
+          set -euo pipefail
+          cargo build --release --target "${{ matrix.target }}"
+          install -m 755 "target/${{ matrix.target }}/release/norix-mcp" \
+            "${GITHUB_WORKSPACE}/dist/norix-mcp-linux-${{ matrix.goarch }}"
+
+      - name: Upload CLI and MCP artifacts
         uses: actions/upload-artifact@v4
         with:
           name: cli-linux-${{ matrix.goarch }}
-          path: dist/norix-cli-linux-${{ matrix.goarch }}
+          path: |
+            dist/norix-cli-linux-${{ matrix.goarch }}
+            dist/norix-mcp-linux-${{ matrix.goarch }}
           if-no-files-found: error
 
   sbom:

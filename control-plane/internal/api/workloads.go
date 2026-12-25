@@ -19,8 +19,11 @@ type WorkloadService struct{ pool *pgxpool.Pool }
 
 func NewWorkloadService(pool *pgxpool.Pool) WorkloadService { return WorkloadService{pool: pool} }
 
+// runtimeName reads "not set" as a container: the CLI, the MCP server, the Terraform provider and the
+// SDKs do not send a runtime.
 func runtimeName(runtime paasv1.RuntimeType) (string, error) {
 	values := map[paasv1.RuntimeType]string{
+		paasv1.RuntimeType_RUNTIME_TYPE_UNSPECIFIED:    "container",
 		paasv1.RuntimeType_RUNTIME_TYPE_CONTAINER:      "container",
 		paasv1.RuntimeType_RUNTIME_TYPE_DOCKER_COMPOSE: "docker-compose",
 		paasv1.RuntimeType_RUNTIME_TYPE_MICROVM:        "microvm",
@@ -249,6 +252,9 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 	existing, err := db.GetWorkload(ctx, service.pool, identity.OrganizationID, workload.ID)
 	if err != nil {
 		return nil, internalError("load workload", err)
+	}
+	if request.GetWorkload().GetRuntime() == paasv1.RuntimeType_RUNTIME_TYPE_UNSPECIFIED {
+		workload.Runtime = existing.Runtime
 	}
 	workload.Environment = db.MergeEnvironmentUpdate(existing.Environment, workload.Environment)
 	oldReplicas := existing.ReplicaCount

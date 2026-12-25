@@ -27,19 +27,15 @@ pub struct DeployArgs {
     pub project_id: String,
     /// Workload name when creating a new workload.
     pub name: String,
-    /// Container image (required when creating).
+    /// Container image (required when creating; with workload_id it replaces the current one).
     #[serde(default)]
     pub image: Option<String>,
     /// Existing workload UUID (skip create).
     #[serde(default)]
     pub workload_id: Option<String>,
-    /// Container listen port (default 80).
-    #[serde(default = "default_port")]
-    pub port: i32,
-}
-
-fn default_port() -> i32 {
-    80
+    /// Container listen port (default: 80 when creating, the current one with workload_id).
+    #[serde(default)]
+    pub port: Option<i32>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -102,12 +98,32 @@ impl NorixMcp {
         &self,
         Parameters(args): Parameters<DeployArgs>,
     ) -> Result<CallToolResult, McpError> {
+        let image = args.image.filter(|s| !s.is_empty());
         let id = if let Some(id) = args.workload_id.filter(|s| !s.is_empty()) {
+            if let Some(image) = image {
+                let mut workload = self
+                    .client
+                    .find_workload(&args.project_id, &id)
+                    .await
+                    .map_err(map_err)?;
+                if workload["sourceKind"] == "git" {
+                    return Err(McpError::invalid_params(
+                        "this workload deploys from Git: image cannot replace it",
+                        None,
+                    ));
+                }
+                workload["imageOrSource"] = json!(image);
+                self.client
+                    .connect_json(
+                        "/v1.WorkloadService/UpdateWorkload",
+                        &json!({ "workload": workload }),
+                    )
+                    .await
+                    .map_err(map_err)?;
+            }
             id
         } else {
-            let image = args
-                .image
-                .filter(|s| !s.is_empty())
+            let image = image
                 .ok_or_else(|| McpError::invalid_params("image is required when creating", None))?;
             let created = self
                 .client
@@ -118,7 +134,7 @@ impl NorixMcp {
                             "projectId": args.project_id,
                             "name": args.name,
                             "imageOrSource": image,
-                            "containerPort": args.port,
+                            "containerPort": args.port.unwrap_or(80),
                             "sourceKind": "image",
                             "replicaCount": 1,
                             "memoryLimitMb": "512",
@@ -140,7 +156,7 @@ impl NorixMcp {
                 "/v1.WorkloadService/Deploy",
                 &json!({
                     "workload": { "id": id },
-                    "containerPort": args.port
+                    "containerPort": args.port.unwrap_or(0)
                 }),
             )
             .await

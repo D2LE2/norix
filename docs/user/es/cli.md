@@ -4,7 +4,17 @@ El CLI de Norix está escrito en **Rust** ([ADR-005](../../adr/ADR-005-rust-cli.
 
 ## Instalar
 
-Desde el asset de release (`norix-cli-linux-amd64` / `arm64`), o desde fuente:
+Desde el fichero de la release (`norix-cli-linux-amd64` o `arm64`):
+
+```bash
+TAG=v1.0.0-beta.5
+ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/norix-cli-linux-${ARCH}"
+curl -fsSLO "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"
+sha256sum -c SHA256SUMS --ignore-missing && sudo install -m 755 "norix-cli-linux-${ARCH}" /usr/local/bin/norix
+```
+
+O compílalo desde el código:
 
 ```bash
 cd cli && cargo build --release
@@ -27,6 +37,14 @@ norix logs --workload-id "$WORKLOAD_ID" --follow
 norix rollback --workload-id "$WORKLOAD_ID"   # release anterior
 ```
 
+Para poner una imagen nueva en una app que ya existe, usa su id. Sin `--port` conserva el puerto que tiene:
+
+```bash
+norix deploy --project "$PROJECT_ID" --name web --workload-id "$WORKLOAD_ID" --image nginx:1.27-alpine
+```
+
+Una app que se despliega desde Git no admite `--image`.
+
 ## Comandos
 
 Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:8080`), `--token` (variable `NORIX_TOKEN`; si falta, se usa `~/.norix/token`) y `--output text|json`. Ejecuta `norix <comando> --help` para ver todos los flags.
@@ -37,7 +55,7 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix login --token <PAT>` | Guarda el token en `~/.norix/token` (modo `0600`). |
 | `norix projects list` | Lista los proyectos que puedes ver. |
 | `norix workloads list --project <id>` | Lista los workloads de un proyecto. |
-| `norix deploy --project <id> --name <nombre> [--image <ref>] [--port 80] [--workload-id <id>]` | Crea el workload si hace falta y despliega una imagen. |
+| `norix deploy --project <id> --name <nombre> [--image <ref>] [--port <n>] [--workload-id <id>]` | Crea un workload y lo despliega, o despliega el de `--workload-id`. Uno nuevo usa el puerto 80 por defecto. |
 | `norix stop --workload-id <id>` | Pide al agent que elimine el contenedor; la fila del workload se conserva. |
 | `norix logs --workload-id <id> [--tail 100] [--follow] [--interval 2]` | Muestra las últimas líneas de log; `--follow` (`-f`) sigue consultando cada `--interval` segundos. |
 | `norix env --workload-id <id>` | Revela las variables de entorno en claro (owner/admin; queda auditado). |
