@@ -77,11 +77,7 @@ export async function uiLogin(page: Page) {
     await page.getByRole('button', { name: 'Sign in' }).click()
   }
 
-  await expect(
-    page.getByRole('heading', { name: /Overview|Resumen|Command center/i }).or(
-      page.getByText(/norix/i).first(),
-    ),
-  ).toBeVisible({ timeout: 15000 })
+  await expect(heading).toBeHidden({ timeout: 15000 })
 }
 
 export function requireE2E() {

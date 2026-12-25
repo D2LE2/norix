@@ -30,6 +30,7 @@
 
 ### Fixed
 
+- The panel keeps the session open when the page reloads, the network drops or Norix restarts (#533). Before, any failed renewal signed the user out. When the database does not answer, the API returns `Unavailable` instead of `Unauthenticated`.
 - A server that comes back no longer keeps a second copy of the apps that moved away (#501). Norix removes the old copy when the new one runs. It does the same after a deploy that chooses another server and after scaling down, where the extra containers stayed running. An app deleted while its previous server is down stays in the list until that server confirms. **Copies left by earlier versions are not removed:** Norix does not know them. Look for them with `docker ps --filter label=norix.workload_id`.
 - An app that is not ready (`unready`) moves to another server when its own goes down or is drained (#526). Before, it stayed on the dead server.
 - Updating an app no longer interrupts its domain (#517). The old container keeps answering until the proxy uses the new one, and it can finish its requests. Before, the domain answered 502 for some seconds.
