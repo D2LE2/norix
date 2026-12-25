@@ -1,6 +1,7 @@
 package apptemplates
 
 import (
+	"crypto/rand"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -19,6 +20,16 @@ type EnvVar struct {
 	Value       string `yaml:"value"`
 	Secret      bool   `yaml:"secret"`
 	Description string `yaml:"description"`
+	// Required values have no safe default: the person must write one.
+	Required bool `yaml:"required"`
+	// Generate makes a random value when the person leaves it empty.
+	Generate bool `yaml:"generate"`
+}
+
+// Volume keeps a folder of the container when it is replaced.
+type Volume struct {
+	Name string `yaml:"name"`
+	Path string `yaml:"path"`
 }
 
 // Template is the on-disk YAML shape for a starter app (#54).
@@ -33,6 +44,7 @@ type Template struct {
 	MemoryLimitMB        int64    `yaml:"memory_limit_mb"`
 	DefaultWorkloadName  string   `yaml:"default_workload_name"`
 	Env                  []EnvVar `yaml:"env"`
+	Volumes              []Volume `yaml:"volumes"`
 	Notes                string   `yaml:"notes"`
 }
 
@@ -115,22 +127,31 @@ func validateTemplate(tpl *Template) error {
 	return nil
 }
 
-// EnvMap builds the workload env map, applying overrides (overrides win).
-func (t Template) EnvMap(overrides map[string]string) map[string]string {
+// EnvMap builds the variables of the application: defaults, then overrides, then generated secrets.
+func (t Template) EnvMap(overrides map[string]string) (map[string]string, error) {
 	out := make(map[string]string)
 	for _, e := range t.Env {
-		k := strings.TrimSpace(e.Key)
-		if k == "" {
-			continue
+		if k := strings.TrimSpace(e.Key); k != "" {
+			out[k] = e.Value
 		}
-		out[k] = e.Value
 	}
 	for k, v := range overrides {
-		k = strings.TrimSpace(k)
-		if k == "" {
-			continue
+		if k = strings.TrimSpace(k); k != "" {
+			out[k] = v
 		}
-		out[k] = v
 	}
-	return out
+	for _, e := range t.Env {
+		k := strings.TrimSpace(e.Key)
+		switch {
+		case strings.TrimSpace(out[k]) != "":
+		case e.Required:
+			return nil, fmt.Errorf("%s is required", k)
+		case e.Generate:
+			out[k] = strings.ToLower(rand.Text() + rand.Text())
+		default:
+			// Nobody set it. Some images do not start with an empty value (Vaultwarden and DOMAIN).
+			delete(out, k)
+		}
+	}
+	return out, nil
 }
