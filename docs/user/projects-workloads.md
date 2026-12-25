@@ -30,7 +30,7 @@ Typical fields:
 - name
 - image (for image deploys)
 - env vars
-- CPU / memory limits
+- memory limit of each replica, in MB (512 by default, 64 at least); a change is applied on the next deploy
 - ports
 
 From the workload view you can **Deploy**, view logs, assign domains, trigger **Deploy from Git** when configured, open **Deployments** to roll back (see [Release history & rollback](./releases-rollback.md)), and set **Update strategy** in **Configuration** ([Rolling updates](./rolling-updates.md)).

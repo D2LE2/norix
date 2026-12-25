@@ -37,6 +37,18 @@ test.describe('Application configuration', () => {
     await expect(page.locator('#edit-name')).toHaveValue('typed')
   })
 
+  test('the memory limit can be changed (#573)', async ({ page, request }) => {
+    const path = await gitApp(request)
+    await uiLogin(page)
+    await page.goto(path)
+    await expect(page.locator('#edit-memory')).toHaveValue('64')
+    await page.locator('#edit-memory').fill('128')
+    await page.locator('#edit-memory').press('Enter')
+    await expect(page.getByText('Details saved.')).toBeVisible()
+    await page.goto(path)
+    await expect(page.locator('#edit-memory')).toHaveValue('128')
+  })
+
   test('push webhooks: create, show the secret once, revoke (#367)', async ({ page, request }) => {
     const path = await gitApp(request)
     await uiLogin(page)

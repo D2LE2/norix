@@ -30,7 +30,7 @@ Campos habituales:
 - nombre
 - imagen
 - variables de entorno
-- límites de CPU y memoria
+- memoria máxima de cada réplica, en MB (512 por defecto, 64 como mínimo); un cambio se aplica en el siguiente despliegue
 - puertos
 
 Desde la aplicación puedes desplegar, ver logs, asignar dominios, construir desde Git, abrir **Despliegues** para volver a una versión anterior ([guía](./releases-rollback.md)) y elegir la **estrategia de actualización** en **Configuración** ([guía](./rolling-updates.md)).

@@ -5,6 +5,7 @@
 ### Added
 
 - The project has a website, in English and Spanish, with the guide, the screens and a blog: <https://d2le2.github.io/norix/> (#561). It also serves the installers of the last release.
+- You can choose the memory limit of an application when you create it and in its configuration (#573). The panel always sent 512 MB.
 
 ### Fixed
 

@@ -9,6 +9,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { LayerCard } from '../../shared/ui/LayerCard'
 import { FormSelect } from '../../shared/ui/FormSelect'
 import { useLocale } from '../../shared/i18n'
+import { MemoryField } from '../projects/components/MemoryField'
 import { nodeCanRunContainers } from '../../shared/lib/format'
 import { listNodes } from '../nodes/services/nodes-api'
 import {
@@ -89,6 +90,7 @@ export function CreateApplicationPage() {
         name: String(form.get('name') ?? ''),
         imageOrSource: String(form.get('image') ?? image),
         containerPort: Number(form.get('port') || containerPort || 80),
+        memoryLimitMb: Number(form.get('memory')) || undefined,
         preferredHostPort: Number(form.get('hostPort') || hostPort || 0),
         replicaCount: Math.max(1, Number(form.get('replicas') || 1)),
         scheduleStrategy: String(form.get('strategy') || strategy),
@@ -123,6 +125,7 @@ export function CreateApplicationPage() {
         gitRef: String(form.get('gitRef') || 'main'),
         dockerfilePath,
         containerPort: port,
+        memoryLimitMb: Number(form.get('memory')) || undefined,
         preferredHostPort: Number(form.get('hostPort') || 0),
         envVars: envRowsToMap(envRows),
       })
@@ -241,6 +244,7 @@ export function CreateApplicationPage() {
                   disabled={creating}
                 />
               </Field>
+              <MemoryField id="workload-memory" disabled={creating} />
               <Field>
                 <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
                 <Input id="workload-replicas" name="replicas" type="number" defaultValue={1} min={1} max={32} disabled={creating} />
@@ -330,6 +334,7 @@ export function CreateApplicationPage() {
                 <FieldLabel htmlFor="git-host-port">Host port (optional)</FieldLabel>
                 <Input id="git-host-port" name="hostPort" type="number" disabled={creating} />
               </Field>
+              <MemoryField id="git-memory" disabled={creating} />
             </FieldGroup>
             <EnvVarsEditor
               idPrefix="create-git-env"

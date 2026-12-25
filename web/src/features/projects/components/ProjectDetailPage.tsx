@@ -35,6 +35,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { appUrl } from '../../../shared/lib/app-url'
+import { MemoryField } from './MemoryField'
 import { nodeCanRunContainers, shortId } from '../../../shared/lib/format'
 import type { ComposeServiceSpec, Environment, Project, Workload } from '../../../gen/v1/workload_pb'
 import { EnvironmentsSwitcher } from './EnvironmentsSwitcher'
@@ -251,6 +252,7 @@ export function ProjectDetailPage() {
         name: String(form.get('name') ?? ''),
         imageOrSource: String(form.get('image') ?? ''),
         containerPort: Number(form.get('port') || 80),
+        memoryLimitMb: Number(form.get('memory')) || undefined,
         preferredHostPort: Number(form.get('hostPort') || 0),
         replicaCount: Math.max(1, Number(form.get('replicas') || 1)),
         scheduleStrategy: String(form.get('strategy') || 'spread'),
@@ -290,6 +292,7 @@ export function ProjectDetailPage() {
         gitRef: String(form.get('gitRef') || 'main'),
         dockerfilePath,
         containerPort,
+        memoryLimitMb: Number(form.get('memory')) || undefined,
         preferredHostPort: Number(form.get('hostPort') || 0),
         envVars: envRowsToMap(createEnvRows),
       })
@@ -846,6 +849,7 @@ export function ProjectDetailPage() {
                       <FieldLabel htmlFor="workload-host-port">Host port (optional)</FieldLabel>
                       <Input id="workload-host-port" name="hostPort" type="number" placeholder="auto (20000+)" value={createHostPort || ''} onChange={(e) => setCreateHostPort(Number(e.target.value || 0))} disabled={creating} />
                     </Field>
+                    <MemoryField id="workload-memory" disabled={creating} />
                     <Field>
                       <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
                       <Input id="workload-replicas" name="replicas" type="number" placeholder="1" defaultValue={1} min={1} max={32} disabled={creating} />
@@ -937,6 +941,7 @@ export function ProjectDetailPage() {
                       <FieldLabel htmlFor="git-host-port">Host port (optional)</FieldLabel>
                       <Input id="git-host-port" name="hostPort" type="number" placeholder="auto (20000+)" disabled={creating} />
                     </Field>
+                    <MemoryField id="git-memory" disabled={creating} />
                   </FieldGroup>
                   <EnvVarsEditor
                     idPrefix="create-git-env"
