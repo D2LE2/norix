@@ -14,6 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { sessionStore } from '../../auth/services/session'
+import { listNodes } from '../../nodes/services/nodes-api'
 import {
   backupManagedDatabase,
   deleteManagedDatabase,
@@ -65,6 +66,12 @@ export function DatabaseDetailPage() {
   const { t, locale, apiError } = useLocale()
   const { databaseId = '' } = useParams()
   const navigate = useNavigate()
+  const [nodeNames, setNodeNames] = useState<Record<string, string>>({})
+  useEffect(() => {
+    void listNodes()
+      .then((nodes) => setNodeNames(Object.fromEntries(nodes.map((node) => [node.id, node.name]))))
+      .catch(() => { /* the id stays */ })
+  }, [])
   const [database, setDatabase] = useState<ManagedDatabase | null>(null)
   const [operations, setOperations] = useState<ManagedDatabaseOperation[]>([])
   const [revealedUri, setRevealedUri] = useState('')
@@ -272,7 +279,7 @@ export function DatabaseDetailPage() {
           ) : null}
           <p className="text-muted-foreground">
             volume {database.volumePath || '—'} · container {database.containerId || '—'}
-            {database.nodeId ? ` · node ${database.nodeId.slice(0, 8)}` : ''}
+            {database.nodeId ? ` · ${nodeNames[database.nodeId] ?? `node ${database.nodeId.slice(0, 8)}`}` : ''}
           </p>
         </CardContent>
       </Card>

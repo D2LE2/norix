@@ -139,6 +139,10 @@ func ScheduleRequestFromWorkload(workload Workload) scheduler.Request {
 
 // PickScheduledNode selects a node via filter+score. Falls back to ensuring local node.
 func PickScheduledNode(ctx context.Context, pool *pgxpool.Pool, tenantID string, req scheduler.Request) (Node, error) {
+	var err error
+	if req.PreferredNodeID, err = preferredNode(ctx, pool, tenantID, req.WorkloadID); err != nil {
+		return Node{}, err
+	}
 	candidates, err := ListSchedulableNodes(ctx, pool, tenantID)
 	if err != nil {
 		return Node{}, err

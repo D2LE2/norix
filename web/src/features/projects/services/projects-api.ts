@@ -365,6 +365,7 @@ export async function createWorkload(input: {
   requireKvm?: boolean
   preferredZone?: string
   memoryLimitMb?: number
+  preferredNodeId?: string
   envVars?: Record<string, string>
   volumeMounts?: VolumeMount[]
 }): Promise<Workload> {
@@ -388,6 +389,7 @@ export async function createWorkload(input: {
       scheduleStrategy: input.scheduleStrategy ?? 'spread',
       requireKvm: input.requireKvm ?? false,
       preferredZone: input.preferredZone ?? 'default',
+      preferredNodeId: input.preferredNodeId,
       envVars: input.envVars ?? {},
       volumeMounts: input.volumeMounts ?? [],
     }),
@@ -421,6 +423,7 @@ export async function updateWorkload(input: {
   gitRef?: string
   dockerfilePath?: string
   memoryLimitMb?: number
+  preferredNodeId?: string
   cpuShares?: number
   envVars?: Record<string, string>
   updateStrategy?: string
@@ -448,6 +451,7 @@ export async function updateWorkload(input: {
       scheduleStrategy: input.scheduleStrategy ?? 'spread',
       requireKvm: input.requireKvm ?? false,
       preferredZone: input.preferredZone ?? 'default',
+      preferredNodeId: input.preferredNodeId,
       envVars: input.envVars ?? {},
       updateStrategy: input.updateStrategy ?? 'rolling',
       maxSurge: input.maxSurge ?? 1,

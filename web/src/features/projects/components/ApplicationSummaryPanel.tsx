@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { appUrl } from '../../../shared/lib/app-url'
 import { shortId, workloadHint } from '../../../shared/lib/format'
 import type { Workload } from '../../../gen/v1/workload_pb'
@@ -123,13 +124,35 @@ export function ApplicationSummaryPanel({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-6 pt-6">
+        {workload.replicas.length > 1 ? (
+          <section aria-labelledby="app-summary-replicas">
+            <h3 id="app-summary-replicas" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t('appDetail.field.replicas')}
+            </h3>
+            <ul className="divide-y rounded-lg border">
+              {workload.replicas.map((replica) => (
+                <li key={replica.index} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
+                  <span className="min-w-24 font-medium">{replica.nodeName || t('appDetail.replica.noNode')}</span>
+                  <StatusBadge status={replica.status} />
+                  {replica.ready && replica.endpoint ? (
+                    <a className="truncate font-mono text-xs text-primary underline-offset-4 hover:underline" href={appUrl(replica.endpoint)} target="_blank" rel="noreferrer">
+                      {appUrl(replica.endpoint)}
+                    </a>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <section aria-labelledby="app-summary-placement">
           <h3 id="app-summary-placement" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {t('appDetail.summary.section.placement')}
           </h3>
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <SummaryField label={t('appDetail.field.assignedNode')}>
-              <span className="font-mono text-xs">{workload.assignedNodeId || '—'}</span>
+              <span className="font-mono text-xs">
+                {workload.replicas.find((replica) => replica.nodeId && replica.nodeId === workload.assignedNodeId)?.nodeName || workload.assignedNodeId || '—'}
+              </span>
             </SummaryField>
             <SummaryField label={t('appDetail.field.container')}>
               <span className="font-mono text-xs">{shortId(workload.containerId, 16)}</span>

@@ -64,6 +64,8 @@ type Request struct {
 	PreferRemote        bool
 	// RequireNodeID pins placement (persistent volumes stay on one node) (#16).
 	RequireNodeID string
+	// PreferredNodeID wins over the score while that node is feasible (#574).
+	PreferredNodeID string
 }
 
 // ErrNoContainerRuntime is returned when every otherwise-eligible online node
@@ -85,6 +87,9 @@ func Select(nodes []Node, req Request) (Node, error) {
 		return Node{}, fmt.Errorf("%s", unschedulableReason(nodes, req))
 	}
 	sort.SliceStable(feasible, func(i, j int) bool {
+		if req.PreferredNodeID != "" && (feasible[i].ID == req.PreferredNodeID) != (feasible[j].ID == req.PreferredNodeID) {
+			return feasible[i].ID == req.PreferredNodeID
+		}
 		si := Score(feasible[i], req)
 		sj := Score(feasible[j], req)
 		if si == sj {
