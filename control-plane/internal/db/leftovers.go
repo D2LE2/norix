@@ -21,6 +21,7 @@ const insertLeftovers = `
 	SELECT wr.organization_id, wr.workload_id, wr.id, wr.assigned_node_id, COALESCE(wr.host_port, 0), wr.desired_generation
 	FROM workload_replicas wr
 	WHERE ` + hasContainer + ` AND %s
+	  AND NOT EXISTS (SELECT 1 FROM nodes n WHERE n.id = wr.assigned_node_id AND ` + idleLocalNode + `)
 	ON CONFLICT (replica_id, node_id) DO UPDATE SET
 		host_port = EXCLUDED.host_port, generation = EXCLUDED.generation, created_at = NOW()`
 

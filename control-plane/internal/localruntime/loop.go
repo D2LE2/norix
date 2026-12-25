@@ -49,8 +49,7 @@ func touchLoop(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	defer ticker.Stop()
 	for {
 		caps := db.DetectHostCapabilities()
-		// The inventory row is not a worker. Leaving the host docker socket
-		// set makes the scheduler place workloads here, and nothing runs them.
+		// Also for an enabled runtime that does not start: nothing would run what is placed here.
 		caps.DockerSocket = false
 		caps.ContainerdSocket = false
 		orgs, err := db.ListOrganizationIDs(ctx, pool)

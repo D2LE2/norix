@@ -65,6 +65,12 @@ func TestPushWebhook(t *testing.T) {
 	}, db.AuditActor{})
 	must(err)
 
+	// A build needs a node that runs containers.
+	_, err = systemPool.Exec(ctx, `
+		INSERT INTO nodes (organization_id, name, token_hash, status, last_seen_at, docker_socket, memory_total_mb, memory_free_mb)
+		VALUES ($1::uuid, 'worker', decode(md5(random()::text), 'hex'), 'online', NOW(), TRUE, 8192, 8192)`, org)
+	must(err)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /hooks/github/{token}", GitHubWebhook(appPool, systemPool))
 	tokens := WebhookTokensHandler(appPool, systemPool)

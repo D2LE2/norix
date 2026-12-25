@@ -70,6 +70,9 @@ type Request struct {
 // lacks Docker and containerd sockets.
 const ErrNoContainerRuntime = "unschedulable: no online node with Docker or containerd"
 
+// ErrInsufficientMemory is returned when memory is the only reason to reject every eligible node.
+const ErrInsufficientMemory = "unschedulable: no online node has enough free memory for this application; lower its memory limit or free memory on the node"
+
 // Select picks the best feasible node or returns an error explaining unschedulable.
 func Select(nodes []Node, req Request) (Node, error) {
 	feasible := make([]Node, 0, len(nodes))
@@ -97,6 +100,7 @@ func Select(nodes []Node, req Request) (Node, error) {
 func unschedulableReason(nodes []Node, req Request) string {
 	eligible := 0
 	noRuntime := 0
+	noMemory := 0
 	for _, node := range nodes {
 		ok, reason := Feasible(node, req)
 		if ok {
@@ -108,9 +112,16 @@ func unschedulableReason(nodes []Node, req Request) string {
 		case "no container runtime":
 			eligible++
 			noRuntime++
+		case "insufficient memory":
+			eligible++
+			noMemory++
 		default:
 			eligible++
 		}
+	}
+	// Nodes without a runtime (the row of the control plane) do not change the reason.
+	if noMemory > 0 && noMemory+noRuntime == eligible {
+		return ErrInsufficientMemory
 	}
 	if eligible > 0 && noRuntime == eligible {
 		return ErrNoContainerRuntime
