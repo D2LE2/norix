@@ -109,6 +109,7 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 	var caps *db.NodeCapabilities
 	if request.GetCapabilities() != nil {
 		value := capabilitiesFromProto(request.GetCapabilities())
+		value.Address = nodeAddress(ctx)
 		caps = &value
 	}
 	rotatedToken := ""

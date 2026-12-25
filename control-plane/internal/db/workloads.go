@@ -29,6 +29,7 @@ type Workload struct {
 	PreferredHostPort   int32 // 0 = auto (#244)
 	ContainerPort       int32
 	AssignedNodeID      string
+	NodeAddress         string // Only in ListWorkloads.
 	ContainerID         string
 	LastError           string
 	DesiredAction       string
@@ -231,7 +232,8 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 		       COALESCE(NULLIF(update_strategy, ''), 'rolling'), COALESCE(max_surge, 1), COALESCE(max_unavailable, 0),
 		       COALESCE(probe_spec::text, '{}'),
 		       COALESCE(volume_mounts::text, '[]'), COALESCE(volume_pending_op::text, ''), COALESCE(volume_backups::text, '[]'),
-		       COALESCE(preferred_host_port, 0)
+		       COALESCE(preferred_host_port, 0),
+		       COALESCE((SELECT n.address FROM nodes n WHERE n.id = w.assigned_node_id), '')
 		FROM workloads w WHERE project_id = $1::uuid`
 	args := []any{projectID, DeleteOrphanAfter().Seconds()}
 	if strings.TrimSpace(environmentID) != "" {
@@ -262,6 +264,7 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 			&workload.StackID, &workload.ComposeService, &workload.ComposeSpecJSON,
 			&workload.UpdateStrategy, &workload.MaxSurge, &workload.MaxUnavailable, &probeRaw,
 			&mountsRaw, &workload.VolumePendingOpJSON, &workload.VolumeBackupsJSON, &workload.PreferredHostPort,
+			&workload.NodeAddress,
 		); err != nil {
 			return nil, err
 		}

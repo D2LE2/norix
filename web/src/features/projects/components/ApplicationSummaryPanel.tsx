@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
+import { appUrl } from '../../../shared/lib/app-url'
 import { shortId, workloadHint } from '../../../shared/lib/format'
 import type { Workload } from '../../../gen/v1/workload_pb'
 import { parseAutoscaleForm } from '../lib/autoscale-env'
@@ -103,11 +104,11 @@ export function ApplicationSummaryPanel({
           {workload.endpoint ? (
             <a
               className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border bg-muted/40 px-3 py-2 text-sm font-medium text-primary underline-offset-4 hover:bg-muted hover:underline"
-              href={workload.endpoint}
+              href={appUrl(workload.endpoint)}
               target="_blank"
               rel="noreferrer"
             >
-              <span className="truncate">{workload.endpoint}</span>
+              <span className="truncate">{appUrl(workload.endpoint)}</span>
               <ExternalLink className="size-3.5 shrink-0" aria-hidden />
             </a>
           ) : (
