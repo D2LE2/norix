@@ -123,7 +123,7 @@ flowchart LR
   1. `WorkloadService.DeleteWorkload` → `db.DeleteWorkload` (`internal/db/workloads.go`) marca el workload como `status = 'deleting'` y todas sus réplicas con `desired_action = 'stop'` (las réplicas sin contenedor pasan directamente a `stopped`). Escribe la auditoría `workload.deleting`.
   2. El agente del nodo propietario recibe la acción `stop`, elimina el contenedor y reporta `stopped`. `db.ApplyObservedWorkloads` pone la réplica en `stopped` y `desired_action = 'none'`.
   3. `db.PurgeDeletingWorkloads` (llamado al final de `DeleteWorkload` y en cada ciclo de `runLeaderCleanup` a través de `PurgeAllDeletingWorkloads`) borra la fila solo cuando ninguna réplica sigue con `stop` pendiente ni en un estado distinto de `stopped`, `failed` o `pending`. Así no quedan contenedores huérfanos.
-- **Cordon/drain.** `AgentService.CordonNode` y `DrainNode` → `db.SetNodeCordon` / `db.SetNodeDrain`; `RescheduleOrphanReplicas` mueve réplicas de nodos offline o en drenaje (`scheduler.ShouldReschedule`, `internal/scheduler/orphan.go`).
+- **Cordon/drain.** `AgentService.CordonNode` y `DrainNode` → `db.SetNodeCordon` / `db.SetNodeDrain`; `RescheduleOrphanReplicas` mueve réplicas de nodos offline o en drenaje (`internal/db/schedule.go`).
 
 ### Flujo (d): dominio y TLS a través del edge
 
@@ -335,7 +335,7 @@ Ver también [control-plane/README.md](../control-plane/README.md).
 | `internal/notify/` | Notificaciones | `deliver.go` (Slack, Discord, webhook, email, reintentos), `github_comment.go` (comentario de preview en la PR). |
 | `internal/ops/` | Operaciones de fondo | `alerts.go` (`ops.Start`: nodos caídos, deploys fallidos, entrega de notificaciones, webhook de alertas), `sandboxes.go` (GC de sandboxes). |
 | `internal/samlauth/` | SAML 2.0 | Metadata del IdP (`metadata.go`), Service Provider y claims (`sp.go`); `testdata/` con metadata de ejemplo. |
-| `internal/scheduler/` | Scheduler puro | `scheduler.go` (`Select`: spread/binpack, roles, zonas, KVM), `orphan.go` (cuándo reubicar). Sin base de datos. |
+| `internal/scheduler/` | Scheduler puro | `scheduler.go` (`Select`: spread/binpack, roles, zonas, KVM). Sin base de datos. |
 | `internal/secrets/` | Cifrado | `aes.go` (AES-GCM con `NORIX_BUILD_SECRETS_KEY`), `require.go` (arranque *fail-closed* sin clave). |
 | `internal/shellhub/` | Web shell | `hub.go` empareja WebSocket del navegador y del agente; `features.go` (flags `NORIX_WEB_SHELL`, etc.). |
 | `internal/statuspage/` | Página de estado | `GET /status` y `/api/status` en JSON. |

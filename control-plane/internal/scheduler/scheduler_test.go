@@ -221,25 +221,3 @@ func TestExcludeOfflineNodeOnReschedule(t *testing.T) {
 		t.Fatalf("want live, got %s", picked.ID)
 	}
 }
-
-func TestShouldRescheduleOfflineRunningNone(t *testing.T) {
-	// Regression: running+none on offline node must move (S7 <60s path).
-	if !ShouldReschedule(OrphanReplica{
-		AssignedNodeID: "n1", DesiredAction: "none", Status: "running",
-		NodeStatus: "offline", NodeExists: true,
-	}) {
-		t.Fatal("expected reschedule for offline running replica")
-	}
-	if ShouldReschedule(OrphanReplica{
-		AssignedNodeID: "n1", DesiredAction: "none", Status: "running",
-		NodeStatus: "online", NodeExists: true, NodeDraining: false,
-	}) {
-		t.Fatal("healthy running replica must stay")
-	}
-	if !ShouldReschedule(OrphanReplica{
-		AssignedNodeID: "n1", DesiredAction: "none", Status: "running",
-		NodeStatus: "online", NodeExists: true, NodeDraining: true,
-	}) {
-		t.Fatal("draining running replica must evacuate")
-	}
-}

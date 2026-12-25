@@ -844,6 +844,10 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	return tx2.Commit(ctx)
 }
 
+// settledReplica is true for a replica that has to leave a dead or draining node although nobody asked
+// for a change. Without 'unready', an app that was not ready stayed on the dead node forever (#526).
+const settledReplica = `wr.status IN ('running', 'unready', 'deploying', 'stopped', 'failed', 'pending')`
+
 // RescheduleOrphanReplicas moves replicas off offline/draining nodes.
 // Online draining nodes get an ordered stop first; only after the agent reports
 // stopped (or there is no container) is the replica reassigned elsewhere.
@@ -883,12 +887,12 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			OR (
 				(wr.assigned_node_id IS NULL OR n.id IS NULL OR n.status <> 'online')
 				AND wr.desired_action = 'none'
-				AND wr.status IN ('running', 'deploying', 'stopped', 'failed', 'pending')
+				AND `+settledReplica+`
 			)
 			-- Drain path: still-online draining node evacuates running replicas first.
 			OR (
 				n.draining = TRUE
-				AND wr.status IN ('running', 'deploying', 'stopped', 'failed', 'pending')
+				AND `+settledReplica+`
 			)
 		)
 		ORDER BY wr.updated_at`)
@@ -931,7 +935,7 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		// Ordered drain: ask the still-online agent to stop before reassigning.
 		if nodeOnline && item.NodeDraining {
 			needsStop := item.DesiredAction == "run" ||
-				(item.DesiredAction == "none" && (item.Status == "running" || item.Status == "deploying")) ||
+				(item.DesiredAction == "none" && (item.Status == "running" || item.Status == "unready" || item.Status == "deploying")) ||
 				// Includes stopped replicas: their kept container must not stay behind (#315).
 				(item.DesiredAction != "stop" && item.ContainerID != "")
 			if needsStop {
