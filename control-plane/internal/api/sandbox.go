@@ -7,15 +7,14 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type SandboxService struct {
@@ -150,7 +149,7 @@ func (service SandboxService) ExecSandbox(ctx context.Context, request *paasv1.E
 		}, nil
 	}
 	timeout := sandboxExecTimeout(request.GetTimeoutSeconds())
-	output, exitCode, runtime, execErr := execSandboxCommand(ctx, item, argv, timeout, true)
+	output, exitCode, runtime, execErr := execSandboxCommand(ctx, item, argv, timeout)
 	if execErr != nil {
 		return &paasv1.ExecSandboxResponse{
 			Output:   fmt.Sprintf("[%s] exec error: %v\n%s", item.Name, execErr, output),
@@ -213,23 +212,17 @@ func (service SandboxService) RunSandbox(ctx context.Context, request *paasv1.Ru
 		_ = db.RecordUsage(ctx, service.pool, identity.OrganizationID, teamID, "sandbox", 1, "count", map[string]string{"sandbox_id": item.ID})
 	}
 
-	// Prefer micro-VM when available. Proto3 bool defaults to false (same as unset), so
-	// template=container forces containers; otherwise prefer unless prefer_microvm=false
-	// was sent by a client that also sets template blank and we check GetPreferMicrovm —
-	// CLI always sends preferMicrovm:true. Force-container via template="container".
-	prefer := !strings.EqualFold(strings.TrimSpace(request.GetTemplate()), "container")
-	if request.GetPreferMicrovm() {
-		prefer = true
-	}
-
 	timeout := sandboxExecTimeout(request.GetTimeoutSeconds())
-	output, exitCode, runtime, execErr := execSandboxCommand(ctx, item, argv, timeout, prefer)
+	output, exitCode, runtime, execErr := execSandboxCommand(ctx, item, argv, timeout)
 	if execErr != nil {
 		output = fmt.Sprintf("[%s] exec error: %v\n%s", item.Name, execErr, output)
 		exitCode = 1
 	}
 	header := fmt.Sprintf("[%s] template=%s runtime=%s\n$ %s\n",
 		item.Name, item.Template, runtime, strings.Join(argv, " "))
+	if request.GetPreferMicrovm() && runtime == "container" {
+		header += "note: micro-VM sandboxes cannot run commands yet (#342), so this ran in a container\n"
+	}
 	output = header + output
 
 	// Always clean up one-shot sandboxes (TTL is only a backstop).
@@ -266,17 +259,9 @@ func sandboxExecTimeout(requested int32) time.Duration {
 	return time.Duration(sec) * time.Second
 }
 
-// execSandboxCommand runs the command inside an isolated sandbox runtime.
-// Prefers micro-VM when preferMicroVM and KVM+kernel/rootfs are available; otherwise container.
-func execSandboxCommand(ctx context.Context, item db.Sandbox, argv []string, timeout time.Duration, preferMicroVM bool) (string, int32, string, error) {
-	if preferMicroVM && microvmAvailable() {
-		out, code, err := execSandboxMicroVM(ctx, item, argv, timeout)
-		if err == nil || !errors.Is(err, errMicroVMUnavailable) {
-			return out, code, "microvm", err
-		}
-		// Fall through to container if micro-VM tooling is incomplete.
-	}
-
+// execSandboxCommand runs the command in a container. A micro-VM would start, ignore the command and
+// report success, because its init cannot receive one yet (#340, #342).
+func execSandboxCommand(ctx context.Context, item db.Sandbox, argv []string, timeout time.Duration) (string, int32, string, error) {
 	engine := "docker"
 	if _, err := exec.LookPath(engine); err != nil {
 		engine = "nerdctl"
@@ -347,159 +332,6 @@ func execSandboxCommand(ctx context.Context, item db.Sandbox, argv []string, tim
 		}
 	}
 	return buf.String(), code, "container", nil
-}
-
-var errMicroVMUnavailable = errors.New("microvm unavailable")
-
-func microvmAvailable() bool {
-	if _, err := os.Stat("/dev/kvm"); err != nil {
-		return false
-	}
-	kernel := strings.TrimSpace(os.Getenv("NORIX_MICROVM_KERNEL"))
-	rootfs := strings.TrimSpace(os.Getenv("NORIX_MICROVM_ROOTFS"))
-	if kernel == "" || rootfs == "" {
-		return false
-	}
-	if _, err := os.Stat(kernel); err != nil {
-		return false
-	}
-	if _, err := os.Stat(rootfs); err != nil {
-		return false
-	}
-	if _, err := exec.LookPath("cloud-hypervisor"); err == nil {
-		return true
-	}
-	if _, err := exec.LookPath("firecracker"); err == nil {
-		return true
-	}
-	return false
-}
-
-// execSandboxMicroVM launches a short-lived Cloud Hypervisor or Firecracker guest (#50/#51).
-func execSandboxMicroVM(ctx context.Context, item db.Sandbox, argv []string, timeout time.Duration) (string, int32, error) {
-	kernel := os.Getenv("NORIX_MICROVM_KERNEL")
-	rootfs := os.Getenv("NORIX_MICROVM_ROOTFS")
-	prefer := strings.ToLower(strings.TrimSpace(os.Getenv("NORIX_MICROVM_HYPERVISOR")))
-
-	workDir, err := os.MkdirTemp("", "norix-sandbox-microvm-*")
-	if err != nil {
-		return "", 1, err
-	}
-	defer os.RemoveAll(workDir)
-
-	mem := item.MemoryMB
-	if mem <= 0 {
-		mem = 512
-	}
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	useFC := prefer == "firecracker" || prefer == "fc" || prefer == "auto"
-	if prefer == "auto" {
-		_, errFC := exec.LookPath("firecracker")
-		useFC = errFC == nil
-	}
-	if prefer == "" || prefer == "cloud-hypervisor" || prefer == "ch" {
-		useFC = false
-	}
-
-	if useFC {
-		if _, err := exec.LookPath("firecracker"); err != nil {
-			return "", 1, errMicroVMUnavailable
-		}
-		return execSandboxFirecracker(runCtx, workDir, kernel, rootfs, mem, item.CPU, argv)
-	}
-
-	hv, err := exec.LookPath("cloud-hypervisor")
-	if err != nil {
-		if _, fcErr := exec.LookPath("firecracker"); fcErr == nil {
-			return execSandboxFirecracker(runCtx, workDir, kernel, rootfs, mem, item.CPU, argv)
-		}
-		return "", 1, errMicroVMUnavailable
-	}
-
-	args := []string{
-		"--kernel", kernel,
-		"--disk", "path=" + rootfs + ",readonly=false,image_type=raw",
-		"--cpus", fmt.Sprintf("boot=%d", maxInt32(item.CPU, 1)),
-		"--memory", fmt.Sprintf("size=%dM", mem),
-		"--cmdline", "console=ttyS0 root=/dev/vda rw reboot=k panic=1 init=/sbin/norix-init",
-		"--serial", "tty",
-		"--console", "off",
-	}
-	cmd := exec.CommandContext(runCtx, hv, args...)
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
-	err = cmd.Run()
-	out := buf.String()
-	if len(out) == 0 {
-		out = fmt.Sprintf("microvm launched (cloud-hypervisor); guest argv=%v\n", argv)
-	}
-	code := int32(0)
-	if err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
-			code = int32(ee.ExitCode())
-		} else if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
-			return out + "\n(timeout)\n", 124, nil
-		} else {
-			return out, 1, err
-		}
-	}
-	return out, code, nil
-}
-
-func execSandboxFirecracker(ctx context.Context, workDir, kernel, rootfs string, mem, cpu int32, argv []string) (string, int32, error) {
-	cfgPath := filepath.Join(workDir, "firecracker.json")
-	sock := filepath.Join(workDir, "firecracker.sock")
-	cfg := fmt.Sprintf(`{
-  "boot-source": {
-    "kernel_image_path": %q,
-    "boot_args": "console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw init=/sbin/norix-init"
-  },
-  "drives": [{
-    "drive_id": "rootfs",
-    "path_on_host": %q,
-    "is_root_device": true,
-    "is_read_only": false
-  }],
-  "machine-config": {
-    "vcpu_count": %d,
-    "mem_size_mib": %d,
-    "smt": false
-  }
-}`, kernel, rootfs, maxInt32(cpu, 1), maxInt32(mem, 128))
-	if err := os.WriteFile(cfgPath, []byte(cfg), 0o644); err != nil {
-		return "", 1, err
-	}
-	cmd := exec.CommandContext(ctx, "firecracker", "--api-sock", sock, "--config-file", cfgPath)
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
-	err := cmd.Run()
-	out := buf.String()
-	if len(out) == 0 {
-		out = fmt.Sprintf("microvm launched (firecracker); guest argv=%v\n", argv)
-	}
-	code := int32(0)
-	if err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
-			code = int32(ee.ExitCode())
-		} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return out + "\n(timeout)\n", 124, nil
-		} else {
-			return out, 1, err
-		}
-	}
-	return out, code, nil
-}
-
-func shellJoin(argv []string) string {
-	parts := make([]string, 0, len(argv))
-	for _, a := range argv {
-		parts = append(parts, "'"+strings.ReplaceAll(a, "'", `'"'"'`)+"'")
-	}
-	return strings.Join(parts, " ")
 }
 
 func sandboxTemplateImage(template string) string {

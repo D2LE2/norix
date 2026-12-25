@@ -650,11 +650,16 @@ jobs:
         with:
           workspaces: agent
 
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
       - name: Back up, restore and connect with every engine
         run: |
           mkdir -p control-plane/internal/webui/dist
           echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
-          test/smoke/managed-databases.sh
+          TERRAFORM=1 test/smoke/managed-databases.sh
 
   multinode-e2e:
     name: Multi-node E2E (#37)

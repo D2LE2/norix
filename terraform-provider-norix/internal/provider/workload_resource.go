@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -13,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 )
@@ -52,7 +54,7 @@ func (r *workloadResource) Metadata(_ context.Context, req resource.MetadataRequ
 
 func (r *workloadResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "A Norix workload (image or git source).",
+		MarkdownDescription: "A Norix workload (image or git source). Creating or changing it also deploys it, and waits until it runs.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed: true,
@@ -111,15 +113,43 @@ func (r *workloadResource) toAPI(m workloadModel) client.Workload {
 	}
 }
 
+// keepEmpty hides the value that the server gives to an empty setting: Terraform would see a change.
+func keepEmpty(planned types.String, got, serverDefault string) types.String {
+	if got == serverDefault && planned.ValueString() == "" && !planned.IsNull() {
+		return planned
+	}
+	return types.StringValue(got)
+}
+
+// deploy runs the saved workload. The state is already stored, so a failure does not lose it.
+func (r *workloadResource) deploy(ctx context.Context, m *workloadModel, saved client.Workload, state *tfsdk.State, diags *diag.Diagnostics) {
+	r.fromAPI(m, saved)
+	diags.Append(state.Set(ctx, m)...)
+	if diags.HasError() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+	defer cancel()
+	running, err := r.client.Deploy(ctx, saved, 2*time.Second)
+	if err != nil {
+		diags.AddError("Deploy failed", err.Error())
+		return
+	}
+	r.fromAPI(m, running)
+	diags.Append(state.Set(ctx, m)...)
+}
+
 func (r *workloadResource) fromAPI(m *workloadModel, w client.Workload) {
 	m.ID = types.StringValue(w.ID)
 	m.ProjectID = types.StringValue(w.ProjectID)
 	m.Name = types.StringValue(w.Name)
-	m.ImageOrSource = types.StringValue(w.ImageOrSource)
+	if w.SourceKind != "git" || m.ImageOrSource.IsNull() { // Each build of a Git workload has a new image.
+		m.ImageOrSource = types.StringValue(w.ImageOrSource)
+	}
 	m.SourceKind = types.StringValue(w.SourceKind)
 	m.GitURL = types.StringValue(w.GitURL)
-	m.GitRef = types.StringValue(w.GitRef)
-	m.DockerfilePath = types.StringValue(w.DockerfilePath)
+	m.GitRef = keepEmpty(m.GitRef, w.GitRef, "main")
+	m.DockerfilePath = keepEmpty(m.DockerfilePath, w.DockerfilePath, "Dockerfile")
 	m.CPUShares = types.Int32Value(w.CPUShares)
 	m.MemoryLimitMB = types.Int64Value(w.MemoryLimitMB)
 	m.ContainerPort = types.Int32Value(w.ContainerPort)
@@ -139,8 +169,7 @@ func (r *workloadResource) Create(ctx context.Context, req resource.CreateReques
 		resp.Diagnostics.AddError("Create workload failed", err.Error())
 		return
 	}
-	r.fromAPI(&plan, created)
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	r.deploy(ctx, &plan, created, &resp.State, &resp.Diagnostics)
 }
 
 func (r *workloadResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -174,8 +203,7 @@ func (r *workloadResource) Update(ctx context.Context, req resource.UpdateReques
 		resp.Diagnostics.AddError("Update workload failed", err.Error())
 		return
 	}
-	r.fromAPI(&plan, updated)
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	r.deploy(ctx, &plan, updated, &resp.State, &resp.Diagnostics)
 }
 
 func (r *workloadResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

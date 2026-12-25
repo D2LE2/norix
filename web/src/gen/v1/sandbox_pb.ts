@@ -251,7 +251,7 @@ export type ExecSandboxResponse = Message<"v1.ExecSandboxResponse"> & {
   exitCode: number;
 
   /**
-   * container | microvm — which runtime actually ran the command.
+   * Which runtime ran the command. Always container for now (#342).
    *
    * @generated from field: string runtime = 3;
    */
@@ -317,7 +317,7 @@ export type RunSandboxRequest = Message<"v1.RunSandboxRequest"> & {
   timeoutSeconds: number;
 
   /**
-   * When true (default), prefer micro-VM if KVM + kernel/rootfs are available.
+   * Accepted but not used yet: commands always run in a container (#342).
    *
    * @generated from field: bool prefer_microvm = 10;
    */
