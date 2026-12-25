@@ -22,6 +22,9 @@ jobs:
           shellcheck -S warning scripts/get-norix.sh scripts/install-agent.sh test/smoke/installers.sh
           test/smoke/installers.sh
 
+      - name: Documentation (links, English and Spanish, #318)
+        run: python3 scripts/check-docs.py
+
       - name: Setup Buf CLI
         uses: bufbuild/buf-setup-action@v1
         with:

@@ -1,11 +1,11 @@
 # MCP server for AI clients (#53)
 
-`norix-mcp` exposes deploy / status / logs / rollback / scale as [Model Context Protocol](https://modelcontextprotocol.io/) tools so Cursor, Claude Desktop, and similar clients can operate Norix with a **scoped personal access token**.
+`norix-mcp` exposes deploy / status / logs / rollback / scale as [Model Context Protocol](https://modelcontextprotocol.io/) tools so Cursor, Claude Desktop, and similar clients can operate Norix with a **personal access token**.
 
 ## Prerequisites
 
 1. Control plane reachable (`curl -s http://127.0.0.1:8080/healthz`).
-2. A PAT from **Teams / Access → Personal access tokens** (`norix_pat_…`) — see [access.md](./access.md).
+2. A PAT from **Team & access → Personal access tokens** (`norix_pat_…`) — see [access.md](./access.md).
 3. The `norix-mcp` program: `norix-mcp-linux-amd64` or `arm64` in the releases after 1.0.0-beta.5, or build it with `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
 
 ## Environment
@@ -47,6 +47,7 @@ Ask the agent: “status of workload `<uuid>` in project `<uuid>`” or “scale
 
 ## Security notes
 
+- A token has all the permissions of its user. For a client that must not change much, create a user with the member role.
 - Prefer short-lived / revocable PATs; rotate after demos.
 - Run stdio MCP locally — do not expose the binary as an open network service without additional auth.
 - The model can call mutating tools; treat chat sessions like ops shell access.

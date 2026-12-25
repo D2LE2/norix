@@ -39,12 +39,13 @@
 
 ### Fixed
 
-- Two deploys in a row no longer leave the application in `failed` with `port is already allocated` (#548). The second one got the port of the first one.
+- **New resource** no longer offers MongoDB, which Norix cannot create (#354).
 - The control plane needs about 30 MiB of memory instead of 96 MiB after someone signs in, and all of Norix with 10 applications about 97 MiB instead of 167 MiB (#542). It gives back the memory that a password check needs, and checks at most two at the same time, so many sign-ins together cannot fill a small server.
 - `scripts/benchmark.py` measures a real Norix: memory, processor, deploy time, API and lost requests (#542). CI runs it on every pull request. The [footprint](docs/user/footprint.md) page has measured results.
 - An application deleted while its agent was working no longer rejects the report of the other applications of that server (#314). Their state could stay old for some seconds.
 - The bare installer and the agent installer work on a server without `cosign` (#378). Before, they stopped, because every release is signed. They download a fixed version, check its hash and remove it at the end.
 - `install-agent.sh --update` keeps the address of the control plane and the settings of `agent.env` (#378). Before, it changed the address to `http://127.0.0.1:8080`, so the server went offline, unless you passed `--control-plane`.
+- Two deploys in a row no longer leave the application in `failed` with `port is already allocated` (#548). The second one got the port of the first one.
 - Installers: values with spaces, quotes or `$` are kept as they are, an old pid file no longer stops another program, and the agent starts on a server that has only containerd (#378).
 - A Git build that fails no longer marks as failed the version that keeps running (#540).
 - A node stays online while its agent downloads an update, and a failed update is tried again after 30 minutes, not on every heartbeat (#540).
@@ -109,6 +110,9 @@
 
 ### Documentation
 
+- The user guide and the runbooks are complete in English and Spanish, and describe the current menu of the panel (#318). New: [from an empty server to your first app](docs/user/walkthrough.md). CI checks the links and that both languages have the same sections.
+- The Patroni guide no longer connects the control plane as a superuser, which turned off the isolation between organizations (#318).
+- The [maturity table](VISION.md#3-honest-status-feature-maturity) was checked row by row against the code and CI (#354). The status page and the work plan only list open work (#457).
 - Proposed sandbox ADRs (#338): [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md) (scope / v1.1–v1.2), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md) (isolation tiers), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) (control channel, guest agent, snapshots). ADR-008 remains reserved for Functions (#356).
 - Sandbox backlog filed: milestones [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) / [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5); epics [#383](https://github.com/D2LE2/norix/issues/383) (`SBX-100`) and [#422](https://github.com/D2LE2/norix/issues/422) (`SBX-200`); `SBX-108` maps to existing [#340](https://github.com/D2LE2/norix/issues/340)/[#342](https://github.com/D2LE2/norix/issues/342).
 - README (EN/ES): accurate RLS / dual-DSN section with the known owner-pool gap (#365), released vs. unreleased features, Interfaces / layout in Spanish, pinned agent installer, fixed broken anchor.

@@ -204,7 +204,7 @@ norix-agent --check
 
 En un nodo que solo aloja el control plane bare no hace falta Docker. En los
 workers, `online` confirma los heartbeats. Antes de intentar un build Git,
-[verifica el runtime del worker](./BARE_INSTALL.md#un-worker-online-no-acepta-builds-git).
+[verifica el runtime del worker](./BARE_INSTALL.es.md#un-worker-online-no-acepta-builds-git).
 
 ---
 

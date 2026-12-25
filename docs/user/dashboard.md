@@ -1,34 +1,44 @@
-# Dashboard overview
+# Dashboard
 
-After login you land on **Overview**. The left sidebar (shadcn Sidebar, #174) is the primary map of the product. Collapse with the rail / **Ctrl+B** (⌘B on macOS); state is stored in `localStorage` (`norix-sidebar`).
+After you sign in, you land on the **Dashboard**. The menu on the left changes with the page: inside a project, an application or a server, it shows the sections of that resource and a link to go back.
 
-| Group | Nav item | What it is for |
+| Group | Item | What it is for |
 |---|---|---|
-| Apps | **Overview** | Fleet pulse: projects, nodes online, recent activity |
-| Apps | **Projects** | Apps you own — create projects and workloads |
-| Apps | **App templates** | One-click catalog of container starters — [user guide](./app-templates.md) |
-| Apps | **Backups** | Control-plane Postgres dumps, alerts and restore (`/ops`) |
-| Infrastructure | **Regions & nodes** | Agents, join tokens, cordon/drain, **Update agent** |
-| Infrastructure | **Databases** | Managed database instances |
-| Infrastructure | **Domains** | Hostnames, routes, TLS — list/detail share status; detail shows TLS phase + retry while pending (#234) |
-| Infrastructure | **Networks** | Overlay / network status |
-| Platform | **Sandboxes** | Ephemeral environments — [user guide](./sandboxes.md) |
-| Platform | **Previews** | PR preview deployments |
-| Platform | **Runtimes** | Wasm / alternate runtimes |
-| Platform | **Observability** | Metrics / signals |
-| Access | **Access** | Teams, members, SSO-related settings |
-| Access | **Settings** | Notification channels per project (#226; moved off the project page) |
+| | **Dashboard** | Summary: servers online, applications, use of memory and processor |
+| | **Projects** | Your projects, environments and applications |
+| Infrastructure | **Nodes** | Servers: join tokens, cordon, drain, **Update agent** |
+| Infrastructure | **Networks** | Private network between servers |
+| Infrastructure | **Domains** | Names, routes and HTTPS |
+| Data | **Databases** | PostgreSQL, MySQL and Redis managed by Norix |
+| Data | **Backups** | Copies of the database of Norix itself |
+| Platform | **Services** | Ready-made applications: [app templates](./app-templates.md) |
+| Platform | **Previews** | One deploy per pull request |
+| Platform | **Sandboxes** | Temporary environments: [guide](./sandboxes.md) |
+| Platform | **Runtimes** | Wasm functions |
+| Observe | **Observability** | Metrics |
+| Organization | **Team & access** | People, teams, SSO and access tokens |
+| Organization | **Notifications** | Where each project sends its messages |
 
-The top bar has breadcrumbs, **New app**, locale, theme, and a user menu. The version under the logo is the **control plane** version (`GET /status`), not each agent’s version (agents are listed under Nodes).
+The top bar has **New resource** and the alerts. The user menu, at the bottom, has the language, the theme and sign out. The version under the logo is the one of the **control plane**; the version of each agent is in **Nodes**.
 
-## Language (#65)
+## Inside an application
 
-Use the **language** control on the login card or in the top bar to switch between English and Spanish. The choice is stored in `localStorage` (`norix-locale`). Critical onboarding paths (auth, projects, node join, common deploy errors) are translated; other ops screens may remain English in this release.
+| Section | What it has |
+|---|---|
+| **General** | State, address, server, volumes and the names of the variables |
+| **Deployments** | Previous versions, and **Roll back** |
+| **Build logs** | Output of the builds from Git |
+| **Terminal** | A shell in the container, if [it is turned on](./web-shell.md) |
+| **Configuration** | Image, port, replicas, update strategy, probes, volumes and webhook |
+| **Environment variables** | Private values, and links to shared ones |
 
-## Navigation and layout
+## Language
 
-Jump between pages with **Ctrl/Cmd+K** (command palette). Sidebar active accent is green. Native selects keep readable option colors in dark mode.
+Change between English and Spanish in the sign-in page or in the user menu. The browser remembers it. Some texts inside the configuration forms are still in English ([#317](https://github.com/D2LE2/norix/issues/317)).
 
-Agent CPU/RAM charts on Overview read `metric_samples` written on each agent **Heartbeat** (`node_cpu_usage_percent`, `node_memory_free_mb`). The chart uses **two Y-axes** (CPU % left, free RAM GB right) so the series stay readable; a single sample is padded into a flat segment until more heartbeats arrive. Live gauges on the node cards come from the same heartbeat fields on `nodes`. If the chart is empty, keep an agent online for one heartbeat cycle (~10s), or open **Nodes** when none are online.
+## Useful to know
 
-Every list page follows the same pattern: a header with summary metric cards, a searchable table, and a detail page you open from each row. Creating something (a project, an app, a domain, a sandbox) opens a dialog, and destructive actions such as deleting an app, draining a node, rolling back or restoring a backup always ask for confirmation first. The **application detail** page groups everything about one app in tabs, starting with a dense **Summary** card that shows the endpoint, key metrics, placement, network, environment and volumes. Copy actions (join tokens, install commands) show a short confirmation toast; never paste join tokens into public screenshots or docs. The change history of the UI lives in [`CHANGELOG.md`](../../CHANGELOG.md), and implementation notes are in [`web/README.md`](../../web/README.md).
+- **Ctrl+K** (⌘K on macOS) searches pages, projects, applications and servers.
+- Actions that delete or replace something always ask first.
+- Never publish a join token in a screenshot.
+- If the charts are empty, wait about 10 seconds for the first data of the agent.
