@@ -109,18 +109,27 @@ for name in one two; do
 done
 
 PROJECT="$(rpc ProjectService/CreateProject '{"name":"smoke"}' | jq -r .project.id)"
-WORKLOAD_JSON="$(jq -nc --arg p "$PROJECT" --arg i "$IMAGE" '{projectId:$p, name:"moves", imageOrSource:$i,
-  runtime:"RUNTIME_TYPE_CONTAINER", memoryLimitMb:64, containerPort:80}')"
+# Checked inside the container: the ports of the second Docker are not on this host.
+PROBE='{"readiness":{"type":"exec","command":["wget","-qO/dev/null","http://127.0.0.1"]}}'
+WORKLOAD_JSON="$(jq -nc --arg p "$PROJECT" --arg i "$IMAGE" --arg probe "$PROBE" '{projectId:$p, name:"moves",
+  imageOrSource:$i, runtime:"RUNTIME_TYPE_CONTAINER", memoryLimitMb:64, containerPort:80, probeSpecJson:$probe}')"
 WORKLOAD="$(rpc WorkloadService/CreateWorkload "{\"workload\":$WORKLOAD_JSON}" | jq -r .workload.id)"
+# CreateWorkload does not store the probe (#373).
+rpc WorkloadService/UpdateWorkload "$(jq -nc --argjson w "$WORKLOAD_JSON" --arg id "$WORKLOAD" '{workload:($w+{id:$id})}')" >/dev/null
 rpc WorkloadService/Deploy "$(jq -nc --argjson w "$WORKLOAD_JSON" --arg id "$WORKLOAD" \
   '{workload:($w+{id:$id}),containerPort:80}')" >/dev/null
 
+# Why a replica is not ready.
+why() { sql "select coalesce(last_error,'')||' '||probe_status from workload_replicas where workload_id='$WORKLOAD'"; }
 replica() { sql "select n.name||' '||r.status from workload_replicas r join nodes n on n.id=r.assigned_node_id where r.workload_id='$WORKLOAD'"; }
 running() { on "$1" ps -q --filter "label=norix.workload_id=$WORKLOAD" | wc -l | tr -d ' '; }
 placed() { replica | grep -cE ' running$'; }
 until_is 1 placed
 OLD="$(replica | cut -d' ' -f1)"; NEW=one; [[ "$OLD" == two ]] || NEW=two
 [[ "$(running "$OLD")" == 1 && "$(running "$NEW")" == 0 ]] || fail "first deploy: $(replica)"
+# A few more heartbeats: the state must not change.
+sleep 4
+[[ "$(replica)" == "$OLD running" ]] || fail "the app is not stable: $(replica) $(why)"
 log "app on server $OLD"
 
 stop_agent "$OLD"
