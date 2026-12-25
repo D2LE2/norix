@@ -681,7 +681,7 @@ jobs:
 
   browser-e2e:
     name: Browser E2E (#314)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright has no Chromium for 26.04 yet
     needs: [build-web, build-agent]
     timeout-minutes: 25
     steps:
