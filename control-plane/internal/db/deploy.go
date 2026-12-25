@@ -456,6 +456,8 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 				previous_port_until = CASE WHEN $5 > 0 AND $5 <> host_port THEN NOW() + INTERVAL '5 minutes' ELSE previous_port_until END,
 				surge_host_port = CASE
 					WHEN $2 IN ('running', 'unready') AND $3 >= desired_generation THEN NULL
+					-- In use now, also when another deploy is already waiting (#548).
+					WHEN surge_host_port = $5 THEN NULL
 					ELSE surge_host_port
 				END,
 				ready = $7,
