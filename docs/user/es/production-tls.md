@@ -10,9 +10,9 @@ Resumen:
 2. DNS A/AAAA → VPS / edge; abre **:80** y **:443**.
 3. Instalador con panel HTTPS (#26):
    `get-norix.sh --panel-domain norix.ejemplo.com --acme-email ops@ejemplo.com`
-   (Caddy + ACME HTTP-01 vía `docker-compose.panel-tls.yml`).
+   El panel y las apps comparten un solo proxy (Caddy). También puedes ejecutarlo en un servidor que ya tiene Norix: conserva tus datos y añade el dominio.
 4. O pon tu propio Caddy/nginx delante del CP (`HTTP_ADDR=127.0.0.1:…`).
 5. Alinea `NORIX_PUBLIC_URL` / `NORIX_WEB_ORIGIN` / CORS con `https://…`.
-6. Dominios de apps en el dashboard + ACME edge (HTTP-01 o DNS-01).
+6. Dominios de las apps: [Dominios y TLS](./domains.md).
 
-Lab Pebble: `scripts/test-panel-tls-pebble.sh`. Verifica: `curl -sfI https://norix.ejemplo.com/healthz`.
+Verifica: `curl -sfI https://norix.ejemplo.com/healthz`.

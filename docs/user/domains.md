@@ -4,7 +4,7 @@
 
 1. Open **Domains** (or assign from a workload)
 2. Choose hostname and target workload / upstream
-3. Ensure DNS points at your edge / control-plane host (A/AAAA or CNAME as designed for your install)
+3. Point the DNS of the name to the server where the app runs (A/AAAA or CNAME)
 
 ## Status (list + detail)
 
@@ -14,11 +14,25 @@ List and detail use the same `ListDomains` status. Badges show the normalized va
 - **Last error** — only when the API returns `last_error` (failed, or a previous error while still provisioning)
 - **Retry** — re-queues assign; detail polls every few seconds until `active` or `failed`
 
-## TLS
+## How it works
 
-When Caddy / ACME is configured on the install, certificates are requested automatically for assigned hostnames. Local labs may use Pebble or HTTP-only — check your operator’s install notes ([`BARE_INSTALL`](../runbooks/BARE_INSTALL.md), compose edge profile).
+The installer (Docker mode) starts one proxy, Caddy, for your apps **and** for the panel. It uses ports 80 and 443 of the server. The agent sends it the routes.
 
-**Production (panel + apps):** follow the full walkthrough in [Production TLS](./production-tls.md).
+- **A public name** (`app.example.com`) gets a certificate from Let's Encrypt. For that, its DNS must point to the server, and ports 80 and 443 must be open to the internet. Plain HTTP goes to HTTPS.
+- **A local name** (`app.localhost`, `.local`, `.lan`, `.internal`, `.test`, an IP address…) gets a certificate from Caddy itself. Browsers show a warning.
+- To use the internal certificate for every name, set `NORIX_FORCE_ACME=0` in `/data/norix/source/.env`.
+
+If something else uses port 80 or 443 when you install, Norix does not start the proxy, and it tells you. Free the port and run the installer again.
+
+### Other servers
+
+A domain must point to the server where the app runs. `install-agent.sh` does not start a proxy, so on each of those servers run:
+
+```bash
+docker run -d --name norix-edge --restart unless-stopped --network host \
+  -v norix_edge_data:/data -v norix_edge_config:/config \
+  caddy:2.8-alpine caddy run --resume
+```
 
 ## Caddy admin API
 
@@ -26,7 +40,7 @@ Norix changes routes through Caddy's admin API (port 2019). **It has no authenti
 
 - Norix keeps the address Caddy already uses. With none configured, that is `localhost:2019`.
 - To set it from Norix, use `NORIX_CADDY_ADMIN_LISTEN` (for example `127.0.0.1:2019`) on the agent, or on the control plane if it manages Caddy itself.
-- Caddy in a container must listen on `0.0.0.0:2019` **inside** the container. Publish the port only on loopback: `127.0.0.1:2019:2019`.
+- The proxy of the installer is on the network of the host, so the API is only on `localhost`. If you run your own Caddy on a Docker network, it must listen on `0.0.0.0:2019` **inside** the container. Publish the port only on loopback: `127.0.0.1:2019:2019`.
 - **After upgrading from 1.0.0-beta.5 or earlier**, with Caddy on the host or on the host network: restart Caddy, because older versions left the API open on all interfaces. Check with `ss -ltnp | grep 2019`: it must show `127.0.0.1`. If you run Caddy with `--resume`, set `NORIX_CADDY_ADMIN_LISTEN` too.
 
 ## Tips

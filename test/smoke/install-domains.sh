@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Installs Norix with its real installer and opens the panel and an app on their domains, over
+# HTTPS (#518). Certificates come from Pebble, a test authority that accepts any domain.
+#
+# It changes the machine (installs in /data/norix, uses ports 80, 443, 2019 and 8000), so it only
+# runs in CI, or with NORIX_SMOKE_INSTALL=1 on a disposable machine. Needs root.
+set -euo pipefail
+
+[[ "${CI:-}" == true || "${NORIX_SMOKE_INSTALL:-0}" == 1 ]] || { echo "only for CI or a disposable machine" >&2; exit 2; }
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PANEL=panel.norix-smoke.dev
+APP=app.norix-smoke.dev
+LOCAL=app.norix-smoke.localhost
+WORK="$(mktemp -d)"
+export NORIX_CP_URL=http://127.0.0.1:8000
+# shellcheck source=../lib/rpc.sh
+source "$ROOT/test/lib/rpc.sh"
+
+log() { printf '[install-domains] %s\n' "$*"; }
+fail() {
+  echo "error: $*" >&2
+  for name in norix-control-plane-1 norix-agent-1 norix-edge-1; do
+    echo "--- $name" >&2; docker logs --tail 40 "$name" >&2 2>&1 || true
+  done
+  exit 1
+}
+trap 'docker rm -f norix-pebble >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
+eventually() {
+  local seconds="$1"; shift
+  for _ in $(seq "$seconds"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done
+  fail "did not happen in ${seconds}s: $*"
+}
+
+docker run -d --name norix-pebble -p 127.0.0.1:14000:14000 -p 127.0.0.1:15000:15000 -e PEBBLE_VA_ALWAYS_VALID=1 \
+  ghcr.io/letsencrypt/pebble:latest -config /test/config/pebble-config.json >/dev/null
+docker cp norix-pebble:/test/certs/pebble.minica.pem "$WORK/pebble.pem"
+# The proxy must trust the test authority from its first start.
+docker volume create norix_norix_panel_caddy_data >/dev/null
+docker run --rm -v norix_norix_panel_caddy_data:/data -v "$WORK:/from:ro" busybox cp /from/pebble.pem /data/pebble.pem
+export NORIX_ACME_CA=https://127.0.0.1:14000/dir NORIX_EDGE_CA_FILE=/data/pebble.pem
+
+# The installer clones a repository, so this is one with the files of this commit.
+mkdir "$WORK/source"
+git -c safe.directory='*' -C "$ROOT" archive HEAD | tar -x -C "$WORK/source"
+git -C "$WORK/source" init -q -b smoke
+git -C "$WORK/source" add -A
+git -C "$WORK/source" -c user.name=smoke -c user.email=smoke@norix.test commit -qm smoke
+log "installing"
+NORIX_REPO="$WORK/source" NORIX_REF=smoke "$ROOT/scripts/get-norix.sh" --panel-domain "$PANEL" --acme-email smoke@norix-smoke.dev
+
+eventually 60 curl -fsS -o /dev/null "https://127.0.0.1:15000/roots/0" -k
+curl -fsSk https://127.0.0.1:15000/roots/0 >"$WORK/root.pem"
+https() { curl -fsS --max-time 10 --cacert "$WORK/root.pem" --resolve "$1:443:127.0.0.1" "https://$1$2"; }
+eventually 90 https "$PANEL" /healthz
+log "panel: HTTPS with a certificate of the authority"
+location="$(curl -sS --resolve "$PANEL:80:127.0.0.1" -o /dev/null -w '%{redirect_url}' "http://$PANEL/login")"
+[[ "$location" == "https://$PANEL/login" ]] || fail "plain HTTP goes to '$location'"
+if ss -Hlnt | awk '{print $4}' | grep ':2019$' | grep -qvE '^(127\.0\.0\.1|\[::1\]):'; then fail "the admin API of Caddy is open"; fi
+
+ENV_FILE=/data/norix/source/.env
+SECRETS_KEY="$(grep '^NORIX_BUILD_SECRETS_KEY=' "$ENV_FILE" | cut -d= -f2)"
+admin="{\"organizationName\":\"smoke\",\"adminName\":\"Smoke\",\"adminEmail\":\"smoke@norix.test\",\"adminPassword\":\"InstallSmoke1!\",\"bootstrapToken\":\"$(norix_bootstrap_token "$SECRETS_KEY")\"}"
+TOKEN="$(curl -fsS --cacert "$WORK/root.pem" --resolve "$PANEL:443:127.0.0.1" -H 'Content-Type: application/json' \
+  -d "$admin" "https://$PANEL/api/v1.AuthService/CreateInitialAdmin" | jq -r .token)"
+[[ -n "$TOKEN" && "$TOKEN" != null ]] || fail "could not create the first admin"
+rpc() { norix_rpc_ok "v1.$1" "$2" "$TOKEN"; }
+online() { [[ "$(rpc AgentService/ListNodes '{}' | jq '[.nodes[]? | select(.status == "online")] | length')" -ge 1 ]]; }
+eventually 90 online
+PROJECT="$(rpc ProjectService/CreateProject '{"name":"smoke"}' | jq -r .project.id)"
+WORKLOAD="$(rpc WorkloadService/CreateWorkload "{\"workload\":{\"projectId\":\"$PROJECT\",\"name\":\"web\",\"imageOrSource\":\"nginx:alpine\",\"replicas\":1}}" | jq -r .workload.id)"
+rpc WorkloadService/Deploy "{\"workload\":{\"id\":\"$WORKLOAD\"},\"containerPort\":80}" >/dev/null
+for host in "$APP" "$LOCAL"; do
+  rpc WorkloadService/AssignDomain "{\"workloadId\":\"$WORKLOAD\",\"hostname\":\"$host\"}" >/dev/null
+done
+serves() { "$@" | grep -q "Welcome to nginx"; }
+eventually 120 serves https "$APP" /
+log "app: HTTPS on a public domain"
+eventually 60 serves curl -fsSk --resolve "$LOCAL:443:127.0.0.1" "https://$LOCAL/"
+log "app: HTTPS on a local domain, with the internal certificate"
+https "$PANEL" /healthz >/dev/null || fail "the routes of the apps removed the panel"
+
+docker restart norix-edge-1 >/dev/null
+eventually 60 serves https "$APP" /
+eventually 20 https "$PANEL" /healthz
+log "after restarting the proxy: OK"
+# Without its configuration, the agent puts everything back.
+docker stop norix-edge-1 >/dev/null
+docker run --rm -v norix_norix_panel_caddy_config:/config busybox rm -rf /config/caddy
+docker start norix-edge-1 >/dev/null
+eventually 60 https "$PANEL" /healthz
+eventually 20 serves https "$APP" /
+log "after losing its configuration: OK"
+log OK

@@ -27,6 +27,11 @@
 
 ### Fixed
 
+- The domains of the apps work after installing with Docker (#518). The installer starts one proxy (Caddy) for the panel and the apps, with ports 80 and 443. Before, there was none for the apps, and the one of the panel used the ports.
+- **Behaviour change:** a new public domain asks for a Let's Encrypt certificate (#518). Before, it got an internal one that browsers reject, unless `NORIX_FORCE_ACME=1`. Local names keep the internal one, and `NORIX_FORCE_ACME=0` keeps it for all. Domains that already exist do not change: assign them again.
+- **Behaviour change:** in Docker mode the agent container uses the network of the host, so it reaches the apps for their probes and the admin API of the proxy (#518).
+- `get-norix.sh --panel-domain` also works on a server that already has Norix (#518). Before, it ignored the domain if `.env` existed.
+- Links to the domains of the apps no longer end in `:8443` by default (#518).
 - The CLI, the MCP server and Terraform can create apps (#516). They do not send a runtime, and the control plane rejected it. The fix is in the control plane, so the CLI of 1.0.0-beta.5 works too.
 - `norix deploy --workload-id … --image …` and `norix_deploy` with `workload_id` now use the new image. Before, they ignored it and deployed the old one (#516).
 - Deploying an app that exists without `--port` keeps its port, instead of changing it to 80 (#516).

@@ -54,6 +54,7 @@ pub async fn apply_edge(plan: &DesiredEdgePlan, workdir: &Path) -> ObservedEdge 
 
     let (config, mut route_statuses, build_logs) = match build_config(
         plan,
+        Panel::from_env().as_ref(),
         admin_config(&previous_config, &admin_listen_override()),
     ) {
         Ok(value) => value,
@@ -176,8 +177,174 @@ fn admin_config(current_config: &str, listen_override: &str) -> Option<Value> {
     Some(admin)
 }
 
+/// The panel shares ports 80 and 443 with the apps (#518), so its route goes in every config.
+#[derive(Debug, Clone)]
+pub struct Panel {
+    domain: String,
+    upstream: String,
+    acme_ca: String,
+}
+
+impl Panel {
+    pub fn from_env() -> Option<Self> {
+        let var = |name: &str| std::env::var(name).unwrap_or_default().trim().to_string();
+        let domain = var("NORIX_PANEL_DOMAIN").to_ascii_lowercase();
+        let upstream = var("NORIX_PANEL_UPSTREAM");
+        (!domain.is_empty() && !upstream.is_empty()).then(|| Self {
+            domain,
+            upstream,
+            acme_ca: var("NORIX_ACME_CA"),
+        })
+    }
+}
+
+/// Puts the panel in Caddy when it is not there: at the first start, after its domain changes, or if
+/// Caddy lost its configuration. It also brings back the routes of the apps from the last good one.
+pub async fn keep_panel(workdir: PathBuf) {
+    let Some(panel) = Panel::from_env() else {
+        return;
+    };
+    let client = Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .unwrap_or_else(|_| Client::new());
+    let mut reported = false;
+    loop {
+        match put_panel(&client, "http://127.0.0.1:2019", &panel, &workdir).await {
+            Ok(changed) => {
+                if changed {
+                    info!(domain = %panel.domain, "panel published");
+                }
+                reported = false;
+            }
+            Err(error) if !reported => {
+                warn!(%error, domain = %panel.domain, "could not publish the panel; trying again");
+                reported = true;
+            }
+            Err(_) => {}
+        }
+        tokio::time::sleep(Duration::from_secs(10)).await;
+    }
+}
+
+async fn put_panel(client: &Client, admin: &str, panel: &Panel, workdir: &Path) -> Result<bool> {
+    let live = fetch_config(client, admin).await?;
+    if hosts(&live).contains(&panel.domain) {
+        return Ok(false);
+    }
+    let saved = read_state(&edge_state_path(workdir)).last_config;
+    let current = if live.contains("\"norix\"") {
+        &live
+    } else {
+        &saved
+    };
+    let config = add_panel(
+        current,
+        panel,
+        admin_config(&live, &admin_listen_override()),
+    )?;
+    load_config(client, admin, &config).await?;
+    Ok(true)
+}
+
+/// Every host that a config serves.
+fn hosts(config: &str) -> Vec<String> {
+    let config: Value = serde_json::from_str(config).unwrap_or_default();
+    let servers = config.pointer("/apps/http/servers").cloned();
+    let mut hosts = Vec::new();
+    for server in servers
+        .iter()
+        .filter_map(Value::as_object)
+        .flat_map(|servers| servers.values())
+    {
+        for route in server["routes"].as_array().into_iter().flatten() {
+            for matcher in route["match"].as_array().into_iter().flatten() {
+                for host in matcher["host"].as_array().into_iter().flatten() {
+                    hosts.extend(host.as_str().map(String::from));
+                }
+            }
+        }
+    }
+    hosts
+}
+
+/// Adds the panel to a config made by `build_config`, or to an empty one.
+fn add_panel(current: &str, panel: &Panel, admin: Option<Value>) -> Result<String> {
+    let (panel_only, _, _) = build_config(&DesiredEdgePlan::default(), Some(panel), admin)?;
+    let mut config: Value = serde_json::from_str(&panel_only)?;
+    let current: Value = serde_json::from_str(current).unwrap_or_default();
+    let is_panel = |item: &Value| {
+        item["@id"]
+            .as_str()
+            .is_some_and(|id| id.starts_with(PANEL_ID))
+    };
+    let copy = |config: &mut Value, path: &str, keep_last: usize| {
+        let Some(items) = current.pointer(path).and_then(Value::as_array) else {
+            return;
+        };
+        let items = items.iter().filter(|item| !is_panel(item)).cloned();
+        if let Some(target) = config.pointer_mut(path).and_then(Value::as_array_mut) {
+            // The current one already ends with the answer for unknown hosts.
+            target.truncate(target.len() - keep_last);
+            target.extend(items);
+        }
+    };
+    copy(&mut config, "/apps/http/servers/norix/routes", 1);
+    copy(&mut config, "/apps/tls/automation/policies", 0);
+    Ok(config.to_string())
+}
+
+const PANEL_ID: &str = "norix-panel";
+
+/// Names that no public authority can certify.
+fn is_local_name(host: &str) -> bool {
+    let local = [
+        "localhost",
+        "local",
+        "internal",
+        "test",
+        "example",
+        "invalid",
+        "lan",
+        "home",
+        "arpa",
+    ];
+    host.parse::<std::net::IpAddr>().is_ok()
+        || !host.contains('.')
+        || host
+            .rsplit('.')
+            .next()
+            .is_some_and(|last| local.contains(&last))
+}
+
+/// Public hosts answer on port 80 only to send the browser to HTTPS.
+fn https_redirect(hosts: &[String]) -> Value {
+    json!({
+        "match": [{"host": hosts, "protocol": "http"}],
+        "handle": [{
+            "handler": "static_response",
+            "status_code": 308,
+            "headers": {"Location": ["https://{http.request.host}{http.request.uri}"]}
+        }],
+        "terminal": true
+    })
+}
+
+fn acme_issuer(ca: &str) -> Value {
+    let mut issuer = json!({"module": "acme"});
+    if !ca.is_empty() {
+        issuer["ca"] = json!(ca);
+    }
+    let email = std::env::var("NORIX_ACME_EMAIL").unwrap_or_default();
+    if !email.trim().is_empty() {
+        issuer["email"] = json!(email.trim());
+    }
+    issuer
+}
+
 fn build_config(
     plan: &DesiredEdgePlan,
+    panel: Option<&Panel>,
     admin: Option<Value>,
 ) -> Result<(String, HashMap<String, String>, Vec<String>)> {
     let mut logs = Vec::new();
@@ -185,6 +352,33 @@ fn build_config(
     let mut routes: Vec<Value> = Vec::new();
     let mut internal_hosts = Vec::new();
     let mut acme_hosts = Vec::new();
+    let mut policies = Vec::new();
+
+    if let Some(panel) = panel {
+        let host = std::slice::from_ref(&panel.domain);
+        let mut redirect = https_redirect(host);
+        redirect["@id"] = json!(format!("{PANEL_ID}-redirect"));
+        routes.push(redirect);
+        routes.push(json!({
+            "@id": PANEL_ID,
+            "match": [{"host": host}],
+            "handle": [
+                {"handler": "encode", "encodings": {"gzip": {}}},
+                {"handler": "reverse_proxy", "upstreams": [{"dial": panel.upstream}]}
+            ],
+            "terminal": true
+        }));
+        let issuer = if is_local_name(&panel.domain) {
+            json!({"module": "internal"})
+        } else {
+            acme_issuer(&panel.acme_ca)
+        };
+        policies.push(json!({
+            "@id": format!("{PANEL_ID}-tls"),
+            "subjects": host,
+            "issuers": [issuer]
+        }));
+    }
 
     for route in &plan.routes {
         if route.action == "delete" {
@@ -220,6 +414,9 @@ fn build_config(
             route.hostname, route.tls_mode, route.upstream
         ));
     }
+    if !acme_hosts.is_empty() {
+        routes.insert(0, https_redirect(&acme_hosts));
+    }
     routes.push(json!({
         "handle": [{
             "handler": "static_response",
@@ -239,7 +436,6 @@ fn build_config(
         }
     });
 
-    let mut policies = Vec::new();
     if !internal_hosts.is_empty() {
         policies.push(json!({
             "subjects": internal_hosts,
@@ -247,13 +443,9 @@ fn build_config(
         }));
     }
     if !acme_hosts.is_empty() {
-        let mut issuer = json!({"module": "acme"});
-        if !plan.acme_ca.is_empty() {
-            issuer["ca"] = json!(plan.acme_ca);
-        }
         policies.push(json!({
             "subjects": acme_hosts,
-            "issuers": [issuer]
+            "issuers": [acme_issuer(&plan.acme_ca)]
         }));
     }
     if !policies.is_empty() {
@@ -420,10 +612,79 @@ mod tests {
         ] {
             let admin = admin_config(current, listen);
             assert_eq!(admin, want, "current={current} listen={listen}");
-            let (config, _, _) = build_config(&DesiredEdgePlan::default(), admin).unwrap();
+            let (config, _, _) = build_config(&DesiredEdgePlan::default(), None, admin).unwrap();
             let config: Value = serde_json::from_str(&config).unwrap();
             assert_eq!(config.get("admin").cloned(), want);
             assert!(config["apps"]["http"]["servers"]["norix"].is_object());
         }
+    }
+
+    fn panel(domain: &str) -> Panel {
+        Panel {
+            domain: domain.into(),
+            upstream: "127.0.0.1:8000".into(),
+            acme_ca: String::new(),
+        }
+    }
+
+    fn plan(hosts: &[(&str, &str)]) -> DesiredEdgePlan {
+        let routes = hosts
+            .iter()
+            .map(|(host, tls)| {
+                json!({"domainId": host, "hostname": host, "upstream": "http://127.0.0.1:20000",
+                       "tlsMode": tls, "action": "upsert"})
+            })
+            .collect::<Vec<_>>();
+        serde_json::from_value(json!({"generation": 1, "routes": routes})).unwrap()
+    }
+
+    #[test]
+    fn the_routes_of_the_apps_never_remove_the_panel() {
+        let plan = plan(&[("a.example.com", "acme"), ("b.localhost", "internal")]);
+        let (config, _, _) = build_config(&plan, Some(&panel("p.example.com")), None).unwrap();
+        for host in ["p.example.com", "a.example.com", "b.localhost"] {
+            assert!(hosts(&config).contains(&host.to_string()), "{config}");
+        }
+        let config: Value = serde_json::from_str(&config).unwrap();
+        let routes = config
+            .pointer("/apps/http/servers/norix/routes")
+            .unwrap()
+            .as_array()
+            .unwrap();
+        // The answer for unknown hosts matches everything, so it must be the last one.
+        let open: Vec<_> = routes.iter().filter(|r| r.get("match").is_none()).collect();
+        assert_eq!(open.len(), 1);
+        assert!(routes.last().unwrap().get("match").is_none());
+        // Plain HTTP only leads to HTTPS for public names; the local one keeps answering.
+        let redirects = routes
+            .iter()
+            .filter(|r| r.pointer("/match/0/protocol").is_some())
+            .map(|r| r["match"][0]["host"].to_string())
+            .collect::<String>();
+        assert!(redirects.contains("a.example.com") && redirects.contains("p.example.com"));
+        assert!(!redirects.contains("b.localhost"));
+    }
+
+    #[test]
+    fn a_new_panel_domain_keeps_the_apps() {
+        let plan = plan(&[("a.example.com", "acme")]);
+        let (old, _, _) = build_config(&plan, None, None).unwrap();
+        let config = add_panel(&old, &panel("p.example.com"), None).unwrap();
+        assert!(hosts(&config).contains(&"a.example.com".to_string()));
+        assert!(hosts(&config).contains(&"p.example.com".to_string()));
+        let policies = serde_json::from_str::<Value>(&config).unwrap();
+        let policies = policies.pointer("/apps/tls/automation/policies").unwrap();
+        assert_eq!(policies.as_array().unwrap().len(), 2);
+        // An empty proxy gets at least the panel.
+        let config = add_panel("", &panel("p.example.com"), None).unwrap();
+        assert_eq!(hosts(&config), ["p.example.com", "p.example.com"]);
+    }
+
+    #[test]
+    fn only_public_names_ask_for_a_public_certificate() {
+        for host in ["panel.localhost", "norix.lan", "10.0.0.1", "server"] {
+            assert!(is_local_name(host), "{host}");
+        }
+        assert!(!is_local_name("norix.example.com"));
     }
 }

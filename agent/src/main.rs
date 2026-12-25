@@ -192,6 +192,9 @@ async fn main() -> Result<()> {
         info!(node_id = %guard.node_id, "agent enrolled");
     }
 
+    // Before anything needs the control plane: with HTTPS, this is how a person opens the panel.
+    tokio::spawn(edge::keep_panel(config.workdir.clone()));
+
     // Web shell bridge (#196) — reconnects when NORIX_WEB_SHELL is enabled on CP.
     {
         let cp = config.control_plane_url.clone();

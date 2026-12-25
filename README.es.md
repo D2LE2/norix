@@ -120,7 +120,7 @@ Apunta Norix a un origen (una **imagen de contenedor** o un **repo Git**) y reco
 2. **Construir (Git).** Un nodo online clona el repo, detecta un `Dockerfile` / `Containerfile` o un `compose.yaml`, construye la imagen y, si se configura, la sube a un registry.
 3. **Programar.** El control plane reparte las réplicas entre los workers online y no acordonados (spread / binpack, zonas, filtro KVM).
 4. **Reconciliar.** Los agentes (o el runtime local embebido) aplican las acciones deseadas `run` / `stop` hasta que el estado observado coincide.
-5. **Enrutar y TLS.** Los dominios se publican a través del proxy Caddy; HTTPS con ACME cuando está configurado.
+5. **Enrutar y TLS.** Los dominios se publican a través del proxy Caddy que arranca el instalador, con un certificado de Let's Encrypt para los nombres públicos.
 6. **Operar.** Heartbeats, métricas, backups, alertas y notificaciones por proyecto (webhook / Slack / Discord / email). Cordon/drain evacúa los workloads antes de reprogramarlos.
 
 Al borrar un workload se marca como **deleting**, se detiene el contenedor en su nodo y después se purga la fila, para no dejar contenedores huérfanos.
