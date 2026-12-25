@@ -26,7 +26,7 @@ Useful flags:
 | `--ttl` | `run`, `create` | `600` (`run`) / `3600` (`create`) | TTL backstop in case cleanup fails. |
 | `--egress` | `run`, `create` | `restricted` | Network egress mode for the sandbox. |
 
-The CLI always asks for a micro-VM: `run` sends `preferMicrovm: true` and the server always prefers a micro-VM for `exec`. There is no `--no-prefer-microvm` flag, and `--template container` does not opt out when you use the CLI, because the explicit preference takes precedence on the server. The micro-VM is only used when the control plane has the micro-VM assets configured (see below); otherwise the command runs in a container. To force a container from your own client, call `RunSandbox` with `template: "container"` and without `preferMicrovm`, or leave `NORIX_MICROVM_KERNEL` / `NORIX_MICROVM_ROOTFS` unset on the control plane.
+Commands always run in a container. The `--prefer-microvm` flag is still accepted, but it has no effect, and the output says so.
 
 JSON output: `norix --output json sandbox run …`.
 
@@ -46,8 +46,10 @@ Team soft quotas (`max_sandboxes`, CPU, memory) return `FailedPrecondition` when
 
 | Runtime | When |
 |---|---|
-| **container** (docker/nerdctl) | Default. Warm-pool `norix-sandbox-*` containers when available; otherwise `docker run --rm` with `--network none` unless egress is `allow`/`open` |
-| **microvm** | Prefer when `/dev/kvm` exists **and** `NORIX_MICROVM_KERNEL` + `NORIX_MICROVM_ROOTFS` point at readable assets **and** `cloud-hypervisor` is on `PATH`. Falls back to container if launch fails. Micro-VM isolation is **Experimental**; the remaining work is tracked in `#340` and `#342` |
+| **container** (docker/nerdctl) | Always. Warm-pool `norix-sandbox-*` containers when available; otherwise `docker run --rm` with `--network none` unless egress is `allow`/`open` |
+| **microvm** | Not available for sandboxes yet. A micro-VM starts, but it cannot receive your command ([#342](https://github.com/D2LE2/norix/issues/342)) |
+
+A container shares the kernel of the server. Do not use sandboxes for code that you do not trust.
 
 Control-plane exec timeout override: `NORIX_SANDBOX_EXEC_TIMEOUT` (seconds or Go duration, e.g. `90s`).
 

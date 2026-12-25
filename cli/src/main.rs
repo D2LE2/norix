@@ -203,8 +203,8 @@ enum SandboxCmd {
         egress: String,
         #[arg(long, default_value_t = 60)]
         timeout: i32,
-        /// Prefer micro-VM when KVM + NORIX_MICROVM_* are available on the control plane
-        #[arg(long, default_value_t = true)]
+        /// Not available yet: commands always run in a container (#342)
+        #[arg(long, hide = true)]
         prefer_microvm: bool,
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         command: Vec<String>,

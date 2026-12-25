@@ -8,11 +8,13 @@
 # Runs both processes on this host, with a disposable Postgres and its own ports. It only removes
 # what it created.
 #
-# Env: ENGINES, S3 (1: also through an S3 server), NORIX_CP_BIN, NORIX_AGENT_BIN (built when unset)
+# Env: ENGINES, S3 (1: also through an S3 server), TERRAFORM (1: also its provider),
+#      NORIX_CP_BIN, NORIX_AGENT_BIN (built when unset)
 set -euo pipefail
 
 ENGINES="${ENGINES:-postgres mysql redis}"
 S3="${S3:-1}"
+TERRAFORM="${TERRAFORM:-0}"
 PG_PORT="${PG_PORT:-55433}"
 CP_PORT="${CP_PORT:-18316}"
 S3_PORT="${S3_PORT:-18317}"
@@ -229,4 +231,11 @@ for engine in $ENGINES; do
   if out="$("${client[@]/APP/$(app_container "$THEIRS")}" 2>&1)"; then fail "another project reached $engine: $out"; fi
   log "$engine: the app connects, another project does not"
 done
+
+# The Terraform provider creates, deploys, changes and deletes an app on the same server (#334).
+if [[ "$TERRAFORM" == 1 ]]; then
+  (cd "$ROOT/terraform-provider-norix" && TF_ACC=1 NORIX_API="$NORIX_CP_URL" NORIX_TOKEN="$TOKEN" \
+    go test ./internal/provider -run TestAcc -count=1 -timeout 10m) || fail "the Terraform provider"
+  log "Terraform: OK"
+fi
 log OK
