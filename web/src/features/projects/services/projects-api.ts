@@ -364,6 +364,7 @@ export async function createWorkload(input: {
   scheduleStrategy?: string
   requireKvm?: boolean
   preferredZone?: string
+  memoryLimitMb?: number
   envVars?: Record<string, string>
   volumeMounts?: VolumeMount[]
 }): Promise<Workload> {
@@ -376,7 +377,7 @@ export async function createWorkload(input: {
       imageOrSource: input.imageOrSource || (sourceKind === 'git' ? 'pending-build' : ''),
       runtime: RuntimeType.CONTAINER,
       cpuShares: 1024,
-      memoryLimitMb: BigInt(512),
+      memoryLimitMb: BigInt(input.memoryLimitMb ?? 512),
       containerPort: input.containerPort ?? 80,
       preferredHostPort: input.preferredHostPort ?? 0,
       sourceKind,
