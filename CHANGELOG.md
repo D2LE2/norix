@@ -160,6 +160,7 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 
 ### Fixed
 
+- A new application no longer loses the port that Norix has just given (#559). The task that places applications without a server could overwrite a deploy or a stop that ended at the same moment.
 - With PostgreSQL down or starting, Norix answers `unavailable` (#552). Before, an agent heard that its credential was not valid, and a sign-in got an internal error.
 - **New resource** no longer offers MongoDB, which Norix cannot create (#354).
 - The control plane needs about 30 MiB of memory instead of 96 MiB after someone signs in, and all of Norix with 10 applications about 97 MiB instead of 167 MiB (#542). It gives back the memory that a password check needs, and checks at most two at the same time, so many sign-ins together cannot fill a small server.

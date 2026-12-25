@@ -874,7 +874,7 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		SELECT wr.id::text, wr.workload_id::text, wr.replica_index, COALESCE(wr.assigned_node_id::text, ''),
 		       COALESCE(wr.host_port, 0), wr.container_port, wr.desired_action, wr.status, wr.container_id,
 		       COALESCE(n.status, ''), COALESCE(n.draining, FALSE),
-		       jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0
+		       jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0, wr.desired_generation
 		FROM workload_replicas wr
 		JOIN workloads w ON w.id = wr.workload_id
 		-- Earlier versions could place a replica on the control plane, where nothing starts it: that
@@ -923,6 +923,7 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		NodeStatus                         string
 		NodeDraining                       bool
 		HasVolumes                         bool
+		Generation                         int64
 	}
 	orphans := make([]orphan, 0)
 	for rows.Next() {
@@ -930,7 +931,7 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		if err := rows.Scan(
 			&item.ID, &item.WorkloadID, &item.Index, &item.NodeID,
 			&item.HostPort, &item.ContainerPort, &item.DesiredAction, &item.Status, &item.ContainerID,
-			&item.NodeStatus, &item.NodeDraining, &item.HasVolumes,
+			&item.NodeStatus, &item.NodeDraining, &item.HasVolumes, &item.Generation,
 		); err != nil {
 			rows.Close()
 			return 0, err
@@ -968,7 +969,7 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 						desired_action = 'stop',
 						desired_generation = desired_generation + 1,
 						updated_at = NOW()
-					WHERE id = $1::uuid AND desired_action <> 'stop'`, item.ID)
+					WHERE id = $1::uuid AND desired_action <> 'stop' AND desired_generation = $2`, item.ID, item.Generation)
 				if err != nil {
 					_ = txStop.Rollback(ctx)
 					continue
@@ -1024,6 +1025,15 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			continue
 		}
 		if err := lockLiveWorkload(ctx, tx2, item.WorkloadID); err != nil {
+			_ = tx2.Rollback(ctx)
+			continue
+		}
+		// A deploy or a stop since the list was read wins: its port may already be in the hands of the user.
+		var unchanged bool
+		if err := tx2.QueryRow(ctx, `
+			SELECT desired_generation = $2 AND desired_action = $3 AND COALESCE(assigned_node_id::text, '') = $4
+			FROM workload_replicas WHERE id = $1::uuid FOR UPDATE`,
+			item.ID, item.Generation, item.DesiredAction, item.NodeID).Scan(&unchanged); err != nil || !unchanged {
 			_ = tx2.Rollback(ctx)
 			continue
 		}
