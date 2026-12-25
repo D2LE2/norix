@@ -168,7 +168,7 @@ func (service AuthService) RenewSession(ctx context.Context, request *paasv1.Ren
 	}
 	expiresAt, err := db.RenewSession(ctx, service.systemPool, auth.HashSessionToken(request.GetToken()), time.Now().UTC().Add(12*time.Hour))
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "session is invalid or expired")
+		return nil, sessionError(err)
 	}
 	return &paasv1.RenewSessionResponse{Token: request.GetToken(), ExpiresAtUnix: expiresAt.Unix()}, nil
 }
