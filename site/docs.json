@@ -1,0 +1,43 @@
+[
+ {"en":"Start","es":"Empezar","items":[
+  ["install","beta","Install Norix","Instalar Norix"],
+  ["walkthrough","beta","From an empty server to your first app","De un servidor vacío a tu primera app"],
+  ["getting-started","beta","First steps","Primeros pasos"],
+  ["nodes-agents","beta","Add servers","Añadir servidores"],
+  ["dashboard","beta","Map of the panel","Mapa del panel"],
+  ["production-tls","beta","HTTPS for the panel","HTTPS para el panel"],
+  ["update","beta","Update and uninstall","Actualizar y desinstalar"],
+  ["troubleshooting","beta","Troubleshooting","Resolver problemas"]]},
+ {"en":"Work with apps","es":"Trabajar con apps","items":[
+  ["projects-workloads","beta","Projects and apps","Proyectos y apps"],
+  ["deploying","beta","Deploy","Desplegar"],
+  ["compose-stacks","beta","Compose stacks","Stacks de Compose"],
+  ["app-templates","beta","Templates","Plantillas"],
+  ["releases-rollback","beta","Go back to a release","Volver a una versión"],
+  ["rolling-updates","beta","Rolling updates","Actualización gradual"],
+  ["probes","beta","Health checks","Comprobaciones de salud"],
+  ["environments-variables","beta","Variables","Variables"],
+  ["variable-stores","beta","Shared variables","Variables compartidas"],
+  ["volumes","beta","Volumes","Volúmenes"],
+  ["domains","limited","Domains","Dominios"],
+  ["previews","beta","Previews","Previews"]]},
+ {"en":"Operate","es":"Operar","items":[
+  ["access","beta","Access and teams","Acceso y equipos"],
+  ["network","beta","Network","Red"],
+  ["databases","limited","Databases","Bases de datos"],
+  ["ops","beta","Backups of Norix","Backups de Norix"],
+  ["footprint","beta","Memory and speed, measured","Memoria y velocidad, medidas"],
+  ["scale-limits","beta","Limits","Límites"],
+  ["autoscaler","beta","Autoscaler","Autoescalado"],
+  ["web-shell","beta","Web terminal","Terminal web"],
+  ["agent-auth","beta","Agent credentials","Credenciales del agent"],
+  ["docker-socket","beta","The Docker socket","El socket de Docker"]]},
+ {"en":"Automate","es":"Automatizar","items":[
+  ["cli","beta","Command line","Línea de comandos"],
+  ["terraform","beta","Terraform","Terraform"],
+  ["mcp","beta","MCP server","Servidor MCP"]]},
+ {"en":"Experimental","es":"Experimental","items":[
+  ["sandboxes","experimental","Sandboxes","Sandboxes"],
+  ["wasm","experimental","Wasm functions","Funciones Wasm"],
+  ["microvm-isolation","experimental","Micro-VM","Micro-VM"]]}
+]

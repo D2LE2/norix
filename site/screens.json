@@ -1,0 +1,39 @@
+[
+ {"en":"Everyday","es":"Día a día","items":[
+  ["overview","Overview","Resumen","Servers, CPU, memory and running apps.","Servidores, CPU, memoria y apps en marcha."],
+  ["projects","Projects","Proyectos","Every project and how many of its apps are running.","Cada proyecto y cuántas de sus apps están en marcha."],
+  ["project","One project","Un proyecto","Its apps, with status, address and server.","Sus apps, con estado, dirección y servidor."],
+  ["project-variables","Shared variables","Variables compartidas","Values that several apps of a project use.","Valores que usan varias apps de un proyecto."]]},
+ {"en":"Applications","es":"Aplicaciones","items":[
+  ["new-resource","Choose a source","Elegir origen","Git repository, Dockerfile, Compose or image.","Repositorio Git, Dockerfile, Compose o imagen."],
+  ["new-application","New application","Nueva aplicación","Image, port, replicas and placement.","Imagen, puerto, réplicas y ubicación."],
+  ["app","Application","Aplicación","Each step of the deploy, and the logs.","Cada paso del despliegue, y los logs."],
+  ["app-deployments","Release history","Historial de versiones","Go back to an earlier version.","Vuelve a una versión anterior."],
+  ["app-build-logs","Build logs","Logs de build","What happened while the image was built.","Qué pasó mientras se construía la imagen."],
+  ["app-configuration","Configuration","Configuración","Replicas, strategy, limits and Git source.","Réplicas, estrategia, límites y origen Git."],
+  ["app-templates","Templates","Plantillas","Known apps, ready to deploy.","Apps conocidas, listas para desplegar."]]},
+ {"en":"Servers and network","es":"Servidores y red","items":[
+  ["nodes","Servers","Servidores","Load of each server. Cordon or drain from here.","Carga de cada servidor. Aíslalo o vacíalo desde aquí."],
+  ["node","One server","Un servidor","Capacity, zone, token and maintenance.","Capacidad, zona, token y mantenimiento."],
+  ["domains","Domains","Dominios","Which address goes to which app.","Qué dirección va a cada app."],
+  ["domain","One domain","Un dominio","Route and certificate.","Ruta y certificado."],
+  ["network","Network","Red","Private network, internal names and outgoing rules.","Red privada, nombres internos y reglas de salida."],
+  ["network-policy","Outgoing rule","Regla de salida","Which addresses an app can call.","A qué direcciones puede llamar una app."],
+  ["network-node","Server on the network","Servidor en la red","Its state on the private network.","Su estado en la red privada."]]},
+ {"en":"Data and operation","es":"Datos y operación","items":[
+  ["database","One database","Una base de datos","Address, server and volume.","Dirección, servidor y volumen."],
+  ["ops","Norix backups","Backups de Norix","Copies of the configuration of Norix itself.","Copias de la configuración del propio Norix."],
+  ["backup","One backup","Un backup","Download it or restore it.","Descárgalo o restáuralo."],
+  ["observability","Observability","Observabilidad","Metrics, log search and alerts.","Métricas, búsqueda en logs y alertas."]]},
+ {"en":"Short-lived environments","es":"Entornos temporales","items":[
+  ["previews","Previews","Previews","One environment per pull request.","Un entorno por pull request."],
+  ["preview","One preview","Una preview","Its address and its project.","Su dirección y su proyecto."],
+  ["sandboxes","Sandboxes","Sandboxes","Containers that live for a short time. Experimental.","Contenedores que viven poco tiempo. Experimental."],
+  ["sandbox","One sandbox","Un sandbox","Limits, expiry and network access.","Límites, caducidad y acceso a la red."],
+  ["wasm","Wasm functions","Funciones Wasm","Small functions with limits. Experimental.","Funciones pequeñas con límites. Experimental."]]},
+ {"en":"People and settings","es":"Personas y ajustes","items":[
+  ["login","Sign in","Inicio de sesión","Password, and a second factor if you turn it on.","Contraseña, y segundo factor si lo activas."],
+  ["access","Access","Acceso","Teams, single sign-on and API tokens.","Equipos, inicio de sesión único y tokens de API."],
+  ["team","One team","Un equipo","Usage, limits and shared variables.","Consumo, límites y variables compartidas."],
+  ["settings-notifications","Notifications","Notificaciones","Webhook, Slack, Discord or email.","Webhook, Slack, Discord o correo."]]}
+]
