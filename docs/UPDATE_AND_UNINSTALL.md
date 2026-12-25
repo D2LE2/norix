@@ -80,7 +80,7 @@ norix-agent update --version v1.0.0-beta.5
 norix-agent uninstall [--purge]
 ```
 
-Both update paths: download release → SHA256SUMS (+ cosign when `.cosign.bundle` exists) → replace binary → set `NORIX_*_VERSION` → restart (systemd or nohup).
+Both paths download the release, check SHA256SUMS, and replace the binary. `install-agent.sh` also checks the cosign signature; **Update agent** and `norix-agent update` do not. Then they set `NORIX_*_VERSION` and restart (systemd or nohup).
 
 ### 4. Verify
 

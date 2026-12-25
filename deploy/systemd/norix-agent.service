@@ -1,9 +1,9 @@
 [Unit]
 Description=Norix node agent
 Documentation=https://github.com/D2LE2/norix
-After=network-online.target docker.service
-Wants=network-online.target
-Requires=docker.service
+After=network-online.target docker.service containerd.service
+# Not Requires: a server can have only containerd, and the agent reports that Docker is missing.
+Wants=network-online.target docker.service
 
 [Service]
 Type=simple

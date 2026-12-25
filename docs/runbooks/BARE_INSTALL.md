@@ -38,7 +38,7 @@ bash -s -- --mode bare --port 8000 --public-url https://norix.example.com
 2. Clona/sync del repo en `/data/norix/source`
 3. Instala/arranca PostgreSQL
 4. Crea DB `norix` + roles `norix` (sin superusuario) / `norix_app` / `norix_system` (idempotente, sin depender de `sudo`)
-5. Descarga el binario del release y verifica **SHA256SUMS** (+ **cosign** si el release trae `.cosign.bundle`; no compila)
+5. Descarga el binario del release y verifica **SHA256SUMS** y la firma de **cosign** (no compila). Si no hay `cosign`, descarga una versión fija y la borra al terminar
 6. Escribe `/etc/norix/control-plane.env` (se conserva en re-runs)
 7. Activa `norix-control-plane.service` **o** nohup si `--supervise none`
 8. Espera `http://127.0.0.1:8000/healthz` y escribe `/var/lib/norix/install-state.json`
@@ -48,7 +48,7 @@ Abre la URL impresa → bootstrap del primer admin, con el código de instalaci�
 > Bare **no** activa `NORIX_ALLOW_INSECURE_BOOTSTRAP` por defecto. Usa HTTPS ([production TLS](../user/production-tls.md)) o un túnel:
 > `ssh -L 8000:127.0.0.1:8000 user@host` → `http://127.0.0.1:8000`.
 
-Re-ejecutar el mismo comando es **seguro** (upgrade / resume).
+Re-ejecutar el mismo comando es **seguro** (upgrade / resume). Conserva las contraseñas, la dirección y el puerto de `HTTP_ADDR`; para cambiar el puerto, pasa `--port`.
 
 ## Labs / contenedores sin systemd
 
@@ -73,7 +73,7 @@ NORIX_SKIP_CHECKSUM=1 \
   bash get-norix.sh --mode bare --supervise none
 ```
 
-(En VPS normal el one-liner descarga el asset, verifica SHA256SUMS y cosign si hay bundle; no uses `NORIX_SKIP_CHECKSUM` / `NORIX_SKIP_COSIGN` en producción.)
+(En VPS normal el one-liner descarga el asset, verifica SHA256SUMS y la firma; no uses `NORIX_SKIP_CHECKSUM` / `NORIX_SKIP_COSIGN` en producción.)
 
 ## Proceso manual (sin el script)
 
@@ -102,15 +102,13 @@ ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 ASSET="norix-control-plane-linux-${ARCH}"
 curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}"
 curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"
-curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}.cosign.bundle" || true
+curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/${ASSET}.cosign.bundle"
 sha256sum -c SHA256SUMS --ignore-missing
-if [[ -f "${ASSET}.cosign.bundle" ]]; then
-  cosign verify-blob \
-    --bundle "${ASSET}.cosign.bundle" \
-    --certificate-identity-regexp 'https://github.com/D2LE2/norix/\.github/workflows/release\.yml@.*' \
-    --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-    "${ASSET}"
-fi
+cosign verify-blob \
+  --bundle "${ASSET}.cosign.bundle" \
+  --certificate-identity-regexp '^https://github[.]com/D2LE2/norix/[.]github/workflows/release[.]yml@.*' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+  "${ASSET}"
 sudo install -m 755 "${ASSET}" /usr/local/bin/norix-control-plane
 ```
 

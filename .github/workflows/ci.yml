@@ -17,6 +17,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Installers (shellcheck and offline checks, #378)
+        run: |
+          shellcheck -S warning scripts/get-norix.sh scripts/install-agent.sh test/smoke/installers.sh
+          test/smoke/installers.sh
+
       - name: Setup Buf CLI
         uses: bufbuild/buf-setup-action@v1
         with:
