@@ -15,7 +15,7 @@ async function gitApp(request: APIRequestContext) {
     },
   }, token)
   expect(response.ok(), await response.text()).toBeTruthy()
-  return `/projects/${projectId}/workloads/${(await response.json()).workload.id}/configuration`
+  return `/projects/${projectId}/workloads/${(await response.json()).workload.id}`
 }
 
 test.describe('Application configuration', () => {
@@ -27,33 +27,37 @@ test.describe('Application configuration', () => {
   test('a direct link shows the saved values (#514)', async ({ page, request }) => {
     const path = await gitApp(request)
     await uiLogin(page)
-    await page.goto(path)
+    await page.goto(`${path}/configuration`)
     await expect(page.locator('#edit-name')).toHaveValue('config')
     await expect(page.locator('#edit-git')).toHaveValue('https://1.1.1.1/web.git')
-    await expect(page.locator('input[value="MODE"]')).toBeVisible()
 
     // The page loads the application every 4 seconds: that must not undo what the user types.
     await page.locator('#edit-name').fill('typed')
     await page.waitForTimeout(5000)
     await expect(page.locator('#edit-name')).toHaveValue('typed')
+    await page.goto(`${path}/environment-variables`)
+    await expect(page.locator('input[value="MODE"]')).toBeVisible()
   })
 
   test('the memory limit can be changed (#573)', async ({ page, request }) => {
     const path = await gitApp(request)
     await uiLogin(page)
-    await page.goto(path)
+    await page.goto(`${path}/configuration`)
     await expect(page.locator('#edit-memory')).toHaveValue('64')
     await page.locator('#edit-memory').fill('128')
     await page.locator('#edit-memory').press('Enter')
     await expect(page.getByText('Details saved.')).toBeVisible()
-    await page.goto(path)
+    // The form starts again when the save ends, with the new value (#300).
+    await expect(page.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+    await expect(page.locator('#edit-memory')).toHaveValue('128')
+    await page.goto(`${path}/configuration`)
     await expect(page.locator('#edit-memory')).toHaveValue('128')
   })
 
   test('a volume can be added, and a read-only one stays read-only (#583)', async ({ page, request }) => {
     const path = await gitApp(request)
     await uiLogin(page)
-    await page.goto(path)
+    await page.goto(`${path}/volumes`)
     await expect(page.getByLabel('Volume name 1')).toHaveValue('config')
     await page.getByRole('button', { name: 'Add volume' }).click()
     await page.getByLabel('Volume name 2').fill('data')
@@ -68,14 +72,14 @@ test.describe('Application configuration', () => {
       { name: 'data', mountPath: '/data' },
     ])
     await expect(page.getByText('Details saved.')).toBeVisible()
-    await page.goto(path)
+    await page.goto(`${path}/volumes`)
     await expect(page.getByLabel('Mount path 2')).toHaveValue('/data')
   })
 
   test('push webhooks: create, show the secret once, revoke (#367)', async ({ page, request }) => {
     const path = await gitApp(request)
     await uiLogin(page)
-    await page.goto(path)
+    await page.goto(`${path}/configuration`)
     await page.getByRole('button', { name: 'Create webhook' }).click()
     const url = await page.getByTestId('webhook-url').textContent()
     const secret = await page.getByTestId('webhook-secret').textContent()

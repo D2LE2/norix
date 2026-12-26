@@ -261,6 +261,11 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 	if request.GetWorkload().GetRuntime() == paasv1.RuntimeType_RUNTIME_TYPE_UNSPECIFIED {
 		workload.Runtime = existing.Runtime
 	}
+	if workload.GitURL != "" && workload.GitURL != existing.GitURL {
+		if err := gitssrf.ValidateGitURL(workload.GitURL); err != nil {
+			return nil, invalidArgument(err.Error())
+		}
+	}
 	workload.Environment = db.MergeEnvironmentUpdate(existing.OwnEnvironment, workload.Environment)
 	oldReplicas := existing.ReplicaCount
 	if oldReplicas <= 0 {

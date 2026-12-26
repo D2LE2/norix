@@ -57,13 +57,24 @@ func RevealWorkloadEnvironment(ctx context.Context, pool *pgxpool.Pool, tenantID
 	return env, nil
 }
 
+// autoscaleKey says if a variable is a setting of the automatic replicas (#49). It is not a secret, and
+// the panel has to read it: with a hidden value it looked like "off", and saving turned them off (#300).
+func autoscaleKey(key string) bool {
+	key = strings.TrimPrefix(key, "NORIX_")
+	return key == "AUTOSCALE" || strings.HasPrefix(key, "AUTOSCALE_")
+}
+
 // MaskEnvironment replaces every value with EnvVarMaskedPlaceholder (keys preserved).
 func MaskEnvironment(env map[string]string) map[string]string {
 	if len(env) == 0 {
 		return map[string]string{}
 	}
 	out := make(map[string]string, len(env))
-	for k := range env {
+	for k, v := range env {
+		if autoscaleKey(k) {
+			out[k] = v
+			continue
+		}
 		out[k] = EnvVarMaskedPlaceholder
 	}
 	return out

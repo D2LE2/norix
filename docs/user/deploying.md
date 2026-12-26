@@ -68,7 +68,7 @@ The agent installed with Docker already has it. Other builder nodes need `railpa
 curl -sSL https://railpack.com/install.sh | sh
 ```
 
-Examples without Dockerfiles: [`examples/`](../../examples/). Build logs stream in the dashboard (Build logs tab) the same as Dockerfile builds.
+Examples without Dockerfiles: [`examples/`](../../examples/). The log of the build is in the app → **Deployments**, the same as for a Dockerfile.
 
 Build nodes need Docker. Progress and logs appear under builds / app logs in the UI.
 
@@ -105,7 +105,7 @@ Allowlisting a hostname still does **not** reopen blocked schemes (`http://`, et
 
 Norix can build and deploy an app after each push to its branch.
 
-1. In the panel, open the app → **Configuration** → **Deploy on push** → **Create webhook**. You need the owner or admin role.
+1. In the panel, open the app → **Settings** → **Deploy on push** → **Create webhook**. You need the owner or admin role.
 2. Copy the **Payload URL** and the **Secret**. Norix does not show the secret again.
 3. In GitHub → repo → **Settings → Webhooks → Add webhook**, paste both. Content type: `application/json`. Event: just the `push` event.
 

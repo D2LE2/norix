@@ -13,6 +13,8 @@
 
 ### Changed
 
+- The page of an **app** has one section for each thing (#300): summary, deployments, log, variables, domains, volumes, terminal and settings. The summary says where the app opens, what is next, where each replica is and, if a deployment failed, why, with the image to correct it there. **Save and deploy** does both in one step.
+- The health check of an app is a list with three options, and the JSON is only for the rest (#300).
 - The page of a **project** has one table with its apps, its databases and its apps with Compose, and one tab for each environment (#299). Before, the databases were not there. It makes one request (`GET /api/projects/{id}`).
 - An app with **Compose** has its own page: services, log, settings and danger zone (#299). To delete its volumes too, it asks for its name.
 - The **shared variables** of a project and of its environments are in one table that says who receives each one (#299).
@@ -29,6 +31,10 @@
 
 ### Fixed
 
+- Saving an app in the panel turned off its automatic replicas (#300): the panel received their settings hidden and read them as off.
+- A new repository, branch or Dockerfile of an app was not saved, although the panel said so (#300).
+- The page of an app shows what the app writes (#300). Before, **Logs** had only the log of the build.
+- Changing the settings of an app deleted values that the form did not show, such as its labels or KVM (#300).
 - Apps with Compose count in their project, are in **Home** when they fail, and their deployments are in the circle of the top bar (#298).
 - A node with a managed database can no longer be removed (#345). The database stayed without a node, and its data on a server that Norix no longer knew. The panel now names what the node still has, and says which databases stay when you empty it.
 - When a command of the CLI fails, it prints the reason as a sentence (#351). It printed the raw answer of the API.

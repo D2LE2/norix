@@ -1,0 +1,115 @@
+import { expect, test, type Page } from '@playwright/test'
+import { requireE2E, uiLogin } from './helpers'
+
+const APP = {
+  id: 'a1', projectId: 'p1', name: 'web', runtime: 'RUNTIME_TYPE_CONTAINER', imageOrSource: 'nginx:1.29', sourceKind: 'image', status: 'running',
+  desiredGeneration: '2', ready: true, endpoint: 'http://10.0.0.4:30001', containerPort: 80, preferredHostPort: 0, replicaCount: 2, memoryLimitMb: '256', cpuShares: 1024,
+  maxSurge: 0, maxUnavailable: 2, updateStrategy: 'rolling', scheduleStrategy: 'binpack', preferredZone: 'eu', preferredNodeId: 'n1', assignedNodeId: 'n1',
+  requireKvm: true, affinityLabels: { disk: 'ssd' }, environmentId: 'e1',
+  envVars: { TOKEN: '********', NORIX_AUTOSCALE: '1', NORIX_AUTOSCALE_MAX: '4' },
+  probeSpecJson: '{"readiness":{"type":"http","path":"/ok","period_seconds":25},"liveness":{"type":"none"}}',
+  volumeMounts: [{ name: 'files', mountPath: '/files' }],
+  volumeBackupsJson: JSON.stringify([{ id: 'b1', name: 'files', status: 'failed', error: 'no space left', created_at: new Date().toISOString() }]),
+  placements: [{ index: 0, nodeName: 'fra-1', status: 'running', ready: true }, { index: 1, nodeName: 'fra-2', status: 'running', ready: true }],
+}
+const deployment = (id: string, version: number, status: string, more = {}) => ({
+  id, version, status, live: false, source: 'deploy', image: `nginx:1.${version}`, release_id: `r${version}`, at: new Date().toISOString(), ...more,
+})
+const DEPLOYMENTS = [deployment('d3', 3, 'failed'), deployment('d2', 2, 'running', { live: true }), deployment('d1', 1, 'running'), deployment('d0', 0, 'running', { release_id: '' })]
+
+test.describe('App (#300)', () => {
+  test.beforeAll(() => {
+    const skip = requireE2E()
+    test.skip(!!skip, skip ?? undefined)
+  })
+  const open = async (page: Page, section = '', app: object = {}, domains: object[] = []) => {
+    const answers: Record<string, unknown> = {
+      'WorkloadService/ListWorkloads': { workloads: [{ ...APP, ...app }] },
+      'WorkloadService/ListDomains': { routes: domains },
+      'AgentService/ListNodes': { nodes: [{ id: 'n1', name: 'fra-1', status: 'online', capabilities: { dockerSocket: true }, memoryFreeMb: '900' }] },
+      'WorkloadService/GetWorkloadLogs': { lines: ['GET / 200', 'POST /cart 500'] },
+    }
+    for (const [name, json] of Object.entries(answers)) await page.route(`**/v1.${name}`, (route) => route.fulfill({ json }))
+    await page.route('**/api/apps/a1/deployments', (route) => route.fulfill({ json: { deployments: DEPLOYMENTS } }))
+    await page.route('**/v1.WorkloadService/UpdateWorkload', (route) => route.fulfill({ json: { workload: route.request().postDataJSON().workload } }))
+    await page.route('**/v1.WorkloadService/Deploy', (route) => route.fulfill({ json: {} }))
+    await uiLogin(page)
+    await page.goto(`/projects/p1/workloads/a1${section}`)
+    await expect(page.getByRole('heading', { name: 'web', level: 1 })).toBeVisible()
+  }
+  const update = (page: Page) => page.waitForRequest(/UpdateWorkload$/).then((request) => request.postDataJSON().workload)
+
+  test('the summary says where it opens, where it runs and what is next', async ({ page }) => {
+    await open(page)
+    await expect(page.getByRole('link', { name: 'Open', exact: true })).toHaveAttribute('href', 'http://10.0.0.4:30001')
+    await expect(page.getByText('fra-2')).toBeVisible()
+    await expect(page.getByRole('row')).toHaveCount(4) // the header and the last three
+    // It has variables already: only the domain is missing.
+    await expect(page.getByRole('link', { name: 'Add its variables' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Hide' }).click()
+    await page.reload()
+    await expect(page.getByText('fra-2')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Next steps' })).toHaveCount(0)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  })
+
+  test('a deployment that failed can be corrected in the same place', async ({ page }) => {
+    await open(page, '', { status: 'failed', lastError: 'nginx:1.2999: not found' })
+    const box = page.getByRole('alert').filter({ hasText: 'not found' })
+    await expect(box).toContainText('The previous version is still running')
+    await box.getByLabel('Image').fill('nginx:1.30')
+    const saved = update(page)
+    const deployed = page.waitForRequest(/WorkloadService\/Deploy$/)
+    await box.getByRole('button', { name: 'Correct and deploy' }).click()
+    // It keeps everything that the form does not show.
+    expect(await saved).toMatchObject({ imageOrSource: 'nginx:1.30', replicaCount: 2, maxUnavailable: 2, requireKvm: true, affinityLabels: { disk: 'ssd' }, volumeMounts: APP.volumeMounts })
+    expect((await deployed).postDataJSON()).toMatchObject({ workload: { id: 'a1' } })
+  })
+
+  test('only a version that worked and is not in use can come back', async ({ page }) => {
+    await open(page, '/deployments')
+    await expect(page.getByRole('row', { name: /Version 2/ })).toContainText('In use')
+    await expect(page.getByRole('button', { name: 'Go back to this version' })).toHaveCount(1)
+    const back = page.waitForRequest(/RollbackWorkload$/)
+    await page.route('**/v1.WorkloadService/RollbackWorkload', (route) => route.fulfill({ json: {} }))
+    await page.getByRole('row', { name: /Version 1/ }).getByRole('button').click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Go back to this version' }).click()
+    expect((await back).postDataJSON()).toEqual({ workloadId: 'a1', releaseId: 'r1' })
+  })
+
+  test('the settings keep what they do not show', async ({ page }) => {
+    await open(page, '/configuration')
+    await expect(page.getByLabel('Page to open')).toHaveValue('/ok')
+    await page.getByLabel('Page to open').fill('/health')
+    let saved = update(page)
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    const app = await saved
+    expect(JSON.parse(app.probeSpecJson).readiness).toEqual({ type: 'http', path: '/health', period_seconds: 25 })
+    expect(app).toMatchObject({ maxUnavailable: 2, scheduleStrategy: 'binpack', preferredZone: 'eu', preferredNodeId: 'n1', envVars: { TOKEN: '********', NORIX_AUTOSCALE: '1', NORIX_AUTOSCALE_MAX: '4' } })
+
+    // The variables do not show the settings of the automatic replicas, and do not delete them.
+    await page.goto('/projects/p1/workloads/a1/environment-variables')
+    await expect(page.locator('input[value="TOKEN"]')).toBeVisible()
+    await expect(page.locator('input[value="NORIX_AUTOSCALE"]')).toHaveCount(0)
+    saved = update(page)
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    expect((await saved).envVars).toEqual(APP.envVars)
+  })
+
+  test('the logs are what the app writes, and a failed backup says why', async ({ page }) => {
+    await open(page, '/logs')
+    await expect(page.getByText('POST /cart 500')).toBeVisible()
+    await page.goto('/projects/p1/workloads/a1/volumes')
+    await expect(page.getByText('no space left')).toBeVisible()
+  })
+
+  test('a domain is added from the app', async ({ page }) => {
+    await open(page, '/domains')
+    await page.route('**/v1.WorkloadService/AssignDomain', (route) => route.fulfill({ json: { route: { id: 'dom1', workloadId: 'a1', hostname: 'shop.example.com' } } }))
+    await page.getByLabel('Domain', { exact: true }).fill('shop.example.com')
+    await page.getByRole('button', { name: 'Add domain' }).click()
+    await expect(page).toHaveURL(/\/domains\/dom1$/)
+  })
+})

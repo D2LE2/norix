@@ -44,16 +44,18 @@ Programs can read the same list with `GET /api/tasks` and an access token.
 
 | Section | What it has |
 |---|---|
-| **General** | State, address, server, volumes and the names of the variables |
-| **Deployments** | Previous versions, and **Go back to this version** |
-| **Build logs** | Output of the builds from Git |
+| **Summary** | Address, next steps, the node of each replica and the last deployments. If the last one failed, why, and how to correct it |
+| **Deployments** | Each version, how it went, and **Go back to this version**. For an app from Git, the log of the build |
+| **Log** | What the app writes, live, with a search |
+| **Variables** | Private values, and links to shared ones |
+| **Domains** | The names that open the app |
+| **Volumes** | The folders that keep their files, and their backups |
 | **Terminal** | A shell in the container, if [it is turned on](./web-shell.md) |
-| **Configuration** | Image, port, replicas, update strategy, probes, volumes and webhook |
-| **Environment variables** | Private values, and links to shared ones |
+| **Settings** | Image or repository, port, replicas, memory, node, health check, webhook, and how to delete the app |
 
 ## Language
 
-Change between English and Spanish in the sign-in page or in the user menu. The browser remembers it. Some texts inside the configuration forms are still in English ([#317](https://github.com/D2LE2/norix/issues/317)).
+Change between English and Spanish in the sign-in page or in the user menu. The browser remembers it.
 
 ## Useful to know
 

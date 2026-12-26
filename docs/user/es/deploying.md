@@ -80,7 +80,7 @@ Defínela en el panel **y** en el agent. Permitir un nombre no permite los esque
 
 ### Concurrencia y límites de builds (#24)
 
-Los builds corren en paralelo en cada nodo, hasta `NORIX_BUILD_CONCURRENCY` (por defecto `2`, entre 1 y 8), tanto en el agente como en el runtime embebido. Un build por encima del límite espera y muestra `queued` en la pestaña **Build**, con una línea de log como `queued: 2 of 2 build slots busy`.
+Los builds corren en paralelo en cada nodo, hasta `NORIX_BUILD_CONCURRENCY` (por defecto `2`, entre 1 y 8), tanto en el agente como en el runtime embebido. Un build por encima del límite espera y muestra `queued` en la app → **Despliegues**, con una línea de log como `queued: 2 of 2 build slots busy`.
 
 | Variable | Por defecto | Efecto |
 |---|---|---|
@@ -94,7 +94,7 @@ Los builds corren en paralelo en cada nodo, hasta `NORIX_BUILD_CONCURRENCY` (por
 
 Norix puede construir y desplegar una app después de cada push a su rama.
 
-1. En el panel, abre la app → **Configuración** → **Desplegar con cada push** → **Crear webhook**. Necesitas el rol owner o admin.
+1. En el panel, abre la app → **Ajustes** → **Desplegar con cada push** → **Crear webhook**. Necesitas el rol owner o admin.
 2. Copia la **URL de destino** y el **secreto**. Norix no vuelve a mostrar el secreto.
 3. En GitHub → repositorio → **Settings → Webhooks → Add webhook**, pega ambos. Content type: `application/json`. Evento: solo `push`.
 

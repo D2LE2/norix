@@ -34,20 +34,21 @@ Campos habituales:
 - servidor: **Automático** reparte las réplicas; un servidor elegido las recibe todas mientras esté conectado y tenga sitio, y si no, van a otro. Vuelven a él en el siguiente despliegue, no antes
 - puertos
 
-Con varias réplicas, la página de la app muestra el servidor, el estado y la dirección de cada una.
+El **Resumen** de una app dice dónde se abre, qué hacer después, en qué nodo está cada réplica y cómo fueron los últimos despliegues. Si un despliegue falla, dice por qué y puedes corregir la imagen ahí mismo.
 
-Desde la app puedes desplegar, ver logs, asignar dominios, construir desde Git, abrir **Despliegues** para volver a una versión anterior ([guía](./releases-rollback.md)) y elegir la **estrategia de actualización** en **Configuración** ([guía](./rolling-updates.md)).
+Cada cosa tiene su página: **Despliegues** para volver a una versión anterior ([guía](./releases-rollback.md)), **Registro** para lo que escribe la app, **Variables**, **Dominios**, **Volúmenes** y **Ajustes**. Cómo se cambia a una versión nueva está en **Ajustes** → **Más opciones** ([guía](./rolling-updates.md)).
+
+**Guardar y desplegar** aplica el cambio ahora. **Guardar los cambios** lo deja para el siguiente despliegue.
 
 ### Variables de entorno
 
 1. **Crear**: proyecto → **Nuevo recurso** (imagen o Git) → **Más opciones** → **Variables de entorno** → **Añadir** → clave y valor → **Desplegar**.
-2. **Ver**: app → **General** muestra las claves con el valor `********`, nunca el real.
-3. **Editar**: app → **Variables de entorno** → cambia el valor, o deja `********` para conservarlo → **Save changes**. Para borrar una clave, quita su fila.
+2. **Editar**: app → **Variables** → cambia el valor, o deja `********` para conservarlo → **Guardar y desplegar**. Para borrar una clave, quita su fila.
 
 Los valores se guardan cifrados. Para la API, `********` significa «sin cambios».
 
-- **Import .env** añade las claves de un fichero al editor. Después, guarda.
-- **Reveal** (solo owner o admin) muestra los valores reales en el editor y lo anota en la auditoría como `workload.env_revealed`. Pide confirmación.
+- **Importar .env** añade las claves de un fichero al editor. Después, guarda.
+- **Mostrar los valores** (solo owner o admin) muestra los valores reales en el editor y lo anota en la auditoría como `workload.env_revealed`. Pide confirmación.
 
 ## Consejos
 

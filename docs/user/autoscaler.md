@@ -21,7 +21,7 @@ export NORIX_AUTOSCALER_COOLDOWN_MS=30000
 
 ## Per-app policy (API / UI)
 
-Policies are **app env vars** (set via `UpdateWorkload` or **Configuration** → Autoscaler):
+Policies are **app env vars** (set via `UpdateWorkload` or in the panel):
 
 | Env | Meaning |
 |---|---|
@@ -32,7 +32,7 @@ Policies are **app env vars** (set via `UpdateWorkload` or **Configuration** →
 | `NORIX_AUTOSCALE_RPS_TARGET` | scale when `workload_rps` / `workload_http_rps` metric exceeds target |
 | `NORIX_AUTOSCALE_COOLDOWN_MS` | minimum time between scale actions (anti-flap) |
 
-Dashboard: app → **Configuration** → **Autoscaler**.
+Panel: app → **Settings** → **More options** → **Use automatic replicas in this app**.
 
 ## Signals
 

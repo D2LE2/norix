@@ -33,9 +33,11 @@ type Props = {
   hint?: string
   onReveal?: () => void
   revealBusy?: boolean
+  /** The values can be read on the screen. */
+  shown?: boolean
 }
 
-export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, revealBusy }: Props) {
+export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, revealBusy, shown }: Props) {
   const { t } = useLocale()
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -114,7 +116,7 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
               <Input
                 id={`${idPrefix}-val-${index}`}
                 className="font-mono"
-                type="password"
+                type={shown ? 'text' : 'password'}
                 placeholder="value"
                 value={row.value}
                 autoComplete="new-password"
