@@ -1,18 +1,23 @@
 # Domains & TLS
 
-## Assign a domain
+## Add a domain
 
-1. Open **Domains** → **Add domain**
-2. Choose the project and the app, and write the name
-3. Point the DNS of the name to the server where the app runs (A/AAAA or CNAME)
+1. Open **Domains** → **Add domain**, or the app → **Domains**
+2. Choose the app and write the name. You can paste a complete address
+3. Create the DNS record that the page shows, where you bought the domain. The page checks it alone
 
-## Status (list + detail)
+## What a domain needs
 
-List and detail use the same `ListDomains` status. Badges show the normalized value (`pending` → `provisioning` → `active`, or `failed`). Open a row for detail:
+The page of a domain has four steps. When one fails, it says what to do:
 
-- **TLS phase** — queued / applying edge / ACME certificate / active / failed
-- **Last error** — only when the API returns `last_error` (failed, or a previous error while still provisioning)
-- **Retry** — re-queues assign; detail polls every few seconds until `active` or `failed`
+- **The DNS points to your node** — if not, the record to create (type, name and value). A service such as Cloudflare in front gives another address: that is normal when the certificate is right
+- **The node receives the visits** — if it has no proxy, the command to start it
+- **HTTPS certificate** — the panel opens the domain on its node. If port 443 does not answer, open the ports 80 and 443 in the firewall
+- **The app is running**
+
+The list shows the first thing that is left to do. The panel knows the address of its own server from `NORIX_PUBLIC_URL`. Without it, the page asks for the public IP of the node.
+
+A domain opens one app. To move it to another app, remove it from the first one.
 
 ## How it works
 

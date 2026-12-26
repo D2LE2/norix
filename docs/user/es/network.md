@@ -30,4 +30,4 @@ La página **Red** del panel muestra el estado (`GetNetworkStatus`), también si
 
 Caddy termina el TLS y envía el tráfico a las apps. Los agents aplican las rutas en los nodos que hacen de proxy.
 
-Si los enlaces HTTPS salen mal, revisa `NORIX_EDGE_HTTPS_PORT` (por defecto `443`; en Vite local, `VITE_EDGE_HTTPS_PORT`) y los puertos de tu proxy.
+Si los enlaces HTTPS salen mal, revisa `NORIX_EDGE_HTTPS_PORT` (por defecto `443`) y los puertos de tu proxy.

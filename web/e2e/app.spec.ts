@@ -107,6 +107,7 @@ test.describe('App (#300)', () => {
 
   test('a domain is added from the app', async ({ page }) => {
     await open(page, '/domains')
+    await page.route('**/api/domains', (route) => route.fulfill({ json: { domains: [] } }))
     await page.route('**/v1.WorkloadService/AssignDomain', (route) => route.fulfill({ json: { route: { id: 'dom1', workloadId: 'a1', hostname: 'shop.example.com' } } }))
     await page.getByLabel('Domain', { exact: true }).fill('shop.example.com')
     await page.getByRole('button', { name: 'Add domain' }).click()
