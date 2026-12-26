@@ -92,7 +92,7 @@ export function SandboxDetailPage() {
           <span className="font-medium text-foreground">{sandbox.name}</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{sandbox.name}</h1>
+          <h1 className="nx-title">{sandbox.name}</h1>
           <Badge variant={statusVariant(sandbox.status || 'pending')}>{sandbox.status || 'pending'}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">

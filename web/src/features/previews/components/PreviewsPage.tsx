@@ -123,7 +123,7 @@ export function PreviewsPage() {
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Previews PR</h1>
+          <h1 className="nx-title">Previews PR</h1>
           <p className="text-sm text-muted-foreground">Ephemeral environments per pull request with auto-destroy on merge</p>
         </div>
         <Button type="button" size="sm" onClick={() => setModalOpen(true)}>

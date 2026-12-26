@@ -280,10 +280,10 @@ export function OverviewPage({ user }: OverviewPageProps) {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+            <span className="size-1.5 rounded-full bg-ok" aria-hidden />
             {regionLine}
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('overview.title')}</h1>
+          <h1 className="nx-title">{t('overview.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('overview.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -296,9 +296,9 @@ export function OverviewPage({ user }: OverviewPageProps) {
             main
           </Badge>
           <Button asChild size="sm">
-            <Link to="/projects">
+            <Link to="/new">
               <Plus data-icon="inline-start" />
-              {t('projects.new')}
+              {t('shell.newResource')}
             </Link>
           </Button>
         </div>
@@ -735,7 +735,7 @@ function OnboardingStep({
   todoLabel: string
 }) {
   return (
-    <div className={`rounded-lg border p-3 ${done ? 'border-emerald-500/30 bg-emerald-500/5' : 'bg-muted/20'}`}>
+    <div className={`rounded-lg border p-3 ${done ? 'border-ok/30 bg-ok/5' : 'bg-muted/20'}`}>
       <div className="flex items-center justify-between gap-2">
         <strong className="text-sm">{title}</strong>
         {done ? <Badge variant="default">{doneLabel}</Badge> : <Badge variant="outline">{todoLabel}</Badge>}
@@ -753,7 +753,7 @@ function UsageBar({ value }: { value: number }) {
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
         <div
-          className={`h-full rounded-full ${value > 70 ? 'bg-amber-500' : 'bg-primary'}`}
+          className={`h-full rounded-full ${value > 70 ? 'bg-warn' : 'bg-primary'}`}
           style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
         />
       </div>

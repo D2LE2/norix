@@ -1,25 +1,29 @@
 # Dashboard
 
-After you sign in, you land on the **Dashboard**. The menu on the left changes with the page: inside a project, an application or a server, it shows the sections of that resource and a link to go back.
+After you sign in, you land on **Home**. The menu on the left changes with the page: inside a project, an application or a server, it shows the sections of that resource and a link to go back.
 
-| Group | Item | What it is for |
+| Where | Item | What it is for |
 |---|---|---|
-| | **Dashboard** | Summary: servers online, applications, use of memory and processor |
+| Always in view | **Home** | Summary: servers online, applications, use of memory and processor |
 | | **Projects** | Your projects, environments and applications |
-| Infrastructure | **Nodes** | Servers: join tokens, cordon, drain, **Update agent** |
-| Infrastructure | **Networks** | Private network between servers |
-| Infrastructure | **Domains** | Names, routes and HTTPS |
-| Data | **Databases** | PostgreSQL, MySQL and Redis managed by Norix |
-| Data | **Backups** | Copies of the database of Norix itself |
-| Platform | **Services** | Ready-made applications: [app templates](./app-templates.md) |
-| Platform | **Previews** | One deploy per pull request |
-| Platform | **Sandboxes** | Temporary environments: [guide](./sandboxes.md) |
-| Platform | **Runtimes** | Wasm functions |
-| Observe | **Observability** | Metrics |
-| Organization | **Team & access** | People, teams, SSO and access tokens |
-| Organization | **Notifications** | Where each project sends its messages |
+| | **Nodes** | Servers: join tokens, cordon, drain, **Update agent** |
+| | **Domains** | Names, routes and HTTPS |
+| | **Databases** | PostgreSQL, MySQL and Redis managed by Norix |
+| | **Backups** | Copies of the database of Norix itself |
+| Inside **More** | **Services** | Ready-made applications: [app templates](./app-templates.md) |
+| | **Previews** | One deploy per pull request |
+| | **Sandboxes** | Temporary environments: [guide](./sandboxes.md) |
+| | **Runtimes** | Wasm functions |
+| | **Networks** | Private network between servers |
+| | **Observability** | Metrics and alerts |
+| At the bottom | **Team & access** | People, teams, SSO and access tokens |
+| | **Notifications** | Where each project sends its messages |
 
-The top bar has **New resource** and the alerts. The user menu, at the bottom, has the language, the theme and sign out. The version under the logo is the one of the **control plane**; the version of each agent is in **Nodes**.
+The menu says in red how many applications and domains are failing, and how many servers are online.
+
+Your account is at the bottom of the menu, on every page: theme, language, sign out, and the version of the **control plane**. The version of each agent is in **Nodes**.
+
+To create an application or a database, use **New resource** in **Home**, **New resource** inside a project, or the search.
 
 ## Inside an application
 
@@ -38,7 +42,7 @@ Change between English and Spanish in the sign-in page or in the user menu. The 
 
 ## Useful to know
 
-- **Ctrl+K** (⌘K on macOS) searches pages, projects, applications and servers.
+- **Ctrl+K** (⌘K on macOS) opens the search. It finds applications, databases, projects, servers, domains and pages, and the sections of an application: write `logs shop` to go to the logs of `shop`. Accents do not matter.
 - Actions that delete or replace something always ask first.
 - Never publish a join token in a screenshot.
 - If the charts are empty, wait about 10 seconds for the first data of the agent.

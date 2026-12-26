@@ -30,7 +30,7 @@ Si ya hay cuenta: **Login** (email/password u OIDC si está configurado).
 
 ## 2. Comprueba el control plane
 
-- En el menú: la versión, debajo del logo (sale de `/status`)
+- En el menú: abre tu cuenta, abajo del todo, para ver la versión (sale de `/status`)
 - O con: `curl -sf https://TU_CP/status` → `"status":"operational"`
 
 ## 3. Añade un worker (si necesitas contenedores)

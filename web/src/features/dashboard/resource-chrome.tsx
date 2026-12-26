@@ -27,7 +27,7 @@ export type Crumb = {
 
 /**
  * What a resource page (application, database, node, domain, project…) tells the
- * shell. Coolify-style: the sidebar swaps to `menu`, the top bar shows identity,
+ * shell. The sidebar swaps to `menu`, with a link to the last crumb before this one, the top bar shows identity,
  * status and `actions`; below `xl` the page renders its own in-flow header.
  */
 export type ResourceChrome = {
@@ -41,8 +41,6 @@ export type ResourceChrome = {
   actions?: ReactNode
   crumbs?: Crumb[]
   menu?: {
-    /** Label of the menu one depth lower (default: Dashboard). */
-    backLabel?: string
     groups: ResourceMenuGroup[]
   }
 }

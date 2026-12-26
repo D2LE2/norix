@@ -1,25 +1,29 @@
 # Panel
 
-Al iniciar sesión llegas al **Panel**. El menú de la izquierda cambia según la página: dentro de un proyecto, una aplicación o un servidor, muestra las secciones de ese recurso y un enlace para volver.
+Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según la página: dentro de un proyecto, una aplicación o un servidor, muestra las secciones de ese recurso y un enlace para volver.
 
-| Grupo | Opción | Para qué |
+| Dónde | Opción | Para qué |
 |---|---|---|
-| | **Panel** | Resumen: servidores conectados, aplicaciones, uso de memoria y procesador |
+| Siempre a la vista | **Inicio** | Resumen: servidores conectados, aplicaciones, uso de memoria y procesador |
 | | **Proyectos** | Tus proyectos, entornos y aplicaciones |
-| Infraestructura | **Nodos** | Servidores: tokens de join, cordon, drain, **Update agent** |
-| Infraestructura | **Redes** | Red privada entre servidores |
-| Infraestructura | **Dominios** | Nombres, rutas y HTTPS |
-| Datos | **Bases de datos** | PostgreSQL, MySQL y Redis gestionados por Norix |
-| Datos | **Backups** | Copias de la base de datos del propio Norix |
-| Plataforma | **Servicios** | Aplicaciones ya preparadas: [plantillas](./app-templates.md) |
-| Plataforma | **Previews** | Un despliegue por pull request |
-| Plataforma | **Sandboxes** | Entornos temporales: [guía](./sandboxes.md) |
-| Plataforma | **Runtimes** | Funciones Wasm |
-| Observar | **Observabilidad** | Métricas |
-| Organización | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
-| Organización | **Notificaciones** | Dónde envía cada proyecto sus avisos |
+| | **Nodos** | Servidores: tokens de join, cordon, drain, **Update agent** |
+| | **Dominios** | Nombres, rutas y HTTPS |
+| | **Bases de datos** | PostgreSQL, MySQL y Redis gestionados por Norix |
+| | **Backups** | Copias de la base de datos del propio Norix |
+| Dentro de **Más** | **Servicios** | Aplicaciones ya preparadas: [plantillas](./app-templates.md) |
+| | **Previews** | Un despliegue por pull request |
+| | **Sandboxes** | Entornos temporales: [guía](./sandboxes.md) |
+| | **Runtimes** | Funciones Wasm |
+| | **Redes** | Red privada entre servidores |
+| | **Observabilidad** | Métricas y alertas |
+| Abajo | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
+| | **Notificaciones** | Dónde envía cada proyecto sus avisos |
 
-La barra superior tiene **Nuevo recurso** y las alertas. El menú de usuario, abajo, tiene el idioma, el tema y cerrar sesión. La versión que sale bajo el logo es la del **control plane**; la de cada agent está en **Nodos**.
+El menú dice en rojo cuántas aplicaciones y dominios fallan, y cuántos servidores están conectados.
+
+Tu cuenta está al final del menú, en todas las páginas: tema, idioma, cerrar sesión y la versión del **control plane**. La versión de cada agent está en **Nodos**.
+
+Para crear una aplicación o una base de datos, usa **Nuevo recurso** en **Inicio**, **Nuevo recurso** dentro de un proyecto, o el buscador.
 
 ## Dentro de una aplicación
 
@@ -38,7 +42,7 @@ Cambia entre inglés y español en la página de inicio de sesión o en el menú
 
 ## Conviene saber
 
-- **Ctrl+K** (⌘K en macOS) busca páginas, proyectos, aplicaciones y servidores.
+- **Ctrl+K** (⌘K en macOS) abre el buscador. Encuentra aplicaciones, bases de datos, proyectos, servidores, dominios y páginas, y las secciones de una aplicación: escribe `registros tienda` para ir a los registros de `tienda`. No hace falta poner acentos.
 - Lo que borra o sustituye algo siempre pregunta antes.
 - No publiques nunca un token de join en una captura.
 - Si los gráficos están vacíos, espera unos 10 segundos a los primeros datos del agent.

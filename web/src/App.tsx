@@ -72,7 +72,7 @@ function AuthGate() {
                       <PanelsTopLeft className="size-4" aria-hidden />
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                      <span className="text-xs font-medium text-muted-foreground">
                         {t('auth.eyebrow')}
                       </span>
                       <span className="text-sm font-semibold tracking-tight">norix</span>

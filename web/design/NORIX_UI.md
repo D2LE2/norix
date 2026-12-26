@@ -60,29 +60,35 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
 ## 3. Shell
 
 ```
-┌──────────────┬───────────────────────────────────────────────────────────┐
-│ ● norix v1.0 │ Projects / shop / api        ● Running   [Links] [Deploy▾]│  48px top bar
-├──────────────┼───────────────────────────────────────────────────────────┤
-│ [⌕ Search ⌘K]│                                                           │
-│ ▣ Dashboard  │  Page title (24px)                       [Primary action] │
-│ ▣ Projects   │  13px summary                                             │
-│ INFRA        │  ┌ card ───────────────────────────────────────────────┐ │
-│ ▣ Nodes  2/3 │  │ title row                                  actions │ │
-│ ▣ Networks   │  │ ┌ well ─────────────────────────────────────────┐ │ │
-│ ▣ Domains    │  │ │ table / form                                  │ │ │
-│ DATA         │  │ └──────────────────────────────────────────────┘ │ │
-│ …            │  └─────────────────────────────────────────────────────┘ │
-│ ◉ user  ⇤    │                                                           │
-└──────────────┴───────────────────────────────────────────────────────────┘
+┌───────────────┬──────────────────────────────────────────────────────────┐
+│ norix      ⇤  │ Projects / shop / api  ■ Running         [Redeploy ▾]    │  60px
+│ [Search  C-K] ├──────────────────────────────────────────────────────────┤
+│ Home          │                                                          │
+│ Projects  1 failing    Page title (30px)              [One main action]  │
+│ Nodes  2 of 3 │  Summary (15px)                                          │
+│ Domains       │  ┌ card ───────────────────────────────────────────────┐ │
+│ Databases     │  │ title                                               │ │
+│ Backups       │  │ table or form                                       │ │
+│ More…         │  └─────────────────────────────────────────────────────┘ │
+│               │                                                          │
+│ Team & access │                                                          │
+│ Notifications │                                                          │
+│ ───────────── │                                                          │
+│ Account       │                                                          │
+└───────────────┴──────────────────────────────────────────────────────────┘
 ```
 
-- Sidebar 224px / 64px collapsed (`Ctrl/⌘+B`), state in `localStorage`.
-- Groups: (none) Dashboard, Projects · **Infrastructure** Nodes, Networks,
-  Domains · **Data** Databases, Backups · **Platform** Services, Previews,
-  Sandboxes, Runtimes · **Observe** Observability · **Organization** Team &
-  access, Notifications.
-- Below 1024px: sticky 56px mobile bar (logo tile, page title, search, user,
-  menu button) and the sidebar becomes a right-side drawer.
+- Sidebar 224px / 64px collapsed (`Ctrl/⌘+B`), state in `localStorage`. The search
+  and the account never move: only what is between them scrolls.
+- In view: what is used every day. Inside **More**: Services, Previews, Sandboxes,
+  Runtimes, Networks, Observability. It opens by itself on one of those pages.
+- A number in the menu says what needs attention, in words and in red.
+- Account: my account, theme, language, sign out, version.
+- Below 768px: 56px bar with the menu button, the page and the search; the menu is
+  a drawer, and the focus goes back to its button when it closes.
+- One main (green) action on each page, next to its title. The top bar adds none.
+- Search (`CommandPalette`, `find.ts`): applications, databases, projects, nodes,
+  domains, sections of an application and pages. A new page must be added to `PAGES`.
 - Resource pages call `useResourceChrome({...})` to register: title, status,
   actions (top bar HUD from `xl`, in-flow header below), and the resource menu
   (sidebar). Never add a second tab row for main destinations.
@@ -131,7 +137,8 @@ Reference screenshots: `~/.claude/jobs/6a119292/tmp/shots/coolify/*.png` (local 
 | Application / service / database / node / domain detail | **Resource menu** replaces main menu; back row `‹ Dashboard` (chevron left, label centred). Pressing it shows the main menu headed by a filled `my-app ›` row that reopens the resource menu (no page load). | crumbs `Projects / project ⌃⌄ / env ⌃⌄ / app ⌃⌄`, `● Running` status, deploy activity, `Links ▾`, split primary `Redeploy ▾` |
 | Settings families (Team & access, Notifications, Shared variables, Settings) | **Family menu**; back row shows the family name (`‹ Shared variables`) | crumb `Org / Family` |
 
-In Norix: `/projects/:projectId/workloads/:workloadId/:section?`, `/databases/:id/:section?`,
+In Norix the back row goes to the page above (`‹ shop`), and under it the menu shows the name
+and the state of the resource (#599). Routes: `/projects/:projectId/workloads/:workloadId/:section?`, `/databases/:id/:section?`,
 `/nodes/:id/:section?`, `/domains/:id/:section?`, `/access/:section?`, `/settings/:section`.
 Create flows are **pages**, not modals (Coolify): `/projects/:projectId/new` (“Choose a
 resource” with Applications / Databases / Services rows + Configure), then
@@ -167,7 +174,7 @@ Application menu (Norix):
 - **Danger zone** `DangerZone`: red-tinted box, `● Permanent`, resource name bold,
   consequence bullets, red action → `ConfirmDestructiveDialog` (type the name).
 - **Family overview** `StatTile` grid (icon tile, big number, title, description).
-- **Page header** (non-resource pages): 24px title (+ gear link to settings) and 13px
+- **Page header** (non-resource pages): 30px title (+ gear link to settings) and 15px
   summary with the parent in bold; secondary + primary actions on the right.
 - **Deployments list**: Status · Source (Manual/API/Webhook) · Commit (hash + message) ·
   Started (relative, sortable) · Duration · Node; search + Filter; pagination.

@@ -93,7 +93,7 @@ export function PreviewDetailPage() {
           <span className="font-medium text-foreground">{preview.repo}</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{preview.repo}</h1>
+          <h1 className="nx-title">{preview.repo}</h1>
           <Badge variant={statusVariant(preview.status || 'pending')}>{preview.status || 'pending'}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">PR #{preview.prNumber}</p>

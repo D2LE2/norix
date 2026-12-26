@@ -58,7 +58,7 @@ export function DeployProgressSteps({
   return (
     <div className="rounded-lg border bg-card px-3 py-2.5" aria-label="Deploy progress">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <strong className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <strong className="text-xs font-medium text-muted-foreground">
           Pipeline
         </strong>
         <span className="font-mono text-xs text-muted-foreground">{status || 'pending'}</span>
@@ -76,7 +76,7 @@ export function DeployProgressSteps({
                 className={cn(
                   'inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs',
                   state === 'done' && 'border-primary bg-primary text-primary-foreground',
-                  state === 'current' && 'border-primary text-primary',
+                  state === 'current' && 'border-primary text-brand-text',
                   state === 'fail' && 'border-destructive bg-destructive/10 text-destructive',
                   state === 'todo' && 'border-muted-foreground/30 text-muted-foreground',
                 )}

@@ -143,7 +143,7 @@ export function ProjectsPage() {
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{t('projects.title')}</h1>
+          <h1 className="nx-title">{t('projects.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('projects.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">

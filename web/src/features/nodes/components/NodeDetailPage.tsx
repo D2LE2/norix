@@ -238,7 +238,6 @@ export function NodeDetailPage() {
         { label: node.name },
       ],
       menu: {
-        backLabel: t('infra.nodes.back'),
         groups: [
           {
             items: [

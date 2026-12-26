@@ -37,7 +37,7 @@ export function ResourceWorkspace({
             <div className="min-w-0">
               {chrome.kind ? <p className="text-xs text-fg-faint xl:hidden">{chrome.kind}</p> : null}
               {/* From xl the top bar carries the identity (Coolify); keep the heading for assistive tech. */}
-              <h1 className="truncate text-2xl leading-8 font-semibold tracking-tight text-fg xl:sr-only">{chrome.name}</h1>
+              <h1 className="nx-title truncate xl:sr-only">{chrome.name}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-faint">
                 {chrome.status ? (
                   <span className="xl:hidden">

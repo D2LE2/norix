@@ -225,7 +225,7 @@ export function TeamDetailPage() {
       </nav>
 
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{team.name}</h1>
+        <h1 className="nx-title">{team.name}</h1>
         <p className="text-sm text-muted-foreground">
           {team.slug}
           {team.isDefault ? ` · ${t('teams.metric.default').toLowerCase()}` : ''}

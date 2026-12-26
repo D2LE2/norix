@@ -103,7 +103,7 @@ export function ObservabilityPage() {
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Observability</h1>
+        <h1 className="nx-title">Observability</h1>
         <p className="text-sm text-muted-foreground">Node telemetry, log search, samples, and alerts</p>
       </header>
 
