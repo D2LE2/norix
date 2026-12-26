@@ -14,6 +14,16 @@ El ítem del sidebar **Backups** (`/ops`) cubre:
 
 Haz backup **antes** de actualizar ([guía](../../UPDATE_AND_UNINSTALL.es.md)). Verifica `/healthz` y agents online después. Si Postgres va en Docker con otro nombre, usa `NORIX_PG_DOCKER`. Para restaurar usa `MIGRATION_DATABASE_URL`, porque hace falta permiso para `DROP SCHEMA`. También puedes usar `scripts/backup-postgres.sh` o `pg_dump` en el servidor.
 
+## Los tres tipos de backup
+
+| Qué | Dónde se hace | Qué guarda |
+|---|---|---|
+| El panel | **Backups** (`/ops`) | Usuarios, proyectos, configuración y secretos del control plane. No los datos de tus aplicaciones |
+| Una base de datos creada por Norix | La página de la base de datos ([Bases de datos](./databases.md#backups)) | Los datos de esa base de datos |
+| Un volumen de una aplicación | **Backup** junto al volumen ([Volúmenes](./volumes.md)) | Los ficheros de ese volumen, en un `tar` en su servidor |
+
+Uno no sustituye a otro. Restaurar el panel no cambia tus bases de datos ni tus volúmenes, pero el panel olvida todo lo creado después de ese backup. Para recuperar los secretos necesitas además la misma `NORIX_BUILD_SECRETS_KEY`, que no está en el backup.
+
 ## Notificaciones de proyecto
 
 Cada proyecto puede avisar deploys y nodos caídos a webhook, Slack, Discord o email. Ábrelas en **Notificaciones**, en el menú.

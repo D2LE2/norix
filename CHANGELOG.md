@@ -37,6 +37,7 @@
 
 ### Documentation
 
+- The guide explains the three kinds of backup: the panel, a database and a volume (#349).
 - The security policy, sign-in with 2FA, OIDC and SAML, and the documentation map are in Spanish too, and the Spanish README and contributing guide have all the sections (#564). CI fails when one of these pages is missing.
 
 ## 1.0.0-rc.1 - 2026-12-25
