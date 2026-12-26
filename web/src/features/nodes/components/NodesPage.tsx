@@ -134,7 +134,7 @@ export function NodesPage() {
     try {
       const result = await drainNode(node.id, draining)
       if (result.warnings.length > 0) {
-        setError(result.warnings.join(' · '))
+        setError(result.warnings.map(apiError).join(' '))
       }
       setNodes(await listNodes())
     } catch (cause) {

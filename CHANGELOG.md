@@ -4,6 +4,7 @@
 
 ### Added
 
+- `norix nodes cordon`, `uncordon`, `drain`, `undrain` and `delete` (#345). They accept the name or the id of the node, and `delete` asks for `--yes`.
 - The project has a website, in English and Spanish, with the guide, the screens and a blog: <https://d2le2.github.io/norix/> (#561). It also serves the installers of the last release.
 - You can choose the memory limit of an application when you create it and in its configuration (#573). The panel always sent 512 MB.
 - You can choose the server of an application (#574). It goes there while the server is online and has room, and to another one otherwise. The page of an application lists the server, the state and the address of each replica, and the page of a database shows the name of its server.
@@ -19,6 +20,8 @@
 
 ### Fixed
 
+- A node with a managed database can no longer be removed (#345). The database stayed without a node, and its data on a server that Norix no longer knew. The panel now names what the node still has, and says which databases stay when you empty it.
+- When a command of the CLI fails, it prints the reason as a sentence (#351). It printed the raw answer of the API.
 - A report of a node and a deploy of the same app no longer block each other in the database (#623). PostgreSQL cancelled one of the two, and the deploy could fail with an internal error.
 - One app with a variable that cannot be read no longer stops the changes of the other apps on its node (#353). Only that app waits, and its page says which variable it is.
 - An app can only reference the shared variables of its own organization, team, project and environment (#353). With the identifier of its store, it could receive the secrets of another app or team.

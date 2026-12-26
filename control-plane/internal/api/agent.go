@@ -775,18 +775,17 @@ func (service AgentService) DrainNode(ctx context.Context, request *paasv1.Drain
 	}
 	warnings := make([]string, 0)
 	if request.GetDraining() {
-		if n, countErr := db.CountBlockingAssignmentsOnNode(ctx, service.pool, identity.OrganizationID, nodeID); countErr == nil && n > 0 {
-			warnings = append(warnings, fmt.Sprintf(
-				"drain started: %d assignment(s) will be rescheduled or stopped; wait until the node is empty before Remove",
-				n,
-			))
+		if assigned, err := db.AssignedToNode(ctx, service.pool, identity.OrganizationID, nodeID); err != nil {
+			return nil, internalError("list what the node runs", err)
+		} else if len(assigned) > 0 {
+			warnings = append(warnings, "still on this node: "+strings.Join(assigned, ", "))
 		}
-		names, _ := db.ListStatefulWorkloadNamesOnNode(ctx, service.pool, identity.OrganizationID, nodeID)
+		names, err := db.ListStatefulNamesOnNode(ctx, service.pool, identity.OrganizationID, nodeID)
+		if err != nil {
+			return nil, internalError("list what stays on the node", err)
+		}
 		for _, name := range names {
-			warnings = append(warnings, fmt.Sprintf(
-				"stateful workload %q has volumes and will not be auto-moved; stop or backup before retiring this node",
-				name,
-			))
+			warnings = append(warnings, fmt.Sprintf("%q keeps its data on this node and is not moved: back it up and delete it before you remove the node", name))
 		}
 	}
 	node, err := db.SetNodeDrain(ctx, service.pool, identity.OrganizationID, nodeID, request.GetDraining(), db.AuditActor{

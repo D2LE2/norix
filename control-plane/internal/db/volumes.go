@@ -312,8 +312,8 @@ func ApplyVolumeOpResult(ctx context.Context, pool *pgxpool.Pool, tenantID, work
 	return tx.Commit(ctx)
 }
 
-// ListStatefulWorkloadNamesOnNode returns workload names with volume mounts on a node (drain warnings).
-func ListStatefulWorkloadNamesOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) ([]string, error) {
+// ListStatefulNamesOnNode returns workload names with volume mounts on a node (drain warnings).
+func ListStatefulNamesOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) ([]string, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -323,13 +323,15 @@ func ListStatefulWorkloadNamesOnNode(ctx context.Context, pool *pgxpool.Pool, te
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT DISTINCT w.name
+		SELECT w.name
 		FROM workloads w
 		JOIN workload_replicas wr ON wr.workload_id = w.id
 		WHERE wr.assigned_node_id = $1::uuid
 		  AND jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0
 		  AND w.status <> 'deleting'
-		ORDER BY w.name`, nodeID)
+		UNION
+		SELECT name FROM managed_databases WHERE node_id = $1::uuid AND status <> 'deleting'
+		ORDER BY 1`, nodeID)
 	if err != nil {
 		return nil, err
 	}

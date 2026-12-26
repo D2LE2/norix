@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/D2LE2/norix/control-plane/internal/db"
@@ -60,5 +61,39 @@ func TestDrainKeepsAnApplicationWithAVolumeRunning(t *testing.T) {
 	f.drain(f.node)
 	if got := f.row(); f.assigned() != f.node || got.Status != "running" || got.Action != "none" {
 		t.Fatalf("the application changed: %+v", got)
+	}
+}
+
+// The database would stay without a node, and its data on a server that Norix no longer knows (#345).
+func TestNodeWithADatabaseCannotBeRemoved(t *testing.T) {
+	f := newAdoptFixture(t)
+	node := f.addNode("node-2")
+	var database string
+	f.must(f.admin.QueryRow(f.ctx, `
+		INSERT INTO managed_databases (organization_id, project_id, engine, name, status, node_id, container_id)
+		SELECT organization_id, project_id, 'postgres', 'orders', 'ready', $2::uuid, 'c9' FROM workloads WHERE id = $1::uuid
+		RETURNING id::text`, f.workload, node).Scan(&database))
+	remove := func() error { return db.DeleteNode(f.ctx, f.app, f.org, node, db.AuditActor{}) }
+	blocked := func(when string) {
+		t.Helper()
+		if err := remove(); !errors.Is(err, db.ErrNodeHasActiveWorkloads) || !strings.Contains(err.Error(), "orders") {
+			t.Fatalf("%s: %v, want an error that names the database", when, err)
+		}
+	}
+	blocked("ready")
+	if names, err := db.ListStatefulNamesOnNode(f.ctx, f.app, f.org, node); err != nil || len(names) != 1 || names[0] != "orders" {
+		t.Fatalf("the drain does not mention the database: %v, %v", names, err)
+	}
+
+	_, err := db.DeleteManagedDatabase(f.ctx, f.app, f.org, database)
+	f.must(err)
+	blocked("the node can still confirm the delete")
+	_, err = f.admin.Exec(f.ctx, `UPDATE nodes SET status = 'offline' WHERE id = $1::uuid`, node)
+	f.must(err)
+	f.must(remove())
+	var left int
+	f.must(f.admin.QueryRow(f.ctx, `SELECT count(*) FROM managed_databases WHERE id = $1::uuid`, database).Scan(&left))
+	if left != 0 {
+		t.Fatal("the database waits forever for a node that does not exist")
 	}
 }

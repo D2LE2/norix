@@ -307,7 +307,7 @@ export function NodeDetailPage() {
           <AlertDescription>
             <ul className="mt-1 list-disc space-y-1 pl-4">
               {drainWarnings.map((line) => (
-                <li key={line}>{line}</li>
+                <li key={line}>{apiError(line)}</li>
               ))}
             </ul>
           </AlertDescription>

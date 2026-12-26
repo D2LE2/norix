@@ -104,8 +104,11 @@ enum Commands {
         #[arg(long)]
         project: String,
     },
-    /// List enrolled nodes
-    Nodes,
+    /// List the nodes, stop new apps on one, empty it or remove it
+    Nodes {
+        #[command(subcommand)]
+        command: Option<NodesCmd>,
+    },
     /// Roll back a workload to a release
     Rollback {
         #[arg(long)]
@@ -208,6 +211,40 @@ enum SandboxCmd {
         prefer_microvm: bool,
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         command: Vec<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum NodesCmd {
+    /// List the nodes (same as `norix nodes`)
+    List,
+    /// Pause the node: no new apps, the current ones stay
+    Cordon {
+        /// Name or id of the node
+        node: String,
+    },
+    /// Use the node again for new apps
+    Uncordon {
+        /// Name or id of the node
+        node: String,
+    },
+    /// Empty the node: its apps move to other nodes
+    Drain {
+        /// Name or id of the node
+        node: String,
+    },
+    /// Stop the drain and accept new apps again
+    Undrain {
+        /// Name or id of the node
+        node: String,
+    },
+    /// Remove an empty node from Norix
+    Delete {
+        /// Name or id of the node
+        node: String,
+        /// Confirm it: the server needs a new join token to come back
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -406,10 +443,9 @@ fn run() -> Result<()> {
             )?;
             print_value(cli.output, &body)?;
         }
-        Commands::Nodes => {
+        Commands::Nodes { command } => {
             client.require_token()?;
-            let body = client.connect_json("/v1.AgentService/ListNodes", &json!({}))?;
-            print_value(cli.output, &body)?;
+            run_nodes(&client, cli.output, command.unwrap_or(NodesCmd::List))?;
         }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;
@@ -581,6 +617,78 @@ fn new_log_lines_start(previous: &[String], window: &[String]) -> usize {
         .rev()
         .find(|&overlap| previous[previous.len() - overlap..] == window[..overlap])
         .unwrap_or(0)
+}
+
+fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Result<()> {
+    let (procedure, node, flag) = match command {
+        NodesCmd::List => {
+            let body = client.connect_json("/v1.AgentService/ListNodes", &json!({}))?;
+            return print_value(output, &body);
+        }
+        NodesCmd::Cordon { node } => (
+            "/v1.AgentService/CordonNode",
+            node,
+            json!({"cordoned": true}),
+        ),
+        NodesCmd::Uncordon { node } => (
+            "/v1.AgentService/CordonNode",
+            node,
+            json!({"cordoned": false}),
+        ),
+        NodesCmd::Drain { node } => (
+            "/v1.AgentService/DrainNode",
+            node,
+            json!({"draining": true}),
+        ),
+        NodesCmd::Undrain { node } => (
+            "/v1.AgentService/DrainNode",
+            node,
+            json!({"draining": false}),
+        ),
+        NodesCmd::Delete { node, yes } => {
+            let (id, name) = find_node(client, &node)?;
+            anyhow::ensure!(yes, "this removes {name} ({id}) from Norix: add --yes");
+            let body =
+                client.connect_json("/v1.AgentService/DeleteNode", &json!({ "nodeId": id }))?;
+            if output == OutputFormat::Json {
+                return print_value(output, &body);
+            }
+            println!("Removed {name}");
+            return Ok(());
+        }
+    };
+    let (id, _) = find_node(client, &node)?;
+    let mut request = flag;
+    request["nodeId"] = json!(id);
+    let body = client.connect_json(procedure, &request)?;
+    if output == OutputFormat::Json {
+        return print_value(output, &body);
+    }
+    print_value(output, &json!({ "nodes": [body["node"]] }))?;
+    for warning in body["warnings"].as_array().into_iter().flatten() {
+        eprintln!("note: {}", warning.as_str().unwrap_or_default());
+    }
+    Ok(())
+}
+
+/// The id and the name of the node that the user means. A name can be repeated, an id cannot.
+fn find_node(client: &ApiClient, wanted: &str) -> Result<(String, String)> {
+    let body = client.connect_json("/v1.AgentService/ListNodes", &json!({}))?;
+    let nodes: Vec<(&str, &str)> = body["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|node| Some((node["id"].as_str()?, node["name"].as_str()?)))
+        .collect();
+    let mut found: Vec<_> = nodes.iter().filter(|(id, _)| *id == wanted).collect();
+    if found.is_empty() {
+        found = nodes.iter().filter(|(_, name)| *name == wanted).collect();
+    }
+    match found[..] {
+        [(id, name)] => Ok((id.to_string(), name.to_string())),
+        [] => bail!("there is no node {wanted:?}: see `norix nodes`"),
+        _ => bail!("{} nodes have the name {wanted:?}: use the id", found.len()),
+    }
 }
 
 /// Changes the image of a workload and keeps the rest of its settings.

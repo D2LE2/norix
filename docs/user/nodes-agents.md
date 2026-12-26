@@ -74,10 +74,11 @@ Norix removes only the copies it moved itself. It never removes a container it d
 
 Revoke alone leaves a **not connected / revoked** row in Nodes. To clear it:
 
-1. **Empty** the node (AlertDialog) — wait until its apps run on other nodes. Those with volumes are **not** moved: back them up, then stop them.
+1. **Empty** the node (AlertDialog) — wait until its apps run on other nodes. Those with volumes and the databases are **not** moved: back them up, then delete them.
 2. On the host: `norix-agent uninstall [--purge]` (optional but recommended).
 3. Nodes → open the node → **Revoke token** (if it still has one) → **Remove node** (owner/admin; AlertDialog).
-4. The API returns `FailedPrecondition` if replicas/stacks are still assigned — finish emptying it or stopping its apps, then retry.
+4. While the node still has an app, a Compose app or a database, Norix does not remove it, and the message names them (`FailedPrecondition` in the API).
+   From a terminal: `norix nodes drain <node>`, and then `norix nodes delete <node> --yes` ([CLI](./cli.md)).
 5. Members cannot remove nodes (owner/admin only). Audit event: `node.deleted`.
 
 Add it again later with a fresh **key to add a node**.

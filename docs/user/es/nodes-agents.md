@@ -74,10 +74,11 @@ Norix solo elimina las copias que movió él. Nunca elimina un contenedor que no
 
 Revocar el token deja una fila **sin conexión o sin permiso** en **Nodos**. Para limpiarla:
 
-1. **Vaciar** del nodo (AlertDialog) — espera a que sus apps funcionen en otros nodos. Las que tienen volúmenes **no** se mueven: haz una copia y después páralas.
+1. **Vaciar** el nodo (AlertDialog) — espera a que sus apps funcionen en otros nodos. Las que tienen volúmenes y las bases de datos **no** se mueven: haz una copia y después bórralas.
 2. En el host: `norix-agent uninstall [--purge]` (recomendado).
 3. **Nodos** → abrir el nodo → **Revoke token** (si todavía tiene permiso) → **Eliminar nodo** (owner/admin; AlertDialog).
-4. La API responde `FailedPrecondition` si aún hay réplicas/stacks asignados — termina de vaciarlo o de parar sus apps y reintenta.
+4. Mientras el nodo tenga una app, una app de Compose o una base de datos, Norix no lo quita, y el mensaje dice cuáles (`FailedPrecondition` en la API).
+   Desde una terminal: `norix nodes drain <nodo>` y después `norix nodes delete <nodo> --yes` ([CLI](./cli.md)).
 5. Los members no pueden eliminar nodos. Evento de audit: `node.deleted`.
 
 Para volver a unirlo, crea otra clave con **Añadir un nodo**.

@@ -58,7 +58,13 @@ fn row_line(value: &Value) -> String {
                 .or_else(|| map.get("image_or_source"))
                 .map(compact)
                 .unwrap_or_default();
-            [id, name, status, extra]
+            // A node that takes no new apps still says "online".
+            let paused = ["draining", "cordoned"]
+                .into_iter()
+                .find(|key| map.get(*key) == Some(&Value::Bool(true)))
+                .unwrap_or_default()
+                .to_string();
+            [id, name, status, paused, extra]
                 .into_iter()
                 .filter(|s| !s.is_empty())
                 .collect::<Vec<_>>()
