@@ -40,6 +40,7 @@ One file in `control-plane/internal/apptemplates/templates/`:
 | `id`, `name`, `category`, `description`, `notes` | What the catalog shows |
 | `image`, `container_port`, `cpu_shares`, `memory_limit_mb`, `default_workload_name` | The application |
 | `volumes[]`: `name`, `path` | Folders that keep their data |
+| `readiness` | How Norix checks that it answers: `http` (default) or `tcp`, for programs that are not a website |
 | `env[]`: `key`, `value`, `description` | Variables |
 | `env[].secret` | Hidden, and in the form |
 | `env[].required` | The application is not deployed without it. Use it for every password |
