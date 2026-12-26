@@ -32,7 +32,7 @@ import { isRemoving } from '../lib/removal'
 import { ApplicationSummaryPanel } from './ApplicationSummaryPanel'
 import { DeployProgressSteps } from './DeployProgressSteps'
 import type { Project, Workload } from '../../../gen/v1/workload_pb'
-import { NodeShellPanel } from '../../nodes/components/NodeShellPanel'
+import { NodeShellPanel } from '../../nodes/components/LazyNodeShellPanel'
 import { listNodes } from '../../nodes/services/nodes-api'
 import {
   backupWorkloadVolume,
