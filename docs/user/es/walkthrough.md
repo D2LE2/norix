@@ -33,9 +33,9 @@ En **Nodos**, el servidor debe estar **conectado** con **Docker = sí**. El agen
 ## 3. Despliega una app
 
 1. **Proyectos** → **Nuevo proyecto** → escribe un nombre.
-2. **Nuevo recurso** → **Imagen Docker** → **Configurar**.
-3. Nombre `web`, imagen `nginx:1.29-alpine`, puerto `80` → **Crear**.
-4. Si la app no arranca sola, pulsa **Desplegar**. Espera a que diga `running`.
+2. **Nuevo recurso** → pega `nginx:1.29-alpine` → **Continuar**.
+3. Nombre `web`, puerto `80` → **Desplegar**.
+4. Espera a que diga `running`.
 
 Para desplegar tu propio código, elige **Repositorio Git público**: consulta [Desplegar](./deploying.md#desplegar-desde-git).
 

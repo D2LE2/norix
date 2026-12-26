@@ -20,8 +20,8 @@ For Redis, use [Databases](./databases.md): it has a password and a private port
 
 1. Open **Services** in the menu.
 2. Choose the **project** and the **environment**.
-3. Press **Deploy** and fill in the form. Norix makes the internal keys of n8n and Umami if you leave them empty.
-4. The page of the app opens. Without a connected node, it waits for one.
+3. Choose the app, fill in the form and press **Deploy**. Norix makes the internal keys of n8n and Umami if you leave them empty.
+4. The page of the app opens. Norix needs a connected node: without one, the form tells you.
 
 > - The port of an app is open to anyone who can reach the server. Finish the setup of Gitea or Uptime Kuma right after you deploy: until then, anyone can do it.
 > - The data of each template is in a [volume](./volumes.md), so it stays when you change the app. RabbitMQ does not have one: its queues are lost when the container is replaced.

@@ -47,8 +47,8 @@ Sin un nodo así, un despliegue se queda pendiente o dice que no hay dónde pone
 ## 4. Crea un proyecto y despliega
 
 1. **Proyectos** → **Nuevo proyecto**
-2. **Nuevo recurso** → **Imagen Docker** (por ejemplo `nginx:alpine`) o **Repositorio Git público**
-3. **Crear**, y espera a que diga `running`
+2. **Nuevo recurso** → pega una imagen (por ejemplo `nginx:alpine`) o el enlace de un repositorio Git público
+3. **Desplegar**, y espera a que diga `running`
 4. Abre la dirección que te da Norix, o añade un [dominio](./domains.md)
 
 Más detalle: [Proyectos y apps](./projects-workloads.md) · [Desplegar](./deploying.md)

@@ -40,7 +40,7 @@ From the app view you can **Deploy**, view logs, assign domains, trigger **Deplo
 
 ### Environment variables (dashboard)
 
-1. **Create** — Project → **New resource** (image or Git) → **Environment variables** → **Add** → key/value (e.g. `FOO` / `secret`) → Create.
+1. **Create** — Project → **New resource** (image or Git) → **More options** → **Environment variables** → **Add** → key/value (e.g. `FOO` / `secret`) → **Deploy**.
 2. **View** — App → **General** lists keys with values masked as `********` (never plaintext).
 3. **Edit** — App → **Environment variables** → change a value or leave `********` to keep the current secret → **Save changes**. Remove a row to delete that key.
 

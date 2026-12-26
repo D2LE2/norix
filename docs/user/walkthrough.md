@@ -33,11 +33,11 @@ In **Nodes**, the server must be **connected** with **Docker = yes**. The agent 
 ## 3. Deploy an app
 
 1. **Projects** → **New project** → write a name.
-2. **New resource** → **Docker image** → **Configure**.
-3. Name `web`, image `nginx:1.29-alpine`, port `80` → **Create**.
-4. If the app does not start by itself, select **Deploy**. Wait for `running`.
+2. **New resource** → paste `nginx:1.29-alpine` → **Continue**.
+3. Name `web`, port `80` → **Deploy**.
+4. Wait for `running`.
 
-To deploy your own code, choose **Public Git repository**: see [Deploying](./deploying.md#deploy-from-git).
+To deploy your own code, paste the link of its repository: see [Deploying](./deploying.md#deploy-from-git).
 
 ## 4. Add a domain
 

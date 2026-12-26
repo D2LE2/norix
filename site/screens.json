@@ -6,12 +6,12 @@
   ["project-variables","Shared variables","Variables compartidas","Values that several apps of a project use.","Valores que usan varias apps de un proyecto."]]},
  {"en":"Applications","es":"Aplicaciones","items":[
   ["new-resource","Choose a source","Elegir origen","Git repository, Dockerfile, Compose or image.","Repositorio Git, Dockerfile, Compose o imagen."],
-  ["new-application","New application","Nueva aplicación","Image, port, replicas and placement.","Imagen, puerto, réplicas y ubicación."],
+  ["new-application","New app","Nueva app","Image, name and port. The rest is optional.","Imagen, nombre y puerto. Lo demás es opcional."],
   ["app","Application","Aplicación","Each step of the deploy, and the logs.","Cada paso del despliegue, y los logs."],
   ["app-deployments","Release history","Historial de versiones","Go back to an earlier version.","Vuelve a una versión anterior."],
   ["app-build-logs","Build logs","Logs de build","What happened while the image was built.","Qué pasó mientras se construía la imagen."],
   ["app-configuration","Configuration","Configuración","Replicas, strategy, limits and Git source.","Réplicas, estrategia, límites y origen Git."],
-  ["app-templates","Templates","Plantillas","Known apps, ready to deploy.","Apps conocidas, listas para desplegar."]]},
+  ["app-templates","Services","Servicios","Known apps, ready to deploy.","Apps conocidas, listas para desplegar."]]},
  {"en":"Servers and network","es":"Servidores y red","items":[
   ["nodes","Servers","Servidores","Load of each server. Cordon or drain from here.","Carga de cada servidor. Aíslalo o vacíalo desde aquí."],
   ["node","One server","Un servidor","Capacity, zone, token and maintenance.","Capacidad, zona, token y mantenimiento."],

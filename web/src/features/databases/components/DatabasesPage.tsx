@@ -1,20 +1,17 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Database, Loader2Icon, Plus, Search } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Database, Plus, Search } from 'lucide-react'
 import { cn } from 'cn'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -28,9 +25,8 @@ import {
 import type { Project } from '../../../gen/v1/workload_pb'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { listProjects } from '../../projects/services/projects-api'
-import { createManagedDatabase, listManagedDatabases } from '../services/databases-api'
+import { listManagedDatabases } from '../services/databases-api'
 import {
-  DB_CATALOG,
   dbStatus,
   dbStatusVariant,
   engineLabel,
@@ -53,9 +49,6 @@ export function DatabasesPage() {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
   const [loading, setLoading] = useState(true)
 
   async function refresh(selectedProject = projectId) {
@@ -109,31 +102,6 @@ export function DatabasesPage() {
     return status === 'running' || status === 'ready'
   }).length
 
-  async function onCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    setNotice('')
-    const form = new FormData(event.currentTarget)
-    try {
-      const engineKey = String(form.get('engine') ?? 'postgres')
-      const catalog = DB_CATALOG.find((item) => item.key === engineKey) ?? DB_CATALOG[0]
-      const created = await createManagedDatabase({
-        projectId: String(form.get('projectId') ?? projectId),
-        name: String(form.get('name') ?? ''),
-        engine: catalog.engine,
-      })
-      setNotice(t('databases.queued'))
-      setModalOpen(false)
-      await refresh(projectId)
-      if (created?.id) navigate(`/databases/${created.id}`)
-    } catch (cause) {
-      setError(apiError(cause))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const metrics = [
     { label: t('databases.metric.count'), value: loading ? null : String(items.length) },
     { label: t('databases.metric.ready'), value: loading ? null : String(active) },
@@ -150,9 +118,11 @@ export function DatabasesPage() {
           <h1 className="nx-title">{t('nav.databases')}</h1>
           <p className="text-sm text-muted-foreground">{t('databases.pageDesc')}</p>
         </div>
-        <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-          <Plus data-icon="inline-start" />
-          {t('databases.create')}
+        <Button asChild>
+          <Link to="/new?show=databases">
+            <Plus data-icon="inline-start" />
+            {t('databases.create')}
+          </Link>
         </Button>
       </header>
 
@@ -161,12 +131,6 @@ export function DatabasesPage() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {notice ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {notice}
-        </p>
-      ) : null}
-
       <div className="grid gap-3 sm:grid-cols-3">
         {metrics.map((item) => (
           <Card key={item.label} size="sm">
@@ -240,7 +204,7 @@ export function DatabasesPage() {
               title={t('databases.emptyTitle')}
               description={t('databases.emptyDesc')}
               actionLabel={t('databases.emptyCta')}
-              onAction={() => setModalOpen(true)}
+              onAction={() => navigate('/new?show=databases')}
             />
           ) : (
             <>
@@ -290,58 +254,6 @@ export function DatabasesPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent>
-          <form className="flex flex-col gap-4" onSubmit={(event) => void onCreate(event)}>
-            <DialogHeader>
-              <DialogTitle>{t('databases.create')}</DialogTitle>
-              <DialogDescription>{t('databases.createDesc')}</DialogDescription>
-            </DialogHeader>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="db-project">{t('ui.project')}</FieldLabel>
-                <select
-                  id="db-project"
-                  name="projectId"
-                  className={selectClass}
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  required
-                >
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="db-engine">{t('databases.engine')}</FieldLabel>
-                <select id="db-engine" name="engine" className={selectClass} defaultValue="postgres">
-                  {DB_CATALOG.map((item) => (
-                    <option key={item.key} value={item.key}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="db-name">{t('ui.name')}</FieldLabel>
-                <Input id="db-name" name="name" required placeholder="app-db" disabled={busy} />
-              </Field>
-            </FieldGroup>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>
-                {t('ui.cancel')}
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {busy ? t('ui.creating') : t('ui.create')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </section>
   )
 }

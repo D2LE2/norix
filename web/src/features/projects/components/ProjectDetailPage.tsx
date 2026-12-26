@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   AppWindow,
@@ -14,43 +14,22 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { appUrl } from '../../../shared/lib/app-url'
 import { nodeCanRunContainers, shortId } from '../../../shared/lib/format'
-import type { ComposeServiceSpec, Environment, Project, Workload } from '../../../gen/v1/workload_pb'
+import type { Environment, Project, Workload } from '../../../gen/v1/workload_pb'
 import { EnvironmentsSwitcher } from './EnvironmentsSwitcher'
 import { ProjectSharedVariablesPanel } from './ProjectSharedVariablesPanel'
 import { listNodes } from '../../nodes/services/nodes-api'
-import {
-  analyzeComposeFromGit,
-  createComposeStack,
-  deleteProject,
-  deployComposeStack,
-  listEnvironments,
-  listProjects,
-  listWorkloads,
-  type ComposeStackSettings,
-} from '../services/projects-api'
-import { parseDomainLines, parseServiceList, parseVariableLines } from '../services/compose-stack-form'
+import { deleteProject, listEnvironments, listProjects, listWorkloads } from '../services/projects-api'
 import { ComposeStacksPanel } from './ComposeStacksPanel'
 import { useLocale } from '../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
@@ -90,20 +69,8 @@ export function ProjectDetailPage() {
   const [onlineNodes, setOnlineNodes] = useState(0)
   const [totalNodes, setTotalNodes] = useState(0)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
-  const [creating, setCreating] = useState(false)
-  const [modalMode, setModalMode] = useState<'compose' | null>(null)
   const [resourceQuery, setResourceQuery] = useState('')
-  const [composeStep, setComposeStep] = useState<'repo' | 'services'>('repo')
-  const [composeServices, setComposeServices] = useState<ComposeServiceSpec[]>([])
-  const [composeFile, setComposeFile] = useState('docker-compose.yml')
-  const [composeGitUrl, setComposeGitUrl] = useState('')
-  const [composeGitRef, setComposeGitRef] = useState('main')
-  const [composeStackName, setComposeStackName] = useState('')
-  const [composeSettings, setComposeSettings] = useState<ComposeStackSettings>({})
-  const [composeAnalyzing, setComposeAnalyzing] = useState(false)
-  const [stackRefresh, setStackRefresh] = useState(0)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [environments, setEnvironments] = useState<Environment[]>([])
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState('')
@@ -193,20 +160,6 @@ export function ProjectDetailPage() {
 
   const selectedEnvironment = environments.find((item) => item.id === selectedEnvironmentId)
 
-  useEffect(() => {
-    if (searchParams.get('compose') !== '1') return
-    setComposeStep('repo')
-    setComposeServices([])
-    setComposeFile('docker-compose.yml')
-    setComposeGitUrl('')
-    setComposeGitRef('main')
-    setComposeStackName('')
-    setModalMode('compose')
-    const next = new URLSearchParams(searchParams)
-    next.delete('compose')
-    setSearchParams(next, { replace: true })
-  }, [searchParams, setSearchParams])
-
   function onEnvironmentChange(id: string) {
     setSelectedEnvironmentId(id)
   }
@@ -219,92 +172,6 @@ export function ProjectDetailPage() {
       return hay.includes(q)
     })
   }, [workloads, resourceQuery])
-
-  async function onCreateStack(
-    input: { name: string; gitUrl: string; gitRef: string; composePath: string },
-    settings: ComposeStackSettings = {},
-  ) {
-    setCreating(true)
-    setError('')
-    setNotice('')
-    try {
-      const stack = await createComposeStack({ projectId, ...input, ...settings })
-      setModalMode(null)
-      setStackRefresh((value) => value + 1)
-      setNotice(t('compose.queued', { name: stack?.name ?? input.name }))
-    } catch (cause) {
-      setError(apiError(cause))
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  async function onAnalyzeCompose(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const gitUrl = String(form.get('gitUrl') ?? '')
-    const gitRef = String(form.get('gitRef') || 'main')
-    const composePath = String(form.get('composePath') || 'docker-compose.yml')
-    const stackName = String(form.get('stackName') ?? '')
-    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
-    let settings: ComposeStackSettings
-    try {
-      settings = {
-        publicServices: parseServiceList(String(form.get('publicServices') ?? '')),
-        domains: parseDomainLines(String(form.get('domains') ?? '')),
-        variables: parseVariableLines(String(form.get('variables') ?? ''), true),
-      }
-    } catch (cause) {
-      setError(apiError(cause))
-      return
-    }
-    setComposeSettings(settings)
-    if (submitter?.value === 'deploy') {
-      await onCreateStack({ name: stackName, gitUrl, gitRef, composePath }, settings)
-      return
-    }
-    setComposeAnalyzing(true)
-    setError('')
-    try {
-      const result = await analyzeComposeFromGit({ gitUrl, gitRef, composePath })
-      setComposeGitUrl(gitUrl)
-      setComposeGitRef(gitRef)
-      setComposeFile(result.composeFile || composePath)
-      setComposeStackName(stackName)
-      setComposeServices(result.services.map((svc) => ({ ...svc })))
-      setComposeStep('services')
-      setNotice(t('compose.found', { count: result.services.length, file: result.composeFile || composePath }))
-    } catch (cause) {
-      setError(apiError(cause))
-    } finally {
-      setComposeAnalyzing(false)
-    }
-  }
-
-  async function onDeployCompose() {
-    setCreating(true)
-    setError('')
-    setNotice('')
-    try {
-      const result = await deployComposeStack({
-        projectId,
-        stackName: composeStackName,
-        gitUrl: composeGitUrl,
-        gitRef: composeGitRef,
-        composePath: composeFile,
-        services: composeServices,
-      })
-      setModalMode(null)
-      setNotice(t('compose.splitDone', { count: result.workloads.length }))
-      await refresh()
-      const first = result.workloads[0]
-      if (first?.id) navigate(`/projects/${projectId}/workloads/${first.id}`)
-    } catch (cause) {
-      setError(apiError(cause))
-    } finally {
-      setCreating(false)
-    }
-  }
 
   const running = workloads.filter((item) => item.status === 'running').length
   const deploying = workloads.filter((item) => item.status === 'deploying').length
@@ -350,7 +217,7 @@ export function ProjectDetailPage() {
         <Button type="button" variant="outline" size="sm" onClick={() => navigate(`/projects/${project.id}/shared`)}>
           {t('resources.list.sharedVars')}
         </Button>
-        <Button type="button" size="sm" onClick={() => navigate(`/projects/${project.id}/new`)}>
+        <Button type="button" size="sm" onClick={() => navigate(`/projects/${project.id}/new${selectedEnvironment ? `?env=${selectedEnvironment.slug || selectedEnvironment.id}` : ''}`)}>
           <Plus data-icon="inline-start" />
           {t('resources.list.new')}
         </Button>
@@ -387,12 +254,6 @@ export function ProjectDetailPage() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {notice ? (
-        <Alert>
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      ) : null}
-
       {sectionKey === 'general' && down > 0 ? (
         <Alert>
           <TriangleAlert className="size-4" />
@@ -482,7 +343,7 @@ export function ProjectDetailPage() {
         ))}
       </div>
 
-      <ComposeStacksPanel projectId={projectId} refreshKey={stackRefresh} />
+      <ComposeStacksPanel projectId={projectId} />
 
       <LayerCard
         flush
@@ -519,7 +380,7 @@ export function ProjectDetailPage() {
               actionLabel={workloads.length === 0 ? t('resources.list.emptyCta') : t('ui.clearSearch')}
               onAction={
                 workloads.length === 0
-                  ? () => navigate(`/projects/${project.id}/new`)
+                  ? () => navigate(`/projects/${project.id}/new${selectedEnvironment ? `?env=${selectedEnvironment.slug || selectedEnvironment.id}` : ''}`)
                   : () => setResourceQuery('')
               }
             />
@@ -627,168 +488,6 @@ export function ProjectDetailPage() {
         onDone={() => navigate('/projects')}
       />
 
-      <Dialog
-        open={modalMode === 'compose'}
-        onOpenChange={(open) => { if (!open) setModalMode(null) }}
-      >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              {composeStep === 'repo' ? t('compose.analyzeTitle') : t('compose.servicesTitle', { file: composeFile })}
-            </DialogTitle>
-          </DialogHeader>
-          {composeStep === 'repo' ? (
-            <form className="flex flex-col gap-4" onSubmit={(event) => void onAnalyzeCompose(event)}>
-              <DialogDescription asChild>
-                <p className="text-sm text-muted-foreground">
-                  {t('compose.help')}
-                </p>
-              </DialogDescription>
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="compose-name">{t('compose.name')}</FieldLabel>
-                  <Input id="compose-name" name="stackName" required placeholder="todo" disabled={composeAnalyzing || creating} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="compose-url">{t('ui.gitUrl')}</FieldLabel>
-                  <Input id="compose-url" name="gitUrl" required placeholder="https://github.com/ajeetraina/todo-app-nodejs-docker.git" disabled={composeAnalyzing || creating} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="compose-ref">{t('ui.gitRef')}</FieldLabel>
-                  <Input id="compose-ref" name="gitRef" defaultValue="main" disabled={composeAnalyzing || creating} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="compose-path">{t('compose.file')}</FieldLabel>
-                  <Input id="compose-path" name="composePath" defaultValue="docker-compose.yml" placeholder="docker-compose.yml" disabled={composeAnalyzing || creating} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="compose-public">{t('compose.publicOptional')}</FieldLabel>
-                  <Input id="compose-public" name="publicServices" placeholder="web" disabled={composeAnalyzing || creating} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="compose-domains">{t('compose.domainsOptional')}</FieldLabel>
-                  <textarea id="compose-domains" name="domains" rows={2} placeholder="web=app.example.com" className="min-h-[2.5rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm" disabled={composeAnalyzing || creating} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="compose-variables">{t('compose.variablesOptional')}</FieldLabel>
-                  <textarea id="compose-variables" name="variables" rows={3} placeholder="DATABASE_PASSWORD=change-me" className="min-h-[4rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm" disabled={composeAnalyzing || creating} />
-                </Field>
-              </FieldGroup>
-              <DialogFooter className="flex-col gap-2 sm:flex-row">
-                <Button type="submit" variant="outline" value="analyze" disabled={composeAnalyzing || creating}>
-                  {composeAnalyzing ? t('compose.analyzing') : t('compose.analyze')}
-                </Button>
-                <Button type="submit" value="deploy" disabled={composeAnalyzing || creating}>
-                  {creating ? t('compose.deploying') : t('compose.deploy')}
-                </Button>
-              </DialogFooter>
-            </form>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">
-                {t('compose.splitHelp')}
-              </p>
-              <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('compose.use')}</TableHead>
-                      <TableHead>{t('compose.service')}</TableHead>
-                      <TableHead>{t('compose.source')}</TableHead>
-                      <TableHead>{t('compose.depends')}</TableHead>
-                      <TableHead>{t('compose.open')}</TableHead>
-                      <TableHead>{t('ports.host')}</TableHead>
-                      <TableHead>{t('ports.container')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {composeServices.map((svc, index) => (
-                      <TableRow key={svc.name}>
-                        <TableCell>
-                          <input
-                            type="checkbox"
-                            checked={svc.enabled}
-                            onChange={(event) => {
-                              const next = [...composeServices]
-                              next[index] = { ...svc, enabled: event.target.checked }
-                              setComposeServices(next)
-                            }}
-                          />
-                        </TableCell>
-                        <TableCell className="font-medium">{svc.name}</TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {svc.hasBuild
-                            ? `${svc.buildContext || '.'}/${svc.dockerfile || 'Dockerfile'}`
-                            : (svc.image || '—')}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {svc.dependsOn?.length ? svc.dependsOn.join(', ') : '—'}
-                        </TableCell>
-                        <TableCell>
-                          <input
-                            type="checkbox"
-                            checked={svc.exposePublic}
-                            onChange={(event) => {
-                              const next = [...composeServices]
-                              next[index] = { ...svc, exposePublic: event.target.checked }
-                              setComposeServices(next)
-                            }}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            className="h-9 w-20"
-                            type="number"
-                            min={0}
-                            value={svc.hostPort || ''}
-                            disabled={!svc.exposePublic}
-                            onChange={(event) => {
-                              const next = [...composeServices]
-                              next[index] = { ...svc, hostPort: Number(event.target.value || 0) }
-                              setComposeServices(next)
-                            }}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            className="h-9 w-20"
-                            type="number"
-                            min={1}
-                            value={svc.containerPort || 80}
-                            onChange={(event) => {
-                              const next = [...composeServices]
-                              next[index] = { ...svc, containerPort: Number(event.target.value || 80) }
-                              setComposeServices(next)
-                            }}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setComposeStep('repo')}>{t('common.back')}</Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={creating || !composeServices.some((s) => s.enabled)}
-                  onClick={() => void onDeployCompose()}
-                >
-                  {t('compose.split')}
-                </Button>
-                <Button
-                  type="button"
-                  disabled={creating}
-                  onClick={() => void onCreateStack({ name: composeStackName, gitUrl: composeGitUrl, gitRef: composeGitRef, composePath: composeFile }, composeSettings)}
-                >
-                  {creating ? t('compose.deploying') : t('compose.deploy')}
-                </Button>
-              </DialogFooter>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </ResourceWorkspace>
   )
 }

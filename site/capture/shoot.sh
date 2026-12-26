@@ -50,7 +50,7 @@ projects /projects
 project /projects/$SHOP
 project-variables /projects/$SHOP/shared
 new-resource /projects/$SHOP/new
-new-application /projects/$SHOP/new/application
+new-application /projects/$SHOP/new/image
 app-templates /app-templates
 app $APP
 app-deployments $APP/deployments

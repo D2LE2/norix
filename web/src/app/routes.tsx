@@ -27,10 +27,8 @@ const WasmPage = lazy(() => import('../features/wasm/components/WasmPage').then(
 const TeamsPage = lazy(() => import('../features/teams/components/TeamsPage').then((m) => ({ default: m.TeamsPage })))
 const TeamDetailPage = lazy(() => import('../features/teams/components/TeamDetailPage').then((m) => ({ default: m.TeamDetailPage })))
 const NotificationsSettingsPage = lazy(() => import('../features/settings/components/NotificationsSettingsPage').then((m) => ({ default: m.NotificationsSettingsPage })))
-const AppTemplatesPage = lazy(() => import('../features/apptemplates/components/AppTemplatesPage').then((m) => ({ default: m.AppTemplatesPage })))
 const NewResourcePage = lazy(() => import('../features/resources/NewResourcePage').then((m) => ({ default: m.NewResourcePage })))
-const ProjectNewResourcePage = lazy(() => import('../features/resources/ProjectNewResourcePage').then((m) => ({ default: m.ProjectNewResourcePage })))
-const CreateApplicationPage = lazy(() => import('../features/resources/CreateApplicationPage').then((m) => ({ default: m.CreateApplicationPage })))
+const ConfigureResourcePage = lazy(() => import('../features/resources/ConfigureResourcePage').then((m) => ({ default: m.ConfigureResourcePage })))
 
 export function AuthenticatedRoutes({
   user,
@@ -45,10 +43,10 @@ export function AuthenticatedRoutes({
         <Route index element={<Navigate to="/overview" replace />} />
         <Route path="overview" element={<OverviewPage />} />
         <Route path="projects" element={<ProjectsPage />} />
-        <Route path="app-templates" element={<AppTemplatesPage />} />
-        <Route path="new" element={<NewResourcePage />} />
-        <Route path="projects/:projectId/new" element={<ProjectNewResourcePage />} />
-        <Route path="projects/:projectId/new/application" element={<CreateApplicationPage />} />
+        <Route path="app-templates" element={<NewResourcePage key="services" show="services" />} />
+        <Route path="new" element={<NewResourcePage key="new" />} />
+        <Route path="projects/:projectId/new" element={<NewResourcePage key="project" />} />
+        <Route path="projects/:projectId/new/:kind" element={<ConfigureResourcePage />} />
         <Route path="projects/:projectId/workloads/:workloadId/:section?" element={<ApplicationDetailPage />} />
         <Route path="projects/:projectId/:section?" element={<ProjectDetailPage />} />
         <Route path="nodes" element={<NodesPage />} />

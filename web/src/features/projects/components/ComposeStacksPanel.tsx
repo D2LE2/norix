@@ -231,7 +231,7 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
   )
 }
 
-export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: string; refreshKey: number }) {
+export function ComposeStacksPanel({ projectId }: { projectId: string }) {
   const { t, apiError } = useLocale()
   const [stacks, setStacks] = useState<ComposeStack[]>([])
   const [openLogs, setOpenLogs] = useState<string>('')
@@ -257,7 +257,7 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [projectId, refreshKey])
+  }, [projectId])
 
   function replaceStack(updated: ComposeStack) {
     setStacks((current) => current.map((item) => (item.id === updated.id ? updated : item)))

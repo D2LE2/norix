@@ -5,7 +5,7 @@
 ## Create
 
 1. Open **Databases** → **New database**
-2. Pick project + engine + name
+2. Choose the project and the engine, and write a name. Automatic backups start on, every day at 3:00 (UTC): you can change them here
 3. Status starts as `provisioning` until the agent creates the container
 4. The detail page shows **provisioning progress** (queued → assigned → starting) and polls until `ready` or `failed`
 5. When it is `ready`, [connect your app](#connect-an-app)
@@ -64,7 +64,7 @@ Open the database and select **Back up now**. The page shows when it ends, its s
 
 ### Automatic backups
 
-A new database has no schedule. Select **Set a schedule** to back it up every hour, day or week. Times are in UTC, and the form also shows your local time. With the API (`SetManagedDatabaseBackups`) you can use any schedule of five fields, as in `crontab`.
+The panel gives a new database one backup every day, if you do not choose another schedule. Select **Change the schedule** to back it up every hour, day or week. Times are in UTC, and the form also shows your local time. With the API (`SetManagedDatabaseBackups`) you can use any schedule of five fields, as in `crontab`.
 
 - Norix keeps the last automatic backups, 7 unless you change it (1 to 100). It deletes the older ones after the next good backup, on the server and in S3.
 - A failed backup never deletes a good one.
