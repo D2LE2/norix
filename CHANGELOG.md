@@ -17,6 +17,7 @@
 - The address of an application is the one of its server (#571). It was always `127.0.0.1`, so the link did not open an application on another server.
 - When an update of an application fails, the panel says whether the previous version is still running (#576). It only showed the error, as if the application were down.
 - Creating something with a name or a domain that is already in use says so (#585). It answered "internal error".
+- The PostgreSQL template is `running` when it works (#589). Norix checked it with an HTTP request, so it was always `unready`. An application created with the API also keeps its probes. Applications that already exist do not change: set readiness to `tcp` in their configuration.
 - The panel can add a volume to an application (#583). **Add volume** showed no row. Saving the configuration also keeps a read-only volume read-only; it made it writable.
 - Draining a node does not interrupt its applications (#578). Each new copy has to work before the old one stops, and without another node nothing stops. An application with a volume keeps running on the node: before, drain stopped it for good. A node cannot be removed while an old copy is still there.
 

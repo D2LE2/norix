@@ -72,3 +72,18 @@ func TestValidateTemplateRejectsEmptyImage(t *testing.T) {
 		t.Fatalf("expected image error, got %v", err)
 	}
 }
+
+// PostgreSQL does not speak HTTP: with the default check it was always "unready" (#589).
+func TestReadiness(t *testing.T) {
+	postgres, err := ByID("postgres")
+	if err != nil || postgres.Readiness != "tcp" {
+		t.Fatalf("postgres: %q, %v", postgres.Readiness, err)
+	}
+	gitea, err := ByID("gitea")
+	if err != nil || gitea.Readiness != "http" {
+		t.Fatalf("gitea: %q, %v", gitea.Readiness, err)
+	}
+	if err := validateTemplate(&Template{ID: "x", Name: "X", Image: "x", Readiness: "udp"}); err == nil {
+		t.Fatal("an unknown check was accepted")
+	}
+}

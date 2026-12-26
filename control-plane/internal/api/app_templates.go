@@ -96,6 +96,7 @@ func (service ProjectService) DeployAppTemplate(ctx context.Context, request *pa
 		ContainerPort:   tpl.ContainerPort,
 		ReplicaCount:    1,
 		ScheduleStrategy: "spread",
+		ProbeSpec:        db.ProbeSpec{Readiness: db.ProbeConfig{Type: tpl.Readiness}},
 	}
 	created, err := db.CreateWorkload(ctx, service.pool, identity.OrganizationID, workload, db.AuditActor{
 		UserID: identity.UserID,
