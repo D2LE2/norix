@@ -67,12 +67,15 @@ export async function createManagedDatabase(input: {
   projectId: string
   name: string
   engine: ManagedDatabaseEngine
+  /** Five fields of crontab in UTC. Empty: no automatic backups. */
+  backupSchedule: string
 }): Promise<ManagedDatabase> {
   const response = await databaseClient.createManagedDatabase(
     create(CreateManagedDatabaseRequestSchema, {
       projectId: input.projectId,
       name: input.name,
       engine: input.engine,
+      backupSchedule: input.backupSchedule,
     }),
   )
   if (!response.database) throw new Error('empty answer')

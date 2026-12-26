@@ -20,8 +20,8 @@ Para Redis usa [Bases de datos](./databases.md): tiene contraseña y un puerto p
 
 1. Abre **Servicios** en el menú.
 2. Elige el **proyecto** y el **entorno**.
-3. Pulsa **Desplegar** y rellena el formulario. Norix crea las claves internas de n8n y Umami si las dejas vacías.
-4. Se abre la página de la app. Si no hay ningún servidor conectado, espera a que haya uno.
+3. Elige la app, rellena el formulario y pulsa **Desplegar**. Norix crea las claves internas de n8n y Umami si las dejas vacías.
+4. Se abre la página de la app. Hace falta un nodo conectado: si no lo hay, el formulario te lo dice.
 
 > - El puerto de una app está abierto para cualquiera que llegue al servidor. Termina la configuración de Gitea o Uptime Kuma nada más desplegar: hasta entonces puede hacerla cualquiera.
 > - Los datos de cada plantilla están en un [volumen](./volumes.md), así que siguen ahí cuando cambias la app. RabbitMQ no tiene: sus colas se pierden cuando se sustituye el contenedor.

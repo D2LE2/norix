@@ -4,8 +4,8 @@
 
 ## Crear
 
-1. Abre **Databases** → **New database**
-2. Elige proyecto + motor + nombre
+1. Abre **Bases de datos** → **Nueva base de datos**
+2. Elige el proyecto y el motor, y escribe un nombre. Las copias automáticas vienen activadas, cada día a las 3:00 (UTC): ahí mismo puedes cambiarlas
 3. El estado empieza en `provisioning` hasta que el agent crea el contenedor
 4. La página de detalle muestra el **progreso de aprovisionamiento** (cola → asignación → arranque) y hace poll hasta `ready` o `failed`
 5. Cuando está `ready`, [conecta tu app](#conectar-una-app)
@@ -64,7 +64,7 @@ Abre la base de datos y pulsa **Hacer una copia ahora**. La página muestra cuá
 
 ### Copias automáticas
 
-Una base de datos nueva no tiene horario. Pulsa **Poner un horario** para copiarla cada hora, día o semana. Las horas son UTC, y el formulario muestra también tu hora local. Con la API (`SetManagedDatabaseBackups`) puedes usar cualquier horario de cinco campos, como en `crontab`.
+El panel da a cada base de datos nueva una copia al día, si no eliges otro horario. Pulsa **Cambiar el horario** para copiarla cada hora, día o semana. Las horas son UTC, y el formulario muestra también tu hora local. Con la API (`SetManagedDatabaseBackups`) puedes usar cualquier horario de cinco campos, como en `crontab`.
 
 - Norix guarda las últimas copias automáticas: 7, si no lo cambias (de 1 a 100). Borra las más antiguas después de la próxima copia buena, en el servidor y en S3.
 - Una copia que falla nunca borra una buena.

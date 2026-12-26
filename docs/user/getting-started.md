@@ -49,8 +49,8 @@ Without a schedulable runtime, Deploy / DeployFromGit stays pending or returns u
 ## 4. Create a project and deploy
 
 1. **Projects** → create a project
-2. **New resource** → **Docker image** (for example `nginx:alpine`) or **Public Git repository**
-3. **Create**, and wait for `running`
+2. **New resource** → paste an image (for example `nginx:alpine`) or the link of a public Git repository
+3. **Deploy**, and wait for `running`
 4. Open the assigned URL / port, or attach a [domain](./domains.md)
 
 Details: [Projects & apps](./projects-workloads.md) · [Deploying](./deploying.md)

@@ -114,7 +114,7 @@ test.describe('Norix lifecycle', () => {
     await page.getByLabel('Name').fill(project)
     await page.getByRole('button', { name: 'Create project' }).click()
     await expect(page.getByRole('heading', { name: project, level: 1 })).toBeVisible()
-    await page.goto(`${page.url().replace(/[?#].*/, '')}/new/application?source=image`)
+    await page.goto(`${page.url().replace(/[?#].*/, '')}/new/image`)
 
     await page.locator('#workload-name').fill(app)
     await page.locator('#workload-image').fill('nginx:alpine')
@@ -122,10 +122,7 @@ test.describe('Norix lifecycle', () => {
     await page.locator('button[type=submit]:visible').click()
     await expect(page.getByRole('heading', { name: app, level: 1 })).toBeVisible()
 
-    if ((await find()).status !== 'running') {
-      const deploy = page.getByRole('button', { name: /^(Deploy|Start)$/ }).first()
-      if (await deploy.isVisible()) await deploy.click()
-    }
+    // The form creates the app and deploys it (#321).
     await expect.poll(async () => (await find()).status, { timeout: 90_000 }).toBe('running')
     const { hostPort } = await find()
     expect((await request.get(`http://127.0.0.1:${hostPort}/`)).ok()).toBeTruthy()

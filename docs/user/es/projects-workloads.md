@@ -40,7 +40,7 @@ Desde la app puedes desplegar, ver logs, asignar dominios, construir desde Git, 
 
 ### Variables de entorno
 
-1. **Crear**: proyecto → **Nuevo recurso** (imagen o Git) → **Environment variables** → **Add** → clave y valor.
+1. **Crear**: proyecto → **Nuevo recurso** (imagen o Git) → **Más opciones** → **Variables de entorno** → **Añadir** → clave y valor → **Desplegar**.
 2. **Ver**: app → **General** muestra las claves con el valor `********`, nunca el real.
 3. **Editar**: app → **Variables de entorno** → cambia el valor, o deja `********` para conservarlo → **Save changes**. Para borrar una clave, quita su fila.
 

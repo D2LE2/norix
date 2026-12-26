@@ -13,6 +13,9 @@
 
 ### Changed
 
+- Creating anything is one flow of three steps: choose, configure, deploy (#321, #324, #325, #331, #458). Paste a link of GitHub or an image and Norix knows what it is, or choose an app, a database or a ready-made service. Each form asks for two or three things, and the rest is under **More options**. The dialogs of Compose, databases and services are gone.
+- An app that you create from an image is deployed at once (#321). Before, it was only saved, and you had to open it and select **Deploy**.
+- A database that you create in the panel has a backup every day, if you do not choose another schedule (#324).
 - **Home** shows your projects and nodes, what needs your attention and why, and the last deployments (#297). A new panel starts with two steps: connect a node and publish an app. The page asks for one answer every five seconds and not for the apps of each project: `GET /api/home`. The chart is now in **Observability**, and the use of shared variables in **Team & access**.
 - The panel has a new look (#598): new colors in both themes, a typeface that is easy to read, larger text and buttons, and short notices in the bottom right corner. The panel no longer asks Google for its fonts.
 - The menu fits on a laptop and shows every page, in groups (#599, #626). It says how many applications and domains are failing, and inside a resource it shows its name and its state. Your account is at the bottom: theme, language, sign out and version. The search (Ctrl+K) also finds databases, domains and the sections of an application, and does not need accents. **New resource** is in each project, and **Home** has a **+** for each one. It is no longer next to the main action of every page.
