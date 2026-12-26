@@ -32,6 +32,7 @@ import { listProjects, listWorkloads } from '../../projects/services/projects-ap
 import { assignDomain, listDomains } from '../services/domains-api'
 import {
   domainEndpointHint,
+  domainNodeWithoutProxy,
   domainStatusLabel,
   domainStatusVariant,
   isDomainInProgress,
@@ -209,9 +210,10 @@ export function DomainsPage() {
                     {routes.map((route) => {
                       const https = domainPublicUrl(route.hostname, route.httpsUrl)
                       const status = domainStatusLabel(route.status)
+                      const noProxyOn = domainNodeWithoutProxy(route.lastError)
                       const endpoint = domainEndpointHint(
                         route.status,
-                        route.lastError,
+                        noProxyOn ? t('domains.noProxyTitle', { node: noProxyOn }) : route.lastError,
                         https.replace(/^https?:\/\//, ''),
                       )
                       return (

@@ -75,6 +75,11 @@ export function domainTlsPhase(
   return 'edge'
 }
 
+/** The server without a proxy that the error of a domain names (#593), or '' for any other error. */
+export function domainNodeWithoutProxy(lastError: string | undefined | null): string {
+  return /^no proxy on server (.+)$/.exec((lastError || '').trim())?.[1] ?? ''
+}
+
 export function domainEndpointHint(
   status: string | undefined | null,
   lastError: string | undefined | null,

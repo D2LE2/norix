@@ -23,6 +23,7 @@
 - After an outage of the panel, or a restore, applications stay where they are (#591). The panel marked every server offline before they could report, and the first one to return could get all the applications.
 - Each server that goes offline leaves an alert and a notification (#596). Two tasks looked for them and only one told about it.
 - Restoring a backup of the panel no longer needs a restart (#592). If the restore fails, the database stays as it was; before, it could stay half restored.
+- A domain keeps working while a copy of its application runs on a server with a proxy, and the panel says which server has none (#593). A server without a proxy also marked the domains of all the other servers as failed.
 - Draining a node does not interrupt its applications (#578). Each new copy has to work before the old one stops, and without another node nothing stops. An application with a volume keeps running on the node: before, drain stopped it for good. A node cannot be removed while an old copy is still there.
 
 ### Documentation
