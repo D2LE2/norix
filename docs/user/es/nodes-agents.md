@@ -59,6 +59,8 @@ norix-agent uninstall [--purge]
 
 Tras unos 45 segundos sin respuesta, el nodo pasa a `offline` y sus aplicaciones se mueven a otro nodo. Las que tienen [volúmenes persistentes](./volumes.md) no se mueven: sus datos están en ese nodo.
 
+> Cuando el panel arranca, espera 45 segundos antes de dar un nodo por caído: los nodos necesitan tiempo para volver a conectarse.
+
 Los contenedores de un nodo que perdió la conexión pueden seguir funcionando allí. Norix los recuerda y, cuando el nodo vuelve:
 
 1. Espera a que la copia nueva funcione. Si no arranca, no pierdes también la antigua.

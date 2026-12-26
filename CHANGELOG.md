@@ -20,6 +20,8 @@
 - Creating something with a name or a domain that is already in use says so (#585). It answered "internal error".
 - The PostgreSQL template is `running` when it works (#589). Norix checked it with an HTTP request, so it was always `unready`. An application created with the API also keeps its probes. Applications that already exist do not change: set readiness to `tcp` in their configuration.
 - The panel can add a volume to an application (#583). **Add volume** showed no row. Saving the configuration also keeps a read-only volume read-only; it made it writable.
+- After an outage of the panel, or a restore, applications stay where they are (#591). The panel marked every server offline before they could report, and the first one to return could get all the applications.
+- Each server that goes offline leaves an alert and a notification (#596). Two tasks looked for them and only one told about it.
 - Draining a node does not interrupt its applications (#578). Each new copy has to work before the old one stops, and without another node nothing stops. An application with a volume keeps running on the node: before, drain stopped it for good. A node cannot be removed while an old copy is still there.
 
 ### Documentation

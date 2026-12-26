@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -54,18 +53,6 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 		return
 	}
 	for _, orgID := range orgs {
-		marked, err := markStaleNodes(ctx, pool, orgID)
-		if err != nil {
-			logger.Warn("mark stale nodes", "org", orgID, "error", err)
-			continue
-		}
-		for _, node := range marked {
-			msg := "node went offline (heartbeat timeout)"
-			_ = db.InsertAlert(ctx, pool, orgID, "node.down", "critical", msg, "node", node.ID)
-			deliverWebhook(ctx, map[string]any{
-				"kind": "node.down", "organization_id": orgID, "node_id": node.ID, "node_name": node.Name, "message": msg,
-			})
-		}
 		failed, err := listNewlyFailedDeployments(ctx, pool, orgID)
 		if err != nil {
 			logger.Warn("list failed deploys", "org", orgID, "error", err)
@@ -114,53 +101,28 @@ func deliverProjectNotifications(ctx context.Context, pool *pgxpool.Pool, orgID 
 	return nil
 }
 
-func markStaleNodes(ctx context.Context, pool *pgxpool.Pool, orgID string) ([]db.Node, error) {
-	tx, err := pool.Begin(ctx)
+// MarkStaleNodes sets offline the nodes of every organization that stopped reporting, and tells about it.
+func MarkStaleNodes(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) (int, error) {
+	orgs, err := db.ListOrganizationIDs(ctx, pool)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	defer tx.Rollback(ctx)
-	if err := db.WithTenant(ctx, tx, orgID); err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, `
-		UPDATE nodes SET status = 'offline', updated_at = NOW()
-		WHERE status = 'online'
-		  AND last_seen_at IS NOT NULL
-		  AND last_seen_at < NOW() - INTERVAL '45 seconds'
-		  AND is_local = FALSE
-		RETURNING id::text, organization_id::text, name, status, last_seen_at, is_local`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := make([]db.Node, 0)
-	for rows.Next() {
-		var node db.Node
-		if err := rows.Scan(&node.ID, &node.OrganizationID, &node.Name, &node.Status, &node.LastSeenAt, &node.IsLocal); err != nil {
-			return nil, err
+	total := 0
+	for _, orgID := range orgs {
+		marked, err := db.MarkStaleNodes(ctx, pool, orgID)
+		if err != nil {
+			logger.Warn("mark stale nodes", "org", orgID, "error", err)
+			continue
 		}
-		result = append(result, node)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	for _, node := range result {
-		seen := ""
-		if node.LastSeenAt != nil {
-			seen = fmt.Sprintf("%d", node.LastSeenAt.Unix())
-		}
-		payload := map[string]string{
-			"event":     "node.down",
-			"node_id":   node.ID,
-			"node_name": node.Name,
-			"message":   "node went offline (heartbeat timeout)",
-		}
-		if err := db.EnqueueNotification(ctx, tx, orgID, "", "node.down", "node.down:"+node.ID+":"+seen, payload); err != nil {
-			return nil, err
+		total += len(marked)
+		for _, node := range marked {
+			// In the background: a slow receiver must not delay the move of the applications.
+			go deliverWebhook(ctx, map[string]any{
+				"kind": "node.down", "organization_id": orgID, "node_id": node.ID, "node_name": node.Name, "message": db.NodeDownMessage,
+			})
 		}
 	}
-	return result, tx.Commit(ctx)
+	return total, nil
 }
 
 func listNewlyFailedDeployments(ctx context.Context, pool *pgxpool.Pool, orgID string) ([]string, error) {
