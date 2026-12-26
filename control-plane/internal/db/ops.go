@@ -46,6 +46,13 @@ func publicSchemaResetSQL() string {
 	return `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public AUTHORIZATION CURRENT_USER;`
 }
 
+// restoreArgs applies the dump in one transaction: when it fails, the live database does not change.
+// The reports of the nodes in the dump are old, and that would mark them all offline (#591).
+func restoreArgs(file string) []string {
+	return []string{"-v", "ON_ERROR_STOP=1", "--single-transaction", "-c", publicSchemaResetSQL(), "-f", file,
+		"-c", "UPDATE public.nodes SET last_seen_at = NOW() WHERE status = 'online'"}
+}
+
 func BackupDir() string {
 	if value := strings.TrimSpace(os.Getenv("NORIX_BACKUP_DIR")); value != "" {
 		return value
@@ -253,7 +260,7 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 	var restoreErr error
 
 	if bin, err := pgTool("NORIX_PSQL", "psql"); err == nil {
-		cmd := exec.CommandContext(ctx, bin, dsn, "-v", "ON_ERROR_STOP=1", "-c", publicSchemaResetSQL(), "-f", path)
+		cmd := exec.CommandContext(ctx, bin, append([]string{dsn}, restoreArgs(path)...)...)
 		output, err := cmd.CombinedOutput()
 		message = strings.TrimSpace(string(output))
 		restoreErr = err
@@ -267,7 +274,7 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 			restoreErr = fmt.Errorf("docker cp to %s failed (set NORIX_PG_DOCKER to your Postgres container, or install psql / NORIX_PSQL): %w (%s); also: %v", container, copyErr, strings.TrimSpace(string(out)), lookPathErr)
 			message = restoreErr.Error()
 		} else {
-			cmd := exec.CommandContext(ctx, "docker", "exec", "-i", container, "psql", "-U", "norix", "-d", "norix", "-v", "ON_ERROR_STOP=1", "-c", publicSchemaResetSQL(), "-f", remote)
+			cmd := exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", container, "psql", "-U", "norix", "-d", "norix"}, restoreArgs(remote)...)...)
 			output, runErr := cmd.CombinedOutput()
 			message = strings.TrimSpace(string(output))
 			restoreErr = runErr
@@ -282,6 +289,8 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 		// roles cannot read the restored tables (#365).
 		restoreErr = Migrate(dsn)
 	}
+	// Open connections remember the types of the old tables and fail with "cache lookup failed" (#592).
+	pool.Reset()
 	if restoreErr != nil {
 		status = "failed"
 		message = fmt.Sprintf("restore failed: %v (%s)", restoreErr, message)
