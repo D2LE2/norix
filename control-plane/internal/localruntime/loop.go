@@ -133,6 +133,7 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, runtime *Runtime, logger *
 			}
 			if edgePlan.Generation > 0 && len(edgePlan.Routes) > 0 {
 				observedEdge := runtime.ApplyEdge(ctx, edgePlan)
+				observedEdge.NodeID = node.ID
 				_ = db.SaveEdgeConfigSnapshot(ctx, pool, orgID, edgePlan.Generation, "")
 				if err := db.ApplyObservedEdge(ctx, pool, orgID, observedEdge, db.AuditActor{Email: "local-runtime"}); err != nil {
 					logger.Warn("apply observed edge", "org", orgID, "error", err)

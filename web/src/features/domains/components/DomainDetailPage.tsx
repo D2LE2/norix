@@ -9,6 +9,7 @@ import type { DomainRoute } from '../../../gen/v1/workload_pb'
 import { assignDomain, listDomains, unassignDomain } from '../services/domains-api'
 import {
   domainStatusLabel,
+  domainNodeWithoutProxy,
   domainTlsPhase,
   isDomainInProgress,
   type DomainTlsPhase,
@@ -130,6 +131,7 @@ export function DomainDetailPage() {
   const phase = domainTlsPhase(route.status, route.tlsMode)
   const inProgress = isDomainInProgress(route.status)
   const lastError = (route.lastError || '').trim()
+  const noProxyOn = domainNodeWithoutProxy(lastError)
   const showRetry = status !== 'active' && status !== 'deleting'
 
   const chrome: ResourceChrome = {
@@ -217,8 +219,8 @@ export function DomainDetailPage() {
 
       {status === 'failed' && lastError ? (
         <Alert variant="destructive">
-          <AlertTitle>{t('domains.lastErrorTitle')}</AlertTitle>
-          <AlertDescription>{lastError}</AlertDescription>
+          <AlertTitle>{noProxyOn ? t('domains.noProxyTitle', { node: noProxyOn }) : t('domains.lastErrorTitle')}</AlertTitle>
+          <AlertDescription>{noProxyOn ? t('domains.noProxyBody') : lastError}</AlertDescription>
         </Alert>
       ) : null}
 
