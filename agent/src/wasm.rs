@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{bail, Context, Result};
-use tracing::{info, warn};
+use tracing::{debug, warn};
 
 use crate::client::{DesiredWasmFunction, DesiredWasmPlan, ObservedWasm, ObservedWasmFunction};
 
@@ -65,7 +65,7 @@ pub async fn apply_wasm_plan(workdir: &Path, plan: &DesiredWasmPlan) -> Observed
         return fail(plan, logs, error.to_string());
     }
     logs.push(format!("wrote {}", config_path.display()));
-    info!(
+    debug!(
         path = %config_path.display(),
         count = observed_fns.len(),
         "wasm plan applied"

@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::client::{DesiredEdgePlan, DesiredEdgeRoute, ObservedEdge};
 use crate::fsutil::{create_private_dir, private_dir, write_private};
@@ -130,7 +130,7 @@ pub async fn apply_edge(plan: &DesiredEdgePlan, workdir: &Path) -> ObservedEdge 
             last_config: config,
         },
     );
-    info!(generation = plan.generation, "edge config active");
+    debug!(generation = plan.generation, "edge config active");
     logs.push("edge config active".into());
     ObservedEdge {
         generation: plan.generation,
