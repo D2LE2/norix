@@ -56,4 +56,4 @@ A non-numeric value falls back to the default. Line caps clamp into their allowe
 
 Restore replaces the `public` schema of the control-plane database with the dump. A plain `pg_dump` only contains `CREATE` statements, so loading it into a database that already has `alert_events` fails with `relation already exists` (psql exit 3).
 
-The control plane now dumps with `--clean --if-exists` and, before `psql -f`, disconnects other sessions and runs `DROP SCHEMA public CASCADE`. It all happens in one transaction: if the restore fails, the database stays as it was. You do not need to restart the control plane. Old dump files (without `DROP`) restore the same way.
+The control plane now dumps with `--clean --if-exists` and, before `psql -f`, disconnects other sessions and runs `DROP SCHEMA public CASCADE`. It all happens in one transaction: if the restore fails, the database stays as it was. You do not need to restart the control plane. Old dump files (without `DROP`) restore the same way. So do the ones of `pg_dump` 17 and newer, although the server is PostgreSQL 16.

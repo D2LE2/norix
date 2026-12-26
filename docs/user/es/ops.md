@@ -49,4 +49,4 @@ Un valor no numérico vuelve al default. El tope de líneas se recorta a su rang
 
 Restaurar sustituye el esquema `public` de la base del control plane. Un `pg_dump` plano solo trae `CREATE`, así que cargarlo encima de una base que ya tiene `alert_events` falla con `relation already exists` (psql exit 3).
 
-El control plane vuelca con `--clean --if-exists` y, antes de `psql -f`, corta las otras sesiones y hace `DROP SCHEMA public CASCADE`. Todo va en una sola transacción: si la restauración falla, la base queda como estaba. No hace falta reiniciar el control plane. Los dumps viejos, sin `DROP`, se restauran igual.
+El control plane vuelca con `--clean --if-exists` y, antes de `psql -f`, corta las otras sesiones y hace `DROP SCHEMA public CASCADE`. Todo va en una sola transacción: si la restauración falla, la base queda como estaba. No hace falta reiniciar el control plane. Los dumps viejos, sin `DROP`, se restauran igual. También los de `pg_dump` 17 y posteriores, aunque el servidor sea PostgreSQL 16.

@@ -1,8 +1,10 @@
 package db
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,6 +53,54 @@ func publicSchemaResetSQL() string {
 func restoreArgs(file string) []string {
 	return []string{"-v", "ON_ERROR_STOP=1", "--single-transaction", "-c", publicSchemaResetSQL(), "-f", file,
 		"-c", "UPDATE public.nodes SET last_seen_at = NOW() WHERE status = 'online'"}
+}
+
+// restorableDump copies a dump without the setting that pg_dump writes since version 17 and older
+// servers reject (#607). It only looks at the settings at the top, never at the data.
+func restorableDump(path string) (string, error) {
+	source, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer source.Close()
+	target, err := os.CreateTemp(filepath.Dir(path), "restore-*.sql") // only the owner can read it
+	if err != nil {
+		return "", err
+	}
+	reader := bufio.NewReader(source)
+	for {
+		line, readErr := reader.ReadString('\n')
+		if strings.TrimSpace(line) != "SET transaction_timeout = 0;" {
+			_, err = target.WriteString(line)
+		}
+		if err == nil && readErr != nil && readErr != io.EOF {
+			err = readErr
+		}
+		if err != nil || readErr == io.EOF || !dumpSetting(line) {
+			break
+		}
+	}
+	if err == nil {
+		_, err = io.Copy(target, reader)
+	}
+	if closeErr := target.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(target.Name())
+		return "", err
+	}
+	return target.Name(), nil
+}
+
+func dumpSetting(line string) bool {
+	line = strings.TrimSpace(line)
+	for _, prefix := range []string{"--", "SET ", "SELECT pg_catalog.set_config(", `\restrict `} {
+		if strings.HasPrefix(line, prefix) {
+			return true
+		}
+	}
+	return line == ""
 }
 
 func BackupDir() string {
@@ -254,6 +304,12 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 	if dsn == "" {
 		return backup, fmt.Errorf("MIGRATION_DATABASE_URL or DATABASE_URL required for restore")
 	}
+
+	path, err = restorableDump(path)
+	if err != nil {
+		return backup, fmt.Errorf("prepare the backup: %w", err)
+	}
+	defer os.Remove(path)
 
 	status := "restored"
 	message := ""

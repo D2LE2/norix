@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -74,5 +75,31 @@ func TestFailedRestoreChangesNothing(t *testing.T) {
 	f.admin.Reset()
 	if got := f.desired(); got.ID == "" {
 		t.Fatal("the failed restore removed the application")
+	}
+}
+
+// pg_dump 17 and newer write a setting that PostgreSQL 16 rejects (#607).
+func TestRestoreOfNewerPgDump(t *testing.T) {
+	const setting = "SET transaction_timeout = 0;"
+	f := newAdoptFixture(t)
+	f.exec(`UPDATE projects SET name = E'first\n`+setting+`\nlast' WHERE organization_id = $1::uuid`, f.org)
+	backup := f.backup()
+	path := filepath.Join(os.Getenv("NORIX_BACKUP_DIR"), backup.Filename)
+	dump, err := os.ReadFile(path)
+	f.must(err)
+	dump = bytes.Replace(dump, []byte("SET lock_timeout = 0;\n"), []byte("SET lock_timeout = 0;\n"+setting+"\n"), 1)
+	f.must(os.WriteFile(path, dump, 0o600))
+	if restored, err := db.RestorePostgresBackup(f.ctx, f.app, f.org, backup.ID); err != nil {
+		t.Fatalf("restore: %v (%s)", err, restored.Message)
+	}
+	f.admin.Reset()
+	f.desired()
+	var name string
+	f.must(f.admin.QueryRow(f.ctx, `SELECT name FROM projects WHERE organization_id = $1::uuid`, f.org).Scan(&name))
+	if name != "first\n"+setting+"\nlast" {
+		t.Fatalf("the restore changed the data: %q", name)
+	}
+	if files, _ := os.ReadDir(filepath.Dir(path)); len(files) != 1 {
+		t.Fatalf("the restore left %d files, want 1", len(files))
 	}
 }
