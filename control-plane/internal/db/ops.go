@@ -135,7 +135,9 @@ func postgresDockerContainer() string {
 	return "norix-postgres"
 }
 
-func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, createdBy string) (Backup, error) {
+func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, createdBy string) (_ Backup, err error) {
+	finish := panelTasks.start(tenantID, "panel_backup")
+	defer func() { finish(err) }()
 	dir := BackupDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Backup{}, err
@@ -219,7 +221,9 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 	return backup, nil
 }
 
-func GetBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (Backup, error) {
+func GetBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (_ Backup, err error) {
+	finish := panelTasks.start(tenantID, "panel_restore")
+	defer func() { finish(err) }()
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return Backup{}, err

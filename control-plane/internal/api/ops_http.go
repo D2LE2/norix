@@ -138,6 +138,23 @@ func OpsAlertsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
+// TasksHandler lists what is running now, for the indicator that every page of the panel shows.
+func TasksHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		identity, err := identityFromRequest(request, systemPool)
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		tasks, err := db.ListTasks(request.Context(), appPool, identity.OrganizationID)
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(response, map[string]any{"tasks": tasks})
+	}
+}
+
 func sessionFromRequest(request *http.Request, systemPool *pgxpool.Pool) (auth.SessionIdentity, error) {
 	header := request.Header.Get("Authorization")
 	if !strings.HasPrefix(header, "Bearer ") {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
@@ -8,7 +8,6 @@ import {
   CircleUserRound,
   Database,
   DatabaseBackup,
-  Ellipsis,
   FolderKanban,
   GitPullRequest,
   Globe,
@@ -62,21 +61,6 @@ type NavItem = {
 /** What needs attention in the menu. */
 export type MenuCounts = { nodesOnline: number; nodesTotal: number; failingApps: number; failingDomains: number }
 
-// Used now and then: they stay folded so the whole menu fits on a laptop.
-const MORE: NavItem[] = [
-  { to: '/app-templates', labelKey: 'shell.services', icon: LayoutTemplate },
-  { to: '/previews', labelKey: 'nav.previews', icon: GitPullRequest },
-  { to: '/sandboxes', labelKey: 'nav.sandboxes', icon: Boxes },
-  { to: '/wasm', labelKey: 'nav.runtimes', icon: Box },
-  { to: '/network', labelKey: 'nav.networks', icon: Network },
-  { to: '/observability', labelKey: 'nav.observability', icon: LineChart },
-]
-
-const ORGANIZATION: NavItem[] = [
-  { to: '/access', labelKey: 'shell.teamAccess', icon: Users },
-  { to: '/settings/notifications', labelKey: 'shell.notifications', icon: Bell },
-]
-
 function roleKey(role: number): MessageKey {
   if (role === 1) return 'nav.role.owner'
   if (role === 2) return 'nav.role.admin'
@@ -128,38 +112,57 @@ export function AppSidebar({
   const { state, toggleSidebar, isMobile, setOpenMobile } = useSidebar()
   const collapsed = state === 'collapsed' && !isMobile
   const chrome = useActiveResourceChrome()
-  const [moreOpen, setMoreOpen] = useState(false)
-  const inMore = MORE.some((item) => isActive(pathname, item.to))
-  const showMore = moreOpen || inMore
 
   // Close the mobile drawer after navigating.
   useEffect(() => {
     if (isMobile) setOpenMobile(false)
   }, [pathname, isMobile, setOpenMobile])
 
-  const daily: NavItem[] = [
-    { to: '/overview', labelKey: 'shell.home', icon: LayoutDashboard, end: true },
-    { to: '/projects', labelKey: 'nav.projects', icon: FolderKanban, ...failing(counts.failingApps) },
+  // Every page is in view: nothing is folded (#626).
+  const sections: { title?: MessageKey; items: NavItem[] }[] = [
     {
-      to: '/nodes',
-      labelKey: 'shell.nodes',
-      icon: Server,
-      badge: counts.nodesTotal > 0 ? t('shell.nodesUp', { online: counts.nodesOnline, total: counts.nodesTotal }) : undefined,
-      bad: counts.nodesOnline < counts.nodesTotal,
+      items: [
+        { to: '/overview', labelKey: 'shell.home', icon: LayoutDashboard, end: true },
+        { to: '/projects', labelKey: 'nav.projects', icon: FolderKanban, ...failing(counts.failingApps) },
+        { to: '/databases', labelKey: 'nav.databases', icon: Database },
+        { to: '/domains', labelKey: 'nav.domains', icon: Globe, ...failing(counts.failingDomains) },
+      ],
     },
-    { to: '/domains', labelKey: 'nav.domains', icon: Globe, ...failing(counts.failingDomains) },
-    { to: '/databases', labelKey: 'nav.databases', icon: Database },
-    { to: '/ops', labelKey: 'nav.backups', icon: DatabaseBackup },
+    {
+      title: 'shell.infrastructure',
+      items: [
+        {
+          to: '/nodes',
+          labelKey: 'shell.nodes',
+          icon: Server,
+          badge: counts.nodesTotal > 0 ? t('shell.nodesUp', { online: counts.nodesOnline, total: counts.nodesTotal }) : undefined,
+          bad: counts.nodesOnline < counts.nodesTotal,
+        },
+        { to: '/ops', labelKey: 'nav.backups', icon: DatabaseBackup },
+        { to: '/network', labelKey: 'nav.networks', icon: Network },
+        { to: '/observability', labelKey: 'nav.observability', icon: LineChart },
+      ],
+    },
+    {
+      title: 'shell.orgNav',
+      items: [
+        { to: '/access', labelKey: 'shell.teamAccess', icon: Users },
+        { to: '/settings/notifications', labelKey: 'shell.notifications', icon: Bell },
+      ],
+    },
+    {
+      title: 'shell.tools',
+      items: [
+        { to: '/app-templates', labelKey: 'shell.services', icon: LayoutTemplate },
+        { to: '/previews', labelKey: 'nav.previews', icon: GitPullRequest },
+        { to: '/sandboxes', labelKey: 'nav.sandboxes', icon: Boxes },
+        { to: '/wasm', labelKey: 'nav.runtimes', icon: Box },
+      ],
+    },
   ]
   function failing(n: number) {
     return n > 0 ? { badge: t('shell.failing', { n }), bad: true } : {}
   }
-  const rows = (items: NavItem[]) =>
-    items.map((item) => (
-      <li key={item.to}>
-        <NavRow {...item} label={t(item.labelKey)} collapsed={collapsed} pathname={pathname} />
-      </li>
-    ))
 
   const menu = chrome?.menu
   const parent = chrome?.crumbs?.at(-2)
@@ -205,29 +208,21 @@ export function AppSidebar({
           </>
         ) : (
           <>
-            <nav aria-label={t('shell.mainNav')} className="mb-3">
-              <ul className="flex flex-col gap-0.5">
-                {rows(daily)}
-                <li>
-                  <button
-                    type="button"
-                    aria-expanded={showMore}
-                    aria-label={collapsed ? t(showMore ? 'shell.less' : 'shell.more') : undefined}
-                    disabled={inMore}
-                    onClick={() => setMoreOpen(!moreOpen)}
-                    className={cn(NAV_ROW, 'w-full text-fg-dim enabled:hover:text-fg disabled:text-fg-faint', collapsed && 'justify-center px-0')}
-                  >
-                    <span className="nx-tile">
-                      <Ellipsis />
-                    </span>
-                    {collapsed ? null : t(showMore ? 'shell.less' : 'shell.more')}
-                  </button>
-                </li>
-                {showMore ? rows(MORE) : null}
-              </ul>
-            </nav>
-            <nav aria-label={t('shell.orgNav')} className="mt-auto">
-              <ul className="flex flex-col gap-0.5">{rows(ORGANIZATION)}</ul>
+            <nav aria-label={t('shell.mainNav')} className="flex flex-col gap-2.5 [@media(max-height:780px)]:gap-1">
+              {sections.map(({ title, items }, index) => (
+                <div key={title ?? index}>
+                  {title ? (
+                    <h2 className="px-1.5 pb-0.5 text-xs font-normal text-fg-faint group-data-[collapsible=icon]:sr-only">{t(title)}</h2>
+                  ) : null}
+                  <ul className="flex flex-col">
+                    {items.map((item) => (
+                      <li key={item.to}>
+                        <NavRow {...item} label={t(item.labelKey)} collapsed={collapsed} pathname={pathname} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </nav>
           </>
         )}
@@ -335,7 +330,7 @@ function SearchEntry({ collapsed, onOpen, label }: { collapsed: boolean; onOpen:
   )
 }
 
-const NAV_ROW = 'nx-nav-item flex min-h-10 items-center gap-2 rounded-lg pr-3 pl-1.5 text-left text-sm'
+const NAV_ROW = 'nx-nav-item flex min-h-9 [@media(max-height:780px)]:min-h-[31px] items-center gap-2 rounded-lg pr-3 pl-1.5 text-left text-sm'
 
 function isActive(pathname: string, to: string, end?: boolean) {
   const base = to.split('?')[0]

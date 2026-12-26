@@ -4,26 +4,41 @@ After you sign in, you land on **Home**. The menu on the left changes with the p
 
 | Where | Item | What it is for |
 |---|---|---|
-| Always in view | **Home** | Summary: nodes connected, apps, use of memory and processor |
+| At the top | **Home** | Summary: nodes connected, apps, use of memory and processor |
 | | **Projects** | Your projects, environments and apps |
-| | **Nodes** | Your servers: add a node, pause it, empty it, **Update agent** |
-| | **Domains** | Names, routes and HTTPS |
 | | **Databases** | PostgreSQL, MySQL and Redis managed by Norix |
+| | **Domains** | Names, routes and HTTPS |
+| **Infrastructure** | **Nodes** | Your servers: add a node, pause it, empty it, **Update agent** |
 | | **Backups** | Copies of the database of Norix itself |
-| Inside **More** | **Services** | Ready-made apps: [app templates](./app-templates.md) |
+| | **Networks** | Private network between servers |
+| | **Observability** | Metrics and alerts |
+| **Organization** | **Team & access** | People, teams, SSO and access tokens |
+| | **Notifications** | Where each project sends its messages |
+| **Tools** | **Services** | Ready-made apps: [app templates](./app-templates.md) |
 | | **Previews** | One deploy per pull request |
 | | **Sandboxes** | Temporary environments: [guide](./sandboxes.md) |
 | | **Runtimes** | Wasm functions |
-| | **Networks** | Private network between servers |
-| | **Observability** | Metrics and alerts |
-| At the bottom | **Team & access** | People, teams, SSO and access tokens |
-| | **Notifications** | Where each project sends its messages |
 
 The menu says in red how many apps and domains are failing, and how many nodes are connected.
 
 Your account is at the bottom of the menu, on every page: theme, language, sign out, and the version of the **panel**. The version of each agent is in **Nodes**.
 
 To create an app or a database, use **New resource** in **Home**, **New resource** inside a project, or the search.
+
+## What is running now
+
+While something takes time, a circle turns at the top right of **every page**, with the number of tasks. Click it to see each one, where it happens and what it does now, and click a task to open its page. It shows:
+
+- deployments, and apps that are being deleted;
+- a node that is being emptied, with the apps that are left, and each app that moves to another node;
+- backups and restores, of a database, of a volume and of the panel;
+- databases and domains that you have just created.
+
+It turns green when everything ends. If something fails it turns red, says why, and stays red until you open that task. Failures of the last 24 hours are kept.
+
+Apps with volumes and databases do not leave a node when you empty it, because their data is there. The task says which ones.
+
+Programs can read the same list with `GET /api/tasks` and an access token.
 
 ## Inside an app
 

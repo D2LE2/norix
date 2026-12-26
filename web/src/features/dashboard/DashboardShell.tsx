@@ -25,6 +25,7 @@ import { LoadingRows } from '../../shared/ui/States'
 import { AppSidebar, type MenuCounts } from './AppSidebar'
 import { CommandPalette } from './CommandPalette'
 import { NavProgress } from './NavProgress'
+import { TaskIndicator } from './TaskIndicator'
 import { useActiveResourceChrome, type Crumb } from './resource-chrome'
 
 interface DashboardShellProps {
@@ -260,6 +261,7 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
       ) : null}
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <TaskIndicator />
         {chrome?.actions ? <div className="hidden items-center gap-2 xl:flex">{chrome.actions}</div> : null}
         <Button type="button" variant="outline" size="icon" onClick={onOpenSearch} aria-label={t('find.title')} className="md:hidden">
           <Search aria-hidden />

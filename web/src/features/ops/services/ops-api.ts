@@ -1,9 +1,13 @@
 import { sessionStore } from '../../auth/services/session'
+import { changes } from '../../../shared/lib/changes'
 
 export const apiBase = (import.meta.env.VITE_NORIX_API_URL as string | undefined)?.replace(/\/$/, '') || '/api'
 
 export async function opsFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = sessionStore.getToken()
+  // A backup of the panel answers when it ends, so look for it while it runs.
+  const write = !!init?.method && init.method !== 'GET'
+  const soon = write ? window.setTimeout(changes.emit, 400) : undefined
   const response = await fetch(`${apiBase}${path}`, {
     ...init,
     headers: {
@@ -12,6 +16,8 @@ export async function opsFetch<T>(path: string, init?: RequestInit): Promise<T> 
       ...(init?.headers ?? {}),
     },
   })
+  window.clearTimeout(soon)
+  if (write) changes.emit()
   const text = await response.text()
   let body: Record<string, unknown> = {}
   if (text) {
