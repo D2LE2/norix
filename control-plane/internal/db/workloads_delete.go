@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -80,6 +81,30 @@ func lockLiveWorkload(ctx context.Context, tx pgx.Tx, workloadID string) error {
 	}
 	if status == "deleting" {
 		return ErrWorkloadDeleting
+	}
+	return nil
+}
+
+// lockReportedWorkloads locks the applications of the replicas that a node reports, always in the same
+// order. Everything that changes an application locks it first and its replicas later: in another order,
+// a report and a deploy can wait for each other, and PostgreSQL cancels one of them (#623).
+func lockReportedWorkloads(ctx context.Context, tx pgx.Tx, reported []string) error {
+	ids := make([]string, 0, len(reported))
+	for _, id := range reported {
+		var valid pgtype.UUID // labels on the node are free text
+		if valid.Scan(id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `
+		SELECT 1 FROM workloads
+		WHERE id = ANY($1::uuid[]) OR id IN (SELECT workload_id FROM workload_replicas WHERE id = ANY($1::uuid[]))
+		ORDER BY id FOR NO KEY UPDATE`, ids)
+	if err != nil {
+		return fmt.Errorf("lock reported workloads: %w", err)
 	}
 	return nil
 }
