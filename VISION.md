@@ -72,7 +72,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Variables (organization, team, project, environment, app) | Beta | Secrets encrypted with AES-GCM (#353) |
 | OIDC, SAML, TOTP | Beta | TOTP is tested; OIDC and SAML have few automatic tests (#344) |
 | Teams, quotas, usage | Beta | (#344) |
-| Preview environments | Beta | GitHub pull requests; the full path has no automatic test (#350), and names can collide between repositories (#377) |
+| Preview environments | Beta | GitHub pull requests; the full path has no automatic test (#350) |
 | Dashboard | Beta | English and Spanish; create → deploy → delete in a real browser in CI (#314) |
 | CLI | Beta | Deploy, logs, variables, domains, nodes, rollback, update (#351) |
 | Personal access tokens | Beta | For the CLI, MCP and Terraform. A token has the role of its user, without a narrower scope (#352) |

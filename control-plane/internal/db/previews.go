@@ -153,7 +153,7 @@ func DestroyPRPreview(ctx context.Context, pool *pgxpool.Pool, tenantID, project
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return PRPreview{}, fmt.Errorf("destroy preview: %w", err)
 	}
-	workloadID, err := markPreviewWorkloadDeleting(ctx, tx, tenantID, projectID, prNumber)
+	workloadID, err := markPreviewWorkloadDeleting(ctx, tx, tenantID, projectID, repo, prNumber)
 	if err != nil {
 		return PRPreview{}, err
 	}
@@ -173,17 +173,9 @@ func DestroyPRPreview(ctx context.Context, pool *pgxpool.Pool, tenantID, project
 }
 
 // markPreviewWorkloadDeleting returns "" when the preview has no live application.
-func markPreviewWorkloadDeleting(ctx context.Context, tx pgx.Tx, tenantID, projectID string, prNumber int32) (string, error) {
-	name := PreviewWorkloadName(prNumber)
-	var workloadID string
-	err := tx.QueryRow(ctx, `
-		SELECT id::text FROM workloads
-		WHERE project_id = $1::uuid AND name = $2 AND status <> 'deleting' FOR UPDATE`,
-		projectID, name).Scan(&workloadID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
-	}
-	if err == nil {
+func markPreviewWorkloadDeleting(ctx context.Context, tx pgx.Tx, tenantID, projectID, repo string, prNumber int32) (string, error) {
+	workloadID, name, err := findPreviewWorkload(ctx, tx, projectID, repo, prNumber)
+	if err == nil && workloadID != "" {
 		err = markWorkloadDeleting(ctx, tx, tenantID, workloadID)
 	}
 	if err != nil {
@@ -193,7 +185,7 @@ func markPreviewWorkloadDeleting(ctx context.Context, tx pgx.Tx, tenantID, proje
 }
 
 // GCExpiredPRPreviews marks ready/building/pending previews past expires_at as destroyed
-// and deletes the matching pr-N workloads (#21).
+// and deletes their applications (#21).
 func GCExpiredPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID string) (int64, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -209,7 +201,7 @@ func GCExpiredPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		WHERE organization_id = $1::uuid
 		  AND expires_at < NOW()
 		  AND status IN ('pending', 'building', 'ready')
-		RETURNING project_id::text, pr_number`,
+		RETURNING project_id::text, repo, pr_number`,
 		tenantID,
 	)
 	if err != nil {
@@ -217,12 +209,13 @@ func GCExpiredPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 	}
 	type expired struct {
 		projectID string
+		repo      string
 		pr        int32
 	}
 	var items []expired
 	for rows.Next() {
 		var item expired
-		if err := rows.Scan(&item.projectID, &item.pr); err != nil {
+		if err := rows.Scan(&item.projectID, &item.repo, &item.pr); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -233,7 +226,7 @@ func GCExpiredPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		return 0, err
 	}
 	for _, item := range items {
-		if _, err := markPreviewWorkloadDeleting(ctx, tx, tenantID, item.projectID, item.pr); err != nil {
+		if _, err := markPreviewWorkloadDeleting(ctx, tx, tenantID, item.projectID, item.repo, item.pr); err != nil {
 			return 0, err
 		}
 	}

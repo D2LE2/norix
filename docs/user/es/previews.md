@@ -2,13 +2,13 @@
 
 Cada pull request recibe su propia dirección con la aplicación desplegada (#21).
 
-> **Beta.** Usa un solo repositorio por control plane: dos repositorios con un pull request del mismo número usan el mismo nombre de aplicación ([#377](https://github.com/D2LE2/norix/issues/377)).
+> **Beta.** Varios repositorios pueden usar el mismo control plane. Todas sus previews van al mismo proyecto.
 
 ## Cómo funciona
 
 1. Configura en el control plane la organización, el proyecto y los secretos de GitHub.
 2. Añade en GitHub un webhook de eventos `pull_request` hacia `POST /api/webhooks/github`.
-3. Al abrir, actualizar o reabrir un PR, Norix crea o actualiza la aplicación `pr-<número>`, construye el último commit y le pone el dominio `pr-<n>.<repo>.preview.localhost`. Si existe `NORIX_GITHUB_TOKEN`, comenta la dirección en el PR.
+3. Al abrir, actualizar o reabrir un PR, Norix crea o actualiza la aplicación `pr-<número>-<repositorio>-<código>`, construye el último commit y le pone el dominio `pr-<n>.<repositorio>-<código>.preview.localhost`. Si existe `NORIX_GITHUB_TOKEN`, comenta la dirección en el PR.
 4. Al cerrar el PR, al caducar o al pulsar **Destruir** en el panel, la preview queda como destruida y su aplicación se borra.
 
 ## Variables del control plane

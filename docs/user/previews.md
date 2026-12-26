@@ -2,13 +2,13 @@
 
 PR previews deploy a unique URL for each pull request (#21).
 
-> **Beta.** Use one repository per control plane: two repositories with a pull request of the same number use the same application name ([#377](https://github.com/D2LE2/norix/issues/377)).
+> **Beta.** Several repositories can use the same control plane. All their previews go to the same project.
 
 ## How it works
 
 1. Configure the control plane with a target org/project and GitHub secrets.
 2. Add a GitHub webhook for `pull_request` events to `POST /api/webhooks/github`.
-3. On open / sync / reopen, Norix creates (or updates) a git workload named `pr-<number>`, queues a build from the PR head SHA, sets domain `pr-<n>.<repo>.preview.localhost`, and comments the URL on the PR when `NORIX_GITHUB_TOKEN` is set.
+3. On open / sync / reopen, Norix creates (or updates) a git workload named `pr-<number>-<repository>-<code>`, queues a build from the PR head SHA, sets domain `pr-<n>.<repository>-<code>.preview.localhost`, and comments the URL on the PR when `NORIX_GITHUB_TOKEN` is set.
 4. On close, on TTL expiry, or when you choose **Destroy** in the web, the preview is marked destroyed and its workload is deleted.
 
 ## Control-plane env
