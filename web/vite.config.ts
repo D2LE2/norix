@@ -25,5 +25,11 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // React changes less than the panel: in its own file, the browser keeps it after an update (#380).
+        manualChunks: (id) => (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom)\//.test(id) ? 'react' : undefined),
+      },
+    },
   },
 })

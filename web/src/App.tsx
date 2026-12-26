@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { PanelsTopLeft } from 'lucide-react'
 import { authClient } from './api/clients'
@@ -8,8 +8,8 @@ import { BootstrapForm } from './features/auth/components/BootstrapForm'
 import { LoginForm } from './features/auth/components/LoginForm'
 import { sessionStore, type SessionUser } from './features/auth/services/session'
 import { logoutSession } from './features/auth/services/auth-api'
-import { AuthenticatedRoutes } from './app/routes'
 import { LanguageToggle, useLocale } from './shared/i18n'
+import { LoadingRows } from './shared/ui/States'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   Card,
@@ -18,7 +18,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+
+// The sign-in page does not need the rest of the panel (#380).
+const AuthenticatedRoutes = lazy(() => import('./app/routes').then((m) => ({ default: m.AuthenticatedRoutes })))
 
 function applyStoredTheme() {
   const stored = window.localStorage.getItem('norix-theme')
@@ -51,7 +55,11 @@ function AuthGate() {
   }
 
   if (user) {
-    return <AuthenticatedRoutes user={user} onSignOut={() => void signOut()} />
+    return (
+      <Suspense fallback={<LoadingRows rows={6} className="mx-auto mt-16 max-w-5xl px-4" />}>
+        <AuthenticatedRoutes user={user} onSignOut={() => void signOut()} />
+      </Suspense>
+    )
   }
 
   return (
@@ -83,7 +91,9 @@ function AuthGate() {
                 <div className="flex flex-col gap-1.5">
                   <CardTitle className="text-xl">
                     <h1 className="text-xl font-semibold tracking-tight">
-                      {configured === null
+                      {error
+                        ? t('auth.noAnswer')
+                        : configured === null
                         ? t('auth.checking')
                         : configured
                           ? t('auth.welcome')
@@ -98,7 +108,14 @@ function AuthGate() {
                 </div>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
-                {configured === null ? (
+                {error ? (
+                  <>
+                    <Alert variant="destructive">
+                      <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                    <Button type="button" onClick={() => window.location.reload()}>{t('shell.reload')}</Button>
+                  </>
+                ) : configured === null ? (
                   <div className="flex flex-col gap-2" aria-busy="true" aria-live="polite">
                     <Skeleton className="h-8 w-full" />
                     <Skeleton className="h-8 w-full" />
@@ -107,11 +124,6 @@ function AuthGate() {
                   </div>
                 ) : (
                   <>
-                    {error ? (
-                      <Alert variant="destructive">
-                        <AlertDescription>{error}</AlertDescription>
-                      </Alert>
-                    ) : null}
                     {configured
                       ? <LoginForm onAuthenticated={setUser} />
                       : (
