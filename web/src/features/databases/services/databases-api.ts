@@ -28,7 +28,7 @@ export async function getManagedDatabase(
   const response = await databaseClient.getManagedDatabase(
     create(GetManagedDatabaseRequestSchema, { id }),
   )
-  if (!response.database) throw new Error('Database was not returned')
+  if (!response.database) throw new Error('empty answer')
   return { database: response.database, operations: response.operations }
 }
 
@@ -75,7 +75,7 @@ export async function createManagedDatabase(input: {
       engine: input.engine,
     }),
   )
-  if (!response.database) throw new Error('Database was not returned')
+  if (!response.database) throw new Error('empty answer')
   return response.database
 }
 

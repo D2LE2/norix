@@ -68,7 +68,7 @@ function roleLabel(role: string, t: (key: import('../../../shared/i18n').Message
 }
 
 export function TeamDetailPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { teamId = '' } = useParams()
   const navigate = useNavigate()
   const [team, setTeam] = useState<TeamItem | null>(null)
@@ -130,7 +130,7 @@ export function TeamDetailPage() {
         if (!cancelled && !found) setError(t('teams.notFound'))
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : t('teams.loadFailed'))
+          setError(apiError(cause))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -160,7 +160,7 @@ export function TeamDetailPage() {
       toast.success(t('teams.quotaSaved'))
       await refreshTeam()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('teams.quotaSaveFailed'))
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -179,7 +179,7 @@ export function TeamDetailPage() {
       setInviteRole('member')
       await refreshMembers(teamId)
     } catch (cause) {
-      setInviteError(cause instanceof Error ? cause.message : t('teams.addMemberFailed'))
+      setInviteError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -246,7 +246,7 @@ export function TeamDetailPage() {
           <CardContent>
             <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
               <UsageStat label={t('teams.metric.cpuUsed')} value={String(usage.cpuUsed)} />
-              <UsageStat label="RAM MB" value={String(usage.memoryMbUsed)} />
+              <UsageStat label={t('ui.memoryMb')} value={String(usage.memoryMbUsed)} />
               <UsageStat label={t('teams.usage.workloads')} value={String(usage.workloadsUsed)} />
               <UsageStat label={t('teams.usage.replicas')} value={String(usage.replicasUsed)} />
             </dl>

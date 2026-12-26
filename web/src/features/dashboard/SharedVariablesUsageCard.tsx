@@ -13,8 +13,10 @@ import {
   getSharedVariableUsageStats,
   type SharedVariableUsageStats,
 } from '../teams/services/teams-api'
+import { useLocale } from '../../shared/i18n'
 
 export function SharedVariablesUsageCard() {
+  const { t } = useLocale()
   const [stats, setStats] = useState<SharedVariableUsageStats | null>(null)
   const [error, setError] = useState('')
 
@@ -37,24 +39,24 @@ export function SharedVariablesUsageCard() {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <KeyRound className="size-4" aria-hidden />
-          Shared variables
+          {t('sharedVars.title')}
         </CardTitle>
         <CardDescription>
-          Usage across org / team / project / environment stores. No secret values are shown.{' '}
+          {t('sharedVars.desc')}{' '}
           <Link className="underline underline-offset-4" to="/teams">
-            Manage
+            {t('sharedVars.manage')}
           </Link>
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        {!stats && !error ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
+        {!stats && !error ? <p className="text-sm text-muted-foreground">{t('ui.loading')}</p> : null}
         {stats ? (
           <>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary">{stats.totalKeys} keys</Badge>
-              <Badge variant="secondary">{stats.totalRefs} refs</Badge>
-              <Badge variant="outline">{stats.appsWithRefs} apps</Badge>
+              <Badge variant="secondary">{t('sharedVars.keys', { count: stats.totalKeys })}</Badge>
+              <Badge variant="secondary">{t('sharedVars.refs', { count: stats.totalRefs })}</Badge>
+              <Badge variant="outline">{t('sharedVars.apps', { count: stats.appsWithRefs })}</Badge>
             </div>
             <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
               {Object.entries(stats.keysByScope).map(([scope, count]) => (
@@ -66,7 +68,7 @@ export function SharedVariablesUsageCard() {
             </div>
             {stats.topKeysByRefCount.length > 0 ? (
               <div>
-                <p className="mb-1 text-xs font-medium">Top referenced</p>
+                <p className="mb-1 text-xs font-medium">{t('sharedVars.top')}</p>
                 <ul className="space-y-1 text-xs">
                   {stats.topKeysByRefCount.slice(0, 5).map((item) => (
                     <li key={`${item.storeId}:${item.key}`} className="flex justify-between gap-2 font-mono">
@@ -81,11 +83,10 @@ export function SharedVariablesUsageCard() {
             ) : null}
             {stats.unusedSharedKeys.length > 0 ? (
               <p className="text-xs text-muted-foreground">
-                {stats.unusedSharedKeys.length} unused shared key
-                {stats.unusedSharedKeys.length === 1 ? '' : 's'} (not referenced by any app).
+                {t('sharedVars.unused', { count: stats.unusedSharedKeys.length })}
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">All listed shared keys are referenced, or none exist yet.</p>
+              <p className="text-xs text-muted-foreground">{t('sharedVars.allUsed')}</p>
             )}
           </>
         ) : null}

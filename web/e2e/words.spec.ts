@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+import { findLiterals } from './literals'
 import { localizeApiError, messages } from '../src/shared/i18n/messages'
 
 // The words of the panel are listed in web/design/NORIX_UI.md. These are the ones that it stopped using.
@@ -12,7 +14,7 @@ for (const locale of ['en', 'es'] as const) {
     const found = Object.entries(messages[locale])
       .filter(([key]) => !key.startsWith('find.words.')) // people may still search for the old words
       .filter(([key]) => !['nav.backups', 'ops.title', 'ops.breadcrumb'].includes(key)) // the name of the page
-      .map(([key, text]) => [key, text.replace(/\{\w+\}/g, '').replace(/NORIX_\w+/g, '')])
+      .map(([key, text]) => [key, text.replace(/\{\w+\}/g, '').replace(/NORIX_\w+|\((readiness|liveness)\)|\/var\/lib\/\S+/g, '')])
       .filter(([, text]) => RETIRED[locale].test(text))
     expect(found).toEqual([])
   })
@@ -22,4 +24,22 @@ test('an error of the API says “app”, like the rest of the panel', () => {
   expect(localizeApiError('en', new Error('[invalid_argument] volume "x" is not declared on this workload')))
     .toBe('volume "x" is not declared on this app')
   expect(localizeApiError('es', new Error('[failed_precondition] unschedulable: no node'))).toContain('Mira en Nodos')
+})
+
+// Names, examples and values of the API that are the same in every language.
+const SAME = new RegExp(`^(${[
+  'norix', 'norix deploy', 'Docker', 'Dockerfile', 'KVM', 'ID', 'MB', 'PR', 'PR #', 'PostgreSQL 16', 'MySQL 8', 'Redis 7',
+  'Ctrl K', '… \\(Ctrl/⌘\\+B\\)', 'KEY', 'LOG_LEVEL', '\\w+=\\S+', 'https?://\\S+', 'docker ps .*', '\\S+@example\\.com',
+  // examples inside a field
+  '/data', 'api-platform', 'app-db', 'app\\.localhost', 'docker-compose\\.yml', 'edge-1', 'Engineering', 'eval-01', 'ghcr\\.io\\S+',
+  'hello-go', 'nginx:alpine', 'org/app', 'Staging', 'todo', 'token-hasher', 'value', 'web',
+  // values of the API
+  'app', 'auto', 'cpu_usage_percent', 'default', 'deploy', 'edge', 'image', 'info', 'local', 'main', 'oidc', 'ok', 'ready', 'saml', 'system', 'worker',
+  // for programmers, or translated by localizeApiError
+  'empty answer', '(domain|variable) line …', 'useSidebar must .*',
+].join('|')})$`, 'i')
+
+test('every text of the pages can be translated (#317)', () => {
+  const found = findLiterals(fileURLToPath(new URL('../src', import.meta.url))).filter(({ text }) => !SAME.test(text))
+  expect(found).toEqual([])
 })

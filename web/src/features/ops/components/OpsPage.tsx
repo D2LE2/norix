@@ -54,7 +54,7 @@ function alertSeverityVariant(severity: string): 'default' | 'destructive' | 'se
 }
 
 export function OpsPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const navigate = useNavigate()
   const [backups, setBackups] = useState<Awaited<ReturnType<typeof listBackups>>>([])
   const [alerts, setAlerts] = useState<AlertItem[]>([])
@@ -70,7 +70,7 @@ export function OpsPage() {
       setAlerts(alertItems)
       setError('')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load backups')
+      setError(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -89,12 +89,12 @@ export function OpsPage() {
     try {
       const result = await createBackup()
       setNotice(result.error
-        ? `Backup with issues: ${result.error}`
-        : `Backup created: ${result.backup.Filename}`)
+        ? t('ops.createIssues', { error: result.error })
+        : t('ops.created', { file: result.backup.Filename }))
       await refresh()
       if (result.backup?.ID) navigate(`/ops/backups/${encodeURIComponent(result.backup.ID)}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Backup failed')
+      setError(apiError(cause))
     } finally {
       setBusy('')
     }
@@ -165,11 +165,11 @@ export function OpsPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
         <Card>
           <CardHeader>
-            <CardTitle>Backups</CardTitle>
+            <CardTitle>{t('ops.title')}</CardTitle>
             <CardDescription>
-              {loading ? '…' : `${backups.length} result${backups.length === 1 ? '' : 's'}`}
+              {loading ? '…' : t(backups.length === 1 ? 'common.oneResult' : 'common.manyResults', { count: backups.length })}
               {' · '}
-              Click a row for download / restore · poll 8s
+              {t('ops.clickRow')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -179,13 +179,13 @@ export function OpsPage() {
               <Empty className="border border-dashed py-10">
                 <EmptyHeader>
                   <EmptyMedia variant="icon"><DatabaseBackup /></EmptyMedia>
-                  <EmptyTitle>No backups</EmptyTitle>
-                  <EmptyDescription>No backups. Create one to verify the restore path.</EmptyDescription>
+                  <EmptyTitle>{t('ops.none')}</EmptyTitle>
+                  <EmptyDescription>{t('ops.noneDesc')}</EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
                   <Button type="button" size="sm" onClick={() => void onBackup()}>
                     <DatabaseBackup data-icon="inline-start" />
-                    Create backup
+                    {t('ops.createBackup')}
                   </Button>
                 </EmptyContent>
               </Empty>
@@ -194,10 +194,10 @@ export function OpsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>File</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Size</TableHead>
-                      <TableHead>Created</TableHead>
+                      <TableHead>{t('ops.file')}</TableHead>
+                      <TableHead>{t('ui.state')}</TableHead>
+                      <TableHead>{t('ui.size')}</TableHead>
+                      <TableHead>{t('ui.created')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -235,15 +235,15 @@ export function OpsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Alerts</CardTitle>
+            <CardTitle className="text-base">{t('observability.alerts')}</CardTitle>
             <CardDescription>
-              Node down and failed deploy. Optional: NORIX_ALERT_WEBHOOK_URL.
+              {t('ops.alertsDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {alerts.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No alerts. For a node.down, stop an agent ~45s.
+                {t('ops.noAlerts')}
               </p>
             ) : (
               <AlertsList alerts={alerts} />

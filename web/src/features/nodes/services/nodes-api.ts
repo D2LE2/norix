@@ -38,13 +38,13 @@ export async function createJoinToken(input: {
 
 export async function cordonNode(nodeId: string, cordoned: boolean): Promise<Node> {
   const response = await agentClient.cordonNode(create(CordonNodeRequestSchema, { nodeId, cordoned }))
-  if (!response.node) throw new Error('Node was not returned')
+  if (!response.node) throw new Error('empty answer')
   return response.node
 }
 
 export async function drainNode(nodeId: string, draining: boolean): Promise<{ node: Node; warnings: string[] }> {
   const response = await agentClient.drainNode(create(DrainNodeRequestSchema, { nodeId, draining }))
-  if (!response.node) throw new Error('Node was not returned')
+  if (!response.node) throw new Error('empty answer')
   return { node: response.node, warnings: response.warnings ?? [] }
 }
 
@@ -60,7 +60,7 @@ export async function updateNodeSchedule(input: {
     zone: input.zone ?? '',
     labels: input.labels ?? {},
   }))
-  if (!response.node) throw new Error('Node was not returned')
+  if (!response.node) throw new Error('empty answer')
   return response.node
 }
 
@@ -72,19 +72,19 @@ export async function updateNodeAgent(input: {
     nodeId: input.nodeId,
     version: input.version ?? '',
   }))
-  if (!response.node) throw new Error('Node was not returned')
+  if (!response.node) throw new Error('empty answer')
   return response.node
 }
 
-export async function rotateNodeToken(nodeId: string): Promise<{ node: Node; message: string }> {
+export async function rotateNodeToken(nodeId: string): Promise<{ node: Node }> {
   const response = await agentClient.rotateNodeToken(create(RotateNodeTokenRequestSchema, { nodeId }))
-  if (!response.node) throw new Error('Node was not returned')
-  return { node: response.node, message: response.message || 'Rotation queued' }
+  if (!response.node) throw new Error('empty answer')
+  return { node: response.node }
 }
 
 export async function revokeNodeToken(nodeId: string): Promise<Node> {
   const response = await agentClient.revokeNodeToken(create(RevokeNodeTokenRequestSchema, { nodeId }))
-  if (!response.node) throw new Error('Node was not returned')
+  if (!response.node) throw new Error('empty answer')
   return response.node
 }
 
@@ -97,7 +97,7 @@ export async function setNodeClientCert(nodeId: string, certificateSha256: strin
     nodeId,
     certificateSha256,
   }))
-  if (!response.node) throw new Error('Node was not returned')
+  if (!response.node) throw new Error('empty answer')
   return response.node
 }
 

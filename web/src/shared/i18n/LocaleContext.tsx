@@ -16,7 +16,7 @@ import {
   type MessageKey,
 } from './messages'
 
-type TFn = (key: MessageKey, vars?: Record<string, string | number>) => string
+export type TFn = (key: MessageKey, vars?: Record<string, string | number>) => string
 
 interface LocaleContextValue {
   locale: Locale

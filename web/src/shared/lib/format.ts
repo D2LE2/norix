@@ -1,5 +1,7 @@
-export function formatWhen(value: string | undefined) {
-  if (!value) return 'never'
+import type { TFn } from '../i18n'
+
+export function formatWhen(t: TFn, value: string | undefined) {
+  if (!value) return t('time.never')
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString()
@@ -10,16 +12,16 @@ export function shortId(id: string, size = 8) {
   return id.length <= size ? id : `${id.slice(0, size)}…`
 }
 
-export function relativeAge(value: string | undefined) {
-  if (!value) return 'never'
+export function relativeAge(t: TFn, value: string | undefined) {
+  if (!value) return t('time.never')
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   const delta = Date.now() - date.getTime()
-  if (delta < 5_000) return 'just now'
-  if (delta < 60_000) return `${Math.floor(delta / 1000)}s ago`
-  if (delta < 3_600_000) return `${Math.floor(delta / 60_000)}m ago`
-  if (delta < 86_400_000) return `${Math.floor(delta / 3_600_000)}h ago`
-  return formatWhen(value)
+  if (delta < 5_000) return t('time.now')
+  if (delta < 60_000) return t('time.seconds', { n: Math.floor(delta / 1000) })
+  if (delta < 3_600_000) return t('time.minutes', { n: Math.floor(delta / 60_000) })
+  if (delta < 86_400_000) return t('time.hours', { n: Math.floor(delta / 3_600_000) })
+  return formatWhen(t, value)
 }
 
 export function nodeCanRunContainers(node: {
@@ -30,26 +32,26 @@ export function nodeCanRunContainers(node: {
   return node.status === 'online' && !!(caps?.dockerSocket || caps?.containerdSocket)
 }
 
-export function workloadHint(status: string, observed: bigint | number, desired: bigint | number, hasOnlineNode: boolean) {
+export function workloadHint(t: TFn, status: string, observed: bigint | number, desired: bigint | number, hasOnlineNode: boolean) {
   const obs = Number(observed)
   const des = Number(desired)
   if (!hasOnlineNode && (status === 'deploying' || des > obs)) {
-    return 'Waiting for an agent with Docker. The control-plane inventory node does not run containers.'
+    return t('appDetail.hint.waiting')
   }
   if (status === 'deploying' && des > obs) {
-    return 'Deploying. It takes a few seconds.'
+    return t('compose.hint.deploying')
   }
   if (status === 'running' && des === obs) {
-    return 'The app is running.'
+    return t('appDetail.hint.running')
   }
   if (status === 'failed') {
-    return 'Runtime reported the container is down. Check last error and logs, then click Start.'
+    return t('appDetail.hint.failed')
   }
   if (status === 'pending') {
-    return 'Created only. Click Start to push desired state to a node.'
+    return t('appDetail.hint.pending')
   }
   if (status === 'stopped') {
-    return 'The app is stopped. Choose Start to run it again.'
+    return t('appDetail.hint.stopped')
   }
-  return 'Status updates when the agent reports observed state.'
+  return t('appDetail.hint.other')
 }

@@ -58,7 +58,7 @@ import {
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useLocale } from '../../shared/i18n'
+import { useLocale, type TFn } from '../../shared/i18n'
 import { SharedVariablesUsageCard } from './SharedVariablesUsageCard'
 
 interface OverviewPageProps {
@@ -79,7 +79,6 @@ interface AppRow {
   cpu: number | null
   memory: number | null
   commit: string
-  ago: string
 }
 
 function mbToGb(mb: number) {
@@ -225,7 +224,7 @@ export function OverviewPage({ user }: OverviewPageProps) {
     : zones.length
       ? zones
       : [{ name: 'local', label: 'local', pct: 100 }]
-  const liveEvents = useMemo(() => buildEvents(apps, alerts, nodes), [apps, alerts, nodes])
+  const liveEvents = useMemo(() => buildEvents(t, apps, alerts, nodes), [t, apps, alerts, nodes])
   const incident = failedApps[0] ?? null
   const hasChart = chart.length > 0
   const needsOnboarding = !loading && (online === 0 || projects.length === 0 || apps.length === 0)
@@ -668,7 +667,7 @@ export function OverviewPage({ user }: OverviewPageProps) {
                       <td className="px-3 py-2.5 font-mono text-xs">{app.replicas}</td>
                       <td className="px-3 py-2.5">{app.cpu == null ? <span className="text-muted-foreground">—</span> : <UsageBar value={app.cpu} />}</td>
                       <td className="px-3 py-2.5">{app.memory == null ? <span className="text-muted-foreground">—</span> : <UsageBar value={app.memory} />}</td>
-                      <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{app.commit} · {app.ago}</td>
+                      <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{app.commit}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -797,11 +796,11 @@ function toAppRow(workload: Workload, project: Project, nodes: Node[]): AppRow {
     cpu,
     memory,
     commit: shortId(gen, 7),
-    ago: workload.status === 'building' || workload.status === 'deploying' ? 'now' : 'live',
   }
 }
 
 function buildEvents(
+  t: TFn,
   apps: AppRow[],
   alerts: ObservabilityAlertEvent[],
   nodes: Node[],
@@ -815,8 +814,8 @@ function buildEvents(
       time: created ? created.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—',
       level: 'info',
       tone: (alert.status || '').toLowerCase().includes('fail') || (alert.status || '').toLowerCase().includes('error') ? 'danger' : 'info',
-      subject: 'alert',
-      detail: alert.message || 'Observability alert',
+      subject: t('observability.alerts'),
+      detail: alert.message || t('overview.event.alert'),
     })
   }
 
@@ -827,7 +826,7 @@ function buildEvents(
       level: 'error',
       tone: 'danger',
       subject: app.name,
-      detail: app.error || 'Health check failed',
+      detail: app.error || t('overview.event.appFailed'),
     })
   }
 
@@ -838,18 +837,18 @@ function buildEvents(
       level: 'info',
       tone: 'info',
       subject: app.name,
-      detail: `${statusLabel(app.status)} · project ${app.projectName}`,
+      detail: t('overview.event.busy', { state: t(app.status === 'building' ? 'ui.status.building' : 'ui.status.deploying'), project: app.projectName }),
     })
   }
 
   for (const node of nodes.filter((item) => item.status !== 'online').slice(0, 3)) {
     events.push({
       id: `node-${node.id}`,
-      time: relativeAge(node.lastSeenAt),
+      time: relativeAge(t, node.lastSeenAt),
       level: 'warn',
       tone: 'warn',
       subject: node.name,
-      detail: `Node ${node.status || 'offline'}`,
+      detail: t('overview.event.node'),
     })
   }
 
@@ -861,7 +860,7 @@ function buildEvents(
         level: 'info',
         tone: 'info',
         subject: app.name,
-        detail: `Active · ${app.zone} · ${app.replicas} instance${app.replicas === 1 ? '' : 's'}`,
+        detail: t('overview.event.ok', { count: app.replicas }),
       })
     }
   }

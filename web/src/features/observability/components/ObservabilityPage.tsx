@@ -27,12 +27,11 @@ import { listNodes } from '../../nodes/services/nodes-api'
 import type { Node } from '../../../gen/v1/agent_pb'
 import type { LogSegment, MetricSample, ObservabilityAlertEvent } from '../../../gen/v1/metrics_pb'
 import { getClusterMetrics, listAlerts, queryLogs } from '../services/observability-api'
-
-function nodeStatusVariant(status: string): 'default' | 'secondary' | 'destructive' {
-  return status === 'online' ? 'default' : 'destructive'
-}
+import { useLocale } from '../../../shared/i18n'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 
 export function ObservabilityPage() {
+  const { t, apiError } = useLocale()
   const [nodes, setNodes] = useState<Node[]>([])
   const [samples, setSamples] = useState<MetricSample[]>([])
   const [events, setEvents] = useState<ObservabilityAlertEvent[]>([])
@@ -57,7 +56,7 @@ export function ObservabilityPage() {
         if (selectedId && !nodeItems.some((node) => node.id === selectedId)) setSelectedId('')
         setError('')
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'Could not load metrics')
+        setError(apiError(cause))
       } finally {
         setLoading(false)
       }
@@ -93,18 +92,18 @@ export function ObservabilityPage() {
   }
 
   const metrics = [
-    { label: 'Nodes online', value: loading ? null : String(online.length) },
-    { label: 'Avg CPU', value: avgCpu != null ? `${avgCpu}%` : '—' },
-    { label: 'Free RAM', value: freeMemGb != null ? `${freeMemGb} GB` : '—' },
-    { label: 'Samples', value: loading ? null : String(samples.length) },
-    { label: 'Alerts', value: loading ? null : String(events.length) },
+    { label: t('overview.metric.nodesOnline'), value: loading ? null : String(online.length) },
+    { label: t('observability.cpu'), value: avgCpu != null ? `${avgCpu}%` : '—' },
+    { label: t('ui.freeMemory'), value: freeMemGb != null ? `${freeMemGb} GB` : '—' },
+    { label: t('observability.samplesTitle'), value: loading ? null : String(samples.length) },
+    { label: t('observability.alerts'), value: loading ? null : String(events.length) },
   ]
 
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <h1 className="nx-title">Observability</h1>
-        <p className="text-sm text-muted-foreground">Node telemetry, log search, samples, and alerts</p>
+        <h1 className="nx-title">{t('nav.observability')}</h1>
+        <p className="text-sm text-muted-foreground">{t('observability.desc')}</p>
       </header>
 
       {error ? (
@@ -129,11 +128,11 @@ export function ObservabilityPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
         <Card>
           <CardHeader>
-            <CardTitle>Nodes</CardTitle>
+            <CardTitle>{t('infra.nodes.back')}</CardTitle>
             <CardDescription>
-              {loading ? '…' : `${nodes.length} node${nodes.length === 1 ? '' : 's'}`}
+              {loading ? '…' : t('observability.count', { count: nodes.length })}
               {' · '}
-              Poll every 5s · {samples.length} recent samples
+              {t('observability.samples', { count: samples.length })}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -143,8 +142,8 @@ export function ObservabilityPage() {
               <Empty className="border border-dashed py-10">
                 <EmptyHeader>
                   <EmptyMedia variant="icon"><Server /></EmptyMedia>
-                  <EmptyTitle>No nodes</EmptyTitle>
-                  <EmptyDescription>You have no nodes yet.</EmptyDescription>
+                  <EmptyTitle>{t('observability.noNodes')}</EmptyTitle>
+                  <EmptyDescription>{t('nodes.empty')}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (
@@ -152,11 +151,11 @@ export function ObservabilityPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Node</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>CPU</TableHead>
-                      <TableHead>Free RAM</TableHead>
-                      <TableHead>Free disk</TableHead>
+                      <TableHead>{t('ui.node')}</TableHead>
+                      <TableHead>{t('ui.state')}</TableHead>
+                      <TableHead>{t('ui.cpu')}</TableHead>
+                      <TableHead>{t('ui.freeMemory')}</TableHead>
+                      <TableHead>{t('ui.freeDisk')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -173,9 +172,7 @@ export function ObservabilityPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={nodeStatusVariant(node.status || 'offline')}>
-                            {node.status || 'offline'}
-                          </Badge>
+                          <StatusBadge status={node.status || 'offline'} />
                         </TableCell>
                         <TableCell>{Number(node.cpuUsagePercent || 0).toFixed(1)}%</TableCell>
                         <TableCell>{String(node.memoryFreeMb || 0)} MB</TableCell>
@@ -191,37 +188,37 @@ export function ObservabilityPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Detail</CardTitle>
+            <CardTitle className="text-base">{t('ui.detail')}</CardTitle>
             <CardDescription>
-              {selected ? selected.name : 'Select a node or search logs / review alerts below.'}
+              {selected ? selected.name : t('observability.detailDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {selected ? (
               <dl className="grid grid-cols-1 gap-2 text-sm">
                 <div className="flex justify-between gap-2"><dt className="text-muted-foreground">ID</dt><dd className="font-mono text-xs">{selected.id}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-muted-foreground">CPU</dt><dd>{Number(selected.cpuUsagePercent || 0).toFixed(1)}%</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Free RAM</dt><dd>{String(selected.memoryFreeMb || 0)} MB</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Free disk</dt><dd>{String(selected.diskFreeMb || 0)} MB</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{t('ui.cpu')}</dt><dd>{Number(selected.cpuUsagePercent || 0).toFixed(1)}%</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{t('ui.freeMemory')}</dt><dd>{String(selected.memoryFreeMb || 0)} MB</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{t('ui.freeDisk')}</dt><dd>{String(selected.diskFreeMb || 0)} MB</dd></div>
               </dl>
             ) : (
-              <p className="text-sm text-muted-foreground">Select a node from the table.</p>
+              <p className="text-sm text-muted-foreground">{t('observability.pick')}</p>
             )}
 
             <div className="flex flex-col gap-2 border-t pt-4">
-              <h4 className="text-sm font-medium">Search logs</h4>
+              <h4 className="text-sm font-medium">{t('observability.search')}</h4>
               <form className="flex flex-col gap-2" onSubmit={onSearch}>
                 <Field>
-                  <FieldLabel htmlFor="obs-log-q">Query</FieldLabel>
-                  <Input id="obs-log-q" name="q" placeholder="Search logs…" defaultValue={logQuery} />
+                  <FieldLabel htmlFor="obs-log-q">{t('observability.query')}</FieldLabel>
+                  <Input id="obs-log-q" name="q" placeholder={t('observability.searchHint')} defaultValue={logQuery} />
                 </Field>
                 <Button type="submit" size="sm" variant="outline" disabled={searchBusy}>
                   <Search data-icon="inline-start" />
-                  {searchBusy ? <Loader2Icon className="size-4 animate-spin" /> : 'Search'}
+                  {searchBusy ? <Loader2Icon className="size-4 animate-spin" /> : t('observability.go')}
                 </Button>
               </form>
               {logs.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No matching lines.</p>
+                <p className="text-sm text-muted-foreground">{t('observability.noLines')}</p>
               ) : (
                 <ul className="max-h-[180px] overflow-auto flex flex-col gap-2 text-sm">
                   {logs.slice(0, 20).map((line) => (
@@ -235,9 +232,9 @@ export function ObservabilityPage() {
             </div>
 
             <div className="flex flex-col gap-2 border-t pt-4">
-              <h4 className="text-sm font-medium">Alerts</h4>
+              <h4 className="text-sm font-medium">{t('observability.alerts')}</h4>
               {events.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No alert events.</p>
+                <p className="text-sm text-muted-foreground">{t('observability.noAlerts')}</p>
               ) : (
                 <ul className="flex flex-col gap-2 text-sm">
                   {events.slice(0, 10).map((event) => (

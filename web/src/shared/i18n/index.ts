@@ -2,6 +2,7 @@ export {
   LanguageToggle,
   LocaleProvider,
   useLocale,
+  type TFn,
 } from './LocaleContext'
 export {
   formatMessage,

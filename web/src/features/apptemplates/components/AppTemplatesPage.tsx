@@ -55,7 +55,7 @@ export function AppTemplatesPage() {
         setProjects(projs)
         if (projs[0]) setProjectId(projs[0].id)
       } catch (cause) {
-        setError(cause instanceof Error ? apiError(cause.message) : t('appTemplates.loadFailed'))
+        setError(apiError(cause))
       } finally {
         setLoading(false)
       }
@@ -130,7 +130,7 @@ export function AppTemplatesPage() {
       setNotice(`${t('appTemplates.deployQueued')}${portHint}`)
       navigate(`/projects/${projectId}/workloads/${result.workload.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('appTemplates.deployFailed'))
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }

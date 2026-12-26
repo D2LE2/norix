@@ -36,7 +36,7 @@ export async function upsertPreview(preview: {
       }),
     }),
   )
-  if (!response.preview) throw new Error('Preview was not returned')
+  if (!response.preview) throw new Error('empty answer')
   return response.preview
 }
 

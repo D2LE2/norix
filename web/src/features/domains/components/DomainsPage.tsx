@@ -39,12 +39,13 @@ import {
   normalizeDomainStatus,
 } from '../lib/domain-display'
 import { useLocale } from '../../../shared/i18n'
+import { tlsModeLabel } from '../lib/tls-mode'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
 
 export function DomainsPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const navigate = useNavigate()
   const [routes, setRoutes] = useState<DomainRoute[]>([])
   const [projects, setProjects] = useState<Project[]>([])
@@ -64,7 +65,7 @@ export function DomainsPage() {
       setProjects(projectItems)
       if (!projectId && projectItems[0]) setProjectId(projectItems[0].id)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load domains')
+      setError(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -92,7 +93,7 @@ export function DomainsPage() {
           current && items.some((item) => item.id === current) ? current : (items[0]?.id ?? ''),
         )
       })
-      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load the apps'))
+      .catch((cause) => setError(apiError(cause)))
   }, [projectId])
 
   const active = routes.filter((route) => normalizeDomainStatus(route.status) === 'active').length
@@ -111,12 +112,12 @@ export function DomainsPage() {
         hostname: String(form.get('hostname') ?? '').trim(),
         tlsMode: String(form.get('tlsMode') ?? ''),
       })
-      setNotice(`Domain ${route.hostname} queued (${route.tlsMode}).`)
+      setNotice(t('domains.added', { domain: route.hostname, id: route.tlsMode }))
       setModalOpen(false)
       await refresh()
       navigate(`/domains/${route.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not assign domain')
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }
@@ -231,7 +232,7 @@ export function DomainsPage() {
                           <TableCell>
                             <Badge variant={domainStatusVariant(route.status)}>{status}</Badge>
                           </TableCell>
-                          <TableCell>{route.tlsMode || 'auto'}</TableCell>
+                          <TableCell>{t(tlsModeLabel(route.tlsMode))}</TableCell>
                           <TableCell>{String(route.edgeGeneration)}</TableCell>
                           <TableCell className="max-w-[200px] truncate text-muted-foreground">{endpoint}</TableCell>
                         </TableRow>
@@ -249,12 +250,12 @@ export function DomainsPage() {
         <DialogContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onAssign(event)}>
             <DialogHeader>
-              <DialogTitle>Add domain</DialogTitle>
-              <DialogDescription>Choose the name and the app that it opens.</DialogDescription>
+              <DialogTitle>{t('domains.add')}</DialogTitle>
+              <DialogDescription>{t('domains.addDesc')}</DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="domain-project">Project</FieldLabel>
+                <FieldLabel htmlFor="domain-project">{t('ui.project')}</FieldLabel>
                 <select
                   id="domain-project"
                   className={selectClass}
@@ -263,7 +264,7 @@ export function DomainsPage() {
                   required
                 >
                   <option value="" disabled>
-                    Select
+                    {t('ui.choose')}
                   </option>
                   {projects.map((project) => (
                     <option key={project.id} value={project.id}>
@@ -273,7 +274,7 @@ export function DomainsPage() {
                 </select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="domain-workload">App</FieldLabel>
+                <FieldLabel htmlFor="domain-workload">{t('domains.field.workload')}</FieldLabel>
                 <select
                   id="domain-workload"
                   name="workloadId"
@@ -283,36 +284,36 @@ export function DomainsPage() {
                   required
                 >
                   <option value="" disabled>
-                    Select
+                    {t('ui.choose')}
                   </option>
                   {workloads.map((workload) => (
                     <option key={workload.id} value={workload.id}>
-                      {workload.name} · {workload.status || 'pending'}
+                      {workload.name}
                       {workload.hostPort ? ` · :${workload.hostPort}` : ''}
                     </option>
                   ))}
                 </select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="hostname">Domain</FieldLabel>
+                <FieldLabel htmlFor="hostname">{t('domains.name')}</FieldLabel>
                 <Input id="hostname" name="hostname" required placeholder="app.localhost" disabled={busy} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="tls-mode">TLS</FieldLabel>
+                <FieldLabel htmlFor="tls-mode">{t('domains.field.tlsMode')}</FieldLabel>
                 <select id="tls-mode" name="tlsMode" className={selectClass} defaultValue="internal">
-                  <option value="internal">internal</option>
-                  <option value="acme">acme</option>
+                  <option value="internal">{t('domains.tls.internal')}</option>
+                  <option value="acme">{t('domains.tls.acme')}</option>
                   <option value="">auto</option>
                 </select>
               </Field>
             </FieldGroup>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>
-                Cancel
+                {t('ui.cancel')}
               </Button>
               <Button type="submit" disabled={busy}>
                 {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {busy ? 'Saving…' : 'Assign domain'}
+                {busy ? t('ui.saving') : t('domains.assign')}
               </Button>
             </DialogFooter>
           </form>

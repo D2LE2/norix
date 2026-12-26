@@ -79,16 +79,16 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border/70 p-3">
       <div>
-        <h3 className="text-sm font-medium">Shared variable refs</h3>
+        <h3 className="text-sm font-medium">{t('sharedRefs.title')}</h3>
         <p className="text-xs text-muted-foreground">
-          Opt in to keys from organization / team / project / environment stores. Values are resolved at deploy; secrets stay masked here.
+          {t('sharedRefs.desc')}
         </p>
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-muted-foreground">{t('ui.loading')}</p>
       ) : refs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No shared refs attached.</p>
+        <p className="text-sm text-muted-foreground">{t('sharedRefs.none')}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {refs.map((ref) => (
@@ -96,10 +96,10 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
               <span className="font-mono">
                 {ref.scopeType}:{ref.entryKey}
                 {ref.alias ? ` → ${ref.alias}` : ''}
-                {ref.isSecret ? ' · secret' : ''}
+                {ref.isSecret ? t('sharedRefs.secret') : ''}
               </span>
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setRemoveTarget(ref)}>
-                Remove
+                {t('ui.remove')}
               </Button>
             </li>
           ))}
@@ -114,7 +114,7 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
             onChange={(e) => setPick(e.target.value)}
             disabled={busy || options.length === 0}
           >
-            <option value="">{options.length ? 'Use shared…' : 'No shared keys'}</option>
+            <option value="">{options.length ? t('sharedRefs.choose') : t('sharedRefs.empty')}</option>
             {options.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
@@ -124,13 +124,13 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
         </div>
         <Input
           className="sm:max-w-[10rem]"
-          placeholder="Alias (optional)"
+          placeholder={t('sharedRefs.alias')}
           value={alias}
           onChange={(e) => setAlias(e.target.value)}
           disabled={busy}
         />
         <Button type="button" size="sm" disabled={busy || !pick} onClick={() => void onAttach()}>
-          Attach
+          {t('sharedRefs.add')}
         </Button>
       </div>
       <ConfirmDestructiveDialog

@@ -2,24 +2,16 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, Loader2Icon } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { Sandbox } from '../../../gen/v1/sandbox_pb'
 import { destroySandbox, listSandboxes } from '../services/sandboxes-api'
 import { useLocale } from '../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
-
-function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = (status || '').toLowerCase()
-  if (key === 'running' || key === 'ready') return 'default'
-  if (key === 'failed') return 'destructive'
-  if (key === 'pending') return 'secondary'
-  return 'outline'
-}
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 
 export function SandboxDetailPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { sandboxId = '' } = useParams()
   const navigate = useNavigate()
   const [sandbox, setSandbox] = useState<Sandbox | null>(null)
@@ -43,7 +35,7 @@ export function SandboxDetailPage() {
         await refresh()
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Could not load sandbox')
+          setError(apiError(cause))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -73,7 +65,7 @@ export function SandboxDetailPage() {
   if (!sandbox) {
     return (
       <section className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{error || 'Sandbox not found'}</p>
+        <p className="text-sm text-muted-foreground">{error || t('sandboxes.missing')}</p>
         <Button type="button" variant="outline" onClick={() => navigate('/sandboxes')}>
           {t('common.back')}
         </Button>
@@ -84,19 +76,19 @@ export function SandboxDetailPage() {
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
-        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
+        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label={t('ui.breadcrumb')}>
           <Link className="hover:text-foreground" to="/sandboxes">
-            Sandboxes
+            {t('sandboxes.title')}
           </Link>
           <ChevronRight className="size-3.5" aria-hidden />
           <span className="font-medium text-foreground">{sandbox.name}</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="nx-title">{sandbox.name}</h1>
-          <Badge variant={statusVariant(sandbox.status || 'pending')}>{sandbox.status || 'pending'}</Badge>
+          <StatusBadge status={sandbox.status || 'pending'} />
         </div>
         <p className="text-sm text-muted-foreground">
-          {sandbox.template || 'default'} · TTL {sandbox.ttlSeconds}s
+          {sandbox.template || 'default'} {t('sandboxes.ttlPart')} {sandbox.ttlSeconds}s
         </p>
       </header>
 
@@ -109,13 +101,13 @@ export function SandboxDetailPage() {
       <Card>
         <CardContent className="flex flex-col gap-3 pt-6 text-sm">
           <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <DetailRow label="Template" value={sandbox.template || '—'} />
-            <DetailRow label="TTL" value={`${sandbox.ttlSeconds}s`} />
-            <DetailRow label="CPU" value={`${sandbox.cpu} vCPU`} />
-            <DetailRow label="Memory" value={`${sandbox.memoryMb} MB`} />
-            <DetailRow label="Egress" value={sandbox.egressMode || '—'} />
-            <DetailRow label="Pool" value={sandbox.poolReady ? 'ready' : 'no'} />
-            <DetailRow label="Project" value={sandbox.projectId || '—'} mono />
+            <DetailRow label={t('sandboxes.template')} value={sandbox.template || '—'} />
+            <DetailRow label={t('sandboxes.ttl')} value={`${sandbox.ttlSeconds}s`} />
+            <DetailRow label={t('ui.cpu')} value={`${sandbox.cpu} vCPU`} />
+            <DetailRow label={t('ui.memory')} value={`${sandbox.memoryMb} MB`} />
+            <DetailRow label={t('network.egressPolicy')} value={sandbox.egressMode || '—'} />
+            <DetailRow label={t('sandboxes.pool')} value={sandbox.poolReady ? 'ready' : 'no'} />
+            <DetailRow label={t('ui.project')} value={sandbox.projectId || '—'} mono />
             <DetailRow label="ID" value={sandbox.id} mono />
           </dl>
           <div className="pt-2">

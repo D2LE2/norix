@@ -45,7 +45,7 @@ function canMutateOrgSettings() {
 }
 
 function SharedVariablesScopeCard({ config, disabled }: { config: ScopeConfig; disabled?: boolean }) {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const mutator = canMutateOrgSettings() && !disabled
   const [entries, setEntries] = useState<ScopedVariableItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -64,7 +64,7 @@ function SharedVariablesScopeCard({ config, disabled }: { config: ScopeConfig; d
       const items = await config.list()
       setEntries(items)
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t('projectDetail.sharedVars.loadFailed'))
+      toast.error(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -91,7 +91,7 @@ function SharedVariablesScopeCard({ config, disabled }: { config: ScopeConfig; d
       setForm({ key: '', value: '', isSecret: true })
       await refresh()
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t('projectDetail.sharedVars.saveFailed'))
+      toast.error(apiError(cause))
     } finally {
       setBusy('')
     }

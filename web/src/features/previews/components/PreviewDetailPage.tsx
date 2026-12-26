@@ -2,25 +2,16 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, ExternalLink, Loader2Icon } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { PRPreview } from '../../../gen/v1/preview_pb'
 import { destroyPreview, listPreviews } from '../services/previews-api'
 import { useLocale } from '../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
-
-function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = (status || '').toLowerCase()
-  if (key === 'ready' || key === 'active' || key === 'running') return 'default'
-  if (key === 'destroyed') return 'secondary'
-  if (key === 'failed') return 'destructive'
-  if (key === 'building' || key === 'pending') return 'outline'
-  return 'outline'
-}
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 
 export function PreviewDetailPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { previewId = '' } = useParams()
   const navigate = useNavigate()
   const [preview, setPreview] = useState<PRPreview | null>(null)
@@ -44,7 +35,7 @@ export function PreviewDetailPage() {
         await refresh()
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Could not load preview')
+          setError(apiError(cause))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -74,7 +65,7 @@ export function PreviewDetailPage() {
   if (!preview) {
     return (
       <section className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{error || 'Preview not found'}</p>
+        <p className="text-sm text-muted-foreground">{error || t('previews.missing')}</p>
         <Button type="button" variant="outline" onClick={() => navigate('/previews')}>
           {t('common.back')}
         </Button>
@@ -85,16 +76,16 @@ export function PreviewDetailPage() {
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
-        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
+        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label={t('ui.breadcrumb')}>
           <Link className="hover:text-foreground" to="/previews">
-            Previews
+            {t('nav.previews')}
           </Link>
           <ChevronRight className="size-3.5" aria-hidden />
           <span className="font-medium text-foreground">{preview.repo}</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="nx-title">{preview.repo}</h1>
-          <Badge variant={statusVariant(preview.status || 'pending')}>{preview.status || 'pending'}</Badge>
+          <StatusBadge status={preview.status || 'pending'} />
         </div>
         <p className="text-sm text-muted-foreground">PR #{preview.prNumber}</p>
       </header>
@@ -109,11 +100,11 @@ export function PreviewDetailPage() {
         <CardContent className="flex flex-col gap-3 pt-6 text-sm">
           <dl className="grid grid-cols-1 gap-2">
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">URL</dt>
+              <dt className="text-muted-foreground">{t('previews.url')}</dt>
               <dd className="max-w-[70%] truncate text-right">{preview.previewUrl || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">Project</dt>
+              <dt className="text-muted-foreground">{t('ui.project')}</dt>
               <dd className="font-mono text-xs">{preview.projectId || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
@@ -130,7 +121,7 @@ export function PreviewDetailPage() {
                 onClick={() => window.open(preview.previewUrl, '_blank', 'noopener,noreferrer')}
               >
                 <ExternalLink data-icon="inline-start" />
-                Open URL
+                {t('previews.open')}
               </Button>
             ) : null}
             <Button

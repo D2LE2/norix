@@ -66,7 +66,7 @@ export function NodesPage() {
           if (ver) setControlPlaneVersion(ver)
         }
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? apiError(cause.message) : t('nodes.loadFailed'))
+        if (!cancelled) setError(apiError(cause))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -100,7 +100,7 @@ export function NodesPage() {
       const items = await listNodes()
       setNodes(items)
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('nodes.joinFailed'))
+      setError(apiError(cause))
     } finally {
       setCreating(false)
     }
@@ -118,7 +118,7 @@ export function NodesPage() {
       await cordonNode(node.id, cordoned)
       setNodes(await listNodes())
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('nodes.card.actionFailed'))
+      setError(apiError(cause))
     } finally {
       setActionBusyId('')
     }
@@ -138,7 +138,7 @@ export function NodesPage() {
       }
       setNodes(await listNodes())
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('nodes.card.actionFailed'))
+      setError(apiError(cause))
     } finally {
       setActionBusyId('')
     }
@@ -189,7 +189,7 @@ export function NodesPage() {
             <div className="flex flex-col gap-1">
               <CardTitle className="text-base">{t('nodes.joinToken')}</CardTitle>
               <CardDescription>
-                {t('nodes.expires', { when: formatWhen(joinToken.expiresAt) })}
+                {t('nodes.expires', { when: formatWhen(t, joinToken.expiresAt) })}
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -327,7 +327,7 @@ export function NodesPage() {
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="node-name">Suggested name</FieldLabel>
+                <FieldLabel htmlFor="node-name">{t('nodes.suggestedName')}</FieldLabel>
                 <Input id="node-name" name="name" placeholder="edge-1" disabled={creating} autoFocus />
               </Field>
             </FieldGroup>

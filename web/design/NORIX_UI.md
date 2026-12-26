@@ -120,6 +120,7 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
    (`Alert` with what failed and a Retry) states.
 3. All user-visible copy goes through `t()`; keys live in the feature's
    `i18n.ts` (EN + ES) and are merged in `shared/i18n/messages.ts`.
+   A text written in a page fails `e2e/words.spec.ts`; names, examples and API values are in its `SAME` list.
 4. Keyboard: every action reachable, visible focus ring (2px brand), dialogs
    trap focus and return it, `aria-live="polite"` on deploy status and logs.
 5. Usable at 375px: no horizontal page scroll; tables stack.

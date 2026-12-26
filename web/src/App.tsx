@@ -38,7 +38,7 @@ function AuthGate() {
     applyStoredTheme()
     void authClient.getBootstrapStatus(create(GetBootstrapStatusRequestSchema, {}))
       .then((response) => setConfigured(response.configured))
-      .catch((cause) => setError(cause instanceof Error ? apiError(cause.message) : t('auth.reachError')))
+      .catch((cause) => setError(apiError(cause)))
   }, [apiError, t])
 
   async function signOut() {

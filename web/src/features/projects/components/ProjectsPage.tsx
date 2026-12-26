@@ -104,7 +104,7 @@ export function ProjectsPage() {
       try {
         await load()
       } catch (cause) {
-        setError(cause instanceof Error ? apiError(cause.message) : t('projects.loadFailed'))
+        setError(apiError(cause))
       } finally {
         setLoading(false)
       }
@@ -132,7 +132,7 @@ export function ProjectsPage() {
       await load()
       navigate(`/projects/${created.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('projects.createFailed'))
+      setError(apiError(cause))
     } finally {
       setCreating(false)
     }
@@ -244,7 +244,7 @@ export function ProjectsPage() {
                     <TableHead className="text-right">{t('projects.workloads')}</TableHead>
                     <TableHead className="text-right">{t('projects.running')}</TableHead>
                     <TableHead className="text-right">{t('projects.failed')}</TableHead>
-                    <TableHead className="w-20"><span className="sr-only">Actions</span></TableHead>
+                    <TableHead className="w-20"><span className="sr-only">{t('ui.actions')}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -278,7 +278,7 @@ export function ProjectsPage() {
                               type="button"
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={`Delete ${project.name}`}
+                              aria-label={t('ui.deleteName', { name: project.name })}
                               onClick={(event) => {
                                 event.stopPropagation()
                                 setDeleteTarget(project)

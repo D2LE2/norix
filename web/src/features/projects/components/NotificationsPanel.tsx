@@ -78,7 +78,7 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
       const items = await listNotificationChannels(projectId)
       setChannels(items)
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('notify.loadFailed'))
+      setError(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -154,7 +154,7 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
       setNotice(t('notify.saved'))
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('notify.saveFailed'))
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }
@@ -174,7 +174,7 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
       })
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('notify.updateFailed'))
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }

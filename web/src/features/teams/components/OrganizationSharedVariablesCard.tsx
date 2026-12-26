@@ -31,7 +31,7 @@ function canMutateOrgSettings() {
 }
 
 export function OrganizationSharedVariablesCard() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const mutator = canMutateOrgSettings()
   const [entries, setEntries] = useState<SharedVariableItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -44,7 +44,7 @@ export function OrganizationSharedVariablesCard() {
       const items = await listOrganizationSharedVariables()
       setEntries(items)
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t('teams.sharedVars.loadFailed'))
+      toast.error(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -70,7 +70,7 @@ export function OrganizationSharedVariablesCard() {
       setForm({ key: '', value: '', isSecret: true })
       await refresh()
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t('teams.sharedVars.saveFailed'))
+      toast.error(apiError(cause))
     } finally {
       setBusy('')
     }

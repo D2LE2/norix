@@ -3,6 +3,7 @@ import { ArrowDownToLine, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from 'cn'
+import { useLocale } from '../i18n'
 
 type Props = {
   text: string
@@ -18,12 +19,13 @@ type Props = {
 /** GitHub-style mono log panel with sticky toolbar (#227). */
 export function LogViewer({
   text,
-  label = 'Logs',
+  label,
   className,
   maxHeightClass = 'max-h-96',
-  emptyMessage = 'No log lines yet.',
+  emptyMessage,
   loading = false,
 }: Props) {
+  const { t } = useLocale()
   const [query, setQuery] = useState('')
   const [follow, setFollow] = useState(true)
   const preRef = useRef<HTMLPreElement>(null)
@@ -50,19 +52,19 @@ export function LogViewer({
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter logs…"
+          placeholder={t('logs.filterHint')}
           className="h-9 max-w-xs flex-1 font-mono text-xs"
-          aria-label="Filter logs"
+          aria-label={t('logs.filter')}
         />
         <Button
           type="button"
           size="sm"
           variant={follow ? 'default' : 'secondary'}
           onClick={() => setFollow((v) => !v)}
-          title="Auto-scroll to latest"
+          title={t('logs.followHelp')}
         >
           <ArrowDownToLine data-icon="inline-start" />
-          {follow ? 'Following' : 'Follow'}
+          {follow ? t('logs.following') : t('logs.follow')}
         </Button>
       </div>
       <pre
@@ -77,7 +79,7 @@ export function LogViewer({
           if (!atBottom && follow) setFollow(false)
         }}
       >
-        {loading && !filtered ? 'Loading logs…' : filtered || emptyMessage}
+        {loading && !filtered ? t('logs.loading') : filtered || (emptyMessage ?? t('logs.empty'))}
       </pre>
     </div>
   )

@@ -12,7 +12,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -22,6 +21,7 @@ import {
   type BackupItem,
 } from '../services/ops-api'
 import { useLocale } from '../../../shared/i18n'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 
 function formatBytes(value: number) {
   if (!value) return '0 B'
@@ -35,15 +35,8 @@ function formatBytes(value: number) {
   return `${size.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`
 }
 
-function backupStatusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = (status || '').toLowerCase()
-  if (key === 'completed' || key === 'restored' || key === 'active') return 'default'
-  if (key === 'failed') return 'destructive'
-  return 'secondary'
-}
-
 export function BackupDetailPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { backupId = '' } = useParams()
   const navigate = useNavigate()
   const [backup, setBackup] = useState<BackupItem | null>(null)
@@ -69,7 +62,7 @@ export function BackupDetailPage() {
         await refresh()
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Could not load backup')
+          setError(apiError(cause))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -91,11 +84,11 @@ export function BackupDetailPage() {
     setError('')
     try {
       const result = await restoreBackup(backup.ID)
-      setNotice(result.error ? `Restore issues: ${result.error}` : `Restored ${backup.Filename}`)
+      setNotice(result.error ? t('ops.restoreIssues', { error: result.error }) : t('ops.restored', { file: backup.Filename }))
       setRestoreConfirmOpen(false)
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Restore failed')
+      setError(apiError(cause))
     } finally {
       setBusy('')
     }
@@ -107,9 +100,9 @@ export function BackupDetailPage() {
     setError('')
     try {
       await downloadBackup(backup)
-      setNotice(`Downloading ${backup.Filename}`)
+      setNotice(t('ops.downloading', { file: backup.Filename }))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Download failed')
+      setError(apiError(cause))
     } finally {
       setBusy('')
     }
@@ -129,7 +122,7 @@ export function BackupDetailPage() {
   if (!backup) {
     return (
       <section className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{error || 'Backup not found'}</p>
+        <p className="text-sm text-muted-foreground">{error || t('ops.missing')}</p>
         <Button type="button" variant="outline" onClick={() => navigate('/ops')}>
           {t('common.back')}
         </Button>
@@ -142,7 +135,7 @@ export function BackupDetailPage() {
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
-        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
+        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label={t('ui.breadcrumb')}>
           <Link className="hover:text-foreground" to="/ops">
             {t('ops.breadcrumb')}
           </Link>
@@ -151,7 +144,7 @@ export function BackupDetailPage() {
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="nx-title">{backup.Filename}</h1>
-          <Badge variant={backupStatusVariant(backup.Status || 'pending')}>{backup.Status || 'pending'}</Badge>
+          <StatusBadge status={backup.Status || 'pending'} />
         </div>
       </header>
 
@@ -166,15 +159,15 @@ export function BackupDetailPage() {
         <CardContent className="flex flex-col gap-3 pt-6 text-sm">
           <dl className="grid grid-cols-1 gap-2">
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">Size</dt>
+              <dt className="text-muted-foreground">{t('ui.size')}</dt>
               <dd>{formatBytes(backup.SizeBytes)}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">Created</dt>
+              <dt className="text-muted-foreground">{t('ui.created')}</dt>
               <dd>{new Date(backup.CreatedAt).toLocaleString()}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">Message</dt>
+              <dt className="text-muted-foreground">{t('ops.message')}</dt>
               <dd>{backup.Message || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">

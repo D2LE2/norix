@@ -40,6 +40,7 @@ import { getNetworkStatus, listEgressPolicies, upsertEgressPolicy } from '../ser
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { useLocale } from '../../../shared/i18n'
 import { modeLabel } from '../lib/mode'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 
 function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
   const key = (status || '').toLowerCase()
@@ -50,7 +51,7 @@ function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'd
 }
 
 export function NetworkPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const navigate = useNavigate()
   const [status, setStatus] = useState<GetNetworkStatusResponse | null>(null)
   const [policies, setPolicies] = useState<EgressPolicy[]>([])
@@ -77,7 +78,7 @@ export function NetworkPage() {
       setProjects(projectItems)
       if (!projectId && projectItems[0]) setProjectId(projectItems[0].id)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load network status')
+      setError(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -105,7 +106,7 @@ export function NetworkPage() {
           current && items.some((item) => item.id === current) ? current : (items[0]?.id ?? ''),
         )
       })
-      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load the apps'))
+      .catch((cause) => setError(apiError(cause)))
   }, [projectId])
 
   async function onEgress(event: FormEvent<HTMLFormElement>) {
@@ -132,7 +133,7 @@ export function NetworkPage() {
       await refresh()
       navigate(`/network/policies/${encodeURIComponent(targetWorkload)}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not change the internet access')
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }
@@ -215,7 +216,7 @@ export function NetworkPage() {
           <CardDescription>
             {loading ? '…' : (policies.length === 1 ? t('network.policyOne', { count: policies.length }) : t('network.policyMany', { count: policies.length }))}
             {' · '}
-            {records.length} DNS record{records.length === 1 ? '' : 's'} · click a row for detail · poll 5s
+            {t('network.records', { count: records.length })}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -225,13 +226,13 @@ export function NetworkPage() {
             <Empty className="border border-dashed py-10">
               <EmptyHeader>
                 <EmptyMedia variant="icon"><Network /></EmptyMedia>
-                <EmptyTitle>No network data</EmptyTitle>
-                <EmptyDescription>No limits yet: all the apps can reach the internet.</EmptyDescription>
+                <EmptyTitle>{t('network.empty')}</EmptyTitle>
+                <EmptyDescription>{t('network.noLimits')}</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
                   <Plus data-icon="inline-start" />
-                  Internet access
+                  {t('network.egressPolicy')}
                 </Button>
               </EmptyContent>
             </Empty>
@@ -241,15 +242,15 @@ export function NetworkPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Workload</TableHead>
-                      <TableHead>Mode</TableHead>
-                      <TableHead>Allowlist</TableHead>
+                      <TableHead>{t('domains.field.workload')}</TableHead>
+                      <TableHead>{t('network.reach')}</TableHead>
+                      <TableHead>{t('network.allowed')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {policies.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={3} className="text-muted-foreground">No limits yet.</TableCell>
+                        <TableCell colSpan={3} className="text-muted-foreground">{t('network.noLimitsShort')}</TableCell>
                       </TableRow>
                     ) : (
                       policies.map((policy) => {
@@ -279,10 +280,10 @@ export function NetworkPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Node</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>WG</TableHead>
-                        <TableHead>Error</TableHead>
+                        <TableHead>{t('ui.node')}</TableHead>
+                        <TableHead>{t('ui.state')}</TableHead>
+                        <TableHead>{t('network.address')}</TableHead>
+                        <TableHead>{t('ui.error')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -294,9 +295,7 @@ export function NetworkPage() {
                         >
                           <TableCell className="font-medium">{node.name}</TableCell>
                           <TableCell>
-                            <Badge variant={statusVariant(node.networkStatus || 'pending')}>
-                              {node.networkStatus || 'pending'}
-                            </Badge>
+                            <StatusBadge status={node.networkStatus || 'pending'} />
                           </TableCell>
                           <TableCell className="font-mono text-xs">{node.wgAddress || '—'}</TableCell>
                           <TableCell>{node.lastError || '—'}</TableCell>
@@ -318,7 +317,7 @@ export function NetworkPage() {
                     ))}
                   </ul>
                   {records.length > 8 ? (
-                    <p className="text-xs text-muted-foreground">+{records.length - 8} more</p>
+                    <p className="text-xs text-muted-foreground">{t('network.moreRecords', { count: records.length - 8 })}</p>
                   ) : null}
                 </div>
               ) : null}

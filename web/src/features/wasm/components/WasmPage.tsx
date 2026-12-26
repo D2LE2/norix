@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Cpu, Loader2Icon, Plus } from 'lucide-react'
 import { cn } from 'cn'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -36,19 +35,14 @@ import type { WasmFunction } from '../../../gen/v1/wasm_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { listProjects } from '../../projects/services/projects-api'
 import { createWasmFunction, listWasmFunctions } from '../services/wasm-api'
+import { useLocale } from '../../../shared/i18n'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
 
-function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = (status || '').toLowerCase()
-  if (key === 'running' || key === 'ready') return 'default'
-  if (key === 'failed') return 'destructive'
-  if (key === 'pending' || key === 'deploying') return 'secondary'
-  return 'outline'
-}
-
 export function WasmPage() {
+  const { t, apiError } = useLocale()
   const [projects, setProjects] = useState<Project[]>([])
   const [items, setItems] = useState<WasmFunction[]>([])
   const [projectId, setProjectId] = useState('')
@@ -73,7 +67,7 @@ export function WasmPage() {
 
   useEffect(() => {
     void refresh().catch((cause) => {
-      setError(cause instanceof Error ? cause.message : 'Could not load Wasm functions')
+      setError(apiError(cause))
       setLoading(false)
     })
   }, [])
@@ -105,34 +99,34 @@ export function WasmPage() {
         fuelLimit: BigInt(String(form.get('fuelLimit') ?? '1000000000')),
         memoryLimitMb: Number(form.get('memoryLimitMb') ?? 64),
       })
-      setNotice('Wasm function created')
+      setNotice(t('wasm.created'))
       setModalOpen(false)
       await refresh(projectId)
       if (created?.id) setSelectedId(created.id)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create Wasm function')
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }
   }
 
   const metrics = [
-    { label: 'Functions', value: loading ? null : String(items.length) },
-    { label: 'Active', value: loading ? null : String(ready) },
-    { label: 'Pending', value: loading ? null : String(pending) },
-    { label: 'Failed', value: loading ? null : String(failed) },
+    { label: t('wasm.functions'), value: loading ? null : String(items.length) },
+    { label: t('ui.active'), value: loading ? null : String(ready) },
+    { label: t('ui.pending'), value: loading ? null : String(pending) },
+    { label: t('ui.failed'), value: loading ? null : String(failed) },
   ]
 
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="nx-title">Wasm functions</h1>
-          <p className="text-sm text-muted-foreground">Wasm components with fuel/memory limits and WASI HTTP</p>
+          <h1 className="nx-title">{t('wasm.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('wasm.desc')}</p>
         </div>
         <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
           <Plus data-icon="inline-start" />
-          New function
+          {t('wasm.new')}
         </Button>
       </header>
 
@@ -159,14 +153,14 @@ export function WasmPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
         <Card>
           <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle>Functions</CardTitle>
+            <CardTitle>{t('wasm.functions')}</CardTitle>
             <select
-              aria-label="Project"
+              aria-label={t('ui.project')}
               className={cn(selectClass, 'sm:w-48')}
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
             >
-              <option value="" disabled>Select project</option>
+              <option value="" disabled>{t('ui.chooseProject')}</option>
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>{project.name}</option>
               ))}
@@ -179,13 +173,13 @@ export function WasmPage() {
               <Empty className="border border-dashed py-10">
                 <EmptyHeader>
                   <EmptyMedia variant="icon"><Cpu /></EmptyMedia>
-                  <EmptyTitle>No functions</EmptyTitle>
-                  <EmptyDescription>No Wasm functions in this project.</EmptyDescription>
+                  <EmptyTitle>{t('wasm.none')}</EmptyTitle>
+                  <EmptyDescription>{t('wasm.noneDesc')}</EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
                   <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
                     <Plus data-icon="inline-start" />
-                    New function
+                    {t('wasm.new')}
                   </Button>
                 </EmptyContent>
               </Empty>
@@ -194,11 +188,11 @@ export function WasmPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Image</TableHead>
-                      <TableHead>Fuel</TableHead>
-                      <TableHead>Memory</TableHead>
+                      <TableHead>{t('ui.name')}</TableHead>
+                      <TableHead>{t('ui.state')}</TableHead>
+                      <TableHead>{t('ui.image')}</TableHead>
+                      <TableHead>{t('wasm.fuel')}</TableHead>
+                      <TableHead>{t('ui.memory')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -215,7 +209,7 @@ export function WasmPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={statusVariant(item.status || 'pending')}>{item.status || 'pending'}</Badge>
+                          <StatusBadge status={item.status || 'pending'} />
                         </TableCell>
                         <TableCell className="max-w-[140px] truncate">{item.imageRef || '—'}</TableCell>
                         <TableCell>{String(item.fuelLimit)}</TableCell>
@@ -231,21 +225,21 @@ export function WasmPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Detail</CardTitle>
+            <CardTitle className="text-base">{t('ui.detail')}</CardTitle>
             <CardDescription>
-              {selected ? selected.name : 'Select a function to view image, fuel, and memory.'}
+              {selected ? selected.name : t('wasm.detailDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {!selected ? (
-              <p className="text-sm text-muted-foreground">Select a row in the table.</p>
+              <p className="text-sm text-muted-foreground">{t('wasm.pick')}</p>
             ) : (
               <>
-                <Badge variant={statusVariant(selected.status || 'pending')}>{selected.status || 'pending'}</Badge>
+                <StatusBadge status={selected.status || 'pending'} />
                 <dl className="grid grid-cols-1 gap-2 text-sm">
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Image</dt><dd className="truncate">{selected.imageRef || '—'}</dd></div>
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Fuel</dt><dd>{String(selected.fuelLimit)}</dd></div>
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Memory</dt><dd>{selected.memoryLimitMb} MB</dd></div>
+                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{t('ui.image')}</dt><dd className="truncate">{selected.imageRef || '—'}</dd></div>
+                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{t('wasm.fuel')}</dt><dd>{String(selected.fuelLimit)}</dd></div>
+                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{t('ui.memory')}</dt><dd>{selected.memoryLimitMb} MB</dd></div>
                   <div className="flex justify-between gap-2"><dt className="text-muted-foreground">ID</dt><dd className="font-mono text-xs">{selected.id}</dd></div>
                 </dl>
               </>
@@ -258,12 +252,12 @@ export function WasmPage() {
         <DialogContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onCreate(event)}>
             <DialogHeader>
-              <DialogTitle>New Wasm function</DialogTitle>
-              <DialogDescription>Register a Wasm component with fuel and memory limits.</DialogDescription>
+              <DialogTitle>{t('wasm.newTitle')}</DialogTitle>
+              <DialogDescription>{t('wasm.newDesc')}</DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="wasm-project">Project</FieldLabel>
+                <FieldLabel htmlFor="wasm-project">{t('ui.project')}</FieldLabel>
                 <select id="wasm-project" name="projectId" className={selectClass} value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
                   {projects.map((project) => (
                     <option key={project.id} value={project.id}>{project.name}</option>
@@ -271,27 +265,27 @@ export function WasmPage() {
                 </select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="wasm-name">Name</FieldLabel>
+                <FieldLabel htmlFor="wasm-name">{t('ui.name')}</FieldLabel>
                 <Input id="wasm-name" name="name" required placeholder="token-hasher" disabled={busy} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="wasm-image">OCI Wasm reference</FieldLabel>
+                <FieldLabel htmlFor="wasm-image">{t('wasm.reference')}</FieldLabel>
                 <Input id="wasm-image" name="imageRef" required placeholder="ghcr.io/org/app.wasm:v1" disabled={busy} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="wasm-fuel">Fuel limit</FieldLabel>
+                <FieldLabel htmlFor="wasm-fuel">{t('wasm.fuelLimit')}</FieldLabel>
                 <Input id="wasm-fuel" name="fuelLimit" defaultValue="1000000000" disabled={busy} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="wasm-mem">Memory (MB)</FieldLabel>
+                <FieldLabel htmlFor="wasm-mem">{t('ui.memoryMb')}</FieldLabel>
                 <Input id="wasm-mem" name="memoryLimitMb" type="number" defaultValue={64} disabled={busy} />
               </Field>
             </FieldGroup>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>{t('ui.cancel')}</Button>
               <Button type="submit" disabled={busy}>
                 {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {busy ? 'Creating…' : 'Create function'}
+                {busy ? t('ui.creating') : t('wasm.create')}
               </Button>
             </DialogFooter>
           </form>
