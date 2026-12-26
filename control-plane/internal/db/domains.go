@@ -2,9 +2,11 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -77,15 +79,25 @@ func DomainPublicURL(hostname string) string {
 	if hostname == "" {
 		return ""
 	}
-	port := strings.TrimSpace(os.Getenv("NORIX_EDGE_HTTPS_PORT"))
-	if port == "" {
-		port = "443"
-	}
+	port := EdgeHTTPSPort()
 	if port == "443" {
 		return "https://" + hostname
 	}
 	return fmt.Sprintf("https://%s:%s", hostname, port)
 }
+
+// EdgeHTTPSPort is where the proxy of each node receives the visits.
+func EdgeHTTPSPort() string {
+	if port := strings.TrimSpace(os.Getenv("NORIX_EDGE_HTTPS_PORT")); port != "" {
+		return port
+	}
+	return "443"
+}
+
+// ErrInvalidHostname: the proxy would never receive a visit for this name.
+var ErrInvalidHostname = errors.New("hostname is not valid")
+
+var validHostname = regexp.MustCompile(`^(\*\.)?[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?)*$`)
 
 func NormalizeHostname(hostname string) string {
 	hostname = strings.ToLower(strings.TrimSpace(hostname))
@@ -100,15 +112,15 @@ func ChooseTLSMode(hostname, requested string) string {
 	if requested == "internal" || requested == "acme" {
 		return requested
 	}
-	if isLocalName(hostname) || os.Getenv("NORIX_FORCE_ACME") == "0" {
+	if IsLocalName(hostname) || os.Getenv("NORIX_FORCE_ACME") == "0" {
 		return "internal"
 	}
 	// A browser rejects the internal certificate, so a public name gets a public one (#518).
 	return "acme"
 }
 
-// isLocalName reports names that no public authority can certify.
-func isLocalName(hostname string) bool {
+// IsLocalName reports names that no public authority can certify.
+func IsLocalName(hostname string) bool {
 	if net.ParseIP(hostname) != nil || !strings.Contains(hostname, ".") {
 		return true
 	}
@@ -123,6 +135,9 @@ func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID,
 	hostname = NormalizeHostname(hostname)
 	if hostname == "" || workloadID == "" {
 		return DomainRoute{}, fmt.Errorf("workload id and hostname are required")
+	}
+	if len(hostname) > 253 || !validHostname.MatchString(hostname) {
+		return DomainRoute{}, ErrInvalidHostname
 	}
 	tlsMode = ChooseTLSMode(hostname, tlsMode)
 

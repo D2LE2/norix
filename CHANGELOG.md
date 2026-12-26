@@ -13,6 +13,8 @@
 
 ### Changed
 
+- **Domains** says what each domain needs to open (#302): the DNS record to create, the command for a node without a proxy, the ports to open, or the app that is stopped. The panel checks the DNS and the certificate itself (`GET /api/domains` and `GET /api/domains/{id}`). Before, a domain without a DNS record was shown as active.
+- A name that is not a domain is rejected when you add it, and the panel does not take a domain away from another app (#302).
 - **Nodes** is one table, and connecting a node is one command to paste (#301). The page waits and says when the server is connected. The page of a node says what it runs and what moves when you empty it, what to check when it does not answer, and when there is a new version for it. The role of a node (`worker` or `edge`) is not in the panel any more: both did the same.
 - The page of an **app** has one section for each thing (#300): summary, deployments, log, variables, domains, volumes, terminal and settings. The summary says where the app opens, what is next, where each replica is and, if a deployment failed, why, with the image to correct it there. **Save and deploy** does both in one step.
 - The health check of an app is a list with three options, and the JSON is only for the rest (#300).

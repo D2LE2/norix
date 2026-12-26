@@ -401,7 +401,7 @@ Ver también [web/README.md](../web/README.md).
 | `web/components.json` | shadcn/ui | Config del generador de componentes. |
 | `web/playwright.config.ts` | Playwright | E2E contra `NORIX_E2E_BASE_URL` (por defecto `:8080`). |
 | `web/index.html` | HTML raíz | Monta `src/main.tsx`. |
-| `web/.env.example` | Plantilla | `VITE_NORIX_API_URL`, `VITE_EDGE_HTTPS_PORT`, `VITE_EDGE_HTTP_PORT`. |
+| `web/.env.example` | Plantilla | `VITE_NORIX_API_URL`. |
 | `web/.gitignore` | Git | Ignora `dist`, `node_modules`, resultados de tests. |
 | `web/public/favicon.svg`, `icons.svg` | Estáticos | Favicon e iconos. |
 | `web/README.md` | Documentación | Sistema de diseño y desarrollo. |
@@ -667,7 +667,6 @@ Se leen en `agent/src/config.rs` salvo que se indique. Tabla completa en [agent/
 | Componente | Variable | Dónde |
 |---|---|---|
 | Web | `VITE_NORIX_API_URL` | `web/src/api/clients.ts` (por defecto `/api`), `ops-api.ts`, `teams-api.ts`, `LoginForm.tsx`. |
-| Web | `VITE_EDGE_HTTPS_PORT`, `VITE_EDGE_HTTP_PORT` | `web/src/shared/lib/edge.ts`. |
 | Web (E2E) | `NORIX_E2E_BASE_URL`, `NORIX_E2E` | `web/playwright.config.ts`, `package.json`. |
 | CLI | `NORIX_API`, `NORIX_TOKEN` | `cli/src/main.rs`. |
 | MCP | `NORIX_API` (o `NORIX_URL`), `NORIX_TOKEN` | `mcp/src/config.rs`. |

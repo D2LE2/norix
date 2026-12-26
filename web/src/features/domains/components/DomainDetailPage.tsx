@@ -1,291 +1,224 @@
-import { useEffect, useState } from 'react'
-import { ExternalLink, Loader2Icon, Settings2 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Check, Copy, ExternalLink, Loader2Icon, Minus, Settings2, X } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { domainPublicUrl } from '../../../shared/lib/edge'
-import type { DomainRoute } from '../../../gen/v1/workload_pb'
-import { assignDomain, listDomains, unassignDomain } from '../services/domains-api'
-import {
-  domainStatusLabel,
-  domainNodeWithoutProxy,
-  domainTlsPhase,
-  isDomainInProgress,
-  type DomainTlsPhase,
-} from '../lib/domain-display'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { changes } from '../../../shared/lib/changes'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
+import { LayerCard } from '../../../shared/ui/LayerCard'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
+import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
-import { tlsModeLabel } from '../lib/tls-mode'
+import { normalizeDomainStatus } from '../lib/domain-display'
+import { domainState } from '../lib/domain-state'
+import { getDomainPage, type DomainPage } from '../services/domain-page-api'
+import { assignDomain, unassignDomain } from '../services/domains-api'
 
-const PHASE_COPY: Record<DomainTlsPhase, MessageKey> = {
-  queued: 'domains.phase.queued',
-  edge: 'domains.phase.edge',
-  tls: 'domains.phase.tls',
-  active: 'domains.phase.active',
-  failed: 'domains.phase.failed',
-  deleting: 'domains.phase.deleting',
+const REFRESH_MS = 5000
+const PROXY = `docker run -d --name norix-edge --restart unless-stopped --network host \\
+  -v norix_edge_data:/data -v norix_edge_config:/config \\
+  caddy:2.8-alpine caddy run --resume`
+
+type StepState = 'ok' | 'busy' | 'bad' | 'off'
+
+/** A domain: what works, and the one thing that is left to do (#302). */
+export function DomainDetailPage() {
+  const { domainId = '' } = useParams()
+  return <DomainView key={domainId} domainId={domainId} />
 }
 
-const POLL_MS = 3000
-
-export function DomainDetailPage() {
+function DomainView({ domainId }: { domainId: string }) {
   const { t, apiError } = useLocale()
-  const { domainId = '' } = useParams()
   const navigate = useNavigate()
-  const [route, setRoute] = useState<DomainRoute | null>(null)
+  const [domain, setDomain] = useState<DomainPage | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [actionBusy, setActionBusy] = useState(false)
-  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [removing, setRemoving] = useState(false)
 
-  async function refreshRoute() {
-    const routes = await listDomains()
-    const found = routes.find((item) => item.id === domainId) ?? null
-    setRoute(found)
-    return found
-  }
-
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      setError('')
-      setLoading(true)
-      try {
-        await refreshRoute()
-      } catch (cause) {
-        if (!cancelled) {
-          setError(apiError(cause))
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when domain id changes
-  }, [domainId])
-
-  // Poll only while edge/TLS is in progress; stop on active or failed.
-  useEffect(() => {
-    if (!route || !isDomainInProgress(route.status)) return
-    const timer = window.setInterval(() => {
-      void listDomains()
-        .then((routes) => {
-          setRoute(routes.find((item) => item.id === domainId) ?? null)
-        })
-        .catch(() => { /* keep last good snapshot */ })
-    }, POLL_MS)
-    return () => window.clearInterval(timer)
-  }, [domainId, route?.status])
-
-  async function onRetry() {
-    if (!route) return
-    setActionBusy(true)
-    setError('')
-    setNotice('')
+  const refresh = useCallback(async () => {
     try {
-      await assignDomain({
-        workloadId: route.workloadId,
-        hostname: route.hostname,
-        tlsMode: route.tlsMode || 'internal',
-      })
-      setNotice(t('domains.retryQueued', { hostname: route.hostname }))
-      await refreshRoute()
+      setDomain(await getDomainPage(domainId))
+      setError('')
     } catch (cause) {
       setError(apiError(cause))
+    }
+  }, [domainId, apiError])
+
+  useEffect(() => {
+    let going = false
+    const look = () => {
+      // A look can take some seconds: it asks the DNS and the node.
+      if (document.hidden || going) return
+      going = true
+      void refresh().finally(() => { going = false })
+    }
+    const first = window.setTimeout(look)
+    const timer = window.setInterval(look, REFRESH_MS)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+    }
+  }, [refresh])
+
+  const failure = error ? <ErrorState what={t('infra.domain.kind')} message={error} onRetry={() => void refresh()} /> : null
+  if (!domain) {
+    return (
+      <ResourceWorkspace chrome={null}>
+        <h1 className="sr-only">{t('infra.domain.kind')}</h1>
+        {failure ?? <LoadingRows rows={3} />}
+        {failure ? <Button asChild variant="outline" className="self-start"><Link to="/domains">{t('common.back')}</Link></Button> : null}
+      </ResourceWorkspace>
+    )
+  }
+  const current = domain
+
+  async function onRetry() {
+    setBusy(true)
+    try {
+      await assignDomain({ workloadId: current.app_id, hostname: current.hostname, tlsMode: current.tls_mode })
+      changes.emit()
+      await refresh()
+    } catch (cause) {
+      toast.error(apiError(cause))
     } finally {
-      setActionBusy(false)
+      setBusy(false)
     }
   }
 
+  const status = normalizeDomainStatus(domain.status)
+  const state = domainState(domain)
+  const needsDns = domain.dns === 'missing' || (domain.dns === 'other' && domain.certificate !== 'ok')
+  const appPath = `/projects/${domain.project_id}/workloads/${domain.app_id}`
 
-  if (loading && !route) {
-    return (
-      <ResourceWorkspace chrome={null}>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" aria-hidden />
-          <span>{t('common.loading')}</span>
-        </div>
-      </ResourceWorkspace>
-    )
-  }
-
-  if (!route) {
-    return (
-      <ResourceWorkspace chrome={null}>
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">{error || t('domains.notFound')}</p>
-          <Button type="button" variant="outline" onClick={() => navigate('/domains')}>
-            {t('common.back')}
-          </Button>
-        </div>
-      </ResourceWorkspace>
-    )
-  }
-
-  const status = domainStatusLabel(route.status)
-  const phase = domainTlsPhase(route.status, route.tlsMode)
-  const inProgress = isDomainInProgress(route.status)
-  const lastError = (route.lastError || '').trim()
-  const noProxyOn = domainNodeWithoutProxy(lastError)
-  const showRetry = status !== 'active' && status !== 'deleting'
+  // After a step that waits for the person, the next ones cannot work yet.
+  const dnsStep: StepState = needsDns ? 'bad' : domain.dns === 'unknown' ? 'off' : 'ok'
+  const proxyStep: StepState = domain.no_proxy ? 'bad' : status === 'active' ? 'ok' : status === 'failed' ? 'bad' : 'busy'
+  const certificateStep: StepState = domain.certificate === 'ok' || (domain.certificate === 'internal' && status === 'active')
+    ? 'ok'
+    : needsDns || domain.no_proxy || domain.certificate === 'unknown' || status !== 'active' ? 'off' : domain.certificate === 'closed' ? 'bad' : 'busy'
+  const appStep: StepState = domain.app_status === 'running' ? 'ok' : ['deploying', 'building', 'pending', 'queued'].includes(domain.app_status) ? 'busy' : 'bad'
 
   const chrome: ResourceChrome = {
-    id: route.id,
-    name: route.hostname,
+    id: domain.id,
+    name: domain.hostname,
     kind: t('infra.domain.kind'),
-    status,
-    statusLabel: status,
-    crumbs: [
-      { label: t('infra.domains.back'), to: '/domains' },
-      { label: route.hostname },
-    ],
-    menu: {
-      groups: [
-        {
-          items: [
-            { to: `/domains/${route.id}`, label: t('infra.domain.menu.general'), icon: Settings2, end: true },
-          ],
-        },
-      ],
-    },
+    status: { ok: 'active', busy: 'pending', err: 'failed', warn: 'degraded', idle: 'idle' }[state.tone],
+    statusLabel: t(state.label),
+    crumbs: [{ label: t('nav.domains'), to: '/domains' }, { label: domain.hostname }],
     actions: (
       <div className="flex flex-wrap gap-2">
-        {status === 'active' ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => window.open(domainPublicUrl(route.hostname, route.httpsUrl), '_blank', 'noopener,noreferrer')}
-          >
-            <ExternalLink data-icon="inline-start" />
-            {t('domains.openHttps')}
+        {state.tone === 'ok' ? (
+          <Button asChild size="sm">
+            <a href={domain.url} target="_blank" rel="noopener noreferrer"><ExternalLink data-icon="inline-start" aria-hidden />{t('domains.open')}</a>
           </Button>
         ) : null}
-        {showRetry ? (
-          <Button type="button" size="sm" variant="outline" disabled={actionBusy} onClick={() => void onRetry()}>
-            {actionBusy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-            {t('domains.retry')}
-          </Button>
-        ) : null}
-        <Button type="button" size="sm" variant="destructive" disabled={actionBusy} onClick={() => setRemoveConfirmOpen(true)}>
-          {t('common.delete')}
-        </Button>
+        <Button type="button" size="sm" variant="destructive" disabled={status === 'deleting'} onClick={() => setRemoving(true)}>{t('domains.remove')}</Button>
       </div>
     ),
+    menu: { groups: [{ items: [{ to: `/domains/${domain.id}`, label: t('infra.domain.kind'), icon: Settings2, end: true }] }] },
   }
 
   return (
-    <ResourceWorkspace
-      chrome={chrome}
-      summary={
-        inProgress ? (
-          <span className="inline-flex items-center gap-1.5" role="status">
-            <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-            {t('domains.polling')}
-          </span>
-        ) : (
-          <span>
-            {t(tlsModeLabel(route.tlsMode))}
-            {' · '}
-            {t(PHASE_COPY[phase])}
-          </span>
-        )
-      }
-    >
-
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-      {notice ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {notice}
-        </p>
-      ) : null}
-
-      {inProgress ? (
-        <Alert>
-          <AlertTitle>{t('domains.phaseTitle')}</AlertTitle>
-          <AlertDescription>{t(PHASE_COPY[phase])}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {status === 'failed' && lastError ? (
-        <Alert variant="destructive">
-          <AlertTitle>{noProxyOn ? t('domains.noProxyTitle', { node: noProxyOn }) : t('domains.lastErrorTitle')}</AlertTitle>
-          <AlertDescription>{noProxyOn ? t('domains.noProxyBody') : lastError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {inProgress && lastError ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t('domains.lastErrorWhilePending')}</AlertTitle>
-          <AlertDescription>{lastError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <Card>
-        <CardContent className="flex flex-col gap-4 pt-6">
-          <dl className="grid grid-cols-1 gap-2 text-sm">
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">{t('domains.field.tlsMode')}</dt>
-              <dd>{t(tlsModeLabel(route.tlsMode))}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">{t('domains.field.tlsPhase')}</dt>
-              <dd>{t(PHASE_COPY[phase])}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">{t('domains.field.generation')}</dt>
-              <dd>{String(route.edgeGeneration)}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">{t('domains.field.workload')}</dt>
-              <dd className="font-mono text-xs">{route.workloadId}</dd>
-            </div>
+    <ResourceWorkspace chrome={chrome} summary={<>{t('domains.opens')} <Link to={appPath} className="underline underline-offset-4">{domain.app_name}</Link></>}>
+      {failure}
+      {domain.no_proxy ? (
+        <LayerCard title={t('domains.noProxyTitle', { node: domain.node })} description={t('domains.noProxyBody')}>
+          <Copyable text={PROXY} label={t('nodes.new.copy')} block />
+        </LayerCard>
+      ) : needsDns && !(domain.dns === 'other' && status === 'failed') ? (
+        <LayerCard title={t('domains.record')} description={t('domains.recordHint')}>
+          <dl className="grid gap-4 text-sm sm:grid-cols-3">
+            <Fact name={t('domains.record.type')}>{domain.address.includes(':') ? 'AAAA' : 'A'}</Fact>
+            <Fact name={t('ui.name')}><Copyable text={domain.hostname} label={t('domains.record.copyName')} /></Fact>
+            <Fact name={t('domains.record.value')}>
+              {domain.address ? <Copyable text={domain.address} label={t('domains.record.copyValue')} /> : domain.node ? t('domains.record.ofNode', { node: domain.node }) : t('domains.record.noNode')}
+            </Fact>
           </dl>
-          <div className="flex flex-wrap gap-2 xl:hidden">
-            {status === 'active' ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => window.open(domainPublicUrl(route.hostname, route.httpsUrl), '_blank', 'noopener,noreferrer')}
-              >
-                <ExternalLink data-icon="inline-start" />
-                {t('domains.openHttps')}
-              </Button>
-            ) : null}
-            {showRetry ? (
-              <Button type="button" size="sm" variant="outline" disabled={actionBusy} onClick={() => void onRetry()}>
-                {actionBusy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                {t('domains.retry')}
-              </Button>
-            ) : null}
-            <Button type="button" size="sm" variant="destructive" disabled={actionBusy} onClick={() => setRemoveConfirmOpen(true)}>
-              {t('common.delete')}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
+          {domain.dns === 'other' ? <p className="mt-4 text-sm text-fg-dim [overflow-wrap:anywhere]">{t(domain.found.length ? 'domains.record.other' : 'domains.record.otherHidden', { found: domain.found.join(', ') })}</p> : null}
+        </LayerCard>
+      ) : status === 'failed' ? (
+        <LayerCard title={t('domains.failed')} description={appStep === 'ok' ? domain.last_error : t('domains.failedApp', { app: domain.app_name })}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void onRetry()}>{t('domains.retry')}</Button>
+        </LayerCard>
+      ) : certificateStep === 'bad' ? (
+        <LayerCard title={t('domains.closed', { node: domain.node })}><p className="text-sm text-fg-dim">{t('domains.closedHint')}</p></LayerCard>
+      ) : null}
+      <LayerCard title={t('domains.steps')}>
+        <ol className="flex flex-col gap-4">
+          <Step state={dnsStep} title={t(domain.dns === 'local' ? 'domains.step.local' : 'domains.step.dns')} />
+          <Step state={proxyStep} title={t('domains.step.proxy')} />
+          <Step state={certificateStep} title={t(domain.certificate === 'internal' ? 'domains.step.internal' : 'domains.step.certificate')} />
+          <Step state={appStep} title={t('domains.step.app', { app: domain.app_name })} />
+        </ol>
+      </LayerCard>
       <ConfirmDestructiveDialog
-        open={removeConfirmOpen}
-        onOpenChange={setRemoveConfirmOpen}
+        open={removing}
+        onOpenChange={setRemoving}
         title={t('domains.removeTitle')}
-        description={t('domains.removeBody', { hostname: route.hostname })}
-        actionLabel={t('common.delete')}
-        onConfirm={() => unassignDomain(route.id)}
-        success={t('destroy.domain', { name: route.hostname })}
-        onDone={() => navigate('/domains')}
+        description={t('domains.removeBody', { hostname: domain.hostname })}
+        actionLabel={t('domains.remove')}
+        onConfirm={() => unassignDomain(domain.id)}
+        success={t('destroy.domain', { name: domain.hostname })}
+        onDone={() => {
+          changes.emit()
+          navigate('/domains')
+        }}
       />
     </ResourceWorkspace>
+  )
+}
+
+const STEPS: Record<StepState, { icon: ReactNode; label: MessageKey; tone: string }> = {
+  ok: { icon: <Check aria-hidden />, label: 'domains.step.ok', tone: 'text-brand-text' },
+  busy: { icon: <Loader2Icon className="animate-spin" aria-hidden />, label: 'domains.step.busy', tone: 'text-fg-dim' },
+  bad: { icon: <X aria-hidden />, label: 'domains.step.bad', tone: 'text-err' },
+  off: { icon: <Minus aria-hidden />, label: 'domains.step.off', tone: 'text-fg-faint' },
+}
+
+function Step({ state, title }: { state: StepState; title: string }) {
+  const { t } = useLocale()
+  const { icon, label, tone } = STEPS[state]
+  return (
+    <li className="flex items-center gap-3 text-sm">
+      <span className={`shrink-0 [&_svg]:size-5 ${tone}`}>{icon}</span>
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{title}</span>
+      <span className={tone}>{t(label)}</span>
+    </li>
+  )
+}
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-fg-dim">{name}</dt>
+      <dd className="mt-1 [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  )
+}
+
+function Copyable({ text, label, block }: { text: string; label: string; block?: boolean }) {
+  const { t } = useLocale()
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success(t('common.copied'))
+    } catch {
+      toast.error(t('nodes.new.copyFailed'))
+    }
+  }
+  if (block) {
+    return (
+      <>
+        <pre className="nx-mono overflow-x-auto rounded-lg bg-hover p-4 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
+        <Button type="button" className="mt-4" onClick={() => void copy()}><Copy data-icon="inline-start" aria-hidden />{label}</Button>
+      </>
+    )
+  }
+  return (
+    <span className="flex items-center gap-1">
+      <code className="nx-mono min-w-0">{text}</code>
+      <Button type="button" size="icon-sm" variant="ghost" aria-label={label} onClick={() => void copy()}><Copy aria-hidden /></Button>
+    </span>
   )
 }

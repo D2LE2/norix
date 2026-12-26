@@ -578,7 +578,7 @@ func (service WorkloadService) AssignDomain(ctx context.Context, request *paasv1
 		db.AuditActor{UserID: identity.UserID, Email: identity.Email},
 	)
 	if err != nil {
-		if strings.Contains(err.Error(), "required") {
+		if errors.Is(err, db.ErrInvalidHostname) || strings.Contains(err.Error(), "required") {
 			return nil, invalidArgument(err.Error())
 		}
 		if strings.Contains(err.Error(), "workload not found") {

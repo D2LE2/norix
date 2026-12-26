@@ -143,13 +143,11 @@ test.describe('Norix lifecycle', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Go back to this version' }).click()
     await expect.poll(running, { timeout: 120_000 }).toBe('nginx:alpine')
 
-    await page.goto('/domains')
-    // While the list loads, the empty page has the same button.
-    await page.getByRole('button', { name: 'Add domain' }).first().click()
-    await page.locator('#domain-project').selectOption({ label: project })
-    await page.locator('#domain-workload').selectOption({ index: 1 })
+    await page.goto('/domains/new')
+    await page.locator('#domain-app').click()
+    await page.getByRole('option', { name: `${app} (${project})` }).click()
     await page.locator('#hostname').fill(hostname)
-    await page.getByRole('dialog').locator('button[type=submit]').click()
+    await page.getByRole('button', { name: 'Add domain' }).click()
     // Norix opens the page of the new domain.
     await expect(page.getByRole('heading', { name: hostname })).toBeVisible()
 

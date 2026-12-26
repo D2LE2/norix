@@ -195,6 +195,7 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
   const crumbs: Crumb[] = useMemo(() => {
     if (chrome?.crumbs?.length) return chrome.crumbs
+    if (location.pathname === '/domains/new') return [{ label: t('nav.domains'), to: '/domains' }, { label: t('app.domains.add') }]
     if (location.pathname === '/nodes/new') return [{ label: t('shell.nodes'), to: '/nodes' }, { label: t('home.connectNode') }]
     const parts = location.pathname.split('/').filter(Boolean)
     return parts

@@ -30,4 +30,4 @@ Dashboard **Network** shows the state of the private network (`GetNetworkStatus`
 
 Edge routing (Caddy) terminates TLS and forwards to app upstreams. Agents may apply edge plans when acting as edge nodes.
 
-If HTTPS links look wrong, check `NORIX_EDGE_HTTPS_PORT` (default `443`; `VITE_EDGE_HTTPS_PORT` in local Vite) and your reverse proxy mapping.
+If HTTPS links look wrong, check `NORIX_EDGE_HTTPS_PORT` (default `443`) and your reverse proxy mapping.

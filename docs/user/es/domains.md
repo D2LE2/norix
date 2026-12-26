@@ -1,18 +1,23 @@
 # Dominios y TLS
 
-## Asignar un dominio
+## Añadir un dominio
 
-1. Abre **Dominios** → **Añadir dominio**
-2. Elige el proyecto y la app, y escribe el nombre
-3. Apunta el DNS de ese nombre al servidor donde corre la app (A/AAAA o CNAME)
+1. Abre **Dominios** → **Añadir un dominio**, o la app → **Dominios**
+2. Elige la app y escribe el nombre. Puedes pegar una dirección completa
+3. Crea el registro DNS que muestra la página, donde compraste el dominio. La página lo comprueba sola
 
-## Estado (lista + detalle)
+## Lo que necesita un dominio
 
-Lista y detalle usan el mismo status de `ListDomains` (normalizado: `pending` → `provisioning` → `active`, o `failed`). En el detalle verás:
+La página de un dominio tiene cuatro pasos. Cuando uno falla, dice qué hacer:
 
-- **Fase TLS** — en cola / aplicando edge / certificado ACME / activo / fallido
-- **Último error** — solo si la API envía `last_error`
-- **Reintentar** — vuelve a encolar el assign; la página hace poll hasta `active` o `failed`
+- **El DNS apunta a tu nodo**: si no, el registro que hay que crear (tipo, nombre y valor). Un servicio como Cloudflare delante da otra dirección: es normal si el certificado está bien
+- **El nodo recibe las visitas**: si no tiene proxy, el comando para arrancarlo
+- **Certificado HTTPS**: el panel abre el dominio en su nodo. Si el puerto 443 no responde, abre los puertos 80 y 443 en el firewall
+- **La app está en marcha**
+
+La lista muestra lo primero que falta por hacer. El panel sabe la dirección de su propio servidor por `NORIX_PUBLIC_URL`. Sin ella, la página pide la IP pública del nodo.
+
+Un dominio abre una sola app. Para pasarlo a otra, quítalo de la primera.
 
 ## Cómo funciona
 
