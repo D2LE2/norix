@@ -37,7 +37,7 @@ En **Nodos**, el servidor debe estar **conectado** con **Docker = sí**. El agen
 3. Nombre `web`, puerto `80` → **Desplegar**.
 4. Espera a que diga `running`.
 
-Para desplegar tu propio código, elige **Repositorio Git público**: consulta [Desplegar](./deploying.md#desplegar-desde-git).
+Para desplegar tu propio código, pega el enlace de su repositorio: consulta [Desplegar](./deploying.md#desplegar-desde-git).
 
 ## 4. Añade un dominio
 
