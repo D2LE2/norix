@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tracing::{info, warn};
+use tracing::{debug, warn};
 
 use crate::client::{DesiredNetworkPlan, ObservedNetwork};
 use crate::fsutil::{private_dir, write_private};
@@ -124,7 +124,7 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
             logs.push(format!("dns hosts apply skipped: {error}"));
         }
     }
-    info!(generation = plan.generation, "network mesh applied");
+    debug!(generation = plan.generation, "network mesh applied");
     ObservedNetwork {
         generation: plan.generation,
         status: "ready".into(),
