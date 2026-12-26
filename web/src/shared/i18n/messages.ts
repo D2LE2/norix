@@ -1621,6 +1621,8 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/environment still has applications/i, 'error.environmentInUse'],
   [/node still has assigned workloads/i, 'error.nodeInUse'],
   [/session is (invalid|required)/i, 'error.session'],
+  [/variable "(?<name>[^"]+)" cannot be read/, 'error.variableUnreadable'],
+  [/variable "(?<name>[^"]+)" has another value/, 'error.variableConflict'],
   [/^empty answer$/, 'error.emptyAnswer'],
   [/^domain line (?<line>\d+)$/, 'error.domainLine'],
   [/^variable line (?<line>\d+)$/, 'error.variableLine'],

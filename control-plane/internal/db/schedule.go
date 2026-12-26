@@ -596,6 +596,9 @@ func deployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, w
 	if err != nil {
 		return Deployment{}, Workload{}, err
 	}
+	if err := workload.variablesReady(); err != nil {
+		return Deployment{}, Workload{}, err
+	}
 	image := strings.TrimSpace(workload.ImageOrSource)
 	if image == "" || image == "pending-build" || workload.Status == "building" {
 		return Deployment{}, Workload{}, fmt.Errorf("image is not ready yet (git build still pending); wait for the build to finish or open Build logs")

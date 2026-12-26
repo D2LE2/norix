@@ -178,6 +178,8 @@ export const en = {
   'ui.spread': 'On different nodes',
   'ui.together': 'Together, on the fewest nodes',
   'logs.empty': 'No lines yet.',
+  'error.variableUnreadable': 'Norix cannot read the variable {name}. It was saved with another key of the panel. Write its value again.',
+  'error.variableConflict': 'The variable {name} has two different values, and this panel does not allow it. Leave only one.',
 } as const
 
 export const es: Record<keyof typeof en, string> = {
@@ -359,4 +361,6 @@ export const es: Record<keyof typeof en, string> = {
   'ui.spread': 'En nodos distintos',
   'ui.together': 'Juntas, en los menos nodos posibles',
   'logs.empty': 'Todavía no hay líneas.',
+  'error.variableUnreadable': 'Norix no puede leer la variable {name}. Se guardó con otra clave del panel. Escribe otra vez su valor.',
+  'error.variableConflict': 'La variable {name} tiene dos valores distintos, y este panel no lo permite. Deja solo uno.',
 }

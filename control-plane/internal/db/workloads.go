@@ -11,14 +11,19 @@ import (
 )
 
 type Workload struct {
-	ID                  string
-	OrganizationID      string
-	ProjectID           string
-	EnvironmentID       string
-	Name                string
-	Runtime             string
-	ImageOrSource       string
-	Environment         map[string]string
+	ID             string
+	OrganizationID string
+	ProjectID      string
+	EnvironmentID  string
+	Name           string
+	Runtime        string
+	ImageOrSource  string
+	Environment    map[string]string
+	// OwnEnvironment: only what was saved in the application, without the shared variables.
+	// GetWorkload fills it.
+	OwnEnvironment map[string]string
+	// VariablesError: why the shared variables could not be read. Environment is then not complete.
+	VariablesError      *VariablesError
 	CPUShares           int32
 	MemoryLimitMB       int64
 	Domain              string
