@@ -159,9 +159,9 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		INSERT INTO workloads (organization_id, project_id, environment_id, name, runtime, image_or_source, env_vars, cpu_shares, memory_limit_mb, domain, container_port,
 		                       source_kind, git_url, git_ref, dockerfile_path,
 		                       replica_count, schedule_strategy, require_kvm, preferred_zone, affinity_labels, anti_affinity_labels,
-		                       volume_mounts, preferred_host_port)
+		                       volume_mounts, preferred_host_port, probe_spec)
 		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, NULLIF($10, ''), $11, $12, $13, $14, $15,
-		        $16, $17, $18, $19, $20::jsonb, $21::jsonb, $22::jsonb, $23)
+		        $16, $17, $18, $19, $20::jsonb, $21::jsonb, $22::jsonb, $23, $24::jsonb)
 		RETURNING id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		          desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		          COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
@@ -172,7 +172,7 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		workload.SourceKind, workload.GitURL, workload.GitRef, workload.DockerfilePath,
 		workload.ReplicaCount, workload.ScheduleStrategy, workload.RequireKVM, workload.PreferredZone,
 		encodeLabels(workload.AffinityLabels), encodeLabels(workload.AntiAffinityLabels),
-		string(mountsJSON), workload.PreferredHostPort,
+		string(mountsJSON), workload.PreferredHostPort, newProbeSpecJSON(workload.ProbeSpec),
 	).Scan(
 		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.EnvironmentID, &workload.Name, &workload.Runtime, &workload.ImageOrSource,
 		&workload.CPUShares, &workload.MemoryLimitMB, &workload.Domain, &workload.Status,
