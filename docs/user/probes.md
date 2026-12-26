@@ -9,7 +9,20 @@ Each workload can define HTTP, TCP, or exec probes (Kubernetes-style). Defaults:
 | Probe | On failure |
 |---|---|
 | **Readiness** | Replica status becomes `unready`; domain/edge routes are removed until ready again. Container stays up. |
-| **Liveness** | Agent restarts the container (remove + run). |
+| **Liveness** | After `failure_threshold` failures in a row, the agent replaces the container with a new one from the same image. |
+
+These fields change liveness:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `failure_threshold` | 3 | Failures in a row before the restart. One success starts the count again. |
+| `initial_delay_seconds` | 0 | Time without checks after the agent first sees the container running. |
+| `period_seconds` | 10 | Least time between two checks. The agent checks with each heartbeat, so it can be a little longer. |
+| `timeout_seconds` | 3 | Time to answer. Readiness uses it too. |
+
+The count is in the memory of the agent: if the agent restarts, it starts again. Readiness does not wait for a number of failures.
+
+If the JSON has a mistake or a type that does not exist, saving fails and says why.
 
 Rolling updates (#15) reuse the readiness HTTP path (or TCP if path empty).
 
@@ -32,4 +45,4 @@ Application → **Configuration** → **Probes (JSON)** → Save. Example:
 
 ## Status
 
-Summary shows **Ready** yes/no and the last `probe_status` JSON from the agent (`readiness`/`liveness` = `pass`|`fail`|`none`).
+Summary shows **Ready** yes/no and the last `probe_status` JSON from the agent (`readiness`/`liveness` = `pass`|`fail`|`none`, and `waiting` for a liveness that has not been checked yet).

@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 
@@ -197,18 +199,34 @@ func (runtime *Runtime) imageExists(ctx context.Context, image string) bool {
 	return cmd.Run() == nil
 }
 
+// neverChanges is true for an image pinned by digest and for one that Norix built (db.ImageTagFor),
+// which may exist only on this server. The agent has the same rule.
+var builtHere = regexp.MustCompile(`(^|/)norix/[^/:]+:[0-9a-f]{8}$`)
+
+func neverChanges(image string) bool {
+	return strings.Contains(image, "@sha256:") || builtHere.MatchString(image)
+}
+
+// pull asks the registry for the image, because a tag such as `latest` changes (#373). When that is
+// not possible, the copy of this server is used.
 func (runtime *Runtime) pull(ctx context.Context, image string) error {
-	// Local builds tag images on the node; don't require a reachable registry.
-	if runtime.imageExists(ctx, image) {
+	here := runtime.imageExists(ctx, image)
+	if here && neverChanges(image) {
 		return nil
 	}
 	cmd := exec.CommandContext(ctx, runtime.bin(), "pull", image)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("pull %s: %w (%s)", image, err, strings.TrimSpace(stderr.String()))
+	err := cmd.Run()
+	if err == nil {
+		return nil
 	}
-	return nil
+	reason := strings.TrimSpace(stderr.String())
+	if here {
+		slog.Warn("could not pull the image; using the one on this server", "image", image, "error", err, "reason", reason)
+		return nil
+	}
+	return fmt.Errorf("pull %s: %w (%s)", image, err, reason)
 }
 
 func (runtime *Runtime) ensureNetwork(ctx context.Context, name string) error {

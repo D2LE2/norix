@@ -27,3 +27,15 @@ func TestNormalizeProbeSpecExec(t *testing.T) {
 		t.Fatalf("period %d", spec.Liveness.PeriodSeconds)
 	}
 }
+
+// A mistake is an error: the default in its place hides it (#373).
+func TestDecodeProbeSpecRejectsMistakes(t *testing.T) {
+	for _, raw := range []string{"{", `{"readiness":{"type":"ping"}}`, `{"liveness":{"type":"https"}}`} {
+		if _, err := DecodeProbeSpec(raw); err == nil {
+			t.Errorf("%s: no error", raw)
+		}
+	}
+	if _, err := DecodeProbeSpec(`{"readiness":{"type":"TCP"},"liveness":{"type":"off"}}`); err != nil {
+		t.Error(err)
+	}
+}

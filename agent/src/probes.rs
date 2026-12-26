@@ -1,12 +1,12 @@
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
-use tokio::process::Command;
 use tokio::time::timeout;
 
 use crate::client::DesiredWorkload;
+use crate::runtime::{CommandRunner, Runtime};
 
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
 pub struct ProbeConfig {
@@ -43,10 +43,12 @@ pub struct ProbeStatus {
     pub message: String,
 }
 
-pub fn parse_probe_spec(raw: &str) -> ProbeSpec {
+/// Fails with a configuration that it does not understand: guessing would say that an application is
+/// fine, or restart it, without a reason (#373).
+pub fn parse_probe_spec(raw: &str) -> Result<ProbeSpec> {
     let raw = raw.trim();
     if raw.is_empty() || raw == "{}" {
-        return ProbeSpec {
+        return Ok(ProbeSpec {
             readiness: ProbeConfig {
                 r#type: "http".into(),
                 path: "/".into(),
@@ -59,71 +61,117 @@ pub fn parse_probe_spec(raw: &str) -> ProbeSpec {
                 r#type: "none".into(),
                 ..Default::default()
             },
-        };
+        });
     }
-    serde_json::from_str(raw).unwrap_or_default()
+    let spec: ProbeSpec =
+        serde_json::from_str(raw).context("the health check configuration is not valid")?;
+    for probe in [&spec.readiness, &spec.liveness] {
+        if !probe.is_off() && !["http", "tcp", "exec"].contains(&probe.kind().as_str()) {
+            bail!("the health check type {:?} does not exist", probe.r#type);
+        }
+    }
+    Ok(spec)
 }
 
-pub async fn evaluate_probes(
-    desired: &DesiredWorkload,
-    container_name: &str,
-) -> (bool, ProbeStatus) {
-    let spec = if desired.probe_spec_json.trim().is_empty() {
-        ProbeSpec {
-            readiness: ProbeConfig {
-                r#type: if desired.readiness_path.is_empty() {
-                    "tcp".into()
-                } else {
-                    "http".into()
-                },
-                path: if desired.readiness_path.is_empty() {
-                    "/".into()
-                } else {
-                    desired.readiness_path.clone()
-                },
-                ..Default::default()
-            },
+impl ProbeConfig {
+    fn kind(&self) -> String {
+        self.r#type.trim().to_ascii_lowercase()
+    }
+    pub fn is_off(&self) -> bool {
+        matches!(self.kind().as_str(), "" | "none" | "off")
+    }
+}
+
+pub fn probe_spec(desired: &DesiredWorkload) -> Result<ProbeSpec> {
+    if !desired.probe_spec_json.trim().is_empty() {
+        return parse_probe_spec(&desired.probe_spec_json);
+    }
+    let path = desired.readiness_path.clone();
+    Ok(ProbeSpec {
+        readiness: ProbeConfig {
+            r#type: if path.is_empty() { "tcp" } else { "http" }.into(),
+            path,
             ..Default::default()
-        }
-    } else {
-        parse_probe_spec(&desired.probe_spec_json)
-    };
+        },
+        ..Default::default()
+    })
+}
 
-    let mut status = ProbeStatus {
-        readiness: "none".into(),
-        liveness: "none".into(),
-        message: String::new(),
-    };
+/// What the agent remembers of the liveness of one container.
+#[derive(Debug)]
+pub struct Liveness {
+    seen: Instant,
+    checked: Option<Instant>,
+    failures: i32,
+    reason: String,
+}
 
-    let ready = match run_probe(&spec.readiness, desired, container_name).await {
-        Ok(()) => {
-            status.readiness = "pass".into();
-            true
+impl Default for Liveness {
+    fn default() -> Self {
+        Self {
+            seen: Instant::now(),
+            checked: None,
+            failures: 0,
+            reason: String::new(),
         }
-        Err(err) => {
-            status.readiness = "fail".into();
-            status.message = format!("readiness: {err}");
-            false
-        }
-    };
+    }
+}
 
-    if spec.liveness.r#type.trim().is_empty()
-        || spec.liveness.r#type.eq_ignore_ascii_case("none")
-        || spec.liveness.r#type.eq_ignore_ascii_case("off")
-    {
-        status.liveness = "none".into();
-    } else if let Err(err) = run_probe(&spec.liveness, desired, container_name).await {
-        status.liveness = "fail".into();
-        if status.message.is_empty() {
-            status.message = format!("liveness: {err}");
-        } else {
-            status.message = format!("{}; liveness: {err}", status.message);
-        }
-    } else {
-        status.liveness = "pass".into();
+impl Liveness {
+    /// Whether the container has had its initial time, and the period since the last check passed.
+    pub fn is_due(&self, probe: &ProbeConfig, now: Instant) -> bool {
+        let seconds = |value: i32| Duration::from_secs(value.max(0) as u64);
+        now.duration_since(self.seen) >= seconds(probe.initial_delay_seconds)
+            && self
+                .checked
+                .is_none_or(|last| now.duration_since(last) >= seconds(probe.period_seconds))
     }
 
-    (ready, status)
+    pub fn record(&mut self, result: Result<()>, now: Instant) {
+        self.checked = Some(now);
+        match result {
+            Ok(()) => self.failures = 0,
+            Err(error) => {
+                self.failures += 1;
+                self.reason = format!("{error:#}");
+            }
+        }
+    }
+
+    pub fn needs_restart(&self, probe: &ProbeConfig) -> bool {
+        self.failures >= threshold(probe)
+    }
+
+    /// Writes the state for the panel.
+    pub fn describe(&self, probe: &ProbeConfig, status: &mut ProbeStatus) {
+        status.liveness = match (self.checked, self.failures) {
+            (None, _) => "waiting",
+            (_, 0) => "pass",
+            _ => "fail",
+        }
+        .into();
+        if self.failures > 0 {
+            let message = format!(
+                "liveness: {} ({} of {})",
+                self.reason,
+                self.failures,
+                threshold(probe)
+            );
+            status.message = if status.message.is_empty() {
+                message
+            } else {
+                format!("{}; {message}", status.message)
+            };
+        }
+    }
+}
+
+fn threshold(probe: &ProbeConfig) -> i32 {
+    if probe.failure_threshold > 0 {
+        probe.failure_threshold
+    } else {
+        3
+    }
 }
 
 pub fn probe_status_json(status: &ProbeStatus) -> String {
@@ -135,13 +183,13 @@ pub fn probe_status_json(status: &ProbeStatus) -> String {
     .to_string()
 }
 
-async fn run_probe(
+pub async fn run_probe<R: CommandRunner>(
+    runtime: &Runtime<R>,
     probe: &ProbeConfig,
     desired: &DesiredWorkload,
     container_name: &str,
 ) -> Result<()> {
-    let kind = probe.r#type.trim().to_ascii_lowercase();
-    if kind.is_empty() || kind == "none" || kind == "off" {
+    if probe.is_off() {
         return Ok(());
     }
     let port = if probe.port > 0 {
@@ -154,7 +202,7 @@ async fn run_probe(
     } else {
         3
     };
-    match kind.as_str() {
+    match probe.kind().as_str() {
         "tcp" => {
             timeout(
                 Duration::from_secs(timeout_secs),
@@ -186,21 +234,13 @@ async fn run_probe(
             if probe.command.is_empty() {
                 bail!("exec probe missing command");
             }
-            let mut args = vec!["exec".to_string(), container_name.to_string()];
-            args.extend(probe.command.iter().cloned());
-            let output = timeout(
-                Duration::from_secs(timeout_secs),
-                Command::new("docker").args(&args).output(),
-            )
-            .await
-            .context("exec timeout")?
-            .context("docker exec")?;
-            if !output.status.success() {
-                bail!(
-                    "exec exit {}: {}",
-                    output.status.code().unwrap_or(-1),
-                    String::from_utf8_lossy(&output.stderr).trim()
-                );
+            let mut args = vec!["exec", container_name];
+            args.extend(probe.command.iter().map(String::as_str));
+            let output = timeout(Duration::from_secs(timeout_secs), runtime.exec_args(&args))
+                .await
+                .context("exec timeout")??;
+            if !output.success {
+                bail!("exec failed: {}", output.stderr.trim());
             }
             Ok(())
         }

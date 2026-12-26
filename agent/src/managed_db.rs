@@ -127,7 +127,7 @@ impl Runtime {
             .await;
 
         // An image that is already here is enough: a registry that is down must not stop a database.
-        if let Err(error) = self.pull(&desired.image).await {
+        if let Err(error) = self.ensure_image(&desired.image).await {
             warn!(image = %desired.image, %error, "could not pull the image; trying to run it");
         }
 

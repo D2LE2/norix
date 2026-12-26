@@ -211,8 +211,9 @@ async fn main() -> Result<()> {
     {
         let cp = config.control_plane_url.clone();
         let state_shell = Arc::clone(&state);
+        let engine = runtime.as_ref().map_or("docker", Runtime::bin);
         tokio::spawn(async move {
-            shell::run_bridge(cp, state_shell).await;
+            shell::run_bridge(cp, state_shell, engine).await;
         });
     }
 
