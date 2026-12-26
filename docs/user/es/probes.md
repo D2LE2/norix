@@ -2,6 +2,8 @@
 
 Cada workload puede definir probes HTTP, TCP o exec (estilo Kubernetes). Por defecto: readiness HTTP `GET /` en el puerto host; liveness desactivado.
 
+> Una aplicación que no es una web, como una base de datos, se queda en `unready` con el valor por defecto. Pon readiness en `tcp`.
+
 ## Comportamiento
 
 | Probe | Si falla |

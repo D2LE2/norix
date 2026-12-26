@@ -45,6 +45,8 @@ type Template struct {
 	DefaultWorkloadName  string   `yaml:"default_workload_name"`
 	Env                  []EnvVar `yaml:"env"`
 	Volumes              []Volume `yaml:"volumes"`
+	// Readiness is how Norix checks that the application answers: "http" (the default) or "tcp".
+	Readiness            string   `yaml:"readiness"`
 	Notes                string   `yaml:"notes"`
 }
 
@@ -111,6 +113,13 @@ func validateTemplate(tpl *Template) error {
 	}
 	if tpl.Image == "" {
 		return fmt.Errorf("image is required")
+	}
+	switch tpl.Readiness {
+	case "":
+		tpl.Readiness = "http"
+	case "http", "tcp":
+	default:
+		return fmt.Errorf("readiness must be http or tcp")
 	}
 	if tpl.ContainerPort <= 0 {
 		tpl.ContainerPort = 80

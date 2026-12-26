@@ -40,6 +40,7 @@ Un fichero en `control-plane/internal/apptemplates/templates/`:
 | `id`, `name`, `category`, `description`, `notes` | Lo que muestra el catálogo |
 | `image`, `container_port`, `cpu_shares`, `memory_limit_mb`, `default_workload_name` | La aplicación |
 | `volumes[]`: `name`, `path` | Carpetas que conservan sus datos |
+| `readiness` | Cómo comprueba Norix que responde: `http` (por defecto) o `tcp`, para programas que no son una web |
 | `env[]`: `key`, `value`, `description` | Variables |
 | `env[].secret` | Oculta, y sale en el formulario |
 | `env[].required` | Sin ella no se despliega. Úsalo en todas las contraseñas |

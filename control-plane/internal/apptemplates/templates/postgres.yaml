@@ -4,6 +4,7 @@ category: database
 description: Single-container Postgres from the public Docker image — good for experiments, not HA.
 image: postgres:16-alpine
 container_port: 5432
+readiness: tcp
 cpu_shares: 1024
 memory_limit_mb: 1024
 default_workload_name: postgres

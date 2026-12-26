@@ -85,6 +85,15 @@ func DecodeProbeSpec(raw string) (ProbeSpec, error) {
 	return NormalizeProbeSpec(spec), nil
 }
 
+// newProbeSpecJSON is what a new application saves. Without a choice it stays empty, and the agent uses
+// its default: an HTTP request (#589).
+func newProbeSpecJSON(spec ProbeSpec) string {
+	if spec.Readiness.Type == "" && spec.Liveness.Type == "" {
+		return "{}"
+	}
+	return ProbeSpecJSON(spec)
+}
+
 func ProbeSpecJSON(spec ProbeSpec) string {
 	b, err := EncodeProbeSpec(spec)
 	if err != nil {
