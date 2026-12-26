@@ -194,7 +194,7 @@ export function AppSidebar({
           <span className="text-[15px] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">norix</span>
           {cpVersion ? (
             <span
-              className="truncate text-[10.5px] font-medium text-fg-faint group-data-[collapsible=icon]:hidden"
+              className="truncate text-xs font-medium text-fg-faint group-data-[collapsible=icon]:hidden"
               title="Control plane"
             >
               {cpVersion}
@@ -212,7 +212,7 @@ export function AppSidebar({
               type="button"
               onClick={() => setShowMain(true)}
               aria-label={t('shell.back', { label: resourceMenu.backLabel ?? t('shell.dashboard') })}
-              className="relative mb-1 flex h-9 w-full items-center justify-center rounded-md text-[13px] font-medium text-fg hover:bg-hover"
+              className="relative mb-1 flex h-9 w-full items-center justify-center rounded-md text-sm font-medium text-fg hover:bg-hover"
             >
               <ChevronLeft className="absolute left-2 size-3.5 text-fg-dim" aria-hidden />
               <span className="truncate px-6 group-data-[collapsible=icon]:sr-only">{resourceMenu.backLabel ?? t('shell.dashboard')}</span>
@@ -226,7 +226,7 @@ export function AppSidebar({
                 type="button"
                 onClick={() => setShowMain(false)}
                 aria-label={t('shell.openResourceMenu', { name: chrome.name })}
-                className="relative mb-2 flex h-9 w-full items-center justify-center rounded-md bg-hover text-[13px] font-medium text-fg ring-1 ring-[var(--nx-divider)] hover:bg-[var(--nx-brand-wash)] group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:ring-0"
+                className="relative mb-2 flex h-9 w-full items-center justify-center rounded-md bg-hover text-sm font-medium text-fg ring-1 ring-[var(--nx-divider)] hover:bg-[var(--nx-brand-wash)] group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:ring-0"
               >
                 <span className="truncate px-6 group-data-[collapsible=icon]:sr-only">{chrome.name}</span>
                 <ChevronRight className="absolute right-2 size-3.5 shrink-0 text-fg-dim group-data-[collapsible=icon]:static" aria-hidden />
@@ -238,7 +238,7 @@ export function AppSidebar({
                 className={cn(index > 0 && 'mt-4 border-t border-[var(--nx-divider)] pt-4 group-data-[collapsible=icon]:mt-3 group-data-[collapsible=icon]:pt-3')}
               >
                 {group.labelKey ? (
-                  <div className="px-2 pb-2 text-[10.5px] font-medium tracking-wide text-fg-faint uppercase group-data-[collapsible=icon]:sr-only">
+                  <div className="px-2 pb-2 text-xs font-medium tracking-wide text-fg-faint uppercase group-data-[collapsible=icon]:sr-only">
                     {t(group.labelKey)}
                   </div>
                 ) : null}
@@ -271,12 +271,12 @@ export function AppSidebar({
               type="button"
               className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 text-left ring-1 ring-[var(--nx-divider)] hover:bg-hover group-data-[collapsible=icon]:ring-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--nx-brand-wash)] text-[11px] font-semibold text-brand-text ring-1 ring-[var(--nx-sidebar-edge)]">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--nx-brand-wash)] text-xs font-semibold text-brand-text ring-1 ring-[var(--nx-sidebar-edge)]">
                 {initials(user)}
               </span>
               <span className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
-                <span className="truncate text-[13px] font-medium text-fg">{user.name || user.email}</span>
-                <span className="truncate text-[11px] text-fg-faint">{t(roleKey(user.role))}</span>
+                <span className="truncate text-sm font-medium text-fg">{user.name || user.email}</span>
+                <span className="truncate text-xs text-fg-faint">{t(roleKey(user.role))}</span>
               </span>
               <ChevronsUpDown className="size-3.5 shrink-0 text-fg-faint group-data-[collapsible=icon]:hidden" aria-hidden />
             </button>
@@ -357,7 +357,7 @@ function SearchEntry({ collapsed, onOpen, label }: { collapsed: boolean; onOpen:
     <button
       type="button"
       onClick={onOpen}
-      className="flex h-8 w-full items-center gap-2 rounded-lg border border-[var(--nx-control-border)] bg-[var(--nx-control)] px-2.5 text-[13px] text-fg-faint transition-colors hover:text-fg"
+      className="flex h-8 w-full items-center gap-2 rounded-lg border border-[var(--nx-control-border)] bg-[var(--nx-control)] px-2.5 text-sm text-fg-faint transition-colors hover:text-fg"
     >
       <Search className="size-3.5" aria-hidden />
       <span className="flex-1 text-left">{label}</span>
@@ -397,7 +397,7 @@ function NavRow({
       end={end}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'nx-nav-item flex h-[38px] items-center gap-3 rounded-md pr-2 pl-1 text-[13px] font-medium transition-colors',
+        'nx-nav-item flex h-[38px] items-center gap-3 rounded-md pr-2 pl-1 text-sm font-medium transition-colors',
         active ? 'text-fg' : 'text-fg-dim hover:text-fg',
         collapsed && 'justify-center px-0',
       )}
@@ -407,7 +407,7 @@ function NavRow({
       </span>
       <span className={cn('flex-1 truncate', collapsed && 'sr-only')}>{label}</span>
       {badge && !collapsed ? (
-        <span className="text-[11px] font-medium text-fg-faint tabular-nums" aria-label={badgeLabel} title={badgeLabel}>
+        <span className="text-xs font-medium text-fg-faint tabular-nums" aria-label={badgeLabel} title={badgeLabel}>
           {badge}
         </span>
       ) : null}
@@ -442,7 +442,7 @@ function ResourceGroups({
           className={cn(index > 0 && 'mt-4 border-t border-[var(--nx-divider)] pt-4')}
         >
           {group.label ? (
-            <div className="px-2 pb-2 text-[10.5px] font-medium tracking-wide text-fg-faint uppercase group-data-[collapsible=icon]:sr-only">
+            <div className="px-2 pb-2 text-xs font-medium tracking-wide text-fg-faint uppercase group-data-[collapsible=icon]:sr-only">
               {group.label}
             </div>
           ) : null}
@@ -464,7 +464,7 @@ function ResourceGroups({
                       <li key={child.to}>
                         <a
                           href={child.to}
-                          className="flex h-7 items-center rounded-md px-2 text-[12.5px] text-fg-dim hover:bg-hover hover:text-fg"
+                          className="flex h-7 items-center rounded-md px-2 text-xs text-fg-dim hover:bg-hover hover:text-fg"
                         >
                           {child.label}
                         </a>

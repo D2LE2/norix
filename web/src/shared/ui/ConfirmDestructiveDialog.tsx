@@ -98,7 +98,7 @@ export function ConfirmDestructiveDialog({
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
         </AlertDialogHeader>
         {consequences && consequences.length > 0 ? (
-          <div className="text-[13px] text-fg-dim">
+          <div className="text-sm text-fg-dim">
             <p className="mb-1.5 font-medium text-fg">{t('ui.confirm.consequences')}</p>
             <ul className="list-disc space-y-1 pl-5">
               {consequences.map((line) => (
@@ -116,7 +116,7 @@ export function ConfirmDestructiveDialog({
               void run()
             }}
           >
-            <label htmlFor={inputId} className="text-[13px] text-fg-dim">
+            <label htmlFor={inputId} className="text-sm text-fg-dim">
               {(() => {
                 const [before, after = ''] = t('ui.confirm.typeToConfirm').split('{name}')
                 return (
@@ -140,7 +140,7 @@ export function ConfirmDestructiveDialog({
           </form>
         ) : null}
         {error ? (
-          <p role="alert" className="rounded-md bg-[color-mix(in_srgb,var(--nx-err)_10%,transparent)] px-3 py-2 text-[13px] text-err">
+          <p role="alert" className="rounded-md bg-[color-mix(in_srgb,var(--nx-err)_10%,transparent)] px-3 py-2 text-sm text-err">
             {error}
           </p>
         ) : null}

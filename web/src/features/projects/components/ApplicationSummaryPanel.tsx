@@ -32,7 +32,7 @@ function SummaryField({
 function MetricCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5 px-3 py-2">
-      <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </span>
       <span className="font-semibold tabular-nums leading-tight">{value}</span>
@@ -197,7 +197,7 @@ export function ApplicationSummaryPanel({
               {t('appDetail.field.environment')}
             </h3>
             {envEntries.length > 0 ? (
-              <Badge variant="outline" className="text-[11px]">
+              <Badge variant="outline" className="text-xs">
                 {t('appDetail.summary.envCount', { count: String(envEntries.length) })}
               </Badge>
             ) : null}

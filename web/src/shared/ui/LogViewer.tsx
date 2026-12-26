@@ -51,7 +51,7 @@ export function LogViewer({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter logs…"
-          className="h-7 max-w-xs flex-1 font-mono text-xs"
+          className="h-9 max-w-xs flex-1 font-mono text-xs"
           aria-label="Filter logs"
         />
         <Button

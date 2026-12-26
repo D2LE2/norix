@@ -50,8 +50,8 @@ export function ApplicationRemovalPanel({ workload, onRemoved }: { workload: Wor
         success={t('appRemoval.forced', { name: workload.name })}
         onDone={onRemoved}
       >
-        <p className="text-[13px] text-fg-dim">{t('appRemoval.forceCommand')}</p>
-        <code className="nx-mono block overflow-x-auto rounded bg-hover px-2 py-1.5 text-[12px]">
+        <p className="text-sm text-fg-dim">{t('appRemoval.forceCommand')}</p>
+        <code className="nx-mono block overflow-x-auto rounded bg-hover px-2 py-1.5 text-xs">
           {`docker ps -a --filter label=norix.workload_id=${workload.id}`}
         </code>
       </ConfirmDestructiveDialog>

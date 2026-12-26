@@ -348,7 +348,7 @@ export function CreateApplicationPage() {
               hint="Stored encrypted at rest. Values are never shown again after save."
             />
             {!hasOnlineNode ? (
-              <p className="text-[13px] text-fg-faint">{t('projectDetail.newApp.needAgent')}</p>
+              <p className="text-sm text-fg-faint">{t('projectDetail.newApp.needAgent')}</p>
             ) : null}
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" disabled={creating} onClick={() => navigate(`/projects/${projectId}/new`)}>

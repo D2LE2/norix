@@ -35,10 +35,10 @@ export function ResourceWorkspace({
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              {chrome.kind ? <p className="text-[12px] text-fg-faint xl:hidden">{chrome.kind}</p> : null}
+              {chrome.kind ? <p className="text-xs text-fg-faint xl:hidden">{chrome.kind}</p> : null}
               {/* From xl the top bar carries the identity (Coolify); keep the heading for assistive tech. */}
               <h1 className="truncate text-2xl leading-8 font-semibold tracking-tight text-fg xl:sr-only">{chrome.name}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-fg-faint">
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-faint">
                 {chrome.status ? (
                   <span className="xl:hidden">
                     <StatusBadge status={chrome.status} label={chrome.statusLabel} />
@@ -61,8 +61,8 @@ export function ResourceWorkspace({
                         to={item.to}
                         end={end}
                         className={cn(
-                          '-mb-px flex h-10 items-center gap-1.5 border-b-2 px-3 text-[13px] font-medium whitespace-nowrap',
-                          active ? 'border-[var(--nx-brand-top)] text-fg' : 'border-transparent text-fg-faint hover:text-fg',
+                          '-mb-px flex h-10 items-center gap-1.5 border-b-2 px-3 text-sm font-medium whitespace-nowrap',
+                          active ? 'border-[var(--nx-brand-text)] text-fg' : 'border-transparent text-fg-faint hover:text-fg',
                         )}
                       >
                         <item.icon className="size-3.5" aria-hidden />

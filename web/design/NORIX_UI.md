@@ -1,4 +1,4 @@
-# Norix UI — design language (rc.1)
+# Norix UI: design language
 
 Source of truth for the dashboard redesign (issues #295–#331, #380). Every page
 and shared component follows this file. When you change a shared value, change
@@ -23,34 +23,39 @@ what runs where, ship a change, and fix what broke. The data is the hero.
   Railway's raw `.env` editor and ⌘K palette with `g`+letter shortcuts,
   Heroku's release history mixing deploys and config changes, Komodo's audit
   trail, Fly's metrics tab. Destructive actions ask to type the resource name.
-- **Identity stays Norix**: chlorophyll green, a forest-black sidebar, neutral
-  graphite canvas. Never Coolify purple, never cream/terracotta.
+- **Identity stays Norix**: chlorophyll green on forest green, never neutral grey. Never Coolify purple, never cream/terracotta.
 
 ## 2. Tokens (see `src/index.css`)
 
+Approved with the prototype of #598. Every neutral has some green in it: the panel
+is recognisable without the logo. Do not write colours in the pages, use the tokens.
+
 | Token | Dark | Light | Use |
 |---|---|---|---|
-| `--nx-canvas` / `--background` | `#0f1110` | `#f5f6f5` | page |
-| `--nx-sidebar` | `#0b1410` | `#eef2ef` | sidebar column + logo cell |
-| `--nx-card-outer` | `#0b0c0c` | `#eef0ee` | card outer box, table header |
-| `--nx-well` / `--card` | `#161917` | `#ffffff` | card well, table rows |
-| `--nx-fg` | `#eceeed` | `#151917` | primary text |
-| `--nx-fg-dim` | `#b3bab5` | `#454d48` | secondary text |
-| `--nx-fg-faint` | `#858d88` | `#626a65` | meta (AA ≥ 4.5:1 on canvas) |
-| `--nx-brand` | `#2f9d5c` | `#1f7f47` | primary fill, active tile |
-| `--nx-brand-edge` | `#1b6a3c` | `#155c33` | 2px depth edge |
-| `--nx-brand-text` | `#7fd9a3` | `#1a6e3d` | green text/icons |
-| `--nx-ok / warn / err / info` | `#4cc47f / #e2b54b / #f07167 / #6fa8ef` | darker variants | status dots |
+| `--nx-canvas` | `#14231c` | `#edf3ef` | page |
+| `--nx-sidebar` | `#0f1c16` | `#dfe9e3` | menu |
+| `--nx-well` | `#1b2f26` | `#ffffff` | cards, dialogs, controls |
+| `--nx-sunk` | `#101e18` | `#e3ece7` | logs, code, anything under the surface |
+| `--nx-divider` | `#2d4539` | `#c8d7ce` | borders and lines |
+| `--nx-fg` / `dim` / `faint` | `#e8f1ec` / `#b0c3b8` / `#92a89c` | `#13231b` / `#42584c` / `#54695e` | text: main, secondary, details |
+| `--nx-brand` | `#25854c` | `#1f7a45` | the main action, with white text |
+| `--nx-brand-text` | `#8fe0b0` | `#1a6b3c` | links, focus ring, current icon |
+| `--nx-brand-wash` | `#20402f` | `#d3e8db` | current row, hover |
+| `--nx-ok` / `warn` / `err` / `idle` | `#46b877` / `#e6b04a` / `#f2857a` / `#61786b` | `#1b8045` / `#a56c00` / `#b83227` / `#8a9c92` | the square of a state |
+| `--nx-warn-text`, `--nx-err-wash` | `#edbf69`, `#3a2724` | `#855700`, `#f8e3e0` | words of a warning, background of a problem |
 
-Type: Geist Variable (UI), Geist Mono only for IDs, commits, logs, code.
-Scale: 11 meta · 12 badges · 13 nav, buttons, cells · 14 inputs · 24 page title.
-Weights 500 labels / 600 titles. Sentence case; no uppercase eyebrows except
-sidebar section labels.
+`e2e/contrast.spec.ts` checks 4.5:1 for every text on every surface where it is used.
 
-Sizes: controls 32px · nav rows 36px with a 30px tile · table header 40px,
-rows 48px · radius 6 (menu options) / 8 (controls, wells, tiles) / 12 (cards).
-Motion: 80ms lift/press, 120ms colour, 150ms row hover. `prefers-reduced-motion`
-kills all of it.
+Type: Atkinson Hyperlegible Next, and its Mono only for logs, code, commits and
+identifiers. Both are inside the panel: it asks no other server for them.
+Sizes: 13 details (`text-xs`) · 15 everything else (`text-sm`) · 18 title of a card
+· 30 title of a page (25 on a phone). Weights: 400 text, 550 buttons and states,
+650 titles. Sentence case always, never capitals for a label.
+
+Sizes: controls 40px (36 inside a table) · rows 54px · radius 8 controls, 12 cards.
+Surfaces are flat: one card, one line around it, no box inside a box and no shadow.
+Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
+`prefers-reduced-motion` stops all of it.
 
 ## 3. Shell
 
@@ -84,12 +89,12 @@ kills all of it.
 
 ## 4. Components (`src/shared/ui`)
 
-- `PageHeader` — 24px title, 13px faint summary, actions right; stacks on mobile.
-- `LayerCard` — outer box (12px, 6px padding) + title row + `well` (8px). `flush`
-  for tables. Keep one collection per card: toolbar, table, pagination.
-- `StatusBadge` — bare: 6px dot + text, no pill. Pulsing dot while busy.
+- `PageHeader`: the title says what happens ("1 of 5 needs attention") when the page
+  has something to say; 15px summary, actions right; stacks on mobile.
+- `LayerCard`: one flat card (12px) with its title row. `flush` for tables. Keep one collection per card: toolbar, table, pagination.
+- `StatusBadge`: a 10px square and the word, no pill. The square breathes while busy.
   Colour is never the only signal: the text always says the state.
-- `DataTable` (`nx-table` classes) — 40px header, 48px rows, row action at the
+- `DataTable` (`nx-table` classes) — 40px header, 54px rows, row action at the
   far right; under 640px rows become stacked cards using `data-label`.
 - `ResourceEmpty` — icon tile 44px, 14px title, 13px description (max 28rem),
   one primary action. No dashed border inside a card.
@@ -99,7 +104,7 @@ kills all of it.
   error colour.
 - `ResourceWorkspace` — 210px grouped settings sub-nav + content (from `xl`);
   wrapped link grid above content below `xl`.
-- Toasts (sonner): compact, 4s, say what happened with the same verb as the
+- Notices (sonner): bottom right corner, never in the centre; 4s, say what happened with the same verb as the
   button ("Deployed", "Deleted"), link to the affected resource when useful.
 
 ## 5. Rules
@@ -169,6 +174,3 @@ Application menu (Norix):
 - **Logs**: one card, toolbar (stream/follow, search, level filter, download, wrap),
   monospace viewport on `--nx-log-bg`, skeleton while connecting.
 
-### Sidebar metrics
-Rows 38px pitch (36px row + 2px gap), 30px tiles, group gap 16px + divider, section
-label 10.5px uppercase with 8px below, content padding 12px.

@@ -61,7 +61,7 @@ export function DeployProgressSteps({
         <strong className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Pipeline
         </strong>
-        <span className="font-mono text-[11px] text-muted-foreground">{status || 'pending'}</span>
+        <span className="font-mono text-xs text-muted-foreground">{status || 'pending'}</span>
       </div>
       <ol className="flex flex-wrap items-center gap-1 sm:gap-0">
         {STEPS.map((step, index) => {
@@ -74,7 +74,7 @@ export function DeployProgressSteps({
             <li key={step.id} className="flex items-center gap-1.5 sm:flex-1">
               <span
                 className={cn(
-                  'inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-[10px]',
+                  'inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs',
                   state === 'done' && 'border-primary bg-primary text-primary-foreground',
                   state === 'current' && 'border-primary text-primary',
                   state === 'fail' && 'border-destructive bg-destructive/10 text-destructive',

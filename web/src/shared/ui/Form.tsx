@@ -125,7 +125,7 @@ export function FormField({
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', span && 'md:col-span-full', className)}>
       <div className="flex items-center gap-1.5">
-        <label htmlFor={id} className="text-[13px] font-medium text-fg-dim">
+        <label htmlFor={id} className="text-sm font-medium text-fg-dim">
           {label}
           {required ? (
             <span className="ml-0.5 text-err" aria-hidden>
@@ -137,11 +137,11 @@ export function FormField({
       </div>
       {children({ id, 'aria-describedby': helpId, 'aria-invalid': error ? true : undefined })}
       {error ? (
-        <p id={helpId} className="text-[12px] text-err" role="alert">
+        <p id={helpId} className="text-xs text-err" role="alert">
           {error}
         </p>
       ) : help ? (
-        <p id={helpId} className="text-[12px] text-fg-faint">
+        <p id={helpId} className="text-xs text-fg-faint">
           {help}
         </p>
       ) : null}
@@ -167,7 +167,7 @@ export function ToggleRow({
   return (
     <div className="flex min-h-9 items-center justify-between gap-4 rounded-md px-2.5 hover:bg-hover">
       <span className="flex items-center gap-1.5">
-        <label htmlFor={id} className="text-[13px] text-fg-dim">
+        <label htmlFor={id} className="text-sm text-fg-dim">
           {label}
         </label>
         {hint ? <InfoHint text={hint} /> : null}
@@ -208,14 +208,14 @@ export function DangerZone({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-semibold text-fg">{title}</h3>
-          <span className="nx-status h-6 rounded-full bg-hover px-2.5 text-[12px]" data-tone="err">
+          <span className="nx-status h-6 rounded-full bg-hover px-2.5 text-xs" data-tone="err">
             <span className="nx-status-dot" aria-hidden />
             {permanentLabel}
           </span>
         </div>
-        <p className="mt-2 max-w-[70ch] text-[13px] leading-5 text-fg-dim">{description}</p>
+        <p className="mt-2 max-w-[70ch] text-sm leading-5 text-fg-dim">{description}</p>
         {consequences?.length ? (
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-[12.5px] text-fg-faint">
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-faint">
             {consequences.map((line) => (
               <li key={line}>{line}</li>
             ))}
@@ -250,8 +250,8 @@ export function StatTile({
         <span className="text-2xl font-semibold tabular-nums text-fg">{value}</span>
       </div>
       <div className="mt-4">
-        <p className="text-[13px] font-semibold text-fg">{title}</p>
-        {description ? <p className="mt-0.5 text-[12px] text-fg-faint">{description}</p> : null}
+        <p className="text-sm font-semibold text-fg">{title}</p>
+        {description ? <p className="mt-0.5 text-xs text-fg-faint">{description}</p> : null}
       </div>
     </>
   )
