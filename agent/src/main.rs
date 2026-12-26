@@ -23,6 +23,7 @@ mod shell;
 mod update;
 mod wasm;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,7 +33,7 @@ use std::future::Future;
 use tokio::signal;
 use tokio::sync::{mpsc, oneshot, Mutex};
 use tokio::time::{sleep, Instant};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::boot_adopt::InventoryVersion;
 use crate::capabilities::detect;
@@ -474,6 +475,22 @@ async fn keep_rotated_token(config: &Config, state: &Mutex<NodeState>, desired: 
     }
 }
 
+/// The panel repeats the whole plan with every heartbeat. Only a new one is news (#594).
+fn log_plan(what: &'static str, plan: &str, source: &str) {
+    static LAST: std::sync::Mutex<BTreeMap<&'static str, String>> =
+        std::sync::Mutex::new(BTreeMap::new());
+    let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if plan_changed(&mut last, what, plan) {
+        info!(plan, source, "{what}");
+    } else {
+        debug!(source, "{what}");
+    }
+}
+
+fn plan_changed(last: &mut BTreeMap<&'static str, String>, what: &'static str, plan: &str) -> bool {
+    last.insert(what, plan.to_string()).as_deref() != Some(plan)
+}
+
 /// Applies the desired state and says meanwhile that the node is alive. An image can take many minutes
 /// to download, and a node that says nothing is marked offline and loses its applications (#569).
 #[allow(clippy::too_many_arguments)]
@@ -589,10 +606,13 @@ async fn apply_desired(
             }
         }
         if !desired.desired_workloads.is_empty() {
-            info!(
-                count = desired.desired_workloads.len(),
-                source, "reconciling desired workloads"
-            );
+            let plan = desired
+                .desired_workloads
+                .iter()
+                .map(|w| format!("{}:{}:{}", w.id, w.desired_generation, w.action))
+                .collect::<Vec<_>>()
+                .join(",");
+            log_plan("reconciling desired workloads", &plan, source);
             let mut observed = Vec::new();
             let mut containers = Vec::new();
             for item in &desired.desired_workloads {
@@ -641,10 +661,13 @@ async fn apply_desired(
             }
         }
         if !desired.desired_managed_databases.is_empty() {
-            info!(
-                count = desired.desired_managed_databases.len(),
-                source, "reconciling managed databases"
-            );
+            let plan = desired
+                .desired_managed_databases
+                .iter()
+                .map(|d| format!("{}:{}", d.id, d.action))
+                .collect::<Vec<_>>()
+                .join(",");
+            log_plan("reconciling managed databases", &plan, source);
             *last_observed_dbs = runtime
                 .reconcile_managed_databases(&desired.desired_managed_databases, &config.workdir)
                 .await;
@@ -660,7 +683,7 @@ async fn apply_desired(
     }
     let mut proxy_ready = true;
     if let Some(plan) = desired.desired_edge.as_ref() {
-        info!(generation = plan.generation, source, "applying edge plan");
+        log_plan("applying edge plan", &plan.generation.to_string(), source);
         let observed = edge::apply_edge(plan, &config.workdir).await;
         proxy_ready = observed.status == "active";
         if let Err(error) = retry_operation(
@@ -680,9 +703,10 @@ async fn apply_desired(
             .await;
     }
     if let Some(plan) = desired.desired_network.as_ref() {
-        info!(
-            generation = plan.generation,
-            source, "applying network plan"
+        log_plan(
+            "applying network plan",
+            &plan.generation.to_string(),
+            source,
         );
         let observed = network::apply_network(plan, &config.workdir).await;
         if let Err(error) = retry_operation(
@@ -697,11 +721,10 @@ async fn apply_desired(
         }
     }
     if let Some(plan) = desired.desired_wasm.as_ref() {
-        info!(
-            generation = plan.generation,
-            count = plan.functions.len(),
+        log_plan(
+            "applying wasm plan",
+            &format!("{}:{}", plan.generation, plan.functions.len()),
             source,
-            "applying wasm plan"
         );
         let observed = wasm::apply_wasm_plan(&config.workdir, plan).await;
         if let Err(error) = retry_operation(
@@ -863,6 +886,15 @@ mod tests {
     use super::{next_backoff, retry_operation, with_heartbeats};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
+
+    #[test]
+    fn a_repeated_plan_is_not_news() {
+        let mut last = Default::default();
+        assert!(super::plan_changed(&mut last, "network", "1"));
+        assert!(!super::plan_changed(&mut last, "network", "1"));
+        assert!(super::plan_changed(&mut last, "edge", "1"));
+        assert!(super::plan_changed(&mut last, "network", "2"));
+    }
 
     #[test]
     fn next_backoff_doubles_until_cap() {
