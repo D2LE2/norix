@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Node that returns (#501): a server goes down, its app moves to another one, and the server comes back.
 # The old container must go away, but only when the new one runs. Then the app is deleted with the
-# old server down: it must stay in the list until that server confirms.
+# old server down: it must stay in the list until that server confirms. At the end, the CLI empties the
+# second server and removes it from Norix (#345).
 #
 #   test/smoke/node-returns.sh
 #
 # Runs the control plane and two agents on this host. The second agent has its own Docker, in a
 # privileged container. It only removes what it created.
 #
-# Env: NORIX_CP_BIN, NORIX_AGENT_BIN (built when unset)
+# Env: NORIX_CP_BIN, NORIX_AGENT_BIN, NORIX_CLI_BIN (built when unset)
 set -euo pipefail
 
 IMAGE=nginx:alpine
@@ -58,6 +59,11 @@ if [[ -z "${NORIX_CP_BIN:-}" ]]; then
 fi
 if [[ -z "${NORIX_AGENT_BIN:-}" ]]; then
   NORIX_AGENT_BIN="$(cd "$ROOT/agent" && cargo build --message-format=json-render-diagnostics \
+    | jq -r 'select(.executable != null) | .executable' | tail -1)"
+fi
+
+if [[ -z "${NORIX_CLI_BIN:-}" ]]; then
+  NORIX_CLI_BIN="$(cd "$ROOT/cli" && cargo build --message-format=json-render-diagnostics \
     | jq -r 'select(.executable != null) | .executable' | tail -1)"
 fi
 
@@ -161,3 +167,28 @@ start_agent "$NEW"
 until_is gone listed
 [[ "$(running "$NEW")" == 0 ]] || fail "the app is gone from the list but still runs on $NEW"
 log "OK server $NEW is back: container removed, app gone from the list"
+
+# The CLI against the real control plane: cordon, drain and remove a server.
+cli() { env NORIX_API="$NORIX_CP_URL" NORIX_TOKEN="$TOKEN" "$NORIX_CLI_BIN" "$@"; }
+state() { sql "select cordoned||' '||draining from nodes where name='two'"; }
+cli nodes cordon two >/dev/null
+[[ "$(state)" == "true false" ]] || fail "cordon: $(state)"
+cli nodes uncordon two >/dev/null
+[[ "$(state)" == "false false" ]] || fail "uncordon: $(state)"
+
+cli nodes cordon one >/dev/null
+WORKLOAD="$(cli deploy --project "$PROJECT" --name leaves --image "$IMAGE" --output json >"$WORK/deploy.json" \
+  && sql "select id from workloads where name='leaves'")"
+until_is "two running" replica
+cli nodes uncordon one >/dev/null
+if cli nodes delete two --yes 2>"$WORK/delete.err"; then fail "a server with an app was removed"; fi
+grep -q leaves "$WORK/delete.err" || fail "the error does not name the app: $(cat "$WORK/delete.err")"
+cli nodes drain two >/dev/null
+until_is "one running" replica
+until_is 0 running two
+removed() { cli nodes delete two --yes; }
+until_is "Removed two" removed
+cli nodes | grep -q two && fail "the server is still in the list"
+log "OK the CLI emptied server two and removed it"
+rpc WorkloadService/DeleteWorkload "{\"id\":\"$WORKLOAD\"}" >/dev/null
+until_is gone listed

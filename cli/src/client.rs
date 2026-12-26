@@ -78,7 +78,13 @@ impl ApiClient {
         let status = resp.status();
         let text = resp.text().unwrap_or_default();
         if !status.is_success() {
-            bail!("API {procedure}: HTTP {status}: {}", text.trim());
+            // Connect answers {"code": "...", "message": "..."}. A proxy in the way answers something else.
+            let error: Value = serde_json::from_str(&text).unwrap_or_default();
+            if let (Some(code), Some(message)) = (error["code"].as_str(), error["message"].as_str())
+            {
+                bail!("{message} ({code})");
+            }
+            bail!("{procedure}: HTTP {status}: {}", text.trim());
         }
         if text.trim().is_empty() {
             return Ok(Value::Object(Default::default()));

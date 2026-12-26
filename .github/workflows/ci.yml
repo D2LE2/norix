@@ -676,7 +676,9 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: agent
+          workspaces: |
+            agent
+            cli
 
       - name: Install jq
         run: sudo apt-get update && sudo apt-get install -y jq
@@ -688,7 +690,9 @@ jobs:
           echo '<!doctype html><title>multinode-ci</title>' > control-plane/internal/webui/dist/index.html
           (cd control-plane && CGO_ENABLED=0 go build -o ../test/multinode/bin/norix-control-plane ./cmd/server)
           (cd agent && cargo build --release -q)
+          (cd cli && cargo build -q)
           cp agent/target/release/norix-agent test/multinode/bin/norix-agent
+          cp cli/target/debug/norix test/multinode/bin/norix
           chmod +x test/multinode/bin/*
 
       # First: the next smoke leaves containers that use the same host ports.
@@ -696,6 +700,7 @@ jobs:
         env:
           NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/node-returns.sh
 
       - name: Run multinode smoke

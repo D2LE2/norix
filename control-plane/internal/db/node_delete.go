@@ -4,56 +4,57 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ErrNodeHasActiveWorkloads is returned when DeleteNode is blocked by assigned replicas/stacks.
-var ErrNodeHasActiveWorkloads = errors.New("node still has assigned workloads; drain or stop them first")
+// ErrNodeHasActiveWorkloads is returned when DeleteNode is blocked by what the node still runs.
+var ErrNodeHasActiveWorkloads = errors.New("node still has assigned workloads")
 
 // ErrCannotDeleteLocalNode is returned when attempting to remove the embedded local node.
 var ErrCannotDeleteLocalNode = errors.New("cannot delete the local control-plane node")
 
-// CountBlockingAssignmentsOnNode returns how many workload replicas / compose stacks
-// still need this node before it can be removed (#221).
-func CountBlockingAssignmentsOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (int, error) {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return 0, err
-	}
-
-	var replicaCount int
-	if err := tx.QueryRow(ctx, `
-		SELECT count(*)::int
-		FROM workload_replicas wr
-		JOIN workloads w ON w.id = wr.workload_id
+// assignedToNode returns the names of what still needs the node: applications, stacks and databases (#221, #345).
+// An old copy of a drain counts until the new one works (#578). What is being deleted counts only while the
+// node can still confirm it.
+func assignedToNode(ctx context.Context, tx pgx.Tx, nodeID string) ([]string, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT w.name FROM workload_replicas wr JOIN workloads w ON w.id = wr.workload_id
 		WHERE wr.assigned_node_id = $1::uuid
 		  AND w.status <> 'deleting'
 		  AND (
 			wr.desired_action IN ('run', 'stop')
 			OR (wr.desired_action = 'none' AND wr.status IN ('running', 'deploying', 'unready', 'stopping'))
-		  )`, nodeID).Scan(&replicaCount); err != nil {
-		return 0, fmt.Errorf("count assigned replicas: %w", err)
+		  )
+		UNION
+		SELECT name FROM compose_stacks
+		WHERE assigned_node_id = $1::uuid AND status <> 'removed' AND desired_action IN ('up', 'stop')
+		UNION
+		SELECT d.name FROM managed_databases d JOIN nodes n ON n.id = d.node_id
+		WHERE d.node_id = $1::uuid AND (d.status <> 'deleting' OR n.status = 'online')
+		UNION
+		SELECT w.name FROM replica_leftovers l JOIN workloads w ON w.id = l.workload_id JOIN nodes n ON n.id = l.node_id
+		WHERE l.node_id = $1::uuid AND n.status = 'online'
+		ORDER BY 1`, nodeID)
+	if err != nil {
+		return nil, fmt.Errorf("list what the node runs: %w", err)
 	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
 
-	var stackCount int
-	if err := tx.QueryRow(ctx, `
-		SELECT count(*)::int
-		FROM compose_stacks
-		WHERE assigned_node_id = $1::uuid
-		  AND status NOT IN ('removed')
-		  AND desired_action IN ('up', 'stop')`, nodeID).Scan(&stackCount); err != nil {
-		return 0, fmt.Errorf("count assigned compose stacks: %w", err)
+// AssignedToNode returns the names of what has to leave the node before it can be removed.
+func AssignedToNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) ([]string, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return 0, err
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return nil, err
 	}
-	return replicaCount + stackCount, nil
+	return assignedToNode(ctx, tx, nodeID)
 }
 
 // DeleteNode hard-deletes a remote node after confirming no active assignments (#221).
@@ -82,39 +83,16 @@ func DeleteNode(ctx context.Context, pool *pgxpool.Pool, organizationID, nodeID 
 		return ErrCannotDeleteLocalNode
 	}
 
-	var replicaCount int
-	if err := tx.QueryRow(ctx, `
-		SELECT count(*)::int
-		FROM workload_replicas wr
-		JOIN workloads w ON w.id = wr.workload_id
-		WHERE wr.assigned_node_id = $1::uuid
-		  AND w.status <> 'deleting'
-		  AND (
-			wr.desired_action IN ('run', 'stop')
-			OR (wr.desired_action = 'none' AND wr.status IN ('running', 'deploying', 'unready', 'stopping'))
-		  )`, nodeID).Scan(&replicaCount); err != nil {
-		return fmt.Errorf("count assigned replicas: %w", err)
+	names, err := assignedToNode(ctx, tx, nodeID)
+	if err != nil {
+		return err
 	}
-	var stackCount int
-	if err := tx.QueryRow(ctx, `
-		SELECT count(*)::int
-		FROM compose_stacks
-		WHERE assigned_node_id = $1::uuid
-		  AND status NOT IN ('removed')
-		  AND desired_action IN ('up', 'stop')`, nodeID).Scan(&stackCount); err != nil {
-		return fmt.Errorf("count assigned compose stacks: %w", err)
+	if len(names) > 0 {
+		return fmt.Errorf("%w: %s", ErrNodeHasActiveWorkloads, strings.Join(names, ", "))
 	}
-	// The old copies of a drain still answer until the new ones work (#578). A node that is gone cannot
-	// confirm anything, so it does not wait.
-	var leavingCount int
-	if err := tx.QueryRow(ctx, `
-		SELECT count(*)::int
-		FROM replica_leftovers l JOIN nodes n ON n.id = l.node_id
-		WHERE l.node_id = $1::uuid AND n.status = 'online'`, nodeID).Scan(&leavingCount); err != nil {
-		return fmt.Errorf("count replicas that are leaving: %w", err)
-	}
-	if active := replicaCount + stackCount + leavingCount; active > 0 {
-		return fmt.Errorf("%w (%d assignment(s))", ErrNodeHasActiveWorkloads, active)
+	// Nobody else can confirm these deletes once the node is gone.
+	if _, err := tx.Exec(ctx, `DELETE FROM managed_databases WHERE node_id = $1::uuid AND status = 'deleting'`, nodeID); err != nil {
+		return fmt.Errorf("delete the databases of the node: %w", err)
 	}
 
 	tag, err := tx.Exec(ctx, `
