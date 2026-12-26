@@ -32,6 +32,13 @@ test.describe('Loading and errors (#380, #460)', () => {
     await ensureSessionToken(request)
     await uiLogin(page)
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+    // Remember if a bar or a skeleton ever appeared: it can be gone when the test looks.
+    await page.addInitScript(() => {
+      const look = () => {
+        if (document.querySelector('[role=progressbar], [role=status][aria-label^=Loading], [data-slot=skeleton]')) document.documentElement.dataset.sawLoading = 'yes'
+      }
+      new MutationObserver(look).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['role'] })
+    })
     await page.route(/\/(api|assets|ops)\//, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 700))
       await route.continue().catch(() => undefined) // the page may be gone
@@ -39,8 +46,8 @@ test.describe('Loading and errors (#380, #460)', () => {
     for (const path of ['/overview', '/projects', '/nodes', '/domains', '/databases', '/ops', '/network', '/teams']) {
       await test.step(path, async () => {
         await page.goto(path, { waitUntil: 'commit' })
-        await expect(page.getByRole('progressbar').or(page.getByRole('status', { name: 'Loading' })).first()).toBeVisible()
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 })
+        await expect(page.locator('html')).toHaveAttribute('data-saw-loading', 'yes')
       })
     }
     await page.unrouteAll({ behavior: 'ignoreErrors' })
