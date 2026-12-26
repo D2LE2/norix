@@ -42,6 +42,22 @@ test.describe('Home (#297)', () => {
     await expect(page).toHaveURL(/\/projects$/)
   })
 
+  test('Projects has the same table, and a search when there are many (#298)', async ({ page }) => {
+    const many = ['Tienda', 'Análisis', 'Blog', 'API', 'Mail', 'Lab'].map((name, i) => ({ id: `p${i}`, name, environments: 1, resources: i, failing: 0, busy: 0, running: i }))
+    let requests = 0
+    await page.route('**/v1.WorkloadService/ListWorkloads', (route) => { requests += 1; return route.continue() })
+    await page.route('**/api/home', (route) => route.fulfill({ json: { projects: many, attention: [], deployments: [] } }))
+    await uiLogin(page)
+    await page.goto('/projects')
+    await expect(page.getByRole('row')).toHaveCount(7)
+    await page.getByLabel('Search projects…').fill('analisis')
+    await expect(page.getByRole('row')).toHaveCount(2)
+    await expect(page.getByRole('link', { name: 'Análisis', exact: true })).toHaveAttribute('href', '/projects/p1')
+    await page.getByLabel('Search projects…').fill('zzz')
+    await expect(page.getByRole('status').filter({ hasText: 'No matching projects' })).toBeVisible()
+    expect(requests).toBe(0) // it does not ask for the apps of each project
+  })
+
   test('a new panel says how to start', async ({ page }) => {
     await page.route('**/api/home', (route) => route.fulfill({ json: { projects: [], attention: [], deployments: [] } }))
     await page.route('**/v1.AgentService/ListNodes', (route) => route.fulfill({ json: { nodes: [] } }))

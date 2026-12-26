@@ -13,6 +13,7 @@
 
 ### Changed
 
+- **Projects** is one table with what each project has and how it is, and a **+** to add something (#298). It makes one request and not one for each project. A project is deleted in its **Danger zone**.
 - Creating anything is one flow of three steps: choose, configure, deploy (#321, #324, #325, #331, #458). Paste a link of GitHub or an image and Norix knows what it is, or choose an app, a database or a ready-made service. Each form asks for two or three things, and the rest is under **More options**. The dialogs of Compose, databases and services are gone.
 - An app that you create from an image is deployed at once (#321). Before, it was only saved, and you had to open it and select **Deploy**.
 - A database that you create in the panel has a backup every day, if you do not choose another schedule (#324).
@@ -25,6 +26,7 @@
 
 ### Fixed
 
+- Apps with Compose count in their project, are in **Home** when they fail, and their deployments are in the circle of the top bar (#298).
 - A node with a managed database can no longer be removed (#345). The database stayed without a node, and its data on a server that Norix no longer knew. The panel now names what the node still has, and says which databases stay when you empty it.
 - When a command of the CLI fails, it prints the reason as a sentence (#351). It printed the raw answer of the API.
 - A report of a node and a deploy of the same app no longer block each other in the database (#623). PostgreSQL cancelled one of the two, and the deploy could fail with an internal error.

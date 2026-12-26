@@ -19,7 +19,7 @@ import (
 type Task struct {
 	// ID is the same while the task lasts, and changes when it is done again.
 	ID   string `json:"id"`
-	Kind string `json:"kind"`   // deploy, move, delete, volume, database, backup, restore, drain, domain, panel_backup, panel_restore
+	Kind string `json:"kind"`   // deploy, move, delete, volume, database, backup, restore, compose, compose_delete, drain, domain, panel_backup, panel_restore
 	Step string `json:"step"`   // what it does now, or why it failed
 	Fail bool   `json:"failed"` // failed in the last day
 	Name string `json:"name"`
@@ -109,6 +109,16 @@ const volumeTasks = `
 	FROM workloads w JOIN projects p ON p.id = w.project_id JOIN environments e ON e.id = w.environment_id
 	WHERE w.volume_pending_op->>'id' <> ''`
 
+// A Compose file starts and stops as a whole. Its generation changes with each deployment.
+const composeTasks = `
+	SELECT 'compose:' || s.id || ':' || s.desired_generation, CASE WHEN s.desired_action = 'down' THEN 'compose_delete' ELSE 'compose' END,
+	       CASE WHEN s.status = 'failed' THEN 'failed' WHEN n.id IS NULL THEN 'waiting' WHEN n.status <> 'online' THEN 'node_offline'
+	            WHEN s.desired_action = 'down' THEN 'deleting' ELSE 'starting' END,
+	       s.status = 'failed', s.name, s.id::text, s.project_id::text, p.name, '', '', 0, 0,
+	       CASE WHEN s.status = 'failed' THEN s.message ELSE '' END, s.updated_at
+	FROM compose_stacks s JOIN projects p ON p.id = s.project_id LEFT JOIN nodes n ON n.id = s.assigned_node_id
+	WHERE s.status IN ('pending', 'deploying', 'removing') OR (s.status = 'failed' AND s.updated_at > NOW() - INTERVAL '1 day')`
+
 // Only new domains: a deployment publishes the others again, and that is not news.
 const domainTasks = `
 	SELECT 'domain:' || d.id, 'domain', CASE WHEN d.status = 'failed' THEN 'failed' ELSE 'checking' END, d.status = 'failed',
@@ -152,7 +162,7 @@ func ListTasks(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Task
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, volumeTasks, domainTasks, drainTasks}, "\nUNION ALL\n")+`
+		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, volumeTasks, composeTasks, domainTasks, drainTasks}, "\nUNION ALL\n")+`
 		) t(`+taskColumns+`) ORDER BY started_at DESC, id LIMIT 100`)
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)

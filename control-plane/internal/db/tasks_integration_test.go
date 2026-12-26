@@ -142,3 +142,25 @@ func TestTasksOfAVolume(t *testing.T) {
 		t.Fatalf("volume: %+v", task)
 	}
 }
+
+func TestTasksOfACompose(t *testing.T) {
+	f := newAdoptFixture(t)
+	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, name, git_url) SELECT organization_id, project_id, 'todo', 'https://example.com/a.git' FROM workloads WHERE id = $1::uuid`, f.workload)
+	set := func(query string) {
+		f.t.Helper()
+		f.exec(`UPDATE compose_stacks SET `+query+` WHERE organization_id = $1::uuid`, f.org)
+	}
+	f.task("compose", "waiting", false)
+	f.exec(`UPDATE compose_stacks SET assigned_node_id = $2::uuid, status = 'deploying' WHERE organization_id = $1::uuid`, f.org, f.node)
+	if task := f.task("compose", "starting", false); task.Name != "todo" || task.ProjectID == "" {
+		t.Fatalf("compose: %+v", task)
+	}
+	set(`status = 'failed', message = 'no such image'`)
+	if task := f.task("compose", "failed", true); task.Detail != "no such image" {
+		t.Fatalf("failed: %+v", task)
+	}
+	set(`status = 'running'`)
+	f.idle()
+	set(`status = 'removing', desired_action = 'down'`)
+	f.task("compose_delete", "deleting", false)
+}

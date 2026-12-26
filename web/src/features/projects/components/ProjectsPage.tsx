@@ -1,363 +1,157 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronRight, FolderKanban, LayoutTemplate, Loader2Icon, Plus, Search, Trash2 } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { FolderKanban, Loader2Icon, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { shortId } from '../../../shared/lib/format'
-import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
-import { statusBadgeVariant } from '../../../shared/ui/status-badge'
-import type { Project } from '../../../gen/v1/workload_pb'
-import { createProject, deleteProject, listProjects, listWorkloads } from '../services/projects-api'
 import { useLocale } from '../../../shared/i18n'
-import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
+import { changes } from '../../../shared/lib/changes'
+import { PageHeader } from '../../../shared/ui/PageHeader'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
+import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { getHome, type Home } from '../../dashboard/home-api'
+import { createProject } from '../services/projects-api'
+import { ProjectTable } from './ProjectTable'
 
-interface ProjectSummary extends Project {
-  workloadCount: number
-  runningCount: number
-  failedCount: number
-}
+const REFRESH_MS = 5000
+/** With fewer projects, the search only takes room. */
+const SEARCH_FROM = 6
 
-function healthStatus(project: ProjectSummary) {
-  if (project.failedCount > 0) return 'failed'
-  if (project.runningCount > 0) return 'running'
-  if (project.workloadCount > 0) return 'stopped'
-  return 'pending'
-}
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-function statusLabel(
-  status: string,
-  t: (key: 'projects.running' | 'projects.failed' | 'projects.stopped' | 'projects.pending') => string,
-) {
-  switch (status) {
-    case 'running':
-      return t('projects.running')
-    case 'failed':
-      return t('projects.failed')
-    case 'stopped':
-      return t('projects.stopped')
-    default:
-      return t('projects.pending')
-  }
-}
-
+/** Every project, with the same table as Home and the same single request (#298). */
 export function ProjectsPage() {
   const { t, apiError } = useLocale()
   const navigate = useNavigate()
-  const [projects, setProjects] = useState<ProjectSummary[]>([])
+  const [projects, setProjects] = useState<Home['projects'] | null>(null)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [formError, setFormError] = useState('')
   const [creating, setCreating] = useState(false)
   const [params, setParams] = useSearchParams()
   // Home links here to create a project.
-  const [modalOpen, setModalOpen] = useState(params.has('new'))
+  const [open, setOpen] = useState(params.has('new'))
+
   useEffect(() => {
     if (params.has('new')) setParams({}, { replace: true })
   }, [params, setParams])
-  const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null)
 
-  async function load() {
-    const items = await listProjects()
-    const summaries = await Promise.all(items.map(async (project) => {
-      try {
-        const workloads = await listWorkloads(project.id)
-        return {
-          ...project,
-          workloadCount: workloads.length,
-          runningCount: workloads.filter((item) => item.status === 'running').length,
-          failedCount: workloads.filter((item) => item.status === 'failed').length,
-        } satisfies ProjectSummary
-      } catch {
-        return { ...project, workloadCount: 0, runningCount: 0, failedCount: 0 } satisfies ProjectSummary
-      }
-    }))
-    setProjects(summaries)
-  }
+  const refresh = useCallback(async () => {
+    try {
+      setProjects((await getHome()).projects)
+      setError('')
+    } catch (cause) {
+      setError(apiError(cause))
+    }
+  }, [apiError])
 
   useEffect(() => {
-    void (async () => {
-      setLoading(true)
-      try {
-        await load()
-      } catch (cause) {
-        setError(apiError(cause))
-      } finally {
-        setLoading(false)
-      }
-    })()
-  }, [])
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return projects
-    return projects.filter((project) => project.name.toLowerCase().includes(q))
-  }, [projects, query])
-
-  const totalWorkloads = projects.reduce((sum, item) => sum + item.workloadCount, 0)
-  const totalRunning = projects.reduce((sum, item) => sum + item.runningCount, 0)
-  const totalFailed = projects.reduce((sum, item) => sum + item.failedCount, 0)
+    const look = () => {
+      if (!document.hidden) void refresh()
+    }
+    const first = window.setTimeout(look)
+    const timer = window.setInterval(look, REFRESH_MS)
+    const unsubscribe = changes.subscribe(look)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+      unsubscribe()
+    }
+  }, [refresh])
 
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setCreating(true)
-    setError('')
-    const form = new FormData(event.currentTarget)
+    setFormError('')
     try {
-      const created = await createProject(String(form.get('name') ?? ''))
-      setModalOpen(false)
-      await load()
+      const created = await createProject(String(new FormData(event.currentTarget).get('name') ?? '').trim())
       navigate(`/projects/${created.id}`)
     } catch (cause) {
-      setError(apiError(cause))
-    } finally {
+      setFormError(apiError(cause))
       setCreating(false)
     }
   }
 
+  const wanted = plain(query.trim())
+  const shown = projects?.filter((project) => plain(project.name).includes(wanted)) ?? []
 
   return (
-    <section className="flex flex-col gap-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="nx-title">{t('projects.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('projects.subtitle')}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" asChild>
-            <Link to="/app-templates">
-              <LayoutTemplate data-icon="inline-start" />
-              {t('appTemplates.browse')}
-            </Link>
-          </Button>
-          <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-            <Plus data-icon="inline-start" />
+    <div aria-busy={!projects && !error}>
+      <PageHeader
+        title={t('projects.title')}
+        description={t('projects.subtitle')}
+        actions={
+          <Button type="button" onClick={() => setOpen(true)}>
+            <Plus data-icon="inline-start" aria-hidden />
             {t('projects.new')}
           </Button>
-        </div>
-      </header>
-
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: t('projects.title'), value: loading ? null : String(projects.length) },
-          { label: t('projects.workloads'), value: loading ? null : String(totalWorkloads) },
-          { label: t('projects.running'), value: loading ? null : String(totalRunning) },
-          { label: t('projects.failed'), value: loading ? null : String(totalFailed) },
-        ].map((item) => (
-          <Card key={item.label} size="sm">
-            <CardHeader className="pb-2">
-              <CardDescription>{item.label}</CardDescription>
-              <CardTitle className="text-2xl tabular-nums">
-                {item.value === null ? <Skeleton className="h-7 w-10" /> : item.value}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        ))}
-      </div>
-
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle>{t('projects.title')}</CardTitle>
-            <CardDescription>
-              {loading
-                ? '…'
-                : t('projects.resultCount', { count: String(filtered.length) })}
-            </CardDescription>
-          </div>
-          <label className="relative flex w-full max-w-xs items-center">
-            <Search className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" aria-hidden />
-            <Input
-              className="pl-8"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              aria-label={t('projects.search')}
-              placeholder={t('projects.search')}
-              disabled={loading || projects.length === 0}
-            />
-          </label>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-3/4" />
-            </div>
-          ) : projects.length === 0 ? (
-            <ResourceEmpty
-              icon={<FolderKanban />}
-              title={t('projects.emptyTitle')}
-              description={t('projects.empty')}
-              actionLabel={t('projects.emptyCta')}
-              onAction={() => setModalOpen(true)}
-            />
-          ) : filtered.length === 0 ? (
-            <Empty className="border border-dashed py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon"><Search /></EmptyMedia>
-                <EmptyTitle>{t('projects.noResults')}</EmptyTitle>
-                <EmptyDescription>{t('projects.noResultsHint')}</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button type="button" size="sm" variant="outline" onClick={() => setQuery('')}>
-                  {t('projects.clearSearch')}
-                </Button>
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('projects.name')}</TableHead>
-                    <TableHead>{t('projects.status')}</TableHead>
-                    <TableHead className="text-right">{t('projects.workloads')}</TableHead>
-                    <TableHead className="text-right">{t('projects.running')}</TableHead>
-                    <TableHead className="text-right">{t('projects.failed')}</TableHead>
-                    <TableHead className="w-20"><span className="sr-only">{t('ui.actions')}</span></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.map((project) => {
-                    const status = healthStatus(project)
-                    return (
-                      <TableRow
-                        key={project.id}
-                        className="cursor-pointer"
-                        onClick={() => navigate(`/projects/${project.id}`)}
-                      >
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-medium">{project.name}</span>
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {shortId(project.id, 12)}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={statusBadgeVariant(status)}>
-                            {statusLabel(status, t)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{project.workloadCount}</TableCell>
-                        <TableCell className="text-right tabular-nums">{project.runningCount}</TableCell>
-                        <TableCell className="text-right tabular-nums">{project.failedCount}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t('ui.deleteName', { name: project.name })}
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                setDeleteTarget(project)
-                              }}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t('projects.open', { name: project.name })}
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                navigate(`/projects/${project.id}`)
-                              }}
-                            >
-                              <ChevronRight />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <ConfirmDestructiveDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
-        title={t('projectDetail.deleteTitle')}
-        description={t('projectDetail.deleteBody', { name: deleteTarget?.name ?? '' })}
-        actionLabel={t('common.delete')}
-        onConfirm={async () => { if (deleteTarget) await deleteProject(deleteTarget.id) }}
-        success={t('destroy.project', { name: deleteTarget?.name ?? '' })}
-        onDone={load}
+        }
       />
+      {error ? <ErrorState what={t('projects.title')} message={error} onRetry={() => void refresh()} className="mb-6" /> : null}
 
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+      {!projects ? (
+        error ? null : <LoadingRows rows={4} />
+      ) : projects.length === 0 ? (
+        <ResourceEmpty
+          icon={<FolderKanban />}
+          title={t('projects.emptyTitle')}
+          description={t('projects.empty')}
+          actionLabel={t('projects.emptyCta')}
+          onAction={() => setOpen(true)}
+        />
+      ) : (
+        <>
+          {projects.length >= SEARCH_FROM ? (
+            <label className="relative mb-4 block max-w-md">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-faint" aria-hidden />
+              <Input className="pl-9" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('projects.search')} placeholder={t('projects.search')} />
+            </label>
+          ) : null}
+          {shown.length ? (
+            <div className="nx-card">
+              <div className="nx-well nx-well--flush">
+                <ProjectTable projects={shown} />
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-fg-dim" role="status">
+              {t('projects.noResults')}
+            </p>
+          )}
+        </>
+      )}
+
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          setFormError('')
+        }}
+      >
         <DialogContent>
-          <form className="flex flex-col gap-4" onSubmit={(event) => void onCreate(event)}>
+          <form className="flex flex-col gap-5" onSubmit={(event) => void onCreate(event)}>
             <DialogHeader>
               <DialogTitle>{t('projects.new')}</DialogTitle>
               <DialogDescription>{t('projects.createHint')}</DialogDescription>
             </DialogHeader>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="project-name">{t('projects.name')}</FieldLabel>
-                <Input
-                  id="project-name"
-                  name="name"
-                  required
-                  autoFocus
-                  placeholder="api-platform"
-                  disabled={creating}
-                />
-              </Field>
-            </FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="project-name">{t('projects.name')}</FieldLabel>
+              <Input id="project-name" name="name" required autoFocus autoComplete="off" disabled={creating} />
+            </Field>
+            {formError ? <p role="alert" className="text-sm text-err">{formError}</p> : null}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={creating}>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={creating}>
                 {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={creating}>
                 {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {creating ? t('projects.creating') : t('projects.create')}
+                {t('projects.create')}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
-    </section>
+    </div>
   )
 }
