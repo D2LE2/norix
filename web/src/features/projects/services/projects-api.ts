@@ -45,13 +45,11 @@ import {
   DeployAppTemplateRequestSchema,
   type AppTemplate,
   ListProjectsRequestSchema,
-  ListWorkloadReleasesRequestSchema,
   ListWorkloadsRequestSchema,
   RevealWorkloadEnvRequestSchema,
   RollbackWorkloadRequestSchema,
   StopWorkloadRequestSchema,
   RuntimeType,
-  UpdateWorkloadRequestSchema,
   WorkloadSchema,
   BackupWorkloadVolumeRequestSchema,
   DeleteWorkloadVolumeRequestSchema,
@@ -60,7 +58,7 @@ import {
   type Environment,
   type Project,
   type Workload,
-  type WorkloadRelease,
+  type UpdateWorkloadRequest,
   type VolumeMount,
 } from '../../../gen/v1/workload_pb'
 
@@ -406,59 +404,8 @@ export async function forceDeleteWorkload(id: string): Promise<void> {
   await workloadClient.deleteWorkload(create(DeleteWorkloadRequestSchema, { id, force: true }))
 }
 
-export async function updateWorkload(input: {
-  id: string
-  projectId: string
-  name: string
-  imageOrSource?: string
-  containerPort?: number
-  preferredHostPort?: number
-  replicaCount?: number
-  scheduleStrategy?: string
-  requireKvm?: boolean
-  preferredZone?: string
-  sourceKind?: string
-  gitUrl?: string
-  gitRef?: string
-  dockerfilePath?: string
-  memoryLimitMb?: number
-  preferredNodeId?: string
-  cpuShares?: number
-  envVars?: Record<string, string>
-  updateStrategy?: string
-  maxSurge?: number
-  maxUnavailable?: number
-  probeSpecJson?: string
-  volumeMounts?: VolumeMount[]
-}): Promise<Workload> {
-  const response = await workloadClient.updateWorkload(create(UpdateWorkloadRequestSchema, {
-    workload: create(WorkloadSchema, {
-      id: input.id,
-      projectId: input.projectId,
-      name: input.name,
-      imageOrSource: input.imageOrSource || '',
-      runtime: RuntimeType.CONTAINER,
-      cpuShares: input.cpuShares ?? 1024,
-      memoryLimitMb: BigInt(input.memoryLimitMb ?? 512),
-      containerPort: input.containerPort ?? 80,
-      preferredHostPort: input.preferredHostPort ?? 0,
-      sourceKind: input.sourceKind || (input.gitUrl ? 'git' : 'image'),
-      gitUrl: input.gitUrl ?? '',
-      gitRef: input.gitRef ?? 'main',
-      dockerfilePath: input.dockerfilePath ?? 'Dockerfile',
-      replicaCount: input.replicaCount ?? 1,
-      scheduleStrategy: input.scheduleStrategy ?? 'spread',
-      requireKvm: input.requireKvm ?? false,
-      preferredZone: input.preferredZone ?? 'default',
-      preferredNodeId: input.preferredNodeId,
-      envVars: input.envVars ?? {},
-      updateStrategy: input.updateStrategy ?? 'rolling',
-      maxSurge: input.maxSurge ?? 1,
-      maxUnavailable: input.maxUnavailable ?? 0,
-      probeSpecJson: input.probeSpecJson ?? '',
-      volumeMounts: input.volumeMounts ?? [],
-    }),
-  }))
+export async function saveWorkload(request: UpdateWorkloadRequest): Promise<Workload> {
+  const response = await workloadClient.updateWorkload(request)
   if (!response.workload) throw new Error('empty answer')
   return response.workload
 }
@@ -641,14 +588,6 @@ export async function getBuildLogs(buildId: string, tailLines = 200): Promise<{ 
     tailLines,
   }))
   return { build: response.build, lines: response.lines }
-}
-
-export async function listWorkloadReleases(workloadId: string, limit = 20): Promise<WorkloadRelease[]> {
-  const response = await workloadClient.listWorkloadReleases(create(ListWorkloadReleasesRequestSchema, {
-    workloadId,
-    limit,
-  }))
-  return response.releases
 }
 
 export async function rollbackWorkload(workloadId: string, releaseId: string) {

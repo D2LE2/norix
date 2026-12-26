@@ -431,7 +431,11 @@ func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		 replica_count=$10, schedule_strategy=$11, require_kvm=$12, preferred_zone=$13,
 		 affinity_labels=$14::jsonb, anti_affinity_labels=$15::jsonb,
 		 update_strategy=$17, max_surge=$18, max_unavailable=$19, probe_spec=$20::jsonb,
-		 volume_mounts=$21::jsonb, preferred_host_port=$22, updated_at=NOW()
+		 volume_mounts=$21::jsonb, preferred_host_port=$22, updated_at=NOW(),
+		 -- Only for an application that comes from Git. An older client that does not send them changes nothing.
+		 git_url=CASE WHEN source_kind = 'git' AND $23 <> '' THEN $23 ELSE git_url END,
+		 git_ref=CASE WHEN source_kind = 'git' AND $24 <> '' THEN $24 ELSE git_ref END,
+		 dockerfile_path=CASE WHEN source_kind = 'git' AND $25 <> '' THEN $25 ELSE dockerfile_path END
 		WHERE id=$1::uuid AND organization_id=$16::uuid
 		RETURNING id::text, organization_id::text, project_id::text, name, runtime, image_or_source,
 		 cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
@@ -446,7 +450,7 @@ func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		workload.ReplicaCount, workload.ScheduleStrategy, workload.RequireKVM, workload.PreferredZone,
 		encodeLabels(workload.AffinityLabels), encodeLabels(workload.AntiAffinityLabels), tenantID,
 		workload.UpdateStrategy, workload.MaxSurge, workload.MaxUnavailable, string(probeJSON),
-		string(mountsJSON), workload.PreferredHostPort).Scan(
+		string(mountsJSON), workload.PreferredHostPort, workload.GitURL, workload.GitRef, workload.DockerfilePath).Scan(
 		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.Name, &workload.Runtime,
 		&workload.ImageOrSource, &workload.CPUShares, &workload.MemoryLimitMB, &workload.Domain, &workload.Status,
 		&workload.DesiredGeneration, &workload.ObservedGeneration, &workload.HostPort, &workload.ContainerPort,

@@ -21,7 +21,7 @@ export NORIX_AUTOSCALER_COOLDOWN_MS=30000
 
 ## Ajustes de cada app
 
-Son **variables de la app** (con `UpdateWorkload` o en **Configuración** → Autoscaler):
+Son **variables de la app** (con `UpdateWorkload` o en el panel: app → **Ajustes** → **Más opciones**):
 
 | Variable | Significado |
 |---|---|

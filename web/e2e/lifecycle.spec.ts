@@ -132,14 +132,14 @@ test.describe('Norix lifecycle', () => {
       const app = await find()
       return app.status === 'running' && app.observedGeneration === app.desiredGeneration ? app.imageOrSource : app.status
     }
-    await page.getByRole('link', { name: 'Configuration' }).click()
+    await page.locator('a[href$="/configuration"]:visible').click()
     await page.locator('#edit-image').fill('nginx:stable-alpine')
-    await page.getByRole('button', { name: 'Save changes' }).click()
+    await page.getByRole('button', { name: 'Save and deploy' }).click()
     await expect(page.getByText('Details saved.')).toBeVisible()
-    await page.getByRole('button', { name: 'Deploy', exact: true }).first().click()
     await expect.poll(running, { timeout: 120_000 }).toBe('nginx:stable-alpine')
-    await page.getByRole('link', { name: 'Deployments' }).click()
-    await page.getByRole('button', { name: 'Go back to this version' }).nth(1).click()
+    await page.locator('a[href$="/deployments"]:visible').first().click()
+    // The version in use has no button, so the only one is of the first version.
+    await page.getByRole('button', { name: 'Go back to this version' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Go back to this version' }).click()
     await expect.poll(running, { timeout: 120_000 }).toBe('nginx:alpine')
 

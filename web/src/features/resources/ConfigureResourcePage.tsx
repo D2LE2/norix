@@ -335,7 +335,7 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
       const page = `/projects/${target.projectId}/workloads/${app.id}`
       try {
         await deployFromGit({ workloadId: app.id, gitUrl: app.gitUrl, gitRef, dockerfilePath, containerPort })
-        navigate(`${page}/logs`)
+        navigate(`${page}/deployments`)
       } catch (cause) {
         toast.error(apiError(cause))
         navigate(page)

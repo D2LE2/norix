@@ -46,6 +46,10 @@ func TestMaskAndMerge(t *testing.T) {
 	if masked["A"] != EnvVarMaskedPlaceholder || masked["B"] != EnvVarMaskedPlaceholder {
 		t.Fatalf("mask %#v", masked)
 	}
+	settings := MaskEnvironment(map[string]string{"NORIX_AUTOSCALE": "1", "AUTOSCALE_MAX": "4", "MY_AUTOSCALE_KEY": "secret"})
+	if settings["NORIX_AUTOSCALE"] != "1" || settings["AUTOSCALE_MAX"] != "4" || settings["MY_AUTOSCALE_KEY"] != EnvVarMaskedPlaceholder {
+		t.Fatalf("settings of the automatic replicas: %#v", settings)
+	}
 	merged := MergeEnvironmentUpdate(
 		map[string]string{"A": "secret", "B": "old"},
 		map[string]string{"A": EnvVarMaskedPlaceholder, "B": "new", "C": "fresh"},

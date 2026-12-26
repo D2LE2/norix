@@ -28,7 +28,7 @@ Los rolling updates (#15) reutilizan el path HTTP de readiness (o TCP si el path
 
 ## Configurar (UI)
 
-App → **Configuración** → **Probes (JSON)** → Save changes. Ejemplo:
+App → **Ajustes** → **Cómo se comprueba que funciona**: abrir una página, conectar al puerto o no comprobar. Para otra cosa, como un comando, una comprobación liveness u otros tiempos, elige **Avanzado (JSON)**. Ejemplo:
 
 ```json
 {
@@ -41,4 +41,4 @@ App → **Configuración** → **Probes (JSON)** → Save changes. Ejemplo:
 
 ## Estado
 
-**General** muestra **Ready** sí/no y el último JSON `probe_status` del agent.
+La API da `ready` y el último `probe_status_json` del agent.

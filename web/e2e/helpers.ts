@@ -23,8 +23,25 @@ export async function connectPost(
   })
 }
 
+let session = ''
+
+/** One session for all the tests of a worker: the panel limits the sign-ins of each address in a minute. */
 export async function ensureSessionToken(request: APIRequestContext): Promise<string> {
-  if (process.env.NORIX_E2E_TOKEN) return process.env.NORIX_E2E_TOKEN
+  session ||= process.env.NORIX_E2E_TOKEN || (await newSessionToken(request))
+  return session
+}
+
+/** Opens the panel with that session. `uiLogin` is for the tests of the sign-in page. */
+export async function signedIn(page: Page) {
+  const token = await ensureSessionToken(page.request)
+  await page.addInitScript((value) => {
+    localStorage.setItem('norix_session_token', value)
+    localStorage.setItem('norix_session_user', JSON.stringify({ id: 'e2e', email: 'e2e@example.com', name: 'Owner', role: 1 }))
+  }, token)
+  await page.goto('/')
+}
+
+async function newSessionToken(request: APIRequestContext): Promise<string> {
 
   const status = await connectPost(request, '/v1.AuthService/GetBootstrapStatus', {})
   expect(status.ok()).toBeTruthy()

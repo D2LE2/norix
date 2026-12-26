@@ -77,7 +77,7 @@ Fallos habituales: URL equivocada, relojes distintos, un firewall entre el worke
 
 Webhook de despliegue: `POST /hooks/github/{token}`
 
-1. Créalo en el panel: app → **Configuración** → **Desplegar con cada push**. El panel muestra su último uso.
+1. Créalo en el panel: app → **Ajustes** → **Desplegar con cada push**. El panel muestra su último uso.
 2. **401**: el webhook se revocó, o el **Secret** de GitHub no es el que mostró Norix. Crea otro.
 3. **202** con `ignored`: el push fue a otra rama, o era un tag u otro evento.
 4. **500**: falta `NORIX_BUILD_SECRETS_KEY` o cambió. Mira el log del panel.

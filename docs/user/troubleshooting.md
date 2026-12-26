@@ -77,7 +77,7 @@ Common failures: wrong CP URL, clock skew, firewall blocking worker → CP, expi
 
 Deploy webhook: `POST /hooks/github/{token}`
 
-1. Create it in the panel: app → **Configuration** → **Deploy on push**. The panel shows when it was last used.
+1. Create it in the panel: app → **Settings** → **Deploy on push**. The panel shows when it was last used.
 2. **401**: the webhook was revoked, or the **Secret** in GitHub is not the one that Norix showed. Create a new one.
 3. **202** with `ignored`: the push was to another branch, or it was a tag or another event.
 4. **500**: `NORIX_BUILD_SECRETS_KEY` is missing or changed. See the panel log.

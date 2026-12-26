@@ -28,7 +28,7 @@ Rolling updates (#15) reuse the readiness HTTP path (or TCP if path empty).
 
 ## Configure (UI)
 
-App → **Configuration** → **Probes (JSON)** → Save. Example:
+App → **Settings** → **How to check that it works**: open a page, connect to the port, or do not check. For anything else, such as a command, a liveness check or other times, choose **Advanced (JSON)**. Example:
 
 ```json
 {
@@ -45,4 +45,4 @@ App → **Configuration** → **Probes (JSON)** → Save. Example:
 
 ## Status
 
-Summary shows **Ready** yes/no and the last `probe_status` JSON from the agent (`readiness`/`liveness` = `pass`|`fail`|`none`, and `waiting` for a liveness that has not been checked yet).
+The API gives `ready` and the last `probe_status_json` from the agent (`readiness`/`liveness` = `pass`|`fail`|`none`, and `waiting` for a liveness that has not been checked yet).

@@ -34,21 +34,22 @@ Typical fields:
 - server: **Automatic** spreads the replicas; a chosen server gets all of them while it is connected and has room, and otherwise they go to another one. They come back to it on the next deploy, not before
 - ports
 
-With several replicas, the app page lists the server, the state and the address of each one.
+The **Summary** of an app says where it opens, what to do next, which node each replica is on, and how the last deployments went. If a deployment fails, it says why and has the image to correct it there.
 
-From the app view you can **Deploy**, view logs, assign domains, trigger **Deploy from Git** when configured, open **Deployments** to go back (see [Release history & going back to a version](./releases-rollback.md)), and set **Update strategy** in **Configuration** ([Rolling updates](./rolling-updates.md)).
+Each thing has its own page: **Deployments** to go back (see [Release history & going back to a version](./releases-rollback.md)), **Log** for what the app writes, **Variables**, **Domains**, **Volumes** and **Settings**. How to change to a new version is in **Settings** → **More options** ([Rolling updates](./rolling-updates.md)).
+
+**Save and deploy** applies a change now. **Save changes** keeps it for the next deployment.
 
 ### Environment variables (dashboard)
 
 1. **Create** — Project → **New resource** (image or Git) → **More options** → **Environment variables** → **Add** → key/value (e.g. `FOO` / `secret`) → **Deploy**.
-2. **View** — App → **General** lists keys with values masked as `********` (never plaintext).
-3. **Edit** — App → **Environment variables** → change a value or leave `********` to keep the current secret → **Save changes**. Remove a row to delete that key.
+2. **Edit** — App → **Variables** → change a value or leave `********` to keep the current secret → **Save and deploy**. Remove a row to delete that key.
 
 Values are stored encrypted at rest; the API merge treats `********` as “unchanged”.
 
 **Import `.env`** — **Import .env** merges keys into the editor (then Save).
 
-**Reveal** — owner/admin only; loads plaintext into the editor and writes `workload.env_revealed` to the audit log. Confirm before revealing.
+**Show the values** — owner/admin only; shows the values in the editor and writes `workload.env_revealed` to the audit log. Confirm before revealing.
 
 ## Lifecycle tips
 

@@ -2,12 +2,12 @@
 
 Norix guarda una copia de cada versión de una app: la primera y una más por cada despliegue. La copia tiene la imagen, las variables, el puerto y los límites de procesador y memoria. No tiene las probes, los volúmenes ni el número de réplicas.
 
-Cuando falla una actualización, la página de la app dice si la versión anterior sigue funcionando y tiene un botón que abre esta lista.
+Cuando falla una actualización, la página de la app dice si la versión anterior sigue funcionando y muestra los tres últimos despliegues.
 
 ## En el panel
 
-1. Abre la app → **Despliegues**. La versión más nueva está arriba, con la marca **latest**.
-2. Elige una versión anterior → **Volver a esta versión** → confirma.
+1. Abre la app → **Despliegues**. El más nuevo está arriba. La versión que responde dice **En uso**.
+2. Elige una versión que funcionó → **Volver a esta versión** → confirma.
 
 Norix despliega otra vez esa versión, con la misma [actualización sin corte](./rolling-updates.md). Los valores de las variables nunca se muestran, pero también vuelven.
 

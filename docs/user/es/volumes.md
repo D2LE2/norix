@@ -4,11 +4,11 @@ Las apps pueden declarar **volúmenes Docker con nombre**. Los datos viven en el
 
 ## Configurar (UI)
 
-Al crear una app, o en **Configuración**: **Añadir volumen**, y después un nombre (`data`) y una ruta de montaje (`/var/lib/app`). En **Configuración**, guarda y despliega para aplicar el cambio.
+Al crear una app, o en la app → **Volúmenes**: **Añadir volumen**, y después un nombre (`data`) y una ruta de montaje (`/var/lib/app`). En **Volúmenes**, elige **Guardar y desplegar** para aplicar el cambio.
 
 Un volumen de solo lectura necesita la API (`read_only: true`); el panel conserva ese valor. Nombres: `[a-zA-Z0-9._-]`, máx. 63. Las rutas de montaje deben ser absolutas y limpias (no `/`).
 
-En **General**, usa **Hacer copia** / **Delete** por volumen (hace falta nodo asignado). Delete pide confirmación y borra el volumen Docker en el nodo cuando el agent aplica la operación.
+La misma página tiene una tabla con la última copia de cada volumen, y el motivo si falló. **Hacer copia** guarda una copia en el nodo. **Borrar los datos** pide el nombre del volumen y borra el volumen Docker en el nodo. Las dos cosas necesitan una app que ya esté en un nodo.
 
 ## Comportamiento
 

@@ -2,12 +2,12 @@
 
 Norix keeps a copy of each version of an app: the first one, and one more for every deploy. A copy has the image, the variables, the port, and the processor and memory limits. It does not have the probes, the volumes or the number of replicas.
 
-When an update fails, the app page says whether the previous version is still running, and has a button that opens this list.
+When an update fails, the app page says whether the previous version is still running, and lists the last three deployments.
 
 ## In the panel
 
-1. Open the app → **Deployments**. The newest version is at the top, marked **latest**.
-2. Choose an older version → **Go back to this version** → confirm.
+1. Open the app → **Deployments**. The newest is at the top. The version that answers says **In use**.
+2. Choose a version that worked → **Go back to this version** → confirm.
 
 Norix deploys that version again, with the same [update without downtime](./rolling-updates.md). The values of the variables are never shown, but they come back too.
 

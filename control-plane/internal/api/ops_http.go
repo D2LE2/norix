@@ -172,6 +172,23 @@ func HomeHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
+// AppDeploymentsHandler lists the last deployments of an application.
+func AppDeploymentsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		identity, err := identityFromRequest(request, systemPool)
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		items, err := db.ListAppDeployments(request.Context(), appPool, identity.OrganizationID, request.PathValue("workloadID"))
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(response, map[string]any{"deployments": items})
+	}
+}
+
 // ProjectPageHandler gives a project with its environments and everything that it has.
 func ProjectPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {

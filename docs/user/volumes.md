@@ -4,11 +4,11 @@ Apps can declare **named Docker volumes**. Data lives on the **pinned worker nod
 
 ## Configure (UI)
 
-When you create an app, or in **Configuration**: **Add volume**, then a name (`data`) and a mount path (`/var/lib/app`). In **Configuration**, save and deploy to apply the change.
+When you create an app, or in the app → **Volumes**: **Add volume**, then a name (`data`) and a mount path (`/var/lib/app`). In **Volumes**, choose **Save and deploy** to apply the change.
 
 A read-only volume needs the API (`read_only: true`); the panel keeps that value. Names: `[a-zA-Z0-9._-]`, max 63. Mount paths must be clean absolute paths (not `/`).
 
-On **General**, use **Backup** / **Delete** per volume (requires an assigned node). Delete asks for confirmation and removes the Docker volume on the node after the agent applies the op.
+The same page has a table with the last backup of each volume, and why it failed if it did. **Back up** makes a copy on the node. **Delete data** asks for the name of the volume and deletes the Docker volume on the node. Both need an app that is already on a node.
 
 ## Behaviour
 

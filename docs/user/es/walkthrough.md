@@ -51,7 +51,7 @@ curl -I https://web.example.com     # HTTP/2 200
 
 ## 5. Cámbiala y vuelve atrás
 
-1. Abre la app → **Configuración**, cambia la imagen a `nginx:1.29-alpine-slim`, guarda y pulsa **Desplegar**. El contenedor antiguo responde hasta que el nuevo está listo.
+1. Abre la app → **Ajustes**, cambia la imagen a `nginx:1.29-alpine-slim` y pulsa **Guardar y desplegar**. El contenedor antiguo responde hasta que el nuevo está listo.
 2. Abre **Despliegues**, elige la anterior y pulsa **Volver a esta versión**.
 
 Usa un tag nuevo o un digest en cada versión. Norix no vuelve a descargar un tag que ya tiene, como `latest` ([#373](https://github.com/D2LE2/norix/issues/373)).

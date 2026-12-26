@@ -44,16 +44,18 @@ Un programa puede leer la misma lista con `GET /api/tasks` y un token de acceso.
 
 | Sección | Qué tiene |
 |---|---|
-| **General** | Estado, dirección, servidor, volúmenes y los nombres de las variables |
-| **Despliegues** | Versiones anteriores y **Volver a esta versión** |
-| **Logs de build** | Salida de los builds desde Git |
+| **Resumen** | Dirección, siguientes pasos, el nodo de cada réplica y los últimos despliegues. Si el último falló, por qué y cómo corregirlo |
+| **Despliegues** | Cada versión, cómo fue y **Volver a esta versión**. En una app de Git, el registro de la construcción |
+| **Registro** | Lo que escribe la app, en directo y con buscador |
+| **Variables** | Valores privados y enlaces a los compartidos |
+| **Dominios** | Los nombres con los que se abre la app |
+| **Volúmenes** | Las carpetas que conservan sus archivos, y sus copias |
 | **Terminal** | Una terminal dentro del contenedor, si [está activada](./web-shell.md) |
-| **Configuración** | Imagen, puerto, réplicas, estrategia de actualización, probes, volúmenes y webhook |
-| **Variables de entorno** | Valores privados y enlaces a los compartidos |
+| **Ajustes** | Imagen o repositorio, puerto, réplicas, memoria, nodo, cómo se comprueba que funciona, webhook y cómo eliminar la app |
 
 ## Idioma
 
-Cambia entre inglés y español en la página de inicio de sesión o en el menú de usuario. El navegador lo recuerda. Algunos textos de los formularios de configuración siguen en inglés ([#317](https://github.com/D2LE2/norix/issues/317)).
+Cambia entre inglés y español en la página de inicio de sesión o en el menú de usuario. El navegador lo recuerda.
 
 ## Conviene saber
 

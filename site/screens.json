@@ -7,10 +7,10 @@
  {"en":"Applications","es":"Aplicaciones","items":[
   ["new-resource","Choose a source","Elegir origen","Git repository, Dockerfile, Compose or image.","Repositorio Git, Dockerfile, Compose o imagen."],
   ["new-application","New app","Nueva app","Image, name and port. The rest is optional.","Imagen, nombre y puerto. Lo demás es opcional."],
-  ["app","Application","Aplicación","Each step of the deploy, and the logs.","Cada paso del despliegue, y los logs."],
+  ["app","App","App","Where it opens, where it runs and what is next.","Dónde se abre, dónde está y qué hacer después."],
   ["app-deployments","Release history","Historial de versiones","Go back to an earlier version.","Vuelve a una versión anterior."],
-  ["app-build-logs","Build logs","Logs de build","What happened while the image was built.","Qué pasó mientras se construía la imagen."],
-  ["app-configuration","Configuration","Configuración","Replicas, strategy, limits and Git source.","Réplicas, estrategia, límites y origen Git."],
+  ["app-build-logs","Log","Registro","What the app writes, live.","Lo que escribe la app, en directo."],
+  ["app-configuration","Settings","Ajustes","Image, replicas, memory and health check.","Imagen, réplicas, memoria y cómo se comprueba que funciona."],
   ["app-templates","Services","Servicios","Known apps, ready to deploy.","Apps conocidas, listas para desplegar."]]},
  {"en":"Servers and network","es":"Servidores y red","items":[
   ["nodes","Servers","Servidores","Load of each server. Cordon or drain from here.","Carga de cada servidor. Aíslalo o vacíalo desde aquí."],
