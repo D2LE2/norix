@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- A report of a node and a deploy of the same app no longer block each other in the database (#623). PostgreSQL cancelled one of the two, and the deploy could fail with an internal error.
 - One app with a variable that cannot be read no longer stops the changes of the other apps on its node (#353). Only that app waits, and its page says which variable it is.
 - An app can only reference the shared variables of its own organization, team, project and environment (#353). With the identifier of its store, it could receive the secrets of another app or team.
 - `NORIX_ENV_STRICT` compares all the levels, as the guide says (#353). It did not notice two different values in, for example, the organization and the project.
