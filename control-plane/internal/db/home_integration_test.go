@@ -65,6 +65,20 @@ func TestHomeCountsAndSaysWhatNeedsAttention(t *testing.T) {
 	f.exec(`INSERT INTO backups (organization_id, filename, status, created_at) VALUES ($1::uuid, 'b', 'completed', NOW() + INTERVAL '1 second')`, f.org)
 	f.attention("node", "app", "domain")
 
+	// A Compose file is a resource of its project.
+	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, name, git_url, assigned_node_id, status, message)
+		SELECT organization_id, project_id, 'todo', 'https://example.com/a.git', $2::uuid, 'degraded', 'db stopped' FROM workloads WHERE id = $1::uuid`, f.workload, f.node)
+	if p := f.home().Projects[0]; p.Resources != 2 || p.Failing != 2 {
+		t.Fatalf("with a Compose file: %+v", p)
+	}
+	found := false
+	for _, item := range f.home().Attention {
+		found = found || item.Kind == "compose_part" && item.Name == "todo" && item.Detail == "db stopped"
+	}
+	if !found {
+		t.Fatalf("attention: %+v", f.home().Attention)
+	}
+
 	other, _ := seedTenant(t, f.ctx, f.admin, "other", t.Name()+f.org+"@example.com")
 	empty, err := db.GetHome(f.ctx, f.app, other)
 	f.must(err)

@@ -33,6 +33,8 @@ const TITLES: Record<string, MessageKey> = {
   database: 'tasks.database',
   backup: 'tasks.backup',
   restore: 'tasks.restore',
+  compose: 'tasks.deploy',
+  compose_delete: 'tasks.delete',
   drain: 'tasks.drain',
   domain: 'tasks.domain',
   panel_backup: 'tasks.panelBackup',
@@ -79,6 +81,9 @@ export function taskPath(task: Task) {
     case 'volume':
     case 'delete':
       return `/projects/${task.project_id}/workloads/${task.target_id}`
+    case 'compose':
+    case 'compose_delete':
+      return `/projects/${task.project_id}`
     case 'database':
     case 'backup':
     case 'restore':

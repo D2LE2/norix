@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, FolderKanban, Plus, Server } from 'lucide-react'
+import { ArrowRight, Check, Plus, Server } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Node } from '../../gen/v1/agent_pb'
 import { changes } from '../../shared/lib/changes'
@@ -9,6 +9,7 @@ import { useLocale, type MessageKey } from '../../shared/i18n'
 import { ErrorState, LoadingRows } from '../../shared/ui/States'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { listNodes } from '../nodes/services/nodes-api'
+import { ProjectTable } from '../projects/components/ProjectTable'
 import { getHome, type Home } from './home-api'
 
 const REFRESH_MS = 5000
@@ -152,58 +153,10 @@ function Projects({ projects }: { projects: Home['projects'] }) {
       {projects.length === 0 ? (
         <Nothing>{t('home.noProjects')}</Nothing>
       ) : (
-        <table className="nx-table nx-table--stack">
-          <thead>
-            <tr>
-              <th scope="col">{t('ui.project')}</th>
-              <th scope="col">{t('home.contents')}</th>
-              <th scope="col">{t('ui.state')}</th>
-              <th scope="col">
-                <span className="sr-only">{t('ui.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {projects.map((project) => (
-              <tr key={project.id} className="relative">
-                <td className="nx-cell-primary max-sm:!min-h-12">
-                  <Link to={`/projects/${project.id}`} className="flex min-w-0 items-center gap-3 hover:underline max-sm:mr-12">
-                    <span className="nx-tile border border-[var(--nx-divider)]">
-                      <FolderKanban aria-hidden />
-                    </span>
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{project.name}</span>
-                  </Link>
-                </td>
-                <td data-label={t('home.contents')}>
-                  {t(project.environments === 1 ? 'home.environmentOne' : 'home.environments', { n: project.environments })}
-                  {', '}
-                  {t(project.resources === 1 ? 'home.resourceOne' : 'home.resources', { n: project.resources })}
-                </td>
-                <td data-label={t('ui.state')}>
-                  <ProjectState project={project} />
-                </td>
-                <td className="nx-cell-actions max-sm:absolute max-sm:top-2 max-sm:right-3.5 max-sm:!w-auto">
-                  <Button asChild variant="outline" size="icon">
-                    <Link to={`/projects/${project.id}/new`} aria-label={t('home.addTo', { name: project.name })} title={t('home.addTo', { name: project.name })}>
-                      <Plus aria-hidden />
-                    </Link>
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ProjectTable projects={projects} />
       )}
     </Section>
   )
-}
-
-function ProjectState({ project }: { project: Home['projects'][number] }) {
-  const { t } = useLocale()
-  if (project.failing) return <StatusBadge status="failed" label={t('shell.failing', { n: project.failing })} />
-  if (project.busy) return <StatusBadge status="deploying" label={t('home.busy', { n: project.busy })} />
-  if (project.running) return <StatusBadge status="running" />
-  return <StatusBadge status="stopped" label={project.resources ? undefined : t('home.empty')} />
 }
 
 function Nodes({ nodes }: { nodes: Node[] }) {
@@ -285,6 +238,8 @@ function Use({ label, percent }: { label: string; percent: number }) {
 const REASONS: Record<string, MessageKey> = {
   app: 'home.need.app',
   unready: 'home.need.unready',
+  compose: 'home.need.compose',
+  compose_part: 'home.need.composePart',
   domain: 'home.need.domain',
   database: 'home.need.database',
   backup: 'home.need.backup',
@@ -296,6 +251,7 @@ function Attention({ items }: { items: Home['attention'] }) {
   const { t, apiError } = useLocale()
   const path = (item: Home['attention'][number]) => {
     if (item.kind === 'app' || item.kind === 'unready') return `/projects/${item.project_id}/workloads/${item.id}`
+    if (item.kind === 'compose' || item.kind === 'compose_part') return `/projects/${item.project_id}`
     if (item.kind === 'domain') return `/domains/${item.id}`
     if (item.kind === 'node') return `/nodes/${item.id}`
     return item.kind === 'panel_backup' ? '/ops' : `/databases/${item.id}`

@@ -21,7 +21,7 @@ type HomeProject struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
 	Environments int    `json:"environments"`
-	Resources    int    `json:"resources"` // applications and databases
+	Resources    int    `json:"resources"` // applications, Compose files and databases
 	Failing      int    `json:"failing"`
 	Busy         int    `json:"busy"`
 	Running      int    `json:"running"`
@@ -29,7 +29,7 @@ type HomeProject struct {
 
 // HomeAttention is something that a person has to look at.
 type HomeAttention struct {
-	Kind      string    `json:"kind"` // app, unready, domain, database, backup, panel_backup, node
+	Kind      string    `json:"kind"` // app, unready, compose, compose_part, domain, database, backup, panel_backup, node
 	ID        string    `json:"id"`
 	ProjectID string    `json:"project_id"`
 	Name      string    `json:"name"`
@@ -51,7 +51,7 @@ type HomeDeployment struct {
 const homeProjects = `
 	SELECT p.id::text, p.name,
 	       (SELECT COUNT(*)::int FROM environments e WHERE e.project_id = p.id),
-	       w.total + m.total, w.failing + m.failing, w.busy + m.busy, w.running + m.running
+	       w.total + m.total + s.total, w.failing + m.failing + s.failing, w.busy + m.busy + s.busy, w.running + m.running + s.running
 	FROM projects p
 	CROSS JOIN LATERAL (
 		SELECT COUNT(*)::int AS total,
@@ -67,6 +67,13 @@ const homeProjects = `
 		       COUNT(*) FILTER (WHERE status = 'ready')::int AS running
 		FROM managed_databases WHERE project_id = p.id AND status <> 'deleting'
 	) m
+	CROSS JOIN LATERAL (
+		SELECT COUNT(*)::int AS total,
+		       COUNT(*) FILTER (WHERE status IN ('failed', 'degraded'))::int AS failing,
+		       COUNT(*) FILTER (WHERE status IN ('pending', 'deploying'))::int AS busy,
+		       COUNT(*) FILTER (WHERE status = 'running')::int AS running
+		FROM compose_stacks WHERE project_id = p.id AND status <> 'removing'
+	) s
 	ORDER BY LOWER(p.name), p.id`
 
 const homeAttention = `
@@ -77,6 +84,9 @@ const homeAttention = `
 		               WHERE wr.workload_id = w.id AND wr.ready AND wr.container_id <> '' AND n.status = 'online'),
 		       w.updated_at, 1
 		FROM workloads w WHERE w.status IN ('failed', 'unready')
+		UNION ALL
+		SELECT CASE WHEN status = 'failed' THEN 'compose' ELSE 'compose_part' END, id::text, project_id::text, name, message, FALSE, updated_at, 1
+		FROM compose_stacks WHERE status IN ('failed', 'degraded')
 		UNION ALL
 		SELECT 'domain', d.id::text, '', d.hostname, d.last_error, FALSE, d.updated_at, 2
 		FROM domain_routes d WHERE d.status = 'failed'
