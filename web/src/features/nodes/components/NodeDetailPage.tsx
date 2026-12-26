@@ -36,7 +36,7 @@ import { useLocale } from '../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { relativeAge } from '../../../shared/lib/format'
 import { NodeDetailFields, nodeFleetStatusLabel, scheduleBadge } from '../lib/node-display'
-import { NodeShellPanel } from './NodeShellPanel'
+import { NodeShellPanel } from './LazyNodeShellPanel'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 
