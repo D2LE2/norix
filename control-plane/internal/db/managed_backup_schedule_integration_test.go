@@ -72,7 +72,8 @@ func TestScheduledBackups(t *testing.T) {
 	if created.BackupSchedule != "0 3 * * *" || created.NextBackupAt == nil || created.BackupKeep != 7 {
 		t.Fatalf("created = %+v", created)
 	}
-	_, err = db.SetManagedBackupPlan(ctx, pool, org, created.ID, "* * * * *", 2, actor)
+	// Once a year: with "every minute", a new turn could start in the middle of the test.
+	_, err = db.SetManagedBackupPlan(ctx, pool, org, created.ID, "0 0 1 1 *", 2, actor)
 	must(err)
 
 	plan := func() db.DesiredManagedDatabase {
