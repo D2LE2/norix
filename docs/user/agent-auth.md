@@ -6,11 +6,11 @@ When a node is added, the panel returns a **node token**. The agent stores it in
 
 ### Rotate (UI / API)
 
-**Nodes** → select agent → **Rotate token**. The next successful check-in returns a new token; the agent overwrites local state. The previous token works for ~15 minutes.
+The node → **Settings** → **More options** → **Change its key**. The next successful check-in returns a new token; the agent overwrites local state. The previous token works for ~15 minutes.
 
 ### Revoke
 
-**Revoke token** invalidates the bearer immediately. Add it again with a fresh **key to add a node**.
+**Remove the permission** invalidates the bearer immediately. Add it again with a fresh **key to add a node**.
 
 Revoke leaves a not connected/revoked row in the Nodes list. To remove the node from the org after emptying it or stopping its apps, use **Remove node** (owner/admin) — see [Nodes & agents](./nodes-agents.md#remove-a-worker-from-norix-221).
 

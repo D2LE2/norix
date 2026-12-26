@@ -10,7 +10,7 @@
 | «Internal error» al desplegar, sin más detalle | Un panel antiguo ocultaba el motivo | Actualiza el panel; mira en **Nodos** que el nodo no esté en pausa ni vaciándose, y que tenga Docker |
 | Nodo sin conexión | Proceso parado, URL equivocada, firewall o relojes distintos | `norix-agent check`; logs del agent; permite la conexión del worker al panel. Norix usa la hora de Postgres (#236); sube `NORIX_NODE_STALE_SECS` (45 por defecto) si hace falta |
 | No sale la versión en el panel (Vite local) | `/status` no pasa por el proxy | Vite debe reenviar `/status` |
-| Agents con versiones distintas | Actualización a medias | Nodos → **Update agent**, o `norix-agent update --version …` |
+| Agents con versiones distintas | Actualización a medias | La página del nodo → **Actualizar**, o `norix-agent update --version …` |
 | El panel vuelve siempre al inicio de sesión | `NORIX_WEB_ORIGIN`, cookies o HTTPS no coinciden | Usa la misma dirección en la URL pública, en CORS y en el navegador |
 | `Bind for 0.0.0.0:18xxx failed: port is already allocated` | Un `host_port` antiguo en la base de datos (anterior a #239) o un contenedor `norix-*` huérfano | Actualiza y reinicia el panel: cambia solo los puertos menores de 20000. O vuelve a desplegar la app. Borra con `docker rm -f` los `norix-<id>` que sobren (no los `norix-mn-*`) |
 | `port is already allocated` después de reiniciar el agent o el panel | Un agent anterior a #315 lanzó un segundo contenedor | Actualiza el agent: adopta el que ya corre. **No** hagas `docker rm`: perderías los datos escritos dentro. [Runbook](../../runbooks/AGENT_CP_RESTART_ADOPT.es.md) |

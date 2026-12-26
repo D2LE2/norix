@@ -13,6 +13,7 @@
 
 ### Changed
 
+- **Nodes** is one table, and connecting a node is one command to paste (#301). The page waits and says when the server is connected. The page of a node says what it runs and what moves when you empty it, what to check when it does not answer, and when there is a new version for it. The role of a node (`worker` or `edge`) is not in the panel any more: both did the same.
 - The page of an **app** has one section for each thing (#300): summary, deployments, log, variables, domains, volumes, terminal and settings. The summary says where the app opens, what is next, where each replica is and, if a deployment failed, why, with the image to correct it there. **Save and deploy** does both in one step.
 - The health check of an app is a list with three options, and the JSON is only for the rest (#300).
 - The page of a **project** has one table with its apps, its databases and its apps with Compose, and one tab for each environment (#299). Before, the databases were not there. It makes one request (`GET /api/projects/{id}`).
@@ -31,6 +32,7 @@
 
 ### Fixed
 
+- Emptying a node now says that its apps with Compose stay (#301). Before, Norix said that the node was empty.
 - Saving an app in the panel turned off its automatic replicas (#300): the panel received their settings hidden and read them as off.
 - A new repository, branch or Dockerfile of an app was not saved, although the panel said so (#300).
 - The page of an app shows what the app writes (#300). Before, **Logs** had only the log of the build.
@@ -214,6 +216,7 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 
 ### Changed
 
+- **Nodes** is one table, and connecting a node is one command to paste (#301). The page waits and says when the server is connected. The page of a node says what it runs and what moves when you empty it, what to check when it does not answer, and when there is a new version for it. The role of a node (`worker` or `edge`) is not in the panel any more: both did the same.
 - **Stop** keeps the stopped container, and **Start** reuses it when its spec did not change (#315). Delete and node drain still remove it. Needs both control plane and agent upgraded; with either one older, Stop removes the container as before.
 - Database connections (#294): enforced split between `MIGRATION_DATABASE_URL` (Owner) and `DATABASE_URL` (App) for secure RLS.
 - Dashboard UX epic (#267): shared `LogViewer` with filter/follow (#227); Actions-style pipeline header on deploy steps (#228); Notifications moved to Access → Settings (`/settings/notifications`, #226); Network egress FormSelect + in-progress alert (#235); Teams Access console hint (#237); interactive volume rows (#224) and port publish preview (#245); environment hierarchy + FormSelect (#256 / #222).
@@ -231,6 +234,7 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 
 ### Fixed
 
+- Emptying a node now says that its apps with Compose stay (#301). Before, Norix said that the node was empty.
 - A new application no longer loses the port that Norix has just given (#559). The task that places applications without a server could overwrite a deploy or a stop that ended at the same moment.
 - With PostgreSQL down or starting, Norix answers `unavailable` (#552). Before, an agent heard that its credential was not valid, and a sign-in got an internal error.
 - **New resource** no longer offers MongoDB, which Norix cannot create (#354).

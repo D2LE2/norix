@@ -19,7 +19,7 @@ Target release examples use **`v1.0.0-rc.1`** — pin whatever tag you want.
 ```text
 1. Backup Postgres
 2. Update control plane → verify /status
-3. From UI (or API): Update agent on each worker  OR  run norix-agent update on each node
+3. From the panel (or API): Update on the page of each node  OR  run norix-agent update on each node
 4. Confirm Nodes shows the same agentVersion everywhere
 5. Smoke: deploy a workload
 ```
@@ -67,7 +67,7 @@ curl -sf http://127.0.0.1:8000/status   # or your public URL
 ### 3. Agents — same path from CP or the node
 
 **A. From the control-plane UI (recommended for fleets)**  
-Nodes → select worker → **Update agent** (sets `desired_agent_version`; agent applies on the next heartbeat).
+The page of the node → **Update** (sets `desired_agent_version`; agent applies on the next heartbeat).
 
 **B. On the node (local):**
 
@@ -82,7 +82,7 @@ norix-agent update --version v1.0.0-rc.1
 norix-agent uninstall [--purge]
 ```
 
-Every path downloads the release, checks SHA256SUMS and the cosign signature, and replaces the binary. Without `cosign` on the server, it downloads a fixed version (about 100 MB) and removes it at the end. **Update agent** downloads in the background, so the node stays online, and after a failure it waits 30 minutes before it tries again. For your own builds, which have no signature, set `NORIX_SKIP_COSIGN=1`. Then they set `NORIX_*_VERSION` and restart (systemd or nohup).
+Every path downloads the release, checks SHA256SUMS and the cosign signature, and replaces the binary. Without `cosign` on the server, it downloads a fixed version (about 100 MB) and removes it at the end. **Update** downloads in the background, so the node stays online, and after a failure it waits 30 minutes before it tries again. For your own builds, which have no signature, set `NORIX_SKIP_COSIGN=1`. Then they set `NORIX_*_VERSION` and restart (systemd or nohup).
 
 ### 4. Verify
 

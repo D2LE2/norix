@@ -6,11 +6,11 @@ Al añadir un nodo, el CP devuelve un **node token**. El agent lo guarda en `nod
 
 ### Rotar
 
-**Nodos** → agent → **Rotate token**. El siguiente aviso entrega el token nuevo; el anterior vale ~15 minutos.
+El nodo → **Ajustes** → **Más opciones** → **Cambiar su clave**. El siguiente aviso entrega el token nuevo; el anterior vale ~15 minutos.
 
 ### Revocar
 
-**Revoke token** invalida al momento. Hay que añadirlo otra vez con una **clave para añadir un nodo** nueva.
+**Retirar el permiso** invalida al momento. Hay que añadirlo otra vez con una **clave para añadir un nodo** nueva.
 
 Revocar deja una fila sin conexión o sin permiso en **Nodos**. Para quitar el nodo de la org después de vaciarlo o parar sus apps, usa **Eliminar nodo** (owner/admin) — ver [Nodos y agents](./nodes-agents.md#quitar-un-nodo-de-norix-221).
 

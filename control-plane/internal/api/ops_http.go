@@ -189,6 +189,23 @@ func AppDeploymentsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
+// NodeResourcesHandler lists what a node runs.
+func NodeResourcesHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		identity, err := identityFromRequest(request, systemPool)
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		items, err := db.ListNodeResources(request.Context(), appPool, identity.OrganizationID, request.PathValue("nodeID"))
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(response, map[string]any{"resources": items})
+	}
+}
+
 // ProjectPageHandler gives a project with its environments and everything that it has.
 func ProjectPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {

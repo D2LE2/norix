@@ -38,7 +38,7 @@ Si ya hay cuenta: **Login** (email/password u OIDC si está configurado).
 Para construir desde Git y desplegar imágenes hace falta al menos un nodo **conectado** con **Docker** (o containerd) y un **agent**. La instalación con Docker ya incluye uno.
 
 1. Abre **Nodos**
-2. **Añadir un nodo**
+2. **Conectar un nodo**
 3. En el worker, ejecuta el comando que muestra el panel (detalle en [Nodos y agents](./nodes-agents.md))
 4. Espera a que esté **conectado** y con **Docker = sí**
 

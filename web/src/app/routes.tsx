@@ -9,6 +9,7 @@ const ProjectDetailPage = lazy(() => import('../features/projects/components/Pro
 const ComposePage = lazy(() => import('../features/projects/components/ComposePage').then((m) => ({ default: m.ComposePage })))
 const ApplicationDetailPage = lazy(() => import('../features/projects/components/ApplicationDetailPage').then((m) => ({ default: m.ApplicationDetailPage })))
 const NodesPage = lazy(() => import('../features/nodes/components/NodesPage').then((m) => ({ default: m.NodesPage })))
+const ConnectNodePage = lazy(() => import('../features/nodes/components/ConnectNodePage').then((m) => ({ default: m.ConnectNodePage })))
 const NodeDetailPage = lazy(() => import('../features/nodes/components/NodeDetailPage').then((m) => ({ default: m.NodeDetailPage })))
 const DomainsPage = lazy(() => import('../features/domains/components/DomainsPage').then((m) => ({ default: m.DomainsPage })))
 const DomainDetailPage = lazy(() => import('../features/domains/components/DomainDetailPage').then((m) => ({ default: m.DomainDetailPage })))
@@ -52,6 +53,7 @@ export function AuthenticatedRoutes({
         <Route path="projects/:projectId/compose/:stackId/:section?" element={<ComposePage />} />
         <Route path="projects/:projectId/:section?" element={<ProjectDetailPage />} />
         <Route path="nodes" element={<NodesPage />} />
+        <Route path="nodes/new" element={<ConnectNodePage />} />
         <Route path="nodes/:nodeId/:section?" element={<NodeDetailPage />} />
         <Route path="domains" element={<DomainsPage />} />
         <Route path="domains/:domainId/:section?" element={<DomainDetailPage />} />

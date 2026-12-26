@@ -8,7 +8,7 @@ Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según l
 | | **Proyectos** | Tus proyectos. Cada uno tiene una pestaña por entorno y una sola tabla con sus apps, sus bases de datos y sus apps con Compose |
 | | **Bases de datos** | PostgreSQL, MySQL y Redis gestionados por Norix |
 | | **Dominios** | Nombres, rutas y HTTPS |
-| **Infraestructura** | **Nodos** | Tus servidores: añadir un nodo, pausarlo, vaciarlo, **Update agent** |
+| **Infraestructura** | **Nodos** | Tus servidores: conectar un nodo, ver qué ejecuta, vaciarlo y actualizarlo |
 | | **Backups** | Copias de la base de datos del propio Norix |
 | | **Redes** | Red privada entre servidores |
 | | **Observabilidad** | Métricas y alertas |

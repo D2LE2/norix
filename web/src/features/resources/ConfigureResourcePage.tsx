@@ -104,7 +104,7 @@ export function ConfigureResourcePage() {
                 <Alert className="mb-5">
                   <AlertDescription>
                     {t('create.noNode')}{' '}
-                    <Link to="/nodes" className="font-medium text-brand-text underline underline-offset-4">
+                    <Link to="/nodes/new" className="font-medium text-brand-text underline underline-offset-4">
                       {t('home.connectNode')}
                     </Link>
                   </AlertDescription>

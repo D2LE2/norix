@@ -16,7 +16,7 @@ Norix is tested to upgrade from the **previous published version**. If yours is 
    curl -fsS "$NORIX_URL/status"   # "status":"operational" and the new version
    ```
 
-5. **Update the agents** in **Nodes → Update agent**, or on each server with `install-agent.sh --update --version vX.Y.Z`.
+5. **Update the agents** on the page of each node (**Update**), or on each server with `install-agent.sh --update --version vX.Y.Z`.
 6. **Deploy one application** and open one domain with HTTPS.
 
 ## If something fails

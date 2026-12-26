@@ -10,7 +10,7 @@
 | Opaque “internal error” on deploy | Older CP hid scheduler reasons | Upgrade panel; check in **Nodes** that the node is not paused or being emptied, and that it has Docker |
 | Node not connected | Process dead, wrong URL, firewall, or CP↔DB clock skew on `last_seen_at` | `norix-agent check`; agent logs; allow worker → CP. CP uses Postgres `NOW()` for check-ins (#236); raise `NORIX_NODE_STALE_SECS` (default 45) if needed. |
 | UI version badge missing (local Vite) | `/status` not proxied | Vite must proxy `/status` |
-| Agents on different versions | Partial upgrades | Nodes → **Update agent**, or `norix-agent update --version …` |
+| Agents on different versions | Partial upgrades | The page of the node → **Update**, or `norix-agent update --version …` |
 | Dashboard login loop | Wrong `NORIX_WEB_ORIGIN` / cookies / HTTPS mismatch | Align public URL and CORS with how you open the UI |
 | `Bind for 0.0.0.0:18xxx failed: port is already allocated` | Stale `host_port` in DB (pre-#239) or orphan `norix-*` container | Upgrade+restart CP (#239/#243): desired auto-migrates ports &lt;20000. Or Deploy the app. `docker rm -f` leftover `norix-<id>` (not `norix-mn-*`). |
 | `port is already allocated` after restarting the agent or panel | Agent older than #315 ran a second container | Upgrade the agent; it adopts the running container. Do **not** `docker rm` it: that loses its writable layer. [Runbook](../runbooks/AGENT_CP_RESTART_ADOPT.md) |

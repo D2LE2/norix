@@ -6,8 +6,8 @@ Desired state arrives with its periodic check-in **and** via a `WatchDesired` lo
 
 ## Join a node
 
-1. **Nodes** → **Add a node** (optional suggested name)
-2. On the worker:
+1. **Nodes** → **Connect a node**. The page has the command, with a key that works once, for one hour.
+2. Enter your server as root and paste it:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/install-agent.sh \
@@ -26,15 +26,18 @@ If the host has no `/var/run/docker.sock` (and no containerd socket), `install-a
 
 When the socket **is** present, the agent mounts it — that is powerful (≈ host root on rootful Docker). Production Compose keeps the socket off the panel; see [Docker socket](./docker-socket.md).
 
-Node credentials: **Rotate token** / **Revoke token** and optional mTLS fingerprint — [Agent authentication](./agent-auth.md).
+3. The page waits and says when the server is connected, and whether it can run apps.
 
-3. Confirm **connected**, hostname, **Agent version**, **Docker = yes**
+To give the node a name, or to use another address of the panel, open **More options**. Its key and its certificate are in the node → **Settings** → **More options** ([Agent authentication](./agent-auth.md)).
 
-## Schedule controls
+## The page of a node
+
+It says what the node runs and, for each thing, whether it moves or stays when you empty the node. If the node does not answer, it says what to check.
 
 - **Pause** — no new apps
-- **Empty** — moves its apps to other nodes and takes no new ones. Each old copy keeps running until the new one works, so an app is not interrupted; its address changes, because it has the IP and the port of the node. Without another node, nothing stops. Warns if apps with [persistent volumes](./volumes.md) are on the node (data is node-local and not auto-moved: they keep running there)
-- **Role / zone** — scheduling hints (`worker` / `edge`, zone labels)
+- **Empty** — moves its apps to other nodes and takes no new ones. Each old copy keeps running until the new one works, so an app is not interrupted; its address changes, because it has the IP and the port of the node. Without another node, nothing stops. Apps with [persistent volumes](./volumes.md), apps with Compose and databases stay, because their data is on the node. Norix names them before you confirm
+- **Use again** — it takes apps again
+- **Zone** (in **Settings**) — an app that asks for this zone goes to this node first
 
 ## Update agents
 
@@ -42,7 +45,7 @@ Keep agent versions aligned with the panel.
 
 | Path | How |
 |---|---|
-| **UI** | Select node → **Update agent** (pins `desired_agent_version`; agent self-updates on check-in) |
+| **Panel** | The page of the node says when it has another version than the panel → **Update**. The agent updates itself in a few seconds |
 | **CLI on the node** | `norix-agent update --version v1.0.0-rc.1` or `install-agent.sh --update --version …` |
 | **Check** | `norix-agent check` (no key to add a node required) |
 
@@ -74,9 +77,9 @@ Norix removes only the copies it moved itself. It never removes a container it d
 
 Revoke alone leaves a **not connected / revoked** row in Nodes. To clear it:
 
-1. **Empty** the node (AlertDialog) — wait until its apps run on other nodes. Those with volumes and the databases are **not** moved: back them up, then delete them.
+1. **Empty** the node and wait until its page says that it is empty. What has its data there does **not** move: back it up, then delete it.
 2. On the host: `norix-agent uninstall [--purge]` (optional but recommended).
-3. Nodes → open the node → **Revoke token** (if it still has one) → **Remove node** (owner/admin; AlertDialog).
+3. Open the node → **Settings** → **Remove node** (owner or admin).
 4. While the node still has an app, a Compose app or a database, Norix does not remove it, and the message names them (`FailedPrecondition` in the API).
    From a terminal: `norix nodes drain <node>`, and then `norix nodes delete <node> --yes` ([CLI](./cli.md)).
 5. Members cannot remove nodes (owner/admin only). Audit event: `node.deleted`.

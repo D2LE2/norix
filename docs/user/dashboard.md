@@ -8,7 +8,7 @@ After you sign in, you land on **Home**. The menu on the left changes with the p
 | | **Projects** | Your projects. Each one has a tab for each environment, and one table with its apps, databases and Compose apps |
 | | **Databases** | PostgreSQL, MySQL and Redis managed by Norix |
 | | **Domains** | Names, routes and HTTPS |
-| **Infrastructure** | **Nodes** | Your servers: add a node, pause it, empty it, **Update agent** |
+| **Infrastructure** | **Nodes** | Your servers: connect a node, see what it runs, empty it, update it |
 | | **Backups** | Copies of the database of Norix itself |
 | | **Networks** | Private network between servers |
 | | **Observability** | Metrics and alerts |
