@@ -1,182 +1,147 @@
-import { useEffect, useState } from 'react'
-import { Eye, Loader2Icon, Settings2 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useCallback, useEffect, useState } from 'react'
+import { Copy, DatabaseBackup, Eye, EyeOff, LayoutDashboard, Loader2Icon, Settings2 } from 'lucide-react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import type { ManagedDatabase, ManagedDatabaseOperation } from '../../../gen/v1/database_pb'
-import { sessionStore } from '../../auth/services/session'
-import { listNodes } from '../../nodes/services/nodes-api'
-import {
-  deleteManagedDatabase,
-  getManagedDatabase,
-  revealManagedDatabaseUri,
-} from '../services/databases-api'
-import {
-  databasePhase,
-  dbStatus,
-  engineLabel,
-  isDatabaseInProgress,
-  type DatabasePhase,
-} from '../lib/database-display'
+import { Role } from '../../../gen/v1/auth_pb'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
-import { CopyButton } from '../../../shared/ui/CopyButton'
+import { changes } from '../../../shared/lib/changes'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
+import { LayerCard } from '../../../shared/ui/LayerCard'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
+import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { sessionStore } from '../../auth/services/session'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
+import { listNodes } from '../../nodes/services/nodes-api'
+import { databasePhase, databaseState, dbStatus, engineLabel, timeLabel, type DatabasePhase } from '../lib/database-display'
+import { deleteManagedDatabase, getManagedDatabase, revealManagedDatabaseUri } from '../services/databases-api'
+import { ConnectApp } from './ConnectApp'
 import { DatabaseBackups } from './DatabaseBackups'
 
-const PHASE_COPY: Record<DatabasePhase, MessageKey> = {
+const PHASES: Partial<Record<DatabasePhase, MessageKey>> = {
   queued: 'databases.phase.queued',
   assigning: 'databases.phase.assigning',
   starting: 'databases.phase.starting',
-  ready: 'databases.phase.ready',
-  failed: 'databases.phase.failed',
   deleting: 'databases.phase.deleting',
   backing_up: 'databases.phase.backingUp',
   restoring: 'databases.phase.restoring',
 }
+const REFRESH_MS = 3000
 
-const POLL_MS = 3000
-
-function canMutate() {
-  const role = sessionStore.getUser()?.role
-  return role === 1 || role === 2
+/** A database: how to use it, its backups and its settings (#303). */
+export function DatabaseDetailPage() {
+  const { databaseId = '', section = '' } = useParams()
+  if (section && !['backups', 'settings'].includes(section)) return <Navigate to={`/databases/${databaseId}`} replace />
+  return <DatabaseView key={databaseId} databaseId={databaseId} section={section} />
 }
 
-export function DatabaseDetailPage() {
-  const { t, apiError } = useLocale()
-  const { databaseId = '' } = useParams()
+function DatabaseView({ databaseId, section }: { databaseId: string; section: string }) {
+  const { t, locale, apiError } = useLocale()
   const navigate = useNavigate()
-  const [nodeNames, setNodeNames] = useState<Record<string, string>>({})
-  useEffect(() => {
-    void listNodes()
-      .then((nodes) => setNodeNames(Object.fromEntries(nodes.map((node) => [node.id, node.name]))))
-      .catch(() => { /* the id stays */ })
-  }, [])
-  const [database, setDatabase] = useState<ManagedDatabase | null>(null)
-  const [operations, setOperations] = useState<ManagedDatabaseOperation[]>([])
-  const [revealedUri, setRevealedUri] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [found, setFound] = useState<{ database: ManagedDatabase; operations: ManagedDatabaseOperation[] } | null>(null)
+  const [nodes, setNodes] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [uri, setUri] = useState('')
+  const [shown, setShown] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+  const role = sessionStore.getUser()?.role
+  const canChange = role === Role.OWNER || role === Role.ADMIN
 
-  async function refresh() {
-    const result = await getManagedDatabase(databaseId)
-    setDatabase(result.database)
-    setOperations(result.operations)
+  const refresh = useCallback(async () => {
+    try {
+      setFound(await getManagedDatabase(databaseId))
+      setError('')
+    } catch (cause) {
+      setError(apiError(cause))
+    }
+  }, [databaseId, apiError])
+
+  useEffect(() => {
+    listNodes().then(
+      (all) => setNodes(Object.fromEntries(all.map((node) => [node.id, node.name]))),
+      () => undefined, // the page works without the name
+    )
+    const look = () => {
+      if (!document.hidden) void refresh()
+    }
+    const first = window.setTimeout(look)
+    const timer = window.setInterval(look, REFRESH_MS)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+    }
+  }, [refresh])
+
+  const failure = error ? <ErrorState what={t('data.database.kind')} message={error} onRetry={() => void refresh()} /> : null
+  if (!found) {
+    return (
+      <ResourceWorkspace chrome={null}>
+        <h1 className="sr-only">{t('data.database.kind')}</h1>
+        {failure ?? <LoadingRows rows={3} />}
+        {failure ? <Button asChild variant="outline" className="self-start"><Link to="/databases">{t('common.back')}</Link></Button> : null}
+      </ResourceWorkspace>
+    )
   }
+
+  const { database, operations } = found
+  const base = `/databases/${database.id}`
+  const status = dbStatus(database)
+  const state = databaseState(database)
+  const phase = PHASES[databasePhase(database)]
+  const nodeName = nodes[database.nodeId] ?? ''
+  const usable = !!database.connectionUri && ['ready', 'running', 'active', 'backing_up'].includes(status)
+  const lastError = (database.lastError || '').trim()
+  const lastBackup = operations.find((op) => op.kind === 'backup' && (op.status === 'done' || op.status === 'failed'))
+  const goodBackup = operations.find((op) => op.kind === 'backup' && op.status === 'done')
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true)
-    setError('')
     try {
       await action()
     } catch (cause) {
-      setError(apiError(cause))
+      toast.error(apiError(cause))
     } finally {
       setBusy(false)
     }
   }
-
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      setError('')
-      setRevealedUri('')
-      setLoading(true)
-      try {
-        await refresh()
-      } catch (cause) {
-        if (!cancelled) {
-          setDatabase(null)
-          setError(apiError(cause))
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
-    return () => {
-      cancelled = true
+  /** The address with its password. Each reading is written in the audit log, so it is read once. */
+  async function complete() {
+    const value = uri || (await revealManagedDatabaseUri(databaseId))
+    setUri(value)
+    return value
+  }
+  const copy = () => run(async () => {
+    const value = await complete()
+    try {
+      await navigator.clipboard.writeText(value)
+      toast.success(t('common.copied'))
+    } catch {
+      setShown(true)
+      toast.error(t('nodes.new.copyFailed'))
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when id changes
-  }, [databaseId])
-
-  const inProgressNow =
-    !!database && (isDatabaseInProgress(dbStatus(database)) || operations.some((op) => op.status === 'deleting' && !op.error))
-  useEffect(() => {
-    if (!inProgressNow) return
-    const timer = window.setInterval(() => {
-      void refresh()
-        .catch((cause) => {
-          // Row purged after delete — leave detail.
-          const msg = apiError(cause)
-          if (msg.toLowerCase().includes('not found') || msg.includes('404') || msg.includes('CodeNotFound')) {
-            navigate('/databases')
-          }
-        })
-    }, POLL_MS)
-    return () => window.clearInterval(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- poll while the status is in progress
-  }, [databaseId, inProgressNow, navigate])
-
-
-  if (loading && !database) {
-    return (
-      <ResourceWorkspace chrome={null}>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" aria-hidden />
-          <span>{t('common.loading')}</span>
-        </div>
-      </ResourceWorkspace>
-    )
-  }
-
-  if (!database) {
-    return (
-      <ResourceWorkspace chrome={null}>
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">{error || t('databases.notFound')}</p>
-          <Button type="button" variant="outline" onClick={() => navigate('/databases')}>
-            {t('common.back')}
-          </Button>
-        </div>
-      </ResourceWorkspace>
-    )
-  }
-
-  const status = dbStatus(database)
-  const phase = databasePhase(database)
-  const inProgress = isDatabaseInProgress(status)
-  const lastError = (database.lastError || '').trim()
-  const showUri = status === 'ready' || status === 'running' || status === 'active'
+  })
+  const show = () => run(async () => {
+    if (!shown) await complete()
+    setShown(!shown)
+  })
 
   const chrome: ResourceChrome = {
     id: database.id,
     name: database.name,
     kind: t('data.database.kind'),
-    status,
-    crumbs: [
-      { label: t('data.databases.back'), to: '/databases' },
-      { label: database.name },
-    ],
-    actions: (
-      <Button
-        type="button"
-        size="sm"
-        variant="destructive"
-        disabled={status === 'deleting'}
-        onClick={() => setDeleteConfirmOpen(true)}
-      >
-        {t('databases.delete')}
-      </Button>
-    ),
+    status: state.status,
+    statusLabel: state.label ? t(state.label) : undefined,
+    crumbs: [{ label: t('nav.databases'), to: '/databases' }, { label: database.name }],
     menu: {
       groups: [
         {
           items: [
-            { to: `/databases/${database.id}`, label: t('data.database.menu.general'), icon: Settings2, end: true },
+            { to: base, label: t('infra.node.menu.overview'), icon: LayoutDashboard, end: true },
+            { to: `${base}/backups`, label: t('databases.backupsTitle'), icon: DatabaseBackup },
+            { to: `${base}/settings`, label: t('ui.settings'), icon: Settings2 },
           ],
         },
       ],
@@ -184,107 +149,91 @@ export function DatabaseDetailPage() {
   }
 
   return (
-    <ResourceWorkspace
-      chrome={chrome}
-      summary={
-        <span>
-          {engineLabel(database.engine)}
-          {database.hostPort ? t('databases.portPart', { port: database.hostPort }) : ''}
-          {inProgress ? (
-            <>
-              {' · '}
-              <span className="inline-flex items-center gap-1.5" role="status">
-                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-                {t('databases.polling')}
-              </span>
-            </>
-          ) : null}
-        </span>
-      }
-    >
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+    <ResourceWorkspace chrome={chrome} summary={nodeName ? t('databases.where', { engine: engineLabel(database.engine), node: nodeName }) : engineLabel(database.engine)}>
+      {failure}
+      {phase ? (
+        <p role="status" className="flex items-center gap-2 rounded-xl bg-hover px-5 py-4 text-sm">
+          <Loader2Icon className="size-4 shrink-0 animate-spin" aria-hidden />
+          {t(phase)}
+        </p>
+      ) : null}
+      {lastError && status !== 'deleting' ? (
+        <section role="alert" className="rounded-xl bg-err-wash px-5 py-4 text-sm">
+          <h2 className="mb-1 font-[650]">{t('databases.failed')}</h2>
+          <p className="text-fg-dim [overflow-wrap:anywhere]">{lastError}</p>
+        </section>
       ) : null}
 
-      {inProgress ? (
-        <Alert>
-          <AlertTitle>{t('databases.phaseTitle')}</AlertTitle>
-          <AlertDescription>{t(PHASE_COPY[phase])}</AlertDescription>
-        </Alert>
-      ) : null}
+      {section === 'backups' ? (
+        <DatabaseBackups database={database} operations={operations} nodeName={nodeName || database.nodeId.slice(0, 8)} canMutate={canChange} busy={busy} run={run} refresh={refresh} />
+      ) : section === 'settings' ? (
+        <>
+          <LayerCard title={t('nodes.facts')}>
+            <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
+              {[
+                [t('databases.engine'), engineLabel(database.engine)],
+                [t('databases.node'), nodeName || '—'],
+                [t('databases.port'), database.hostPort ? `127.0.0.1:${database.hostPort}` : '—'],
+                [t('databases.volume'), database.volumePath || '—'],
+                [t('databases.container'), database.containerId.slice(0, 12) || '—'],
+                ['ID', database.id],
+              ].map(([name, value]) => (
+                <div key={name} className="min-w-0">
+                  <dt className="text-fg-dim">{name}</dt>
+                  <dd className="[overflow-wrap:anywhere]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </LayerCard>
+          <LayerCard title={t('databases.delete')} description={t('databases.deleteHint')}>
+            <Button type="button" variant="destructive" disabled={!canChange || status === 'deleting'} onClick={() => setRemoving(true)}>{t('databases.delete')}</Button>
+          </LayerCard>
+        </>
+      ) : (
+        <>
+          <LayerCard title={t('databases.address')} description={t('databases.addressHint')}>
+            {usable ? (
+              <>
+                <pre className="nx-mono rounded-lg bg-hover p-4 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid="database-address">{shown && uri ? uri : database.connectionUri}</pre>
+                {canChange ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button type="button" onClick={() => setConnecting(true)}>{t('databases.connect')}</Button>
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => void copy()}><Copy data-icon="inline-start" aria-hidden />{t('databases.copyUri')}</Button>
+                    <Button type="button" variant="ghost" disabled={busy} onClick={() => void show()}>
+                      {shown ? <EyeOff data-icon="inline-start" aria-hidden /> : <Eye data-icon="inline-start" aria-hidden />}
+                      {t(shown ? 'databases.hideUri' : 'databases.revealUri')}
+                    </Button>
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-sm text-fg-dim">{t('databases.addressLater')}</p>
+            )}
+          </LayerCard>
+          <LayerCard title={t('databases.backupsTitle')}>
+            <p className={`text-sm ${lastBackup?.status === 'failed' ? 'text-err' : 'text-fg-dim'}`}>
+              {t(lastBackup?.status === 'failed' ? 'databases.backupFailed' : database.backupSchedule ? 'databases.backupsOn' : 'databases.plan.offText')}{' '}
+              {goodBackup ? t('databases.goodBackup', { date: timeLabel(goodBackup.createdAt, locale) }) : t('databases.plan.noGood')}
+            </p>
+            <Button asChild variant="outline" className="mt-4"><Link to={`${base}/backups`}>{t('databases.seeBackups')}</Link></Button>
+          </LayerCard>
+        </>
+      )}
 
-      {status === 'failed' && lastError ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t('databases.lastErrorTitle')}</AlertTitle>
-          <AlertDescription>{lastError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {inProgress && lastError && status !== 'failed' ? (
-        <Alert>
-          <AlertTitle>{t('databases.lastErrorWhilePending')}</AlertTitle>
-          <AlertDescription>{lastError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <Card>
-        <CardContent className="flex flex-col gap-2 pt-6 text-sm">
-          <p className="text-xs font-medium text-muted-foreground">{t('databases.connectionUri')}</p>
-          <code className="block break-all rounded-lg border bg-muted/40 p-2 font-mono text-xs">
-            {showUri && database.connectionUri
-              ? revealedUri || database.connectionUri
-              : t('databases.connectionUriPending')}
-          </code>
-          {showUri && database.connectionUri ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {revealedUri ? (
-                <CopyButton value={revealedUri} label={t('databases.copyUri')} />
-              ) : canMutate() ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => setRevealedUri(await revealManagedDatabaseUri(database.id)))
-                  }
-                >
-                  <Eye data-icon="inline-start" aria-hidden />
-                  {t('databases.revealUri')}
-                </Button>
-              ) : null}
-              <p className="text-muted-foreground">{t('databases.connectionUriHint')}</p>
-            </div>
-          ) : null}
-          <p className="text-muted-foreground">
-            {t('databases.volume')} {database.volumePath || '—'} {t('databases.container')} {database.containerId || '—'}
-            {database.nodeId ? ` · ${nodeNames[database.nodeId] ?? `node ${database.nodeId.slice(0, 8)}`}` : ''}
-          </p>
-        </CardContent>
-      </Card>
-
-      <DatabaseBackups
-        database={database}
-        operations={operations}
-        nodeName={nodeNames[database.nodeId] ?? database.nodeId.slice(0, 8)}
-        canMutate={canMutate()}
-        busy={busy}
-        run={run}
-        refresh={refresh}
-      />
-
+      <ConnectApp database={database} nodeName={nodeName} open={connecting} onOpenChange={setConnecting} />
       <ConfirmDestructiveDialog
-        open={deleteConfirmOpen}
-        onOpenChange={setDeleteConfirmOpen}
+        open={removing}
+        onOpenChange={setRemoving}
         title={t('databases.deleteTitle')}
         description={t('databases.deleteBody', { name: database.name })}
         confirmText={database.name}
         actionLabel={t('databases.delete')}
         onConfirm={() => deleteManagedDatabase(database.id)}
         success={t('destroy.database', { name: database.name })}
-        onDone={() => refresh().catch(() => navigate('/databases'))}
+        onDone={() => {
+          changes.emit()
+          navigate('/databases')
+        }}
       />
     </ResourceWorkspace>
   )

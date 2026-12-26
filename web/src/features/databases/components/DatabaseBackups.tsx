@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -12,12 +10,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { ManagedDatabase, ManagedDatabaseOperation } from '../../../gen/v1/database_pb'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { FormField } from '../../../shared/ui/Form'
 import { FormSelect } from '../../../shared/ui/FormSelect'
+import { LayerCard } from '../../../shared/ui/LayerCard'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { localTime, parseSchedule, toSchedule, weekday, type BackupPlan } from '../lib/backup-schedule'
 import { dbStatus, sizeLabel, timeLabel } from '../lib/database-display'
 import {
@@ -69,103 +68,79 @@ export function DatabaseBackups({ database, operations, nodeName, canMutate, bus
     })
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <CardTitle className="text-base">{t('databases.backupsTitle')}</CardTitle>
-          <CardDescription>
+    <>
+      <LayerCard
+        title={t('databases.plan.heading')}
+        description={
+          <>
             {planSentence(plan, t, locale)}
             {plan.every === 'off' ? null : (
               <>
                 {' '}
                 {t('databases.plan.keeps', { count: String(database.backupKeep) })}
-                {database.nextBackupAt
-                  ? ` ${t('databases.plan.next', { date: timeLabel(database.nextBackupAt, locale) })}`
-                  : null}
+                {database.nextBackupAt ? ` ${t('databases.plan.next', { date: timeLabel(database.nextBackupAt, locale) })}` : null}
               </>
             )}
-          </CardDescription>
-        </div>
+          </>
+        }
+      >
+        {failed ? (
+          <div role="alert" className="mb-4 rounded-lg bg-err-wash px-4 py-3 text-sm">
+            <p className="font-[650]">{t('databases.plan.failedTitle')}</p>
+            <p className="[overflow-wrap:anywhere]">{failed.error}</p>
+            <p>{good[0] ? t('databases.plan.lastGood', { date: timeLabel(good[0].createdAt, locale) }) : t('databases.plan.noGood')}</p>
+          </div>
+        ) : null}
         {canMutate ? (
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Button type="button" size="sm" disabled={busy || !ready} onClick={backUp}>
-              {t('databases.backupNow')}
-            </Button>
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setPlanOpen(true)}>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={busy || !ready} onClick={backUp}>{t('databases.backupNow')}</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setPlanOpen(true)}>
               {t(plan.every === 'off' ? 'databases.plan.set' : 'databases.plan.change')}
             </Button>
           </div>
         ) : null}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {failed ? (
-          <Alert variant="destructive">
-            <AlertTitle>{t('databases.plan.failedTitle')}</AlertTitle>
-            <AlertDescription>
-              <p className="break-words">{failed.error}</p>
-              <p>
-                {good[0]
-                  ? t('databases.plan.lastGood', { date: timeLabel(good[0].createdAt, locale) })
-                  : t('databases.plan.noGood')}
-              </p>
-            </AlertDescription>
-          </Alert>
-        ) : null}
+      </LayerCard>
+      <LayerCard flush title={t('databases.backupsTitle')} description={good.length > 0 && !good.some((op) => op.remote) ? t('databases.backupsOnlyHere', { node: nodeName }) : undefined}>
         {operations.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('databases.backupsEmpty')}</p>
+          <p className="px-5 py-6 text-sm text-fg-dim">{t('databases.backupsEmpty')}</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('databases.op.when')}</TableHead>
-                  <TableHead>{t('databases.op.kind')}</TableHead>
-                  <TableHead>{t('databases.op.result')}</TableHead>
-                  <TableHead>{t('databases.op.size')}</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {operations.map((op) => (
-                  <TableRow key={op.id}>
-                    <TableCell>{timeLabel(op.createdAt, locale)}</TableCell>
-                    <TableCell>{t(operationKind(op))}</TableCell>
-                    <TableCell className="max-w-md whitespace-normal">
-                      {OPERATION_STATUS[op.status] ? t(OPERATION_STATUS[op.status]) : op.status}
-                      {op.error ? <p className="break-words text-destructive">{op.error}</p> : null}
-                    </TableCell>
-                    <TableCell>
-                      {op.sizeBytes ? sizeLabel(op.sizeBytes) : '—'}
-                      {op.remote ? ' (S3)' : ''}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {canMutate && op.kind === 'backup' && op.status === 'done' ? (
-                        <div className="flex justify-end gap-2">
-                          <Button type="button" size="sm" variant="outline" disabled={busy || !ready} onClick={() => setRestoreFrom(op)}>
-                            {t('databases.restore')}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy || dbStatus(database) === 'restoring'}
-                            onClick={() => setToDelete(op)}
-                          >
-                            {t('databases.deleteBackup')}
-                          </Button>
-                        </div>
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <table className="nx-table nx-table--stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('databases.op.when')}</th>
+                <th scope="col">{t('databases.op.kind')}</th>
+                <th scope="col">{t('databases.op.result')}</th>
+                <th scope="col">{t('databases.op.size')}</th>
+                <th scope="col"><span className="sr-only">{t('ui.actions')}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {operations.map((op) => (
+                <tr key={op.id}>
+                  <td className="nx-cell-primary">{timeLabel(op.createdAt, locale)}</td>
+                  <td data-label={t('databases.op.kind')}>{t(operationKind(op))}</td>
+                  <td data-label={t('databases.op.result')}>
+                    <StatusBadge status={op.status === 'done' ? 'ok' : op.status === 'running' ? 'pending' : op.status} label={OPERATION_STATUS[op.status] ? t(OPERATION_STATUS[op.status]) : op.status} />
+                    {op.error ? <p className="mt-1 text-sm text-err [overflow-wrap:anywhere]">{op.error}</p> : null}
+                  </td>
+                  <td data-label={t('databases.op.size')}>
+                    {op.sizeBytes ? sizeLabel(op.sizeBytes) : '—'}
+                    {op.remote ? ' (S3)' : ''}
+                  </td>
+                  <td className="nx-cell-actions">
+                    {canMutate && op.kind === 'backup' && op.status === 'done' ? (
+                      <div className="flex justify-end gap-2">
+                        <Button type="button" size="sm" variant="outline" disabled={busy || !ready} onClick={() => setRestoreFrom(op)}>{t('databases.restore')}</Button>
+                        <Button type="button" size="sm" variant="ghost" disabled={busy || dbStatus(database) === 'restoring'} onClick={() => setToDelete(op)}>{t('databases.deleteBackup')}</Button>
+                      </div>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-        {good.length > 0 && !good.some((op) => op.remote) ? (
-          <p className="text-sm text-muted-foreground">{t('databases.backupsOnlyHere', { node: nodeName })}</p>
-        ) : null}
-      </CardContent>
+      </LayerCard>
 
       <Dialog open={planOpen} onOpenChange={setPlanOpen}>
         <DialogContent>
@@ -212,7 +187,7 @@ export function DatabaseBackups({ database, operations, nodeName, canMutate, bus
         success={t('databases.deleteBackupStarted')}
         onDone={refresh}
       />
-    </Card>
+    </>
   )
 }
 

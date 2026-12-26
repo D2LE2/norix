@@ -6,28 +6,30 @@
 
 1. Abre **Bases de datos** → **Nueva base de datos**
 2. Elige el proyecto y el motor, y escribe un nombre. Las copias automáticas vienen activadas, cada día a las 3:00 (UTC): ahí mismo puedes cambiarlas
-3. El estado empieza en `provisioning` hasta que el agent crea el contenedor
-4. La página de detalle muestra el **progreso de aprovisionamiento** (cola → asignación → arranque) y hace poll hasta `ready` o `failed`
-5. Cuando está `ready`, [conecta tu app](#conectar-una-app)
-6. Si falla, el detalle muestra el **último error** del agent
+3. La página de la base de datos dice qué está haciendo Norix. Si falla, dice por qué
+4. Cuando está en marcha, [conecta tu app](#conectar-una-app)
 
 Las credenciales van cifradas en reposo (`NORIX_BUILD_SECRETS_KEY`). Los datos viven en un **volumen Docker con nombre** en el nodo asignado — no se replican entre nodos.
 
 ## Conectar una app
 
-1. Abre la base de datos y pulsa **Mostrar contraseña** (owner o admin; queda en la auditoría).
-2. Copia la dirección en una variable de la app, por ejemplo `DATABASE_URL`.
-3. Despliega la app.
+1. Abre la base de datos y pulsa **Conectar a una app** (owner o admin).
+2. Elige la app. La variable es `DATABASE_URL`, o `REDIS_URL` para Redis: cámbiala si tu app usa otro nombre.
+3. Pulsa **Conectar y desplegar**. Norix guarda la dirección con su contraseña en la app y la despliega.
+
+Si la app está en otro nodo, Norix la despliega en el nodo de la base de datos. Una app con [volúmenes](./volumes.md) no puede moverse, y la página te lo dice antes.
+
+Para usar la dirección en otro sitio, pulsa **Copiar la dirección**. Norix apunta en la auditoría quién lee la contraseña.
 
 La app tiene que estar en el **mismo proyecto** y en el **mismo servidor** que la base de datos. Comparten una red privada, en la que la base de datos tiene un nombre fijo (`norix-mdb-…`). Las apps de otros proyectos están en otras redes y no llegan a ella.
 
 - Una app que ya estaba en marcha antes de actualizar Norix entra en la red en su próximo despliegue.
 - Si la app está en otro servidor, usa la dirección del servidor de la base de datos y su puerto, y define `NORIX_MANAGED_DB_BIND` (mira [Acceso por red](#acceso-por-red)).
-- Para conectarte desde el propio servidor, usa `127.0.0.1` y el puerto que aparece en su página.
+- Para conectarte desde el propio servidor, usa `127.0.0.1` y el puerto que aparece en **Ajustes**.
 
 ## Acceso por red
 
-Desde fuera de su proyecto, una base de datos nueva solo acepta conexiones de la misma máquina (`127.0.0.1`), en el puerto que aparece en su página. Docker publica los puertos saltándose `ufw`, así que una base de datos abierta sería accesible desde internet.
+Desde fuera de su proyecto, una base de datos nueva solo acepta conexiones de la misma máquina (`127.0.0.1`), en el puerto que aparece en **Ajustes**. Docker publica los puertos saltándose `ufw`, así que una base de datos abierta sería accesible desde internet.
 
 Para usar otra dirección, como la IP privada del nodo en tu red privada, define `NORIX_MANAGED_DB_BIND` en `agent.env` y reinicia el agent. Con `0.0.0.0` acepta conexiones de cualquier sitio. El ajuste se aplica a los contenedores creados después del cambio.
 
@@ -42,7 +44,7 @@ Si una app se conecta por la dirección del nodo, dejará de funcionar al cerrar
 
 ## Eliminar
 
-Owner/admin (roles mutadores) pueden **Eliminar** desde el detalle (confirmación AlertDialog). Norix marca `deleting`, pide al agent `stop` (quitar) el contenedor y luego borra el registro de la API. Las copias y el volumen Docker con los datos se quedan en el servidor, y las copias en S3 también, hasta que los borres.
+Owner/admin (roles mutadores) pueden eliminarla en **Ajustes**, escribiendo su nombre para confirmar. Norix marca `deleting`, pide al agent `stop` (quitar) el contenedor y luego borra el registro de la API. Las copias y el volumen Docker con los datos se quedan en el servidor, y las copias en S3 también, hasta que los borres.
 
 ## Motores
 
@@ -56,7 +58,7 @@ Norix no crea bases de datos MongoDB. Puedes ejecutar una como app o en un [stac
 
 ## Copias
 
-Abre la base de datos y pulsa **Hacer una copia ahora**. La página muestra cuándo termina, cuánto ocupa o por qué ha fallado.
+Abre la base de datos → **Copias** → **Hacer una copia ahora**. La página muestra cuándo termina, cuánto ocupa o por qué ha fallado.
 
 - El agent hace la copia en el servidor de la base de datos, con la herramienta de cada motor (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
 - El fichero cuenta como copia solo después de comprobarlo. PostgreSQL lo lee entero, Redis comprueba su suma de control y en MySQL Norix busca la línea que `mysqldump` escribe al final.
