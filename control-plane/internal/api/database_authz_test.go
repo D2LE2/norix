@@ -28,6 +28,14 @@ func TestManagedDatabaseActionsNeedAnAdmin(t *testing.T) {
 			_, err := service.RestoreManagedDatabase(ctx, &paasv1.RestoreManagedDatabaseRequest{})
 			return err
 		},
+		"backup plan": func(ctx context.Context) error {
+			_, err := service.SetManagedDatabaseBackups(ctx, &paasv1.SetManagedDatabaseBackupsRequest{})
+			return err
+		},
+		"delete a backup": func(ctx context.Context) error {
+			_, err := service.DeleteManagedDatabaseBackup(ctx, &paasv1.DeleteManagedDatabaseBackupRequest{})
+			return err
+		},
 	}
 	for name, call := range calls {
 		for role, want := range map[string]connect.Code{

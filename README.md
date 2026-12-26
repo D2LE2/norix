@@ -183,7 +183,7 @@ Every tenant-scoped table has Postgres row-level security (RLS) enabled and forc
 | **Multi-replica scheduler** | Spread / binpack, zones, affinity hooks, require-KVM for micro-VMs |
 | **Cordon / drain** | Block scheduling; ordered evacuate + reschedule orphans |
 | **Domains & TLS** | Caddy edge + ACME path for HTTPS hostnames |
-| **Ops** | Postgres backups, node metrics, per-project notifications (webhook/Slack/Discord/email) for `deploy.*` / `node.down` |
+| **Ops** | Postgres backups, node metrics, per-project notifications (webhook/Slack/Discord/email) for `deploy.*` / `node.down` / `backup.failed` |
 | **Tenancy** | Postgres RLS, sessions, RBAC (owner/admin/member) |
 | **Identity** | OIDC + TOTP (optional) |
 | **SDKs** | Minimal, experimental TypeScript, Python and Go clients in [`sdk/`](sdk/) |

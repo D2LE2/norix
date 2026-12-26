@@ -164,7 +164,7 @@ Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres
 | **Varias copias** | Reparto spread / binpack, zonas, afinidad y KVM para las micro-VM |
 | **Cordon / drain** | Un servidor deja de recibir apps, o las mueve a otros en orden |
 | **Dominios y TLS** | Proxy Caddy con certificados ACME para HTTPS |
-| **Operación** | Backups de Postgres, métricas de los nodos y avisos por proyecto (webhook, Slack, Discord, correo) de `deploy.*` y `node.down` |
+| **Operación** | Backups de Postgres, métricas de los nodos y avisos por proyecto (webhook, Slack, Discord, correo) de `deploy.*`, `node.down` y `backup.failed` |
 | **Organizaciones** | RLS de Postgres, sesiones y roles (owner / admin / member) |
 | **Identidad** | OIDC y TOTP, opcionales |
 | **SDK** | Clientes mínimos y experimentales de TypeScript, Python y Go en [`sdk/`](sdk/) |

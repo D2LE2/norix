@@ -62,7 +62,21 @@ Abre la base de datos y pulsa **Hacer backup ahora**. La página muestra cuándo
 - El fichero cuenta como backup solo después de comprobarlo. PostgreSQL lo lee entero, Redis comprueba su suma de control y en MySQL Norix busca la línea que `mysqldump` escribe al final.
 - Los ficheros están en `db-backups/`, dentro del directorio de trabajo del agent (`NORIX_AGENT_WORKDIR`), y solo puede leerlos el usuario del agent. **Un fichero en el mismo servidor no te protege si pierdes el servidor**, así que usa también S3.
 
-**Los backups no son automáticos**, y Norix no borra los antiguos. Inícialos tú o desde tu propia tarea programada con la API (`BackupManagedDatabase`).
+### Backups automáticos
+
+Una base de datos nueva no tiene horario. Pulsa **Poner un horario** para copiarla cada hora, día o semana. Las horas son UTC, y el formulario muestra también tu hora local. Con la API (`SetManagedDatabaseBackups`) puedes usar cualquier horario de cinco campos, como en `crontab`.
+
+- Norix guarda los últimos backups automáticos: 7, si no lo cambias (de 1 a 100). Borra los más antiguos después del próximo backup bueno, en el servidor y en S3.
+- Un backup que falla nunca borra uno bueno.
+- Si el panel estaba apagado a esa hora, hace un backup cuando vuelve. Si hay otro backup o una restauración en marcha, espera.
+- Cuando falla un backup automático, la página dice por qué y Norix envía el aviso `backup.failed` ([avisos](./ops.md)). Los canales que ya tenías para fallos también lo reciben.
+- Sin horario no se borra nada.
+
+### Borrar un backup
+
+Los backups que haces a mano se quedan hasta que pulses **Borrar**. El fichero se borra del servidor y de S3. Si el servidor no está conectado, se borra cuando vuelva.
+
+Los servidores necesitan la misma versión del agent que el panel. Un agent anterior hace los backups, pero no borra los ficheros antiguos.
 
 ### Copia en S3
 
@@ -71,7 +85,7 @@ Define estas variables en el control plane. El agent nunca recibe las claves: re
 | Variable | Valor |
 |---|---|
 | `NORIX_BACKUP_S3_BUCKET` | Nombre del bucket |
-| `NORIX_BACKUP_S3_ACCESS_KEY_ID`, `NORIX_BACKUP_S3_SECRET_ACCESS_KEY` | Claves que pueden leer y escribir en él |
+| `NORIX_BACKUP_S3_ACCESS_KEY_ID`, `NORIX_BACKUP_S3_SECRET_ACCESS_KEY` | Claves que pueden leer, escribir y borrar en él (`s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`) |
 | `NORIX_BACKUP_S3_REGION` | `us-east-1` si está vacía |
 | `NORIX_BACKUP_S3_ENDPOINT` | Para otros servicios compatibles con S3. Los servidores tienen que llegar a él |
 

@@ -44,6 +44,7 @@ make build && make agent
 Set `NORIX_ALERT_WEBHOOK_URL` to receive JSON posts for platform-wide ops alerts:
 
 - `node.down` — remote agent heartbeat older than 45s
+- `backup.failed` — an automatic backup of a managed database failed
 - `deploy.failed` — workload status became `failed`
 
 In the panel: the **Alerts** icon of the top bar.

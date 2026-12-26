@@ -22,6 +22,8 @@ type ManagedDatabase struct {
 	VolumePath     string
 	BackupSchedule string
 	LastBackupAt   *time.Time
+	BackupKeep     int32
+	NextBackupAt   *time.Time
 	HostPort       int32
 	ContainerID    string
 	ConnectionURI  string
@@ -80,6 +82,10 @@ func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 	if err != nil {
 		return ManagedDatabase{}, err
 	}
+	backupSchedule, nextBackup, err := backupPlan(backupSchedule)
+	if err != nil {
+		return ManagedDatabase{}, err
+	}
 	name = strings.TrimSpace(name)
 	if name == "" || projectID == "" {
 		return ManagedDatabase{}, fmt.Errorf("project and name are required")
@@ -109,17 +115,17 @@ func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 	var lastBackup *time.Time
 	err = tx.QueryRow(ctx, `
 		INSERT INTO managed_databases (organization_id, project_id, engine, name, status, volume_path,
-		                               connection_secret_enc, connection_secret_nonce, backup_schedule)
-		VALUES ($1::uuid, $2::uuid, $3, $4, 'provisioning', $5, $6, $7, $8)
+		                               connection_secret_enc, connection_secret_nonce, backup_schedule, backup_next_at)
+		VALUES ($1::uuid, $2::uuid, $3, $4, 'provisioning', $5, $6, $7, $8, $9)
 		RETURNING id::text, organization_id::text, project_id::text, engine, name, status,
 		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
-		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, '')`,
+		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at`,
 		tenantID, projectID, engine, name, fmt.Sprintf("docker:%s", ManagedDBVolumeName("pending")),
-		secretEnc, secretNonce, backupSchedule,
+		secretEnc, secretNonce, backupSchedule, nextBackup,
 	).Scan(
 		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Engine, &item.Name, &item.Status,
 		&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
-		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError,
+		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError, &item.BackupKeep, &item.NextBackupAt,
 	)
 	if err != nil {
 		return ManagedDatabase{}, fmt.Errorf("create managed database: %w", err)
@@ -145,7 +151,7 @@ func ListManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 	query := `
 		SELECT id::text, organization_id::text, project_id::text, engine, name, status,
 		       COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
-		       COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, '')
+		       COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at
 		FROM managed_databases WHERE organization_id = $1::uuid`
 	args := []any{tenantID}
 	if projectID != "" {
@@ -165,7 +171,7 @@ func ListManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 		if err := rows.Scan(
 			&item.ID, &item.OrganizationID, &item.ProjectID, &item.Engine, &item.Name, &item.Status,
 			&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
-			&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError,
+			&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError, &item.BackupKeep, &item.NextBackupAt,
 		); err != nil {
 			return nil, err
 		}
@@ -229,12 +235,12 @@ func DeleteManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 		WHERE id = $1::uuid AND organization_id = $2::uuid
 		RETURNING id::text, organization_id::text, project_id::text, engine, name, status,
 		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
-		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, '')`,
+		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at`,
 		databaseID, tenantID,
 	).Scan(
 		&out.ID, &out.OrganizationID, &out.ProjectID, &out.Engine, &out.Name, &out.Status,
 		&out.NodeID, &out.VolumePath, &out.BackupSchedule, &lastBackup,
-		&out.HostPort, &out.ContainerID, &out.ConnectionURI, &out.LastError,
+		&out.HostPort, &out.ContainerID, &out.ConnectionURI, &out.LastError, &out.BackupKeep, &out.NextBackupAt,
 	)
 	if err != nil {
 		return ManagedDatabase{}, fmt.Errorf("managed database not found")

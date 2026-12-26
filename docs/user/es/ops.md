@@ -25,7 +25,7 @@ Cada proyecto puede avisar deploys y nodos caídos a webhook, Slack, Discord o e
 | `discord` | Incoming webhook | Envía `{ "content": "…" }` |
 | `email` | Dirección | Requiere `NORIX_SMTP_ADDR` y `NORIX_SMTP_FROM` en el control plane |
 
-Eventos: `deploy.succeeded`, `deploy.failed`, `node.down`. El control plane escribe una fila de outbox en la misma transacción del tenant y un worker la entrega con reintentos (hasta 6). El destino se cifra; la API solo devuelve una pista del host (o el email), nunca la ruta secreta.
+Eventos: `deploy.succeeded`, `deploy.failed`, `node.down`, `backup.failed` (un [backup automático de una base de datos](./databases.md#backups-automáticos)). El control plane escribe una fila de outbox en la misma transacción del tenant y un worker la entrega con reintentos (hasta 6). El destino se cifra; la API solo devuelve una pista del host (o el email), nunca la ruta secreta.
 
 Las URLs de webhook pasan por la misma validación SSRF que los clones Git, y Norix comprueba otra vez la dirección al conectar. Destinos privados o loopback necesitan `NORIX_GIT_SSRF_ALLOWLIST`. `NORIX_ALERT_WEBHOOK_URL` sigue siendo el webhook global de ops; los canales de proyecto son la ruta por app.
 

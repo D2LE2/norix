@@ -269,6 +269,8 @@ message DesiredManagedDatabase {
   // URL to upload the backup (PUT) or to download it (GET). Empty: only on the node.
   string transfer_url = 16;
   string transfer_error = 17;
+  // Old backup files to delete from the node (#522).
+  repeated string delete_backup_files = 18;
 }
 
 message ObservedManagedDatabase {
@@ -281,6 +283,8 @@ message ObservedManagedDatabase {
   string operation_status = 7; // running | done | failed
   string operation_error = 8;
   int64 operation_size_bytes = 9;
+  // Files of delete_backup_files that are no longer on the node.
+  repeated string deleted_backup_files = 10;
 }
 
 message DesiredBuild {

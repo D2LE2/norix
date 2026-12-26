@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Managed databases smoke (#511, #512): for each engine, saves a value, makes a backup, deletes the
-# value and restores it. Then an app connects with the address that Norix shows.
+# value and restores it. Automatic backups run on time and the old ones go (#522). Then an app connects with the address that Norix shows.
 #
 #   test/smoke/managed-databases.sh
 #   ENGINES="postgres redis" S3=0 test/smoke/managed-databases.sh
@@ -8,7 +8,7 @@
 # Runs both processes on this host, with a disposable Postgres and its own ports. It only removes
 # what it created.
 #
-# Env: ENGINES, S3 (1: also through an S3 server), TERRAFORM (1: also its provider),
+# Env: ENGINES, APP_IMAGE (with psql), S3 (1: also through an S3 server), TERRAFORM (1: also its provider),
 #      NORIX_CP_BIN, NORIX_AGENT_BIN (built when unset)
 set -euo pipefail
 
@@ -18,7 +18,7 @@ TERRAFORM="${TERRAFORM:-0}"
 PG_PORT="${PG_PORT:-55433}"
 CP_PORT="${CP_PORT:-18316}"
 S3_PORT="${S3_PORT:-18317}"
-APP_IMAGE=postgres:16-alpine
+APP_IMAGE="${APP_IMAGE:-postgres:16-alpine}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
 # shellcheck source=../lib/rpc.sh
@@ -36,6 +36,9 @@ log() { printf '[managed-databases] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
   echo "--- agent log" >&2; tail -30 "$WORK/agent.log" >&2 || true
+  echo "--- replicas" >&2
+  sql "select w.name, w.status, wr.status, wr.assigned_node_id, wr.last_error from workloads w left join workload_replicas wr on wr.workload_id = w.id" >&2 || true
+  sql "select name, status, memory_free_mb from nodes" >&2 || true
   echo "--- control plane log" >&2; tail -15 "$WORK/cp.log" >&2 || true
   exit 1
 }
@@ -97,6 +100,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         data = open(self.path_of(), "rb").read()
         self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers()
         self.wfile.write(data)
+    def do_DELETE(self):
+        os.remove(self.path_of())
+        self.send_response(204); self.end_headers()
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
 PY
   S3_PID=$!
@@ -196,6 +202,21 @@ docker unpause "$(container "$id")" >/dev/null
 [[ "$(files)" == "$before" ]] || fail "a failed backup left a file"
 until_is ready status "$id"
 log "failed backup is reported: $(last_operation "$id")"
+
+# Automatic backups: each turn makes one, only the last one stays, and the ones by hand are not touched.
+# The control plane looks every 20 seconds.
+rpc DatabaseService/SetManagedDatabaseBackups "{\"id\":\"$id\",\"schedule\":\"0 0 1 1 *\",\"keep\":1}" >/dev/null
+objects() { [[ "$S3" != 1 ]] || find "$WORK/s3" -name "*${id}*" | wc -l; }
+by_hand="$(files)" by_hand_s3="$(objects)"
+for turn in 1 2; do
+  sql "update managed_databases set backup_next_at=now() where id='$id'" >/dev/null
+  until_is "$turn" sql "select count(*) from audit_events where action='database.backup' and resource_id='$id' and actor_email is null"
+  until_is "done " last_operation "$id"
+done
+until_is 1 sql "select count(*) from managed_database_operations where database_id='$id' and scheduled"
+[[ "$(files)" == $((by_hand + 1)) ]] || fail "files: $(files), by hand: $by_hand"
+[[ "$S3" != 1 || "$(objects)" == $((by_hand_s3 + 1)) ]] || fail "objects in S3: $(objects), by hand: $by_hand_s3"
+log "automatic backups: one for each turn, and the old one is deleted"
 
 # An app of the project connects with the address that Norix gives; another project does not.
 for engine in $ENGINES; do

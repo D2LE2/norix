@@ -39,6 +39,8 @@ type DesiredManagedDatabase struct {
 	BackupFile    string
 	TransferURL   string
 	TransferError string
+	// Files of old backups (#522).
+	DeleteBackupFiles []string
 }
 
 // ObservedManagedDatabase is reported by the agent after reconcile.
@@ -53,6 +55,8 @@ type ObservedManagedDatabase struct {
 	OperationStatus string // running | done | failed
 	OperationError  string
 	OperationSize   int64
+
+	DeletedBackupFiles []string
 }
 
 func ManagedDBContainerName(id string) string {
@@ -292,6 +296,10 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 			_ = tx2.Rollback(ctx)
 			return nil, fmt.Errorf("operation of database %s: %w", row.ID, err)
 		}
+		if err := attachDeletedBackups(ctx, tx2, &item, nodeID); err != nil {
+			_ = tx2.Rollback(ctx)
+			return nil, fmt.Errorf("old backups of database %s: %w", row.ID, err)
+		}
 		if err := tx2.Commit(ctx); err != nil {
 			return nil, err
 		}
@@ -373,6 +381,10 @@ func ApplyObservedManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tena
 		}
 		if operationStatus != "" {
 			status = operationStatus
+		}
+		if err := applyDeletedBackups(ctx, tx, id, nodeID, item.DeletedBackupFiles); err != nil {
+			_ = tx.Rollback(ctx)
+			return err
 		}
 		_, err = tx.Exec(ctx, `
 			UPDATE managed_databases SET

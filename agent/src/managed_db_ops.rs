@@ -134,6 +134,37 @@ pub(crate) fn poll(
     })
 }
 
+/// Deletes the old backups that the control plane names, and returns the ones that are gone.
+pub(crate) fn delete_backups(root: &Path, desired: &DesiredManagedDatabase) -> Vec<String> {
+    if !is_plain_name(&desired.id) {
+        return Vec::new();
+    }
+    let dir = root.join("db-backups").join(&desired.id);
+    let gone = |name: &&String| {
+        if !is_plain_name(name) || !name.ends_with(".dump") || **name == desired.backup_file {
+            warn!(database = %desired.id, file = %name, "not a backup to delete");
+            return false;
+        }
+        match std::fs::remove_file(dir.join(name)) {
+            Ok(()) => {
+                info!(database = %desired.id, file = %name, "old backup deleted");
+                true
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => true,
+            Err(error) => {
+                warn!(database = %desired.id, file = %name, %error, "could not delete an old backup");
+                false
+            }
+        }
+    };
+    desired
+        .delete_backup_files
+        .iter()
+        .filter(gone)
+        .cloned()
+        .collect()
+}
+
 struct Job {
     bin: &'static str,
     dir: PathBuf,
@@ -499,6 +530,40 @@ mod tests {
             );
         }
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn only_the_named_backups_are_deleted() {
+        let root = std::env::temp_dir().join(format!("norix-old-backups-{}", std::process::id()));
+        let dir = root.join("db-backups/db");
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["old.dump", "good.dump", "now.dump", "restored-1"] {
+            std::fs::write(dir.join(name), "x").unwrap();
+        }
+        std::fs::write(root.join("db-backups/other.dump"), "x").unwrap();
+        let desired = DesiredManagedDatabase {
+            id: "db".into(),
+            backup_file: "now.dump".into(),
+            delete_backup_files: [
+                "old.dump",
+                "gone.dump",
+                "now.dump",
+                "restored-1",
+                "../other.dump",
+            ]
+            .map(String::from)
+            .to_vec(),
+            ..Default::default()
+        };
+        assert_eq!(delete_backups(&root, &desired), ["old.dump", "gone.dump"]);
+        let mut left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["good.dump", "now.dump", "restored-1"]);
+        assert!(root.join("db-backups/other.dump").exists());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

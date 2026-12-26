@@ -20,6 +20,7 @@ message ManagedDatabase {
   string status = 5;
   string node_id = 6;
   string volume_path = 7;
+  // Automatic backups, in the format of crontab and in UTC. Empty: none.
   string backup_schedule = 8;
   int64 last_backup_at = 9;
   // Without the password. RevealManagedDatabaseUri returns the complete one.
@@ -28,6 +29,9 @@ message ManagedDatabase {
   string container_id = 12;
   // Last provision/reconcile error from the agent (empty when healthy).
   string last_error = 13;
+  // Automatic backups that stay. The older ones are deleted.
+  int32 backup_keep = 14;
+  int64 next_backup_at = 15;
 }
 
 message ListManagedDatabasesRequest {
@@ -52,7 +56,7 @@ message GetManagedDatabaseResponse {
 message ManagedDatabaseOperation {
   string id = 1;
   string kind = 2; // backup | restore
-  string status = 3; // pending | running | done | failed
+  string status = 3; // pending | running | done | failed | deleting
   // For a restore, the backup it reads.
   string backup_id = 4;
   string file = 5;
@@ -63,6 +67,8 @@ message ManagedDatabaseOperation {
   int64 size_bytes = 8;
   int64 created_at = 9;
   int64 finished_at = 10;
+  // Started by the schedule.
+  bool scheduled = 11;
 }
 
 message RevealManagedDatabaseUriRequest {
@@ -78,7 +84,7 @@ message CreateManagedDatabaseRequest {
   string project_id = 1;
   ManagedDatabaseEngine engine = 2;
   string name = 3;
-  // Not available yet: must be empty.
+  // Five fields of crontab in UTC, for example "0 3 * * *". Empty: no automatic backups.
   string backup_schedule = 4;
 }
 
@@ -102,6 +108,25 @@ message BackupManagedDatabaseResponse {
   ManagedDatabase database = 1;
 }
 
+message SetManagedDatabaseBackupsRequest {
+  string id = 1;
+  // Five fields of crontab in UTC, for example "0 3 * * *". Empty: no automatic backups.
+  string schedule = 2;
+  // Automatic backups that stay, from 1 to 100. 0: no change.
+  int32 keep = 3;
+}
+
+message SetManagedDatabaseBackupsResponse {
+  ManagedDatabase database = 1;
+}
+
+message DeleteManagedDatabaseBackupRequest {
+  string id = 1;
+  string backup_id = 2;
+}
+
+message DeleteManagedDatabaseBackupResponse {}
+
 message RestoreManagedDatabaseRequest {
   string id = 1;
   // Empty: the newest backup.
@@ -119,5 +144,7 @@ service DatabaseService {
   rpc DeleteManagedDatabase(DeleteManagedDatabaseRequest) returns (DeleteManagedDatabaseResponse);
   rpc BackupManagedDatabase(BackupManagedDatabaseRequest) returns (BackupManagedDatabaseResponse);
   rpc RestoreManagedDatabase(RestoreManagedDatabaseRequest) returns (RestoreManagedDatabaseResponse);
+  rpc SetManagedDatabaseBackups(SetManagedDatabaseBackupsRequest) returns (SetManagedDatabaseBackupsResponse);
+  rpc DeleteManagedDatabaseBackup(DeleteManagedDatabaseBackupRequest) returns (DeleteManagedDatabaseBackupResponse);
   rpc RevealManagedDatabaseUri(RevealManagedDatabaseUriRequest) returns (RevealManagedDatabaseUriResponse);
 }

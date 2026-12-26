@@ -44,6 +44,7 @@ make build && make agent
 Con `NORIX_ALERT_WEBHOOK_URL` recibes un JSON por cada alerta de la plataforma:
 
 - `node.down`: un agent lleva más de 45 s sin avisar
+- `backup.failed`: ha fallado un backup automático de una base de datos gestionada
 - `deploy.failed`: una aplicación pasó a `failed`
 
 En el panel, el icono **Alertas** de la barra superior.

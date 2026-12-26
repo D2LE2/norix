@@ -18,17 +18,18 @@ impl Runtime {
     ) -> Vec<ObservedManagedDatabase> {
         let mut out = Vec::with_capacity(desired.len());
         for item in desired {
-            match self.reconcile_managed_one(item, workdir).await {
-                Ok(obs) => out.push(obs),
-                Err(error) => out.push(ObservedManagedDatabase {
+            let mut observed = match self.reconcile_managed_one(item, workdir).await {
+                Ok(observed) => observed,
+                Err(error) => ObservedManagedDatabase {
                     id: item.id.clone(),
                     status: "failed".into(),
-                    container_id: String::new(),
                     message: error.to_string(),
                     host_port: item.host_port,
                     ..Default::default()
-                }),
-            }
+                },
+            };
+            observed.deleted_backup_files = managed_db_ops::delete_backups(workdir, item);
+            out.push(observed);
         }
         out
     }

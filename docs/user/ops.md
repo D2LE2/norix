@@ -24,7 +24,7 @@ Each project can send deploy and node events to webhook, Slack, Discord, or emai
 | `discord` | Incoming webhook URL | Posts `{ "content": "…" }` |
 | `email` | Address | Needs `NORIX_SMTP_ADDR` and `NORIX_SMTP_FROM` on the control plane |
 
-Events: `deploy.succeeded`, `deploy.failed`, `node.down`. The control plane writes an outbox row in the same tenant transaction as the event, then a worker delivers with exponential backoff (up to 6 attempts). Targets are encrypted at rest; the API only returns a host hint (or the email address), never the secret path.
+Events: `deploy.succeeded`, `deploy.failed`, `node.down`, `backup.failed` (an [automatic backup of a database](./databases.md#automatic-backups)). The control plane writes an outbox row in the same tenant transaction as the event, then a worker delivers with exponential backoff (up to 6 attempts). Targets are encrypted at rest; the API only returns a host hint (or the email address), never the secret path.
 
 Webhook URLs go through the same SSRF checks as Git clone URLs, and Norix checks the address again when it connects. Private or loopback destinations need `NORIX_GIT_SSRF_ALLOWLIST`. The global `NORIX_ALERT_WEBHOOK_URL` still exists for platform-wide ops alerts; project channels are the per-app path.
 
