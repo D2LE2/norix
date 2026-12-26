@@ -60,7 +60,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Upgrade from the previous version | Stable | N-1 → N with data and running apps, in CI (#313) |
 | Sign-in protection, first admin, signed releases | Stable | Limits on password guessing (#366), installation token (#368), and `cosign` signatures checked by the installers and by `update` (#378, #540) |
 | Multi-tenancy (RLS), RBAC, audit log | Stable | Every request runs as a restricted database role (#365); isolation test in CI |
-| Backup and restore of the control plane | Beta | Manual or to S3; the restore has no test in CI yet (#349) |
+| Backup and restore of the control plane | Beta | Manual or to S3. CI restores a backup and checks the data (#349), also after a failure in the middle (#592) |
 | Deploy from Git (Dockerfile, Containerfile, Railpack) | Beta | Railpack examples in CI; private repositories need their own access on the node |
 | Compose stacks | Beta | Run as one unit by the agent. Cannot ask for access to the server (#540) |
 | Rolling updates | Beta | The old container answers until the new one is ready (#517). Apps with a volume or a fixed port stop first |

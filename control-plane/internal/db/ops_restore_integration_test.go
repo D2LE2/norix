@@ -61,6 +61,41 @@ func TestRestoreNeedsNoRestart(t *testing.T) {
 	}
 }
 
+// A restore brings back what was deleted and removes what came later. Only the organization that made
+// the backup can use it (#349).
+func TestRestoreReturnsToTheBackup(t *testing.T) {
+	f := newAdoptFixture(t)
+	count := func(name string) (n int) {
+		t.Helper()
+		f.must(f.admin.QueryRow(f.ctx, `SELECT count(*) FROM projects WHERE organization_id = $1::uuid AND name = $2`, f.org, name).Scan(&n))
+		return n
+	}
+	f.exec(`INSERT INTO projects (organization_id, name) VALUES ($1::uuid, 'before the backup')`, f.org)
+	backup := f.backup()
+	f.exec(`DELETE FROM projects WHERE organization_id = $1::uuid AND name = 'before the backup'`, f.org)
+	f.exec(`INSERT INTO projects (organization_id, name) VALUES ($1::uuid, 'after the backup')`, f.org)
+
+	other := "00000000-0000-0000-0000-000000000349"
+	if _, err := db.GetBackup(f.ctx, f.app, other, backup.ID); err == nil {
+		t.Fatal("another organization can read the backup")
+	}
+	if _, err := db.RestorePostgresBackup(f.ctx, f.app, other, backup.ID); err == nil {
+		t.Fatal("another organization restored the backup")
+	}
+	if count("after the backup") != 1 {
+		t.Fatal("the refused restore changed the data")
+	}
+
+	restored, err := db.RestorePostgresBackup(f.ctx, f.app, f.org, backup.ID)
+	if err != nil {
+		t.Fatalf("restore: %v (%s)", err, restored.Message)
+	}
+	f.admin.Reset()
+	if before, after := count("before the backup"), count("after the backup"); before != 1 || after != 0 {
+		t.Fatalf("before = %d, after = %d", before, after)
+	}
+}
+
 // A dump that fails half way leaves the panel as it was.
 func TestFailedRestoreChangesNothing(t *testing.T) {
 	f := newAdoptFixture(t)
