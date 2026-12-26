@@ -1,12 +1,12 @@
 # Ops & backups
 
-> A backup holds the whole control plane database. Only the **owner** and **admin** roles can create, download or restore one; members only see the list.
+> A backup holds the whole panel database. Only the **owner** and **admin** roles can create, download or restore one; members only see the list.
 >
 > `GET /metrics` (Prometheus format) needs a [personal access token](access.md): `Authorization: Bearer <token>`. It returns the metrics of the token's organization.
 
 The sidebar **Backups** item (`/ops`) covers operational actions for the platform:
 
-- list / create **backups** of the **control-plane Postgres** only (orgs, workloads, config — not managed app databases or Docker volumes)
+- list / create **backups** of the **panel Postgres** only (orgs, apps, config — not managed app databases or Docker volumes)
 - download / restore those dumps into `NORIX_BACKUP_DIR` (default under the process temp dir, or `/var/lib/norix/backups` in prod compose)
 - alert events
 - related audit / usage exports (API)
@@ -17,9 +17,9 @@ Set `NORIX_PG_DOCKER` if Postgres runs in a container whose name is not `norix-p
 
 | What | Where you make it | What it holds |
 |---|---|---|
-| The panel | **Backups** (`/ops`) | Users, projects, configuration and secrets of the control plane. Not the data of your applications |
+| The panel | **Backups** (`/ops`) | Users, projects, configuration and secrets of the panel. Not the data of your apps |
 | A database that Norix created | The page of the database ([Databases](./databases.md#backups)) | The data of that database |
-| A volume of an application | **Backup** next to the volume ([Volumes](./volumes.md)) | The files of that volume, as a `tar` on its server |
+| A volume of an app | **Backup** next to the volume ([Volumes](./volumes.md)) | The files of that volume, as a `tar` on its server |
 
 They do not replace each other. Restoring the panel does not change your databases or volumes, but the panel forgets everything created after that backup. To recover the secrets you also need the same `NORIX_BUILD_SECRETS_KEY`, which is not in the backup.
 
@@ -32,9 +32,9 @@ Each project can send deploy and node events to webhook, Slack, Discord, or emai
 | `webhook` | HTTPS URL | JSON body with the event fields |
 | `slack` | Incoming webhook URL | Posts `{ "text": "…" }` |
 | `discord` | Incoming webhook URL | Posts `{ "content": "…" }` |
-| `email` | Address | Needs `NORIX_SMTP_ADDR` and `NORIX_SMTP_FROM` on the control plane |
+| `email` | Address | Needs `NORIX_SMTP_ADDR` and `NORIX_SMTP_FROM` on the panel |
 
-Events: `deploy.succeeded`, `deploy.failed`, `node.down`, `backup.failed` (an [automatic backup of a database](./databases.md#automatic-backups)). The control plane writes an outbox row in the same tenant transaction as the event, then a worker delivers with exponential backoff (up to 6 attempts). Targets are encrypted at rest; the API only returns a host hint (or the email address), never the secret path.
+Events: `deploy.succeeded`, `deploy.failed`, `node.down`, `backup.failed` (an [automatic backup of a database](./databases.md#automatic-backups)). The panel writes an outbox row in the same tenant transaction as the event, then a worker delivers with exponential backoff (up to 6 attempts). Targets are encrypted at rest; the API only returns a host hint (or the email address), never the secret path.
 
 Webhook URLs go through the same SSRF checks as Git clone URLs, and Norix checks the address again when it connects. Private or loopback destinations need `NORIX_GIT_SSRF_ALLOWLIST`. The global `NORIX_ALERT_WEBHOOK_URL` still exists for platform-wide ops alerts; project channels are the per-app path.
 
@@ -42,28 +42,28 @@ Webhook URLs go through the same SSRF checks as Git clone URLs, and Norix checks
 
 1. Backup before upgrades ([`UPDATE_AND_UNINSTALL.md`](../UPDATE_AND_UNINSTALL.md))
 2. Verify `/healthz` and `/status` after changes
-3. Confirm agents online and versions match
+3. Confirm agents connected and versions match
 
-Operators can also use `scripts/backup-postgres.sh` / host `pg_dump` for the control-plane database.
+Operators can also use `scripts/backup-postgres.sh` / host `pg_dump` for the panel database.
 
 ## Log retention
 
-The control-plane leader prunes `workload_logs`, `build_logs`, and `log_segments` about every 20 seconds. Each table is cut by age, by number of lines, and by total bytes. The workload page states these defaults above the log panels. An image deploy has runtime logs only; build logs appear after a git build. Defaults:
+The panel leader prunes `workload_logs`, `build_logs`, and `log_segments` about every 20 seconds. Each table is cut by age, by number of lines, and by total bytes. The app page states these defaults above the log panels. An image deploy has runtime logs only; build logs appear after a git build. Defaults:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `NORIX_LOG_RETENTION_DAYS` | `14` | Drop rows older than this. `0` disables age prune. |
-| `NORIX_WORKLOAD_LOG_MAX_LINES` | `500` | Newest lines kept per workload. |
+| `NORIX_WORKLOAD_LOG_MAX_LINES` | `500` | Newest lines kept per app. |
 | `NORIX_BUILD_LOG_MAX_LINES` | `800` | Newest lines kept per build. |
 | `NORIX_LOG_SEGMENT_MAX_LINES` | `5000` | Newest segment rows kept per organization. |
-| `NORIX_LOG_RETENTION_BYTES` | `33554432` (32 MiB) | Newest bytes kept per workload. `0` disables the byte cap. |
+| `NORIX_LOG_RETENTION_BYTES` | `33554432` (32 MiB) | Newest bytes kept per app. `0` disables the byte cap. |
 | `NORIX_BUILD_LOG_RETENTION_BYTES` | `33554432` | Newest bytes kept per build. |
 | `NORIX_LOG_SEGMENT_RETENTION_BYTES` | `67108864` (64 MiB) | Newest bytes kept per organization. |
 
-A non-numeric value falls back to the default. Line caps clamp into their allowed range. Byte values outside 0–10 GiB fall back to the default. The line cap also applies when the agent reports logs, so a burst cannot wait for the next prune. Restart the control plane after changing these variables.
+A non-numeric value falls back to the default. Line caps clamp into their allowed range. Byte values outside 0–10 GiB fall back to the default. The line cap also applies when the agent reports logs, so a burst cannot wait for the next prune. Restart the panel after changing these variables.
 
 ## Restore
 
-Restore replaces the `public` schema of the control-plane database with the dump. A plain `pg_dump` only contains `CREATE` statements, so loading it into a database that already has `alert_events` fails with `relation already exists` (psql exit 3).
+Restore replaces the `public` schema of the panel database with the dump. A plain `pg_dump` only contains `CREATE` statements, so loading it into a database that already has `alert_events` fails with `relation already exists` (psql exit 3).
 
-The control plane now dumps with `--clean --if-exists` and, before `psql -f`, disconnects other sessions and runs `DROP SCHEMA public CASCADE`. It all happens in one transaction: if the restore fails, the database stays as it was. You do not need to restart the control plane. Old dump files (without `DROP`) restore the same way. So do the ones of `pg_dump` 17 and newer, although the server is PostgreSQL 16.
+The panel now dumps with `--clean --if-exists` and, before `psql -f`, disconnects other sessions and runs `DROP SCHEMA public CASCADE`. It all happens in one transaction: if the restore fails, the database stays as it was. You do not need to restart the panel. Old dump files (without `DROP`) restore the same way. So do the ones of `pg_dump` 17 and newer, although the server is PostgreSQL 16.

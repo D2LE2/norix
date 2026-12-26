@@ -12,33 +12,33 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 
 ## Contenido
 
-0. [De un servidor vacío a tu primera aplicación](./walkthrough.md): instalar, desplegar, HTTPS, volver atrás y borrar
+0. [De un servidor vacío a tu primera app](./walkthrough.md): instalar, desplegar, HTTPS, volver atrás y borrar
 1. [Primeros pasos](./getting-started.md)
 2. [Panel](./dashboard.md)
-3. [Proyectos y aplicaciones](./projects-workloads.md)
+3. [Proyectos y apps](./projects-workloads.md)
 3b. [Entornos y variables compartidas](./environments-variables.md)
 3c. [Almacenes de variables](./variable-stores.md)
 3d. [Plantillas de apps](./app-templates.md)
 4. [Desplegar](./deploying.md)
 4a. [Stacks Compose](./compose-stacks.md) — el compose entero como una unidad con `docker compose`
-4b. [Historial de releases y rollback](./releases-rollback.md) — snapshots inmutables, restore en un clic
+4b. [Historial de releases y volver a una versión](./releases-rollback.md) — snapshots inmutables, restore en un clic
 4c. [Actualizaciones sin corte](./rolling-updates.md) — start-before-stop, maxSurge / maxUnavailable
 4d. [Probes](./probes.md) — liveness / readiness HTTP·TCP·exec
-4e. [Volúmenes persistentes](./volumes.md) — montajes Docker, nodo sticky, backup/delete
+4e. [Volúmenes persistentes](./volumes.md) — montajes Docker, nodo sticky, copia/delete
 5. [Nodos y agents](./nodes-agents.md)
-5a. [Cambios más rápidos](./faster-reconcile.md) — long-poll WatchDesired vs heartbeat (#44)
+5a. [Cambios más rápidos](./faster-reconcile.md) — long-poll WatchDesired vs aviso (#44)
 5b. [Socket Docker](./docker-socket.md) — quién monta `docker.sock`, proxy/rootless
 5c. [Autenticación del agent](./agent-auth.md) — rotar/revocar token, mTLS opcional
-5d. [CLI (`norix`)](./cli.md) — CLI en Rust: deploy, logs, nodes, rollback
-5e. [Servidor MCP](./mcp.md) — clientes AI (Cursor / Claude): deploy, status, logs, rollback, scale (#53)
-5f. [Proveedor Terraform](./terraform.md) — proyectos, workloads, dominios, nodos (#57)
-5g. [Shell web](./web-shell.md) — terminales interactivos en el host del nodo y en workloads (owner/admin)
+5d. [CLI (`norix`)](./cli.md) — CLI en Rust: desplegar, logs, nodes, volver a una versión
+5e. [Servidor MCP](./mcp.md) — clientes AI (Cursor / Claude): desplegar, status, logs, volver a una versión, scale (#53)
+5f. [Proveedor Terraform](./terraform.md) — proyectos, apps, dominios, nodos (#57)
+5g. [Shell web](./web-shell.md) — terminales interactivos en el host del nodo y en apps (owner/admin)
 6. [Dominios y TLS](./domains.md)
 7. [TLS en producción](./production-tls.md) — dominio → DNS → certificados → panel HTTPS y apps
 8. [Bases de datos](./databases.md)
 9. [Red y proxy](./network.md)
 9b. [Entornos preview](./previews.md) — PR → URL única (#21)
-10. [Ops y backups](./ops.md)
+10. [Ops y copias](./ops.md)
 10b. [Límites de escala](./scale-limits.md) — topes configurables (#45)
 10b2. [Autoscaler](./autoscaler.md) — HPA CPU/mem/RPS + UI (#49)
 10b3. [Runtime Wasm](./wasm.md) — OCI → Wasmtime + edge (experimental)
@@ -52,9 +52,9 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 
 ## Qué es Norix
 
-Norix es una **plataforma para desplegar aplicaciones en tus propios servidores**. La instalas en tu VPS y desde el panel:
+Norix es una **plataforma para desplegar apps en tus propios servidores**. La instalas en tu VPS y desde el panel:
 
-- creas **proyectos** y **aplicaciones**
+- creas **proyectos** y **apps**
 - despliegas desde una **imagen** o un **repositorio Git**
 - añades **dominios** con HTTPS
 - usas **agents** en una o más máquinas, que ejecutan los contenedores

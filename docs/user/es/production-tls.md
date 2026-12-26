@@ -1,8 +1,8 @@
 # TLS en producción
 
-Un solo recorrido: nombre → DNS → certificados → panel con HTTPS → dominios de las aplicaciones. Sirve para las instalaciones **Docker** y **bare**.
+Un solo recorrido: nombre → DNS → certificados → panel con HTTPS → dominios de las apps. Sirve para las instalaciones **Docker** y **bare**.
 
-El control plane escucha en HTTP sin cifrar (`HTTP_ADDR`). Pon TLS delante: el instalador lo hace con `--panel-domain`, o usa tu propio Caddy o nginx. No publiques el panel en internet por HTTP.
+El panel escucha en HTTP sin cifrar (`HTTP_ADDR`). Pon TLS delante: el instalador lo hace con `--panel-domain`, o usa tu propio Caddy o nginx. No publiques el panel en internet por HTTP.
 
 **Primer administrador (#6):** hace falta el [token de instalación](./getting-started.md#1-primer-administrador). Además, Norix solo lo permite desde el propio servidor, por HTTPS (con `X-Forwarded-Proto: https` de un proxy del mismo servidor o de `NORIX_TRUSTED_PROXIES`) o con `NORIX_ALLOW_INSECURE_BOOTSTRAP=1`. Es mejor terminar esta guía, o abrir un túnel SSH, antes de crear la cuenta.
 
@@ -11,7 +11,7 @@ El control plane escucha en HTTP sin cifrar (`HTTP_ADDR`). Pon TLS delante: el i
 | Nombre | Ejemplo | Para qué |
 |---|---|---|
 | Panel y API | `norix.example.com` | Dashboard y API Connect |
-| Aplicaciones | `*.apps.example.com` o un nombre por aplicación | Dominios de tus aplicaciones |
+| Apps | `*.apps.example.com` o un nombre por app | Dominios de tus apps |
 
 El instalador escribe estas variables:
 
@@ -27,8 +27,8 @@ Permitir cualquier origen (`*`) en CORS necesita `NORIX_CORS_ALLOW_WILDCARD=1`. 
 
 | Registro | Destino |
 |---|---|
-| `norix.example.com` A/AAAA | Servidor del control plane (o balanceador) |
-| Nombres de las aplicaciones, A/AAAA o CNAME | Servidor del proxy (a menudo el mismo VPS) |
+| `norix.example.com` A/AAAA | Servidor del panel (o balanceador) |
+| Nombres de las apps, A/AAAA o CNAME | Servidor del proxy (a menudo el mismo VPS) |
 
 Espera a que el DNS se propague antes de pedir certificados.
 
@@ -44,13 +44,13 @@ curl -fsSL …/get-norix.sh | bash -s -- \
   --acme-email ops@example.com
 ```
 
-El panel y las aplicaciones comparten un proxy (Caddy) y reciben sus certificados de Let's Encrypt. También puedes ejecutarlo en un servidor que ya tiene Norix: conserva tus datos y añade el dominio.
+El panel y las apps comparten un proxy (Caddy) y reciben sus certificados de Let's Encrypt. También puedes ejecutarlo en un servidor que ya tiene Norix: conserva tus datos y añade el dominio.
 
 Para usar otra autoridad de certificación, pon en `NORIX_ACME_CA` la URL de su directorio. Si su propio certificado es privado, deja el certificado raíz donde el contenedor `edge` pueda leerlo y pon esa ruta en `NORIX_EDGE_CA_FILE`.
 
 ### Opción B: tu propio proxy
 
-El control plane escucha solo en local y Caddy o nginx pone el TLS.
+El panel escucha solo en local y Caddy o nginx pone el TLS.
 
 ```bash
 # control-plane.env / Compose
@@ -83,10 +83,10 @@ El proxy pide el certificado a Let's Encrypt por ACME (HTTP-01 en el puerto 80, 
 3. Caddy o nginx del sistema → ese puerto, con un certificado real.
 4. Pon en `NORIX_PUBLIC_URL` y `NORIX_WEB_ORIGIN` la dirección HTTPS.
 
-## 4. Certificados de las aplicaciones
+## 4. Certificados de las apps
 
-1. Crea el dominio en el panel ([Dominios](./domains.md)) y elige la aplicación.
-2. Apunta el DNS de ese nombre al servidor donde corre la aplicación.
+1. Crea el dominio en el panel ([Dominios](./domains.md)) y elige la app.
+2. Apunta el DNS de ese nombre al servidor donde corre la app.
 3. En modo Docker, el proxy pide el certificado él solo. En modo bare, o en otros servidores, [arranca antes el proxy](./domains.md#otros-servidores).
 
 ## 5. Comprueba
@@ -97,7 +97,7 @@ curl -sf https://norix.example.com/status | jq .
 # Navegador: entra por https://… (no http://), con el mismo NORIX_WEB_ORIGIN
 ```
 
-El dominio de la aplicación debe mostrar un certificado válido y llegar a ella.
+El dominio de la app debe mostrar un certificado válido y llegar a ella.
 
 ## Relacionado
 

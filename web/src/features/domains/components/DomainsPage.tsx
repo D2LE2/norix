@@ -92,7 +92,7 @@ export function DomainsPage() {
           current && items.some((item) => item.id === current) ? current : (items[0]?.id ?? ''),
         )
       })
-      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load workloads'))
+      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load the apps'))
   }, [projectId])
 
   const active = routes.filter((route) => normalizeDomainStatus(route.status) === 'active').length
@@ -250,7 +250,7 @@ export function DomainsPage() {
           <form className="flex flex-col gap-4" onSubmit={(event) => void onAssign(event)}>
             <DialogHeader>
               <DialogTitle>Add domain</DialogTitle>
-              <DialogDescription>Assign a hostname and TLS mode to a workload.</DialogDescription>
+              <DialogDescription>Choose the name and the app that it opens.</DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
@@ -273,7 +273,7 @@ export function DomainsPage() {
                 </select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="domain-workload">Target application</FieldLabel>
+                <FieldLabel htmlFor="domain-workload">App</FieldLabel>
                 <select
                   id="domain-workload"
                   name="workloadId"

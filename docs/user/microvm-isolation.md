@@ -1,6 +1,6 @@
 # Micro-VM isolation model (#46)
 
-Norix can place workloads in a **Cloud Hypervisor** guest when the agent has KVM and boot assets. Containers remain the default runtime; micro-VM is opt-in via workload `runtime=microvm` / isolation mode.
+Norix can place apps in a **Cloud Hypervisor** guest when the agent has KVM and boot assets. Containers remain the default runtime; micro-VM is opt-in via app `runtime=microvm` / isolation mode.
 
 ## Threat model (short)
 
@@ -18,7 +18,7 @@ Use micro-VM when tenants run untrusted code, need stronger isolation than cgrou
 | Asset | How to get it |
 |---|---|
 | Kernel | `scripts/microvm/fetch-kernel.sh` (pinned Firecracker CI `vmlinux`) or set `NORIX_MICROVM_KERNEL` |
-| Rootfs | `scripts/microvm/oci-to-rootfs.sh <image> out.ext4` or let the agent convert the workload image |
+| Rootfs | `scripts/microvm/oci-to-rootfs.sh <image> out.ext4` or let the agent convert the app image |
 | Hypervisor | `cloud-hypervisor` on `PATH` (override `NORIX_CLOUD_HYPERVISOR`) |
 
 `images/kernel/**/vmlinux` is gitignored (large binary). CI and operators fetch via the script.
@@ -31,13 +31,13 @@ Use micro-VM when tenants run untrusted code, need stronger isolation than cgrou
 
 Requires docker/nerdctl + e2fsprogs + loop-mount (root/sudo). The script injects `/sbin/init` when the image has no PID 1 so the guest stays up for reconcile/logs.
 
-At runtime, if `NORIX_MICROVM_ROOTFS` is unset, the agent runs the same conversion for the workload’s OCI image into `workdir/microvm/<id>/rootfs.ext4`.
+At runtime, if `NORIX_MICROVM_ROOTFS` is unset, the agent runs the same conversion for the app’s OCI image into `workdir/microvm/<id>/rootfs.ext4`.
 
 ## Networking & logs
 
 - **TAP**: agent creates `nx…` tap and passes it to Cloud Hypervisor when `ip tuntap` succeeds (`CAP_NET_ADMIN`).
 - **host_port**: best-effort `iptables` DNAT to `NORIX_MICROVM_GUEST_IP`:`NORIX_MICROVM_GUEST_PORT` (defaults `192.168.249.2:80`). You must bridge the tap into that subnet (or change the env).
-- **Logs**: `ch.log` under the workload micro-VM dir is tailed into observed `log_lines` / UI logs.
+- **Logs**: `ch.log` under the app micro-VM dir is tailed into observed `log_lines` / UI logs.
 
 Without TAP privileges the guest still boots; the agent records that `host_port` was not published.
 

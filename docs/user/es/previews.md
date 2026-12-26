@@ -1,23 +1,23 @@
 # Entornos de preview
 
-Cada pull request recibe su propia dirección con la aplicación desplegada (#21).
+Cada pull request recibe su propia dirección con la app desplegada (#21).
 
-> **Beta.** Varios repositorios pueden usar el mismo control plane. Todas sus previews van al mismo proyecto.
+> **Beta.** Varios repositorios pueden usar el mismo panel. Todas sus previews van al mismo proyecto.
 
 ## Cómo funciona
 
-1. Configura en el control plane la organización, el proyecto y los secretos de GitHub.
+1. Configura en el panel la organización, el proyecto y los secretos de GitHub.
 2. Añade en GitHub un webhook de eventos `pull_request` hacia `POST /api/webhooks/github`.
-3. Al abrir, actualizar o reabrir un PR, Norix crea o actualiza la aplicación `pr-<número>-<repositorio>-<código>`, construye el último commit y le pone el dominio `pr-<n>.<repositorio>-<código>.preview.localhost`. Si existe `NORIX_GITHUB_TOKEN`, comenta la dirección en el PR.
-4. Al cerrar el PR, al caducar o al pulsar **Destruir** en el panel, la preview queda como destruida y su aplicación se borra.
+3. Al abrir, actualizar o reabrir un PR, Norix crea o actualiza la app `pr-<número>-<repositorio>-<código>`, construye el último commit y le pone el dominio `pr-<n>.<repositorio>-<código>.preview.localhost`. Si existe `NORIX_GITHUB_TOKEN`, comenta la dirección en el PR.
+4. Al cerrar el PR, al caducar o al pulsar **Destruir** en el panel, la preview queda como destruida y su app se borra.
 
-## Variables del control plane
+## Variables del panel
 
 | Variable | Obligatoria | Significado |
 |---|---|---|
 | `NORIX_GITHUB_WEBHOOK_SECRET` | sí | Secreto HMAC de `X-Hub-Signature-256` |
 | `NORIX_PREVIEW_ORG_ID` | sí | UUID de la organización dueña de las previews |
-| `NORIX_PREVIEW_PROJECT_ID` | sí | UUID del proyecto donde viven las aplicaciones `pr-*` |
+| `NORIX_PREVIEW_PROJECT_ID` | sí | UUID del proyecto donde viven las apps `pr-*` |
 | `NORIX_GITHUB_TOKEN` | para comentar | PAT o token de app con `issues:write` |
 | `NORIX_GITHUB_API` | no | Por defecto `https://api.github.com` |
 | `NORIX_PREVIEW_TTL_SECONDS` | no | Por defecto `86400` (1 día); máximo 7 días |

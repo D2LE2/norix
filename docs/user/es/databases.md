@@ -1,6 +1,6 @@
 # Bases de datos
 
-**Databases** gestiona instancias de **bases de datos de aplicación** (Postgres, MySQL, Redis) que Norix ejecuta como contenedores en un worker.
+**Databases** gestiona instancias de **bases de datos de app** (Postgres, MySQL, Redis) que Norix ejecuta como contenedores en un worker.
 
 ## Crear
 
@@ -29,7 +29,7 @@ La app tiene que estar en el **mismo proyecto** y en el **mismo servidor** que l
 
 Desde fuera de su proyecto, una base de datos nueva solo acepta conexiones de la misma máquina (`127.0.0.1`), en el puerto que aparece en su página. Docker publica los puertos saltándose `ufw`, así que una base de datos abierta sería accesible desde internet.
 
-Para usar otra dirección, como la IP privada del nodo en tu mesh, define `NORIX_MANAGED_DB_BIND` en `agent.env` y reinicia el agent. Con `0.0.0.0` acepta conexiones de cualquier sitio. El ajuste se aplica a los contenedores creados después del cambio.
+Para usar otra dirección, como la IP privada del nodo en tu red privada, define `NORIX_MANAGED_DB_BIND` en `agent.env` y reinicia el agent. Con `0.0.0.0` acepta conexiones de cualquier sitio. El ajuste se aplica a los contenedores creados después del cambio.
 
 **Las bases de datos creadas antes de esta versión siguen escuchando en todas las interfaces**, porque cerrarlas exige un reinicio. El agent escribe un aviso en el log por cada una. Para cerrar una, quita su contenedor en el nodo: el agent lo vuelve a crear en unos segundos, con los mismos datos y puerto.
 
@@ -42,7 +42,7 @@ Si una app se conecta por la dirección del nodo, dejará de funcionar al cerrar
 
 ## Eliminar
 
-Owner/admin (roles mutadores) pueden **Eliminar** desde el detalle (confirmación AlertDialog). Norix marca `deleting`, pide al agent `stop` (quitar) el contenedor y luego borra el registro de la API. Los backups y el volumen Docker con los datos se quedan en el servidor, y las copias en S3 también, hasta que los borres.
+Owner/admin (roles mutadores) pueden **Eliminar** desde el detalle (confirmación AlertDialog). Norix marca `deleting`, pide al agent `stop` (quitar) el contenedor y luego borra el registro de la API. Las copias y el volumen Docker con los datos se quedan en el servidor, y las copias en S3 también, hasta que los borres.
 
 ## Motores
 
@@ -52,35 +52,35 @@ Owner/admin (roles mutadores) pueden **Eliminar** desde el detalle (confirmació
 | MySQL | `mysql:8.4` | → 3306 |
 | Redis | `redis:7-alpine` | → 6379 |
 
-Norix no crea bases de datos MongoDB. Puedes ejecutar una como aplicación o en un [stack de Compose](./compose-stacks.md).
+Norix no crea bases de datos MongoDB. Puedes ejecutar una como app o en un [stack de Compose](./compose-stacks.md).
 
-## Backups
+## Copias
 
-Abre la base de datos y pulsa **Hacer backup ahora**. La página muestra cuándo termina, cuánto ocupa o por qué ha fallado.
+Abre la base de datos y pulsa **Hacer una copia ahora**. La página muestra cuándo termina, cuánto ocupa o por qué ha fallado.
 
-- El agent hace el backup en el servidor de la base de datos, con la herramienta de cada motor (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
-- El fichero cuenta como backup solo después de comprobarlo. PostgreSQL lo lee entero, Redis comprueba su suma de control y en MySQL Norix busca la línea que `mysqldump` escribe al final.
+- El agent hace la copia en el servidor de la base de datos, con la herramienta de cada motor (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
+- El fichero cuenta como copia solo después de comprobarlo. PostgreSQL lo lee entero, Redis comprueba su suma de control y en MySQL Norix busca la línea que `mysqldump` escribe al final.
 - Los ficheros están en `db-backups/`, dentro del directorio de trabajo del agent (`NORIX_AGENT_WORKDIR`), y solo puede leerlos el usuario del agent. **Un fichero en el mismo servidor no te protege si pierdes el servidor**, así que usa también S3.
 
-### Backups automáticos
+### Copias automáticas
 
 Una base de datos nueva no tiene horario. Pulsa **Poner un horario** para copiarla cada hora, día o semana. Las horas son UTC, y el formulario muestra también tu hora local. Con la API (`SetManagedDatabaseBackups`) puedes usar cualquier horario de cinco campos, como en `crontab`.
 
-- Norix guarda los últimos backups automáticos: 7, si no lo cambias (de 1 a 100). Borra los más antiguos después del próximo backup bueno, en el servidor y en S3.
-- Un backup que falla nunca borra uno bueno.
-- Si el panel estaba apagado a esa hora, hace un backup cuando vuelve. Si hay otro backup o una restauración en marcha, espera.
-- Cuando falla un backup automático, la página dice por qué y Norix envía el aviso `backup.failed` ([avisos](./ops.md)). Los canales que ya tenías para fallos también lo reciben.
+- Norix guarda las últimas copias automáticas: 7, si no lo cambias (de 1 a 100). Borra las más antiguas después de la próxima copia buena, en el servidor y en S3.
+- Una copia que falla nunca borra una buena.
+- Si el panel estaba apagado a esa hora, hace una copia cuando vuelve. Si hay otra copia o una restauración en marcha, espera.
+- Cuando falla una copia automática, la página dice por qué y Norix envía el aviso `backup.failed` ([avisos](./ops.md)). Los canales que ya tenías para fallos también lo reciben.
 - Sin horario no se borra nada.
 
-### Borrar un backup
+### Borrar una copia
 
-Los backups que haces a mano se quedan hasta que pulses **Borrar**. El fichero se borra del servidor y de S3. Si el servidor no está conectado, se borra cuando vuelva.
+Las copias que haces a mano se quedan hasta que pulses **Borrar**. El fichero se borra del servidor y de S3. Si el servidor no está conectado, se borra cuando vuelva.
 
-Los servidores necesitan la misma versión del agent que el panel. Un agent anterior hace los backups, pero no borra los ficheros antiguos.
+Los servidores necesitan la misma versión del agent que el panel. Un agent anterior hace las copias, pero no borra los ficheros antiguos.
 
 ### Copia en S3
 
-Define estas variables en el control plane. El agent nunca recibe las claves: recibe una URL que vale para un solo fichero.
+Define estas variables en el panel. El agent nunca recibe las claves: recibe una URL que vale para un solo fichero.
 
 | Variable | Valor |
 |---|---|
@@ -93,7 +93,7 @@ Cada fichero es una sola subida, y S3 acepta así hasta 5 GB.
 
 ## Restaurar
 
-Pulsa **Restaurar** junto a un backup. Lo guardado después de ese backup se pierde: haz antes otro si lo necesitas.
+Pulsa **Restaurar** junto a una copia. Lo guardado después de esa copia se pierde: haz antes otra si lo necesitas.
 
 | Motor | Durante la restauración | Si falla |
 |---|---|---|
@@ -101,14 +101,14 @@ Pulsa **Restaurar** junto a un backup. Lo guardado después de ese backup se pie
 | MySQL | Sigue en marcha, y las apps pueden verla a medio restaurar | Norix recupera una copia que hace antes de empezar |
 | Redis | Se para unos segundos | Norix recupera los datos anteriores |
 
-En PostgreSQL y MySQL, las tablas creadas después del backup se quedan. Si alguna depende de una tabla del backup, PostgreSQL rechaza la restauración y dice cuál.
+En PostgreSQL y MySQL, las tablas creadas después de la copia se quedan. Si alguna depende de una tabla de la copia, PostgreSQL rechaza la restauración y dice cuál.
 
-### Backups hechos antes de la 1.0.0-rc.1
+### Copias hechas antes de la 1.0.0-rc.1
 
-Norix no los ofrece. Podían ser ficheros vacíos que parecían buenos ([#511](https://github.com/D2LE2/norix/issues/511)). Siguen en `NORIX_BACKUP_DIR`, en el servidor del control plane. **Haz un backup nuevo después de actualizar.**
+Norix no las ofrece. Podían ser ficheros vacíos que parecían buenas copias ([#511](https://github.com/D2LE2/norix/issues/511)). Siguen en `NORIX_BACKUP_DIR`, en el servidor del panel. **Haz una copia nueva después de actualizar.**
 
 ## Ops
 
 1. Los datos son locales al nodo.
-2. El Postgres del control plane (instalación) es distinto de estas DBs de app.
+2. El Postgres del panel (instalación) es distinto de estas DBs de app.
 3. Lista y detalle usan los mismos estados (`provisioning` / `ready` / `failed` / `deleting`).

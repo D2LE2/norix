@@ -4,7 +4,7 @@
 
 ## Requisitos
 
-1. Un control plane al que llegues (`curl -s http://127.0.0.1:8080/healthz`).
+1. Un panel al que llegues (`curl -s http://127.0.0.1:8080/healthz`).
 2. Un token de **Equipo y acceso → Tokens de acceso personal** (`norix_pat_…`): consulta [Acceso y equipos](./access.md).
 3. El programa `norix-mcp`: `norix-mcp-linux-amd64` o `arm64` en las releases, desde la 1.0.0-rc.1, o compílalo con `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
 
@@ -13,7 +13,7 @@
 | Variable | Significado |
 |---|---|
 | `NORIX_TOKEN` | El token (o `~/.norix/token`, que crea `norix login`) |
-| `NORIX_API` / `NORIX_URL` | Dirección del control plane (por defecto `http://127.0.0.1:8080`) |
+| `NORIX_API` / `NORIX_URL` | Dirección del panel (por defecto `http://127.0.0.1:8080`) |
 
 ## Herramientas
 
@@ -43,7 +43,7 @@
 }
 ```
 
-Pide, por ejemplo: «estado de la aplicación `<uuid>` del proyecto `<uuid>`» o «sube esa aplicación a 2 réplicas».
+Pide, por ejemplo: «estado de la app `<uuid>` del proyecto `<uuid>`» o «sube esa app a 2 réplicas».
 
 ## Seguridad
 

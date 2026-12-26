@@ -1,12 +1,12 @@
 # Nodes & agents
 
-Agents are processes on your machines that enroll with the control plane, heartbeat, and reconcile containers.
+Agents are processes on your machines that register with the panel, tell it that they are alive, and keep the containers as they should be.
 
-Desired state is delivered on the heartbeat **and** via a `WatchDesired` long-poll so deploys converge in ~ms–1s instead of waiting up to `NORIX_HEARTBEAT_SECS`. See [Faster reconcile](./faster-reconcile.md).
+Desired state arrives with its periodic check-in **and** via a `WatchDesired` long-poll so deploys converge in ~ms–1s instead of waiting up to `NORIX_HEARTBEAT_SECS`. See [Faster reconcile](./faster-reconcile.md).
 
 ## Join a node
 
-1. **Nodes** → **Create join token** (optional suggested name)
+1. **Nodes** → **Add a node** (optional suggested name)
 2. On the worker:
 
 ```bash
@@ -22,29 +22,29 @@ The installer checks **SHA256SUMS** and the **cosign** signature, and stops if e
 
 Installing again or updating keeps the settings that you added to `/var/lib/norix-agent/agent.env`.
 
-If the host has no `/var/run/docker.sock` (and no containerd socket), `install-agent.sh` prints a **WARNING** and the agent logs the same — enroll still succeeds so you can add Docker later. Without a runtime this node will not receive builds/deploys.
+If the host has no `/var/run/docker.sock` (and no containerd socket), `install-agent.sh` prints a **WARNING** and the agent logs the same — adding the node still succeeds so you can add Docker later. Without a runtime this node will not receive builds/deploys.
 
-When the socket **is** present, the agent mounts it — that is powerful (≈ host root on rootful Docker). Production Compose keeps the socket off the control plane; see [Docker socket](./docker-socket.md).
+When the socket **is** present, the agent mounts it — that is powerful (≈ host root on rootful Docker). Production Compose keeps the socket off the panel; see [Docker socket](./docker-socket.md).
 
 Node credentials: **Rotate token** / **Revoke token** and optional mTLS fingerprint — [Agent authentication](./agent-auth.md).
 
-3. Confirm **online**, hostname, **Agent version**, **Docker = yes**
+3. Confirm **connected**, hostname, **Agent version**, **Docker = yes**
 
 ## Schedule controls
 
-- **Cordon** — no new workloads
-- **Drain** — moves its applications to other nodes and takes no new ones. Each old copy keeps running until the new one works, so an application is not interrupted; its address changes, because it has the IP and the port of the node. Without another node, nothing stops. Warns if workloads with [persistent volumes](./volumes.md) are on the node (data is node-local and not auto-moved: they keep running there)
+- **Pause** — no new apps
+- **Empty** — moves its apps to other nodes and takes no new ones. Each old copy keeps running until the new one works, so an app is not interrupted; its address changes, because it has the IP and the port of the node. Without another node, nothing stops. Warns if apps with [persistent volumes](./volumes.md) are on the node (data is node-local and not auto-moved: they keep running there)
 - **Role / zone** — scheduling hints (`worker` / `edge`, zone labels)
 
 ## Update agents
 
-Keep agent versions aligned with the control plane.
+Keep agent versions aligned with the panel.
 
 | Path | How |
 |---|---|
-| **UI** | Select node → **Update agent** (pins `desired_agent_version`; agent self-updates on heartbeat) |
+| **UI** | Select node → **Update agent** (pins `desired_agent_version`; agent self-updates on check-in) |
 | **CLI on the node** | `norix-agent update --version v1.0.0-rc.1` or `install-agent.sh --update --version …` |
-| **Check** | `norix-agent check` (no join token required) |
+| **Check** | `norix-agent check` (no key to add a node required) |
 
 Full detail: [`UPDATE_AND_UNINSTALL.md`](../UPDATE_AND_UNINSTALL.md).
 
@@ -57,7 +57,7 @@ norix-agent uninstall [--purge]
 
 ## When a node goes down
 
-After about 45 seconds without an answer, the node is `offline` and its applications move to another node. Applications with [persistent volumes](./volumes.md) do not move: their data is on that node.
+After about 45 seconds without an answer, the node is **not connected** and its apps move to another node. Apps with [persistent volumes](./volumes.md) do not move: their data is on that node.
 
 > After the panel starts, it waits 45 seconds before it decides that a node is down: the nodes need time to connect again.
 
@@ -66,20 +66,20 @@ The containers of a node that lost its connection can still run there. Norix rem
 1. It waits until the new copy runs. A copy that fails to start never costs you the old one.
 2. It removes the old copy. The new one is not touched.
 
-If you delete the application before the node comes back, it stays in the list as `deleting`, then `orphaned`, until the node confirms. See [stuck deletes](../runbooks/STUCK_DELETING.md).
+If you delete the app before the node comes back, it stays in the list as `deleting`, then `orphaned`, until the node confirms. See [stuck deletes](../runbooks/STUCK_DELETING.md).
 
 Norix removes only the copies it moved itself. It never removes a container it does not know.
 
-## Remove a worker from the fleet (#221)
+## Remove a worker from Norix (#221)
 
-Revoke alone leaves an **offline / revoked** row in Nodes. To clear it:
+Revoke alone leaves a **not connected / revoked** row in Nodes. To clear it:
 
-1. **Drain** the node (AlertDialog) — wait until its applications run on other nodes. Those with volumes are **not** moved: back them up, then stop them.
+1. **Empty** the node (AlertDialog) — wait until its apps run on other nodes. Those with volumes are **not** moved: back them up, then stop them.
 2. On the host: `norix-agent uninstall [--purge]` (optional but recommended).
-3. Nodes → open the node → **Revoke token** (if still enrolled) → **Remove node** (owner/admin; AlertDialog).
-4. The API returns `FailedPrecondition` if replicas/stacks are still assigned — finish drain/stop, then retry.
+3. Nodes → open the node → **Revoke token** (if it still has one) → **Remove node** (owner/admin; AlertDialog).
+4. The API returns `FailedPrecondition` if replicas/stacks are still assigned — finish emptying it or stopping its apps, then retry.
 5. Members cannot remove nodes (owner/admin only). Audit event: `node.deleted`.
 
-Re-enroll later with a fresh **Join token**.
+Add it again later with a fresh **key to add a node**.
 
-The local control-plane node cannot be removed.
+The local panel node cannot be removed.

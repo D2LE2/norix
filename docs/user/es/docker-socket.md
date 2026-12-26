@@ -12,17 +12,17 @@ En modo Docker (`deploy/norix/docker-compose.prod.yml`):
 
 | Servicio | `docker.sock` | Rol |
 |---|---|---|
-| **control-plane** | **No** | API, UI, scheduling |
+| **panel** | **No** | API, UI, scheduling |
 | **agent** | **Sí** | Builds + reconcile en este host |
 | postgres | No | Datos |
 
 Trade-off: el agent (y quien lo comprometa) sigue pudiendo usar la API de Docker. El **panel/API** tiene menor blast radius.
 
-El installer escribe `NORIX_JOIN_TOKEN` / `NORIX_BOOTSTRAP_JOIN_TOKEN` en `.env`. Tras el primer admin, el control plane siembra ese join token para que el agent de Compose se enroll (reintentos con `restart: unless-stopped`).
+El installer escribe `NORIX_JOIN_TOKEN` / `NORIX_BOOTSTRAP_JOIN_TOKEN` en `.env`. Tras el primer admin, el panel siembra esa clave para añadir un nodo para que el agent de Compose se registre (reintentos con `restart: unless-stopped`).
 
 ## Opt-in: runtime embebido (el CP tiene el socket)
 
-Camino legacy one-box: montar el socket en el control plane y `NORIX_EMBEDDED_RUNTIME=1`.
+Camino legacy one-box: montar el socket en el panel y `NORIX_EMBEDDED_RUNTIME=1`.
 
 ```bash
 docker compose --env-file .env \

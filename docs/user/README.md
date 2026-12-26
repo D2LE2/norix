@@ -1,6 +1,6 @@
 # Norix user guide
 
-Official documentation for **people who run apps on Norix** — after the control plane is installed.
+Official documentation for **people who run apps on Norix** — after the panel is installed.
 
 | | |
 |---|---|
@@ -13,27 +13,27 @@ Official documentation for **people who run apps on Norix** — after the contro
 
 ## Contents
 
-0. [From an empty server to your first app](./walkthrough.md) — install, deploy, HTTPS, roll back, delete
+0. [From an empty server to your first app](./walkthrough.md) — install, deploy, HTTPS, go back, delete
 1. [Getting started](./getting-started.md) — first login, org, project
 2. [Dashboard overview](./dashboard.md) — navigation map
-3. [Projects & workloads](./projects-workloads.md)
+3. [Projects & apps](./projects-workloads.md)
 3b. [Environments & shared variables](./environments-variables.md) — merge order, secrets, Overview stats
 3c. [Variable stores](./variable-stores.md) — scoped stores overview
 3d. [App templates](./app-templates.md) — one-click catalog (#54)
 4. [Deploying](./deploying.md) — image, Git, Compose
 4a. [Compose stacks](./compose-stacks.md) — whole compose file as one unit via `docker compose`
-4b. [Release history & rollback](./releases-rollback.md) — immutable snapshots, one-click restore
+4b. [Release history & going back to a version](./releases-rollback.md) — immutable snapshots, one-click restore
 4c. [Rolling updates](./rolling-updates.md) — start-before-stop, maxSurge / maxUnavailable
 4d. [Probes](./probes.md) — liveness / readiness HTTP·TCP·exec
 4e. [Persistent volumes](./volumes.md) — named Docker mounts, sticky node, backup/delete
-5. [Nodes & agents](./nodes-agents.md) — workers, join tokens, updates
-5a. [Faster reconcile](./faster-reconcile.md) — WatchDesired long-poll vs heartbeat (#44)
+5. [Nodes & agents](./nodes-agents.md) — workers, key to add a node, updates
+5a. [Faster reconcile](./faster-reconcile.md) — WatchDesired long-poll vs check-in (#44)
 5b. [Docker socket](./docker-socket.md) — who mounts `docker.sock`, proxy/rootless
 5c. [Agent authentication](./agent-auth.md) — rotate/revoke node token, optional mTLS
-5d. [CLI (`norix`)](./cli.md) — Rust CLI: deploy, logs, nodes, rollback
-5e. [MCP server](./mcp.md) — AI clients (Cursor / Claude): deploy, status, logs, rollback, scale (#53)
-5f. [Terraform provider](./terraform.md) — projects, workloads, domains, nodes (#57)
-5g. [Web shell](./web-shell.md) — interactive terminals on node hosts and workloads (owner/admin)
+5d. [CLI (`norix`)](./cli.md) — Rust CLI: deploy, logs, nodes, going back to a version
+5e. [MCP server](./mcp.md) — AI clients (Cursor / Claude): deploy, status, logs, going back to a version, scale (#53)
+5f. [Terraform provider](./terraform.md) — projects, apps, domains, nodes (#57)
+5g. [Web shell](./web-shell.md) — interactive terminals on node hosts and apps (owner/admin)
 6. [Domains & TLS](./domains.md)
 7. [Production TLS](./production-tls.md) — domain → DNS → certs → HTTPS panel + apps
 8. [Databases](./databases.md)
@@ -53,9 +53,9 @@ Official documentation for **people who run apps on Norix** — after the contro
 
 ## What Norix is
 
-Norix is a **self-hosted PaaS control plane**. You (or your admin) install it on your own VPS. From the web UI you:
+Norix is a **self-hosted PaaS panel**. You (or your admin) install it on your own VPS. From the web UI you:
 
-- create **projects** and **workloads** (apps)
+- create **projects** and **apps** (apps)
 - deploy from a **container image** or **Git repo**
 - attach **domains** with TLS
 - run **agents** on one or more machines that execute containers

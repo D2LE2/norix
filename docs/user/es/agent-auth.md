@@ -2,17 +2,17 @@
 
 ## Por defecto: bearer del nodo
 
-Tras el enroll, el CP devuelve un **node token**. El agent lo guarda en `node-state.json` y lo envía como `Authorization: Bearer …`.
+Al añadir un nodo, el CP devuelve un **node token**. El agent lo guarda en `node-state.json` y lo envía como `Authorization: Bearer …`.
 
 ### Rotar
 
-**Nodos** → agent → **Rotate token**. El siguiente heartbeat entrega el token nuevo; el anterior vale ~15 minutos.
+**Nodos** → agent → **Rotate token**. El siguiente aviso entrega el token nuevo; el anterior vale ~15 minutos.
 
 ### Revocar
 
-**Revoke token** invalida al momento. Hay que re-enroll con un **Join token** nuevo.
+**Revoke token** invalida al momento. Hay que añadirlo otra vez con una **clave para añadir un nodo** nueva.
 
-Revocar deja una fila offline/revoked en Nodes. Para quitar el nodo de la org tras drain/stop, usa **Eliminar nodo** (owner/admin) — ver [Nodos y agents](./nodes-agents.md#quitar-un-worker-del-fleet-221).
+Revocar deja una fila sin conexión o sin permiso en **Nodos**. Para quitar el nodo de la org después de vaciarlo o parar sus apps, usa **Eliminar nodo** (owner/admin) — ver [Nodos y agents](./nodes-agents.md#quitar-un-nodo-de-norix-221).
 
 ## mTLS opcional
 

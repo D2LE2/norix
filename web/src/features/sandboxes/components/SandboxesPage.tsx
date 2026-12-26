@@ -272,7 +272,7 @@ export function SandboxesPage() {
                 <Input id="sb-mem" name="memoryMb" type="number" defaultValue={512} disabled={busy} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="sb-egress">Egress</FieldLabel>
+                <FieldLabel htmlFor="sb-egress">Internet access</FieldLabel>
                 <select id="sb-egress" name="egressMode" className={selectClass} defaultValue="restricted">
                   <option value="restricted">restricted</option>
                   <option value="open">open</option>

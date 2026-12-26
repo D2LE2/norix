@@ -39,6 +39,7 @@ import { listProjects, listWorkloads } from '../../projects/services/projects-ap
 import { getNetworkStatus, listEgressPolicies, upsertEgressPolicy } from '../services/network-api'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { useLocale } from '../../../shared/i18n'
+import { modeLabel } from '../lib/mode'
 
 function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
   const key = (status || '').toLowerCase()
@@ -104,7 +105,7 @@ export function NetworkPage() {
           current && items.some((item) => item.id === current) ? current : (items[0]?.id ?? ''),
         )
       })
-      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load workloads'))
+      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load the apps'))
   }, [projectId])
 
   async function onEgress(event: FormEvent<HTMLFormElement>) {
@@ -131,7 +132,7 @@ export function NetworkPage() {
       await refresh()
       navigate(`/network/policies/${encodeURIComponent(targetWorkload)}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update egress policy')
+      setError(cause instanceof Error ? cause.message : 'Could not change the internet access')
     } finally {
       setBusy(false)
     }
@@ -225,12 +226,12 @@ export function NetworkPage() {
               <EmptyHeader>
                 <EmptyMedia variant="icon"><Network /></EmptyMedia>
                 <EmptyTitle>No network data</EmptyTitle>
-                <EmptyDescription>No egress policies. Create one for allow / deny / allowlist.</EmptyDescription>
+                <EmptyDescription>No limits yet: all the apps can reach the internet.</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
                   <Plus data-icon="inline-start" />
-                  Egress policy
+                  Internet access
                 </Button>
               </EmptyContent>
             </Empty>
@@ -248,7 +249,7 @@ export function NetworkPage() {
                   <TableBody>
                     {policies.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={3} className="text-muted-foreground">No egress policies.</TableCell>
+                        <TableCell colSpan={3} className="text-muted-foreground">No limits yet.</TableCell>
                       </TableRow>
                     ) : (
                       policies.map((policy) => {
@@ -261,7 +262,7 @@ export function NetworkPage() {
                           >
                             <TableCell className="font-mono text-xs">{policy.workloadId}</TableCell>
                             <TableCell>
-                              <Badge variant={statusVariant(policy.mode || 'allow')}>{policy.mode || 'allow'}</Badge>
+                              <Badge variant={statusVariant(policy.mode || 'allow')}>{t(modeLabel(policy.mode))}</Badge>
                             </TableCell>
                             <TableCell className="max-w-[200px] truncate font-mono text-xs">
                               {policy.allowlist.length > 0 ? policy.allowlist.join(', ') : '—'}
@@ -278,7 +279,7 @@ export function NetworkPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Mesh node</TableHead>
+                        <TableHead>Node</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>WG</TableHead>
                         <TableHead>Error</TableHead>
@@ -367,9 +368,9 @@ export function NetworkPage() {
                   value={egressMode}
                   onValueChange={setEgressMode}
                   options={[
-                    { value: 'allow', label: 'allow' },
-                    { value: 'deny', label: 'deny' },
-                    { value: 'allowlist', label: 'allowlist' },
+                    { value: 'allow', label: t('network.mode.allow') },
+                    { value: 'deny', label: t('network.mode.deny') },
+                    { value: 'allowlist', label: t('network.mode.allowlist') },
                   ]}
                 />
               </Field>

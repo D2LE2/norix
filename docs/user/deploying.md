@@ -2,41 +2,41 @@
 
 ## Prerequisites
 
-- At least one **online** node with `dockerSocket` (or containerd) **true**
-- Workload created under a project
+- At least one **connected** node with `dockerSocket` (or containerd) **true**
+- App created under a project
 
-If no online node has Docker or containerd, deploys fail with `no online node with Docker or containerd`. Fix: install Docker on a worker and ensure the agent reports it (see [Nodes](./nodes-agents.md) and runbook note in [`BARE_INSTALL.md`](../runbooks/BARE_INSTALL.md)).
+If no connected node has Docker or containerd, deploys fail with `no online node with Docker or containerd`. Fix: install Docker on a worker and ensure the agent reports it (see [Nodes](./nodes-agents.md) and runbook note in [`BARE_INSTALL.md`](../runbooks/BARE_INSTALL.md)).
 
 ## Deploy from image
 
-1. Open the workload
+1. Open the app
 2. Set image (example: `nginx:alpine`)
 3. **Deploy**
 4. Wait until status is running; check logs if needed
 
 ## Stop and restart
 
-On the application page:
+On the app page:
 
-- **Stop** keeps the workload and the stopped container on the node. **Start** starts that same container if the image, variables, ports and mounts did not change; otherwise it creates a new one.
-- **Restart** and **Redeploy** queue another deploy (generation + 1). The agent replaces the container.
-- Restarting the agent or the control plane does not touch running containers ([runbook](../runbooks/AGENT_CP_RESTART_ADOPT.md)).
-- A stopped application stays stopped, and keeps its domain, even if its node goes down.
+- **Stop** keeps the app and the stopped container on the node. **Start** starts that same container if the image, variables, ports and mounts did not change; otherwise it creates a new one.
+- **Restart** and **Deploy** queue another deploy (generation + 1). The agent replaces the container.
+- Restarting the agent or the panel does not touch running containers ([runbook](../runbooks/AGENT_CP_RESTART_ADOPT.md)).
+- A stopped app stays stopped, and keeps its domain, even if its node goes down.
 - **Pause** is not implemented. Stop is the way to halt a container without deleting the row.
 
 ## Delete
 
-**Delete** has two phases. The application stays in the list until its container is really gone:
+**Delete** has two phases. The app stays in the list until its container is really gone:
 
 | Status | Meaning |
 |---|---|
-| `deleting` | The node is removing the container and the proxy is removing the route. Deploy, edit and rollback are rejected. |
+| `deleting` | The node is removing the container and the proxy is removing the route. Deploy, edit and going back to another version are rejected. |
 | (not listed) | The node confirmed. The delete is complete. |
-| `orphaned` | The node has been offline for more than 5 minutes and nobody can confirm. If it comes back, the delete finishes by itself. |
+| `orphaned` | The node has had no connection for more than 5 minutes and nobody can confirm. If it comes back, the delete finishes by itself. |
 
-An `orphaned` application offers **Delete anyway**. The container may still exist on that node: see the [runbook](../runbooks/STUCK_DELETING.md).
+An `orphaned` app offers **Delete anyway**. The container may still exist on that node: see the [runbook](../runbooks/STUCK_DELETING.md).
 
-[Named volumes](./volumes.md) are kept. A project can be deleted only when it has no applications, stacks or databases.
+[Named volumes](./volumes.md) are kept. A project can be deleted only when it has no apps, stacks or databases.
 
 ## Deploy from Git
 
@@ -70,7 +70,7 @@ curl -sSL https://railpack.com/install.sh | sh
 
 Examples without Dockerfiles: [`examples/`](../../examples/). Build logs stream in the dashboard (Build logs tab) the same as Dockerfile builds.
 
-Build nodes need Docker. Progress and logs appear under builds / workload logs in the UI.
+Build nodes need Docker. Progress and logs appear under builds / app logs in the UI.
 
 ### Build concurrency and limits (#24)
 
@@ -86,13 +86,13 @@ Builds run in parallel on each node, up to `NORIX_BUILD_CONCURRENCY` (default `2
 
 ### Git URL SSRF controls
 
-Norix validates Git remotes before clone (control plane and agent):
+Norix validates Git remotes before clone (panel and agent):
 
 - Allowed schemes by default: `https://`, `ssh://`, and scp-like `git@host:path`
 - `http://`, `file://`, and `git://` are rejected
 - After DNS lookup, loopback, RFC1918, link-local, CGNAT (`100.64.0.0/10`), and IPv6 ULA are rejected (including cloud metadata `169.254.169.254`)
 
-For private Git hosts (lab / self-hosted), set a comma-separated allowlist on the control plane **and** agent:
+For private Git hosts (lab / self-hosted), set a comma-separated allowlist on the panel **and** agent:
 
 ```bash
 # hostnames and/or CIDRs that may resolve to otherwise-blocked addresses
@@ -103,13 +103,13 @@ Allowlisting a hostname still does **not** reopen blocked schemes (`http://`, et
 
 ## GitHub push webhook
 
-Norix can build and deploy an application after each push to its branch.
+Norix can build and deploy an app after each push to its branch.
 
-1. In the panel, open the application → **Configuration** → **Deploy on push** → **Create webhook**. You need the owner or admin role.
+1. In the panel, open the app → **Configuration** → **Deploy on push** → **Create webhook**. You need the owner or admin role.
 2. Copy the **Payload URL** and the **Secret**. Norix does not show the secret again.
 3. In GitHub → repo → **Settings → Webhooks → Add webhook**, paste both. Content type: `application/json`. Event: just the `push` event.
 
-- Only a push to the branch of the application starts a build. Pushes to other branches, tags and other events get **202** and do nothing.
+- Only a push to the branch of the app starts a build. Pushes to other branches, tags and other events get **202** and do nothing.
 - Requests without a valid signature (`X-Hub-Signature-256`) get **401**.
 - To change the secret, create a new webhook, update GitHub, and revoke the old one.
 - `NORIX_BUILD_SECRETS_KEY` encrypts the secrets. If it changes, create the webhooks again.

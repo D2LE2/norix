@@ -2,7 +2,7 @@
 
 > **Experimental.** El agent no vuelve a arrancar un proceso `wasmtime serve` que se para ([#341](https://github.com/D2LE2/norix/issues/341)).
 
-Registra funciones Wasm en la página **Runtimes** del panel. El control plane envía el plan a los agents en cada aviso. Los agents descargan los ficheros `.wasm` y los ejecutan con **Wasmtime**, con límites de cómputo (*fuel*) y de memoria.
+Registra funciones Wasm en la página **Runtimes** del panel. El panel envía el plan a los agents en cada aviso. Los agents descargan los ficheros `.wasm` y los ejecutan con **Wasmtime**, con límites de cómputo (*fuel*) y de memoria.
 
 ## De dónde sale el fichero
 

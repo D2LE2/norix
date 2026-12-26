@@ -38,7 +38,7 @@ export function NetworkNodeDetailPage() {
         }
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Could not load mesh node')
+          setError(cause instanceof Error ? cause.message : 'Could not load the node')
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -71,7 +71,7 @@ export function NetworkNodeDetailPage() {
   if (!node) {
     return (
       <section className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{error || 'Mesh node not found'}</p>
+        <p className="text-sm text-muted-foreground">{error || 'Node not found'}</p>
         <Button type="button" variant="outline" onClick={() => navigate('/network')}>
           {t('common.back')}
         </Button>
@@ -95,7 +95,7 @@ export function NetworkNodeDetailPage() {
             {node.networkStatus || 'pending'}
           </Badge>
         </div>
-        <p className="text-sm text-muted-foreground">WireGuard mesh node</p>
+        <p className="text-sm text-muted-foreground">Node of the private network</p>
       </header>
 
       {error ? (

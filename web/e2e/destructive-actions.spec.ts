@@ -57,7 +57,7 @@ test.describe('Destructive actions', () => {
     await page.getByRole('button', { name: 'Delete', exact: true }).first().click()
     const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('button', { name: 'Delete' }).click()
-    await expect(dialog.getByRole('alert')).toContainText('Could not reach the server')
+    await expect(dialog.getByRole('alert')).toContainText('The panel does not answer')
     await expect(dialog.getByRole('alert')).not.toContainText('unknown')
 
     await page.unroute('**/UnassignDomain')
@@ -76,7 +76,7 @@ test.describe('Destructive actions', () => {
     await page.getByRole('menuitem', { name: 'Delete' }).click()
     const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('button', { name: 'Delete' }).click()
-    await expect(dialog.getByRole('alert')).toContainText('The server failed')
+    await expect(dialog.getByRole('alert')).toContainText('The panel failed')
     expect(await names()).toEqual(['web'])
 
     await page.unroute('**/DeleteWorkload')
@@ -97,7 +97,7 @@ test.describe('Destructive actions', () => {
     await open(page, token, `/previews/${preview.id}`)
     await page.getByRole('button', { name: 'Destroy' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Destroy' }).click()
-    await expect(page.getByText('Its application is being deleted')).toBeVisible()
+    await expect(page.getByText('Its app is being deleted')).toBeVisible()
     expect(await names()).toEqual([])
   })
 })

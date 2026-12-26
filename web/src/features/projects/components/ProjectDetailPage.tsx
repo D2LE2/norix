@@ -149,7 +149,7 @@ export function ProjectDetailPage() {
       setTotalNodes(nodes.length)
       setOnlineNodes(nodes.filter((node) => nodeCanRunContainers(node)).length)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load workloads')
+      setError(cause instanceof Error ? cause.message : 'Could not load the apps')
     } finally {
       setLoading(false)
     }
@@ -266,11 +266,11 @@ export function ProjectDetailPage() {
       setCreateEnvRows([])
       setCreateVolumeRows([])
       setModalMode(null)
-      setNotice('Workload created.')
+      setNotice('App created.')
       await refresh()
       navigate(`/projects/${projectId}/workloads/${created.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create workload')
+      setError(cause instanceof Error ? cause.message : 'Could not create the app')
     } finally {
       setCreating(false)
     }
@@ -773,7 +773,7 @@ export function ProjectDetailPage() {
       <Dialog open={modalMode === 'newApp'} onOpenChange={(open) => { if (!open) setModalMode(null) }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>New application</DialogTitle>
+            <DialogTitle>New app</DialogTitle>
             <DialogDescription>
               {newAppMode === 'image' ? t('projectDetail.newApp.imageDesc') : t('projectDetail.newApp.gitDesc')}
             </DialogDescription>
@@ -842,7 +842,7 @@ export function ProjectDetailPage() {
                       <Input id="workload-port" name="port" type="number" placeholder="80" value={createContainerPort} onChange={(e) => setCreateContainerPort(Number(e.target.value || 80))} disabled={creating} />
                     </Field>
                     <Field>
-                      <FieldLabel htmlFor="workload-host-port">Host port (optional)</FieldLabel>
+                      <FieldLabel htmlFor="workload-host-port">Port on the node (optional)</FieldLabel>
                       <Input id="workload-host-port" name="hostPort" type="number" placeholder="auto (20000+)" value={createHostPort || ''} onChange={(e) => setCreateHostPort(Number(e.target.value || 0))} disabled={creating} />
                     </Field>
                     <MemoryField id="workload-memory" disabled={creating} />
@@ -935,7 +935,7 @@ export function ProjectDetailPage() {
                       <Input id="git-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
                     </Field>
                     <Field>
-                      <FieldLabel htmlFor="git-host-port">Host port (optional)</FieldLabel>
+                      <FieldLabel htmlFor="git-host-port">Port on the node (optional)</FieldLabel>
                       <Input id="git-host-port" name="hostPort" type="number" placeholder="auto (20000+)" disabled={creating} />
                     </Field>
                     <MemoryField id="git-memory" disabled={creating} />
@@ -1003,7 +1003,7 @@ export function ProjectDetailPage() {
                   <Input id="compose-path" name="composePath" defaultValue="docker-compose.yml" placeholder="docker-compose.yml" disabled={composeAnalyzing || creating} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="compose-public">Public services (host ports; comma-separated, optional)</FieldLabel>
+                  <FieldLabel htmlFor="compose-public">Services open to the network (names separated by commas, optional)</FieldLabel>
                   <Input id="compose-public" name="publicServices" placeholder="web" disabled={composeAnalyzing || creating} />
                 </Field>
                 <Field>
@@ -1020,16 +1020,16 @@ export function ProjectDetailPage() {
                   {composeAnalyzing ? 'Analyzing…' : 'Analyze compose'}
                 </Button>
                 <Button type="submit" value="deploy" disabled={composeAnalyzing || creating}>
-                  {creating ? 'Deploying…' : 'Deploy stack'}
+                  {creating ? 'Deploying…' : 'Deploy with Compose'}
                 </Button>
               </DialogFooter>
             </form>
           ) : (
             <div className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
-                <strong>Deploy stack</strong> runs the whole file with docker compose; the table is a preview.
-                The toggles and ports below only apply to <strong>Split into workloads (legacy)</strong>, which turns each
-                service into a separate Norix workload and ignores volumes, commands and healthchecks.
+                <strong>Deploy with Compose</strong> runs the whole file with docker compose; the table is a preview.
+                The toggles and ports below only apply to <strong>Split into apps (old way)</strong>, which turns each
+                service into a separate app and ignores volumes, commands and health checks.
               </p>
               <div className="overflow-x-auto rounded-lg border">
                 <Table>
@@ -1118,14 +1118,14 @@ export function ProjectDetailPage() {
                   disabled={creating || !composeServices.some((s) => s.enabled)}
                   onClick={() => void onDeployCompose()}
                 >
-                  Split into workloads (legacy)
+                  Split into apps (old way)
                 </Button>
                 <Button
                   type="button"
                   disabled={creating}
                   onClick={() => void onCreateStack({ name: composeStackName, gitUrl: composeGitUrl, gitRef: composeGitRef, composePath: composeFile }, composeSettings)}
                 >
-                  {creating ? 'Deploying…' : 'Deploy stack'}
+                  {creating ? 'Deploying…' : 'Deploy with Compose'}
                 </Button>
               </DialogFooter>
             </div>

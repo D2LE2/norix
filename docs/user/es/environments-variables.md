@@ -4,7 +4,7 @@ Norix combina **entornos de proyecto** con **variables compartidas jerárquicas*
 
 ## Entornos
 
-Cada proyecto tiene uno o más **entornos** (por ejemplo `production`, `staging`). Cada workload pertenece a un entorno. Usa las pestañas de entorno en la página del proyecto; las claves de scope environment y las listas de apps siguen el entorno seleccionado.
+Cada proyecto tiene uno o más **entornos** (por ejemplo `production`, `staging`). Cada app pertenece a un entorno. Usa las pestañas de entorno en la página del proyecto; las claves de scope environment y las listas de apps siguen el entorno seleccionado.
 
 Ver también: [primeros pasos](./getting-started.md), [almacenes de variables](./variable-stores.md).
 
@@ -16,7 +16,7 @@ Ver también: [primeros pasos](./getting-started.md), [almacenes de variables](.
 | Equipo | Detalle del equipo → variables del equipo | Ese equipo |
 | Proyecto | Proyecto → variables del proyecto | Ese proyecto |
 | Entorno | Proyecto → env seleccionado → variables del entorno | Solo ese env |
-| Privado de app | Edición de app → editor de env (`env_vars`) y store de aplicación | Un workload |
+| Privado de app | Edición de app → editor de env (`env_vars`) y store de app | Una app |
 | Referencias | Edición de app → **Shared variable refs** | Opt-in a claves superiores |
 
 ## Orden de merge (gana la capa posterior)
@@ -27,11 +27,11 @@ Al construir el estado deseado del agente (`ResolveWorkloadEnv`):
 2. equipo  
 3. proyecto  
 4. entorno  
-5. store privado de aplicación  
+5. store privado de app  
 6. `workload_variable_refs` (el alias opcional es el nombre de env)  
-7. `env_vars` del workload (editor privado de la UI)
+7. `env_vars` de la app (editor privado de la UI)
 
-Con `NORIX_ENV_STRICT=1` en el control plane, la resolución **falla** si la misma clave aparece en dos capas con valores distintos (mismo valor está permitido).
+Con `NORIX_ENV_STRICT=1` en el panel, la resolución **falla** si la misma clave aparece en dos capas con valores distintos (mismo valor está permitido).
 
 ## Secretos
 

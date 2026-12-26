@@ -8,7 +8,7 @@ This page assumes that Norix is already installed and you can open the dashboard
 
 On a fresh install the UI asks you to create the **first admin** (bootstrap). That user owns the first organization.
 
-You need the **installation token**, so nobody else can take the account before you. The installer prints it at the end. It is also in the control plane log until the first admin exists:
+You need the **installation token**, so nobody else can take the account before you. The installer prints it at the end. It is also in the panel log until the first admin exists:
 
 ```bash
 # Docker (in the folder of the installation)
@@ -30,19 +30,19 @@ Or put TLS in front of the panel — [Production TLS](./production-tls.md).
 
 If you already have an account: **Login** with email/password (or SSO if your admin enabled OIDC — see [`AUTH_OIDC_TOTP.md`](../AUTH_OIDC_TOTP.md)).
 
-## 2. Check the control plane
+## 2. Check the panel
 
 - Menu: open your account, at the bottom, to see the version (from `/status`)
 - Or: `curl -sf https://YOUR_CP/status` → `"status":"operational"`
 
 ## 3. Add a worker (if you need containers)
 
-Git builds and image deploys need at least one node with **Docker** (or containerd) and an online **agent**.
+Git builds and image deploys need at least one node with **Docker** (or containerd) and a connected **agent**.
 
 1. Open **Nodes**
-2. **Create join token**
+2. **Add a node**
 3. On the worker host run the install command shown in the UI (or see [Nodes & agents](./nodes-agents.md))
-4. Wait until the node is **online** and **Docker = yes**
+4. Wait until the node is **connected** and **Docker = yes**
 
 Without a schedulable runtime, Deploy / DeployFromGit stays pending or returns unschedulable.
 
@@ -53,7 +53,7 @@ Without a schedulable runtime, Deploy / DeployFromGit stays pending or returns u
 3. **Create**, and wait for `running`
 4. Open the assigned URL / port, or attach a [domain](./domains.md)
 
-Details: [Projects & workloads](./projects-workloads.md) · [Deploying](./deploying.md)
+Details: [Projects & apps](./projects-workloads.md) · [Deploying](./deploying.md)
 
 ## 5. Next steps
 

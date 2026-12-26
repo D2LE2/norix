@@ -1,6 +1,6 @@
 # Proveedor Terraform
 
-Gestiona proyectos, workloads, dominios y nodos de Norix con Terraform ([#57](https://github.com/D2LE2/norix/issues/57)).
+Gestiona proyectos, apps, dominios y nodos de Norix con Terraform ([#57](https://github.com/D2LE2/norix/issues/57)).
 
 Código: [`terraform-provider-norix/`](../../../terraform-provider-norix/). Auth: PAT (`norix_pat_…`), igual que la [CLI](./cli.md) y el [MCP](./mcp.md).
 
@@ -29,8 +29,8 @@ provider "norix" {
 | `norix_project` | Create / delete; renombrar = replace |
 | `norix_workload` | Imagen o Git. Crear y actualizar también despliegan, y esperan a que la app funcione (30 minutos como máximo) |
 | `norix_domain` | Asigna hostname; necesita `project_id` para Read |
-| `norix_join_token` | Token de enroll del agent |
-| `norix_node` | Schedule + revoke; importar id ya enrollado |
+| `norix_join_token` | Clave para añadir un nodo |
+| `norix_node` | Schedule + revoke; importar id ya añadido |
 
 Data: `data.norix_nodes`.
 

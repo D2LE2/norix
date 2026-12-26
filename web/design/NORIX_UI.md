@@ -125,7 +125,37 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
 5. Usable at 375px: no horizontal page scroll; tables stack.
 6. Routes are lazy (`React.lazy`) so login never downloads xterm or recharts.
 
-## 6. Coolify behaviour reference (verified on a live Coolify v4.7.9, 2026-11-26)
+## 6. Words
+
+The panel, the user guides and the messages use the same word for the same thing.
+A word in the last column does not appear in a text of the panel:
+`e2e/words.spec.ts` checks both languages. The API, the CLI and the names of
+settings (`NORIX_…`) keep their own names.
+
+| English | Spanish | Do not use |
+|---|---|---|
+| Node: a server where your apps run | Nodo: un servidor donde se ejecutan tus apps | agent, worker, host, fleet (`norix-agent` is only the name of the program) |
+| App | App | workload, application, aplicación |
+| Panel | Panel | control plane |
+| Replica | Réplica | instance, copy |
+| Backup | Copia (the page of the panel is **Backups**) | backup inside a Spanish sentence |
+| Deploy | Desplegar, despliegue | redeploy, deploy in Spanish |
+| Go back to this version | Volver a esta versión | rollback |
+| Pause a node · Use again | Pausar un nodo · Volver a usar | cordon |
+| Empty a node | Vaciar un nodo | drain |
+| Key to add a node | Clave para añadir un nodo | join token, enroll |
+| Connected · Not connected | Conectado · Sin conexión | online, offline, heartbeat |
+| Address · Port on the node | Dirección · Puerto en el nodo | endpoint, host port |
+| Internet access | Salida a internet | egress, allowlist |
+| Private network | Red privada | overlay, mesh |
+| Health check | Comprobación de salud | probe, readiness, liveness |
+
+- Say what happens to the person, not how it works inside: “It takes a few
+  seconds”, not “the agent reconciles on the next heartbeat”.
+- An error says what happened and what to do next.
+- Explain a necessary term the first time that a page uses it.
+
+## 7. Coolify behaviour reference (verified on a live Coolify v4.7.9, 2026-11-26)
 
 Reference screenshots: `~/.claude/jobs/6a119292/tmp/shots/coolify/*.png` (local only).
 

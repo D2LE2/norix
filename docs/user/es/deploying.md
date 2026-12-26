@@ -2,39 +2,39 @@
 
 ## Requisitos
 
-- Al menos un nodo **online** con Docker o containerd
-- Una aplicación creada en un proyecto
+- Al menos un nodo **conectado** con Docker o containerd
+- Una app creada en un proyecto
 
 Si ningún nodo tiene Docker, el despliegue falla con `no online node with Docker or containerd`. Instala Docker en un worker y comprueba que el agent lo detecta: consulta [Nodos](./nodes-agents.md).
 
 ## Desplegar una imagen
 
-1. Abre la aplicación
+1. Abre la app
 2. Escribe la imagen (por ejemplo `nginx:alpine`)
-3. **Deploy**
+3. **Desplegar**
 4. Espera a que el estado sea `running`; si tarda, mira los logs
 
-## Stop y Restart
+## Parar y reiniciar
 
-- **Stop** conserva el workload y el contenedor parado en el nodo. **Start** arranca ese mismo contenedor si no cambiaron la imagen, las variables, los puertos ni los mounts; si cambiaron, crea uno nuevo.
-- **Restart** y **Redeploy** encolan otro deploy (generation + 1). El agent reemplaza el contenedor.
-- Reiniciar el agent o el control plane no toca los contenedores en marcha ([runbook](../../runbooks/AGENT_CP_RESTART_ADOPT.es.md)).
-- Una aplicación parada sigue parada, y conserva su dominio, aunque se caiga su nodo.
-- **Pause** no está. Parar sin borrar la fila es **Stop**.
+- **Parar** conserva la app y el contenedor parado en el nodo. **Arrancar** arranca ese mismo contenedor si no cambiaron la imagen, las variables, los puertos ni los mounts; si cambiaron, crea uno nuevo.
+- **Reiniciar** y **Desplegar** despliegan otra vez (generation + 1). El agent reemplaza el contenedor.
+- Reiniciar el agent o el panel no toca los contenedores en marcha ([runbook](../../runbooks/AGENT_CP_RESTART_ADOPT.es.md)).
+- Una app parada sigue parada, y conserva su dominio, aunque se caiga su nodo.
+- **Pause** no está. Parar sin borrar la fila es **Parar**.
 
 ## Delete
 
-**Delete** tiene dos fases. La aplicación sigue en la lista hasta que su contenedor ya no existe de verdad:
+**Delete** tiene dos fases. La app sigue en la lista hasta que su contenedor ya no existe de verdad:
 
 | Estado | Significado |
 |---|---|
-| `deleting` | El nodo está quitando el contenedor y el proxy, la ruta. Se rechazan deploy, edición y rollback. |
+| `deleting` | El nodo está quitando el contenedor y el proxy, la ruta. Mientras tanto no se puede desplegar, editar ni volver a otra versión. |
 | (no aparece) | El nodo confirmó. El borrado está completo. |
 | `orphaned` | El nodo lleva más de 5 minutos desconectado y nadie puede confirmar. Si vuelve, el borrado termina solo. |
 
-Una aplicación `orphaned` ofrece **Eliminar de todos modos**. El contenedor puede seguir en ese nodo: ver el [runbook](../../runbooks/STUCK_DELETING.es.md).
+Una app `orphaned` ofrece **Eliminar de todos modos**. El contenedor puede seguir en ese nodo: ver el [runbook](../../runbooks/STUCK_DELETING.es.md).
 
-Los [volúmenes con nombre](./volumes.md) se conservan. Un proyecto solo se puede borrar cuando no tiene aplicaciones, stacks ni bases de datos.
+Los [volúmenes con nombre](./volumes.md) se conservan. Un proyecto solo se puede borrar cuando no tiene apps, stacks ni bases de datos.
 
 ## Desplegar desde Git
 
@@ -76,7 +76,7 @@ Por defecto solo se permiten direcciones `https://`, `ssh://` y `git@host:path`.
 export NORIX_GIT_SSRF_ALLOWLIST=git.interno.example,10.10.0.0/16
 ```
 
-Defínela en el control plane **y** en el agent. Permitir un nombre no permite los esquemas rechazados (`http://`, etc.).
+Defínela en el panel **y** en el agent. Permitir un nombre no permite los esquemas rechazados (`http://`, etc.).
 
 ### Concurrencia y límites de builds (#24)
 
@@ -92,13 +92,13 @@ Los builds corren en paralelo en cada nodo, hasta `NORIX_BUILD_CONCURRENCY` (por
 
 ## Webhook de push de GitHub
 
-Norix puede construir y desplegar una aplicación después de cada push a su rama.
+Norix puede construir y desplegar una app después de cada push a su rama.
 
-1. En el panel, abre la aplicación → **Configuración** → **Desplegar con cada push** → **Crear webhook**. Necesitas el rol owner o admin.
+1. En el panel, abre la app → **Configuración** → **Desplegar con cada push** → **Crear webhook**. Necesitas el rol owner o admin.
 2. Copia la **URL de destino** y el **secreto**. Norix no vuelve a mostrar el secreto.
 3. En GitHub → repositorio → **Settings → Webhooks → Add webhook**, pega ambos. Content type: `application/json`. Evento: solo `push`.
 
-- Solo un push a la rama de la aplicación lanza un build. Los push a otras ramas, los tags y los demás eventos reciben **202** y no hacen nada.
+- Solo un push a la rama de la app lanza un build. Los push a otras ramas, los tags y los demás eventos reciben **202** y no hacen nada.
 - Las peticiones sin una firma válida (`X-Hub-Signature-256`) reciben **401**.
 - Para cambiar el secreto, crea un webhook nuevo, actualiza GitHub y revoca el anterior.
 - `NORIX_BUILD_SECRETS_KEY` cifra los secretos. Si cambia, crea los webhooks de nuevo.

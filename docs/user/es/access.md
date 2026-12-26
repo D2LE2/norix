@@ -10,9 +10,9 @@ En **Equipo y acceso**, elige un equipo para ver uso y fijar topes blandos:
 
 | Tope | Cómo se mide | Dónde se aplica |
 |---|---|---|
-| Max vCPU | `cpu_shares/1024` × réplicas (+ sandboxes) | Create / Update workload, autoscaler al subir |
+| Max vCPU | `cpu_shares/1024` × réplicas (+ sandboxes) | Create / Update app, autoscaler al subir |
 | Max RAM MB | `memory_limit_mb` × réplicas (+ sandboxes) | igual |
-| Max workloads | workloads activos (no `failed` / `deleting`) | CreateWorkload |
+| Max apps | apps activos (no `failed` / `deleting`) | CreateWorkload |
 | Max replicas | suma de `replica_count` | Create / Update / autoscaler |
 | Max sandboxes / previews / disk | medidores existentes | create sandbox / preview / disco |
 
@@ -30,7 +30,7 @@ Los topes duros de entorno (`NORIX_MAX_*`) siguen aplicando — ver [límites de
 - Una cuenta bloqueada responde «too many failed attempts», incluso con la contraseña correcta. Las sesiones abiertas y el SSO siguen funcionando. Quien conozca un correo puede bloquear su login con contraseña 15 minutos; si eso es un problema, usa SSO.
 - Cada código del autenticador vale una sola vez. Si acabas de usar uno, espera al siguiente.
 - Una contraseña incorrecta, un correo desconocido y una cuenta SSO reciben la misma respuesta.
-- Los contadores están en la memoria de cada control plane: se reinician con él y, con varias réplicas, cada una cuenta por separado.
+- Los contadores están en la memoria de cada panel: se reinician con él y, con varias réplicas, cada una cuenta por separado.
 
 **Detrás de un proxy:** pon sus direcciones en `NORIX_TRUSTED_PROXIES` (`10.0.0.5,172.16.0.0/12`). Norix leerá entonces el cliente de `X-Forwarded-For`; sin ello, todos los usuarios comparten el límite del proxy. Un proxy en el mismo host no necesita nada, y el compose de HTTPS del panel ya lo define.
 

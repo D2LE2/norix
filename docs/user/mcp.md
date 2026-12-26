@@ -1,10 +1,10 @@
 # MCP server for AI clients (#53)
 
-`norix-mcp` exposes deploy / status / logs / rollback / scale as [Model Context Protocol](https://modelcontextprotocol.io/) tools so Cursor, Claude Desktop, and similar clients can operate Norix with a **personal access token**.
+`norix-mcp` exposes deploy / status / logs / going back to a version / scale as [Model Context Protocol](https://modelcontextprotocol.io/) tools so Cursor, Claude Desktop, and similar clients can operate Norix with a **personal access token**.
 
 ## Prerequisites
 
-1. Control plane reachable (`curl -s http://127.0.0.1:8080/healthz`).
+1. Panel reachable (`curl -s http://127.0.0.1:8080/healthz`).
 2. A PAT from **Team & access → Personal access tokens** (`norix_pat_…`) — see [access.md](./access.md).
 3. The `norix-mcp` program: `norix-mcp-linux-amd64` or `arm64` in the releases, from 1.0.0-rc.1, or build it with `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
 
@@ -13,7 +13,7 @@
 | Var | Meaning |
 |---|---|
 | `NORIX_TOKEN` | PAT (or use `~/.norix/token` from `norix login`) |
-| `NORIX_API` / `NORIX_URL` | Control plane base URL (default `http://127.0.0.1:8080`) |
+| `NORIX_API` / `NORIX_URL` | Panel base URL (default `http://127.0.0.1:8080`) |
 
 ## Tools
 
@@ -43,7 +43,7 @@ There is **no** env-reveal tool (secrets stay out of the model context).
 }
 ```
 
-Ask the agent: “status of workload `<uuid>` in project `<uuid>`” or “scale that app to 2 replicas”.
+Ask the agent: “status of app `<uuid>` in project `<uuid>`” or “scale that app to 2 replicas”.
 
 ## Security notes
 

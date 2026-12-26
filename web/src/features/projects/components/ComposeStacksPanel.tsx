@@ -45,7 +45,7 @@ function serviceLabel(svc: ComposeStackService): string {
 function stackHint(stack: ComposeStack): string {
   if (stack.message) return stack.message
   if (!stack.assignedNodeId) return 'Waiting for an agent with Docker to claim this stack.'
-  if (stack.status === 'pending') return 'Queued. The agent applies it on its next heartbeat.'
+  if (stack.status === 'pending') return 'Deploying. It takes a few seconds.'
   if (stack.status === 'removing') return 'Running docker compose down. Volumes are kept unless you choose to purge them.'
   return ''
 }
@@ -337,7 +337,7 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
                   </Button>
                 )}
                 <Button type="button" variant="secondary" size="sm" disabled={!!busy} onClick={() => void onAction(stack, 'redeploy')}>
-                  Redeploy
+                  Deploy
                 </Button>
                 <Button type="button" variant="secondary" size="sm" onClick={() => setOpenLogs(openLogs === stack.id ? '' : stack.id)}>
                   {openLogs === stack.id ? 'Hide logs' : 'Logs'}

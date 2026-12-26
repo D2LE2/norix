@@ -1,10 +1,10 @@
 # Network & edge
 
-## WireGuard mesh (#48)
+## Private network (WireGuard) (#48)
 
 > **Beta.** CI does not test the connection between real servers yet ([#348](https://github.com/D2LE2/norix/issues/348)).
 
-Overlay `10.88.0.0/16` with FQDN `*.norix.internal`. The control plane includes a DesiredNetworkPlan on heartbeats.
+Private network `10.88.0.0/16` with FQDN `*.norix.internal`. The panel includes a DesiredNetworkPlan on check-ins.
 
 | Mode | How |
 |---|---|
@@ -16,18 +16,18 @@ On apply failure the agent **rolls back** to the previous WireGuard (and nft) co
 
 ### Key rotation
 
-`AgentService.RotateNodeWireGuardKeys` (owner/admin session) replaces one node's keypair, keeps the overlay address, audits `node.wg_rotate`, and bumps `network_generation` for the whole org so peers refresh.
+`AgentService.RotateNodeWireGuardKeys` (owner/admin session) replaces one node's keypair, keeps the address in the private network, audits `node.wg_rotate`, and bumps `network_generation` for the whole org so peers refresh.
 
 ### Connectivity contract
 
-Workload DNS (`ServiceFQDN`) points at peer overlay addresses that appear in WireGuard `AllowedIPs`. Unit test: `go test ./internal/network/ -run Connectivity -count=1`. Lab smoke: `./test/mesh/connectivity.sh`.
+App DNS (`ServiceFQDN`) points at peer addresses in the private network that appear in WireGuard `AllowedIPs`. Unit test: `go test ./internal/network/ -run Connectivity -count=1`. Lab smoke: `./test/mesh/connectivity.sh`.
 
 ## Networks page
 
-Dashboard **Network** shows overlay status (`GetNetworkStatus`), including `apply_enabled`.
+Dashboard **Network** shows the state of the private network (`GetNetworkStatus`), including `apply_enabled`.
 
 ## Edge
 
-Edge routing (Caddy) terminates TLS and forwards to workload upstreams. Agents may apply edge plans when acting as edge nodes.
+Edge routing (Caddy) terminates TLS and forwards to app upstreams. Agents may apply edge plans when acting as edge nodes.
 
 If HTTPS links look wrong, check `NORIX_EDGE_HTTPS_PORT` (default `443`; `VITE_EDGE_HTTPS_PORT` in local Vite) and your reverse proxy mapping.
