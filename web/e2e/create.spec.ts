@@ -79,6 +79,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
   })
 
   test('the services page only has services, and each one opens its form', async ({ page }) => {
+    await page.route('**/v1.AgentService/ListNodes', (route) => route.fulfill({ json: { nodes: [] } }))
     await uiLogin(page)
     await page.goto('/app-templates')
     await expect(page.getByRole('heading', { name: 'Services', level: 1 })).toBeVisible()
