@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { detect, portOf } from '../src/features/resources/catalog'
-import { connectPost, ensureSessionToken, requireE2E, uiLogin } from './helpers'
+import { connectPost, ensureSessionToken, requireE2E, signedIn } from './helpers'
 
 test('the pasted text says what it is (#321)', () => {
   expect(detect('https://github.com/acme/Web/tree/main/src')).toEqual({ id: 'git', source: 'https://github.com/acme/Web.git' })
@@ -39,7 +39,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     await withNode(page)
     const created = await answer(page, 'v1.WorkloadService/CreateWorkload', { workload: { id: 'w1', projectId, name: 'web' } })
     const deployed = await answer(page, 'v1.WorkloadService/Deploy', {})
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`/projects/${projectId}/new`)
     await page.getByPlaceholder(/Paste a GitHub link/).fill('ghcr.io/acme/web:2')
     await expect(page.getByText('Docker image', { exact: true })).toBeVisible()
@@ -55,7 +55,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
 
   test('an error in a hidden field opens "More options"', async ({ page }) => {
     await withNode(page)
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`/projects/${projectId}/new/image?source=nginx`)
     await page.getByText('More options').click()
     await page.locator('#workload-replicas').fill('99')
@@ -67,7 +67,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
   test('search a database and create it with its backups', async ({ page }) => {
     await withNode(page)
     const sent = await answer(page, 'v1.DatabaseService/CreateManagedDatabase', { database: { id: 'd1', name: 'shop' } })
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`/projects/${projectId}/new`)
     await page.getByPlaceholder(/Paste a GitHub link/).fill('postgre')
     await page.keyboard.press('Enter')
@@ -80,7 +80,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
 
   test('the services page only has services, and each one opens its form', async ({ page }) => {
     await page.route('**/v1.AgentService/ListNodes', (route) => route.fulfill({ json: { nodes: [] } }))
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto('/app-templates')
     await expect(page.getByRole('heading', { name: 'Services', level: 1 })).toBeVisible()
     await expect(page.getByText('Your code')).toHaveCount(0)
@@ -95,7 +95,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     await withNode(page)
     await answer(page, 'v1.WorkloadService/AnalyzeComposeFromGit', { composeFile: 'compose.yml', services: [{ name: 'web', image: 'nginx', enabled: true, containerPort: 80 }] })
     const sent = await answer(page, 'v1.WorkloadService/CreateComposeStack', { stack: { id: 's1', name: 'todo' } })
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`/projects/${projectId}/new/compose`)
     await page.locator('#compose-url').fill('https://github.com/acme/todo.git')
     await expect(page.locator('#compose-name')).toHaveValue('todo')
@@ -113,7 +113,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
   test('the first app makes its project', async ({ page }) => {
     await page.route('**/v1.ProjectService/ListProjects', (route) => route.fulfill({ json: { projects: [] } }))
     const sent = await answer(page, 'v1.ProjectService/CreateProject', { project: { id: projectId, name: 'My project' } })
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto('/new')
     await expect(page.getByLabel('Name of your first project')).toBeVisible()
     await page.getByRole('button', { name: /Docker image/ }).click()

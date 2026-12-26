@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { requireE2E, uiLogin } from './helpers'
+import { requireE2E, signedIn } from './helpers'
 
 const task = (id: string, kind: string, name: string, more: Record<string, unknown> = {}) => ({
   id, kind, name, step: 'starting', failed: false, target_id: `${id}-target`, project_id: 'p1', place: 'Shop / Production',
@@ -27,7 +27,7 @@ test.describe('Running tasks on every page (#626)', () => {
 
   test('it counts, opens its list, stays on every page and ends green', async ({ page }) => {
     tasks = [drain, move, backup, deploy]
-    await uiLogin(page)
+    await signedIn(page)
     const button = page.getByRole('button', { name: '4 tasks in progress' })
     await expect(button).toBeVisible()
     for (const name of ['Nodes', 'Databases', 'Team & access', 'Sandboxes']) {
@@ -53,7 +53,7 @@ test.describe('Running tasks on every page (#626)', () => {
 
   test('a failure stays red until somebody opens it, also after a reload', async ({ page }) => {
     tasks = [backup]
-    await uiLogin(page)
+    await signedIn(page)
     await expect(page.getByRole('button', { name: '1 task in progress' })).toBeVisible()
     tasks = [{ ...backup, step: 'failed', failed: true, detail: 'disk full' }]
     const failed = page.getByRole('button', { name: '1 task failed' })
@@ -72,7 +72,7 @@ test.describe('Running tasks on every page (#626)', () => {
   test('it says which apps cannot leave a node, on a phone too', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     tasks = [{ ...drain, step: 'stays', failed: true, total: 0, detail: 'blog, orders' }]
-    await uiLogin(page)
+    await signedIn(page)
     await page.getByRole('button', { name: '1 task failed' }).click()
     await expect(page.getByRole('menuitem')).toContainText('their data is on this node: blog, orders')
     const box = await page.getByRole('menu').boundingBox()
@@ -84,7 +84,7 @@ test.describe('Running tasks on every page (#626)', () => {
   test('the control plane answers with the list', async ({ page }) => {
     await page.unroute('**/api/tasks')
     const answer = page.waitForResponse('**/api/tasks')
-    await uiLogin(page)
+    await signedIn(page)
     expect((await answer).status()).toBe(200)
     expect(Array.isArray((await (await answer).json() as { tasks: unknown }).tasks)).toBe(true)
   })

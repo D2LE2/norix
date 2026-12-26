@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { connectPost, ensureSessionToken, requireE2E, uiLogin } from './helpers'
+import { connectPost, ensureSessionToken, requireE2E, signedIn } from './helpers'
 
 const at = new Date().toISOString()
 const resource = (kind: string, id: string, name: string, more: object) => ({
@@ -29,7 +29,7 @@ test.describe('Project (#299)', () => {
   })
   const open = async (page: Page, path: string) => {
     await page.route('**/api/projects/p1', (route) => route.fulfill({ json: PROJECT }))
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(path)
   }
 
@@ -82,7 +82,7 @@ test.describe('Project (#299)', () => {
     const token = await ensureSessionToken(request)
     const made = await connectPost(request, '/v1.ProjectService/CreateProject', { name: `project-${Date.now()}` }, token)
     const { project } = (await made.json()) as { project: { id: string } }
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`/projects/${project.id}`)
     await expect(page.getByRole('heading', { name: 'Production is empty' })).toBeVisible()
     await page.getByRole('button', { name: 'Add environment' }).click()
@@ -114,7 +114,7 @@ test.describe('Project (#299)', () => {
   })
 
   test('a project that does not exist says so', async ({ page }) => {
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto('/projects/nothing')
     await expect(page.getByRole('alert')).toBeVisible()
     await expect(page.getByRole('main').getByRole('link', { name: 'Projects' })).toBeVisible()

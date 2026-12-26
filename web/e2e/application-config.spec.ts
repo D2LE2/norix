@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
-import { connectPost, ensureSessionToken, requireE2E, uiLogin } from './helpers'
+import { connectPost, ensureSessionToken, requireE2E, signedIn } from './helpers'
 
 async function gitApp(request: APIRequestContext) {
   const token = await ensureSessionToken(request)
@@ -26,7 +26,7 @@ test.describe('Application configuration', () => {
 
   test('a direct link shows the saved values (#514)', async ({ page, request }) => {
     const path = await gitApp(request)
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`${path}/configuration`)
     await expect(page.locator('#edit-name')).toHaveValue('config')
     await expect(page.locator('#edit-git')).toHaveValue('https://1.1.1.1/web.git')
@@ -41,7 +41,7 @@ test.describe('Application configuration', () => {
 
   test('the memory limit can be changed (#573)', async ({ page, request }) => {
     const path = await gitApp(request)
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`${path}/configuration`)
     await expect(page.locator('#edit-memory')).toHaveValue('64')
     await page.locator('#edit-memory').fill('128')
@@ -56,7 +56,7 @@ test.describe('Application configuration', () => {
 
   test('a volume can be added, and a read-only one stays read-only (#583)', async ({ page, request }) => {
     const path = await gitApp(request)
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`${path}/volumes`)
     await expect(page.getByLabel('Volume name 1')).toHaveValue('config')
     await page.getByRole('button', { name: 'Add volume' }).click()
@@ -78,7 +78,7 @@ test.describe('Application configuration', () => {
 
   test('push webhooks: create, show the secret once, revoke (#367)', async ({ page, request }) => {
     const path = await gitApp(request)
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`${path}/configuration`)
     await page.getByRole('button', { name: 'Create webhook' }).click()
     const url = await page.getByTestId('webhook-url').textContent()

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { requireE2E, uiLogin } from './helpers'
+import { requireE2E, signedIn } from './helpers'
 
 const now = new Date().toISOString()
 const home = {
@@ -22,7 +22,7 @@ test.describe('Home (#297)', () => {
 
   test('it shows projects, what needs attention and the last deployments', async ({ page }) => {
     await page.route('**/api/home', (route) => route.fulfill({ json: home }))
-    await uiLogin(page)
+    await signedIn(page)
     const shop = page.getByRole('row', { name: /Shop/ })
     await expect(shop).toContainText('2 environments, 6 resources')
     await expect(shop).toContainText('1 failing')
@@ -47,7 +47,7 @@ test.describe('Home (#297)', () => {
     let requests = 0
     await page.route('**/v1.WorkloadService/ListWorkloads', (route) => { requests += 1; return route.continue() })
     await page.route('**/api/home', (route) => route.fulfill({ json: { projects: many, attention: [], deployments: [] } }))
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto('/projects')
     await expect(page.getByRole('row')).toHaveCount(7)
     await page.getByLabel('Search projects…').fill('analisis')
@@ -61,7 +61,7 @@ test.describe('Home (#297)', () => {
   test('a new panel says how to start', async ({ page }) => {
     await page.route('**/api/home', (route) => route.fulfill({ json: { projects: [], attention: [], deployments: [] } }))
     await page.route('**/v1.AgentService/ListNodes', (route) => route.fulfill({ json: { nodes: [] } }))
-    await uiLogin(page)
+    await signedIn(page)
     await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible()
     await expect(page.getByRole('list').getByRole('link', { name: 'Connect a node' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Publish an app' })).toHaveAttribute('href', '/new')
@@ -69,7 +69,7 @@ test.describe('Home (#297)', () => {
 
   test('the control plane answers', async ({ page }) => {
     const answer = page.waitForResponse('**/api/home')
-    await uiLogin(page)
+    await signedIn(page)
     expect((await answer).status()).toBe(200)
     expect(await (await answer).json()).toMatchObject({ attention: expect.any(Array), deployments: expect.any(Array), projects: expect.any(Array) })
   })

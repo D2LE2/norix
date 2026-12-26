@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { requireE2E, uiLogin } from './helpers'
+import { requireE2E, signedIn } from './helpers'
 
 const APP = {
   id: 'a1', projectId: 'p1', name: 'web', runtime: 'RUNTIME_TYPE_CONTAINER', imageOrSource: 'nginx:1.29', sourceKind: 'image', status: 'running',
@@ -33,7 +33,7 @@ test.describe('App (#300)', () => {
     await page.route('**/api/apps/a1/deployments', (route) => route.fulfill({ json: { deployments: DEPLOYMENTS } }))
     await page.route('**/v1.WorkloadService/UpdateWorkload', (route) => route.fulfill({ json: { workload: route.request().postDataJSON().workload } }))
     await page.route('**/v1.WorkloadService/Deploy', (route) => route.fulfill({ json: {} }))
-    await uiLogin(page)
+    await signedIn(page)
     await page.goto(`/projects/p1/workloads/a1${section}`)
     await expect(page.getByRole('heading', { name: 'web', level: 1 })).toBeVisible()
   }
