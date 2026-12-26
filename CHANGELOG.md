@@ -15,9 +15,11 @@
 - The menu fits on a laptop (#599): what is used now and then is inside **More**, it says how many applications and domains are failing, and inside a resource it shows its name and its state. Your account is at the bottom: theme, language, sign out and version. The search (Ctrl+K) also finds databases, domains and the sections of an application, and does not need accents. **New resource** is in **Home** and in each project, no longer next to the main action of every page.
 - The panel and the guides use plain words, and the same one for the same thing (#600): **app** and not workload, **Empty** a node and not drain, **Go back to this version** and not rollback. Errors say what to do next. The API, the CLI and the `NORIX_` settings do not change.
 - Every page of the panel is in the language that you choose (#317). Many texts of the apps, nodes, Compose, sandboxes, functions and logs were only in English, and states such as `pending` were the word of the API. A test fails if a page gets a text without translation.
+- The panel starts with less than half of the download (#380): 224 kB compressed and not 476. The chart and the terminal arrive when a page needs them, and the sign-in page does not download the rest. The CI fails if the start grows too much.
 
 ### Fixed
 
+- When the panel does not answer, the sign-in page says so and has a **Reload** button (#460). It stayed loading forever.
 - The installers and `norix-control-plane update` work on a server with little memory and on a slow connection (#563). They keep cosign (150 MB) on disk and not in `/tmp`. The installers only stop a download that does not move, and the updates of the control plane and the agent wait up to 2 hours.
 - The agent writes to its log only when the desired state changes (#594). It wrote the same lines with every heartbeat.
 - After **Stop drain** a node takes applications again (#580). It stayed cordoned, although the panel said the opposite. A cordoned node can also be drained from its card.
