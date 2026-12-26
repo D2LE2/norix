@@ -45,9 +45,9 @@ Si una variable no se puede usar (un conflicto en modo estricto, o un valor guar
 - List/Get devuelven `********`; Reveal es owner/admin y queda auditado.
 - Las refs no copian el secreto a la fila de la app: apuntan a la entrada del store.
 
-## Overview de uso
+## Uso
 
-Overview muestra agregados (claves por scope, refs, apps con refs, top keys, no usadas) **sin** valores secretos.
+Equipo y acceso → **Variables compartidas** muestra agregados (claves por scope, refs, apps con refs, top keys, no usadas) **sin** valores secretos.
 
 ## Notas de amenaza (operadores)
 

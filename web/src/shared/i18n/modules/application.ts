@@ -102,11 +102,6 @@ export const en = {
   'appDetail.build.waiting': 'No lines yet. The build is starting.',
   'appDetail.build.none': 'This app was not built by Norix.',
   'appDetail.logs.empty': 'The app has not written anything yet.',
-  'overview.event.alert': 'An alert arrived',
-  'overview.event.appFailed': 'The app is failing',
-  'overview.event.node': 'The node is not connected',
-  'overview.event.busy': '{state}, in the project {project}',
-  'overview.event.ok': 'Running, replicas: {count}',
 } as const
 
 export const es: Record<keyof typeof en, string> = {
@@ -212,9 +207,4 @@ export const es: Record<keyof typeof en, string> = {
   'appDetail.build.waiting': 'Todavía no hay líneas. La construcción está empezando.',
   'appDetail.build.none': 'Norix no ha construido esta app.',
   'appDetail.logs.empty': 'La app todavía no ha escrito nada.',
-  'overview.event.alert': 'Llegó una alerta',
-  'overview.event.appFailed': 'La app falla',
-  'overview.event.node': 'El nodo no tiene conexión',
-  'overview.event.busy': '{state}, en el proyecto {project}',
-  'overview.event.ok': 'En marcha, réplicas: {count}',
 }

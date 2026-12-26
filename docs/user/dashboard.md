@@ -4,7 +4,7 @@ After you sign in, you land on **Home**. The menu on the left changes with the p
 
 | Where | Item | What it is for |
 |---|---|---|
-| At the top | **Home** | Summary: nodes connected, apps, use of memory and processor |
+| At the top | **Home** | Your projects and nodes, what needs your attention, and the last deployments |
 | | **Projects** | Your projects, environments and apps |
 | | **Databases** | PostgreSQL, MySQL and Redis managed by Norix |
 | | **Domains** | Names, routes and HTTPS |
@@ -23,7 +23,7 @@ The menu says in red how many apps and domains are failing, and how many nodes a
 
 Your account is at the bottom of the menu, on every page: theme, language, sign out, and the version of the **panel**. The version of each agent is in **Nodes**.
 
-To create an app or a database, use **New resource** in **Home**, **New resource** inside a project, or the search.
+To create an app or a database, use the **+** of a project in **Home**, **New resource** inside a project, or the search.
 
 ## What is running now
 

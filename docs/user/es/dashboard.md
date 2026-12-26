@@ -4,7 +4,7 @@ Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según l
 
 | Dónde | Opción | Para qué |
 |---|---|---|
-| Arriba | **Inicio** | Resumen: nodos conectados, apps, uso de memoria y procesador |
+| Arriba | **Inicio** | Tus proyectos y nodos, lo que necesita tu atención y los últimos despliegues |
 | | **Proyectos** | Tus proyectos, entornos y apps |
 | | **Bases de datos** | PostgreSQL, MySQL y Redis gestionados por Norix |
 | | **Dominios** | Nombres, rutas y HTTPS |
@@ -23,7 +23,7 @@ El menú dice en rojo cuántas apps y dominios fallan, y cuántos nodos están c
 
 Tu cuenta está al final del menú, en todas las páginas: tema, idioma, cerrar sesión y la versión del **panel**. La versión de cada agent está en **Nodos**.
 
-Para crear una app o una base de datos, usa **Nuevo recurso** en **Inicio**, **Nuevo recurso** dentro de un proyecto, o el buscador.
+Para crear una app o una base de datos, usa el **+** de un proyecto en **Inicio**, **Nuevo recurso** dentro de un proyecto, o el buscador.
 
 ## Lo que está en marcha
 

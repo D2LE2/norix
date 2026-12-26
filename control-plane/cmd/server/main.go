@@ -72,6 +72,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /api/webhooks/workloads/{workloadID}", webhookTokens)
 		mux.HandleFunc("POST /api/webhooks/workloads/{workloadID}", webhookTokens)
 		mux.HandleFunc("DELETE /api/webhooks/workloads/{workloadID}/{webhookID}", webhookTokens)
+		mux.HandleFunc("GET /api/home", api.HomeHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/tasks", api.TasksHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))

@@ -45,9 +45,9 @@ If a variable cannot be used (a conflict in strict mode, or a value saved with a
 - List/Get APIs return `********` for secrets; Reveal is owner/admin and audited.
 - Shared refs never copy the secret into the app row — they point at the store entry.
 
-## Overview usage
+## Usage
 
-Overview shows aggregate counts (keys by scope, refs, apps with refs, top keys, unused keys) **without** secret values.
+Team & access → **Shared variables** shows aggregate counts (keys by scope, refs, apps with refs, top keys, unused keys) **without** secret values.
 
 ## Threat notes (operators)
 

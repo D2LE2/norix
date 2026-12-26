@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, FolderKanban, LayoutTemplate, Loader2Icon, Plus, Search, Trash2 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -77,7 +77,12 @@ export function ProjectsPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
+  // Home links here to create a project.
+  const [modalOpen, setModalOpen] = useState(params.has('new'))
+  useEffect(() => {
+    if (params.has('new')) setParams({}, { replace: true })
+  }, [params, setParams])
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null)
 
   async function load() {

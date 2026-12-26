@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { KeyRound } from 'lucide-react'
 import {
   Card,
@@ -42,10 +41,7 @@ export function SharedVariablesUsageCard() {
           {t('sharedVars.title')}
         </CardTitle>
         <CardDescription>
-          {t('sharedVars.desc')}{' '}
-          <Link className="underline underline-offset-4" to="/teams">
-            {t('sharedVars.manage')}
-          </Link>
+          {t('sharedVars.desc')}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">

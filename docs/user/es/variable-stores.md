@@ -25,6 +25,6 @@ Las listas nunca devuelven el valor real de una entrada `is_secret`: muestran `*
 
 `ResolveWorkloadEnv` combina: organización → equipo → proyecto → entorno → app → refs → `env_vars`. El último gana. Con `NORIX_ENV_STRICT=1`, dos valores distintos para la misma clave son un error.
 
-## Resumen del panel
+## Uso
 
-`TeamService.GetSharedVariableUsageStats` alimenta la tarjeta **Variables compartidas** de la página Resumen. Solo cuenta; no muestra valores.
+`TeamService.GetSharedVariableUsageStats` alimenta la tarjeta **Variables compartidas** de la página Equipo y acceso. Solo cuenta; no muestra valores.

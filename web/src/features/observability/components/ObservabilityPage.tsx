@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Loader2Icon, Search, Server } from 'lucide-react'
 import { cn } from 'cn'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -29,6 +29,11 @@ import type { LogSegment, MetricSample, ObservabilityAlertEvent } from '../../..
 import { getClusterMetrics, listAlerts, queryLogs } from '../services/observability-api'
 import { useLocale } from '../../../shared/i18n'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { ErrorBoundary } from '../../../shared/ui/ErrorBoundary'
+import { buildAgentSeries, ensureReadableSeries } from '../../dashboard/lib/agent-metrics-series'
+
+// The chart library is 370 kB: it arrives after the page (#380).
+const AgentMetricsChart = lazy(() => import('../../dashboard/AgentMetricsChart').then((m) => ({ default: m.AgentMetricsChart })))
 
 export function ObservabilityPage() {
   const { t, apiError } = useLocale()
@@ -83,6 +88,7 @@ export function ObservabilityPage() {
     ? Math.round(online.reduce((sum, node) => sum + Number(node.memoryFreeMb ?? 0), 0) / 1024)
     : null
 
+  const chart = useMemo(() => ensureReadableSeries(buildAgentSeries(samples)), [samples])
   const tableRows = useMemo(() => nodes, [nodes])
 
   function onSearch(event: FormEvent<HTMLFormElement>) {
@@ -124,6 +130,22 @@ export function ObservabilityPage() {
           </Card>
         ))}
       </div>
+
+      {chart.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('overview.agentMetrics')}</CardTitle>
+            <CardDescription>{t('overview.agentMetricsDesc')}</CardDescription>
+          </CardHeader>
+          <CardContent className="h-[280px]">
+            <ErrorBoundary page="chart">
+              <Suspense fallback={<Skeleton className="h-full w-full" />}>
+                <AgentMetricsChart data={chart} />
+              </Suspense>
+            </ErrorBoundary>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
         <Card>

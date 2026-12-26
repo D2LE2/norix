@@ -1,6 +1,6 @@
 [
  {"en":"Everyday","es":"Día a día","items":[
-  ["overview","Overview","Resumen","Servers, CPU, memory and running apps.","Servidores, CPU, memoria y apps en marcha."],
+  ["overview","Home","Inicio","Projects, servers and what needs your attention.","Proyectos, servidores y lo que necesita tu atención."],
   ["projects","Projects","Proyectos","Every project and how many of its apps are running.","Cada proyecto y cuántas de sus apps están en marcha."],
   ["project","One project","Un proyecto","Its apps, with status, address and server.","Sus apps, con estado, dirección y servidor."],
   ["project-variables","Shared variables","Variables compartidas","Values that several apps of a project use.","Valores que usan varias apps de un proyecto."]]},
