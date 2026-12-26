@@ -75,6 +75,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /api/home", api.HomeHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/projects/{projectID}", api.ProjectPageHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/apps/{workloadID}/deployments", api.AppDeploymentsHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/nodes/{nodeID}/resources", api.NodeResourcesHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/tasks", api.TasksHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))

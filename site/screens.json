@@ -13,8 +13,8 @@
   ["app-configuration","Settings","Ajustes","Image, replicas, memory and health check.","Imagen, réplicas, memoria y cómo se comprueba que funciona."],
   ["app-templates","Services","Servicios","Known apps, ready to deploy.","Apps conocidas, listas para desplegar."]]},
  {"en":"Servers and network","es":"Servidores y red","items":[
-  ["nodes","Servers","Servidores","Load of each server. Cordon or drain from here.","Carga de cada servidor. Aíslalo o vacíalo desde aquí."],
-  ["node","One server","Un servidor","Capacity, zone, token and maintenance.","Capacidad, zona, token y mantenimiento."],
+  ["nodes","Servers","Servidores","The load and the state of each server.","La carga y el estado de cada servidor."],
+  ["node","One server","Un servidor","What it runs, and what moves when you empty it.","Qué ejecuta y qué se mueve al vaciarlo."],
   ["domains","Domains","Dominios","Which address goes to which app.","Qué dirección va a cada app."],
   ["domain","One domain","Un dominio","Route and certificate.","Ruta y certificado."],
   ["network","Network","Red","Private network, internal names and outgoing rules.","Red privada, nombres internos y reglas de salida."],

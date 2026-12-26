@@ -144,6 +144,7 @@ const drainTasks = `
 		          SELECT w.name FROM workloads w
 		          WHERE jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0
 		            AND EXISTS (SELECT 1 FROM workload_replicas wr WHERE wr.workload_id = w.id AND wr.assigned_node_id = n.id AND ` + hasContainer + `)
+		          UNION ALL SELECT s.name FROM compose_stacks s WHERE s.assigned_node_id = n.id AND s.status <> 'removed' AND s.desired_action IN ('up', 'stop')
 		          UNION ALL SELECT m.name FROM managed_databases m WHERE m.node_id = n.id) fixed) AS stay,
 		       EXISTS (SELECT 1 FROM nodes o WHERE o.id <> n.id AND o.status = 'online' AND NOT o.cordoned AND NOT o.draining
 		          AND NOT (o.is_local AND NOT o.docker_socket AND NOT o.containerd_socket)) AS elsewhere

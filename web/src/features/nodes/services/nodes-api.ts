@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { opsFetch } from '../../ops/services/ops-api'
 import { agentClient } from '../../../api/clients'
 import {
   CloseNodeShellRequestSchema,
@@ -16,6 +17,23 @@ import {
   UpdateNodeScheduleRequestSchema,
   type Node,
 } from '../../../gen/v1/agent_pb'
+
+/** What has to leave a node before it can be removed (internal/db/node_page.go). */
+export type NodeResource = {
+  kind: 'app' | 'database' | 'compose'
+  id: string
+  project_id: string
+  name: string
+  status: string
+  replicas: number
+  memory_mb: number
+  /** Its data is on this node: Norix does not move it. */
+  stays: boolean
+}
+
+export async function listNodeResources(nodeId: string) {
+  return (await opsFetch<{ resources: NodeResource[] }>(`/nodes/${encodeURIComponent(nodeId)}/resources`)).resources
+}
 
 export async function listNodes(): Promise<Node[]> {
   const response = await agentClient.listNodes(create(ListNodesRequestSchema, {}))

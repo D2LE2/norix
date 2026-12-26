@@ -40,7 +40,7 @@ If you already have an account: **Login** with email/password (or SSO if your ad
 Git builds and image deploys need at least one node with **Docker** (or containerd) and a connected **agent**.
 
 1. Open **Nodes**
-2. **Add a node**
+2. **Connect a node**
 3. On the worker host run the install command shown in the UI (or see [Nodes & agents](./nodes-agents.md))
 4. Wait until the node is **connected** and **Docker = yes**
 

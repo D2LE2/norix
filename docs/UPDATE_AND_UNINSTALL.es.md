@@ -17,7 +17,7 @@ Los ejemplos usan **`v1.0.0-rc.1`**. Escribe la versión que quieras.
 ```text
 1. Copia de seguridad de Postgres
 2. Actualiza el control plane → comprueba /status
-3. En el panel, Update agent en cada worker, o norix-agent update en cada nodo
+3. En el panel, Actualizar en la página de cada nodo, o norix-agent update en cada nodo
 4. Comprueba en Nodos que todos tienen la misma versión
 5. Prueba: despliega una aplicación
 ```
@@ -65,7 +65,7 @@ curl -sf http://127.0.0.1:8000/status   # o tu dirección pública
 ### 3. Agents
 
 **A. Desde el panel (mejor si tienes varios)**
-Nodos → elige el worker → **Update agent**. El agent lo hace en su siguiente aviso.
+La página del nodo → **Actualizar**. El agent lo hace en su siguiente aviso.
 
 **B. En el nodo:**
 
@@ -80,7 +80,7 @@ norix-agent update --version v1.0.0-rc.1
 norix-agent uninstall [--purge]
 ```
 
-Todas las vías descargan la versión, comprueban SHA256SUMS y la firma de cosign, y cambian el binario. Si el servidor no tiene `cosign`, descargan una versión fija (unos 100 MB) y la borran al terminar. **Update agent** descarga en segundo plano, así que el nodo sigue online; si falla, espera 30 minutos antes de intentarlo otra vez. Para tus propias compilaciones, que no tienen firma, usa `NORIX_SKIP_COSIGN=1`. Después guardan la versión y reinician con systemd o nohup.
+Todas las vías descargan la versión, comprueban SHA256SUMS y la firma de cosign, y cambian el binario. Si el servidor no tiene `cosign`, descargan una versión fija (unos 100 MB) y la borran al terminar. **Actualizar** descarga en segundo plano, así que el nodo sigue online; si falla, espera 30 minutos antes de intentarlo otra vez. Para tus propias compilaciones, que no tienen firma, usa `NORIX_SKIP_COSIGN=1`. Después guardan la versión y reinician con systemd o nohup.
 
 ### 4. Comprueba
 

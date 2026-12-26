@@ -6,8 +6,8 @@ Lo que cada nodo debe ejecutar llega en su aviso periódico **y** al momento, co
 
 ## Unir un nodo
 
-1. **Nodos** → **Añadir un nodo** (puedes sugerir un nombre)
-2. En el worker:
+1. **Nodos** → **Conectar un nodo**. La página tiene el comando, con una clave que sirve una vez, durante una hora.
+2. Entra en tu servidor como root y pégalo:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/install-agent.sh \
@@ -26,15 +26,18 @@ Si no hay socket de Docker/containerd, `install-agent.sh` imprime un **WARNING**
 
 Si el socket **sí** está, el agent lo monta — es potente (≈ root del host con Docker rootful). En Compose de producción el socket no va al panel; ver [docker-socket](./docker-socket.md).
 
-Credenciales: **Rotate token** / **Revoke token** y mTLS opcional — [Autenticación del agent](./agent-auth.md).
+3. La página espera y dice cuándo se conecta el servidor y si puede ejecutar apps.
 
-3. Comprueba que aparece **conectado**, con su nombre, la **versión del agent** y **Docker = sí**.
+Para dar un nombre al nodo, o usar otra dirección del panel, abre **Más opciones**. Su clave y su certificado están en el nodo → **Ajustes** → **Más opciones** ([Autenticación del agent](./agent-auth.md)).
 
-## Controles
+## La página de un nodo
+
+Dice lo que ejecuta el nodo y, de cada cosa, si se mueve o se queda cuando lo vacías. Si el nodo no responde, dice qué comprobar.
 
 - **Pausar**: no recibe apps nuevas.
-- **Vaciar**: mueve sus apps a otros nodos y no recibe nuevas. Cada copia antigua sigue en marcha hasta que la nueva funciona, así que la app no se corta; su dirección cambia, porque lleva la IP y el puerto del nodo. Sin otro nodo, no se para nada. Avisa si hay apps con [volúmenes persistentes](./volumes.md): sus datos están en ese nodo y no se mueven solos, así que siguen en marcha allí.
-- **Rol y zona**: ayudan a decidir dónde va cada app (`worker` / `edge` y etiquetas de zona).
+- **Vaciar**: mueve sus apps a otros nodos y no recibe nuevas. Cada copia antigua sigue en marcha hasta que la nueva funciona, así que la app no se corta; su dirección cambia, porque lleva la IP y el puerto del nodo. Sin otro nodo, no se para nada. Las apps con [volúmenes persistentes](./volumes.md), las apps con Compose y las bases de datos se quedan, porque sus datos están en el nodo. Norix dice cuáles son antes de que confirmes.
+- **Volver a usar**: recibe apps otra vez.
+- **Zona** (en **Ajustes**): una app que pide esta zona va primero a este nodo.
 
 ## Actualizar los agents
 
@@ -42,7 +45,7 @@ Usa en los agents la misma versión que en el panel.
 
 | Vía | Cómo |
 |---|---|
-| **Panel** | Elige el nodo → **Update agent**. El agent se actualiza solo en el siguiente aviso |
+| **Panel** | La página del nodo dice cuándo tiene una versión distinta de la del panel → **Actualizar**. El agent se actualiza solo en unos segundos |
 | **CLI en el nodo** | `norix-agent update --version v1.0.0-rc.1` o `install-agent.sh --update --version …` |
 | **Comprobación** | `norix-agent check` (no necesita token) |
 
@@ -74,13 +77,13 @@ Norix solo elimina las copias que movió él. Nunca elimina un contenedor que no
 
 Revocar el token deja una fila **sin conexión o sin permiso** en **Nodos**. Para limpiarla:
 
-1. **Vaciar** el nodo (AlertDialog) — espera a que sus apps funcionen en otros nodos. Las que tienen volúmenes y las bases de datos **no** se mueven: haz una copia y después bórralas.
+1. **Vacía** el nodo y espera a que su página diga que está vacío. Lo que tiene sus datos allí **no** se mueve: haz una copia y después bórralo.
 2. En el host: `norix-agent uninstall [--purge]` (recomendado).
-3. **Nodos** → abrir el nodo → **Revoke token** (si todavía tiene permiso) → **Eliminar nodo** (owner/admin; AlertDialog).
+3. Abre el nodo → **Ajustes** → **Eliminar nodo** (owner o admin).
 4. Mientras el nodo tenga una app, una app de Compose o una base de datos, Norix no lo quita, y el mensaje dice cuáles (`FailedPrecondition` en la API).
    Desde una terminal: `norix nodes drain <nodo>` y después `norix nodes delete <nodo> --yes` ([CLI](./cli.md)).
 5. Los members no pueden eliminar nodos. Evento de audit: `node.deleted`.
 
-Para volver a unirlo, crea otra clave con **Añadir un nodo**.
+Para volver a unirlo, usa **Conectar un nodo**.
 
 El nodo local del panel no se puede eliminar.

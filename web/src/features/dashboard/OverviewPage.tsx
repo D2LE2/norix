@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Plus, Server } from 'lucide-react'
+import { ArrowRight, Check, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Node } from '../../gen/v1/agent_pb'
 import { changes } from '../../shared/lib/changes'
@@ -8,6 +8,8 @@ import { relativeAge } from '../../shared/lib/format'
 import { useLocale, type MessageKey } from '../../shared/i18n'
 import { ErrorState, LoadingRows } from '../../shared/ui/States'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { NodeTable } from '../nodes/components/NodeTable'
+import { ownNodes } from '../nodes/lib/node-state'
 import { listNodes } from '../nodes/services/nodes-api'
 import { ProjectTable } from '../projects/components/ProjectTable'
 import { getHome, type Home } from './home-api'
@@ -46,7 +48,7 @@ export function OverviewPage() {
     }
   }, [refresh])
 
-  const servers = nodes.filter((node) => canRun(node) || !node.isLocal)
+  const servers = ownNodes(nodes)
   const connected = servers.some((node) => node.status === 'online')
   const hasApps = !!home?.projects.some((project) => project.resources > 0)
 
@@ -79,9 +81,6 @@ export function OverviewPage() {
   )
 }
 
-/** The control plane is a node too, but it can only run apps with a container engine. */
-const canRun = (node: Node) => !!(node.capabilities?.dockerSocket || node.capabilities?.containerdSocket)
-
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section>
@@ -103,7 +102,7 @@ function Nothing({ children }: { children: ReactNode }) {
 function Start({ connected, hasApps }: { connected: boolean; hasApps: boolean }) {
   const { t } = useLocale()
   const steps = [
-    { done: connected, title: t('home.start.node'), body: t('home.start.nodeBody'), to: '/nodes', action: t('home.connectNode') },
+    { done: connected, title: t('home.start.node'), body: t('home.start.nodeBody'), to: '/nodes/new', action: t('home.connectNode') },
     { done: hasApps, title: t('home.start.app'), body: t('home.start.appBody'), to: '/new', action: t('home.start.appAction') },
   ]
   const next = steps.findIndex((step) => !step.done)
@@ -166,7 +165,7 @@ function Nodes({ nodes }: { nodes: Node[] }) {
       title={t('shell.nodes')}
       action={
         <Button asChild variant="outline">
-          <Link to="/nodes">
+          <Link to="/nodes/new">
             <Plus data-icon="inline-start" aria-hidden />
             {t('home.connectNode')}
           </Link>
@@ -176,62 +175,9 @@ function Nodes({ nodes }: { nodes: Node[] }) {
       {nodes.length === 0 ? (
         <Nothing>{t('home.noNodes')}</Nothing>
       ) : (
-        <table className="nx-table nx-table--stack">
-          <thead>
-            <tr>
-              <th scope="col">{t('ui.node')}</th>
-              <th scope="col">{t('home.use')}</th>
-              <th scope="col">{t('ui.state')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {nodes.map((node) => {
-              const total = Number(node.capabilities?.memoryTotalMb ?? 0)
-              const online = node.status === 'online'
-              const state = !online ? 'offline' : node.draining ? 'draining' : node.cordoned ? 'cordoned' : 'online'
-              return (
-                <tr key={node.id}>
-                  <td className="nx-cell-primary">
-                    <Link to={`/nodes/${node.id}`} className="flex min-w-0 items-center gap-3 hover:underline">
-                      <span className="nx-tile border border-[var(--nx-divider)]">
-                        <Server aria-hidden />
-                      </span>
-                      <span className="min-w-0 [overflow-wrap:anywhere]">{node.name}</span>
-                    </Link>
-                  </td>
-                  <td data-label={t('home.use')}>
-                    {online ? (
-                      <div className="grid w-full max-w-72 gap-1 max-sm:max-w-52">
-                        <Use label={t('ui.cpu')} percent={node.cpuUsagePercent} />
-                        {total > 0 ? <Use label={t('ui.memory')} percent={((total - Number(node.memoryFreeMb)) / total) * 100} /> : null}
-                      </div>
-                    ) : (
-                      <span className="text-sm">{t('home.seen', { when: relativeAge(t, node.lastSeenAt) })}</span>
-                    )}
-                  </td>
-                  <td data-label={t('ui.state')}>
-                    <StatusBadge status={state} />
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <NodeTable nodes={nodes} />
       )}
     </Section>
-  )
-}
-
-function Use({ label, percent }: { label: string; percent: number }) {
-  const value = Math.min(100, Math.max(0, Math.round(percent || 0)))
-  return (
-    <div className="grid grid-cols-[76px_1fr_40px] items-center gap-2 text-left text-xs">
-      <span>{label}</span>
-      <span className="h-1.5 overflow-hidden rounded-full bg-[var(--nx-divider)]" aria-hidden>
-        <span className="block h-full rounded-full" style={{ width: `${value}%`, background: value >= 90 ? 'var(--nx-err)' : value >= 75 ? 'var(--nx-warn)' : 'var(--nx-ok)' }} />
-      </span>
-      <span className="text-right tabular-nums">{value} %</span>
-    </div>
   )
 }
 
