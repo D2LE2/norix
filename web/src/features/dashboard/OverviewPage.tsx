@@ -166,7 +166,7 @@ function Projects({ projects }: { projects: Home['projects'] }) {
           <tbody>
             {projects.map((project) => (
               <tr key={project.id} className="relative">
-                <td className="nx-cell-primary">
+                <td className="nx-cell-primary max-sm:!min-h-12">
                   <Link to={`/projects/${project.id}`} className="flex min-w-0 items-center gap-3 hover:underline max-sm:mr-12">
                     <span className="nx-tile border border-[var(--nx-divider)]">
                       <FolderKanban aria-hidden />
