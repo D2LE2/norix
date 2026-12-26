@@ -43,7 +43,7 @@ export function AuthenticatedRoutes({
     <Routes>
       <Route element={<DashboardShell user={user} onSignOut={onSignOut} />}>
         <Route index element={<Navigate to="/overview" replace />} />
-        <Route path="overview" element={<OverviewPage user={user} />} />
+        <Route path="overview" element={<OverviewPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="app-templates" element={<AppTemplatesPage />} />
         <Route path="new" element={<NewResourcePage />} />

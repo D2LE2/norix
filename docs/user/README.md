@@ -17,7 +17,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 1. [Getting started](./getting-started.md) — first login, org, project
 2. [Dashboard overview](./dashboard.md) — navigation map
 3. [Projects & apps](./projects-workloads.md)
-3b. [Environments & shared variables](./environments-variables.md) — merge order, secrets, Overview stats
+3b. [Environments & shared variables](./environments-variables.md) — merge order, secrets, usage
 3c. [Variable stores](./variable-stores.md) — scoped stores overview
 3d. [App templates](./app-templates.md) — one-click catalog (#54)
 4. [Deploying](./deploying.md) — image, Git, Compose

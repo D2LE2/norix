@@ -25,6 +25,6 @@ List responses never return plaintext for `is_secret` entries — they use `****
 
 `ResolveWorkloadEnv` (desired state / GetWorkload): organization → team → project → environment → app store → refs → `env_vars`. Optional `NORIX_ENV_STRICT=1` fails on conflicting duplicate keys.
 
-## Overview
+## Usage
 
-`TeamService.GetSharedVariableUsageStats` powers the Overview **Shared variables** card (counts only; no secret values).
+`TeamService.GetSharedVariableUsageStats` powers the **Shared variables** card of Team & access (counts only; no secret values).

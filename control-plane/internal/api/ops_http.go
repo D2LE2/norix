@@ -155,6 +155,23 @@ func TasksHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
+// HomeHandler gives everything that the first page of the panel shows, except the nodes.
+func HomeHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		identity, err := identityFromRequest(request, systemPool)
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		home, err := db.GetHome(request.Context(), appPool, identity.OrganizationID)
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(response, home)
+	}
+}
+
 func sessionFromRequest(request *http.Request, systemPool *pgxpool.Pool) (auth.SessionIdentity, error) {
 	header := request.Header.Get("Authorization")
 	if !strings.HasPrefix(header, "Bearer ") {
