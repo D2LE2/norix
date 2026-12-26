@@ -16,7 +16,9 @@ test.describe('A part of the panel cannot be downloaded (#549)', () => {
   })
 
   test('once: the page appears by itself', async ({ page }) => {
-    await page.route(file, (route) => route.abort('connectionreset'), { times: 1 })
+    // Not `times: 1`: removing the route while the page reloads can leave the reload waiting forever.
+    let requests = 0
+    await page.route(file, (route) => (++requests === 1 ? route.abort('connectionreset') : route.continue()))
     await page.goto('/projects')
     await expect(page.getByRole('button', { name: 'New project' })).toBeVisible()
   })

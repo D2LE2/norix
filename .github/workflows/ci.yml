@@ -283,6 +283,7 @@ jobs:
           NORIX_TEST_EMPTY_DATABASE_URL: postgres://norix:ci-postgres-password@127.0.0.1:5432/norix_empty?sslmode=disable
         run: |
           PGPASSWORD=ci-postgres-password psql -h 127.0.0.1 -U norix -d norix -c 'CREATE DATABASE norix_empty'
+          # The pg_dump of the runner is newer than the server: its backups have to restore too (#607).
           # Both packages use the same database: one at a time.
           NORIX_BUILD_SECRETS_KEY=$(openssl rand -hex 32) go test -p 1 ./internal/db ./internal/api -count=1
 

@@ -68,6 +68,7 @@ func OpsRestoreHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		backupID := strings.TrimSpace(request.PathValue("backupID"))
 		backup, restoreErr := db.RestorePostgresBackup(request.Context(), appPool, identity.OrganizationID, backupID)
+		systemPool.Reset()
 		if restoreErr != nil && backup.ID == "" {
 			http.Error(response, restoreErr.Error(), http.StatusBadRequest)
 			return
