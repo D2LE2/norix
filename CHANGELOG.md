@@ -4,6 +4,7 @@
 
 ### Added
 
+- A circle in the top bar of every page shows everything that is running (#626): deployments, backups, restores, nodes that are being emptied, apps that move and new domains. It says what each one does now, ends green, and stays red after a failure until you open it. `GET /api/tasks` gives the same list.
 - `norix nodes cordon`, `uncordon`, `drain`, `undrain` and `delete` (#345). They accept the name or the id of the node, and `delete` asks for `--yes`.
 - The project has a website, in English and Spanish, with the guide, the screens and a blog: <https://d2le2.github.io/norix/> (#561). It also serves the installers of the last release.
 - You can choose the memory limit of an application when you create it and in its configuration (#573). The panel always sent 512 MB.
@@ -13,7 +14,7 @@
 ### Changed
 
 - The panel has a new look (#598): new colors in both themes, a typeface that is easy to read, larger text and buttons, and short notices in the bottom right corner. The panel no longer asks Google for its fonts.
-- The menu fits on a laptop (#599): what is used now and then is inside **More**, it says how many applications and domains are failing, and inside a resource it shows its name and its state. Your account is at the bottom: theme, language, sign out and version. The search (Ctrl+K) also finds databases, domains and the sections of an application, and does not need accents. **New resource** is in **Home** and in each project, no longer next to the main action of every page.
+- The menu fits on a laptop and shows every page, in groups (#599, #626). It says how many applications and domains are failing, and inside a resource it shows its name and its state. Your account is at the bottom: theme, language, sign out and version. The search (Ctrl+K) also finds databases, domains and the sections of an application, and does not need accents. **New resource** is in **Home** and in each project, no longer next to the main action of every page.
 - The panel and the guides use plain words, and the same one for the same thing (#600): **app** and not workload, **Empty** a node and not drain, **Go back to this version** and not rollback. Errors say what to do next. The API, the CLI and the `NORIX_` settings do not change.
 - Every page of the panel is in the language that you choose (#317). Many texts of the apps, nodes, Compose, sandboxes, functions and logs were only in English, and states such as `pending` were the word of the API. A test fails if a page gets a text without translation.
 - The panel starts with less than half of the download (#380): 224 kB compressed and not 476. The chart and the terminal arrive when a page needs them, and the sign-in page does not download the rest. The CI fails if the start grows too much.

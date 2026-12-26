@@ -448,6 +448,20 @@
     max-width: none;
     stroke-width: 1.8;
   }
+  /* Something is running */
+  .nx-ring {
+    width: 16px;
+    height: 16px;
+    border: 3px solid var(--nx-card-border);
+    border-top-color: var(--nx-brand-text);
+    border-radius: 50%;
+    animation: nx-ring 1s linear infinite;
+  }
+  @keyframes nx-ring {
+    to {
+      transform: rotate(360deg);
+    }
+  }
   .nx-nav-item {
     transition: background-color 150ms, color 150ms;
   }

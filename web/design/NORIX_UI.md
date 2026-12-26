@@ -69,7 +69,7 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
 │ Domains       │  ┌ card ───────────────────────────────────────────────┐ │
 │ Databases     │  │ title                                               │ │
 │ Backups       │  │ table or form                                       │ │
-│ More…         │  └─────────────────────────────────────────────────────┘ │
+│ …             │  └─────────────────────────────────────────────────────┘ │
 │               │                                                          │
 │ Team & access │                                                          │
 │ Notifications │                                                          │
@@ -80,8 +80,10 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
 
 - Sidebar 224px / 64px collapsed (`Ctrl/⌘+B`), state in `localStorage`. The search
   and the account never move: only what is between them scrolls.
-- In view: what is used every day. Inside **More**: Services, Previews, Sandboxes,
-  Runtimes, Networks, Observability. It opens by itself on one of those pages.
+- The menu shows every page, in four groups. Nothing is folded behind a "More" (#626).
+- `TaskIndicator`: everything that is running, in the top bar of every page. It turns, it
+  ends green, or it stays red until somebody opens the task. A new kind of long work
+  must be added to `internal/db/tasks.go` and `tasks.ts`.
 - A number in the menu says what needs attention, in words and in red.
 - Account: my account, theme, language, sign out, version.
 - Below 768px: 56px bar with the menu button, the page and the search; the menu is

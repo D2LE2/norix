@@ -4,26 +4,41 @@ Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según l
 
 | Dónde | Opción | Para qué |
 |---|---|---|
-| Siempre a la vista | **Inicio** | Resumen: nodos conectados, apps, uso de memoria y procesador |
+| Arriba | **Inicio** | Resumen: nodos conectados, apps, uso de memoria y procesador |
 | | **Proyectos** | Tus proyectos, entornos y apps |
-| | **Nodos** | Tus servidores: añadir un nodo, pausarlo, vaciarlo, **Update agent** |
-| | **Dominios** | Nombres, rutas y HTTPS |
 | | **Bases de datos** | PostgreSQL, MySQL y Redis gestionados por Norix |
+| | **Dominios** | Nombres, rutas y HTTPS |
+| **Infraestructura** | **Nodos** | Tus servidores: añadir un nodo, pausarlo, vaciarlo, **Update agent** |
 | | **Backups** | Copias de la base de datos del propio Norix |
-| Dentro de **Más** | **Servicios** | Apps ya preparadas: [plantillas](./app-templates.md) |
-| | **Previews** | Un despliegue por pull request |
-| | **Sandboxes** | Entornos temporales: [guía](./sandboxes.md) |
-| | **Runtimes** | Funciones Wasm |
 | | **Redes** | Red privada entre servidores |
 | | **Observabilidad** | Métricas y alertas |
-| Abajo | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
+| **Organización** | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
 | | **Notificaciones** | Dónde envía cada proyecto sus avisos |
+| **Herramientas** | **Servicios** | Apps ya preparadas: [plantillas](./app-templates.md) |
+| | **Vistas previas** | Un despliegue por pull request |
+| | **Sandboxes** | Entornos temporales: [guía](./sandboxes.md) |
+| | **Motores** | Funciones Wasm |
 
 El menú dice en rojo cuántas apps y dominios fallan, y cuántos nodos están conectados.
 
 Tu cuenta está al final del menú, en todas las páginas: tema, idioma, cerrar sesión y la versión del **panel**. La versión de cada agent está en **Nodos**.
 
 Para crear una app o una base de datos, usa **Nuevo recurso** en **Inicio**, **Nuevo recurso** dentro de un proyecto, o el buscador.
+
+## Lo que está en marcha
+
+Mientras algo tarda, un círculo gira arriba a la derecha en **todas las páginas**, con el número de tareas. Púlsalo para ver cada una, dónde ocurre y qué hace ahora, y pulsa una tarea para abrir su página. Enseña:
+
+- despliegues, y apps que se están borrando;
+- un nodo que se vacía, con las apps que quedan, y cada app que pasa a otro nodo;
+- copias y restauraciones, de una base de datos, de un volumen y del panel;
+- bases de datos y dominios que acabas de crear.
+
+Se pone verde cuando todo termina. Si algo falla se pone rojo, dice por qué, y sigue rojo hasta que abres esa tarea. Se conservan los fallos de las últimas 24 horas.
+
+Las apps con volúmenes y las bases de datos no salen de un nodo cuando lo vacías, porque sus datos están ahí. La tarea dice cuáles son.
+
+Un programa puede leer la misma lista con `GET /api/tasks` y un token de acceso.
 
 ## Dentro de una app
 

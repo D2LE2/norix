@@ -11,6 +11,7 @@ import { TeamService } from '../gen/v1/team_pb'
 import { ProjectService, WorkloadService } from '../gen/v1/workload_pb'
 import { sessionStore } from '../features/auth/services/session'
 import { loadingBus } from '../shared/lib/loading'
+import { changes } from '../shared/lib/changes'
 
 const authInterceptor: Interceptor = (next) => async (request) => {
   const token = sessionStore.getToken()
@@ -30,9 +31,17 @@ const loadingInterceptor: Interceptor = (next) => async (request) => {
   }
 }
 
+const READS = /^(List|Get|Query|Reveal|Analyze|RenewSession|Login|Logout)/
+
+const changesInterceptor: Interceptor = (next) => async (request) => {
+  const response = await next(request)
+  if (!request.stream && !READS.test(request.method.name)) changes.emit()
+  return response
+}
+
 const transport = createConnectTransport({
   baseUrl: import.meta.env.VITE_NORIX_API_URL ?? '/api',
-  interceptors: [authInterceptor, loadingInterceptor],
+  interceptors: [authInterceptor, loadingInterceptor, changesInterceptor],
 })
 
 export const authClient = createClient(AuthService, transport)

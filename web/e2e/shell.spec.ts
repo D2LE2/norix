@@ -23,17 +23,14 @@ test.describe('Menu, search and account (#599)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     const search = page.getByRole('button', { name: 'Search' })
     expect((await search.boundingBox())?.height).toBe(40)
-    await page.getByRole('button', { name: 'More', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Less', exact: true })).toHaveAttribute('aria-expanded', 'true')
-    for (const name of ['Observability', 'Notifications']) {
-      await expect(page.getByRole('link', { name })).toBeInViewport({ ratio: 1 })
-    }
+    const menu = page.getByRole('navigation', { name: 'Main navigation' })
+    await expect(menu.getByRole('link')).toHaveCount(14)
+    for (const link of await menu.getByRole('link').all()) await expect(link).toBeInViewport({ ratio: 1 })
     expect((await search.boundingBox())?.height).toBe(40)
 
     await page.goto('/nodes')
     await expect(page.getByRole('heading', { name: 'Nodes', level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: 'New resource' })).toHaveCount(0)
-    // A page that is under "More" is always in view.
     await page.goto('/network')
     await expect(page.getByRole('navigation', { name: 'Main navigation' }).locator('[aria-current=page]')).toHaveText('Networks')
   })

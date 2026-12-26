@@ -1,0 +1,93 @@
+import type { MessageKey } from '../../shared/i18n'
+import { opsFetch } from '../ops/services/ops-api'
+
+/** Something that takes time, as the control plane sees it (internal/db/tasks.go). */
+export type Task = {
+  id: string
+  kind: string
+  step: string
+  failed: boolean
+  name: string
+  target_id: string
+  project_id: string
+  place: string
+  from: string
+  to: string
+  done: number
+  total: number
+  detail: string
+  started_at: string
+}
+
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+
+export async function listTasks() {
+  return (await opsFetch<{ tasks: Task[] }>('/tasks')).tasks ?? []
+}
+
+const TITLES: Record<string, MessageKey> = {
+  deploy: 'tasks.deploy',
+  move: 'tasks.move',
+  delete: 'tasks.delete',
+  volume: 'tasks.volume',
+  database: 'tasks.database',
+  backup: 'tasks.backup',
+  restore: 'tasks.restore',
+  drain: 'tasks.drain',
+  domain: 'tasks.domain',
+  panel_backup: 'tasks.panelBackup',
+  panel_restore: 'tasks.panelRestore',
+}
+
+const STEPS: Record<string, MessageKey> = {
+  building: 'tasks.step.building',
+  waiting: 'tasks.step.waiting',
+  node_offline: 'tasks.step.nodeOffline',
+  starting: 'tasks.step.starting',
+  checking: 'tasks.step.checking',
+  no_node: 'tasks.step.noNode',
+}
+
+export function taskTitle(t: Translate, task: Task) {
+  if (task.kind === 'volume' && task.step === 'delete') return t('tasks.volumeDelete', { name: task.detail })
+  const key = TITLES[task.kind]
+  return key ? t(key, { name: task.kind === 'volume' ? task.detail : task.name }) : task.name
+}
+
+/** Where it happens. */
+export function taskPlace(t: Translate, task: Task) {
+  if (task.kind === 'move') return t('tasks.fromTo', { from: task.from, to: task.to })
+  return task.kind === 'volume' ? `${task.name}, ${task.place}` : task.place
+}
+
+/** What it does now, or why it failed. */
+export function taskStep(t: Translate, task: Task) {
+  if (task.step === 'stays') return t('tasks.step.stays', { names: task.detail })
+  if (task.step === 'moving') return t(task.total === 1 ? 'tasks.step.leftOne' : 'tasks.step.left', { n: task.total })
+  if (task.failed && task.detail) return task.detail
+  if (task.failed && task.step === 'failed') return t('tasks.step.failed')
+  if (task.kind === 'domain') return t('tasks.step.domain')
+  if (task.step === 'starting' && task.total > 1) return t('tasks.step.replicas', { done: task.done, total: task.total })
+  return STEPS[task.step] ? t(STEPS[task.step]) : t('tasks.step.running')
+}
+
+export function taskPath(task: Task) {
+  switch (task.kind) {
+    case 'deploy':
+    case 'move':
+      return `/projects/${task.project_id}/workloads/${task.target_id}/deployments`
+    case 'volume':
+    case 'delete':
+      return `/projects/${task.project_id}/workloads/${task.target_id}`
+    case 'database':
+    case 'backup':
+    case 'restore':
+      return `/databases/${task.target_id}`
+    case 'drain':
+      return `/nodes/${task.target_id}`
+    case 'domain':
+      return `/domains/${task.target_id}`
+    default:
+      return '/ops'
+  }
+}
