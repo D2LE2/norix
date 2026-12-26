@@ -4,13 +4,9 @@ Los workloads pueden declarar **volúmenes Docker con nombre**. Los datos viven 
 
 ## Configurar (UI)
 
-Aplicación → **Configuración** → **Volumes (JSON)** → Guardar → Deploy. Ejemplo:
+Al crear una aplicación, o en **Configuración**: **Añadir volumen**, y después un nombre (`data`) y una ruta de montaje (`/var/lib/app`). En **Configuración**, guarda y despliega para aplicar el cambio.
 
-```json
-[{"name": "data", "mount_path": "/var/lib/app"}]
-```
-
-Opcional `read_only: true`. Nombres: `[a-zA-Z0-9._-]`, máx. 63. Las rutas de montaje deben ser absolutas y limpias (no `/`).
+Un volumen de solo lectura necesita la API (`read_only: true`); el panel conserva ese valor. Nombres: `[a-zA-Z0-9._-]`, máx. 63. Las rutas de montaje deben ser absolutas y limpias (no `/`).
 
 En **General**, usa **Backup** / **Delete** por volumen (hace falta nodo asignado). Delete pide confirmación y borra el volumen Docker en el nodo cuando el agent aplica la operación.
 

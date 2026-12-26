@@ -4,13 +4,9 @@ Workloads can declare **named Docker volumes**. Data lives on the **pinned worke
 
 ## Configure (UI)
 
-Application → **Configuration** → **Volumes (JSON)** → Save → Deploy. Example:
+When you create an application, or in **Configuration**: **Add volume**, then a name (`data`) and a mount path (`/var/lib/app`). In **Configuration**, save and deploy to apply the change.
 
-```json
-[{"name": "data", "mount_path": "/var/lib/app"}]
-```
-
-Optional `read_only: true`. Names: `[a-zA-Z0-9._-]`, max 63. Mount paths must be clean absolute paths (not `/`).
+A read-only volume needs the API (`read_only: true`); the panel keeps that value. Names: `[a-zA-Z0-9._-]`, max 63. Mount paths must be clean absolute paths (not `/`).
 
 On **General**, use **Backup** / **Delete** per volume (requires an assigned node). Delete asks for confirmation and removes the Docker volume on the node after the agent applies the op.
 

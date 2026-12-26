@@ -18,11 +18,10 @@ import {
   deployFromGit,
   listEnvironments,
   listProjects,
-  parseVolumeMountsJson,
 } from '../projects/services/projects-api'
 import { EnvVarsEditor, envRowsToMap, type EnvRow } from '../projects/components/EnvVarsEditor'
 import { PortMappingPreview } from '../projects/components/PortMappingPreview'
-import { VolumeMountsEditor, volumeJsonToRows, volumeRowsToJson } from '../projects/components/VolumeMountsEditor'
+import { VolumeMountsEditor, volumeRowsToMounts, type VolumeRow } from '../projects/components/VolumeMountsEditor'
 import { shortId } from '../../shared/lib/format'
 
 type SourceMode = 'image' | 'git' | 'compose'
@@ -48,7 +47,7 @@ export function CreateApplicationPage() {
   const [nodeId, setNodeId] = useState('')
   const [error, setError] = useState('')
   const [envRows, setEnvRows] = useState<EnvRow[]>([])
-  const [volumesJson, setVolumesJson] = useState('[]')
+  const [volumeRows, setVolumeRows] = useState<VolumeRow[]>([])
   const [image, setImage] = useState('')
   const [gitUrl, setGitUrl] = useState('')
   const [strategy, setStrategy] = useState('spread')
@@ -100,7 +99,7 @@ export function CreateApplicationPage() {
         preferredZone: String(form.get('zone') || 'default'),
         requireKvm: form.get('requireKvm') === 'on',
         envVars: envRowsToMap(envRows),
-        volumeMounts: parseVolumeMountsJson(volumesJson),
+        volumeMounts: volumeRowsToMounts(volumeRows, t('volumes.incomplete')),
       })
       navigate(`/projects/${projectId}/workloads/${created.id}`)
     } catch (cause) {
@@ -275,8 +274,8 @@ export function CreateApplicationPage() {
               </Field>
               <VolumeMountsEditor
                 idPrefix="create-vol"
-                rows={volumeJsonToRows(volumesJson)}
-                onChange={(rows) => setVolumesJson(volumeRowsToJson(rows))}
+                rows={volumeRows}
+                onChange={setVolumeRows}
                 disabled={creating}
               />
               <PortMappingPreview containerPort={containerPort} hostPort={hostPort} />

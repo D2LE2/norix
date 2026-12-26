@@ -8,6 +8,7 @@ async function gitApp(request: APIRequestContext) {
   const response = await connectPost(request, '/v1.WorkloadService/CreateWorkload', {
     workload: {
       projectId, name: 'config', runtime: 'RUNTIME_TYPE_CONTAINER', imageOrSource: 'nginx:alpine', containerPort: 8123,
+      volumeMounts: [{ name: 'config', mountPath: '/config', readOnly: true }],
       sourceKind: 'git', // an address, so that the test needs no DNS
       gitUrl: 'https://1.1.1.1/web.git', gitRef: 'main', envVars: { MODE: 'e2e' },
       cpuShares: 1024, memoryLimitMb: '64', replicaCount: 1,
@@ -47,6 +48,28 @@ test.describe('Application configuration', () => {
     await expect(page.getByText('Details saved.')).toBeVisible()
     await page.goto(path)
     await expect(page.locator('#edit-memory')).toHaveValue('128')
+  })
+
+  test('a volume can be added, and a read-only one stays read-only (#583)', async ({ page, request }) => {
+    const path = await gitApp(request)
+    await uiLogin(page)
+    await page.goto(path)
+    await expect(page.getByLabel('Volume name 1')).toHaveValue('config')
+    await page.getByRole('button', { name: 'Add volume' }).click()
+    await page.getByLabel('Volume name 2').fill('data')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText('Each volume needs a name and a mount path.')).toBeVisible()
+
+    await page.getByLabel('Mount path 2').fill('/data')
+    const update = page.waitForRequest(/UpdateWorkload$/)
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    expect((await update).postDataJSON().workload.volumeMounts).toEqual([
+      { name: 'config', mountPath: '/config', readOnly: true },
+      { name: 'data', mountPath: '/data' },
+    ])
+    await expect(page.getByText('Details saved.')).toBeVisible()
+    await page.goto(path)
+    await expect(page.getByLabel('Mount path 2')).toHaveValue('/data')
   })
 
   test('push webhooks: create, show the secret once, revoke (#367)', async ({ page, request }) => {
