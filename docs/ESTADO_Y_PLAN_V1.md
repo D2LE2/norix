@@ -30,8 +30,6 @@ Norix está en **versión candidata**: el camino normal funciona y está probado
 ### Qué falta para la v1.0.0
 
 - Tests de integración por área (epic [#343](https://github.com/D2LE2/norix/issues/343)).
-- Volver a descargar tags que cambian y respetar los umbrales de las comprobaciones de salud (#373).
-- Backups programados de bases de datos (#522).
 - Micro-VM y Wasm: arreglar su ciclo de vida o dejarlos como experimentales (#341, #342, #371).
 - Ejecutar la rc.1 en servidores reales y corregir lo que aparezca.
 

@@ -261,4 +261,21 @@ if [[ "$TERRAFORM" == 1 ]]; then
     go test ./internal/provider -run TestAcc -count=1 -timeout 10m) || fail "the Terraform provider"
   log "Terraform: OK"
 fi
+
+# Norix does not create MongoDB databases, and says so (#347).
+answer="$(norix_rpc v1.DatabaseService/CreateManagedDatabase \
+  "{\"projectId\":\"$PROJECT\",\"name\":\"mongo\",\"engine\":\"MANAGED_DATABASE_ENGINE_MONGODB\"}" "$TOKEN" 2>/dev/null)"
+[[ "$(jq -r .code <<<"$answer")" == invalid_argument ]] || fail "MongoDB: $answer"
+[[ "$(sql "select count(*) from managed_databases where name='mongo'")" == 0 ]] || fail "MongoDB left a database"
+
+# Deleting removes the container and the record. The data stays on the server.
+for engine in $ENGINES; do
+  id="${DB[$engine]}" name="$(container "${DB[$engine]}")"
+  rpc DatabaseService/DeleteManagedDatabase "{\"id\":\"$id\"}" >/dev/null
+  until_is 0 sql "select count(*) from managed_databases where id='$id'"
+  [[ -z "$(docker ps -aq --filter "name=^$name\$")" ]] || fail "$engine: the container is still there"
+  docker volume inspect "$name-data" >/dev/null || fail "$engine: the data is gone"
+  docker volume rm "$name-data" >/dev/null
+  log "$engine: deleted, and its data stayed on the server"
+done
 log OK

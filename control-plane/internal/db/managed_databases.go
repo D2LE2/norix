@@ -91,7 +91,7 @@ func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 		return ManagedDatabase{}, fmt.Errorf("project and name are required")
 	}
 	if engine == "mongodb" {
-		return ManagedDatabase{}, fmt.Errorf("mongodb provisioning is not implemented yet; use postgres, mysql, or redis")
+		return ManagedDatabase{}, fmt.Errorf("Norix does not create MongoDB databases: this is not implemented; use postgres, mysql or redis")
 	}
 	password := randomPassword(24)
 	secret, err := buildManagedSecret(engine, name, password)

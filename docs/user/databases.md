@@ -42,7 +42,7 @@ If an app connects through the address of the node, it stops working when you cl
 
 ## Delete
 
-Owner/admin (mutator roles) can **Delete** from the database detail page (AlertDialog confirm). Norix marks the row `deleting`, asks the agent to `stop` (remove) the container, then purges the API record. The backup files and the named Docker volume may remain on the node until you remove them.
+Owner/admin (mutator roles) can **Delete** from the database detail page (AlertDialog confirm). Norix marks the row `deleting`, asks the agent to `stop` (remove) the container, then purges the API record. The backups and the Docker volume with the data stay on the server, and the copies in S3 too, until you remove them.
 
 ## Engines
 

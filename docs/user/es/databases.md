@@ -42,7 +42,7 @@ Si una app se conecta por la dirección del nodo, dejará de funcionar al cerrar
 
 ## Eliminar
 
-Owner/admin (roles mutadores) pueden **Eliminar** desde el detalle (confirmación AlertDialog). Norix marca `deleting`, pide al agent `stop` (quitar) el contenedor y luego borra el registro de la API. El volumen Docker con nombre puede quedar en el nodo hasta limpiarlo a mano.
+Owner/admin (roles mutadores) pueden **Eliminar** desde el detalle (confirmación AlertDialog). Norix marca `deleting`, pide al agent `stop` (quitar) el contenedor y luego borra el registro de la API. Los backups y el volumen Docker con los datos se quedan en el servidor, y las copias en S3 también, hasta que los borres.
 
 ## Motores
 

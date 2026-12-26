@@ -67,7 +67,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Releases and rollback | Beta | Immutable releases, one click |
 | Domains, proxy and HTTPS | Beta | Docker installs start one Caddy for the panel and the apps, with Let's Encrypt (#518); in CI with a test authority. Other servers need their proxy started by hand |
 | Push webhooks | Beta | Own secret, HMAC, only the branch of the app (#367) |
-| Managed databases | Beta | PostgreSQL, MySQL and Redis, private network (#512), checked backup and restore (#511), in CI. No scheduled backups yet (#522), and no MongoDB |
+| Managed databases | Beta | PostgreSQL, MySQL and Redis, private network (#512), checked backup and restore (#511), scheduled backups (#522), and the whole cycle until deletion in CI (#347). MongoDB is not planned: run it as an application or in a Compose stack |
 | Persistent volumes | Beta | Named volumes; the app stays on its server (#16) |
 | Variables (organization, team, project, environment, app) | Beta | Secrets encrypted with AES-GCM (#353) |
 | OIDC, SAML, TOTP | Beta | TOTP is tested; OIDC and SAML have few automatic tests (#344) |
