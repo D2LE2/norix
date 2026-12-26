@@ -138,6 +138,33 @@ func TestReplicaThatReturnsIsNotRemoved(t *testing.T) {
 	f.mustRemove(second, f.replica)
 }
 
+// The first node gets the replica back before it confirms that it removed its old copy (#587). That
+// confirmation is not about the new copy, so the second node keeps the only one that works.
+func TestLateRemovalReportKeepsTheWorkingCopy(t *testing.T) {
+	f := newAdoptFixture(t)
+	second := f.moved()
+	f.reportFrom(second, f.replica, "running", "c2", f.row().Generation)
+	f.setNode(f.node, "online")
+	removal := f.mustRemove(f.node, f.replica)
+	f.setNode(second, "offline")
+	_, err := db.RescheduleOrphanReplicas(f.ctx, f.app, f.org)
+	f.must(err)
+	if f.assigned() != f.node {
+		t.Fatal("the replica did not return")
+	}
+
+	f.reportFrom(f.node, f.replica, "stopped", "", removal.DesiredGeneration)
+	if got := f.row(); got.Status != "deploying" {
+		t.Fatalf("the old removal changed the new copy: %+v", got)
+	}
+	f.setNode(second, "online")
+	if items := f.plan(second); len(items) != 0 {
+		t.Fatalf("the only working copy would be removed: %+v", items)
+	}
+	f.reportFrom(f.node, f.replica, "running", "c3", f.row().Generation)
+	f.mustRemove(second, f.replica)
+}
+
 // A deploy can choose another node while the first one is healthy.
 func TestDeployOnAnotherNodeRemovesTheOldCopy(t *testing.T) {
 	f := newAdoptFixture(t)
