@@ -10,7 +10,7 @@ import type { Project } from '../../../gen/v1/workload_pb'
 
 /** System Settings home for project notification channels (#226). */
 export function NotificationsSettingsPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const [projects, setProjects] = useState<Project[]>([])
   const [projectId, setProjectId] = useState('')
   const [error, setError] = useState('')
@@ -21,7 +21,7 @@ export function NotificationsSettingsPage() {
         setProjects(items)
         setProjectId((prev) => prev || items[0]?.id || '')
       })
-      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load projects'))
+      .catch((cause) => setError(apiError(cause)))
   }, [])
 
   return (

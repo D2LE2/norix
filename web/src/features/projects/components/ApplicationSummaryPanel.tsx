@@ -9,7 +9,7 @@ import { appUrl } from '../../../shared/lib/app-url'
 import { shortId, workloadHint } from '../../../shared/lib/format'
 import type { Workload } from '../../../gen/v1/workload_pb'
 import { parseAutoscaleForm } from '../lib/autoscale-env'
-import type { MessageKey } from '../../../shared/i18n'
+import type { TFn } from '../../../shared/i18n'
 import { LogViewer } from '../../../shared/ui/LogViewer'
 
 function SummaryField({
@@ -60,7 +60,7 @@ export function ApplicationSummaryPanel({
   volumeOpBusy: string
   runtimeLines: string[]
   logsLoading: boolean
-  t: (key: MessageKey, params?: Record<string, string>) => string
+  t: TFn
   onOpenBuildLogs: () => void
   onOpenEdit: () => void
   onVolumeBackup: (name: string) => void
@@ -76,6 +76,7 @@ export function ApplicationSummaryPanel({
       : t('appDetail.summary.readyYes')
   const autoscalerLabel = autoscalerOn ? t('appDetail.summary.on') : t('appDetail.summary.off')
   const hint = workloadHint(
+    t,
     workload.status,
     workload.observedGeneration,
     workload.desiredGeneration,
@@ -241,7 +242,7 @@ export function ApplicationSummaryPanel({
                   <span className="font-medium">{mount.name}</span>
                   <span className="font-mono text-muted-foreground">
                     {mount.mountPath}
-                    {mount.readOnly ? ' (ro)' : ''}
+                    {mount.readOnly ? t('appDetail.readOnly') : ''}
                   </span>
                   <Button
                     type="button"

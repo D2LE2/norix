@@ -35,8 +35,6 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { appUrl } from '../../../shared/lib/app-url'
-import { MemoryField } from './MemoryField'
-import { NodeField } from './NodeField'
 import { nodeCanRunContainers, shortId } from '../../../shared/lib/format'
 import type { ComposeServiceSpec, Environment, Project, Workload } from '../../../gen/v1/workload_pb'
 import { EnvironmentsSwitcher } from './EnvironmentsSwitcher'
@@ -45,30 +43,22 @@ import { listNodes } from '../../nodes/services/nodes-api'
 import {
   analyzeComposeFromGit,
   createComposeStack,
-  createWorkload,
   deleteProject,
   deployComposeStack,
-  deployFromGit,
   listEnvironments,
   listProjects,
   listWorkloads,
   type ComposeStackSettings,
 } from '../services/projects-api'
 import { parseDomainLines, parseServiceList, parseVariableLines } from '../services/compose-stack-form'
-import { EnvVarsEditor, envRowsToMap, type EnvRow } from './EnvVarsEditor'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ComposeStacksPanel } from './ComposeStacksPanel'
-import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { useLocale } from '../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
-import { FormSelect } from '../../../shared/ui/FormSelect'
 import { LayerCard, CardToolbar } from '../../../shared/ui/LayerCard'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
-import { PortMappingPreview } from './PortMappingPreview'
-import { VolumeMountsEditor, volumeRowsToMounts, type VolumeRow } from './VolumeMountsEditor'
-import { guidanceKeyForMode, inferDeploySource, type InferredDeployMode } from '../lib/infer-deploy-source'
 
 const PROJECT_SECTIONS = ['general', 'shared', 'danger'] as const
 
@@ -81,7 +71,7 @@ function artifactLabel(workload: Workload) {
 
 
 export function ProjectDetailPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { projectId = '', section: sectionParam } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -96,9 +86,6 @@ export function ProjectDetailPage() {
   }, [sectionParam, projectId, navigate])
 
   const [project, setProject] = useState<Project | null>(null)
-  const [createStrategy, setCreateStrategy] = useState('spread')
-  const [createContainerPort, setCreateContainerPort] = useState(80)
-  const [createHostPort, setCreateHostPort] = useState(0)
   const [workloads, setWorkloads] = useState<Workload[]>([])
   const [onlineNodes, setOnlineNodes] = useState(0)
   const [totalNodes, setTotalNodes] = useState(0)
@@ -106,13 +93,8 @@ export function ProjectDetailPage() {
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
-  const [nodeId, setNodeId] = useState('')
-  const [modalMode, setModalMode] = useState<'newApp' | 'compose' | null>(null)
+  const [modalMode, setModalMode] = useState<'compose' | null>(null)
   const [resourceQuery, setResourceQuery] = useState('')
-  const [newAppMode, setNewAppMode] = useState<'image' | 'git'>('image')
-  const [sourceInput, setSourceInput] = useState('')
-  const [imagePrefill, setImagePrefill] = useState('')
-  const [gitUrlPrefill, setGitUrlPrefill] = useState('')
   const [composeStep, setComposeStep] = useState<'repo' | 'services'>('repo')
   const [composeServices, setComposeServices] = useState<ComposeServiceSpec[]>([])
   const [composeFile, setComposeFile] = useState('docker-compose.yml')
@@ -122,8 +104,6 @@ export function ProjectDetailPage() {
   const [composeSettings, setComposeSettings] = useState<ComposeStackSettings>({})
   const [composeAnalyzing, setComposeAnalyzing] = useState(false)
   const [stackRefresh, setStackRefresh] = useState(0)
-  const [createEnvRows, setCreateEnvRows] = useState<EnvRow[]>([])
-  const [createVolumeRows, setCreateVolumeRows] = useState<VolumeRow[]>([])
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [environments, setEnvironments] = useState<Environment[]>([])
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState('')
@@ -149,7 +129,7 @@ export function ProjectDetailPage() {
       setTotalNodes(nodes.length)
       setOnlineNodes(nodes.filter((node) => nodeCanRunContainers(node)).length)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load the apps')
+      setError(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -166,7 +146,7 @@ export function ProjectDetailPage() {
         const found = projects.find((item) => item.id === projectId) ?? null
         setProject(found)
         if (!found) {
-          setError('Project not found')
+          setError(t('projects.missing'))
           setLoading(false)
           return
         }
@@ -175,7 +155,7 @@ export function ProjectDetailPage() {
         const urlMatch = envItems.find((e) => e.id === fromUrl || e.slug === fromUrl)
         setSelectedEnvironmentId((prev) => prev || urlMatch?.id || pickDefaultEnvironment(envItems))
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load project')
+        if (!cancelled) setError(apiError(cause))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -240,84 +220,6 @@ export function ProjectDetailPage() {
     })
   }, [workloads, resourceQuery])
 
-  async function onCreateImage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setCreating(true)
-    setError('')
-    setNotice('')
-    const form = new FormData(event.currentTarget)
-    try {
-      const created = await createWorkload({
-        projectId,
-        environmentId: selectedEnvironmentId,
-        name: String(form.get('name') ?? ''),
-        imageOrSource: String(form.get('image') ?? ''),
-        containerPort: Number(form.get('port') || 80),
-        memoryLimitMb: Number(form.get('memory')) || undefined,
-        preferredNodeId: nodeId,
-        preferredHostPort: Number(form.get('hostPort') || 0),
-        replicaCount: Math.max(1, Number(form.get('replicas') || 1)),
-        scheduleStrategy: String(form.get('strategy') || 'spread'),
-        preferredZone: String(form.get('zone') || 'default'),
-        requireKvm: form.get('requireKvm') === 'on',
-        envVars: envRowsToMap(createEnvRows),
-        volumeMounts: volumeRowsToMounts(createVolumeRows, t('volumes.incomplete')),
-      })
-      setCreateEnvRows([])
-      setCreateVolumeRows([])
-      setModalMode(null)
-      setNotice('App created.')
-      await refresh()
-      navigate(`/projects/${projectId}/workloads/${created.id}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create the app')
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  async function onCreateGit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setCreating(true)
-    setError('')
-    setNotice('')
-    const form = new FormData(event.currentTarget)
-    const dockerfilePath = String(form.get('dockerfile') || 'Dockerfile')
-    const containerPort = Number(form.get('port') || 80)
-    try {
-      const workload = await createWorkload({
-        projectId,
-        environmentId: selectedEnvironmentId,
-        name: String(form.get('name') ?? ''),
-        sourceKind: 'git',
-        gitUrl: String(form.get('gitUrl') ?? ''),
-        gitRef: String(form.get('gitRef') || 'main'),
-        dockerfilePath,
-        containerPort,
-        memoryLimitMb: Number(form.get('memory')) || undefined,
-        preferredNodeId: nodeId,
-        preferredHostPort: Number(form.get('hostPort') || 0),
-        envVars: envRowsToMap(createEnvRows),
-      })
-      const build = await deployFromGit({
-        workloadId: workload.id,
-        gitUrl: workload.gitUrl,
-        gitRef: workload.gitRef || 'main',
-        dockerfilePath: workload.dockerfilePath || dockerfilePath,
-        containerPort: workload.containerPort || containerPort,
-      })
-      setCreateEnvRows([])
-      setModalMode(null)
-      setNotice(`Build queued (${shortId(build.buildId)}).`)
-      await refresh()
-      navigate(`/projects/${projectId}/workloads/${workload.id}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not start build')
-    } finally {
-      setCreating(false)
-    }
-  }
-
   async function onCreateStack(
     input: { name: string; gitUrl: string; gitRef: string; composePath: string },
     settings: ComposeStackSettings = {},
@@ -329,9 +231,9 @@ export function ProjectDetailPage() {
       const stack = await createComposeStack({ projectId, ...input, ...settings })
       setModalMode(null)
       setStackRefresh((value) => value + 1)
-      setNotice(`Stack ${stack?.name ?? input.name} queued. An agent with Docker runs docker compose up on its next heartbeat.`)
+      setNotice(t('compose.queued', { name: stack?.name ?? input.name }))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create compose stack')
+      setError(apiError(cause))
     } finally {
       setCreating(false)
     }
@@ -353,7 +255,7 @@ export function ProjectDetailPage() {
         variables: parseVariableLines(String(form.get('variables') ?? ''), true),
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Invalid stack settings')
+      setError(apiError(cause))
       return
     }
     setComposeSettings(settings)
@@ -371,9 +273,9 @@ export function ProjectDetailPage() {
       setComposeStackName(stackName)
       setComposeServices(result.services.map((svc) => ({ ...svc })))
       setComposeStep('services')
-      setNotice(`Detected ${result.services.length} compose service${result.services.length === 1 ? '' : 's'} in ${result.composeFile || composePath}.`)
+      setNotice(t('compose.found', { count: result.services.length, file: result.composeFile || composePath }))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not analyze compose file')
+      setError(apiError(cause))
     } finally {
       setComposeAnalyzing(false)
     }
@@ -393,12 +295,12 @@ export function ProjectDetailPage() {
         services: composeServices,
       })
       setModalMode(null)
-      setNotice(`Stack ${shortId(result.stackId)} created with ${result.workloads.length} service${result.workloads.length === 1 ? '' : 's'}.`)
+      setNotice(t('compose.splitDone', { count: result.workloads.length }))
       await refresh()
       const first = result.workloads[0]
       if (first?.id) navigate(`/projects/${projectId}/workloads/${first.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not deploy compose stack')
+      setError(apiError(cause))
     } finally {
       setCreating(false)
     }
@@ -419,51 +321,6 @@ export function ProjectDetailPage() {
     { label: t('projectDetail.metric.inProgress'), value: loading ? null : String(deploying + building) },
     { label: t('projectDetail.metric.agents'), value: loading ? null : `${onlineNodes}/${totalNodes}` },
   ], [t, loading, workloads.length, running, deploying, building, onlineNodes, totalNodes])
-
-
-  function onSourceInputChange(value: string) {
-    setSourceInput(value)
-    const mode = inferDeploySource(value)
-    if (mode === 'image') {
-      setNewAppMode('image')
-      setImagePrefill(value.trim())
-    } else if (mode === 'git') {
-      setNewAppMode('git')
-      setGitUrlPrefill(value.trim())
-    }
-  }
-
-  function openComposeFromWizard() {
-    setModalMode('compose')
-    setComposeStep('repo')
-    setComposeServices([])
-    setComposeFile(
-      inferDeploySource(sourceInput) === 'compose' ? sourceInput.trim() : 'docker-compose.yml',
-    )
-    setComposeGitRef('main')
-    setComposeStackName('')
-    if (inferDeploySource(sourceInput) === 'git') {
-      setComposeGitUrl(sourceInput.trim())
-    } else {
-      setComposeGitUrl('')
-    }
-  }
-
-  const inferredSourceMode = useMemo(() => inferDeploySource(sourceInput), [sourceInput])
-  const appGuideMode: InferredDeployMode = useMemo(() => {
-    if (inferredSourceMode !== 'unknown') return inferredSourceMode
-    return newAppMode
-  }, [inferredSourceMode, newAppMode])
-
-  function inferNoticeKey(mode: InferredDeployMode): MessageKey | null {
-    if (!sourceInput.trim() || mode === 'unknown') return null
-    if (mode === 'image') return 'projectDetail.newApp.inferImage'
-    if (mode === 'git') return 'projectDetail.newApp.inferGit'
-    if (mode === 'compose') return 'projectDetail.newApp.inferCompose'
-    return null
-  }
-
-  const inferNotice = inferNoticeKey(inferredSourceMode)
 
 
   if (!project) {
@@ -605,7 +462,7 @@ export function ProjectDetailPage() {
       <>
       <Card size="sm" className="border-primary/20 bg-accent/30">
         <CardContent className="flex flex-wrap items-center gap-2 py-3 text-sm">
-          <span className="font-medium">{project?.name ?? 'Project'}</span>
+          <span className="font-medium">{project?.name ?? t('ui.project')}</span>
           <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
           <Badge variant="outline">{selectedEnvironment?.name ?? '…'}</Badge>
           <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
@@ -720,7 +577,7 @@ export function ProjectDetailPage() {
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={`Open ${workload.name}`}
+                          aria-label={t('ui.openName', { name: workload.name })}
                           onClick={(event) => {
                             event.stopPropagation()
                             navigate(`/projects/${projectId}/workloads/${workload.id}`)
@@ -770,202 +627,6 @@ export function ProjectDetailPage() {
         onDone={() => navigate('/projects')}
       />
 
-      <Dialog open={modalMode === 'newApp'} onOpenChange={(open) => { if (!open) setModalMode(null) }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>New app</DialogTitle>
-            <DialogDescription>
-              {newAppMode === 'image' ? t('projectDetail.newApp.imageDesc') : t('projectDetail.newApp.gitDesc')}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <Field>
-              <FieldLabel htmlFor="deploy-source">{t('projectDetail.newApp.source')}</FieldLabel>
-              <Input
-                id="deploy-source"
-                value={sourceInput}
-                onChange={(event) => onSourceInputChange(event.target.value)}
-                placeholder={t('projectDetail.newApp.sourcePlaceholder')}
-                disabled={creating}
-                autoComplete="off"
-              />
-            </Field>
-            <Alert>
-              <AlertDescription>{t(guidanceKeyForMode(appGuideMode))}</AlertDescription>
-            </Alert>
-            {inferNotice ? (
-              <Alert>
-                <AlertDescription>{t(inferNotice)}</AlertDescription>
-                {inferredSourceMode === 'compose' ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-2 w-fit"
-                    onClick={openComposeFromWizard}
-                  >
-                    {t('projectDetail.newApp.openCompose')}
-                  </Button>
-                ) : null}
-              </Alert>
-            ) : null}
-            <Tabs
-              value={newAppMode}
-              onValueChange={(value) => setNewAppMode(value as 'image' | 'git')}
-            >
-              <TabsList className="w-full">
-                <TabsTrigger value="image" className="flex-1">{t('projectDetail.newApp.tabImage')}</TabsTrigger>
-                <TabsTrigger value="git" className="flex-1">{t('projectDetail.newApp.tabGit')}</TabsTrigger>
-              </TabsList>
-              <TabsContent value="image" className="mt-4">
-                <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateImage(event)}>
-                  <p className="text-sm text-muted-foreground">{t('projectDetail.newApp.imageDesc')}</p>
-                  <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor="workload-name">Name</FieldLabel>
-                      <Input id="workload-name" name="name" required placeholder="web" disabled={creating} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="workload-image">Image</FieldLabel>
-                      <Input
-                        id="workload-image"
-                        name="image"
-                        required
-                        placeholder="nginx:alpine"
-                        disabled={creating}
-                        value={imagePrefill}
-                        onChange={(event) => setImagePrefill(event.target.value)}
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="workload-port">Container port</FieldLabel>
-                      <Input id="workload-port" name="port" type="number" placeholder="80" value={createContainerPort} onChange={(e) => setCreateContainerPort(Number(e.target.value || 80))} disabled={creating} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="workload-host-port">Port on the node (optional)</FieldLabel>
-                      <Input id="workload-host-port" name="hostPort" type="number" placeholder="auto (20000+)" value={createHostPort || ''} onChange={(e) => setCreateHostPort(Number(e.target.value || 0))} disabled={creating} />
-                    </Field>
-                    <MemoryField id="workload-memory" disabled={creating} />
-                    <NodeField id="workload-node" value={nodeId} onChange={setNodeId} disabled={creating} />
-                    <Field>
-                      <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
-                      <Input id="workload-replicas" name="replicas" type="number" placeholder="1" defaultValue={1} min={1} max={32} disabled={creating} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="workload-strategy">Strategy</FieldLabel>
-                      <FormSelect
-                        id="workload-strategy"
-                        name="strategy"
-                        formValue
-                        value={createStrategy}
-                        onValueChange={setCreateStrategy}
-                        disabled={creating}
-                        options={[
-                          { value: 'spread', label: 'spread' },
-                          { value: 'binpack', label: 'binpack' },
-                        ]}
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="workload-zone">Zone</FieldLabel>
-                      <Input id="workload-zone" name="zone" placeholder="default" defaultValue="default" disabled={creating} />
-                    </Field>
-                    <Field orientation="horizontal">
-                      <input id="workload-kvm" name="requireKvm" type="checkbox" disabled={creating} />
-                      <FieldLabel htmlFor="workload-kvm" className="font-normal">Requires KVM</FieldLabel>
-                    </Field>
-                    <VolumeMountsEditor
-                      idPrefix="create-vol"
-                      rows={createVolumeRows}
-                      onChange={setCreateVolumeRows}
-                      disabled={creating}
-                    />
-                    <PortMappingPreview
-                      containerPort={createContainerPort}
-                      hostPort={createHostPort}
-                    />
-                  </FieldGroup>
-                  <EnvVarsEditor
-                    idPrefix="create-image-env"
-                    rows={createEnvRows}
-                    onChange={setCreateEnvRows}
-                    hint="Stored encrypted at rest. Values are never shown again after save."
-                  />
-                  <DialogFooter>
-                    <Button type="button" variant="outline" onClick={() => setModalMode(null)} disabled={creating}>
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={creating}>
-                      {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                      {creating ? 'Creating…' : 'Create'}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </TabsContent>
-              <TabsContent value="git" className="mt-4">
-                <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateGit(event)}>
-                  <p className="text-sm text-muted-foreground">{t('projectDetail.newApp.gitDesc')}</p>
-                  <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor="git-name">Name</FieldLabel>
-                      <Input id="git-name" name="name" required placeholder="hello-go" disabled={creating} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="git-url">Git URL</FieldLabel>
-                      <Input
-                        id="git-url"
-                        name="gitUrl"
-                        required
-                        placeholder="https://github.com/org/repo.git"
-                        disabled={creating}
-                        value={gitUrlPrefill}
-                        onChange={(event) => setGitUrlPrefill(event.target.value)}
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="git-ref">Ref</FieldLabel>
-                      <Input id="git-ref" name="gitRef" placeholder="main" defaultValue="main" disabled={creating} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="git-dockerfile">Dockerfile / compose</FieldLabel>
-                      <Input id="git-dockerfile" name="dockerfile" placeholder="Dockerfile or docker-compose.yml" defaultValue="Dockerfile" disabled={creating} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="git-port">Container port</FieldLabel>
-                      <Input id="git-port" name="port" type="number" placeholder="80" defaultValue={80} disabled={creating} />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="git-host-port">Port on the node (optional)</FieldLabel>
-                      <Input id="git-host-port" name="hostPort" type="number" placeholder="auto (20000+)" disabled={creating} />
-                    </Field>
-                    <MemoryField id="git-memory" disabled={creating} />
-                    <NodeField id="git-node" value={nodeId} onChange={setNodeId} disabled={creating} />
-                  </FieldGroup>
-                  <EnvVarsEditor
-                    idPrefix="create-git-env"
-                    rows={createEnvRows}
-                    onChange={setCreateEnvRows}
-                    hint="Stored encrypted at rest. Values are never shown again after save."
-                  />
-                  {!hasOnlineNode ? (
-                    <p className="text-sm text-muted-foreground">{t('projectDetail.newApp.needAgent')}</p>
-                  ) : null}
-                  <DialogFooter>
-                    <Button type="button" variant="outline" onClick={() => setModalMode(null)} disabled={creating}>
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={creating}>
-                      {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                      {creating ? t('projectDetail.newApp.building') : t('projectDetail.newApp.buildDeploy')}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </TabsContent>
-            </Tabs>
-          </div>
-        </DialogContent>
-      </Dialog>
-
       <Dialog
         open={modalMode === 'compose'}
         onOpenChange={(open) => { if (!open) setModalMode(null) }}
@@ -973,75 +634,71 @@ export function ProjectDetailPage() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {composeStep === 'repo' ? 'Compose stack · analyze' : `Compose services · ${composeFile}`}
+              {composeStep === 'repo' ? t('compose.analyzeTitle') : t('compose.servicesTitle', { file: composeFile })}
             </DialogTitle>
           </DialogHeader>
           {composeStep === 'repo' ? (
             <form className="flex flex-col gap-4" onSubmit={(event) => void onAnalyzeCompose(event)}>
               <DialogDescription asChild>
                 <p className="text-sm text-muted-foreground">
-                  The agent clones the repository and runs <code className="font-mono text-xs">docker compose up -d --build</code> exactly as the file says:
-                  volumes, commands, healthchecks, depends_on and one-shot jobs included. Analyze first to preview the services,
-                  or deploy directly (private repositories that only the agent can clone over SSH).
+                  {t('compose.help')}
                 </p>
               </DialogDescription>
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="compose-name">Stack name</FieldLabel>
+                  <FieldLabel htmlFor="compose-name">{t('compose.name')}</FieldLabel>
                   <Input id="compose-name" name="stackName" required placeholder="todo" disabled={composeAnalyzing || creating} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="compose-url">Git URL</FieldLabel>
+                  <FieldLabel htmlFor="compose-url">{t('ui.gitUrl')}</FieldLabel>
                   <Input id="compose-url" name="gitUrl" required placeholder="https://github.com/ajeetraina/todo-app-nodejs-docker.git" disabled={composeAnalyzing || creating} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="compose-ref">Ref</FieldLabel>
+                  <FieldLabel htmlFor="compose-ref">{t('ui.gitRef')}</FieldLabel>
                   <Input id="compose-ref" name="gitRef" defaultValue="main" disabled={composeAnalyzing || creating} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="compose-path">Compose file</FieldLabel>
+                  <FieldLabel htmlFor="compose-path">{t('compose.file')}</FieldLabel>
                   <Input id="compose-path" name="composePath" defaultValue="docker-compose.yml" placeholder="docker-compose.yml" disabled={composeAnalyzing || creating} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="compose-public">Services open to the network (names separated by commas, optional)</FieldLabel>
+                  <FieldLabel htmlFor="compose-public">{t('compose.publicOptional')}</FieldLabel>
                   <Input id="compose-public" name="publicServices" placeholder="web" disabled={composeAnalyzing || creating} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="compose-domains">Domains (one service=hostname per line, optional)</FieldLabel>
+                  <FieldLabel htmlFor="compose-domains">{t('compose.domainsOptional')}</FieldLabel>
                   <textarea id="compose-domains" name="domains" rows={2} placeholder="web=app.example.com" className="min-h-[2.5rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm" disabled={composeAnalyzing || creating} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="compose-variables">Variables (NAME=value per line, optional; values are stored encrypted and never shown again)</FieldLabel>
+                  <FieldLabel htmlFor="compose-variables">{t('compose.variablesOptional')}</FieldLabel>
                   <textarea id="compose-variables" name="variables" rows={3} placeholder="DATABASE_PASSWORD=change-me" className="min-h-[4rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm" disabled={composeAnalyzing || creating} />
                 </Field>
               </FieldGroup>
               <DialogFooter className="flex-col gap-2 sm:flex-row">
                 <Button type="submit" variant="outline" value="analyze" disabled={composeAnalyzing || creating}>
-                  {composeAnalyzing ? 'Analyzing…' : 'Analyze compose'}
+                  {composeAnalyzing ? t('compose.analyzing') : t('compose.analyze')}
                 </Button>
                 <Button type="submit" value="deploy" disabled={composeAnalyzing || creating}>
-                  {creating ? 'Deploying…' : 'Deploy with Compose'}
+                  {creating ? t('compose.deploying') : t('compose.deploy')}
                 </Button>
               </DialogFooter>
             </form>
           ) : (
             <div className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
-                <strong>Deploy with Compose</strong> runs the whole file with docker compose; the table is a preview.
-                The toggles and ports below only apply to <strong>Split into apps (old way)</strong>, which turns each
-                service into a separate app and ignores volumes, commands and health checks.
+                {t('compose.splitHelp')}
               </p>
               <div className="overflow-x-auto rounded-lg border">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>On</TableHead>
-                      <TableHead>Service</TableHead>
-                      <TableHead>Build / image</TableHead>
-                      <TableHead>Depends</TableHead>
-                      <TableHead>Public</TableHead>
-                      <TableHead>Host</TableHead>
-                      <TableHead>Container</TableHead>
+                      <TableHead>{t('compose.use')}</TableHead>
+                      <TableHead>{t('compose.service')}</TableHead>
+                      <TableHead>{t('compose.source')}</TableHead>
+                      <TableHead>{t('compose.depends')}</TableHead>
+                      <TableHead>{t('compose.open')}</TableHead>
+                      <TableHead>{t('ports.host')}</TableHead>
+                      <TableHead>{t('ports.container')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1111,21 +768,21 @@ export function ProjectDetailPage() {
                 </Table>
               </div>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setComposeStep('repo')}>Back</Button>
+                <Button type="button" variant="outline" onClick={() => setComposeStep('repo')}>{t('common.back')}</Button>
                 <Button
                   type="button"
                   variant="outline"
                   disabled={creating || !composeServices.some((s) => s.enabled)}
                   onClick={() => void onDeployCompose()}
                 >
-                  Split into apps (old way)
+                  {t('compose.split')}
                 </Button>
                 <Button
                   type="button"
                   disabled={creating}
                   onClick={() => void onCreateStack({ name: composeStackName, gitUrl: composeGitUrl, gitRef: composeGitRef, composePath: composeFile }, composeSettings)}
                 >
-                  {creating ? 'Deploying…' : 'Deploy with Compose'}
+                  {creating ? t('compose.deploying') : t('compose.deploy')}
                 </Button>
               </DialogFooter>
             </div>

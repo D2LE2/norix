@@ -45,7 +45,7 @@ const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
 
 export function DatabasesPage() {
-  const { t, locale } = useLocale()
+  const { t, locale, apiError } = useLocale()
   const navigate = useNavigate()
   const [projects, setProjects] = useState<Project[]>([])
   const [items, setItems] = useState<Awaited<ReturnType<typeof listManagedDatabases>>>([])
@@ -71,7 +71,7 @@ export function DatabasesPage() {
 
   useEffect(() => {
     void refresh().catch((cause) => {
-      setError(cause instanceof Error ? cause.message : 'Could not load databases')
+      setError(apiError(cause))
       setLoading(false)
     })
   }, [])
@@ -123,12 +123,12 @@ export function DatabasesPage() {
         name: String(form.get('name') ?? ''),
         engine: catalog.engine,
       })
-      setNotice('Provisioning queued')
+      setNotice(t('databases.queued'))
       setModalOpen(false)
       await refresh(projectId)
       if (created?.id) navigate(`/databases/${created.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create database')
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }
@@ -148,11 +148,11 @@ export function DatabasesPage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="nx-title">{t('nav.databases')}</h1>
-          <p className="text-sm text-muted-foreground">Data services, volumes, and backups</p>
+          <p className="text-sm text-muted-foreground">{t('databases.pageDesc')}</p>
         </div>
         <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
           <Plus data-icon="inline-start" />
-          New database
+          {t('databases.create')}
         </Button>
       </header>
 
@@ -185,7 +185,7 @@ export function DatabasesPage() {
           <div>
             <CardTitle>{t('nav.databases')}</CardTitle>
             <CardDescription>
-              {loading ? '…' : `${filtered.length} result${filtered.length === 1 ? '' : 's'}`}
+              {loading ? '…' : t(filtered.length === 1 ? 'common.oneResult' : 'common.manyResults', { count: filtered.length })}
             </CardDescription>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -195,30 +195,30 @@ export function DatabasesPage() {
                 className="pl-8"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                aria-label="Search by name"
-                placeholder="Search by name…"
+                aria-label={t('databases.find')}
+                placeholder={t('databases.findHint')}
                 disabled={loading}
               />
             </label>
             <select
-              aria-label="Filter by status"
+              aria-label={t('databases.byState')}
               className={selectClass}
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
             >
-              <option>All</option>
-              <option>Ready</option>
-              <option>Provisioning</option>
-              <option>Failed</option>
+              <option>{t('ui.all')}</option>
+              <option>{t('databases.ready')}</option>
+              <option>{t('databases.provisioning')}</option>
+              <option>{t('ui.failed')}</option>
             </select>
             <select
-              aria-label="Project"
+              aria-label={t('ui.project')}
               className={cn(selectClass, 'sm:w-40')}
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
             >
               <option value="" disabled>
-                Project
+                {t('ui.project')}
               </option>
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>
@@ -249,9 +249,9 @@ export function DatabasesPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Engine</TableHead>
+                      <TableHead>{t('ui.name')}</TableHead>
+                      <TableHead>{t('ui.state')}</TableHead>
+                      <TableHead>{t('databases.engine')}</TableHead>
                       <TableHead>{t('databases.lastBackup')}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -294,12 +294,12 @@ export function DatabasesPage() {
         <DialogContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onCreate(event)}>
             <DialogHeader>
-              <DialogTitle>New database</DialogTitle>
-              <DialogDescription>Provision a managed engine in the selected project.</DialogDescription>
+              <DialogTitle>{t('databases.create')}</DialogTitle>
+              <DialogDescription>{t('databases.createDesc')}</DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="db-project">Project</FieldLabel>
+                <FieldLabel htmlFor="db-project">{t('ui.project')}</FieldLabel>
                 <select
                   id="db-project"
                   name="projectId"
@@ -316,7 +316,7 @@ export function DatabasesPage() {
                 </select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="db-engine">Engine</FieldLabel>
+                <FieldLabel htmlFor="db-engine">{t('databases.engine')}</FieldLabel>
                 <select id="db-engine" name="engine" className={selectClass} defaultValue="postgres">
                   {DB_CATALOG.map((item) => (
                     <option key={item.key} value={item.key}>
@@ -326,17 +326,17 @@ export function DatabasesPage() {
                 </select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="db-name">Name</FieldLabel>
+                <FieldLabel htmlFor="db-name">{t('ui.name')}</FieldLabel>
                 <Input id="db-name" name="name" required placeholder="app-db" disabled={busy} />
               </Field>
             </FieldGroup>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>
-                Cancel
+                {t('ui.cancel')}
               </Button>
               <Button type="submit" disabled={busy}>
                 {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {busy ? 'Creating…' : 'Create'}
+                {busy ? t('ui.creating') : t('ui.create')}
               </Button>
             </DialogFooter>
           </form>

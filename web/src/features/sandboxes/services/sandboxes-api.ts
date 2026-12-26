@@ -34,7 +34,7 @@ export async function createSandbox(input: {
       egressMode: input.egressMode ?? 'restricted',
     }),
   )
-  if (!response.sandbox) throw new Error('Sandbox was not returned')
+  if (!response.sandbox) throw new Error('empty answer')
   return response.sandbox
 }
 

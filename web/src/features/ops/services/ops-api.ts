@@ -79,7 +79,7 @@ export async function downloadBackup(backup: BackupItem): Promise<void> {
   })
   if (!response.ok) {
     const text = await response.text()
-    throw new Error(text.trim() || 'download failed')
+    throw new Error(text.trim() || 'empty answer')
   }
   const blob = await response.blob()
   const objectUrl = URL.createObjectURL(blob)

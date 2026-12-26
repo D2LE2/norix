@@ -1,19 +1,21 @@
 import { Check, Circle, Loader2, X } from 'lucide-react'
 import { cn } from 'cn'
+import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 
 export type DeployStepId = 'queued' | 'building' | 'scheduled' | 'running' | 'routed'
 
 export interface DeployStep {
   id: DeployStepId
-  label: string
+  label: MessageKey
 }
 
 const STEPS: DeployStep[] = [
-  { id: 'queued', label: 'Queued' },
-  { id: 'building', label: 'Building' },
-  { id: 'scheduled', label: 'Scheduled' },
-  { id: 'running', label: 'Running' },
-  { id: 'routed', label: 'Routed' },
+  { id: 'queued', label: 'deploy.step.queued' },
+  { id: 'building', label: 'deploy.step.building' },
+  { id: 'scheduled', label: 'deploy.step.scheduled' },
+  { id: 'running', label: 'deploy.step.running' },
+  { id: 'routed', label: 'deploy.step.routed' },
 ]
 
 /** Index of the in-progress step, or `STEPS.length` when the pipeline is fully complete. */
@@ -52,16 +54,17 @@ export function DeployProgressSteps({
   endpoint = '',
   lastError = '',
 }: DeployProgressStepsProps) {
+  const { t } = useLocale()
   const current = activeIndex(status, !!endpoint, sourceKind)
   const failed = status === 'failed'
 
   return (
-    <div className="rounded-lg border bg-card px-3 py-2.5" aria-label="Deploy progress">
+    <div className="rounded-lg border bg-card px-3 py-2.5" aria-label={t('deploy.progress')}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <strong className="text-xs font-medium text-muted-foreground">
-          Pipeline
+          {t('deploy.progress')}
         </strong>
-        <span className="font-mono text-xs text-muted-foreground">{status || 'pending'}</span>
+        <StatusBadge status={status || 'pending'} />
       </div>
       <ol className="flex flex-wrap items-center gap-1 sm:gap-0">
         {STEPS.map((step, index) => {
@@ -100,7 +103,7 @@ export function DeployProgressSteps({
                   (state === 'done' || state === 'current') && 'text-foreground',
                 )}
               >
-                {step.label}
+                {t(step.label)}
               </span>
               {index < STEPS.length - 1 ? (
                 <span
@@ -117,7 +120,7 @@ export function DeployProgressSteps({
       </ol>
       {failed && lastError ? (
         <p className="mt-2 text-sm text-muted-foreground" role="status">
-          Failed at <strong className="text-destructive">{STEPS[current]?.label ?? 'step'}</strong>: {lastError}
+          {t('deploy.failedAt', { step: t(STEPS[Math.min(current, STEPS.length - 1)].label), error: lastError })}
         </p>
       ) : null}
     </div>

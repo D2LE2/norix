@@ -5,7 +5,8 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { relativeAge, shortId } from '../../../shared/lib/format'
 import type { Node } from '../../../gen/v1/agent_pb'
 import { useLocale } from '../../../shared/i18n'
-import { nodeStatusVariant, scheduleBadge } from '../lib/node-display'
+import { scheduleBadge } from '../lib/node-display'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 
 function Meter({ label, value }: { label: string; value: number }) {
   const pct = Math.min(100, Math.max(0, value))
@@ -48,7 +49,7 @@ export function NodeResourceCard({
   const { t } = useLocale()
   const status = node.status || 'offline'
   const online = status === 'online'
-  const sched = scheduleBadge(node)
+  const sched = scheduleBadge(t, node)
   const workloadCount = node.reportedWorkloadIds?.length ?? 0
   const subtitle = node.isLocal
     ? t('nodes.localHost')
@@ -71,9 +72,7 @@ export function NodeResourceCard({
           </div>
           <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
         </button>
-        <Badge variant={nodeStatusVariant(status)}>
-          {node.tokenRevoked ? 'revoked' : status}
-        </Badge>
+        <StatusBadge status={node.tokenRevoked ? 'failed' : status} label={node.tokenRevoked ? t('nodes.schedule.revoked') : undefined} />
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">
@@ -89,7 +88,7 @@ export function NodeResourceCard({
           </div>
           <div className="flex justify-between gap-2">
             <dt className="text-muted-foreground">{t('nodes.table.seen')}</dt>
-            <dd className="font-medium">{relativeAge(node.lastSeenAt)}</dd>
+            <dd className="font-medium">{relativeAge(t, node.lastSeenAt)}</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className="text-muted-foreground">{t('nodes.table.schedule')}</dt>

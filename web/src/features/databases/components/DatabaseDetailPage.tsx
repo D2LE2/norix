@@ -91,7 +91,7 @@ export function DatabaseDetailPage() {
       } catch (cause) {
         if (!cancelled) {
           setDatabase(null)
-          setError(cause instanceof Error ? cause.message : 'Could not load database')
+          setError(apiError(cause))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -111,7 +111,7 @@ export function DatabaseDetailPage() {
       void refresh()
         .catch((cause) => {
           // Row purged after delete — leave detail.
-          const msg = cause instanceof Error ? cause.message : ''
+          const msg = apiError(cause)
           if (msg.toLowerCase().includes('not found') || msg.includes('404') || msg.includes('CodeNotFound')) {
             navigate('/databases')
           }
@@ -189,7 +189,7 @@ export function DatabaseDetailPage() {
       summary={
         <span>
           {engineLabel(database.engine)}
-          {database.hostPort ? ` · port ${database.hostPort}` : ''}
+          {database.hostPort ? t('databases.portPart', { port: database.hostPort }) : ''}
           {inProgress ? (
             <>
               {' · '}
@@ -259,7 +259,7 @@ export function DatabaseDetailPage() {
             </div>
           ) : null}
           <p className="text-muted-foreground">
-            volume {database.volumePath || '—'} · container {database.containerId || '—'}
+            {t('databases.volume')} {database.volumePath || '—'} {t('databases.container')} {database.containerId || '—'}
             {database.nodeId ? ` · ${nodeNames[database.nodeId] ?? `node ${database.nodeId.slice(0, 8)}`}` : ''}
           </p>
         </CardContent>

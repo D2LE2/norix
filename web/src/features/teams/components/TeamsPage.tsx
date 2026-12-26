@@ -59,7 +59,7 @@ const textareaClass =
   'flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 font-mono'
 
 export function TeamsPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const navigate = useNavigate()
   const [teams, setTeams] = useState<TeamItem[]>([])
   const [cpuUsed, setCpuUsed] = useState<string>('—')
@@ -110,11 +110,11 @@ export function TeamsPage() {
         setPatError('')
       } catch (cause) {
         setPats([])
-        setPatError(cause instanceof Error ? cause.message : t('teams.patLoadFailed'))
+        setPatError(apiError(cause))
       }
       setError('')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('teams.loadFailed'))
+      setError(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -138,7 +138,7 @@ export function TeamsPage() {
       await refresh()
       if (created?.id) navigate(`/teams/${created.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('teams.createFailed'))
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }
@@ -160,7 +160,7 @@ export function TeamsPage() {
       setOidcForm((prev) => ({ ...prev, clientSecret: '' }))
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('teams.ssoSaveFailed'))
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -191,7 +191,7 @@ export function TeamsPage() {
       setSamlForm((prev) => ({ ...prev, metadataXml: '' }))
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('teams.ssoSaveFailed'))
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -206,7 +206,7 @@ export function TeamsPage() {
       setTotpCode('')
       toast.message(t('teams.totpEnrollHint'))
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : t('teams.totpEnableFailed')
+      const message = apiError(cause)
       setError(message.includes('TOTP_CODE_REQUIRED') ? t('teams.totpCurrentCode') : message)
     } finally {
       setActionBusy('')
@@ -224,7 +224,7 @@ export function TeamsPage() {
         setTotpCode('')
       } else setError(t('teams.totpVerifyFailed'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('teams.totpVerifyFailed'))
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -247,7 +247,7 @@ export function TeamsPage() {
       URL.revokeObjectURL(href)
       toast.success(t('teams.exportDownloaded', { kind, format }))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('teams.exportFailed'))
+      setError(apiError(cause))
     }
   }
 
@@ -310,7 +310,7 @@ export function TeamsPage() {
 
       <Card size="sm" className="border-dashed">
         <CardContent className="py-3 text-sm text-muted-foreground">
-          Access console: teams and quotas, personal access tokens, SSO, and 2FA. Open a team row for members and limits.
+          {t('teams.desc')}
         </CardContent>
       </Card>
 
@@ -513,7 +513,7 @@ export function TeamsPage() {
                     toast.success(t('teams.patCreatedOnce'))
                     await refresh()
                   } catch (cause) {
-                    setError(cause instanceof Error ? cause.message : t('teams.patCreateFailed'))
+                    setError(apiError(cause))
                   } finally {
                     setActionBusy('')
                   }

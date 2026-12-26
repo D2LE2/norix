@@ -33,7 +33,7 @@ function parseSource(raw: string | null): SourceMode {
 
 /** Full-page create flow (Coolify: Configure → dedicated page, not a modal). */
 export function CreateApplicationPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { projectId = '' } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -70,7 +70,7 @@ export function CreateApplicationPage() {
         setEnvironmentId(preferred?.id || '')
         setHasOnlineNode(nodes.some((n) => nodeCanRunContainers(n)))
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : t('error.generic'))
+        if (!cancelled) setError(apiError(cause))
       }
     })()
     return () => {
@@ -103,7 +103,7 @@ export function CreateApplicationPage() {
       })
       navigate(`/projects/${projectId}/workloads/${created.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('error.generic'))
+      setError(apiError(cause))
     } finally {
       setCreating(false)
     }
@@ -142,7 +142,7 @@ export function CreateApplicationPage() {
       void build
       navigate(`/projects/${projectId}/workloads/${workload.id}/logs`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('error.generic'))
+      setError(apiError(cause))
     } finally {
       setCreating(false)
     }
@@ -210,11 +210,11 @@ export function CreateApplicationPage() {
           <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateImage(event)}>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="workload-name">Name</FieldLabel>
+                <FieldLabel htmlFor="workload-name">{t('ui.name')}</FieldLabel>
                 <Input id="workload-name" name="name" required placeholder="web" disabled={creating} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="workload-image">Image</FieldLabel>
+                <FieldLabel htmlFor="workload-image">{t('ui.image')}</FieldLabel>
                 <Input
                   id="workload-image"
                   name="image"
@@ -226,7 +226,7 @@ export function CreateApplicationPage() {
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="workload-port">Container port</FieldLabel>
+                <FieldLabel htmlFor="workload-port">{t('ui.containerPort')}</FieldLabel>
                 <Input
                   id="workload-port"
                   name="port"
@@ -237,7 +237,7 @@ export function CreateApplicationPage() {
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="workload-host-port">Port on the node (optional)</FieldLabel>
+                <FieldLabel htmlFor="workload-host-port">{t('ui.nodePort')}</FieldLabel>
                 <Input
                   id="workload-host-port"
                   name="hostPort"
@@ -250,11 +250,11 @@ export function CreateApplicationPage() {
               <MemoryField id="workload-memory" disabled={creating} />
               <NodeField id="workload-node" value={nodeId} onChange={setNodeId} disabled={creating} />
               <Field>
-                <FieldLabel htmlFor="workload-replicas">Replicas</FieldLabel>
+                <FieldLabel htmlFor="workload-replicas">{t('ui.replicas')}</FieldLabel>
                 <Input id="workload-replicas" name="replicas" type="number" defaultValue={1} min={1} max={32} disabled={creating} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="workload-strategy">Strategy</FieldLabel>
+                <FieldLabel htmlFor="workload-strategy">{t('ui.strategy')}</FieldLabel>
                 <FormSelect
                   id="workload-strategy"
                   name="strategy"
@@ -263,13 +263,13 @@ export function CreateApplicationPage() {
                   onValueChange={setStrategy}
                   disabled={creating}
                   options={[
-                    { value: 'spread', label: 'spread' },
-                    { value: 'binpack', label: 'binpack' },
+                    { value: 'spread', label: t('ui.spread') },
+                    { value: 'binpack', label: t('ui.together') },
                   ]}
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="workload-zone">Zone</FieldLabel>
+                <FieldLabel htmlFor="workload-zone">{t('ui.zone')}</FieldLabel>
                 <Input id="workload-zone" name="zone" defaultValue="default" disabled={creating} />
               </Field>
               <VolumeMountsEditor
@@ -284,7 +284,7 @@ export function CreateApplicationPage() {
               idPrefix="create-image-env"
               rows={envRows}
               onChange={setEnvRows}
-              hint="Stored encrypted at rest. Values are never shown again after save."
+              hint={t('envVars.help')}
             />
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" disabled={creating} onClick={() => navigate(`/projects/${projectId}/new`)}>
@@ -302,11 +302,11 @@ export function CreateApplicationPage() {
           <form className="flex flex-col gap-4" onSubmit={(event) => void onCreateGit(event)}>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="git-name">Name</FieldLabel>
+                <FieldLabel htmlFor="git-name">{t('ui.name')}</FieldLabel>
                 <Input id="git-name" name="name" required placeholder="hello-go" disabled={creating} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="git-url">Git URL</FieldLabel>
+                <FieldLabel htmlFor="git-url">{t('ui.gitUrl')}</FieldLabel>
                 <Input
                   id="git-url"
                   name="gitUrl"
@@ -318,11 +318,11 @@ export function CreateApplicationPage() {
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="git-ref">Ref</FieldLabel>
+                <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>
                 <Input id="git-ref" name="gitRef" defaultValue="main" disabled={creating} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="git-dockerfile">Dockerfile / compose</FieldLabel>
+                <FieldLabel htmlFor="git-dockerfile">{t('ui.buildFile')}</FieldLabel>
                 <Input
                   id="git-dockerfile"
                   name="dockerfile"
@@ -331,11 +331,11 @@ export function CreateApplicationPage() {
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="git-port">Container port</FieldLabel>
+                <FieldLabel htmlFor="git-port">{t('ui.containerPort')}</FieldLabel>
                 <Input id="git-port" name="port" type="number" defaultValue={80} disabled={creating} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="git-host-port">Port on the node (optional)</FieldLabel>
+                <FieldLabel htmlFor="git-host-port">{t('ui.nodePort')}</FieldLabel>
                 <Input id="git-host-port" name="hostPort" type="number" disabled={creating} />
               </Field>
               <MemoryField id="git-memory" disabled={creating} />
@@ -345,7 +345,7 @@ export function CreateApplicationPage() {
               idPrefix="create-git-env"
               rows={envRows}
               onChange={setEnvRows}
-              hint="Stored encrypted at rest. Values are never shown again after save."
+              hint={t('envVars.help')}
             />
             {!hasOnlineNode ? (
               <p className="text-sm text-fg-faint">{t('projectDetail.newApp.needAgent')}</p>

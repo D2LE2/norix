@@ -188,7 +188,7 @@ export function ApplicationDetailPage() {
     try {
       setReleases(await listWorkloadReleases(workloadId))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load releases')
+      setError(apiError(cause))
     } finally {
       setReleasesLoading(false)
     }
@@ -238,8 +238,8 @@ export function ApplicationDetailPage() {
     // Don't clobber the Edit form while the user is typing (env values especially), but fill it the
     // first time: a direct link opens this tab with an empty form (#514).
     if (foundWorkload && (tabRef.current !== 'edit' || filledRef.current !== foundWorkload.id)) fillEdit(foundWorkload)
-    if (!foundProject) setError('Project not found')
-    else if (!foundWorkload) setError('App not found')
+    if (!foundProject) setError(t('projects.missing'))
+    else if (!foundWorkload) setError(t('appDetail.notFound'))
   }
 
   useEffect(() => {
@@ -249,7 +249,7 @@ export function ApplicationDetailPage() {
       try {
         await refresh()
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load the app')
+        if (!cancelled) setError(apiError(cause))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -286,7 +286,7 @@ export function ApplicationDetailPage() {
       try {
         if (tab === 'build') {
           if (!latestBuildId) {
-            if (!cancelled) setBuildLines(['No build yet. Deploy from git to produce build logs.'])
+            if (!cancelled) setBuildLines([t('appDetail.build.none')])
             return
           }
           const result = await getBuildLogs(latestBuildId, 300)
@@ -296,16 +296,16 @@ export function ApplicationDetailPage() {
             : []
           setBuildLines([
             ...header,
-            ...(result.lines.length ? result.lines : ['No build log lines yet. Waiting for builder…']),
+            ...(result.lines.length ? result.lines : [t('appDetail.build.waiting')]),
           ])
         } else {
           const lines = await getWorkloadLogs(workloadIdForLogs, 80)
           if (cancelled) return
-          setRuntimeLines(lines.length ? lines : ['No runtime log lines yet.'])
+          setRuntimeLines(lines.length ? lines : [t('appDetail.logs.empty')])
         }
       } catch (cause) {
         if (cancelled) return
-        const message = cause instanceof Error ? cause.message : 'Could not load logs'
+        const message = apiError(cause)
         if (tab === 'build') setBuildLines([message])
         else setRuntimeLines([message])
       } finally {
@@ -336,10 +336,10 @@ export function ApplicationDetailPage() {
     setBusy(true)
     try {
       await stopWorkload(workload.id)
-      setNotice('Stopping. It takes a few seconds. You can start the app again.')
+      setNotice(t('appDetail.stopping'))
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not stop')
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }
@@ -362,7 +362,7 @@ export function ApplicationDetailPage() {
       }))
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('deploy.failed'))
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }
@@ -376,10 +376,10 @@ export function ApplicationDetailPage() {
     try {
       const env = await revealWorkloadEnv(workload.id)
       setEditEnvRows(envMapToRows(env))
-      setNotice('Secrets revealed in the editor (audited). Save only if you intend to change them.')
+      setNotice(t('appDetail.revealed'))
       goTab('edit')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not reveal env')
+      setError(apiError(cause))
     } finally {
       setRevealBusy(false)
     }
@@ -393,11 +393,11 @@ export function ApplicationDetailPage() {
     setRollbackId(releaseId)
     try {
       await rollbackWorkload(workload.id, releaseId)
-      setNotice('Going back to that version…')
+      setNotice(t('appDetail.release.going'))
       await refresh()
       await refreshReleases()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not go back to that version')
+      setError(apiError(cause))
     } finally {
       setRollbackId('')
     }
@@ -416,11 +416,11 @@ export function ApplicationDetailPage() {
         dockerfilePath: workload.dockerfilePath || 'Dockerfile',
         containerPort: workload.containerPort || 80,
       })
-      setNotice(`Rebuild queued (${shortId(build.buildId)}).`)
+      setNotice(t('appDetail.rebuilding', { id: shortId(build.buildId) }))
       goTab('build')
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not rebuild from git')
+      setError(apiError(cause))
     } finally {
       setGitBusy(false)
     }
@@ -434,10 +434,10 @@ export function ApplicationDetailPage() {
     setNotice('')
     try {
       const result = await backupWorkloadVolume(workload.id, name)
-      setNotice(`Volume backup queued (${result.opId}). Tar lands on the pinned node under /var/lib/norix/volume-backups.`)
+      setNotice(t('appDetail.volumeBackup', { id: result.opId }))
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not backup volume')
+      setError(apiError(cause))
     } finally {
       setVolumeOpBusy('')
     }
@@ -477,11 +477,11 @@ export function ApplicationDetailPage() {
       })
       setWorkload(updated)
       fillEdit(updated)
-      setNotice('Details saved.')
+      setNotice(t('appDetail.saved'))
       goTab('summary')
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update')
+      setError(apiError(cause))
     } finally {
       setSavingEdit(false)
     }
@@ -619,7 +619,7 @@ export function ApplicationDetailPage() {
                 : t('appDetail.progress.action')}
           </AlertTitle>
           <AlertDescription>
-            {workloadHint(workload.status, workload.observedGeneration, workload.desiredGeneration, hasOnlineNode)}
+            {workloadHint(t, workload.status, workload.observedGeneration, workload.desiredGeneration, hasOnlineNode)}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -662,22 +662,22 @@ export function ApplicationDetailPage() {
         <div>
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <CardTitle>Build logs</CardTitle>
+              <CardTitle>{t('appDetail.build.title')}</CardTitle>
               <span className="font-mono text-xs text-muted-foreground">
-                {workload.latestBuildId ? shortId(workload.latestBuildId, 12) : 'no build'}
+                {workload.latestBuildId ? shortId(workload.latestBuildId, 12) : t('appDetail.build.no')}
               </span>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <p className="text-sm text-muted-foreground">
                 {workload.status === 'building' || workload.imageOrSource === 'pending-build'
-                  ? 'The agent is building this image. The log lines appear here when the build finishes. An image deploy (mysql, traefik) has no build.'
-                  : 'Build logs exist only after a git build (default 800 lines, 14 days, or 32 MiB). An image such as nginx:alpine has no build.'}
+                  ? t('appDetail.build.running')
+                  : t('appDetail.build.help')}
               </p>
               <LogViewer
-                label="Build logs"
+                label={t('appDetail.build.title')}
                 text={buildLines.join('\n')}
                 loading={logsLoading && buildLines.length === 0}
-                emptyMessage="No build log lines yet."
+                emptyMessage={t('appDetail.build.empty')}
                 maxHeightClass="max-h-[32rem]"
               />
             </CardContent>
@@ -689,31 +689,31 @@ export function ApplicationDetailPage() {
         <div>
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <CardTitle>Release history</CardTitle>
+              <CardTitle>{t('appDetail.release.title')}</CardTitle>
               <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => void refreshReleases()}>
-                Refresh
+                {t('ui.refresh')}
               </Button>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
-                Each deploy keeps its image, variables and limits, so you can go back to it.
+                {t('appDetail.release.help')}
               </p>
               {releasesLoading && releases.length === 0 ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2Icon className="size-4 animate-spin" aria-hidden />
-                  Loading releases…
+                  {t('appDetail.release.loading')}
                 </div>
               ) : releases.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No releases yet. Deploy once to create history.</p>
+                <p className="text-sm text-muted-foreground">{t('appDetail.release.empty')}</p>
               ) : (
                 <ul className="flex flex-col gap-4">
                   {releases.map((rel, index) => (
                     <li key={rel.id} className="flex flex-col gap-2 rounded-lg border p-3">
                       <div className="flex flex-wrap items-center gap-2 text-sm">
-                        <strong className="font-mono">gen {String(rel.generation)}</strong>
+                        <strong className="font-mono">{t('appDetail.release.number', { number: String(rel.generation) })}</strong>
                         <span className="text-muted-foreground">{rel.source || 'deploy'}</span>
                         <span className="font-mono text-muted-foreground">{rel.createdAt || ''}</span>
-                        {index === 0 ? <Badge>latest</Badge> : null}
+                        {index === 0 ? <Badge>{t('appDetail.release.latest')}</Badge> : null}
                       </div>
                       <div className="font-mono text-sm">{rel.imageOrSource || '—'}</div>
                       {rel.imageDigest ? <div className="font-mono text-xs text-muted-foreground">{rel.imageDigest}</div> : null}
@@ -725,7 +725,7 @@ export function ApplicationDetailPage() {
                           disabled={index === 0 || !!rollbackId || selectedBusy || !hasOnlineNode}
                           onClick={() => setRollbackConfirmId(rel.id)}
                         >
-                          {rollbackId === rel.id ? 'Going back…' : 'Go back to this version'}
+                          {rollbackId === rel.id ? t('appDetail.release.back') : t('appDetail.release.go')}
                         </Button>
                       </div>
                     </li>
@@ -760,16 +760,16 @@ export function ApplicationDetailPage() {
           <Card>
             <form onSubmit={(event) => void onSaveEdit(event)}>
               <CardHeader>
-                <CardTitle>Edit app</CardTitle>
+                <CardTitle>{t('appDetail.edit')}</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 <FieldGroup className="grid gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="edit-name">Name</FieldLabel>
+                    <FieldLabel htmlFor="edit-name">{t('ui.name')}</FieldLabel>
                     <Input id="edit-name" value={editName} onChange={(e) => setEditName(e.target.value)} required />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="edit-image">Image</FieldLabel>
+                    <FieldLabel htmlFor="edit-image">{t('ui.image')}</FieldLabel>
                     <Input id="edit-image" value={editImage} onChange={(e) => setEditImage(e.target.value)} />
                   </Field>
                   <Field>
@@ -792,27 +792,26 @@ export function ApplicationDetailPage() {
                   <MemoryField id="edit-memory" value={editMemory} onChange={setEditMemory} />
                   <NodeField id="edit-node" value={editNodeId} onChange={setEditNodeId} />
                   <Field>
-                    <FieldLabel htmlFor="edit-replicas">Replicas</FieldLabel>
+                    <FieldLabel htmlFor="edit-replicas">{t('ui.replicas')}</FieldLabel>
                     <Input id="edit-replicas" type="number" min={1} max={32} value={editReplicas} onChange={(e) => setEditReplicas(Number(e.target.value || 1))} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="edit-strategy">Strategy</FieldLabel>
+                    <FieldLabel htmlFor="edit-strategy">{t('ui.strategy')}</FieldLabel>
                     <FormSelect
                       id="edit-strategy"
                       value={editStrategy}
                       onValueChange={setEditStrategy}
                       options={[
-                        { value: 'spread', label: 'spread' },
-                        { value: 'binpack', label: 'binpack' },
+                        { value: 'spread', label: t('ui.spread') },
+                        { value: 'binpack', label: t('ui.together') },
                       ]}
                     />
                   </Field>
                 </FieldGroup>
                 <div className="grid gap-3 sm:col-span-2">
-                  <strong className="text-sm">Autoscaler</strong>
+                  <strong className="text-sm">{t('appDetail.autoscaler.title')}</strong>
                   <span className="text-sm text-muted-foreground">
-                    Needs, on the server of the panel, <code className="font-mono text-xs">NORIX_AUTOSCALER=1</code>. It is stored in the variables of the app
-                    (<code className="font-mono text-xs">NORIX_AUTOSCALE_*</code>) and applied with cooldown to avoid flapping.
+                    {t('appDetail.autoscaler.help')}
                   </span>
                   <label className="flex items-center gap-2 text-sm">
                     <input
@@ -820,32 +819,32 @@ export function ApplicationDetailPage() {
                       checked={editAutoscale.enabled}
                       onChange={(e) => setEditAutoscale({ ...editAutoscale, enabled: e.target.checked })}
                     />
-                    Enable autoscaling for this app
+                    {t('appDetail.autoscaler.on')}
                   </label>
                   {editAutoscale.enabled ? (
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field>
-                        <FieldLabel htmlFor="edit-as-min">Min replicas</FieldLabel>
+                        <FieldLabel htmlFor="edit-as-min">{t('appDetail.autoscaler.min')}</FieldLabel>
                         <Input id="edit-as-min" type="number" min={1} max={32} value={editAutoscale.minReplicas} onChange={(e) => setEditAutoscale({ ...editAutoscale, minReplicas: Number(e.target.value || 1) })} />
                       </Field>
                       <Field>
-                        <FieldLabel htmlFor="edit-as-max">Max replicas</FieldLabel>
+                        <FieldLabel htmlFor="edit-as-max">{t('appDetail.autoscaler.max')}</FieldLabel>
                         <Input id="edit-as-max" type="number" min={1} max={32} value={editAutoscale.maxReplicas} onChange={(e) => setEditAutoscale({ ...editAutoscale, maxReplicas: Number(e.target.value || 1) })} />
                       </Field>
                       <Field>
-                        <FieldLabel htmlFor="edit-as-cpu">CPU target %</FieldLabel>
+                        <FieldLabel htmlFor="edit-as-cpu">{t('appDetail.autoscaler.cpu')}</FieldLabel>
                         <Input id="edit-as-cpu" type="number" min={0} max={100} value={editAutoscale.cpuTarget} onChange={(e) => setEditAutoscale({ ...editAutoscale, cpuTarget: Number(e.target.value || 0) })} />
                       </Field>
                       <Field>
-                        <FieldLabel htmlFor="edit-as-mem">Memory target % (0=off)</FieldLabel>
+                        <FieldLabel htmlFor="edit-as-mem">{t('appDetail.autoscaler.memory')}</FieldLabel>
                         <Input id="edit-as-mem" type="number" min={0} max={100} value={editAutoscale.memTarget} onChange={(e) => setEditAutoscale({ ...editAutoscale, memTarget: Number(e.target.value || 0) })} />
                       </Field>
                       <Field>
-                        <FieldLabel htmlFor="edit-as-rps">RPS target (0=off)</FieldLabel>
+                        <FieldLabel htmlFor="edit-as-rps">{t('appDetail.autoscaler.rps')}</FieldLabel>
                         <Input id="edit-as-rps" type="number" min={0} value={editAutoscale.rpsTarget} onChange={(e) => setEditAutoscale({ ...editAutoscale, rpsTarget: Number(e.target.value || 0) })} />
                       </Field>
                       <Field>
-                        <FieldLabel htmlFor="edit-as-cd">Cooldown ms</FieldLabel>
+                        <FieldLabel htmlFor="edit-as-cd">{t('appDetail.autoscaler.cooldown')}</FieldLabel>
                         <Input id="edit-as-cd" type="number" min={0} value={editAutoscale.cooldownMs} onChange={(e) => setEditAutoscale({ ...editAutoscale, cooldownMs: Number(e.target.value || 0) })} />
                       </Field>
                     </div>
@@ -853,15 +852,15 @@ export function ApplicationDetailPage() {
                 </div>
                 <FieldGroup className="grid gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="edit-zone">Zone</FieldLabel>
+                    <FieldLabel htmlFor="edit-zone">{t('ui.zone')}</FieldLabel>
                     <Input id="edit-zone" value={editZone} onChange={(e) => setEditZone(e.target.value)} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="edit-git">Git URL</FieldLabel>
+                    <FieldLabel htmlFor="edit-git">{t('ui.gitUrl')}</FieldLabel>
                     <Input id="edit-git" value={editGitUrl} onChange={(e) => setEditGitUrl(e.target.value)} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="edit-ref">Git ref</FieldLabel>
+                    <FieldLabel htmlFor="edit-ref">{t('ui.gitRef')}</FieldLabel>
                     <Input id="edit-ref" value={editGitRef} onChange={(e) => setEditGitRef(e.target.value)} />
                   </Field>
                   <Field>
@@ -869,28 +868,28 @@ export function ApplicationDetailPage() {
                     <Input id="edit-dockerfile" value={editDockerfile} onChange={(e) => setEditDockerfile(e.target.value)} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="edit-update-strategy">Update strategy</FieldLabel>
+                    <FieldLabel htmlFor="edit-update-strategy">{t('appDetail.update')}</FieldLabel>
                     <FormSelect
                       id="edit-update-strategy"
                       value={editUpdateStrategy}
                       onValueChange={setEditUpdateStrategy}
                       options={[
-                        { value: 'rolling', label: 'rolling (start before stop)' },
-                        { value: 'recreate', label: 'recreate (stop then start)' },
+                        { value: 'rolling', label: t('appDetail.update.rolling') },
+                        { value: 'recreate', label: t('appDetail.update.recreate') },
                       ]}
                     />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="edit-max-surge">Max surge</FieldLabel>
+                    <FieldLabel htmlFor="edit-max-surge">{t('appDetail.update.surge')}</FieldLabel>
                     <Input id="edit-max-surge" type="number" min={0} max={32} value={editMaxSurge} onChange={(e) => setEditMaxSurge(Number(e.target.value || 0))} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="edit-max-unavail">Max unavailable</FieldLabel>
+                    <FieldLabel htmlFor="edit-max-unavail">{t('appDetail.update.unavailable')}</FieldLabel>
                     <Input id="edit-max-unavail" type="number" min={0} max={32} value={editMaxUnavailable} onChange={(e) => setEditMaxUnavailable(Number(e.target.value || 0))} />
                   </Field>
                 </FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="edit-probes">Health check (JSON)</FieldLabel>
+                  <FieldLabel htmlFor="edit-probes">{t('appDetail.health.json')}</FieldLabel>
                   <textarea
                     id="edit-probes"
                     className="min-h-[6rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-sm"
@@ -899,7 +898,7 @@ export function ApplicationDetailPage() {
                     onChange={(e) => setEditProbeJson(e.target.value)}
                     spellCheck={false}
                   />
-                  <p className="text-xs text-muted-foreground">type: http, tcp, exec or none. If “liveness” fails, Norix restarts the app. If “readiness” fails, the app stops receiving visits until it answers again.</p>
+                  <p className="text-xs text-muted-foreground">{t('appDetail.health.help')}</p>
                 </Field>
                 <VolumeMountsEditor
                   idPrefix="edit-vol"
@@ -908,7 +907,7 @@ export function ApplicationDetailPage() {
                   disabled={savingEdit}
                 />
                 <p className="text-xs text-muted-foreground">
-                  The files of a volume stay on one node: they do not move if you empty it.
+                  {t('appDetail.volumesStay')}
                 </p>
                 <PortMappingPreview containerPort={editPort} hostPort={editHostPort} />
                 <EnvVarsEditor
@@ -917,12 +916,12 @@ export function ApplicationDetailPage() {
                   onChange={setEditEnvRows}
                   onReveal={() => setRevealConfirmOpen(true)}
                   revealBusy={revealBusy}
-                  hint="Only this app uses them. Leave ******** to keep the current secret. Import .env to merge keys. Reveal (owner/admin) loads plaintext and is audited."
+                  hint={t('appDetail.envHelp')}
                 />
                 <WorkloadSharedRefsPanel workloadId={workload.id} />
                 <div className="flex flex-wrap gap-2 pt-2">
-                  <Button type="submit" disabled={savingEdit}>{savingEdit ? 'Saving…' : 'Save changes'}</Button>
-                  <Button type="button" variant="outline" onClick={() => { fillEdit(workload); goTab('summary') }}>Cancel</Button>
+                  <Button type="submit" disabled={savingEdit}>{savingEdit ? t('ui.saving') : t('ui.saveChanges')}</Button>
+                  <Button type="button" variant="outline" onClick={() => { fillEdit(workload); goTab('summary') }}>{t('ui.cancel')}</Button>
                 </div>
               </CardContent>
             </form>
@@ -945,14 +944,14 @@ export function ApplicationDetailPage() {
       <AlertDialog open={stopConfirmOpen} onOpenChange={setStopConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Stop the app?</AlertDialogTitle>
+            <AlertDialogTitle>{t('appDetail.stopTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
               {t('appDetail.stopBody')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void onStop()}>Stop</AlertDialogAction>
+            <AlertDialogCancel>{t('ui.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void onStop()}>{t('application.action.stop')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -960,12 +959,12 @@ export function ApplicationDetailPage() {
       <AlertDialog open={revealConfirmOpen} onOpenChange={setRevealConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reveal secrets</AlertDialogTitle>
-            <AlertDialogDescription>Reveal plaintext secrets? This action is audited.</AlertDialogDescription>
+            <AlertDialogTitle>{t('appDetail.revealTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('appDetail.revealBody')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void onRevealEnv()}>Reveal</AlertDialogAction>
+            <AlertDialogCancel>{t('ui.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void onRevealEnv()}>{t('envVars.reveal')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -973,15 +972,15 @@ export function ApplicationDetailPage() {
       <AlertDialog open={rollbackConfirmId !== null} onOpenChange={(open) => { if (!open) setRollbackConfirmId(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Go back to this version?</AlertDialogTitle>
+            <AlertDialogTitle>{t('appDetail.release.ask')}</AlertDialogTitle>
             <AlertDialogDescription>
-              The app is deployed again with the image and the variables of that version.
+              {t('appDetail.release.body')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('ui.cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={() => rollbackConfirmId && void onRollback(rollbackConfirmId)}>
-              Go back to this version
+              {t('appDetail.release.go')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

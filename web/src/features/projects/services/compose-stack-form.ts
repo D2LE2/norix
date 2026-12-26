@@ -24,7 +24,7 @@ export function parseDomainLines(raw: string): Record<string, string> {
     const service = eq > 0 ? text.slice(0, eq).trim() : ''
     const host = eq > 0 ? text.slice(eq + 1).trim() : ''
     if (!service || !host) {
-      throw new Error(`Domain line ${index + 1} must look like service=hostname`)
+      throw new Error(`domain line ${index + 1}`)
     }
     out[service] = host
   })
@@ -44,7 +44,7 @@ export function parseVariableLines(raw: string, dropEmpty: boolean): Record<stri
     const eq = text.indexOf('=')
     const name = eq > 0 ? text.slice(0, eq).trim() : ''
     if (!name) {
-      throw new Error(`Variable line ${index + 1} must look like NAME=value`)
+      throw new Error(`variable line ${index + 1}`)
     }
     const value = text.slice(eq + 1)
     if (value === '' && dropEmpty) return

@@ -86,7 +86,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
       onAuthenticated(user)
     } catch (cause) {
       sessionStore.clear()
-      setError(cause instanceof Error ? apiError(cause.message) : t('auth.ssoFailed'))
+      setError(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -126,7 +126,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
       sessionStore.save(response.token, user)
       onAuthenticated(user)
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : t('auth.signInFailed')
+      const message = apiError(cause)
       const isTotpRequired =
         message.includes('TOTP_REQUIRED') ||
         (cause instanceof ConnectError && cause.code === Code.FailedPrecondition && message.includes('TOTP'))

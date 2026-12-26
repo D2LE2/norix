@@ -38,7 +38,7 @@ export function NodeShellPanel({
   workloadId?: string
   mode: 'host' | 'workload'
 }) {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const termRef = useRef<HTMLDivElement | null>(null)
   const term = useRef<Terminal | null>(null)
   const fit = useRef<FitAddon | null>(null)
@@ -95,7 +95,7 @@ export function NodeShellPanel({
       })
       sessionId.current = opened.sessionId
       const token = sessionStore.getToken()
-      if (!token) throw new Error('Not signed in')
+      if (!token) throw new Error(t('nodes.signIn'))
       const url = `${wsBase()}${opened.websocketPath}&access_token=${encodeURIComponent(token)}`
       const ws = new WebSocket(url)
       socket.current = ws
@@ -139,7 +139,7 @@ export function NodeShellPanel({
       }
       ws.onerror = () => setError(t('nodes.shell.wsError'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('nodes.shell.openFailed'))
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }

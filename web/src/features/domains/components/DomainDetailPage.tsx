@@ -18,6 +18,7 @@ import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
+import { tlsModeLabel } from '../lib/tls-mode'
 
 const PHASE_COPY: Record<DomainTlsPhase, MessageKey> = {
   queued: 'domains.phase.queued',
@@ -31,7 +32,7 @@ const PHASE_COPY: Record<DomainTlsPhase, MessageKey> = {
 const POLL_MS = 3000
 
 export function DomainDetailPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { domainId = '' } = useParams()
   const navigate = useNavigate()
   const [route, setRoute] = useState<DomainRoute | null>(null)
@@ -57,7 +58,7 @@ export function DomainDetailPage() {
         await refreshRoute()
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Could not load domain')
+          setError(apiError(cause))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -96,7 +97,7 @@ export function DomainDetailPage() {
       setNotice(t('domains.retryQueued', { hostname: route.hostname }))
       await refreshRoute()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not retry')
+      setError(apiError(cause))
     } finally {
       setActionBusy(false)
     }
@@ -190,7 +191,7 @@ export function DomainDetailPage() {
           </span>
         ) : (
           <span>
-            {route.tlsMode || 'auto'}
+            {t(tlsModeLabel(route.tlsMode))}
             {' · '}
             {t(PHASE_COPY[phase])}
           </span>
@@ -235,7 +236,7 @@ export function DomainDetailPage() {
           <dl className="grid grid-cols-1 gap-2 text-sm">
             <div className="flex justify-between gap-2">
               <dt className="text-muted-foreground">{t('domains.field.tlsMode')}</dt>
-              <dd>{route.tlsMode || 'auto'}</dd>
+              <dd>{t(tlsModeLabel(route.tlsMode))}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-muted-foreground">{t('domains.field.tlsPhase')}</dt>

@@ -1,3 +1,4 @@
+import { useLocale } from '../../../shared/i18n'
 import { useRef } from 'react'
 import { Eye, Plus, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -35,6 +36,7 @@ type Props = {
 }
 
 export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, revealBusy }: Props) {
+  const { t } = useLocale()
   const fileRef = useRef<HTMLInputElement>(null)
 
   function updateRow(index: number, patch: Partial<EnvRow>) {
@@ -60,18 +62,18 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong className="text-sm">Environment variables</strong>
+        <strong className="text-sm">{t('envVars.title')}</strong>
         <div className="flex flex-wrap items-center gap-1">
           <Button type="button" variant="ghost" size="sm" onClick={() => fileRef.current?.click()}>
-            <Upload data-icon="inline-start" /> Import .env
+            <Upload data-icon="inline-start" /> {t('envVars.import')}
           </Button>
           {onReveal ? (
             <Button type="button" variant="ghost" size="sm" disabled={revealBusy} onClick={() => onReveal()}>
-              <Eye data-icon="inline-start" /> {revealBusy ? 'Revealing…' : 'Reveal'}
+              <Eye data-icon="inline-start" /> {revealBusy ? t('envVars.revealing') : t('envVars.reveal')}
             </Button>
           ) : null}
           <Button type="button" variant="ghost" size="sm" onClick={addRow}>
-            <Plus data-icon="inline-start" /> Add
+            <Plus data-icon="inline-start" /> {t('ui.add')}
           </Button>
         </div>
       </div>
@@ -89,15 +91,14 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
       {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No env vars. Add keys like <code className="font-mono text-xs">FOO</code> /{' '}
-          <code className="font-mono text-xs">secret</code>.
+          {t('envVars.empty')}
         </p>
       ) : (
         <ul className="space-y-2">
           {rows.map((row, index) => (
             <li key={`${idPrefix}-${index}`} className="flex items-center gap-2">
               <label className="sr-only" htmlFor={`${idPrefix}-key-${index}`}>
-                Key
+                {t('envVars.name')}
               </label>
               <Input
                 id={`${idPrefix}-key-${index}`}
@@ -108,7 +109,7 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
                 onChange={(e) => updateRow(index, { key: e.target.value })}
               />
               <label className="sr-only" htmlFor={`${idPrefix}-val-${index}`}>
-                Value
+                {t('envVars.value')}
               </label>
               <Input
                 id={`${idPrefix}-val-${index}`}
@@ -126,7 +127,7 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Remove ${row.key || 'row'}`}
+                aria-label={t('envVars.remove', { name: row.key || 'row' })}
                 onClick={() => removeRow(index)}
               >
                 <Trash2 />

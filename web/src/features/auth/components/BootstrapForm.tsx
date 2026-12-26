@@ -53,7 +53,7 @@ export function BootstrapForm({ onConfigured }: BootstrapFormProps) {
       if (response.token && user) sessionStore.save(response.token, user)
       onConfigured(user)
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : ''
+      const message = apiError(cause)
       if (message.includes('BOOTSTRAP_TOKEN')) setError(t('auth.bootstrapTokenWrong'))
       else setError(message ? apiError(message) : t('auth.createAdminFailed'))
     } finally {

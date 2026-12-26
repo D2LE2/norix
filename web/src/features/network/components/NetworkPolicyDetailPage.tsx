@@ -18,7 +18,7 @@ function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'd
 }
 
 export function NetworkPolicyDetailPage() {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const { policyId = '' } = useParams()
   const navigate = useNavigate()
   const [policy, setPolicy] = useState<EgressPolicy | null>(null)
@@ -39,7 +39,7 @@ export function NetworkPolicyDetailPage() {
         }
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Could not load policy')
+          setError(apiError(cause))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -64,7 +64,7 @@ export function NetworkPolicyDetailPage() {
   if (!policy) {
     return (
       <section className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{error || 'This limit does not exist'}</p>
+        <p className="text-sm text-muted-foreground">{error || t('network.limitMissing')}</p>
         <Button type="button" variant="outline" onClick={() => navigate('/network')}>
           {t('common.back')}
         </Button>
@@ -75,12 +75,12 @@ export function NetworkPolicyDetailPage() {
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
-        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label="Breadcrumb">
+        <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" aria-label={t('ui.breadcrumb')}>
           <Link className="hover:text-foreground" to="/network">
-            Network
+            {t('network.title')}
           </Link>
           <ChevronRight className="size-3.5" aria-hidden />
-          <span className="font-medium text-foreground">Internet access</span>
+          <span className="font-medium text-foreground">{t('network.egressPolicy')}</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight font-mono text-lg">{policy.workloadId}</h1>
@@ -98,7 +98,7 @@ export function NetworkPolicyDetailPage() {
         <CardContent className="flex flex-col gap-3 pt-6 text-sm">
           <dl className="grid grid-cols-1 gap-2">
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">Mode</dt>
+              <dt className="text-muted-foreground">{t('network.reach')}</dt>
               <dd>{t(modeLabel(policy.mode))}</dd>
             </div>
             <div className="flex justify-between gap-2">
@@ -106,13 +106,13 @@ export function NetworkPolicyDetailPage() {
               <dd className="font-mono text-xs">{policy.id || '—'}</dd>
             </div>
             <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground">Allowed addresses</dt>
+              <dt className="text-muted-foreground">{t('network.allowed')}</dt>
               <dd className="break-all font-mono text-xs">
                 {policy.allowlist.length > 0 ? policy.allowlist.join(', ') : '—'}
               </dd>
             </div>
           </dl>
-          <p className="text-muted-foreground">Applied in nftables when apply is active.</p>
+          <p className="text-muted-foreground">{t('network.limitHelp')}</p>
         </CardContent>
       </Card>
     </section>

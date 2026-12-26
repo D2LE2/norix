@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { GitPullRequest, Loader2Icon, Plus } from 'lucide-react'
 import { cn } from 'cn'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -36,20 +35,14 @@ import {
 import type { Project } from '../../../gen/v1/workload_pb'
 import { listProjects } from '../../projects/services/projects-api'
 import { listPreviews, upsertPreview } from '../services/previews-api'
+import { useLocale } from '../../../shared/i18n'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
 
-function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = (status || '').toLowerCase()
-  if (key === 'ready' || key === 'active' || key === 'running') return 'default'
-  if (key === 'destroyed') return 'secondary'
-  if (key === 'failed') return 'destructive'
-  if (key === 'building' || key === 'pending') return 'outline'
-  return 'outline'
-}
-
 export function PreviewsPage() {
+  const { t, apiError } = useLocale()
   const navigate = useNavigate()
   const [projects, setProjects] = useState<Project[]>([])
   const [items, setItems] = useState<Awaited<ReturnType<typeof listPreviews>>>([])
@@ -73,7 +66,7 @@ export function PreviewsPage() {
 
   useEffect(() => {
     void refresh().catch((cause) => {
-      setError(cause instanceof Error ? cause.message : 'Could not load previews')
+      setError(apiError(cause))
       setLoading(false)
     })
   }, [])
@@ -101,34 +94,34 @@ export function PreviewsPage() {
         previewUrl: String(form.get('previewUrl') ?? ''),
         status: 'pending',
       })
-      setNotice('Preview registered')
+      setNotice(t('previews.registered'))
       setModalOpen(false)
       await refresh(projectId)
       if (created?.id) navigate(`/previews/${created.id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not register preview')
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }
   }
 
   const metrics = [
-    { label: 'Total', value: loading ? null : String(items.length) },
-    { label: 'Active', value: loading ? null : String(active) },
-    { label: 'Building', value: loading ? null : String(building) },
-    { label: 'Destroyed', value: loading ? null : String(destroyed) },
+    { label: t('ui.total'), value: loading ? null : String(items.length) },
+    { label: t('ui.active'), value: loading ? null : String(active) },
+    { label: t('previews.building'), value: loading ? null : String(building) },
+    { label: t('previews.destroyed'), value: loading ? null : String(destroyed) },
   ]
 
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="nx-title">Previews PR</h1>
-          <p className="text-sm text-muted-foreground">Ephemeral environments per pull request with auto-destroy on merge</p>
+          <h1 className="nx-title">{t('previews.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('previews.desc')}</p>
         </div>
         <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
           <Plus data-icon="inline-start" />
-          Register preview
+          {t('previews.register')}
         </Button>
       </header>
 
@@ -155,16 +148,16 @@ export function PreviewsPage() {
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle>Previews</CardTitle>
-            <CardDescription>Click a row to open detail</CardDescription>
+            <CardTitle>{t('nav.previews')}</CardTitle>
+            <CardDescription>{t('previews.click')}</CardDescription>
           </div>
           <select
-            aria-label="Project"
+            aria-label={t('ui.project')}
             className={cn(selectClass, 'sm:w-48')}
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
           >
-            <option value="" disabled>Select project</option>
+            <option value="" disabled>{t('ui.chooseProject')}</option>
             {projects.map((project) => (
               <option key={project.id} value={project.id}>{project.name}</option>
             ))}
@@ -177,13 +170,13 @@ export function PreviewsPage() {
             <Empty className="border border-dashed py-10">
               <EmptyHeader>
                 <EmptyMedia variant="icon"><GitPullRequest /></EmptyMedia>
-                <EmptyTitle>No previews</EmptyTitle>
-                <EmptyDescription>No previews in this project.</EmptyDescription>
+                <EmptyTitle>{t('previews.none')}</EmptyTitle>
+                <EmptyDescription>{t('previews.noneDesc')}</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
                   <Plus data-icon="inline-start" />
-                  Register preview
+                  {t('previews.register')}
                 </Button>
               </EmptyContent>
             </Empty>
@@ -192,10 +185,10 @@ export function PreviewsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Repository</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>{t('ui.repository')}</TableHead>
+                    <TableHead>{t('ui.state')}</TableHead>
                     <TableHead>PR</TableHead>
-                    <TableHead>URL</TableHead>
+                    <TableHead>{t('previews.url')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -212,7 +205,7 @@ export function PreviewsPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={statusVariant(item.status || 'pending')}>{item.status || 'pending'}</Badge>
+                        <StatusBadge status={item.status || 'pending'} />
                       </TableCell>
                       <TableCell>#{item.prNumber}</TableCell>
                       <TableCell className="max-w-[180px] truncate text-muted-foreground">
@@ -231,12 +224,12 @@ export function PreviewsPage() {
         <DialogContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onCreate(event)}>
             <DialogHeader>
-              <DialogTitle>Register preview</DialogTitle>
-              <DialogDescription>Link a PR to a preview URL in this project.</DialogDescription>
+              <DialogTitle>{t('previews.register')}</DialogTitle>
+              <DialogDescription>{t('previews.registerDesc')}</DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="pv-project">Project</FieldLabel>
+                <FieldLabel htmlFor="pv-project">{t('ui.project')}</FieldLabel>
                 <select id="pv-project" name="projectId" className={selectClass} value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
                   {projects.map((project) => (
                     <option key={project.id} value={project.id}>{project.name}</option>
@@ -244,7 +237,7 @@ export function PreviewsPage() {
                 </select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="pv-repo">Repository</FieldLabel>
+                <FieldLabel htmlFor="pv-repo">{t('ui.repository')}</FieldLabel>
                 <Input id="pv-repo" name="repo" required placeholder="org/app" disabled={busy} />
               </Field>
               <Field>
@@ -252,15 +245,15 @@ export function PreviewsPage() {
                 <Input id="pv-pr" name="prNumber" type="number" required defaultValue={1} disabled={busy} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="pv-url">Preview URL</FieldLabel>
+                <FieldLabel htmlFor="pv-url">{t('previews.previewUrl')}</FieldLabel>
                 <Input id="pv-url" name="previewUrl" placeholder="https://pr-42.preview.local" disabled={busy} />
               </Field>
             </FieldGroup>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>{t('ui.cancel')}</Button>
               <Button type="submit" disabled={busy}>
                 {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {busy ? 'Saving…' : 'Save preview'}
+                {busy ? t('ui.saving') : t('previews.save')}
               </Button>
             </DialogFooter>
           </form>

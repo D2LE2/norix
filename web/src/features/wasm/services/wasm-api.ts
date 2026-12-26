@@ -29,6 +29,6 @@ export async function createWasmFunction(input: {
       memoryLimitMb: input.memoryLimitMb ?? 64,
     }),
   )
-  if (!response.function) throw new Error('Wasm function was not returned')
+  if (!response.function) throw new Error('empty answer')
   return response.function
 }

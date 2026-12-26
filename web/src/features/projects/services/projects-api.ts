@@ -90,7 +90,7 @@ export async function deployAppTemplate(input: {
       envOverrides: input.envOverrides ?? {},
     }),
   )
-  if (!response.workload) throw new Error('The panel did not return the app. Reload the page.')
+  if (!response.workload) throw new Error('empty answer')
   return {
     workload: response.workload,
     hostPort: response.hostPort,
@@ -100,7 +100,7 @@ export async function deployAppTemplate(input: {
 
 export async function createProject(name: string): Promise<Project> {
   const response = await projectClient.createProject(create(CreateProjectRequestSchema, { name }))
-  if (!response.project) throw new Error('Project was not returned')
+  if (!response.project) throw new Error('empty answer')
   return response.project
 }
 
@@ -135,7 +135,7 @@ export async function upsertNotificationChannel(input: {
       enabled: input.enabled,
     }),
   )
-  if (!response.channel) throw new Error('Notification channel was not returned')
+  if (!response.channel) throw new Error('empty answer')
   return response.channel
 }
 
@@ -165,7 +165,7 @@ export async function createEnvironment(input: {
       slug: input.slug ?? '',
     }),
   )
-  if (!response.environment) throw new Error('Environment was not returned')
+  if (!response.environment) throw new Error('empty answer')
   return response.environment
 }
 
@@ -177,7 +177,7 @@ export async function updateEnvironment(input: {
   const response = await projectClient.updateEnvironment(
     create(UpdateEnvironmentRequestSchema, { id: input.id, name: input.name, slug: input.slug }),
   )
-  if (!response.environment) throw new Error('Environment was not returned')
+  if (!response.environment) throw new Error('empty answer')
   return response.environment
 }
 
@@ -393,7 +393,7 @@ export async function createWorkload(input: {
       volumeMounts: input.volumeMounts ?? [],
     }),
   }))
-  if (!response.workload) throw new Error('The panel did not return the app. Reload the page.')
+  if (!response.workload) throw new Error('empty answer')
   return response.workload
 }
 
@@ -459,7 +459,7 @@ export async function updateWorkload(input: {
       volumeMounts: input.volumeMounts ?? [],
     }),
   }))
-  if (!response.workload) throw new Error('The panel did not return the app. Reload the page.')
+  if (!response.workload) throw new Error('empty answer')
   return response.workload
 }
 

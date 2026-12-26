@@ -26,6 +26,7 @@ import {
 } from '../services/compose-stack-form'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { LogViewer } from '../../../shared/ui/LogViewer'
+import { useLocale, type TFn } from '../../../shared/i18n'
 
 function serviceStatus(svc: ComposeStackService): string {
   if (svc.state === 'exited') return svc.exitCode === 0 ? 'stopped' : 'failed'
@@ -36,21 +37,25 @@ function serviceStatus(svc: ComposeStackService): string {
   return 'pending'
 }
 
-function serviceLabel(svc: ComposeStackService): string {
-  if (svc.state === 'exited') return svc.exitCode === 0 ? 'Completed' : `Exited ${svc.exitCode}`
-  if (svc.health) return `${svc.state} · ${svc.health}`
-  return svc.state || 'unknown'
+function serviceLabel(t: TFn, svc: ComposeStackService): string {
+  if (svc.state === 'exited') return svc.exitCode === 0 ? t('compose.completed') : t('compose.exited', { code: svc.exitCode })
+  if (svc.state === 'running') return svc.health === 'unhealthy' ? t('ui.status.unready') : svc.health === 'starting' ? t('compose.starting') : t('ui.status.running')
+  if (svc.state === 'restarting') return t('compose.restarting')
+  if (svc.state === 'created') return t('compose.created')
+  if (svc.state === 'paused') return t('compose.paused')
+  return svc.state || t('ui.unknown')
 }
 
-function stackHint(stack: ComposeStack): string {
+function stackHint(t: TFn, stack: ComposeStack): string {
   if (stack.message) return stack.message
-  if (!stack.assignedNodeId) return 'Waiting for an agent with Docker to claim this stack.'
-  if (stack.status === 'pending') return 'Deploying. It takes a few seconds.'
-  if (stack.status === 'removing') return 'Running docker compose down. Volumes are kept unless you choose to purge them.'
+  if (!stack.assignedNodeId) return t('compose.hint.waiting')
+  if (stack.status === 'pending') return t('compose.hint.deploying')
+  if (stack.status === 'removing') return t('compose.hint.removing')
   return ''
 }
 
 function StackLogs({ stack }: { stack: ComposeStack }) {
+  const { t } = useLocale()
   const [service, setService] = useState('')
   const [lines, setLines] = useState<ComposeStackLogLine[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -87,25 +92,25 @@ function StackLogs({ stack }: { stack: ComposeStack }) {
   return (
     <div className="mt-3 space-y-2">
       <div className="space-y-1.5">
-        <Label htmlFor={`stack-logs-${stack.id}`}>Service</Label>
+        <Label htmlFor={`stack-logs-${stack.id}`}>{t('compose.service')}</Label>
         <FormSelect
           id={`stack-logs-${stack.id}`}
           value={service || '__all__'}
           onValueChange={(value) => setService(value === '__all__' ? '' : value)}
           options={[
-            { value: '__all__', label: 'All services' },
+            { value: '__all__', label: t('compose.allServices') },
             ...names.map((name) => ({
               value: name,
-              label: name === '_deploy' ? 'deploy output' : name,
+              label: name === '_deploy' ? t('compose.output') : name,
             })),
           ]}
         />
       </div>
       <LogViewer
-        label="Compose logs"
+        label={t('compose.logs')}
         text={logText}
         loading={!loaded && !logText}
-        emptyMessage="No log lines yet."
+        emptyMessage={t('compose.noLogs')}
         maxHeightClass="max-h-64"
       />
     </div>
@@ -113,35 +118,36 @@ function StackLogs({ stack }: { stack: ComposeStack }) {
 }
 
 function StackSettings({ stack }: { stack: ComposeStack }) {
+  const { t } = useLocale()
   const domains = Object.entries(stack.domains)
   return (
     <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
       <div>
-        <dt className="text-muted-foreground">Public services</dt>
+        <dt className="text-muted-foreground">{t('compose.public')}</dt>
         <dd className="font-mono text-xs">
-          {stack.publicServices.length ? stack.publicServices.join(', ') : 'none (all internal)'}
+          {stack.publicServices.length ? stack.publicServices.join(', ') : t('compose.nonePublic')}
         </dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">Domains</dt>
+        <dt className="text-muted-foreground">{t('nav.domains')}</dt>
         <dd className="font-mono text-xs">
-          {domains.length ? domains.map(([svc, host]) => `${host} → ${svc}`).join(' · ') : 'none'}
+          {domains.length ? domains.map(([svc, host]) => `${host} → ${svc}`).join(' · ') : t('compose.none')}
         </dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">Variables</dt>
+        <dt className="text-muted-foreground">{t('compose.variables')}</dt>
         <dd className="font-mono text-xs">
-          {stack.variableNames.length ? stack.variableNames.join(', ') : 'none'}
+          {stack.variableNames.length ? stack.variableNames.join(', ') : t('compose.none')}
         </dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">Volumes</dt>
+        <dt className="text-muted-foreground">{t('compose.volumes')}</dt>
         <dd className="font-mono text-xs">
           {stack.volumes.length
             ? stack.volumes
                 .map((volume) => `${volume.name} (${volume.kind}${volume.source ? `: ${volume.source}` : ''})`)
                 .join(' · ')
-            : 'none'}
+            : t('compose.none')}
         </dd>
       </div>
     </dl>
@@ -149,6 +155,7 @@ function StackSettings({ stack }: { stack: ComposeStack }) {
 }
 
 function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (stack: ComposeStack) => void }) {
+  const { t, apiError } = useLocale()
   const [publicText, setPublicText] = useState(stack.publicServices.join(', '))
   const [domainText, setDomainText] = useState(domainsToLines(stack.domains))
   const [variableText, setVariableText] = useState('')
@@ -166,7 +173,7 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
         variables: parseVariableLines(variableText, false),
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Invalid configuration')
+      setError(apiError(cause))
       return
     }
     setSaving(true)
@@ -175,7 +182,7 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
       setVariableText('')
       if (updated) onSaved(updated)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save configuration')
+      setError(apiError(cause))
     } finally {
       setSaving(false)
     }
@@ -184,7 +191,7 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
   return (
     <form className="mt-3 space-y-3 rounded-lg border p-3" onSubmit={(event) => void onSubmit(event)}>
       <div className="space-y-1.5">
-        <Label htmlFor={`stack-public-${stack.id}`}>Public services (comma-separated)</Label>
+        <Label htmlFor={`stack-public-${stack.id}`}>{t('compose.publicField')}</Label>
         <Input
           id={`stack-public-${stack.id}`}
           value={publicText}
@@ -193,7 +200,7 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`stack-domains-${stack.id}`}>Domains (service=hostname per line)</Label>
+        <Label htmlFor={`stack-domains-${stack.id}`}>{t('compose.domainsField')}</Label>
         <Textarea
           id={`stack-domains-${stack.id}`}
           rows={3}
@@ -203,7 +210,7 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`stack-vars-${stack.id}`}>Set variables (NAME=value; NAME= removes)</Label>
+        <Label htmlFor={`stack-vars-${stack.id}`}>{t('compose.variablesField')}</Label>
         <Textarea
           id={`stack-vars-${stack.id}`}
           rows={3}
@@ -218,13 +225,14 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
         </Alert>
       ) : null}
       <Button type="submit" disabled={saving}>
-        {saving ? 'Saving…' : 'Save configuration'}
+        {saving ? t('ui.saving') : t('compose.save')}
       </Button>
     </form>
   )
 }
 
 export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: string; refreshKey: number }) {
+  const { t, apiError } = useLocale()
   const [stacks, setStacks] = useState<ComposeStack[]>([])
   const [openLogs, setOpenLogs] = useState<string>('')
   const [openConfig, setOpenConfig] = useState<string>('')
@@ -259,8 +267,8 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
     const purge = action === 'delete' && !!purgeOnDelete[stack.id]
     if (action === 'delete') {
       const message = purge
-        ? `Delete stack “${stack.name}” and PURGE its named volumes and checkout? Data cannot be recovered.`
-        : `Delete stack “${stack.name}”? Containers are removed; named volumes are kept.`
+        ? t('compose.askPurge', { name: stack.name })
+        : t('compose.askDelete', { name: stack.name })
       if (!window.confirm(message)) return
     }
     setBusy(`${stack.id}:${action}`)
@@ -273,7 +281,7 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
           : current.map((item) => (item.id === stack.id && updated ? updated : item)),
       )
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `Could not ${action} stack`)
+      setError(apiError(cause))
     } finally {
       setBusy('')
     }
@@ -285,9 +293,9 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong className="inline-flex items-center gap-1.5 text-sm">
-          <Layers className="size-3.5" /> {stacks.length} compose stack{stacks.length === 1 ? '' : 's'}
+          <Layers className="size-3.5" /> {t('compose.count', { count: stacks.length })}
         </strong>
-        <span className="text-sm text-muted-foreground">Applied as a unit with docker compose on one agent</span>
+        <span className="text-sm text-muted-foreground">{t('compose.unit')}</span>
       </div>
       {error ? (
         <Alert variant="destructive">
@@ -295,7 +303,7 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
         </Alert>
       ) : null}
       {stacks.map((stack) => {
-        const hint = stackHint(stack)
+        const hint = stackHint(t, stack)
         const stopped = stack.desiredAction === 'stop'
         return (
           <Card key={stack.id}>
@@ -319,7 +327,7 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
                   {stack.services.map((svc) => (
                     <li key={svc.name} className="inline-flex items-center gap-1.5 text-sm">
                       <Badge variant={statusBadgeVariant(serviceStatus(svc))}>{svc.name}</Badge>
-                      <span className="text-muted-foreground">{serviceLabel(svc)}</span>
+                      <span className="text-muted-foreground">{serviceLabel(t, svc)}</span>
                       {svc.ports ? <span className="font-mono text-xs text-muted-foreground">· {svc.ports}</span> : null}
                     </li>
                   ))}
@@ -329,18 +337,18 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
               <div className="flex flex-wrap items-center gap-2">
                 {stopped ? (
                   <Button type="button" variant="secondary" size="sm" disabled={!!busy} onClick={() => void onAction(stack, 'start')}>
-                    Start
+                    {t('appDetail.action.start')}
                   </Button>
                 ) : (
                   <Button type="button" variant="secondary" size="sm" disabled={!!busy} onClick={() => void onAction(stack, 'stop')}>
-                    Stop
+                    {t('application.action.stop')}
                   </Button>
                 )}
                 <Button type="button" variant="secondary" size="sm" disabled={!!busy} onClick={() => void onAction(stack, 'redeploy')}>
-                  Deploy
+                  {t('appDetail.action.deploy')}
                 </Button>
                 <Button type="button" variant="secondary" size="sm" onClick={() => setOpenLogs(openLogs === stack.id ? '' : stack.id)}>
-                  {openLogs === stack.id ? 'Hide logs' : 'Logs'}
+                  {openLogs === stack.id ? t('compose.hideLogs') : t('ui.logs')}
                 </Button>
                 <Button
                   type="button"
@@ -348,7 +356,7 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
                   size="sm"
                   onClick={() => setOpenConfig(openConfig === stack.id ? '' : stack.id)}
                 >
-                  {openConfig === stack.id ? 'Close settings' : 'Settings'}
+                  {openConfig === stack.id ? t('compose.closeSettings') : t('ui.settings')}
                 </Button>
                 <label className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
                   <input
@@ -359,13 +367,13 @@ export function ComposeStacksPanel({ projectId, refreshKey }: { projectId: strin
                       setPurgeOnDelete((current) => ({ ...current, [stack.id]: event.target.checked }))
                     }
                   />
-                  Purge volumes on delete
+                  {t('compose.purge')}
                 </label>
                 <Button type="button" variant="destructive" size="sm" disabled={!!busy} onClick={() => void onAction(stack, 'delete')}>
-                  Delete
+                  {t('common.delete')}
                 </Button>
                 <span className="font-mono text-xs text-muted-foreground">
-                  {stack.composeProject} · gen {String(stack.observedGeneration)}/{String(stack.desiredGeneration)}
+                  {stack.composeProject} · {t('compose.version', { observed: String(stack.observedGeneration), desired: String(stack.desiredGeneration) })}
                 </span>
               </div>
               {openConfig === stack.id ? <StackConfigForm stack={stack} onSaved={replaceStack} /> : null}

@@ -44,7 +44,7 @@ export function EnvironmentsSwitcher({ projectId, environments, selectedId, onCh
       await onRefresh()
       onChange(created.id)
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : t('projectEnvironments.createFailed'))
+      setError(apiError(cause))
     } finally {
       setBusy(false)
     }

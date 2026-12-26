@@ -42,7 +42,7 @@ type TeamSharedVariablesCardProps = {
 }
 
 export function TeamSharedVariablesCard({ teamId, members }: TeamSharedVariablesCardProps) {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const mutator = canMutateTeamSharedVars(members)
   const [entries, setEntries] = useState<SharedVariableItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -55,7 +55,7 @@ export function TeamSharedVariablesCard({ teamId, members }: TeamSharedVariables
       const items = await listTeamSharedVariables(teamId)
       setEntries(items)
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t('teams.teamSharedVars.loadFailed'))
+      toast.error(apiError(cause))
     } finally {
       setLoading(false)
     }
@@ -82,7 +82,7 @@ export function TeamSharedVariablesCard({ teamId, members }: TeamSharedVariables
       setForm({ key: '', value: '', isSecret: true })
       await refresh()
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : t('teams.teamSharedVars.saveFailed'))
+      toast.error(apiError(cause))
     } finally {
       setBusy('')
     }

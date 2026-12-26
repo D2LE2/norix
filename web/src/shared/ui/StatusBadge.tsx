@@ -60,6 +60,12 @@ const LABELS: Record<string, MessageKey> = {
   success: 'ui.status.success',
   succeeded: 'ui.status.success',
   cancelled: 'ui.status.cancelled',
+  unready: 'ui.status.unready',
+  degraded: 'ui.status.degraded',
+  restoring: 'ui.status.restoring',
+  destroyed: 'ui.status.destroyed',
+  completed: 'ui.status.completed',
+  ok: 'ui.status.ready',
 }
 
 export function statusTone(status: string | undefined | null): StatusTone {

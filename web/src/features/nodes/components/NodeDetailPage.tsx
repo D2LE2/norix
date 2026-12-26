@@ -101,7 +101,7 @@ export function NodeDetailPage() {
         }
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : t('nodes.loadFailed'))
+          setError(apiError(cause))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -125,7 +125,7 @@ export function NodeDetailPage() {
       await cordonNode(node.id, cordoned)
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not change the node')
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -146,7 +146,7 @@ export function NodeDetailPage() {
       }
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not change the node')
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -166,7 +166,7 @@ export function NodeDetailPage() {
       })
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not save schedule')
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -183,7 +183,7 @@ export function NodeDetailPage() {
       })
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not request agent update')
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -195,11 +195,11 @@ export function NodeDetailPage() {
     setError('')
     setNotice('')
     try {
-      const result = await rotateNodeToken(node.id)
-      setNotice(result.message)
+      await rotateNodeToken(node.id)
+      setNotice(t('nodes.rotate.done'))
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not rotate token')
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -215,10 +215,10 @@ export function NodeDetailPage() {
     setNotice('')
     try {
       await setNodeClientCert(node.id, clientCertSha.trim())
-      setNotice(clientCertSha.trim() ? 'Client cert fingerprint saved.' : 'Client cert binding cleared.')
+      setNotice(clientCertSha.trim() ? t('nodes.cert.saved') : t('nodes.cert.cleared'))
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not save client cert')
+      setError(apiError(cause))
     } finally {
       setActionBusy('')
     }
@@ -232,7 +232,7 @@ export function NodeDetailPage() {
       name: node.name,
       kind: t('infra.node.kind'),
       status: node.status || 'offline',
-      statusLabel: nodeFleetStatusLabel(node),
+      statusLabel: nodeFleetStatusLabel(t, node),
       crumbs: [
         { label: t('infra.nodes.back'), to: '/nodes' },
         { label: node.name },
@@ -274,7 +274,7 @@ export function NodeDetailPage() {
     )
   }
 
-  const sched = scheduleBadge(node)
+  const sched = scheduleBadge(t, node)
 
   return (
     <ResourceWorkspace
@@ -329,7 +329,7 @@ export function NodeDetailPage() {
           <AlertTitle>{t('nodes.offlineHintTitle')}</AlertTitle>
           <AlertDescription>
             {t('nodes.offlineHintDesc', {
-              seen: node.lastSeenAt ? relativeAge(node.lastSeenAt) : '—',
+              seen: node.lastSeenAt ? relativeAge(t, node.lastSeenAt) : '—',
             })}
           </AlertDescription>
         </Alert>
@@ -341,9 +341,9 @@ export function NodeDetailPage() {
           {node.capabilities && !node.capabilities.dockerSocket ? (
             <Alert>
               <TriangleAlert />
-              <AlertTitle>This node cannot run apps</AlertTitle>
+              <AlertTitle>{t('nodes.noDocker')}</AlertTitle>
               <AlertDescription>
-                Norix cannot find Docker on it. Install Docker, or check that it is running.
+                {t('nodes.noDockerDesc')}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -404,10 +404,10 @@ export function NodeDetailPage() {
                   variant="outline"
                   disabled={!mutator || !!actionBusy || node.status !== 'online'}
                   onClick={() => void onUpdateAgent()}
-                  title={controlPlaneVersion ? `Pin agent to ${controlPlaneVersion}` : 'Pin agent to control-plane version'}
+                  title={controlPlaneVersion ? t('nodes.updateTo', { version: controlPlaneVersion }) : t('nodes.updateToPanel')}
                 >
                   {actionBusy === 'update-agent' ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                  Update agent
+                  {t('nodes.update')}
                 </Button>
                 <Button
                   type="button"
@@ -416,7 +416,7 @@ export function NodeDetailPage() {
                   disabled={!mutator || !!actionBusy}
                   onClick={() => setRotateConfirmOpen(true)}
                 >
-                  Rotate token
+                  {t('nodes.rotate')}
                 </Button>
                 <Button
                   type="button"
@@ -446,18 +446,18 @@ export function NodeDetailPage() {
             <form className="flex flex-col gap-3 border-t pt-4" onSubmit={(event) => void onSaveClientCert(event)}>
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="node-client-cert">Client cert SHA-256 (optional mTLS)</FieldLabel>
+                  <FieldLabel htmlFor="node-client-cert">{t('nodes.cert.label')}</FieldLabel>
                   <Input
                     id="node-client-cert"
                     value={clientCertSha}
                     onChange={(event) => setClientCertSha(event.target.value)}
-                    placeholder="64 hex chars — empty clears"
+                    placeholder={t('nodes.cert.hint')}
                     disabled={!mutator || !!actionBusy}
                   />
                 </Field>
               </FieldGroup>
               <Button type="submit" size="sm" variant="outline" disabled={!mutator || !!actionBusy}>
-                {actionBusy === 'client-cert' ? 'Saving…' : 'Save client cert'}
+                {actionBusy === 'client-cert' ? t('ui.saving') : t('nodes.cert.save')}
               </Button>
             </form>
           ) : null}
@@ -465,7 +465,7 @@ export function NodeDetailPage() {
           <form className="flex flex-col gap-3 border-t pt-4" onSubmit={(event) => void onSaveSchedule(event)}>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="node-schedule-role">Role</FieldLabel>
+                <FieldLabel htmlFor="node-schedule-role">{t('nodes.role')}</FieldLabel>
                 <select
                   id="node-schedule-role"
                   className={selectClass}
@@ -478,7 +478,7 @@ export function NodeDetailPage() {
                 </select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="node-zone">Zone</FieldLabel>
+                <FieldLabel htmlFor="node-zone">{t('ui.zone')}</FieldLabel>
                 <Input
                   id="node-zone"
                   value={scheduleZone}
@@ -488,7 +488,7 @@ export function NodeDetailPage() {
               </Field>
             </FieldGroup>
             <Button type="submit" size="sm" disabled={!mutator || !!actionBusy}>
-              {actionBusy === 'schedule' ? 'Saving…' : 'Save schedule'}
+              {actionBusy === 'schedule' ? t('ui.saving') : t('nodes.saveRole')}
             </Button>
           </form>
         </CardContent>
@@ -526,9 +526,9 @@ export function NodeDetailPage() {
       <AlertDialog open={rotateConfirmOpen} onOpenChange={setRotateConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Rotate token</AlertDialogTitle>
+            <AlertDialogTitle>{t('nodes.rotate')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Rotate credentials for “{node.name}”? The node receives new ones in a few seconds. Its apps keep running.
+              {t('nodes.rotate.body', { name: node.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -539,7 +539,7 @@ export function NodeDetailPage() {
                 void onRotateToken()
               }}
             >
-              Rotate token
+              {t('nodes.rotate')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
