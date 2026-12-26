@@ -153,18 +153,30 @@ func UpsertWorkloadVariableRef(
 	if err := WithTenant(ctx, tx, organizationID); err != nil {
 		return WorkloadVariableRef{}, err
 	}
-	if _, _, err := assertWorkloadInOrg(ctx, tx, organizationID, workloadID); err != nil {
+	projectID, environmentID, err := assertWorkloadInOrg(ctx, tx, organizationID, workloadID)
+	if err != nil {
+		return WorkloadVariableRef{}, err
+	}
+	teamID, err := TeamIDForProjectTx(ctx, tx, organizationID, projectID)
+	if err != nil {
 		return WorkloadVariableRef{}, err
 	}
 
+	// Only what ListSharedVariableCatalog offers: never the store of another application or team.
 	var scopeType, scopeID string
 	var isSecret bool
 	err = tx.QueryRow(ctx, `
 		SELECT s.scope_type::text, s.scope_id::text, e.is_secret
 		FROM variable_stores s
 		JOIN variable_entries e ON e.store_id = s.id AND e.organization_id = s.organization_id
-		WHERE s.id = $1::uuid AND s.organization_id = $2::uuid AND e.key = $3`,
-		storeID, organizationID, entryKey).Scan(&scopeType, &scopeID, &isSecret)
+		WHERE s.id = $1::uuid AND s.organization_id = $2::uuid AND e.key = $3
+		  AND (
+		    (s.scope_type = 'organization' AND s.scope_id = $2::uuid)
+		    OR (s.scope_type = 'team' AND s.scope_id = NULLIF($4, '')::uuid)
+		    OR (s.scope_type = 'project' AND s.scope_id = $5::uuid)
+		    OR (s.scope_type = 'environment' AND s.scope_id = NULLIF($6, '')::uuid)
+		  )`,
+		storeID, organizationID, entryKey, teamID, projectID, environmentID).Scan(&scopeType, &scopeID, &isSecret)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return WorkloadVariableRef{}, ErrVariableStoreNotFound
 	}

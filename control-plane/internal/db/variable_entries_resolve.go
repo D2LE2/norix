@@ -20,6 +20,22 @@ type ResolveWorkloadEnvInput struct {
 	WorkloadEnv    map[string]string
 }
 
+// VariablesError says which variable of an application cannot be used, and why. It is for a person.
+type VariablesError struct{ Key, Reason string }
+
+func (e *VariablesError) Error() string { return fmt.Sprintf("variable %q %s", e.Key, e.Reason) }
+
+func (w Workload) variablesReady() error {
+	if w.VariablesError != nil {
+		return w.VariablesError
+	}
+	return nil
+}
+
+func unreadableVariable(key string) error {
+	return &VariablesError{Key: key, Reason: "cannot be read: it was saved with another NORIX_BUILD_SECRETS_KEY. Save its value again"}
+}
+
 // scopedVariablePlainMap loads decrypted key→value entries for one store scope.
 func scopedVariablePlainMap(ctx context.Context, tx pgx.Tx, organizationID string, scopeType VariableScopeType, scopeID string) (map[string]string, error) {
 	if scopeID == "" {
@@ -53,7 +69,7 @@ func scopedVariablePlainMap(ctx context.Context, tx pgx.Tx, organizationID strin
 		}
 		plain, err := openVariableValue(ct, nonce)
 		if err != nil {
-			return nil, fmt.Errorf("open variable %q: %w", key, err)
+			return nil, unreadableVariable(key)
 		}
 		out[key] = plain
 	}
@@ -85,7 +101,7 @@ func resolveWorkloadVariableRefs(ctx context.Context, tx pgx.Tx, workloadID stri
 		}
 		plain, err := openVariableValue(ct, nonce)
 		if err != nil {
-			return nil, fmt.Errorf("open ref %q: %w", entryKey, err)
+			return nil, unreadableVariable(entryKey)
 		}
 		out[envKey] = plain
 	}
@@ -113,7 +129,7 @@ func mergeWithStrict(base, next map[string]string, layer string) (map[string]str
 		}
 		if strict {
 			if prev, ok := base[k]; ok && prev != v {
-				return nil, fmt.Errorf("NORIX_ENV_STRICT: key %q conflicts at layer %s", k, layer)
+				return nil, &VariablesError{Key: k, Reason: fmt.Sprintf("has another value in %s, and NORIX_ENV_STRICT does not allow it", layer)}
 			}
 		}
 		base[k] = v
@@ -149,25 +165,17 @@ func ResolveWorkloadEnv(ctx context.Context, tx pgx.Tx, in ResolveWorkloadEnvInp
 		return nil, err
 	}
 
-	merged := MergeScopedVariables(map[VariableScopeType]map[string]string{
-		ScopeOrganization: orgMap,
-		ScopeTeam:         teamMap,
-		ScopeProject:      projectMap,
-		ScopeEnvironment:  envMap,
-		ScopeApplication:  appStoreMap,
-	})
-
-	merged, err = mergeWithStrict(merged, refMap, "refs")
-	if err != nil {
-		return nil, err
-	}
-	workloadEnv := in.WorkloadEnv
-	if workloadEnv == nil {
-		workloadEnv = map[string]string{}
-	}
-	merged, err = mergeWithStrict(merged, workloadEnv, "workload_env")
-	if err != nil {
-		return nil, err
+	merged := map[string]string{}
+	for _, layer := range []struct {
+		name string
+		vars map[string]string
+	}{
+		{"the organization", orgMap}, {"the team", teamMap}, {"the project", projectMap}, {"the environment", envMap},
+		{"the app store", appStoreMap}, {"a reference", refMap}, {"the app", in.WorkloadEnv},
+	} {
+		if merged, err = mergeWithStrict(merged, layer.vars, layer.name); err != nil {
+			return nil, err
+		}
 	}
 	return merged, nil
 }
