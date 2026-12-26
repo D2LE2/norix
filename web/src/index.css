@@ -467,6 +467,19 @@
     color: var(--nx-brand-text);
   }
 
+  /* Title of a page */
+  .nx-title {
+    font-size: 25px;
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+    color: var(--nx-fg);
+  }
+  @media (min-width: 640px) {
+    .nx-title { font-size: 30px; }
+  }
+
   .nx-kbd {
     display: inline-flex;
     align-items: center;

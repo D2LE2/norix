@@ -5105,8 +5105,10 @@ type Project struct {
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	OrganizationId string                 `protobuf:"bytes,2,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
 	Name           string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Applications whose last update failed (read-only, only in list responses).
+	FailedWorkloads int32 `protobuf:"varint,4,opt,name=failed_workloads,json=failedWorkloads,proto3" json:"failed_workloads,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Project) Reset() {
@@ -5158,6 +5160,13 @@ func (x *Project) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *Project) GetFailedWorkloads() int32 {
+	if x != nil {
+		return x.FailedWorkloads
+	}
+	return 0
 }
 
 type CreateProjectRequest struct {
@@ -7812,11 +7821,12 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\aconfirm\x18\x03 \x01(\bR\aconfirm\"K\n" +
 	"\x1cDeleteWorkloadVolumeResponse\x12\x13\n" +
 	"\x05op_id\x18\x01 \x01(\tR\x04opId\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\tR\x06status\"V\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\"\x81\x01\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"*\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12)\n" +
+	"\x10failed_workloads\x18\x04 \x01(\x05R\x0ffailedWorkloads\"*\n" +
 	"\x14CreateProjectRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\">\n" +
 	"\x15CreateProjectResponse\x12%\n" +

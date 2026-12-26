@@ -508,7 +508,6 @@ export function ApplicationDetailPage() {
     name: workload.name,
     kind: t('application.kind'),
     status: workloadStatus,
-    statusLabel: workloadStatus,
     crumbs: [
       { label: t('nav.projects'), to: '/projects' },
       { label: project.name, to: `/projects/${project.id}` },
@@ -553,7 +552,6 @@ export function ApplicationDetailPage() {
       />
     ),
     menu: {
-      backLabel: t('application.backProjects'),
       groups: [
         {
           items: [

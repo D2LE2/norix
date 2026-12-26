@@ -14,6 +14,8 @@ type Project struct {
 	ID             string
 	OrganizationID string
 	Name           string
+	// Only in ListProjects.
+	FailedWorkloads int32
 }
 
 func CreateProject(ctx context.Context, pool *pgxpool.Pool, organizationID, name string, actor AuditActor) (Project, error) {
@@ -70,7 +72,10 @@ func ListProjects(ctx context.Context, pool *pgxpool.Pool, organizationID string
 		return nil, err
 	}
 
-	rows, err := tx.Query(ctx, `SELECT id::text, organization_id::text, name FROM projects ORDER BY created_at, name`)
+	rows, err := tx.Query(ctx, `
+		SELECT p.id::text, p.organization_id::text, p.name,
+		       (SELECT count(*)::int FROM workloads w WHERE w.project_id = p.id AND w.status = 'failed')
+		FROM projects p ORDER BY p.created_at, p.name`)
 	if err != nil {
 		return nil, fmt.Errorf("list projects: %w", err)
 	}
@@ -78,7 +83,7 @@ func ListProjects(ctx context.Context, pool *pgxpool.Pool, organizationID string
 	projects := make([]Project, 0)
 	for rows.Next() {
 		var project Project
-		if err := rows.Scan(&project.ID, &project.OrganizationID, &project.Name); err != nil {
+		if err := rows.Scan(&project.ID, &project.OrganizationID, &project.Name, &project.FailedWorkloads); err != nil {
 			return nil, fmt.Errorf("scan project: %w", err)
 		}
 		projects = append(projects, project)

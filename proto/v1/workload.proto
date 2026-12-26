@@ -589,6 +589,8 @@ message Project {
   string id = 1;
   string organization_id = 2;
   string name = 3;
+  // Applications whose last update failed (read-only, only in list responses).
+  int32 failed_workloads = 4;
 }
 
 message CreateProjectRequest {

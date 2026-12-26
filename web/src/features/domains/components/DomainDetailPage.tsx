@@ -145,7 +145,6 @@ export function DomainDetailPage() {
       { label: route.hostname },
     ],
     menu: {
-      backLabel: t('infra.domains.back'),
       groups: [
         {
           items: [

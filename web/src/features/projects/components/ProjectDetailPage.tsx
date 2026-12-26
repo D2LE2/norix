@@ -500,7 +500,6 @@ export function ProjectDetailPage() {
       </div>
     ),
     menu: {
-      backLabel: t('projects.backProjects'),
       groups: [
         {
           items: [
@@ -635,12 +634,6 @@ export function ProjectDetailPage() {
           workloads.length === 1
             ? t('resources.list.countOne', { project: project.name })
             : t('resources.list.count', { count: workloads.length, project: project.name })
-        }
-        actions={
-          <Button type="button" size="sm" onClick={() => navigate(`/projects/${project.id}/new`)}>
-            <Plus data-icon="inline-start" />
-            {t('resources.list.new')}
-          </Button>
         }
       >
         <CardToolbar>

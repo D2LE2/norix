@@ -157,7 +157,6 @@ export function DatabaseDetailPage() {
     name: database.name,
     kind: t('data.database.kind'),
     status,
-    statusLabel: status,
     crumbs: [
       { label: t('data.databases.back'), to: '/databases' },
       { label: database.name },
@@ -174,7 +173,6 @@ export function DatabaseDetailPage() {
       </Button>
     ),
     menu: {
-      backLabel: t('data.databases.back'),
       groups: [
         {
           items: [

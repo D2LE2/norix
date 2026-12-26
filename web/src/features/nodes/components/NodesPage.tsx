@@ -158,7 +158,7 @@ export function NodesPage() {
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{t('nodes.title')}</h1>
+          <h1 className="nx-title">{t('nodes.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('nodes.subtitle')}</p>
         </div>
         <Button type="button" size="sm" onClick={() => setModalOpen(true)}>

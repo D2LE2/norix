@@ -5,13 +5,14 @@ import {
   Box,
   Boxes,
   ChevronLeft,
-  ChevronRight,
-  ChevronsUpDown,
+  CircleUserRound,
   Database,
   DatabaseBackup,
+  Ellipsis,
   FolderKanban,
   GitPullRequest,
   Globe,
+  Languages,
   LayoutDashboard,
   LayoutTemplate,
   LineChart,
@@ -39,17 +40,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { SessionUser } from '../auth/services/session'
 import { useLocale, type MessageKey } from '../../shared/i18n'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { useActiveResourceChrome, type ResourceMenuGroup } from './resource-chrome'
 
 type NavItem = {
@@ -58,10 +55,27 @@ type NavItem = {
   icon: LucideIcon
   end?: boolean
   badge?: string
-  badgeLabel?: string
+  /** The badge says that something is wrong. */
+  bad?: boolean
 }
 
-type NavGroup = { labelKey?: MessageKey; items: NavItem[] }
+/** What needs attention in the menu. */
+export type MenuCounts = { nodesOnline: number; nodesTotal: number; failingApps: number; failingDomains: number }
+
+// Used now and then: they stay folded so the whole menu fits on a laptop.
+const MORE: NavItem[] = [
+  { to: '/app-templates', labelKey: 'shell.services', icon: LayoutTemplate },
+  { to: '/previews', labelKey: 'nav.previews', icon: GitPullRequest },
+  { to: '/sandboxes', labelKey: 'nav.sandboxes', icon: Boxes },
+  { to: '/wasm', labelKey: 'nav.runtimes', icon: Box },
+  { to: '/network', labelKey: 'nav.networks', icon: Network },
+  { to: '/observability', labelKey: 'nav.observability', icon: LineChart },
+]
+
+const ORGANIZATION: NavItem[] = [
+  { to: '/access', labelKey: 'shell.teamAccess', icon: Users },
+  { to: '/settings/notifications', labelKey: 'shell.notifications', icon: Bell },
+]
 
 function roleKey(role: number): MessageKey {
   if (role === 1) return 'nav.role.owner'
@@ -96,8 +110,7 @@ export function AppSidebar({
   user,
   onSignOut,
   cpVersion,
-  nodesOnline,
-  nodesTotal,
+  counts,
   dark,
   onThemeChange,
   onOpenSearch,
@@ -105,245 +118,198 @@ export function AppSidebar({
   user: SessionUser
   onSignOut: () => void
   cpVersion: string
-  nodesOnline: number
-  nodesTotal: number
+  counts: MenuCounts
   dark: boolean
   onThemeChange: (dark: boolean) => void
   onOpenSearch: () => void
 }) {
-  const { t, locale, setLocale } = useLocale()
-  const location = useLocation()
-  const navigate = useNavigate()
+  const { t } = useLocale()
+  const { pathname } = useLocation()
   const { state, toggleSidebar, isMobile, setOpenMobile } = useSidebar()
   const collapsed = state === 'collapsed' && !isMobile
   const chrome = useActiveResourceChrome()
-  const [showMain, setShowMain] = useState(false)
-
-  // A new resource opens its own menu again (Coolify: resource menu replaces main menu).
-  useEffect(() => {
-    setShowMain(false)
-  }, [chrome?.id])
+  const [moreOpen, setMoreOpen] = useState(false)
+  const inMore = MORE.some((item) => isActive(pathname, item.to))
+  const showMore = moreOpen || inMore
 
   // Close the mobile drawer after navigating.
   useEffect(() => {
     if (isMobile) setOpenMobile(false)
-  }, [location.pathname, isMobile, setOpenMobile])
+  }, [pathname, isMobile, setOpenMobile])
 
-  const groups: NavGroup[] = [
+  const daily: NavItem[] = [
+    { to: '/overview', labelKey: 'shell.home', icon: LayoutDashboard, end: true },
+    { to: '/projects', labelKey: 'nav.projects', icon: FolderKanban, ...failing(counts.failingApps) },
     {
-      items: [
-        { to: '/overview', labelKey: 'shell.dashboard', icon: LayoutDashboard, end: true },
-        { to: '/projects', labelKey: 'nav.projects', icon: FolderKanban },
-      ],
+      to: '/nodes',
+      labelKey: 'shell.nodes',
+      icon: Server,
+      badge: counts.nodesTotal > 0 ? t('shell.nodesUp', { online: counts.nodesOnline, total: counts.nodesTotal }) : undefined,
+      bad: counts.nodesOnline < counts.nodesTotal,
     },
-    {
-      labelKey: 'shell.group.infrastructure',
-      items: [
-        {
-          to: '/nodes',
-          labelKey: 'shell.nodes',
-          icon: Server,
-          badge: nodesTotal > 0 ? `${nodesOnline}/${nodesTotal}` : undefined,
-          badgeLabel: t('shell.nodesOnlineShort', { online: nodesOnline, total: nodesTotal }),
-        },
-        { to: '/network', labelKey: 'nav.networks', icon: Network },
-        { to: '/domains', labelKey: 'nav.domains', icon: Globe },
-      ],
-    },
-    {
-      labelKey: 'shell.group.data',
-      items: [
-        { to: '/databases', labelKey: 'nav.databases', icon: Database },
-        { to: '/ops', labelKey: 'nav.backups', icon: DatabaseBackup },
-      ],
-    },
-    {
-      labelKey: 'shell.group.platform',
-      items: [
-        { to: '/app-templates', labelKey: 'shell.services', icon: LayoutTemplate },
-        { to: '/previews', labelKey: 'nav.previews', icon: GitPullRequest },
-        { to: '/sandboxes', labelKey: 'nav.sandboxes', icon: Boxes },
-        { to: '/wasm', labelKey: 'nav.runtimes', icon: Box },
-      ],
-    },
-    {
-      labelKey: 'shell.group.observe',
-      items: [{ to: '/observability', labelKey: 'nav.observability', icon: LineChart }],
-    },
-    {
-      labelKey: 'shell.group.organization',
-      items: [
-        { to: '/access', labelKey: 'shell.teamAccess', icon: Users },
-        { to: '/settings/notifications', labelKey: 'shell.notifications', icon: Bell },
-      ],
-    },
+    { to: '/domains', labelKey: 'nav.domains', icon: Globe, ...failing(counts.failingDomains) },
+    { to: '/databases', labelKey: 'nav.databases', icon: Database },
+    { to: '/ops', labelKey: 'nav.backups', icon: DatabaseBackup },
   ]
+  function failing(n: number) {
+    return n > 0 ? { badge: t('shell.failing', { n }), bad: true } : {}
+  }
+  const rows = (items: NavItem[]) =>
+    items.map((item) => (
+      <li key={item.to}>
+        <NavRow {...item} label={t(item.labelKey)} collapsed={collapsed} pathname={pathname} />
+      </li>
+    ))
 
-  const resourceMenu = chrome?.menu
-  const showResource = Boolean(resourceMenu) && !showMain
+  const menu = chrome?.menu
+  const parent = chrome?.crumbs?.at(-2)
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" className="border-r-[var(--nx-sidebar-edge)]">
-      <SidebarHeader className="h-12 flex-row items-center gap-2 border-b border-[var(--nx-sidebar-edge)] px-4 py-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-        <NavLink
-          to="/overview"
-          className="flex min-w-0 items-center gap-2 rounded-md text-fg"
-          aria-label="Norix"
-        >
-          <NorixMark className="size-5 shrink-0 text-brand-text" />
-          <span className="text-[15px] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">norix</span>
-          {cpVersion ? (
-            <span
-              className="truncate text-xs font-medium text-fg-faint group-data-[collapsible=icon]:hidden"
-              title="Control plane"
-            >
-              {cpVersion}
-            </span>
-          ) : null}
-        </NavLink>
-      </SidebarHeader>
-
-      <SidebarContent className="gap-0 px-3 pt-4 pb-3 [background:linear-gradient(180deg,var(--nx-brand-wash),transparent_45%)]">
-        <SearchEntry collapsed={collapsed} onOpen={onOpenSearch} label={t('shell.searchPlaceholder')} />
-
-        {showResource && resourceMenu && chrome ? (
-          <nav aria-label={t('shell.resourceNav', { name: chrome.name })} className="mt-2">
+      <SidebarHeader className="gap-3 px-3 pt-4 pb-3">
+        <div className="flex h-9 items-center justify-between gap-2 pl-2.5 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:pl-0">
+          <NavLink to="/overview" className="flex min-w-0 items-center gap-2.5 rounded-md text-fg" aria-label="Norix">
+            <NorixMark className="size-6 shrink-0 text-brand-text" />
+            <span className="text-lg font-[650] tracking-tight group-data-[collapsible=icon]:hidden">norix</span>
+          </NavLink>
+          {!isMobile ? (
             <button
               type="button"
-              onClick={() => setShowMain(true)}
-              aria-label={t('shell.back', { label: resourceMenu.backLabel ?? t('shell.dashboard') })}
-              className="relative mb-1 flex h-9 w-full items-center justify-center rounded-md text-sm font-medium text-fg hover:bg-hover"
+              onClick={toggleSidebar}
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-fg-faint hover:bg-accent hover:text-fg"
+              aria-label={collapsed ? t('shell.expand') : t('shell.collapse')}
+              title={`${collapsed ? t('shell.expand') : t('shell.collapse')} (Ctrl/⌘+B)`}
             >
-              <ChevronLeft className="absolute left-2 size-3.5 text-fg-dim" aria-hidden />
-              <span className="truncate px-6 group-data-[collapsible=icon]:sr-only">{resourceMenu.backLabel ?? t('shell.dashboard')}</span>
+              {collapsed ? <PanelLeftOpen className="size-[18px]" aria-hidden /> : <PanelLeftClose className="size-[18px]" aria-hidden />}
             </button>
-            <ResourceGroups groups={resourceMenu.groups} pathname={location.pathname} collapsed={collapsed} />
-          </nav>
-        ) : (
-          <nav aria-label={t('shell.mainNav')} className="mt-2">
-            {resourceMenu && chrome ? (
-              <button
-                type="button"
-                onClick={() => setShowMain(false)}
-                aria-label={t('shell.openResourceMenu', { name: chrome.name })}
-                className="relative mb-2 flex h-9 w-full items-center justify-center rounded-md bg-hover text-sm font-medium text-fg ring-1 ring-[var(--nx-divider)] hover:bg-[var(--nx-brand-wash)] group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:ring-0"
-              >
-                <span className="truncate px-6 group-data-[collapsible=icon]:sr-only">{chrome.name}</span>
-                <ChevronRight className="absolute right-2 size-3.5 shrink-0 text-fg-dim group-data-[collapsible=icon]:static" aria-hidden />
-              </button>
+          ) : null}
+        </div>
+        <SearchEntry collapsed={collapsed} onOpen={onOpenSearch} label={t('find.title')} />
+      </SidebarHeader>
+
+      <SidebarContent className="gap-0 px-3 pt-0.5 pb-2">
+        {menu && chrome ? (
+          <>
+            {parent?.to ? (
+              <nav aria-label={t('shell.backTo')}>
+                <NavRow to={parent.to} end label={parent.label} icon={ChevronLeft} collapsed={collapsed} pathname="" />
+              </nav>
             ) : null}
-            {groups.map((group, index) => (
-              <div
-                key={group.labelKey ?? `g${index}`}
-                className={cn(index > 0 && 'mt-4 border-t border-[var(--nx-divider)] pt-4 group-data-[collapsible=icon]:mt-3 group-data-[collapsible=icon]:pt-3')}
-              >
-                {group.labelKey ? (
-                  <div className="px-2 pb-2 text-xs font-medium tracking-wide text-fg-faint uppercase group-data-[collapsible=icon]:sr-only">
-                    {t(group.labelKey)}
-                  </div>
-                ) : null}
-                <ul className="flex flex-col gap-0.5">
-                  {group.items.map((item) => (
-                    <li key={item.to}>
-                      <NavRow
-                        to={item.to}
-                        end={item.end}
-                        label={t(item.labelKey)}
-                        icon={item.icon}
-                        badge={item.badge}
-                        badgeLabel={item.badgeLabel}
-                        collapsed={collapsed}
-                        pathname={location.pathname}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
+            <div className="px-3 pt-2 pb-3 group-data-[collapsible=icon]:hidden">
+              <strong className="block text-[17px] leading-snug font-[650] break-words text-fg">{chrome.name}</strong>
+              {chrome.status ? <StatusBadge status={chrome.status} label={chrome.statusLabel} /> : null}
+            </div>
+            <nav aria-label={t('shell.resourceNav', { name: chrome.name })}>
+              <ResourceGroups groups={menu.groups} pathname={pathname} collapsed={collapsed} />
+            </nav>
+          </>
+        ) : (
+          <>
+            <nav aria-label={t('shell.mainNav')} className="mb-3">
+              <ul className="flex flex-col gap-0.5">
+                {rows(daily)}
+                <li>
+                  <button
+                    type="button"
+                    aria-expanded={showMore}
+                    aria-label={collapsed ? t(showMore ? 'shell.less' : 'shell.more') : undefined}
+                    disabled={inMore}
+                    onClick={() => setMoreOpen(!moreOpen)}
+                    className={cn(NAV_ROW, 'w-full text-fg-dim enabled:hover:text-fg disabled:text-fg-faint', collapsed && 'justify-center px-0')}
+                  >
+                    <span className="nx-tile">
+                      <Ellipsis />
+                    </span>
+                    {collapsed ? null : t(showMore ? 'shell.less' : 'shell.more')}
+                  </button>
+                </li>
+                {showMore ? rows(MORE) : null}
+              </ul>
+            </nav>
+            <nav aria-label={t('shell.orgNav')} className="mt-auto">
+              <ul className="flex flex-col gap-0.5">{rows(ORGANIZATION)}</ul>
+            </nav>
+          </>
         )}
       </SidebarContent>
 
-      <SidebarFooter className="flex-row items-center gap-1 border-t border-[var(--nx-sidebar-edge)] p-2 group-data-[collapsible=icon]:flex-col">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 text-left ring-1 ring-[var(--nx-divider)] hover:bg-hover group-data-[collapsible=icon]:ring-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
-            >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--nx-brand-wash)] text-xs font-semibold text-brand-text ring-1 ring-[var(--nx-sidebar-edge)]">
-                {initials(user)}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
-                <span className="truncate text-sm font-medium text-fg">{user.name || user.email}</span>
-                <span className="truncate text-xs text-fg-faint">{t(roleKey(user.role))}</span>
-              </span>
-              <ChevronsUpDown className="size-3.5 shrink-0 text-fg-faint group-data-[collapsible=icon]:hidden" aria-hidden />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side={isMobile ? 'top' : 'right'} align="end" className="w-60">
-            <DropdownMenuLabel className="font-normal">
-              <span className="block text-xs text-fg-faint">{t('shell.signedInAs')}</span>
-              <span className="block truncate text-sm font-medium">{user.email || user.name}</span>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => navigate('/access')}>
-              <Users aria-hidden />
-              {t('shell.teamAccess')}
-            </DropdownMenuItem>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                {dark ? <Moon aria-hidden /> : <Sun aria-hidden />}
-                {t('shell.theme')}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup value={dark ? 'dark' : 'light'} onValueChange={(v) => onThemeChange(v === 'dark')}>
-                  <DropdownMenuRadioItem value="dark">{t('shell.themeDark')}</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="light">{t('shell.themeLight')}</DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <Globe aria-hidden />
-                {t('shell.language')}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup value={locale} onValueChange={(v) => setLocale(v === 'es' ? 'es' : 'en')}>
-                  <DropdownMenuRadioItem value="en">{t('lang.en')}</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="es">{t('lang.es')}</DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={onSignOut}>
-              <LogOut aria-hidden />
-              {t('nav.signOut')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {!isMobile ? (
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            className="flex size-9 shrink-0 items-center justify-center rounded-md text-fg-faint hover:bg-hover hover:text-fg"
-            aria-label={collapsed ? t('shell.expand') : t('shell.collapse')}
-            title={`${collapsed ? t('shell.expand') : t('shell.collapse')} (Ctrl/⌘+B)`}
-          >
-            {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
-          </button>
-        ) : null}
+      <SidebarFooter className="border-t border-[var(--nx-sidebar-edge)] px-3 py-2.5">
+        <Account user={user} onSignOut={onSignOut} cpVersion={cpVersion} dark={dark} onThemeChange={onThemeChange} />
       </SidebarFooter>
     </Sidebar>
   )
 }
+
+/** Everything personal is here, at the bottom of the menu, on every page. */
+function Account({
+  user,
+  onSignOut,
+  cpVersion,
+  dark,
+  onThemeChange,
+}: {
+  user: SessionUser
+  onSignOut: () => void
+  cpVersion: string
+  dark: boolean
+  onThemeChange: (dark: boolean) => void
+}) {
+  const { t, locale, setLocale } = useLocale()
+  const navigate = useNavigate()
+  const name = user.name || user.email
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={t('shell.account', { name })}
+          className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-left hover:bg-accent data-[state=open]:bg-accent group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-[650] text-brand-text">
+            {initials(user)}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col leading-tight group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-sm font-[600] text-fg">{name}</span>
+            <span className="truncate text-xs text-fg-faint">{t(roleKey(user.role))}</span>
+          </span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="w-60">
+        <DropdownMenuItem onSelect={() => navigate('/access')}>
+          <CircleUserRound aria-hidden />
+          {t('shell.myAccount')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onThemeChange(!dark)}>
+          {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
+          {t(dark ? 'shell.useLight' : 'shell.useDark')}
+        </DropdownMenuItem>
+        <DropdownMenuItem lang={locale === 'es' ? 'en' : 'es'} onSelect={() => setLocale(locale === 'es' ? 'en' : 'es')}>
+          <Languages aria-hidden />
+          {t('shell.otherLanguage')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onSignOut}>
+          <LogOut aria-hidden />
+          {t('nav.signOut')}
+        </DropdownMenuItem>
+        {cpVersion ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs font-normal text-fg-faint">Norix {cpVersion}</DropdownMenuLabel>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+const MAC = /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 function SearchEntry({ collapsed, onOpen, label }: { collapsed: boolean; onOpen: () => void; label: string }) {
   if (collapsed) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" onClick={onOpen} className="nx-nav-item flex h-[38px] w-full items-center justify-center" aria-label={label}>
+          <button type="button" onClick={onOpen} className="nx-nav-item flex h-10 w-full shrink-0 items-center justify-center rounded-lg" aria-label={label}>
             <span className="nx-tile">
               <Search />
             </span>
@@ -357,14 +323,19 @@ function SearchEntry({ collapsed, onOpen, label }: { collapsed: boolean; onOpen:
     <button
       type="button"
       onClick={onOpen}
-      className="flex h-8 w-full items-center gap-2 rounded-lg border border-[var(--nx-control-border)] bg-[var(--nx-control)] px-2.5 text-sm text-fg-faint transition-colors hover:text-fg"
+      aria-keyshortcuts="Control+K Meta+K"
+      className="flex h-10 w-full shrink-0 items-center gap-2.5 rounded-lg border border-[var(--nx-control-border)] bg-background px-3 text-sm text-fg-faint transition-colors hover:text-fg"
     >
-      <Search className="size-3.5" aria-hidden />
+      <Search className="size-[18px]" aria-hidden />
       <span className="flex-1 text-left">{label}</span>
-      <kbd className="nx-kbd">⌘K</kbd>
+      <kbd className="hidden font-sans text-xs md:inline" aria-hidden>
+        {MAC ? '⌘K' : 'Ctrl K'}
+      </kbd>
     </button>
   )
 }
+
+const NAV_ROW = 'nx-nav-item flex min-h-10 items-center gap-2 rounded-lg pr-3 pl-1.5 text-left text-sm'
 
 function isActive(pathname: string, to: string, end?: boolean) {
   const base = to.split('?')[0]
@@ -377,7 +348,7 @@ function NavRow({
   label,
   icon: Icon,
   badge,
-  badgeLabel,
+  bad,
   collapsed,
   pathname,
 }: {
@@ -386,7 +357,7 @@ function NavRow({
   label: string
   icon: LucideIcon
   badge?: React.ReactNode
-  badgeLabel?: string
+  bad?: boolean
   collapsed: boolean
   pathname: string
 }) {
@@ -397,7 +368,7 @@ function NavRow({
       end={end}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'nx-nav-item flex h-[38px] items-center gap-3 rounded-md pr-2 pl-1 text-sm font-medium transition-colors',
+        NAV_ROW,
         active ? 'text-fg' : 'text-fg-dim hover:text-fg',
         collapsed && 'justify-center px-0',
       )}
@@ -405,9 +376,9 @@ function NavRow({
       <span className="nx-tile">
         <Icon />
       </span>
-      <span className={cn('flex-1 truncate', collapsed && 'sr-only')}>{label}</span>
+      <span className={cn('min-w-0 flex-1 py-1 leading-tight', collapsed && 'sr-only')}>{label}</span>
       {badge && !collapsed ? (
-        <span className="text-xs font-medium text-fg-faint tabular-nums" aria-label={badgeLabel} title={badgeLabel}>
+        <span className={cn('shrink-0 text-xs font-normal', bad ? 'font-[650] text-err' : 'text-fg-faint')}>
           {badge}
         </span>
       ) : null}
@@ -419,7 +390,7 @@ function NavRow({
       <TooltipTrigger asChild>{link}</TooltipTrigger>
       <TooltipContent side="right">
         {label}
-        {badgeLabel ? ` · ${badgeLabel}` : ''}
+        {typeof badge === 'string' ? `: ${badge}` : null}
       </TooltipContent>
     </Tooltip>
   )
@@ -442,7 +413,7 @@ function ResourceGroups({
           className={cn(index > 0 && 'mt-4 border-t border-[var(--nx-divider)] pt-4')}
         >
           {group.label ? (
-            <div className="px-2 pb-2 text-xs font-medium tracking-wide text-fg-faint uppercase group-data-[collapsible=icon]:sr-only">
+            <div className="px-3 pb-1.5 text-xs font-[600] text-fg-faint group-data-[collapsible=icon]:sr-only">
               {group.label}
             </div>
           ) : null}
@@ -464,7 +435,7 @@ function ResourceGroups({
                       <li key={child.to}>
                         <a
                           href={child.to}
-                          className="flex h-7 items-center rounded-md px-2 text-xs text-fg-dim hover:bg-hover hover:text-fg"
+                          className="flex min-h-8 items-center rounded-lg px-3 text-xs text-fg-dim hover:bg-accent hover:text-fg"
                         >
                           {child.label}
                         </a>

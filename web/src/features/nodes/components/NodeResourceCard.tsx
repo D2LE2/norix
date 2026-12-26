@@ -17,7 +17,7 @@ function Meter({ label, value }: { label: string; value: number }) {
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div
-          className={`h-full rounded-full ${pct > 85 ? 'bg-destructive' : pct > 70 ? 'bg-amber-500' : 'bg-primary'}`}
+          className={`h-full rounded-full ${pct > 85 ? 'bg-destructive' : pct > 70 ? 'bg-warn' : 'bg-primary'}`}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -64,7 +64,7 @@ export function NodeResourceCard({
         >
           <div className="flex items-center gap-2">
             <span
-              className={`size-2 shrink-0 rounded-full ${online ? 'bg-emerald-500' : 'bg-muted-foreground/40'}`}
+              className={`size-2 shrink-0 rounded-full ${online ? 'bg-ok' : 'bg-muted-foreground/40'}`}
               aria-hidden
             />
             <CardTitle className="truncate">{node.name}</CardTitle>

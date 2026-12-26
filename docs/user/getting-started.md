@@ -32,7 +32,7 @@ If you already have an account: **Login** with email/password (or SSO if your ad
 
 ## 2. Check the control plane
 
-- Sidebar: version badge under the **N** logo (from `/status`)
+- Menu: open your account, at the bottom, to see the version (from `/status`)
 - Or: `curl -sf https://YOUR_CP/status` → `"status":"operational"`
 
 ## 3. Add a worker (if you need containers)

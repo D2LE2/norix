@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ProjectService struct {
@@ -56,7 +56,9 @@ func (service ProjectService) ListProjects(ctx context.Context, _ *paasv1.ListPr
 	}
 	projects := make([]*paasv1.Project, 0, len(stored))
 	for _, project := range stored {
-		projects = append(projects, &paasv1.Project{Id: project.ID, OrganizationId: project.OrganizationID, Name: project.Name})
+		projects = append(projects, &paasv1.Project{
+			Id: project.ID, OrganizationId: project.OrganizationID, Name: project.Name, FailedWorkloads: project.FailedWorkloads,
+		})
 	}
 	return &paasv1.ListProjectsResponse{Projects: projects}, nil
 }

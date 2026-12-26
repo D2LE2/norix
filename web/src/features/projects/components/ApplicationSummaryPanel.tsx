@@ -32,7 +32,7 @@ function SummaryField({
 function MetricCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5 px-3 py-2">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <span className="text-xs font-medium text-muted-foreground">
         {label}
       </span>
       <span className="font-semibold tabular-nums leading-tight">{value}</span>
@@ -104,7 +104,7 @@ export function ApplicationSummaryPanel({
           </div>
           {workload.endpoint ? (
             <a
-              className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border bg-muted/40 px-3 py-2 text-sm font-medium text-primary underline-offset-4 hover:bg-muted hover:underline"
+              className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border bg-muted/40 px-3 py-2 text-sm font-medium text-brand-text underline-offset-4 hover:bg-muted hover:underline"
               href={appUrl(workload.endpoint)}
               target="_blank"
               rel="noreferrer"
@@ -116,7 +116,7 @@ export function ApplicationSummaryPanel({
             <Badge variant="secondary">{t('appDetail.summary.noEndpoint')}</Badge>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-sunk sm:grid-cols-3 lg:grid-cols-6">
           {metrics.map((item) => (
             <MetricCell key={item.label} label={item.label} value={item.value} />
           ))}
@@ -126,7 +126,7 @@ export function ApplicationSummaryPanel({
       <CardContent className="flex flex-col gap-6 pt-6">
         {workload.placements.length > 1 ? (
           <section aria-labelledby="app-summary-replicas">
-            <h3 id="app-summary-replicas" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <h3 id="app-summary-replicas" className="mb-3 text-xs font-semibold text-muted-foreground">
               {t('appDetail.field.replicas')}
             </h3>
             <ul className="divide-y rounded-lg border">
@@ -135,7 +135,7 @@ export function ApplicationSummaryPanel({
                   <span className="min-w-24 font-medium">{replica.nodeName || t('appDetail.replica.noNode')}</span>
                   <StatusBadge status={replica.status} />
                   {replica.ready && replica.endpoint ? (
-                    <a className="truncate font-mono text-xs text-primary underline-offset-4 hover:underline" href={appUrl(replica.endpoint)} target="_blank" rel="noreferrer">
+                    <a className="truncate font-mono text-xs text-brand-text underline-offset-4 hover:underline" href={appUrl(replica.endpoint)} target="_blank" rel="noreferrer">
                       {appUrl(replica.endpoint)}
                     </a>
                   ) : null}
@@ -145,7 +145,7 @@ export function ApplicationSummaryPanel({
           </section>
         ) : null}
         <section aria-labelledby="app-summary-placement">
-          <h3 id="app-summary-placement" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 id="app-summary-placement" className="mb-3 text-xs font-semibold text-muted-foreground">
             {t('appDetail.summary.section.placement')}
           </h3>
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -166,7 +166,7 @@ export function ApplicationSummaryPanel({
         <Separator />
 
         <section aria-labelledby="app-summary-network">
-          <h3 id="app-summary-network" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 id="app-summary-network" className="mb-3 text-xs font-semibold text-muted-foreground">
             {t('appDetail.summary.section.network')}
           </h3>
           <dl className="grid gap-4 sm:grid-cols-2">
@@ -193,7 +193,7 @@ export function ApplicationSummaryPanel({
 
         <section aria-labelledby="app-summary-env">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 id="app-summary-env" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <h3 id="app-summary-env" className="text-xs font-semibold text-muted-foreground">
               {t('appDetail.field.environment')}
             </h3>
             {envEntries.length > 0 ? (
@@ -229,7 +229,7 @@ export function ApplicationSummaryPanel({
         </section>
 
         <section aria-labelledby="app-summary-volumes">
-          <h3 id="app-summary-volumes" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 id="app-summary-volumes" className="mb-3 text-xs font-semibold text-muted-foreground">
             {t('appDetail.field.volumes')}
           </h3>
           {(workload.volumeMounts || []).length === 0 ? (

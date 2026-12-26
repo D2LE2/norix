@@ -12,6 +12,7 @@
 ### Changed
 
 - The panel has a new look (#598): new colors in both themes, a typeface that is easy to read, larger text and buttons, and short notices in the bottom right corner. The panel no longer asks Google for its fonts.
+- The menu fits on a laptop (#599): what is used now and then is inside **More**, it says how many applications and domains are failing, and inside a resource it shows its name and its state. Your account is at the bottom: theme, language, sign out and version. The search (Ctrl+K) also finds databases, domains and the sections of an application, and does not need accents. **New resource** is in **Home** and in each project, no longer next to the main action of every page.
 
 ### Fixed
 

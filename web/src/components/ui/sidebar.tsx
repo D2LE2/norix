@@ -193,6 +193,11 @@ function Sidebar({
             } as React.CSSProperties
           }
           side={side}
+          onCloseAutoFocus={(event) => {
+            // The button is not a SheetTrigger, so the focus has to go back by hand.
+            event.preventDefault()
+            document.getElementById("open-menu")?.focus()
+          }}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>

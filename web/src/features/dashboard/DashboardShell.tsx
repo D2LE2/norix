@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, Check, ChevronsUpDown, Menu, Plus, Search } from 'lucide-react'
+import { Check, ChevronsUpDown, Menu, Search } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,12 +14,15 @@ import type { SessionUser } from '../auth/services/session'
 import { renewSession } from '../auth/services/auth-api'
 import { sessionStore } from '../auth/services/session'
 import { listNodes } from '../nodes/services/nodes-api'
+import { listProjects } from '../projects/services/projects-api'
+import { listDomains } from '../domains/services/domains-api'
+import { normalizeDomainStatus } from '../domains/lib/domain-display'
 import { fetchControlPlaneStatus } from '../../shared/lib/status'
 import { useLocale, type MessageKey } from '../../shared/i18n'
 import { ErrorBoundary } from '../../shared/ui/ErrorBoundary'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { LoadingRows } from '../../shared/ui/States'
-import { AppSidebar, NorixMark } from './AppSidebar'
+import { AppSidebar, type MenuCounts } from './AppSidebar'
 import { CommandPalette } from './CommandPalette'
 import { NavProgress } from './NavProgress'
 import { useActiveResourceChrome, type Crumb } from './resource-chrome'
@@ -46,7 +49,7 @@ function readDark() {
 }
 
 const CRUMB_KEYS: Record<string, MessageKey> = {
-  overview: 'shell.dashboard',
+  overview: 'shell.home',
   projects: 'nav.projects',
   ops: 'nav.backups',
   databases: 'nav.databases',
@@ -68,8 +71,7 @@ const CRUMB_KEYS: Record<string, MessageKey> = {
 export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
   const [dark, setDark] = useState(readDark)
-  const [nodesOnline, setNodesOnline] = useState(0)
-  const [nodesTotal, setNodesTotal] = useState(0)
+  const [counts, setCounts] = useState<MenuCounts>({ nodesOnline: 0, nodesTotal: 0, failingApps: 0, failingDomains: 0 })
   const [cpVersion, setCpVersion] = useState('')
   const [commandOpen, setCommandOpen] = useState(false)
   const location = useLocation()
@@ -110,18 +112,19 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
 
   useEffect(() => {
     let cancelled = false
-    async function fleetPulse() {
-      try {
-        const nodes = await listNodes()
-        if (cancelled) return
-        setNodesTotal(nodes.length)
-        setNodesOnline(nodes.filter((node) => node.status === 'online').length)
-      } catch {
-        /* the pages surface their own errors */
-      }
+    async function pulse() {
+      // The pages show their own errors; here each number keeps its last value.
+      const [nodes, projects, domains] = await Promise.allSettled([listNodes(), listProjects(), listDomains()])
+      if (cancelled) return
+      setCounts((last) => ({
+        nodesTotal: nodes.status === 'fulfilled' ? nodes.value.length : last.nodesTotal,
+        nodesOnline: nodes.status === 'fulfilled' ? nodes.value.filter((node) => node.status === 'online').length : last.nodesOnline,
+        failingApps: projects.status === 'fulfilled' ? projects.value.reduce((sum, project) => sum + project.failedWorkloads, 0) : last.failingApps,
+        failingDomains: domains.status === 'fulfilled' ? domains.value.filter((route) => normalizeDomainStatus(route.status) === 'failed').length : last.failingDomains,
+      }))
     }
-    void fleetPulse()
-    const timer = window.setInterval(() => void fleetPulse(), 15000)
+    void pulse()
+    const timer = window.setInterval(() => void pulse(), 15000)
     return () => {
       cancelled = true
       window.clearInterval(timer)
@@ -153,8 +156,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
         user={user}
         onSignOut={onSignOut}
         cpVersion={cpVersion}
-        nodesOnline={nodesOnline}
-        nodesTotal={nodesTotal}
+        counts={counts}
         dark={dark}
         onThemeChange={setDark}
         onOpenSearch={() => setCommandOpen(true)}
@@ -209,17 +211,17 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
   return (
     <header
-      className={`sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 transition-[background-color,box-shadow,border-color] md:h-12 md:px-6 lg:px-8 ${
+      className={`sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 transition-[background-color,box-shadow,border-color] md:h-15 md:px-6 lg:px-8 ${
         scrolled
           ? 'border-b border-[var(--nx-divider)] bg-background/85 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md'
           : 'border-b border-transparent bg-background'
       }`}
     >
-      {/* Mobile: logo tile + current page */}
+      {/* Mobile: menu, current page and search */}
       <div className="flex min-w-0 items-center gap-2 md:hidden">
-        <Link to="/overview" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-hover" aria-label="Norix">
-          <NorixMark className="size-[18px] text-brand-text" />
-        </Link>
+        <Button id="open-menu" type="button" variant="outline" size="icon" onClick={toggleSidebar} aria-label={t('shell.openMenu')}>
+          <Menu aria-hidden />
+        </Button>
         <span className="truncate text-sm font-medium text-fg">{pageLabel}</span>
       </div>
 
@@ -259,24 +261,8 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {chrome?.actions ? <div className="hidden items-center gap-2 xl:flex">{chrome.actions}</div> : null}
-        {!chrome?.actions ? (
-          <Button asChild size="sm" className="hidden sm:inline-flex">
-            <Link to="/new">
-              <Plus data-icon="inline-start" aria-hidden />
-              {t('shell.newResource')}
-            </Link>
-          </Button>
-        ) : null}
-        <Button type="button" variant="ghost" size="icon-sm" onClick={onOpenSearch} aria-label={t('nav.search')} className="md:hidden">
+        <Button type="button" variant="outline" size="icon" onClick={onOpenSearch} aria-label={t('find.title')} className="md:hidden">
           <Search aria-hidden />
-        </Button>
-        <Button type="button" variant="ghost" size="icon-sm" asChild>
-          <Link to="/observability" aria-label={t('nav.alerts')} title={t('nav.alerts')}>
-            <Bell aria-hidden />
-          </Link>
-        </Button>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={toggleSidebar} aria-label={t('shell.openMenu')} className="md:hidden">
-          <Menu aria-hidden />
         </Button>
       </div>
     </header>

@@ -150,7 +150,7 @@ export function BackupDetailPage() {
           <span className="font-medium text-foreground">{backup.Filename}</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{backup.Filename}</h1>
+          <h1 className="nx-title">{backup.Filename}</h1>
           <Badge variant={backupStatusVariant(backup.Status || 'pending')}>{backup.Status || 'pending'}</Badge>
         </div>
       </header>

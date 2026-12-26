@@ -90,7 +90,7 @@ export function NetworkNodeDetailPage() {
           <span className="font-medium text-foreground">{node.name}</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{node.name}</h1>
+          <h1 className="nx-title">{node.name}</h1>
           <Badge variant={statusVariant(node.networkStatus || 'pending')}>
             {node.networkStatus || 'pending'}
           </Badge>
