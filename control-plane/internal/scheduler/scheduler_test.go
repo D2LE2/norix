@@ -211,7 +211,7 @@ func TestExcludeOfflineNodeOnReschedule(t *testing.T) {
 		{ID: "live", Name: "live", Status: "online", Role: "worker", DockerSocket: true, MemoryFreeMB: 4096},
 	}
 	picked, err := Select(nodes, Request{
-		MemoryLimitMB: 256,
+		MemoryLimitMB:  256,
 		ExcludeNodeIDs: map[string]struct{}{"dead": {}},
 	})
 	if err != nil {

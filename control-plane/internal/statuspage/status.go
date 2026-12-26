@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/version"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Component struct {
@@ -19,8 +19,8 @@ type Component struct {
 }
 
 type Features struct {
-	WebShell   bool `json:"web_shell"`
-	HostShell  bool `json:"host_shell"`
+	WebShell  bool `json:"web_shell"`
+	HostShell bool `json:"host_shell"`
 }
 
 type Report struct {

@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/secrets"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // EnvVarMaskedPlaceholder is returned by the API instead of plaintext env values (#8).
@@ -23,8 +23,8 @@ type envEncEntry struct {
 }
 
 type envEncEnvelope struct {
-	Version int                     `json:"__norix_env"`
-	Entries map[string]envEncEntry  `json:"entries"`
+	Version int                    `json:"__norix_env"`
+	Entries map[string]envEncEntry `json:"entries"`
 }
 
 // RevealWorkloadEnvironment returns decrypted env and writes an audit event (#23).

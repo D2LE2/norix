@@ -275,6 +275,14 @@ jobs:
           $$;
           SQL
 
+      - name: Go files are formatted (gofmt)
+        run: |
+          files=$(gofmt -l control-plane terraform-provider-norix sdk/go)
+          if [ -n "$files" ]; then
+            printf 'Run gofmt -w on these files:\n%s\n' "$files"
+            exit 1
+          fi
+
       - name: Run RLS isolation tests
         working-directory: control-plane
         env:

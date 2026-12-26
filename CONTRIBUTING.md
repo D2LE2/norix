@@ -129,7 +129,7 @@ Do not commit `.env`, join tokens, or `NORIX_BUILD_SECRETS_KEY`.
 
 ```bash
 # API
-cd control-plane && go test ./...
+cd control-plane && gofmt -l . && go test ./...
 
 # UI
 cd web && npm ci && npm run lint && npm run build

@@ -24,14 +24,14 @@ func (m mapResolver) LookupIPAddr(ctx context.Context, host string) ([]net.IPAdd
 
 func TestValidate_Table(t *testing.T) {
 	resolver := mapResolver{
-		"github.com":       {net.ParseIP("140.82.112.3")},
-		"evil.internal":    {net.ParseIP("10.0.0.5")},
-		"loop.example":     {net.ParseIP("127.0.0.1")},
-		"link.example":     {net.ParseIP("169.254.169.254")},
-		"cgnat.example":    {net.ParseIP("100.64.1.2")},
-		"ula.example":      {net.ParseIP("fd12:3456:789a::1")},
-		"mixed.example":    {net.ParseIP("1.2.3.4"), net.ParseIP("192.168.1.1")},
-		"allowme.example":  {net.ParseIP("10.1.2.3")},
+		"github.com":      {net.ParseIP("140.82.112.3")},
+		"evil.internal":   {net.ParseIP("10.0.0.5")},
+		"loop.example":    {net.ParseIP("127.0.0.1")},
+		"link.example":    {net.ParseIP("169.254.169.254")},
+		"cgnat.example":   {net.ParseIP("100.64.1.2")},
+		"ula.example":     {net.ParseIP("fd12:3456:789a::1")},
+		"mixed.example":   {net.ParseIP("1.2.3.4"), net.ParseIP("192.168.1.1")},
+		"allowme.example": {net.ParseIP("10.1.2.3")},
 	}
 	base := Policy{Resolver: resolver}
 
@@ -74,10 +74,10 @@ func TestValidate_Table(t *testing.T) {
 			allowlist: []string{"10.9.9.0/24"},
 		},
 		{
-			name:    "allowlist does not reopen http",
-			url:     "http://github.com/org/repo.git",
+			name:      "allowlist does not reopen http",
+			url:       "http://github.com/org/repo.git",
 			allowlist: []string{"github.com"},
-			wantErr: "http is not allowed",
+			wantErr:   "http is not allowed",
 		},
 	}
 

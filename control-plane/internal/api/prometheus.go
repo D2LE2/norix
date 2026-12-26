@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // PrometheusMetricsHandler exposes recent metric_samples as Prometheus text (optional).

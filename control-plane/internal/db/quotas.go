@@ -19,14 +19,14 @@ type TeamQuota struct {
 }
 
 type TeamUsageSnapshot struct {
-	TeamID         string
-	CPUUsed        int32
-	MemoryMBUsed   int64
-	DiskGBUsed     int64
-	SandboxesUsed  int32
-	PreviewsUsed   int32
-	WorkloadsUsed  int32
-	ReplicasUsed   int32
+	TeamID        string
+	CPUUsed       int32
+	MemoryMBUsed  int64
+	DiskGBUsed    int64
+	SandboxesUsed int32
+	PreviewsUsed  int32
+	WorkloadsUsed int32
+	ReplicasUsed  int32
 }
 
 type QuotaDelta struct {

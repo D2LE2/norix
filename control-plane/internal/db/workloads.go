@@ -29,8 +29,8 @@ type Workload struct {
 	PreferredHostPort   int32 // 0 = auto (#244)
 	ContainerPort       int32
 	AssignedNodeID      string
-	NodeAddress         string // Only in ListWorkloads.
-	PreferredNodeID     *string // Nil in an update keeps the saved one.
+	NodeAddress         string         // Only in ListWorkloads.
+	PreferredNodeID     *string        // Nil in an update keeps the saved one.
 	Replicas            []ReplicaPlace // Only in ListWorkloads.
 	ContainerID         string
 	LastError           string

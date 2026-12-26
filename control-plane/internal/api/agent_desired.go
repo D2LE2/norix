@@ -9,22 +9,22 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // desiredSnapshot is the apply payload shared by Heartbeat and WatchDesired (#44).
 type desiredSnapshot struct {
-	Workloads         []*paasv1.DesiredWorkload
-	Builds            []*paasv1.DesiredBuild
-	Edge              *paasv1.DesiredEdgePlan
-	Network           *paasv1.DesiredNetworkPlan
-	Wasm              *paasv1.DesiredWasmPlan
-	AgentVersion      string
-	ManagedDatabases  []*paasv1.DesiredManagedDatabase
-	ComposeStacks     []*paasv1.DesiredComposeStack
-	Fingerprint       string
+	Workloads        []*paasv1.DesiredWorkload
+	Builds           []*paasv1.DesiredBuild
+	Edge             *paasv1.DesiredEdgePlan
+	Network          *paasv1.DesiredNetworkPlan
+	Wasm             *paasv1.DesiredWasmPlan
+	AgentVersion     string
+	ManagedDatabases []*paasv1.DesiredManagedDatabase
+	ComposeStacks    []*paasv1.DesiredComposeStack
+	Fingerprint      string
 }
 
 func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID, nodeID string, desiredAgentVersion string) (desiredSnapshot, error) {

@@ -7,11 +7,11 @@ import (
 )
 
 const (
-	DefaultIdleTTL       = 30 * time.Minute
-	DefaultMaxPerNode    = 4
-	DefaultMaxPerOrg     = 16
-	ModeWorkload         = "workload"
-	ModeHost             = "host"
+	DefaultIdleTTL    = 30 * time.Minute
+	DefaultMaxPerNode = 4
+	DefaultMaxPerOrg  = 16
+	ModeWorkload      = "workload"
+	ModeHost          = "host"
 )
 
 type Session struct {
@@ -29,11 +29,11 @@ type Session struct {
 	ExpiresAt      time.Time
 	LastActive     time.Time
 
-	mu       sync.Mutex
-	browser  chan []byte // frames to browser
-	agent    chan []byte // frames to agent
-	closed   bool
-	closeCh  chan struct{}
+	mu         sync.Mutex
+	browser    chan []byte // frames to browser
+	agent      chan []byte // frames to agent
+	closed     bool
+	closeCh    chan struct{}
 	hasBrowser bool
 	hasAgent   bool
 }
@@ -227,7 +227,7 @@ func (s *Session) SendToBrowser(frame []byte) bool {
 	}
 }
 
-func (s *Session) AgentCh() <-chan []byte { return s.agent }
+func (s *Session) AgentCh() <-chan []byte   { return s.agent }
 func (s *Session) BrowserCh() <-chan []byte { return s.browser }
 
 func (s *Session) Snapshot() (mode, workloadID, shell string, cols, rows uint16) {

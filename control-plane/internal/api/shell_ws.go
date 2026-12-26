@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coder/websocket"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/auth"
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	"github.com/D2LE2/norix/control-plane/internal/shellhub"
+	"github.com/coder/websocket"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var shellWSLog = slog.Default().With("component", "shell-ws")

@@ -12,17 +12,17 @@ import (
 )
 
 type PRPreview struct {
-	ID               string
-	OrganizationID   string
-	ProjectID        string
-	Repo             string
-	PRNumber         int32
-	Status           string
-	PreviewURL       string
-	GithubCommentID  int64
-	TTLSeconds       int32
-	ExpiresAt        time.Time
-	CreatedAt        time.Time
+	ID              string
+	OrganizationID  string
+	ProjectID       string
+	Repo            string
+	PRNumber        int32
+	Status          string
+	PreviewURL      string
+	GithubCommentID int64
+	TTLSeconds      int32
+	ExpiresAt       time.Time
+	CreatedAt       time.Time
 }
 
 func ListPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) ([]PRPreview, error) {

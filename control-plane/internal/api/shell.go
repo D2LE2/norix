@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
-	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/D2LE2/norix/control-plane/internal/shellhub"
 )
 

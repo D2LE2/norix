@@ -10,11 +10,11 @@ import (
 
 // ElectionConfig controls Postgres-backed leader election (S17).
 type ElectionConfig struct {
-	Name        string
-	HolderID    string
-	TTL         time.Duration
-	RenewEvery  time.Duration
-	RetryEvery  time.Duration // when not leader
+	Name       string
+	HolderID   string
+	TTL        time.Duration
+	RenewEvery time.Duration
+	RetryEvery time.Duration // when not leader
 }
 
 // Normalize fills defaults: TTL 15s, renew every TTL/3, retry every renew.

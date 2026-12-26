@@ -7,24 +7,24 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/D2LE2/norix/control-plane/internal/samlauth"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/D2LE2/norix/control-plane/internal/samlauth"
 )
 
 // SSOPasswordPlaceholder marks users provisioned via SSO (password login disabled).
 const SSOPasswordPlaceholder = "$sso$no-password"
 
 type SSOProvider struct {
-	ID             string
-	OrganizationID string
-	Name           string
-	Kind           string
-	IssuerURL      string
-	ClientID       string
+	ID              string
+	OrganizationID  string
+	Name            string
+	Kind            string
+	IssuerURL       string
+	ClientID        string
 	ClientSecretEnc string
-	Enabled        bool
-	Metadata       map[string]string
+	Enabled         bool
+	Metadata        map[string]string
 }
 
 func ListSSOProviders(ctx context.Context, pool *pgxpool.Pool, organizationID string) ([]SSOProvider, error) {

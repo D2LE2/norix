@@ -34,20 +34,20 @@ type Volume struct {
 
 // Template is the on-disk YAML shape for a starter app (#54).
 type Template struct {
-	ID                   string   `yaml:"id"`
-	Name                 string   `yaml:"name"`
-	Category             string   `yaml:"category"`
-	Description          string   `yaml:"description"`
-	Image                string   `yaml:"image"`
-	ContainerPort        int32    `yaml:"container_port"`
-	CPUShares            int32    `yaml:"cpu_shares"`
-	MemoryLimitMB        int64    `yaml:"memory_limit_mb"`
-	DefaultWorkloadName  string   `yaml:"default_workload_name"`
-	Env                  []EnvVar `yaml:"env"`
-	Volumes              []Volume `yaml:"volumes"`
+	ID                  string   `yaml:"id"`
+	Name                string   `yaml:"name"`
+	Category            string   `yaml:"category"`
+	Description         string   `yaml:"description"`
+	Image               string   `yaml:"image"`
+	ContainerPort       int32    `yaml:"container_port"`
+	CPUShares           int32    `yaml:"cpu_shares"`
+	MemoryLimitMB       int64    `yaml:"memory_limit_mb"`
+	DefaultWorkloadName string   `yaml:"default_workload_name"`
+	Env                 []EnvVar `yaml:"env"`
+	Volumes             []Volume `yaml:"volumes"`
 	// Readiness is how Norix checks that the application answers: "http" (the default) or "tcp".
-	Readiness            string   `yaml:"readiness"`
-	Notes                string   `yaml:"notes"`
+	Readiness string `yaml:"readiness"`
+	Notes     string `yaml:"notes"`
 }
 
 // Catalog loads all embedded templates sorted by name.

@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/D2LE2/norix/control-plane/internal/limits"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/D2LE2/norix/control-plane/internal/limits"
 )
 
 // EnsureScaleRoom checks org/project hard caps before creating a resource (#45).

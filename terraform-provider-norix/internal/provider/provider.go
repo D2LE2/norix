@@ -4,12 +4,12 @@ import (
 	"context"
 	"os"
 
+	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 )
 
 var _ provider.Provider = &norixProvider{}

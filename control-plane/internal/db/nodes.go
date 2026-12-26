@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/limits"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/D2LE2/norix/control-plane/internal/limits"
 )
 
 type NodeCapabilities struct {
@@ -26,26 +26,26 @@ type NodeCapabilities struct {
 }
 
 type Node struct {
-	ID               string
-	OrganizationID   string
-	Name             string
-	Status           string
-	LastSeenAt       *time.Time
-	Capabilities     NodeCapabilities
-	IsLocal          bool
-	CPUUsagePercent  float64
-	MemoryFreeMB     int64
-	DiskFreeMB       int64
-	Role             string
-	Cordoned         bool
-	Draining         bool
-	Zone             string
-	Labels                map[string]string
-	ReportedWorkloadIDs      []string
-	DesiredAgentVersion      string
-	CredentialRotatePending  bool
-	ClientCertConfigured     bool
-	TokenRevoked             bool
+	ID                      string
+	OrganizationID          string
+	Name                    string
+	Status                  string
+	LastSeenAt              *time.Time
+	Capabilities            NodeCapabilities
+	IsLocal                 bool
+	CPUUsagePercent         float64
+	MemoryFreeMB            int64
+	DiskFreeMB              int64
+	Role                    string
+	Cordoned                bool
+	Draining                bool
+	Zone                    string
+	Labels                  map[string]string
+	ReportedWorkloadIDs     []string
+	DesiredAgentVersion     string
+	CredentialRotatePending bool
+	ClientCertConfigured    bool
+	TokenRevoked            bool
 }
 
 type JoinToken struct {

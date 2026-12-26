@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/auth"
-	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type TeamService struct {
@@ -45,14 +45,14 @@ func quotaToProto(item db.TeamQuota) *paasv1.TeamQuota {
 
 func usageToProto(item db.TeamUsageSnapshot) *paasv1.TeamUsage {
 	return &paasv1.TeamUsage{
-		TeamId:         item.TeamID,
-		CpuUsed:        item.CPUUsed,
-		MemoryMbUsed:   item.MemoryMBUsed,
-		DiskGbUsed:     item.DiskGBUsed,
-		SandboxesUsed:  item.SandboxesUsed,
-		PreviewsUsed:   item.PreviewsUsed,
-		WorkloadsUsed:  item.WorkloadsUsed,
-		ReplicasUsed:   item.ReplicasUsed,
+		TeamId:        item.TeamID,
+		CpuUsed:       item.CPUUsed,
+		MemoryMbUsed:  item.MemoryMBUsed,
+		DiskGbUsed:    item.DiskGBUsed,
+		SandboxesUsed: item.SandboxesUsed,
+		PreviewsUsed:  item.PreviewsUsed,
+		WorkloadsUsed: item.WorkloadsUsed,
+		ReplicasUsed:  item.ReplicasUsed,
 	}
 }
 

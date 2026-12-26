@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 )
 
 var (
@@ -20,8 +20,8 @@ type nodesDataSource struct {
 }
 
 type nodesDataSourceModel struct {
-	ID    types.String   `tfsdk:"id"`
-	Nodes []nodeDSModel  `tfsdk:"nodes"`
+	ID    types.String  `tfsdk:"id"`
+	Nodes []nodeDSModel `tfsdk:"nodes"`
 }
 
 type nodeDSModel struct {

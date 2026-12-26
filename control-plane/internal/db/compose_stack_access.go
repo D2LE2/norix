@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/D2LE2/norix/control-plane/internal/secrets"
+	"github.com/jackc/pgx/v5"
 )
 
 // ComposeVolume is a named volume or bind mount reported by the agent (#147).

@@ -197,8 +197,8 @@ func (service WorkloadService) DeployComposeStack(ctx context.Context, request *
 	}
 
 	return &paasv1.DeployComposeStackResponse{
-		StackId:    stackID,
-		Workloads:  created,
+		StackId:   stackID,
+		Workloads: created,
 	}, nil
 }
 
