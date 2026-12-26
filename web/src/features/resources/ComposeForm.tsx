@@ -27,9 +27,9 @@ export function ComposeForm({ projectId, back }: { projectId: string; back: stri
   const name = typedName ?? baseName(url)
 
   const deploy = async (from: Source, options: ComposeStackSettings) => {
-    await createComposeStack({ projectId, ...from, ...options })
+    const made = await createComposeStack({ projectId, ...from, ...options })
     toast.success(t('compose.queued', { name: from.name }))
-    navigate(`/projects/${projectId}`)
+    navigate(made ? `/projects/${projectId}/compose/${made.id}` : `/projects/${projectId}`)
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

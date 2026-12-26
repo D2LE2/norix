@@ -83,7 +83,7 @@ export function taskPath(task: Task) {
       return `/projects/${task.project_id}/workloads/${task.target_id}`
     case 'compose':
     case 'compose_delete':
-      return `/projects/${task.project_id}`
+      return `/projects/${task.project_id}/compose/${task.target_id}`
     case 'database':
     case 'backup':
     case 'restore':

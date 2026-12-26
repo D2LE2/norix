@@ -172,6 +172,31 @@ func HomeHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
+// ProjectPageHandler gives a project with its environments and everything that it has.
+func ProjectPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		identity, err := identityFromRequest(request, systemPool)
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		page, err := db.GetProjectPage(request.Context(), appPool, identity.OrganizationID, request.PathValue("projectID"))
+		if errors.Is(err, db.ErrProjectNotFound) {
+			http.Error(response, db.ErrProjectNotFound.Error(), http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		for i := range page.Resources {
+			resource := &page.Resources[i]
+			resource.Address = appEndpoint(resource.NodeAddress, resource.HostPort, ownPrefixes())
+		}
+		writeJSON(response, page)
+	}
+}
+
 func sessionFromRequest(request *http.Request, systemPool *pgxpool.Pool) (auth.SessionIdentity, error) {
 	header := request.Header.Get("Authorization")
 	if !strings.HasPrefix(header, "Bearer ") {

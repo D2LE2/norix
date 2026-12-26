@@ -4,16 +4,16 @@ Un **stack de compose** es un `docker-compose.yml` de Git que Norix ejecuta como
 
 ## Desplegar un stack
 
-1. Abre un proyecto → **Compose stack**.
-2. Rellena **Stack name**, **Git URL**, **Ref** y **Compose file** (ruta dentro del repo, por ejemplo `deploy/docker-compose.yml`).
-3. Opcional, en el mismo formulario:
-   - **Public services**: nombres de servicio separados por comas que mantienen sus puertos publicados en el host. Todos los demás son internos.
-   - **Domains**: un `servicio=hostname` por línea. Norix enruta ese hostname a ese servicio por HTTPS/WSS (ver [Dominios](#dominios)).
+1. Abre un proyecto → **Nuevo recurso** → **Compose**.
+2. Pega el enlace del repositorio. El nombre se rellena solo. En **Más opciones** puedes cambiar la rama y la ruta del archivo Compose, por ejemplo `deploy/docker-compose.yml`.
+3. Opcional, también en **Más opciones**:
+   - **Servicios abiertos a la red**: nombres de servicio separados por comas que mantienen sus puertos publicados en el host. Todos los demás son internos.
+   - **Dominios**: un `servicio=hostname` por línea. Norix enruta ese hostname a ese servicio por HTTPS/WSS (ver [Dominios](#dominios)).
    - **Variables**: un `NOMBRE=valor` por línea para la interpolación `${NOMBRE}` (ver [Variables](#variables)).
 4. Elige:
-   - **Deploy stack**: lo encola ahora. Úsalo para repositorios privados que solo el agente puede clonar (clave SSH en el nodo).
-   - **Analyze compose**: el panel clona el repo y lista primero los servicios. Necesita un repositorio que el panel pueda alcanzar.
-5. La tarjeta del stack muestra el estado y cada servicio. Un nodo con Docker lo toma en su siguiente aviso.
+   - **Desplegar**: lo encola ahora. Úsalo para repositorios privados que solo el agente puede clonar (clave SSH en el nodo).
+   - **Ver sus servicios**: el panel clona el repo y lista primero los servicios. Necesita un repositorio que el panel pueda alcanzar.
+5. El stack tiene su propia página, con su estado y cada servicio. En el proyecto es una fila más de la tabla. Un nodo con Docker lo toma en su siguiente aviso.
 
 Lo que ejecuta el agente, en `<workdir del agente>/stacks/<prefijo del stack id>/`:
 
@@ -35,7 +35,7 @@ docker compose -p norix-<prefijo del stack id> --env-file stack.env \
 | `running` | Todos los servicios están corriendo y no están unhealthy. Un trabajo de una sola vez que terminó con código 0 cuenta como **Completed**. |
 | `degraded` | Un servicio está reiniciando, unhealthy o terminó con código distinto de cero. |
 | `stopped` | El stack se detuvo o no existe ningún contenedor. |
-| `failed` | El último despliegue falló (clone, `compose config`, variable faltante, bind fuera de la allowlist, build o `up`). La tarjeta muestra el error. Corrígelo y pulsa **Desplegar**. |
+| `failed` | El último despliegue falló (clone, `compose config`, variable faltante, bind fuera de la allowlist, build o `up`). Su página muestra el error. Corrígelo y pulsa **Desplegar**. |
 | `removing` | `docker compose down` está en marcha. |
 
 El build y el `up` corren en segundo plano, así que el agente sigue enviando avisos durante builds largos. El timeout por defecto es una hora. Cámbialo con `NORIX_COMPOSE_UP_TIMEOUT_SECS` en el agente (60–21600).
@@ -51,7 +51,7 @@ Un stack también puede unirse a una red que ya existe en el nodo. Decláralo en
 
 ## Servicios públicos e internos
 
-Los servicios son **internos por defecto**: Norix quita sus puertos del host (`ports: !reset []`), así que solo son alcanzables en la red del proyecto. Pon un servicio en **Public services** para conservar sus puertos publicados tal como están en el archivo compose.
+Los servicios son **internos por defecto**: Norix quita sus puertos del host (`ports: !reset []`), así que solo son alcanzables en la red del proyecto. Pon un servicio en **Servicios abiertos a la red** para conservar sus puertos publicados tal como están en el archivo compose.
 
 ## Dominios
 
@@ -72,9 +72,9 @@ Las rutas se reemplazan completas en cada plan del edge, así que un stack parad
 
 ## Variables
 
-Define variables en el formulario o en **Settings** de la tarjeta. Los valores son de solo escritura:
+Define variables en el formulario o en **Ajustes** de su página. Los valores son de solo escritura:
 
-- Los valores se envían una vez y se guardan cifrados (AES-GCM). La API devuelve solo nombres, y la tarjeta los lista sin valores.
+- Los valores se envían una vez y se guardan cifrados (AES-GCM). La API devuelve solo nombres, y su página los lista sin valores.
 - Para cambiar un valor, vuelve a enviarlo. Para borrar una variable, envía `NOMBRE=` (valor vacío).
 - La interpolación funciona como siempre: `${DB_PASSWORD}`, `${DB_PASSWORD:-default}`. Una variable obligatoria que falta (`${DB_PASSWORD:?required}`) hace fallar el despliegue y nombra la variable.
 - `SERVICE_PASSWORD_<NOMBRE>` (32 caracteres alfanuméricos) y `SERVICE_BASE64_<NOMBRE>` (32 bytes aleatorios en base64) se **generan una sola vez** cuando el archivo los referencia, y se reutilizan en cada despliegue posterior. Sus valores no se muestran en la UI. Se guardan cifrados en el panel y en `generated.json` (modo `0600`) en el nodo.
@@ -99,25 +99,25 @@ Si confías en todos los repositorios que despliegas en un servidor, pon `NORIX_
 
 ## Volúmenes y borrado
 
-La tarjeta lista cada volumen que usa el stack como `named` o `bind`.
+Su página lista cada volumen que usa el stack como `named` o `bind`.
 
 | Botón | Ejecuta el agente |
 |---|---|
 | **Arrancar** / **Desplegar** | `git fetch` + `docker compose up -d --build --remove-orphans` |
 | **Parar** | `docker compose stop` |
-| **Delete** | `docker compose down --remove-orphans`. **Los volúmenes nombrados y el checkout se conservan.** |
-| **Delete** con **Purge volumes on delete** marcado | `docker compose down --remove-orphans --volumes`, y después borra el checkout. **No se puede deshacer.** |
+| **Zona de peligro** → **Borrar** | `docker compose down --remove-orphans`. **Los volúmenes nombrados y el checkout se conservan.** |
+| Lo mismo, con **Borrar también sus volúmenes** marcado (pide el nombre) | `docker compose down --remove-orphans --volumes`, y después borra el checkout. **No se puede deshacer.** |
 
 Otras reglas:
 
 - Un bind mount debe quedar dentro del checkout o dentro de una ruta de `NORIX_COMPOSE_BIND_ALLOWLIST` del agente (rutas absolutas separadas por comas). Si no, el despliegue falla antes de `up`.
 - Si `git fetch` falla, el agente conserva el checkout y reporta el error. Nunca borra datos de bind para recuperarse.
 
-Cada acción incrementa la generación del stack (`gen observed/desired` en la tarjeta).
+Cada acción suma uno a la versión que el agente tiene que aplicar.
 
 ## Logs
 
-**Logs** en la tarjeta muestra las últimas líneas por servicio, más `deploy output` (clone, build y `up`). Las líneas siguen la política de [retención de logs](./ops.md#retención-de-logs): cada servicio cuenta como una app. Los valores secretos se redactan de la salida.
+**Registro** en su página muestra las últimas líneas por servicio, más **salida del despliegue** (clone, build y `up`). Las líneas siguen la política de [retención de logs](./ops.md#retención-de-logs): cada servicio cuenta como una app. Los valores secretos se redactan de la salida.
 
 ## Ubicación
 
@@ -129,4 +129,4 @@ El agente clona como el usuario que ejecuta `norix-agent`, con `GIT_TERMINAL_PRO
 
 ## Legado: dividir en apps
 
-Tras **Analyze compose**, **Split into apps (legacy)** sigue convirtiendo cada servicio en una app de Norix separada (comportamiento antiguo). Ese modo ignora volúmenes, comandos, healthchecks, `restart`, y las funciones de red y variables de arriba. Úsalo solo para stacks simples de solo imágenes que necesiten escalado o rolling updates por servicio.
+Tras **Ver sus servicios**, **Dividir en apps (forma antigua)** sigue convirtiendo cada servicio en una app de Norix separada (comportamiento antiguo). Ese modo ignora volúmenes, comandos, healthchecks, `restart`, y las funciones de red y variables de arriba. Úsalo solo para stacks simples de solo imágenes que necesiten escalado o rolling updates por servicio.

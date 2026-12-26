@@ -4,7 +4,7 @@ Norix merges **project environments** with **hierarchical shared variables** so 
 
 ## Environments
 
-Each project has one or more **environments** (for example `production`, `staging`). Apps belong to exactly one environment. Use the project page environment tabs to switch context; shared env-scoped keys and app lists follow the selected environment.
+Each project has one or more **environments** (for example `production`, `staging`). Apps belong to exactly one environment. The page of the project has one tab for each environment. Databases and Compose apps belong to the project, so every environment shows them. To delete an empty environment, open **Danger zone** in the project; `production` always stays.
 
 See also: [getting started](./getting-started.md), [variable stores overview](./variable-stores.md).
 
@@ -14,8 +14,8 @@ See also: [getting started](./getting-started.md), [variable stores overview](./
 |-------|----------------|-------------|
 | Organization | Team & access → Organization shared variables | Whole tenant |
 | Team | Team detail → Team shared variables | That team |
-| Project | Project → Project shared variables | That project |
-| Environment | Project → selected env → Environment shared variables | That env only |
+| Project | Project → **Shared variables**, for *every app of the project* | That project |
+| Environment | Project → **Shared variables**, for *the apps of* that environment | That env only |
 | App private | App edit → env editor (`env_vars`) and optional app store | One app |
 | Explicit refs | App edit → **Shared variable refs** | Opt-in keys from upper scopes |
 

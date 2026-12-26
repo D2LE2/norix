@@ -1,8 +1,8 @@
 [
  {"en":"Everyday","es":"Día a día","items":[
   ["overview","Home","Inicio","Projects, servers and what needs your attention.","Proyectos, servidores y lo que necesita tu atención."],
-  ["projects","Projects","Proyectos","Every project and how many of its apps are running.","Cada proyecto y cuántas de sus apps están en marcha."],
-  ["project","One project","Un proyecto","Its apps, with status, address and server.","Sus apps, con estado, dirección y servidor."],
+  ["projects","Projects","Proyectos","Every project, what it has and how it is.","Cada proyecto, lo que tiene y cómo está."],
+  ["project","One project","Un proyecto","Its apps and databases, with status, address and server.","Sus apps y bases de datos, con estado, dirección y servidor."],
   ["project-variables","Shared variables","Variables compartidas","Values that several apps of a project use.","Valores que usan varias apps de un proyecto."]]},
  {"en":"Applications","es":"Aplicaciones","items":[
   ["new-resource","Choose a source","Elegir origen","Git repository, Dockerfile, Compose or image.","Repositorio Git, Dockerfile, Compose o imagen."],
