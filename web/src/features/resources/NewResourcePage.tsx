@@ -108,8 +108,8 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
   const groups = useMemo(() => {
     const query = plain(text.trim())
     const all = [
-      { id: 'code', title: t('create.group.code'), items: CODE.map((item) => ({ kind: item.kind as string, title: t(item.title), desc: t(item.desc), icon: ICONS[item.kind] })) },
-      { id: 'databases', title: t('nav.databases'), items: DATABASES.map((item) => ({ kind: item.kind as string, title: item.name as string, desc: t(item.desc), icon: Database })) },
+      { id: 'code', title: t('create.group.code'), items: CODE.map((item) => ({ kind: item.id as string, title: t(item.title), desc: t(item.desc), icon: ICONS[item.id] })) },
+      { id: 'databases', title: t('nav.databases'), items: DATABASES.map((item) => ({ kind: item.id as string, title: item.name as string, desc: t(item.desc), icon: Database })) },
       {
         id: 'services',
         title: t('create.group.services'),
@@ -132,7 +132,7 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
   function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (busy || !projects) return
-    if (found) void open(found.kind, found.source)
+    if (found) void open(found.id, found.source)
     else if (text.trim() && first) void open(first.kind)
   }
 
@@ -195,7 +195,7 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
             <div className="nx-card mt-3">
               <div className="nx-well flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  <strong className="block font-[650] text-fg">{t(found.kind === 'git' ? 'create.seenGit' : 'create.seenImage')}</strong>
+                  <strong className="block font-[650] text-fg">{t(found.id === 'git' ? 'create.seenGit' : 'create.seenImage')}</strong>
                   <span className="text-sm text-fg-dim">{found.source}</span>
                 </span>
                 <Button type="submit" disabled={busy || !projects}>

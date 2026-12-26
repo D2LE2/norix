@@ -3,10 +3,10 @@ import { detect, portOf } from '../src/features/resources/catalog'
 import { connectPost, ensureSessionToken, requireE2E, uiLogin } from './helpers'
 
 test('the pasted text says what it is (#321)', () => {
-  expect(detect('https://github.com/acme/Web/tree/main/src')).toEqual({ kind: 'git', source: 'https://github.com/acme/Web.git' })
+  expect(detect('https://github.com/acme/Web/tree/main/src')).toEqual({ id: 'git', source: 'https://github.com/acme/Web.git' })
   expect(detect('github.com/acme/web')?.source).toBe('https://github.com/acme/web.git')
-  expect(detect('https://git.example.com/a/b.git')?.kind).toBe('git')
-  for (const image of ['nginx', 'nginx:1.29', 'ghcr.io/acme/web:2', 'localhost:5000/web']) expect(detect(image)).toEqual({ kind: 'image', source: image })
+  expect(detect('https://git.example.com/a/b.git')?.id).toBe('git')
+  for (const image of ['nginx', 'nginx:1.29', 'ghcr.io/acme/web:2', 'localhost:5000/web']) expect(detect(image)).toEqual({ id: 'image', source: image })
   for (const text of ['', 'postgres', 'n8n', 'https://example.com', 'a b/c', 'javascript://x/y']) expect(detect(text)).toBeNull()
   expect(portOf('grafana/grafana:11')).toBe(3000)
 })
@@ -86,7 +86,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     await page.getByRole('link', { name: /Umami/ }).click()
     await expect(page.getByRole('heading', { name: 'Publish Umami' })).toBeVisible()
     await expect(page.getByLabel('DATABASE_URL')).toHaveAttribute('required', '')
-    await expect(page.getByText('There is no node online to run it.')).toBeVisible()
+    await expect(page.getByText('There is no connected node to run it.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Deploy', exact: true })).toBeDisabled()
   })
 

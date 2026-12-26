@@ -45,7 +45,7 @@ export const en = {
   'create.databaseTitle': 'Create {name}',
   'create.serviceTitle': 'Publish {name}',
   'create.noService': 'This service is not in the catalog.',
-  'create.noNode': 'There is no node online to run it.',
+  'create.noNode': 'There is no connected node to run it.',
   'create.does': 'Summary',
   'create.does.password': 'Password',
   'create.does.passwordText': 'Norix creates it and stores it encrypted',

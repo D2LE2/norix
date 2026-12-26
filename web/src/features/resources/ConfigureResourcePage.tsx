@@ -44,8 +44,8 @@ export function ConfigureResourcePage() {
   const [error, setError] = useState('')
   const wanted = params.get('env') ?? ''
   const templateId = kind.startsWith(SERVICE_PREFIX) ? kind.slice(SERVICE_PREFIX.length) : ''
-  const code = CODE.find((item) => item.kind === kind)
-  const database = DATABASES.find((item) => item.kind === kind)
+  const code = CODE.find((item) => item.id === kind)
+  const database = DATABASES.find((item) => item.id === kind)
 
   useEffect(() => {
     let cancelled = false
@@ -110,7 +110,7 @@ export function ConfigureResourcePage() {
                   </AlertDescription>
                 </Alert>
               ) : null}
-              {database ? <DatabaseForm target={target} engine={database.kind} back={back} /> : null}
+              {database ? <DatabaseForm target={target} engine={database.id} back={back} /> : null}
               {kind === 'git' ? <GitForm target={target} back={back} source={params.get('source') ?? ''} /> : null}
               {kind === 'image' ? <ImageForm target={target} back={back} source={params.get('source') ?? ''} /> : null}
               {kind === 'compose' ? <ComposeForm projectId={projectId} back={back} /> : null}

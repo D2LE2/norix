@@ -2,16 +2,16 @@ import type { MessageKey } from '../../shared/i18n'
 
 /** What a person can create. The kind is the last part of the address: /projects/:id/new/:kind (#321). */
 export const CODE = [
-  { kind: 'git', title: 'create.git', desc: 'create.gitDesc' },
-  { kind: 'image', title: 'create.image', desc: 'create.imageDesc' },
-  { kind: 'compose', title: 'create.compose', desc: 'create.composeDesc' },
-] as const satisfies readonly { kind: string; title: MessageKey; desc: MessageKey }[]
+  { id: 'git', title: 'create.git', desc: 'create.gitDesc' },
+  { id: 'image', title: 'create.image', desc: 'create.imageDesc' },
+  { id: 'compose', title: 'create.compose', desc: 'create.composeDesc' },
+] as const satisfies readonly { id: string; title: MessageKey; desc: MessageKey }[]
 
 export const DATABASES = [
-  { kind: 'postgres', name: 'PostgreSQL', desc: 'create.postgresDesc' },
-  { kind: 'mysql', name: 'MySQL', desc: 'create.mysqlDesc' },
-  { kind: 'redis', name: 'Redis', desc: 'create.redisDesc' },
-] as const satisfies readonly { kind: string; name: string; desc: MessageKey }[]
+  { id: 'postgres', name: 'PostgreSQL', desc: 'create.postgresDesc' },
+  { id: 'mysql', name: 'MySQL', desc: 'create.mysqlDesc' },
+  { id: 'redis', name: 'Redis', desc: 'create.redisDesc' },
+] as const satisfies readonly { id: string; name: string; desc: MessageKey }[]
 
 export const SERVICE_PREFIX = 'service-'
 
@@ -42,14 +42,14 @@ export const portOf = (image: string) => PORTS[baseName(image)] ?? 80
 const GIT_HOSTS = /^(https?:\/\/)?(www\.)?(github\.com|gitlab\.com|bitbucket\.org|codeberg\.org)\/([^/\s]+)\/([^/\s?#]+)/i
 
 /** Says what the pasted text is: a repository or an image. A search gives null. */
-export function detect(raw: string): { kind: 'git' | 'image'; source: string } | null {
+export function detect(raw: string): { id: 'git' | 'image'; source: string } | null {
   const text = raw.trim()
   if (!text || /\s/.test(text)) return null
   const known = GIT_HOSTS.exec(text)
   // The address of a branch or of a file also gives its repository.
-  if (known) return { kind: 'git', source: `https://${known[3].toLowerCase()}/${known[4]}/${known[5].replace(/\.git$/, '')}.git` }
-  if (/^(https?|ssh):\/\/\S+\.git$/i.test(text) || /^git@[\w.-]+:\S+$/.test(text)) return { kind: 'git', source: text }
+  if (known) return { id: 'git', source: `https://${known[3].toLowerCase()}/${known[4]}/${known[5].replace(/\.git$/, '')}.git` }
+  if (/^(https?|ssh):\/\/\S+\.git$/i.test(text) || /^git@[\w.-]+:\S+$/.test(text)) return { id: 'git', source: text }
   if (/^[a-z]+:\/\//i.test(text)) return null
   const image = /^[a-z0-9][\w.-]*(:\d+)?(\/[\w.-]+)*(:[\w.-]+)?(@sha256:[a-f0-9]{64})?$/.test(text)
-  return image && (/[/:]/.test(text) || text in PORTS) ? { kind: 'image', source: text } : null
+  return image && (/[/:]/.test(text) || text in PORTS) ? { id: 'image', source: text } : null
 }
