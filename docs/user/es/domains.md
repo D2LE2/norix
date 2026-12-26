@@ -34,6 +34,8 @@ docker run -d --name norix-edge --restart unless-stopped --network host \
   caddy:2.8-alpine caddy run --resume
 ```
 
+El panel te avisa si un dominio está en un servidor sin proxy. Si la app tiene una copia que funciona en otro servidor con proxy, Norix pasa el dominio a ese servidor. El DNS también tiene que apuntar a él: Norix no puede cambiarlo.
+
 ## API de administración de Caddy
 
 Norix cambia las rutas mediante la API de administración de Caddy (puerto 2019). **No tiene autenticación**: quien llegue a ella controla todos los dominios.

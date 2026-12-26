@@ -43,6 +43,7 @@ type DesiredEdgePlan struct {
 }
 
 type ObservedEdge struct {
+	NodeID        string
 	Generation    int64
 	Status        string
 	Message       string
@@ -280,16 +281,15 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 
 	rows, err := tx.Query(ctx, `
 		SELECT d.id::text, d.hostname, d.tls_mode, d.edge_generation, d.status,
-		       COALESCE(w.host_port, 0), COALESCE(w.assigned_node_id::text, ''), d.updated_at,
+		       COALESCE(w.host_port, 0), COALESCE(e.node::text, ''), d.updated_at,
 		       COALESCE(w.status, ''), COALESCE(wr.ready, TRUE),
-		       -- The domain follows the first replica; the others on the same node share its traffic (#517).
+		       -- The replicas on the node of the domain share its traffic (#517).
 		       ARRAY(SELECT r.host_port FROM workload_replicas r
-		             WHERE r.workload_id = w.id AND r.assigned_node_id = w.assigned_node_id
-		               AND r.ready AND r.container_id <> '' AND r.host_port > 0
-		               AND r.status IN ('running', 'deploying', 'failed')
+		             WHERE `+edgeReplicas+` AND r.assigned_node_id = e.node
 		             ORDER BY r.replica_index)
 		FROM domain_routes d
 		JOIN workloads w ON w.id = d.workload_id
+		CROSS JOIN LATERAL (SELECT `+edgeNode+` AS node) e
 		LEFT JOIN workload_replicas wr ON wr.workload_id = w.id AND wr.replica_index = 0
 		WHERE d.status IN ('pending', 'provisioning', 'active', 'deleting', 'failed')
 		ORDER BY d.hostname`)
@@ -364,7 +364,7 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 		}
 		// The proxy replaces its whole configuration, so a failed route has to be in every plan:
 		// without it, a change in another app would take this domain away.
-		if item.hostPort <= 0 {
+		if item.hostPort <= 0 && len(item.readyPorts) == 0 {
 			continue
 		}
 		if item.assignedNode != "" && item.assignedNode != nodeID {
@@ -406,6 +406,65 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 	return plan, nil
 }
 
+// The replicas that can receive the traffic of the domain of w.
+const edgeReplicas = `r.workload_id = w.id AND r.ready AND r.container_id <> '' AND r.host_port > 0
+	AND r.status IN ('running', 'deploying', 'failed')`
+
+// edgeNode is the server whose proxy serves the domain of w: the one of the first replica, unless it
+// has no proxy and another one with a working replica does (#593).
+const edgeNode = `COALESCE((
+	SELECT r.assigned_node_id FROM workload_replicas r
+	JOIN nodes n ON n.id = r.assigned_node_id AND n.status = 'online' AND n.edge_state <> 'missing'
+	WHERE ` + edgeReplicas + `
+	ORDER BY n.edge_state = 'ready' DESC, r.assigned_node_id = w.assigned_node_id DESC, r.replica_index
+	LIMIT 1), w.assigned_node_id)`
+
+// NoProxyError starts the error of a domain whose server has no proxy. The panel explains it.
+const NoProxyError = "no proxy on server "
+
+// failNodeDomains handles a node that could not apply its plan. A domain with a working replica
+// behind another proxy goes there; the others show why they do not work.
+func failNodeDomains(ctx context.Context, tx pgx.Tx, observed ObservedEdge, noProxy bool) error {
+	rows, err := tx.Query(ctx, `
+		SELECT d.id::text FROM domain_routes d JOIN workloads w ON w.id = d.workload_id
+		WHERE `+edgeNode+` = NULLIF($1, '')::uuid`, observed.NodeID)
+	if err != nil {
+		return err
+	}
+	domains, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	message := strings.TrimSpace(observed.Message)
+	if message == "" {
+		message = "edge apply failed"
+	}
+	if noProxy {
+		var name string
+		if err := tx.QueryRow(ctx, `UPDATE nodes SET edge_state = 'missing' WHERE id = $1::uuid RETURNING name`, observed.NodeID).Scan(&name); err != nil {
+			return err
+		}
+		message = NoProxyError + name
+		// Nobody serves these names, so there is no route to wait for.
+		if _, err := tx.Exec(ctx, `DELETE FROM domain_routes WHERE id = ANY($1::uuid[]) AND status = 'deleting'`, domains); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE domain_routes d SET status = 'pending', last_error = '', updated_at = NOW()
+			FROM workloads w
+			WHERE w.id = d.workload_id AND d.id = ANY($1::uuid[]) AND d.status <> 'deleting'
+			  AND `+edgeNode+` <> $2::uuid`, domains, observed.NodeID); err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE domain_routes d SET status = 'failed', last_error = $3, updated_at = NOW()
+		FROM workloads w
+		WHERE w.id = d.workload_id AND d.id = ANY($1::uuid[]) AND d.status <> 'deleting'
+		  AND `+edgeNode+` = $2::uuid`, domains, observed.NodeID, message)
+	return err
+}
+
 func ApplyObservedEdge(ctx context.Context, pool *pgxpool.Pool, organizationID string, observed ObservedEdge, actor AuditActor) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -437,6 +496,11 @@ func ApplyObservedEdge(ctx context.Context, pool *pgxpool.Pool, organizationID s
 		return err
 	}
 
+	// Agents say it with this text since the first version.
+	noProxy := observed.NodeID != "" && strings.HasPrefix(observed.Message, "caddy admin unreachable")
+	if noProxy {
+		observed.RouteStatuses = nil
+	}
 	for domainID, routeStatus := range observed.RouteStatuses {
 		routeStatus = strings.TrimSpace(routeStatus)
 		switch routeStatus {
@@ -458,19 +522,16 @@ func ApplyObservedEdge(ctx context.Context, pool *pgxpool.Pool, organizationID s
 		}
 	}
 
-	// Safety net: edge apply failed without per-route statuses (older agents /
-	// ping failures) — don't leave domains sticky as "active".
-	if len(observed.RouteStatuses) == 0 && (status == "failed" || status == "rolled_back") {
-		msg := strings.TrimSpace(observed.Message)
-		if msg == "" {
-			msg = "edge apply failed"
+	if observed.NodeID != "" && !noProxy {
+		if _, err := tx.Exec(ctx, `UPDATE nodes SET edge_state = 'ready' WHERE id = $1::uuid AND edge_state <> 'ready'`, observed.NodeID); err != nil {
+			return err
 		}
-		_, _ = tx.Exec(ctx, `
-			UPDATE domain_routes
-			SET status = 'failed', last_error = $2, updated_at = NOW()
-			WHERE organization_id = $1::uuid
-			  AND status IN ('active', 'provisioning', 'pending')`,
-			organizationID, msg)
+	}
+	// The node applied nothing. Only its own domains stop: the others are on other servers (#593).
+	if len(observed.RouteStatuses) == 0 && (status == "failed" || status == "rolled_back") {
+		if err := failNodeDomains(ctx, tx, observed, noProxy); err != nil {
+			return err
+		}
 	}
 
 	if status == "active" || status == "rolled_back" || status == "failed" {

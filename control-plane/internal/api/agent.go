@@ -351,6 +351,7 @@ func (service AgentService) ReportEdge(ctx context.Context, request *paasv1.Repo
 		return nil, invalidArgument("edge is required")
 	}
 	if err := db.ApplyObservedEdge(ctx, service.pool, node.OrganizationID, db.ObservedEdge{
+		NodeID:        node.ID,
 		Generation:    edge.GetGeneration(),
 		Status:        edge.GetStatus(),
 		Message:       edge.GetMessage(),

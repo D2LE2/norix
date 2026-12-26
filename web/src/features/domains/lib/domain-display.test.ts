@@ -1,5 +1,6 @@
 import {
   domainEndpointHint,
+  domainNodeWithoutProxy,
   domainStatusLabel,
   domainStatusVariant,
   domainTlsPhase,
@@ -40,6 +41,8 @@ assert(domainTlsPhase('failed', '') === 'failed', 'failed phase')
 assert(domainEndpointHint('active', '', 'app.localhost') === 'app.localhost', 'active endpoint')
 assert(domainEndpointHint('pending', 'old', 'x') === 'pending', 'pending ignores stale error')
 assert(domainEndpointHint('failed', 'caddy down', 'x') === 'caddy down', 'failed shows error')
+assert(domainNodeWithoutProxy('no proxy on server nodo-2') === 'nodo-2', 'names the server without a proxy')
+assert(domainNodeWithoutProxy('health check failed') === '', 'other errors stay as they are')
 assert(domainEndpointHint('error', 'boom', 'x') === 'boom', 'error status shows lastError')
 
 console.log('domain-display.test.ts ok')
