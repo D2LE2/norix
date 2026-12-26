@@ -28,6 +28,11 @@
 - A domain keeps working while a copy of its application runs on a server with a proxy, and the panel says which server has none (#593). A server without a proxy also marked the domains of all the other servers as failed.
 - Draining a node does not interrupt its applications (#578). Each new copy has to work before the old one stops, and without another node nothing stops. An application with a volume keeps running on the node: before, drain stopped it for good. A node cannot be removed while an old copy is still there.
 
+- Deploying again downloads the image again, so a new `latest` arrives (#373). Norix used the copy on the server if there was one. Without the registry it still uses that copy, and the logs of the application say so.
+- An application restarts only after `failure_threshold` liveness failures in a row, and the agent respects `initial_delay_seconds` and `period_seconds` (#373). One failure was enough. The panel shows how many there are.
+- Health checks with a mistake are an error (#373). The panel saved the default instead and said nothing.
+- `exec` health checks and the terminal work on servers with nerdctl (#373).
+
 ### Documentation
 
 - The security policy, sign-in with 2FA, OIDC and SAML, and the documentation map are in Spanish too, and the Spanish README and contributing guide have all the sections (#564). CI fails when one of these pages is missing.

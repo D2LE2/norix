@@ -2,6 +2,7 @@ package db
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -80,7 +81,14 @@ func DecodeProbeSpec(raw string) (ProbeSpec, error) {
 	}
 	var spec ProbeSpec
 	if err := json.Unmarshal([]byte(raw), &spec); err != nil {
-		return DefaultProbeSpec(), err
+		return DefaultProbeSpec(), fmt.Errorf("the JSON is not correct: %w", err)
+	}
+	for name, probe := range map[string]ProbeConfig{"readiness": spec.Readiness, "liveness": spec.Liveness} {
+		switch strings.ToLower(strings.TrimSpace(probe.Type)) {
+		case "", "none", "off", "http", "tcp", "exec":
+		default:
+			return DefaultProbeSpec(), fmt.Errorf("%s has the type %q; use http, tcp, exec or none", name, probe.Type)
+		}
 	}
 	return NormalizeProbeSpec(spec), nil
 }

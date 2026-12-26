@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 	"github.com/D2LE2/norix/control-plane/internal/limits"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type WorkloadService struct{ pool *pgxpool.Pool }
@@ -64,6 +64,10 @@ func workloadFromProto(workload *paasv1.Workload) (db.Workload, error) {
 	if err := limits.FromEnv().CheckReplicas(replicas); err != nil {
 		return db.Workload{}, err
 	}
+	probes, err := db.DecodeProbeSpec(workload.GetProbeSpecJson())
+	if err != nil {
+		return db.Workload{}, invalidArgument("the health checks are not valid: " + err.Error())
+	}
 	return db.Workload{
 		ID:                 workload.GetId(),
 		ProjectID:          workload.GetProjectId(),
@@ -90,7 +94,7 @@ func workloadFromProto(workload *paasv1.Workload) (db.Workload, error) {
 		UpdateStrategy:     workload.GetUpdateStrategy(),
 		MaxSurge:           workload.GetMaxSurge(),
 		MaxUnavailable:     workload.GetMaxUnavailable(),
-		ProbeSpec:          decodeProbeSpecFromJSON(workload.GetProbeSpecJson()),
+		ProbeSpec:          probes,
 		VolumeMounts:       volumeMountsFromProto(workload.GetVolumeMounts()),
 		PreferredNodeID:    workload.PreferredNodeId,
 	}, nil
@@ -123,14 +127,6 @@ func volumeMountsToProto(in []db.VolumeMount) []*paasv1.VolumeMount {
 		})
 	}
 	return out
-}
-
-func decodeProbeSpecFromJSON(raw string) db.ProbeSpec {
-	spec, err := db.DecodeProbeSpec(raw)
-	if err != nil {
-		return db.DefaultProbeSpec()
-	}
-	return spec
 }
 
 func replicasToProto(in []db.ReplicaPlace) []*paasv1.WorkloadReplica {

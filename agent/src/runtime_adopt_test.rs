@@ -173,7 +173,7 @@ impl CommandRunner for FakeDocker {
                 }
                 ok("")
             }
-            "image" | "pull" | "logs" | "volume" | "network" => ok(""),
+            "image" | "pull" | "logs" | "volume" | "network" | "exec" => ok(""),
             other => bail!("fake engine does not know {other}"),
         })
     }
@@ -612,4 +612,149 @@ async fn an_interrupted_update_continues() {
         docker.with(|e| e.containers.is_empty()),
         "delete removes both"
     );
+}
+
+fn with_image(image: &str, generation: i64) -> DesiredWorkload {
+    DesiredWorkload {
+        image: image.into(),
+        ..desired("run", generation)
+    }
+}
+
+/// `latest` can be another image today, so a deploy asks the registry (#373).
+#[tokio::test]
+async fn a_deploy_downloads_the_image_again() {
+    let docker = deployed().await;
+    let runtime = docker.runtime();
+    runtime.reconcile(&[with_image("nginx:latest", 2)]).await;
+    assert_eq!(docker.count("pull"), 1);
+    runtime.reconcile(&[with_image("nginx:latest", 2)]).await;
+    assert_eq!(docker.count("pull"), 1, "nothing changed, so no download");
+}
+
+#[tokio::test]
+async fn an_image_that_never_changes_is_not_downloaded_again() {
+    let digest = format!("nginx@sha256:{}", "a".repeat(64));
+    for image in [
+        "norix/web:0a1b2c3d",
+        "registry.test:5000/norix/web:0a1b2c3d",
+        &digest,
+    ] {
+        let docker = deployed().await;
+        docker.runtime().reconcile(&[with_image(image, 2)]).await;
+        assert_eq!(docker.count("pull"), 0, "{image}");
+        assert_eq!(docker.only().image, image);
+    }
+}
+
+#[tokio::test]
+async fn without_the_registry_a_deploy_uses_the_image_of_the_node_and_says_so() {
+    let docker = deployed().await;
+    docker.with(|e| e.broken = vec!["pull"]);
+    let observed = docker
+        .runtime()
+        .reconcile(&[with_image("nginx:latest", 2)])
+        .await;
+    assert_eq!(observed[0].status, "running", "{}", observed[0].message);
+    assert!(observed[0].log_lines[0].contains("could not download nginx:latest"));
+
+    docker.with(|e| e.broken = vec!["pull", "image"]);
+    let observed = docker
+        .runtime()
+        .reconcile(&[with_image("other:1", 3)])
+        .await;
+    assert_eq!(observed[0].status, "failed");
+    assert_eq!(
+        docker.only().image,
+        "nginx:latest",
+        "the previous one stays"
+    );
+}
+
+fn with_liveness(liveness: serde_json::Value) -> DesiredWorkload {
+    DesiredWorkload {
+        probe_spec_json: json!({"readiness": {"type": "none"}, "liveness": liveness}).to_string(),
+        ..desired("run", 1)
+    }
+}
+
+#[tokio::test]
+async fn liveness_restarts_after_the_failures_in_a_row_of_its_threshold() {
+    let docker = deployed().await;
+    let runtime = docker.runtime();
+    let app = [with_liveness(
+        json!({"type": "exec", "command": ["check"], "failure_threshold": 3}),
+    )];
+    let first = docker.only().id;
+
+    docker.with(|e| e.broken = vec!["exec"]);
+    for _ in 0..2 {
+        let observed = runtime.reconcile(&app).await;
+        assert_eq!(observed[0].status, "running");
+        assert!(
+            observed[0].ready,
+            "liveness does not decide who gets traffic"
+        );
+    }
+    docker.with(|e| e.broken.clear());
+    runtime.reconcile(&app).await;
+    docker.with(|e| e.broken = vec!["exec"]);
+    for _ in 0..2 {
+        runtime.reconcile(&app).await;
+    }
+    assert_eq!(docker.only().id, first, "a success starts the count again");
+
+    let observed = runtime.reconcile(&app).await;
+    assert_ne!(docker.only().id, first);
+    assert!(
+        observed[0].message.contains("(3 of 3)"),
+        "{}",
+        observed[0].message
+    );
+    assert_eq!(docker.count("pull"), 0, "a restart is not an update");
+    let second = docker.only().id;
+    runtime.reconcile(&app).await;
+    assert_eq!(
+        docker.only().id,
+        second,
+        "the new container starts from zero"
+    );
+}
+
+#[tokio::test]
+async fn liveness_waits_for_its_initial_delay_and_its_period() {
+    let docker = deployed().await;
+    docker.with(|e| e.broken = vec!["exec"]);
+    for (field, checks) in [("initial_delay_seconds", 0), ("period_seconds", 1)] {
+        let runtime = docker.runtime();
+        docker.forget_calls();
+        let app = [with_liveness(
+            json!({"type": "exec", "command": ["check"], "failure_threshold": 9, field: 600}),
+        )];
+        for _ in 0..3 {
+            runtime.reconcile(&app).await;
+        }
+        assert_eq!(docker.count("exec"), checks, "{field}");
+    }
+}
+
+#[tokio::test]
+async fn an_invalid_health_check_is_an_error_and_restarts_nothing() {
+    let docker = deployed().await;
+    let before = docker.only().id;
+    for spec in ["{not json", r#"{"liveness":{"type":"ping"}}"#] {
+        let app = DesiredWorkload {
+            probe_spec_json: spec.into(),
+            ..desired("run", 1)
+        };
+        let observed = docker.runtime().reconcile(&[app]).await;
+        assert!(!observed[0].ready, "{spec}");
+        assert!(
+            observed[0].message.contains("health check"),
+            "{}",
+            observed[0].message
+        );
+    }
+    assert_eq!(docker.count("run"), 0);
+    assert_eq!(docker.only().id, before);
 }

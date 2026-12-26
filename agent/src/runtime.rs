@@ -327,6 +327,8 @@ pub struct Runtime<R = CliRunner> {
     runner: R,
     /// Replaced containers that still run, by id, and when they were first seen (#517).
     replaced: Arc<Mutex<HashMap<String, Instant>>>,
+    /// Liveness of the running containers, by id (#373).
+    liveness: Arc<Mutex<HashMap<String, crate::probes::Liveness>>>,
 }
 
 impl<R: CommandRunner> ContainerCommandBuilder for Runtime<R> {
@@ -375,6 +377,7 @@ impl Runtime {
                         engine: Engine::Docker,
                     },
                     replaced: Arc::default(),
+                    liveness: Arc::default(),
                 })
             }
             Some(Engine::Nerdctl) => {
@@ -384,6 +387,7 @@ impl Runtime {
                         engine: Engine::Nerdctl,
                     },
                     replaced: Arc::default(),
+                    liveness: Arc::default(),
                 })
             }
             None => {
@@ -399,6 +403,7 @@ impl<R: CommandRunner> Runtime<R> {
         Self {
             runner,
             replaced: Arc::default(),
+            liveness: Arc::default(),
         }
     }
 
@@ -414,6 +419,10 @@ impl<R: CommandRunner> Runtime<R> {
             }
         };
         self.track_replaced(&inventory);
+        self.liveness
+            .lock()
+            .unwrap()
+            .retain(|id, _| inventory.iter().any(|c| &c.id == id));
         let mut observed = Vec::with_capacity(desired.len());
         for item in desired {
             let item = &with_project_network(item);
@@ -638,8 +647,8 @@ impl<R: CommandRunner> Runtime<R> {
             // `decide_reconcile` returns Noop/Start/ReportUnhealthy only for an existing container.
             (_, _) => {
                 info!(replica = %desired.id, "running new container");
-                self.pull(&desired.image).await?;
-                self.run_replica(desired, name).await
+                let note = self.pull(&desired.image).await?;
+                Ok(with_note(self.run_replica(desired, name).await?, note))
             }
         }
     }
@@ -653,17 +662,17 @@ impl<R: CommandRunner> Runtime<R> {
         containers: &ReplicaContainers,
     ) -> Result<ObservedWorkload> {
         // Pull first: a bad image must not cost us the container we have.
-        self.pull(&desired.image).await?;
+        let note = self.pull(&desired.image).await?;
         self.remove_extra(containers).await?;
         let Some(old) = containers.main.first() else {
-            return self.run_replica(desired, name).await;
+            return Ok(with_note(self.run_replica(desired, name).await?, note));
         };
         for duplicate in containers.duplicates() {
             self.remove_gracefully(&duplicate.id).await?;
         }
         if old.observed.state != ContainerState::Running {
             self.remove_gracefully(&old.id).await?;
-            return self.run_replica(desired, name).await;
+            return Ok(with_note(self.run_replica(desired, name).await?, note));
         }
         let parked = format!("{name}-old");
         self.rename(&old.id, &parked).await?;
@@ -671,7 +680,7 @@ impl<R: CommandRunner> Runtime<R> {
         let mut result = match self.run_replica(desired, name).await {
             Ok(observed) if observed.status == "running" => {
                 self.remove_container(&old.id).await?;
-                return Ok(observed);
+                return Ok(with_note(observed, note));
             }
             Ok(observed) => observed,
             Err(error) => failed_as(desired, error.to_string()),
@@ -730,21 +739,56 @@ impl<R: CommandRunner> Runtime<R> {
         // Report the port really published: after a roll whose report was lost, the control
         // plane still believes in the old one.
         let effective = existing.with_published_port(desired);
-        let (ready, probe_status) =
-            crate::probes::evaluate_probes(&effective, &existing.name).await;
+        let mut status = crate::probes::ProbeStatus {
+            readiness: "pass".into(),
+            liveness: "none".into(),
+            message: String::new(),
+        };
+        let mut restart = false;
+        match crate::probes::probe_spec(&effective) {
+            Err(error) => {
+                status.readiness = "fail".into();
+                status.message = format!("{error:#}");
+            }
+            Ok(spec) => {
+                let check =
+                    |probe| crate::probes::run_probe(self, probe, &effective, &existing.name);
+                if let Err(error) = check(&spec.readiness).await {
+                    status.readiness = "fail".into();
+                    status.message = format!("readiness: {error}");
+                }
+                if !spec.liveness.is_off() {
+                    let mut liveness = self
+                        .liveness
+                        .lock()
+                        .unwrap()
+                        .remove(&existing.id)
+                        .unwrap_or_default();
+                    if liveness.is_due(&spec.liveness, Instant::now()) {
+                        liveness.record(check(&spec.liveness).await, Instant::now());
+                    }
+                    liveness.describe(&spec.liveness, &mut status);
+                    restart = liveness.needs_restart(&spec.liveness);
+                    self.liveness
+                        .lock()
+                        .unwrap()
+                        .insert(existing.id.clone(), liveness);
+                }
+            }
+        }
         let mut observed = observed_as(&effective, "running", &existing.id);
         observed.log_lines = self.logs(&existing.id, 40).await.unwrap_or_default();
-        observed.message = probe_status.message.clone();
-        observed.ready = ready;
-        observed.probe_status_json = crate::probes::probe_status_json(&probe_status);
-        if probe_status.liveness == "fail" {
-            // Liveness failure: recreate container (#17).
-            self.pull(&desired.image).await?;
+        observed.message = status.message.clone();
+        observed.ready = status.readiness == "pass";
+        observed.probe_status_json = crate::probes::probe_status_json(&status);
+        if restart {
+            // The same image again: a restart is not an update.
+            self.ensure_image(&desired.image).await?;
             self.remove_container(&existing.id).await?;
             observed.container_id = self.run(&effective, &existing.name).await?;
             observed.status = "deploying".into();
             observed.ready = false;
-            observed.message = format!("liveness failed; restarted: {}", probe_status.message);
+            observed.message = format!("liveness failed; restarted: {}", status.message);
         }
         Ok(observed)
     }
@@ -893,17 +937,22 @@ impl<R: CommandRunner> Runtime<R> {
             }
         }
 
+        let mut note = None;
         if self.inspect_running(&next).await?.is_none() {
             let started = async {
-                self.pull(&desired.image).await?;
+                let note = self.pull(&desired.image).await?;
                 self.remove_container(&next).await?;
-                self.run(&surge_desired, &next).await
+                self.run(&surge_desired, &next).await?;
+                anyhow::Ok(note)
             }
             .await;
-            if let Err(error) = started {
-                let _ = self.remove_container(&next).await;
-                return Ok(not_yet("failed", error.to_string(), Vec::new()));
-            }
+            note = match started {
+                Ok(note) => note,
+                Err(error) => {
+                    let _ = self.remove_container(&next).await;
+                    return Ok(not_yet("failed", error.to_string(), Vec::new()));
+                }
+            };
             tokio::time::sleep(SETTLE).await;
         }
 
@@ -918,7 +967,7 @@ impl<R: CommandRunner> Runtime<R> {
             return Ok(not_yet("failed", message, logs));
         }
 
-        if let Err(error) = surge_ready(&surge_desired, &next).await {
+        if let Err(error) = surge_ready(self, &surge_desired, &next).await {
             let logs = self.logs(&next, 40).await.unwrap_or_default();
             let mut waiting = not_yet(
                 "deploying",
@@ -926,7 +975,7 @@ impl<R: CommandRunner> Runtime<R> {
                 logs,
             );
             waiting.observed_generation = desired.desired_generation.saturating_sub(1);
-            return Ok(waiting);
+            return Ok(with_note(waiting, note));
         }
 
         // A second update can start before the previous one ended.
@@ -964,7 +1013,7 @@ impl<R: CommandRunner> Runtime<R> {
         observed.log_lines = self.logs(name, 40).await.unwrap_or_default();
         observed.message = format!("rolled via surge port {surge}");
         observed.host_port = surge;
-        Ok(observed)
+        Ok(with_note(observed, note))
     }
 
     pub(crate) fn bin(&self) -> &'static str {
@@ -1000,17 +1049,33 @@ impl<R: CommandRunner> Runtime<R> {
             .unwrap_or(false)
     }
 
-    pub(crate) async fn pull(&self, image: &str) -> Result<()> {
-        // Local builds tag images on the node; don't require a reachable registry.
-        if self.image_exists(image).await {
-            return Ok(());
+    /// Asks the registry for the image, because a tag such as `latest` changes (#373). When that is
+    /// not possible and the node has the image, uses it and returns a note for the logs.
+    pub(crate) async fn pull(&self, image: &str) -> Result<Option<String>> {
+        let here = self.image_exists(image).await;
+        if here && never_changes(image) {
+            return Ok(None);
         }
         let output = self.runner.exec(&build_pull_argv(image)).await?;
-        if !output.success {
-            // The last line is the reason. The panel shows it, so it has to be short.
-            let reason = output.stderr.trim().lines().last().unwrap_or_default();
-            let reason: String = reason.chars().take(300).collect();
+        if output.success {
+            return Ok(None);
+        }
+        // The last line is the reason. The panel shows it, so it has to be short.
+        let reason = output.stderr.trim().lines().last().unwrap_or_default();
+        let reason: String = reason.chars().take(300).collect();
+        if !here {
             bail!("pull {image} failed: {reason}");
+        }
+        warn!(%image, %reason, "could not pull the image; using the one on this server");
+        Ok(Some(format!(
+            "could not download {image}, using the copy on this server: {reason}"
+        )))
+    }
+
+    /// Any copy of the image is enough.
+    pub(crate) async fn ensure_image(&self, image: &str) -> Result<()> {
+        if !self.image_exists(image).await {
+            self.pull(image).await?;
         }
         Ok(())
     }
@@ -1055,7 +1120,7 @@ impl<R: CommandRunner> Runtime<R> {
         Ok(())
     }
 
-    async fn exec_args(&self, args: &[&str]) -> Result<CommandOutput> {
+    pub(crate) async fn exec_args(&self, args: &[&str]) -> Result<CommandOutput> {
         let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
         self.runner.exec(&args).await
     }
@@ -1345,6 +1410,24 @@ fn observed_as(desired: &DesiredWorkload, status: &str, container_id: &str) -> O
     }
 }
 
+fn with_note(mut observed: ObservedWorkload, note: Option<String>) -> ObservedWorkload {
+    observed.log_lines.splice(0..0, note);
+    observed
+}
+
+/// An image pinned by digest, or one that Norix built: its tag is the id of the build, and it may
+/// exist only on this node. See `ImageTagFor` in the control plane.
+fn never_changes(image: &str) -> bool {
+    if image.contains("@sha256:") {
+        return true;
+    }
+    let Some((name, tag)) = image.rsplit_once(':') else {
+        return false;
+    };
+    let mut parts = name.rsplit('/').skip(1);
+    parts.next() == Some("norix") && tag.len() == 8 && tag.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 fn failed_as(desired: &DesiredWorkload, message: String) -> ObservedWorkload {
     let mut failed = observed_as(desired, "failed", "");
     failed.message = message;
@@ -1506,14 +1589,17 @@ fn is_rolling(desired: &DesiredWorkload) -> bool {
 }
 
 /// Same check as after the update: an app that would be `unready` does not replace one that works.
-async fn surge_ready(desired: &DesiredWorkload, name: &str) -> Result<()> {
-    let spec = crate::probes::parse_probe_spec(&desired.probe_spec_json);
+async fn surge_ready<R: CommandRunner>(
+    runtime: &Runtime<R>,
+    desired: &DesiredWorkload,
+    name: &str,
+) -> Result<()> {
+    let spec = crate::probes::parse_probe_spec(&desired.probe_spec_json)?;
     match spec.readiness.r#type.trim().to_ascii_lowercase().as_str() {
         "none" | "off" => Ok(()),
-        "exec" => match crate::probes::evaluate_probes(desired, name).await {
-            (true, _) => Ok(()),
-            (false, status) => bail!("{}", status.message),
-        },
+        "exec" => crate::probes::run_probe(runtime, &spec.readiness, desired, name)
+            .await
+            .context("readiness"),
         _ => {
             readiness_check(
                 desired.host_port,

@@ -84,12 +84,16 @@ fn host_shell_enabled() -> bool {
 }
 
 /// Reconnect loop — spawn from `main`.
-pub async fn run_bridge(control_plane_url: String, state: Arc<Mutex<NodeState>>) {
+pub async fn run_bridge(
+    control_plane_url: String,
+    state: Arc<Mutex<NodeState>>,
+    engine: &'static str,
+) {
     let mut backoff = std::time::Duration::from_secs(2);
     let max_backoff = std::time::Duration::from_secs(60);
     loop {
         let token = { state.lock().await.node_token.clone() };
-        match bridge_once(&control_plane_url, &token).await {
+        match bridge_once(&control_plane_url, &token, engine).await {
             Ok(()) => backoff = std::time::Duration::from_secs(2),
             Err(err) => {
                 let msg = format!("{err:#}");
@@ -113,7 +117,7 @@ pub async fn run_bridge(control_plane_url: String, state: Arc<Mutex<NodeState>>)
     }
 }
 
-async fn bridge_once(control_plane_url: &str, token: &str) -> Result<()> {
+async fn bridge_once(control_plane_url: &str, token: &str, engine: &'static str) -> Result<()> {
     let url = ws_url(control_plane_url);
     let req = Request::builder()
         .uri(&url)
@@ -148,7 +152,7 @@ async fn bridge_once(control_plane_url: &str, token: &str) -> Result<()> {
                 let write_c = Arc::clone(&write);
                 let stdins_c = Arc::clone(&stdins);
                 tokio::spawn(async move {
-                    if let Err(err) = run_session(write_c, stdins_c, frame).await {
+                    if let Err(err) = run_session(write_c, stdins_c, frame, engine).await {
                         warn!(%err, "shell session failed");
                     }
                 });
@@ -188,6 +192,7 @@ async fn run_session(
     write: Arc<Mutex<futures_util::stream::SplitSink<WsStream, Message>>>,
     stdins: Arc<Mutex<HashMap<String, ChildStdin>>>,
     frame: InFrame,
+    engine: &'static str,
 ) -> Result<()> {
     let session_id = frame.session_id.clone();
     let shell = allowlisted_shell(&frame.shell).context("shell not allowlisted")?;
@@ -210,7 +215,7 @@ async fn run_session(
             anyhow::bail!("workload_id required");
         }
         let cname = runtime::container_name_for_shell(wl);
-        let mut c = Command::new("docker");
+        let mut c = Command::new(engine);
         c.args(["exec", "-i", &cname, &shell, "-i"]);
         c
     };
