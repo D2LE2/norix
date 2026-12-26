@@ -412,10 +412,16 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 			status = "deploying"
 		}
 		var prevHostPort int32
-		var prevReady, prevStarted bool
+		var prevReady, prevStarted, starting bool
 		_ = tx.QueryRow(ctx, `
-			SELECT COALESCE(host_port, 0), ready, container_id <> '' FROM workload_replicas WHERE id = $1::uuid`,
-			item.ID).Scan(&prevHostPort, &prevReady, &prevStarted)
+			SELECT COALESCE(host_port, 0), ready, container_id <> '', desired_action = 'run' AND desired_generation > $2
+			FROM workload_replicas WHERE id = $1::uuid`,
+			item.ID, item.ObservedGeneration).Scan(&prevHostPort, &prevReady, &prevStarted, &starting)
+		if starting && status == "stopped" && item.ContainerID == "" {
+			// The node removed an earlier copy, and the replica has come back since. As the state of the new
+			// copy, it would make the other node remove the only one that works (#587).
+			continue
+		}
 		var workloadID string
 		probeStatus := strings.TrimSpace(item.ProbeStatusJSON)
 		if probeStatus == "" {

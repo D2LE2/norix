@@ -16,6 +16,7 @@
 - A server stays online while its agent downloads an image or applies any other long change (#569). The agent sent no heartbeats meanwhile, so after 45 seconds the panel marked the server offline and moved its applications. When a download fails, the panel now shows the reason that Docker gives.
 - The address of an application is the one of its server (#571). It was always `127.0.0.1`, so the link did not open an application on another server.
 - When an update of an application fails, the panel says whether the previous version is still running (#576). It only showed the error, as if the application were down.
+- When servers go offline one after the other, an application keeps its working copy until the new one runs (#587). A late report made Norix remove it.
 - Creating something with a name or a domain that is already in use says so (#585). It answered "internal error".
 - The PostgreSQL template is `running` when it works (#589). Norix checked it with an HTTP request, so it was always `unready`. An application created with the API also keeps its probes. Applications that already exist do not change: set readiness to `tcp` in their configuration.
 - The panel can add a volume to an application (#583). **Add volume** showed no row. Saving the configuration also keeps a read-only volume read-only; it made it writable.
