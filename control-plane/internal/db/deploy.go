@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -116,7 +117,13 @@ func scanWorkload(ctx context.Context, tx pgx.Tx, query string, args ...any) (Wo
 		WorkloadID:     workload.ID,
 		WorkloadEnv:    env,
 	})
-	if resolveErr != nil {
+	workload.OwnEnvironment = env
+	var unreadable *VariablesError
+	if errors.As(resolveErr, &unreadable) {
+		// The page of the application has to open, so that somebody can correct the variable.
+		workload.VariablesError = unreadable
+		resolved = env
+	} else if resolveErr != nil {
 		return Workload{}, resolveErr
 	}
 	workload.Environment = resolved
@@ -182,6 +189,19 @@ func DeployWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadI
 	_ = nodeID
 	_ = hostPort
 	return DeployWorkloadReplicas(ctx, pool, tenantID, workloadID, containerPort, actor)
+}
+
+func noteVariablesError(ctx context.Context, tx pgx.Tx, workloadID, replicaID string, reason error) error {
+	// The application first, like the other changes, so that two of them never wait for each other.
+	if _, err := tx.Exec(ctx, `
+		UPDATE workloads SET last_error = $2, updated_at = NOW()
+		WHERE id = $1::uuid AND last_error IS DISTINCT FROM $2`, workloadID, reason.Error()); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `
+		UPDATE workload_replicas SET last_error = $2, updated_at = NOW()
+		WHERE id = $1::uuid AND last_error IS DISTINCT FROM $2`, replicaID, reason.Error())
+	return err
 }
 
 func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organizationID, nodeID string) ([]DesiredWorkload, error) {
@@ -310,7 +330,17 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 			WorkloadID:     item.WorkloadID,
 			WorkloadEnv:    env,
 		})
-		if resolveErr != nil {
+		var unreadable *VariablesError
+		if errors.As(resolveErr, &unreadable) {
+			// Only this application waits: the other ones on the node still get their changes (#353).
+			if item.Action == "run" {
+				if err := noteVariablesError(ctx, tx, item.WorkloadID, item.ID, unreadable); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			resolved = env
+		} else if resolveErr != nil {
 			return nil, fmt.Errorf("list desired workloads: %w", resolveErr)
 		}
 		item.Environment = resolved

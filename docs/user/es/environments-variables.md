@@ -31,7 +31,13 @@ Al construir el estado deseado del agente (`ResolveWorkloadEnv`):
 6. `workload_variable_refs` (el alias opcional es el nombre de env)  
 7. `env_vars` de la app (editor privado de la UI)
 
-Con `NORIX_ENV_STRICT=1` en el panel, la resolución **falla** si la misma clave aparece en dos capas con valores distintos (mismo valor está permitido).
+Una app recibe siempre los niveles 1 a 5. Una referencia (6) solo hace falta para darle otro nombre a una variable o para que gane. Solo puede apuntar a la organización, el equipo, el proyecto o el entorno de la app.
+
+Con `NORIX_ENV_STRICT=1`, el panel **rechaza el despliegue** si la misma clave aparece en dos niveles con valores distintos (el mismo valor está permitido).
+
+Si una variable no se puede usar (un conflicto en modo estricto, o un valor guardado con otra `NORIX_BUILD_SECRETS_KEY`), solo espera esa app. Su página dice qué variable es, sus contenedores siguen en marcha y las demás apps del nodo no se ven afectadas.
+
+**Volver a esta versión** recupera las variables de esa versión como variables privadas de la app, así que desde entonces ganan a las compartidas.
 
 ## Secretos
 

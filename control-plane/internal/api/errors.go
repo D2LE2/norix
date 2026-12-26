@@ -79,6 +79,10 @@ func placementFailedPrecondition(err error) error {
 	if errors.Is(err, db.ErrWorkloadDeleting) || errors.Is(err, db.ErrWorkloadNotOrphaned) || errors.Is(err, db.ErrProjectNotEmpty) {
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
+	var variables *db.VariablesError
+	if errors.As(err, &variables) {
+		return connect.NewError(connect.CodeFailedPrecondition, variables.Error())
+	}
 	msg := err.Error()
 	if strings.Contains(msg, "unschedulable") ||
 		strings.Contains(msg, "no feasible") ||

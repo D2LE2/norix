@@ -31,7 +31,13 @@ When the panel builds agent desired state (`ResolveWorkloadEnv`):
 6. explicit `workload_variable_refs` (optional alias becomes the env key)  
 7. app `env_vars` (UI private editor)
 
-Set `NORIX_ENV_STRICT=1` on the panel to **fail deploy resolution** when the same key appears in two layers with different values (same value is allowed).
+An app always receives levels 1 to 5. A reference (6) is only needed to give a variable another name, or to make it win. It can only point to the organization, team, project or environment of the app.
+
+Set `NORIX_ENV_STRICT=1` on the panel to **refuse a deploy** when the same key appears in two layers with different values (the same value is allowed).
+
+If a variable cannot be used (a conflict in strict mode, or a value saved with another `NORIX_BUILD_SECRETS_KEY`), only that app waits. Its page says which variable it is, its current containers keep running, and the other apps of the node are not affected.
+
+**Go back to this version** restores the variables of that version as private variables of the app, so they win over the shared ones from then on.
 
 ## Secrets
 

@@ -19,6 +19,10 @@
 
 ### Fixed
 
+- One app with a variable that cannot be read no longer stops the changes of the other apps on its node (#353). Only that app waits, and its page says which variable it is.
+- An app can only reference the shared variables of its own organization, team, project and environment (#353). With the identifier of its store, it could receive the secrets of another app or team.
+- `NORIX_ENV_STRICT` compares all the levels, as the guide says (#353). It did not notice two different values in, for example, the organization and the project.
+- Saving an app can no longer copy a shared variable into it (#353). After that, a change of the shared value did not arrive.
 - When the panel does not answer, the sign-in page says so and has a **Reload** button (#460). It stayed loading forever.
 - The installers and `norix-control-plane update` work on a server with little memory and on a slow connection (#563). They keep cosign (150 MB) on disk and not in `/tmp`. The installers only stop a download that does not move, and the updates of the control plane and the agent wait up to 2 hours.
 - The agent writes to its log only when the desired state changes (#594). It wrote the same lines with every heartbeat.

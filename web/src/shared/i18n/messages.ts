@@ -1627,6 +1627,8 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/^still on this node: (?<names>.+)/, 'nodes.drainMoving'],
   [/^"(?<name>.+)" keeps its data on this node/, 'nodes.drainStays'],
   [/session is (invalid|required)/i, 'error.session'],
+  [/variable "(?<name>[^"]+)" cannot be read/, 'error.variableUnreadable'],
+  [/variable "(?<name>[^"]+)" has another value/, 'error.variableConflict'],
   [/^empty answer$/, 'error.emptyAnswer'],
   [/^domain line (?<line>\d+)$/, 'error.domainLine'],
   [/^variable line (?<line>\d+)$/, 'error.variableLine'],

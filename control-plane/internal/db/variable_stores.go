@@ -2,7 +2,6 @@ package db
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/D2LE2/norix/control-plane/internal/secrets"
 )
@@ -17,35 +16,6 @@ const (
 	ScopeEnvironment  VariableScopeType = "environment"
 	ScopeApplication  VariableScopeType = "application"
 )
-
-// VariableScopeMergeOrder is lowest → highest priority for resolved env (#248 epic).
-// Later layers override earlier keys with the same name.
-var VariableScopeMergeOrder = []VariableScopeType{
-	ScopeOrganization,
-	ScopeTeam,
-	ScopeProject,
-	ScopeEnvironment,
-	ScopeApplication,
-}
-
-// MergeScopedVariables merges maps in merge-order (last non-empty value wins per key).
-func MergeScopedVariables(layers map[VariableScopeType]map[string]string) map[string]string {
-	out := make(map[string]string)
-	for _, scope := range VariableScopeMergeOrder {
-		layer := layers[scope]
-		if len(layer) == 0 {
-			continue
-		}
-		for k, v := range layer {
-			k = strings.TrimSpace(k)
-			if k == "" {
-				continue
-			}
-			out[k] = v
-		}
-	}
-	return out
-}
 
 // MaskVariableEntry masks secret values for list/get responses (#8 / #249).
 // Non-secrets are returned unchanged.

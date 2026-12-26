@@ -261,7 +261,7 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 	if request.GetWorkload().GetRuntime() == paasv1.RuntimeType_RUNTIME_TYPE_UNSPECIFIED {
 		workload.Runtime = existing.Runtime
 	}
-	workload.Environment = db.MergeEnvironmentUpdate(existing.Environment, workload.Environment)
+	workload.Environment = db.MergeEnvironmentUpdate(existing.OwnEnvironment, workload.Environment)
 	oldReplicas := existing.ReplicaCount
 	if oldReplicas <= 0 {
 		oldReplicas = 1
