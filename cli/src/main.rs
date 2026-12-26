@@ -218,17 +218,17 @@ enum SandboxCmd {
 enum NodesCmd {
     /// List the nodes (same as `norix nodes`)
     List,
-    /// No new apps on this node; the current ones stay
+    /// Pause the node: no new apps, the current ones stay
     Cordon {
         /// Name or id of the node
         node: String,
     },
-    /// Accept new apps again
+    /// Use the node again for new apps
     Uncordon {
         /// Name or id of the node
         node: String,
     },
-    /// Move the apps of this node to other nodes
+    /// Empty the node: its apps move to other nodes
     Drain {
         /// Name or id of the node
         node: String,

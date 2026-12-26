@@ -55,12 +55,15 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix login --token <PAT>` | Guarda el token en `~/.norix/token` (modo `0600`). |
 | `norix projects list` | Lista los proyectos que puedes ver. |
 | `norix workloads list --project <id>` | Lista las apps de un proyecto. |
-| `norix deploy --project <id> --name <nombre> [--image <ref>] [--port <n>] [--workload-id <id>]` | Crea una app y lo despliega, o despliega el de `--workload-id`. Uno nuevo usa el puerto 80 por defecto. |
+| `norix deploy --project <id> --name <nombre> [--image <ref>] [--port <n>] [--workload-id <id>]` | Crea una app y la despliega, o despliega la de `--workload-id`. Una nueva usa el puerto 80 por defecto. |
 | `norix stop --workload-id <id>` | Pide al agent que elimine el contenedor; la fila de la app se conserva. |
 | `norix logs --workload-id <id> [--tail 100] [--follow] [--interval 2]` | Muestra las últimas líneas de log; `--follow` (`-f`) sigue consultando cada `--interval` segundos. |
 | `norix env --workload-id <id>` | Revela las variables de entorno en claro (owner/admin; queda auditado). |
 | `norix domains --project <id>` | Lista los dominios de un proyecto. |
-| `norix nodes` | Lista los nodos registrados. |
+| `norix nodes` | Lista los nodos y dice cuáles están en pausa (`cordoned`) o vaciándose (`draining`). |
+| `norix nodes cordon <nodo>` / `uncordon <nodo>` | Pone el nodo en pausa: no recibe apps nuevas. O vuelve a usarlo. `<nodo>` es su nombre o su id. |
+| `norix nodes drain <nodo>` / `undrain <nodo>` | Vacía el nodo: sus apps pasan a otros nodos. O deja de hacerlo. Dice qué se queda porque tiene datos ahí. |
+| `norix nodes delete <nodo> --yes` | Quita un nodo vacío (owner/admin). Mientras el nodo tenga algo, se niega y dice qué es. |
 | `norix releases --workload-id <id> [--limit 20]` | Lista el historial de releases de una app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Vuelve a una release concreta o a la n-ésima release anterior (`--previous` vale `1` por defecto). |
 | `norix sandbox list --project <id>` | Lista los sandboxes de un proyecto. |
@@ -71,11 +74,28 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix doctor [--ports 80,443,8080] [--domain <host>] [--disk-path /]` | Comprobación de solo lectura de los requisitos de este host; no necesita token ni panel. |
 | `norix completions <shell>` | Imprime los completions de la shell. |
 
+Cuando algo falla, el comando escribe una frase en la salida de error y termina con el código `1`.
+
 Completions:
 
 ```bash
 norix completions bash > /etc/bash_completion.d/norix
 ```
+
+## Lo que solo hace el panel
+
+La CLI cubre el trabajo diario y la automatización. Para lo demás, usa el panel. La API lo tiene todo, con el mismo token.
+
+| Área | CLI | Solo en el panel |
+|---|---|---|
+| Apps | crear desde una imagen, desplegar, parar, logs, versiones, volver atrás | cambiar los ajustes, borrar, desplegar desde Git, Compose, plantillas |
+| Variables | leer las de una app | cambiarlas, variables compartidas |
+| Dominios | listar | añadir, quitar |
+| Nodos | listar, pausar, vaciar, quitar | añadir, cambiar o revocar la credencial, actualizar el agente, terminal |
+| Proyectos y entornos | listar proyectos | crear, cambiar, borrar |
+| Bases de datos y copias | no | todo |
+| Equipos, accesos, métricas, alertas | no | todo |
+| Sandboxes (experimental) | todo | |
 
 ## Seguridad
 
