@@ -150,11 +150,11 @@ function OptionRow({
           <Icon />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-semibold text-fg">{title}</span>
-          <span className="mt-0.5 block text-[12px] text-fg-faint">{kind}</span>
-          <span className="mt-1 block text-[13px] leading-5 text-fg-dim">{desc}</span>
+          <span className="block text-sm font-semibold text-fg">{title}</span>
+          <span className="mt-0.5 block text-xs text-fg-faint">{kind}</span>
+          <span className="mt-1 block text-sm leading-5 text-fg-dim">{desc}</span>
         </span>
-        <span className="inline-flex h-8 shrink-0 items-center gap-1.5 self-start rounded-lg border border-[var(--nx-brand-edge)] px-3 text-[13px] font-medium text-brand-text sm:self-center">
+        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border border-[var(--nx-control-border)] px-3 text-sm font-medium text-brand-text sm:self-center">
           {t('resources.choose.configure')}
           <ArrowRight className="size-3.5" aria-hidden />
         </span>
@@ -231,7 +231,7 @@ export function ProjectNewResourcePage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('resources.choose.search')}
-              className="h-8 pl-8"
+              className="pl-9"
               aria-label={t('resources.choose.search')}
             />
           </label>
@@ -240,7 +240,7 @@ export function ProjectNewResourcePage() {
             {t('resources.choose.filter')}
           </Button>
           <select
-            className="h-8 rounded-lg border border-input bg-transparent px-2 text-[13px]"
+            className="h-10 rounded-lg border border-input bg-transparent px-2 text-sm"
             value={category}
             onChange={(event) => setCategory(event.target.value as Category)}
             aria-label={t('resources.choose.allCategories')}
@@ -265,7 +265,7 @@ export function ProjectNewResourcePage() {
       </LayerCard>
 
       {filtered.length === 0 ? (
-        <p className="text-[13px] text-fg-faint">{t('resources.choose.noMatches', { query })}</p>
+        <p className="text-sm text-fg-faint">{t('resources.choose.noMatches', { query })}</p>
       ) : (
         SECTIONS.map((section) => {
           const items = filtered.filter((option) => option.category === section.id)

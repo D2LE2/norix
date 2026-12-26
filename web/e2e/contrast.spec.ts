@@ -1,0 +1,50 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+
+/** Every text of the panel is readable on every surface where it is used, in both themes (#598). */
+const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
+
+function tokens(selector: string): Record<string, string> {
+  const block = css.slice(css.indexOf(`\n${selector} {`), css.indexOf('\n}', css.indexOf(`\n${selector} {`)))
+  return Object.fromEntries([...block.matchAll(/--nx-([a-z-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]))
+}
+
+function luminance(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const value = parseInt(hex.slice(at, at + 2), 16) / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrast(a: string, b: string) {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (high + 0.05) / (low + 0.05)
+}
+
+const TEXT: Record<string, string[]> = {
+  canvas: ['fg', 'fg-dim', 'fg-faint', 'brand-text', 'warn-text', 'err'],
+  sidebar: ['fg', 'fg-dim', 'fg-faint', 'brand-text', 'err'],
+  well: ['fg', 'fg-dim', 'fg-faint', 'brand-text', 'warn-text', 'err'],
+  sunk: ['fg', 'fg-dim', 'fg-faint', 'warn-text', 'err'],
+  'brand-wash': ['fg', 'fg-dim', 'brand-text'],
+  'err-wash': ['fg', 'fg-dim', 'err'],
+}
+const SQUARES = ['ok', 'warn', 'err']
+
+for (const [theme, selector] of [['light', ':root'], ['dark', '.dark']]) {
+  test(`contrast of the ${theme} theme`, () => {
+    const color = tokens(selector)
+    const low: string[] = []
+    const check = (text: string, surface: string, least: number, value = color[text]) => {
+      expect(value && color[surface], `${text} on ${surface}`).toBeTruthy()
+      const ratio = contrast(value, color[surface])
+      if (ratio < least) low.push(`${text} on ${surface}: ${ratio.toFixed(2)}`)
+    }
+    for (const [surface, texts] of Object.entries(TEXT)) for (const text of texts) check(text, surface, 4.5)
+    for (const surface of ['canvas', 'well']) for (const square of SQUARES) check(square, surface, 3)
+    check('white', 'brand', 4.5, '#ffffff')
+    check('white', 'brand-hover', 3, '#ffffff')
+    expect(low).toEqual([])
+  })
+}

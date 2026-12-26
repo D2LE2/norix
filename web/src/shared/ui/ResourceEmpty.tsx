@@ -50,7 +50,7 @@ export function ResourceEmpty({
         {icon}
       </div>
       <h3 className="text-sm font-medium text-fg">{title}</h3>
-      <p className="mt-1 max-w-md text-[13px] leading-5 text-fg-faint">{description}</p>
+      <p className="mt-1 max-w-md text-sm leading-5 text-fg-faint">{description}</p>
       {actionLabel || secondaryLabel ? (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           {actionLabel ? (

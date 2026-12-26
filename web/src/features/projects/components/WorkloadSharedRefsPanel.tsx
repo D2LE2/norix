@@ -109,7 +109,7 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
         <div className="min-w-0 flex-1">
           <select
             id="shared-ref-pick"
-            className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+            className="h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
             value={pick}
             onChange={(e) => setPick(e.target.value)}
             disabled={busy || options.length === 0}

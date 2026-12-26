@@ -68,7 +68,7 @@ export function statusTone(status: string | undefined | null): StatusTone {
 }
 
 /**
- * Bare status: 7px dot + text, no pill. The text always names the state, so colour
+ * State: a small square and the word, no pill. The text always names the state, so colour
  * is never the only signal. Busy states pulse (disabled by reduced-motion).
  */
 export function StatusBadge({
@@ -108,7 +108,7 @@ export function MaturityTag({ level }: { level: 'beta' | 'experimental' | 'soon'
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium ring-1 ring-inset',
+        'inline-flex h-5 items-center rounded-full px-2 text-xs font-medium ring-1 ring-inset',
         level === 'beta' && 'bg-[var(--nx-brand-wash)] text-brand-text ring-[color-mix(in_srgb,var(--nx-brand)_30%,transparent)]',
         level === 'experimental' && 'bg-[color-mix(in_srgb,var(--nx-warn)_12%,transparent)] text-warn ring-[color-mix(in_srgb,var(--nx-warn)_30%,transparent)]',
         level === 'soon' && 'bg-hover text-fg-faint ring-[var(--nx-divider)]',

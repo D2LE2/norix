@@ -21,15 +21,15 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        'flex flex-col gap-3 rounded-lg border border-[color-mix(in_srgb,var(--nx-err)_30%,transparent)] bg-[color-mix(in_srgb,var(--nx-err)_7%,transparent)] p-4 sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-3 rounded-xl bg-err-wash px-5 py-4 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
       <div className="flex min-w-0 items-start gap-3">
         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-err" aria-hidden />
         <div className="min-w-0">
-          <p className="text-[13px] font-medium text-fg">{t('ui.loadFailed', { what })}</p>
-          {message ? <p className="mt-0.5 text-[13px] break-words text-fg-dim">{message}</p> : null}
+          <p className="text-sm font-medium text-fg">{t('ui.loadFailed', { what })}</p>
+          {message ? <p className="mt-0.5 text-sm break-words text-fg-dim">{message}</p> : null}
         </div>
       </div>
       {onRetry ? (

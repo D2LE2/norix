@@ -23,7 +23,7 @@ createRoot(document.getElementById('root')!).render(
         <ErrorBoundary>
           <App />
         </ErrorBoundary>
-        <Toaster richColors closeButton />
+        <Toaster position="bottom-right" closeButton />
       </TooltipProvider>
     </LocaleProvider>
   </StrictMode>,

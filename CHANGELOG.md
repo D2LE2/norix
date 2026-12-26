@@ -9,6 +9,10 @@
 - You can choose the server of an application (#574). It goes there while the server is online and has room, and to another one otherwise. The page of an application lists the server, the state and the address of each replica, and the page of a database shows the name of its server.
 - Automatic backups of databases (#522): every hour, day or week, on the server and in S3. Norix keeps the last 7, or the number that you choose, and never deletes the last good one. If one fails, the page says why and a notification arrives. Backups can also be deleted one by one. Update the agents too: an older one does not delete files. A schedule that was saved before did nothing, so it is removed.
 
+### Changed
+
+- The panel has a new look (#598): new colors in both themes, a typeface that is easy to read, larger text and buttons, and short notices in the bottom right corner. The panel no longer asks Google for its fonts.
+
 ### Fixed
 
 - The installers and `norix-control-plane update` work on a server with little memory and on a slow connection (#563). They keep cosign (150 MB) on disk and not in `/tmp`. The installers only stop a download that does not move, and the updates of the control plane and the agent wait up to 2 hours.

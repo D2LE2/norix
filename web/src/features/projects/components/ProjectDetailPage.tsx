@@ -650,7 +650,7 @@ export function ProjectDetailPage() {
               value={resourceQuery}
               onChange={(event) => setResourceQuery(event.target.value)}
               placeholder={t('resources.list.search')}
-              className="h-8 pl-8"
+              className="pl-9"
               aria-label={t('resources.list.search')}
             />
           </label>
@@ -705,21 +705,21 @@ export function ProjectDetailPage() {
                             <AppWindow />
                           </span>
                           <div className="min-w-0">
-                            <div className="truncate text-[13px] font-medium text-fg">{workload.name}</div>
-                            <div className="nx-mono truncate text-[12px] text-fg-faint">{subtitle}</div>
+                            <div className="truncate text-sm font-medium text-fg">{workload.name}</div>
+                            <div className="nx-mono truncate text-xs text-fg-faint">{subtitle}</div>
                           </div>
                         </div>
                       </td>
-                      <td data-label={t('resources.list.col.type')} className="text-[13px] text-fg-dim">
+                      <td data-label={t('resources.list.col.type')} className="text-sm text-fg-dim">
                         {t('resources.list.type.application')}
                       </td>
                       <td data-label={t('resources.list.col.status')}>
                         <StatusBadge status={status} />
                       </td>
-                      <td data-label={t('resources.list.col.endpoint')} className="nx-mono text-[12px] text-fg-faint">
+                      <td data-label={t('resources.list.col.endpoint')} className="nx-mono text-xs text-fg-faint">
                         {appUrl(workload.endpoint) || (workload.hostPort ? `:${workload.hostPort}` : '—')}
                       </td>
-                      <td data-label={t('resources.list.col.node')} className="nx-mono text-[12px] text-fg-faint">
+                      <td data-label={t('resources.list.col.node')} className="nx-mono text-xs text-fg-faint">
                         {workload.assignedNodeId ? shortId(workload.assignedNodeId, 8) : '—'}
                       </td>
                       <td className="text-right">
@@ -1087,7 +1087,7 @@ export function ProjectDetailPage() {
                         </TableCell>
                         <TableCell>
                           <Input
-                            className="h-7 w-20"
+                            className="h-9 w-20"
                             type="number"
                             min={0}
                             value={svc.hostPort || ''}
@@ -1101,7 +1101,7 @@ export function ProjectDetailPage() {
                         </TableCell>
                         <TableCell>
                           <Input
-                            className="h-7 w-20"
+                            className="h-9 w-20"
                             type="number"
                             min={1}
                             value={svc.containerPort || 80}

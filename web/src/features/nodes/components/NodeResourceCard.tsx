@@ -94,7 +94,7 @@ export function NodeResourceCard({
           <div className="flex justify-between gap-2">
             <dt className="text-muted-foreground">{t('nodes.table.schedule')}</dt>
             <dd>
-              <Badge variant={sched.variant} className="h-5 px-1.5 text-[10px]">
+              <Badge variant={sched.variant} className="h-5 px-1.5 text-xs">
                 {sched.label}
               </Badge>
             </dd>

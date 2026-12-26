@@ -78,7 +78,7 @@ function NewResourceOptionCard({
       className={cn(
         'group flex min-h-[8.5rem] flex-col rounded-xl border border-[var(--nx-divider)] bg-well p-4 text-left',
         'transition-[border-color,transform,box-shadow] duration-100',
-        'hover:border-[var(--nx-control-border)] hover:shadow-[0_2px_0_var(--nx-depth)]',
+        'hover:border-[var(--nx-brand-text)]',
         'active:translate-y-px active:shadow-none',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
       )}
@@ -86,8 +86,8 @@ function NewResourceOptionCard({
       <span className="nx-tile mb-3 !size-11 [&_svg]:!size-5" aria-hidden>
         <Icon />
       </span>
-      <span className="text-[13px] font-semibold text-fg">{title}</span>
-      <span className="mt-1 text-[13px] leading-5 text-fg-faint">{description}</span>
+      <span className="text-sm font-semibold text-fg">{title}</span>
+      <span className="mt-1 text-sm leading-5 text-fg-faint">{description}</span>
     </Link>
   )
 }

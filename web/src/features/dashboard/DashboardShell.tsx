@@ -225,7 +225,7 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
       {/* Desktop: breadcrumb */}
       <nav aria-label={t('shell.breadcrumb')} className="hidden min-w-0 md:block">
-        <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
+        <ol className="flex min-w-0 items-center gap-1.5 text-sm">
           {crumbs.map((crumb, index) => {
             const last = index === crumbs.length - 1
             return (
