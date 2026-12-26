@@ -188,6 +188,9 @@ pub struct DesiredManagedDatabase {
     pub transfer_url: String,
     #[serde(default)]
     pub transfer_error: String,
+    /// Files of old backups (#522).
+    #[serde(default)]
+    pub delete_backup_files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -202,6 +205,7 @@ pub struct ObservedManagedDatabase {
     pub operation_status: String,
     pub operation_error: String,
     pub operation_size_bytes: i64,
+    pub deleted_backup_files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

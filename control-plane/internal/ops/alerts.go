@@ -69,6 +69,12 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 				"kind": "deploy.failed", "organization_id": orgID, "workload_id": workloadID, "message": msg,
 			})
 		}
+		if err := db.StartScheduledBackups(ctx, pool, orgID); err != nil {
+			logger.Warn("start scheduled backups", "org", orgID, "error", err)
+		}
+		if err := db.DeleteRemoteBackups(ctx, pool, orgID); err != nil {
+			logger.Warn("delete old backups", "org", orgID, "error", err)
+		}
 		if err := db.EnqueueRecentDeployEvents(ctx, pool, orgID); err != nil {
 			logger.Warn("enqueue deploy notifications", "org", orgID, "error", err)
 		}

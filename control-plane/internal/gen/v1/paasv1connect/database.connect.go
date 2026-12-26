@@ -42,6 +42,12 @@ const (
 	// DatabaseServiceRestoreManagedDatabaseProcedure is the procedure name of the DatabaseService's
 	// RestoreManagedDatabase RPC.
 	DatabaseServiceRestoreManagedDatabaseProcedure = "/v1.DatabaseService/RestoreManagedDatabase"
+	// DatabaseServiceSetManagedDatabaseBackupsProcedure is the procedure name of the DatabaseService's
+	// SetManagedDatabaseBackups RPC.
+	DatabaseServiceSetManagedDatabaseBackupsProcedure = "/v1.DatabaseService/SetManagedDatabaseBackups"
+	// DatabaseServiceDeleteManagedDatabaseBackupProcedure is the procedure name of the
+	// DatabaseService's DeleteManagedDatabaseBackup RPC.
+	DatabaseServiceDeleteManagedDatabaseBackupProcedure = "/v1.DatabaseService/DeleteManagedDatabaseBackup"
 	// DatabaseServiceRevealManagedDatabaseUriProcedure is the procedure name of the DatabaseService's
 	// RevealManagedDatabaseUri RPC.
 	DatabaseServiceRevealManagedDatabaseUriProcedure = "/v1.DatabaseService/RevealManagedDatabaseUri"
@@ -90,6 +96,20 @@ var (
 			Procedure:  DatabaseServiceRestoreManagedDatabaseProcedure,
 		}
 	})
+	databaseServiceSetManagedDatabaseBackupsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_database_proto.Services().ByName("DatabaseService").Methods().ByName("SetManagedDatabaseBackups"),
+			Procedure:  DatabaseServiceSetManagedDatabaseBackupsProcedure,
+		}
+	})
+	databaseServiceDeleteManagedDatabaseBackupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_database_proto.Services().ByName("DatabaseService").Methods().ByName("DeleteManagedDatabaseBackup"),
+			Procedure:  DatabaseServiceDeleteManagedDatabaseBackupProcedure,
+		}
+	})
 	databaseServiceRevealManagedDatabaseUriSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -107,6 +127,8 @@ type DatabaseServiceClient interface {
 	DeleteManagedDatabase(context.Context, *v1.DeleteManagedDatabaseRequest) (*v1.DeleteManagedDatabaseResponse, error)
 	BackupManagedDatabase(context.Context, *v1.BackupManagedDatabaseRequest) (*v1.BackupManagedDatabaseResponse, error)
 	RestoreManagedDatabase(context.Context, *v1.RestoreManagedDatabaseRequest) (*v1.RestoreManagedDatabaseResponse, error)
+	SetManagedDatabaseBackups(context.Context, *v1.SetManagedDatabaseBackupsRequest) (*v1.SetManagedDatabaseBackupsResponse, error)
+	DeleteManagedDatabaseBackup(context.Context, *v1.DeleteManagedDatabaseBackupRequest) (*v1.DeleteManagedDatabaseBackupResponse, error)
 	RevealManagedDatabaseUri(context.Context, *v1.RevealManagedDatabaseUriRequest) (*v1.RevealManagedDatabaseUriResponse, error)
 }
 
@@ -124,6 +146,8 @@ type DatabaseServiceHandler interface {
 	DeleteManagedDatabase(context.Context, *v1.DeleteManagedDatabaseRequest) (*v1.DeleteManagedDatabaseResponse, error)
 	BackupManagedDatabase(context.Context, *v1.BackupManagedDatabaseRequest) (*v1.BackupManagedDatabaseResponse, error)
 	RestoreManagedDatabase(context.Context, *v1.RestoreManagedDatabaseRequest) (*v1.RestoreManagedDatabaseResponse, error)
+	SetManagedDatabaseBackups(context.Context, *v1.SetManagedDatabaseBackupsRequest) (*v1.SetManagedDatabaseBackupsResponse, error)
+	DeleteManagedDatabaseBackup(context.Context, *v1.DeleteManagedDatabaseBackupRequest) (*v1.DeleteManagedDatabaseBackupResponse, error)
 	RevealManagedDatabaseUri(context.Context, *v1.RevealManagedDatabaseUriRequest) (*v1.RevealManagedDatabaseUriResponse, error)
 }
 
@@ -137,6 +161,8 @@ func RegisterDatabaseServiceHandler(server *connect.Server, svc DatabaseServiceH
 		connect.Method{Spec: databaseServiceDeleteManagedDatabaseSpec(), Handler: adapter.deleteManagedDatabase},
 		connect.Method{Spec: databaseServiceBackupManagedDatabaseSpec(), Handler: adapter.backupManagedDatabase},
 		connect.Method{Spec: databaseServiceRestoreManagedDatabaseSpec(), Handler: adapter.restoreManagedDatabase},
+		connect.Method{Spec: databaseServiceSetManagedDatabaseBackupsSpec(), Handler: adapter.setManagedDatabaseBackups},
+		connect.Method{Spec: databaseServiceDeleteManagedDatabaseBackupSpec(), Handler: adapter.deleteManagedDatabaseBackup},
 		connect.Method{Spec: databaseServiceRevealManagedDatabaseUriSpec(), Handler: adapter.revealManagedDatabaseUri},
 	)
 }
@@ -166,6 +192,14 @@ func (UnimplementedDatabaseServiceHandler) BackupManagedDatabase(context.Context
 
 func (UnimplementedDatabaseServiceHandler) RestoreManagedDatabase(context.Context, *v1.RestoreManagedDatabaseRequest) (*v1.RestoreManagedDatabaseResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.DatabaseService.RestoreManagedDatabase is not implemented")
+}
+
+func (UnimplementedDatabaseServiceHandler) SetManagedDatabaseBackups(context.Context, *v1.SetManagedDatabaseBackupsRequest) (*v1.SetManagedDatabaseBackupsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.DatabaseService.SetManagedDatabaseBackups is not implemented")
+}
+
+func (UnimplementedDatabaseServiceHandler) DeleteManagedDatabaseBackup(context.Context, *v1.DeleteManagedDatabaseBackupRequest) (*v1.DeleteManagedDatabaseBackupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.DatabaseService.DeleteManagedDatabaseBackup is not implemented")
 }
 
 func (UnimplementedDatabaseServiceHandler) RevealManagedDatabaseUri(context.Context, *v1.RevealManagedDatabaseUriRequest) (*v1.RevealManagedDatabaseUriResponse, error) {
@@ -219,6 +253,22 @@ func (c *databaseServiceClient) BackupManagedDatabase(ctx context.Context, req *
 func (c *databaseServiceClient) RestoreManagedDatabase(ctx context.Context, req *v1.RestoreManagedDatabaseRequest) (*v1.RestoreManagedDatabaseResponse, error) {
 	var res v1.RestoreManagedDatabaseResponse
 	if err := c.client.CallUnary(ctx, databaseServiceRestoreManagedDatabaseSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *databaseServiceClient) SetManagedDatabaseBackups(ctx context.Context, req *v1.SetManagedDatabaseBackupsRequest) (*v1.SetManagedDatabaseBackupsResponse, error) {
+	var res v1.SetManagedDatabaseBackupsResponse
+	if err := c.client.CallUnary(ctx, databaseServiceSetManagedDatabaseBackupsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *databaseServiceClient) DeleteManagedDatabaseBackup(ctx context.Context, req *v1.DeleteManagedDatabaseBackupRequest) (*v1.DeleteManagedDatabaseBackupResponse, error) {
+	var res v1.DeleteManagedDatabaseBackupResponse
+	if err := c.client.CallUnary(ctx, databaseServiceDeleteManagedDatabaseBackupSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -300,6 +350,30 @@ func (h databaseServiceHandler) restoreManagedDatabase(ctx context.Context, _ co
 		return err
 	}
 	res, err := h.svc.RestoreManagedDatabase(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h databaseServiceHandler) setManagedDatabaseBackups(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetManagedDatabaseBackupsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetManagedDatabaseBackups(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h databaseServiceHandler) deleteManagedDatabaseBackup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteManagedDatabaseBackupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteManagedDatabaseBackup(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -2035,8 +2035,10 @@ type DesiredManagedDatabase struct {
 	// URL to upload the backup (PUT) or to download it (GET). Empty: only on the node.
 	TransferUrl   string `protobuf:"bytes,16,opt,name=transfer_url,json=transferUrl,proto3" json:"transfer_url,omitempty"`
 	TransferError string `protobuf:"bytes,17,opt,name=transfer_error,json=transferError,proto3" json:"transfer_error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Old backup files to delete from the node (#522).
+	DeleteBackupFiles []string `protobuf:"bytes,18,rep,name=delete_backup_files,json=deleteBackupFiles,proto3" json:"delete_backup_files,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *DesiredManagedDatabase) Reset() {
@@ -2188,6 +2190,13 @@ func (x *DesiredManagedDatabase) GetTransferError() string {
 	return ""
 }
 
+func (x *DesiredManagedDatabase) GetDeleteBackupFiles() []string {
+	if x != nil {
+		return x.DeleteBackupFiles
+	}
+	return nil
+}
+
 type ObservedManagedDatabase struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2199,6 +2208,8 @@ type ObservedManagedDatabase struct {
 	OperationStatus    string                 `protobuf:"bytes,7,opt,name=operation_status,json=operationStatus,proto3" json:"operation_status,omitempty"` // running | done | failed
 	OperationError     string                 `protobuf:"bytes,8,opt,name=operation_error,json=operationError,proto3" json:"operation_error,omitempty"`
 	OperationSizeBytes int64                  `protobuf:"varint,9,opt,name=operation_size_bytes,json=operationSizeBytes,proto3" json:"operation_size_bytes,omitempty"`
+	// Files of delete_backup_files that are no longer on the node.
+	DeletedBackupFiles []string `protobuf:"bytes,10,rep,name=deleted_backup_files,json=deletedBackupFiles,proto3" json:"deleted_backup_files,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -2294,6 +2305,13 @@ func (x *ObservedManagedDatabase) GetOperationSizeBytes() int64 {
 		return x.OperationSizeBytes
 	}
 	return 0
+}
+
+func (x *ObservedManagedDatabase) GetDeletedBackupFiles() []string {
+	if x != nil {
+		return x.DeletedBackupFiles
+	}
+	return nil
 }
 
 type DesiredBuild struct {
@@ -6039,7 +6057,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x14running_workload_ids\x18\x05 \x03(\tR\x12runningWorkloadIds\x128\n" +
 	"\fcapabilities\x18\x06 \x01(\v2\x14.v1.NodeCapabilitiesR\fcapabilities\x12Y\n" +
 	"\x1aobserved_managed_databases\x18\a \x03(\v2\x1b.v1.ObservedManagedDatabaseR\x18observedManagedDatabases\x12/\n" +
-	"\tinventory\x18\b \x01(\v2\x11.v1.NodeInventoryR\tinventory\"\xf8\x04\n" +
+	"\tinventory\x18\b \x01(\v2\x11.v1.NodeInventoryR\tinventory\"\xa8\x05\n" +
 	"\x16DesiredManagedDatabase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -6061,10 +6079,11 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\vbackup_file\x18\x0f \x01(\tR\n" +
 	"backupFile\x12!\n" +
 	"\ftransfer_url\x18\x10 \x01(\tR\vtransferUrl\x12%\n" +
-	"\x0etransfer_error\x18\x11 \x01(\tR\rtransferError\x1a:\n" +
+	"\x0etransfer_error\x18\x11 \x01(\tR\rtransferError\x12.\n" +
+	"\x13delete_backup_files\x18\x12 \x03(\tR\x11deleteBackupFiles\x1a:\n" +
 	"\fEnvVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc4\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf6\x02\n" +
 	"\x17ObservedManagedDatabase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12!\n" +
@@ -6074,7 +6093,9 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\foperation_id\x18\x06 \x01(\tR\voperationId\x12)\n" +
 	"\x10operation_status\x18\a \x01(\tR\x0foperationStatus\x12'\n" +
 	"\x0foperation_error\x18\b \x01(\tR\x0eoperationError\x120\n" +
-	"\x14operation_size_bytes\x18\t \x01(\x03R\x12operationSizeBytes\"\xd1\x02\n" +
+	"\x14operation_size_bytes\x18\t \x01(\x03R\x12operationSizeBytes\x120\n" +
+	"\x14deleted_backup_files\x18\n" +
+	" \x03(\tR\x12deletedBackupFiles\"\xd1\x02\n" +
 	"\fDesiredBuild\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +

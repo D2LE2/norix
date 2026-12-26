@@ -3,12 +3,14 @@ import { databaseClient } from '../../../api/clients'
 import {
   BackupManagedDatabaseRequestSchema,
   CreateManagedDatabaseRequestSchema,
+  DeleteManagedDatabaseBackupRequestSchema,
   DeleteManagedDatabaseRequestSchema,
   GetManagedDatabaseRequestSchema,
   ListManagedDatabasesRequestSchema,
   ManagedDatabaseEngine,
   RestoreManagedDatabaseRequestSchema,
   RevealManagedDatabaseUriRequestSchema,
+  SetManagedDatabaseBackupsRequestSchema,
   type ManagedDatabase,
   type ManagedDatabaseOperation,
 } from '../../../gen/v1/database_pb'
@@ -38,6 +40,19 @@ export async function backupManagedDatabase(id: string) {
 export async function restoreManagedDatabase(id: string, backupId: string) {
   await databaseClient.restoreManagedDatabase(
     create(RestoreManagedDatabaseRequestSchema, { id, backupId }),
+  )
+}
+
+/** An empty schedule stops the automatic backups. */
+export async function setManagedDatabaseBackups(id: string, schedule: string, keep: number) {
+  await databaseClient.setManagedDatabaseBackups(
+    create(SetManagedDatabaseBackupsRequestSchema, { id, schedule, keep }),
+  )
+}
+
+export async function deleteManagedDatabaseBackup(id: string, backupId: string) {
+  await databaseClient.deleteManagedDatabaseBackup(
+    create(DeleteManagedDatabaseBackupRequestSchema, { id, backupId }),
   )
 }
 

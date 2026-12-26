@@ -170,6 +170,7 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 				Message: item.GetMessage(), HostPort: item.GetHostPort(),
 				OperationID: item.GetOperationId(), OperationStatus: item.GetOperationStatus(),
 				OperationError: item.GetOperationError(), OperationSize: item.GetOperationSizeBytes(),
+				DeletedBackupFiles: item.GetDeletedBackupFiles(),
 			})
 		}
 		if err := db.ApplyObservedManagedDatabases(ctx, service.pool, node.OrganizationID, node.ID, items); err != nil {

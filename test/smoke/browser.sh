@@ -38,6 +38,11 @@ cleanup() {
   for id in $(sql 'select id from workloads' 2>/dev/null); do
     docker ps -aq --filter "label=norix.workload_id=$id" | xargs -r docker rm -fv >/dev/null || true
   done
+  for id in $(sql 'select id from managed_databases' 2>/dev/null); do
+    id="${id//-/}"
+    docker rm -f "norix-mdb-${id:0:12}" >/dev/null 2>&1 || true
+    docker volume rm "norix-mdb-${id:0:12}-data" >/dev/null 2>&1 || true
+  done
   for id in $(sql 'select id from projects' 2>/dev/null); do
     docker network rm "norix-p-${id//-/}" >/dev/null 2>&1 || true
   done

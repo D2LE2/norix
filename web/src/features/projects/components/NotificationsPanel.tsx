@@ -41,7 +41,7 @@ const TARGET_PLACEHOLDERS: Record<(typeof KIND_IDS)[number], string> = {
   email: 'ops@example.com',
 }
 
-const EVENT_IDS = ['deploy.succeeded', 'deploy.failed', 'node.down'] as const
+const EVENT_IDS = ['deploy.succeeded', 'deploy.failed', 'node.down', 'backup.failed'] as const
 
 const SMTP_DOCS_URL =
   'https://github.com/D2LE2/norix/blob/main/docs/user/ops.md#project-notifications'
@@ -69,7 +69,7 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
   const [name, setName] = useState('')
   const [kind, setKind] = useState<string>('slack')
   const [target, setTarget] = useState('')
-  const [events, setEvents] = useState<string[]>(['deploy.failed', 'node.down'])
+  const [events, setEvents] = useState<string[]>(['deploy.failed', 'node.down', 'backup.failed'])
   const [enabled, setEnabled] = useState(true)
 
   async function refresh() {
@@ -93,7 +93,7 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
     setName('')
     setTarget('')
     setKind('slack')
-    setEvents(['deploy.failed', 'node.down'])
+    setEvents(['deploy.failed', 'node.down', 'backup.failed'])
     setEnabled(true)
   }
 
@@ -113,6 +113,8 @@ export function NotificationsPanel({ projectId }: { projectId: string }) {
         return t('notify.event.deployFail')
       case 'node.down':
         return t('notify.event.nodeDown')
+      case 'backup.failed':
+        return t('notify.event.backupFail')
       default:
         return eventId
     }

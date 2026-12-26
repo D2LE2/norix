@@ -7,6 +7,7 @@
 - The project has a website, in English and Spanish, with the guide, the screens and a blog: <https://d2le2.github.io/norix/> (#561). It also serves the installers of the last release.
 - You can choose the memory limit of an application when you create it and in its configuration (#573). The panel always sent 512 MB.
 - You can choose the server of an application (#574). It goes there while the server is online and has room, and to another one otherwise. The page of an application lists the server, the state and the address of each replica, and the page of a database shows the name of its server.
+- Automatic backups of databases (#522): every hour, day or week, on the server and in S3. Norix keeps the last 7, or the number that you choose, and never deletes the last good one. If one fails, the page says why and a notification arrives. Backups can also be deleted one by one. Update the agents too: an older one does not delete files. A schedule that was saved before did nothing, so it is removed.
 
 ### Fixed
 

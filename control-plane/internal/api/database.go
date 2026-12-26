@@ -47,6 +47,10 @@ func managedDBToProto(item db.ManagedDatabase) *paasv1.ManagedDatabase {
 		HostPort:       item.HostPort,
 		ContainerId:    item.ContainerID,
 		LastError:      item.LastError,
+		BackupKeep:     item.BackupKeep,
+	}
+	if item.NextBackupAt != nil {
+		out.NextBackupAt = item.NextBackupAt.Unix()
 	}
 	switch item.Engine {
 	case "postgres":
@@ -92,10 +96,6 @@ func (service DatabaseService) CreateManagedDatabase(ctx context.Context, reques
 	if engine == "" {
 		return nil, invalidArgument("engine is required")
 	}
-	if strings.TrimSpace(request.GetBackupSchedule()) != "" {
-		// It was stored and nothing ever ran it (#511). Better an error than a false sense of safety.
-		return nil, connect.NewError(connect.CodeUnimplemented, "scheduled backups are not available yet; leave backup_schedule empty")
-	}
 	if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), db.QuotaDelta{
 		AdditionalDiskGB: 10,
 	}); err != nil {
@@ -103,7 +103,8 @@ func (service DatabaseService) CreateManagedDatabase(ctx context.Context, reques
 	}
 	item, err := db.CreateManagedDatabase(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), engine, request.GetName(), request.GetBackupSchedule())
 	if err != nil {
-		if strings.Contains(err.Error(), "required") ||
+		if errors.Is(err, db.ErrManagedOperation) ||
+			strings.Contains(err.Error(), "required") ||
 			strings.Contains(err.Error(), "unsupported") ||
 			strings.Contains(err.Error(), "not implemented") ||
 			strings.Contains(err.Error(), "encrypt") {
@@ -139,6 +140,7 @@ func (service DatabaseService) GetManagedDatabase(ctx context.Context, request *
 		out := &paasv1.ManagedDatabaseOperation{
 			Id: op.ID, Kind: op.Kind, Status: op.Status, BackupId: op.BackupID, File: op.File,
 			Error: op.Error, Remote: op.Remote, SizeBytes: op.SizeBytes, CreatedAt: op.CreatedAt.Unix(),
+			Scheduled: op.Scheduled,
 		}
 		if op.FinishedAt != nil {
 			out.FinishedAt = op.FinishedAt.Unix()
@@ -217,6 +219,58 @@ func (service DatabaseService) startOperation(ctx context.Context, id, kind, bac
 		return item, internalError(kind+" managed database", err)
 	}
 	return item, nil
+}
+
+func (service DatabaseService) SetManagedDatabaseBackups(ctx context.Context, request *paasv1.SetManagedDatabaseBackupsRequest) (*paasv1.SetManagedDatabaseBackupsResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(request.GetId())
+	if id == "" {
+		return nil, invalidArgument("id is required")
+	}
+	item, err := db.SetManagedBackupPlan(ctx, service.pool, identity.OrganizationID, id, request.GetSchedule(), request.GetKeep(), db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	switch {
+	case errors.Is(err, db.ErrManagedOperation):
+		return nil, invalidArgument(err.Error())
+	case err != nil && strings.Contains(err.Error(), "not found"):
+		return nil, connect.NewError(connect.CodeNotFound, "managed database not found")
+	case err != nil:
+		return nil, internalError("set database backups", err)
+	}
+	return &paasv1.SetManagedDatabaseBackupsResponse{Database: managedDBToProto(item)}, nil
+}
+
+func (service DatabaseService) DeleteManagedDatabaseBackup(ctx context.Context, request *paasv1.DeleteManagedDatabaseBackupRequest) (*paasv1.DeleteManagedDatabaseBackupResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	id, backupID := strings.TrimSpace(request.GetId()), strings.TrimSpace(request.GetBackupId())
+	if id == "" || backupID == "" {
+		return nil, invalidArgument("id and backup_id are required")
+	}
+	err := db.DeleteManagedBackup(ctx, service.pool, identity.OrganizationID, id, backupID, db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	switch {
+	case errors.Is(err, db.ErrManagedOperation):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	case err != nil && strings.Contains(err.Error(), "not found"):
+		return nil, connect.NewError(connect.CodeNotFound, "managed database not found")
+	case err != nil:
+		return nil, internalError("delete database backup", err)
+	}
+	return &paasv1.DeleteManagedDatabaseBackupResponse{}, nil
 }
 
 func (service DatabaseService) RevealManagedDatabaseUri(ctx context.Context, request *paasv1.RevealManagedDatabaseUriRequest) (*paasv1.RevealManagedDatabaseUriResponse, error) {

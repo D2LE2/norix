@@ -27,7 +27,7 @@ func managedOperationError(format string, args ...any) error {
 // ManagedOperation is one backup or restore. The agent on the node of the database runs it (#511).
 type ManagedOperation struct {
 	ID, Kind, Status, BackupID, File, Error string
-	Remote                                  bool
+	Remote, Scheduled                       bool
 	SizeBytes                               int64
 	CreatedAt                               time.Time
 	FinishedAt                              *time.Time
@@ -49,21 +49,32 @@ func StartManagedOperation(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return ManagedDatabase{}, err
 	}
+	if err := startManagedOperation(ctx, tx, tenantID, databaseID, kind, backupID, false, actor); err != nil {
+		return ManagedDatabase{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return ManagedDatabase{}, err
+	}
+	return GetManagedDatabase(ctx, pool, tenantID, databaseID)
+}
+
+// startManagedOperation writes nothing when it returns ErrManagedOperation.
+func startManagedOperation(ctx context.Context, tx pgx.Tx, tenantID, databaseID, kind, backupID string, scheduled bool, actor AuditActor) error {
 	var engine, status, nodeID string
-	err = tx.QueryRow(ctx, `
+	err := tx.QueryRow(ctx, `
 		SELECT engine, status, COALESCE(node_id::text, '') FROM managed_databases
 		WHERE id = $1::uuid AND organization_id = $2::uuid FOR UPDATE`, databaseID, tenantID).Scan(&engine, &status, &nodeID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ManagedDatabase{}, fmt.Errorf("managed database not found")
+		return fmt.Errorf("managed database not found")
 	}
 	if err != nil {
-		return ManagedDatabase{}, err
+		return err
 	}
 	if status == "backing_up" || status == "restoring" {
-		return ManagedDatabase{}, managedOperationError("another backup or restore of this database is running")
+		return managedOperationError("another backup or restore of this database is running")
 	}
 	if status != "ready" || nodeID == "" {
-		return ManagedDatabase{}, managedOperationError("the database is not ready (status: %s)", status)
+		return managedOperationError("the database is not ready (status: %s)", status)
 	}
 
 	newStatus, remote := "backing_up", backupS3Configured()
@@ -71,7 +82,7 @@ func StartManagedOperation(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 	if remote {
 		// Without valid settings the upload can only fail, so say it now.
 		if _, err := presignS3("PUT", backupObjectKey(databaseID, file), time.Now(), transferTime); err != nil {
-			return ManagedDatabase{}, managedOperationError("S3 is not set up correctly: %v", err)
+			return managedOperationError("S3 is not set up correctly: %v", err)
 		}
 	}
 	if kind == "restore" {
@@ -83,31 +94,25 @@ func StartManagedOperation(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 			  AND ($2 = '' OR id::text = $2) AND (remote OR node_id = $3::uuid)
 			ORDER BY created_at DESC LIMIT 1`, databaseID, backupID, nodeID).Scan(&backupID, &file, &remote)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ManagedDatabase{}, managedOperationError("there is no backup to restore")
+			return managedOperationError("there is no backup to restore")
 		}
 		if err != nil {
-			return ManagedDatabase{}, err
+			return err
 		}
 	}
 	var operationID string
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO managed_database_operations (organization_id, database_id, kind, backup_id, node_id, file, remote)
-		VALUES ($1::uuid, $2::uuid, $3, NULLIF($4, '')::uuid, $5::uuid, $6, $7) RETURNING id::text`,
-		tenantID, databaseID, kind, backupID, nodeID, file, remote).Scan(&operationID); err != nil {
-		return ManagedDatabase{}, err
+		INSERT INTO managed_database_operations (organization_id, database_id, kind, backup_id, node_id, file, remote, scheduled)
+		VALUES ($1::uuid, $2::uuid, $3, NULLIF($4, '')::uuid, $5::uuid, $6, $7, $8) RETURNING id::text`,
+		tenantID, databaseID, kind, backupID, nodeID, file, remote, scheduled).Scan(&operationID); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE managed_databases SET status = $2, updated_at = NOW() WHERE id = $1::uuid`, databaseID, newStatus); err != nil {
-		return ManagedDatabase{}, err
+		return err
 	}
-	if err := writeAudit(ctx, tx, tenantID, "database."+kind, "managed_database", databaseID, actor, map[string]string{
+	return writeAudit(ctx, tx, tenantID, "database."+kind, "managed_database", databaseID, actor, map[string]string{
 		"operation_id": operationID, "backup_id": backupID,
-	}); err != nil {
-		return ManagedDatabase{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return ManagedDatabase{}, err
-	}
-	return GetManagedDatabase(ctx, pool, tenantID, databaseID)
+	})
 }
 
 // ListManagedOperations returns the last backups and restores of a database, newest first.
@@ -121,14 +126,14 @@ func ListManagedOperations(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, kind, status, COALESCE(backup_id::text, ''), file, error, remote, size_bytes, created_at, finished_at
-		FROM managed_database_operations WHERE database_id = $1::uuid ORDER BY created_at DESC LIMIT 50`, databaseID)
+		SELECT id::text, kind, status, COALESCE(backup_id::text, ''), file, error, remote, scheduled, size_bytes, created_at, finished_at
+		FROM managed_database_operations WHERE database_id = $1::uuid ORDER BY created_at DESC LIMIT 300`, databaseID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ManagedOperation, error) {
 		var op ManagedOperation
-		err := row.Scan(&op.ID, &op.Kind, &op.Status, &op.BackupID, &op.File, &op.Error, &op.Remote, &op.SizeBytes, &op.CreatedAt, &op.FinishedAt)
+		err := row.Scan(&op.ID, &op.Kind, &op.Status, &op.BackupID, &op.File, &op.Error, &op.Remote, &op.Scheduled, &op.SizeBytes, &op.CreatedAt, &op.FinishedAt)
 		return op, err
 	})
 }
@@ -136,10 +141,10 @@ func ListManagedOperations(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 // activeManagedOperation returns the operation in progress, and whether its agent has had time to start it.
 func activeManagedOperation(ctx context.Context, tx pgx.Tx, databaseID string) (op ManagedOperation, overdue, found bool, err error) {
 	err = tx.QueryRow(ctx, `
-		SELECT id::text, kind, status, file, remote, COALESCE(sent_at < NOW() - INTERVAL '`+managedOperationStart+`', FALSE)
+		SELECT id::text, kind, status, file, remote, scheduled, COALESCE(sent_at < NOW() - INTERVAL '`+managedOperationStart+`', FALSE)
 		FROM managed_database_operations
 		WHERE database_id = $1::uuid AND status IN ('pending', 'running')`, databaseID).
-		Scan(&op.ID, &op.Kind, &op.Status, &op.File, &op.Remote, &overdue)
+		Scan(&op.ID, &op.Kind, &op.Status, &op.File, &op.Remote, &op.Scheduled, &overdue)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return op, false, false, nil
 	}
@@ -171,9 +176,17 @@ func applyManagedOperation(ctx context.Context, tx pgx.Tx, databaseID string, ob
 			return "", err
 		}
 		if op.Kind == "backup" && status == "done" {
-			_, err = tx.Exec(ctx, `UPDATE managed_databases SET last_backup_at = NOW() WHERE id = $1::uuid`, databaseID)
+			if _, err := tx.Exec(ctx, `UPDATE managed_databases SET last_backup_at = NOW() WHERE id = $1::uuid`, databaseID); err != nil {
+				return "", err
+			}
 		}
-		return "", err
+		if op.Scheduled && status == "done" {
+			return "", pruneScheduledBackups(ctx, tx, databaseID)
+		}
+		if op.Scheduled {
+			return "", reportFailedBackup(ctx, tx, databaseID, op.ID, message)
+		}
+		return "", nil
 	case "running":
 		if _, err := tx.Exec(ctx, `UPDATE managed_database_operations SET status = 'running' WHERE id = $1::uuid`, op.ID); err != nil {
 			return "", err
@@ -339,14 +352,14 @@ func GetManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, datab
 	err = tx.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, project_id::text, engine, name, status,
 		       COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
-		       COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, '')
+		       COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at
 		FROM managed_databases
 		WHERE id = $1::uuid AND organization_id = $2::uuid`,
 		databaseID, tenantID,
 	).Scan(
 		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Engine, &item.Name, &item.Status,
 		&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
-		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError,
+		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError, &item.BackupKeep, &item.NextBackupAt,
 	)
 	if err != nil {
 		if err == pgx.ErrNoRows {
