@@ -47,7 +47,6 @@ import {
   createComposeStack,
   createWorkload,
   deleteProject,
-  parseVolumeMountsJson,
   deployComposeStack,
   deployFromGit,
   listEnvironments,
@@ -68,7 +67,7 @@ import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { PortMappingPreview } from './PortMappingPreview'
-import { VolumeMountsEditor, volumeJsonToRows, volumeRowsToJson } from './VolumeMountsEditor'
+import { VolumeMountsEditor, volumeRowsToMounts, type VolumeRow } from './VolumeMountsEditor'
 import { guidanceKeyForMode, inferDeploySource, type InferredDeployMode } from '../lib/infer-deploy-source'
 
 const PROJECT_SECTIONS = ['general', 'shared', 'danger'] as const
@@ -124,7 +123,7 @@ export function ProjectDetailPage() {
   const [composeAnalyzing, setComposeAnalyzing] = useState(false)
   const [stackRefresh, setStackRefresh] = useState(0)
   const [createEnvRows, setCreateEnvRows] = useState<EnvRow[]>([])
-  const [createVolumesJson, setCreateVolumesJson] = useState('[]')
+  const [createVolumeRows, setCreateVolumeRows] = useState<VolumeRow[]>([])
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [environments, setEnvironments] = useState<Environment[]>([])
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState('')
@@ -262,10 +261,10 @@ export function ProjectDetailPage() {
         preferredZone: String(form.get('zone') || 'default'),
         requireKvm: form.get('requireKvm') === 'on',
         envVars: envRowsToMap(createEnvRows),
-        volumeMounts: parseVolumeMountsJson(createVolumesJson),
+        volumeMounts: volumeRowsToMounts(createVolumeRows, t('volumes.incomplete')),
       })
       setCreateEnvRows([])
-      setCreateVolumesJson('[]')
+      setCreateVolumeRows([])
       setModalMode(null)
       setNotice('Workload created.')
       await refresh()
@@ -884,8 +883,8 @@ export function ProjectDetailPage() {
                     </Field>
                     <VolumeMountsEditor
                       idPrefix="create-vol"
-                      rows={volumeJsonToRows(createVolumesJson)}
-                      onChange={(rows) => setCreateVolumesJson(volumeRowsToJson(rows))}
+                      rows={createVolumeRows}
+                      onChange={setCreateVolumeRows}
                       disabled={creating}
                     />
                     <PortMappingPreview

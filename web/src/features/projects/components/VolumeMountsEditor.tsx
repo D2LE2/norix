@@ -4,38 +4,23 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { create } from '@bufbuild/protobuf'
 import { VolumeMountSchema, type VolumeMount } from '../../../gen/v1/workload_pb'
-import { parseVolumeMountsJson } from '../services/projects-api'
+import { useLocale } from '../../../shared/i18n'
 
-export type VolumeRow = { name: string; mountPath: string }
+export type VolumeRow = { name: string; mountPath: string; readOnly?: boolean }
 
 export function volumeMountsToRows(mounts: VolumeMount[] | undefined): VolumeRow[] {
-  if (!mounts?.length) return []
-  return mounts.map((m) => ({ name: m.name || '', mountPath: m.mountPath || '' }))
+  return (mounts ?? []).map((m) => ({ name: m.name, mountPath: m.mountPath, readOnly: m.readOnly }))
 }
 
-export function volumeRowsToMounts(rows: VolumeRow[]): VolumeMount[] {
+/** Call it on submit, not while typing: a new row is empty (#583). Throws `incomplete` for a row with only one value. */
+export function volumeRowsToMounts(rows: VolumeRow[], incomplete: string): VolumeMount[] {
   return rows
-    .filter((r) => r.name.trim() && r.mountPath.trim())
-    .map((r) =>
-      create(VolumeMountSchema, {
-        name: r.name.trim(),
-        mountPath: r.mountPath.trim(),
-      }),
-    )
-}
-
-export function volumeRowsToJson(rows: VolumeRow[]): string {
-  return JSON.stringify(
-    volumeRowsToMounts(rows).map((m) => ({ name: m.name, mount_path: m.mountPath })),
-  )
-}
-
-export function volumeJsonToRows(raw: string): VolumeRow[] {
-  try {
-    return volumeMountsToRows(parseVolumeMountsJson(raw || '[]'))
-  } catch {
-    return []
-  }
+    .map((r) => ({ name: r.name.trim(), mountPath: r.mountPath.trim(), readOnly: Boolean(r.readOnly) }))
+    .filter((r) => r.name || r.mountPath)
+    .map((r) => {
+      if (!r.name || !r.mountPath) throw new Error(incomplete)
+      return create(VolumeMountSchema, r)
+    })
 }
 
 type Props = {
@@ -45,8 +30,9 @@ type Props = {
   disabled?: boolean
 }
 
-/** Interactive volume mount rows (#224) instead of free-text JSON. */
+/** Interactive volume mount rows (#224). The parent keeps the rows as they are typed. */
 export function VolumeMountsEditor({ idPrefix, rows, onChange, disabled }: Props) {
+  const { t } = useLocale()
   function update(index: number, patch: Partial<VolumeRow>) {
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)))
   }
@@ -54,7 +40,7 @@ export function VolumeMountsEditor({ idPrefix, rows, onChange, disabled }: Props
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <Label>Volumes</Label>
+        <Label>{t('appDetail.field.volumes')}</Label>
         <Button
           type="button"
           variant="ghost"
@@ -62,12 +48,12 @@ export function VolumeMountsEditor({ idPrefix, rows, onChange, disabled }: Props
           disabled={disabled}
           onClick={() => onChange([...rows, { name: '', mountPath: '' }])}
         >
-          <Plus data-icon="inline-start" /> Add volume
+          <Plus data-icon="inline-start" /> {t('volumes.add')}
         </Button>
       </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No volumes. Named Docker volumes stay on the assigned node.
+          {t('volumes.none')}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -75,18 +61,18 @@ export function VolumeMountsEditor({ idPrefix, rows, onChange, disabled }: Props
             <li key={`${idPrefix}-${index}`} className="flex items-center gap-2">
               <Input
                 className="font-mono"
-                placeholder="name"
+                placeholder={t('volumes.name')}
                 value={row.name}
                 disabled={disabled}
-                aria-label={`Volume name ${index + 1}`}
+                aria-label={`${t('volumes.name')} ${index + 1}`}
                 onChange={(e) => update(index, { name: e.target.value })}
               />
               <Input
                 className="font-mono"
-                placeholder="/mount/path"
+                placeholder="/data"
                 value={row.mountPath}
                 disabled={disabled}
-                aria-label={`Mount path ${index + 1}`}
+                aria-label={`${t('volumes.path')} ${index + 1}`}
                 onChange={(e) => update(index, { mountPath: e.target.value })}
               />
               <Button
@@ -94,7 +80,7 @@ export function VolumeMountsEditor({ idPrefix, rows, onChange, disabled }: Props
                 variant="ghost"
                 size="icon-sm"
                 disabled={disabled}
-                aria-label={`Remove volume ${row.name || index + 1}`}
+                aria-label={`${t('volumes.remove')} ${row.name || index + 1}`}
                 onClick={() => onChange(rows.filter((_, i) => i !== index))}
               >
                 <Trash2 />

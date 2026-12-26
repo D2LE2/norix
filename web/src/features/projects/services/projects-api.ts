@@ -53,7 +53,6 @@ import {
   RuntimeType,
   UpdateWorkloadRequestSchema,
   WorkloadSchema,
-  VolumeMountSchema,
   BackupWorkloadVolumeRequestSchema,
   DeleteWorkloadVolumeRequestSchema,
   type Build,
@@ -462,18 +461,6 @@ export async function updateWorkload(input: {
   }))
   if (!response.workload) throw new Error('Workload was not returned')
   return response.workload
-}
-
-export function parseVolumeMountsJson(raw: string): VolumeMount[] {
-  const trimmed = raw.trim()
-  if (!trimmed) return []
-  const parsed = JSON.parse(trimmed) as Array<{ name?: string; mount_path?: string; mountPath?: string; read_only?: boolean; readOnly?: boolean }>
-  if (!Array.isArray(parsed)) throw new Error('volume mounts must be a JSON array')
-  return parsed.map((m) => create(VolumeMountSchema, {
-    name: (m.name ?? '').trim(),
-    mountPath: (m.mount_path ?? m.mountPath ?? '').trim(),
-    readOnly: Boolean(m.read_only ?? m.readOnly),
-  }))
 }
 
 export async function backupWorkloadVolume(workloadId: string, volumeName: string): Promise<{ opId: string; status: string }> {

@@ -46,7 +46,6 @@ import {
   listProjects,
   listWorkloadReleases,
   listWorkloads,
-  parseVolumeMountsJson,
   revealWorkloadEnv,
   rollbackWorkload,
   updateWorkload,
@@ -60,7 +59,7 @@ import { SplitAction } from '../../../shared/ui/SplitAction'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { LogViewer } from '../../../shared/ui/LogViewer'
 import { PortMappingPreview } from './PortMappingPreview'
-import { VolumeMountsEditor, volumeJsonToRows, volumeRowsToJson } from './VolumeMountsEditor'
+import { VolumeMountsEditor, volumeMountsToRows, volumeRowsToMounts, type VolumeRow } from './VolumeMountsEditor'
 import {
   applyAutoscaleToEnv,
   defaultAutoscaleForm,
@@ -164,7 +163,7 @@ export function ApplicationDetailPage() {
   const [editMaxSurge, setEditMaxSurge] = useState(1)
   const [editMaxUnavailable, setEditMaxUnavailable] = useState(0)
   const [editProbeJson, setEditProbeJson] = useState('{"readiness":{"type":"http","path":"/"},"liveness":{"type":"none"}}')
-  const [editVolumesJson, setEditVolumesJson] = useState('[]')
+  const [editVolumeRows, setEditVolumeRows] = useState<VolumeRow[]>([])
   const [volumeOpBusy, setVolumeOpBusy] = useState('')
   const [releases, setReleases] = useState<WorkloadRelease[]>([])
   const [releasesLoading, setReleasesLoading] = useState(false)
@@ -215,15 +214,7 @@ export function ApplicationDetailPage() {
     setEditMaxSurge(item.maxSurge || 1)
     setEditMaxUnavailable(item.maxUnavailable || 0)
     setEditProbeJson(item.probeSpecJson || '{"readiness":{"type":"http","path":"/"},"liveness":{"type":"none"}}')
-    setEditVolumesJson(JSON.stringify(
-      (item.volumeMounts || []).map((m) => ({
-        name: m.name,
-        mount_path: m.mountPath,
-        read_only: m.readOnly || undefined,
-      })),
-      null,
-      2,
-    ))
+    setEditVolumeRows(volumeMountsToRows(item.volumeMounts))
   }
 
   async function refresh() {
@@ -459,12 +450,7 @@ export function ApplicationDetailPage() {
     setSavingEdit(true)
     setError('')
     try {
-      let volumeMounts
-      try {
-        volumeMounts = parseVolumeMountsJson(editVolumesJson)
-      } catch (cause) {
-        throw new Error(cause instanceof Error ? cause.message : 'Invalid volume mounts JSON')
-      }
+      const volumeMounts = volumeRowsToMounts(editVolumeRows, t('volumes.incomplete'))
       const updated = await updateWorkload({
         id: workload.id,
         projectId,
@@ -919,8 +905,8 @@ export function ApplicationDetailPage() {
                 </Field>
                 <VolumeMountsEditor
                   idPrefix="edit-vol"
-                  rows={volumeJsonToRows(editVolumesJson)}
-                  onChange={(rows) => setEditVolumesJson(volumeRowsToJson(rows))}
+                  rows={editVolumeRows}
+                  onChange={setEditVolumeRows}
                   disabled={savingEdit}
                 />
                 <p className="text-xs text-muted-foreground">
