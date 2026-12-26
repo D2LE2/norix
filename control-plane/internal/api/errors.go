@@ -21,11 +21,28 @@ func internalError(operation string, err error) error {
 	if errors.As(err, &pg) && pg.Code == invalidTextRepresentation {
 		return connect.NewError(connect.CodeInvalidArgument, "invalid id")
 	}
+	if message := alreadyInUse(err.Error()); message != "" {
+		return connect.NewError(connect.CodeAlreadyExists, message)
+	}
 	slog.Error("request failed", "operation", operation, "error", err)
 	if databaseDown(err) {
 		return connect.NewError(connect.CodeUnavailable, "the database does not answer, try again")
 	}
 	return connect.NewError(connect.CodeInternal, "internal error")
+}
+
+// alreadyInUse explains a repeated name or domain (#585). Other unique constraints are not
+// something that the user typed, so they give "". It reads the text because invalidArgument has no error.
+func alreadyInUse(message string) string {
+	switch {
+	case !strings.Contains(message, "(SQLSTATE 23505)"):
+		return ""
+	case strings.Contains(message, `_name_key"`):
+		return "this name is already in use, choose another one"
+	case strings.Contains(message, `_hostname_key"`):
+		return "this domain is already in use"
+	}
+	return ""
 }
 
 // databaseDown is true when PostgreSQL is starting, stopping or out of reach: the request was fine.

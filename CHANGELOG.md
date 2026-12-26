@@ -16,6 +16,7 @@
 - A server stays online while its agent downloads an image or applies any other long change (#569). The agent sent no heartbeats meanwhile, so after 45 seconds the panel marked the server offline and moved its applications. When a download fails, the panel now shows the reason that Docker gives.
 - The address of an application is the one of its server (#571). It was always `127.0.0.1`, so the link did not open an application on another server.
 - When an update of an application fails, the panel says whether the previous version is still running (#576). It only showed the error, as if the application were down.
+- Creating something with a name or a domain that is already in use says so (#585). It answered "internal error".
 - The panel can add a volume to an application (#583). **Add volume** showed no row. Saving the configuration also keeps a read-only volume read-only; it made it writable.
 - Draining a node does not interrupt its applications (#578). Each new copy has to work before the old one stops, and without another node nothing stops. An application with a volume keeps running on the node: before, drain stopped it for good. A node cannot be removed while an old copy is still there.
 
