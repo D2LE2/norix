@@ -40,6 +40,9 @@ type githubPREvent struct {
 	} `json:"pull_request"`
 }
 
+// GitHub shows a 5xx as a failed delivery, which can be sent again. The reason is only for the log (#377).
+const previewFailed = "the preview could not be changed; the log of the control plane has the reason"
+
 // GitHubPreviewWebhook handles POST /api/webhooks/github (#21).
 // On pull_request opened/synchronize/reopened it upserts a git workload, queues a
 // build, sets a unique preview URL, and comments on the PR when NORIX_GITHUB_TOKEN
@@ -104,22 +107,22 @@ func GitHubPreviewWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 		switch payload.Action {
 		case "closed":
 			if err := destroyPreview(ctx, pool, orgID, projectID, payload); err != nil {
-				slog.Warn("preview destroy", "error", err)
-				result["error"] = err.Error()
-			} else {
-				result["status"] = "destroyed"
+				slog.Error("preview destroy", "repo", payload.Repo.FullName, "pr", payload.Number, "error", err)
+				http.Error(response, previewFailed, http.StatusInternalServerError)
+				return
 			}
+			result["status"] = "destroyed"
 		case "opened", "reopened", "synchronize", "ready_for_review":
 			out, err := deployPreview(ctx, pool, orgID, projectID, payload)
 			if err != nil {
-				slog.Warn("preview deploy", "error", err)
-				result["error"] = err.Error()
-			} else {
-				result["status"] = out.Status
-				result["preview_url"] = out.PreviewURL
-				result["workload_id"] = out.WorkloadID
-				result["build_id"] = out.BuildID
+				slog.Error("preview deploy", "repo", payload.Repo.FullName, "pr", payload.Number, "error", err)
+				http.Error(response, previewFailed, http.StatusInternalServerError)
+				return
 			}
+			result["status"] = out.Status
+			result["preview_url"] = out.PreviewURL
+			result["workload_id"] = out.WorkloadID
+			result["build_id"] = out.BuildID
 		default:
 			result["ignored"] = true
 		}
@@ -155,17 +158,19 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 	if ref == "" {
 		ref = "main"
 	}
-	name := db.PreviewWorkloadName(payload.Number)
 	host := db.PreviewHostname(payload.Repo.FullName, payload.Number)
 	previewURL := db.PreviewPublicURL(host)
 	port := previewContainerPort()
 	dockerfile := previewDockerfile()
 
-	workload, err := db.FindWorkloadByName(ctx, pool, orgID, projectID, name)
+	workload, found, err := db.FindPreviewWorkload(ctx, pool, orgID, projectID, payload.Repo.FullName, payload.Number)
 	if err != nil {
+		return previewDeployResult{}, err
+	}
+	if !found {
 		workload, err = db.CreateWorkload(ctx, pool, orgID, db.Workload{
 			ProjectID:      projectID,
-			Name:           name,
+			Name:           db.PreviewWorkloadName(payload.Repo.FullName, payload.Number),
 			Runtime:        "container",
 			SourceKind:     "git",
 			GitURL:         gitURL,

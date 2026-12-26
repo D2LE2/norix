@@ -237,7 +237,7 @@ func TestOrphanedNeedsAnExplicitForce(t *testing.T) {
 
 func TestExpiredPreviewStopsItsContainer(t *testing.T) {
 	f := newAdoptFixture(t)
-	f.exec(`UPDATE workloads SET name = 'pr-7' WHERE id = $1::uuid`, f.workload)
+	f.exec(`UPDATE workloads SET name = 'pr-7', git_url = 'https://github.com/Acme/web.git' WHERE id = $1::uuid`, f.workload)
 	f.exec(`INSERT INTO pr_previews (organization_id, project_id, repo, pr_number, status, expires_at)
 		SELECT organization_id, project_id, 'acme/web', 7, 'ready', NOW() - INTERVAL '1 minute' FROM workloads WHERE id = $1::uuid`, f.workload)
 	_, err := db.GCExpiredPRPreviews(f.ctx, f.app, f.org)
@@ -293,7 +293,7 @@ func TestDestroyedPreviewStopsItsContainer(t *testing.T) {
 	if _, err := destroy(7); !errors.Is(err, db.ErrPreviewNotFound) {
 		t.Fatalf("unknown preview: %v", err)
 	}
-	f.exec(`UPDATE workloads SET name = 'pr-7' WHERE id = $1::uuid`, f.workload)
+	f.exec(`UPDATE workloads SET name = 'pr-7', git_url = 'https://github.com/Acme/web.git' WHERE id = $1::uuid`, f.workload)
 	f.exec(`INSERT INTO pr_previews (organization_id, project_id, repo, pr_number, status, github_comment_id, expires_at)
 		SELECT organization_id, project_id, 'acme/web', 7, 'ready', 99, NOW() + INTERVAL '1 hour' FROM workloads WHERE id = $1::uuid`, f.workload)
 	preview, err := destroy(7)

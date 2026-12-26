@@ -147,7 +147,8 @@ test.describe('Norix lifecycle', () => {
     await expect.poll(running, { timeout: 120_000 }).toBe('nginx:alpine')
 
     await page.goto('/domains')
-    await page.getByRole('button', { name: 'Add domain' }).click()
+    // While the list loads, the empty page has the same button.
+    await page.getByRole('button', { name: 'Add domain' }).first().click()
     await page.locator('#domain-project').selectOption({ label: project })
     await page.locator('#domain-workload').selectOption({ index: 1 })
     await page.locator('#hostname').fill(hostname)

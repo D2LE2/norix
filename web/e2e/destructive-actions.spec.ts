@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { connectPost, ensureSessionToken, requireE2E } from './helpers'
 
@@ -87,7 +88,9 @@ test.describe('Destructive actions', () => {
 
   test('preview: destroying it also deletes its application', async ({ page, request }) => {
     const pr = Date.now() % 1_000_000 + 1
-    const { token, projectId, names } = await seed(request, `pr-${pr}`)
+    // The name that Norix gives to the application of a preview (#377).
+    const code = createHash('sha256').update('acme/web').digest('hex').slice(0, 6)
+    const { token, projectId, names } = await seed(request, `pr-${pr}-web-${code}`)
     const { preview } = await call<{ preview: { id: string } }>(request, token, '/v1.PreviewService/UpsertPreview', {
       preview: { projectId, repo: 'acme/web', prNumber: pr, status: 'ready' },
     })

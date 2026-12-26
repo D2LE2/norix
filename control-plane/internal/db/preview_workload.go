@@ -11,11 +11,46 @@ import (
 )
 
 // PreviewWorkloadName is the stable workload name for a PR preview (#21).
-func PreviewWorkloadName(prNumber int32) string {
-	if prNumber < 1 {
-		prNumber = 1
+func PreviewWorkloadName(repo string, prNumber int32) string {
+	return fmt.Sprintf("pr-%d-%s", max(prNumber, 1), previewRepo(repo))
+}
+
+// findPreviewWorkload returns the id and name of the live application of a preview, or "". Until
+// 1.0.0-rc.1 the name was only "pr-<number>", so an old one counts only if it has this repository.
+func findPreviewWorkload(ctx context.Context, tx pgx.Tx, projectID, repo string, prNumber int32) (id, name string, err error) {
+	repo = strings.ToLower(strings.TrimSpace(repo))
+	err = tx.QueryRow(ctx, `
+		SELECT id::text, name FROM workloads
+		WHERE project_id = $1::uuid AND status <> 'deleting' AND (name = $2
+			OR (name = $3 AND regexp_replace(lower(git_url), '\.git/?$', '') LIKE ANY (ARRAY['%/' || $4::text, '%:' || $4::text])))
+		ORDER BY name = $2 DESC LIMIT 1 FOR UPDATE`,
+		projectID, PreviewWorkloadName(repo, prNumber), fmt.Sprintf("pr-%d", max(prNumber, 1)),
+		strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(repo)).Scan(&id, &name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
 	}
-	return fmt.Sprintf("pr-%d", prNumber)
+	return id, name, err
+}
+
+// FindPreviewWorkload returns the live application of a preview, and false when there is none.
+func FindPreviewWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, repo string, prNumber int32) (Workload, bool, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return Workload{}, false, err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return Workload{}, false, err
+	}
+	_, name, err := findPreviewWorkload(ctx, tx, projectID, repo, prNumber)
+	if err != nil || name == "" {
+		return Workload{}, false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Workload{}, false, err
+	}
+	workload, err := FindWorkloadByName(ctx, pool, tenantID, projectID, name)
+	return workload, err == nil, err
 }
 
 // FindWorkloadByName returns a non-deleting workload in a project by exact name.
