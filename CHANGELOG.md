@@ -13,6 +13,9 @@
 
 ### Changed
 
+- The page of a **project** has one table with its apps, its databases and its apps with Compose, and one tab for each environment (#299). Before, the databases were not there. It makes one request (`GET /api/projects/{id}`).
+- An app with **Compose** has its own page: services, log, settings and danger zone (#299). To delete its volumes too, it asks for its name.
+- The **shared variables** of a project and of its environments are in one table that says who receives each one (#299).
 - **Projects** is one table with what each project has and how it is, and a **+** to add something (#298). It makes one request and not one for each project. A project is deleted in its **Danger zone**.
 - Creating anything is one flow of three steps: choose, configure, deploy (#321, #324, #325, #331, #458). Paste a link of GitHub or an image and Norix knows what it is, or choose an app, a database or a ready-made service. Each form asks for two or three things, and the rest is under **More options**. The dialogs of Compose, databases and services are gone.
 - An app that you create from an image is deployed at once (#321). Before, it was only saved, and you had to open it and select **Deploy**.

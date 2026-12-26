@@ -4,16 +4,16 @@ A **compose stack** is a `docker-compose.yml` from Git that Norix runs as one un
 
 ## Deploy a stack
 
-1. Open a project → **Compose stack**.
-2. Fill **Stack name**, **Git URL**, **Ref** and **Compose file** (path inside the repo, for example `deploy/docker-compose.yml`).
-3. Optional, in the same form:
-   - **Public services**: comma-separated service names that keep their host ports. All other services are internal.
+1. Open a project → **New resource** → **Compose**.
+2. Paste the link of the repository. The name is filled in from it. In **More options** you can change the branch and the path of the Compose file, for example `deploy/docker-compose.yml`.
+3. Optional, also in **More options**:
+   - **Services open to the network**: comma-separated service names that keep their host ports. All other services are internal.
    - **Domains**: one `service=hostname` per line. Norix routes the hostname to that service over HTTPS/WSS (see [Domains](#domains)).
    - **Variables**: one `NAME=value` per line for `${NAME}` interpolation (see [Variables](#variables)).
 4. Choose:
-   - **Deploy stack**: queue it now. Use this for private repositories that only the agent can clone (SSH key on the node).
-   - **Analyze compose**: the panel clones the repo and lists the services first. This needs a repository the panel can reach.
-5. The stack card shows the status and every service. A node with Docker claims the stack on its next check-in.
+   - **Deploy**: queue it now. Use this for private repositories that only the agent can clone (SSH key on the node).
+   - **See its services**: the panel clones the repo and lists the services first. This needs a repository the panel can reach.
+5. The stack has its own page, with its status and every service. In the project it is one more row of the table. A node with Docker claims the stack on its next check-in.
 
 What the agent runs, in `<agent workdir>/stacks/<stack id>/`:
 
@@ -35,7 +35,7 @@ docker compose -p norix-<stack id prefix> --env-file stack.env \
 | `running` | Every service is running and not unhealthy. A one-shot job that exited with code 0 counts as **Completed**. |
 | `degraded` | A service is restarting, unhealthy, or exited with a non-zero code. |
 | `stopped` | The stack was stopped, or no container exists. |
-| `failed` | The last apply failed (clone, `compose config`, missing variable, bind outside the allowlist, build or `up`). The card shows the error. Fix it and click **Deploy**. |
+| `failed` | The last apply failed (clone, `compose config`, missing variable, bind outside the allowlist, build or `up`). Its page shows the error. Fix it and click **Deploy**. |
 | `removing` | `docker compose down` is running. |
 
 The build and `up` run in the background, so the agent keeps sending check-ins during long builds. The default timeout is one hour. Change it with `NORIX_COMPOSE_UP_TIMEOUT_SECS` on the agent (60–21600).
@@ -51,7 +51,7 @@ A stack can also join a network that already exists on the node. Declare it in t
 
 ## Public and internal services
 
-Services are **internal by default**: Norix removes their host ports (`ports: !reset []`), so they are reachable only on the project network. Put a service in **Public services** to keep its published ports as written in the compose file.
+Services are **internal by default**: Norix removes their host ports (`ports: !reset []`), so they are reachable only on the project network. Put a service in **Services open to the network** to keep its published ports as written in the compose file.
 
 ## Domains
 
@@ -72,9 +72,9 @@ Routes are replaced as a whole on each edge plan, so a stopped or removed stack 
 
 ## Variables
 
-Set variables in the form or in **Settings** on the card. Values are write-only:
+Set variables in the form or in **Settings** on its page. Values are write-only:
 
-- Values are sent once and stored encrypted (AES-GCM). The API returns names only, and the card lists them without values.
+- Values are sent once and stored encrypted (AES-GCM). The API returns names only, and its page lists them without values.
 - To change a value, set it again. To remove a variable, send `NAME=` (empty value).
 - Interpolation works as usual: `${DB_PASSWORD}`, `${DB_PASSWORD:-default}`. A missing required variable (`${DB_PASSWORD:?required}`) fails the apply and names the variable.
 - `SERVICE_PASSWORD_<NAME>` (32 alphanumeric characters) and `SERVICE_BASE64_<NAME>` (32 random bytes, base64) are **generated once** when the file references them and reused on every later deploy. The values are not shown in the UI. They are kept encrypted in the panel and in `generated.json` (mode `0600`) on the node.
@@ -99,25 +99,25 @@ If you trust every repository that you deploy on a server, set `NORIX_COMPOSE_AL
 
 ## Volumes and delete
 
-The card lists each volume the stack uses as `named` or `bind`.
+Its page lists each volume the stack uses as `named` or `bind`.
 
 | Button | Agent runs |
 |---|---|
 | **Start** / **Deploy** | `git fetch` + `docker compose up -d --build --remove-orphans` |
 | **Stop** | `docker compose stop` |
-| **Delete** | `docker compose down --remove-orphans`. **Named volumes and the checkout are kept.** |
-| **Delete** with **Purge volumes on delete** checked | `docker compose down --remove-orphans --volumes`, then removes the checkout. **This cannot be undone.** |
+| **Danger zone** → **Delete** | `docker compose down --remove-orphans`. **Named volumes and the checkout are kept.** |
+| The same, with **Delete its volumes too** checked (it asks for the name) | `docker compose down --remove-orphans --volumes`, then removes the checkout. **This cannot be undone.** |
 
 Other rules:
 
 - A bind mount must stay inside the checkout, or inside a path listed in the agent's `NORIX_COMPOSE_BIND_ALLOWLIST` (comma-separated absolute paths). Otherwise the apply fails before `up`.
 - If `git fetch` fails, the agent keeps the checkout and reports the error. It never deletes bind data to recover.
 
-Each action bumps the stack generation (`gen observed/desired` on the card).
+Each action adds one to the version that the agent must apply.
 
 ## Logs
 
-**Logs** on the card shows the last lines per service, plus `deploy output` (clone, build and `up`). Lines follow the [log retention](./ops.md#log-retention) policy: each service counts like one app. Secret values are redacted from output.
+**Log** on its page shows the last lines per service, plus **output of the deploy** (clone, build and `up`). Lines follow the [log retention](./ops.md#log-retention) policy: each service counts like one app. Secret values are redacted from output.
 
 ## Placement
 
@@ -129,4 +129,4 @@ The agent clones as the user that runs `norix-agent`, with `GIT_TERMINAL_PROMPT=
 
 ## Legacy: split into apps
 
-After **Analyze compose**, **Split into apps (legacy)** still turns each service into a separate Norix app (old behavior). That mode ignores volumes, commands, healthchecks, `restart`, and the networking and variable features above. Use it only for simple image-only stacks that need per-service scaling or rolling updates.
+After **See its services**, **Split into apps (old way)** still turns each service into a separate Norix app (old behavior). That mode ignores volumes, commands, healthchecks, `restart`, and the networking and variable features above. Use it only for simple image-only stacks that need per-service scaling or rolling updates.

@@ -4,7 +4,7 @@ Norix combina **entornos de proyecto** con **variables compartidas jerárquicas*
 
 ## Entornos
 
-Cada proyecto tiene uno o más **entornos** (por ejemplo `production`, `staging`). Cada app pertenece a un entorno. Usa las pestañas de entorno en la página del proyecto; las claves de scope environment y las listas de apps siguen el entorno seleccionado.
+Cada proyecto tiene uno o más **entornos** (por ejemplo `production`, `staging`). Cada app pertenece a un entorno. La página del proyecto tiene una pestaña por entorno. Las bases de datos y las apps con Compose son del proyecto, así que salen en todos los entornos. Para borrar un entorno vacío, abre **Zona de peligro** en el proyecto; `production` se queda siempre.
 
 Ver también: [primeros pasos](./getting-started.md), [almacenes de variables](./variable-stores.md).
 
@@ -14,8 +14,8 @@ Ver también: [primeros pasos](./getting-started.md), [almacenes de variables](.
 |------|----------------|---------|
 | Organización | Acceso → Teams → variables de organización | Todo el tenant |
 | Equipo | Detalle del equipo → variables del equipo | Ese equipo |
-| Proyecto | Proyecto → variables del proyecto | Ese proyecto |
-| Entorno | Proyecto → env seleccionado → variables del entorno | Solo ese env |
+| Proyecto | Proyecto → **Variables compartidas**, para *todas las apps del proyecto* | Ese proyecto |
+| Entorno | Proyecto → **Variables compartidas**, para *las apps de* ese entorno | Solo ese env |
 | Privado de app | Edición de app → editor de env (`env_vars`) y store de app | Una app |
 | Referencias | Edición de app → **Shared variable refs** | Opt-in a claves superiores |
 

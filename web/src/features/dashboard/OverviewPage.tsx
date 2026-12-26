@@ -251,7 +251,7 @@ function Attention({ items }: { items: Home['attention'] }) {
   const { t, apiError } = useLocale()
   const path = (item: Home['attention'][number]) => {
     if (item.kind === 'app' || item.kind === 'unready') return `/projects/${item.project_id}/workloads/${item.id}`
-    if (item.kind === 'compose' || item.kind === 'compose_part') return `/projects/${item.project_id}`
+    if (item.kind === 'compose' || item.kind === 'compose_part') return `/projects/${item.project_id}/compose/${item.id}`
     if (item.kind === 'domain') return `/domains/${item.id}`
     if (item.kind === 'node') return `/nodes/${item.id}`
     return item.kind === 'panel_backup' ? '/ops' : `/databases/${item.id}`

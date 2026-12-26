@@ -70,8 +70,6 @@ export const en = {
   'create.secretHint': 'Choose one and keep it. Norix stores it encrypted.',
   'create.optionalHint': 'You can leave it empty.',
   'resources.list.search': 'Search resources',
-  'resources.list.count': '{count} resources in {project}',
-  'resources.list.countOne': '1 resource in {project}',
   'resources.list.new': 'New resource',
   'resources.list.sharedVars': 'Shared variables',
   'resources.list.col.resource': 'Resource',
@@ -80,9 +78,6 @@ export const en = {
   'resources.list.col.endpoint': 'Address',
   'resources.list.col.node': 'Node',
   'resources.list.type.application': 'App',
-  'resources.list.emptyTitle': 'No resources yet',
-  'resources.list.emptyDesc': 'Create an app or a database for this project.',
-  'resources.list.emptyCta': 'New resource',
 } as const
 
 export const es: Record<keyof typeof en, string> = {
@@ -156,8 +151,6 @@ export const es: Record<keyof typeof en, string> = {
   'create.secretHint': 'Elige una y guárdala. Norix la guarda cifrada.',
   'create.optionalHint': 'Puedes dejarlo vacío.',
   'resources.list.search': 'Buscar recursos',
-  'resources.list.count': '{count} recursos en {project}',
-  'resources.list.countOne': '1 recurso en {project}',
   'resources.list.new': 'Nuevo recurso',
   'resources.list.sharedVars': 'Variables compartidas',
   'resources.list.col.resource': 'Recurso',
@@ -166,7 +159,4 @@ export const es: Record<keyof typeof en, string> = {
   'resources.list.col.endpoint': 'Dirección',
   'resources.list.col.node': 'Nodo',
   'resources.list.type.application': 'App',
-  'resources.list.emptyTitle': 'Aún no hay recursos',
-  'resources.list.emptyDesc': 'Crea una app o una base de datos para este proyecto.',
-  'resources.list.emptyCta': 'Nuevo recurso',
 }

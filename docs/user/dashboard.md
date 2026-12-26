@@ -5,7 +5,7 @@ After you sign in, you land on **Home**. The menu on the left changes with the p
 | Where | Item | What it is for |
 |---|---|---|
 | At the top | **Home** | Your projects and nodes, what needs your attention, and the last deployments |
-| | **Projects** | Your projects, environments and apps |
+| | **Projects** | Your projects. Each one has a tab for each environment, and one table with its apps, databases and Compose apps |
 | | **Databases** | PostgreSQL, MySQL and Redis managed by Norix |
 | | **Domains** | Names, routes and HTTPS |
 | **Infrastructure** | **Nodes** | Your servers: add a node, pause it, empty it, **Update agent** |

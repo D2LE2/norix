@@ -106,7 +106,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(page.locator('#compose-domains')).toHaveValue('web=todo.example.com')
     await page.getByRole('button', { name: 'Deploy', exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}(\\?|$)`))
+    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/compose/s1$`))
     expect(sent[0]).toMatchObject({ name: 'todo', domains: { web: 'todo.example.com' } })
   })
 
