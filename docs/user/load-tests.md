@@ -7,16 +7,16 @@ Norix ships Grafana [k6](https://grafana.com/docs/k6/latest/) scripts under [`te
 | Script | What it hits | When to run |
 |---|---|---|
 | [`k6-smoke.js`](../../test/load/k6-smoke.js) | `GET /healthz` only | CI smoke or quick local check |
-| [`k6-api.js`](../../test/load/k6-api.js) | Bootstrap/login, `CreateProject`, `CreateWorkload` + best-effort `Deploy`, `ListProjects`, concurrent health + list (heartbeat fan-out) | Lab with a real control plane (`NORIX_LOAD_FULL=1`) |
+| [`k6-api.js`](../../test/load/k6-api.js) | Bootstrap/login, `CreateProject`, `CreateWorkload` + best-effort `Deploy`, `ListProjects`, concurrent health + list (check-in fan-out) | Lab with a real panel (`NORIX_LOAD_FULL=1`) |
 
-### Heartbeat fan-out (simulated agents)
+### Check-in fan-out (simulated agents)
 
-`AgentService/Heartbeat` requires a **node token** after `EnrollNode`. The load script does **not** enroll hundreds of fake agents (that would pollute inventory and need join tokens). Instead the `heartbeat_fanout` scenario runs many concurrent:
+`AgentService/Heartbeat` requires a **node token** after `EnrollNode`. The load script does **not** register hundreds of fake agents (that would pollute inventory and need key to add a node). Instead the `heartbeat_fanout` scenario runs many concurrent:
 
 1. `GET /healthz` — same cheap liveness path agents and probes use
-2. Authenticated `ListProjects` — same Connect read path the UI and agents’ control-plane chatter amplify under many nodes
+2. Authenticated `ListProjects` — same Connect read path the UI and agents’ panel chatter amplify under many nodes
 
-To exercise real heartbeats once, enroll one agent and watch CP metrics while scaling that agent’s heartbeat interval — see [nodes-agents.md](./nodes-agents.md).
+To exercise real check-ins once, register one agent and watch CP metrics while scaling that agent’s check-in interval — see [nodes-agents.md](./nodes-agents.md).
 
 ## Install k6
 
@@ -32,7 +32,7 @@ sudo apt-get update && sudo apt-get install k6
 
 ## Smoke (no full stack)
 
-CI uses a tiny mock (`test/load/mock-healthz.py`) so the smoke job does not need Postgres or the control plane:
+CI uses a tiny mock (`test/load/mock-healthz.py`) so the smoke job does not need Postgres or the panel:
 
 ```bash
 python3 test/load/mock-healthz.py &   # listens on :8080
@@ -48,7 +48,7 @@ k6 run -e NORIX_API=http://127.0.0.1:8080 test/load/k6-smoke.js
 
 ## Full API scenario (manual / lab)
 
-Preconditions: Postgres + control plane on `:8080` (see [CONTRIBUTING](../../CONTRIBUTING.md)). Prefer a **fresh** org for bootstrap, or pass existing credentials.
+Preconditions: Postgres + panel on `:8080` (see [CONTRIBUTING](../../CONTRIBUTING.md)). Prefer a **fresh** org for bootstrap, or pass existing credentials.
 
 ```bash
 export NORIX_API=http://127.0.0.1:8080
@@ -74,7 +74,7 @@ Useful knobs (all optional):
 | `NORIX_LOAD_DEPLOY_RATE` | `2` | CreateWorkload arrivals / s |
 | `NORIX_LOAD_HB_VUS` | `25` | Fan-out ramp target |
 
-`Deploy` without an online agent often returns a Connect error (HTTP 4xx/5xx). The script treats that as acceptable — the goal is API pressure, not a green deploy.
+`Deploy` without a connected agent often returns a Connect error (HTTP 4xx/5xx). The script treats that as acceptable — the goal is API pressure, not a green deploy.
 
 ## CI
 
@@ -88,7 +88,7 @@ The full `k6-api.js` run is **manual** (needs DB + auth state). Do not enable it
 
 ## Measured results
 
-On 2026-12-25, against a real control plane and PostgreSQL on the same machine as k6: AMD A9-9410 (2 cores, 2016), 7.2 GiB of memory, Debian 13, k6 1.4. Default settings.
+On 2026-12-25, against a real panel and PostgreSQL on the same machine as k6: AMD A9-9410 (2 cores, 2016), 7.2 GiB of memory, Debian 13, k6 1.4. Default settings.
 
 | Measure | `k6-smoke.js` | `k6-api.js` |
 |---|---:|---:|
@@ -98,7 +98,7 @@ On 2026-12-25, against a real control plane and PostgreSQL on the same machine a
 | `ListProjects`, p95 | — | 19 ms |
 | Failed checks | 0 | 2 of 18,548 |
 
-The 2 failed checks are one application that was not created: the script creates and deploys, 120 changes in 30 seconds, and Norix accepts 120 changes per minute from one session. The control plane used 39 MiB of memory at the end.
+The 2 failed checks are one app that was not created: the script creates and deploys, 120 changes in 30 seconds, and Norix accepts 120 changes per minute from one session. The panel used 39 MiB of memory at the end.
 
 ## Related
 

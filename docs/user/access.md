@@ -14,9 +14,9 @@ On **Team & access**, select a team to view live usage and set soft caps:
 
 | Cap | Metered as | Enforced on |
 |---|---|---|
-| Max vCPU | `cpu_shares/1024` × replicas (+ sandboxes) | Create / Update workload, autoscaler scale-up |
+| Max vCPU | `cpu_shares/1024` × replicas (+ sandboxes) | Create / Update app, autoscaler scale-up |
 | Max RAM MB | `memory_limit_mb` × replicas (+ sandboxes) | same |
-| Max workloads | active workloads (not `failed` / `deleting`) | CreateWorkload |
+| Max apps | active apps (not `failed` / `deleting`) | CreateWorkload |
 | Max replicas | sum of `replica_count` | Create / Update / autoscaler |
 | Max sandboxes / previews / disk | existing meters | create sandbox / preview / disk usage |
 
@@ -34,7 +34,7 @@ Hard org/project caps from env (`NORIX_MAX_*`) still apply — see [scale limits
 - A locked account answers "too many failed attempts", even with the right password. Open sessions and SSO keep working. Anyone who knows an email can lock its password login for 15 minutes; use SSO if that is a problem.
 - Each authenticator code works once. If you just used one, wait for the next.
 - A wrong password, an unknown email and an SSO account get the same answer.
-- The counters are in the memory of each control plane: they restart with it, and with several replicas each one counts apart.
+- The counters are in the memory of each panel: they restart with it, and with several replicas each one counts apart.
 
 **Behind a proxy:** set `NORIX_TRUSTED_PROXIES` to its addresses (`10.0.0.5,172.16.0.0/12`). Norix then reads the client from `X-Forwarded-For`; without it, all users share the limit of the proxy. A proxy on the same host needs nothing, and the panel HTTPS compose file already sets it.
 

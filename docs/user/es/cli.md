@@ -51,24 +51,24 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 
 | Comando | Qué hace |
 |---|---|
-| `norix health` | Llama a `GET /healthz` en el control plane. |
+| `norix health` | Llama a `GET /healthz` en el panel. |
 | `norix login --token <PAT>` | Guarda el token en `~/.norix/token` (modo `0600`). |
 | `norix projects list` | Lista los proyectos que puedes ver. |
-| `norix workloads list --project <id>` | Lista los workloads de un proyecto. |
-| `norix deploy --project <id> --name <nombre> [--image <ref>] [--port <n>] [--workload-id <id>]` | Crea un workload y lo despliega, o despliega el de `--workload-id`. Uno nuevo usa el puerto 80 por defecto. |
-| `norix stop --workload-id <id>` | Pide al agent que elimine el contenedor; la fila del workload se conserva. |
+| `norix workloads list --project <id>` | Lista las apps de un proyecto. |
+| `norix deploy --project <id> --name <nombre> [--image <ref>] [--port <n>] [--workload-id <id>]` | Crea una app y lo despliega, o despliega el de `--workload-id`. Uno nuevo usa el puerto 80 por defecto. |
+| `norix stop --workload-id <id>` | Pide al agent que elimine el contenedor; la fila de la app se conserva. |
 | `norix logs --workload-id <id> [--tail 100] [--follow] [--interval 2]` | Muestra las últimas líneas de log; `--follow` (`-f`) sigue consultando cada `--interval` segundos. |
 | `norix env --workload-id <id>` | Revela las variables de entorno en claro (owner/admin; queda auditado). |
 | `norix domains --project <id>` | Lista los dominios de un proyecto. |
 | `norix nodes` | Lista los nodos registrados. |
-| `norix releases --workload-id <id> [--limit 20]` | Lista el historial de releases de un workload. |
+| `norix releases --workload-id <id> [--limit 20]` | Lista el historial de releases de una app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Vuelve a una release concreta o a la n-ésima release anterior (`--previous` vale `1` por defecto). |
 | `norix sandbox list --project <id>` | Lista los sandboxes de un proyecto. |
 | `norix sandbox create --project <id> --name <nombre>` | Crea un sandbox de larga duración (se aplican TTL y cuotas). |
 | `norix sandbox exec --id <id> -- <comando…>` | Ejecuta un comando dentro de un sandbox existente. |
 | `norix sandbox destroy --id <id>` | Destruye un sandbox. |
 | `norix sandbox run --project <id> -- <comando…>` | Crea un sandbox, ejecuta el comando, lo destruye y termina con el código de salida remoto. Ver [Sandboxes](./sandboxes.md). |
-| `norix doctor [--ports 80,443,8080] [--domain <host>] [--disk-path /]` | Comprobación de solo lectura de los requisitos de este host; no necesita token ni control plane. |
+| `norix doctor [--ports 80,443,8080] [--domain <host>] [--disk-path /]` | Comprobación de solo lectura de los requisitos de este host; no necesita token ni panel. |
 | `norix completions <shell>` | Imprime los completions de la shell. |
 
 Completions:

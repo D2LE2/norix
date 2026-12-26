@@ -28,7 +28,7 @@ If the certificate is not ready, wait a minute and see [Troubleshooting](./troub
 
 Open `https://norix.example.com`, write your email, a password of 12 characters or more, and the installation token. The token stops other people from taking the account before you. If you lost it, see [Getting started](./getting-started.md#1-first-admin).
 
-In **Nodes**, the server must be **online** with **Docker = yes**. The agent can need a minute.
+In **Nodes**, the server must be **connected** with **Docker = yes**. The agent can need a minute.
 
 ## 3. Deploy an app
 
@@ -51,8 +51,8 @@ curl -I https://web.example.com     # HTTP/2 200
 
 ## 5. Change it, and go back
 
-1. Open the app → **Configuration**, change the image to `nginx:1.29-alpine-slim`, save and **Redeploy**. The old container answers until the new one is ready.
-2. Open **Deployments**, choose the previous one and select **Roll back**.
+1. Open the app → **Configuration**, change the image to `nginx:1.29-alpine-slim`, save and **Deploy**. The old container answers until the new one is ready.
+2. Open **Deployments**, choose the previous one and select **Go back to this version**.
 
 Use a new tag or a digest for each version. Norix does not download again a tag that it already has, such as `latest` ([#373](https://github.com/D2LE2/norix/issues/373)).
 

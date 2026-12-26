@@ -4,18 +4,18 @@
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| Deploy / DeployFromGit fails with `no online node with Docker or containerd` | Agents online but no runtime socket | Install Docker on a worker; restart agent; Nodes → Docker = yes |
+| Deploy / DeployFromGit fails with `no online node with Docker or containerd` | Agents connected but no runtime socket | Install Docker on a worker; restart agent; Nodes → Docker = yes |
 | A delete says it could not reach the server | Network cut; the change may or may not have been made | Reload the page to see the real state, then try again |
-| A project, environment or node cannot be deleted | It still has applications, stacks or databases | Delete them first and wait until they leave the list; for a node, drain it |
-| Opaque “internal error” on deploy | Older CP hid scheduler reasons | Upgrade control plane; check cordon/drain / runtime |
-| Agent offline | Process dead, wrong URL, firewall, or CP↔DB clock skew on `last_seen_at` | `norix-agent check`; agent logs; allow worker → CP. CP uses Postgres `NOW()` for heartbeats (#236); raise `NORIX_NODE_STALE_SECS` (default 45) if needed. |
+| A project, environment or node cannot be deleted | It still has apps, stacks or databases | Delete them first and wait until they leave the list; empty a node first |
+| Opaque “internal error” on deploy | Older CP hid scheduler reasons | Upgrade panel; check in **Nodes** that the node is not paused or being emptied, and that it has Docker |
+| Node not connected | Process dead, wrong URL, firewall, or CP↔DB clock skew on `last_seen_at` | `norix-agent check`; agent logs; allow worker → CP. CP uses Postgres `NOW()` for check-ins (#236); raise `NORIX_NODE_STALE_SECS` (default 45) if needed. |
 | UI version badge missing (local Vite) | `/status` not proxied | Vite must proxy `/status` |
 | Agents on different versions | Partial upgrades | Nodes → **Update agent**, or `norix-agent update --version …` |
 | Dashboard login loop | Wrong `NORIX_WEB_ORIGIN` / cookies / HTTPS mismatch | Align public URL and CORS with how you open the UI |
-| `Bind for 0.0.0.0:18xxx failed: port is already allocated` | Stale `host_port` in DB (pre-#239) or orphan `norix-*` container | Upgrade+restart CP (#239/#243): desired auto-migrates ports &lt;20000. Or Redeploy the app. `docker rm -f` leftover `norix-<id>` (not `norix-mn-*`). |
-| `port is already allocated` after restarting the agent or control plane | Agent older than #315 ran a second container | Upgrade the agent; it adopts the running container. Do **not** `docker rm` it: that loses its writable layer. [Runbook](../runbooks/AGENT_CP_RESTART_ADOPT.md) |
-| Workload error `duplicate containers for this replica: …` | Someone copied or started a container with the same `norix.replica_id` label | Check which one you need, then `docker rm -f` the ones listed. Norix keeps using the most recent running one and creates no more. |
-| Preferred host port rejected / `already allocated` | Port outside 20000–28999 or another workload holds it (#244) | Leave host port empty for auto, or pick a free port in range on Create/Edit/Deploy. |
+| `Bind for 0.0.0.0:18xxx failed: port is already allocated` | Stale `host_port` in DB (pre-#239) or orphan `norix-*` container | Upgrade+restart CP (#239/#243): desired auto-migrates ports &lt;20000. Or Deploy the app. `docker rm -f` leftover `norix-<id>` (not `norix-mn-*`). |
+| `port is already allocated` after restarting the agent or panel | Agent older than #315 ran a second container | Upgrade the agent; it adopts the running container. Do **not** `docker rm` it: that loses its writable layer. [Runbook](../runbooks/AGENT_CP_RESTART_ADOPT.md) |
+| App error `duplicate containers for this replica: …` | Someone copied or started a container with the same `norix.replica_id` label | Check which one you need, then `docker rm -f` the ones listed. Norix keeps using the most recent running one and creates no more. |
+| Preferred host port rejected / `already allocated` | Port outside 20000–28999 or another app holds it (#244) | Leave host port empty for auto, or pick a free port in range on Create/Edit/Deploy. |
 
 ## Check the host first (#34)
 
@@ -45,14 +45,14 @@ scripts/install.sh preflight              # same core checks, from the installer
 
 - Preflight fails on memory / openssl / curl → fix host packages first ([`BARE_INSTALL.md`](../runbooks/BARE_INSTALL.md)).
 - SHA256 mismatch → download matching `SHA256SUMS` for the tag; avoid `--skip-verify` in production.
-- systemd offline (containers/labs) → `--supervise none`.
+- systemd not running (containers/labs) → `--supervise none`.
 
-## Agent enrollment
+## Adding a node
 
-1. Mint a join token in **Nodes**.
+1. Mint a key to add a node in **Nodes**.
 2. Run `install-agent.sh` with `--control-plane` and `--token`.
-3. If you see a **WARNING** about missing Docker/containerd sockets, enroll still works but this node will not schedule builds/deploys until a runtime exists ([Nodes](./nodes-agents.md)).
-4. Confirm **online** in the UI.
+3. If you see a **WARNING** about missing Docker/containerd sockets, adding the node still works but this node will not schedule builds/deploys until a runtime exists ([Nodes](./nodes-agents.md)).
+4. Confirm **connected** in the UI.
 
 ```bash
 NORIX_CONTROL_PLANE_URL=https://YOUR_CP norix-agent check
@@ -61,26 +61,26 @@ NORIX_CONTROL_PLANE_URL=https://YOUR_CP norix-agent check
 
 **The server cannot reach the panel:** `--control-plane` has an address that this server cannot use. A panel behind a router often shows the public address of the router. If both servers are on the same private network, change **Address of this panel** in **Nodes** to the private address, and copy the command again. The installer checks the address before it installs anything, and the token stays valid.
 
-Common failures: wrong CP URL, clock skew, firewall blocking worker → CP, expired/used join token.
+Common failures: wrong CP URL, clock skew, firewall blocking worker → CP, expired/used key to add a node.
 
 ## Builds failing
 
 | Signal | Check |
 |---|---|
-| Build never starts | ≥1 online node with Docker/containerd; node not cordoned |
+| Build never starts | ≥1 connected node with Docker/containerd; node not paused |
 | Build starts then errors | Dockerfile path; Git URL reachable from the **worker**; build logs in UI |
 | Git private repo | Credentials / network from the worker |
-| Secrets errors | `NORIX_BUILD_SECRETS_KEY` must be set on the CP for encrypted build secrets **and** workload env vars |
+| Secrets errors | `NORIX_BUILD_SECRETS_KEY` must be set on the CP for encrypted build secrets **and** app env vars |
 | Env shows `********` | Expected — values are masked in API/UI; plaintext only reaches the agent at apply time (#8) |
 
 ## Webhooks not firing
 
 Deploy webhook: `POST /hooks/github/{token}`
 
-1. Create it in the panel: application → **Configuration** → **Deploy on push**. The panel shows when it was last used.
+1. Create it in the panel: app → **Configuration** → **Deploy on push**. The panel shows when it was last used.
 2. **401**: the webhook was revoked, or the **Secret** in GitHub is not the one that Norix showed. Create a new one.
 3. **202** with `ignored`: the push was to another branch, or it was a tag or another event.
-4. **500**: `NORIX_BUILD_SECRETS_KEY` is missing or changed. See the control plane log.
+4. **500**: `NORIX_BUILD_SECRETS_KEY` is missing or changed. See the panel log.
 5. Content type must be `application/json`.
 
 Preview webhook (`/api/webhooks/github`) requires `NORIX_GITHUB_WEBHOOK_SECRET` (503 if unset).
@@ -96,7 +96,7 @@ See [Deploying → GitHub push webhook](./deploying.md).
 
 ## KVM / micro-VM missing
 
-Micro-VM isolation is **Experimental** (`NORIX_MICROVM_*`). If a workload requires KVM and no node reports it:
+Micro-VM isolation is **Experimental** (`NORIX_MICROVM_*`). If an app requires KVM and no node reports it:
 
 - Error resembles `unschedulable: microvm_required but no node with KVM`.
 - Ensure `/dev/kvm` exists, agent capabilities show `kvm_level ≥ 1`, and you are not in a nested VM without nested virt.
@@ -116,7 +116,7 @@ NORIX_CONTROL_PLANE_URL=https://YOUR_CP norix-agent check
 
 **Team & access** loads teams and SSO first; a failing `ListPersonalAccessTokens` call shows an error only in the PAT card (the rest of the page still loads).
 
-To debug the control plane directly, call Connect through the **same `/api` prefix** the Vite dev server proxies to the CP. Hitting the UI host without `/api` returns SPA HTML, not JSON.
+To debug the panel directly, call Connect through the **same `/api` prefix** the Vite dev server proxies to the CP. Hitting the UI host without `/api` returns SPA HTML, not JSON.
 
 ```bash
 # Session cookie from the browser, or a valid norix_pat_… token:

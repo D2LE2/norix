@@ -1,6 +1,6 @@
 # Modelo de aislamiento micro-VM (#46)
 
-Norix puede colocar workloads en un guest **Cloud Hypervisor** cuando el agente tiene KVM y assets de boot. Los contenedores siguen siendo el runtime por defecto; micro-VM es opt-in con `runtime=microvm`.
+Norix puede colocar apps en un guest **Cloud Hypervisor** cuando el agente tiene KVM y assets de boot. Los contenedores siguen siendo el runtime por defecto; micro-VM es opt-in con `runtime=microvm`.
 
 ## Modelo de amenaza (corto)
 
@@ -31,7 +31,7 @@ Usa micro-VM para código no confiable o aislamiento “VM grade”. Prefiere co
 
 Requiere docker/nerdctl + e2fsprogs + loop-mount (root/sudo). Si la imagen no tiene PID 1, se inyecta `/sbin/init`.
 
-Si `NORIX_MICROVM_ROOTFS` no está definido, el agente convierte la imagen OCI del workload a `workdir/microvm/<id>/rootfs.ext4`.
+Si `NORIX_MICROVM_ROOTFS` no está definido, el agente convierte la imagen OCI de la app a `workdir/microvm/<id>/rootfs.ext4`.
 
 ## Red y logs
 

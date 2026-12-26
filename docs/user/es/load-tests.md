@@ -7,7 +7,7 @@ Norix incluye scripts de Grafana [k6](https://grafana.com/docs/k6/latest/) en [`
 | Script | Qué usa | Cuándo ejecutarlo |
 |---|---|---|
 | [`k6-smoke.js`](../../../test/load/k6-smoke.js) | Solo `GET /healthz` | En CI o como comprobación rápida |
-| [`k6-api.js`](../../../test/load/k6-api.js) | Inicio de sesión, `CreateProject`, `CreateWorkload` e intento de `Deploy`, `ListProjects`, y lecturas simultáneas que imitan a muchos agents | En un laboratorio con un control plane real (`NORIX_LOAD_FULL=1`) |
+| [`k6-api.js`](../../../test/load/k6-api.js) | Inicio de sesión, `CreateProject`, `CreateWorkload` e intento de `Deploy`, `ListProjects`, y lecturas simultáneas que imitan a muchos agents | En un laboratorio con un panel real (`NORIX_LOAD_FULL=1`) |
 
 ### Agents simulados
 
@@ -16,7 +16,7 @@ Norix incluye scripts de Grafana [k6](https://grafana.com/docs/k6/latest/) en [`
 1. `GET /healthz`: la misma comprobación ligera que usan los agents y las sondas.
 2. `ListProjects` con sesión: la misma lectura que hace el panel.
 
-Para probar heartbeats reales, da de alta un agent y mira las métricas del control plane mientras cambias su intervalo. Consulta [Nodos y agents](./nodes-agents.md).
+Para probar avisos reales, da de alta un agent y mira las métricas del panel mientras cambias su intervalo. Consulta [Nodos y agents](./nodes-agents.md).
 
 ## Instalar k6
 
@@ -32,14 +32,14 @@ sudo apt-get update && sudo apt-get install k6
 
 ## Prueba rápida (sin Norix completo)
 
-CI usa un servidor mínimo (`test/load/mock-healthz.py`), así que no necesita PostgreSQL ni el control plane:
+CI usa un servidor mínimo (`test/load/mock-healthz.py`), así que no necesita PostgreSQL ni el panel:
 
 ```bash
 python3 test/load/mock-healthz.py &   # escucha en :8080
 k6 run -e NORIX_API=http://127.0.0.1:8080 test/load/k6-smoke.js
 ```
 
-Contra un control plane real:
+Contra un panel real:
 
 ```bash
 curl -sf http://127.0.0.1:8080/healthz   # debe responder ok
@@ -48,7 +48,7 @@ k6 run -e NORIX_API=http://127.0.0.1:8080 test/load/k6-smoke.js
 
 ## Prueba completa de la API (manual)
 
-Necesitas PostgreSQL y el control plane en `:8080` (consulta [CONTRIBUTING](../../../CONTRIBUTING.es.md)). Usa mejor una organización **nueva**, o las credenciales de una que ya exista.
+Necesitas PostgreSQL y el panel en `:8080` (consulta [CONTRIBUTING](../../../CONTRIBUTING.es.md)). Usa mejor una organización **nueva**, o las credenciales de una que ya exista.
 
 ```bash
 export NORIX_API=http://127.0.0.1:8080
@@ -71,7 +71,7 @@ Ajustes opcionales:
 | `NORIX_LOAD_DURATION` | `30s` | Duración de cada escenario |
 | `NORIX_LOAD_HEALTH_VUS` | `10` | Usuarios virtuales de `/healthz` |
 | `NORIX_LOAD_READ_VUS` | `5` | Usuarios virtuales de `ListProjects` |
-| `NORIX_LOAD_DEPLOY_RATE` | `2` | Aplicaciones creadas por segundo |
+| `NORIX_LOAD_DEPLOY_RATE` | `2` | Apps creadas por segundo |
 | `NORIX_LOAD_HB_VUS` | `25` | Máximo de agents simulados |
 
 `Deploy` sin un agent conectado suele responder con un error de Connect (HTTP 4xx o 5xx). El script lo acepta: mide la API, no el despliegue.
@@ -88,7 +88,7 @@ La prueba completa `k6-api.js` es **manual**, porque necesita base de datos y se
 
 ## Resultados medidos
 
-El 2026-12-25, contra un control plane y un PostgreSQL reales en la misma máquina que k6: AMD A9-9410 (2 núcleos, 2016), 7,2 GiB de memoria, Debian 13, k6 1.4. Ajustes por defecto.
+El 2026-12-25, contra un panel y un PostgreSQL reales en la misma máquina que k6: AMD A9-9410 (2 núcleos, 2016), 7,2 GiB de memoria, Debian 13, k6 1.4. Ajustes por defecto.
 
 | Medida | `k6-smoke.js` | `k6-api.js` |
 |---|---:|---:|
@@ -98,7 +98,7 @@ El 2026-12-25, contra un control plane y un PostgreSQL reales en la misma máqui
 | `ListProjects`, p95 | — | 19 ms |
 | Comprobaciones fallidas | 0 | 2 de 18.548 |
 
-Las 2 comprobaciones fallidas son una aplicación que no se creó: el script crea y despliega, 120 cambios en 30 segundos, y Norix acepta 120 cambios por minuto de una sesión. Al terminar, el control plane usaba 39 MiB de memoria.
+Las 2 comprobaciones fallidas son una app que no se creó: el script crea y despliega, 120 cambios en 30 segundos, y Norix acepta 120 cambios por minuto de una sesión. Al terminar, el panel usaba 39 MiB de memoria.
 
 ## Relacionado
 

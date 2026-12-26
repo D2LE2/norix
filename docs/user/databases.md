@@ -29,7 +29,7 @@ The app must be in the **same project** and on the **same server** as the databa
 
 From outside its project, a new database only accepts connections from the same machine (`127.0.0.1`), on the port shown in the detail page. Docker publishes ports past `ufw`, so an open database would be reachable from the internet.
 
-To use another address, such as the private address of the node in your mesh, set `NORIX_MANAGED_DB_BIND` in `agent.env` and restart the agent. `0.0.0.0` accepts connections from everywhere. The setting applies to containers created after the change.
+To use another address, such as the private address of the node in your private network, set `NORIX_MANAGED_DB_BIND` in `agent.env` and restart the agent. `0.0.0.0` accepts connections from everywhere. The setting applies to containers created after the change.
 
 **Databases created before this version keep listening on all interfaces**, because closing them needs a restart. The agent logs a warning for each one. To close one, remove its container on the node: the agent creates it again in a few seconds, with the same data and port.
 
@@ -52,7 +52,7 @@ Owner/admin (mutator roles) can **Delete** from the database detail page (AlertD
 | MySQL | `mysql:8.4` | → 3306 |
 | Redis | `redis:7-alpine` | → 6379 |
 
-Norix does not create MongoDB databases. You can run one as an application or in a [Compose stack](./compose-stacks.md).
+Norix does not create MongoDB databases. You can run one as an app or in a [Compose stack](./compose-stacks.md).
 
 ## Backups
 
@@ -74,13 +74,13 @@ A new database has no schedule. Select **Set a schedule** to back it up every ho
 
 ### Delete a backup
 
-Backups that you make by hand stay until you select **Delete**. The file goes from the server and from S3. If the server is offline, it goes when it returns.
+Backups that you make by hand stay until you select **Delete**. The file goes from the server and from S3. If the server is not connected, it goes when it returns.
 
 The servers need the same version of the agent as the panel. An older agent makes the backups but does not delete the old files.
 
 ### Copy to S3
 
-Set these variables in the control plane. The agent never gets the keys: it gets a URL that is valid for one file.
+Set these variables in the panel. The agent never gets the keys: it gets a URL that is valid for one file.
 
 | Variable | Value |
 |---|---|
@@ -105,10 +105,10 @@ In PostgreSQL and MySQL, tables created after the backup stay. If one of them de
 
 ### Backups made before 1.0.0-rc.1
 
-Norix does not offer them. They could be empty files that looked like good backups ([#511](https://github.com/D2LE2/norix/issues/511)). They are still in `NORIX_BACKUP_DIR`, on the server of the control plane. **Make a new backup after you update.**
+Norix does not offer them. They could be empty files that looked like good backups ([#511](https://github.com/D2LE2/norix/issues/511)). They are still in `NORIX_BACKUP_DIR`, on the server of the panel. **Make a new backup after you update.**
 
 ## Ops tips
 
-1. Prefer one writable replica node; drain warns for stateful app volumes — managed DBs are similarly node-local.
-2. Control-plane Postgres (install docs) is separate from these app databases.
+1. Prefer one writable replica node; emptying the node warns for stateful app volumes — managed DBs are similarly node-local.
+2. Panel Postgres (install docs) is separate from these app databases.
 3. List and detail use the same status strings (`provisioning` / `ready` / `failed` / `deleting`).

@@ -5,7 +5,7 @@ Scripts que provocan fallos, para un laboratorio o para CI cada noche. Describen
 | Escenario | Script | Cómo se provoca |
 |---|---|---|
 | Se cae el agent | `test/chaos/agent-crash.sh` | `docker kill` de su contenedor |
-| Se reinicia el control plane | `test/chaos/control-plane-restart.sh` | Reinicio con Compose |
+| Se reinicia el panel | `test/chaos/control-plane-restart.sh` | Reinicio con Compose |
 | Se reinicia la base de datos | `test/chaos/db-restart.sh` | Reinicio de Postgres con Compose |
 | Se corta la red | `test/chaos/network-partition.sh` | `docker network disconnect` |
 
@@ -23,12 +23,12 @@ Cada noche: `.github/workflows/chaos-nightly.yml` (`schedule` y `workflow_dispat
 
 1. Dejan de llegar avisos.
 2. En unos 45–90 s el nodo pasa a **`offline`**.
-3. Sus réplicas pueden ir a otros workers online que no estén en cordon (`RescheduleAllOrphans`).
+3. Sus réplicas pueden ir a otros nodos conectados que no estén en pausa (`RescheduleAllOrphans`).
 4. Los demás agents siguen avisando.
 
 **Comprobado en CI:** el agent parado pasa a `offline` y al menos otro nodo sigue `online`.
 
-### Se reinicia el control plane
+### Se reinicia el panel
 
 1. `/healthz` falla mientras el proceso está parado.
 2. Después vuelve a responder 200. Las migraciones no se repiten.
@@ -40,10 +40,10 @@ Cada noche: `.github/workflows/chaos-nightly.yml` (`schedule` y `workflow_dispat
 ### Se reinicia Postgres
 
 1. Durante el corte fallan las llamadas que necesitan la base de datos; `/healthz` también puede fallar.
-2. Cuando Postgres está sano, el control plane vuelve a responder. Si se quedó con conexiones rotas, **reinicia su contenedor**.
+2. Cuando Postgres está sano, el panel vuelve a responder. Si se quedó con conexiones rotas, **reinicia su contenedor**.
 3. Los agents insisten hasta volver a `online`.
 
-**Comprobado en CI:** reinicio de Postgres → (reinicio opcional del control plane) → `/healthz` y al menos un agent online.
+**Comprobado en CI:** reinicio de Postgres → (reinicio opcional del panel) → `/healthz` y al menos un nodos conectados.
 
 > El **cambio de servidor con Patroni** se prueba aparte: [`POSTGRES_HA_FAILOVER.es.md`](../../runbooks/POSTGRES_HA_FAILOVER.es.md) y `./test/patroni/failover.sh` (#52).
 

@@ -41,4 +41,4 @@ A domain shares its traffic among the ready replicas on the same server as the f
 
 - During an update, the app uses the memory of two containers.
 - Close connections when your app gets `SIGTERM`. Docker waits 10 seconds before it kills the container.
-- To go back to an earlier version, see [releases and rollback](./releases-rollback.md).
+- To go back to an earlier version, see [releases and going back to a version](./releases-rollback.md).

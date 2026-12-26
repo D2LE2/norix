@@ -1,6 +1,6 @@
 # Install Norix
 
-Norix has two parts. The **control plane** is the panel and the API. The **agent** runs on every server that runs your apps. One server can have both.
+Norix has two parts. The **panel** is the panel and the API. The **agent** runs on every server that runs your apps. One server can have both.
 
 ## What you need
 

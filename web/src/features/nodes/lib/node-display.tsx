@@ -101,7 +101,7 @@ export function NodeDetailFields({
         <>
           <div>
             <dt className="text-muted-foreground">Token rotate</dt>
-            <dd>{selected.credentialRotatePending ? 'pending (next heartbeat)' : 'idle'}</dd>
+            <dd>{selected.credentialRotatePending ? 'in a few seconds' : 'idle'}</dd>
           </div>
           <div>
             <dt className="text-muted-foreground">mTLS cert</dt>

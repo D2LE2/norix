@@ -2,7 +2,7 @@
 
 > **Experimental.** The agent does not restart a `wasmtime serve` process that stops ([#341](https://github.com/D2LE2/norix/issues/341)).
 
-Register Wasm functions in the dashboard (**Runtimes**). The control plane ships a `DesiredWasmPlan` on heartbeats; agents materialize `.wasm` artifacts and run them under **Wasmtime** with fuel + memory limits.
+Register Wasm functions in the dashboard (**Runtimes**). The panel ships a `DesiredWasmPlan` on check-ins; agents materialize `.wasm` artifacts and run them under **Wasmtime** with fuel + memory limits.
 
 ## Materialization
 

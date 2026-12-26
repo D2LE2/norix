@@ -2,7 +2,7 @@
 
 > **Beta**, off by default.
 
-Horizontal pod-style scaling for container workloads. The control-plane **leader** runs a 10s loop when `NORIX_AUTOSCALER=1`.
+Horizontal pod-style scaling for container apps. The panel **leader** runs a 10s loop when `NORIX_AUTOSCALER=1`.
 
 ## Enable
 
@@ -19,9 +19,9 @@ export NORIX_AUTOSCALER_COOLDOWN_MS=30000
 # set NORIX_AUTOSCALER_ALL=0 to require per-workload NORIX_AUTOSCALE=1
 ```
 
-## Per-workload policy (API / UI)
+## Per-app policy (API / UI)
 
-Policies are **workload env vars** (set via `UpdateWorkload` or **Configuration** → Autoscaler):
+Policies are **app env vars** (set via `UpdateWorkload` or **Configuration** → Autoscaler):
 
 | Env | Meaning |
 |---|---|
@@ -32,7 +32,7 @@ Policies are **workload env vars** (set via `UpdateWorkload` or **Configuration*
 | `NORIX_AUTOSCALE_RPS_TARGET` | scale when `workload_rps` / `workload_http_rps` metric exceeds target |
 | `NORIX_AUTOSCALE_COOLDOWN_MS` | minimum time between scale actions (anti-flap) |
 
-Dashboard: application → **Configuration** → **Autoscaler**.
+Dashboard: app → **Configuration** → **Autoscaler**.
 
 ## Signals
 

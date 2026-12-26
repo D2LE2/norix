@@ -1,8 +1,8 @@
 # Probes de liveness / readiness
 
-Cada workload puede definir probes HTTP, TCP o exec (estilo Kubernetes). Por defecto: readiness HTTP `GET /` en el puerto host; liveness desactivado.
+Cada app puede definir probes HTTP, TCP o exec (estilo Kubernetes). Por defecto: readiness HTTP `GET /` en el puerto host; liveness desactivado.
 
-> Una aplicación que no es una web, como una base de datos, se queda en `unready` con el valor por defecto. Pon readiness en `tcp`.
+> Una app que no es una web, como una base de datos, se queda en `unready` con el valor por defecto. Pon readiness en `tcp`.
 
 ## Comportamiento
 
@@ -17,7 +17,7 @@ Estos campos cambian liveness:
 |---|---|---|
 | `failure_threshold` | 3 | Fallos seguidos antes de reiniciar. Un acierto pone la cuenta a cero. |
 | `initial_delay_seconds` | 0 | Tiempo sin comprobar desde que el agent ve el contenedor en marcha. |
-| `period_seconds` | 10 | Tiempo mínimo entre dos comprobaciones. El agent comprueba con cada heartbeat, así que puede ser algo más. |
+| `period_seconds` | 10 | Tiempo mínimo entre dos comprobaciones. El agent comprueba con cada aviso, así que puede ser algo más. |
 | `timeout_seconds` | 3 | Tiempo para responder. Readiness también lo usa. |
 
 La cuenta está en la memoria del agent: si el agent se reinicia, empieza de cero. Readiness no espera a un número de fallos.
@@ -28,7 +28,7 @@ Los rolling updates (#15) reutilizan el path HTTP de readiness (o TCP si el path
 
 ## Configurar (UI)
 
-Aplicación → **Configuración** → **Probes (JSON)** → Save changes. Ejemplo:
+App → **Configuración** → **Probes (JSON)** → Save changes. Ejemplo:
 
 ```json
 {
@@ -37,7 +37,7 @@ Aplicación → **Configuración** → **Probes (JSON)** → Save changes. Ejemp
 }
 ```
 
-`port: 0` = puerto host del workload.
+`port: 0` = puerto host de la app.
 
 ## Estado
 

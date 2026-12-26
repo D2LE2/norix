@@ -2,7 +2,7 @@
 
 > **Beta**, desactivado por defecto.
 
-Cambia el número de réplicas de una aplicación según su carga. El control plane **líder** lo revisa cada 10 s si `NORIX_AUTOSCALER=1`.
+Cambia el número de réplicas de una app según su carga. El panel **líder** lo revisa cada 10 s si `NORIX_AUTOSCALER=1`.
 
 ## Activarlo
 
@@ -19,9 +19,9 @@ export NORIX_AUTOSCALER_COOLDOWN_MS=30000
 # con NORIX_AUTOSCALER_ALL=0, cada aplicación debe pedirlo con NORIX_AUTOSCALE=1
 ```
 
-## Ajustes de cada aplicación
+## Ajustes de cada app
 
-Son **variables de la aplicación** (con `UpdateWorkload` o en **Configuración** → Autoscaler):
+Son **variables de la app** (con `UpdateWorkload` o en **Configuración** → Autoscaler):
 
 | Variable | Significado |
 |---|---|

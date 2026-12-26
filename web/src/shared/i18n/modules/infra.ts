@@ -12,7 +12,7 @@ export const en = {
 export const es: Record<keyof typeof en, string> = {
   'infra.node.kind': 'Nodo',
   'infra.node.menu.overview': 'Resumen',
-  'infra.node.menu.shell': 'Shell',
+  'infra.node.menu.shell': 'Terminal',
   'infra.nodes.back': 'Nodos',
   'infra.domain.kind': 'Dominio',
   'infra.domain.menu.general': 'General',

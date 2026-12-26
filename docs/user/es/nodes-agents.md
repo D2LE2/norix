@@ -1,12 +1,12 @@
 # Nodos y agents
 
-Los agents son procesos que corren en tus máquinas: se registran en el control plane, le dicen que siguen vivos y mantienen los contenedores como deben estar.
+Los agents son procesos que corren en tus máquinas: se registran en el panel, le dicen que siguen vivos y mantienen los contenedores como deben estar.
 
-El estado deseado llega en el heartbeat **y** por long-poll `WatchDesired`, así un despliegue llega en menos de un segundo en vez de esperar hasta `NORIX_HEARTBEAT_SECS`. Ver [Reconcile más rápido](./faster-reconcile.md).
+Lo que cada nodo debe ejecutar llega en su aviso periódico **y** al momento, con `WatchDesired`, así un despliegue llega en menos de un segundo en vez de esperar hasta `NORIX_HEARTBEAT_SECS`. Ver [Cambios más rápidos](./faster-reconcile.md).
 
 ## Unir un nodo
 
-1. **Nodos** → **Crear token de join** (puedes sugerir un nombre)
+1. **Nodos** → **Añadir un nodo** (puedes sugerir un nombre)
 2. En el worker:
 
 ```bash
@@ -22,23 +22,23 @@ El instalador comprueba **SHA256SUMS** y la firma de **cosign**, y se detiene si
 
 Volver a instalar o actualizar conserva los ajustes que hayas añadido a `/var/lib/norix-agent/agent.env`.
 
-Si no hay socket de Docker/containerd, `install-agent.sh` imprime un **WARNING** (el enroll sigue); sin runtime este nodo no recibe builds/deploys.
+Si no hay socket de Docker/containerd, `install-agent.sh` imprime un **WARNING** (el nodo se añade igual); sin runtime este nodo no recibe construcciones ni despliegues.
 
-Si el socket **sí** está, el agent lo monta — es potente (≈ root del host con Docker rootful). En Compose de producción el socket no va al control plane; ver [docker-socket](./docker-socket.md).
+Si el socket **sí** está, el agent lo monta — es potente (≈ root del host con Docker rootful). En Compose de producción el socket no va al panel; ver [docker-socket](./docker-socket.md).
 
 Credenciales: **Rotate token** / **Revoke token** y mTLS opcional — [Autenticación del agent](./agent-auth.md).
 
-3. Comprueba que aparece **online**, con su nombre, la **versión del agent** y **Docker = sí**.
+3. Comprueba que aparece **conectado**, con su nombre, la **versión del agent** y **Docker = sí**.
 
 ## Controles
 
-- **Cordon**: no recibe aplicaciones nuevas.
-- **Drain**: mueve sus aplicaciones a otros nodos y no recibe nuevas. Cada copia antigua sigue en marcha hasta que la nueva funciona, así que la aplicación no se corta; su dirección cambia, porque lleva la IP y el puerto del nodo. Sin otro nodo, no se para nada. Avisa si hay aplicaciones con [volúmenes persistentes](./volumes.md): sus datos están en ese nodo y no se mueven solos, así que siguen en marcha allí.
-- **Rol y zona**: ayudan a decidir dónde va cada aplicación (`worker` / `edge` y etiquetas de zona).
+- **Pausar**: no recibe apps nuevas.
+- **Vaciar**: mueve sus apps a otros nodos y no recibe nuevas. Cada copia antigua sigue en marcha hasta que la nueva funciona, así que la app no se corta; su dirección cambia, porque lleva la IP y el puerto del nodo. Sin otro nodo, no se para nada. Avisa si hay apps con [volúmenes persistentes](./volumes.md): sus datos están en ese nodo y no se mueven solos, así que siguen en marcha allí.
+- **Rol y zona**: ayudan a decidir dónde va cada app (`worker` / `edge` y etiquetas de zona).
 
 ## Actualizar los agents
 
-Usa en los agents la misma versión que en el control plane.
+Usa en los agents la misma versión que en el panel.
 
 | Vía | Cómo |
 |---|---|
@@ -57,7 +57,7 @@ norix-agent uninstall [--purge]
 
 ## Cuando un nodo se cae
 
-Tras unos 45 segundos sin respuesta, el nodo pasa a `offline` y sus aplicaciones se mueven a otro nodo. Las que tienen [volúmenes persistentes](./volumes.md) no se mueven: sus datos están en ese nodo.
+Tras unos 45 segundos sin respuesta, el nodo aparece **sin conexión** y sus apps se mueven a otro nodo. Las que tienen [volúmenes persistentes](./volumes.md) no se mueven: sus datos están en ese nodo.
 
 > Cuando el panel arranca, espera 45 segundos antes de dar un nodo por caído: los nodos necesitan tiempo para volver a conectarse.
 
@@ -66,20 +66,20 @@ Los contenedores de un nodo que perdió la conexión pueden seguir funcionando a
 1. Espera a que la copia nueva funcione. Si no arranca, no pierdes también la antigua.
 2. Elimina la copia antigua. La nueva no se toca.
 
-Si borras la aplicación antes de que el nodo vuelva, sigue en la lista como `deleting` y después `orphaned` hasta que el nodo confirme. Consulta [borrados atascados](../../runbooks/STUCK_DELETING.es.md).
+Si borras la app antes de que el nodo vuelva, sigue en la lista como `deleting` y después `orphaned` hasta que el nodo confirme. Consulta [borrados atascados](../../runbooks/STUCK_DELETING.es.md).
 
 Norix solo elimina las copias que movió él. Nunca elimina un contenedor que no conoce.
 
-## Quitar un worker del fleet (#221)
+## Quitar un nodo de Norix (#221)
 
-Revocar el token deja una fila **offline / revoked** en Nodes. Para limpiarla:
+Revocar el token deja una fila **sin conexión o sin permiso** en **Nodos**. Para limpiarla:
 
-1. **Drain** del nodo (AlertDialog) — espera a que sus aplicaciones funcionen en otros nodos. Las que tienen volúmenes **no** se mueven: haz un backup y después páralas.
+1. **Vaciar** del nodo (AlertDialog) — espera a que sus apps funcionen en otros nodos. Las que tienen volúmenes **no** se mueven: haz una copia y después páralas.
 2. En el host: `norix-agent uninstall [--purge]` (recomendado).
-3. Nodes → abrir el nodo → **Revoke token** (si sigue enrollado) → **Eliminar nodo** (owner/admin; AlertDialog).
-4. La API responde `FailedPrecondition` si aún hay réplicas/stacks asignados — termina el drain/stop y reintenta.
+3. **Nodos** → abrir el nodo → **Revoke token** (si todavía tiene permiso) → **Eliminar nodo** (owner/admin; AlertDialog).
+4. La API responde `FailedPrecondition` si aún hay réplicas/stacks asignados — termina de vaciarlo o de parar sus apps y reintenta.
 5. Los members no pueden eliminar nodos. Evento de audit: `node.deleted`.
 
-Para volver a unirlo: **Join token** nuevo.
+Para volver a unirlo, crea otra clave con **Añadir un nodo**.
 
-El nodo local del control plane no se puede eliminar.
+El nodo local del panel no se puede eliminar.

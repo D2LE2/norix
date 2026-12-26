@@ -2,7 +2,7 @@
 
 One path from domain → DNS → certificates → panel HTTPS → app domains, for **Docker** and **bare** installs.
 
-Norix control plane listens on plain HTTP by default (`HTTP_ADDR`). Put TLS in front (the installer does it with `--panel-domain`, or use your own Caddy/nginx). Do not expose an unauthenticated admin UI on the public internet over plain HTTP.
+Norix panel listens on plain HTTP by default (`HTTP_ADDR`). Put TLS in front (the installer does it with `--panel-domain`, or use your own Caddy/nginx). Do not expose an unauthenticated admin UI on the public internet over plain HTTP.
 
 **First-admin bootstrap (#6):** `CreateInitialAdmin` needs the [installation token](./getting-started.md#1-first-admin), and is allowed only from loopback, over HTTPS (with `X-Forwarded-Proto: https` from a proxy on the same host or in `NORIX_TRUSTED_PROXIES`), or when `NORIX_ALLOW_INSECURE_BOOTSTRAP=1`. Prefer finishing TLS (this guide) or an SSH tunnel before creating the owner account.
 
@@ -11,7 +11,7 @@ Norix control plane listens on plain HTTP by default (`HTTP_ADDR`). Put TLS in f
 | Name | Example | Purpose |
 |---|---|---|
 | Panel / API | `norix.example.com` | Dashboard + Connect API |
-| Apps | `*.apps.example.com` or per-app hosts | Workload domains |
+| Apps | `*.apps.example.com` or per-app hosts | App domains |
 
 Set these in env (installer writes them):
 
@@ -27,7 +27,7 @@ Wildcard CORS (`*`) needs `NORIX_CORS_ALLOW_WILDCARD=1` — avoid in production.
 
 | Record | Target |
 |---|---|
-| `norix.example.com` A/AAAA | Control-plane host (or load balancer) |
+| `norix.example.com` A/AAAA | Panel host (or load balancer) |
 | App hostnames A/AAAA or CNAME | Edge host (often the same VPS, or dedicated edge nodes) |
 
 Wait for propagation before requesting certificates.
@@ -50,7 +50,7 @@ Another certificate authority: set `NORIX_ACME_CA` to its directory URL. If its 
 
 ### Option B — reverse proxy you manage
 
-Bind the control plane locally and terminate TLS on Caddy/nginx.
+Bind the panel locally and terminate TLS on Caddy/nginx.
 
 ```bash
 # control-plane.env / Compose
@@ -85,7 +85,7 @@ Issue Let’s Encrypt via the proxy’s ACME (HTTP-01 on :80 or DNS-01).
 
 ## 4. Certificates for app domains
 
-1. Create the domain in the dashboard ([Domains](./domains.md)) targeting a workload.
+1. Create the domain in the dashboard ([Domains](./domains.md)) targeting an app.
 2. Point the DNS of that name to the server where the app runs.
 3. In Docker mode, the proxy asks for the certificate by itself. In bare mode, or on other servers, [start the proxy first](./domains.md#other-servers).
 
@@ -97,7 +97,7 @@ curl -sf https://norix.example.com/status | jq .
 # Browser: login on https://… (not http://) with matching NORIX_WEB_ORIGIN
 ```
 
-App hostname should show a valid certificate and route to the workload.
+App hostname should show a valid certificate and route to the app.
 
 ## Related
 

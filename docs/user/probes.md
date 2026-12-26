@@ -1,8 +1,8 @@
 # Liveness / readiness probes
 
-Each workload can define HTTP, TCP, or exec probes (Kubernetes-style). Defaults: readiness HTTP `GET /` on the published host port; liveness off.
+Each app can define HTTP, TCP, or exec probes (Kubernetes-style). Defaults: readiness HTTP `GET /` on the published host port; liveness off.
 
-> An application that is not a website, such as a database, stays `unready` with the default. Set readiness to `tcp`.
+> An app that is not a website, such as a database, stays `unready` with the default. Set readiness to `tcp`.
 
 ## Behaviour
 
@@ -17,7 +17,7 @@ These fields change liveness:
 |---|---|---|
 | `failure_threshold` | 3 | Failures in a row before the restart. One success starts the count again. |
 | `initial_delay_seconds` | 0 | Time without checks after the agent first sees the container running. |
-| `period_seconds` | 10 | Least time between two checks. The agent checks with each heartbeat, so it can be a little longer. |
+| `period_seconds` | 10 | Least time between two checks. The agent checks with each check-in, so it can be a little longer. |
 | `timeout_seconds` | 3 | Time to answer. Readiness uses it too. |
 
 The count is in the memory of the agent: if the agent restarts, it starts again. Readiness does not wait for a number of failures.
@@ -28,7 +28,7 @@ Rolling updates (#15) reuse the readiness HTTP path (or TCP if path empty).
 
 ## Configure (UI)
 
-Application → **Configuration** → **Probes (JSON)** → Save. Example:
+App → **Configuration** → **Probes (JSON)** → Save. Example:
 
 ```json
 {
@@ -37,7 +37,7 @@ Application → **Configuration** → **Probes (JSON)** → Save. Example:
 }
 ```
 
-`port: 0` means the workload host port. Exec:
+`port: 0` means the app host port. Exec:
 
 ```json
 { "readiness": { "type": "exec", "command": ["wget", "-qO-", "http://127.0.0.1/healthz"] }, "liveness": { "type": "none" } }

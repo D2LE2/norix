@@ -144,7 +144,7 @@ export function ObservabilityPage() {
                 <EmptyHeader>
                   <EmptyMedia variant="icon"><Server /></EmptyMedia>
                   <EmptyTitle>No nodes</EmptyTitle>
-                  <EmptyDescription>No enrolled nodes.</EmptyDescription>
+                  <EmptyDescription>You have no nodes yet.</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (

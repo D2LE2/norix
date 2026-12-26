@@ -37,10 +37,10 @@ export function workloadHint(status: string, observed: bigint | number, desired:
     return 'Waiting for an agent with Docker. The control-plane inventory node does not run containers.'
   }
   if (status === 'deploying' && des > obs) {
-    return 'Desired state queued — agent should pull/run on the next heartbeat (~10s).'
+    return 'Deploying. It takes a few seconds.'
   }
   if (status === 'running' && des === obs) {
-    return 'Observed generation matches desired. Container should be reachable on the host port.'
+    return 'The app is running.'
   }
   if (status === 'failed') {
     return 'Runtime reported the container is down. Check last error and logs, then click Start.'
@@ -49,7 +49,7 @@ export function workloadHint(status: string, observed: bigint | number, desired:
     return 'Created only. Click Start to push desired state to a node.'
   }
   if (status === 'stopped') {
-    return 'Workload is stopped. Click Start to bring it back up.'
+    return 'The app is stopped. Choose Start to run it again.'
   }
   return 'Status updates when the agent reports observed state.'
 }

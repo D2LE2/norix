@@ -4,7 +4,7 @@
 
 `/var/run/docker.sock` is the Docker Engine API. A process that can talk to it can create privileged containers and mount the host filesystem — on a normal (rootful) daemon that is effectively **host root**.
 
-Norix needs *some* component to start workload containers. The question is **which** container holds the socket.
+Norix needs *some* component to start app containers. The question is **which** container holds the socket.
 
 ## Default (recommended): agent holds the socket
 
@@ -12,17 +12,17 @@ In Docker install mode (`deploy/norix/docker-compose.prod.yml`):
 
 | Service | `docker.sock` | Role |
 |---|---|---|
-| **control-plane** | **No** | API, UI, scheduling, desired state |
+| **panel** | **No** | API, UI, scheduling, desired state |
 | **agent** | **Yes** | Builds + reconciles containers on this host |
 | postgres | No | Data |
 
-Trade-off: the agent (and anything that compromises it) can still reach the Docker API. The **panel/API** blast radius is smaller — an RCE in the control-plane image does not automatically get the socket.
+Trade-off: the agent (and anything that compromises it) can still reach the Docker API. The **panel/API** blast radius is smaller — an RCE in the panel image does not automatically get the socket.
 
-The installer writes `NORIX_JOIN_TOKEN` / `NORIX_BOOTSTRAP_JOIN_TOKEN` into `.env`. After you create the first admin, the control plane seeds that join token so the Compose agent can enroll (retries with `restart: unless-stopped`).
+The installer writes `NORIX_JOIN_TOKEN` / `NORIX_BOOTSTRAP_JOIN_TOKEN` into `.env`. After you create the first admin, the panel seeds that key to add a node so the Compose agent can register (retries with `restart: unless-stopped`).
 
-## Opt-in: embedded runtime (control plane holds the socket)
+## Opt-in: embedded runtime (panel holds the socket)
 
-Legacy one-box path: mount the socket into the control plane and set `NORIX_EMBEDDED_RUNTIME=1`.
+Legacy one-box path: mount the socket into the panel and set `NORIX_EMBEDDED_RUNTIME=1`.
 
 ```bash
 docker compose --env-file .env \
@@ -49,7 +49,7 @@ Run the Engine in [rootless mode](https://docs.docker.com/engine/security/rootle
 
 ## Installer warning
 
-`get-norix.sh` (docker mode) and `install-agent.sh` warn that mounting the socket is powerful and link here. Bare control plane never needs the socket; workers do.
+`get-norix.sh` (docker mode) and `install-agent.sh` warn that mounting the socket is powerful and link here. Bare panel never needs the socket; workers do.
 
 ## Related
 

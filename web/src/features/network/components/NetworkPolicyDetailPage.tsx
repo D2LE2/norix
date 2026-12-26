@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import type { EgressPolicy } from '../../../gen/v1/agent_pb'
 import { listEgressPolicies } from '../services/network-api'
 import { useLocale } from '../../../shared/i18n'
+import { modeLabel } from '../lib/mode'
 
 function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
   const key = (status || '').toLowerCase()
@@ -63,7 +64,7 @@ export function NetworkPolicyDetailPage() {
   if (!policy) {
     return (
       <section className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{error || 'Egress policy not found'}</p>
+        <p className="text-sm text-muted-foreground">{error || 'This limit does not exist'}</p>
         <Button type="button" variant="outline" onClick={() => navigate('/network')}>
           {t('common.back')}
         </Button>
@@ -79,11 +80,11 @@ export function NetworkPolicyDetailPage() {
             Network
           </Link>
           <ChevronRight className="size-3.5" aria-hidden />
-          <span className="font-medium text-foreground">Egress policy</span>
+          <span className="font-medium text-foreground">Internet access</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight font-mono text-lg">{policy.workloadId}</h1>
-          <Badge variant={statusVariant(policy.mode || 'allow')}>{policy.mode || 'allow'}</Badge>
+          <Badge variant={statusVariant(policy.mode || 'allow')}>{t(modeLabel(policy.mode))}</Badge>
         </div>
       </header>
 
@@ -98,14 +99,14 @@ export function NetworkPolicyDetailPage() {
           <dl className="grid grid-cols-1 gap-2">
             <div className="flex justify-between gap-2">
               <dt className="text-muted-foreground">Mode</dt>
-              <dd>{policy.mode || 'allow'}</dd>
+              <dd>{t(modeLabel(policy.mode))}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-muted-foreground">ID</dt>
               <dd className="font-mono text-xs">{policy.id || '—'}</dd>
             </div>
             <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground">Allowlist</dt>
+              <dt className="text-muted-foreground">Allowed addresses</dt>
               <dd className="break-all font-mono text-xs">
                 {policy.allowlist.length > 0 ? policy.allowlist.join(', ') : '—'}
               </dd>

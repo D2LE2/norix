@@ -90,7 +90,7 @@ export async function deployAppTemplate(input: {
       envOverrides: input.envOverrides ?? {},
     }),
   )
-  if (!response.workload) throw new Error('Workload was not returned')
+  if (!response.workload) throw new Error('The panel did not return the app. Reload the page.')
   return {
     workload: response.workload,
     hostPort: response.hostPort,
@@ -393,7 +393,7 @@ export async function createWorkload(input: {
       volumeMounts: input.volumeMounts ?? [],
     }),
   }))
-  if (!response.workload) throw new Error('Workload was not returned')
+  if (!response.workload) throw new Error('The panel did not return the app. Reload the page.')
   return response.workload
 }
 
@@ -459,7 +459,7 @@ export async function updateWorkload(input: {
       volumeMounts: input.volumeMounts ?? [],
     }),
   }))
-  if (!response.workload) throw new Error('Workload was not returned')
+  if (!response.workload) throw new Error('The panel did not return the app. Reload the page.')
   return response.workload
 }
 

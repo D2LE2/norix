@@ -125,7 +125,7 @@ export function NodeDetailPage() {
       await cordonNode(node.id, cordoned)
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not update cordon')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not change the node')
     } finally {
       setActionBusy('')
     }
@@ -146,7 +146,7 @@ export function NodeDetailPage() {
       }
       await refreshNode()
     } catch (cause) {
-      setError(cause instanceof Error ? apiError(cause.message) : 'Could not update drain')
+      setError(cause instanceof Error ? apiError(cause.message) : 'Could not change the node')
     } finally {
       setActionBusy('')
     }
@@ -341,10 +341,9 @@ export function NodeDetailPage() {
           {node.capabilities && !node.capabilities.dockerSocket ? (
             <Alert>
               <TriangleAlert />
-              <AlertTitle>Docker socket</AlertTitle>
+              <AlertTitle>This node cannot run apps</AlertTitle>
               <AlertDescription>
-                This node has no Docker socket. Container workloads cannot run here until the agent can reach the
-                Docker API.
+                Norix cannot find Docker on it. Install Docker, or check that it is running.
               </AlertDescription>
             </Alert>
           ) : null}
@@ -529,7 +528,7 @@ export function NodeDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Rotate token</AlertDialogTitle>
             <AlertDialogDescription>
-              Rotate credentials for “{node.name}”? Next heartbeat delivers a new token to the agent.
+              Rotate credentials for “{node.name}”? The node receives new ones in a few seconds. Its apps keep running.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

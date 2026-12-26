@@ -2,22 +2,22 @@
 
 PR previews deploy a unique URL for each pull request (#21).
 
-> **Beta.** Several repositories can use the same control plane. All their previews go to the same project.
+> **Beta.** Several repositories can use the same panel. All their previews go to the same project.
 
 ## How it works
 
-1. Configure the control plane with a target org/project and GitHub secrets.
+1. Configure the panel with a target org/project and GitHub secrets.
 2. Add a GitHub webhook for `pull_request` events to `POST /api/webhooks/github`.
-3. On open / sync / reopen, Norix creates (or updates) a git workload named `pr-<number>-<repository>-<code>`, queues a build from the PR head SHA, sets domain `pr-<n>.<repository>-<code>.preview.localhost`, and comments the URL on the PR when `NORIX_GITHUB_TOKEN` is set.
-4. On close, on TTL expiry, or when you choose **Destroy** in the web, the preview is marked destroyed and its workload is deleted.
+3. On open / sync / reopen, Norix creates (or updates) a git app named `pr-<number>-<repository>-<code>`, queues a build from the PR head SHA, sets domain `pr-<n>.<repository>-<code>.preview.localhost`, and comments the URL on the PR when `NORIX_GITHUB_TOKEN` is set.
+4. On close, on TTL expiry, or when you choose **Destroy** in the web, the preview is marked destroyed and its app is deleted.
 
-## Control-plane env
+## Panel env
 
 | Variable | Required | Meaning |
 |---|---|---|
 | `NORIX_GITHUB_WEBHOOK_SECRET` | yes | HMAC secret for `X-Hub-Signature-256` |
-| `NORIX_PREVIEW_ORG_ID` | yes | Organization UUID that owns preview workloads |
-| `NORIX_PREVIEW_PROJECT_ID` | yes | Project UUID where `pr-*` workloads live |
+| `NORIX_PREVIEW_ORG_ID` | yes | Organization UUID that owns preview apps |
+| `NORIX_PREVIEW_PROJECT_ID` | yes | Project UUID where `pr-*` apps live |
 | `NORIX_GITHUB_TOKEN` | for comments | PAT / app token with `issues:write` |
 | `NORIX_GITHUB_API` | no | Default `https://api.github.com` |
 | `NORIX_PREVIEW_TTL_SECONDS` | no | Default `86400` (1 day), max 7 days |

@@ -4,7 +4,7 @@
 
 > **Beta.** CI todavía no prueba la conexión entre servidores reales ([#348](https://github.com/D2LE2/norix/issues/348)).
 
-Los nodos comparten la red `10.88.0.0/16`, con nombres `*.norix.internal`. El control plane envía el plan de red a cada agent con sus avisos.
+Los nodos comparten la red `10.88.0.0/16`, con nombres `*.norix.internal`. El panel envía el plan de red a cada agent con sus avisos.
 
 | Modo | Cómo |
 |---|---|
@@ -18,9 +18,9 @@ Si algo falla al aplicar, el agent **vuelve** a la configuración anterior de Wi
 
 `AgentService.RotateNodeWireGuardKeys` (owner o admin) cambia las claves de un nodo y conserva su dirección. Queda registrado como `node.wg_rotate`, y el resto de los nodos de la organización reciben la clave nueva.
 
-### Conexión entre aplicaciones
+### Conexión entre apps
 
-El nombre interno de una aplicación (`ServiceFQDN`) apunta a la dirección de su nodo en la red privada, que está en los `AllowedIPs` de WireGuard. Test: `go test ./internal/network/ -run Connectivity -count=1`. Laboratorio: `./test/mesh/connectivity.sh`.
+El nombre interno de una app (`ServiceFQDN`) apunta a la dirección de su nodo en la red privada, que está en los `AllowedIPs` de WireGuard. Test: `go test ./internal/network/ -run Connectivity -count=1`. Laboratorio: `./test/mesh/connectivity.sh`.
 
 ## Página Red
 
@@ -28,6 +28,6 @@ La página **Red** del panel muestra el estado (`GetNetworkStatus`), también si
 
 ## Proxy
 
-Caddy termina el TLS y envía el tráfico a las aplicaciones. Los agents aplican las rutas en los nodos que hacen de proxy.
+Caddy termina el TLS y envía el tráfico a las apps. Los agents aplican las rutas en los nodos que hacen de proxy.
 
 Si los enlaces HTTPS salen mal, revisa `NORIX_EDGE_HTTPS_PORT` (por defecto `443`; en Vite local, `VITE_EDGE_HTTPS_PORT`) y los puertos de tu proxy.

@@ -4,7 +4,7 @@ Norix merges **project environments** with **hierarchical shared variables** so 
 
 ## Environments
 
-Each project has one or more **environments** (for example `production`, `staging`). Workloads belong to exactly one environment. Use the project page environment tabs to switch context; shared env-scoped keys and app lists follow the selected environment.
+Each project has one or more **environments** (for example `production`, `staging`). Apps belong to exactly one environment. Use the project page environment tabs to switch context; shared env-scoped keys and app lists follow the selected environment.
 
 See also: [getting started](./getting-started.md), [variable stores overview](./variable-stores.md).
 
@@ -16,22 +16,22 @@ See also: [getting started](./getting-started.md), [variable stores overview](./
 | Team | Team detail → Team shared variables | That team |
 | Project | Project → Project shared variables | That project |
 | Environment | Project → selected env → Environment shared variables | That env only |
-| Application private | App edit → env editor (`env_vars`) and optional application store | One workload |
+| App private | App edit → env editor (`env_vars`) and optional app store | One app |
 | Explicit refs | App edit → **Shared variable refs** | Opt-in keys from upper scopes |
 
 ## Merge order (later wins)
 
-When the control plane builds agent desired state (`ResolveWorkloadEnv`):
+When the panel builds agent desired state (`ResolveWorkloadEnv`):
 
 1. organization  
 2. team  
 3. project  
 4. environment  
-5. application private store  
+5. app private store  
 6. explicit `workload_variable_refs` (optional alias becomes the env key)  
-7. workload `env_vars` (UI private editor)
+7. app `env_vars` (UI private editor)
 
-Set `NORIX_ENV_STRICT=1` on the control plane to **fail deploy resolution** when the same key appears in two layers with different values (same value is allowed).
+Set `NORIX_ENV_STRICT=1` on the panel to **fail deploy resolution** when the same key appears in two layers with different values (same value is allowed).
 
 ## Secrets
 

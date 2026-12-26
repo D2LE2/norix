@@ -239,7 +239,7 @@ export function ApplicationDetailPage() {
     // first time: a direct link opens this tab with an empty form (#514).
     if (foundWorkload && (tabRef.current !== 'edit' || filledRef.current !== foundWorkload.id)) fillEdit(foundWorkload)
     if (!foundProject) setError('Project not found')
-    else if (!foundWorkload) setError('Application not found')
+    else if (!foundWorkload) setError('App not found')
   }
 
   useEffect(() => {
@@ -249,7 +249,7 @@ export function ApplicationDetailPage() {
       try {
         await refresh()
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load application')
+        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load the app')
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -336,7 +336,7 @@ export function ApplicationDetailPage() {
     setBusy(true)
     try {
       await stopWorkload(workload.id)
-      setNotice('Stop queued. The agent stops the container on the next heartbeat. Start brings it back.')
+      setNotice('Stopping. It takes a few seconds. You can start the app again.')
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not stop')
@@ -393,11 +393,11 @@ export function ApplicationDetailPage() {
     setRollbackId(releaseId)
     try {
       await rollbackWorkload(workload.id, releaseId)
-      setNotice('Rollback queued. Watching status…')
+      setNotice('Going back to that version…')
       await refresh()
       await refreshReleases()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not roll back')
+      setError(cause instanceof Error ? cause.message : 'Could not go back to that version')
     } finally {
       setRollbackId('')
     }
@@ -696,7 +696,7 @@ export function ApplicationDetailPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
-                Each deploy stores an immutable snapshot (image + env + limits). Roll back to restore and redeploy.
+                Each deploy keeps its image, variables and limits, so you can go back to it.
               </p>
               {releasesLoading && releases.length === 0 ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -725,7 +725,7 @@ export function ApplicationDetailPage() {
                           disabled={index === 0 || !!rollbackId || selectedBusy || !hasOnlineNode}
                           onClick={() => setRollbackConfirmId(rel.id)}
                         >
-                          {rollbackId === rel.id ? 'Rolling back…' : 'Roll back'}
+                          {rollbackId === rel.id ? 'Going back…' : 'Go back to this version'}
                         </Button>
                       </div>
                     </li>
@@ -760,7 +760,7 @@ export function ApplicationDetailPage() {
           <Card>
             <form onSubmit={(event) => void onSaveEdit(event)}>
               <CardHeader>
-                <CardTitle>Edit application</CardTitle>
+                <CardTitle>Edit app</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 <FieldGroup className="grid gap-4 sm:grid-cols-2">
@@ -811,7 +811,7 @@ export function ApplicationDetailPage() {
                 <div className="grid gap-3 sm:col-span-2">
                   <strong className="text-sm">Autoscaler</strong>
                   <span className="text-sm text-muted-foreground">
-                    Requires control plane <code className="font-mono text-xs">NORIX_AUTOSCALER=1</code>. Policy is stored as workload env
+                    Needs, on the server of the panel, <code className="font-mono text-xs">NORIX_AUTOSCALER=1</code>. It is stored in the variables of the app
                     (<code className="font-mono text-xs">NORIX_AUTOSCALE_*</code>) and applied with cooldown to avoid flapping.
                   </span>
                   <label className="flex items-center gap-2 text-sm">
@@ -890,7 +890,7 @@ export function ApplicationDetailPage() {
                   </Field>
                 </FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="edit-probes">Probes (JSON)</FieldLabel>
+                  <FieldLabel htmlFor="edit-probes">Health check (JSON)</FieldLabel>
                   <textarea
                     id="edit-probes"
                     className="min-h-[6rem] w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-sm"
@@ -899,7 +899,7 @@ export function ApplicationDetailPage() {
                     onChange={(e) => setEditProbeJson(e.target.value)}
                     spellCheck={false}
                   />
-                  <p className="text-xs text-muted-foreground">readiness/liveness: type http|tcp|exec|none. Liveness fail restarts; readiness fail removes edge routing.</p>
+                  <p className="text-xs text-muted-foreground">type: http, tcp, exec or none. If “liveness” fails, Norix restarts the app. If “readiness” fails, the app stops receiving visits until it answers again.</p>
                 </Field>
                 <VolumeMountsEditor
                   idPrefix="edit-vol"
@@ -908,7 +908,7 @@ export function ApplicationDetailPage() {
                   disabled={savingEdit}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Named Docker volumes are node-local. Prefer recreate updates; drain warns before moving the node.
+                  The files of a volume stay on one node: they do not move if you empty it.
                 </p>
                 <PortMappingPreview containerPort={editPort} hostPort={editHostPort} />
                 <EnvVarsEditor
@@ -917,7 +917,7 @@ export function ApplicationDetailPage() {
                   onChange={setEditEnvRows}
                   onReveal={() => setRevealConfirmOpen(true)}
                   revealBusy={revealBusy}
-                  hint="Private app env (workloads.env_vars). Leave ******** to keep the current secret. Import .env to merge keys. Reveal (owner/admin) loads plaintext and is audited."
+                  hint="Only this app uses them. Leave ******** to keep the current secret. Import .env to merge keys. Reveal (owner/admin) loads plaintext and is audited."
                 />
                 <WorkloadSharedRefsPanel workloadId={workload.id} />
                 <div className="flex flex-wrap gap-2 pt-2">
@@ -945,7 +945,7 @@ export function ApplicationDetailPage() {
       <AlertDialog open={stopConfirmOpen} onOpenChange={setStopConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Stop application</AlertDialogTitle>
+            <AlertDialogTitle>Stop the app?</AlertDialogTitle>
             <AlertDialogDescription>
               {t('appDetail.stopBody')}
             </AlertDialogDescription>
@@ -973,15 +973,15 @@ export function ApplicationDetailPage() {
       <AlertDialog open={rollbackConfirmId !== null} onOpenChange={(open) => { if (!open) setRollbackConfirmId(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Roll back release</AlertDialogTitle>
+            <AlertDialogTitle>Go back to this version?</AlertDialogTitle>
             <AlertDialogDescription>
-              Roll back to this release? Current image/env will be replaced and redeployed.
+              The app is deployed again with the image and the variables of that version.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={() => rollbackConfirmId && void onRollback(rollbackConfirmId)}>
-              Roll back
+              Go back to this version
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

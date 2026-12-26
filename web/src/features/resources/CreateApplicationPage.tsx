@@ -237,7 +237,7 @@ export function CreateApplicationPage() {
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="workload-host-port">Host port (optional)</FieldLabel>
+                <FieldLabel htmlFor="workload-host-port">Port on the node (optional)</FieldLabel>
                 <Input
                   id="workload-host-port"
                   name="hostPort"
@@ -335,7 +335,7 @@ export function CreateApplicationPage() {
                 <Input id="git-port" name="port" type="number" defaultValue={80} disabled={creating} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="git-host-port">Host port (optional)</FieldLabel>
+                <FieldLabel htmlFor="git-host-port">Port on the node (optional)</FieldLabel>
                 <Input id="git-host-port" name="hostPort" type="number" disabled={creating} />
               </Field>
               <MemoryField id="git-memory" disabled={creating} />
