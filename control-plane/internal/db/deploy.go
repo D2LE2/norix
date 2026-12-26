@@ -191,16 +191,17 @@ func DeployWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadI
 	return DeployWorkloadReplicas(ctx, pool, tenantID, workloadID, containerPort, actor)
 }
 
-func noteVariablesError(ctx context.Context, tx pgx.Tx, workloadID, replicaID string, reason error) error {
-	// The application first, like the other changes, so that two of them never wait for each other.
+type variablesProblem struct{ workloadID, replicaID, reason string }
+
+func (p variablesProblem) save(ctx context.Context, tx pgx.Tx) error {
 	if _, err := tx.Exec(ctx, `
 		UPDATE workloads SET last_error = $2, updated_at = NOW()
-		WHERE id = $1::uuid AND last_error IS DISTINCT FROM $2`, workloadID, reason.Error()); err != nil {
+		WHERE id = $1::uuid AND last_error IS DISTINCT FROM $2`, p.workloadID, p.reason); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `
 		UPDATE workload_replicas SET last_error = $2, updated_at = NOW()
-		WHERE id = $1::uuid AND last_error IS DISTINCT FROM $2`, replicaID, reason.Error())
+		WHERE id = $1::uuid AND last_error IS DISTINCT FROM $2`, p.replicaID, p.reason)
 	return err
 }
 
@@ -302,6 +303,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 	rows.Close()
 
 	result := make([]DesiredWorkload, 0, len(pending))
+	waiting := make([]variablesProblem, 0)
 	type surgeNeed struct {
 		replicaID string
 		idx       int
@@ -334,9 +336,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		if errors.As(resolveErr, &unreadable) {
 			// Only this application waits: the other ones on the node still get their changes (#353).
 			if item.Action == "run" {
-				if err := noteVariablesError(ctx, tx, item.WorkloadID, item.ID, unreadable); err != nil {
-					return nil, err
-				}
+				waiting = append(waiting, variablesProblem{item.WorkloadID, item.ID, unreadable.Error()})
 				continue
 			}
 			resolved = env
@@ -410,6 +410,12 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		return nil, err
 	}
 	result = append(result, leftovers...)
+	// Last: these locks must not be held while the function waits for a port.
+	for _, problem := range waiting {
+		if err := problem.save(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
@@ -424,6 +430,13 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 	}
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, organizationID); err != nil {
+		return err
+	}
+	ids := make([]string, 0, len(observed))
+	for _, item := range observed {
+		ids = append(ids, item.ID)
+	}
+	if err := lockReportedWorkloads(ctx, tx, ids); err != nil {
 		return err
 	}
 	failedWorkloadIDs := make([]string, 0)

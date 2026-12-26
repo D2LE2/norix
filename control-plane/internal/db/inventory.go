@@ -78,7 +78,7 @@ func AdoptNodeInventory(ctx context.Context, pool *pgxpool.Pool, organizationID,
 	// The row lock serializes concurrent heartbeats of the same node.
 	if err := tx.QueryRow(ctx, `
 		SELECT inventory_boot_id, inventory_sequence, inventory_retired_boots
-		FROM nodes WHERE id = $1::uuid FOR UPDATE`, nodeID,
+		FROM nodes WHERE id = $1::uuid FOR NO KEY UPDATE`, nodeID, // a deploy that refers to the node can go on
 	).Scan(&stored.bootID, &stored.sequence, &stored.retired); err != nil {
 		return false, fmt.Errorf("load inventory version: %w", err)
 	}
@@ -101,6 +101,9 @@ func AdoptNodeInventory(ctx context.Context, pool *pgxpool.Pool, organizationID,
 		containers = append(containers, item.ContainerID)
 		generations = append(generations, item.Generation)
 		restarts = append(restarts, item.RestartCount)
+	}
+	if err := lockReportedWorkloads(ctx, tx, ids); err != nil {
+		return false, err
 	}
 	// Status only moves towards "running", for a settled replica whose container was created
 	// for the current generation. Everything else stays with ReportObserved:
