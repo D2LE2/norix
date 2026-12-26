@@ -179,7 +179,14 @@ cli nodes uncordon two >/dev/null
 cli nodes cordon one >/dev/null
 WORKLOAD="$(cli deploy --project "$PROJECT" --name leaves --image "$IMAGE" --output json >"$WORK/deploy.json" \
   && sql "select id from workloads where name='leaves'")"
+# The CLI has no option for the probe, and the default one looks at a port of this host: on "two" it
+# always fails, so without this the test depends on seeing the first moment of the container.
+LEAVES="$(jq -nc --argjson w "$WORKLOAD_JSON" --arg id "$WORKLOAD" '$w+{id:$id, name:"leaves"}')"
+rpc WorkloadService/UpdateWorkload "{\"workload\":$LEAVES}" >/dev/null
+rpc WorkloadService/Deploy "{\"workload\":$LEAVES,\"containerPort\":80}" >/dev/null
 until_is "two running" replica
+sleep 6
+[[ "$(replica)" == "two running" ]] || fail "the app is not stable: $(replica)"
 cli nodes uncordon one >/dev/null
 if cli nodes delete two --yes 2>"$WORK/delete.err"; then fail "a server with an app was removed"; fi
 grep -q leaves "$WORK/delete.err" || fail "the error does not name the app: $(cat "$WORK/delete.err")"
