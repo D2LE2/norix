@@ -125,7 +125,7 @@ No subas `.env`, tokens de join ni `NORIX_BUILD_SECRETS_KEY`.
 ## Pruebas (como CI)
 
 ```bash
-cd control-plane && go test ./...
+cd control-plane && gofmt -l . && go test ./...
 cd web && npm ci && npm run lint && npm run build
 cd agent && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 cd cli && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test

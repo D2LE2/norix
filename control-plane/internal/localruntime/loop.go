@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Start runs the embedded control-plane reconciler until ctx is cancelled.

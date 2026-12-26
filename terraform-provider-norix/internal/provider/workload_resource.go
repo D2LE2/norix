@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -16,7 +17,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 )
 
 var (

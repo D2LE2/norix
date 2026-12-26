@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	"github.com/D2LE2/norix/control-plane/internal/limits"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Enabled reports whether NORIX_AUTOSCALER is truthy (1/true/yes/on).
@@ -28,7 +28,7 @@ func DefaultPolicy() Policy {
 		CPUTarget:    70,
 		MemoryTarget: 0,
 		RPSTarget:    0,
-		CooldownMs:    30_000,
+		CooldownMs:   30_000,
 	}
 	if v := envInt32("NORIX_AUTOSCALER_MIN"); v > 0 {
 		p.MinReplicas = v

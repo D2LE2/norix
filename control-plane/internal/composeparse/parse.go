@@ -10,20 +10,20 @@ import (
 
 // Service is a Coolify-style editable unit from docker-compose.
 type Service struct {
-	Name            string            `json:"name"`
-	Image           string            `json:"image,omitempty"`
-	BuildContext    string            `json:"build_context,omitempty"`
-	Dockerfile      string            `json:"dockerfile,omitempty"`
-	ContainerPorts  []int32           `json:"container_ports"`
-	PublishedPorts  []PortMap         `json:"published_ports"`
-	DependsOn       []string          `json:"depends_on"`
-	Environment     map[string]string `json:"environment,omitempty"`
-	Enabled         bool              `json:"enabled"`
-	ExposePublic    bool              `json:"expose_public"`
-	HostPort        int32             `json:"host_port"`
-	ContainerPort   int32             `json:"container_port"`
-	HasBuild        bool              `json:"has_build"`
-	HasImage        bool              `json:"has_image"`
+	Name           string            `json:"name"`
+	Image          string            `json:"image,omitempty"`
+	BuildContext   string            `json:"build_context,omitempty"`
+	Dockerfile     string            `json:"dockerfile,omitempty"`
+	ContainerPorts []int32           `json:"container_ports"`
+	PublishedPorts []PortMap         `json:"published_ports"`
+	DependsOn      []string          `json:"depends_on"`
+	Environment    map[string]string `json:"environment,omitempty"`
+	Enabled        bool              `json:"enabled"`
+	ExposePublic   bool              `json:"expose_public"`
+	HostPort       int32             `json:"host_port"`
+	ContainerPort  int32             `json:"container_port"`
+	HasBuild       bool              `json:"has_build"`
+	HasImage       bool              `json:"has_image"`
 }
 
 // PortMap is a host→container binding from compose.
@@ -44,12 +44,12 @@ type rawFile struct {
 }
 
 type rawService struct {
-	Image       string      `yaml:"image"`
-	Build       any         `yaml:"build"`
-	Ports       []any       `yaml:"ports"`
-	Expose      []any       `yaml:"expose"`
-	DependsOn   any         `yaml:"depends_on"`
-	Environment any         `yaml:"environment"`
+	Image       string `yaml:"image"`
+	Build       any    `yaml:"build"`
+	Ports       []any  `yaml:"ports"`
+	Expose      []any  `yaml:"expose"`
+	DependsOn   any    `yaml:"depends_on"`
+	Environment any    `yaml:"environment"`
 }
 
 // ParseYAML analyzes a docker-compose document into editable services.

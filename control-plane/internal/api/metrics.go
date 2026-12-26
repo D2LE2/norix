@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type MetricsService struct {

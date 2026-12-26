@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
 )
 
 var (
@@ -23,11 +23,11 @@ type joinTokenResource struct {
 }
 
 type joinTokenModel struct {
-	ID        types.String `tfsdk:"id"`
-	NodeName  types.String `tfsdk:"node_name"`
-	TTLSeconds types.Int64 `tfsdk:"ttl_seconds"`
-	Token     types.String `tfsdk:"token"`
-	ExpiresAt types.String `tfsdk:"expires_at"`
+	ID         types.String `tfsdk:"id"`
+	NodeName   types.String `tfsdk:"node_name"`
+	TTLSeconds types.Int64  `tfsdk:"ttl_seconds"`
+	Token      types.String `tfsdk:"token"`
+	ExpiresAt  types.String `tfsdk:"expires_at"`
 }
 
 func NewJoinTokenResource() resource.Resource { return &joinTokenResource{} }

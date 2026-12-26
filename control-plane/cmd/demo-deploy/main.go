@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -39,13 +39,13 @@ func main() {
 		{
 			project: "blog-samples", name: "blog-react",
 			gitURL: "https://github.com/dockersamples/blog-react-app.git",
-			ref: "main", dockerfile: "Dockerfile.multi",
+			ref:    "main", dockerfile: "Dockerfile.multi",
 			image: "norix/blog-react:demo", port: 80, hostname: "blog.localhost",
 		},
 		{
 			project: "hello-samples", name: "welcome-docker",
 			gitURL: "https://github.com/docker/welcome-to-docker.git",
-			ref: "main", dockerfile: "Dockerfile",
+			ref:    "main", dockerfile: "Dockerfile",
 			image: "norix/welcome-docker:demo", port: 80, hostname: "welcome.localhost",
 		},
 	}

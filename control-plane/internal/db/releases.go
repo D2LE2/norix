@@ -316,4 +316,3 @@ func PreviousReleaseForAutoRollback(ctx context.Context, pool *pgxpool.Pool, ten
 	// List masks env — reload plaintext for restore.
 	return GetWorkloadRelease(ctx, pool, tenantID, list[1].ID)
 }
-

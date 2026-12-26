@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {

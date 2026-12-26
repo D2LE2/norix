@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/auth"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/D2LE2/norix/control-plane/internal/auth"
 )
 
 // BootstrapJoinTokenEnv holds a one-shot join token plaintext for Docker install

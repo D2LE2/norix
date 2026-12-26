@@ -50,18 +50,18 @@ type Node struct {
 
 // Request describes placement constraints for one replica.
 type Request struct {
-	WorkloadID          string
-	MemoryLimitMB       int64
-	RequireKVM          bool
-	Strategy            string // spread | binpack
-	PreferredZone       string
-	AffinityLabels      map[string]string
-	AntiAffinityLabels  map[string]string
-	ExcludeNodeIDs      map[string]struct{}
-	AvoidNodesWithSame  map[string]struct{} // node IDs already holding sibling replicas (spread)
-	AllowCordoned       bool
-	AllowDraining       bool
-	PreferRemote        bool
+	WorkloadID         string
+	MemoryLimitMB      int64
+	RequireKVM         bool
+	Strategy           string // spread | binpack
+	PreferredZone      string
+	AffinityLabels     map[string]string
+	AntiAffinityLabels map[string]string
+	ExcludeNodeIDs     map[string]struct{}
+	AvoidNodesWithSame map[string]struct{} // node IDs already holding sibling replicas (spread)
+	AllowCordoned      bool
+	AllowDraining      bool
+	PreferRemote       bool
 	// RequireNodeID pins placement (persistent volumes stay on one node) (#16).
 	RequireNodeID string
 	// PreferredNodeID wins over the score while that node is feasible (#574).

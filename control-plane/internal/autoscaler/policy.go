@@ -9,7 +9,7 @@ type Policy struct {
 	CPUTarget    float64 // percent
 	MemoryTarget float64 // percent of node memory used
 	RPSTarget    float64
-	CooldownMs    int64
+	CooldownMs   int64
 }
 
 func (p Policy) Validate() error {

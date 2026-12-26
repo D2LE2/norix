@@ -6,9 +6,9 @@ import (
 	"hash/crc32"
 	"strings"
 
+	"github.com/D2LE2/norix/control-plane/internal/network"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/D2LE2/norix/control-plane/internal/network"
 )
 
 type WasmFunction struct {

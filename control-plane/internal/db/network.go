@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/D2LE2/norix/control-plane/internal/network"
 	"github.com/D2LE2/norix/control-plane/internal/secrets"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type NetworkPeer struct {
@@ -31,11 +31,11 @@ type NetworkDNSRecord struct {
 }
 
 type NetworkCertificate struct {
-	Hostname  string
-	CertPEM   string
-	KeyPEM    string
-	NotAfter  time.Time
-	Issuer    string
+	Hostname string
+	CertPEM  string
+	KeyPEM   string
+	NotAfter time.Time
+	Issuer   string
 }
 
 type DesiredNetworkPlan struct {
@@ -61,11 +61,11 @@ type ObservedNetwork struct {
 }
 
 type EgressPolicy struct {
-	ID           string
+	ID             string
 	OrganizationID string
-	WorkloadID   string
-	Mode         string
-	Allowlist    []string
+	WorkloadID     string
+	Mode           string
+	Allowlist      []string
 }
 
 type NetworkStatus struct {
