@@ -415,17 +415,22 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 	return nil
 }
 
+const (
+	defaultNodeStale = 45 * time.Second
+	// NodeDownMessage is the text of the alert of a node that went offline.
+	NodeDownMessage = "node went offline (heartbeat timeout)"
+)
+
 // NodeStaleAfter is how long after last_seen_at a node is marked offline.
 // Override with NORIX_NODE_STALE_SECS (default 45).
 func NodeStaleAfter() time.Duration {
-	const defaultSecs = 45
 	raw := strings.TrimSpace(os.Getenv("NORIX_NODE_STALE_SECS"))
 	if raw == "" {
-		return defaultSecs * time.Second
+		return defaultNodeStale
 	}
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < 5 {
-		return defaultSecs * time.Second
+		return defaultNodeStale
 	}
 	if n > 600 {
 		n = 600
@@ -433,22 +438,54 @@ func NodeStaleAfter() time.Duration {
 	return time.Duration(n) * time.Second
 }
 
-func MarkStaleNodesOffline(ctx context.Context, pool *pgxpool.Pool, staleAfter time.Duration) (int64, error) {
-	if staleAfter <= 0 {
-		staleAfter = NodeStaleAfter()
-	}
-	seconds := int64(staleAfter.Seconds())
-	if seconds < 1 {
-		seconds = 45
-	}
-	tag, err := pool.Exec(ctx, `
-		UPDATE nodes
-		SET status = 'offline', updated_at = NOW()
-		WHERE status = 'online'
-		  AND NOT is_local
-		  AND (last_seen_at IS NULL OR last_seen_at < NOW() - make_interval(secs => $1))`, seconds)
+// NodesHadTimeToReport is false while a panel that has just started, or has just taken over, cannot
+// know which nodes are down: their last report is old because nobody was listening (#591). Agents
+// retry every 30 seconds at most, so the wait is never shorter than the default.
+func NodesHadTimeToReport(listening time.Duration) bool {
+	return listening >= max(NodeStaleAfter(), defaultNodeStale)
+}
+
+// MarkStaleNodes sets offline the nodes that stopped reporting, with an alert and a notification for
+// each one. It must be the only code that does: only the update that changes a node sees it (#596).
+func MarkStaleNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) ([]Node, error) {
+	var marked []Node
+	err := withTenantTx(ctx, pool, organizationID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			UPDATE nodes SET status = 'offline', updated_at = NOW()
+			WHERE status = 'online'
+			  AND NOT is_local
+			  AND (last_seen_at IS NULL OR last_seen_at < NOW() - make_interval(secs => $1))
+			RETURNING id::text, name, last_seen_at`, int64(NodeStaleAfter().Seconds()))
+		if err != nil {
+			return err
+		}
+		marked, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Node, error) {
+			node := Node{OrganizationID: organizationID, Status: "offline"}
+			return node, row.Scan(&node.ID, &node.Name, &node.LastSeenAt)
+		})
+		if err != nil {
+			return err
+		}
+		for _, node := range marked {
+			seen := ""
+			if node.LastSeenAt != nil {
+				seen = strconv.FormatInt(node.LastSeenAt.Unix(), 10)
+			}
+			if err := EnqueueNotification(ctx, tx, organizationID, "", "node.down", "node.down:"+node.ID+":"+seen, map[string]string{
+				"event": "node.down", "node_id": node.ID, "node_name": node.Name, "message": NodeDownMessage,
+			}); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO ops_alert_events (organization_id, kind, severity, message, resource_type, resource_id)
+				VALUES ($1::uuid, 'node.down', 'critical', $2, 'node', $3)`, organizationID, NodeDownMessage, node.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
-		return 0, fmt.Errorf("mark stale nodes: %w", err)
+		return nil, fmt.Errorf("mark stale nodes: %w", err)
 	}
-	return tag.RowsAffected(), nil
+	return marked, nil
 }

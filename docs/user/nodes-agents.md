@@ -59,6 +59,8 @@ norix-agent uninstall [--purge]
 
 After about 45 seconds without an answer, the node is `offline` and its applications move to another node. Applications with [persistent volumes](./volumes.md) do not move: their data is on that node.
 
+> After the panel starts, it waits 45 seconds before it decides that a node is down: the nodes need time to connect again.
+
 The containers of a node that lost its connection can still run there. Norix remembers them, and when the node comes back:
 
 1. It waits until the new copy runs. A copy that fails to start never costs you the old one.

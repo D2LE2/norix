@@ -296,14 +296,17 @@ func runLeaderCleanup(ctx context.Context, systemPool *pgxpool.Pool, logger *slo
 		}
 		logger.Info("session cleanup completed", "removed", removed)
 	}
+	listeningSince := time.Now()
 	cleanupNodes := func() {
-		marked, err := norixdb.MarkStaleNodesOffline(context.Background(), systemPool, norixdb.NodeStaleAfter())
-		if err != nil {
-			logger.Error("stale node cleanup failed", "error", err)
-			return
-		}
-		if marked > 0 {
-			logger.Info("marked stale nodes offline", "count", marked)
+		if norixdb.NodesHadTimeToReport(time.Since(listeningSince)) {
+			marked, err := ops.MarkStaleNodes(context.Background(), systemPool, logger)
+			if err != nil {
+				logger.Error("stale node cleanup failed", "error", err)
+				return
+			}
+			if marked > 0 {
+				logger.Info("marked stale nodes offline", "count", marked)
+			}
 		}
 		moved, rescheduleErr := norixdb.RescheduleAllOrphans(context.Background(), systemPool)
 		if rescheduleErr != nil {
