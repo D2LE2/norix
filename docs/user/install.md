@@ -51,6 +51,23 @@ It downloads the program from the release, and checks its SHA256 sum and its sig
 
 You can run the same command again. It keeps your settings.
 
+## Change a setting
+
+Write the variable in the settings file, and start Norix again:
+
+```bash
+# Docker: /data/norix/source/.env
+cd /data/norix/source
+sudo docker compose --env-file .env -f deploy/norix/docker-compose.prod.yml up -d
+
+# Without Docker: /etc/norix/control-plane.env
+sudo systemctl restart norix-control-plane
+```
+
+If the panel has its own domain, add `-f deploy/norix/docker-compose.panel-tls.yml` after the first `-f` file.
+
+With Docker, the same file has the settings of the agent of this server. A setting that is the path of a file, such as `NORIX_TLS_CERT`, also needs that file inside the container.
+
 ## Check that it works
 
 ```bash
