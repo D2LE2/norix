@@ -30,6 +30,7 @@ type ComposeStackService struct {
 
 // ComposeStack is a compose file applied as a unit on one node (#143).
 type ComposeStack struct {
+	SSHPrivateKey      string // Only ListDesiredComposeStacksForNode fills it.
 	ID                 string
 	OrganizationID     string
 	ProjectID          string
@@ -404,7 +405,16 @@ func ListDesiredComposeStacksForNode(ctx context.Context, pool *pgxpool.Pool, te
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		return fillStackExtras(ctx, tx, out, true)
+		if err := fillStackExtras(ctx, tx, out, true); err != nil {
+			return err
+		}
+		for i := range out {
+			var err error
+			if out[i].SSHPrivateKey, err = deployPrivateKey(ctx, tx, ComposeDeployKey, out[i].ID, out[i].GitURL); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return out, err
 }

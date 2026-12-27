@@ -46,7 +46,7 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 		out.Builds = append(out.Builds, &paasv1.DesiredBuild{
 			Id: item.ID, WorkloadId: item.WorkloadID, GitUrl: item.GitURL, GitRef: item.GitRef,
 			DockerfilePath: item.DockerfilePath, ImageTag: item.ImageTag, BuildArgs: item.BuildArgs,
-			Registry: item.Registry,
+			Registry: item.Registry, SshPrivateKey: item.SSHPrivateKey,
 		})
 	}
 	edgePlan, err := db.GetDesiredEdgePlan(ctx, pool, organizationID, nodeID)
@@ -123,7 +123,7 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 			ComposePath: stack.ComposePath, ComposeProject: stack.ComposeProject(),
 			Action: stack.DesiredAction, Generation: stack.DesiredGeneration,
 			PublicServices: stack.PublicServices, Env: stack.Env, Domains: stack.Domains,
-			PurgeVolumes: stack.PurgeVolumes,
+			PurgeVolumes: stack.PurgeVolumes, SshPrivateKey: stack.SSHPrivateKey,
 		})
 	}
 	out.Fingerprint = fingerprintDesired(out)

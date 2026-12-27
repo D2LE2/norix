@@ -125,7 +125,7 @@ All stacks of a project run on the **same node**, so they can share the project 
 
 ## Private repositories
 
-The agent clones as the user that runs `norix-agent`, with `GIT_TERMINAL_PROMPT=0`. For private GitHub/GitLab repos, add a read-only deploy key to that user's `~/.ssh` and use an SSH URL (`git@github.com:org/repo.git`). Do not put tokens in the URL. They end up in `.git/config` on the node. Norix redacts `user:token@` from logged git output.
+The best way is a [deploy key](./deploy-keys.md) of the stack. Without one, the agent clones as the user that runs `norix-agent`, with `GIT_TERMINAL_PROMPT=0`: add a read-only key to that user's `~/.ssh` and use an SSH URL (`git@github.com:org/repo.git`). Do not put tokens in the URL. They end up in `.git/config` on the node. Norix redacts `user:token@` from logged git output.
 
 ## Legacy: split into apps
 

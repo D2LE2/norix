@@ -125,7 +125,7 @@ Todos los stacks de un proyecto corren en el **mismo nodo**, así que pueden com
 
 ## Repositorios privados
 
-El agente clona como el usuario que ejecuta `norix-agent`, con `GIT_TERMINAL_PROMPT=0`. Para repos privados de GitHub/GitLab, añade una deploy key de solo lectura en `~/.ssh` de ese usuario y usa una URL SSH (`git@github.com:org/repo.git`). No pongas tokens en la URL: acaban en `.git/config` del nodo. Norix redacta `user:token@` de la salida de git en los logs.
+Lo mejor es una [clave de despliegue](./deploy-keys.md) del stack. Sin ella, el agente clona como el usuario que ejecuta `norix-agent`, con `GIT_TERMINAL_PROMPT=0`: añade una clave de solo lectura en `~/.ssh` de ese usuario y usa una URL SSH (`git@github.com:org/repo.git`). No pongas tokens en la URL: acaban en `.git/config` del nodo. Norix redacta `user:token@` de la salida de git en los logs.
 
 ## Legado: dividir en apps
 

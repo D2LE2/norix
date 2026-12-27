@@ -38,6 +38,7 @@ type DesiredBuild struct {
 	ImageTag       string
 	BuildArgs      map[string]string
 	Registry       string
+	SSHPrivateKey  string
 }
 
 type ObservedBuild struct {
@@ -367,6 +368,9 @@ func ListDesiredBuildsForNode(ctx context.Context, pool *pgxpool.Pool, organizat
 			return nil, argErr
 		}
 		result[i].BuildArgs = args
+		if result[i].SSHPrivateKey, err = deployPrivateKey(ctx, tx, AppDeployKey, result[i].WorkloadID, result[i].GitURL); err != nil {
+			return nil, err
+		}
 		_, _ = tx.Exec(ctx, `UPDATE builds SET status = 'building', updated_at = NOW() WHERE id = $1::uuid AND status = 'pending'`, result[i].ID)
 	}
 	if err := tx.Commit(ctx); err != nil {

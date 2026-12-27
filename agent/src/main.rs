@@ -21,6 +21,7 @@ mod runtime;
 #[cfg(test)]
 mod runtime_adopt_test;
 mod shell;
+mod ssh_key;
 mod update;
 mod wasm;
 
@@ -165,6 +166,7 @@ async fn main() -> Result<()> {
 
     config.ensure_workdir()?;
     config.validate_for_startup()?;
+    let _ = ssh_key::MORE_HOSTS.set(config.workdir.join("known_hosts"));
 
     let client = AgentClient::new(config.api_base())?;
     let caps = detect(&config.agent_version);

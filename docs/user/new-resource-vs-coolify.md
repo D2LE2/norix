@@ -17,7 +17,7 @@ In both, you open a project, create a resource, choose what it is, fill in a for
 | The form | Two or three answers; the rest is under **More options** | See their guides |
 | Database | PostgreSQL, MySQL and Redis. In the panel, with a backup every day unless you choose another schedule | [More engines](https://coolify.io/docs/databases/choose-a-database) |
 | Ready-made services | 7, and CI starts each one every night | A [much larger library](https://coolify.io/docs/services/introduction) |
-| Private repositories | Only if the node already has access to them. A key for each app is planned ([#328](https://github.com/D2LE2/norix/issues/328)) | [Deploy key or GitHub App](https://coolify.io/docs/applications/ci-cd/github/setup-app) |
+| Private repositories | A [deploy key](./deploy-keys.md) for each app, only with the API for now ([#328](https://github.com/D2LE2/norix/issues/328)) | [Deploy key or GitHub App](https://coolify.io/docs/applications/ci-cd/github/setup-app) |
 
 ## Why only a few services
 
@@ -25,7 +25,7 @@ Each service of the catalog has a fixed version, asks for its passwords, keeps i
 
 ## Which one to choose
 
-- **Coolify**, if you want a large catalog, private repositories without preparing the server, or a project with years of use and a large community.
+- **Coolify**, if you want a large catalog, private repositories from the panel, or a project with years of use and a large community.
 - **Norix**, if you have several servers and want it to choose where each app goes and to move them when one goes down, or if several teams share the panel and their data must be kept apart by the database itself.
 
 Norix is in beta. The [table of what is ready](../../VISION.md#3-honest-status-feature-maturity) says the state of each part, and the [full comparison](../../VISION.md#4-how-we-compare-nov-2026) includes other products.
