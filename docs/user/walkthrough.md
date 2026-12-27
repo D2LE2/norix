@@ -1,6 +1,6 @@
 # From an empty server to your first app
 
-Install Norix, deploy an app, give it a domain with HTTPS, undo a bad deploy, and delete everything. It takes about 20 minutes. You need version **1.0.0-rc.1** or later.
+Install Norix, deploy an app, give it a domain with HTTPS, undo a bad deploy, and delete everything. It takes about 20 minutes. You need version **1.0.0** or later.
 
 **You need**
 
@@ -11,8 +11,8 @@ Install Norix, deploy an app, give it a domain with HTTPS, undo a bad deploy, an
 ## 1. Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-rc.1 bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0 bash -s -- \
       --panel-domain norix.example.com --acme-email you@example.com
 ```
 
@@ -54,7 +54,7 @@ curl -I https://web.example.com     # HTTP/2 200
 1. Open the app → **Settings**, change the image to `nginx:1.29-alpine-slim` and choose **Save and deploy**. The old container answers until the new one is ready.
 2. Open **Deployments**, choose the previous one and select **Go back to this version**.
 
-Use a new tag or a digest for each version. Norix does not download again a tag that it already has, such as `latest` ([#373](https://github.com/D2LE2/norix/issues/373)).
+Use a new tag or a digest for each version, so that you know what is running. With a tag that changes, such as `latest`, each deploy downloads it again.
 
 ## 6. Make a backup
 

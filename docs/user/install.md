@@ -9,7 +9,7 @@ Norix has two parts. The **panel** is the panel and the API. The **agent** runs 
 - Port `8000` free for the panel, and `80` and `443` for your apps.
 - A domain name, if you want HTTPS.
 
-> This is a release candidate. Try it on a new server, not on one that already runs something important.
+> Try it first on a new server, not on one that already runs something important.
 
 ## Choose how to install it
 

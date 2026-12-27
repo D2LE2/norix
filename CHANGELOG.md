@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.0.0 - Unreleased
+
+The first stable version. From here, a change that breaks the API needs a 2.0.
+
+- A new panel, in plain words, in English and Spanish, on a phone and with the keyboard. One flow creates anything: choose, configure, deploy.
+- Each environment has its own names, databases and private network.
+- Private Git repositories, automatic backups of databases, invitations and AI assistants, all from the panel.
+- **Security:** single sign-on only accepts an email that the provider answers for, the internet limits of an app and the limits of an access token now work, and the secret of an SSO provider is encrypted.
+
+**Before you update:** make a backup, read [the upgrade guide](docs/UPGRADE.md), and update the agents too. If you use OIDC, your provider has to send the `email` claim. An access token with a scope other than `*` can now only look.
+
 ### Added
 
 - **AI assistants** (#603): connect Claude Code or another MCP client from the panel, with nothing to install. It finds apps by their name, and can only look unless you choose more. The panel serves MCP at `/mcp`; `norix-mcp` stays for clients that need a local program.

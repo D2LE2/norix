@@ -28,7 +28,7 @@ Cada servicio del catálogo tiene una versión fija, pide sus contraseñas, guar
 - **Coolify**, si quieres un catálogo grande, o un proyecto con años de uso y una comunidad grande.
 - **Norix**, si tienes varios servidores y quieres que elija dónde va cada app y las mueva cuando uno se cae, o si varios equipos comparten el panel y es la propia base de datos la que debe separar sus datos.
 
-Norix está en beta. La [tabla de lo que está listo](../../../VISION.md#3-honest-status-feature-maturity) dice el estado de cada parte, y la [comparación completa](../../../VISION.md#4-how-we-compare-nov-2026) incluye otros productos. Las dos están en inglés.
+Algunas partes de Norix están en beta. La [tabla de lo que está listo](../../../VISION.md#3-honest-status-feature-maturity) dice el estado de cada parte, y la [comparación completa](../../../VISION.md#4-how-we-compare-nov-2026) incluye otros productos. Las dos están en inglés.
 
 ## Nombres
 

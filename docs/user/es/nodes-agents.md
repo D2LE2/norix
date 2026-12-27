@@ -10,8 +10,8 @@ Lo que cada nodo debe ejecutar llega en su aviso periódico **y** al momento, co
 2. Entra en tu servidor como root y pégalo:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/install-agent.sh \
-  | bash -s -- --version v1.0.0-rc.1 \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/install-agent.sh \
+  | bash -s -- --version v1.0.0 \
       --control-plane 'https://TU_CP' \
       --token 'JOIN_TOKEN'
 ```
@@ -46,7 +46,7 @@ Usa en los agents la misma versión que en el panel.
 | Vía | Cómo |
 |---|---|
 | **Panel** | La página del nodo dice cuándo tiene una versión distinta de la del panel → **Actualizar**. El agent se actualiza solo en unos segundos |
-| **CLI en el nodo** | `norix-agent update --version v1.0.0-rc.1` o `install-agent.sh --update --version …` |
+| **CLI en el nodo** | `norix-agent update --version v1.0.0` o `install-agent.sh --update --version …` |
 | **Comprobación** | `norix-agent check` (no necesita token) |
 
 Más detalle: [`UPDATE_AND_UNINSTALL.es.md`](../../UPDATE_AND_UNINSTALL.es.md).

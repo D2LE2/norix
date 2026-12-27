@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License" /></a>
-  <a href="VERSION"><img src="https://img.shields.io/badge/version-1.0.0--rc.1-0b7285" alt="Version" /></a>
+  <a href="VERSION"><img src="https://img.shields.io/badge/version-1.0.0-0b7285" alt="Version" /></a>
   <a href="README.md"><img src="https://img.shields.io/badge/lang-English-0b7285" alt="English README" /></a>
 </p>
 
@@ -41,7 +41,7 @@ Hasta que exista `get.norix.dev`, el installer se sirve desde este repo de GitHu
 El installer bare y `install-agent.sh` comprueban **SHA256SUMS** y la firma de **cosign**, y se detienen si algo no coincide o no se puede descargar. Si el servidor no tiene `cosign`, descargan una versión fija (unos 100–150 MB), comprueban su hash y la borran al terminar. Flujo manual:
 
 ```bash
-TAG=v1.0.0-rc.1
+TAG=v1.0.0
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 ASSET=norix-control-plane-linux-${ARCH}
 
@@ -66,22 +66,22 @@ Solo para compilaciones propias: `NORIX_SKIP_CHECKSUM=1` (con `NORIX_BINARY_FILE
 ### Modo Docker
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-rc.1 bash
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0 bash
 ```
 
 ### Modo bare (sin Docker en el panel)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0 bash -s -- --mode bare
 ```
 
 Labs / contenedores sin systemd:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare --supervise none
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0 bash -s -- --mode bare --supervise none
 ```
 
 Opcional: `--port 8000`, `--public-url https://norix.example.com`, y `--panel-domain norix.example.com --acme-email tu@example.com` para poner el panel detrás de Caddy con HTTPS automático ([TLS en producción](docs/user/es/production-tls.md)). Volver a ejecutar el instalador es idempotente y conserva la configuración existente.
@@ -103,7 +103,7 @@ Para seguir los cambios aún no publicados, usa `NORIX_REF=main`.
 Crea un join token en **Nodos** y luego, en cada worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/install-agent.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/install-agent.sh \
   | bash -s -- --control-plane https://norix.example.com --token '…'
 # auto: systemd en VPS real; nohup en labs sin systemd
 ```
@@ -180,7 +180,7 @@ Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres
 
 ## Estado
 
-**Candidata a versión final** (`1.0.0-rc.1`): la primera que recomendamos probar en tus servidores. Nadie de fuera del proyecto ha revisado todavía su seguridad. Detalle: [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md).
+**1.0.0**: desde esta versión, un cambio que rompe la API necesita una 2.0. La [tabla de lo que está listo](VISION.md#3-honest-status-feature-maturity) dice qué partes son estables y cuáles beta o experimentales. Nadie de fuera del proyecto ha revisado todavía su seguridad. Detalle: [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md).
 
 
 ---

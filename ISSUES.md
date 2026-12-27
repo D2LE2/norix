@@ -11,8 +11,8 @@ Spanish contributor guide: [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) · English
 | Milestone | Goal |
 |---|---|
 | [`v1.0.0-rc.1`](https://github.com/D2LE2/norix/milestone/2) | Usable platform without ghost resources, honest maturity matrix, dense UX, minimum E2E gates. Tracking epic: [#291](https://github.com/D2LE2/norix/issues/291). |
-| [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3) | GA, including Serverless Functions ([#355](https://github.com/D2LE2/norix/issues/355)). Starts once rc.1 is green. |
-| [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) | Sandboxes: useful, honest, isolated ([ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)). Epic: [#383](https://github.com/D2LE2/norix/issues/383) (`SBX-100`). Parent: [#338](https://github.com/D2LE2/norix/issues/338). |
+| [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3) | First stable version: core features finished, new panel. Checklist: [`V1_0_0_RELEASE_GATE.md`](docs/runbooks/V1_0_0_RELEASE_GATE.md) ([#470](https://github.com/D2LE2/norix/issues/470)). |
+| [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) | Serverless Functions ([#355](https://github.com/D2LE2/norix/issues/355)), Git provider apps ([#327](https://github.com/D2LE2/norix/issues/327)) and sandboxes: useful, honest, isolated ([ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)). Epic: [#383](https://github.com/D2LE2/norix/issues/383) (`SBX-100`). Parent: [#338](https://github.com/D2LE2/norix/issues/338). |
 | [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5) | Sandboxes: fast, persistent, integrated ([ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)). Epic: [#422](https://github.com/D2LE2/norix/issues/422) (`SBX-200`). |
 
 ## Epics

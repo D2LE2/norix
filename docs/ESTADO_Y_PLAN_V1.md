@@ -1,6 +1,6 @@
-# Norix: estado hacia la v1.0.0
+# Norix: estado de la v1.0.0
 
-**Fecha:** 2026-12-25 · **Versión publicada:** `v1.0.0-rc.1` · **Siguiente:** [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3)
+**Fecha:** 2026-12-27 · **Versión:** `v1.0.0` · **Siguiente:** [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4)
 
 | Documento | Para qué |
 |---|---|
@@ -14,24 +14,23 @@
 
 ## 1. Dónde estamos
 
-Norix está en **versión candidata**: el camino normal funciona y está probado en CI. La v1.0.0-beta.6 no se publicó: sus cambios están en la rc.1.
+La v1.0.0 es la primera versión estable: el camino normal funciona y está probado en CI. No todas las funciones son estables: lo dice la tabla de madurez.
 
-| Área | Estado para la rc.1 |
+| Área | Estado |
 |---|---|
 | Ciclo de vida de las aplicaciones | Reiniciar Norix no toca los contenedores (#315). Los borrados terminan cuando el servidor lo confirma (#293). Un servidor que vuelve borra las copias viejas (#501) |
 | Seguridad (etapa 0) | Checklist completo (#319): RLS en todas las peticiones (#365), límites de inicio de sesión (#366), token de instalación (#368), releases firmados (#378, #540). **No hay auditoría externa** |
 | Pruebas en CI | Tres nodos (#312), actualización N-1 → N (#313), navegador real (#314), bases de datos (#511), instalación con dominios (#518), memoria y rendimiento (#542) |
 | Consumo | Control plane, agent y PostgreSQL con 10 aplicaciones: 97 MiB ([medición](./user/es/footprint.md)) |
 
-### Qué falta para la rc.1
+### Qué falta para publicarla
 
-- Publicar el tag y actualizar las versiones fijadas en los instaladores y los README (#456).
+Está en la [checklist de la v1.0.0](./runbooks/V1_0_0_RELEASE_GATE.es.md) (#470).
 
-### Qué falta para la v1.0.0
+### Qué queda para después
 
-- Tests de integración por área (epic [#343](https://github.com/D2LE2/norix/issues/343)).
-- Micro-VM y Wasm: arreglar su ciclo de vida o dejarlos como experimentales (#341, #342, #371).
-- Ejecutar la rc.1 en servidores reales y corregir lo que aparezca.
+- Micro-VM, Wasm y sandboxes siguen siendo **experimentales** ([#338](https://github.com/D2LE2/norix/issues/338)).
+- Funciones serverless ([#355](https://github.com/D2LE2/norix/issues/355)), apps de GitHub, GitLab y Gitea ([#327](https://github.com/D2LE2/norix/issues/327)) y Terraform estable ([#333](https://github.com/D2LE2/norix/issues/333)): v1.1.0.
 
 ## 2. Madurez de funcionalidades
 

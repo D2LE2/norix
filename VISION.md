@@ -3,7 +3,7 @@
 > The self-hosted PaaS with a real scheduler and hard multi-tenant isolation.
 > Not "Docker on one server with a nice UI" — a control plane that places, isolates and reconciles workloads across many nodes.
 
-Status: **1.0.0-rc.1** · Maturity table checked against the code: 2026-12-25 ([#354](https://github.com/D2LE2/norix/issues/354)) · License: Apache-2.0
+Status: **1.0.0** · Maturity table checked against the code: 2026-12-25 ([#354](https://github.com/D2LE2/norix/issues/354)) · License: Apache-2.0
 Living docs: this file (vision) · [`ISSUES.md`](ISSUES.md) (how to find work in GitHub Issues) · [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md) (sprint detail)
 
 ---
@@ -88,8 +88,6 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest does not run the command of the image yet (#342); lifecycle bugs (#371) |
 | SDKs (TypeScript, Python, Go) | Experimental | Minimal clients in `sdk/` |
 | Serverless functions | Planned | [#355](https://github.com/D2LE2/norix/issues/355) |
-
-**Known limits of rc.1:** Norix does not download again a tag that changed, such as `latest`, and ignores the thresholds of the health checks ([#373](https://github.com/D2LE2/norix/issues/373)): deploy with a new tag or a digest.
 
 ## 4. How we compare (Nov 2026)
 
