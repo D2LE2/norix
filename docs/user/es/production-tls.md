@@ -99,6 +99,16 @@ curl -sf https://norix.example.com/status | jq .
 
 El dominio de la app debe mostrar un certificado válido y llegar a ella.
 
+## 6. Qué está probado
+
+| | CI | A mano |
+|---|---|---|
+| El instalador abre el panel y una app con HTTPS, también después de reiniciar el proxy | Con una autoridad de prueba (Pebble) | — |
+| Añadir y quitar un dominio sin cerrar los demás | Sí | — |
+| Un certificado real de Let's Encrypt, sus límites y su renovación (la hace Caddy) | No | [#595](https://github.com/D2LE2/norix/issues/595) |
+
+Por eso HTTPS está en **Beta** hasta que se haga esa prueba.
+
 ## Relacionado
 
 - [Dominios y TLS](./domains.md)
