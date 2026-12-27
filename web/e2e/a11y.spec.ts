@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { openSample, PAGES } from './sample'
 
 /** What is wrong for a finger, a keyboard or a screen reader in the page that is open. */
@@ -81,6 +81,45 @@ test.describe('On a phone and without a mouse (#320)', () => {
     const first = page.locator(':focus')
     expect(await first.evaluate((item) => !!item.closest('main'))).toBe(true)
     expect(await first.evaluate((item) => { const style = getComputedStyle(item); return style.outlineStyle !== 'none' || style.boxShadow !== 'none' })).toBe(true)
+  })
+
+  test('an app is deployed, corrected and taken back only with the keyboard (#602)', async ({ page }) => {
+    const reach = async (item: Locator) => {
+      await expect(item).toBeVisible()
+      for (let i = 0; i < 80 && !(await item.evaluate((node) => node === document.activeElement)); i++) await page.keyboard.press('Tab')
+      await expect(item).toBeFocused()
+    }
+    const sent = (call: string) => page.waitForRequest(new RegExp(`WorkloadService/${call}$`)).then((request) => request.postDataJSON())
+    await openSample(page)
+    await page.route('**/v1.WorkloadService/CreateWorkload', (route) => route.fulfill({ json: { workload: { id: 'a2', projectId: 'p1', name: 'nginx' } } }))
+
+    await page.goto(PAGES['new-resource'])
+    await reach(page.getByPlaceholder(/Paste a GitHub link/))
+    await page.keyboard.type('nginx:1.29')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#workload-image')).toHaveValue('nginx:1.29')
+    await reach(page.getByRole('button', { name: 'Deploy', exact: true }))
+    const deployed = sent('Deploy')
+    await page.keyboard.press('Enter')
+    await deployed
+
+    // The page of the new app says why it failed, and the image is corrected there.
+    const failure = page.getByRole('alert').filter({ hasText: 'manifest unknown' })
+    await reach(failure.getByLabel('Image'))
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('nginx:1.30')
+    await reach(failure.getByRole('button', { name: 'Correct and deploy' }))
+    const corrected = sent('UpdateWorkload')
+    await page.keyboard.press('Enter')
+    expect((await corrected).workload.imageOrSource).toBe('nginx:1.30')
+
+    await page.goto(PAGES['app-deployments'])
+    await reach(page.getByRole('button', { name: 'Go back to this version' }).first())
+    await page.keyboard.press('Enter')
+    await reach(page.getByRole('alertdialog').getByRole('button', { name: 'Go back to this version' }))
+    const back = sent('RollbackWorkload')
+    await page.keyboard.press('Enter')
+    expect(await back).toMatchObject({ workloadId: 'a1', releaseId: 'r1' })
   })
 
   test('nothing moves when the system asks for less motion', async ({ page }) => {

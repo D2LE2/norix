@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useLocale } from '../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { CopyButton } from '../../../shared/ui/CopyButton'
+import { LayerCard } from '../../../shared/ui/LayerCard'
 import { createWebhook, listWebhooks, revokeWebhook, type PushWebhook } from '../services/webhooks-api'
 
 export function WebhooksPanel({ workloadId, branch }: { workloadId: string; branch: string }) {
@@ -46,17 +46,12 @@ export function WebhooksPanel({ workloadId, branch }: { workloadId: string; bran
   const date = (value: string) => new Date(value).toLocaleString(locale)
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-col gap-1.5">
-          <CardTitle>{t('application.webhook.title')}</CardTitle>
-          <CardDescription>{t('application.webhook.description', { branch })}</CardDescription>
-        </div>
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void onCreate()}>
-          {t('application.webhook.create')}
-        </Button>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+    <LayerCard
+      title={t('application.webhook.title')}
+      description={t('application.webhook.description', { branch })}
+      actions={<Button type="button" variant="outline" disabled={busy} onClick={() => void onCreate()}>{t('application.webhook.create')}</Button>}
+    >
+      <div className="flex flex-col gap-3">
         {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
         {created ? (
           <Alert>
@@ -73,7 +68,7 @@ export function WebhooksPanel({ workloadId, branch }: { workloadId: string; bran
             </AlertDescription>
           </Alert>
         ) : null}
-        {items?.length === 0 ? <p className="text-sm text-muted-foreground">{t('application.webhook.empty')}</p> : null}
+        {items?.length === 0 ? <p className="text-sm text-fg-dim">{t('application.webhook.empty')}</p> : null}
         {items?.map((item) => (
           <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <div className="flex max-w-prose flex-col gap-1">
@@ -85,14 +80,14 @@ export function WebhooksPanel({ workloadId, branch }: { workloadId: string; bran
                   : t('application.webhook.neverUsed')}
                 {item.legacy ? <Badge variant="destructive" className="ml-2">{t('application.webhook.legacy')}</Badge> : null}
               </span>
-              {item.legacy ? <span className="text-muted-foreground">{t('application.webhook.legacyHelp')}</span> : null}
+              {item.legacy ? <span className="text-fg-dim">{t('application.webhook.legacyHelp')}</span> : null}
             </div>
             <Button type="button" variant="outline" size="sm" onClick={() => setRevokeId(item.id)}>
               {t('application.webhook.revoke')}
             </Button>
           </div>
         ))}
-      </CardContent>
+      </div>
       <ConfirmDestructiveDialog
         open={revokeId !== ''}
         onOpenChange={(open) => { if (!open) setRevokeId('') }}
@@ -103,6 +98,6 @@ export function WebhooksPanel({ workloadId, branch }: { workloadId: string; bran
         success={t('application.webhook.revoked')}
         onDone={refresh}
       />
-    </Card>
+    </LayerCard>
   )
 }
