@@ -18,6 +18,7 @@
 - You can choose the server of an application (#574). It goes there while the server is online and has room, and to another one otherwise. The page of an application lists the server, the state and the address of each replica, and the page of a database shows the name of its server.
 - Automatic backups of databases (#522): every hour, day or week, on the server and in S3. Norix keeps the last 7, or the number that you choose, and never deletes the last good one. If one fails, the page says why and a notification arrives. Backups can also be deleted one by one. Update the agents too: an older one does not delete files. A schedule that was saved before did nothing, so it is removed.
 - A page that compares **New resource** with the one of Coolify: what is alike, what is different and what is missing (#332).
+- For contributors: CI compares every page of the panel with its saved image and shows what changed (#601).
 
 ### Changed
 
