@@ -137,6 +137,15 @@ make proto-lint
 buf breaking --against ".git#ref=origin/main"
 ```
 
+**Capturas.** La CI compara cada página del panel con una imagen guardada, en ordenador y en teléfono (#601). No necesita servidor: los datos están en `web/e2e/sample.ts`. Con Docker:
+
+```bash
+web/scripts/screens.sh            # qué ha cambiado; las imágenes están en web/screens-report
+web/scripts/screens.sh --update   # el cambio es el que querías: guarda las imágenes nuevas y haz commit
+```
+
+Mira cada imagen nueva antes del commit. Una página nueva se añade a `PAGES`, en `web/e2e/sample.ts`.
+
 Comprobación rápida con los servicios en marcha:
 
 ```bash
