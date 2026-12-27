@@ -23,15 +23,17 @@ export async function listPersonalAccessTokens(): Promise<PersonalAccessToken[]>
   return response.tokens
 }
 
+export const isAssistant = (token: PersonalAccessToken) => token.scopes.includes('assistant')
+
 export type TokenScope = 'read' | '*'
 
-export async function createPersonalAccessToken(name: string, scope: TokenScope, expiresAt: string): Promise<{
+export async function createPersonalAccessToken(name: string, scope: TokenScope, expiresAt: string, assistant = false): Promise<{
   token?: PersonalAccessToken
   plaintext: string
 }> {
   const response = await authClient.createPersonalAccessToken(create(CreatePersonalAccessTokenRequestSchema, {
     name,
-    scopes: [scope],
+    scopes: assistant ? [scope, 'assistant'] : [scope],
     expiresAt,
   }))
   return { token: response.token, plaintext: response.plaintext }

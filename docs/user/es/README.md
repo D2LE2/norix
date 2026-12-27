@@ -32,7 +32,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 5b. [Socket Docker](./docker-socket.md) — quién monta `docker.sock`, proxy/rootless
 5c. [Autenticación del agent](./agent-auth.md) — rotar/revocar token, mTLS opcional
 5d. [CLI (`norix`)](./cli.md) — CLI en Rust: desplegar, logs, nodes, volver a una versión
-5e. [Servidor MCP](./mcp.md) — clientes AI (Cursor / Claude): desplegar, status, logs, volver a una versión, scale (#53)
+5e. [Asistentes de IA](./mcp.md) — conectar Claude Code u otro cliente MCP desde el panel (#603)
 5f. [Proveedor Terraform](./terraform.md) — proyectos, apps, dominios, nodos (#57)
 5g. [Shell web](./web-shell.md) — terminales interactivos en el host del nodo y en apps (owner/admin)
 6. [Dominios y TLS](./domains.md)

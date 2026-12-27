@@ -33,7 +33,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 5b. [Docker socket](./docker-socket.md) — who mounts `docker.sock`, proxy/rootless
 5c. [Agent authentication](./agent-auth.md) — rotate/revoke node token, optional mTLS
 5d. [CLI (`norix`)](./cli.md) — Rust CLI: deploy, logs, nodes, going back to a version
-5e. [MCP server](./mcp.md) — AI clients (Cursor / Claude): deploy, status, logs, going back to a version, scale (#53)
+5e. [AI assistants](./mcp.md) — connect Claude Code or another MCP client from the panel (#603)
 5f. [Terraform provider](./terraform.md) — projects, apps, domains, nodes (#57)
 5g. [Web shell](./web-shell.md) — interactive terminals on node hosts and apps (owner/admin)
 6. [Domains & TLS](./domains.md)

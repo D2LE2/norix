@@ -13,6 +13,7 @@ const PAGES: [path: string, step: RegExp][] = [
   ['/settings/notifications', /destination/i],
   ['/sandboxes', /project|sandbox/i],
   ['/wasm', /project|function/i],
+  ['/assistants', /assistant/i],
 ]
 
 /** The answers of an organization that has nothing. The session stays real. */

@@ -22,6 +22,7 @@ const DatabaseDetailPage = lazy(() => import('../features/databases/components/D
 const SandboxesPage = lazy(() => import('../features/sandboxes/components/SandboxesPage').then((m) => ({ default: m.SandboxesPage })))
 const SandboxDetailPage = lazy(() => import('../features/sandboxes/components/SandboxDetailPage').then((m) => ({ default: m.SandboxDetailPage })))
 const PreviewsPage = lazy(() => import('../features/previews/components/PreviewsPage').then((m) => ({ default: m.PreviewsPage })))
+const AssistantsPage = lazy(() => import('../features/assistants/components/AssistantsPage').then((m) => ({ default: m.AssistantsPage })))
 const WasmPage = lazy(() => import('../features/wasm/components/WasmPage').then((m) => ({ default: m.WasmPage })))
 const AccessPage = lazy(() => import('../features/teams/components/AccessPage').then((m) => ({ default: m.AccessPage })))
 const TeamDetailPage = lazy(() => import('../features/teams/components/TeamDetailPage').then((m) => ({ default: m.TeamDetailPage })))
@@ -65,6 +66,7 @@ export function AuthenticatedRoutes({
         <Route path="sandboxes/:sandboxId" element={<SandboxDetailPage />} />
         <Route path="previews" element={<PreviewsPage />} />
         <Route path="previews/:previewId" element={<Navigate to="/previews" replace />} />
+        <Route path="assistants" element={<AssistantsPage />} />
         <Route path="wasm" element={<WasmPage />} />
         <Route path="ops" element={<OpsPage />} />
         <Route path="teams" element={<Navigate to="/access" replace />} />

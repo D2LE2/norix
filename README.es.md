@@ -134,7 +134,7 @@ Al borrar un workload se marca como **deleting**, se detiene el contenedor en su
 - **Dashboard web**: proyectos, workloads, nodos (cordon/drain/zonas), dominios y operaciones.
 - **API Connect RPC / protobuf**: `proto/v1`, compartida por Go, TypeScript, el agente y la CLI en Rust.
 - **CLI en Rust (`norix`)**: deploy, logs, nodos, rollback y sandboxes contra la misma API ([guía](docs/user/es/cli.md), [ADR-005](docs/adr/ADR-005-rust-cli.md)).
-- **Servidor MCP (`norix-mcp`)**: deploy / status / logs / rollback / scale para clientes de IA por stdio con un PAT ([guía](docs/user/es/mcp.md)).
+- **Asistentes de IA (MCP)**: el panel sirve MCP en `/mcp`; `norix-mcp` queda para programas locales ([guía](docs/user/es/mcp.md)).
 - **Provider de Terraform**: proyectos y workloads como código ([guía](docs/user/es/terraform.md)).
 - **Agente en Rust**: enrolamiento, heartbeat, builds, reconcile, aplicación de edge y mesh.
 

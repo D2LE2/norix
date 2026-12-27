@@ -11,12 +11,12 @@ import { FormField } from '../../../shared/ui/Form'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { LayerCard } from '../../../shared/ui/LayerCard'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
+import { SecretText } from '../../../shared/ui/SecretText'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
-import { createPersonalAccessToken, listPersonalAccessTokens, revokePersonalAccessToken, type TokenScope } from '../../auth/services/auth-api'
+import { createPersonalAccessToken, isAssistant, listPersonalAccessTokens, revokePersonalAccessToken, type TokenScope } from '../../auth/services/auth-api'
 import { getPeople, type Person } from '../services/people-api'
 import { enableTOTP, verifyTOTP } from '../services/teams-api'
-import { SecretText } from './PeopleSection'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -33,7 +33,7 @@ export function AccountSection() {
     try {
       const [found, items] = await Promise.all([getPeople(), listPersonalAccessTokens()])
       setMe(found.people.find((person) => person.id === found.me) ?? null)
-      setTokens(items.filter((item) => !item.revokedAt))
+      setTokens(items.filter((item) => !item.revokedAt && !isAssistant(item)))
       setError('')
     } catch (cause) {
       setError(apiError(cause))

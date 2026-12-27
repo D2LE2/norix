@@ -19,6 +19,10 @@ func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
 			if isPublicProcedure(spec.Procedure) {
 				return next(ctx, spec, stream)
 			}
+			// Only /mcp puts it there: a request from outside cannot.
+			if assistant, ok := ctx.Value(assistantContextKey{}).(auth.SessionIdentity); ok {
+				return asIdentity(ctx, assistant, next, spec, stream)
+			}
 			callInfo, ok := connect.CallInfoForServerContext(ctx)
 			if !ok {
 				return connect.NewError(connect.CodeUnauthenticated, "authentication context unavailable")
@@ -67,12 +71,16 @@ func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
 				}
 				identity = patIdentity
 			}
-			if identity.ReadOnly && !isReadProcedure(spec.Procedure) {
-				return connect.NewError(connect.CodePermissionDenied, errReadOnlyToken.Error())
-			}
-			return next(contextWithSession(ctx, identity), spec, stream)
+			return asIdentity(ctx, identity, next, spec, stream)
 		}
 	}
+}
+
+func asIdentity(ctx context.Context, identity auth.SessionIdentity, next connect.ServerFunc, spec connect.Spec, stream connect.ServerStream) error {
+	if identity.ReadOnly && !isReadProcedure(spec.Procedure) {
+		return connect.NewError(connect.CodePermissionDenied, errReadOnlyToken.Error())
+	}
+	return next(contextWithSession(ctx, identity), spec, stream)
 }
 
 // sessionError tells a session that has ended from a database that does not answer. Clients sign the

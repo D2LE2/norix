@@ -25,6 +25,7 @@ type apiFixture struct {
 	app, system *pgxpool.Pool
 	org, stamp  string
 	url         string
+	api         http.Handler
 }
 
 func newAPIFixture(t *testing.T) *apiFixture {
@@ -50,8 +51,11 @@ func newAPIFixture(t *testing.T) *apiFixture {
 	paasv1connect.RegisterTeamServiceHandler(server, NewTeamService(f.app))
 	paasv1connect.RegisterWorkloadServiceHandler(server, NewWorkloadService(f.app))
 	paasv1connect.RegisterSandboxServiceHandler(server, NewSandboxService(f.app))
+	paasv1connect.RegisterProjectServiceHandler(server, NewProjectService(f.app))
+	paasv1connect.RegisterAgentServiceHandler(server, NewAgentService(f.app, f.system))
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server)
+	f.api = mux
 	listener := httptest.NewServer(mux)
 	t.Cleanup(listener.Close)
 	f.url = listener.URL
