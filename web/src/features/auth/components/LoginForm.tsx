@@ -1,233 +1,151 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { create } from '@bufbuild/protobuf'
-import { ConnectError, Code } from '@connectrpc/connect'
-import { Loader2Icon } from 'lucide-react'
-import { authClient } from '../../../auth-client'
-import { teamClient } from '../../../api/clients'
-import { GetCurrentUserRequestSchema, LoginRequestSchema } from '../../../gen/v1/auth_pb'
-import { EnableTOTPRequestSchema, VerifyTOTPRequestSchema } from '../../../gen/v1/team_pb'
-import { sessionStore, type SessionUser } from '../services/session'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { teamClient } from '../../../api/clients'
+import { authClient } from '../../../auth-client'
+import { GetCurrentUserRequestSchema, LoginRequestSchema, type User } from '../../../gen/v1/auth_pb'
+import { EnableTOTPRequestSchema, VerifyTOTPRequestSchema } from '../../../gen/v1/team_pb'
 import { useLocale } from '../../../shared/i18n'
+import { CopyButton } from '../../../shared/ui/CopyButton'
+import { FormField } from '../../../shared/ui/Form'
+import { PasswordInput } from '../../../shared/ui/PasswordInput'
+import { sessionStore, type SessionUser } from '../services/session'
 
-interface LoginFormProps {
-  onAuthenticated: (user: SessionUser) => void
-  initialEmail?: string
-}
-
-interface PublicSSOProvider {
-  id: string
-  name: string
-  kind: 'oidc' | 'saml'
-}
+type Provider = { id: string; name: string; kind: 'oidc' | 'saml' }
 
 function apiOrigin() {
   const configured = import.meta.env.VITE_NORIX_API_URL as string | undefined
-  if (configured && /^https?:\/\//.test(configured)) {
-    return configured.replace(/\/api\/?$/, '')
-  }
-  return ''
+  return configured && /^https?:\/\//.test(configured) ? configured.replace(/\/api\/?$/, '') : ''
 }
 
 const bearer = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } })
 
-export function LoginForm({ onAuthenticated, initialEmail = '' }: LoginFormProps) {
+const toSessionUser = (user?: User): SessionUser => ({
+  id: user?.id ?? '', email: user?.email ?? '', name: user?.name ?? '', role: user?.role ?? 0,
+})
+
+async function listProviders(kind: Provider['kind']): Promise<Provider[]> {
+  const response = await fetch(`${apiOrigin()}/auth/${kind}/providers`)
+  if (!response.ok) return []
+  const items = await response.json() as Array<{ id: string; name: string }>
+  return (Array.isArray(items) ? items : []).map((item) => ({ ...item, kind }))
+}
+
+/** Email and password first. The code of the phone is a second step, and only when the account has it. */
+export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthenticated: (user: SessionUser) => void; initialEmail?: string }) {
   const { t, apiError } = useLocale()
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [needsTotp, setNeedsTotp] = useState(false)
-  const [providers, setProviders] = useState<PublicSSOProvider[]>([])
+  const [busy, setBusy] = useState(false)
+  const [providers, setProviders] = useState<Provider[]>([])
   const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
-  const [totpCode, setTotpCode] = useState('')
-  // Set while a user who must have 2FA is setting it up.
-  const [enrollment, setEnrollment] = useState<{ token: string; secret: string } | null>(null)
+  const [asksCode, setAsksCode] = useState(false)
+  const [code, setCode] = useState('')
+  // Set while a person who must have a second step is setting it up.
+  const [enrollment, setEnrollment] = useState<{ token: string; secret: string; url: string } | null>(null)
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const ssoToken = params.get('sso_token')
+    const ssoToken = new URLSearchParams(window.location.search).get('sso_token')
     if (ssoToken) {
       void completeSSO(ssoToken)
       return
     }
-    const base = apiOrigin()
-    void Promise.all([
-      fetch(`${base}/auth/oidc/providers`).then(async (response) => {
-        if (!response.ok) return [] as PublicSSOProvider[]
-        const items = await response.json() as Array<{ id: string; name: string }>
-        return (Array.isArray(items) ? items : []).map((p) => ({ ...p, kind: 'oidc' as const }))
-      }),
-      fetch(`${base}/auth/saml/providers`).then(async (response) => {
-        if (!response.ok) return [] as PublicSSOProvider[]
-        const items = await response.json() as Array<{ id: string; name: string }>
-        return (Array.isArray(items) ? items : []).map((p) => ({ ...p, kind: 'saml' as const }))
-      }),
-    ])
-      .then(([oidc, saml]) => setProviders([...oidc, ...saml]))
+    void Promise.all([listProviders('oidc'), listProviders('saml')])
+      .then((lists) => setProviders(lists.flat()))
       .catch(() => setProviders([]))
   }, [])
 
   async function completeSSO(token: string) {
-    setLoading(true)
-    setError('')
+    setBusy(true)
     try {
-      sessionStore.save(token, { id: '', email: '', name: '', role: 0 })
-      const me = await authClient.getCurrentUser(create(GetCurrentUserRequestSchema, {}))
-      const user: SessionUser = {
-        id: me.user?.id ?? '',
-        email: me.user?.email ?? '',
-        name: me.user?.name ?? '',
-        role: me.user?.role ?? 0,
-      }
+      sessionStore.save(token, toSessionUser())
+      const user = toSessionUser((await authClient.getCurrentUser(create(GetCurrentUserRequestSchema, {}))).user)
       sessionStore.save(token, user)
       window.history.replaceState({}, '', '/login')
       onAuthenticated(user)
     } catch (cause) {
       sessionStore.clear()
       setError(apiError(cause))
-    } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent) {
     event.preventDefault()
     setError('')
-    setLoading(true)
-
+    setBusy(true)
     try {
       if (enrollment) {
-        await teamClient.verifyTOTP(create(VerifyTOTPRequestSchema, { code: totpCode }), bearer(enrollment.token))
+        await teamClient.verifyTOTP(create(VerifyTOTPRequestSchema, { code: code.trim() }), bearer(enrollment.token))
         setEnrollment(null)
       }
-      const response = await authClient.login(create(LoginRequestSchema, {
-        email,
-        password,
-        totpCode: needsTotp ? totpCode : '',
-      }))
+      const response = await authClient.login(create(LoginRequestSchema, { email: email.trim(), password, totpCode: asksCode ? code.trim() : '' }))
       if (response.totpEnrollmentToken) {
-        const { secret } = await teamClient.enableTOTP(
-          create(EnableTOTPRequestSchema, {}),
-          bearer(response.totpEnrollmentToken),
-        )
-        setEnrollment({ token: response.totpEnrollmentToken, secret })
-        setTotpCode('')
-        setNeedsTotp(true)
+        const key = await teamClient.enableTOTP(create(EnableTOTPRequestSchema, {}), bearer(response.totpEnrollmentToken))
+        setEnrollment({ token: response.totpEnrollmentToken, secret: key.secret, url: key.otpauthUrl })
+        setCode('')
+        setAsksCode(true)
         return
       }
-      const user: SessionUser = {
-        id: response.user?.id ?? '',
-        email: response.user?.email ?? '',
-        name: response.user?.name ?? '',
-        role: response.user?.role ?? 0,
-      }
+      const user = toSessionUser(response.user)
       sessionStore.save(response.token, user)
       onAuthenticated(user)
     } catch (cause) {
-      const message = apiError(cause)
-      const isTotpRequired =
-        message.includes('TOTP_REQUIRED') ||
-        (cause instanceof ConnectError && cause.code === Code.FailedPrecondition && message.includes('TOTP'))
-      if (isTotpRequired) {
-        setNeedsTotp(true)
-        setError(t('auth.totpHint'))
-      } else {
-        setError(apiError(message))
-      }
+      if (cause instanceof Error && cause.message.includes('TOTP_REQUIRED')) setAsksCode(true)
+      else setError(apiError(cause))
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
-  function startSSO(provider: PublicSSOProvider) {
-    const base = apiOrigin()
-    const path = provider.kind === 'saml' ? '/auth/saml/start' : '/auth/oidc/start'
-    window.location.href = `${base}${path}?provider_id=${encodeURIComponent(provider.id)}`
+  function goBack() {
+    setAsksCode(false)
+    setEnrollment(null)
+    setCode('')
+    setError('')
+  }
+
+  // The keys keep the forms apart: without them, the button to go back becomes the one that sends.
+  if (asksCode) {
+    return (
+      <form key="code" className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+        {enrollment ? (
+          <div className="flex flex-col gap-2 text-sm">
+            <p>{t('auth.totpEnroll')}</p>
+            <div className="flex items-center gap-2 rounded-lg bg-sunk px-3 py-2">
+              <code className="min-w-0 flex-1 font-mono text-xs break-all">{enrollment.secret}</code>
+              <CopyButton value={enrollment.secret} label={t('auth.copyKey')} />
+            </div>
+            <a href={enrollment.url} className="font-medium underline sm:hidden">{t('access.openApp')}</a>
+          </div>
+        ) : null}
+        <FormField label={t('auth.totp')} help={t('auth.totpHint')} error={error}>
+          {(field) => <Input {...field} name="totp" required autoFocus inputMode="numeric" autoComplete="one-time-code" disabled={busy} value={code} onChange={(event) => setCode(event.target.value)} />}
+        </FormField>
+        <Button type="submit" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
+        <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={goBack}>{t('auth.back')}</Button>
+      </form>
+    )
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={submit}>
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="login-email">{t('auth.email')}</FieldLabel>
-          <Input
-            id="login-email"
-            name="email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={Boolean(error) && !needsTotp}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="login-password">{t('auth.password')}</FieldLabel>
-          <Input
-            id="login-password"
-            name="password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </Field>
-        {enrollment ? (
-          <Alert>
-            <AlertDescription>
-              {t('auth.totpEnroll')}
-              <code className="mt-2 block break-all font-mono text-xs">{enrollment.secret}</code>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {needsTotp ? (
-          <Field>
-            <FieldLabel htmlFor="login-totp">{t('auth.totp')}</FieldLabel>
-            <Input
-              id="login-totp"
-              name="totp"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              value={totpCode}
-              onChange={(event) => setTotpCode(event.target.value)}
-              placeholder="123456"
-            />
-          </Field>
-        ) : null}
-      </FieldGroup>
-
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-        {loading ? t('auth.signingIn') : t('auth.signIn')}
-      </Button>
-
-      {providers.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-center text-xs text-muted-foreground">{t('auth.orSso')}</p>
-          {providers.map((provider) => (
-            <Button
-              key={`${provider.kind}-${provider.id}`}
-              type="button"
-              variant="outline"
-              disabled={loading}
-              onClick={() => startSSO(provider)}
-            >
-              {t('auth.signInWith', { name: provider.name })}
-            </Button>
-          ))}
-        </div>
-      ) : null}
+    <form key="password" className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+      <FormField label={t('auth.email')}>
+        {(field) => <Input {...field} name="email" type="email" required autoComplete="username" disabled={busy} value={email} onChange={(event) => setEmail(event.target.value)} />}
+      </FormField>
+      <FormField label={t('auth.password')}>
+        {(field) => <PasswordInput {...field} name="password" required autoComplete="current-password" disabled={busy} value={password} onChange={(event) => setPassword(event.target.value)} />}
+      </FormField>
+      {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
+      <Button type="submit" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
+      {providers.map((provider) => (
+        <Button key={`${provider.kind}-${provider.id}`} type="button" variant="outline" className="w-full" disabled={busy} onClick={() => {
+          window.location.href = `${apiOrigin()}/auth/${provider.kind}/start?provider_id=${encodeURIComponent(provider.id)}`
+        }}>
+          {t('auth.signInWith', { name: provider.name })}
+        </Button>
+      ))}
     </form>
   )
 }

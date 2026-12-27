@@ -6,9 +6,9 @@ Norix ya debe estar instalado y accesible en el navegador (p. ej. `http://TU_IP:
 
 ## 1. Primer administrador
 
-En una instalación nueva el panel te pide crear el **primer administrador**. Esa cuenta es la dueña de la primera organización.
+El instalador muestra un **enlace** al terminar. Ábrelo y escribe tu nombre, tu correo y una contraseña: esa cuenta es la propietaria del panel. El enlace sirve una vez.
 
-Necesitas el **token de instalación**, para que nadie se quede con la cuenta antes que tú. El instalador lo muestra al terminar. También está en el log del panel hasta que exista el primer admin:
+El enlace lleva el **código de instalación** detrás del `#`, para que nadie se quede con la cuenta antes que tú. Si abres el panel sin el enlace, te lo pide. También está en el registro del panel hasta que exista el primer administrador:
 
 ```bash
 # Docker (en la carpeta de la instalación)

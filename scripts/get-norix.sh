@@ -1129,8 +1129,10 @@ print_next() {
   local bootstrap_token token_note
   bootstrap_token="$(read_bootstrap_token)"
   if [[ -n "$bootstrap_token" ]]; then
-    token_note="Installation token (needed to create the first admin, works once):
-    ${bootstrap_token}"
+    token_note="Open this link to create the first admin. It works once:
+    ${public_url%/}/#setup=${bootstrap_token}
+  Through an SSH tunnel: http://127.0.0.1:${NORIX_HTTP_PORT}/#setup=${bootstrap_token}
+  Installation token, if the panel asks for it: ${bootstrap_token}"
   else
     token_note="If the panel asks for an installation token, look for bootstrap_token in the control plane log."
   fi

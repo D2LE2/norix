@@ -1,120 +1,76 @@
-import { create } from '@bufbuild/protobuf'
 import { useState, type FormEvent } from 'react'
-import { Loader2Icon } from 'lucide-react'
+import { create } from '@bufbuild/protobuf'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { authClient } from '../../../auth-client'
 import { CreateInitialAdminRequestSchema } from '../../../gen/v1/auth_pb'
-import { sessionStore, type SessionUser } from '../services/session'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { useLocale } from '../../../shared/i18n'
+import { FormField } from '../../../shared/ui/Form'
+import { PasswordInput } from '../../../shared/ui/PasswordInput'
+import { sessionStore, type SessionUser } from '../services/session'
 
-interface BootstrapFormProps {
-  onConfigured: (user: SessionUser | null) => void
-}
+const MIN_PASSWORD = 12
 
-export function BootstrapForm({ onConfigured }: BootstrapFormProps) {
+/** The first account of the panel. The link of the installer brings its token (#296). */
+export function BootstrapForm({ token: linkToken, onConfigured }: { token: string; onConfigured: (user: SessionUser | null) => void }) {
   const { t, apiError } = useLocale()
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [short, setShort] = useState(false)
+  const [badToken, setBadToken] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const asksToken = !linkToken || badToken
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setError('')
     const form = new FormData(event.currentTarget)
+    const text = (name: string) => String(form.get(name) ?? '').trim()
     const password = String(form.get('password') ?? '')
-    const confirmation = String(form.get('confirmation') ?? '')
-
-    if (password !== confirmation) {
-      setError(t('auth.passwordMismatch'))
-      return
-    }
-    if (password.length < 12) {
-      setError(t('auth.passwordShort'))
-      return
-    }
-
-    setLoading(true)
+    setError('')
+    setShort(password.length < MIN_PASSWORD)
+    if (password.length < MIN_PASSWORD) return
+    setBusy(true)
     try {
-      const response = await authClient.createInitialAdmin(create(CreateInitialAdminRequestSchema, {
-        organizationName: String(form.get('organization') ?? ''),
-        adminName: String(form.get('name') ?? ''),
-        adminEmail: String(form.get('email') ?? ''),
+      const { user, token } = await authClient.createInitialAdmin(create(CreateInitialAdminRequestSchema, {
+        organizationName: text('organization') || text('name'),
+        adminName: text('name'),
+        adminEmail: text('email'),
         adminPassword: password,
-        bootstrapToken: String(form.get('token') ?? ''),
+        bootstrapToken: asksToken ? text('token') : linkToken,
       }))
-      const user: SessionUser | null = response.user ? {
-        id: response.user.id,
-        email: response.user.email,
-        name: response.user.name,
-        role: response.user.role,
-      } : null
-      if (response.token && user) sessionStore.save(response.token, user)
-      onConfigured(user)
+      const created = user ? { id: user.id, email: user.email, name: user.name, role: user.role } : null
+      if (token && created) sessionStore.save(token, created)
+      onConfigured(created)
     } catch (cause) {
-      const message = apiError(cause)
-      if (message.includes('BOOTSTRAP_TOKEN')) setError(t('auth.bootstrapTokenWrong'))
-      else setError(message ? apiError(message) : t('auth.createAdminFailed'))
-    } finally {
-      setLoading(false)
+      if (cause instanceof Error && cause.message.includes('BOOTSTRAP_TOKEN')) setBadToken(true)
+      else setError(apiError(cause))
+      setBusy(false)
     }
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={submit}>
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+      {asksToken ? (
+        <FormField label={t('auth.bootstrapToken')} help={t('auth.bootstrapTokenHelp')} error={badToken ? t('auth.bootstrapTokenWrong') : ''}>
+          {(field) => <Input {...field} name="token" required autoComplete="off" spellCheck={false} className="font-mono" disabled={busy} />}
+        </FormField>
       ) : null}
-
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="setup-token">{t('auth.bootstrapToken')}</FieldLabel>
-          <Input id="setup-token" name="token" required autoComplete="off" aria-describedby="setup-token-help" />
-          <p id="setup-token-help" className="text-xs text-muted-foreground">{t('auth.bootstrapTokenHelp')}</p>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="setup-organization">{t('auth.org')}</FieldLabel>
-          <Input id="setup-organization" name="organization" required autoComplete="organization" />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="setup-name">{t('auth.adminName')}</FieldLabel>
-          <Input id="setup-name" name="name" required autoComplete="name" />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="setup-email">{t('auth.email')}</FieldLabel>
-          <Input id="setup-email" name="email" type="email" required autoComplete="email" />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="setup-password">{t('auth.password')}</FieldLabel>
-          <Input
-            id="setup-password"
-            name="password"
-            type="password"
-            required
-            minLength={12}
-            autoComplete="new-password"
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="setup-confirmation">{t('auth.confirmPassword')}</FieldLabel>
-          <Input
-            id="setup-confirmation"
-            name="confirmation"
-            type="password"
-            required
-            minLength={12}
-            autoComplete="new-password"
-          />
-        </Field>
-      </FieldGroup>
-
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-        {loading ? t('auth.creating') : t('auth.createAdminBtn')}
-      </Button>
+      <FormField label={t('access.join.name')}>
+        {(field) => <Input {...field} name="name" required autoComplete="name" maxLength={100} disabled={busy} />}
+      </FormField>
+      <FormField label={t('auth.email')}>
+        {(field) => <Input {...field} name="email" type="email" required autoComplete="username" disabled={busy} />}
+      </FormField>
+      <FormField label={t('auth.password')} help={t('auth.passwordHelp')} error={short ? t('auth.passwordShort') : ''}>
+        {(field) => <PasswordInput {...field} name="password" required autoComplete="new-password" disabled={busy} />}
+      </FormField>
+      <details>
+        <summary className="cursor-pointer text-sm text-fg-dim">{t('auth.orgName')}</summary>
+        <FormField className="mt-3" label={t('auth.org')} help={t('auth.orgHelp')}>
+          {(field) => <Input {...field} name="organization" autoComplete="organization" maxLength={100} disabled={busy} />}
+        </FormField>
+      </details>
+      {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
+      <Button type="submit" className="w-full" disabled={busy}>{t(busy ? 'auth.creating' : 'auth.createAccount')}</Button>
     </form>
   )
 }

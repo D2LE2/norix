@@ -28,7 +28,6 @@ test.describe('Team and access (#305)', () => {
     await expect(other.getByText(email)).toBeVisible({ timeout: 15_000 })
     await other.getByLabel('Your name').fill('Luz')
     await other.getByLabel('Password', { exact: true }).fill('a-long-password-1')
-    await other.getByLabel('Confirm password').fill('a-long-password-1')
     await other.getByRole('button', { name: 'Create my account' }).click()
     await expect(other.getByText('Your account is ready')).toBeVisible({ timeout: 15_000 })
     await expect(other.getByLabel('Email')).toHaveValue(email)

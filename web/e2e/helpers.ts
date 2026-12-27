@@ -76,18 +76,18 @@ async function newSessionToken(request: APIRequestContext): Promise<string> {
 /** Bootstrap or sign-in through the UI; lands on Command center. */
 export async function uiLogin(page: Page) {
   await page.goto('/')
-  const heading = page.getByRole('heading', { name: /Welcome|Create administrator|Bienvenido|Crear administrador/i })
+  const heading = page.getByRole('heading', { name: /Sign in|Create your account/ })
   await expect(heading).toBeVisible({ timeout: 15000 })
   const title = await heading.textContent()
 
-  if (title?.match(/Create administrator|Crear administrador/i)) {
-    await page.locator('#setup-token').fill(process.env.NORIX_E2E_BOOTSTRAP_TOKEN ?? '')
-    await page.getByLabel('Organization').fill('Norix E2E')
-    await page.getByLabel('Administrator name').fill('Owner')
+  if (title?.match(/Create your account/)) {
+    await page.getByLabel('Installation token').fill(process.env.NORIX_E2E_BOOTSTRAP_TOKEN ?? '')
+    await page.getByLabel('Your name').fill('Owner')
     await page.getByLabel('Email').fill(email)
-    await page.getByLabel('Password', { exact: true }).fill(password)
-    await page.getByLabel('Confirm password').fill(password)
-    await page.getByRole('button', { name: 'Create administrator' }).click()
+    await page.getByLabel('Password').fill(password)
+    await page.getByText('Name of the organization (optional)').click()
+    await page.getByLabel('Organization', { exact: true }).fill('Norix E2E')
+    await page.getByRole('button', { name: 'Create the account' }).click()
   } else {
     await page.getByLabel('Email').fill(process.env.NORIX_E2E_EXISTING_EMAIL ?? email)
     await page.getByLabel('Password').fill(process.env.NORIX_E2E_EXISTING_PASSWORD ?? password)
