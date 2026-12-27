@@ -114,6 +114,7 @@ func isAuthenticatedMutateProcedure(procedure string) bool {
 		"/v1.ProjectService/DeleteProject",
 		"/v1.ProjectService/UpsertNotificationChannel",
 		"/v1.ProjectService/DeleteNotificationChannel",
+		"/v1.ProjectService/TestNotificationChannel",
 		"/v1.ProjectService/UpsertProjectSharedVariable",
 		"/v1.ProjectService/DeleteProjectSharedVariable",
 		"/v1.ProjectService/UpsertEnvironmentSharedVariable",

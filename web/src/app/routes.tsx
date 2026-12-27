@@ -25,7 +25,7 @@ const PreviewsPage = lazy(() => import('../features/previews/components/Previews
 const WasmPage = lazy(() => import('../features/wasm/components/WasmPage').then((m) => ({ default: m.WasmPage })))
 const AccessPage = lazy(() => import('../features/teams/components/AccessPage').then((m) => ({ default: m.AccessPage })))
 const TeamDetailPage = lazy(() => import('../features/teams/components/TeamDetailPage').then((m) => ({ default: m.TeamDetailPage })))
-const NotificationsSettingsPage = lazy(() => import('../features/settings/components/NotificationsSettingsPage').then((m) => ({ default: m.NotificationsSettingsPage })))
+const NotificationsPage = lazy(() => import('../features/settings/components/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
 const NewResourcePage = lazy(() => import('../features/resources/NewResourcePage').then((m) => ({ default: m.NewResourcePage })))
 const ConfigureResourcePage = lazy(() => import('../features/resources/ConfigureResourcePage').then((m) => ({ default: m.ConfigureResourcePage })))
 
@@ -69,7 +69,7 @@ export function AuthenticatedRoutes({
         <Route path="access/:section?" element={<AccessPage />} />
         <Route path="teams/:teamId" element={<TeamDetailPage />} />
         <Route path="settings" element={<Navigate to="/settings/notifications" replace />} />
-        <Route path="settings/:section" element={<NotificationsSettingsPage />} />
+        <Route path="settings/:section" element={<NotificationsPage />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </Route>
     </Routes>

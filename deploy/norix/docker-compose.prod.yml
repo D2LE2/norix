@@ -55,6 +55,11 @@ services:
       NORIX_BUILD_SECRETS_KEY: ${NORIX_BUILD_SECRETS_KEY:-}
       NORIX_REGISTRY: ${NORIX_REGISTRY:-none}
       NORIX_ALERT_WEBHOOK_URL: ${NORIX_ALERT_WEBHOOK_URL:-}
+      # Notifications by email: docs/user/ops.md
+      NORIX_SMTP_ADDR: ${NORIX_SMTP_ADDR:-}
+      NORIX_SMTP_FROM: ${NORIX_SMTP_FROM:-}
+      NORIX_SMTP_USER: ${NORIX_SMTP_USER:-}
+      NORIX_SMTP_PASSWORD: ${NORIX_SMTP_PASSWORD:-}
       # Previews of pull requests: docs/user/previews.md
       NORIX_GITHUB_WEBHOOK_SECRET: ${NORIX_GITHUB_WEBHOOK_SECRET:-}
       NORIX_PREVIEW_ORG_ID: ${NORIX_PREVIEW_ORG_ID:-}

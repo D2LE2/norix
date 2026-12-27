@@ -13,7 +13,7 @@ Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según l
 | | **Redes** | A qué puede llegar cada app en internet, y la conexión entre servidores |
 | | **Métricas** | La última hora de cada nodo, lo que ha fallado y una búsqueda en los registros |
 | **Organización** | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
-| | **Notificaciones** | Dónde envía cada proyecto sus avisos |
+| | **Avisos** | Dónde escribe Norix cuando algo falla |
 | **Herramientas** | **Servicios** | Apps ya preparadas: [plantillas](./app-templates.md) |
 | | **Vistas previas** | Una copia temporal de la app por cada pull request: [guía](./previews.md) |
 | | **Sandboxes** | Entornos temporales: [guía](./sandboxes.md) |

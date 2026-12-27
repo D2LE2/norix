@@ -13,7 +13,7 @@ After you sign in, you land on **Home**. The menu on the left changes with the p
 | | **Networks** | What each app can reach on the internet, and the connection between servers |
 | | **Metrics** | The last hour of each node, what failed and a search in the logs |
 | **Organization** | **Team & access** | People, teams, SSO and access tokens |
-| | **Notifications** | Where each project sends its messages |
+| | **Notifications** | Where Norix writes when something fails |
 | **Tools** | **Services** | Ready-made apps: [app templates](./app-templates.md) |
 | | **Previews** | A temporary copy of the app for each pull request: [guide](./previews.md) |
 | | **Sandboxes** | Temporary environments: [guide](./sandboxes.md) |

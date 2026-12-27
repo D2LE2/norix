@@ -26,18 +26,32 @@ They do not replace each other. Restoring the panel does not change your databas
 
 ## Project notifications
 
-Each project can send deploy and node events to webhook, Slack, Discord, or email. Open **Notifications** in the menu.
+**Notifications** in the menu says where Norix writes when something fails. **Add a destination** asks where, the link or address, and when. It sends a test message at once, and **Test** sends another one at any time.
 
-| Kind | Target | Notes |
+A destination tells about **every project**, also the ones that you create later, or about one of them. If a message does not arrive, the list says why.
+
+| Kind | What it asks for | How to get it |
 |---|---|---|
-| `webhook` | HTTPS URL | JSON body with the event fields |
-| `slack` | Incoming webhook URL | Posts `{ "text": "…" }` |
-| `discord` | Incoming webhook URL | Posts `{ "content": "…" }` |
-| `email` | Address | Needs `NORIX_SMTP_ADDR` and `NORIX_SMTP_FROM` on the panel |
+| `slack` | Link of an incoming webhook | In Slack: Apps, Incoming Webhooks, Add to Slack |
+| `discord` | Link of a webhook | Settings of the channel, Integrations, Webhooks |
+| `telegram` | Token of a bot, and the chat | Write `/newbot` to @BotFather. Add the bot to the chat, and use the `@name` of the channel or the number of the chat |
+| `email` | Address | The panel needs a mail server: see below |
+| `webhook` | HTTPS address | Another program: it receives a JSON body with the fields of the event |
 
-Events: `deploy.succeeded`, `deploy.failed`, `node.down`, `backup.failed` (an [automatic backup of a database](./databases.md#automatic-backups)). The panel writes an outbox row in the same tenant transaction as the event, then a worker delivers with exponential backoff (up to 6 attempts). Targets are encrypted at rest; the API only returns a host hint (or the email address), never the secret path.
+Email needs a mail server. Add these variables to the settings of the panel (`/etc/norix/control-plane.env`, or `/data/norix/source/.env` with Docker) and start it again:
 
-Webhook URLs go through the same SSRF checks as Git clone URLs, and Norix checks the address again when it connects. Private or loopback destinations need `NORIX_GIT_SSRF_ALLOWLIST`. The global `NORIX_ALERT_WEBHOOK_URL` still exists for platform-wide ops alerts; project channels are the per-app path.
+```bash
+NORIX_SMTP_ADDR=smtp.example.com:587
+NORIX_SMTP_FROM=norix@example.com
+NORIX_SMTP_USER=norix@example.com   # if the server asks for it
+NORIX_SMTP_PASSWORD=...
+```
+
+Events: `deploy.failed`, `node.down`, `backup.failed` (an [automatic backup of a database](./databases.md#automatic-backups)) and `deploy.succeeded`. The panel stores the message in the same transaction as the event, and tries up to 6 times, waiting longer each time. The links and tokens are encrypted; the API only returns the host, the address or the chat.
+
+With the API: `ProjectService.UpsertNotificationChannel` without `project_id` is for every project, the target of Telegram is `<token> <chat>`, and `TestNotificationChannel` sends a test.
+
+Webhook URLs go through the same checks as Git clone URLs, and Norix checks the address again when it connects. A private address needs `NORIX_GIT_SSRF_ALLOWLIST`. The global `NORIX_ALERT_WEBHOOK_URL` still exists for the alerts of the whole panel.
 
 ## Recommended habit
 

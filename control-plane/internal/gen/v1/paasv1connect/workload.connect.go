@@ -138,6 +138,9 @@ const (
 	// ProjectServiceDeleteNotificationChannelProcedure is the procedure name of the ProjectService's
 	// DeleteNotificationChannel RPC.
 	ProjectServiceDeleteNotificationChannelProcedure = "/v1.ProjectService/DeleteNotificationChannel"
+	// ProjectServiceTestNotificationChannelProcedure is the procedure name of the ProjectService's
+	// TestNotificationChannel RPC.
+	ProjectServiceTestNotificationChannelProcedure = "/v1.ProjectService/TestNotificationChannel"
 	// ProjectServiceCreateEnvironmentProcedure is the procedure name of the ProjectService's
 	// CreateEnvironment RPC.
 	ProjectServiceCreateEnvironmentProcedure = "/v1.ProjectService/CreateEnvironment"
@@ -1342,6 +1345,13 @@ var (
 			Procedure:  ProjectServiceDeleteNotificationChannelProcedure,
 		}
 	})
+	projectServiceTestNotificationChannelSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("TestNotificationChannel"),
+			Procedure:  ProjectServiceTestNotificationChannelProcedure,
+		}
+	})
 	projectServiceCreateEnvironmentSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -1436,6 +1446,8 @@ type ProjectServiceClient interface {
 	ListNotificationChannels(context.Context, *v1.ListNotificationChannelsRequest) (*v1.ListNotificationChannelsResponse, error)
 	UpsertNotificationChannel(context.Context, *v1.UpsertNotificationChannelRequest) (*v1.UpsertNotificationChannelResponse, error)
 	DeleteNotificationChannel(context.Context, *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error)
+	// Sends a message now. Fails with the reason when it does not arrive.
+	TestNotificationChannel(context.Context, *v1.TestNotificationChannelRequest) (*v1.TestNotificationChannelResponse, error)
 	CreateEnvironment(context.Context, *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error)
 	ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error)
 	UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error)
@@ -1464,6 +1476,8 @@ type ProjectServiceHandler interface {
 	ListNotificationChannels(context.Context, *v1.ListNotificationChannelsRequest) (*v1.ListNotificationChannelsResponse, error)
 	UpsertNotificationChannel(context.Context, *v1.UpsertNotificationChannelRequest) (*v1.UpsertNotificationChannelResponse, error)
 	DeleteNotificationChannel(context.Context, *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error)
+	// Sends a message now. Fails with the reason when it does not arrive.
+	TestNotificationChannel(context.Context, *v1.TestNotificationChannelRequest) (*v1.TestNotificationChannelResponse, error)
 	CreateEnvironment(context.Context, *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error)
 	ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error)
 	UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error)
@@ -1488,6 +1502,7 @@ func RegisterProjectServiceHandler(server *connect.Server, svc ProjectServiceHan
 		connect.Method{Spec: projectServiceListNotificationChannelsSpec(), Handler: adapter.listNotificationChannels},
 		connect.Method{Spec: projectServiceUpsertNotificationChannelSpec(), Handler: adapter.upsertNotificationChannel},
 		connect.Method{Spec: projectServiceDeleteNotificationChannelSpec(), Handler: adapter.deleteNotificationChannel},
+		connect.Method{Spec: projectServiceTestNotificationChannelSpec(), Handler: adapter.testNotificationChannel},
 		connect.Method{Spec: projectServiceCreateEnvironmentSpec(), Handler: adapter.createEnvironment},
 		connect.Method{Spec: projectServiceListEnvironmentsSpec(), Handler: adapter.listEnvironments},
 		connect.Method{Spec: projectServiceUpdateEnvironmentSpec(), Handler: adapter.updateEnvironment},
@@ -1528,6 +1543,10 @@ func (UnimplementedProjectServiceHandler) UpsertNotificationChannel(context.Cont
 
 func (UnimplementedProjectServiceHandler) DeleteNotificationChannel(context.Context, *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteNotificationChannel is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) TestNotificationChannel(context.Context, *v1.TestNotificationChannelRequest) (*v1.TestNotificationChannelResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.TestNotificationChannel is not implemented")
 }
 
 func (UnimplementedProjectServiceHandler) CreateEnvironment(context.Context, *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error) {
@@ -1625,6 +1644,14 @@ func (c *projectServiceClient) UpsertNotificationChannel(ctx context.Context, re
 func (c *projectServiceClient) DeleteNotificationChannel(ctx context.Context, req *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error) {
 	var res v1.DeleteNotificationChannelResponse
 	if err := c.client.CallUnary(ctx, projectServiceDeleteNotificationChannelSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) TestNotificationChannel(ctx context.Context, req *v1.TestNotificationChannelRequest) (*v1.TestNotificationChannelResponse, error) {
+	var res v1.TestNotificationChannelResponse
+	if err := c.client.CallUnary(ctx, projectServiceTestNotificationChannelSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1794,6 +1821,18 @@ func (h projectServiceHandler) deleteNotificationChannel(ctx context.Context, _ 
 		return err
 	}
 	res, err := h.svc.DeleteNotificationChannel(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) testNotificationChannel(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TestNotificationChannelRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TestNotificationChannel(ctx, &req)
 	if err != nil {
 		return err
 	}

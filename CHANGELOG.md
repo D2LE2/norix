@@ -4,6 +4,8 @@
 
 ### Added
 
+- Notifications by **Telegram**, and for **every project at once**, also the ones that come later (#310). Before, each new project was silent until somebody added a channel to it.
+- **Test** sends a message to a destination and says why it does not arrive (#310), also with `ProjectService.TestNotificationChannel`.
 - A Wasm function can be deleted (#307), also with `WasmService.DeleteWasmFunction`. The nodes stop it and delete its file.
 - An access token can **only look**, or do the same as you (#352). The panel suggests the first one.
 - **Invite a person** with a link (#305, #344). They choose their password; the link works once, for 7 days. You can also change what a person can do, and remove them, which ends their sessions and tokens.
@@ -17,6 +19,8 @@
 
 ### Changed
 
+- **Notifications** is one table for all the projects (#310). It asks where, the link and when, sends a test at once, and shows the last error of each destination. If the panel has no mail server, it says so before you write.
+- The messages of Slack, Discord and email use plain words: `The app "web" (shop) could not be deployed` and not `[norix] deploy.failed shop/web` (#310). The JSON of a webhook is the same.
 - **Observability** is now **Metrics** (#308): a card for each node with its processor and memory of the last hour, what failed with its name, and a search in the logs of every app. It makes one request (`GET /api/metrics`), and an error no longer looks like a page without data.
 - The panel no longer needs a library of 370 kB for its charts (#308).
 - **Sandboxes** asks for a name, what it starts with and when it is deleted, and its page gives the command to use it (#307). It says before you start if the panel has no access to Docker.
@@ -47,6 +51,7 @@
 
 ### Fixed
 
+- With the Docker installation, the mail server of the notifications could not be configured: the `NORIX_SMTP_` variables did not reach the panel (#310).
 - The search in the logs only looked at the last 500 lines, and gave the same time to every line of an app (#308).
 - The samples of the nodes stay for two hours (#308). Before, 5,000 stayed for all the nodes together: with five nodes or more there was less than one hour of each.
 - The Docker installation gives the panel the settings of the previews (#307). Before, they were ignored.

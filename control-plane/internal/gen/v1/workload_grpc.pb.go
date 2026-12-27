@@ -1307,6 +1307,7 @@ const (
 	ProjectService_ListNotificationChannels_FullMethodName        = "/v1.ProjectService/ListNotificationChannels"
 	ProjectService_UpsertNotificationChannel_FullMethodName       = "/v1.ProjectService/UpsertNotificationChannel"
 	ProjectService_DeleteNotificationChannel_FullMethodName       = "/v1.ProjectService/DeleteNotificationChannel"
+	ProjectService_TestNotificationChannel_FullMethodName         = "/v1.ProjectService/TestNotificationChannel"
 	ProjectService_CreateEnvironment_FullMethodName               = "/v1.ProjectService/CreateEnvironment"
 	ProjectService_ListEnvironments_FullMethodName                = "/v1.ProjectService/ListEnvironments"
 	ProjectService_UpdateEnvironment_FullMethodName               = "/v1.ProjectService/UpdateEnvironment"
@@ -1331,6 +1332,8 @@ type ProjectServiceClient interface {
 	ListNotificationChannels(ctx context.Context, in *ListNotificationChannelsRequest, opts ...grpc.CallOption) (*ListNotificationChannelsResponse, error)
 	UpsertNotificationChannel(ctx context.Context, in *UpsertNotificationChannelRequest, opts ...grpc.CallOption) (*UpsertNotificationChannelResponse, error)
 	DeleteNotificationChannel(ctx context.Context, in *DeleteNotificationChannelRequest, opts ...grpc.CallOption) (*DeleteNotificationChannelResponse, error)
+	// Sends a message now. Fails with the reason when it does not arrive.
+	TestNotificationChannel(ctx context.Context, in *TestNotificationChannelRequest, opts ...grpc.CallOption) (*TestNotificationChannelResponse, error)
 	CreateEnvironment(ctx context.Context, in *CreateEnvironmentRequest, opts ...grpc.CallOption) (*CreateEnvironmentResponse, error)
 	ListEnvironments(ctx context.Context, in *ListEnvironmentsRequest, opts ...grpc.CallOption) (*ListEnvironmentsResponse, error)
 	UpdateEnvironment(ctx context.Context, in *UpdateEnvironmentRequest, opts ...grpc.CallOption) (*UpdateEnvironmentResponse, error)
@@ -1407,6 +1410,16 @@ func (c *projectServiceClient) DeleteNotificationChannel(ctx context.Context, in
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteNotificationChannelResponse)
 	err := c.cc.Invoke(ctx, ProjectService_DeleteNotificationChannel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) TestNotificationChannel(ctx context.Context, in *TestNotificationChannelRequest, opts ...grpc.CallOption) (*TestNotificationChannelResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TestNotificationChannelResponse)
+	err := c.cc.Invoke(ctx, ProjectService_TestNotificationChannel_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1543,6 +1556,8 @@ type ProjectServiceServer interface {
 	ListNotificationChannels(context.Context, *ListNotificationChannelsRequest) (*ListNotificationChannelsResponse, error)
 	UpsertNotificationChannel(context.Context, *UpsertNotificationChannelRequest) (*UpsertNotificationChannelResponse, error)
 	DeleteNotificationChannel(context.Context, *DeleteNotificationChannelRequest) (*DeleteNotificationChannelResponse, error)
+	// Sends a message now. Fails with the reason when it does not arrive.
+	TestNotificationChannel(context.Context, *TestNotificationChannelRequest) (*TestNotificationChannelResponse, error)
 	CreateEnvironment(context.Context, *CreateEnvironmentRequest) (*CreateEnvironmentResponse, error)
 	ListEnvironments(context.Context, *ListEnvironmentsRequest) (*ListEnvironmentsResponse, error)
 	UpdateEnvironment(context.Context, *UpdateEnvironmentRequest) (*UpdateEnvironmentResponse, error)
@@ -1582,6 +1597,9 @@ func (UnimplementedProjectServiceServer) UpsertNotificationChannel(context.Conte
 }
 func (UnimplementedProjectServiceServer) DeleteNotificationChannel(context.Context, *DeleteNotificationChannelRequest) (*DeleteNotificationChannelResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteNotificationChannel not implemented")
+}
+func (UnimplementedProjectServiceServer) TestNotificationChannel(context.Context, *TestNotificationChannelRequest) (*TestNotificationChannelResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TestNotificationChannel not implemented")
 }
 func (UnimplementedProjectServiceServer) CreateEnvironment(context.Context, *CreateEnvironmentRequest) (*CreateEnvironmentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateEnvironment not implemented")
@@ -1744,6 +1762,24 @@ func _ProjectService_DeleteNotificationChannel_Handler(srv interface{}, ctx cont
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ProjectServiceServer).DeleteNotificationChannel(ctx, req.(*DeleteNotificationChannelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_TestNotificationChannel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TestNotificationChannelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).TestNotificationChannel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_TestNotificationChannel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).TestNotificationChannel(ctx, req.(*TestNotificationChannelRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1994,6 +2030,10 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteNotificationChannel",
 			Handler:    _ProjectService_DeleteNotificationChannel_Handler,
+		},
+		{
+			MethodName: "TestNotificationChannel",
+			Handler:    _ProjectService_TestNotificationChannel_Handler,
 		},
 		{
 			MethodName: "CreateEnvironment",
