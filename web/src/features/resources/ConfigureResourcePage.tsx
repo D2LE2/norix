@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import type { AppTemplate } from '../../gen/v1/workload_pb'
+import type { AppTemplate, Workload } from '../../gen/v1/workload_pb'
 import { useLocale } from '../../shared/i18n'
 import { nodeCanRunContainers } from '../../shared/lib/format'
 import { FormSelect } from '../../shared/ui/FormSelect'
@@ -15,7 +15,10 @@ import { LoadingRows } from '../../shared/ui/States'
 import { DB_CATALOG } from '../databases/lib/database-display'
 import { createManagedDatabase } from '../databases/services/databases-api'
 import { listNodes } from '../nodes/services/nodes-api'
+import { DeployKeyDialog } from '../projects/components/DeployKey'
 import { EnvVarsEditor, envRowsToMap, type EnvRow } from '../projects/components/EnvVarsEditor'
+import { toSsh, usesSsh } from '../projects/lib/git-address'
+import { createDeployKey } from '../projects/services/deploy-key-api'
 import { MemoryField } from '../projects/components/MemoryField'
 import { NodeField } from '../projects/components/NodeField'
 import { VolumeMountsEditor, volumeRowsToMounts, type VolumeRow } from '../projects/components/VolumeMountsEditor'
@@ -310,6 +313,22 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
   const [name, setName] = useName(url)
   const [nodeId, setNodeId] = useState('')
   const [envRows, setEnvRows] = useState<EnvRow[]>([])
+  const [access, setAccess] = useState<'public' | 'private' | null>(null)
+  // The app of a private repository, which waits until its key is in the repository.
+  const [waiting, setWaiting] = useState<{ app: Workload; key: string } | null>(null)
+  // An SSH link needs a key, also for a public repository.
+  const isPrivate = access ? access === 'private' : usesSsh(url)
+  const page = (app: Workload) => `/projects/${target.projectId}/workloads/${app.id}`
+
+  async function build(app: Workload) {
+    try {
+      await deployFromGit({ workloadId: app.id, gitUrl: app.gitUrl, gitRef: app.gitRef, dockerfilePath: app.dockerfilePath, containerPort: app.containerPort })
+      navigate(`${page(app)}/deployments`)
+    } catch (cause) {
+      toast.error(apiError(cause))
+      navigate(page(app))
+    }
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -318,12 +337,14 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
     const dockerfilePath = String(form.get('dockerfile') || 'Dockerfile')
     const containerPort = Number(form.get('port') || 80)
     void run(async () => {
+      const gitUrl = isPrivate ? toSsh(url) : url.trim()
+      if (!gitUrl) throw new Error(t('deployKey.needSsh'))
       const app = await createWorkload({
         projectId: target.projectId,
         environmentId: target.environmentId,
         name: name.trim(),
         sourceKind: 'git',
-        gitUrl: url.trim(),
+        gitUrl,
         gitRef,
         dockerfilePath,
         containerPort,
@@ -332,55 +353,70 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
         preferredHostPort: Number(form.get('hostPort') || 0),
         envVars: envRowsToMap(envRows),
       })
-      const page = `/projects/${target.projectId}/workloads/${app.id}`
+      const made = { ...app, gitUrl: app.gitUrl || gitUrl, gitRef, dockerfilePath, containerPort }
+      if (!isPrivate) return build(made)
       try {
-        await deployFromGit({ workloadId: app.id, gitUrl: app.gitUrl, gitRef, dockerfilePath, containerPort })
-        navigate(`${page}/deployments`)
+        setWaiting({ app: made, key: await createDeployKey(`apps/${app.id}`) })
       } catch (cause) {
+        // The app exists now: its settings have the button to try again.
         toast.error(apiError(cause))
-        navigate(page)
+        navigate(`${page(app)}/configuration`)
       }
     })
   }
 
   return (
-    <form onSubmit={onSubmit}>
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="git-url">{t('create.repository')}</FieldLabel>
-          <Input id="git-url" required placeholder="https://github.com/org/repo.git" value={url} onChange={(event) => setUrl(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} />
-          <p className="text-sm text-fg-dim">{t('create.repositoryHint')}</p>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="git-name">{t('ui.name')}</FieldLabel>
-          <Input id="git-name" required value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" disabled={busy} />
-        </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
+    <>
+      <form onSubmit={onSubmit}>
+        <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>
-            <Input id="git-ref" name="gitRef" defaultValue="main" disabled={busy} />
+            <FieldLabel htmlFor="git-url">{t('create.repository')}</FieldLabel>
+            <Input id="git-url" required placeholder="https://github.com/org/repo.git" value={url} onChange={(event) => setUrl(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="git-port">{t('ui.containerPort')}</FieldLabel>
-            <Input id="git-port" name="port" type="number" min={1} max={65535} required defaultValue={80} disabled={busy} />
+            <FieldLabel htmlFor="git-access">{t('create.access')}</FieldLabel>
+            <FormSelect id="git-access" value={isPrivate ? 'private' : 'public'} onValueChange={(value) => setAccess(value as 'public' | 'private')} disabled={busy} options={[{ value: 'public', label: t('create.access.public') }, { value: 'private', label: t('create.access.private') }]} />
+            <p className="text-sm text-fg-dim">{t('create.accessHint')}</p>
           </Field>
-        </div>
-      </FieldGroup>
-      <MoreOptions>
-        <EnvVarsEditor idPrefix="create-git-env" rows={envRows} onChange={setEnvRows} hint={t('envVars.help')} />
-        <Field>
-          <FieldLabel htmlFor="git-dockerfile">{t('ui.buildFile')}</FieldLabel>
-          <Input id="git-dockerfile" name="dockerfile" defaultValue="Dockerfile" disabled={busy} />
-        </Field>
-        <MemoryField id="git-memory" disabled={busy} />
-        <NodeField id="git-node" value={nodeId} onChange={setNodeId} disabled={busy} />
-        <Field>
-          <FieldLabel htmlFor="git-host-port">{t('ui.nodePort')}</FieldLabel>
-          <Input id="git-host-port" name="hostPort" type="number" min={1} max={65535} disabled={busy} />
-        </Field>
-      </MoreOptions>
-      <FormEnd busy={busy} error={error} back={back} label={t('create.deploy')} disabled={!target.hasNode || !target.environmentId} />
-    </form>
+          <Field>
+            <FieldLabel htmlFor="git-name">{t('ui.name')}</FieldLabel>
+            <Input id="git-name" required value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" disabled={busy} />
+          </Field>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field>
+              <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>
+              <Input id="git-ref" name="gitRef" defaultValue="main" disabled={busy} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="git-port">{t('ui.containerPort')}</FieldLabel>
+              <Input id="git-port" name="port" type="number" min={1} max={65535} required defaultValue={80} disabled={busy} />
+            </Field>
+          </div>
+        </FieldGroup>
+        <MoreOptions>
+          <EnvVarsEditor idPrefix="create-git-env" rows={envRows} onChange={setEnvRows} hint={t('envVars.help')} />
+          <Field>
+            <FieldLabel htmlFor="git-dockerfile">{t('ui.buildFile')}</FieldLabel>
+            <Input id="git-dockerfile" name="dockerfile" defaultValue="Dockerfile" disabled={busy} />
+          </Field>
+          <MemoryField id="git-memory" disabled={busy} />
+          <NodeField id="git-node" value={nodeId} onChange={setNodeId} disabled={busy} />
+          <Field>
+            <FieldLabel htmlFor="git-host-port">{t('ui.nodePort')}</FieldLabel>
+            <Input id="git-host-port" name="hostPort" type="number" min={1} max={65535} disabled={busy} />
+          </Field>
+        </MoreOptions>
+        <FormEnd busy={busy} error={error} back={back} label={t('create.deploy')} disabled={!target.hasNode || !target.environmentId} />
+      </form>
+      <DeployKeyDialog
+        value={waiting?.key ?? ''}
+        gitUrl={waiting?.app.gitUrl ?? ''}
+        action={t('deployKey.doneDeploy')}
+        busy={busy}
+        onDone={() => { if (waiting) void run(() => build(waiting.app)) }}
+        onLater={() => { if (waiting) navigate(page(waiting.app)) }}
+      />
+    </>
   )
 }
 

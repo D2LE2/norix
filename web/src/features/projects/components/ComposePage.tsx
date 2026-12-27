@@ -18,6 +18,8 @@ import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { getProjectPage } from '../services/project-page-api'
+import { usesSsh } from '../lib/git-address'
+import { DeployKeyPanel } from './DeployKey'
 import { domainsToLines, parseDomainLines, parseServiceList, parseVariableLines } from '../services/compose-stack-form'
 import {
   composeStackAction,
@@ -158,7 +160,10 @@ function ComposeView({ projectId, stackId, section }: { projectId: string; stack
       {section === 'logs' ? (
         <LayerCard title={t('compose.logs')}><StackLogs stack={stack} /></LayerCard>
       ) : section === 'settings' ? (
-        <LayerCard title={t('ui.settings')} description={t('compose.settingsHint')}><StackConfigForm stack={stack} onSaved={setStack} /></LayerCard>
+        <>
+          <LayerCard title={t('ui.settings')} description={t('compose.settingsHint')}><StackConfigForm stack={stack} onSaved={setStack} /></LayerCard>
+          {usesSsh(stack.gitUrl) ? <DeployKeyPanel owner={`compose/${stack.id}`} gitUrl={stack.gitUrl} /> : null}
+        </>
       ) : section === 'danger' ? (
         <LayerCard title={t('compose.deleteTitle')} description={t('compose.deleteHint')}>
           <Button type="button" variant="destructive" disabled={removing} onClick={() => setDeleting(true)}>{t('compose.deleteTitle')}</Button>
