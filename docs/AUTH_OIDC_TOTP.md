@@ -52,6 +52,17 @@ Teams → SSO: set issuer URL, client id, client secret → **Save OIDC provider
 
 Login page shows **Sign in with \<name\>** for each enabled OIDC provider.
 
+### Which account opens
+
+Norix finds the account by the `email` of the ID token, so the provider must answer for that email.
+
+| The ID token has | Result |
+|---|---|
+| `email` and `email_verified: true` | Signs in |
+| `email` and `email_verified: false` | Rejected. Verify the email in the provider, or have its administrator mark it as verified |
+| `email` without `email_verified` | Signs in: some company providers never send it. Use such a provider only if people cannot choose their own email there |
+| No `email` | Rejected, also when `preferred_username` looks like an email. Add the `email` claim in the provider |
+
 ### Local test with Dex
 
 Minimal Dex static client (issuer `http://127.0.0.1:5556/dex`):
