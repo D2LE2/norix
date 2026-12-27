@@ -31,6 +31,7 @@ fn shop(containers: &[Container]) -> Vec<Network> {
             "b": {"IPv4Address": "172.20.0.3/16", "IPv6Address": "fd00::3/64"},
             "old": {"IPv4Address": "172.20.0.4/16", "IPv6Address": ""},
             "db": {"IPv4Address": "172.20.0.5/16", "IPv6Address": ""},
+            "new": {"IPv4Address": "172.20.0.6/16", "IPv6Address": ""},
         },
     }]);
     parse_networks(&raw.to_string(), containers).unwrap()
@@ -41,6 +42,7 @@ fn containers() -> Vec<Container> {
         container("a", LIMITED, true),
         container("b", FREE, true),
         container("old", "unknown", false),
+        container("db", "", true),
     ]
 }
 
@@ -54,6 +56,10 @@ fn only_the_limited_app_loses_the_internet() {
     assert!(
         !rules.contains("172.20.0.4"),
         "an unknown container is closed"
+    );
+    assert!(
+        !rules.contains("172.20.0.6"),
+        "it started after the list was read: it may have a limit"
     );
     assert!(rules.contains("oifname \"br-0123456789ab\" accept"));
     let last = rules.lines().rev().nth(2).unwrap();
@@ -112,6 +118,10 @@ fn reads_the_container_list() {
     assert!(parsed.known);
     assert_eq!(parsed.networks, ["norix-p-shop", "bridge"]);
     assert!(!Container::parse("abc|app||bridge").unwrap().known);
+    assert!(
+        Container::parse("abc|||bridge").unwrap().known,
+        "not from Norix"
+    );
 }
 
 /// Needs root, Docker and `nft`: `cargo test --no-run`, then the test binary with
@@ -189,10 +199,17 @@ async fn real_containers() {
     guard.set(std::slice::from_ref(&limit)).await;
     assert!(!connects("norix-egress-limited", outside.clone()).await);
 
-    docker(words("restart -t 1 norix-egress-limited"))
-        .await
-        .unwrap();
-    assert!(!connects("norix-egress-limited", outside.clone()).await);
+    // The rules are read again and again while the app starts, as the agent does.
+    for _ in 0..4 {
+        let mut restart = Box::pin(docker(words("restart -t 0 norix-egress-limited")));
+        loop {
+            tokio::select! {
+                done = &mut restart => break drop(done.unwrap()),
+                done = guard.refresh() => done.unwrap(),
+            };
+        }
+        assert!(!connects("norix-egress-limited", outside.clone()).await);
+    }
 
     guard.set(&[]).await;
     assert!(

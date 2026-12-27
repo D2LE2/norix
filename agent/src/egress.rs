@@ -119,14 +119,15 @@ impl EgressGuard {
         Ok(())
     }
 
+    /// All of them, also stopped and not from Norix: one that is in a network but not here has just
+    /// started, and nobody knows yet if it has a limit.
     async fn containers(&self) -> Result<Vec<Container>> {
         let raw = run(
             self.runtime.bin(),
             &[
                 "ps",
+                "--all",
                 "--no-trunc",
-                "--filter",
-                "label=norix.workload_id",
                 "--format",
                 "{{.ID}}|{{.Label \"norix.workload_id\"}}|{{.Label \"norix.replica_id\"}}|{{.Networks}}",
             ],
@@ -178,7 +179,7 @@ async fn run(bin: &str, args: &[&str], stdin: Option<&str>, partial_ok: bool) ->
 struct Container {
     id: String,
     workload_id: String,
-    /// Before #315 `norix.workload_id` had the replica id, so the app is not known.
+    /// False before #315: there `norix.workload_id` had the replica id, so the app is not known.
     known: bool,
     networks: Vec<String>,
 }
@@ -191,7 +192,7 @@ impl Container {
         Some(Self {
             id: id.into(),
             workload_id: workload_id.into(),
-            known: !replica_id.is_empty(),
+            known: workload_id.is_empty() || !replica_id.is_empty(),
             networks: networks
                 .split(',')
                 .filter(|name| !name.is_empty())
@@ -204,7 +205,7 @@ impl Container {
 #[derive(Debug, Default, PartialEq)]
 struct Network {
     bridge: String,
-    /// Address of each member and the app that it belongs to. `None`: it has no limit.
+    /// Address of each member and the app that it belongs to. `None`: it is not from Norix.
     members: Vec<(IpAddr, Option<String>)>,
 }
 
@@ -249,14 +250,14 @@ fn parse_networks(raw: &str, containers: &[Container]) -> Result<Vec<Network>> {
             }
             let mut members = Vec::new();
             for (id, info) in network["Containers"].as_object().into_iter().flatten() {
-                let owner = by_id.get(id.as_str());
-                if owner.is_some_and(|c| !c.known) {
+                let Some(owner) = by_id.get(id.as_str()).filter(|c| c.known) else {
                     continue; // Not known, so it stays without internet.
-                }
+                };
+                let app = (!owner.workload_id.is_empty()).then(|| owner.workload_id.clone());
                 for key in ["IPv4Address", "IPv6Address"] {
                     let address = info[key].as_str().unwrap_or_default();
                     if let Ok(ip) = address.split('/').next().unwrap_or_default().parse() {
-                        members.push((ip, owner.map(|c| c.workload_id.clone())));
+                        members.push((ip, app.clone()));
                     }
                 }
             }
