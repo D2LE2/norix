@@ -21,6 +21,7 @@
 
 ### Changed
 
+- **Projects**, **Nodes**, **Domains** and **Databases** have pages and a search when they are long (#316).
 - **Each environment is separate** (#616): it has its own app names, databases and private network. `web` of Staging cannot open the database of Production. The environments that you already have keep sharing the network, so nothing stops working, and your databases are now in Production. Update the agents too.
 - The first account of the panel needs three answers (#296): your name, your email and a password. The installer prints a link that already has the installation token. Then a page shows the three steps to your first app.
 - **Sign in** has the look of the panel and says which server it is (#296). The code of the phone is a second step, and only if your account has it. A button shows the password, so you write it once.

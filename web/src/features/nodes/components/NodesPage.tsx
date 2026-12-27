@@ -6,6 +6,7 @@ import type { Node } from '../../../gen/v1/agent_pb'
 import { useLocale } from '../../../shared/i18n'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { useList } from '../../../shared/ui/useList'
 import { ownNodes } from '../lib/node-state'
 import { listNodes } from '../services/nodes-api'
 import { NodeTable } from './NodeTable'
@@ -38,6 +39,8 @@ export function NodesPage() {
     }
   }, [refresh])
 
+  const list = useList(nodes ?? [], (node) => `${node.name} ${node.capabilities?.hostname ?? ''}`, t('nodes.search'))
+
   return (
     <section className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -55,7 +58,10 @@ export function NodesPage() {
       {!nodes ? (
         error ? null : <LoadingRows rows={3} columns={3} />
       ) : nodes.length ? (
-        <div className="nx-card"><div className="nx-well nx-well--flush"><NodeTable nodes={nodes} /></div></div>
+        <div className="flex flex-col gap-4">
+          {list.search}
+          {list.nothing ?? <div className="nx-card"><div className="nx-well nx-well--flush"><NodeTable nodes={list.shown} /></div>{list.pages}</div>}
+        </div>
       ) : (
         <ResourceEmpty framed icon={<Server />} title={t('nodes.empty')} description={t('nodes.emptyHint')} actionLabel={t('home.connectNode')} actionHref="/nodes/new" />
       )}

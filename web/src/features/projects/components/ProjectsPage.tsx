@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { FolderKanban, Loader2Icon, Plus, Search } from 'lucide-react'
+import { FolderKanban, Loader2Icon, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -10,22 +10,18 @@ import { changes } from '../../../shared/lib/changes'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { useList } from '../../../shared/ui/useList'
 import { getHome, type Home } from '../../dashboard/home-api'
 import { createProject } from '../services/projects-api'
 import { ProjectTable } from './ProjectTable'
 
 const REFRESH_MS = 5000
-/** With fewer projects, the search only takes room. */
-const SEARCH_FROM = 6
-
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /** Every project, with the same table as Home and the same single request (#298). */
 export function ProjectsPage() {
   const { t, apiError } = useLocale()
   const navigate = useNavigate()
   const [projects, setProjects] = useState<Home['projects'] | null>(null)
-  const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
   const [creating, setCreating] = useState(false)
@@ -73,8 +69,7 @@ export function ProjectsPage() {
     }
   }
 
-  const wanted = plain(query.trim())
-  const shown = projects?.filter((project) => plain(project.name).includes(wanted)) ?? []
+  const list = useList(projects ?? [], (project) => project.name, t('projects.search'))
 
   return (
     <div aria-busy={!projects && !error}>
@@ -101,25 +96,17 @@ export function ProjectsPage() {
           onAction={() => setOpen(true)}
         />
       ) : (
-        <>
-          {projects.length >= SEARCH_FROM ? (
-            <label className="relative mb-4 block max-w-md">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-faint" aria-hidden />
-              <Input className="pl-9" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('projects.search')} placeholder={t('projects.search')} />
-            </label>
-          ) : null}
-          {shown.length ? (
+        <div className="flex flex-col gap-4">
+          {list.search}
+          {list.nothing ?? (
             <div className="nx-card">
               <div className="nx-well nx-well--flush">
-                <ProjectTable projects={shown} />
+                <ProjectTable projects={list.shown} />
               </div>
+              {list.pages}
             </div>
-          ) : (
-            <p className="text-sm text-fg-dim" role="status">
-              {t('projects.noResults')}
-            </p>
           )}
-        </>
+        </div>
       )}
 
       <Dialog

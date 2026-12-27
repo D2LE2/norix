@@ -25,6 +25,8 @@ Tu cuenta está al final del menú, en todas las páginas: tema, idioma, cerrar 
 
 Para crear una app o una base de datos, usa el **+** de un proyecto en **Inicio**, **Nuevo recurso** dentro de un proyecto, o el buscador.
 
+**Proyectos**, **Nodos**, **Dominios** y **Bases de datos** muestran 25 filas en cada página, o las que elijas. A partir de seis filas, una caja busca un texto en toda la lista y no solo en la página.
+
 ## Lo que está en marcha
 
 Mientras algo tarda, un círculo gira arriba a la derecha en **todas las páginas**, con el número de tareas. Púlsalo para ver cada una, dónde ocurre y qué hace ahora, y pulsa una tarea para abrir su página. Enseña:
