@@ -151,7 +151,8 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Backup{}, err
 	}
-	stamp := time.Now().UTC().Format("20060102-150405")
+	// With microseconds: two backups of the same second must not share a file.
+	stamp := time.Now().UTC().Format("20060102-150405.000000")
 	filename := fmt.Sprintf("norix-%s-%s.sql", tenantID[:8], stamp)
 	path := filepath.Join(dir, filename)
 
