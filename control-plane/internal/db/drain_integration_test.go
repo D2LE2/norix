@@ -70,8 +70,8 @@ func TestNodeWithADatabaseCannotBeRemoved(t *testing.T) {
 	node := f.addNode("node-2")
 	var database string
 	f.must(f.admin.QueryRow(f.ctx, `
-		INSERT INTO managed_databases (organization_id, project_id, engine, name, status, node_id, container_id)
-		SELECT organization_id, project_id, 'postgres', 'orders', 'ready', $2::uuid, 'c9' FROM workloads WHERE id = $1::uuid
+		INSERT INTO managed_databases (organization_id, project_id, environment_id, engine, name, status, node_id, container_id)
+		SELECT organization_id, project_id, environment_id, 'postgres', 'orders', 'ready', $2::uuid, 'c9' FROM workloads WHERE id = $1::uuid
 		RETURNING id::text`, f.workload, node).Scan(&database))
 	remove := func() error { return db.DeleteNode(f.ctx, f.app, f.org, node, db.AuditActor{}) }
 	blocked := func(when string) {

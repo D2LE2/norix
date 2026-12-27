@@ -674,6 +674,8 @@ message Environment {
   string name = 3;
   string slug = 4;
   string created_at = 5;
+  // It has its own network. The others share the one of the project (#616).
+  bool isolated = 6;
 }
 
 message CreateEnvironmentRequest {

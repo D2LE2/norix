@@ -22,6 +22,8 @@ type ProjectEnvironment struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Slug string `json:"slug"`
+	// Isolated: it has its own network. The others share the one of the project (#616).
+	Isolated bool `json:"isolated"`
 }
 
 // ProjectResource is an application, a database or a Compose file.
@@ -29,7 +31,8 @@ type ProjectResource struct {
 	Kind string `json:"kind"` // app, database, compose
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// EnvironmentID is empty for databases and Compose files: every environment of the project has them.
+	// EnvironmentID is empty for a Compose file: it is in the network of the project, and every environment
+	// that is not isolated has it.
 	EnvironmentID string     `json:"environment_id"`
 	Source        string     `json:"source"` // image, repository or engine
 	FromGit       bool       `json:"from_git"`
@@ -54,7 +57,7 @@ var projectResources = `
 	       COALESCE((SELECT address FROM nodes WHERE id = w.assigned_node_id), ''), COALESCE(w.host_port, 0)
 	FROM workloads w WHERE w.project_id = $1::uuid
 	UNION ALL
-	SELECT 'database', m.id::text, m.name, '', m.engine, FALSE, m.status, '', COALESCE(n.name, ''), m.created_at, '', 0
+	SELECT 'database', m.id::text, m.name, m.environment_id::text, m.engine, FALSE, m.status, '', COALESCE(n.name, ''), m.created_at, '', 0
 	FROM managed_databases m LEFT JOIN nodes n ON n.id = m.node_id WHERE m.project_id = $1::uuid
 	UNION ALL
 	SELECT 'compose', s.id::text, s.name, '', s.git_url, TRUE, s.status,
@@ -72,13 +75,13 @@ func GetProjectPage(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id::text, name, slug FROM environments WHERE project_id = $1::uuid
+		rows, err := tx.Query(ctx, `SELECT id::text, name, slug, isolated FROM environments WHERE project_id = $1::uuid
 			ORDER BY slug <> 'production', created_at, slug`, projectID)
 		if err != nil {
 			return err
 		}
 		page.Environments, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (e ProjectEnvironment, err error) {
-			err = row.Scan(&e.ID, &e.Name, &e.Slug)
+			err = row.Scan(&e.ID, &e.Name, &e.Slug, &e.Isolated)
 			return e, err
 		})
 		if err != nil {

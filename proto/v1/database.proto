@@ -32,6 +32,8 @@ message ManagedDatabase {
   // Automatic backups that stay. The older ones are deleted.
   int32 backup_keep = 14;
   int64 next_backup_at = 15;
+  string environment_id = 16;
+  string environment_name = 17;
 }
 
 message ListManagedDatabasesRequest {
@@ -86,6 +88,8 @@ message CreateManagedDatabaseRequest {
   string name = 3;
   // Five fields of crontab in UTC, for example "0 3 * * *". Empty: no automatic backups.
   string backup_schedule = 4;
+  // Empty: Production (#616).
+  string environment_id = 5;
 }
 
 message CreateManagedDatabaseResponse {

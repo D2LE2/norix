@@ -5,7 +5,7 @@
 ## Create
 
 1. Open **Databases** → **New database**
-2. Choose the project and the engine, and write a name. Automatic backups start on, every day at 3:00 (UTC): you can change them here
+2. Choose the project, the environment and the engine, and write a name. Automatic backups start on, every day at 3:00 (UTC): you can change them here
 3. The page of the database says what Norix is doing. If it fails, it says why
 4. When it is running, [connect your app](#connect-an-app)
 
@@ -21,7 +21,7 @@ If the app is on another node, Norix deploys it on the node of the database. An 
 
 To use the address in another place, select **Copy the address**. Norix writes in the audit log who reads the password.
 
-The app must be in the **same project** and on the **same server** as the database. They share a private network, where the database has a fixed name (`norix-mdb-…`). Apps of other projects are in other networks and cannot reach it.
+The app must be in the **same [environment](./environments-variables.md#environments)** and on the **same server** as the database. They share a private network, where the database has a fixed name (`norix-mdb-…`). Apps of other environments and projects are in other networks and cannot reach it.
 
 - An app that was running before you updated Norix joins the network at its next deploy.
 - If the app is on another server, use the address of the server of the database and its port, and set `NORIX_MANAGED_DB_BIND` (see [Network access](#network-access)).
@@ -29,7 +29,7 @@ The app must be in the **same project** and on the **same server** as the databa
 
 ## Network access
 
-From outside its project, a new database only accepts connections from the same machine (`127.0.0.1`), on the port shown in **Settings**. Docker publishes ports past `ufw`, so an open database would be reachable from the internet.
+From outside its environment, a new database only accepts connections from the same machine (`127.0.0.1`), on the port shown in **Settings**. Docker publishes ports past `ufw`, so an open database would be reachable from the internet.
 
 To use another address, such as the private address of the node in your private network, set `NORIX_MANAGED_DB_BIND` in `agent.env` and restart the agent. `0.0.0.0` accepts connections from everywhere. The setting applies to containers created after the change.
 

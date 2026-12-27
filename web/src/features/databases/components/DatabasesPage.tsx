@@ -86,7 +86,7 @@ export function DatabasesPage() {
                       </td>
                       <td data-label={t('ui.state')}><StatusBadge status={state.status} label={state.label ? t(state.label) : undefined} /></td>
                       <td data-label={t('ui.project')} className="[overflow-wrap:anywhere]">
-                        {projects[item.projectId] ? <Link to={`/projects/${item.projectId}`} className="hover:underline">{projects[item.projectId]}</Link> : '—'}
+                        {projects[item.projectId] ? <Link to={`/projects/${item.projectId}`} className="hover:underline">{[projects[item.projectId], item.environmentName].filter(Boolean).join(' / ')}</Link> : '—'}
                       </td>
                       <td data-label={t('databases.lastBackup')}>{item.lastBackupAt ? timeLabel(item.lastBackupAt, locale) : t('databases.noBackupYet')}</td>
                     </tr>

@@ -52,7 +52,7 @@ cleanup() {
   for id in $(sql "select id from workloads" 2>/dev/null); do
     docker ps -aq --filter "label=norix.workload_id=$id" | xargs -r docker rm -fv >/dev/null
   done
-  for id in $PROJECTS; do docker network rm "norix-p-${id//-/}" >/dev/null 2>&1 || true; done
+  for id in $PROJECTS; do docker network ls -q --filter "name=norix-p-${id//-/}" | xargs -r docker network rm >/dev/null 2>&1 || true; done
   docker rm -fv "$PG" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
@@ -137,6 +137,7 @@ until_is 1 sql "select count(*) from nodes where status='online' and docker_sock
 PROJECT="$(rpc ProjectService/CreateProject '{"name":"smoke"}' | jq -r .project.id)"
 OTHER="$(rpc ProjectService/CreateProject '{"name":"other"}' | jq -r .project.id)"
 PROJECTS="$PROJECT $OTHER"
+STAGING="$(rpc ProjectService/CreateEnvironment "{\"projectId\":\"$PROJECT\",\"name\":\"Staging\"}" | jq -r .environment.id)"
 
 declare -A DB URI
 status() { sql "select status from managed_databases where id='$1'"; }
@@ -224,8 +225,8 @@ for engine in $ENGINES; do
 done
 app() {
   local id
-  id="$(rpc WorkloadService/CreateWorkload "$(jq -nc --arg p "$1" --arg i "$APP_IMAGE" --arg u "${URI[postgres]:-none}" \
-    '{workload:{projectId:$p,name:"app",imageOrSource:$i,replicas:1,envVars:{POSTGRES_PASSWORD:"x",DATABASE_URL:$u}}}')" | jq -r .workload.id)"
+  id="$(rpc WorkloadService/CreateWorkload "$(jq -nc --arg p "$1" --arg i "$APP_IMAGE" --arg u "${URI[postgres]:-none}" --arg e "${2:-}" \
+    '{workload:{projectId:$p,environmentId:$e,name:"app",imageOrSource:$i,replicas:1,envVars:{POSTGRES_PASSWORD:"x",DATABASE_URL:$u}}}')" | jq -r .workload.id)"
   rpc WorkloadService/Deploy "{\"workload\":{\"id\":\"$id\"},\"containerPort\":5432}" >/dev/null
   [[ -n "$id" && "$id" != null ]] || fail "the app was not created"
   echo "$id"
@@ -233,7 +234,8 @@ app() {
 app_container() { docker ps -q --filter "label=norix.workload_id=$1" | head -1; }
 MINE="$(app "$PROJECT")"
 THEIRS="$(app "$OTHER")"
-for id in "$MINE" "$THEIRS"; do
+TEST_APP="$(app "$PROJECT" "$STAGING")" # the same name, in another environment (#616)
+for id in "$MINE" "$THEIRS" "$TEST_APP"; do
   for _ in $(seq 240); do [[ -n "$(app_container "$id")" ]] && break; sleep 0.5; done
   [[ -n "$(app_container "$id")" ]] || fail "the app did not start"
 done
@@ -250,8 +252,22 @@ for engine in $ENGINES; do
   fi
   until_is before "${client[@]/APP/$(app_container "$MINE")}"
   if out="$("${client[@]/APP/$(app_container "$THEIRS")}" 2>&1)"; then fail "another project reached $engine: $out"; fi
-  log "$engine: the app connects, another project does not"
+  if out="$("${client[@]/APP/$(app_container "$TEST_APP")}" 2>&1)"; then fail "Staging reached the $engine of Production: $out"; fi
+  log "$engine: the app connects, another project and another environment do not"
 done
+
+# Staging has a database with the same name, and its app reaches it (#616).
+engine="${ENGINES%% *}"
+if [[ "$engine" == postgres ]]; then
+  STAGING_DB="$(rpc DatabaseService/CreateManagedDatabase \
+    "{\"projectId\":\"$PROJECT\",\"environmentId\":\"$STAGING\",\"name\":\"smoke-postgres\",\"engine\":\"MANAGED_DATABASE_ENGINE_POSTGRES\"}" | jq -r .database.id)"
+  until_is ready status "$STAGING_DB"
+  uri="$(rpc DatabaseService/RevealManagedDatabaseUri "{\"id\":\"$STAGING_DB\"}" | jq -r .connectionUri)"
+  connects() { docker exec -e PGCONNECT_TIMEOUT=5 "$(app_container "$1")" psql "$uri" -Atqc 'SELECT 1'; }
+  until_is 1 connects "$TEST_APP"
+  if connects "$MINE" >/dev/null 2>&1; then fail "Production reached the database of Staging"; fi
+  log "Staging: its app reaches its own database, and Production does not"
+fi
 
 # The Terraform provider creates, deploys, changes and deletes an app on the same server (#334).
 if [[ "$TERRAFORM" == 1 ]]; then

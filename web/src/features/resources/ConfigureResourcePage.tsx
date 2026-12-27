@@ -120,8 +120,8 @@ export function ConfigureResourcePage() {
           <Summary
             rows={[
               [t('ui.project'), target.projectName],
-              // A database and a Compose file belong to the project, not to one environment.
-              ...(database || kind === 'compose' ? [] : [[t('appTemplates.environment'), target.environmentName] as [string, string]]),
+              // A Compose file is in the network of the project, with Production.
+              ...(kind === 'compose' ? [] : [[t('appTemplates.environment'), target.environmentName] as [string, string]]),
               ...(database
                 ? ([[t('create.does.password'), t('create.does.passwordText')], [t('create.does.access'), t('create.does.accessText')]] as [string, string][])
                 : []),
@@ -398,7 +398,7 @@ function DatabaseForm({ target, back, engine }: FormProps & { engine: string }) 
     const item = DB_CATALOG.find((entry) => entry.key === engine)
     if (!item) return
     void run(async () => {
-      const made = await createManagedDatabase({ projectId: target.projectId, name: name.trim(), engine: item.engine, backupSchedule: PLANS[plan] })
+      const made = await createManagedDatabase({ projectId: target.projectId, environmentId: target.environmentId, name: name.trim(), engine: item.engine, backupSchedule: PLANS[plan] })
       navigate(`/databases/${made.id}`)
     })
   }

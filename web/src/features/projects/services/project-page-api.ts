@@ -20,7 +20,8 @@ export type ProjectResource = {
 export type ProjectPage = {
   id: string
   name: string
-  environments: { id: string; name: string; slug: string }[]
+  /** An isolated environment has its own network. The others share the one of the project (#616). */
+  environments: { id: string; name: string; slug: string; isolated: boolean }[]
   resources: ProjectResource[]
 }
 

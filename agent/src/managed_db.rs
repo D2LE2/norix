@@ -66,8 +66,11 @@ impl Runtime {
             return Ok(observed);
         }
 
-        // Apps of the project reach the database by the name of its container (#512).
-        let network = project_network_name(&desired.project_id)?;
+        // Apps of its environment reach the database by the name of its container (#512).
+        let network = match desired.network_name.trim() {
+            "" => project_network_name(&desired.project_id)?,
+            of_environment => of_environment.to_string(),
+        };
         self.ensure_network(&network).await?;
 
         if !desired.volume_name.is_empty() {

@@ -85,6 +85,8 @@ func FindWorkloadByName(ctx context.Context, pool *pgxpool.Pool, tenantID, proje
 		       COALESCE(volume_mounts::text, '[]'), COALESCE(volume_pending_op::text, ''), COALESCE(volume_backups::text, '[]')
 		FROM workloads
 		WHERE project_id = $1::uuid AND name = $2 AND status <> 'deleting'
+		-- The same name can be in several environments (#616): Production first.
+		ORDER BY (SELECT isolated FROM environments e WHERE e.id = environment_id), created_at
 		LIMIT 1`, projectID, name,
 	).Scan(
 		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.EnvironmentID, &workload.Name,

@@ -65,6 +65,7 @@ export async function revealManagedDatabaseUri(id: string): Promise<string> {
 
 export async function createManagedDatabase(input: {
   projectId: string
+  environmentId: string
   name: string
   engine: ManagedDatabaseEngine
   /** Five fields of crontab in UTC. Empty: no automatic backups. */
@@ -73,6 +74,7 @@ export async function createManagedDatabase(input: {
   const response = await databaseClient.createManagedDatabase(
     create(CreateManagedDatabaseRequestSchema, {
       projectId: input.projectId,
+      environmentId: input.environmentId,
       name: input.name,
       engine: input.engine,
       backupSchedule: input.backupSchedule,

@@ -4,7 +4,18 @@ Norix merges **project environments** with **hierarchical shared variables** so 
 
 ## Environments
 
-Each project has one or more **environments** (for example `production`, `staging`). Apps belong to exactly one environment. The page of the project has one tab for each environment. Databases and Compose apps belong to the project, so every environment shows them. To delete an empty environment, open **Danger zone** in the project; `production` always stays.
+Each project has one or more **environments** (for example `production`, `staging`). Apps belong to exactly one environment. The page of the project has one tab for each environment.
+
+Each environment has its own names, databases and private network ([#616](https://github.com/D2LE2/norix/issues/616)):
+
+- `web` can be in Production and in Staging at the same time.
+- An app reaches only the databases of its environment by their name. Internal names are `<app>.<project>.norix.internal` in Production and `<app>.<environment>.<project>.norix.internal` in the others.
+- A port that an app publishes on its server is still open to everything that reaches that server. To limit where an app connects, see [Networks](./network.md).
+- [Compose apps](./compose-stacks.md) are in the network of Production.
+
+**Environments created before this version** keep sharing the network of Production, so nothing stops working when you update. Their databases are now in Production. Two environments that share a network cannot have an app with the same name. To separate one, create a new environment and move its apps there. The agent of each node must also be updated.
+
+To delete an empty environment, open **Danger zone** in the project; `production` always stays.
 
 See also: [getting started](./getting-started.md), [variable stores overview](./variable-stores.md).
 

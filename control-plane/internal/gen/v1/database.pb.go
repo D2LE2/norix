@@ -95,10 +95,12 @@ type ManagedDatabase struct {
 	// Last provision/reconcile error from the agent (empty when healthy).
 	LastError string `protobuf:"bytes,13,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	// Automatic backups that stay. The older ones are deleted.
-	BackupKeep    int32 `protobuf:"varint,14,opt,name=backup_keep,json=backupKeep,proto3" json:"backup_keep,omitempty"`
-	NextBackupAt  int64 `protobuf:"varint,15,opt,name=next_backup_at,json=nextBackupAt,proto3" json:"next_backup_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BackupKeep      int32  `protobuf:"varint,14,opt,name=backup_keep,json=backupKeep,proto3" json:"backup_keep,omitempty"`
+	NextBackupAt    int64  `protobuf:"varint,15,opt,name=next_backup_at,json=nextBackupAt,proto3" json:"next_backup_at,omitempty"`
+	EnvironmentId   string `protobuf:"bytes,16,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
+	EnvironmentName string `protobuf:"bytes,17,opt,name=environment_name,json=environmentName,proto3" json:"environment_name,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ManagedDatabase) Reset() {
@@ -234,6 +236,20 @@ func (x *ManagedDatabase) GetNextBackupAt() int64 {
 		return x.NextBackupAt
 	}
 	return 0
+}
+
+func (x *ManagedDatabase) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
+}
+
+func (x *ManagedDatabase) GetEnvironmentName() string {
+	if x != nil {
+		return x.EnvironmentName
+	}
+	return ""
 }
 
 type ListManagedDatabasesRequest struct {
@@ -646,8 +662,10 @@ type CreateManagedDatabaseRequest struct {
 	Name      string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// Five fields of crontab in UTC, for example "0 3 * * *". Empty: no automatic backups.
 	BackupSchedule string `protobuf:"bytes,4,opt,name=backup_schedule,json=backupSchedule,proto3" json:"backup_schedule,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Empty: Production (#616).
+	EnvironmentId string `protobuf:"bytes,5,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateManagedDatabaseRequest) Reset() {
@@ -704,6 +722,13 @@ func (x *CreateManagedDatabaseRequest) GetName() string {
 func (x *CreateManagedDatabaseRequest) GetBackupSchedule() string {
 	if x != nil {
 		return x.BackupSchedule
+	}
+	return ""
+}
+
+func (x *CreateManagedDatabaseRequest) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
 	}
 	return ""
 }
@@ -1223,7 +1248,7 @@ var File_v1_database_proto protoreflect.FileDescriptor
 
 const file_v1_database_proto_rawDesc = "" +
 	"\n" +
-	"\x11v1/database.proto\x12\x02v1\"\xf5\x03\n" +
+	"\x11v1/database.proto\x12\x02v1\"\xc7\x04\n" +
 	"\x0fManagedDatabase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1244,7 +1269,9 @@ const file_v1_database_proto_rawDesc = "" +
 	"last_error\x18\r \x01(\tR\tlastError\x12\x1f\n" +
 	"\vbackup_keep\x18\x0e \x01(\x05R\n" +
 	"backupKeep\x12$\n" +
-	"\x0enext_backup_at\x18\x0f \x01(\x03R\fnextBackupAt\"<\n" +
+	"\x0enext_backup_at\x18\x0f \x01(\x03R\fnextBackupAt\x12%\n" +
+	"\x0eenvironment_id\x18\x10 \x01(\tR\renvironmentId\x12)\n" +
+	"\x10environment_name\x18\x11 \x01(\tR\x0fenvironmentName\"<\n" +
 	"\x1bListManagedDatabasesRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"Q\n" +
@@ -1276,13 +1303,14 @@ const file_v1_database_proto_rawDesc = "" +
 	"\x1fRevealManagedDatabaseUriRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"I\n" +
 	" RevealManagedDatabaseUriResponse\x12%\n" +
-	"\x0econnection_uri\x18\x01 \x01(\tR\rconnectionUri\"\xad\x01\n" +
+	"\x0econnection_uri\x18\x01 \x01(\tR\rconnectionUri\"\xd4\x01\n" +
 	"\x1cCreateManagedDatabaseRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x121\n" +
 	"\x06engine\x18\x02 \x01(\x0e2\x19.v1.ManagedDatabaseEngineR\x06engine\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12'\n" +
-	"\x0fbackup_schedule\x18\x04 \x01(\tR\x0ebackupSchedule\"P\n" +
+	"\x0fbackup_schedule\x18\x04 \x01(\tR\x0ebackupSchedule\x12%\n" +
+	"\x0eenvironment_id\x18\x05 \x01(\tR\renvironmentId\"P\n" +
 	"\x1dCreateManagedDatabaseResponse\x12/\n" +
 	"\bdatabase\x18\x01 \x01(\v2\x13.v1.ManagedDatabaseR\bdatabase\".\n" +
 	"\x1cDeleteManagedDatabaseRequest\x12\x0e\n" +

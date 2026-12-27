@@ -10,8 +10,8 @@ import (
 func TestProjectPageHasEveryResource(t *testing.T) {
 	f := newAdoptFixture(t)
 	project := f.home().Projects[0].ID
-	f.exec(`INSERT INTO managed_databases (organization_id, project_id, engine, name, status, node_id, container_id)
-		VALUES ($1::uuid, $2::uuid, 'postgres', 'orders', 'ready', $3::uuid, 'c9')`, f.org, project, f.node)
+	f.exec(`INSERT INTO managed_databases (organization_id, project_id, environment_id, engine, name, status, node_id, container_id)
+		VALUES ($1::uuid, $2::uuid, (SELECT id FROM environments WHERE project_id = $2::uuid), 'postgres', 'orders', 'ready', $3::uuid, 'c9')`, f.org, project, f.node)
 	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, name, git_url, domains)
 		VALUES ($1::uuid, $2::uuid, 'todo', 'https://example.com/a.git', '{"web":"todo.example.com"}')`, f.org, project)
 
@@ -21,7 +21,7 @@ func TestProjectPageHasEveryResource(t *testing.T) {
 		t.Fatalf("page: %+v", page)
 	}
 	database, compose, app := page.Resources[0], page.Resources[1], page.Resources[2]
-	if database.Kind != "database" || database.Source != "postgres" || database.EnvironmentID != "" || database.Nodes == "" {
+	if database.Kind != "database" || database.Source != "postgres" || database.EnvironmentID != page.Environments[0].ID || database.Nodes == "" {
 		t.Fatalf("database: %+v", database)
 	}
 	if compose.Kind != "compose" || compose.Domain != "todo.example.com" || compose.Nodes != "" {

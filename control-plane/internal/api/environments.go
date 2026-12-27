@@ -17,6 +17,7 @@ func environmentToProto(item db.Environment) *paasv1.Environment {
 		ProjectId: item.ProjectID,
 		Name:      item.Name,
 		Slug:      item.Slug,
+		Isolated:  item.Isolated,
 		CreatedAt: item.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }
@@ -29,7 +30,7 @@ func environmentError(operation string, err error) error {
 	case errors.Is(err, db.ErrEnvironmentNotFound):
 		return connect.NewError(connect.CodeNotFound, "environment not found")
 	case errors.Is(err, db.ErrEnvironmentInUse):
-		return connect.NewError(connect.CodeFailedPrecondition, "environment still has applications")
+		return connect.NewError(connect.CodeFailedPrecondition, "environment still has applications or databases")
 	default:
 		return internalError(operation, err)
 	}

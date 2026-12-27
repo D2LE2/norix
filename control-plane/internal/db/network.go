@@ -343,8 +343,10 @@ func ensurePlatformCertTx(ctx context.Context, tx pgx.Tx, tenantID string) error
 
 func syncWorkloadDNSTx(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	rows, err := tx.Query(ctx, `
-		SELECT w.id::text, w.project_id::text, w.name, p.name, COALESCE(n.wg_address, ''), COALESCE(w.host_port, 0)
+		SELECT w.id::text, w.project_id::text, w.name, p.name, COALESCE(n.wg_address, ''), COALESCE(w.host_port, 0),
+		       CASE WHEN e.isolated THEN e.slug ELSE '' END
 		FROM workloads w
+		JOIN environments e ON e.id = w.environment_id
 		JOIN projects p ON p.id = w.project_id
 		LEFT JOIN nodes n ON n.id = w.assigned_node_id
 		WHERE w.status <> 'deleting'`)
@@ -354,11 +356,12 @@ func syncWorkloadDNSTx(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	type dnsRow struct {
 		WorkloadID, ProjectID, WorkloadName, ProjectName, WGAddress string
 		HostPort                                                    int32
+		IsolatedSlug                                                string
 	}
 	items := make([]dnsRow, 0)
 	for rows.Next() {
 		var item dnsRow
-		if err := rows.Scan(&item.WorkloadID, &item.ProjectID, &item.WorkloadName, &item.ProjectName, &item.WGAddress, &item.HostPort); err != nil {
+		if err := rows.Scan(&item.WorkloadID, &item.ProjectID, &item.WorkloadName, &item.ProjectName, &item.WGAddress, &item.HostPort, &item.IsolatedSlug); err != nil {
 			rows.Close()
 			return err
 		}
@@ -370,6 +373,9 @@ func syncWorkloadDNSTx(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	}
 	for _, item := range items {
 		fqdn := network.ServiceFQDN(item.ProjectName, item.WorkloadName)
+		if item.IsolatedSlug != "" {
+			fqdn = network.EnvironmentFQDN(item.ProjectName, item.IsolatedSlug, item.WorkloadName)
+		}
 		value := strings.TrimSuffix(item.WGAddress, "/32")
 		if value == "" {
 			value = "127.0.0.1"

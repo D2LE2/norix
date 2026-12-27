@@ -4,10 +4,10 @@ import { requireE2E, signedIn } from './helpers'
 const HIDDEN = 'postgres://norix:***@norix-mdb-d1:5432/orders'
 const COMPLETE = 'postgres://norix:s3cret@norix-mdb-d1:5432/orders'
 const DATABASE = {
-  id: 'd1', projectId: 'p1', engine: 'MANAGED_DATABASE_ENGINE_POSTGRES', name: 'orders', status: 'ready', nodeId: 'n1',
+  id: 'd1', projectId: 'p1', environmentId: 'e1', environmentName: 'Production', engine: 'MANAGED_DATABASE_ENGINE_POSTGRES', name: 'orders', status: 'ready', nodeId: 'n1',
   connectionUri: HIDDEN, hostPort: 20001, backupSchedule: '0 3 * * *', backupKeep: 7, containerId: 'abc',
 }
-const APP = { id: 'a1', projectId: 'p1', name: 'shop', imageOrSource: 'nginx:alpine', status: 'running', assignedNodeId: 'n2', replicaCount: 1, containerPort: 80, envVars: { KEY: '••••' } }
+const APP = { id: 'a1', projectId: 'p1', environmentId: 'e1', name: 'shop', imageOrSource: 'nginx:alpine', status: 'running', assignedNodeId: 'n2', replicaCount: 1, containerPort: 80, envVars: { KEY: '••••' } }
 
 test.describe('Databases (#303)', () => {
   test.beforeAll(() => {
@@ -20,6 +20,7 @@ test.describe('Databases (#303)', () => {
       'DatabaseService/GetManagedDatabase': { database: { ...DATABASE, ...database }, operations },
       'DatabaseService/RevealManagedDatabaseUri': { connectionUri: COMPLETE },
       'ProjectService/ListProjects': { projects: [{ id: 'p1', name: 'store' }] },
+      'ProjectService/ListEnvironments': { environments: [{ id: 'e1', name: 'Production' }, { id: 'e2', name: 'Staging', isolated: true }] },
       'WorkloadService/ListWorkloads': { workloads: apps },
       'AgentService/ListNodes': { nodes: [{ id: 'n1', name: 'fra-1', status: 'online' }, { id: 'n2', name: 'fra-2', status: 'online' }] },
     }
@@ -69,6 +70,12 @@ test.describe('Databases (#303)', () => {
     expect(workload.imageOrSource).toBe('nginx:alpine')
     await deployed
     await expect(page).toHaveURL(/\/projects\/p1\/workloads\/a1$/)
+  })
+
+  test('only the apps of its environment can use a database (#616)', async ({ page }) => {
+    await open(page, '/databases/d1', { apps: [{ ...APP, environmentId: 'e2' }] })
+    await page.getByRole('button', { name: 'Connect to an app' }).locator('visible=true').first().click()
+    await expect(page.getByRole('dialog')).toContainText('This environment has no apps yet.')
   })
 
   test('an app that cannot move does not pretend to work', async ({ page }) => {

@@ -213,8 +213,11 @@ func (service WorkloadService) CreateWorkload(ctx context.Context, request *paas
 		UserID: identity.UserID,
 		Email:  identity.Email,
 	})
+	if errors.Is(err, db.ErrEnvironmentInvalid) {
+		return nil, environmentError("create workload", err)
+	}
 	if err != nil {
-		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrEnvironmentInvalid) || errors.Is(err, db.ErrPreferredNodeNotFound) {
+		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrPreferredNodeNotFound) {
 			return nil, invalidArgument(err.Error())
 		}
 		return nil, internalError("create workload", err)
@@ -293,6 +296,9 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 		UserID: identity.UserID,
 		Email:  identity.Email,
 	})
+	if errors.Is(err, db.ErrEnvironmentInvalid) {
+		return nil, environmentError("update workload", err)
+	}
 	if err != nil {
 		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrPreferredNodeNotFound) {
 			return nil, invalidArgument(err.Error())
