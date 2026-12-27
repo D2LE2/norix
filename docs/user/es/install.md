@@ -51,6 +51,23 @@ Descarga el programa de la release y comprueba su suma SHA256 y su firma antes d
 
 Puedes ejecutar el mismo comando otra vez. Conserva tu configuración.
 
+## Cambiar un ajuste
+
+Escribe la variable en el fichero de configuración y vuelve a arrancar Norix:
+
+```bash
+# Docker: /data/norix/source/.env
+cd /data/norix/source
+sudo docker compose --env-file .env -f deploy/norix/docker-compose.prod.yml up -d
+
+# Sin Docker: /etc/norix/control-plane.env
+sudo systemctl restart norix-control-plane
+```
+
+Si el panel tiene dominio propio, añade `-f deploy/norix/docker-compose.panel-tls.yml` después del primer fichero `-f`.
+
+Con Docker, el mismo fichero tiene los ajustes del agente de este servidor. Un ajuste que es la ruta de un fichero, como `NORIX_TLS_CERT`, necesita además ese fichero dentro del contenedor.
+
 ## Comprueba que funciona
 
 ```bash

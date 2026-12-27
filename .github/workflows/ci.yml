@@ -25,6 +25,9 @@ jobs:
       - name: Documentation (links, English and Spanish, #318)
         run: python3 scripts/check-docs.py
 
+      - name: Documented settings reach the containers (#650)
+        run: python3 scripts/check-compose-env.py
+
       - name: Setup Buf CLI
         uses: bufbuild/buf-setup-action@v1
         with:
