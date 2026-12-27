@@ -25,6 +25,7 @@ const PreviewsPage = lazy(() => import('../features/previews/components/Previews
 const WasmPage = lazy(() => import('../features/wasm/components/WasmPage').then((m) => ({ default: m.WasmPage })))
 const AccessPage = lazy(() => import('../features/teams/components/AccessPage').then((m) => ({ default: m.AccessPage })))
 const TeamDetailPage = lazy(() => import('../features/teams/components/TeamDetailPage').then((m) => ({ default: m.TeamDetailPage })))
+const WelcomePage = lazy(() => import('../features/auth/components/WelcomePage').then((m) => ({ default: m.WelcomePage })))
 const NotificationsPage = lazy(() => import('../features/settings/components/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
 const NewResourcePage = lazy(() => import('../features/resources/NewResourcePage').then((m) => ({ default: m.NewResourcePage })))
 const ConfigureResourcePage = lazy(() => import('../features/resources/ConfigureResourcePage').then((m) => ({ default: m.ConfigureResourcePage })))
@@ -40,6 +41,7 @@ export function AuthenticatedRoutes({
     <Routes>
       <Route element={<DashboardShell user={user} onSignOut={onSignOut} />}>
         <Route index element={<Navigate to="/overview" replace />} />
+        <Route path="welcome" element={<WelcomePage />} />
         <Route path="overview" element={<OverviewPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="app-templates" element={<NewResourcePage key="services" show="services" />} />

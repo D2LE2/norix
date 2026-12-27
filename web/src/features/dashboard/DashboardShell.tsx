@@ -65,6 +65,7 @@ const CRUMB_KEYS: Record<string, MessageKey> = {
   access: 'shell.teamAccess',
   settings: 'nav.settings',
   notifications: 'shell.notifications',
+  welcome: 'welcome.title',
   'app-templates': 'shell.services',
   new: 'shell.newResource',
 }

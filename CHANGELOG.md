@@ -19,6 +19,8 @@
 
 ### Changed
 
+- The first account of the panel needs three answers (#296): your name, your email and a password. The installer prints a link that already has the installation token. Then a page shows the three steps to your first app.
+- **Sign in** has the look of the panel and says which server it is (#296). The code of the phone is a second step, and only if your account has it. A button shows the password, so you write it once.
 - Every page with a list says the next step when it has nothing, and says what failed with **Retry** when it cannot load (#311). A test opens all of them in both cases.
 - **Notifications** is one table for all the projects (#310). It asks where, the link and when, sends a test at once, and shows the last error of each destination. If the panel has no mail server, it says so before you write.
 - The messages of Slack, Discord and email use plain words: `The app "web" (shop) could not be deployed` and not `[norix] deploy.failed shop/web` (#310). The JSON of a webhook is the same.
@@ -52,6 +54,7 @@
 
 ### Fixed
 
+- With a wrong installation token, the panel said that you had no permission (#296). Now it says what is wrong and asks for the token again.
 - With the Docker installation, the mail server of the notifications could not be configured: the `NORIX_SMTP_` variables did not reach the panel (#310).
 - The search in the logs only looked at the last 500 lines, and gave the same time to every line of an app (#308).
 - The samples of the nodes stay for two hours (#308). Before, 5,000 stayed for all the nodes together: with five nodes or more there was less than one hour of each.

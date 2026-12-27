@@ -6,9 +6,9 @@ This page assumes that Norix is already installed and you can open the dashboard
 
 ## 1. First admin
 
-On a fresh install the UI asks you to create the **first admin** (bootstrap). That user owns the first organization.
+The installer prints a **link** at the end. Open it, and write your name, your email and a password: that account owns the panel. The link works once.
 
-You need the **installation token**, so nobody else can take the account before you. The installer prints it at the end. It is also in the panel log until the first admin exists:
+The link has the **installation token** after the `#`, so nobody else can take the account before you. If you open the panel without the link, it asks for the token. It is also in the panel log until the first admin exists:
 
 ```bash
 # Docker (in the folder of the installation)
