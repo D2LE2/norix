@@ -4,7 +4,7 @@
 
 What has to be true before the `v1.0.0` tag exists (#470). A row is `ready` only with a link that anyone can open. The tag needs every row `ready`, or a written reason to leave it for later.
 
-**Last review:** 2026-12-27, on `main` after [#673](https://github.com/D2LE2/norix/pull/673).
+**Last review:** 2026-12-27, on `main` after [#674](https://github.com/D2LE2/norix/pull/674).
 
 ## Trust and safety (Stage 0)
 
@@ -32,8 +32,8 @@ Nobody outside the project has reviewed the security. The README says so.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| New panel | [#602](https://github.com/D2LE2/norix/issues/602) | see the issue |
-| One flow to create anything | [#321](https://github.com/D2LE2/norix/issues/321) | see the issue |
+| New panel | [#602](https://github.com/D2LE2/norix/issues/602) | ready |
+| One flow to create anything | [#321](https://github.com/D2LE2/norix/issues/321) | ready |
 | Core features | [#343](https://github.com/D2LE2/norix/issues/343) | ready |
 | Serverless functions | Left for v1.1.0: [#355](https://github.com/D2LE2/norix/issues/355). The maturity table says *Planned* | left for later |
 

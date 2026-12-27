@@ -4,7 +4,7 @@
 
 Lo que tiene que cumplirse antes de que exista el tag `v1.0.0` (#470). Una fila está `lista` solo con un enlace que cualquiera pueda abrir. El tag necesita todas las filas `listas`, o un motivo escrito para dejar una para después.
 
-**Última revisión:** 2026-12-27, sobre `main` después de [#673](https://github.com/D2LE2/norix/pull/673).
+**Última revisión:** 2026-12-27, sobre `main` después de [#674](https://github.com/D2LE2/norix/pull/674).
 
 ## Confianza y seguridad (etapa 0)
 
@@ -32,8 +32,8 @@ Nadie de fuera del proyecto ha revisado la seguridad. El README lo dice.
 
 | Criterio | Evidencia | Estado |
 |---|---|---|
-| Panel nuevo | [#602](https://github.com/D2LE2/norix/issues/602) | ver el issue |
-| Un solo camino para crear cualquier cosa | [#321](https://github.com/D2LE2/norix/issues/321) | ver el issue |
+| Panel nuevo | [#602](https://github.com/D2LE2/norix/issues/602) | lista |
+| Un solo camino para crear cualquier cosa | [#321](https://github.com/D2LE2/norix/issues/321) | lista |
 | Funciones principales | [#343](https://github.com/D2LE2/norix/issues/343) | lista |
 | Funciones serverless | Quedan para la v1.1.0: [#355](https://github.com/D2LE2/norix/issues/355). La tabla de madurez dice *Planned* | para después |
 
