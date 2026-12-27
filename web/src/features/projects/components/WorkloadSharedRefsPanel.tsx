@@ -110,6 +110,7 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
           <select
             id="shared-ref-pick"
             className="h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+            aria-label={t('sharedRefs.choose')}
             value={pick}
             onChange={(e) => setPick(e.target.value)}
             disabled={busy || options.length === 0}
@@ -124,6 +125,7 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
         </div>
         <Input
           className="sm:max-w-[10rem]"
+          aria-label={t('sharedRefs.alias')}
           placeholder={t('sharedRefs.alias')}
           value={alias}
           onChange={(e) => setAlias(e.target.value)}

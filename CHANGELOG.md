@@ -64,6 +64,7 @@
 - The address of a preview did not open: its domain was never sent to the proxy (#350). `NORIX_PREVIEW_DOMAIN` chooses the end of the addresses.
 - Every push wrote a new comment in the pull request, and previews ignored the limits of the team (#350).
 - **Security:** a pull request from a fork does not get a preview (#350). Anyone can open one, and its code would run on the server.
+- With the keyboard, closing a dialog goes back to the button that opened it, and not to the top of the page (#320). On a phone, **More options** of an app no longer leaves the screen, and the sections start at the one that is open.
 - With Docker, almost 70 documented settings did nothing: they were in the settings file, and the containers never got them (#650). Among them, the backups in S3, the retention of logs and the limits.
 - The private network between nodes (#348). A node looked for the others by their name, and one name without DNS left it without connection: now it uses their IP. The agent closed and opened the network at each check-in, and now only when something changes. After deleting a node, two nodes could get the same address.
 - With a wrong installation token, the panel said that you had no permission (#296). Now it says what is wrong and asks for the token again.
