@@ -140,12 +140,8 @@ func UpsertSSOProvider(ctx context.Context, pool *pgxpool.Pool, organizationID s
 			enabled = EXCLUDED.enabled,
 			updated_at = NOW()
 		RETURNING id::text, organization_id::text, name, kind, issuer_url, client_id, enabled, metadata::text`
-	secretEnc := clientSecret
-	if secretEnc == "" {
-		secretEnc = " "
-	}
 	err = tx.QueryRow(ctx, query,
-		organizationID, name, kind, provider.IssuerURL, provider.ClientID, secretEnc, meta, provider.Enabled,
+		organizationID, name, kind, provider.IssuerURL, provider.ClientID, strings.TrimSpace(clientSecret), meta, provider.Enabled,
 	).Scan(&stored.ID, &stored.OrganizationID, &stored.Name, &stored.Kind, &stored.IssuerURL, &stored.ClientID, &stored.Enabled, &meta)
 	if err != nil {
 		return SSOProvider{}, fmt.Errorf("upsert sso provider: %w", err)
@@ -246,7 +242,7 @@ func FindOrCreateSSOUser(ctx context.Context, pool *pgxpool.Pool, organizationID
 	if err != nil {
 		return AuthUser{}, fmt.Errorf("create sso user: %w", err)
 	}
-	if _, err := EnsureDefaultTeam(ctx, tx, organizationID, userID); err != nil {
+	if err := joinDefaultTeam(ctx, tx, organizationID, userID, "member"); err != nil {
 		return AuthUser{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {

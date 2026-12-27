@@ -32,7 +32,7 @@
   ["wasm","Wasm functions","Funciones Wasm","Small functions with limits. Experimental.","Funciones pequeñas con límites. Experimental."]]},
  {"en":"People and settings","es":"Personas y ajustes","items":[
   ["login","Sign in","Inicio de sesión","Password, and a second factor if you turn it on.","Contraseña, y segundo factor si lo activas."],
-  ["access","Access","Acceso","Teams, single sign-on and API tokens.","Equipos, inicio de sesión único y tokens de API."],
-  ["team","One team","Un equipo","Usage, limits and shared variables.","Consumo, límites y variables compartidas."],
+  ["access","Access","Acceso","Who can enter, and what each person can do.","Quién puede entrar y qué puede hacer."],
+  ["team","One team","Un equipo","Members, limits and shared variables.","Miembros, límites y variables compartidas."],
   ["settings-notifications","Notifications","Notificaciones","Webhook, Slack, Discord or email.","Webhook, Slack, Discord o correo."]]}
 ]

@@ -270,7 +270,7 @@ function Account({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-60">
-        <DropdownMenuItem onSelect={() => navigate('/access')}>
+        <DropdownMenuItem onSelect={() => navigate('/access/account')}>
           <CircleUserRound aria-hidden />
           {t('shell.myAccount')}
         </DropdownMenuItem>

@@ -23,13 +23,13 @@ export async function listPersonalAccessTokens(): Promise<PersonalAccessToken[]>
   return response.tokens
 }
 
-export async function createPersonalAccessToken(name: string, scopes: string[] = ['*']): Promise<{
+export async function createPersonalAccessToken(name: string, expiresAt: string): Promise<{
   token?: PersonalAccessToken
   plaintext: string
 }> {
   const response = await authClient.createPersonalAccessToken(create(CreatePersonalAccessTokenRequestSchema, {
     name,
-    scopes,
+    expiresAt,
   }))
   return { token: response.token, plaintext: response.plaintext }
 }

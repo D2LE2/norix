@@ -1,22 +1,44 @@
 # Acceso y equipos
 
-**Equipo y acceso**: miembros, roles, SSO/OIDC, **SAML** (#55), TOTP, PAT y **cuotas de equipo** (#56). Detalle operador (OIDC + SAML + TOTP): [`AUTH_OIDC_TOTP.es.md`](../../AUTH_OIDC_TOTP.es.md).
+**Equipo y acceso** tiene tres partes: **Personas** (quién puede entrar), **Mi cuenta** (tu segundo paso y tus tokens) y **Organización** (equipos, entrada con la cuenta de tu empresa, variables compartidas y registros). Detalle para operadores (OIDC, SAML y TOTP): [`AUTH_OIDC_TOTP.es.md`](../../AUTH_OIDC_TOTP.es.md).
 
-**Añadir miembro** enlaza un usuario Norix **ya existente** por correo (`TeamService.AddTeamMember`). No hay email de invitación, lista de invitaciones pendientes ni enlace de aceptación (#202).
+## Invitar a una persona
 
-## Cuotas de equipo
+1. Abre **Equipo y acceso** → **Personas** → **Invitar a una persona**.
+2. Escribe su correo y elige qué puede hacer.
+3. Copia el enlace y envíaselo. Norix no envía correos y muestra el enlace una sola vez.
 
-En **Equipo y acceso**, elige un equipo para ver uso y fijar topes blandos:
+La persona abre el enlace, elige un nombre y una contraseña, y entra. El enlace sirve una vez y durante 7 días. Si alguien lo perdió, invítale otra vez: el enlace anterior deja de funcionar. Puedes cancelar una invitación que nadie ha usado.
 
-| Tope | Cómo se mide | Dónde se aplica |
+El token del enlace va después del `#`: el navegador no lo envía al servidor al abrir la página, y no queda en los logs de un proxy. Norix guarda solo su hash.
+
+| Rol | Puede |
+|---|---|
+| Propietario | Todo. Nadie puede cambiarlo ni quitarlo |
+| Administrador | Todo: también invitar, quitar personas y restaurar el panel |
+| Miembro | Ver los proyectos, las apps y sus logs, pero no cambiarlos |
+
+**Quitar** cierra al momento las sesiones de la persona y anula sus tokens. Sus proyectos y apps se quedan. Quien entra con la cuenta de tu empresa puede volver a entrar: quítalo también allí.
+
+## Segundo paso para entrar
+
+**Mi cuenta** → **Activar**. Añade la clave a una app que dé códigos y escribe el código que muestra. Para cambiar de teléfono, Norix pide antes un código del anterior. Quien entra con la cuenta de tu empresa lo configura allí.
+
+## Equipos
+
+Un equipo tiene sus personas, sus límites y sus variables. **Organización** → elige un equipo. Solo se puede añadir a alguien que ya puede entrar en el panel.
+
+Un límite vacío significa sin límite:
+
+| Límite | Cómo se mide | Dónde se aplica |
 |---|---|---|
-| Max vCPU | `cpu_shares/1024` × réplicas (+ sandboxes) | Create / Update app, autoscaler al subir |
-| Max RAM MB | `memory_limit_mb` × réplicas (+ sandboxes) | igual |
-| Max apps | apps activos (no `failed` / `deleting`) | CreateWorkload |
-| Max replicas | suma de `replica_count` | Create / Update / autoscaler |
-| Max sandboxes / previews / disk | medidores existentes | create sandbox / preview / disco |
+| Procesadores | `cpu_shares/1024` × copias (+ sandboxes) | Crear / actualizar app, autoscaler al subir |
+| Memoria (MB) | `memory_limit_mb` × copias (+ sandboxes) | igual |
+| Apps | apps activas (no `failed` / `deleting`) | Crear app |
+| Copias en marcha | suma de `replica_count` | Crear / actualizar / autoscaler |
+| Sandboxes / previews / disco (solo API) | medidores existentes | crear sandbox / preview / disco |
 
-`0` = ilimitado. Si se supera → Connect `FailedPrecondition` (otros equipos no se ven afectados). Uso vía `TeamService.GetTeamUsage` y en la UI.
+En la API, `0` significa sin límite. Si se supera → Connect `FailedPrecondition` (otros equipos no se ven afectados). Uso vía `TeamService.GetTeamUsage` y en la UI.
 
 Los topes duros de entorno (`NORIX_MAX_*`) siguen aplicando — ver [límites de escala](./scale-limits.md).
 
@@ -36,11 +58,11 @@ Los topes duros de entorno (`NORIX_MAX_*`) siguen aplicando — ver [límites de
 
 ## Tokens de acceso personal (PAT)
 
-1. **Equipo y acceso** → **Tokens de acceso personal**.
-2. **Create token** (nombre p.ej. `cli` o `mcp`) → copia el valor `norix_pat_…` (solo una vez).
+1. **Equipo y acceso** → **Mi cuenta**.
+2. **Crear token**: un nombre (p. ej. `cli` o `mcp`) y cuándo caduca → copia el valor `norix_pat_…`. Se muestra una sola vez.
 3. Llama a la API con `Authorization: Bearer <token>`.
-4. **Revoke** al terminar; en DB solo hay hash SHA-256.
+4. **Revocar** al terminar; en DB solo hay hash SHA-256.
 
-Heredan el rol del usuario. Expiración opcional vía API (`expires_at`). Auditoría: `user.pat_created` / `user.pat_revoked`. Issue #22.
+Un token puede hacer lo mismo que tú: los `scopes` de la API se guardan, pero todavía no se aplican. Auditoría: `user.pat_created` / `user.pat_revoked`. Issue #22.
 
 El mismo PAT sirve para la CLI (`norix login`) y el servidor MCP (`NORIX_TOKEN` / `~/.norix/token`) — ver [Servidor MCP](./mcp.md). Preferir un token dedicado y revocable para clientes AI.
