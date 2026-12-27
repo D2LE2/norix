@@ -356,7 +356,7 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
       const made = { ...app, gitUrl: app.gitUrl || gitUrl, gitRef, dockerfilePath, containerPort }
       if (!isPrivate) return build(made)
       try {
-        setWaiting({ app: made, key: await createDeployKey({ kind: 'apps', id: app.id }) })
+        setWaiting({ app: made, key: await createDeployKey(`apps/${app.id}`) })
       } catch (cause) {
         // The app exists now: its settings have the button to try again.
         toast.error(apiError(cause))
@@ -367,54 +367,55 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
 
   return (
     <>
-    <form onSubmit={onSubmit}>
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="git-url">{t('create.repository')}</FieldLabel>
-          <Input id="git-url" required placeholder="https://github.com/org/repo.git" value={url} onChange={(event) => setUrl(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="git-access">{t('create.access')}</FieldLabel>
-          <FormSelect id="git-access" value={isPrivate ? 'private' : 'public'} onValueChange={(value) => setAccess(value as 'public' | 'private')} disabled={busy} options={[{ value: 'public', label: t('create.access.public') }, { value: 'private', label: t('create.access.private') }]} />
-          <p className="text-sm text-fg-dim">{t('create.accessHint')}</p>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="git-name">{t('ui.name')}</FieldLabel>
-          <Input id="git-name" required value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" disabled={busy} />
-        </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
+      <form onSubmit={onSubmit}>
+        <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>
-            <Input id="git-ref" name="gitRef" defaultValue="main" disabled={busy} />
+            <FieldLabel htmlFor="git-url">{t('create.repository')}</FieldLabel>
+            <Input id="git-url" required placeholder="https://github.com/org/repo.git" value={url} onChange={(event) => setUrl(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="git-port">{t('ui.containerPort')}</FieldLabel>
-            <Input id="git-port" name="port" type="number" min={1} max={65535} required defaultValue={80} disabled={busy} />
+            <FieldLabel htmlFor="git-access">{t('create.access')}</FieldLabel>
+            <FormSelect id="git-access" value={isPrivate ? 'private' : 'public'} onValueChange={(value) => setAccess(value as 'public' | 'private')} disabled={busy} options={[{ value: 'public', label: t('create.access.public') }, { value: 'private', label: t('create.access.private') }]} />
+            <p className="text-sm text-fg-dim">{t('create.accessHint')}</p>
           </Field>
-        </div>
-      </FieldGroup>
-      <MoreOptions>
-        <EnvVarsEditor idPrefix="create-git-env" rows={envRows} onChange={setEnvRows} hint={t('envVars.help')} />
-        <Field>
-          <FieldLabel htmlFor="git-dockerfile">{t('ui.buildFile')}</FieldLabel>
-          <Input id="git-dockerfile" name="dockerfile" defaultValue="Dockerfile" disabled={busy} />
-        </Field>
-        <MemoryField id="git-memory" disabled={busy} />
-        <NodeField id="git-node" value={nodeId} onChange={setNodeId} disabled={busy} />
-        <Field>
-          <FieldLabel htmlFor="git-host-port">{t('ui.nodePort')}</FieldLabel>
-          <Input id="git-host-port" name="hostPort" type="number" min={1} max={65535} disabled={busy} />
-        </Field>
-      </MoreOptions>
-      <FormEnd busy={busy} error={error} back={back} label={t('create.deploy')} disabled={!target.hasNode || !target.environmentId} />
-    </form>
-    <DeployKeyDialog
-      value={waiting?.key ?? ''}
-      gitUrl={waiting?.app.gitUrl ?? ''}
-      action={t('deployKey.doneDeploy')}
-      onDone={() => { if (waiting) void run(() => build(waiting.app)) }}
-      onLater={() => { if (waiting) navigate(page(waiting.app)) }}
-    />
+          <Field>
+            <FieldLabel htmlFor="git-name">{t('ui.name')}</FieldLabel>
+            <Input id="git-name" required value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" disabled={busy} />
+          </Field>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field>
+              <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>
+              <Input id="git-ref" name="gitRef" defaultValue="main" disabled={busy} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="git-port">{t('ui.containerPort')}</FieldLabel>
+              <Input id="git-port" name="port" type="number" min={1} max={65535} required defaultValue={80} disabled={busy} />
+            </Field>
+          </div>
+        </FieldGroup>
+        <MoreOptions>
+          <EnvVarsEditor idPrefix="create-git-env" rows={envRows} onChange={setEnvRows} hint={t('envVars.help')} />
+          <Field>
+            <FieldLabel htmlFor="git-dockerfile">{t('ui.buildFile')}</FieldLabel>
+            <Input id="git-dockerfile" name="dockerfile" defaultValue="Dockerfile" disabled={busy} />
+          </Field>
+          <MemoryField id="git-memory" disabled={busy} />
+          <NodeField id="git-node" value={nodeId} onChange={setNodeId} disabled={busy} />
+          <Field>
+            <FieldLabel htmlFor="git-host-port">{t('ui.nodePort')}</FieldLabel>
+            <Input id="git-host-port" name="hostPort" type="number" min={1} max={65535} disabled={busy} />
+          </Field>
+        </MoreOptions>
+        <FormEnd busy={busy} error={error} back={back} label={t('create.deploy')} disabled={!target.hasNode || !target.environmentId} />
+      </form>
+      <DeployKeyDialog
+        value={waiting?.key ?? ''}
+        gitUrl={waiting?.app.gitUrl ?? ''}
+        action={t('deployKey.doneDeploy')}
+        busy={busy}
+        onDone={() => { if (waiting) void run(() => build(waiting.app)) }}
+        onLater={() => { if (waiting) navigate(page(waiting.app)) }}
+      />
     </>
   )
 }

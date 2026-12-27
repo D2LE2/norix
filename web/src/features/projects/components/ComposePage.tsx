@@ -162,7 +162,7 @@ function ComposeView({ projectId, stackId, section }: { projectId: string; stack
       ) : section === 'settings' ? (
         <>
           <LayerCard title={t('ui.settings')} description={t('compose.settingsHint')}><StackConfigForm stack={stack} onSaved={setStack} /></LayerCard>
-          {usesSsh(stack.gitUrl) ? <DeployKeyPanel kind="compose" id={stack.id} gitUrl={stack.gitUrl} /> : null}
+          {usesSsh(stack.gitUrl) ? <DeployKeyPanel owner={`compose/${stack.id}`} gitUrl={stack.gitUrl} /> : null}
         </>
       ) : section === 'danger' ? (
         <LayerCard title={t('compose.deleteTitle')} description={t('compose.deleteHint')}>

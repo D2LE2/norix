@@ -207,7 +207,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
           <SaveButtons busy={busy} canDeploy={canDeploy} error={error} />
         </form>
       </LayerCard>
-      {app.sourceKind === 'git' ? <DeployKeyPanel kind="apps" id={app.id} gitUrl={app.gitUrl} useSsh={(gitUrl) => void save({ gitUrl }, false)} /> : null}
+      {app.sourceKind === 'git' ? <DeployKeyPanel owner={`apps/${app.id}`} gitUrl={app.gitUrl} onSsh={(gitUrl) => void save({ gitUrl }, false)} /> : null}
       {app.sourceKind === 'git' ? <WebhooksPanel key={app.id} workloadId={app.id} branch={app.gitRef || 'main'} /> : null}
       <LayerCard title={t('appDetail.deleteAppTitle')} description={t('appDetail.deleteAppDesc')}>
         <Button type="button" variant="destructive" onClick={onDelete}>{t('appDetail.deleteAppTitle')}</Button>

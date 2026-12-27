@@ -98,6 +98,69 @@ test.describe('App (#300)', () => {
     expect((await saved).envVars).toEqual(APP.envVars)
   })
 
+  const GIT = { sourceKind: 'git', gitUrl: 'https://github.com/acme/web.git', gitRef: 'main', dockerfilePath: 'Dockerfile' }
+  /** The deploy key of the app in a server that has `key`. */
+  const keyServer = async (page: Page, key: string) => {
+    const calls: string[] = []
+    await page.route('**/api/webhooks/workloads/a1', (route) => route.fulfill({ json: { webhooks: [] } }))
+    await page.route('**/api/apps/a1/deploy-key', (route) => {
+      const method = route.request().method()
+      if (method !== 'GET') calls.push(method)
+      if (method === 'POST') key = `ssh-ed25519 made-${calls.length}`
+      if (method === 'DELETE') key = ''
+      return key || method === 'DELETE' ? route.fulfill({ json: { public_key: key } }) : route.fulfill({ status: 404, body: 'not found' })
+    })
+    return calls
+  }
+
+  test('an app gets a key, and then its link uses it (#328)', async ({ page }) => {
+    const calls = await keyServer(page, '')
+    await open(page, '/configuration', GIT)
+    await page.getByRole('button', { name: 'Create a key' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Let Norix read your repository' })
+    await expect(dialog.getByTestId('deploy-key')).toHaveText('ssh-ed25519 made-1')
+    // Until it is added, the app keeps the link that works now.
+    await dialog.getByRole('button', { name: 'Later' }).click()
+    await expect(page.getByText('This key is not used yet')).toBeVisible()
+    const saved = update(page)
+    await page.getByRole('button', { name: 'Use the key' }).click()
+    expect(await saved).toMatchObject({ gitUrl: 'git@github.com:acme/web.git', gitRef: 'main', replicaCount: 2 })
+    expect(calls).toEqual(['POST'])
+  })
+
+  test('changing and removing a key ask first (#328)', async ({ page }) => {
+    const calls = await keyServer(page, 'ssh-ed25519 first')
+    await open(page, '/configuration', { ...GIT, gitUrl: 'git@github.com:acme/web.git' })
+    await expect(page.getByTestId('deploy-key-saved')).toHaveText('ssh-ed25519 first')
+    const question = page.getByRole('alertdialog')
+    for (const name of ['Change the key', 'Remove the key']) {
+      await page.getByRole('button', { name }).click()
+      await question.getByRole('button', { name: 'Cancel' }).click()
+    }
+    expect(calls).toEqual([])
+
+    await page.getByRole('button', { name: 'Change the key' }).click()
+    await question.getByRole('button', { name: 'Change the key' }).click()
+    await expect(page.getByTestId('deploy-key')).toHaveText('ssh-ed25519 made-1')
+    await page.getByRole('button', { name: 'I have added it' }).click()
+    await expect(page.getByTestId('deploy-key-saved')).toHaveText('ssh-ed25519 made-1')
+
+    await page.getByRole('button', { name: 'Remove the key' }).click()
+    await question.getByRole('button', { name: 'Remove the key' }).click()
+    await expect(page.getByRole('button', { name: 'Create a key' })).toBeVisible()
+    expect(calls).toEqual(['POST', 'DELETE'])
+  })
+
+  test('a member sees the key and cannot change it (#328)', async ({ page }) => {
+    await keyServer(page, 'ssh-ed25519 first')
+    await open(page, '/configuration', GIT)
+    await page.addInitScript(() => localStorage.setItem('norix_session_user', JSON.stringify({ id: 'e2e', email: 'e2e@example.com', name: 'Member', role: 3 })))
+    await page.reload()
+    await expect(page.getByTestId('deploy-key-saved')).toHaveText('ssh-ed25519 first')
+    await expect(page.getByText('Only an owner or an administrator can create, change or remove the key.')).toBeVisible()
+    await expect(page.getByRole('button', { name: /the key$/ })).toHaveCount(0)
+  })
+
   test('the logs are what the app writes, and a failed backup says why', async ({ page }) => {
     await open(page, '/logs')
     await expect(page.getByText('POST /cart 500')).toBeVisible()
