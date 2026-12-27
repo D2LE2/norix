@@ -49,6 +49,7 @@ func newAPIFixture(t *testing.T) *apiFixture {
 	paasv1connect.RegisterAuthServiceHandler(server, NewAuthService(f.app, f.system))
 	paasv1connect.RegisterTeamServiceHandler(server, NewTeamService(f.app))
 	paasv1connect.RegisterWorkloadServiceHandler(server, NewWorkloadService(f.app))
+	paasv1connect.RegisterSandboxServiceHandler(server, NewSandboxService(f.app))
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server)
 	listener := httptest.NewServer(mux)
@@ -97,4 +98,12 @@ func (f *apiFixture) call(token, procedure, body string) (int, string) {
 	answer, err := io.ReadAll(response.Body)
 	f.must(err)
 	return response.StatusCode, string(answer)
+}
+
+func (f *apiFixture) project(name string) (id, team string) {
+	f.t.Helper()
+	project, err := db.CreateProject(f.ctx, f.app, f.org, name, db.AuditActor{})
+	f.must(err)
+	f.must(f.system.QueryRow(f.ctx, `SELECT team_id::text FROM projects WHERE id = $1::uuid`, project.ID).Scan(&team))
+	return project.ID, team
 }

@@ -51,6 +51,22 @@ Team soft quotas (`max_sandboxes`, CPU, memory) return `FailedPrecondition` when
 
 A container shares the kernel of the server. Do not use sandboxes for code that you do not trust.
 
+### Where they run, and what can go wrong
+
+A sandbox runs in the Docker of the **server of the panel**, never on another node. That server has the database and the keys of Norix, so it is the one at risk:
+
+| If | Then |
+|---|---|
+| A program leaves its container | It is on the server of the panel, with everything that Norix knows |
+| The panel has the Docker socket, which sandboxes need | Whoever takes control of the panel controls that server too. That is why the installer does not give it: see [Docker socket](./docker-socket.md) |
+| A sandbox uses all of its CPU and memory | Its limits stop it, but it shares the server with the panel |
+
+What reduces the risk: no root powers beyond the usual ones for files and users, no network unless you ask for it, limits of memory and processes, and an end for each one. Give the role of administrator, which creates them, only to people you trust.
+
+If you use them on a server that matters: keep the panel on a machine of its own without apps, do not enable them when several clients share the panel, and check what is left with `docker ps -a --filter label=norix.sandbox=1`.
+
+**KVM** (`/dev/kvm`) is not used by sandboxes yet. It is only for [apps in a micro-VM](./microvm-isolation.md), on the node where they run.
+
 ## Limits
 
 | Setting | Default | Maximum |
