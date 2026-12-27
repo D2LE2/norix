@@ -48,10 +48,19 @@ func publicSchemaResetSQL() string {
 	return `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public AUTHORIZATION CURRENT_USER;`
 }
 
+// The list of backups is not part of what a restore takes back: without this, the backups made after
+// the dump, and the one in use, disappear from the panel while their files stay on the disk (#306).
+const (
+	keepBackupsSQL  = `CREATE TEMP TABLE kept_backups AS SELECT id, organization_id, filename, size_bytes, status, message, created_by, created_at FROM public.backups`
+	writeBackupsSQL = `INSERT INTO public.backups (id, organization_id, filename, size_bytes, status, message, created_by, created_at)
+		SELECT id, organization_id, filename, size_bytes, status, message, created_by, created_at FROM pg_temp.kept_backups
+		WHERE organization_id IN (SELECT id FROM public.organizations) ON CONFLICT (id) DO NOTHING`
+)
+
 // restoreArgs applies the dump in one transaction: when it fails, the live database does not change.
 // The reports of the nodes in the dump are old, and that would mark them all offline (#591).
 func restoreArgs(file string) []string {
-	return []string{"-v", "ON_ERROR_STOP=1", "--single-transaction", "-c", publicSchemaResetSQL(), "-f", file,
+	return []string{"-v", "ON_ERROR_STOP=1", "--single-transaction", "-c", keepBackupsSQL, "-c", publicSchemaResetSQL(), "-f", file, "-c", writeBackupsSQL,
 		"-c", "UPDATE public.nodes SET last_seen_at = NOW() WHERE status = 'online'"}
 }
 
@@ -221,9 +230,7 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 	return backup, nil
 }
 
-func GetBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (_ Backup, err error) {
-	finish := panelTasks.start(tenantID, "panel_restore")
-	defer func() { finish(err) }()
+func GetBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (Backup, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return Backup{}, err
@@ -271,7 +278,9 @@ func ListBackups(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Ba
 	return result, rows.Err()
 }
 
-func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (Backup, error) {
+func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (_ Backup, err error) {
+	finish := panelTasks.start(tenantID, "panel_restore")
+	defer func() { finish(err) }()
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return Backup{}, err
@@ -352,7 +361,8 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 	// Open connections remember the types of the old tables and fail with "cache lookup failed" (#592).
 	pool.Reset()
 	if restoreErr != nil {
-		status = "failed"
+		// The file is still good: "failed" would block another try and the download.
+		status = backup.Status
 		message = fmt.Sprintf("restore failed: %v (%s)", restoreErr, message)
 	}
 

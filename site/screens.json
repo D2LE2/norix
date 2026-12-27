@@ -22,8 +22,7 @@
   ["network-node","Server on the network","Servidor en la red","Its state on the private network.","Su estado en la red privada."]]},
  {"en":"Data and operation","es":"Datos y operación","items":[
   ["database","One database","Una base de datos","Its address, its backups, and one button to connect it to an app.","Su dirección, sus copias y un botón para conectarla a una app."],
-  ["ops","Norix backups","Backups de Norix","Copies of the configuration of Norix itself.","Copias de la configuración del propio Norix."],
-  ["backup","One backup","Un backup","Download it or restore it.","Descárgalo o restáuralo."],
+  ["ops","Norix backups","Backups de Norix","Copies of the configuration of Norix itself. Download or restore each one.","Copias de la configuración del propio Norix. Descarga o restaura cada una."],
   ["observability","Observability","Observabilidad","Metrics, log search and alerts.","Métricas, búsqueda en logs y alertas."]]},
  {"en":"Short-lived environments","es":"Entornos temporales","items":[
   ["previews","Previews","Previews","One environment per pull request.","Un entorno por pull request."],

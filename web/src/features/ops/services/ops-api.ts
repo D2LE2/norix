@@ -48,28 +48,17 @@ export interface BackupItem {
   CreatedAt: string
 }
 
-export interface AlertItem {
-  ID: number
-  Kind: string
-  Severity: string
-  Message: string
-  ResourceType: string
-  ResourceID: string
-  Delivered: boolean
-  CreatedAt: string
-}
-
 export async function listBackups() {
   const response = await opsFetch<{ backups: BackupItem[] }>('/ops/backups')
   return response.backups ?? []
 }
 
 export async function createBackup() {
-  return opsFetch<{ backup: BackupItem; error?: string }>('/ops/backups', { method: 'POST' })
+  return opsFetch<{ backup: BackupItem }>('/ops/backups', { method: 'POST' })
 }
 
 export async function restoreBackup(backupId: string) {
-  return opsFetch<{ backup: BackupItem; error?: string }>(`/ops/backups/${backupId}/restore`, { method: 'POST' })
+  return opsFetch<{ backup: BackupItem }>(`/ops/backups/${backupId}/restore`, { method: 'POST' })
 }
 
 /** Authenticated download URL for a completed backup SQL dump (opens with session Bearer via fetch helper). */
@@ -96,9 +85,4 @@ export async function downloadBackup(backup: BackupItem): Promise<void> {
   anchor.click()
   anchor.remove()
   URL.revokeObjectURL(objectUrl)
-}
-
-export async function listAlerts() {
-  const response = await opsFetch<{ alerts: AlertItem[] }>('/ops/alerts')
-  return response.alerts ?? []
 }

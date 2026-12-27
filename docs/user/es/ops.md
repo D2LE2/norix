@@ -4,11 +4,13 @@
 >
 > `GET /metrics` (formato Prometheus) necesita un [token de acceso personal](access.md): `Authorization: Bearer <token>`. Devuelve las métricas de la organización del token.
 
-El ítem del sidebar **Backups** (`/ops`) cubre:
+**Backups** (`/ops`) tiene las copias del panel: usuarios, proyectos, apps y sus ajustes. No tiene los datos de tus bases de datos ni de tus volúmenes.
 
-- listar / crear **copias** del **Postgres del panel** (orgs, apps, config — no bases gestionadas ni volúmenes Docker)
-- descargar / restaurar esos dumps en `NORIX_BACKUP_DIR`
-- alertas y exports de auditoría / usage (API)
+- **Crear una copia** guarda un archivo en la carpeta de `NORIX_BACKUP_DIR`, en el servidor del panel. Si falla, la lista dice por qué.
+- **Descargar** te da ese archivo. Guarda uno en otro sitio: si pierdes el servidor, pierdes las copias que están en él.
+- **Restaurar** devuelve el panel a ese momento. Para confirmarlo escribes una palabra.
+
+Las alertas están en **Observabilidad**.
 
 ## Costumbre recomendada
 
@@ -56,6 +58,8 @@ El líder del panel poda `workload_logs`, `build_logs` y `log_segments` cada ~20
 Un valor no numérico vuelve al default. El tope de líneas se recorta a su rango. Un tope de bytes fuera de 0–10 GiB vuelve al default. El tope de líneas también se aplica cuando el agent envía logs, así que un pico no espera a la siguiente limpieza. Reinicia el panel después de cambiar estas variables.
 
 ## Restaurar
+
+La lista de copias no vuelve atrás: las más nuevas se quedan, y puedes volver a ellas. Si una restauración falla, el panel no cambia y puedes probar otra vez con la misma copia.
 
 Restaurar sustituye el esquema `public` de la base del panel. Un `pg_dump` plano solo trae `CREATE`, así que cargarlo encima de una base que ya tiene `alert_events` falla con `relation already exists` (psql exit 3).
 
