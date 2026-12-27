@@ -51,6 +51,22 @@ Las cuotas blandas de equipo (`max_sandboxes`, CPU, memoria) responden `FailedPr
 
 Un contenedor comparte el kernel del servidor. No uses los sandboxes para código en el que no confías.
 
+### Dónde se ejecutan y qué puede salir mal
+
+Un sandbox se ejecuta en el Docker del **servidor del panel**, nunca en otro nodo. Ese servidor tiene la base de datos y las claves de Norix, así que es el que corre el riesgo:
+
+| Si | Entonces |
+|---|---|
+| Un programa sale de su contenedor | Está en el servidor del panel, con todo lo que Norix sabe |
+| El panel tiene el socket de Docker, que los sandboxes necesitan | Quien controle el panel controla también ese servidor. Por eso el instalador no se lo da: consulta [socket de Docker](./docker-socket.md) |
+| Un sandbox usa toda su CPU y su memoria | Sus límites lo paran, pero comparte el servidor con el panel |
+
+Lo que reduce el riesgo: sin más permisos de root que los habituales para ficheros y usuarios, sin red si no la pides, límites de memoria y de procesos, y un final para cada uno. Da el rol de administrador, que es el que los crea, solo a personas de confianza.
+
+Si los usas en un servidor importante: deja el panel en una máquina propia sin apps, no los actives si varios clientes comparten el panel, y mira lo que queda con `docker ps -a --filter label=norix.sandbox=1`.
+
+Los sandboxes todavía no usan **KVM** (`/dev/kvm`). Es solo para [apps en una micro-VM](./microvm-isolation.md), en el nodo donde se ejecutan.
+
 ## Límites
 
 | Ajuste | Por defecto | Máximo |
