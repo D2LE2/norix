@@ -2333,8 +2333,10 @@ type DesiredBuild struct {
 	ImageTag       string                 `protobuf:"bytes,6,opt,name=image_tag,json=imageTag,proto3" json:"image_tag,omitempty"`
 	BuildArgs      map[string]string      `protobuf:"bytes,7,rep,name=build_args,json=buildArgs,proto3" json:"build_args,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Registry       string                 `protobuf:"bytes,8,opt,name=registry,proto3" json:"registry,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Private deploy key (OpenSSH) for an SSH repository. Only for the assigned node; never log it (#328).
+	SshPrivateKey string `protobuf:"bytes,9,opt,name=ssh_private_key,json=sshPrivateKey,proto3" json:"ssh_private_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DesiredBuild) Reset() {
@@ -2419,6 +2421,13 @@ func (x *DesiredBuild) GetBuildArgs() map[string]string {
 func (x *DesiredBuild) GetRegistry() string {
 	if x != nil {
 		return x.Registry
+	}
+	return ""
+}
+
+func (x *DesiredBuild) GetSshPrivateKey() string {
+	if x != nil {
+		return x.SshPrivateKey
 	}
 	return ""
 }
@@ -3275,9 +3284,11 @@ type DesiredComposeStack struct {
 	Generation     int64                  `protobuf:"varint,9,opt,name=generation,proto3" json:"generation,omitempty"`
 	PublicServices []string               `protobuf:"bytes,10,rep,name=public_services,json=publicServices,proto3" json:"public_services,omitempty"`
 	// Decrypted only for the assigned node. The agent must not log values (#145).
-	Env           map[string]string `protobuf:"bytes,11,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Domains       map[string]string `protobuf:"bytes,12,rep,name=domains,proto3" json:"domains,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	PurgeVolumes  bool              `protobuf:"varint,13,opt,name=purge_volumes,json=purgeVolumes,proto3" json:"purge_volumes,omitempty"`
+	Env          map[string]string `protobuf:"bytes,11,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Domains      map[string]string `protobuf:"bytes,12,rep,name=domains,proto3" json:"domains,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	PurgeVolumes bool              `protobuf:"varint,13,opt,name=purge_volumes,json=purgeVolumes,proto3" json:"purge_volumes,omitempty"`
+	// The same as DesiredBuild.ssh_private_key.
+	SshPrivateKey string `protobuf:"bytes,14,opt,name=ssh_private_key,json=sshPrivateKey,proto3" json:"ssh_private_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3401,6 +3412,13 @@ func (x *DesiredComposeStack) GetPurgeVolumes() bool {
 		return x.PurgeVolumes
 	}
 	return false
+}
+
+func (x *DesiredComposeStack) GetSshPrivateKey() string {
+	if x != nil {
+		return x.SshPrivateKey
+	}
+	return ""
 }
 
 type ObservedComposeService struct {
@@ -6220,7 +6238,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x0foperation_error\x18\b \x01(\tR\x0eoperationError\x120\n" +
 	"\x14operation_size_bytes\x18\t \x01(\x03R\x12operationSizeBytes\x120\n" +
 	"\x14deleted_backup_files\x18\n" +
-	" \x03(\tR\x12deletedBackupFiles\"\xd1\x02\n" +
+	" \x03(\tR\x12deletedBackupFiles\"\xf9\x02\n" +
 	"\fDesiredBuild\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
@@ -6231,7 +6249,8 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\timage_tag\x18\x06 \x01(\tR\bimageTag\x12>\n" +
 	"\n" +
 	"build_args\x18\a \x03(\v2\x1f.v1.DesiredBuild.BuildArgsEntryR\tbuildArgs\x12\x1a\n" +
-	"\bregistry\x18\b \x01(\tR\bregistry\x1a<\n" +
+	"\bregistry\x18\b \x01(\tR\bregistry\x12&\n" +
+	"\x0fssh_private_key\x18\t \x01(\tR\rsshPrivateKey\x1a<\n" +
 	"\x0eBuildArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x84\x01\n" +
@@ -6324,7 +6343,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12\x1b\n" +
 	"\tlog_lines\x18\x04 \x03(\tR\blogLines\x12#\n" +
 	"\regress_status\x18\x05 \x01(\tR\fegressStatus\x12%\n" +
-	"\x0eegress_message\x18\x06 \x01(\tR\regressMessage\"\xc4\x04\n" +
+	"\x0eegress_message\x18\x06 \x01(\tR\regressMessage\"\xec\x04\n" +
 	"\x13DesiredComposeStack\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -6342,7 +6361,8 @@ const file_v1_agent_proto_rawDesc = "" +
 	" \x03(\tR\x0epublicServices\x122\n" +
 	"\x03env\x18\v \x03(\v2 .v1.DesiredComposeStack.EnvEntryR\x03env\x12>\n" +
 	"\adomains\x18\f \x03(\v2$.v1.DesiredComposeStack.DomainsEntryR\adomains\x12#\n" +
-	"\rpurge_volumes\x18\r \x01(\bR\fpurgeVolumes\x1a6\n" +
+	"\rpurge_volumes\x18\r \x01(\bR\fpurgeVolumes\x12&\n" +
+	"\x0fssh_private_key\x18\x0e \x01(\tR\rsshPrivateKey\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +

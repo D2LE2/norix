@@ -11,7 +11,7 @@ FROM debian:bookworm-slim
 # A fixed version: the install script of Railpack asks the GitHub API for the latest one, and GitHub
 # refuses when an address asks too often. Then Norix could not be installed (#518).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl git \
+    && apt-get install -y --no-install-recommends ca-certificates curl git openssh-client \
     && rm -rf /var/lib/apt/lists/*
 RUN set -eu; version=0.46.2; arch="$(uname -m)"; \
     case "$arch" in \

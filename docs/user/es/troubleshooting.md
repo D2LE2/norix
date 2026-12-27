@@ -69,7 +69,7 @@ Fallos habituales: URL equivocada, relojes distintos, un firewall entre el worke
 |---|---|
 | El build no empieza | Hay un nodo conectado con Docker o containerd, y no está en pausa |
 | El build empieza y falla | Ruta del Dockerfile; que el **worker** llegue a la URL de Git; los logs del build en el panel |
-| Repositorio privado | Credenciales y red del worker |
+| Repositorio privado | [Clave de despliegue](./deploy-keys.md) de la app |
 | Errores de secretos | `NORIX_BUILD_SECRETS_KEY` debe estar en el panel: cifra los secretos de build **y** las variables |
 | Las variables muestran `********` | Es normal: se ocultan en la API y en el panel. Solo el agent recibe el valor real (#8) |
 

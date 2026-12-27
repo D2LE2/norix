@@ -127,8 +127,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 59 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=59 dirty=false';
+            IF NOT (SELECT version = 60 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=60 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -170,6 +170,11 @@ jobs:
             IF (SELECT count(*) FROM pg_class WHERE relname = 'organization_invitations'
                   AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
               RAISE EXCEPTION 'organization_invitations must force RLS (#305 / 000055)';
+            END IF;
+            -- 000060: deploy keys (#328).
+            IF (SELECT count(*) FROM pg_class WHERE relname = 'deploy_keys'
+                  AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
+              RAISE EXCEPTION 'deploy_keys must force RLS (#328 / 000060)';
             END IF;
             -- 000048: containers left on a previous node (#501).
             IF (SELECT count(*) FROM pg_class WHERE relname = 'replica_leftovers'
@@ -397,6 +402,12 @@ jobs:
           command -v nft >/dev/null || sudo apt-get install -y nftables
           test_bin="$(cargo test --no-run --message-format=json | jq -r 'select(.executable != null and .profile.test) | .executable' | tail -1)"
           sudo "$test_bin" --ignored real_containers
+
+      - name: A private repository over SSH, with a real server (#328)
+        working-directory: agent
+        run: |
+          [ -x /usr/sbin/sshd ] || sudo apt-get install -y openssh-server
+          cargo test real_ssh -- --ignored
 
   build-cli:
     name: Build Rust CLI

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -95,6 +96,9 @@ func (runtime *Runtime) runBuild(ctx context.Context, build db.DesiredBuild, onL
 	ref := build.GitRef
 	if ref == "" {
 		ref = "main"
+	}
+	if build.SSHPrivateKey != "" {
+		return db.ObservedBuild{}, errors.New("an app with a deploy key needs a node with the agent")
 	}
 	appendLog(fmt.Sprintf("cloning (depth=1, branch=%s)…", ref))
 	cloneOut, cloneErr := gitrepo.Checkout(ctx, build.GitURL, ref, cloneDir)

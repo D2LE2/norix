@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use crate::capabilities::Capabilities;
 use crate::proto_num::{deserialize_i32, deserialize_i64};
+use crate::ssh_key::PrivateKey;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -230,6 +231,8 @@ pub struct DesiredBuild {
     pub build_args: HashMap<String, String>,
     #[serde(default)]
     pub registry: String,
+    #[serde(default)]
+    pub ssh_private_key: PrivateKey,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -484,6 +487,8 @@ pub struct DesiredComposeStack {
     pub domains: HashMap<String, String>,
     #[serde(default)]
     pub purge_volumes: bool,
+    #[serde(default)]
+    pub ssh_private_key: PrivateKey,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]

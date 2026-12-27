@@ -21,6 +21,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 3d. [Plantillas de apps](./app-templates.md)
 3e. [Nuevo recurso: Norix y Coolify](./new-resource-vs-coolify.md)
 4. [Desplegar](./deploying.md)
+4f. [Repositorios Git privados](./deploy-keys.md)
 4a. [Stacks Compose](./compose-stacks.md) — el compose entero como una unidad con `docker compose`
 4b. [Historial de releases y volver a una versión](./releases-rollback.md) — snapshots inmutables, restore en un clic
 4c. [Actualizaciones sin corte](./rolling-updates.md) — start-before-stop, maxSurge / maxUnavailable

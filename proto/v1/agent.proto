@@ -298,6 +298,8 @@ message DesiredBuild {
   string image_tag = 6;
   map<string, string> build_args = 7;
   string registry = 8;
+  // Private deploy key (OpenSSH) for an SSH repository. Only for the assigned node; never log it (#328).
+  string ssh_private_key = 9;
 }
 
 message ObservedBuild {
@@ -411,6 +413,8 @@ message DesiredComposeStack {
   map<string, string> env = 11;
   map<string, string> domains = 12;
   bool purge_volumes = 13;
+  // The same as DesiredBuild.ssh_private_key.
+  string ssh_private_key = 14;
 }
 
 message ObservedComposeService {
