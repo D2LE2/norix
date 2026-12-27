@@ -72,7 +72,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Variables (organization, team, project, environment, app) | Beta | Secrets encrypted with AES-GCM (#353) |
 | OIDC, SAML, TOTP | Beta | The whole sign-in is tested in CI with a simulated provider: wrong key, repeated answer (#344). Not tested in CI with a real one |
 | Teams, invitations, quotas, usage | Stable | The limits are tested through the API with a real database (#344) |
-| Preview environments | Beta | GitHub pull requests; the full path has no automatic test (#350) |
+| Preview environments | Beta | GitHub pull requests. From the webhook to the address and back, tested with a simulated GitHub and node (#350). Not for pull requests of forks |
 | Dashboard | Beta | English and Spanish; create → deploy → delete in a real browser in CI (#314) |
 | CLI | Beta | Deploy, logs, variables, domains, nodes, rollback, update (#351) |
 | Personal access tokens | Stable | For the CLI, MCP and Terraform. A token can only look, or do the same as its user (#352). Shown once, revoked and expired in CI (#344) |

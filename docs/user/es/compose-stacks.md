@@ -18,7 +18,7 @@ Un **stack de compose** es un `docker-compose.yml` de Git que Norix ejecuta como
 Lo que ejecuta el agente, en `<workdir del agente>/stacks/<prefijo del stack id>/`:
 
 ```bash
-git clone --depth 1 --branch <ref> <url> src     # despliegues siguientes: fetch + reset --hard
+git init src; git -C src fetch --depth 1 <url> <ref>; git -C src reset --hard FETCH_HEAD   # igual en los despliegues siguientes
 docker compose -p norix-<prefijo del stack id> --env-file stack.env \
   -f src/<archivo compose> -f norix.override.yml \
   up -d --build --remove-orphans

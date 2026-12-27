@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -78,13 +79,30 @@ func TestComposeBuildUsesOnlyTheRepository(t *testing.T) {
 	}
 }
 
-func TestCloneRefusesOtherProtocols(t *testing.T) {
-	out, err := Clone(context.Background(), "file:///etc", "", filepath.Join(t.TempDir(), "x")).CombinedOutput()
-	if err == nil || !strings.Contains(string(out), "not allowed") {
-		t.Fatalf("%v: %s", err, out)
+func TestCheckoutGetsWhatWasAsked(t *testing.T) {
+	base := t.TempDir()
+	script := `git init -q -b trunk repo && cd repo && git config user.name t && git config user.email t@example.com
+		git config uploadpack.allowAnySHA1InWant true
+		save() { echo "$1" > version && git add . && git commit -qm "$1"; }
+		save default && git tag v1 && git checkout -qb feature && save pull-request && git rev-parse HEAD
+		save newer && git checkout -q trunk`
+	cmd := exec.Command("sh", "-ec", script)
+	cmd.Dir = base
+	made, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
 	}
-	args := Clone(context.Background(), "--upload-pack=x", "main", "dir").Args
-	if got := args[len(args)-3]; got != "--" {
-		t.Fatalf("the URL can be an option: %v", args)
+	commit, url := strings.TrimSpace(string(made)), "file://"+filepath.Join(base, "repo")
+	for ref, want := range map[string]string{commit: "pull-request", "feature": "newer", "v1": "default", "main": "default", "": "default",
+		"mian": "", "--upload-pack=x": ""} {
+		dir := filepath.Join(t.TempDir(), "src")
+		out, err := checkoutWith(context.Background(), []string{"-c", "protocol.file.allow=always"}, url, ref, dir)
+		got, _ := os.ReadFile(filepath.Join(dir, "version"))
+		if strings.TrimSpace(string(got)) != want || (err != nil) != (want == "") {
+			t.Errorf("%q: got %q, %v: %s", ref, got, err, out)
+		}
+	}
+	if out, err := Checkout(context.Background(), url, "v1", filepath.Join(base, "src")); err == nil || !strings.Contains(out, "not allowed") {
+		t.Errorf("another protocol: %v: %s", err, out)
 	}
 }

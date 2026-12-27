@@ -33,8 +33,11 @@ type githubPREvent struct {
 	PullRequest struct {
 		Number int32 `json:"number"`
 		Head   struct {
-			Ref string `json:"ref"`
-			SHA string `json:"sha"`
+			Ref  string `json:"ref"`
+			SHA  string `json:"sha"`
+			Repo struct {
+				FullName string `json:"full_name"`
+			} `json:"repo"`
 		} `json:"head"`
 		HTMLURL string `json:"html_url"`
 	} `json:"pull_request"`
@@ -113,7 +116,16 @@ func GitHubPreviewWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 			}
 			result["status"] = "destroyed"
 		case "opened", "reopened", "synchronize", "ready_for_review":
+			// Anyone can open one, and a preview runs its code on the server, next to the other apps (#350).
+			if !strings.EqualFold(payload.PullRequest.Head.Repo.FullName, payload.Repo.FullName) {
+				result["skipped"] = "the pull request comes from another repository"
+				break
+			}
 			out, err := deployPreview(ctx, pool, orgID, projectID, payload)
+			if errors.Is(err, errPreviewOverQuota) {
+				http.Error(response, err.Error(), http.StatusUnprocessableEntity)
+				return
+			}
 			if err != nil {
 				slog.Error("preview deploy", "repo", payload.Repo.FullName, "pr", payload.Number, "error", err)
 				http.Error(response, previewFailed, http.StatusInternalServerError)
@@ -139,6 +151,13 @@ type previewDeployResult struct {
 	WorkloadID string
 	BuildID    string
 }
+
+const (
+	previewCPUShares = 1024
+	previewMemoryMB  = 512
+)
+
+var errPreviewOverQuota = errors.New("the preview does not fit in the limits of the team")
 
 func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID string, payload githubPREvent) (previewDeployResult, error) {
 	gitURL := strings.TrimSpace(payload.Repo.CloneURL)
@@ -168,6 +187,15 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 		return previewDeployResult{}, err
 	}
 	if !found {
+		if err := db.CheckProjectQuota(ctx, pool, orgID, projectID, db.QuotaDelta{
+			AdditionalPreviews: 1, AdditionalWorkloads: 1, AdditionalReplicas: 1,
+			AdditionalCPU: db.ApproxVCPU(previewCPUShares), AdditionalMemoryMB: previewMemoryMB,
+		}); err != nil {
+			if strings.Contains(err.Error(), "exceeded") {
+				return previewDeployResult{}, fmt.Errorf("%w: %w", errPreviewOverQuota, err)
+			}
+			return previewDeployResult{}, err
+		}
 		workload, err = db.CreateWorkload(ctx, pool, orgID, db.Workload{
 			ProjectID:      projectID,
 			Name:           db.PreviewWorkloadName(payload.Repo.FullName, payload.Number),
@@ -180,8 +208,8 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 			ContainerPort:  port,
 			Domain:         host,
 			ReplicaCount:   1,
-			CPUShares:      1024,
-			MemoryLimitMB:  512,
+			CPUShares:      previewCPUShares,
+			MemoryLimitMB:  previewMemoryMB,
 		}, db.AuditActor{Email: "github-preview-webhook"})
 		if err != nil {
 			return previewDeployResult{}, err
@@ -196,6 +224,10 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 		if _, err := db.UpdateWorkload(ctx, pool, orgID, workload, db.AuditActor{Email: "github-preview-webhook"}); err != nil {
 			return previewDeployResult{}, err
 		}
+	}
+
+	if _, err := db.AssignDomain(ctx, pool, orgID, workload.ID, host, "", db.AuditActor{Email: "github-preview-webhook"}); err != nil {
+		return previewDeployResult{}, err
 	}
 
 	build, err := db.CreateBuild(
@@ -220,8 +252,8 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 	}
 
 	commentBody := fmt.Sprintf(
-		"## Norix preview\n\nPreview URL: %s\n\nStatus: building (build `%s`)\n\nUpdated: %s",
-		previewURL, build.ID, time.Now().UTC().Format(time.RFC3339),
+		"## Norix preview\n\nPreview URL: %s\n\nIt opens when the build of `%s` ends.\n\nUpdated: %s",
+		previewURL, ref, time.Now().UTC().Format(time.RFC3339),
 	)
 	if commentID, commentErr := notify.PostOrUpdatePRComment(ctx, payload.Repo.FullName, payload.Number, stored.GithubCommentID, commentBody); commentErr != nil {
 		slog.Warn("preview github comment", "error", commentErr)

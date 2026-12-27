@@ -11,25 +11,52 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
 // ErrOutside means that a path leaves the repository.
 var ErrOutside = errors.New("path outside repository")
 
-// Clone returns the command that clones the last commit of ref, or of the default branch when ref
-// is empty. Validate the URL with gitssrf first.
-func Clone(ctx context.Context, url, ref, dir string) *exec.Cmd {
-	args := []string{
-		"-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.ssh.allow=always",
-		"clone", "--depth", "1",
+var protocols = []string{"-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.ssh.allow=always"}
+
+// Checkout leaves in dir, which must not exist, the files of a branch, a tag or a commit, without its
+// history. Validate the URL with gitssrf first. The output is for the log of the build.
+func Checkout(ctx context.Context, url, ref, dir string) (output string, err error) {
+	return checkoutWith(ctx, protocols, url, ref, dir)
+}
+
+func checkoutWith(ctx context.Context, config []string, url, ref, dir string) (output string, err error) {
+	if ref = strings.TrimSpace(ref); ref == "" {
+		ref = "main"
 	}
-	if ref != "" {
-		args = append(args, "--branch", ref)
+	git := func(args ...string) error {
+		cmd := exec.CommandContext(ctx, "git", append(slices.Clone(config), args...)...)
+		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+		out, err := cmd.CombinedOutput()
+		output += string(out)
+		return err
 	}
-	cmd := exec.CommandContext(ctx, "git", append(args, "--", url, dir)...)
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
-	return cmd
+	fetch := func(ref string) error {
+		return git("-C", dir, "fetch", "--depth", "1", "--", "origin", ref)
+	}
+	if err := git("init", "--quiet", "--", dir); err != nil {
+		return output, err
+	}
+	if err := git("-C", dir, "remote", "add", "--", "origin", url); err != nil {
+		return output, err
+	}
+	err = fetch(ref)
+	// "main" is what Norix writes when nobody chooses. Any other name is never replaced: the app
+	// would run a version that nobody asked for (#350).
+	if err != nil && ref == "main" {
+		output += "could not get the branch main: trying the default branch\n"
+		err = fetch("HEAD")
+	}
+	if err != nil {
+		return output, fmt.Errorf("could not get %s from the repository: %w", ref, err)
+	}
+	return output, git("-C", dir, "reset", "--hard", "FETCH_HEAD")
 }
 
 // Check fails with ErrOutside when path, or what it links to, is not in the repository.

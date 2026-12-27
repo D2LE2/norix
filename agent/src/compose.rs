@@ -769,70 +769,73 @@ const GIT_PROTOCOLS: [&str; 6] = [
     "protocol.ssh.allow=always",
 ];
 
-/// Clones only the last commit. `--` keeps a URL from being read as an option.
-pub(crate) fn clone_args<'a>(url: &'a str, git_ref: Option<&'a str>, dir: &'a str) -> Vec<&'a str> {
-    let mut args = vec!["clone", "--depth", "1"];
-    if let Some(git_ref) = git_ref {
-        args.extend(["--branch", git_ref]);
-    }
-    args.extend(["--", url, dir]);
-    args
-}
-
-async fn sync_checkout(
+/// Leaves in `src` the files of a branch, a tag or a commit, without its history. It also updates a
+/// checkout of before, and never deletes it: relative bind mounts keep their data inside (#147).
+pub(crate) async fn sync_checkout(
     git_url: &str,
     git_ref: &str,
     src: &Path,
     logs: &mut Vec<String>,
 ) -> Result<()> {
-    let git_ref = if git_ref.trim().is_empty() {
-        "main"
-    } else {
-        git_ref.trim()
+    sync_checkout_with(&GIT_PROTOCOLS, git_url, git_ref, src, logs).await
+}
+
+async fn sync_checkout_with(
+    config: &[&str],
+    git_url: &str,
+    git_ref: &str,
+    src: &Path,
+    logs: &mut Vec<String>,
+) -> Result<()> {
+    let git_ref = match git_ref.trim() {
+        "" => "main",
+        other => other,
     };
     if git_ref.starts_with('-') {
         bail!("invalid git ref {git_ref}");
     }
-    if src.join(".git").is_dir() {
-        let src_str = src.to_string_lossy().to_string();
-        let (ok, out) =
-            run_git(&["-C", &src_str, "remote", "set-url", "--", "origin", git_url]).await;
-        logs.extend(tail_lines(&out, 10));
-        if ok {
-            let (ok, out) =
-                run_git(&["-C", &src_str, "fetch", "--depth", "1", "origin", git_ref]).await;
-            logs.extend(tail_lines(&out, 20));
-            if ok {
-                let (ok, out) = run_git(&["-C", &src_str, "reset", "--hard", "FETCH_HEAD"]).await;
-                logs.extend(tail_lines(&out, 10));
-                if ok {
-                    return Ok(());
-                }
-            }
+    let dir = src.to_string_lossy();
+    // `--` keeps a URL from being read as an option.
+    let remote = if src.join(".git").is_dir() {
+        ["-C", &dir, "remote", "set-url", "--", "origin", git_url]
+    } else {
+        let (ok, out) = run_git(config, &["init", "--quiet", "--", &dir]).await;
+        if !ok {
+            bail!("git init failed: {}", last_line(&out));
         }
-        // Never delete the checkout here: relative bind mounts keep their data inside it (#147).
-        bail!("git fetch failed for {git_ref}; fix the repository and redeploy (checkout kept)");
-    }
-    let src_str = src.to_string_lossy().to_string();
-    let (ok, out) = run_git(&clone_args(git_url, Some(git_ref), &src_str)).await;
-    logs.extend(tail_lines(&out, 20));
-    if ok {
-        return Ok(());
-    }
-    if src.exists() {
-        bail!("git clone failed: {}", last_line(&out));
-    }
-    let (ok, out) = run_git(&clone_args(git_url, None, &src_str)).await;
-    logs.extend(tail_lines(&out, 20));
+        ["-C", &dir, "remote", "add", "--", "origin", git_url]
+    };
+    let (ok, out) = run_git(config, &remote).await;
     if !ok {
-        bail!("git clone failed: {}", last_line(&out));
+        bail!("git remote failed: {}", last_line(&out));
+    }
+    let fetch = |git_ref| ["-C", &dir, "fetch", "--depth", "1", "--", "origin", git_ref];
+    let (mut ok, mut out) = run_git(config, &fetch(git_ref)).await;
+    logs.extend(tail_lines(&out, 20));
+    // "main" is what Norix writes when nobody chooses. Any other name is never replaced: the app
+    // would run a version that nobody asked for (#350).
+    if !ok && git_ref == "main" {
+        logs.push("could not get the branch main: trying the default branch".into());
+        (ok, out) = run_git(config, &fetch("HEAD")).await;
+        logs.extend(tail_lines(&out, 20));
+    }
+    if !ok {
+        bail!(
+            "git could not get {git_ref} from the repository: {}",
+            last_line(&out)
+        );
+    }
+    let (ok, out) = run_git(config, &["-C", &dir, "reset", "--hard", "FETCH_HEAD"]).await;
+    logs.extend(tail_lines(&out, 10));
+    if !ok {
+        bail!("git reset failed: {}", last_line(&out));
     }
     Ok(())
 }
 
-pub(crate) async fn run_git(args: &[&str]) -> (bool, String) {
+async fn run_git(config: &[&str], args: &[&str]) -> (bool, String) {
     let output = Command::new("git")
-        .args(GIT_PROTOCOLS)
+        .args(config)
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .kill_on_drop(true)
@@ -1208,5 +1211,57 @@ mod tests {
         );
         assert!(!out.contains("gho_secret"));
         assert!(out.contains("https://***@github.com/o/r.git"));
+    }
+
+    #[tokio::test]
+    async fn the_source_is_the_one_that_was_asked() {
+        let dir = std::env::temp_dir().join(format!("norix-checkout-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let repo = dir.join("repo");
+        // Hosts such as GitHub give any commit, also the one of a pull request.
+        let script = r#"git init -q -b trunk repo && cd repo && git config user.name t && git config user.email t@example.com
+            git config uploadpack.allowAnySHA1InWant true
+            save() { echo "$1" > version && git add . && git commit -qm "$1"; }
+            save default && git tag v1 && git checkout -qb feature/x && save pull-request && git rev-parse HEAD
+            save newer && git checkout -q trunk"#;
+        let made = std::process::Command::new("sh")
+            .args(["-ec", script])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+        let commit = String::from_utf8(made.stdout).unwrap().trim().to_string();
+        let url = format!("file://{}", repo.display());
+        let src = dir.join("src");
+        let local = ["-c", "protocol.file.allow=always"];
+        let get = async |git_ref: &str| {
+            let mut logs = Vec::new();
+            sync_checkout_with(&local, &url, git_ref, &src, &mut logs).await?;
+            anyhow::Ok(std::fs::read_to_string(src.join("version")).unwrap())
+        };
+        // One after the other in the same folder, as Compose does.
+        for (git_ref, want) in [
+            (commit.as_str(), "pull-request"),
+            ("feature/x", "newer"),
+            ("refs/heads/feature/x", "newer"),
+            ("v1", "default"),
+            ("main", "default"), // There is no main: the default branch is trunk.
+            ("", "default"),
+        ] {
+            assert_eq!(get(git_ref).await.unwrap().trim(), want, "{git_ref}");
+        }
+        std::fs::write(src.join("data"), "of a volume").unwrap();
+        for wrong in ["mian", &"0".repeat(40), "--upload-pack=x"] {
+            assert!(get(wrong).await.is_err(), "{wrong}");
+        }
+        assert!(src.join("data").exists() && src.join("version").exists());
+
+        let mut logs = Vec::new();
+        let refused = sync_checkout(&url, "v1", &dir.join("other"), &mut logs).await;
+        assert!(refused.unwrap_err().to_string().contains("not allowed"));
+        let option = sync_checkout("--upload-pack=x", "v1", &dir.join("option"), &mut logs).await;
+        assert!(option.is_err() && !dir.join("x").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -12,7 +12,7 @@ use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 use tracing::info;
 
 use crate::client::{DesiredBuild, ObservedBuild};
-use crate::compose::{clone_args, run_git};
+use crate::compose::sync_checkout;
 use crate::fsutil::confine_to;
 use crate::gitssrf;
 use crate::runtime::Runtime;
@@ -128,23 +128,7 @@ impl Runtime {
         gitssrf::validate_git_url(&build.git_url)?;
         let workdir = BuildDir::new(&std::env::temp_dir())?;
         let clone_dir = workdir.0.join("src");
-        let clone_path = clone_dir.to_string_lossy();
-        let ref_name = if build.git_ref.is_empty() {
-            "main"
-        } else {
-            build.git_ref.as_str()
-        };
-
-        let (ok, out) = run_git(&clone_args(&build.git_url, Some(ref_name), &clone_path)).await;
-        logs.extend(truncate_lines(&out, 40));
-        if !ok {
-            let _ = fs::remove_dir_all(&clone_dir).await;
-            let (ok2, out2) = run_git(&clone_args(&build.git_url, None, &clone_path)).await;
-            logs.extend(truncate_lines(&out2, 40));
-            if !ok2 {
-                bail!("git clone failed");
-            }
-        }
+        sync_checkout(&build.git_url, &build.git_ref, &clone_dir, &mut logs).await?;
 
         let (kind, path, discover_logs) =
             resolve_build_source(&clone_dir, &build.dockerfile_path).await?;
@@ -824,32 +808,6 @@ mod source_tests {
         ] {
             assert!(check(build.clone()).is_err(), "{build}");
         }
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn the_url_is_never_an_option() {
-        assert_eq!(
-            clone_args("--upload-pack=x", Some("main"), "/tmp/src"),
-            [
-                "clone",
-                "--depth",
-                "1",
-                "--branch",
-                "main",
-                "--",
-                "--upload-pack=x",
-                "/tmp/src"
-            ]
-        );
-    }
-
-    #[tokio::test]
-    async fn git_refuses_other_protocols() {
-        let dir = parent("protocol");
-        let target = dir.join("out");
-        let (ok, out) = run_git(&clone_args("file:///etc", None, &target.to_string_lossy())).await;
-        assert!(!ok && out.contains("not allowed"), "{out}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

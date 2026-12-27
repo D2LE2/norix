@@ -129,7 +129,8 @@ func UpsertPRPreview(ctx context.Context, pool *pgxpool.Pool, tenantID string, p
 		ON CONFLICT (organization_id, repo, pr_number) DO UPDATE SET
 			status = EXCLUDED.status,
 			preview_url = EXCLUDED.preview_url,
-			github_comment_id = EXCLUDED.github_comment_id,
+			-- 0 is "not known here": the next message changes the same comment (#350).
+			github_comment_id = COALESCE(NULLIF(EXCLUDED.github_comment_id, 0), pr_previews.github_comment_id),
 			ttl_seconds = EXCLUDED.ttl_seconds,
 			expires_at = CASE
 				WHEN pr_previews.status IN ('destroyed', 'failed') THEN EXCLUDED.expires_at
