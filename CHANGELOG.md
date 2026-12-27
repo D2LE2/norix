@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Invite a person** with a link (#305, #344). They choose their password; the link works once, for 7 days. You can also change what a person can do, and remove them, which ends their sessions and tokens.
+- An access token can expire in 30, 90 or 365 days (#305).
 - A circle in the top bar of every page shows everything that is running (#626): deployments, backups, restores, nodes that are being emptied, apps that move and new domains. It says what each one does now, ends green, and stays red after a failure until you open it. `GET /api/tasks` gives the same list.
 - `norix nodes cordon`, `uncordon`, `drain`, `undrain` and `delete` (#345). They accept the name or the id of the node, and `delete` asks for `--yes`.
 - The project has a website, in English and Spanish, with the guide, the screens and a blog: <https://d2le2.github.io/norix/> (#561). It also serves the installers of the last release.
@@ -13,6 +15,7 @@
 
 ### Changed
 
+- **Team & access** has three parts: people, my account and organization (#305). The page of a team has its members, its limits and its variables.
 - **Backups** is one table with the state, the size and the person who made each backup of the panel, and with **Download** and **Restore** in each row (#306). The alerts are only in **Observability**.
 - **Databases** is one table for all the projects, and the page of a database has three parts: summary, backups and settings (#303). **Connect to an app** saves the address with its password in the app and deploys it on the node of the database, because only the apps of the same node can use it.
 - **Domains** says what each domain needs to open (#302): the DNS record to create, the command for a node without a proxy, the ports to open, or the app that is stopped. The panel checks the DNS and the certificate itself (`GET /api/domains` and `GET /api/domains/{id}`). Before, a domain without a DNS record was shown as active.
@@ -36,6 +39,8 @@
 
 ### Fixed
 
+- Someone who entered for the first time with SSO became an owner of the default team. Now they are a member, and the update corrects the existing ones (#305).
+- Saving an SSO provider with an empty secret deleted the secret, although the page said that it kept it (#305).
 - After a failed restore of the panel, the backup stays usable. Before, it was marked as failed and nobody could restore or download it again (#306).
 - Two backups of the panel made in the same second no longer write the same file (#306).
 - A restore of the panel keeps the list of backups. Before, the newer ones, and the one in use, disappeared from the page while their files stayed on the disk (#306).

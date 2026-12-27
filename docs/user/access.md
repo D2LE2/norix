@@ -1,26 +1,44 @@
 # Access & teams
 
-**Team & access** manages who can use the organization:
+**Team & access** has three parts: **People** (who can enter), **My account** (your second step and your tokens) and **Organization** (teams, sign-in with the account of your company, shared variables and records).
 
-- team members and roles (owner / admin / member as exposed in UI). **Add member** links an **existing** Norix user by email (`TeamService.AddTeamMember`); there is no invite email, pending invite list, or accept link yet (#202 follow-up).
-- SSO / OIDC and **SAML** (#55) providers when configured
-- TOTP for accounts when enabled
-- **Personal access tokens (PAT)** (#22) for CLI / API / MCP
-- **Team quotas & usage** (#56)
+## Invite a person
 
-## Team quotas
+1. Open **Team & access** → **People** → **Invite a person**.
+2. Write their email and choose what they can do.
+3. Copy the link and send it to them. Norix does not send emails, and it shows the link only once.
 
-On **Team & access**, select a team to view live usage and set soft caps:
+The person opens the link, chooses a name and a password, and signs in. A link works once and for 7 days. If someone lost it, invite them again: the old link stops working. You can cancel an invitation that nobody used.
 
-| Cap | Metered as | Enforced on |
+The token of the link is after the `#`, so browsers do not send it to the server when they open the page, and it is not in the logs of a proxy. Norix stores only its hash.
+
+| Role | Can |
+|---|---|
+| Owner | Everything. Nobody can change or remove the owner |
+| Administrator | Everything: also invite, remove people and restore the panel |
+| Member | See projects, apps and their logs, but not change them |
+
+**Remove** ends the sessions of the person and their access tokens at once. Their projects and apps stay. Someone who signs in with the account of your company can enter again: remove them there too.
+
+## Second step to sign in
+
+**My account** → **Turn on**. Add the key to an app that gives codes, and write the code that it shows. To change the phone, Norix first asks for a code of the old one. People who sign in with the account of your company set it up there.
+
+## Teams
+
+A team has its own people, limits and variables. **Organization** → select a team. Only someone who can already enter the panel can be added to a team.
+
+An empty limit means no limit:
+
+| Limit | Metered as | Enforced on |
 |---|---|---|
-| Max vCPU | `cpu_shares/1024` × replicas (+ sandboxes) | Create / Update app, autoscaler scale-up |
-| Max RAM MB | `memory_limit_mb` × replicas (+ sandboxes) | same |
-| Max apps | active apps (not `failed` / `deleting`) | CreateWorkload |
-| Max replicas | sum of `replica_count` | Create / Update / autoscaler |
-| Max sandboxes / previews / disk | existing meters | create sandbox / preview / disk usage |
+| Processors | `cpu_shares/1024` × copies (+ sandboxes) | Create / Update app, autoscaler scale-up |
+| Memory (MB) | `memory_limit_mb` × copies (+ sandboxes) | same |
+| Apps | active apps (not `failed` / `deleting`) | Create app |
+| Copies | sum of `replica_count` | Create / Update / autoscaler |
+| Sandboxes / previews / disk (API only) | existing meters | create sandbox / preview / disk usage |
 
-`0` means unlimited. Over-quota returns Connect `FailedPrecondition` and does not change other teams. Query usage via `TeamService.GetTeamUsage` (also shown in the UI).
+In the API, `0` means no limit. Over-quota returns Connect `FailedPrecondition` and does not change other teams. Query usage via `TeamService.GetTeamUsage` (also shown in the UI).
 
 Hard org/project caps from env (`NORIX_MAX_*`) still apply — see [scale limits](./scale-limits.md).
 
@@ -40,12 +58,12 @@ Hard org/project caps from env (`NORIX_MAX_*`) still apply — see [scale limits
 
 ## Personal access tokens
 
-1. Open **Team & access** → **Personal access tokens**.
-2. **Create token** (name e.g. `cli` or `mcp`) → copy the `norix_pat_…` value once.
+1. Open **Team & access** → **My account**.
+2. **Create token**: a name (e.g. `cli` or `mcp`) and when it expires → copy the `norix_pat_…` value. It is shown once.
 3. Call the API with `Authorization: Bearer <token>` (same as a session cookie bearer).
 4. **Revoke** when done; hashes are stored, plaintext never again.
 
-Tokens inherit your user role. Optional expiry via API `expires_at` (RFC3339). Audit: `user.pat_created` / `user.pat_revoked`.
+A token can do the same as you: the `scopes` of the API are stored but not applied yet. Audit: `user.pat_created` / `user.pat_revoked`.
 
 Use the same PAT for the Rust CLI (`norix login`) and the MCP server (`NORIX_TOKEN` / `~/.norix/token`) — see [MCP server](./mcp.md). Prefer a dedicated, revocable token for AI clients.
 

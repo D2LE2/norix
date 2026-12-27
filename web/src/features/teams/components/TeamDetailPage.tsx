@@ -1,414 +1,198 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { ChevronRight, Loader2Icon, UserPlus, Users } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { UserPlus } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { useLocale } from '../../../shared/i18n'
-import {
-  addTeamMember,
-  getTeamUsage,
-  listTeamMembers,
-  listTeams,
-  setTeamQuota,
-  type TeamItem,
-  type TeamMemberItem,
-  type TeamUsageItem,
-} from '../services/teams-api'
-import { TeamSharedVariablesCard } from './TeamSharedVariablesCard'
+import { Role } from '../../../gen/v1/auth_pb'
+import { useLocale, type MessageKey } from '../../../shared/i18n'
+import { FieldGrid, FormField } from '../../../shared/ui/Form'
+import { FormSelect } from '../../../shared/ui/FormSelect'
+import { LayerCard } from '../../../shared/ui/LayerCard'
+import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { sessionStore } from '../../auth/services/session'
+import { getPeople, type Person } from '../services/people-api'
+import { addTeamMember, getTeamUsage, listTeamMembers, listTeams, setTeamQuota, type TeamItem, type TeamMemberItem, type TeamQuotaItem, type TeamUsageItem } from '../services/teams-api'
+import { SharedVariables } from './SharedVariables'
 
-const selectClass =
-  'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
+type Found = { team: TeamItem; members: TeamMemberItem[]; usage: TeamUsageItem; quota: TeamQuotaItem }
 
-function bigintInput(value: bigint) {
-  const n = Number(value)
-  return Number.isFinite(n) ? String(n) : '0'
-}
+const ROLE: Record<string, MessageKey> = { owner: 'access.role.owner', admin: 'access.role.admin' }
 
-function memberRoleVariant(role: string): 'default' | 'secondary' | 'outline' {
-  const key = role.toLowerCase()
-  if (key === 'owner' || key === 'admin') return 'default'
-  return 'secondary'
-}
-
-function roleLabel(role: string, t: (key: import('../../../shared/i18n').MessageKey) => string) {
-  const key = role.toLowerCase()
-  if (key === 'owner') return t('teams.role.owner')
-  if (key === 'admin') return t('teams.role.admin')
-  return t('teams.role.member')
-}
+/** The four limits of the page, with what the team uses of each one. */
+const LIMITS = [
+  { name: 'maxCpu', used: 'cpuUsed', label: 'access.limit.cpu' },
+  { name: 'maxMemoryMb', used: 'memoryMbUsed', label: 'access.limit.memory' },
+  { name: 'maxWorkloads', used: 'workloadsUsed', label: 'access.limit.apps' },
+  { name: 'maxReplicas', used: 'replicasUsed', label: 'access.limit.copies' },
+] as const
 
 export function TeamDetailPage() {
   const { t, apiError } = useLocale()
   const { teamId = '' } = useParams()
-  const navigate = useNavigate()
-  const [team, setTeam] = useState<TeamItem | null>(null)
-  const [members, setMembers] = useState<TeamMemberItem[]>([])
-  const [usage, setUsage] = useState<TeamUsageItem | null>(null)
+  const [found, setFound] = useState<Found | null>(null)
+  const [missing, setMissing] = useState(false)
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [actionBusy, setActionBusy] = useState('')
-  const [inviteOpen, setInviteOpen] = useState(false)
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [inviteRole, setInviteRole] = useState('member')
-  const [inviteError, setInviteError] = useState('')
-  const [quotaForm, setQuotaForm] = useState({
-    maxCpu: '4',
-    maxMemoryMb: '8192',
-    maxSandboxes: '5',
-    maxPreviews: '10',
-    maxDiskGb: '50',
-    maxWorkloads: '0',
-    maxReplicas: '0',
-  })
+  const [adding, setAdding] = useState(false)
+  const user = sessionStore.getUser()
+  const manages = user?.role === Role.OWNER || user?.role === Role.ADMIN
 
-  async function refreshMembers(id: string) {
-    const items = await listTeamMembers(id)
-    setMembers(items)
-  }
-
-  async function refreshTeam() {
-    if (!teamId) return
-    const teamList = await listTeams()
-    const found = teamList.find((item) => item.id === teamId) ?? null
-    setTeam(found)
-    if (!found) return
-    const [snapshot, memberList] = await Promise.all([
-      getTeamUsage(teamId),
-      listTeamMembers(teamId),
-    ])
-    setUsage(snapshot.usage)
-    setMembers(memberList)
-    setQuotaForm({
-      maxCpu: String(snapshot.quota.maxCpu || 0),
-      maxMemoryMb: bigintInput(snapshot.quota.maxMemoryMb),
-      maxSandboxes: String(snapshot.quota.maxSandboxes || 0),
-      maxPreviews: String(snapshot.quota.maxPreviews || 0),
-      maxDiskGb: bigintInput(snapshot.quota.maxDiskGb),
-      maxWorkloads: String(snapshot.quota.maxWorkloads || 0),
-      maxReplicas: String(snapshot.quota.maxReplicas || 0),
-    })
-    return found
-  }
-
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      setError('')
-      setLoading(true)
-      try {
-        const found = await refreshTeam()
-        if (!cancelled && !found) setError(t('teams.notFound'))
-      } catch (cause) {
-        if (!cancelled) {
-          setError(apiError(cause))
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [teamId, t])
-
-  async function onSaveQuota(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!teamId) return
-    setActionBusy('quota')
-    setError('')
+  const refresh = useCallback(async () => {
     try {
-      await setTeamQuota({
-        teamId,
-        maxCpu: Number(quotaForm.maxCpu) || 0,
-        maxMemoryMb: BigInt(quotaForm.maxMemoryMb || '0'),
-        maxDiskGb: BigInt(quotaForm.maxDiskGb || '0'),
-        maxSandboxes: Number(quotaForm.maxSandboxes) || 0,
-        maxPreviews: Number(quotaForm.maxPreviews) || 0,
-        maxWorkloads: Number(quotaForm.maxWorkloads) || 0,
-        maxReplicas: Number(quotaForm.maxReplicas) || 0,
-      })
-      toast.success(t('teams.quotaSaved'))
-      await refreshTeam()
+      const team = (await listTeams()).find((item) => item.id === teamId)
+      setMissing(!team)
+      if (!team) return
+      const [{ usage, quota }, members] = await Promise.all([getTeamUsage(teamId), listTeamMembers(teamId)])
+      setFound({ team, members, usage, quota })
+      setError('')
     } catch (cause) {
       setError(apiError(cause))
-    } finally {
-      setActionBusy('')
     }
-  }
+  }, [teamId, apiError])
 
-  async function onInviteMember(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!teamId || !inviteEmail.trim()) return
-    setActionBusy('invite')
-    setInviteError('')
-    try {
-      await addTeamMember(teamId, inviteEmail.trim(), inviteRole)
-      toast.success(t('teams.memberAdded'))
-      setInviteOpen(false)
-      setInviteEmail('')
-      setInviteRole('member')
-      await refreshMembers(teamId)
-    } catch (cause) {
-      setInviteError(apiError(cause))
-    } finally {
-      setActionBusy('')
-    }
-  }
+  useEffect(() => {
+    const first = window.setTimeout(() => void refresh())
+    return () => window.clearTimeout(first)
+  }, [refresh])
 
-  if (loading) {
+  const back = <Link to="/access/organization" className="text-sm text-fg-dim hover:underline">← {t('access.organization')}</Link>
+  if (!found || missing) {
     return (
-      <section className="flex flex-col gap-4">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-40 w-full" />
+      <section className="flex flex-col items-start gap-6">
+        {back}
+        {missing ? <h1 className="nx-title">{t('teams.notFound')}</h1> : error ? <ErrorState what={t('teams.col.team')} message={error} onRetry={() => void refresh()} /> : <LoadingRows rows={4} className="w-full" />}
       </section>
     )
   }
-
-  if (!team) {
-    return (
-      <section className="flex flex-col gap-4">
-        <nav className="flex items-center gap-1 text-sm text-muted-foreground">
-          <Link to="/teams" className="hover:text-foreground">
-            {t('nav.access')}
-          </Link>
-          <ChevronRight className="size-4" />
-          <span>{t('teams.notFound')}</span>
-        </nav>
-        <Alert variant="destructive">
-          <AlertDescription>{error || t('teams.notFound')}</AlertDescription>
-        </Alert>
-        <Button type="button" variant="outline" size="sm" onClick={() => navigate('/teams')}>
-          {t('teams.backToAccess')}
-        </Button>
-      </section>
-    )
-  }
+  const { team, members, usage, quota } = found
+  // The admins of a team can also change its variables.
+  const mine = members.find((member) => member.userId === user?.id)?.role
 
   return (
-    <section className="flex flex-col gap-4">
-      <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
-        <Link to="/teams" className="hover:text-foreground">
-          {t('nav.access')}
-        </Link>
-        <ChevronRight className="size-4" />
-        <span className="text-foreground">{team.name}</span>
-      </nav>
-
-      <header className="flex flex-col gap-1">
-        <h1 className="nx-title">{team.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {team.slug}
-          {team.isDefault ? ` · ${t('teams.metric.default').toLowerCase()}` : ''}
-        </p>
+    <section className="flex flex-col gap-6">
+      <header>
+        {back}
+        <h1 className="nx-title mt-2 [overflow-wrap:anywhere]">{team.name}</h1>
+        {team.isDefault ? <p className="text-sm text-fg-dim">{t('access.defaultTeam')}</p> : null}
       </header>
+      {error ? <ErrorState what={team.name} message={error} onRetry={() => void refresh()} /> : null}
 
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+      <LayerCard
+        flush
+        title={t('teams.section.members')}
+        actions={manages ? <Button type="button" onClick={() => setAdding(true)}><UserPlus data-icon="inline-start" aria-hidden />{t('teams.inviteMember')}</Button> : null}
+      >
+        {members.length ? (
+          <table className="nx-table nx-table--stack">
+            <thead><tr><th scope="col">{t('access.person')}</th><th scope="col">{t('teams.memberRole')}</th></tr></thead>
+            <tbody>
+              {members.map((member) => (
+                <tr key={member.userId}>
+                  <td className="nx-cell-primary [overflow-wrap:anywhere]">{member.name}<span className="block text-sm font-normal text-fg-dim">{member.email}</span></td>
+                  <td data-label={t('teams.memberRole')}>{t(ROLE[member.role.toLowerCase()] ?? 'access.role.member')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p className="px-5 py-6 text-sm text-fg-dim">{t('teams.noMembers')}</p>}
+      </LayerCard>
 
-      {usage ? (
-        <Card size="sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">{t('teams.usageTitle')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-              <UsageStat label={t('teams.metric.cpuUsed')} value={String(usage.cpuUsed)} />
-              <UsageStat label={t('ui.memoryMb')} value={String(usage.memoryMbUsed)} />
-              <UsageStat label={t('teams.usage.workloads')} value={String(usage.workloadsUsed)} />
-              <UsageStat label={t('teams.usage.replicas')} value={String(usage.replicasUsed)} />
-            </dl>
-          </CardContent>
-        </Card>
-      ) : null}
+      <Limits key={JSON.stringify(LIMITS.map((item) => String(quota[item.name])))} usage={usage} quota={quota} canChange={manages} onSaved={refresh} />
+      <SharedVariables teamId={team.id} canChange={manages || mine === 'owner' || mine === 'admin'} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t('teams.quotaTitle')}</CardTitle>
-          <CardDescription>{t('teams.quotaHint')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="flex flex-col gap-3" onSubmit={(event) => void onSaveQuota(event)}>
-            <FieldGroup className="gap-3 sm:grid sm:grid-cols-2">
-              <QuotaField id="quota-cpu" label={t('teams.quota.maxCpu')} value={quotaForm.maxCpu} onChange={(v) => setQuotaForm((s) => ({ ...s, maxCpu: v }))} />
-              <QuotaField id="quota-ram" label={t('teams.quota.maxRam')} value={quotaForm.maxMemoryMb} onChange={(v) => setQuotaForm((s) => ({ ...s, maxMemoryMb: v }))} />
-              <QuotaField id="quota-workloads" label={t('teams.quota.maxWorkloads')} value={quotaForm.maxWorkloads} onChange={(v) => setQuotaForm((s) => ({ ...s, maxWorkloads: v }))} />
-              <QuotaField id="quota-replicas" label={t('teams.quota.maxReplicas')} value={quotaForm.maxReplicas} onChange={(v) => setQuotaForm((s) => ({ ...s, maxReplicas: v }))} />
-            </FieldGroup>
-            <Button type="submit" size="sm" className="w-fit" disabled={actionBusy === 'quota'}>
-              {actionBusy === 'quota' ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              {actionBusy === 'quota' ? t('teams.quotaSaving') : t('teams.quotaSave')}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      <TeamSharedVariablesCard teamId={teamId} members={members} />
-
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-2">
-          <div className="flex flex-col gap-1">
-            <CardTitle className="text-base">{t('teams.section.members')}</CardTitle>
-            <CardDescription>{t('teams.inviteRequiresAccount')}</CardDescription>
-          </div>
-          <Button type="button" size="sm" onClick={() => { setInviteError(''); setInviteOpen(true) }}>
-            <UserPlus data-icon="inline-start" />
-            {t('teams.inviteMember')}
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {members.length === 0 ? (
-            <Empty className="border border-dashed py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon"><Users /></EmptyMedia>
-                <EmptyTitle>{t('teams.noMembers')}</EmptyTitle>
-                <EmptyDescription>{t('teams.membersEmptyDesc')}</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button type="button" size="sm" onClick={() => setInviteOpen(true)}>
-                  <UserPlus data-icon="inline-start" />
-                  {t('teams.inviteMember')}
-                </Button>
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('teams.memberName')}</TableHead>
-                    <TableHead>{t('teams.memberEmail')}</TableHead>
-                    <TableHead>{t('teams.memberRoleCol')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {members.map((member) => (
-                    <TableRow key={member.userId}>
-                      <TableCell className="font-medium">{member.name || '—'}</TableCell>
-                      <TableCell>{member.email}</TableCell>
-                      <TableCell>
-                        <Badge variant={memberRoleVariant(member.role)}>{roleLabel(member.role, t)}</Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-        <DialogContent>
-          <form className="flex flex-col gap-4" onSubmit={(event) => void onInviteMember(event)}>
-            <DialogHeader>
-              <DialogTitle>{t('teams.inviteDialogTitle')}</DialogTitle>
-              <DialogDescription>{t('teams.inviteDialogDesc')}</DialogDescription>
-            </DialogHeader>
-            {inviteError ? (
-              <Alert variant="destructive">
-                <AlertDescription>{inviteError}</AlertDescription>
-              </Alert>
-            ) : null}
-            <FieldGroup className="gap-3">
-              <Field>
-                <FieldLabel htmlFor="invite-email">{t('teams.memberEmail')}</FieldLabel>
-                <Input
-                  id="invite-email"
-                  type="email"
-                  required
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="user@example.com"
-                  disabled={actionBusy === 'invite'}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="invite-role">{t('teams.memberRole')}</FieldLabel>
-                <select
-                  id="invite-role"
-                  className={selectClass}
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value)}
-                  disabled={actionBusy === 'invite'}
-                >
-                  <option value="member">{t('teams.role.member')}</option>
-                  <option value="admin">{t('teams.role.admin')}</option>
-                </select>
-              </Field>
-            </FieldGroup>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setInviteOpen(false)} disabled={actionBusy === 'invite'}>
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" disabled={actionBusy === 'invite' || !inviteEmail.trim()}>
-                {actionBusy === 'invite' ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {actionBusy === 'invite' ? t('teams.inviteSending') : t('teams.inviteMember')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent>{adding ? <AddMember team={team} members={members} onClose={() => setAdding(false)} onSaved={refresh} /> : null}</DialogContent>
       </Dialog>
     </section>
   )
 }
 
-function UsageStat({ label, value }: { label: string; value: string }) {
+function Limits({ usage, quota, canChange, onSaved }: { usage: TeamUsageItem; quota: TeamQuotaItem; canChange: boolean; onSaved: () => Promise<void> }) {
+  const { t, apiError } = useLocale()
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(LIMITS.map((item) => [item.name, Number(quota[item.name]) ? String(quota[item.name]) : ''])))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      // The limits that this page does not show keep their value.
+      await setTeamQuota({ ...quota, maxCpu: Number(values.maxCpu), maxMemoryMb: BigInt(values.maxMemoryMb || 0), maxWorkloads: Number(values.maxWorkloads), maxReplicas: Number(values.maxReplicas) })
+      toast.success(t('teams.quotaSaved'))
+      await onSaved()
+    } catch (cause) {
+      setError(apiError(cause))
+    }
+    setBusy(false)
+  }
+
   return (
-    <div>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
-    </div>
+    <LayerCard title={t('access.limits')} description={t('access.limitsHint')}>
+      <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+        <FieldGrid>
+          {LIMITS.map((item) => (
+            <FormField key={item.name} label={t(item.label)} help={t('access.limit.used', { n: String(usage[item.used]) })}>
+              {(field) => <Input {...field} type="number" min={0} step={1} inputMode="numeric" disabled={!canChange} placeholder={t('access.noLimit')} value={values[item.name]} onChange={(event) => setValues({ ...values, [item.name]: event.target.value })} />}
+            </FormField>
+          ))}
+        </FieldGrid>
+        {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
+        {canChange ? <Button type="submit" className="self-start" disabled={busy}>{t('access.save')}</Button> : null}
+      </form>
+    </LayerCard>
   )
 }
 
-function QuotaField({
-  id,
-  label,
-  value,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  onChange: (value: string) => void
-}) {
+function AddMember({ team, members, onClose, onSaved }: { team: TeamItem; members: TeamMemberItem[]; onClose: () => void; onSaved: () => Promise<void> }) {
+  const { t, apiError } = useLocale()
+  const [people, setPeople] = useState<Person[] | null>(null)
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState('member')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    getPeople().then(
+      (found) => {
+        const rest = found.people.filter((person) => !members.some((member) => member.userId === person.id))
+        setPeople(rest)
+        setEmail(rest[0]?.email ?? '')
+      },
+      (cause) => setError(apiError(cause)),
+    )
+  }, [members, apiError])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await addTeamMember(team.id, email, role)
+      toast.success(t('teams.memberAdded'))
+      onClose()
+      await onSaved()
+    } catch (cause) {
+      setError(apiError(cause))
+      setBusy(false)
+    }
+  }
+
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} />
-    </Field>
+    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+      <DialogHeader><DialogTitle>{t('teams.inviteMember')}</DialogTitle><DialogDescription>{t('access.addMemberHint')}</DialogDescription></DialogHeader>
+      {people?.length ? (
+        <>
+          <FormField label={t('access.person')}>{(field) => <FormSelect id={field.id} value={email} onValueChange={setEmail} options={people.map((person) => ({ value: person.email, label: `${person.name} (${person.email})` }))} />}</FormField>
+          <FormField label={t('teams.memberRole')} help={t('access.teamRoleHint')}>{(field) => <FormSelect id={field.id} value={role} onValueChange={setRole} options={[{ value: 'member', label: t('access.role.member') }, { value: 'admin', label: t('access.role.admin') }]} />}</FormField>
+        </>
+      ) : people ? <p className="text-sm">{t('access.everyoneIn')} <Link to="/access" className="font-medium underline">{t('access.invite')}</Link></p> : null}
+      {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
+      <DialogFooter>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t('ui.cancel')}</Button>
+        {people?.length ? <Button type="submit" disabled={busy}>{t('teams.inviteMember')}</Button> : null}
+      </DialogFooter>
+    </form>
   )
 }

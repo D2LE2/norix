@@ -1,10 +1,11 @@
 import { create } from '@bufbuild/protobuf'
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { PanelsTopLeft } from 'lucide-react'
 import { authClient } from './api/clients'
 import { GetBootstrapStatusRequestSchema } from './gen/v1/auth_pb'
 import { BootstrapForm } from './features/auth/components/BootstrapForm'
+import { InvitationForm } from './features/auth/components/InvitationForm'
 import { LoginForm } from './features/auth/components/LoginForm'
 import { sessionStore, type SessionUser } from './features/auth/services/session'
 import { logoutSession } from './features/auth/services/auth-api'
@@ -37,6 +38,10 @@ function AuthGate() {
   const [configured, setConfigured] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const [user, setUser] = useState<SessionUser | null>(() => sessionStore.getUser())
+  const navigate = useNavigate()
+  // The link of an invitation: the token is after the #, so no server or proxy log has it.
+  const [invitation, setInvitation] = useState(() => (window.location.pathname === '/invitation' ? window.location.hash.slice(1) : ''))
+  const [invited, setInvited] = useState('')
 
   useEffect(() => {
     applyStoredTheme()
@@ -54,7 +59,7 @@ function AuthGate() {
     setUser(null)
   }
 
-  if (user) {
+  if (user && !invitation) {
     return (
       <Suspense fallback={<LoadingRows rows={6} className="mx-auto mt-16 max-w-5xl px-4" />}>
         <AuthenticatedRoutes user={user} onSignOut={() => void signOut()} />
@@ -95,14 +100,16 @@ function AuthGate() {
                         ? t('auth.noAnswer')
                         : configured === null
                         ? t('auth.checking')
+                        : invitation
+                          ? t('access.join.title')
                         : configured
                           ? t('auth.welcome')
                           : t('auth.createAdmin')}
                     </h1>
                   </CardTitle>
-                  {configured !== null ? (
+                  {configured !== null && !invitation ? (
                     <CardDescription>
-                      {configured ? t('auth.welcomeBody') : t('auth.setupBody')}
+                      {invited ? t('access.join.done') : configured ? t('auth.welcomeBody') : t('auth.setupBody')}
                     </CardDescription>
                   ) : null}
                 </div>
@@ -124,8 +131,20 @@ function AuthGate() {
                   </div>
                 ) : (
                   <>
-                    {configured
-                      ? <LoginForm onAuthenticated={setUser} />
+                    {invitation ? (
+                      <InvitationForm
+                        token={invitation}
+                        onAccepted={(email) => {
+                          // Someone else can be signed in on this computer.
+                          sessionStore.clear()
+                          setUser(null)
+                          setInvited(email)
+                          setInvitation('')
+                          void navigate('/login', { replace: true })
+                        }}
+                      />
+                    ) : configured
+                      ? <LoginForm onAuthenticated={setUser} initialEmail={invited} />
                       : (
                         <BootstrapForm
                           onConfigured={(createdUser) => {

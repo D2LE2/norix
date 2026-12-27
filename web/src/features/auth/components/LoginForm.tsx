@@ -15,6 +15,7 @@ import { useLocale } from '../../../shared/i18n'
 
 interface LoginFormProps {
   onAuthenticated: (user: SessionUser) => void
+  initialEmail?: string
 }
 
 interface PublicSSOProvider {
@@ -33,13 +34,13 @@ function apiOrigin() {
 
 const bearer = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } })
 
-export function LoginForm({ onAuthenticated }: LoginFormProps) {
+export function LoginForm({ onAuthenticated, initialEmail = '' }: LoginFormProps) {
   const { t, apiError } = useLocale()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [needsTotp, setNeedsTotp] = useState(false)
   const [providers, setProviders] = useState<PublicSSOProvider[]>([])
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
   const [totpCode, setTotpCode] = useState('')
   // Set while a user who must have 2FA is setting it up.

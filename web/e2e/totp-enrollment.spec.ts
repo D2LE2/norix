@@ -28,7 +28,7 @@ test('a user who must have 2FA sets it up while signing in', async ({ page }) =>
 
   await page.locator('#login-totp').fill('12345')
   await page.locator('button[type=submit]').click()
-  await expect(page.getByText('invalid verification code')).toBeVisible()
+  await expect(page.getByText('The code is not correct')).toBeVisible()
   await expect(page.locator('form code')).toHaveText(secret)
 
   await page.locator('#login-totp').fill(totp(secret))
