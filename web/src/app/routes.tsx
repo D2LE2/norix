@@ -15,8 +15,6 @@ const DomainsPage = lazy(() => import('../features/domains/components/DomainsPag
 const NewDomainPage = lazy(() => import('../features/domains/components/NewDomainPage').then((m) => ({ default: m.NewDomainPage })))
 const DomainDetailPage = lazy(() => import('../features/domains/components/DomainDetailPage').then((m) => ({ default: m.DomainDetailPage })))
 const NetworkPage = lazy(() => import('../features/network/components/NetworkPage').then((m) => ({ default: m.NetworkPage })))
-const NetworkPolicyDetailPage = lazy(() => import('../features/network/components/NetworkPolicyDetailPage').then((m) => ({ default: m.NetworkPolicyDetailPage })))
-const NetworkNodeDetailPage = lazy(() => import('../features/network/components/NetworkNodeDetailPage').then((m) => ({ default: m.NetworkNodeDetailPage })))
 const OpsPage = lazy(() => import('../features/ops/components/OpsPage').then((m) => ({ default: m.OpsPage })))
 const ObservabilityPage = lazy(() => import('../features/observability/components/ObservabilityPage').then((m) => ({ default: m.ObservabilityPage })))
 const DatabasesPage = lazy(() => import('../features/databases/components/DatabasesPage').then((m) => ({ default: m.DatabasesPage })))
@@ -59,8 +57,6 @@ export function AuthenticatedRoutes({
         <Route path="domains/new" element={<NewDomainPage />} />
         <Route path="domains/:domainId/:section?" element={<DomainDetailPage />} />
         <Route path="network" element={<NetworkPage />} />
-        <Route path="network/policies/:policyId" element={<NetworkPolicyDetailPage />} />
-        <Route path="network/nodes/:nodeId/:section?" element={<NetworkNodeDetailPage />} />
         <Route path="observability" element={<ObservabilityPage />} />
         <Route path="databases" element={<DatabasesPage />} />
         <Route path="databases/:databaseId/:section?" element={<DatabaseDetailPage />} />

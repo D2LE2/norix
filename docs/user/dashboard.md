@@ -10,7 +10,7 @@ After you sign in, you land on **Home**. The menu on the left changes with the p
 | | **Domains** | Names, routes and HTTPS |
 | **Infrastructure** | **Nodes** | Your servers: connect a node, see what it runs, empty it, update it |
 | | **Backups** | Copies of the database of Norix itself |
-| | **Networks** | Private network between servers |
+| | **Networks** | What each app can reach on the internet, and the connection between servers |
 | | **Observability** | Metrics and alerts |
 | **Organization** | **Team & access** | People, teams, SSO and access tokens |
 | | **Notifications** | Where each project sends its messages |

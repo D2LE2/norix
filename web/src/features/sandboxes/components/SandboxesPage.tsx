@@ -264,7 +264,7 @@ export function SandboxesPage() {
                 <Input id="sb-mem" name="memoryMb" type="number" defaultValue={512} disabled={busy} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="sb-egress">{t('network.egressPolicy')}</FieldLabel>
+                <FieldLabel htmlFor="sb-egress">{t('network.internet')}</FieldLabel>
                 <select id="sb-egress" name="egressMode" className={selectClass} defaultValue="restricted">
                   <option value="restricted">{t('sandboxes.net.restricted')}</option>
                   <option value="open">{t('sandboxes.net.open')}</option>

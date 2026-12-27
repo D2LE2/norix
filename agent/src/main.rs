@@ -7,6 +7,7 @@ mod compose_guard;
 mod compose_model;
 mod config;
 mod edge;
+mod egress;
 mod fsutil;
 mod gitssrf;
 mod managed_db;
@@ -189,6 +190,10 @@ async fn main() -> Result<()> {
     let compose_stacks = runtime
         .as_ref()
         .map(|rt| compose::ComposeStacks::new(rt.bin(), &config.workdir));
+    // Before talking to the panel: the limits of the last run must be on again soon after a reboot.
+    let egress = runtime
+        .clone()
+        .map(|runtime| egress::EgressGuard::start(runtime, &config.workdir));
     // Before enrolling: the first admin is created through the panel, and this agent can only enroll
     // after that (#518).
     tokio::spawn(edge::keep_panel(config.workdir.clone()));
@@ -249,6 +254,7 @@ async fn main() -> Result<()> {
                     &caps,
                     runtime.as_ref(),
                     compose_stacks.as_ref(),
+                    egress.as_ref(),
                     &desired,
                     &mut last_observed_dbs,
                     "boot",
@@ -343,6 +349,7 @@ async fn main() -> Result<()> {
                     &caps,
                     runtime.as_ref(),
                     compose_stacks.as_ref(),
+                    egress.as_ref(),
                     &watch.desired,
                     &mut last_observed_dbs,
                     "watch",
@@ -374,6 +381,7 @@ async fn main() -> Result<()> {
                             &caps,
                             runtime.as_ref(),
                             compose_stacks.as_ref(),
+                            egress.as_ref(),
                             &desired,
                             &mut last_observed_dbs,
                             "heartbeat",
@@ -502,6 +510,7 @@ async fn apply_with_heartbeats(
     caps: &capabilities::Capabilities,
     runtime: Option<&Runtime>,
     compose_stacks: Option<&compose::ComposeStacks>,
+    egress: Option<&egress::EgressGuard>,
     desired: &HeartbeatResult,
     last_observed_dbs: &mut Vec<client::ObservedManagedDatabase>,
     source: &str,
@@ -546,6 +555,7 @@ async fn apply_with_heartbeats(
             &snapshot,
             runtime,
             compose_stacks,
+            egress,
             desired,
             last_observed_dbs,
             source,
@@ -562,6 +572,7 @@ async fn apply_desired(
     state: &NodeState,
     runtime: Option<&Runtime>,
     compose_stacks: Option<&compose::ComposeStacks>,
+    egress: Option<&egress::EgressGuard>,
     desired: &HeartbeatResult,
     last_observed_dbs: &mut Vec<client::ObservedManagedDatabase>,
     source: &str,
@@ -579,6 +590,9 @@ async fn apply_desired(
                 warn!(%error, "agent self-update failed");
             }
         }
+    }
+    if let (Some(egress), Some(plan)) = (egress, desired.desired_network.as_ref()) {
+        egress.set(&plan.egress_limits).await;
     }
     if let Some(stacks) = compose_stacks {
         if !desired.desired_compose_stacks.is_empty() {
@@ -709,7 +723,14 @@ async fn apply_desired(
             &plan.generation.to_string(),
             source,
         );
-        let observed = network::apply_network(plan, &config.workdir).await;
+        let mut observed = network::apply_network(plan, &config.workdir).await;
+        if let Some(egress) = egress {
+            observed.egress_status = "active".into();
+            if let Err(error) = egress.refresh().await {
+                observed.egress_status = "failed".into();
+                observed.egress_message = format!("{error:#}");
+            }
+        }
         if let Err(error) = retry_operation(
             "report_network",
             || client.report_network(state, &observed),

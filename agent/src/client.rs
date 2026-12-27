@@ -368,6 +368,23 @@ pub struct DesiredNetworkPlan {
     pub certificates: Vec<DesiredNetworkCertificate>,
     #[serde(default)]
     pub apply: bool,
+    /// Absent from an older control plane: no app has a limit (#645).
+    #[serde(default)]
+    pub egress_limits: Vec<DesiredEgressLimit>,
+}
+
+/// An app that only reaches `allowed` outside of its project. The agent also saves it (#645).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesiredEgressLimit {
+    #[serde(default)]
+    pub workload_id: String,
+    #[serde(default)]
+    pub network_name: String,
+    #[serde(default)]
+    pub project_id: String,
+    #[serde(default)]
+    pub allowed: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -377,6 +394,9 @@ pub struct ObservedNetwork {
     pub status: String,
     pub message: String,
     pub log_lines: Vec<String>,
+    /// active | failed (#645)
+    pub egress_status: String,
+    pub egress_message: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]

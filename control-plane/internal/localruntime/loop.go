@@ -146,6 +146,11 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, runtime *Runtime, logger *
 			logger.Warn("desired network plan", "org", orgID, "error", err)
 		} else if networkPlan.Generation > 0 {
 			observedNetwork := runtime.ApplyNetwork(ctx, networkPlan)
+			observedNetwork.EgressStatus = "active"
+			if len(networkPlan.EgressLimits) > 0 {
+				observedNetwork.EgressStatus = "failed"
+				observedNetwork.EgressMessage = "only the agent can limit the internet access of an app"
+			}
 			if err := db.ApplyObservedNetwork(ctx, pool, orgID, node.ID, observedNetwork); err != nil {
 				logger.Warn("apply observed network", "org", orgID, "error", err)
 			}

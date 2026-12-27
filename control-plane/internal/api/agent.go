@@ -381,10 +381,11 @@ func (service AgentService) ReportNetwork(ctx context.Context, request *paasv1.R
 		return nil, invalidArgument("network is required")
 	}
 	if err := db.ApplyObservedNetwork(ctx, service.pool, node.OrganizationID, node.ID, db.ObservedNetwork{
-		Generation: network.GetGeneration(),
-		Status:     network.GetStatus(),
-		Message:    network.GetMessage(),
-		LogLines:   network.GetLogLines(),
+		Generation:   network.GetGeneration(),
+		Status:       network.GetStatus(),
+		Message:      network.GetMessage(),
+		LogLines:     network.GetLogLines(),
+		EgressStatus: network.GetEgressStatus(), EgressMessage: network.GetEgressMessage(),
 	}); err != nil {
 		return nil, internalError("report network", err)
 	}
@@ -464,6 +465,7 @@ func (service AgentService) ListEgressPolicies(ctx context.Context, _ *paasv1.Li
 	for _, item := range policies {
 		items = append(items, &paasv1.EgressPolicy{
 			Id: item.ID, WorkloadId: item.WorkloadID, Mode: item.Mode, Allowlist: item.Allowlist,
+			State: item.State, Message: item.Message,
 		})
 	}
 	return &paasv1.ListEgressPoliciesResponse{Policies: items}, nil
@@ -490,8 +492,15 @@ func desiredNetworkToProto(plan db.DesiredNetworkPlan) *paasv1.DesiredNetworkPla
 			NotAfter: item.NotAfter.UTC().Format(time.RFC3339), Issuer: item.Issuer,
 		})
 	}
+	limits := make([]*paasv1.DesiredEgressLimit, 0, len(plan.EgressLimits))
+	for _, item := range plan.EgressLimits {
+		limits = append(limits, &paasv1.DesiredEgressLimit{
+			WorkloadId: item.WorkloadID, NetworkName: item.NetworkName, ProjectId: item.ProjectID, Allowed: item.Allowed,
+		})
+	}
 	return &paasv1.DesiredNetworkPlan{
-		Generation: plan.Generation, Interface: plan.Interface, Address: plan.Address,
+		EgressLimits: limits,
+		Generation:   plan.Generation, Interface: plan.Interface, Address: plan.Address,
 		ListenPort: plan.ListenPort, PrivateKey: plan.PrivateKey, PublicKey: plan.PublicKey,
 		Peers: peers, DnsRecords: dns, Nftables: plan.Nftables, WgConfig: plan.WGConfig,
 		Certificates: certs, Apply: plan.Apply,

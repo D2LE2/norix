@@ -124,8 +124,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 56 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=56 dirty=false';
+            IF NOT (SELECT version = 57 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=57 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -386,6 +386,14 @@ jobs:
           cargo test
           cargo llvm-cov --summary-only
           cargo build --release
+
+      # The rules of the node need root, Docker and nft.
+      - name: Internet limits with real containers (#645)
+        working-directory: agent
+        run: |
+          command -v nft >/dev/null || sudo apt-get install -y nftables
+          test_bin="$(cargo test --no-run --message-format=json | jq -r 'select(.executable != null and .profile.test) | .executable' | tail -1)"
+          sudo "$test_bin" --ignored real_containers
 
   build-cli:
     name: Build Rust CLI

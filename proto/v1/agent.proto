@@ -369,6 +369,18 @@ message DesiredNetworkPlan {
   string wg_config = 10;
   repeated DesiredNetworkCertificate certificates = 11;
   bool apply = 12;
+  // Apps that cannot reach the whole internet (#645).
+  repeated DesiredEgressLimit egress_limits = 13;
+}
+
+message DesiredEgressLimit {
+  string workload_id = 1;
+  // Docker network of the app, limited before the app starts. With no project_id either, the app
+  // does not start on this node.
+  string network_name = 2;
+  string project_id = 3;
+  // IP addresses or CIDR ranges that the app can reach. Empty: none.
+  repeated string allowed = 4;
 }
 
 message ObservedNetwork {
@@ -376,6 +388,9 @@ message ObservedNetwork {
   string status = 2;
   string message = 3;
   repeated string log_lines = 4;
+  // active | failed. Empty: the agent is too old to limit apps (#645).
+  string egress_status = 5;
+  string egress_message = 6;
 }
 
 // Compose stack the agent applies with `docker compose` (#143).
@@ -598,6 +613,10 @@ message EgressPolicy {
   string workload_id = 2;
   string mode = 3;
   repeated string allowlist = 4;
+  // off | not_running | applying | active | failed | old_agent (#645).
+  string state = 5;
+  // Why it failed, for state=failed.
+  string message = 6;
 }
 
 message ListEgressPoliciesResponse {

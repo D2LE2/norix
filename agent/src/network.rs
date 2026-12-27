@@ -68,6 +68,7 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
             status: "ready".into(),
             message: "configs written (apply disabled)".into(),
             log_lines: logs,
+            ..Default::default()
         };
     }
 
@@ -78,9 +79,16 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
         );
         return ObservedNetwork {
             generation: plan.generation,
-            status: "ready".into(),
-            message: "configs written (mesh tools unavailable)".into(),
+            // With no other node there is nothing to connect.
+            status: if plan.peers.is_empty() {
+                "ready"
+            } else {
+                "degraded"
+            }
+            .into(),
+            message: "wg-quick or nft is not installed on this node".into(),
             log_lines: logs,
+            ..Default::default()
         };
     }
 
@@ -98,6 +106,7 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
             status: "degraded".into(),
             message: error,
             log_lines: logs,
+            ..Default::default()
         };
     }
     logs.push("wg-quick applied".into());
@@ -115,6 +124,7 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
             status: "degraded".into(),
             message: error,
             log_lines: logs,
+            ..Default::default()
         };
     }
     logs.push("nftables applied".into());
@@ -130,6 +140,7 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
         status: "ready".into(),
         message: "mesh applied".into(),
         log_lines: logs,
+        ..Default::default()
     }
 }
 
@@ -194,6 +205,7 @@ fn fail(plan: &DesiredNetworkPlan, mut logs: Vec<String>, message: String) -> Ob
         status: "error".into(),
         message,
         log_lines: logs,
+        ..Default::default()
     }
 }
 
