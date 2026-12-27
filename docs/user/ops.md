@@ -4,12 +4,13 @@
 >
 > `GET /metrics` (Prometheus format) needs a [personal access token](access.md): `Authorization: Bearer <token>`. It returns the metrics of the token's organization.
 
-The sidebar **Backups** item (`/ops`) covers operational actions for the platform:
+**Backups** (`/ops`) has the backups of the panel: users, projects, apps and their settings. It does not have the data of your databases or volumes.
 
-- list / create **backups** of the **panel Postgres** only (orgs, apps, config — not managed app databases or Docker volumes)
-- download / restore those dumps into `NORIX_BACKUP_DIR` (default under the process temp dir, or `/var/lib/norix/backups` in prod compose)
-- alert events
-- related audit / usage exports (API)
+- **Create a backup** saves a file in the folder of `NORIX_BACKUP_DIR`, on the server of the panel. If it fails, the list says why.
+- **Download** gives you that file. Keep one in another place: if you lose the server, you lose the backups that are on it.
+- **Restore** takes the panel back to that moment. You type a word to confirm it.
+
+The alerts are in **Observability**.
 
 Set `NORIX_PG_DOCKER` if Postgres runs in a container whose name is not `norix-postgres` / `norix-postgres-1`. Prefer `MIGRATION_DATABASE_URL` (superuser) for restore so `DROP SCHEMA` succeeds.
 
@@ -63,6 +64,8 @@ The panel leader prunes `workload_logs`, `build_logs`, and `log_segments` about 
 A non-numeric value falls back to the default. Line caps clamp into their allowed range. Byte values outside 0–10 GiB fall back to the default. The line cap also applies when the agent reports logs, so a burst cannot wait for the next prune. Restart the panel after changing these variables.
 
 ## Restore
+
+The list of backups does not go back: the newer ones stay, so you can return to them. If a restore fails, the panel does not change and you can try the same backup again.
 
 Restore replaces the `public` schema of the panel database with the dump. A plain `pg_dump` only contains `CREATE` statements, so loading it into a database that already has `alert_events` fails with `relation already exists` (psql exit 3).
 

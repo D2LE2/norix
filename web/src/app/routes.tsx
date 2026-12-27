@@ -18,7 +18,6 @@ const NetworkPage = lazy(() => import('../features/network/components/NetworkPag
 const NetworkPolicyDetailPage = lazy(() => import('../features/network/components/NetworkPolicyDetailPage').then((m) => ({ default: m.NetworkPolicyDetailPage })))
 const NetworkNodeDetailPage = lazy(() => import('../features/network/components/NetworkNodeDetailPage').then((m) => ({ default: m.NetworkNodeDetailPage })))
 const OpsPage = lazy(() => import('../features/ops/components/OpsPage').then((m) => ({ default: m.OpsPage })))
-const BackupDetailPage = lazy(() => import('../features/ops/components/BackupDetailPage').then((m) => ({ default: m.BackupDetailPage })))
 const ObservabilityPage = lazy(() => import('../features/observability/components/ObservabilityPage').then((m) => ({ default: m.ObservabilityPage })))
 const DatabasesPage = lazy(() => import('../features/databases/components/DatabasesPage').then((m) => ({ default: m.DatabasesPage })))
 const DatabaseDetailPage = lazy(() => import('../features/databases/components/DatabaseDetailPage').then((m) => ({ default: m.DatabaseDetailPage })))
@@ -71,7 +70,6 @@ export function AuthenticatedRoutes({
         <Route path="previews/:previewId" element={<PreviewDetailPage />} />
         <Route path="wasm" element={<WasmPage />} />
         <Route path="ops" element={<OpsPage />} />
-        <Route path="ops/backups/:backupId" element={<BackupDetailPage />} />
         <Route path="teams" element={<Navigate to="/access" replace />} />
         <Route path="access/:section?" element={<TeamsPage />} />
         <Route path="teams/:teamId" element={<TeamDetailPage />} />

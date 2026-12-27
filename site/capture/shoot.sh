@@ -72,7 +72,6 @@ previews /previews
 preview /previews/$(id "pr_previews WHERE pr_number=184")
 wasm /wasm
 ops /ops
-backup /ops/backups/$(id backups)
 access /access
 team /teams/$(id "teams WHERE slug='storefront'")
 settings-notifications /settings/notifications

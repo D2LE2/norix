@@ -13,6 +13,7 @@
 
 ### Changed
 
+- **Backups** is one table with the state, the size and the person who made each backup of the panel, and with **Download** and **Restore** in each row (#306). The alerts are only in **Observability**.
 - **Databases** is one table for all the projects, and the page of a database has three parts: summary, backups and settings (#303). **Connect to an app** saves the address with its password in the app and deploys it on the node of the database, because only the apps of the same node can use it.
 - **Domains** says what each domain needs to open (#302): the DNS record to create, the command for a node without a proxy, the ports to open, or the app that is stopped. The panel checks the DNS and the certificate itself (`GET /api/domains` and `GET /api/domains/{id}`). Before, a domain without a DNS record was shown as active.
 - A name that is not a domain is rejected when you add it, and the panel does not take a domain away from another app (#302).
@@ -35,6 +36,10 @@
 
 ### Fixed
 
+- After a failed restore of the panel, the backup stays usable. Before, it was marked as failed and nobody could restore or download it again (#306).
+- Two backups of the panel made in the same second no longer write the same file (#306).
+- A restore of the panel keeps the list of backups. Before, the newer ones, and the one in use, disappeared from the page while their files stayed on the disk (#306).
+- The indicator of tasks shows a restore of the panel while it runs, and not when someone downloads a backup (#306).
 - Emptying a node now says that its apps with Compose stay (#301). Before, Norix said that the node was empty.
 - Saving an app in the panel turned off its automatic replicas (#300): the panel received their settings hidden and read them as off.
 - A new repository, branch or Dockerfile of an app was not saved, although the panel said so (#300).

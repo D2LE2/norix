@@ -75,6 +75,12 @@ func TestRestoreReturnsToTheBackup(t *testing.T) {
 	f.exec(`DELETE FROM projects WHERE organization_id = $1::uuid AND name = 'before the backup'`, f.org)
 	f.exec(`INSERT INTO projects (organization_id, name) VALUES ($1::uuid, 'after the backup')`, f.org)
 
+	later, err := db.CreatePostgresBackup(f.ctx, f.app, f.org, "owner@example.com")
+	f.must(err)
+	if later.Filename == backup.Filename {
+		t.Fatal("two backups share a file")
+	}
+
 	other := "00000000-0000-0000-0000-000000000349"
 	if _, err := db.GetBackup(f.ctx, f.app, other, backup.ID); err == nil {
 		t.Fatal("another organization can read the backup")
@@ -94,6 +100,12 @@ func TestRestoreReturnsToTheBackup(t *testing.T) {
 	if before, after := count("before the backup"), count("after the backup"); before != 1 || after != 0 {
 		t.Fatalf("before = %d, after = %d", before, after)
 	}
+	// Both files are on the disk, so both stay in the list.
+	for id, want := range map[string]string{backup.ID: "restored", later.ID: "completed"} {
+		if got, err := db.GetBackup(f.ctx, f.app, f.org, id); err != nil || got.Status != want {
+			t.Fatalf("backup after the restore = %+v, %v; want %s", got, err, want)
+		}
+	}
 }
 
 // A dump that fails half way leaves the panel as it was.
@@ -110,6 +122,15 @@ func TestFailedRestoreChangesNothing(t *testing.T) {
 	f.admin.Reset()
 	if got := f.desired(); got.ID == "" {
 		t.Fatal("the failed restore removed the application")
+	}
+	if got, err := db.GetBackup(f.ctx, f.app, f.org, backup.ID); err != nil || got.Status != "completed" || got.Message == "" {
+		t.Fatalf("the backup is not usable after the failed restore: %+v, %v", got, err)
+	}
+	// The failed restore shows as a task; reading a backup does not.
+	tasks, err := db.ListTasks(f.ctx, f.app, f.org)
+	f.must(err)
+	if len(tasks) != 1 || tasks[0].Kind != "panel_restore" || !tasks[0].Fail {
+		t.Fatalf("tasks = %+v", tasks)
 	}
 }
 
