@@ -25,6 +25,8 @@ Your account is at the bottom of the menu, on every page: theme, language, sign 
 
 To create an app or a database, use the **+** of a project in **Home**, **New resource** inside a project, or the search.
 
+**Projects**, **Nodes**, **Domains** and **Databases** show 25 rows in each page, or the number that you choose. From six rows on, a box looks for a text in the whole list and not only in the page.
+
 ## What is running now
 
 While something takes time, a circle turns at the top right of **every page**, with the number of tasks. Click it to see each one, where it happens and what it does now, and click a task to open its page. It shows:

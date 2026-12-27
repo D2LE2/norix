@@ -1,7 +1,4 @@
-/** Without accents and in lower case, so "metricas" finds "Métricas". */
-export function plain(text: string) {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-}
+import { plain } from '../../shared/lib/format'
 
 type Findable = { name: string; words?: string }
 

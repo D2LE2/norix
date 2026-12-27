@@ -55,3 +55,8 @@ export function workloadHint(t: TFn, status: string, observed: bigint | number, 
   }
   return t('appDetail.hint.other')
 }
+
+/** Without accents and in lower case, so "metricas" finds "Métricas". */
+export function plain(text: string) {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}

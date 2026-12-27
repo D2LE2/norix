@@ -6,6 +6,7 @@ import type { ManagedDatabase } from '../../../gen/v1/database_pb'
 import { useLocale } from '../../../shared/i18n'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { useList } from '../../../shared/ui/useList'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { listProjects } from '../../projects/services/projects-api'
 import { databaseState, engineLabel, timeLabel } from '../lib/database-display'
@@ -42,6 +43,8 @@ export function DatabasesPage() {
     }
   }, [refresh])
 
+  const list = useList(databases ?? [], (item) => `${item.name} ${engineLabel(item.engine)} ${projects[item.projectId] ?? ''} ${item.environmentName}`, t('databases.search'))
+
   return (
     <section className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -59,42 +62,48 @@ export function DatabasesPage() {
       {!databases ? (
         error ? null : <LoadingRows rows={3} columns={4} />
       ) : databases.length ? (
-        <div className="nx-card">
-          <div className="nx-well nx-well--flush">
-            <table className="nx-table nx-table--stack">
-              <thead>
-                <tr>
-                  <th scope="col">{t('data.database.kind')}</th>
-                  <th scope="col">{t('ui.state')}</th>
-                  <th scope="col">{t('ui.project')}</th>
-                  <th scope="col">{t('databases.lastBackup')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {databases.map((item) => {
-                  const state = databaseState(item)
-                  return (
-                    <tr key={item.id}>
-                      <td className="nx-cell-primary">
-                        <Link to={`/databases/${item.id}`} className="group flex items-center gap-3">
-                          <span className="nx-tile" aria-hidden><Database /></span>
-                          <span className="min-w-0 [overflow-wrap:anywhere]">
-                            <span className="block group-hover:underline">{item.name}</span>
-                            <span className="block text-sm font-normal text-fg-dim">{engineLabel(item.engine)}</span>
-                          </span>
-                        </Link>
-                      </td>
-                      <td data-label={t('ui.state')}><StatusBadge status={state.status} label={state.label ? t(state.label) : undefined} /></td>
-                      <td data-label={t('ui.project')} className="[overflow-wrap:anywhere]">
-                        {projects[item.projectId] ? <Link to={`/projects/${item.projectId}`} className="hover:underline">{[projects[item.projectId], item.environmentName].filter(Boolean).join(' / ')}</Link> : '—'}
-                      </td>
-                      <td data-label={t('databases.lastBackup')}>{item.lastBackupAt ? timeLabel(item.lastBackupAt, locale) : t('databases.noBackupYet')}</td>
+        <div className="flex flex-col gap-4">
+          {list.search}
+          {list.nothing ?? (
+            <div className="nx-card">
+              <div className="nx-well nx-well--flush">
+                <table className="nx-table nx-table--stack">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('data.database.kind')}</th>
+                      <th scope="col">{t('ui.state')}</th>
+                      <th scope="col">{t('ui.project')}</th>
+                      <th scope="col">{t('databases.lastBackup')}</th>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody>
+                    {list.shown.map((item) => {
+                      const state = databaseState(item)
+                      return (
+                        <tr key={item.id}>
+                          <td className="nx-cell-primary">
+                            <Link to={`/databases/${item.id}`} className="group flex items-center gap-3">
+                              <span className="nx-tile" aria-hidden><Database /></span>
+                              <span className="min-w-0 [overflow-wrap:anywhere]">
+                                <span className="block group-hover:underline">{item.name}</span>
+                                <span className="block text-sm font-normal text-fg-dim">{engineLabel(item.engine)}</span>
+                              </span>
+                            </Link>
+                          </td>
+                          <td data-label={t('ui.state')}><StatusBadge status={state.status} label={state.label ? t(state.label) : undefined} /></td>
+                          <td data-label={t('ui.project')} className="[overflow-wrap:anywhere]">
+                            {projects[item.projectId] ? <Link to={`/projects/${item.projectId}`} className="hover:underline">{[projects[item.projectId], item.environmentName].filter(Boolean).join(' / ')}</Link> : '—'}
+                          </td>
+                          <td data-label={t('databases.lastBackup')}>{item.lastBackupAt ? timeLabel(item.lastBackupAt, locale) : t('databases.noBackupYet')}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {list.pages}
+            </div>
+          )}
         </div>
       ) : (
         <ResourceEmpty framed icon={<Database />} title={t('databases.emptyTitle')} description={t('databases.emptyDesc')} actionLabel={t('databases.create')} actionHref="/new?show=databases" />

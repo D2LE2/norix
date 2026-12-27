@@ -54,7 +54,7 @@ test.describe('Home (#297)', () => {
     await expect(page.getByRole('row')).toHaveCount(2)
     await expect(page.getByRole('link', { name: 'Análisis', exact: true })).toHaveAttribute('href', '/projects/p1')
     await page.getByLabel('Search projects…').fill('zzz')
-    await expect(page.getByRole('status').filter({ hasText: 'No matching projects' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'No results' })).toBeVisible()
     expect(requests).toBe(0) // it does not ask for the apps of each project
   })
 
