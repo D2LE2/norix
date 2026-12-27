@@ -200,7 +200,7 @@ func OIDCCallbackHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 
 		var claims struct {
 			Email             string `json:"email"`
-			EmailVerified     bool   `json:"email_verified"`
+			EmailVerified     any    `json:"email_verified"` // some providers send the text "false"
 			Name              string `json:"name"`
 			PreferredUsername string `json:"preferred_username"`
 		}
@@ -209,11 +209,14 @@ func OIDCCallbackHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		email := strings.TrimSpace(strings.ToLower(claims.Email))
-		if email == "" && strings.Contains(claims.PreferredUsername, "@") {
-			email = strings.TrimSpace(strings.ToLower(claims.PreferredUsername))
-		}
+		// The email decides the account, so it must be one that the provider answers for. The person can often
+		// choose preferred_username, so it is never used as an email (#660).
 		if email == "" {
-			http.Error(response, "oidc token did not include an email claim", http.StatusBadRequest)
+			http.Error(response, "Your identity provider did not send your email. Ask its administrator to add the \"email\" claim to the ID token.", http.StatusBadRequest)
+			return
+		}
+		if verified := claims.EmailVerified; verified != nil && !strings.EqualFold(fmt.Sprint(verified), "true") {
+			http.Error(response, "Your identity provider says that your email is not verified. Verify it there, or ask its administrator to mark it as verified, and sign in again.", http.StatusForbidden)
 			return
 		}
 		name := strings.TrimSpace(claims.Name)

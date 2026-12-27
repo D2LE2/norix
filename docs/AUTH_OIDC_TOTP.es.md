@@ -52,6 +52,17 @@ Equipo y acceso → SSO y doble factor: escribe la URL del issuer, el client ID 
 
 La página de inicio muestra **Entrar con \<nombre\>** por cada proveedor OIDC activo.
 
+### Qué cuenta se abre
+
+Norix busca la cuenta por el `email` del ID token, así que el proveedor debe responder de ese correo.
+
+| El ID token tiene | Resultado |
+|---|---|
+| `email` y `email_verified: true` | Entra |
+| `email` y `email_verified: false` | Se rechaza. Verifica el correo en el proveedor, o pide a quien lo administra que lo marque como verificado |
+| `email` sin `email_verified` | Entra: algunos proveedores de empresa nunca lo envían. Usa uno así solo si las personas no pueden elegir allí su propio correo |
+| Sin `email` | Se rechaza, aunque `preferred_username` parezca un correo. Añade el claim `email` en el proveedor |
+
 ### Prueba local con Dex
 
 Cliente estático mínimo de Dex (issuer `http://127.0.0.1:5556/dex`):

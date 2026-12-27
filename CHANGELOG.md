@@ -61,6 +61,7 @@
 
 ### Fixed
 
+- **Security:** signing in with OIDC refuses an email that the provider says is not verified, and no longer uses `preferred_username` as an email (#660). Before, with a provider where people choose their own email, a person could enter the account of another. If your provider sends no `email`, add that claim to the ID token.
 - Adding someone without an account to a team says that you have to invite them first, and a negative limit is rejected with its reason (#344). Both were an internal error.
 - After removing a domain, the API and the CLI still gave it as the domain of the app (#346).
 - **Previews showed the main branch and not the pull request** (#350). Git cannot clone a commit by its number, and Norix then took the default branch and said nothing. The same happened to any app with a wrong name of branch: now it says that the branch does not exist. Only `main`, which Norix writes when you do not choose, still means the default branch.
