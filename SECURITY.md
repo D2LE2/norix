@@ -19,7 +19,7 @@ The preferred channel is GitHub private vulnerability reporting: open a draft ad
 
 ## Workload environment variables
 
-`workloads.env_vars` are stored as an AES-256-GCM envelope (`NORIX_BUILD_SECRETS_KEY`). List/get API responses mask values (`********`). Plaintext is decrypted only when building desired state for agents/local runtime. Legacy plaintext rows are re-encrypted at control-plane startup.
+`workloads.env_vars` are stored as an AES-256-GCM envelope (`NORIX_BUILD_SECRETS_KEY`). List/get API responses mask values (`********`). Plaintext is decrypted only when building desired state for agents/local runtime. Legacy plaintext rows are re-encrypted at control-plane startup. The client secret of an SSO provider is encrypted the same way, and the API never returns it.
 
 ## First-admin bootstrap
 

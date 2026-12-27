@@ -39,6 +39,7 @@
 
 ### Fixed
 
+- The client secret of an SSO provider is encrypted in the database (#641). It was plain text. The update encrypts the ones that you already have; if someone else could read your database or a backup of the panel, change the secret at your provider too.
 - Someone who entered for the first time with SSO became an owner of the default team. Now they are a member, and the update corrects the existing ones (#305).
 - Saving an SSO provider with an empty secret deleted the secret, although the page said that it kept it (#305).
 - After a failed restore of the panel, the backup stays usable. Before, it was marked as failed and nobody could restore or download it again (#306).

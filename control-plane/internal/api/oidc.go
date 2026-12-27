@@ -106,8 +106,7 @@ func OIDCStartHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "oidc provider is misconfigured", http.StatusFailedDependency)
 			return
 		}
-		secret := strings.TrimSpace(provider.ClientSecretEnc)
-		if secret == "" || secret == " " {
+		if provider.ClientSecret == "" {
 			http.Error(response, "oidc client secret is not configured", http.StatusFailedDependency)
 			return
 		}
@@ -256,10 +255,9 @@ func buildOIDCConfig(ctx context.Context, provider db.SSOProvider, redirectURI s
 	if err != nil {
 		return nil, nil, err
 	}
-	secret := strings.TrimSpace(provider.ClientSecretEnc)
 	oauth2Config := &oauth2.Config{
 		ClientID:     provider.ClientID,
-		ClientSecret: secret,
+		ClientSecret: provider.ClientSecret,
 		RedirectURL:  redirectURI,
 		Endpoint:     oidcProvider.Endpoint(),
 		Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},

@@ -19,7 +19,7 @@ El mejor canal es el aviso privado de GitHub: abre un borrador en <https://githu
 
 ## Variables de entorno de las aplicaciones
 
-`workloads.env_vars` se guarda cifrado con AES-256-GCM (`NORIX_BUILD_SECRETS_KEY`). La API devuelve los valores ocultos (`********`). Solo se descifran al preparar lo que debe ejecutar un agent o el runtime local. Las filas antiguas sin cifrar se cifran al arrancar el control plane.
+`workloads.env_vars` se guarda cifrado con AES-256-GCM (`NORIX_BUILD_SECRETS_KEY`). La API devuelve los valores ocultos (`********`). Solo se descifran al preparar lo que debe ejecutar un agent o el runtime local. Las filas antiguas sin cifrar se cifran al arrancar el control plane. El secreto de cliente de un proveedor SSO se cifra igual, y la API nunca lo devuelve.
 
 ## Primer administrador
 

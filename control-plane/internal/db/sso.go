@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,15 +17,15 @@ import (
 const SSOPasswordPlaceholder = "$sso$no-password"
 
 type SSOProvider struct {
-	ID              string
-	OrganizationID  string
-	Name            string
-	Kind            string
-	IssuerURL       string
-	ClientID        string
-	ClientSecretEnc string
-	Enabled         bool
-	Metadata        map[string]string
+	ID             string
+	OrganizationID string
+	Name           string
+	Kind           string
+	IssuerURL      string
+	ClientID       string
+	ClientSecret   string // Only GetSSOProviderByID fills it.
+	Enabled        bool
+	Metadata       map[string]string
 }
 
 func ListSSOProviders(ctx context.Context, pool *pgxpool.Pool, organizationID string) ([]SSOProvider, error) {
@@ -127,21 +128,26 @@ func UpsertSSOProvider(ctx context.Context, pool *pgxpool.Pool, organizationID s
 		return SSOProvider{}, err
 	}
 
+	secretEnc, secretNonce, err := sealSSOSecret(clientSecret)
+	if err != nil {
+		return SSOProvider{}, err
+	}
 	var stored SSOProvider
 	query := `
-		INSERT INTO sso_providers (organization_id, name, kind, issuer_url, client_id, client_secret_enc, metadata, enabled)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb, $8)
+		INSERT INTO sso_providers (organization_id, name, kind, issuer_url, client_id, client_secret_enc, client_secret_nonce, metadata, enabled)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
 		ON CONFLICT (organization_id, name) DO UPDATE SET
 			kind = EXCLUDED.kind,
 			issuer_url = EXCLUDED.issuer_url,
 			client_id = EXCLUDED.client_id,
 			client_secret_enc = CASE WHEN $6 <> '' THEN EXCLUDED.client_secret_enc ELSE sso_providers.client_secret_enc END,
+			client_secret_nonce = CASE WHEN $6 <> '' THEN EXCLUDED.client_secret_nonce ELSE sso_providers.client_secret_nonce END,
 			metadata = EXCLUDED.metadata,
 			enabled = EXCLUDED.enabled,
 			updated_at = NOW()
 		RETURNING id::text, organization_id::text, name, kind, issuer_url, client_id, enabled, metadata::text`
 	err = tx.QueryRow(ctx, query,
-		organizationID, name, kind, provider.IssuerURL, provider.ClientID, strings.TrimSpace(clientSecret), meta, provider.Enabled,
+		organizationID, name, kind, provider.IssuerURL, provider.ClientID, secretEnc, secretNonce, meta, provider.Enabled,
 	).Scan(&stored.ID, &stored.OrganizationID, &stored.Name, &stored.Kind, &stored.IssuerURL, &stored.ClientID, &stored.Enabled, &meta)
 	if err != nil {
 		return SSOProvider{}, fmt.Errorf("upsert sso provider: %w", err)
@@ -160,13 +166,14 @@ func UpsertSSOProvider(ctx context.Context, pool *pgxpool.Pool, organizationID s
 // Intended for bootstrap/migration pool (bypasses RLS) during OIDC login.
 func GetSSOProviderByID(ctx context.Context, pool *pgxpool.Pool, providerID string) (SSOProvider, error) {
 	var item SSOProvider
-	var meta string
+	var meta, secretEnc string
+	var secretNonce []byte
 	err := pool.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, name, kind, issuer_url, client_id,
-		       client_secret_enc, enabled, metadata::text
+		       client_secret_enc, client_secret_nonce, enabled, metadata::text
 		FROM sso_providers WHERE id = $1::uuid`, providerID).Scan(
 		&item.ID, &item.OrganizationID, &item.Name, &item.Kind, &item.IssuerURL,
-		&item.ClientID, &item.ClientSecretEnc, &item.Enabled, &meta,
+		&item.ClientID, &secretEnc, &secretNonce, &item.Enabled, &meta,
 	)
 	if err != nil {
 		if err == pgx.ErrNoRows {
@@ -176,8 +183,64 @@ func GetSSOProviderByID(ctx context.Context, pool *pgxpool.Pool, providerID stri
 	}
 	item.Metadata = map[string]string{}
 	_ = json.Unmarshal([]byte(meta), &item.Metadata)
-	item.ClientSecretEnc = strings.TrimSpace(item.ClientSecretEnc)
+	if item.ClientSecret, err = openSSOSecret(secretEnc, secretNonce); err != nil {
+		return SSOProvider{}, fmt.Errorf("read the client secret of the sso provider: %w", err)
+	}
 	return item, nil
+}
+
+func sealSSOSecret(plain string) (encoded string, nonce []byte, err error) {
+	plain = strings.TrimSpace(plain)
+	if plain == "" {
+		return "", nil, nil
+	}
+	ciphertext, nonce, err := sealVariableValue(plain)
+	if err != nil {
+		return "", nil, fmt.Errorf("encrypt sso client secret: %w", err)
+	}
+	return base64.StdEncoding.EncodeToString(ciphertext), nonce, nil
+}
+
+// openSSOSecret also reads the rows without a nonce: before migration 56 the secret was plain text.
+func openSSOSecret(stored string, nonce []byte) (string, error) {
+	if len(nonce) == 0 {
+		return strings.TrimSpace(stored), nil
+	}
+	ciphertext, err := base64.StdEncoding.DecodeString(stored)
+	if err != nil {
+		return "", err
+	}
+	return openVariableValue(ciphertext, nonce)
+}
+
+// BackfillEncryptSSOSecrets encrypts the client secrets that an older version saved as plain text (#641).
+func BackfillEncryptSSOSecrets(ctx context.Context, pool *pgxpool.Pool) (int, error) {
+	rows, err := pool.Query(ctx, `
+		SELECT id::text, client_secret_enc FROM sso_providers
+		WHERE client_secret_nonce IS NULL AND btrim(client_secret_enc) <> ''`)
+	if err != nil {
+		return 0, err
+	}
+	pending, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ ID, Secret string }])
+	if err != nil {
+		return 0, err
+	}
+	updated := 0
+	for _, row := range pending {
+		encoded, nonce, err := sealSSOSecret(row.Secret)
+		if err != nil {
+			return updated, err
+		}
+		// Another replica, or a person, can change the row at the same time.
+		tag, err := pool.Exec(ctx, `
+			UPDATE sso_providers SET client_secret_enc = $2, client_secret_nonce = $3
+			WHERE id = $1::uuid AND client_secret_nonce IS NULL AND client_secret_enc = $4`, row.ID, encoded, nonce, row.Secret)
+		if err != nil {
+			return updated, err
+		}
+		updated += int(tag.RowsAffected())
+	}
+	return updated, nil
 }
 
 // ListEnabledOIDCProviders returns public fields for login UI (no secrets).

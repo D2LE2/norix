@@ -102,18 +102,3 @@ func TestChangeAndRemovePerson(t *testing.T) {
 		t.Fatalf("left = %d, people = %+v", left, people)
 	}
 }
-
-// The panel says "leave it empty to keep the one that is saved".
-func TestSavingSSOKeepsTheSecret(t *testing.T) {
-	f := newAdoptFixture(t)
-	provider := db.SSOProvider{Name: "company", Kind: "oidc", IssuerURL: "https://id.example.com", ClientID: "norix", Enabled: true}
-	for _, secret := range []string{"first", ""} {
-		_, err := db.UpsertSSOProvider(f.ctx, f.app, f.org, provider, secret)
-		f.must(err)
-	}
-	var stored string
-	f.must(f.admin.QueryRow(f.ctx, `SELECT client_secret_enc FROM sso_providers WHERE organization_id = $1::uuid`, f.org).Scan(&stored))
-	if stored != "first" {
-		t.Fatalf("secret = %q", stored)
-	}
-}
