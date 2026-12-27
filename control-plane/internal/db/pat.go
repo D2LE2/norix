@@ -20,6 +20,8 @@ const patPrefix = "norix_pat_"
 const (
 	ScopeAll  = "*"
 	ScopeRead = "read"
+	// ScopeAssistant goes with one of the others: the token works only at /mcp (#603).
+	ScopeAssistant = "assistant"
 )
 
 // UserAPIToken is a personal access token metadata row (never includes plaintext).
@@ -60,7 +62,7 @@ func CreateUserAPIToken(ctx context.Context, pool *pgxpool.Pool, tenantID, userI
 	if len(scopes) == 0 {
 		scopes = []string{ScopeAll}
 	}
-	if len(scopes) != 1 || scopes[0] != ScopeAll && scopes[0] != ScopeRead {
+	if len(scopes) == 0 || len(scopes) > 2 || scopes[0] != ScopeAll && scopes[0] != ScopeRead || len(scopes) == 2 && scopes[1] != ScopeAssistant {
 		return UserAPIToken{}, "", fmt.Errorf(`the scope must be "read" or "*"`)
 	}
 	plain, hash, prefix, err := NewPersonalAccessToken()
@@ -89,7 +91,7 @@ func CreateUserAPIToken(ctx context.Context, pool *pgxpool.Pool, tenantID, userI
 		return UserAPIToken{}, "", fmt.Errorf("insert pat: %w", err)
 	}
 	if err := writeAudit(ctx, tx, tenantID, "user.pat_created", "user_api_token", tok.ID, actor, map[string]string{
-		"name": name, "prefix": prefix, "scope": scopes[0],
+		"name": name, "prefix": prefix, "scope": strings.Join(scopes, " "),
 	}); err != nil {
 		return UserAPIToken{}, "", err
 	}
@@ -156,28 +158,40 @@ func RevokeUserAPIToken(ctx context.Context, pool *pgxpool.Pool, tenantID, userI
 	return tx.Commit(ctx)
 }
 
-// FindIdentityByPATHash authenticates a personal access token (#22).
+// FindIdentityByPATHash authenticates a personal access token (#22). The token of an assistant is not one.
 func FindIdentityByPATHash(ctx context.Context, pool *pgxpool.Pool, tokenHash []byte) (auth.SessionIdentity, error) {
+	identity, _, err := findToken(ctx, pool, tokenHash, false)
+	return identity, err
+}
+
+// FindAssistantByTokenHash also returns the name that the person gave to the assistant (#603).
+func FindAssistantByTokenHash(ctx context.Context, pool *pgxpool.Pool, tokenHash []byte) (auth.SessionIdentity, string, error) {
+	return findToken(ctx, pool, tokenHash, true)
+}
+
+func findToken(ctx context.Context, pool *pgxpool.Pool, tokenHash []byte, assistant bool) (auth.SessionIdentity, string, error) {
 	var identity auth.SessionIdentity
 	var expiresAt *time.Time
 	var scopes []string
+	var name string
 	err := pool.QueryRow(ctx, `
-		SELECT t.user_id::text, t.organization_id::text, u.email, u.name, u.role, t.expires_at, t.scopes
+		SELECT t.user_id::text, t.organization_id::text, u.email, u.name, u.role, t.expires_at, t.scopes, t.name
 		FROM user_api_tokens t
 		JOIN users u ON u.id = t.user_id AND u.organization_id = t.organization_id
 		WHERE t.token_hash = $1
-		  AND t.revoked_at IS NULL`, tokenHash).Scan(
+		  AND t.revoked_at IS NULL
+		  AND ($2 = ANY(t.scopes)) = $3`, tokenHash, ScopeAssistant, assistant).Scan(
 		&identity.UserID, &identity.OrganizationID, &identity.Email, &identity.Name, &identity.Role,
-		&expiresAt, &scopes,
+		&expiresAt, &scopes, &name,
 	)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return auth.SessionIdentity{}, fmt.Errorf("pat not found: %w", err)
+			return auth.SessionIdentity{}, "", fmt.Errorf("pat not found: %w", err)
 		}
-		return auth.SessionIdentity{}, err
+		return auth.SessionIdentity{}, "", err
 	}
 	if expiresAt != nil && expiresAt.Before(time.Now().UTC()) {
-		return auth.SessionIdentity{}, fmt.Errorf("pat expired: %w", pgx.ErrNoRows)
+		return auth.SessionIdentity{}, "", fmt.Errorf("pat expired: %w", pgx.ErrNoRows)
 	}
 	// A scope that Norix does not know gives the least. Nothing checked them before #352.
 	if !slices.Contains(scopes, ScopeAll) {
@@ -189,5 +203,5 @@ func FindIdentityByPATHash(ctx context.Context, pool *pgxpool.Pool, tokenHash []
 		identity.ExpiresAt = *expiresAt
 	}
 	_, _ = pool.Exec(ctx, `UPDATE user_api_tokens SET last_used_at = NOW() WHERE token_hash = $1`, tokenHash)
-	return identity, nil
+	return identity, name, nil
 }

@@ -70,7 +70,7 @@ Hard org/project caps from env (`NORIX_MAX_*`) still apply — see [scale limits
 
 Before 1.0.0, Norix saved other `scopes` and did not apply them. Those tokens can now only look. Audit: `user.pat_created` / `user.pat_revoked`.
 
-Use the same PAT for the Rust CLI (`norix login`) and the MCP server (`NORIX_TOKEN` / `~/.norix/token`) — see [MCP server](./mcp.md). For an AI assistant, start with a token that can only look.
+Use the same PAT for the Rust CLI (`norix login`) and the MCP server (`NORIX_TOKEN` / `~/.norix/token`) — see [MCP server](./mcp.md).
 
 Invite collaborators at the **GitHub repo** level separately if they develop Norix itself; platform users only need a Norix login.
 

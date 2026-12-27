@@ -71,7 +71,7 @@ const REST: Record<string, unknown> = {
 }
 const RPC: Record<string, unknown> = {
   'AuthService/GetBootstrapStatus': { configured: true },
-  'AuthService/ListPersonalAccessTokens': { tokens: [{ id: 'k1', name: 'laptop', tokenPrefix: 'norix_pat_ab12', scopes: ['read'], createdAt: ago(5000), expiresAt: ago(-90_000), lastUsedAt: ago(60) }] },
+  'AuthService/ListPersonalAccessTokens': { tokens: [{ id: 'k1', name: 'laptop', tokenPrefix: 'norix_pat_ab12', scopes: ['read'], createdAt: ago(5000), expiresAt: ago(-90_000), lastUsedAt: ago(60) }, { id: 'k2', name: 'Claude Code', tokenPrefix: 'norix_pat_cd34', scopes: ['read', 'assistant'], createdAt: ago(5000), lastUsedAt: ago(60) }] },
   'ProjectService/ListProjects': { projects: PROJECTS },
   'ProjectService/ListEnvironments': { environments: ENVIRONMENTS },
   'ProjectService/ListAppTemplates': { templates: [{ id: 'umami', name: 'Umami', category: 'Analytics', image: 'umami:2', containerPort: 3000 }, { id: 'gitea', name: 'Gitea', category: 'Code', image: 'gitea:1', containerPort: 3000 }] },
@@ -104,7 +104,7 @@ export const PAGES = {
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
   network: '/network', metrics: '/observability', backups: '/ops', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', team: '/teams/t1',
-  sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', previews: '/previews', functions: '/wasm',
+  sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 
 /** Opens the panel with that data. It needs no control plane. `missing` has the calls without an answer here. */

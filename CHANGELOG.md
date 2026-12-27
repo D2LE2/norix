@@ -4,6 +4,7 @@
 
 ### Added
 
+- **AI assistants** (#603): connect Claude Code or another MCP client from the panel, with nothing to install. It finds apps by their name, and can only look unless you choose more. The panel serves MCP at `/mcp`; `norix-mcp` stays for clients that need a local program.
 - **Duplicate in another environment** (#617), in the menu of an app: the same settings, without data or domains. You choose which variables are copied, and it stays stopped until you deploy it.
 - Notifications by **Telegram**, and for **every project at once**, also the ones that come later (#310). Before, each new project was silent until somebody added a channel to it.
 - **Test** sends a message to a destination and says why it does not arrive (#310), also with `ProjectService.TestNotificationChannel`.

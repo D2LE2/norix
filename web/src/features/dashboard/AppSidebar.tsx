@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
+  Bot,
   Box,
   Boxes,
   ChevronLeft,
@@ -145,6 +146,7 @@ export function AppSidebar({
         { to: '/app-templates', labelKey: 'shell.services', icon: LayoutTemplate },
         { to: '/previews', labelKey: 'nav.previews', icon: GitPullRequest },
         { to: '/sandboxes', labelKey: 'nav.sandboxes', icon: Boxes },
+        { to: '/assistants', labelKey: 'nav.assistants', icon: Bot },
         { to: '/wasm', labelKey: 'nav.runtimes', icon: Box },
       ],
     },

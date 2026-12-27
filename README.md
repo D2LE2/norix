@@ -154,7 +154,7 @@ Deleting a workload marks it **deleting**, stops the container on the owning nod
 - **Web dashboard** — projects, workloads, nodes (cordon/drain/zones), domains, ops.
 - **Connect RPC / protobuf API** — `proto/v1` shared by Go, TypeScript, the Rust agent, and the Rust CLI.
 - **Rust CLI (`norix`)** — deploy, logs, nodes, rollback against the same API ([user guide](docs/user/cli.md), [ADR-005](docs/adr/ADR-005-rust-cli.md)).
-- **MCP server (`norix-mcp`)** — deploy / status / logs / rollback / scale for AI clients over stdio + PAT ([user guide](docs/user/mcp.md), [#53](https://github.com/D2LE2/norix/issues/53)).
+- **AI assistants (MCP)** — the panel serves MCP at `/mcp`; `norix-mcp` is the option for local programs ([user guide](docs/user/mcp.md), [#603](https://github.com/D2LE2/norix/issues/603)).
 - **Rust agent** — enroll, heartbeat, build, reconcile, edge/mesh apply.
 - **Terraform provider** — projects and workloads as code ([user guide](docs/user/terraform.md), [`terraform-provider-norix/`](terraform-provider-norix/)).
 - **Embedded local runtime** — opt-in (`NORIX_EMBEDDED_RUNTIME=1` + socket mount); default Docker mode uses the **agent** for reconcile ([#10](https://github.com/D2LE2/norix/issues/10)).

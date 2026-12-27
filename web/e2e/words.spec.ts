@@ -28,7 +28,7 @@ test('an error of the API says “app”, like the rest of the panel', () => {
 
 // Names, examples and values of the API that are the same in every language.
 const SAME = new RegExp(`^(${[
-  'norix', 'norix deploy', 'Docker', 'Dockerfile', 'KVM', 'ID', 'MB', 'PR', 'PR #', 'PostgreSQL 16', 'MySQL 8', 'Redis 7',
+  'norix', 'norix deploy', 'Claude Code', 'Docker', 'Dockerfile', 'KVM', 'ID', 'MB', 'PR', 'PR #', 'PostgreSQL 16', 'MySQL 8', 'Redis 7',
   'Ctrl K', '… \\(Ctrl/⌘\\+B\\)', 'KEY', 'LOG_LEVEL', '\\w+=\\S+', 'https?://\\S+', 'docker ps .*', 'systemctl status norix-agent', '… MB', 'AAAA', '\\S+@example\\.com',
   // examples inside a field
   '/data', 'api-platform', 'app-db', 'app\\.localhost', 'docker-compose\\.yml', 'edge-1', 'Engineering', 'eval-01', 'ghcr\\.io\\S+',

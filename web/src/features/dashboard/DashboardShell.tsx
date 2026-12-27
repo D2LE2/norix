@@ -58,6 +58,7 @@ const CRUMB_KEYS: Record<string, MessageKey> = {
   nodes: 'shell.nodes',
   network: 'nav.networks',
   sandboxes: 'nav.sandboxes',
+  assistants: 'nav.assistants',
   previews: 'nav.previews',
   wasm: 'nav.runtimes',
   observability: 'nav.observability',

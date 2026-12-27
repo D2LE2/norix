@@ -70,4 +70,4 @@ Los topes duros de entorno (`NORIX_MAX_*`) siguen aplicando — ver [límites de
 
 Antes de la 1.0.0, Norix guardaba otros `scopes` y no los aplicaba. Esos tokens ahora solo pueden mirar. Auditoría: `user.pat_created` / `user.pat_revoked`. Issue #22.
 
-El mismo PAT sirve para la CLI (`norix login`) y el servidor MCP (`NORIX_TOKEN` / `~/.norix/token`) — ver [Servidor MCP](./mcp.md). Para un asistente de IA, empieza con un token que solo pueda mirar.
+El mismo PAT sirve para la CLI (`norix login`) y el servidor MCP (`NORIX_TOKEN` / `~/.norix/token`) — ver [Servidor MCP](./mcp.md).

@@ -101,6 +101,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /api/ops/usage/export", api.OpsUsageExportHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/shell/ws", api.ShellBrowserWSHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/agent/shell-ws", api.ShellAgentWSHandler(appPool, systemPool))
+		mux.Handle("/mcp", api.NewAssistantHandler(appPool, systemPool, apiMux))
 		mux.HandleFunc("GET /auth/oidc/providers", api.OIDCProvidersHandler(systemPool))
 		mux.HandleFunc("GET /auth/oidc/start", api.OIDCStartHandler(systemPool))
 		mux.HandleFunc("GET /auth/oidc/callback", api.OIDCCallbackHandler(systemPool))
