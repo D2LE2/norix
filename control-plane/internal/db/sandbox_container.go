@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -35,6 +36,30 @@ func containerEngine() (string, error) {
 		}
 	}
 	return "", ErrNoContainerEngine
+}
+
+var engineCheck struct {
+	sync.Mutex
+	at time.Time
+	ok bool
+}
+
+// SandboxesAvailable says if sandboxes can start here. The image of the panel has the docker program
+// but, by default, not the access to Docker, so it asks Docker. The answer is kept for some seconds.
+func SandboxesAvailable(ctx context.Context) bool {
+	engine, err := containerEngine()
+	if err != nil {
+		return false
+	}
+	engineCheck.Lock()
+	defer engineCheck.Unlock()
+	if time.Since(engineCheck.at) > 15*time.Second {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		engineCheck.ok = exec.CommandContext(ctx, engine, "ps", "-q", "--last", "1").Run() == nil
+		engineCheck.at = time.Now()
+	}
+	return engineCheck.ok
 }
 
 func sandboxImageForTemplate(template string) string {

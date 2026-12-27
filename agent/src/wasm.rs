@@ -1,11 +1,58 @@
+use std::collections::hash_map::DefaultHasher;
+use std::collections::HashMap;
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use anyhow::{bail, Context, Result};
 use tracing::{debug, warn};
 
 use crate::client::{DesiredWasmFunction, DesiredWasmPlan, ObservedWasm, ObservedWasmFunction};
+
+/// The `wasmtime serve` of each function, by id, with a hash of what it serves.
+static SERVERS: Mutex<Option<HashMap<String, (Child, u64)>>> = Mutex::new(None);
+
+fn servers() -> MutexGuard<'static, Option<HashMap<String, (Child, u64)>>> {
+    SERVERS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn stop(mut child: Child) {
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Stops the functions that are not in the plan and deletes their files (#307).
+pub fn remove_missing(workdir: &Path, functions: &[DesiredWasmFunction]) {
+    if let Some(running) = servers().as_mut() {
+        let gone: Vec<String> = running
+            .keys()
+            .filter(|id| !functions.iter().any(|function| &function.id == *id))
+            .cloned()
+            .collect();
+        for (child, _) in gone.iter().filter_map(|id| running.remove(id)) {
+            stop(child);
+        }
+    }
+    let wanted: Vec<String> = functions.iter().map(file_name).collect();
+    let files = fs::read_dir(workdir.join("wasm").join("artifacts"));
+    for file in files.into_iter().flatten().flatten() {
+        let name = file.file_name().to_string_lossy().into_owned();
+        if name.ends_with(".wasm") && !wanted.contains(&name) {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+}
+
+/// With the id: two projects can have a function with the same name.
+fn file_name(function: &DesiredWasmFunction) -> String {
+    format!(
+        "{}-{}.wasm",
+        sanitize(&function.name),
+        sanitize(&function.id)
+    )
+}
 
 /// Reconcile DesiredWasmPlan: pull OCI/HTTP/local `.wasm`, validate magic, run under
 /// Wasmtime with fuel/memory limits, optionally serve WASI HTTP (#47).
@@ -19,6 +66,7 @@ pub async fn apply_wasm_plan(workdir: &Path, plan: &DesiredWasmPlan) -> Observed
     if let Err(error) = fs::create_dir_all(&config_dir) {
         return fail(plan, logs, error.to_string());
     }
+    remove_missing(workdir, &plan.functions);
     let artifacts = config_dir.join("artifacts");
     if let Err(error) = fs::create_dir_all(&artifacts) {
         return fail(plan, logs, error.to_string());
@@ -93,8 +141,9 @@ async fn stage_function(
     function: &DesiredWasmFunction,
     logs: &mut Vec<String>,
 ) -> Result<ObservedWasmFunction> {
-    let safe = sanitize(&function.name);
-    let dest = artifacts.join(format!("{safe}.wasm"));
+    let file = file_name(function);
+    let safe = file.trim_end_matches(".wasm").to_string();
+    let dest = artifacts.join(file);
     let image = function.image_ref.trim();
     if image.is_empty() {
         bail!("image_ref is required");
@@ -135,7 +184,7 @@ async fn stage_function(
         function.hostname
     );
     let mut status = "ready".to_string();
-    if let Some(serve) = try_wasi_http_serve(&dest, fuel, mem_mb, &addr, logs) {
+    if let Some(serve) = try_wasi_http_serve(&function.id, &dest, fuel, mem_mb, &addr, logs) {
         status = "running".into();
         message = serve;
     } else if let Some(smoke) = smoke_wasmtime(&dest, fuel, mem_mb) {
@@ -379,6 +428,7 @@ fn validate_wasm_magic(path: &Path) -> Result<()> {
 
 /// Spawn `wasmtime serve` unless NORIX_WASM_SERVE=0 (#47: default on).
 fn try_wasi_http_serve(
+    id: &str,
     path: &Path,
     fuel: u64,
     mem_mb: i32,
@@ -403,6 +453,18 @@ fn try_wasi_http_serve(
     if !help.status.success() {
         return None;
     }
+    let mut hasher = DefaultHasher::new();
+    (fs::read(path).ok()?, fuel, mem_mb, addr).hash(&mut hasher);
+    let content = hasher.finish();
+    let mut guard = servers();
+    let running = guard.get_or_insert_with(HashMap::new);
+    if let Some((mut child, serves)) = running.remove(id) {
+        if serves == content && matches!(child.try_wait(), Ok(None)) {
+            running.insert(id.into(), (child, serves));
+            return Some(format!("wasi-http serving on {addr}"));
+        }
+        stop(child); // Another version, or it ended. It also frees the port.
+    }
     let child = Command::new("wasmtime")
         .args([
             "serve",
@@ -420,7 +482,7 @@ fn try_wasi_http_serve(
         "wasmtime serve started pid={} addr={addr}",
         child.id()
     ));
-    std::mem::forget(child);
+    running.insert(id.into(), (child, content));
     Some(format!("wasi-http serving on {addr}"))
 }
 
@@ -502,6 +564,35 @@ mod tests {
             .unwrap();
         validate_wasm_magic(&path).unwrap();
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_deleted_function_stops_and_loses_its_file() {
+        let function = |id: &str| DesiredWasmFunction {
+            id: id.into(),
+            name: "api".into(),
+            ..Default::default()
+        };
+        let (kept, gone) = (function("test-kept"), function("test-gone"));
+        assert_ne!(file_name(&kept), file_name(&gone), "same name, two files");
+        let dir = std::env::temp_dir().join(format!("norix-wasm-gone-{}", std::process::id()));
+        let artifacts = dir.join("wasm").join("artifacts");
+        fs::create_dir_all(&artifacts).unwrap();
+        for item in [&kept, &gone] {
+            fs::write(artifacts.join(file_name(item)), "x").unwrap();
+            let child = Command::new("sleep").arg("60").spawn().unwrap();
+            servers()
+                .get_or_insert_with(HashMap::new)
+                .insert(item.id.clone(), (child, 0));
+        }
+        remove_missing(&dir, std::slice::from_ref(&kept));
+        assert!(artifacts.join(file_name(&kept)).exists());
+        assert!(!artifacts.join(file_name(&gone)).exists());
+        assert!(!servers().as_ref().unwrap().contains_key("test-gone"));
+        let (mut child, _) = servers().as_mut().unwrap().remove("test-kept").unwrap();
+        assert!(matches!(child.try_wait(), Ok(None)), "the other still runs");
+        stop(child);
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

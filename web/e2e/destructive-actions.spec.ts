@@ -91,12 +91,14 @@ test.describe('Destructive actions', () => {
     // The name that Norix gives to the application of a preview (#377).
     const code = createHash('sha256').update('acme/web').digest('hex').slice(0, 6)
     const { token, projectId, names } = await seed(request, `pr-${pr}-web-${code}`)
-    const { preview } = await call<{ preview: { id: string } }>(request, token, '/v1.PreviewService/UpsertPreview', {
+    await call(request, token, '/v1.PreviewService/UpsertPreview', {
       preview: { projectId, repo: 'acme/web', prNumber: pr, status: 'ready' },
     })
-    await open(page, token, `/previews/${preview.id}`)
-    await page.getByRole('button', { name: 'Destroy' }).click()
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Destroy' }).click()
+    await open(page, token, '/previews')
+    const row = page.getByRole('row', { name: new RegExp(`#${pr}\\b`) })
+    await expect(row.getByRole('link', { name: 'See the app' })).toHaveAttribute('href', new RegExp(`/projects/${projectId}/workloads/`))
+    await row.getByRole('button', { name: /^Delete/ }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByText('Its app is being deleted')).toBeVisible()
     expect(await names()).toEqual([])
   })

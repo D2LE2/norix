@@ -6,12 +6,14 @@ PR previews deploy a unique URL for each pull request (#21).
 
 ## How it works
 
-1. Configure the panel with a target org/project and GitHub secrets.
+1. Open **Previews** in the panel. It gives you the three lines to add to the panel, and the address for GitHub.
 2. Add a GitHub webhook for `pull_request` events to `POST /api/webhooks/github`.
 3. On open / sync / reopen, Norix creates (or updates) a git app named `pr-<number>-<repository>-<code>`, queues a build from the PR head SHA, sets domain `pr-<n>.<repository>-<code>.preview.localhost`, and comments the URL on the PR when `NORIX_GITHUB_TOKEN` is set.
-4. On close, on TTL expiry, or when you choose **Destroy** in the web, the preview is marked destroyed and its app is deleted.
+4. On close, on TTL expiry, or when you choose **Delete** in the panel, the preview is marked destroyed and its app is deleted.
 
 ## Panel env
+
+With Docker they go in `/data/norix/source/.env`; without Docker, in `/etc/norix/control-plane.env`. Restart the panel after you change them.
 
 | Variable | Required | Meaning |
 |---|---|---|
@@ -33,4 +35,4 @@ Content type: `application/json`
 Secret: same as `NORIX_GITHUB_WEBHOOK_SECRET`  
 Events: **Pull requests**
 
-UI: **Previews** lists rows from `pr_previews`. Ops GC marks expired rows destroyed about every 30s.
+**Previews** lists the ones that exist, with a link to the pull request, to the app and to its address. The ones whose time ends are deleted by themselves; Norix looks every 30 seconds.

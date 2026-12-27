@@ -31,8 +31,11 @@ type PRPreview struct {
 	PreviewUrl      string                 `protobuf:"bytes,6,opt,name=preview_url,json=previewUrl,proto3" json:"preview_url,omitempty"`
 	GithubCommentId int64                  `protobuf:"varint,7,opt,name=github_comment_id,json=githubCommentId,proto3" json:"github_comment_id,omitempty"`
 	CreatedAt       int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Output only. The app of the preview, empty when it does not exist (#307).
+	AppId         string `protobuf:"bytes,9,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	ExpiresAt     int64  `protobuf:"varint,10,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PRPreview) Reset() {
@@ -121,6 +124,20 @@ func (x *PRPreview) GetCreatedAt() int64 {
 	return 0
 }
 
+func (x *PRPreview) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *PRPreview) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
 type ListPreviewsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -166,10 +183,13 @@ func (x *ListPreviewsRequest) GetProjectId() string {
 }
 
 type ListPreviewsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Previews      []*PRPreview           `protobuf:"bytes,1,rep,name=previews,proto3" json:"previews,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Previews []*PRPreview           `protobuf:"bytes,1,rep,name=previews,proto3" json:"previews,omitempty"`
+	// The webhook secret, the organization and the project are set on the server of the panel (#307).
+	Configured     bool   `protobuf:"varint,2,opt,name=configured,proto3" json:"configured,omitempty"`
+	OrganizationId string `protobuf:"bytes,3,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListPreviewsResponse) Reset() {
@@ -207,6 +227,20 @@ func (x *ListPreviewsResponse) GetPreviews() []*PRPreview {
 		return x.Previews
 	}
 	return nil
+}
+
+func (x *ListPreviewsResponse) GetConfigured() bool {
+	if x != nil {
+		return x.Configured
+	}
+	return false
+}
+
+func (x *ListPreviewsResponse) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
 }
 
 type UpsertPreviewRequest struct {
@@ -301,7 +335,7 @@ var File_v1_preview_proto protoreflect.FileDescriptor
 
 const file_v1_preview_proto_rawDesc = "" +
 	"\n" +
-	"\x10v1/preview.proto\x12\x02v1\"\xef\x01\n" +
+	"\x10v1/preview.proto\x12\x02v1\"\xa5\x02\n" +
 	"\tPRPreview\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -313,12 +347,20 @@ const file_v1_preview_proto_rawDesc = "" +
 	"previewUrl\x12*\n" +
 	"\x11github_comment_id\x18\a \x01(\x03R\x0fgithubCommentId\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\b \x01(\x03R\tcreatedAt\"4\n" +
+	"created_at\x18\b \x01(\x03R\tcreatedAt\x12\x15\n" +
+	"\x06app_id\x18\t \x01(\tR\x05appId\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\n" +
+	" \x01(\x03R\texpiresAt\"4\n" +
 	"\x13ListPreviewsRequest\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\"A\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\"\x8a\x01\n" +
 	"\x14ListPreviewsResponse\x12)\n" +
-	"\bpreviews\x18\x01 \x03(\v2\r.v1.PRPreviewR\bpreviews\"?\n" +
+	"\bpreviews\x18\x01 \x03(\v2\r.v1.PRPreviewR\bpreviews\x12\x1e\n" +
+	"\n" +
+	"configured\x18\x02 \x01(\bR\n" +
+	"configured\x12'\n" +
+	"\x0forganization_id\x18\x03 \x01(\tR\x0eorganizationId\"?\n" +
 	"\x14UpsertPreviewRequest\x12'\n" +
 	"\apreview\x18\x01 \x01(\v2\r.v1.PRPreviewR\apreview\"@\n" +
 	"\x15UpsertPreviewResponse\x12'\n" +
