@@ -17,7 +17,7 @@ En los dos abres un proyecto, creas un recurso, eliges qué es, rellenas un form
 | El formulario | Dos o tres respuestas; el resto está en **Más opciones** | Consulta sus guías |
 | Base de datos | PostgreSQL, MySQL y Redis. Desde el panel, con una copia cada día si no eliges otro horario | [Más motores](https://coolify.io/docs/databases/choose-a-database) |
 | Servicios listos para usar | 7, y la CI arranca cada uno todas las noches | Una [biblioteca mucho mayor](https://coolify.io/docs/services/introduction) |
-| Repositorios privados | Una [clave de despliegue](./deploy-keys.md) por app, por ahora solo con la API ([#328](https://github.com/D2LE2/norix/issues/328)) | [Clave de despliegue o GitHub App](https://coolify.io/docs/applications/ci-cd/github/setup-app) |
+| Repositorios privados | Una [clave de despliegue](./deploy-keys.md) por app ([#328](https://github.com/D2LE2/norix/issues/328)) | [Clave de despliegue o GitHub App](https://coolify.io/docs/applications/ci-cd/github/setup-app) |
 
 ## Por qué hay pocos servicios
 
@@ -25,7 +25,7 @@ Cada servicio del catálogo tiene una versión fija, pide sus contraseñas, guar
 
 ## Cuál elegir
 
-- **Coolify**, si quieres un catálogo grande, repositorios privados desde el panel, o un proyecto con años de uso y una comunidad grande.
+- **Coolify**, si quieres un catálogo grande, o un proyecto con años de uso y una comunidad grande.
 - **Norix**, si tienes varios servidores y quieres que elija dónde va cada app y las mueva cuando uno se cae, o si varios equipos comparten el panel y es la propia base de datos la que debe separar sus datos.
 
 Norix está en beta. La [tabla de lo que está listo](../../../VISION.md#3-honest-status-feature-maturity) dice el estado de cada parte, y la [comparación completa](../../../VISION.md#4-how-we-compare-nov-2026) incluye otros productos. Las dos están en inglés.

@@ -151,6 +151,20 @@ test.describe('App (#300)', () => {
     expect(calls).toEqual(['POST', 'DELETE'])
   })
 
+  test('a Compose app has the key when its link is SSH (#328)', async ({ page }) => {
+    let gitUrl = 'https://github.com/acme/todo.git'
+    const stack = () => ({ id: 's1', projectId: 'p1', name: 'todo', gitUrl, gitRef: 'main', composePath: 'compose.yml', desiredAction: 'up', status: 'failed', services: [] })
+    await page.route('**/v1.WorkloadService/GetComposeStack', (route) => route.fulfill({ json: { stack: stack(), logs: [] } }))
+    await page.route('**/api/compose/s1/deploy-key', (route) => route.fulfill({ json: { public_key: 'ssh-ed25519 of-compose' } }))
+    await signedIn(page)
+    await page.goto('/projects/p1/compose/s1/settings')
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Private repository' })).toHaveCount(0)
+    gitUrl = 'git@github.com:acme/todo.git'
+    await page.reload()
+    await expect(page.getByTestId('deploy-key-saved')).toHaveText('ssh-ed25519 of-compose')
+  })
+
   test('a member sees the key and cannot change it (#328)', async ({ page }) => {
     await keyServer(page, 'ssh-ed25519 first')
     await open(page, '/configuration', GIT)
