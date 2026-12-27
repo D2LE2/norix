@@ -1,4 +1,5 @@
 import { ManagedDatabaseEngine, type ManagedDatabase } from '../../../gen/v1/database_pb'
+import type { MessageKey } from '../../../shared/i18n'
 
 export const DB_CATALOG = [
   { engine: ManagedDatabaseEngine.POSTGRES, label: 'PostgreSQL 16', key: 'postgres' },
@@ -25,23 +26,12 @@ export function dbStatus(item: ManagedDatabase | { status?: string }) {
   return (item.status || 'pending').toLowerCase()
 }
 
-export function dbStatusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = status.toLowerCase()
-  if (key === 'ready' || key === 'running' || key === 'active') return 'default'
-  if (key === 'synced' || key === 'backing_up' || key === 'restoring') return 'secondary'
-  if (key === 'failed') return 'destructive'
-  return 'outline'
-}
-
-export function isDatabaseInProgress(status: string): boolean {
-  const key = status.toLowerCase()
-  return (
-    key === 'provisioning' ||
-    key === 'pending' ||
-    key === 'deleting' ||
-    key === 'backing_up' ||
-    key === 'restoring'
-  )
+/** The word for the state of a database. Without a label, the shared one of the status is right. */
+export function databaseState(item: ManagedDatabase): { status: string; label?: MessageKey } {
+  const status = dbStatus(item)
+  if (status === 'ready' || status === 'running' || status === 'active') return { status: 'running' }
+  if (status === 'backing_up') return { status: 'pending', label: 'databases.state.backingUp' }
+  return { status }
 }
 
 export function databasePhase(item: ManagedDatabase): DatabasePhase {

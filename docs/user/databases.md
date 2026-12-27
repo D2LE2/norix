@@ -6,28 +6,30 @@
 
 1. Open **Databases** → **New database**
 2. Choose the project and the engine, and write a name. Automatic backups start on, every day at 3:00 (UTC): you can change them here
-3. Status starts as `provisioning` until the agent creates the container
-4. The detail page shows **provisioning progress** (queued → assigned → starting) and polls until `ready` or `failed`
-5. When it is `ready`, [connect your app](#connect-an-app)
-6. On failure, the detail page shows **last error** from the agent
+3. The page of the database says what Norix is doing. If it fails, it says why
+4. When it is running, [connect your app](#connect-an-app)
 
 Credentials are encrypted at rest (`NORIX_BUILD_SECRETS_KEY`). Data lives in a **named Docker volume** on the assigned node (`norix-mdb-<id>-data`) — not replicated across nodes.
 
 ## Connect an app
 
-1. Open the database and select **Show password** (owner or admin; Norix writes it in the audit log).
-2. Copy the address into a variable of the app, for example `DATABASE_URL`.
-3. Deploy the app.
+1. Open the database and select **Connect to an app** (owner or admin).
+2. Choose the app. The variable is `DATABASE_URL`, or `REDIS_URL` for Redis: change it if your app uses another name.
+3. Select **Connect and deploy**. Norix saves the address with its password in the app and deploys it.
+
+If the app is on another node, Norix deploys it on the node of the database. An app with [volumes](./volumes.md) cannot move, so the page tells you before.
+
+To use the address in another place, select **Copy the address**. Norix writes in the audit log who reads the password.
 
 The app must be in the **same project** and on the **same server** as the database. They share a private network, where the database has a fixed name (`norix-mdb-…`). Apps of other projects are in other networks and cannot reach it.
 
 - An app that was running before you updated Norix joins the network at its next deploy.
 - If the app is on another server, use the address of the server of the database and its port, and set `NORIX_MANAGED_DB_BIND` (see [Network access](#network-access)).
-- To connect from the server itself, use `127.0.0.1` and the port of the detail page.
+- To connect from the server itself, use `127.0.0.1` and the port in **Settings**.
 
 ## Network access
 
-From outside its project, a new database only accepts connections from the same machine (`127.0.0.1`), on the port shown in the detail page. Docker publishes ports past `ufw`, so an open database would be reachable from the internet.
+From outside its project, a new database only accepts connections from the same machine (`127.0.0.1`), on the port shown in **Settings**. Docker publishes ports past `ufw`, so an open database would be reachable from the internet.
 
 To use another address, such as the private address of the node in your private network, set `NORIX_MANAGED_DB_BIND` in `agent.env` and restart the agent. `0.0.0.0` accepts connections from everywhere. The setting applies to containers created after the change.
 
@@ -42,7 +44,7 @@ If an app connects through the address of the node, it stops working when you cl
 
 ## Delete
 
-Owner/admin (mutator roles) can **Delete** from the database detail page (AlertDialog confirm). Norix marks the row `deleting`, asks the agent to `stop` (remove) the container, then purges the API record. The backups and the Docker volume with the data stay on the server, and the copies in S3 too, until you remove them.
+Owner/admin (mutator roles) can delete it in **Settings**, with its name to confirm. Norix marks the row `deleting`, asks the agent to `stop` (remove) the container, then purges the API record. The backups and the Docker volume with the data stay on the server, and the copies in S3 too, until you remove them.
 
 ## Engines
 
@@ -56,7 +58,7 @@ Norix does not create MongoDB databases. You can run one as an app or in a [Comp
 
 ## Backups
 
-Open the database and select **Back up now**. The page shows when it ends, its size, or why it failed.
+Open the database → **Backups** → **Back up now**. The page shows when it ends, its size, or why it failed.
 
 - The agent makes the backup on the server of the database, with the tool of each engine (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
 - The file counts as a backup only after a check. PostgreSQL reads all of it, Redis checks its checksum, and for MySQL Norix looks for the line that `mysqldump` writes at the end.

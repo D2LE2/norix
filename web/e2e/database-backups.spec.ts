@@ -20,7 +20,7 @@ test('database backups: a schedule, a backup by hand and its deletion', async ({
     localStorage.setItem('norix_session_token', value)
     localStorage.setItem('norix_session_user', JSON.stringify({ id: 'e2e', email: 'e2e@example.com', name: 'E2E', role: 1 }))
   }, token)
-  await page.goto(`/databases/${database.id}`)
+  await page.goto(`/databases/${database.id}/backups`)
   await expect(page.getByText('This database has no automatic backups.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Set a schedule' }).click()

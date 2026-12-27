@@ -13,6 +13,7 @@
 
 ### Changed
 
+- **Databases** is one table for all the projects, and the page of a database has three parts: summary, backups and settings (#303). **Connect to an app** saves the address with its password in the app and deploys it on the node of the database, because only the apps of the same node can use it.
 - **Domains** says what each domain needs to open (#302): the DNS record to create, the command for a node without a proxy, the ports to open, or the app that is stopped. The panel checks the DNS and the certificate itself (`GET /api/domains` and `GET /api/domains/{id}`). Before, a domain without a DNS record was shown as active.
 - A name that is not a domain is rejected when you add it, and the panel does not take a domain away from another app (#302).
 - **Nodes** is one table, and connecting a node is one command to paste (#301). The page waits and says when the server is connected. The page of a node says what it runs and what moves when you empty it, what to check when it does not answer, and when there is a new version for it. The role of a node (`worker` or `edge`) is not in the panel any more: both did the same.
