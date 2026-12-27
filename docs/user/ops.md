@@ -10,7 +10,7 @@
 - **Download** gives you that file. Keep one in another place: if you lose the server, you lose the backups that are on it.
 - **Restore** takes the panel back to that moment. You type a word to confirm it.
 
-The alerts are in **Observability**.
+What failed is in **Metrics**.
 
 Set `NORIX_PG_DOCKER` if Postgres runs in a container whose name is not `norix-postgres` / `norix-postgres-1`. Prefer `MIGRATION_DATABASE_URL` (superuser) for restore so `DROP SCHEMA` succeeds.
 

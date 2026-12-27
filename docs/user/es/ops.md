@@ -10,7 +10,7 @@
 - **Descargar** te da ese archivo. Guarda uno en otro sitio: si pierdes el servidor, pierdes las copias que están en él.
 - **Restaurar** devuelve el panel a ese momento. Para confirmarlo escribes una palabra.
 
-Las alertas están en **Observabilidad**.
+Lo que ha fallado está en **Métricas**.
 
 ## Costumbre recomendada
 

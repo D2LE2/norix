@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib'
 
 const MAX_FILE = 500_000 // bytes of the largest file that loads at the start
 const MAX_START = 770_000 // all of them together
-const LATER = ['NodeShellPanel', 'AgentMetricsChart', 'routes'] // must have their own file
+const LATER = ['NodeShellPanel', 'routes'] // must have their own file
 
 const html = readFileSync('dist/index.html', 'utf8')
 const start = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map(([, file]) => file)

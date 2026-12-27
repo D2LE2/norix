@@ -45,7 +45,7 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	} else if pruned.Total() > 0 {
 		logger.Info("pruned stored logs", "workload", pruned.Workload, "build", pruned.Build, "segments", pruned.Segments)
 	}
-	_ = db.RetainMetricSamples(ctx, pool, 5000)
+	_ = db.RetainMetricSamples(ctx, pool, db.MetricRetention)
 
 	orgs, err := db.ListOrganizationIDs(ctx, pool)
 	if err != nil {
