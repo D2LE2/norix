@@ -56,6 +56,7 @@
 
 ### Fixed
 
+- Adding someone without an account to a team says that you have to invite them first, and a negative limit is rejected with its reason (#344). Both were an internal error.
 - With Docker, almost 70 documented settings did nothing: they were in the settings file, and the containers never got them (#650). Among them, the backups in S3, the retention of logs and the limits.
 - With a wrong installation token, the panel said that you had no permission (#296). Now it says what is wrong and asks for the token again.
 - With the Docker installation, the mail server of the notifications could not be configured: the `NORIX_SMTP_` variables did not reach the panel (#310).

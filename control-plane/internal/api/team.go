@@ -100,6 +100,9 @@ func (service TeamService) AddTeamMember(ctx context.Context, request *paasv1.Ad
 	}
 	member, err := db.AddTeamMember(ctx, service.pool, identity.OrganizationID, request.GetTeamId(), request.GetUserEmail(), request.GetRole())
 	if err != nil {
+		if errors.Is(err, db.ErrPersonNotFound) {
+			return nil, connect.NewError(connect.CodeNotFound, err.Error()+": invite them first")
+		}
 		if strings.Contains(err.Error(), "required") {
 			return nil, invalidArgument(err.Error())
 		}
@@ -156,6 +159,10 @@ func (service TeamService) SetTeamQuota(ctx context.Context, request *paasv1.Set
 	q := request.GetQuota()
 	if q == nil || q.GetTeamId() == "" {
 		return nil, invalidArgument("team quota is required")
+	}
+	if min(int64(q.GetMaxCpu()), q.GetMaxMemoryMb(), q.GetMaxDiskGb(), int64(q.GetMaxSandboxes()), int64(q.GetMaxPreviews()),
+		int64(q.GetMaxWorkloads()), int64(q.GetMaxReplicas())) < 0 {
+		return nil, invalidArgument("a limit cannot be negative; 0 means no limit")
 	}
 	stored, err := db.SetTeamQuota(ctx, service.pool, identity.OrganizationID, db.TeamQuota{
 		TeamID:       q.GetTeamId(),
