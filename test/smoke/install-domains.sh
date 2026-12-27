@@ -119,4 +119,14 @@ done
 touch "$WORK/stop"; wait $!
 [[ "$(sort -u "$WORK/codes" | paste -sd' ')" == 200 ]] || fail "requests during the updates: $(sort "$WORK/codes" | uniq -c | paste -sd' ')"
 log "three updates, $(wc -l <"$WORK/codes") requests, none failed"
+
+# Removing a domain closes only that one (#346).
+domains() { rpc WorkloadService/ListDomains '{}' | jq -r '.routes[]? | "\(.hostname) \(.status) \(.id)"'; }
+[[ "$(domains | grep -c ' active ')" == 2 ]] || fail "domains before removing one: $(domains)"
+rpc WorkloadService/UnassignDomain "{\"id\":\"$(domains | awk -v host="$APP" '$1 == host { print $3 }')\"}" >/dev/null
+removed() { ! domains | grep -q "^$APP " && ! https "$APP" /; }
+eventually 60 removed
+serves curl -fsSk --resolve "$LOCAL:443:127.0.0.1" "https://$LOCAL/" || fail "the other domain of the app closed too"
+https "$PANEL" /healthz >/dev/null || fail "removing a domain closed the panel"
+log "after removing a domain: only that one is closed"
 log OK

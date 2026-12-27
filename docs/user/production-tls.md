@@ -99,6 +99,16 @@ curl -sf https://norix.example.com/status | jq .
 
 App hostname should show a valid certificate and route to the app.
 
+## 6. What is tested
+
+| | CI | By hand |
+|---|---|---|
+| The installer opens the panel and an app over HTTPS, also after a restart of the proxy | With a test authority (Pebble) | — |
+| Adding and removing a domain, without closing the others | Yes | — |
+| A real certificate of Let's Encrypt, its limits and its renewal (Caddy does it) | No | [#595](https://github.com/D2LE2/norix/issues/595) |
+
+So HTTPS is **Beta** until that test is done.
+
 ## Related
 
 - [Domains & TLS](./domains.md)

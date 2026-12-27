@@ -19,6 +19,8 @@ La lista muestra lo primero que falta por hacer. El panel sabe la dirección de 
 
 Un dominio abre una sola app. Para pasarlo a otra, quítalo de la primera.
 
+**Quitar un dominio** lo cierra cuando el proxy lo confirma, normalmente en unos segundos. Los otros dominios de la app y el panel siguen abiertos. El registro DNS es tuyo: bórralo donde compraste el dominio.
+
 ## Cómo funciona
 
 El instalador (modo Docker) arranca un solo proxy, Caddy, para tus apps **y** para el panel. Usa los puertos 80 y 443 del servidor. El agent le envía las rutas.

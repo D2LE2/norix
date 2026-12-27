@@ -19,6 +19,8 @@ The list shows the first thing that is left to do. The panel knows the address o
 
 A domain opens one app. To move it to another app, remove it from the first one.
 
+**Removing a domain** closes it when the proxy confirms, usually in a few seconds. The other domains of the app and the panel stay open. The DNS record is yours: delete it where you bought the domain.
+
 ## How it works
 
 The installer (Docker mode) starts one proxy, Caddy, for your apps **and** for the panel. It uses ports 80 and 443 of the server. The agent sends it the routes.

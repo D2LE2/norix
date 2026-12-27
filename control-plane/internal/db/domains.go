@@ -225,6 +225,14 @@ func UnassignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, domainID 
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("domain not found")
 	}
+	// The app keeps the name of another of its domains, or none.
+	if _, err := tx.Exec(ctx, `
+		UPDATE workloads w SET updated_at = NOW(), domain = (
+			SELECT hostname FROM domain_routes WHERE workload_id = w.id AND status <> 'deleting' ORDER BY created_at DESC LIMIT 1)
+		FROM domain_routes d
+		WHERE d.id = $1::uuid AND w.id = d.workload_id AND w.domain = d.hostname`, domainID); err != nil {
+		return err
+	}
 	if err := writeAudit(ctx, tx, tenantID, "domain.unassigned", "domain", domainID, actor, nil); err != nil {
 		return err
 	}
