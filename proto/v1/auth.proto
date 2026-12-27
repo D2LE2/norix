@@ -88,6 +88,7 @@ message PersonalAccessToken {
 
 message CreatePersonalAccessTokenRequest {
   string name = 1;
+  // One of them: "read" can only look, "*" can do the same as its user. Empty = "*".
   repeated string scopes = 2;
   // RFC3339; empty = no expiry
   string expires_at = 3;

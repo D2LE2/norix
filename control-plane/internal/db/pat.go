@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +15,12 @@ import (
 )
 
 const patPrefix = "norix_pat_"
+
+// What an access token can do: everything that its user can, or only look.
+const (
+	ScopeAll  = "*"
+	ScopeRead = "read"
+)
 
 // UserAPIToken is a personal access token metadata row (never includes plaintext).
 type UserAPIToken struct {
@@ -51,7 +58,10 @@ func CreateUserAPIToken(ctx context.Context, pool *pgxpool.Pool, tenantID, userI
 		return UserAPIToken{}, "", fmt.Errorf("name is required")
 	}
 	if len(scopes) == 0 {
-		scopes = []string{"*"}
+		scopes = []string{ScopeAll}
+	}
+	if len(scopes) != 1 || scopes[0] != ScopeAll && scopes[0] != ScopeRead {
+		return UserAPIToken{}, "", fmt.Errorf(`the scope must be "read" or "*"`)
 	}
 	plain, hash, prefix, err := NewPersonalAccessToken()
 	if err != nil {
@@ -79,7 +89,7 @@ func CreateUserAPIToken(ctx context.Context, pool *pgxpool.Pool, tenantID, userI
 		return UserAPIToken{}, "", fmt.Errorf("insert pat: %w", err)
 	}
 	if err := writeAudit(ctx, tx, tenantID, "user.pat_created", "user_api_token", tok.ID, actor, map[string]string{
-		"name": name, "prefix": prefix,
+		"name": name, "prefix": prefix, "scope": scopes[0],
 	}); err != nil {
 		return UserAPIToken{}, "", err
 	}
@@ -150,17 +160,16 @@ func RevokeUserAPIToken(ctx context.Context, pool *pgxpool.Pool, tenantID, userI
 func FindIdentityByPATHash(ctx context.Context, pool *pgxpool.Pool, tokenHash []byte) (auth.SessionIdentity, error) {
 	var identity auth.SessionIdentity
 	var expiresAt *time.Time
-	var tokenID string
+	var scopes []string
 	err := pool.QueryRow(ctx, `
-		SELECT t.user_id::text, t.organization_id::text, u.email, u.name, u.role, t.expires_at, t.id::text
+		SELECT t.user_id::text, t.organization_id::text, u.email, u.name, u.role, t.expires_at, t.scopes
 		FROM user_api_tokens t
 		JOIN users u ON u.id = t.user_id AND u.organization_id = t.organization_id
 		WHERE t.token_hash = $1
 		  AND t.revoked_at IS NULL`, tokenHash).Scan(
 		&identity.UserID, &identity.OrganizationID, &identity.Email, &identity.Name, &identity.Role,
-		&expiresAt, &tokenID,
+		&expiresAt, &scopes,
 	)
-	_ = tokenID
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return auth.SessionIdentity{}, fmt.Errorf("pat not found: %w", err)
@@ -169,6 +178,11 @@ func FindIdentityByPATHash(ctx context.Context, pool *pgxpool.Pool, tokenHash []
 	}
 	if expiresAt != nil && expiresAt.Before(time.Now().UTC()) {
 		return auth.SessionIdentity{}, fmt.Errorf("pat expired: %w", pgx.ErrNoRows)
+	}
+	// A scope that Norix does not know gives the least. Nothing checked them before #352.
+	if !slices.Contains(scopes, ScopeAll) {
+		identity.ReadOnly = true
+		identity.Role = "member"
 	}
 	identity.ExpiresAt = time.Now().UTC().Add(24 * time.Hour)
 	if expiresAt != nil {

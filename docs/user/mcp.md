@@ -5,7 +5,7 @@
 ## Prerequisites
 
 1. Panel reachable (`curl -s http://127.0.0.1:8080/healthz`).
-2. A PAT from **Team & access → Personal access tokens** (`norix_pat_…`) — see [access.md](./access.md).
+2. A PAT from **Team & access → My account** (`norix_pat_…`) — see [access.md](./access.md).
 3. The `norix-mcp` program: `norix-mcp-linux-amd64` or `arm64` in the releases, from 1.0.0-rc.1, or build it with `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
 
 ## Environment
@@ -47,7 +47,7 @@ Ask the agent: “status of app `<uuid>` in project `<uuid>`” or “scale that
 
 ## Security notes
 
-- A token has all the permissions of its user. For a client that must not change much, create a user with the member role.
+- Start with a token that can **only look**: `norix_status` and `norix_logs` work, and the panel rejects the other three tools. Give it **The same as you** only if the assistant must deploy, scale or go back to a version.
 - Prefer short-lived / revocable PATs; rotate after demos.
 - Run stdio MCP locally — do not expose the binary as an open network service without additional auth.
 - The model can call mutating tools; treat chat sessions like ops shell access.

@@ -247,7 +247,11 @@ func identityFromRequest(request *http.Request, systemPool *pgxpool.Pool) (auth.
 		return identity, err
 	}
 	token := strings.TrimSpace(strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer "))
-	return db.FindIdentityByPATHash(request.Context(), systemPool, auth.HashSessionToken(token))
+	identity, err = db.FindIdentityByPATHash(request.Context(), systemPool, auth.HashSessionToken(token))
+	if err == nil && identity.ReadOnly && request.Method != http.MethodGet {
+		return auth.SessionIdentity{}, errReadOnlyToken
+	}
+	return identity, err
 }
 
 var errUnauthorized = &httpError{message: "Bearer token required"}

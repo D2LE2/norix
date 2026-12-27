@@ -341,4 +341,82 @@ mod tests {
         }
         assert_eq!(router.list_all().len(), 5);
     }
+
+    fn server(mock: &httpmock::MockServer) -> NorixMcp {
+        NorixMcp::new(ApiClient::new(&mock.base_url(), "norix_pat_test".into()).unwrap())
+    }
+
+    // What a client reads to know how to call each tool.
+    #[test]
+    fn tools_say_their_required_arguments() {
+        let mut found: Vec<(String, Vec<String>)> = NorixMcp::tool_router()
+            .list_all()
+            .into_iter()
+            .map(|tool| {
+                assert!(tool.description.is_some_and(|text| !text.is_empty()));
+                let schema = Value::Object((*tool.input_schema).clone());
+                let mut required: Vec<String> = schema["required"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|name| name.as_str().map(String::from))
+                    .collect();
+                required.sort();
+                (tool.name.to_string(), required)
+            })
+            .collect();
+        found.sort();
+        let want = [
+            ("norix_deploy", vec!["name", "project_id"]),
+            ("norix_logs", vec!["project_id", "workload_id"]),
+            ("norix_rollback", vec!["project_id", "workload_id"]),
+            ("norix_scale", vec!["project_id", "replicas", "workload_id"]),
+            ("norix_status", vec!["project_id", "workload_id"]),
+        ];
+        let want: Vec<(String, Vec<String>)> = want
+            .into_iter()
+            .map(|(name, args)| (name.into(), args.into_iter().map(String::from).collect()))
+            .collect();
+        assert_eq!(found, want);
+    }
+
+    // UpdateWorkload replaces the whole app: a field that the tool does not send back is lost.
+    #[tokio::test]
+    async fn scale_keeps_the_rest_of_the_app() {
+        let mock = httpmock::MockServer::start_async().await;
+        mock.mock(|when, then| {
+            when.path("/api/v1.WorkloadService/ListWorkloads");
+            then.json_body(json!({ "workloads": [{ "id": "w1", "name": "web", "containerPort": 3000, "replicaCount": 1 }] }));
+        });
+        let update = mock.mock(|when, then| {
+            when.path("/api/v1.WorkloadService/UpdateWorkload")
+                .json_body(json!({ "workload": { "id": "w1", "name": "web", "containerPort": 3000, "replicaCount": 3 } }));
+            then.json_body(json!({}));
+        });
+        let args = ScaleArgs {
+            project_id: "p1".into(),
+            workload_id: "w1".into(),
+            replicas: 3,
+        };
+        server(&mock).scale(Parameters(args)).await.unwrap();
+        update.assert();
+    }
+
+    #[tokio::test]
+    async fn a_token_that_can_only_look_says_why_it_fails() {
+        let mock = httpmock::MockServer::start_async().await;
+        mock.mock(|when, then| {
+            when.path("/api/v1.WorkloadService/Deploy");
+            then.status(403).json_body(json!({ "code": "permission_denied", "message": "this access token can only look, not change anything" }));
+        });
+        let args = DeployArgs {
+            project_id: "p1".into(),
+            name: "web".into(),
+            image: None,
+            workload_id: Some("w1".into()),
+            port: None,
+        };
+        let error = server(&mock).deploy(Parameters(args)).await.unwrap_err();
+        assert!(error.message.contains("can only look"), "{}", error.message);
+    }
 }
