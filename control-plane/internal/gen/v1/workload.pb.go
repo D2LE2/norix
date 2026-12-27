@@ -1086,6 +1086,121 @@ func (x *CreateWorkloadResponse) GetWorkload() *Workload {
 	return nil
 }
 
+// Copies the settings of an application to an environment of its project (#617). The new one has no
+// domains and no data, and does not run until its first deployment.
+type DuplicateWorkloadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	EnvironmentId string                 `protobuf:"bytes,2,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Names of the variables that the new application does not get.
+	OmitVariables []string `protobuf:"bytes,4,rep,name=omit_variables,json=omitVariables,proto3" json:"omit_variables,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DuplicateWorkloadRequest) Reset() {
+	*x = DuplicateWorkloadRequest{}
+	mi := &file_v1_workload_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DuplicateWorkloadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DuplicateWorkloadRequest) ProtoMessage() {}
+
+func (x *DuplicateWorkloadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DuplicateWorkloadRequest.ProtoReflect.Descriptor instead.
+func (*DuplicateWorkloadRequest) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *DuplicateWorkloadRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DuplicateWorkloadRequest) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
+}
+
+func (x *DuplicateWorkloadRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DuplicateWorkloadRequest) GetOmitVariables() []string {
+	if x != nil {
+		return x.OmitVariables
+	}
+	return nil
+}
+
+type DuplicateWorkloadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Workload      *Workload              `protobuf:"bytes,1,opt,name=workload,proto3" json:"workload,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DuplicateWorkloadResponse) Reset() {
+	*x = DuplicateWorkloadResponse{}
+	mi := &file_v1_workload_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DuplicateWorkloadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DuplicateWorkloadResponse) ProtoMessage() {}
+
+func (x *DuplicateWorkloadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_workload_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DuplicateWorkloadResponse.ProtoReflect.Descriptor instead.
+func (*DuplicateWorkloadResponse) Descriptor() ([]byte, []int) {
+	return file_v1_workload_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DuplicateWorkloadResponse) GetWorkload() *Workload {
+	if x != nil {
+		return x.Workload
+	}
+	return nil
+}
+
 type DeployRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Workload      *Workload              `protobuf:"bytes,1,opt,name=workload,proto3" json:"workload,omitempty"`
@@ -1098,7 +1213,7 @@ type DeployRequest struct {
 
 func (x *DeployRequest) Reset() {
 	*x = DeployRequest{}
-	mi := &file_v1_workload_proto_msgTypes[13]
+	mi := &file_v1_workload_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +1225,7 @@ func (x *DeployRequest) String() string {
 func (*DeployRequest) ProtoMessage() {}
 
 func (x *DeployRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[13]
+	mi := &file_v1_workload_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1238,7 @@ func (x *DeployRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployRequest.ProtoReflect.Descriptor instead.
 func (*DeployRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{13}
+	return file_v1_workload_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeployRequest) GetWorkload() *Workload {
@@ -1159,7 +1274,7 @@ type DeployResponse struct {
 
 func (x *DeployResponse) Reset() {
 	*x = DeployResponse{}
-	mi := &file_v1_workload_proto_msgTypes[14]
+	mi := &file_v1_workload_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1171,7 +1286,7 @@ func (x *DeployResponse) String() string {
 func (*DeployResponse) ProtoMessage() {}
 
 func (x *DeployResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[14]
+	mi := &file_v1_workload_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1184,7 +1299,7 @@ func (x *DeployResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployResponse.ProtoReflect.Descriptor instead.
 func (*DeployResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{14}
+	return file_v1_workload_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeployResponse) GetDeploymentId() string {
@@ -1225,7 +1340,7 @@ type GetWorkloadLogsRequest struct {
 
 func (x *GetWorkloadLogsRequest) Reset() {
 	*x = GetWorkloadLogsRequest{}
-	mi := &file_v1_workload_proto_msgTypes[15]
+	mi := &file_v1_workload_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1237,7 +1352,7 @@ func (x *GetWorkloadLogsRequest) String() string {
 func (*GetWorkloadLogsRequest) ProtoMessage() {}
 
 func (x *GetWorkloadLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[15]
+	mi := &file_v1_workload_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1250,7 +1365,7 @@ func (x *GetWorkloadLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkloadLogsRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkloadLogsRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{15}
+	return file_v1_workload_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetWorkloadLogsRequest) GetWorkloadId() string {
@@ -1276,7 +1391,7 @@ type GetWorkloadLogsResponse struct {
 
 func (x *GetWorkloadLogsResponse) Reset() {
 	*x = GetWorkloadLogsResponse{}
-	mi := &file_v1_workload_proto_msgTypes[16]
+	mi := &file_v1_workload_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1288,7 +1403,7 @@ func (x *GetWorkloadLogsResponse) String() string {
 func (*GetWorkloadLogsResponse) ProtoMessage() {}
 
 func (x *GetWorkloadLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[16]
+	mi := &file_v1_workload_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1301,7 +1416,7 @@ func (x *GetWorkloadLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkloadLogsResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkloadLogsResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{16}
+	return file_v1_workload_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetWorkloadLogsResponse) GetLines() []string {
@@ -1330,7 +1445,7 @@ type Build struct {
 
 func (x *Build) Reset() {
 	*x = Build{}
-	mi := &file_v1_workload_proto_msgTypes[17]
+	mi := &file_v1_workload_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1342,7 +1457,7 @@ func (x *Build) String() string {
 func (*Build) ProtoMessage() {}
 
 func (x *Build) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[17]
+	mi := &file_v1_workload_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1355,7 +1470,7 @@ func (x *Build) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Build.ProtoReflect.Descriptor instead.
 func (*Build) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{17}
+	return file_v1_workload_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Build) GetId() string {
@@ -1450,7 +1565,7 @@ type DeployFromGitRequest struct {
 
 func (x *DeployFromGitRequest) Reset() {
 	*x = DeployFromGitRequest{}
-	mi := &file_v1_workload_proto_msgTypes[18]
+	mi := &file_v1_workload_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1462,7 +1577,7 @@ func (x *DeployFromGitRequest) String() string {
 func (*DeployFromGitRequest) ProtoMessage() {}
 
 func (x *DeployFromGitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[18]
+	mi := &file_v1_workload_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1475,7 +1590,7 @@ func (x *DeployFromGitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployFromGitRequest.ProtoReflect.Descriptor instead.
 func (*DeployFromGitRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{18}
+	return file_v1_workload_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeployFromGitRequest) GetWorkloadId() string {
@@ -1531,7 +1646,7 @@ type DeployFromGitResponse struct {
 
 func (x *DeployFromGitResponse) Reset() {
 	*x = DeployFromGitResponse{}
-	mi := &file_v1_workload_proto_msgTypes[19]
+	mi := &file_v1_workload_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1543,7 +1658,7 @@ func (x *DeployFromGitResponse) String() string {
 func (*DeployFromGitResponse) ProtoMessage() {}
 
 func (x *DeployFromGitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[19]
+	mi := &file_v1_workload_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1556,7 +1671,7 @@ func (x *DeployFromGitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployFromGitResponse.ProtoReflect.Descriptor instead.
 func (*DeployFromGitResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{19}
+	return file_v1_workload_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DeployFromGitResponse) GetBuildId() string {
@@ -1591,7 +1706,7 @@ type ComposePortMap struct {
 
 func (x *ComposePortMap) Reset() {
 	*x = ComposePortMap{}
-	mi := &file_v1_workload_proto_msgTypes[20]
+	mi := &file_v1_workload_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1603,7 +1718,7 @@ func (x *ComposePortMap) String() string {
 func (*ComposePortMap) ProtoMessage() {}
 
 func (x *ComposePortMap) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[20]
+	mi := &file_v1_workload_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1616,7 +1731,7 @@ func (x *ComposePortMap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposePortMap.ProtoReflect.Descriptor instead.
 func (*ComposePortMap) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{20}
+	return file_v1_workload_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ComposePortMap) GetHost() int32 {
@@ -1662,7 +1777,7 @@ type ComposeServiceSpec struct {
 
 func (x *ComposeServiceSpec) Reset() {
 	*x = ComposeServiceSpec{}
-	mi := &file_v1_workload_proto_msgTypes[21]
+	mi := &file_v1_workload_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1674,7 +1789,7 @@ func (x *ComposeServiceSpec) String() string {
 func (*ComposeServiceSpec) ProtoMessage() {}
 
 func (x *ComposeServiceSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[21]
+	mi := &file_v1_workload_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1687,7 +1802,7 @@ func (x *ComposeServiceSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeServiceSpec.ProtoReflect.Descriptor instead.
 func (*ComposeServiceSpec) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{21}
+	return file_v1_workload_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ComposeServiceSpec) GetName() string {
@@ -1799,7 +1914,7 @@ type AnalyzeComposeFromGitRequest struct {
 
 func (x *AnalyzeComposeFromGitRequest) Reset() {
 	*x = AnalyzeComposeFromGitRequest{}
-	mi := &file_v1_workload_proto_msgTypes[22]
+	mi := &file_v1_workload_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1811,7 +1926,7 @@ func (x *AnalyzeComposeFromGitRequest) String() string {
 func (*AnalyzeComposeFromGitRequest) ProtoMessage() {}
 
 func (x *AnalyzeComposeFromGitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[22]
+	mi := &file_v1_workload_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1824,7 +1939,7 @@ func (x *AnalyzeComposeFromGitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyzeComposeFromGitRequest.ProtoReflect.Descriptor instead.
 func (*AnalyzeComposeFromGitRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{22}
+	return file_v1_workload_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *AnalyzeComposeFromGitRequest) GetGitUrl() string {
@@ -1858,7 +1973,7 @@ type AnalyzeComposeFromGitResponse struct {
 
 func (x *AnalyzeComposeFromGitResponse) Reset() {
 	*x = AnalyzeComposeFromGitResponse{}
-	mi := &file_v1_workload_proto_msgTypes[23]
+	mi := &file_v1_workload_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +1985,7 @@ func (x *AnalyzeComposeFromGitResponse) String() string {
 func (*AnalyzeComposeFromGitResponse) ProtoMessage() {}
 
 func (x *AnalyzeComposeFromGitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[23]
+	mi := &file_v1_workload_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,7 +1998,7 @@ func (x *AnalyzeComposeFromGitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyzeComposeFromGitResponse.ProtoReflect.Descriptor instead.
 func (*AnalyzeComposeFromGitResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{23}
+	return file_v1_workload_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AnalyzeComposeFromGitResponse) GetComposeFile() string {
@@ -1914,7 +2029,7 @@ type DeployComposeStackRequest struct {
 
 func (x *DeployComposeStackRequest) Reset() {
 	*x = DeployComposeStackRequest{}
-	mi := &file_v1_workload_proto_msgTypes[24]
+	mi := &file_v1_workload_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1926,7 +2041,7 @@ func (x *DeployComposeStackRequest) String() string {
 func (*DeployComposeStackRequest) ProtoMessage() {}
 
 func (x *DeployComposeStackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[24]
+	mi := &file_v1_workload_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1939,7 +2054,7 @@ func (x *DeployComposeStackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployComposeStackRequest.ProtoReflect.Descriptor instead.
 func (*DeployComposeStackRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{24}
+	return file_v1_workload_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeployComposeStackRequest) GetProjectId() string {
@@ -1994,7 +2109,7 @@ type DeployComposeStackResponse struct {
 
 func (x *DeployComposeStackResponse) Reset() {
 	*x = DeployComposeStackResponse{}
-	mi := &file_v1_workload_proto_msgTypes[25]
+	mi := &file_v1_workload_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2006,7 +2121,7 @@ func (x *DeployComposeStackResponse) String() string {
 func (*DeployComposeStackResponse) ProtoMessage() {}
 
 func (x *DeployComposeStackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[25]
+	mi := &file_v1_workload_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2019,7 +2134,7 @@ func (x *DeployComposeStackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployComposeStackResponse.ProtoReflect.Descriptor instead.
 func (*DeployComposeStackResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{25}
+	return file_v1_workload_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeployComposeStackResponse) GetStackId() string {
@@ -2053,7 +2168,7 @@ type ComposeStackService struct {
 
 func (x *ComposeStackService) Reset() {
 	*x = ComposeStackService{}
-	mi := &file_v1_workload_proto_msgTypes[26]
+	mi := &file_v1_workload_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2065,7 +2180,7 @@ func (x *ComposeStackService) String() string {
 func (*ComposeStackService) ProtoMessage() {}
 
 func (x *ComposeStackService) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[26]
+	mi := &file_v1_workload_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2078,7 +2193,7 @@ func (x *ComposeStackService) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeStackService.ProtoReflect.Descriptor instead.
 func (*ComposeStackService) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{26}
+	return file_v1_workload_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ComposeStackService) GetName() string {
@@ -2141,7 +2256,7 @@ type ComposeVolume struct {
 
 func (x *ComposeVolume) Reset() {
 	*x = ComposeVolume{}
-	mi := &file_v1_workload_proto_msgTypes[27]
+	mi := &file_v1_workload_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2153,7 +2268,7 @@ func (x *ComposeVolume) String() string {
 func (*ComposeVolume) ProtoMessage() {}
 
 func (x *ComposeVolume) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[27]
+	mi := &file_v1_workload_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2166,7 +2281,7 @@ func (x *ComposeVolume) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeVolume.ProtoReflect.Descriptor instead.
 func (*ComposeVolume) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{27}
+	return file_v1_workload_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ComposeVolume) GetName() string {
@@ -2223,7 +2338,7 @@ type ComposeStack struct {
 
 func (x *ComposeStack) Reset() {
 	*x = ComposeStack{}
-	mi := &file_v1_workload_proto_msgTypes[28]
+	mi := &file_v1_workload_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2235,7 +2350,7 @@ func (x *ComposeStack) String() string {
 func (*ComposeStack) ProtoMessage() {}
 
 func (x *ComposeStack) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[28]
+	mi := &file_v1_workload_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2248,7 +2363,7 @@ func (x *ComposeStack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeStack.ProtoReflect.Descriptor instead.
 func (*ComposeStack) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{28}
+	return file_v1_workload_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ComposeStack) GetId() string {
@@ -2415,7 +2530,7 @@ type CreateComposeStackRequest struct {
 
 func (x *CreateComposeStackRequest) Reset() {
 	*x = CreateComposeStackRequest{}
-	mi := &file_v1_workload_proto_msgTypes[29]
+	mi := &file_v1_workload_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2427,7 +2542,7 @@ func (x *CreateComposeStackRequest) String() string {
 func (*CreateComposeStackRequest) ProtoMessage() {}
 
 func (x *CreateComposeStackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[29]
+	mi := &file_v1_workload_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2440,7 +2555,7 @@ func (x *CreateComposeStackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateComposeStackRequest.ProtoReflect.Descriptor instead.
 func (*CreateComposeStackRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{29}
+	return file_v1_workload_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CreateComposeStackRequest) GetProjectId() string {
@@ -2512,7 +2627,7 @@ type UpdateComposeStackRequest struct {
 
 func (x *UpdateComposeStackRequest) Reset() {
 	*x = UpdateComposeStackRequest{}
-	mi := &file_v1_workload_proto_msgTypes[30]
+	mi := &file_v1_workload_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2524,7 +2639,7 @@ func (x *UpdateComposeStackRequest) String() string {
 func (*UpdateComposeStackRequest) ProtoMessage() {}
 
 func (x *UpdateComposeStackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[30]
+	mi := &file_v1_workload_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2537,7 +2652,7 @@ func (x *UpdateComposeStackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateComposeStackRequest.ProtoReflect.Descriptor instead.
 func (*UpdateComposeStackRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{30}
+	return file_v1_workload_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *UpdateComposeStackRequest) GetId() string {
@@ -2577,7 +2692,7 @@ type UpdateComposeStackResponse struct {
 
 func (x *UpdateComposeStackResponse) Reset() {
 	*x = UpdateComposeStackResponse{}
-	mi := &file_v1_workload_proto_msgTypes[31]
+	mi := &file_v1_workload_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2589,7 +2704,7 @@ func (x *UpdateComposeStackResponse) String() string {
 func (*UpdateComposeStackResponse) ProtoMessage() {}
 
 func (x *UpdateComposeStackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[31]
+	mi := &file_v1_workload_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2602,7 +2717,7 @@ func (x *UpdateComposeStackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateComposeStackResponse.ProtoReflect.Descriptor instead.
 func (*UpdateComposeStackResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{31}
+	return file_v1_workload_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *UpdateComposeStackResponse) GetStack() *ComposeStack {
@@ -2621,7 +2736,7 @@ type CreateComposeStackResponse struct {
 
 func (x *CreateComposeStackResponse) Reset() {
 	*x = CreateComposeStackResponse{}
-	mi := &file_v1_workload_proto_msgTypes[32]
+	mi := &file_v1_workload_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2633,7 +2748,7 @@ func (x *CreateComposeStackResponse) String() string {
 func (*CreateComposeStackResponse) ProtoMessage() {}
 
 func (x *CreateComposeStackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[32]
+	mi := &file_v1_workload_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2646,7 +2761,7 @@ func (x *CreateComposeStackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateComposeStackResponse.ProtoReflect.Descriptor instead.
 func (*CreateComposeStackResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{32}
+	return file_v1_workload_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CreateComposeStackResponse) GetStack() *ComposeStack {
@@ -2665,7 +2780,7 @@ type ListComposeStacksRequest struct {
 
 func (x *ListComposeStacksRequest) Reset() {
 	*x = ListComposeStacksRequest{}
-	mi := &file_v1_workload_proto_msgTypes[33]
+	mi := &file_v1_workload_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2677,7 +2792,7 @@ func (x *ListComposeStacksRequest) String() string {
 func (*ListComposeStacksRequest) ProtoMessage() {}
 
 func (x *ListComposeStacksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[33]
+	mi := &file_v1_workload_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2690,7 +2805,7 @@ func (x *ListComposeStacksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListComposeStacksRequest.ProtoReflect.Descriptor instead.
 func (*ListComposeStacksRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{33}
+	return file_v1_workload_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListComposeStacksRequest) GetProjectId() string {
@@ -2709,7 +2824,7 @@ type ListComposeStacksResponse struct {
 
 func (x *ListComposeStacksResponse) Reset() {
 	*x = ListComposeStacksResponse{}
-	mi := &file_v1_workload_proto_msgTypes[34]
+	mi := &file_v1_workload_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2721,7 +2836,7 @@ func (x *ListComposeStacksResponse) String() string {
 func (*ListComposeStacksResponse) ProtoMessage() {}
 
 func (x *ListComposeStacksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[34]
+	mi := &file_v1_workload_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2734,7 +2849,7 @@ func (x *ListComposeStacksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListComposeStacksResponse.ProtoReflect.Descriptor instead.
 func (*ListComposeStacksResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{34}
+	return file_v1_workload_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListComposeStacksResponse) GetStacks() []*ComposeStack {
@@ -2756,7 +2871,7 @@ type GetComposeStackRequest struct {
 
 func (x *GetComposeStackRequest) Reset() {
 	*x = GetComposeStackRequest{}
-	mi := &file_v1_workload_proto_msgTypes[35]
+	mi := &file_v1_workload_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2768,7 +2883,7 @@ func (x *GetComposeStackRequest) String() string {
 func (*GetComposeStackRequest) ProtoMessage() {}
 
 func (x *GetComposeStackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[35]
+	mi := &file_v1_workload_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2781,7 +2896,7 @@ func (x *GetComposeStackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetComposeStackRequest.ProtoReflect.Descriptor instead.
 func (*GetComposeStackRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{35}
+	return file_v1_workload_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GetComposeStackRequest) GetId() string {
@@ -2816,7 +2931,7 @@ type ComposeStackLogLine struct {
 
 func (x *ComposeStackLogLine) Reset() {
 	*x = ComposeStackLogLine{}
-	mi := &file_v1_workload_proto_msgTypes[36]
+	mi := &file_v1_workload_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2828,7 +2943,7 @@ func (x *ComposeStackLogLine) String() string {
 func (*ComposeStackLogLine) ProtoMessage() {}
 
 func (x *ComposeStackLogLine) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[36]
+	mi := &file_v1_workload_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2841,7 +2956,7 @@ func (x *ComposeStackLogLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeStackLogLine.ProtoReflect.Descriptor instead.
 func (*ComposeStackLogLine) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{36}
+	return file_v1_workload_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ComposeStackLogLine) GetService() string {
@@ -2875,7 +2990,7 @@ type GetComposeStackResponse struct {
 
 func (x *GetComposeStackResponse) Reset() {
 	*x = GetComposeStackResponse{}
-	mi := &file_v1_workload_proto_msgTypes[37]
+	mi := &file_v1_workload_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2887,7 +3002,7 @@ func (x *GetComposeStackResponse) String() string {
 func (*GetComposeStackResponse) ProtoMessage() {}
 
 func (x *GetComposeStackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[37]
+	mi := &file_v1_workload_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2900,7 +3015,7 @@ func (x *GetComposeStackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetComposeStackResponse.ProtoReflect.Descriptor instead.
 func (*GetComposeStackResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{37}
+	return file_v1_workload_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetComposeStackResponse) GetStack() *ComposeStack {
@@ -2930,7 +3045,7 @@ type ComposeStackActionRequest struct {
 
 func (x *ComposeStackActionRequest) Reset() {
 	*x = ComposeStackActionRequest{}
-	mi := &file_v1_workload_proto_msgTypes[38]
+	mi := &file_v1_workload_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2942,7 +3057,7 @@ func (x *ComposeStackActionRequest) String() string {
 func (*ComposeStackActionRequest) ProtoMessage() {}
 
 func (x *ComposeStackActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[38]
+	mi := &file_v1_workload_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2955,7 +3070,7 @@ func (x *ComposeStackActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeStackActionRequest.ProtoReflect.Descriptor instead.
 func (*ComposeStackActionRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{38}
+	return file_v1_workload_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ComposeStackActionRequest) GetId() string {
@@ -2988,7 +3103,7 @@ type ComposeStackActionResponse struct {
 
 func (x *ComposeStackActionResponse) Reset() {
 	*x = ComposeStackActionResponse{}
-	mi := &file_v1_workload_proto_msgTypes[39]
+	mi := &file_v1_workload_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3000,7 +3115,7 @@ func (x *ComposeStackActionResponse) String() string {
 func (*ComposeStackActionResponse) ProtoMessage() {}
 
 func (x *ComposeStackActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[39]
+	mi := &file_v1_workload_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3013,7 +3128,7 @@ func (x *ComposeStackActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeStackActionResponse.ProtoReflect.Descriptor instead.
 func (*ComposeStackActionResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{39}
+	return file_v1_workload_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ComposeStackActionResponse) GetStack() *ComposeStack {
@@ -3032,7 +3147,7 @@ type ListBuildsRequest struct {
 
 func (x *ListBuildsRequest) Reset() {
 	*x = ListBuildsRequest{}
-	mi := &file_v1_workload_proto_msgTypes[40]
+	mi := &file_v1_workload_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3044,7 +3159,7 @@ func (x *ListBuildsRequest) String() string {
 func (*ListBuildsRequest) ProtoMessage() {}
 
 func (x *ListBuildsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[40]
+	mi := &file_v1_workload_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3057,7 +3172,7 @@ func (x *ListBuildsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBuildsRequest.ProtoReflect.Descriptor instead.
 func (*ListBuildsRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{40}
+	return file_v1_workload_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListBuildsRequest) GetWorkloadId() string {
@@ -3076,7 +3191,7 @@ type ListBuildsResponse struct {
 
 func (x *ListBuildsResponse) Reset() {
 	*x = ListBuildsResponse{}
-	mi := &file_v1_workload_proto_msgTypes[41]
+	mi := &file_v1_workload_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3088,7 +3203,7 @@ func (x *ListBuildsResponse) String() string {
 func (*ListBuildsResponse) ProtoMessage() {}
 
 func (x *ListBuildsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[41]
+	mi := &file_v1_workload_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3101,7 +3216,7 @@ func (x *ListBuildsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBuildsResponse.ProtoReflect.Descriptor instead.
 func (*ListBuildsResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{41}
+	return file_v1_workload_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListBuildsResponse) GetBuilds() []*Build {
@@ -3121,7 +3236,7 @@ type GetBuildLogsRequest struct {
 
 func (x *GetBuildLogsRequest) Reset() {
 	*x = GetBuildLogsRequest{}
-	mi := &file_v1_workload_proto_msgTypes[42]
+	mi := &file_v1_workload_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3133,7 +3248,7 @@ func (x *GetBuildLogsRequest) String() string {
 func (*GetBuildLogsRequest) ProtoMessage() {}
 
 func (x *GetBuildLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[42]
+	mi := &file_v1_workload_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3146,7 +3261,7 @@ func (x *GetBuildLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBuildLogsRequest.ProtoReflect.Descriptor instead.
 func (*GetBuildLogsRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{42}
+	return file_v1_workload_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GetBuildLogsRequest) GetBuildId() string {
@@ -3173,7 +3288,7 @@ type GetBuildLogsResponse struct {
 
 func (x *GetBuildLogsResponse) Reset() {
 	*x = GetBuildLogsResponse{}
-	mi := &file_v1_workload_proto_msgTypes[43]
+	mi := &file_v1_workload_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3185,7 +3300,7 @@ func (x *GetBuildLogsResponse) String() string {
 func (*GetBuildLogsResponse) ProtoMessage() {}
 
 func (x *GetBuildLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[43]
+	mi := &file_v1_workload_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3198,7 +3313,7 @@ func (x *GetBuildLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBuildLogsResponse.ProtoReflect.Descriptor instead.
 func (*GetBuildLogsResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{43}
+	return file_v1_workload_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetBuildLogsResponse) GetBuild() *Build {
@@ -3231,7 +3346,7 @@ type DomainRoute struct {
 
 func (x *DomainRoute) Reset() {
 	*x = DomainRoute{}
-	mi := &file_v1_workload_proto_msgTypes[44]
+	mi := &file_v1_workload_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3243,7 +3358,7 @@ func (x *DomainRoute) String() string {
 func (*DomainRoute) ProtoMessage() {}
 
 func (x *DomainRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[44]
+	mi := &file_v1_workload_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3256,7 +3371,7 @@ func (x *DomainRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DomainRoute.ProtoReflect.Descriptor instead.
 func (*DomainRoute) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{44}
+	return file_v1_workload_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *DomainRoute) GetId() string {
@@ -3327,7 +3442,7 @@ type AssignDomainRequest struct {
 
 func (x *AssignDomainRequest) Reset() {
 	*x = AssignDomainRequest{}
-	mi := &file_v1_workload_proto_msgTypes[45]
+	mi := &file_v1_workload_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3339,7 +3454,7 @@ func (x *AssignDomainRequest) String() string {
 func (*AssignDomainRequest) ProtoMessage() {}
 
 func (x *AssignDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[45]
+	mi := &file_v1_workload_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3352,7 +3467,7 @@ func (x *AssignDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignDomainRequest.ProtoReflect.Descriptor instead.
 func (*AssignDomainRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{45}
+	return file_v1_workload_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *AssignDomainRequest) GetWorkloadId() string {
@@ -3385,7 +3500,7 @@ type AssignDomainResponse struct {
 
 func (x *AssignDomainResponse) Reset() {
 	*x = AssignDomainResponse{}
-	mi := &file_v1_workload_proto_msgTypes[46]
+	mi := &file_v1_workload_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3397,7 +3512,7 @@ func (x *AssignDomainResponse) String() string {
 func (*AssignDomainResponse) ProtoMessage() {}
 
 func (x *AssignDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[46]
+	mi := &file_v1_workload_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3410,7 +3525,7 @@ func (x *AssignDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignDomainResponse.ProtoReflect.Descriptor instead.
 func (*AssignDomainResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{46}
+	return file_v1_workload_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *AssignDomainResponse) GetRoute() *DomainRoute {
@@ -3429,7 +3544,7 @@ type ListDomainsRequest struct {
 
 func (x *ListDomainsRequest) Reset() {
 	*x = ListDomainsRequest{}
-	mi := &file_v1_workload_proto_msgTypes[47]
+	mi := &file_v1_workload_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3441,7 +3556,7 @@ func (x *ListDomainsRequest) String() string {
 func (*ListDomainsRequest) ProtoMessage() {}
 
 func (x *ListDomainsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[47]
+	mi := &file_v1_workload_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3454,7 +3569,7 @@ func (x *ListDomainsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDomainsRequest.ProtoReflect.Descriptor instead.
 func (*ListDomainsRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{47}
+	return file_v1_workload_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListDomainsRequest) GetProjectId() string {
@@ -3473,7 +3588,7 @@ type ListDomainsResponse struct {
 
 func (x *ListDomainsResponse) Reset() {
 	*x = ListDomainsResponse{}
-	mi := &file_v1_workload_proto_msgTypes[48]
+	mi := &file_v1_workload_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3485,7 +3600,7 @@ func (x *ListDomainsResponse) String() string {
 func (*ListDomainsResponse) ProtoMessage() {}
 
 func (x *ListDomainsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[48]
+	mi := &file_v1_workload_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3498,7 +3613,7 @@ func (x *ListDomainsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDomainsResponse.ProtoReflect.Descriptor instead.
 func (*ListDomainsResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{48}
+	return file_v1_workload_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListDomainsResponse) GetRoutes() []*DomainRoute {
@@ -3517,7 +3632,7 @@ type UnassignDomainRequest struct {
 
 func (x *UnassignDomainRequest) Reset() {
 	*x = UnassignDomainRequest{}
-	mi := &file_v1_workload_proto_msgTypes[49]
+	mi := &file_v1_workload_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3529,7 +3644,7 @@ func (x *UnassignDomainRequest) String() string {
 func (*UnassignDomainRequest) ProtoMessage() {}
 
 func (x *UnassignDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[49]
+	mi := &file_v1_workload_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3542,7 +3657,7 @@ func (x *UnassignDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnassignDomainRequest.ProtoReflect.Descriptor instead.
 func (*UnassignDomainRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{49}
+	return file_v1_workload_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *UnassignDomainRequest) GetId() string {
@@ -3560,7 +3675,7 @@ type UnassignDomainResponse struct {
 
 func (x *UnassignDomainResponse) Reset() {
 	*x = UnassignDomainResponse{}
-	mi := &file_v1_workload_proto_msgTypes[50]
+	mi := &file_v1_workload_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3572,7 +3687,7 @@ func (x *UnassignDomainResponse) String() string {
 func (*UnassignDomainResponse) ProtoMessage() {}
 
 func (x *UnassignDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[50]
+	mi := &file_v1_workload_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3585,7 +3700,7 @@ func (x *UnassignDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnassignDomainResponse.ProtoReflect.Descriptor instead.
 func (*UnassignDomainResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{50}
+	return file_v1_workload_proto_rawDescGZIP(), []int{52}
 }
 
 // Immutable deploy snapshot for rollback (#14).
@@ -3609,7 +3724,7 @@ type WorkloadRelease struct {
 
 func (x *WorkloadRelease) Reset() {
 	*x = WorkloadRelease{}
-	mi := &file_v1_workload_proto_msgTypes[51]
+	mi := &file_v1_workload_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3621,7 +3736,7 @@ func (x *WorkloadRelease) String() string {
 func (*WorkloadRelease) ProtoMessage() {}
 
 func (x *WorkloadRelease) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[51]
+	mi := &file_v1_workload_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3634,7 +3749,7 @@ func (x *WorkloadRelease) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkloadRelease.ProtoReflect.Descriptor instead.
 func (*WorkloadRelease) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{51}
+	return file_v1_workload_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *WorkloadRelease) GetId() string {
@@ -3731,7 +3846,7 @@ type ListWorkloadReleasesRequest struct {
 
 func (x *ListWorkloadReleasesRequest) Reset() {
 	*x = ListWorkloadReleasesRequest{}
-	mi := &file_v1_workload_proto_msgTypes[52]
+	mi := &file_v1_workload_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3743,7 +3858,7 @@ func (x *ListWorkloadReleasesRequest) String() string {
 func (*ListWorkloadReleasesRequest) ProtoMessage() {}
 
 func (x *ListWorkloadReleasesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[52]
+	mi := &file_v1_workload_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3756,7 +3871,7 @@ func (x *ListWorkloadReleasesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkloadReleasesRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkloadReleasesRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{52}
+	return file_v1_workload_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ListWorkloadReleasesRequest) GetWorkloadId() string {
@@ -3782,7 +3897,7 @@ type ListWorkloadReleasesResponse struct {
 
 func (x *ListWorkloadReleasesResponse) Reset() {
 	*x = ListWorkloadReleasesResponse{}
-	mi := &file_v1_workload_proto_msgTypes[53]
+	mi := &file_v1_workload_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3794,7 +3909,7 @@ func (x *ListWorkloadReleasesResponse) String() string {
 func (*ListWorkloadReleasesResponse) ProtoMessage() {}
 
 func (x *ListWorkloadReleasesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[53]
+	mi := &file_v1_workload_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3807,7 +3922,7 @@ func (x *ListWorkloadReleasesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkloadReleasesResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkloadReleasesResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{53}
+	return file_v1_workload_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListWorkloadReleasesResponse) GetReleases() []*WorkloadRelease {
@@ -3827,7 +3942,7 @@ type RollbackWorkloadRequest struct {
 
 func (x *RollbackWorkloadRequest) Reset() {
 	*x = RollbackWorkloadRequest{}
-	mi := &file_v1_workload_proto_msgTypes[54]
+	mi := &file_v1_workload_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3839,7 +3954,7 @@ func (x *RollbackWorkloadRequest) String() string {
 func (*RollbackWorkloadRequest) ProtoMessage() {}
 
 func (x *RollbackWorkloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[54]
+	mi := &file_v1_workload_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3852,7 +3967,7 @@ func (x *RollbackWorkloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackWorkloadRequest.ProtoReflect.Descriptor instead.
 func (*RollbackWorkloadRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{54}
+	return file_v1_workload_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *RollbackWorkloadRequest) GetWorkloadId() string {
@@ -3882,7 +3997,7 @@ type RollbackWorkloadResponse struct {
 
 func (x *RollbackWorkloadResponse) Reset() {
 	*x = RollbackWorkloadResponse{}
-	mi := &file_v1_workload_proto_msgTypes[55]
+	mi := &file_v1_workload_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3894,7 +4009,7 @@ func (x *RollbackWorkloadResponse) String() string {
 func (*RollbackWorkloadResponse) ProtoMessage() {}
 
 func (x *RollbackWorkloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[55]
+	mi := &file_v1_workload_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3907,7 +4022,7 @@ func (x *RollbackWorkloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackWorkloadResponse.ProtoReflect.Descriptor instead.
 func (*RollbackWorkloadResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{55}
+	return file_v1_workload_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *RollbackWorkloadResponse) GetDeploymentId() string {
@@ -3955,7 +4070,7 @@ type RevealWorkloadEnvRequest struct {
 
 func (x *RevealWorkloadEnvRequest) Reset() {
 	*x = RevealWorkloadEnvRequest{}
-	mi := &file_v1_workload_proto_msgTypes[56]
+	mi := &file_v1_workload_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3967,7 +4082,7 @@ func (x *RevealWorkloadEnvRequest) String() string {
 func (*RevealWorkloadEnvRequest) ProtoMessage() {}
 
 func (x *RevealWorkloadEnvRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[56]
+	mi := &file_v1_workload_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3980,7 +4095,7 @@ func (x *RevealWorkloadEnvRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealWorkloadEnvRequest.ProtoReflect.Descriptor instead.
 func (*RevealWorkloadEnvRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{56}
+	return file_v1_workload_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *RevealWorkloadEnvRequest) GetWorkloadId() string {
@@ -3999,7 +4114,7 @@ type RevealWorkloadEnvResponse struct {
 
 func (x *RevealWorkloadEnvResponse) Reset() {
 	*x = RevealWorkloadEnvResponse{}
-	mi := &file_v1_workload_proto_msgTypes[57]
+	mi := &file_v1_workload_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4011,7 +4126,7 @@ func (x *RevealWorkloadEnvResponse) String() string {
 func (*RevealWorkloadEnvResponse) ProtoMessage() {}
 
 func (x *RevealWorkloadEnvResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[57]
+	mi := &file_v1_workload_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4024,7 +4139,7 @@ func (x *RevealWorkloadEnvResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealWorkloadEnvResponse.ProtoReflect.Descriptor instead.
 func (*RevealWorkloadEnvResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{57}
+	return file_v1_workload_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *RevealWorkloadEnvResponse) GetEnvVars() map[string]string {
@@ -4044,7 +4159,7 @@ type ListApplicationSharedVariablesRequest struct {
 
 func (x *ListApplicationSharedVariablesRequest) Reset() {
 	*x = ListApplicationSharedVariablesRequest{}
-	mi := &file_v1_workload_proto_msgTypes[58]
+	mi := &file_v1_workload_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4056,7 +4171,7 @@ func (x *ListApplicationSharedVariablesRequest) String() string {
 func (*ListApplicationSharedVariablesRequest) ProtoMessage() {}
 
 func (x *ListApplicationSharedVariablesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[58]
+	mi := &file_v1_workload_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4069,7 +4184,7 @@ func (x *ListApplicationSharedVariablesRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ListApplicationSharedVariablesRequest.ProtoReflect.Descriptor instead.
 func (*ListApplicationSharedVariablesRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{58}
+	return file_v1_workload_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ListApplicationSharedVariablesRequest) GetWorkloadId() string {
@@ -4088,7 +4203,7 @@ type ListApplicationSharedVariablesResponse struct {
 
 func (x *ListApplicationSharedVariablesResponse) Reset() {
 	*x = ListApplicationSharedVariablesResponse{}
-	mi := &file_v1_workload_proto_msgTypes[59]
+	mi := &file_v1_workload_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4100,7 +4215,7 @@ func (x *ListApplicationSharedVariablesResponse) String() string {
 func (*ListApplicationSharedVariablesResponse) ProtoMessage() {}
 
 func (x *ListApplicationSharedVariablesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[59]
+	mi := &file_v1_workload_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4113,7 +4228,7 @@ func (x *ListApplicationSharedVariablesResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ListApplicationSharedVariablesResponse.ProtoReflect.Descriptor instead.
 func (*ListApplicationSharedVariablesResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{59}
+	return file_v1_workload_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ListApplicationSharedVariablesResponse) GetEntries() []*ScopedVariableEntry {
@@ -4135,7 +4250,7 @@ type UpsertApplicationSharedVariableRequest struct {
 
 func (x *UpsertApplicationSharedVariableRequest) Reset() {
 	*x = UpsertApplicationSharedVariableRequest{}
-	mi := &file_v1_workload_proto_msgTypes[60]
+	mi := &file_v1_workload_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4147,7 +4262,7 @@ func (x *UpsertApplicationSharedVariableRequest) String() string {
 func (*UpsertApplicationSharedVariableRequest) ProtoMessage() {}
 
 func (x *UpsertApplicationSharedVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[60]
+	mi := &file_v1_workload_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4160,7 +4275,7 @@ func (x *UpsertApplicationSharedVariableRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use UpsertApplicationSharedVariableRequest.ProtoReflect.Descriptor instead.
 func (*UpsertApplicationSharedVariableRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{60}
+	return file_v1_workload_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *UpsertApplicationSharedVariableRequest) GetWorkloadId() string {
@@ -4200,7 +4315,7 @@ type UpsertApplicationSharedVariableResponse struct {
 
 func (x *UpsertApplicationSharedVariableResponse) Reset() {
 	*x = UpsertApplicationSharedVariableResponse{}
-	mi := &file_v1_workload_proto_msgTypes[61]
+	mi := &file_v1_workload_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4212,7 +4327,7 @@ func (x *UpsertApplicationSharedVariableResponse) String() string {
 func (*UpsertApplicationSharedVariableResponse) ProtoMessage() {}
 
 func (x *UpsertApplicationSharedVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[61]
+	mi := &file_v1_workload_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4225,7 +4340,7 @@ func (x *UpsertApplicationSharedVariableResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use UpsertApplicationSharedVariableResponse.ProtoReflect.Descriptor instead.
 func (*UpsertApplicationSharedVariableResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{61}
+	return file_v1_workload_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *UpsertApplicationSharedVariableResponse) GetEntry() *ScopedVariableEntry {
@@ -4245,7 +4360,7 @@ type DeleteApplicationSharedVariableRequest struct {
 
 func (x *DeleteApplicationSharedVariableRequest) Reset() {
 	*x = DeleteApplicationSharedVariableRequest{}
-	mi := &file_v1_workload_proto_msgTypes[62]
+	mi := &file_v1_workload_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4257,7 +4372,7 @@ func (x *DeleteApplicationSharedVariableRequest) String() string {
 func (*DeleteApplicationSharedVariableRequest) ProtoMessage() {}
 
 func (x *DeleteApplicationSharedVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[62]
+	mi := &file_v1_workload_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4270,7 +4385,7 @@ func (x *DeleteApplicationSharedVariableRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use DeleteApplicationSharedVariableRequest.ProtoReflect.Descriptor instead.
 func (*DeleteApplicationSharedVariableRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{62}
+	return file_v1_workload_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *DeleteApplicationSharedVariableRequest) GetWorkloadId() string {
@@ -4295,7 +4410,7 @@ type DeleteApplicationSharedVariableResponse struct {
 
 func (x *DeleteApplicationSharedVariableResponse) Reset() {
 	*x = DeleteApplicationSharedVariableResponse{}
-	mi := &file_v1_workload_proto_msgTypes[63]
+	mi := &file_v1_workload_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4307,7 +4422,7 @@ func (x *DeleteApplicationSharedVariableResponse) String() string {
 func (*DeleteApplicationSharedVariableResponse) ProtoMessage() {}
 
 func (x *DeleteApplicationSharedVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[63]
+	mi := &file_v1_workload_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4320,7 +4435,7 @@ func (x *DeleteApplicationSharedVariableResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use DeleteApplicationSharedVariableResponse.ProtoReflect.Descriptor instead.
 func (*DeleteApplicationSharedVariableResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{63}
+	return file_v1_workload_proto_rawDescGZIP(), []int{65}
 }
 
 type WorkloadVariableRef struct {
@@ -4338,7 +4453,7 @@ type WorkloadVariableRef struct {
 
 func (x *WorkloadVariableRef) Reset() {
 	*x = WorkloadVariableRef{}
-	mi := &file_v1_workload_proto_msgTypes[64]
+	mi := &file_v1_workload_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4350,7 +4465,7 @@ func (x *WorkloadVariableRef) String() string {
 func (*WorkloadVariableRef) ProtoMessage() {}
 
 func (x *WorkloadVariableRef) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[64]
+	mi := &file_v1_workload_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4363,7 +4478,7 @@ func (x *WorkloadVariableRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkloadVariableRef.ProtoReflect.Descriptor instead.
 func (*WorkloadVariableRef) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{64}
+	return file_v1_workload_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *WorkloadVariableRef) GetId() string {
@@ -4424,7 +4539,7 @@ type ListWorkloadVariableRefsRequest struct {
 
 func (x *ListWorkloadVariableRefsRequest) Reset() {
 	*x = ListWorkloadVariableRefsRequest{}
-	mi := &file_v1_workload_proto_msgTypes[65]
+	mi := &file_v1_workload_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4436,7 +4551,7 @@ func (x *ListWorkloadVariableRefsRequest) String() string {
 func (*ListWorkloadVariableRefsRequest) ProtoMessage() {}
 
 func (x *ListWorkloadVariableRefsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[65]
+	mi := &file_v1_workload_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4449,7 +4564,7 @@ func (x *ListWorkloadVariableRefsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkloadVariableRefsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkloadVariableRefsRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{65}
+	return file_v1_workload_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ListWorkloadVariableRefsRequest) GetWorkloadId() string {
@@ -4468,7 +4583,7 @@ type ListWorkloadVariableRefsResponse struct {
 
 func (x *ListWorkloadVariableRefsResponse) Reset() {
 	*x = ListWorkloadVariableRefsResponse{}
-	mi := &file_v1_workload_proto_msgTypes[66]
+	mi := &file_v1_workload_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4480,7 +4595,7 @@ func (x *ListWorkloadVariableRefsResponse) String() string {
 func (*ListWorkloadVariableRefsResponse) ProtoMessage() {}
 
 func (x *ListWorkloadVariableRefsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[66]
+	mi := &file_v1_workload_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4493,7 +4608,7 @@ func (x *ListWorkloadVariableRefsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkloadVariableRefsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkloadVariableRefsResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{66}
+	return file_v1_workload_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ListWorkloadVariableRefsResponse) GetRefs() []*WorkloadVariableRef {
@@ -4515,7 +4630,7 @@ type UpsertWorkloadVariableRefRequest struct {
 
 func (x *UpsertWorkloadVariableRefRequest) Reset() {
 	*x = UpsertWorkloadVariableRefRequest{}
-	mi := &file_v1_workload_proto_msgTypes[67]
+	mi := &file_v1_workload_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4527,7 +4642,7 @@ func (x *UpsertWorkloadVariableRefRequest) String() string {
 func (*UpsertWorkloadVariableRefRequest) ProtoMessage() {}
 
 func (x *UpsertWorkloadVariableRefRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[67]
+	mi := &file_v1_workload_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4540,7 +4655,7 @@ func (x *UpsertWorkloadVariableRefRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertWorkloadVariableRefRequest.ProtoReflect.Descriptor instead.
 func (*UpsertWorkloadVariableRefRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{67}
+	return file_v1_workload_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *UpsertWorkloadVariableRefRequest) GetWorkloadId() string {
@@ -4580,7 +4695,7 @@ type UpsertWorkloadVariableRefResponse struct {
 
 func (x *UpsertWorkloadVariableRefResponse) Reset() {
 	*x = UpsertWorkloadVariableRefResponse{}
-	mi := &file_v1_workload_proto_msgTypes[68]
+	mi := &file_v1_workload_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4592,7 +4707,7 @@ func (x *UpsertWorkloadVariableRefResponse) String() string {
 func (*UpsertWorkloadVariableRefResponse) ProtoMessage() {}
 
 func (x *UpsertWorkloadVariableRefResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[68]
+	mi := &file_v1_workload_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4605,7 +4720,7 @@ func (x *UpsertWorkloadVariableRefResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpsertWorkloadVariableRefResponse.ProtoReflect.Descriptor instead.
 func (*UpsertWorkloadVariableRefResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{68}
+	return file_v1_workload_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *UpsertWorkloadVariableRefResponse) GetRef() *WorkloadVariableRef {
@@ -4626,7 +4741,7 @@ type DeleteWorkloadVariableRefRequest struct {
 
 func (x *DeleteWorkloadVariableRefRequest) Reset() {
 	*x = DeleteWorkloadVariableRefRequest{}
-	mi := &file_v1_workload_proto_msgTypes[69]
+	mi := &file_v1_workload_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4638,7 +4753,7 @@ func (x *DeleteWorkloadVariableRefRequest) String() string {
 func (*DeleteWorkloadVariableRefRequest) ProtoMessage() {}
 
 func (x *DeleteWorkloadVariableRefRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[69]
+	mi := &file_v1_workload_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4651,7 +4766,7 @@ func (x *DeleteWorkloadVariableRefRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkloadVariableRefRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWorkloadVariableRefRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{69}
+	return file_v1_workload_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *DeleteWorkloadVariableRefRequest) GetWorkloadId() string {
@@ -4683,7 +4798,7 @@ type DeleteWorkloadVariableRefResponse struct {
 
 func (x *DeleteWorkloadVariableRefResponse) Reset() {
 	*x = DeleteWorkloadVariableRefResponse{}
-	mi := &file_v1_workload_proto_msgTypes[70]
+	mi := &file_v1_workload_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4695,7 +4810,7 @@ func (x *DeleteWorkloadVariableRefResponse) String() string {
 func (*DeleteWorkloadVariableRefResponse) ProtoMessage() {}
 
 func (x *DeleteWorkloadVariableRefResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[70]
+	mi := &file_v1_workload_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4708,7 +4823,7 @@ func (x *DeleteWorkloadVariableRefResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use DeleteWorkloadVariableRefResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWorkloadVariableRefResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{70}
+	return file_v1_workload_proto_rawDescGZIP(), []int{72}
 }
 
 type SharedVariableCatalogItem struct {
@@ -4725,7 +4840,7 @@ type SharedVariableCatalogItem struct {
 
 func (x *SharedVariableCatalogItem) Reset() {
 	*x = SharedVariableCatalogItem{}
-	mi := &file_v1_workload_proto_msgTypes[71]
+	mi := &file_v1_workload_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4737,7 +4852,7 @@ func (x *SharedVariableCatalogItem) String() string {
 func (*SharedVariableCatalogItem) ProtoMessage() {}
 
 func (x *SharedVariableCatalogItem) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[71]
+	mi := &file_v1_workload_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4750,7 +4865,7 @@ func (x *SharedVariableCatalogItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SharedVariableCatalogItem.ProtoReflect.Descriptor instead.
 func (*SharedVariableCatalogItem) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{71}
+	return file_v1_workload_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *SharedVariableCatalogItem) GetStoreId() string {
@@ -4804,7 +4919,7 @@ type ListSharedVariableCatalogRequest struct {
 
 func (x *ListSharedVariableCatalogRequest) Reset() {
 	*x = ListSharedVariableCatalogRequest{}
-	mi := &file_v1_workload_proto_msgTypes[72]
+	mi := &file_v1_workload_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4816,7 +4931,7 @@ func (x *ListSharedVariableCatalogRequest) String() string {
 func (*ListSharedVariableCatalogRequest) ProtoMessage() {}
 
 func (x *ListSharedVariableCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[72]
+	mi := &file_v1_workload_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4829,7 +4944,7 @@ func (x *ListSharedVariableCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSharedVariableCatalogRequest.ProtoReflect.Descriptor instead.
 func (*ListSharedVariableCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{72}
+	return file_v1_workload_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ListSharedVariableCatalogRequest) GetWorkloadId() string {
@@ -4848,7 +4963,7 @@ type ListSharedVariableCatalogResponse struct {
 
 func (x *ListSharedVariableCatalogResponse) Reset() {
 	*x = ListSharedVariableCatalogResponse{}
-	mi := &file_v1_workload_proto_msgTypes[73]
+	mi := &file_v1_workload_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4860,7 +4975,7 @@ func (x *ListSharedVariableCatalogResponse) String() string {
 func (*ListSharedVariableCatalogResponse) ProtoMessage() {}
 
 func (x *ListSharedVariableCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[73]
+	mi := &file_v1_workload_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4873,7 +4988,7 @@ func (x *ListSharedVariableCatalogResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListSharedVariableCatalogResponse.ProtoReflect.Descriptor instead.
 func (*ListSharedVariableCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{73}
+	return file_v1_workload_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *ListSharedVariableCatalogResponse) GetItems() []*SharedVariableCatalogItem {
@@ -4893,7 +5008,7 @@ type BackupWorkloadVolumeRequest struct {
 
 func (x *BackupWorkloadVolumeRequest) Reset() {
 	*x = BackupWorkloadVolumeRequest{}
-	mi := &file_v1_workload_proto_msgTypes[74]
+	mi := &file_v1_workload_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4905,7 +5020,7 @@ func (x *BackupWorkloadVolumeRequest) String() string {
 func (*BackupWorkloadVolumeRequest) ProtoMessage() {}
 
 func (x *BackupWorkloadVolumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[74]
+	mi := &file_v1_workload_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4918,7 +5033,7 @@ func (x *BackupWorkloadVolumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupWorkloadVolumeRequest.ProtoReflect.Descriptor instead.
 func (*BackupWorkloadVolumeRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{74}
+	return file_v1_workload_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *BackupWorkloadVolumeRequest) GetWorkloadId() string {
@@ -4945,7 +5060,7 @@ type BackupWorkloadVolumeResponse struct {
 
 func (x *BackupWorkloadVolumeResponse) Reset() {
 	*x = BackupWorkloadVolumeResponse{}
-	mi := &file_v1_workload_proto_msgTypes[75]
+	mi := &file_v1_workload_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4957,7 +5072,7 @@ func (x *BackupWorkloadVolumeResponse) String() string {
 func (*BackupWorkloadVolumeResponse) ProtoMessage() {}
 
 func (x *BackupWorkloadVolumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[75]
+	mi := &file_v1_workload_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4970,7 +5085,7 @@ func (x *BackupWorkloadVolumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupWorkloadVolumeResponse.ProtoReflect.Descriptor instead.
 func (*BackupWorkloadVolumeResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{75}
+	return file_v1_workload_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *BackupWorkloadVolumeResponse) GetOpId() string {
@@ -4999,7 +5114,7 @@ type DeleteWorkloadVolumeRequest struct {
 
 func (x *DeleteWorkloadVolumeRequest) Reset() {
 	*x = DeleteWorkloadVolumeRequest{}
-	mi := &file_v1_workload_proto_msgTypes[76]
+	mi := &file_v1_workload_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5011,7 +5126,7 @@ func (x *DeleteWorkloadVolumeRequest) String() string {
 func (*DeleteWorkloadVolumeRequest) ProtoMessage() {}
 
 func (x *DeleteWorkloadVolumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[76]
+	mi := &file_v1_workload_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5024,7 +5139,7 @@ func (x *DeleteWorkloadVolumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkloadVolumeRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWorkloadVolumeRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{76}
+	return file_v1_workload_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *DeleteWorkloadVolumeRequest) GetWorkloadId() string {
@@ -5058,7 +5173,7 @@ type DeleteWorkloadVolumeResponse struct {
 
 func (x *DeleteWorkloadVolumeResponse) Reset() {
 	*x = DeleteWorkloadVolumeResponse{}
-	mi := &file_v1_workload_proto_msgTypes[77]
+	mi := &file_v1_workload_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5070,7 +5185,7 @@ func (x *DeleteWorkloadVolumeResponse) String() string {
 func (*DeleteWorkloadVolumeResponse) ProtoMessage() {}
 
 func (x *DeleteWorkloadVolumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[77]
+	mi := &file_v1_workload_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5083,7 +5198,7 @@ func (x *DeleteWorkloadVolumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkloadVolumeResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWorkloadVolumeResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{77}
+	return file_v1_workload_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *DeleteWorkloadVolumeResponse) GetOpId() string {
@@ -5113,7 +5228,7 @@ type Project struct {
 
 func (x *Project) Reset() {
 	*x = Project{}
-	mi := &file_v1_workload_proto_msgTypes[78]
+	mi := &file_v1_workload_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5125,7 +5240,7 @@ func (x *Project) String() string {
 func (*Project) ProtoMessage() {}
 
 func (x *Project) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[78]
+	mi := &file_v1_workload_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5138,7 +5253,7 @@ func (x *Project) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Project.ProtoReflect.Descriptor instead.
 func (*Project) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{78}
+	return file_v1_workload_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *Project) GetId() string {
@@ -5178,7 +5293,7 @@ type CreateProjectRequest struct {
 
 func (x *CreateProjectRequest) Reset() {
 	*x = CreateProjectRequest{}
-	mi := &file_v1_workload_proto_msgTypes[79]
+	mi := &file_v1_workload_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5190,7 +5305,7 @@ func (x *CreateProjectRequest) String() string {
 func (*CreateProjectRequest) ProtoMessage() {}
 
 func (x *CreateProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[79]
+	mi := &file_v1_workload_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5203,7 +5318,7 @@ func (x *CreateProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProjectRequest.ProtoReflect.Descriptor instead.
 func (*CreateProjectRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{79}
+	return file_v1_workload_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *CreateProjectRequest) GetName() string {
@@ -5222,7 +5337,7 @@ type CreateProjectResponse struct {
 
 func (x *CreateProjectResponse) Reset() {
 	*x = CreateProjectResponse{}
-	mi := &file_v1_workload_proto_msgTypes[80]
+	mi := &file_v1_workload_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5234,7 +5349,7 @@ func (x *CreateProjectResponse) String() string {
 func (*CreateProjectResponse) ProtoMessage() {}
 
 func (x *CreateProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[80]
+	mi := &file_v1_workload_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5247,7 +5362,7 @@ func (x *CreateProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProjectResponse.ProtoReflect.Descriptor instead.
 func (*CreateProjectResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{80}
+	return file_v1_workload_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *CreateProjectResponse) GetProject() *Project {
@@ -5265,7 +5380,7 @@ type ListProjectsRequest struct {
 
 func (x *ListProjectsRequest) Reset() {
 	*x = ListProjectsRequest{}
-	mi := &file_v1_workload_proto_msgTypes[81]
+	mi := &file_v1_workload_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5277,7 +5392,7 @@ func (x *ListProjectsRequest) String() string {
 func (*ListProjectsRequest) ProtoMessage() {}
 
 func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[81]
+	mi := &file_v1_workload_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5290,7 +5405,7 @@ func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsRequest.ProtoReflect.Descriptor instead.
 func (*ListProjectsRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{81}
+	return file_v1_workload_proto_rawDescGZIP(), []int{83}
 }
 
 type ListProjectsResponse struct {
@@ -5302,7 +5417,7 @@ type ListProjectsResponse struct {
 
 func (x *ListProjectsResponse) Reset() {
 	*x = ListProjectsResponse{}
-	mi := &file_v1_workload_proto_msgTypes[82]
+	mi := &file_v1_workload_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5314,7 +5429,7 @@ func (x *ListProjectsResponse) String() string {
 func (*ListProjectsResponse) ProtoMessage() {}
 
 func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[82]
+	mi := &file_v1_workload_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5327,7 +5442,7 @@ func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsResponse.ProtoReflect.Descriptor instead.
 func (*ListProjectsResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{82}
+	return file_v1_workload_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *ListProjectsResponse) GetProjects() []*Project {
@@ -5346,7 +5461,7 @@ type DeleteProjectRequest struct {
 
 func (x *DeleteProjectRequest) Reset() {
 	*x = DeleteProjectRequest{}
-	mi := &file_v1_workload_proto_msgTypes[83]
+	mi := &file_v1_workload_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5358,7 +5473,7 @@ func (x *DeleteProjectRequest) String() string {
 func (*DeleteProjectRequest) ProtoMessage() {}
 
 func (x *DeleteProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[83]
+	mi := &file_v1_workload_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5371,7 +5486,7 @@ func (x *DeleteProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProjectRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProjectRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{83}
+	return file_v1_workload_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *DeleteProjectRequest) GetId() string {
@@ -5389,7 +5504,7 @@ type DeleteProjectResponse struct {
 
 func (x *DeleteProjectResponse) Reset() {
 	*x = DeleteProjectResponse{}
-	mi := &file_v1_workload_proto_msgTypes[84]
+	mi := &file_v1_workload_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5401,7 +5516,7 @@ func (x *DeleteProjectResponse) String() string {
 func (*DeleteProjectResponse) ProtoMessage() {}
 
 func (x *DeleteProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[84]
+	mi := &file_v1_workload_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5414,7 +5529,7 @@ func (x *DeleteProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProjectResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProjectResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{84}
+	return file_v1_workload_proto_rawDescGZIP(), []int{86}
 }
 
 type NotificationChannel struct {
@@ -5437,7 +5552,7 @@ type NotificationChannel struct {
 
 func (x *NotificationChannel) Reset() {
 	*x = NotificationChannel{}
-	mi := &file_v1_workload_proto_msgTypes[85]
+	mi := &file_v1_workload_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5449,7 +5564,7 @@ func (x *NotificationChannel) String() string {
 func (*NotificationChannel) ProtoMessage() {}
 
 func (x *NotificationChannel) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[85]
+	mi := &file_v1_workload_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5462,7 +5577,7 @@ func (x *NotificationChannel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NotificationChannel.ProtoReflect.Descriptor instead.
 func (*NotificationChannel) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{85}
+	return file_v1_workload_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *NotificationChannel) GetId() string {
@@ -5531,7 +5646,7 @@ type ListNotificationChannelsRequest struct {
 
 func (x *ListNotificationChannelsRequest) Reset() {
 	*x = ListNotificationChannelsRequest{}
-	mi := &file_v1_workload_proto_msgTypes[86]
+	mi := &file_v1_workload_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5543,7 +5658,7 @@ func (x *ListNotificationChannelsRequest) String() string {
 func (*ListNotificationChannelsRequest) ProtoMessage() {}
 
 func (x *ListNotificationChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[86]
+	mi := &file_v1_workload_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5556,7 +5671,7 @@ func (x *ListNotificationChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotificationChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListNotificationChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{86}
+	return file_v1_workload_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ListNotificationChannelsRequest) GetProjectId() string {
@@ -5577,7 +5692,7 @@ type ListNotificationChannelsResponse struct {
 
 func (x *ListNotificationChannelsResponse) Reset() {
 	*x = ListNotificationChannelsResponse{}
-	mi := &file_v1_workload_proto_msgTypes[87]
+	mi := &file_v1_workload_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5589,7 +5704,7 @@ func (x *ListNotificationChannelsResponse) String() string {
 func (*ListNotificationChannelsResponse) ProtoMessage() {}
 
 func (x *ListNotificationChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[87]
+	mi := &file_v1_workload_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5602,7 +5717,7 @@ func (x *ListNotificationChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotificationChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListNotificationChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{87}
+	return file_v1_workload_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ListNotificationChannelsResponse) GetChannels() []*NotificationChannel {
@@ -5637,7 +5752,7 @@ type UpsertNotificationChannelRequest struct {
 
 func (x *UpsertNotificationChannelRequest) Reset() {
 	*x = UpsertNotificationChannelRequest{}
-	mi := &file_v1_workload_proto_msgTypes[88]
+	mi := &file_v1_workload_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5649,7 +5764,7 @@ func (x *UpsertNotificationChannelRequest) String() string {
 func (*UpsertNotificationChannelRequest) ProtoMessage() {}
 
 func (x *UpsertNotificationChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[88]
+	mi := &file_v1_workload_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5662,7 +5777,7 @@ func (x *UpsertNotificationChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertNotificationChannelRequest.ProtoReflect.Descriptor instead.
 func (*UpsertNotificationChannelRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{88}
+	return file_v1_workload_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *UpsertNotificationChannelRequest) GetId() string {
@@ -5723,7 +5838,7 @@ type UpsertNotificationChannelResponse struct {
 
 func (x *UpsertNotificationChannelResponse) Reset() {
 	*x = UpsertNotificationChannelResponse{}
-	mi := &file_v1_workload_proto_msgTypes[89]
+	mi := &file_v1_workload_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5735,7 +5850,7 @@ func (x *UpsertNotificationChannelResponse) String() string {
 func (*UpsertNotificationChannelResponse) ProtoMessage() {}
 
 func (x *UpsertNotificationChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[89]
+	mi := &file_v1_workload_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5748,7 +5863,7 @@ func (x *UpsertNotificationChannelResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpsertNotificationChannelResponse.ProtoReflect.Descriptor instead.
 func (*UpsertNotificationChannelResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{89}
+	return file_v1_workload_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *UpsertNotificationChannelResponse) GetChannel() *NotificationChannel {
@@ -5767,7 +5882,7 @@ type DeleteNotificationChannelRequest struct {
 
 func (x *DeleteNotificationChannelRequest) Reset() {
 	*x = DeleteNotificationChannelRequest{}
-	mi := &file_v1_workload_proto_msgTypes[90]
+	mi := &file_v1_workload_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5779,7 +5894,7 @@ func (x *DeleteNotificationChannelRequest) String() string {
 func (*DeleteNotificationChannelRequest) ProtoMessage() {}
 
 func (x *DeleteNotificationChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[90]
+	mi := &file_v1_workload_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5792,7 +5907,7 @@ func (x *DeleteNotificationChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNotificationChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteNotificationChannelRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{90}
+	return file_v1_workload_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *DeleteNotificationChannelRequest) GetId() string {
@@ -5810,7 +5925,7 @@ type DeleteNotificationChannelResponse struct {
 
 func (x *DeleteNotificationChannelResponse) Reset() {
 	*x = DeleteNotificationChannelResponse{}
-	mi := &file_v1_workload_proto_msgTypes[91]
+	mi := &file_v1_workload_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5822,7 +5937,7 @@ func (x *DeleteNotificationChannelResponse) String() string {
 func (*DeleteNotificationChannelResponse) ProtoMessage() {}
 
 func (x *DeleteNotificationChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[91]
+	mi := &file_v1_workload_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5835,7 +5950,7 @@ func (x *DeleteNotificationChannelResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use DeleteNotificationChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteNotificationChannelResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{91}
+	return file_v1_workload_proto_rawDescGZIP(), []int{93}
 }
 
 type TestNotificationChannelRequest struct {
@@ -5847,7 +5962,7 @@ type TestNotificationChannelRequest struct {
 
 func (x *TestNotificationChannelRequest) Reset() {
 	*x = TestNotificationChannelRequest{}
-	mi := &file_v1_workload_proto_msgTypes[92]
+	mi := &file_v1_workload_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5859,7 +5974,7 @@ func (x *TestNotificationChannelRequest) String() string {
 func (*TestNotificationChannelRequest) ProtoMessage() {}
 
 func (x *TestNotificationChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[92]
+	mi := &file_v1_workload_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5872,7 +5987,7 @@ func (x *TestNotificationChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestNotificationChannelRequest.ProtoReflect.Descriptor instead.
 func (*TestNotificationChannelRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{92}
+	return file_v1_workload_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *TestNotificationChannelRequest) GetId() string {
@@ -5890,7 +6005,7 @@ type TestNotificationChannelResponse struct {
 
 func (x *TestNotificationChannelResponse) Reset() {
 	*x = TestNotificationChannelResponse{}
-	mi := &file_v1_workload_proto_msgTypes[93]
+	mi := &file_v1_workload_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5902,7 +6017,7 @@ func (x *TestNotificationChannelResponse) String() string {
 func (*TestNotificationChannelResponse) ProtoMessage() {}
 
 func (x *TestNotificationChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[93]
+	mi := &file_v1_workload_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5915,7 +6030,7 @@ func (x *TestNotificationChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestNotificationChannelResponse.ProtoReflect.Descriptor instead.
 func (*TestNotificationChannelResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{93}
+	return file_v1_workload_proto_rawDescGZIP(), []int{95}
 }
 
 type Environment struct {
@@ -5933,7 +6048,7 @@ type Environment struct {
 
 func (x *Environment) Reset() {
 	*x = Environment{}
-	mi := &file_v1_workload_proto_msgTypes[94]
+	mi := &file_v1_workload_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5945,7 +6060,7 @@ func (x *Environment) String() string {
 func (*Environment) ProtoMessage() {}
 
 func (x *Environment) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[94]
+	mi := &file_v1_workload_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5958,7 +6073,7 @@ func (x *Environment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Environment.ProtoReflect.Descriptor instead.
 func (*Environment) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{94}
+	return file_v1_workload_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *Environment) GetId() string {
@@ -6015,7 +6130,7 @@ type CreateEnvironmentRequest struct {
 
 func (x *CreateEnvironmentRequest) Reset() {
 	*x = CreateEnvironmentRequest{}
-	mi := &file_v1_workload_proto_msgTypes[95]
+	mi := &file_v1_workload_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6027,7 +6142,7 @@ func (x *CreateEnvironmentRequest) String() string {
 func (*CreateEnvironmentRequest) ProtoMessage() {}
 
 func (x *CreateEnvironmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[95]
+	mi := &file_v1_workload_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6040,7 +6155,7 @@ func (x *CreateEnvironmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEnvironmentRequest.ProtoReflect.Descriptor instead.
 func (*CreateEnvironmentRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{95}
+	return file_v1_workload_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *CreateEnvironmentRequest) GetProjectId() string {
@@ -6073,7 +6188,7 @@ type CreateEnvironmentResponse struct {
 
 func (x *CreateEnvironmentResponse) Reset() {
 	*x = CreateEnvironmentResponse{}
-	mi := &file_v1_workload_proto_msgTypes[96]
+	mi := &file_v1_workload_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6085,7 +6200,7 @@ func (x *CreateEnvironmentResponse) String() string {
 func (*CreateEnvironmentResponse) ProtoMessage() {}
 
 func (x *CreateEnvironmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[96]
+	mi := &file_v1_workload_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6098,7 +6213,7 @@ func (x *CreateEnvironmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEnvironmentResponse.ProtoReflect.Descriptor instead.
 func (*CreateEnvironmentResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{96}
+	return file_v1_workload_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *CreateEnvironmentResponse) GetEnvironment() *Environment {
@@ -6117,7 +6232,7 @@ type ListEnvironmentsRequest struct {
 
 func (x *ListEnvironmentsRequest) Reset() {
 	*x = ListEnvironmentsRequest{}
-	mi := &file_v1_workload_proto_msgTypes[97]
+	mi := &file_v1_workload_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6129,7 +6244,7 @@ func (x *ListEnvironmentsRequest) String() string {
 func (*ListEnvironmentsRequest) ProtoMessage() {}
 
 func (x *ListEnvironmentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[97]
+	mi := &file_v1_workload_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6142,7 +6257,7 @@ func (x *ListEnvironmentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEnvironmentsRequest.ProtoReflect.Descriptor instead.
 func (*ListEnvironmentsRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{97}
+	return file_v1_workload_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *ListEnvironmentsRequest) GetProjectId() string {
@@ -6161,7 +6276,7 @@ type ListEnvironmentsResponse struct {
 
 func (x *ListEnvironmentsResponse) Reset() {
 	*x = ListEnvironmentsResponse{}
-	mi := &file_v1_workload_proto_msgTypes[98]
+	mi := &file_v1_workload_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6173,7 +6288,7 @@ func (x *ListEnvironmentsResponse) String() string {
 func (*ListEnvironmentsResponse) ProtoMessage() {}
 
 func (x *ListEnvironmentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[98]
+	mi := &file_v1_workload_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6186,7 +6301,7 @@ func (x *ListEnvironmentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEnvironmentsResponse.ProtoReflect.Descriptor instead.
 func (*ListEnvironmentsResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{98}
+	return file_v1_workload_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *ListEnvironmentsResponse) GetEnvironments() []*Environment {
@@ -6207,7 +6322,7 @@ type UpdateEnvironmentRequest struct {
 
 func (x *UpdateEnvironmentRequest) Reset() {
 	*x = UpdateEnvironmentRequest{}
-	mi := &file_v1_workload_proto_msgTypes[99]
+	mi := &file_v1_workload_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6219,7 +6334,7 @@ func (x *UpdateEnvironmentRequest) String() string {
 func (*UpdateEnvironmentRequest) ProtoMessage() {}
 
 func (x *UpdateEnvironmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[99]
+	mi := &file_v1_workload_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6232,7 +6347,7 @@ func (x *UpdateEnvironmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEnvironmentRequest.ProtoReflect.Descriptor instead.
 func (*UpdateEnvironmentRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{99}
+	return file_v1_workload_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *UpdateEnvironmentRequest) GetId() string {
@@ -6265,7 +6380,7 @@ type UpdateEnvironmentResponse struct {
 
 func (x *UpdateEnvironmentResponse) Reset() {
 	*x = UpdateEnvironmentResponse{}
-	mi := &file_v1_workload_proto_msgTypes[100]
+	mi := &file_v1_workload_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6277,7 +6392,7 @@ func (x *UpdateEnvironmentResponse) String() string {
 func (*UpdateEnvironmentResponse) ProtoMessage() {}
 
 func (x *UpdateEnvironmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[100]
+	mi := &file_v1_workload_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6290,7 +6405,7 @@ func (x *UpdateEnvironmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEnvironmentResponse.ProtoReflect.Descriptor instead.
 func (*UpdateEnvironmentResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{100}
+	return file_v1_workload_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *UpdateEnvironmentResponse) GetEnvironment() *Environment {
@@ -6309,7 +6424,7 @@ type DeleteEnvironmentRequest struct {
 
 func (x *DeleteEnvironmentRequest) Reset() {
 	*x = DeleteEnvironmentRequest{}
-	mi := &file_v1_workload_proto_msgTypes[101]
+	mi := &file_v1_workload_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6321,7 +6436,7 @@ func (x *DeleteEnvironmentRequest) String() string {
 func (*DeleteEnvironmentRequest) ProtoMessage() {}
 
 func (x *DeleteEnvironmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[101]
+	mi := &file_v1_workload_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6334,7 +6449,7 @@ func (x *DeleteEnvironmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEnvironmentRequest.ProtoReflect.Descriptor instead.
 func (*DeleteEnvironmentRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{101}
+	return file_v1_workload_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *DeleteEnvironmentRequest) GetId() string {
@@ -6352,7 +6467,7 @@ type DeleteEnvironmentResponse struct {
 
 func (x *DeleteEnvironmentResponse) Reset() {
 	*x = DeleteEnvironmentResponse{}
-	mi := &file_v1_workload_proto_msgTypes[102]
+	mi := &file_v1_workload_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6364,7 +6479,7 @@ func (x *DeleteEnvironmentResponse) String() string {
 func (*DeleteEnvironmentResponse) ProtoMessage() {}
 
 func (x *DeleteEnvironmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[102]
+	mi := &file_v1_workload_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6377,7 +6492,7 @@ func (x *DeleteEnvironmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEnvironmentResponse.ProtoReflect.Descriptor instead.
 func (*DeleteEnvironmentResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{102}
+	return file_v1_workload_proto_rawDescGZIP(), []int{104}
 }
 
 // Project / environment shared variables (#253 / ADR-007).
@@ -6392,7 +6507,7 @@ type ScopedVariableEntry struct {
 
 func (x *ScopedVariableEntry) Reset() {
 	*x = ScopedVariableEntry{}
-	mi := &file_v1_workload_proto_msgTypes[103]
+	mi := &file_v1_workload_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6404,7 +6519,7 @@ func (x *ScopedVariableEntry) String() string {
 func (*ScopedVariableEntry) ProtoMessage() {}
 
 func (x *ScopedVariableEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[103]
+	mi := &file_v1_workload_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6417,7 +6532,7 @@ func (x *ScopedVariableEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScopedVariableEntry.ProtoReflect.Descriptor instead.
 func (*ScopedVariableEntry) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{103}
+	return file_v1_workload_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *ScopedVariableEntry) GetKey() string {
@@ -6450,7 +6565,7 @@ type ListProjectSharedVariablesRequest struct {
 
 func (x *ListProjectSharedVariablesRequest) Reset() {
 	*x = ListProjectSharedVariablesRequest{}
-	mi := &file_v1_workload_proto_msgTypes[104]
+	mi := &file_v1_workload_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6462,7 +6577,7 @@ func (x *ListProjectSharedVariablesRequest) String() string {
 func (*ListProjectSharedVariablesRequest) ProtoMessage() {}
 
 func (x *ListProjectSharedVariablesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[104]
+	mi := &file_v1_workload_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6475,7 +6590,7 @@ func (x *ListProjectSharedVariablesRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListProjectSharedVariablesRequest.ProtoReflect.Descriptor instead.
 func (*ListProjectSharedVariablesRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{104}
+	return file_v1_workload_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *ListProjectSharedVariablesRequest) GetProjectId() string {
@@ -6494,7 +6609,7 @@ type ListProjectSharedVariablesResponse struct {
 
 func (x *ListProjectSharedVariablesResponse) Reset() {
 	*x = ListProjectSharedVariablesResponse{}
-	mi := &file_v1_workload_proto_msgTypes[105]
+	mi := &file_v1_workload_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6506,7 +6621,7 @@ func (x *ListProjectSharedVariablesResponse) String() string {
 func (*ListProjectSharedVariablesResponse) ProtoMessage() {}
 
 func (x *ListProjectSharedVariablesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[105]
+	mi := &file_v1_workload_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6519,7 +6634,7 @@ func (x *ListProjectSharedVariablesResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ListProjectSharedVariablesResponse.ProtoReflect.Descriptor instead.
 func (*ListProjectSharedVariablesResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{105}
+	return file_v1_workload_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *ListProjectSharedVariablesResponse) GetEntries() []*ScopedVariableEntry {
@@ -6541,7 +6656,7 @@ type UpsertProjectSharedVariableRequest struct {
 
 func (x *UpsertProjectSharedVariableRequest) Reset() {
 	*x = UpsertProjectSharedVariableRequest{}
-	mi := &file_v1_workload_proto_msgTypes[106]
+	mi := &file_v1_workload_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6553,7 +6668,7 @@ func (x *UpsertProjectSharedVariableRequest) String() string {
 func (*UpsertProjectSharedVariableRequest) ProtoMessage() {}
 
 func (x *UpsertProjectSharedVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[106]
+	mi := &file_v1_workload_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6566,7 +6681,7 @@ func (x *UpsertProjectSharedVariableRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpsertProjectSharedVariableRequest.ProtoReflect.Descriptor instead.
 func (*UpsertProjectSharedVariableRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{106}
+	return file_v1_workload_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *UpsertProjectSharedVariableRequest) GetProjectId() string {
@@ -6606,7 +6721,7 @@ type UpsertProjectSharedVariableResponse struct {
 
 func (x *UpsertProjectSharedVariableResponse) Reset() {
 	*x = UpsertProjectSharedVariableResponse{}
-	mi := &file_v1_workload_proto_msgTypes[107]
+	mi := &file_v1_workload_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6618,7 +6733,7 @@ func (x *UpsertProjectSharedVariableResponse) String() string {
 func (*UpsertProjectSharedVariableResponse) ProtoMessage() {}
 
 func (x *UpsertProjectSharedVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[107]
+	mi := &file_v1_workload_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6631,7 +6746,7 @@ func (x *UpsertProjectSharedVariableResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use UpsertProjectSharedVariableResponse.ProtoReflect.Descriptor instead.
 func (*UpsertProjectSharedVariableResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{107}
+	return file_v1_workload_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *UpsertProjectSharedVariableResponse) GetEntry() *ScopedVariableEntry {
@@ -6651,7 +6766,7 @@ type DeleteProjectSharedVariableRequest struct {
 
 func (x *DeleteProjectSharedVariableRequest) Reset() {
 	*x = DeleteProjectSharedVariableRequest{}
-	mi := &file_v1_workload_proto_msgTypes[108]
+	mi := &file_v1_workload_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6663,7 +6778,7 @@ func (x *DeleteProjectSharedVariableRequest) String() string {
 func (*DeleteProjectSharedVariableRequest) ProtoMessage() {}
 
 func (x *DeleteProjectSharedVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[108]
+	mi := &file_v1_workload_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6676,7 +6791,7 @@ func (x *DeleteProjectSharedVariableRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use DeleteProjectSharedVariableRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProjectSharedVariableRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{108}
+	return file_v1_workload_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *DeleteProjectSharedVariableRequest) GetProjectId() string {
@@ -6701,7 +6816,7 @@ type DeleteProjectSharedVariableResponse struct {
 
 func (x *DeleteProjectSharedVariableResponse) Reset() {
 	*x = DeleteProjectSharedVariableResponse{}
-	mi := &file_v1_workload_proto_msgTypes[109]
+	mi := &file_v1_workload_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6713,7 +6828,7 @@ func (x *DeleteProjectSharedVariableResponse) String() string {
 func (*DeleteProjectSharedVariableResponse) ProtoMessage() {}
 
 func (x *DeleteProjectSharedVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[109]
+	mi := &file_v1_workload_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6726,7 +6841,7 @@ func (x *DeleteProjectSharedVariableResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use DeleteProjectSharedVariableResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProjectSharedVariableResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{109}
+	return file_v1_workload_proto_rawDescGZIP(), []int{111}
 }
 
 type ListEnvironmentSharedVariablesRequest struct {
@@ -6739,7 +6854,7 @@ type ListEnvironmentSharedVariablesRequest struct {
 
 func (x *ListEnvironmentSharedVariablesRequest) Reset() {
 	*x = ListEnvironmentSharedVariablesRequest{}
-	mi := &file_v1_workload_proto_msgTypes[110]
+	mi := &file_v1_workload_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6751,7 +6866,7 @@ func (x *ListEnvironmentSharedVariablesRequest) String() string {
 func (*ListEnvironmentSharedVariablesRequest) ProtoMessage() {}
 
 func (x *ListEnvironmentSharedVariablesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[110]
+	mi := &file_v1_workload_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6764,7 +6879,7 @@ func (x *ListEnvironmentSharedVariablesRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ListEnvironmentSharedVariablesRequest.ProtoReflect.Descriptor instead.
 func (*ListEnvironmentSharedVariablesRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{110}
+	return file_v1_workload_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *ListEnvironmentSharedVariablesRequest) GetProjectId() string {
@@ -6790,7 +6905,7 @@ type ListEnvironmentSharedVariablesResponse struct {
 
 func (x *ListEnvironmentSharedVariablesResponse) Reset() {
 	*x = ListEnvironmentSharedVariablesResponse{}
-	mi := &file_v1_workload_proto_msgTypes[111]
+	mi := &file_v1_workload_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6802,7 +6917,7 @@ func (x *ListEnvironmentSharedVariablesResponse) String() string {
 func (*ListEnvironmentSharedVariablesResponse) ProtoMessage() {}
 
 func (x *ListEnvironmentSharedVariablesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[111]
+	mi := &file_v1_workload_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6815,7 +6930,7 @@ func (x *ListEnvironmentSharedVariablesResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ListEnvironmentSharedVariablesResponse.ProtoReflect.Descriptor instead.
 func (*ListEnvironmentSharedVariablesResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{111}
+	return file_v1_workload_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *ListEnvironmentSharedVariablesResponse) GetEntries() []*ScopedVariableEntry {
@@ -6838,7 +6953,7 @@ type UpsertEnvironmentSharedVariableRequest struct {
 
 func (x *UpsertEnvironmentSharedVariableRequest) Reset() {
 	*x = UpsertEnvironmentSharedVariableRequest{}
-	mi := &file_v1_workload_proto_msgTypes[112]
+	mi := &file_v1_workload_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6850,7 +6965,7 @@ func (x *UpsertEnvironmentSharedVariableRequest) String() string {
 func (*UpsertEnvironmentSharedVariableRequest) ProtoMessage() {}
 
 func (x *UpsertEnvironmentSharedVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[112]
+	mi := &file_v1_workload_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6863,7 +6978,7 @@ func (x *UpsertEnvironmentSharedVariableRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use UpsertEnvironmentSharedVariableRequest.ProtoReflect.Descriptor instead.
 func (*UpsertEnvironmentSharedVariableRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{112}
+	return file_v1_workload_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *UpsertEnvironmentSharedVariableRequest) GetProjectId() string {
@@ -6910,7 +7025,7 @@ type UpsertEnvironmentSharedVariableResponse struct {
 
 func (x *UpsertEnvironmentSharedVariableResponse) Reset() {
 	*x = UpsertEnvironmentSharedVariableResponse{}
-	mi := &file_v1_workload_proto_msgTypes[113]
+	mi := &file_v1_workload_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6922,7 +7037,7 @@ func (x *UpsertEnvironmentSharedVariableResponse) String() string {
 func (*UpsertEnvironmentSharedVariableResponse) ProtoMessage() {}
 
 func (x *UpsertEnvironmentSharedVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[113]
+	mi := &file_v1_workload_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6935,7 +7050,7 @@ func (x *UpsertEnvironmentSharedVariableResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use UpsertEnvironmentSharedVariableResponse.ProtoReflect.Descriptor instead.
 func (*UpsertEnvironmentSharedVariableResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{113}
+	return file_v1_workload_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *UpsertEnvironmentSharedVariableResponse) GetEntry() *ScopedVariableEntry {
@@ -6956,7 +7071,7 @@ type DeleteEnvironmentSharedVariableRequest struct {
 
 func (x *DeleteEnvironmentSharedVariableRequest) Reset() {
 	*x = DeleteEnvironmentSharedVariableRequest{}
-	mi := &file_v1_workload_proto_msgTypes[114]
+	mi := &file_v1_workload_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6968,7 +7083,7 @@ func (x *DeleteEnvironmentSharedVariableRequest) String() string {
 func (*DeleteEnvironmentSharedVariableRequest) ProtoMessage() {}
 
 func (x *DeleteEnvironmentSharedVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[114]
+	mi := &file_v1_workload_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6981,7 +7096,7 @@ func (x *DeleteEnvironmentSharedVariableRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use DeleteEnvironmentSharedVariableRequest.ProtoReflect.Descriptor instead.
 func (*DeleteEnvironmentSharedVariableRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{114}
+	return file_v1_workload_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *DeleteEnvironmentSharedVariableRequest) GetProjectId() string {
@@ -7013,7 +7128,7 @@ type DeleteEnvironmentSharedVariableResponse struct {
 
 func (x *DeleteEnvironmentSharedVariableResponse) Reset() {
 	*x = DeleteEnvironmentSharedVariableResponse{}
-	mi := &file_v1_workload_proto_msgTypes[115]
+	mi := &file_v1_workload_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7025,7 +7140,7 @@ func (x *DeleteEnvironmentSharedVariableResponse) String() string {
 func (*DeleteEnvironmentSharedVariableResponse) ProtoMessage() {}
 
 func (x *DeleteEnvironmentSharedVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[115]
+	mi := &file_v1_workload_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7038,7 +7153,7 @@ func (x *DeleteEnvironmentSharedVariableResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use DeleteEnvironmentSharedVariableResponse.ProtoReflect.Descriptor instead.
 func (*DeleteEnvironmentSharedVariableResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{115}
+	return file_v1_workload_proto_rawDescGZIP(), []int{117}
 }
 
 // App template catalog (#54): embedded YAML starters, deploy as container workloads.
@@ -7056,7 +7171,7 @@ type AppTemplateEnvVar struct {
 
 func (x *AppTemplateEnvVar) Reset() {
 	*x = AppTemplateEnvVar{}
-	mi := &file_v1_workload_proto_msgTypes[116]
+	mi := &file_v1_workload_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7068,7 +7183,7 @@ func (x *AppTemplateEnvVar) String() string {
 func (*AppTemplateEnvVar) ProtoMessage() {}
 
 func (x *AppTemplateEnvVar) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[116]
+	mi := &file_v1_workload_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7081,7 +7196,7 @@ func (x *AppTemplateEnvVar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppTemplateEnvVar.ProtoReflect.Descriptor instead.
 func (*AppTemplateEnvVar) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{116}
+	return file_v1_workload_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *AppTemplateEnvVar) GetKey() string {
@@ -7138,7 +7253,7 @@ type AppTemplate struct {
 
 func (x *AppTemplate) Reset() {
 	*x = AppTemplate{}
-	mi := &file_v1_workload_proto_msgTypes[117]
+	mi := &file_v1_workload_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7150,7 +7265,7 @@ func (x *AppTemplate) String() string {
 func (*AppTemplate) ProtoMessage() {}
 
 func (x *AppTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[117]
+	mi := &file_v1_workload_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7163,7 +7278,7 @@ func (x *AppTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppTemplate.ProtoReflect.Descriptor instead.
 func (*AppTemplate) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{117}
+	return file_v1_workload_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *AppTemplate) GetId() string {
@@ -7251,7 +7366,7 @@ type ListAppTemplatesRequest struct {
 
 func (x *ListAppTemplatesRequest) Reset() {
 	*x = ListAppTemplatesRequest{}
-	mi := &file_v1_workload_proto_msgTypes[118]
+	mi := &file_v1_workload_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7263,7 +7378,7 @@ func (x *ListAppTemplatesRequest) String() string {
 func (*ListAppTemplatesRequest) ProtoMessage() {}
 
 func (x *ListAppTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[118]
+	mi := &file_v1_workload_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7276,7 +7391,7 @@ func (x *ListAppTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListAppTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{118}
+	return file_v1_workload_proto_rawDescGZIP(), []int{120}
 }
 
 type ListAppTemplatesResponse struct {
@@ -7288,7 +7403,7 @@ type ListAppTemplatesResponse struct {
 
 func (x *ListAppTemplatesResponse) Reset() {
 	*x = ListAppTemplatesResponse{}
-	mi := &file_v1_workload_proto_msgTypes[119]
+	mi := &file_v1_workload_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7300,7 +7415,7 @@ func (x *ListAppTemplatesResponse) String() string {
 func (*ListAppTemplatesResponse) ProtoMessage() {}
 
 func (x *ListAppTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[119]
+	mi := &file_v1_workload_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7313,7 +7428,7 @@ func (x *ListAppTemplatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListAppTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{119}
+	return file_v1_workload_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *ListAppTemplatesResponse) GetTemplates() []*AppTemplate {
@@ -7337,7 +7452,7 @@ type DeployAppTemplateRequest struct {
 
 func (x *DeployAppTemplateRequest) Reset() {
 	*x = DeployAppTemplateRequest{}
-	mi := &file_v1_workload_proto_msgTypes[120]
+	mi := &file_v1_workload_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7349,7 +7464,7 @@ func (x *DeployAppTemplateRequest) String() string {
 func (*DeployAppTemplateRequest) ProtoMessage() {}
 
 func (x *DeployAppTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[120]
+	mi := &file_v1_workload_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7362,7 +7477,7 @@ func (x *DeployAppTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployAppTemplateRequest.ProtoReflect.Descriptor instead.
 func (*DeployAppTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{120}
+	return file_v1_workload_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *DeployAppTemplateRequest) GetTemplateId() string {
@@ -7413,7 +7528,7 @@ type DeployAppTemplateResponse struct {
 
 func (x *DeployAppTemplateResponse) Reset() {
 	*x = DeployAppTemplateResponse{}
-	mi := &file_v1_workload_proto_msgTypes[121]
+	mi := &file_v1_workload_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7425,7 +7540,7 @@ func (x *DeployAppTemplateResponse) String() string {
 func (*DeployAppTemplateResponse) ProtoMessage() {}
 
 func (x *DeployAppTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_workload_proto_msgTypes[121]
+	mi := &file_v1_workload_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7438,7 +7553,7 @@ func (x *DeployAppTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployAppTemplateResponse.ProtoReflect.Descriptor instead.
 func (*DeployAppTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_v1_workload_proto_rawDescGZIP(), []int{121}
+	return file_v1_workload_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *DeployAppTemplateResponse) GetWorkload() *Workload {
@@ -7579,6 +7694,13 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\x15CreateWorkloadRequest\x12(\n" +
 	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\"B\n" +
 	"\x16CreateWorkloadResponse\x12(\n" +
+	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\"\x8c\x01\n" +
+	"\x18DuplicateWorkloadRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12%\n" +
+	"\x0eomit_variables\x18\x04 \x03(\tR\romitVariables\"E\n" +
+	"\x19DuplicateWorkloadResponse\x12(\n" +
 	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\"}\n" +
 	"\rDeployRequest\x12(\n" +
 	"\bworkload\x18\x01 \x01(\v2\f.v1.WorkloadR\bworkload\x12%\n" +
@@ -8102,9 +8224,10 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\x1bRUNTIME_TYPE_DOCKER_COMPOSE\x10\x02\x12\x18\n" +
 	"\x14RUNTIME_TYPE_MICROVM\x10\x03\x12\x15\n" +
 	"\x11RUNTIME_TYPE_WASM\x10\x04\x12\x1c\n" +
-	"\x18RUNTIME_TYPE_STATIC_SITE\x10\x052\x9c\x15\n" +
+	"\x18RUNTIME_TYPE_STATIC_SITE\x10\x052\xee\x15\n" +
 	"\x0fWorkloadService\x12G\n" +
-	"\x0eCreateWorkload\x12\x19.v1.CreateWorkloadRequest\x1a\x1a.v1.CreateWorkloadResponse\x12/\n" +
+	"\x0eCreateWorkload\x12\x19.v1.CreateWorkloadRequest\x1a\x1a.v1.CreateWorkloadResponse\x12P\n" +
+	"\x11DuplicateWorkload\x12\x1c.v1.DuplicateWorkloadRequest\x1a\x1d.v1.DuplicateWorkloadResponse\x12/\n" +
 	"\x06Deploy\x12\x11.v1.DeployRequest\x1a\x12.v1.DeployResponse\x12D\n" +
 	"\rDeployFromGit\x12\x18.v1.DeployFromGitRequest\x1a\x19.v1.DeployFromGitResponse\x12\\\n" +
 	"\x15AnalyzeComposeFromGit\x12 .v1.AnalyzeComposeFromGitRequest\x1a!.v1.AnalyzeComposeFromGitResponse\x12S\n" +
@@ -8172,7 +8295,7 @@ func file_v1_workload_proto_rawDescGZIP() []byte {
 }
 
 var file_v1_workload_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_v1_workload_proto_msgTypes = make([]protoimpl.MessageInfo, 135)
+var file_v1_workload_proto_msgTypes = make([]protoimpl.MessageInfo, 137)
 var file_v1_workload_proto_goTypes = []any{
 	(RuntimeType)(0),                                // 0: v1.RuntimeType
 	(*Workload)(nil),                                // 1: v1.Workload
@@ -8188,134 +8311,136 @@ var file_v1_workload_proto_goTypes = []any{
 	(*DeleteWorkloadResponse)(nil),                  // 11: v1.DeleteWorkloadResponse
 	(*CreateWorkloadRequest)(nil),                   // 12: v1.CreateWorkloadRequest
 	(*CreateWorkloadResponse)(nil),                  // 13: v1.CreateWorkloadResponse
-	(*DeployRequest)(nil),                           // 14: v1.DeployRequest
-	(*DeployResponse)(nil),                          // 15: v1.DeployResponse
-	(*GetWorkloadLogsRequest)(nil),                  // 16: v1.GetWorkloadLogsRequest
-	(*GetWorkloadLogsResponse)(nil),                 // 17: v1.GetWorkloadLogsResponse
-	(*Build)(nil),                                   // 18: v1.Build
-	(*DeployFromGitRequest)(nil),                    // 19: v1.DeployFromGitRequest
-	(*DeployFromGitResponse)(nil),                   // 20: v1.DeployFromGitResponse
-	(*ComposePortMap)(nil),                          // 21: v1.ComposePortMap
-	(*ComposeServiceSpec)(nil),                      // 22: v1.ComposeServiceSpec
-	(*AnalyzeComposeFromGitRequest)(nil),            // 23: v1.AnalyzeComposeFromGitRequest
-	(*AnalyzeComposeFromGitResponse)(nil),           // 24: v1.AnalyzeComposeFromGitResponse
-	(*DeployComposeStackRequest)(nil),               // 25: v1.DeployComposeStackRequest
-	(*DeployComposeStackResponse)(nil),              // 26: v1.DeployComposeStackResponse
-	(*ComposeStackService)(nil),                     // 27: v1.ComposeStackService
-	(*ComposeVolume)(nil),                           // 28: v1.ComposeVolume
-	(*ComposeStack)(nil),                            // 29: v1.ComposeStack
-	(*CreateComposeStackRequest)(nil),               // 30: v1.CreateComposeStackRequest
-	(*UpdateComposeStackRequest)(nil),               // 31: v1.UpdateComposeStackRequest
-	(*UpdateComposeStackResponse)(nil),              // 32: v1.UpdateComposeStackResponse
-	(*CreateComposeStackResponse)(nil),              // 33: v1.CreateComposeStackResponse
-	(*ListComposeStacksRequest)(nil),                // 34: v1.ListComposeStacksRequest
-	(*ListComposeStacksResponse)(nil),               // 35: v1.ListComposeStacksResponse
-	(*GetComposeStackRequest)(nil),                  // 36: v1.GetComposeStackRequest
-	(*ComposeStackLogLine)(nil),                     // 37: v1.ComposeStackLogLine
-	(*GetComposeStackResponse)(nil),                 // 38: v1.GetComposeStackResponse
-	(*ComposeStackActionRequest)(nil),               // 39: v1.ComposeStackActionRequest
-	(*ComposeStackActionResponse)(nil),              // 40: v1.ComposeStackActionResponse
-	(*ListBuildsRequest)(nil),                       // 41: v1.ListBuildsRequest
-	(*ListBuildsResponse)(nil),                      // 42: v1.ListBuildsResponse
-	(*GetBuildLogsRequest)(nil),                     // 43: v1.GetBuildLogsRequest
-	(*GetBuildLogsResponse)(nil),                    // 44: v1.GetBuildLogsResponse
-	(*DomainRoute)(nil),                             // 45: v1.DomainRoute
-	(*AssignDomainRequest)(nil),                     // 46: v1.AssignDomainRequest
-	(*AssignDomainResponse)(nil),                    // 47: v1.AssignDomainResponse
-	(*ListDomainsRequest)(nil),                      // 48: v1.ListDomainsRequest
-	(*ListDomainsResponse)(nil),                     // 49: v1.ListDomainsResponse
-	(*UnassignDomainRequest)(nil),                   // 50: v1.UnassignDomainRequest
-	(*UnassignDomainResponse)(nil),                  // 51: v1.UnassignDomainResponse
-	(*WorkloadRelease)(nil),                         // 52: v1.WorkloadRelease
-	(*ListWorkloadReleasesRequest)(nil),             // 53: v1.ListWorkloadReleasesRequest
-	(*ListWorkloadReleasesResponse)(nil),            // 54: v1.ListWorkloadReleasesResponse
-	(*RollbackWorkloadRequest)(nil),                 // 55: v1.RollbackWorkloadRequest
-	(*RollbackWorkloadResponse)(nil),                // 56: v1.RollbackWorkloadResponse
-	(*RevealWorkloadEnvRequest)(nil),                // 57: v1.RevealWorkloadEnvRequest
-	(*RevealWorkloadEnvResponse)(nil),               // 58: v1.RevealWorkloadEnvResponse
-	(*ListApplicationSharedVariablesRequest)(nil),   // 59: v1.ListApplicationSharedVariablesRequest
-	(*ListApplicationSharedVariablesResponse)(nil),  // 60: v1.ListApplicationSharedVariablesResponse
-	(*UpsertApplicationSharedVariableRequest)(nil),  // 61: v1.UpsertApplicationSharedVariableRequest
-	(*UpsertApplicationSharedVariableResponse)(nil), // 62: v1.UpsertApplicationSharedVariableResponse
-	(*DeleteApplicationSharedVariableRequest)(nil),  // 63: v1.DeleteApplicationSharedVariableRequest
-	(*DeleteApplicationSharedVariableResponse)(nil), // 64: v1.DeleteApplicationSharedVariableResponse
-	(*WorkloadVariableRef)(nil),                     // 65: v1.WorkloadVariableRef
-	(*ListWorkloadVariableRefsRequest)(nil),         // 66: v1.ListWorkloadVariableRefsRequest
-	(*ListWorkloadVariableRefsResponse)(nil),        // 67: v1.ListWorkloadVariableRefsResponse
-	(*UpsertWorkloadVariableRefRequest)(nil),        // 68: v1.UpsertWorkloadVariableRefRequest
-	(*UpsertWorkloadVariableRefResponse)(nil),       // 69: v1.UpsertWorkloadVariableRefResponse
-	(*DeleteWorkloadVariableRefRequest)(nil),        // 70: v1.DeleteWorkloadVariableRefRequest
-	(*DeleteWorkloadVariableRefResponse)(nil),       // 71: v1.DeleteWorkloadVariableRefResponse
-	(*SharedVariableCatalogItem)(nil),               // 72: v1.SharedVariableCatalogItem
-	(*ListSharedVariableCatalogRequest)(nil),        // 73: v1.ListSharedVariableCatalogRequest
-	(*ListSharedVariableCatalogResponse)(nil),       // 74: v1.ListSharedVariableCatalogResponse
-	(*BackupWorkloadVolumeRequest)(nil),             // 75: v1.BackupWorkloadVolumeRequest
-	(*BackupWorkloadVolumeResponse)(nil),            // 76: v1.BackupWorkloadVolumeResponse
-	(*DeleteWorkloadVolumeRequest)(nil),             // 77: v1.DeleteWorkloadVolumeRequest
-	(*DeleteWorkloadVolumeResponse)(nil),            // 78: v1.DeleteWorkloadVolumeResponse
-	(*Project)(nil),                                 // 79: v1.Project
-	(*CreateProjectRequest)(nil),                    // 80: v1.CreateProjectRequest
-	(*CreateProjectResponse)(nil),                   // 81: v1.CreateProjectResponse
-	(*ListProjectsRequest)(nil),                     // 82: v1.ListProjectsRequest
-	(*ListProjectsResponse)(nil),                    // 83: v1.ListProjectsResponse
-	(*DeleteProjectRequest)(nil),                    // 84: v1.DeleteProjectRequest
-	(*DeleteProjectResponse)(nil),                   // 85: v1.DeleteProjectResponse
-	(*NotificationChannel)(nil),                     // 86: v1.NotificationChannel
-	(*ListNotificationChannelsRequest)(nil),         // 87: v1.ListNotificationChannelsRequest
-	(*ListNotificationChannelsResponse)(nil),        // 88: v1.ListNotificationChannelsResponse
-	(*UpsertNotificationChannelRequest)(nil),        // 89: v1.UpsertNotificationChannelRequest
-	(*UpsertNotificationChannelResponse)(nil),       // 90: v1.UpsertNotificationChannelResponse
-	(*DeleteNotificationChannelRequest)(nil),        // 91: v1.DeleteNotificationChannelRequest
-	(*DeleteNotificationChannelResponse)(nil),       // 92: v1.DeleteNotificationChannelResponse
-	(*TestNotificationChannelRequest)(nil),          // 93: v1.TestNotificationChannelRequest
-	(*TestNotificationChannelResponse)(nil),         // 94: v1.TestNotificationChannelResponse
-	(*Environment)(nil),                             // 95: v1.Environment
-	(*CreateEnvironmentRequest)(nil),                // 96: v1.CreateEnvironmentRequest
-	(*CreateEnvironmentResponse)(nil),               // 97: v1.CreateEnvironmentResponse
-	(*ListEnvironmentsRequest)(nil),                 // 98: v1.ListEnvironmentsRequest
-	(*ListEnvironmentsResponse)(nil),                // 99: v1.ListEnvironmentsResponse
-	(*UpdateEnvironmentRequest)(nil),                // 100: v1.UpdateEnvironmentRequest
-	(*UpdateEnvironmentResponse)(nil),               // 101: v1.UpdateEnvironmentResponse
-	(*DeleteEnvironmentRequest)(nil),                // 102: v1.DeleteEnvironmentRequest
-	(*DeleteEnvironmentResponse)(nil),               // 103: v1.DeleteEnvironmentResponse
-	(*ScopedVariableEntry)(nil),                     // 104: v1.ScopedVariableEntry
-	(*ListProjectSharedVariablesRequest)(nil),       // 105: v1.ListProjectSharedVariablesRequest
-	(*ListProjectSharedVariablesResponse)(nil),      // 106: v1.ListProjectSharedVariablesResponse
-	(*UpsertProjectSharedVariableRequest)(nil),      // 107: v1.UpsertProjectSharedVariableRequest
-	(*UpsertProjectSharedVariableResponse)(nil),     // 108: v1.UpsertProjectSharedVariableResponse
-	(*DeleteProjectSharedVariableRequest)(nil),      // 109: v1.DeleteProjectSharedVariableRequest
-	(*DeleteProjectSharedVariableResponse)(nil),     // 110: v1.DeleteProjectSharedVariableResponse
-	(*ListEnvironmentSharedVariablesRequest)(nil),   // 111: v1.ListEnvironmentSharedVariablesRequest
-	(*ListEnvironmentSharedVariablesResponse)(nil),  // 112: v1.ListEnvironmentSharedVariablesResponse
-	(*UpsertEnvironmentSharedVariableRequest)(nil),  // 113: v1.UpsertEnvironmentSharedVariableRequest
-	(*UpsertEnvironmentSharedVariableResponse)(nil), // 114: v1.UpsertEnvironmentSharedVariableResponse
-	(*DeleteEnvironmentSharedVariableRequest)(nil),  // 115: v1.DeleteEnvironmentSharedVariableRequest
-	(*DeleteEnvironmentSharedVariableResponse)(nil), // 116: v1.DeleteEnvironmentSharedVariableResponse
-	(*AppTemplateEnvVar)(nil),                       // 117: v1.AppTemplateEnvVar
-	(*AppTemplate)(nil),                             // 118: v1.AppTemplate
-	(*ListAppTemplatesRequest)(nil),                 // 119: v1.ListAppTemplatesRequest
-	(*ListAppTemplatesResponse)(nil),                // 120: v1.ListAppTemplatesResponse
-	(*DeployAppTemplateRequest)(nil),                // 121: v1.DeployAppTemplateRequest
-	(*DeployAppTemplateResponse)(nil),               // 122: v1.DeployAppTemplateResponse
-	nil,                                             // 123: v1.Workload.EnvVarsEntry
-	nil,                                             // 124: v1.Workload.AffinityLabelsEntry
-	nil,                                             // 125: v1.Workload.AntiAffinityLabelsEntry
-	nil,                                             // 126: v1.DeployFromGitRequest.BuildSecretsEntry
-	nil,                                             // 127: v1.ComposeServiceSpec.EnvironmentEntry
-	nil,                                             // 128: v1.ComposeStack.DomainsEntry
-	nil,                                             // 129: v1.CreateComposeStackRequest.DomainsEntry
-	nil,                                             // 130: v1.CreateComposeStackRequest.VariablesEntry
-	nil,                                             // 131: v1.UpdateComposeStackRequest.DomainsEntry
-	nil,                                             // 132: v1.UpdateComposeStackRequest.VariablesEntry
-	nil,                                             // 133: v1.WorkloadRelease.EnvVarsEntry
-	nil,                                             // 134: v1.RevealWorkloadEnvResponse.EnvVarsEntry
-	nil,                                             // 135: v1.DeployAppTemplateRequest.EnvOverridesEntry
+	(*DuplicateWorkloadRequest)(nil),                // 14: v1.DuplicateWorkloadRequest
+	(*DuplicateWorkloadResponse)(nil),               // 15: v1.DuplicateWorkloadResponse
+	(*DeployRequest)(nil),                           // 16: v1.DeployRequest
+	(*DeployResponse)(nil),                          // 17: v1.DeployResponse
+	(*GetWorkloadLogsRequest)(nil),                  // 18: v1.GetWorkloadLogsRequest
+	(*GetWorkloadLogsResponse)(nil),                 // 19: v1.GetWorkloadLogsResponse
+	(*Build)(nil),                                   // 20: v1.Build
+	(*DeployFromGitRequest)(nil),                    // 21: v1.DeployFromGitRequest
+	(*DeployFromGitResponse)(nil),                   // 22: v1.DeployFromGitResponse
+	(*ComposePortMap)(nil),                          // 23: v1.ComposePortMap
+	(*ComposeServiceSpec)(nil),                      // 24: v1.ComposeServiceSpec
+	(*AnalyzeComposeFromGitRequest)(nil),            // 25: v1.AnalyzeComposeFromGitRequest
+	(*AnalyzeComposeFromGitResponse)(nil),           // 26: v1.AnalyzeComposeFromGitResponse
+	(*DeployComposeStackRequest)(nil),               // 27: v1.DeployComposeStackRequest
+	(*DeployComposeStackResponse)(nil),              // 28: v1.DeployComposeStackResponse
+	(*ComposeStackService)(nil),                     // 29: v1.ComposeStackService
+	(*ComposeVolume)(nil),                           // 30: v1.ComposeVolume
+	(*ComposeStack)(nil),                            // 31: v1.ComposeStack
+	(*CreateComposeStackRequest)(nil),               // 32: v1.CreateComposeStackRequest
+	(*UpdateComposeStackRequest)(nil),               // 33: v1.UpdateComposeStackRequest
+	(*UpdateComposeStackResponse)(nil),              // 34: v1.UpdateComposeStackResponse
+	(*CreateComposeStackResponse)(nil),              // 35: v1.CreateComposeStackResponse
+	(*ListComposeStacksRequest)(nil),                // 36: v1.ListComposeStacksRequest
+	(*ListComposeStacksResponse)(nil),               // 37: v1.ListComposeStacksResponse
+	(*GetComposeStackRequest)(nil),                  // 38: v1.GetComposeStackRequest
+	(*ComposeStackLogLine)(nil),                     // 39: v1.ComposeStackLogLine
+	(*GetComposeStackResponse)(nil),                 // 40: v1.GetComposeStackResponse
+	(*ComposeStackActionRequest)(nil),               // 41: v1.ComposeStackActionRequest
+	(*ComposeStackActionResponse)(nil),              // 42: v1.ComposeStackActionResponse
+	(*ListBuildsRequest)(nil),                       // 43: v1.ListBuildsRequest
+	(*ListBuildsResponse)(nil),                      // 44: v1.ListBuildsResponse
+	(*GetBuildLogsRequest)(nil),                     // 45: v1.GetBuildLogsRequest
+	(*GetBuildLogsResponse)(nil),                    // 46: v1.GetBuildLogsResponse
+	(*DomainRoute)(nil),                             // 47: v1.DomainRoute
+	(*AssignDomainRequest)(nil),                     // 48: v1.AssignDomainRequest
+	(*AssignDomainResponse)(nil),                    // 49: v1.AssignDomainResponse
+	(*ListDomainsRequest)(nil),                      // 50: v1.ListDomainsRequest
+	(*ListDomainsResponse)(nil),                     // 51: v1.ListDomainsResponse
+	(*UnassignDomainRequest)(nil),                   // 52: v1.UnassignDomainRequest
+	(*UnassignDomainResponse)(nil),                  // 53: v1.UnassignDomainResponse
+	(*WorkloadRelease)(nil),                         // 54: v1.WorkloadRelease
+	(*ListWorkloadReleasesRequest)(nil),             // 55: v1.ListWorkloadReleasesRequest
+	(*ListWorkloadReleasesResponse)(nil),            // 56: v1.ListWorkloadReleasesResponse
+	(*RollbackWorkloadRequest)(nil),                 // 57: v1.RollbackWorkloadRequest
+	(*RollbackWorkloadResponse)(nil),                // 58: v1.RollbackWorkloadResponse
+	(*RevealWorkloadEnvRequest)(nil),                // 59: v1.RevealWorkloadEnvRequest
+	(*RevealWorkloadEnvResponse)(nil),               // 60: v1.RevealWorkloadEnvResponse
+	(*ListApplicationSharedVariablesRequest)(nil),   // 61: v1.ListApplicationSharedVariablesRequest
+	(*ListApplicationSharedVariablesResponse)(nil),  // 62: v1.ListApplicationSharedVariablesResponse
+	(*UpsertApplicationSharedVariableRequest)(nil),  // 63: v1.UpsertApplicationSharedVariableRequest
+	(*UpsertApplicationSharedVariableResponse)(nil), // 64: v1.UpsertApplicationSharedVariableResponse
+	(*DeleteApplicationSharedVariableRequest)(nil),  // 65: v1.DeleteApplicationSharedVariableRequest
+	(*DeleteApplicationSharedVariableResponse)(nil), // 66: v1.DeleteApplicationSharedVariableResponse
+	(*WorkloadVariableRef)(nil),                     // 67: v1.WorkloadVariableRef
+	(*ListWorkloadVariableRefsRequest)(nil),         // 68: v1.ListWorkloadVariableRefsRequest
+	(*ListWorkloadVariableRefsResponse)(nil),        // 69: v1.ListWorkloadVariableRefsResponse
+	(*UpsertWorkloadVariableRefRequest)(nil),        // 70: v1.UpsertWorkloadVariableRefRequest
+	(*UpsertWorkloadVariableRefResponse)(nil),       // 71: v1.UpsertWorkloadVariableRefResponse
+	(*DeleteWorkloadVariableRefRequest)(nil),        // 72: v1.DeleteWorkloadVariableRefRequest
+	(*DeleteWorkloadVariableRefResponse)(nil),       // 73: v1.DeleteWorkloadVariableRefResponse
+	(*SharedVariableCatalogItem)(nil),               // 74: v1.SharedVariableCatalogItem
+	(*ListSharedVariableCatalogRequest)(nil),        // 75: v1.ListSharedVariableCatalogRequest
+	(*ListSharedVariableCatalogResponse)(nil),       // 76: v1.ListSharedVariableCatalogResponse
+	(*BackupWorkloadVolumeRequest)(nil),             // 77: v1.BackupWorkloadVolumeRequest
+	(*BackupWorkloadVolumeResponse)(nil),            // 78: v1.BackupWorkloadVolumeResponse
+	(*DeleteWorkloadVolumeRequest)(nil),             // 79: v1.DeleteWorkloadVolumeRequest
+	(*DeleteWorkloadVolumeResponse)(nil),            // 80: v1.DeleteWorkloadVolumeResponse
+	(*Project)(nil),                                 // 81: v1.Project
+	(*CreateProjectRequest)(nil),                    // 82: v1.CreateProjectRequest
+	(*CreateProjectResponse)(nil),                   // 83: v1.CreateProjectResponse
+	(*ListProjectsRequest)(nil),                     // 84: v1.ListProjectsRequest
+	(*ListProjectsResponse)(nil),                    // 85: v1.ListProjectsResponse
+	(*DeleteProjectRequest)(nil),                    // 86: v1.DeleteProjectRequest
+	(*DeleteProjectResponse)(nil),                   // 87: v1.DeleteProjectResponse
+	(*NotificationChannel)(nil),                     // 88: v1.NotificationChannel
+	(*ListNotificationChannelsRequest)(nil),         // 89: v1.ListNotificationChannelsRequest
+	(*ListNotificationChannelsResponse)(nil),        // 90: v1.ListNotificationChannelsResponse
+	(*UpsertNotificationChannelRequest)(nil),        // 91: v1.UpsertNotificationChannelRequest
+	(*UpsertNotificationChannelResponse)(nil),       // 92: v1.UpsertNotificationChannelResponse
+	(*DeleteNotificationChannelRequest)(nil),        // 93: v1.DeleteNotificationChannelRequest
+	(*DeleteNotificationChannelResponse)(nil),       // 94: v1.DeleteNotificationChannelResponse
+	(*TestNotificationChannelRequest)(nil),          // 95: v1.TestNotificationChannelRequest
+	(*TestNotificationChannelResponse)(nil),         // 96: v1.TestNotificationChannelResponse
+	(*Environment)(nil),                             // 97: v1.Environment
+	(*CreateEnvironmentRequest)(nil),                // 98: v1.CreateEnvironmentRequest
+	(*CreateEnvironmentResponse)(nil),               // 99: v1.CreateEnvironmentResponse
+	(*ListEnvironmentsRequest)(nil),                 // 100: v1.ListEnvironmentsRequest
+	(*ListEnvironmentsResponse)(nil),                // 101: v1.ListEnvironmentsResponse
+	(*UpdateEnvironmentRequest)(nil),                // 102: v1.UpdateEnvironmentRequest
+	(*UpdateEnvironmentResponse)(nil),               // 103: v1.UpdateEnvironmentResponse
+	(*DeleteEnvironmentRequest)(nil),                // 104: v1.DeleteEnvironmentRequest
+	(*DeleteEnvironmentResponse)(nil),               // 105: v1.DeleteEnvironmentResponse
+	(*ScopedVariableEntry)(nil),                     // 106: v1.ScopedVariableEntry
+	(*ListProjectSharedVariablesRequest)(nil),       // 107: v1.ListProjectSharedVariablesRequest
+	(*ListProjectSharedVariablesResponse)(nil),      // 108: v1.ListProjectSharedVariablesResponse
+	(*UpsertProjectSharedVariableRequest)(nil),      // 109: v1.UpsertProjectSharedVariableRequest
+	(*UpsertProjectSharedVariableResponse)(nil),     // 110: v1.UpsertProjectSharedVariableResponse
+	(*DeleteProjectSharedVariableRequest)(nil),      // 111: v1.DeleteProjectSharedVariableRequest
+	(*DeleteProjectSharedVariableResponse)(nil),     // 112: v1.DeleteProjectSharedVariableResponse
+	(*ListEnvironmentSharedVariablesRequest)(nil),   // 113: v1.ListEnvironmentSharedVariablesRequest
+	(*ListEnvironmentSharedVariablesResponse)(nil),  // 114: v1.ListEnvironmentSharedVariablesResponse
+	(*UpsertEnvironmentSharedVariableRequest)(nil),  // 115: v1.UpsertEnvironmentSharedVariableRequest
+	(*UpsertEnvironmentSharedVariableResponse)(nil), // 116: v1.UpsertEnvironmentSharedVariableResponse
+	(*DeleteEnvironmentSharedVariableRequest)(nil),  // 117: v1.DeleteEnvironmentSharedVariableRequest
+	(*DeleteEnvironmentSharedVariableResponse)(nil), // 118: v1.DeleteEnvironmentSharedVariableResponse
+	(*AppTemplateEnvVar)(nil),                       // 119: v1.AppTemplateEnvVar
+	(*AppTemplate)(nil),                             // 120: v1.AppTemplate
+	(*ListAppTemplatesRequest)(nil),                 // 121: v1.ListAppTemplatesRequest
+	(*ListAppTemplatesResponse)(nil),                // 122: v1.ListAppTemplatesResponse
+	(*DeployAppTemplateRequest)(nil),                // 123: v1.DeployAppTemplateRequest
+	(*DeployAppTemplateResponse)(nil),               // 124: v1.DeployAppTemplateResponse
+	nil,                                             // 125: v1.Workload.EnvVarsEntry
+	nil,                                             // 126: v1.Workload.AffinityLabelsEntry
+	nil,                                             // 127: v1.Workload.AntiAffinityLabelsEntry
+	nil,                                             // 128: v1.DeployFromGitRequest.BuildSecretsEntry
+	nil,                                             // 129: v1.ComposeServiceSpec.EnvironmentEntry
+	nil,                                             // 130: v1.ComposeStack.DomainsEntry
+	nil,                                             // 131: v1.CreateComposeStackRequest.DomainsEntry
+	nil,                                             // 132: v1.CreateComposeStackRequest.VariablesEntry
+	nil,                                             // 133: v1.UpdateComposeStackRequest.DomainsEntry
+	nil,                                             // 134: v1.UpdateComposeStackRequest.VariablesEntry
+	nil,                                             // 135: v1.WorkloadRelease.EnvVarsEntry
+	nil,                                             // 136: v1.RevealWorkloadEnvResponse.EnvVarsEntry
+	nil,                                             // 137: v1.DeployAppTemplateRequest.EnvOverridesEntry
 }
 var file_v1_workload_proto_depIdxs = []int32{
 	0,   // 0: v1.Workload.runtime:type_name -> v1.RuntimeType
-	123, // 1: v1.Workload.env_vars:type_name -> v1.Workload.EnvVarsEntry
-	124, // 2: v1.Workload.affinity_labels:type_name -> v1.Workload.AffinityLabelsEntry
-	125, // 3: v1.Workload.anti_affinity_labels:type_name -> v1.Workload.AntiAffinityLabelsEntry
+	125, // 1: v1.Workload.env_vars:type_name -> v1.Workload.EnvVarsEntry
+	126, // 2: v1.Workload.affinity_labels:type_name -> v1.Workload.AffinityLabelsEntry
+	127, // 3: v1.Workload.anti_affinity_labels:type_name -> v1.Workload.AntiAffinityLabelsEntry
 	3,   // 4: v1.Workload.volume_mounts:type_name -> v1.VolumeMount
 	2,   // 5: v1.Workload.placements:type_name -> v1.WorkloadReplica
 	1,   // 6: v1.ListWorkloadsResponse.workloads:type_name -> v1.Workload
@@ -8323,161 +8448,164 @@ var file_v1_workload_proto_depIdxs = []int32{
 	1,   // 8: v1.UpdateWorkloadResponse.workload:type_name -> v1.Workload
 	1,   // 9: v1.CreateWorkloadRequest.workload:type_name -> v1.Workload
 	1,   // 10: v1.CreateWorkloadResponse.workload:type_name -> v1.Workload
-	1,   // 11: v1.DeployRequest.workload:type_name -> v1.Workload
-	126, // 12: v1.DeployFromGitRequest.build_secrets:type_name -> v1.DeployFromGitRequest.BuildSecretsEntry
-	21,  // 13: v1.ComposeServiceSpec.published_ports:type_name -> v1.ComposePortMap
-	127, // 14: v1.ComposeServiceSpec.environment:type_name -> v1.ComposeServiceSpec.EnvironmentEntry
-	22,  // 15: v1.AnalyzeComposeFromGitResponse.services:type_name -> v1.ComposeServiceSpec
-	22,  // 16: v1.DeployComposeStackRequest.services:type_name -> v1.ComposeServiceSpec
-	1,   // 17: v1.DeployComposeStackResponse.workloads:type_name -> v1.Workload
-	27,  // 18: v1.ComposeStack.services:type_name -> v1.ComposeStackService
-	128, // 19: v1.ComposeStack.domains:type_name -> v1.ComposeStack.DomainsEntry
-	28,  // 20: v1.ComposeStack.volumes:type_name -> v1.ComposeVolume
-	129, // 21: v1.CreateComposeStackRequest.domains:type_name -> v1.CreateComposeStackRequest.DomainsEntry
-	130, // 22: v1.CreateComposeStackRequest.variables:type_name -> v1.CreateComposeStackRequest.VariablesEntry
-	131, // 23: v1.UpdateComposeStackRequest.domains:type_name -> v1.UpdateComposeStackRequest.DomainsEntry
-	132, // 24: v1.UpdateComposeStackRequest.variables:type_name -> v1.UpdateComposeStackRequest.VariablesEntry
-	29,  // 25: v1.UpdateComposeStackResponse.stack:type_name -> v1.ComposeStack
-	29,  // 26: v1.CreateComposeStackResponse.stack:type_name -> v1.ComposeStack
-	29,  // 27: v1.ListComposeStacksResponse.stacks:type_name -> v1.ComposeStack
-	29,  // 28: v1.GetComposeStackResponse.stack:type_name -> v1.ComposeStack
-	37,  // 29: v1.GetComposeStackResponse.logs:type_name -> v1.ComposeStackLogLine
-	29,  // 30: v1.ComposeStackActionResponse.stack:type_name -> v1.ComposeStack
-	18,  // 31: v1.ListBuildsResponse.builds:type_name -> v1.Build
-	18,  // 32: v1.GetBuildLogsResponse.build:type_name -> v1.Build
-	45,  // 33: v1.AssignDomainResponse.route:type_name -> v1.DomainRoute
-	45,  // 34: v1.ListDomainsResponse.routes:type_name -> v1.DomainRoute
-	133, // 35: v1.WorkloadRelease.env_vars:type_name -> v1.WorkloadRelease.EnvVarsEntry
-	52,  // 36: v1.ListWorkloadReleasesResponse.releases:type_name -> v1.WorkloadRelease
-	52,  // 37: v1.RollbackWorkloadResponse.release:type_name -> v1.WorkloadRelease
-	134, // 38: v1.RevealWorkloadEnvResponse.env_vars:type_name -> v1.RevealWorkloadEnvResponse.EnvVarsEntry
-	104, // 39: v1.ListApplicationSharedVariablesResponse.entries:type_name -> v1.ScopedVariableEntry
-	104, // 40: v1.UpsertApplicationSharedVariableResponse.entry:type_name -> v1.ScopedVariableEntry
-	65,  // 41: v1.ListWorkloadVariableRefsResponse.refs:type_name -> v1.WorkloadVariableRef
-	65,  // 42: v1.UpsertWorkloadVariableRefResponse.ref:type_name -> v1.WorkloadVariableRef
-	72,  // 43: v1.ListSharedVariableCatalogResponse.items:type_name -> v1.SharedVariableCatalogItem
-	79,  // 44: v1.CreateProjectResponse.project:type_name -> v1.Project
-	79,  // 45: v1.ListProjectsResponse.projects:type_name -> v1.Project
-	86,  // 46: v1.ListNotificationChannelsResponse.channels:type_name -> v1.NotificationChannel
-	86,  // 47: v1.UpsertNotificationChannelResponse.channel:type_name -> v1.NotificationChannel
-	95,  // 48: v1.CreateEnvironmentResponse.environment:type_name -> v1.Environment
-	95,  // 49: v1.ListEnvironmentsResponse.environments:type_name -> v1.Environment
-	95,  // 50: v1.UpdateEnvironmentResponse.environment:type_name -> v1.Environment
-	104, // 51: v1.ListProjectSharedVariablesResponse.entries:type_name -> v1.ScopedVariableEntry
-	104, // 52: v1.UpsertProjectSharedVariableResponse.entry:type_name -> v1.ScopedVariableEntry
-	104, // 53: v1.ListEnvironmentSharedVariablesResponse.entries:type_name -> v1.ScopedVariableEntry
-	104, // 54: v1.UpsertEnvironmentSharedVariableResponse.entry:type_name -> v1.ScopedVariableEntry
-	117, // 55: v1.AppTemplate.env:type_name -> v1.AppTemplateEnvVar
-	118, // 56: v1.ListAppTemplatesResponse.templates:type_name -> v1.AppTemplate
-	135, // 57: v1.DeployAppTemplateRequest.env_overrides:type_name -> v1.DeployAppTemplateRequest.EnvOverridesEntry
-	1,   // 58: v1.DeployAppTemplateResponse.workload:type_name -> v1.Workload
-	12,  // 59: v1.WorkloadService.CreateWorkload:input_type -> v1.CreateWorkloadRequest
-	14,  // 60: v1.WorkloadService.Deploy:input_type -> v1.DeployRequest
-	19,  // 61: v1.WorkloadService.DeployFromGit:input_type -> v1.DeployFromGitRequest
-	23,  // 62: v1.WorkloadService.AnalyzeComposeFromGit:input_type -> v1.AnalyzeComposeFromGitRequest
-	25,  // 63: v1.WorkloadService.DeployComposeStack:input_type -> v1.DeployComposeStackRequest
-	30,  // 64: v1.WorkloadService.CreateComposeStack:input_type -> v1.CreateComposeStackRequest
-	34,  // 65: v1.WorkloadService.ListComposeStacks:input_type -> v1.ListComposeStacksRequest
-	36,  // 66: v1.WorkloadService.GetComposeStack:input_type -> v1.GetComposeStackRequest
-	31,  // 67: v1.WorkloadService.UpdateComposeStack:input_type -> v1.UpdateComposeStackRequest
-	39,  // 68: v1.WorkloadService.ComposeStackAction:input_type -> v1.ComposeStackActionRequest
-	4,   // 69: v1.WorkloadService.ListWorkloads:input_type -> v1.ListWorkloadsRequest
-	6,   // 70: v1.WorkloadService.UpdateWorkload:input_type -> v1.UpdateWorkloadRequest
-	8,   // 71: v1.WorkloadService.DeleteWorkload:input_type -> v1.DeleteWorkloadRequest
-	9,   // 72: v1.WorkloadService.StopWorkload:input_type -> v1.StopWorkloadRequest
-	16,  // 73: v1.WorkloadService.GetWorkloadLogs:input_type -> v1.GetWorkloadLogsRequest
-	41,  // 74: v1.WorkloadService.ListBuilds:input_type -> v1.ListBuildsRequest
-	43,  // 75: v1.WorkloadService.GetBuildLogs:input_type -> v1.GetBuildLogsRequest
-	46,  // 76: v1.WorkloadService.AssignDomain:input_type -> v1.AssignDomainRequest
-	48,  // 77: v1.WorkloadService.ListDomains:input_type -> v1.ListDomainsRequest
-	50,  // 78: v1.WorkloadService.UnassignDomain:input_type -> v1.UnassignDomainRequest
-	53,  // 79: v1.WorkloadService.ListWorkloadReleases:input_type -> v1.ListWorkloadReleasesRequest
-	55,  // 80: v1.WorkloadService.RollbackWorkload:input_type -> v1.RollbackWorkloadRequest
-	57,  // 81: v1.WorkloadService.RevealWorkloadEnv:input_type -> v1.RevealWorkloadEnvRequest
-	75,  // 82: v1.WorkloadService.BackupWorkloadVolume:input_type -> v1.BackupWorkloadVolumeRequest
-	77,  // 83: v1.WorkloadService.DeleteWorkloadVolume:input_type -> v1.DeleteWorkloadVolumeRequest
-	59,  // 84: v1.WorkloadService.ListApplicationSharedVariables:input_type -> v1.ListApplicationSharedVariablesRequest
-	61,  // 85: v1.WorkloadService.UpsertApplicationSharedVariable:input_type -> v1.UpsertApplicationSharedVariableRequest
-	63,  // 86: v1.WorkloadService.DeleteApplicationSharedVariable:input_type -> v1.DeleteApplicationSharedVariableRequest
-	66,  // 87: v1.WorkloadService.ListWorkloadVariableRefs:input_type -> v1.ListWorkloadVariableRefsRequest
-	68,  // 88: v1.WorkloadService.UpsertWorkloadVariableRef:input_type -> v1.UpsertWorkloadVariableRefRequest
-	70,  // 89: v1.WorkloadService.DeleteWorkloadVariableRef:input_type -> v1.DeleteWorkloadVariableRefRequest
-	73,  // 90: v1.WorkloadService.ListSharedVariableCatalog:input_type -> v1.ListSharedVariableCatalogRequest
-	80,  // 91: v1.ProjectService.CreateProject:input_type -> v1.CreateProjectRequest
-	82,  // 92: v1.ProjectService.ListProjects:input_type -> v1.ListProjectsRequest
-	84,  // 93: v1.ProjectService.DeleteProject:input_type -> v1.DeleteProjectRequest
-	87,  // 94: v1.ProjectService.ListNotificationChannels:input_type -> v1.ListNotificationChannelsRequest
-	89,  // 95: v1.ProjectService.UpsertNotificationChannel:input_type -> v1.UpsertNotificationChannelRequest
-	91,  // 96: v1.ProjectService.DeleteNotificationChannel:input_type -> v1.DeleteNotificationChannelRequest
-	93,  // 97: v1.ProjectService.TestNotificationChannel:input_type -> v1.TestNotificationChannelRequest
-	96,  // 98: v1.ProjectService.CreateEnvironment:input_type -> v1.CreateEnvironmentRequest
-	98,  // 99: v1.ProjectService.ListEnvironments:input_type -> v1.ListEnvironmentsRequest
-	100, // 100: v1.ProjectService.UpdateEnvironment:input_type -> v1.UpdateEnvironmentRequest
-	102, // 101: v1.ProjectService.DeleteEnvironment:input_type -> v1.DeleteEnvironmentRequest
-	105, // 102: v1.ProjectService.ListProjectSharedVariables:input_type -> v1.ListProjectSharedVariablesRequest
-	107, // 103: v1.ProjectService.UpsertProjectSharedVariable:input_type -> v1.UpsertProjectSharedVariableRequest
-	109, // 104: v1.ProjectService.DeleteProjectSharedVariable:input_type -> v1.DeleteProjectSharedVariableRequest
-	111, // 105: v1.ProjectService.ListEnvironmentSharedVariables:input_type -> v1.ListEnvironmentSharedVariablesRequest
-	113, // 106: v1.ProjectService.UpsertEnvironmentSharedVariable:input_type -> v1.UpsertEnvironmentSharedVariableRequest
-	115, // 107: v1.ProjectService.DeleteEnvironmentSharedVariable:input_type -> v1.DeleteEnvironmentSharedVariableRequest
-	119, // 108: v1.ProjectService.ListAppTemplates:input_type -> v1.ListAppTemplatesRequest
-	121, // 109: v1.ProjectService.DeployAppTemplate:input_type -> v1.DeployAppTemplateRequest
-	13,  // 110: v1.WorkloadService.CreateWorkload:output_type -> v1.CreateWorkloadResponse
-	15,  // 111: v1.WorkloadService.Deploy:output_type -> v1.DeployResponse
-	20,  // 112: v1.WorkloadService.DeployFromGit:output_type -> v1.DeployFromGitResponse
-	24,  // 113: v1.WorkloadService.AnalyzeComposeFromGit:output_type -> v1.AnalyzeComposeFromGitResponse
-	26,  // 114: v1.WorkloadService.DeployComposeStack:output_type -> v1.DeployComposeStackResponse
-	33,  // 115: v1.WorkloadService.CreateComposeStack:output_type -> v1.CreateComposeStackResponse
-	35,  // 116: v1.WorkloadService.ListComposeStacks:output_type -> v1.ListComposeStacksResponse
-	38,  // 117: v1.WorkloadService.GetComposeStack:output_type -> v1.GetComposeStackResponse
-	32,  // 118: v1.WorkloadService.UpdateComposeStack:output_type -> v1.UpdateComposeStackResponse
-	40,  // 119: v1.WorkloadService.ComposeStackAction:output_type -> v1.ComposeStackActionResponse
-	5,   // 120: v1.WorkloadService.ListWorkloads:output_type -> v1.ListWorkloadsResponse
-	7,   // 121: v1.WorkloadService.UpdateWorkload:output_type -> v1.UpdateWorkloadResponse
-	11,  // 122: v1.WorkloadService.DeleteWorkload:output_type -> v1.DeleteWorkloadResponse
-	10,  // 123: v1.WorkloadService.StopWorkload:output_type -> v1.StopWorkloadResponse
-	17,  // 124: v1.WorkloadService.GetWorkloadLogs:output_type -> v1.GetWorkloadLogsResponse
-	42,  // 125: v1.WorkloadService.ListBuilds:output_type -> v1.ListBuildsResponse
-	44,  // 126: v1.WorkloadService.GetBuildLogs:output_type -> v1.GetBuildLogsResponse
-	47,  // 127: v1.WorkloadService.AssignDomain:output_type -> v1.AssignDomainResponse
-	49,  // 128: v1.WorkloadService.ListDomains:output_type -> v1.ListDomainsResponse
-	51,  // 129: v1.WorkloadService.UnassignDomain:output_type -> v1.UnassignDomainResponse
-	54,  // 130: v1.WorkloadService.ListWorkloadReleases:output_type -> v1.ListWorkloadReleasesResponse
-	56,  // 131: v1.WorkloadService.RollbackWorkload:output_type -> v1.RollbackWorkloadResponse
-	58,  // 132: v1.WorkloadService.RevealWorkloadEnv:output_type -> v1.RevealWorkloadEnvResponse
-	76,  // 133: v1.WorkloadService.BackupWorkloadVolume:output_type -> v1.BackupWorkloadVolumeResponse
-	78,  // 134: v1.WorkloadService.DeleteWorkloadVolume:output_type -> v1.DeleteWorkloadVolumeResponse
-	60,  // 135: v1.WorkloadService.ListApplicationSharedVariables:output_type -> v1.ListApplicationSharedVariablesResponse
-	62,  // 136: v1.WorkloadService.UpsertApplicationSharedVariable:output_type -> v1.UpsertApplicationSharedVariableResponse
-	64,  // 137: v1.WorkloadService.DeleteApplicationSharedVariable:output_type -> v1.DeleteApplicationSharedVariableResponse
-	67,  // 138: v1.WorkloadService.ListWorkloadVariableRefs:output_type -> v1.ListWorkloadVariableRefsResponse
-	69,  // 139: v1.WorkloadService.UpsertWorkloadVariableRef:output_type -> v1.UpsertWorkloadVariableRefResponse
-	71,  // 140: v1.WorkloadService.DeleteWorkloadVariableRef:output_type -> v1.DeleteWorkloadVariableRefResponse
-	74,  // 141: v1.WorkloadService.ListSharedVariableCatalog:output_type -> v1.ListSharedVariableCatalogResponse
-	81,  // 142: v1.ProjectService.CreateProject:output_type -> v1.CreateProjectResponse
-	83,  // 143: v1.ProjectService.ListProjects:output_type -> v1.ListProjectsResponse
-	85,  // 144: v1.ProjectService.DeleteProject:output_type -> v1.DeleteProjectResponse
-	88,  // 145: v1.ProjectService.ListNotificationChannels:output_type -> v1.ListNotificationChannelsResponse
-	90,  // 146: v1.ProjectService.UpsertNotificationChannel:output_type -> v1.UpsertNotificationChannelResponse
-	92,  // 147: v1.ProjectService.DeleteNotificationChannel:output_type -> v1.DeleteNotificationChannelResponse
-	94,  // 148: v1.ProjectService.TestNotificationChannel:output_type -> v1.TestNotificationChannelResponse
-	97,  // 149: v1.ProjectService.CreateEnvironment:output_type -> v1.CreateEnvironmentResponse
-	99,  // 150: v1.ProjectService.ListEnvironments:output_type -> v1.ListEnvironmentsResponse
-	101, // 151: v1.ProjectService.UpdateEnvironment:output_type -> v1.UpdateEnvironmentResponse
-	103, // 152: v1.ProjectService.DeleteEnvironment:output_type -> v1.DeleteEnvironmentResponse
-	106, // 153: v1.ProjectService.ListProjectSharedVariables:output_type -> v1.ListProjectSharedVariablesResponse
-	108, // 154: v1.ProjectService.UpsertProjectSharedVariable:output_type -> v1.UpsertProjectSharedVariableResponse
-	110, // 155: v1.ProjectService.DeleteProjectSharedVariable:output_type -> v1.DeleteProjectSharedVariableResponse
-	112, // 156: v1.ProjectService.ListEnvironmentSharedVariables:output_type -> v1.ListEnvironmentSharedVariablesResponse
-	114, // 157: v1.ProjectService.UpsertEnvironmentSharedVariable:output_type -> v1.UpsertEnvironmentSharedVariableResponse
-	116, // 158: v1.ProjectService.DeleteEnvironmentSharedVariable:output_type -> v1.DeleteEnvironmentSharedVariableResponse
-	120, // 159: v1.ProjectService.ListAppTemplates:output_type -> v1.ListAppTemplatesResponse
-	122, // 160: v1.ProjectService.DeployAppTemplate:output_type -> v1.DeployAppTemplateResponse
-	110, // [110:161] is the sub-list for method output_type
-	59,  // [59:110] is the sub-list for method input_type
-	59,  // [59:59] is the sub-list for extension type_name
-	59,  // [59:59] is the sub-list for extension extendee
-	0,   // [0:59] is the sub-list for field type_name
+	1,   // 11: v1.DuplicateWorkloadResponse.workload:type_name -> v1.Workload
+	1,   // 12: v1.DeployRequest.workload:type_name -> v1.Workload
+	128, // 13: v1.DeployFromGitRequest.build_secrets:type_name -> v1.DeployFromGitRequest.BuildSecretsEntry
+	23,  // 14: v1.ComposeServiceSpec.published_ports:type_name -> v1.ComposePortMap
+	129, // 15: v1.ComposeServiceSpec.environment:type_name -> v1.ComposeServiceSpec.EnvironmentEntry
+	24,  // 16: v1.AnalyzeComposeFromGitResponse.services:type_name -> v1.ComposeServiceSpec
+	24,  // 17: v1.DeployComposeStackRequest.services:type_name -> v1.ComposeServiceSpec
+	1,   // 18: v1.DeployComposeStackResponse.workloads:type_name -> v1.Workload
+	29,  // 19: v1.ComposeStack.services:type_name -> v1.ComposeStackService
+	130, // 20: v1.ComposeStack.domains:type_name -> v1.ComposeStack.DomainsEntry
+	30,  // 21: v1.ComposeStack.volumes:type_name -> v1.ComposeVolume
+	131, // 22: v1.CreateComposeStackRequest.domains:type_name -> v1.CreateComposeStackRequest.DomainsEntry
+	132, // 23: v1.CreateComposeStackRequest.variables:type_name -> v1.CreateComposeStackRequest.VariablesEntry
+	133, // 24: v1.UpdateComposeStackRequest.domains:type_name -> v1.UpdateComposeStackRequest.DomainsEntry
+	134, // 25: v1.UpdateComposeStackRequest.variables:type_name -> v1.UpdateComposeStackRequest.VariablesEntry
+	31,  // 26: v1.UpdateComposeStackResponse.stack:type_name -> v1.ComposeStack
+	31,  // 27: v1.CreateComposeStackResponse.stack:type_name -> v1.ComposeStack
+	31,  // 28: v1.ListComposeStacksResponse.stacks:type_name -> v1.ComposeStack
+	31,  // 29: v1.GetComposeStackResponse.stack:type_name -> v1.ComposeStack
+	39,  // 30: v1.GetComposeStackResponse.logs:type_name -> v1.ComposeStackLogLine
+	31,  // 31: v1.ComposeStackActionResponse.stack:type_name -> v1.ComposeStack
+	20,  // 32: v1.ListBuildsResponse.builds:type_name -> v1.Build
+	20,  // 33: v1.GetBuildLogsResponse.build:type_name -> v1.Build
+	47,  // 34: v1.AssignDomainResponse.route:type_name -> v1.DomainRoute
+	47,  // 35: v1.ListDomainsResponse.routes:type_name -> v1.DomainRoute
+	135, // 36: v1.WorkloadRelease.env_vars:type_name -> v1.WorkloadRelease.EnvVarsEntry
+	54,  // 37: v1.ListWorkloadReleasesResponse.releases:type_name -> v1.WorkloadRelease
+	54,  // 38: v1.RollbackWorkloadResponse.release:type_name -> v1.WorkloadRelease
+	136, // 39: v1.RevealWorkloadEnvResponse.env_vars:type_name -> v1.RevealWorkloadEnvResponse.EnvVarsEntry
+	106, // 40: v1.ListApplicationSharedVariablesResponse.entries:type_name -> v1.ScopedVariableEntry
+	106, // 41: v1.UpsertApplicationSharedVariableResponse.entry:type_name -> v1.ScopedVariableEntry
+	67,  // 42: v1.ListWorkloadVariableRefsResponse.refs:type_name -> v1.WorkloadVariableRef
+	67,  // 43: v1.UpsertWorkloadVariableRefResponse.ref:type_name -> v1.WorkloadVariableRef
+	74,  // 44: v1.ListSharedVariableCatalogResponse.items:type_name -> v1.SharedVariableCatalogItem
+	81,  // 45: v1.CreateProjectResponse.project:type_name -> v1.Project
+	81,  // 46: v1.ListProjectsResponse.projects:type_name -> v1.Project
+	88,  // 47: v1.ListNotificationChannelsResponse.channels:type_name -> v1.NotificationChannel
+	88,  // 48: v1.UpsertNotificationChannelResponse.channel:type_name -> v1.NotificationChannel
+	97,  // 49: v1.CreateEnvironmentResponse.environment:type_name -> v1.Environment
+	97,  // 50: v1.ListEnvironmentsResponse.environments:type_name -> v1.Environment
+	97,  // 51: v1.UpdateEnvironmentResponse.environment:type_name -> v1.Environment
+	106, // 52: v1.ListProjectSharedVariablesResponse.entries:type_name -> v1.ScopedVariableEntry
+	106, // 53: v1.UpsertProjectSharedVariableResponse.entry:type_name -> v1.ScopedVariableEntry
+	106, // 54: v1.ListEnvironmentSharedVariablesResponse.entries:type_name -> v1.ScopedVariableEntry
+	106, // 55: v1.UpsertEnvironmentSharedVariableResponse.entry:type_name -> v1.ScopedVariableEntry
+	119, // 56: v1.AppTemplate.env:type_name -> v1.AppTemplateEnvVar
+	120, // 57: v1.ListAppTemplatesResponse.templates:type_name -> v1.AppTemplate
+	137, // 58: v1.DeployAppTemplateRequest.env_overrides:type_name -> v1.DeployAppTemplateRequest.EnvOverridesEntry
+	1,   // 59: v1.DeployAppTemplateResponse.workload:type_name -> v1.Workload
+	12,  // 60: v1.WorkloadService.CreateWorkload:input_type -> v1.CreateWorkloadRequest
+	14,  // 61: v1.WorkloadService.DuplicateWorkload:input_type -> v1.DuplicateWorkloadRequest
+	16,  // 62: v1.WorkloadService.Deploy:input_type -> v1.DeployRequest
+	21,  // 63: v1.WorkloadService.DeployFromGit:input_type -> v1.DeployFromGitRequest
+	25,  // 64: v1.WorkloadService.AnalyzeComposeFromGit:input_type -> v1.AnalyzeComposeFromGitRequest
+	27,  // 65: v1.WorkloadService.DeployComposeStack:input_type -> v1.DeployComposeStackRequest
+	32,  // 66: v1.WorkloadService.CreateComposeStack:input_type -> v1.CreateComposeStackRequest
+	36,  // 67: v1.WorkloadService.ListComposeStacks:input_type -> v1.ListComposeStacksRequest
+	38,  // 68: v1.WorkloadService.GetComposeStack:input_type -> v1.GetComposeStackRequest
+	33,  // 69: v1.WorkloadService.UpdateComposeStack:input_type -> v1.UpdateComposeStackRequest
+	41,  // 70: v1.WorkloadService.ComposeStackAction:input_type -> v1.ComposeStackActionRequest
+	4,   // 71: v1.WorkloadService.ListWorkloads:input_type -> v1.ListWorkloadsRequest
+	6,   // 72: v1.WorkloadService.UpdateWorkload:input_type -> v1.UpdateWorkloadRequest
+	8,   // 73: v1.WorkloadService.DeleteWorkload:input_type -> v1.DeleteWorkloadRequest
+	9,   // 74: v1.WorkloadService.StopWorkload:input_type -> v1.StopWorkloadRequest
+	18,  // 75: v1.WorkloadService.GetWorkloadLogs:input_type -> v1.GetWorkloadLogsRequest
+	43,  // 76: v1.WorkloadService.ListBuilds:input_type -> v1.ListBuildsRequest
+	45,  // 77: v1.WorkloadService.GetBuildLogs:input_type -> v1.GetBuildLogsRequest
+	48,  // 78: v1.WorkloadService.AssignDomain:input_type -> v1.AssignDomainRequest
+	50,  // 79: v1.WorkloadService.ListDomains:input_type -> v1.ListDomainsRequest
+	52,  // 80: v1.WorkloadService.UnassignDomain:input_type -> v1.UnassignDomainRequest
+	55,  // 81: v1.WorkloadService.ListWorkloadReleases:input_type -> v1.ListWorkloadReleasesRequest
+	57,  // 82: v1.WorkloadService.RollbackWorkload:input_type -> v1.RollbackWorkloadRequest
+	59,  // 83: v1.WorkloadService.RevealWorkloadEnv:input_type -> v1.RevealWorkloadEnvRequest
+	77,  // 84: v1.WorkloadService.BackupWorkloadVolume:input_type -> v1.BackupWorkloadVolumeRequest
+	79,  // 85: v1.WorkloadService.DeleteWorkloadVolume:input_type -> v1.DeleteWorkloadVolumeRequest
+	61,  // 86: v1.WorkloadService.ListApplicationSharedVariables:input_type -> v1.ListApplicationSharedVariablesRequest
+	63,  // 87: v1.WorkloadService.UpsertApplicationSharedVariable:input_type -> v1.UpsertApplicationSharedVariableRequest
+	65,  // 88: v1.WorkloadService.DeleteApplicationSharedVariable:input_type -> v1.DeleteApplicationSharedVariableRequest
+	68,  // 89: v1.WorkloadService.ListWorkloadVariableRefs:input_type -> v1.ListWorkloadVariableRefsRequest
+	70,  // 90: v1.WorkloadService.UpsertWorkloadVariableRef:input_type -> v1.UpsertWorkloadVariableRefRequest
+	72,  // 91: v1.WorkloadService.DeleteWorkloadVariableRef:input_type -> v1.DeleteWorkloadVariableRefRequest
+	75,  // 92: v1.WorkloadService.ListSharedVariableCatalog:input_type -> v1.ListSharedVariableCatalogRequest
+	82,  // 93: v1.ProjectService.CreateProject:input_type -> v1.CreateProjectRequest
+	84,  // 94: v1.ProjectService.ListProjects:input_type -> v1.ListProjectsRequest
+	86,  // 95: v1.ProjectService.DeleteProject:input_type -> v1.DeleteProjectRequest
+	89,  // 96: v1.ProjectService.ListNotificationChannels:input_type -> v1.ListNotificationChannelsRequest
+	91,  // 97: v1.ProjectService.UpsertNotificationChannel:input_type -> v1.UpsertNotificationChannelRequest
+	93,  // 98: v1.ProjectService.DeleteNotificationChannel:input_type -> v1.DeleteNotificationChannelRequest
+	95,  // 99: v1.ProjectService.TestNotificationChannel:input_type -> v1.TestNotificationChannelRequest
+	98,  // 100: v1.ProjectService.CreateEnvironment:input_type -> v1.CreateEnvironmentRequest
+	100, // 101: v1.ProjectService.ListEnvironments:input_type -> v1.ListEnvironmentsRequest
+	102, // 102: v1.ProjectService.UpdateEnvironment:input_type -> v1.UpdateEnvironmentRequest
+	104, // 103: v1.ProjectService.DeleteEnvironment:input_type -> v1.DeleteEnvironmentRequest
+	107, // 104: v1.ProjectService.ListProjectSharedVariables:input_type -> v1.ListProjectSharedVariablesRequest
+	109, // 105: v1.ProjectService.UpsertProjectSharedVariable:input_type -> v1.UpsertProjectSharedVariableRequest
+	111, // 106: v1.ProjectService.DeleteProjectSharedVariable:input_type -> v1.DeleteProjectSharedVariableRequest
+	113, // 107: v1.ProjectService.ListEnvironmentSharedVariables:input_type -> v1.ListEnvironmentSharedVariablesRequest
+	115, // 108: v1.ProjectService.UpsertEnvironmentSharedVariable:input_type -> v1.UpsertEnvironmentSharedVariableRequest
+	117, // 109: v1.ProjectService.DeleteEnvironmentSharedVariable:input_type -> v1.DeleteEnvironmentSharedVariableRequest
+	121, // 110: v1.ProjectService.ListAppTemplates:input_type -> v1.ListAppTemplatesRequest
+	123, // 111: v1.ProjectService.DeployAppTemplate:input_type -> v1.DeployAppTemplateRequest
+	13,  // 112: v1.WorkloadService.CreateWorkload:output_type -> v1.CreateWorkloadResponse
+	15,  // 113: v1.WorkloadService.DuplicateWorkload:output_type -> v1.DuplicateWorkloadResponse
+	17,  // 114: v1.WorkloadService.Deploy:output_type -> v1.DeployResponse
+	22,  // 115: v1.WorkloadService.DeployFromGit:output_type -> v1.DeployFromGitResponse
+	26,  // 116: v1.WorkloadService.AnalyzeComposeFromGit:output_type -> v1.AnalyzeComposeFromGitResponse
+	28,  // 117: v1.WorkloadService.DeployComposeStack:output_type -> v1.DeployComposeStackResponse
+	35,  // 118: v1.WorkloadService.CreateComposeStack:output_type -> v1.CreateComposeStackResponse
+	37,  // 119: v1.WorkloadService.ListComposeStacks:output_type -> v1.ListComposeStacksResponse
+	40,  // 120: v1.WorkloadService.GetComposeStack:output_type -> v1.GetComposeStackResponse
+	34,  // 121: v1.WorkloadService.UpdateComposeStack:output_type -> v1.UpdateComposeStackResponse
+	42,  // 122: v1.WorkloadService.ComposeStackAction:output_type -> v1.ComposeStackActionResponse
+	5,   // 123: v1.WorkloadService.ListWorkloads:output_type -> v1.ListWorkloadsResponse
+	7,   // 124: v1.WorkloadService.UpdateWorkload:output_type -> v1.UpdateWorkloadResponse
+	11,  // 125: v1.WorkloadService.DeleteWorkload:output_type -> v1.DeleteWorkloadResponse
+	10,  // 126: v1.WorkloadService.StopWorkload:output_type -> v1.StopWorkloadResponse
+	19,  // 127: v1.WorkloadService.GetWorkloadLogs:output_type -> v1.GetWorkloadLogsResponse
+	44,  // 128: v1.WorkloadService.ListBuilds:output_type -> v1.ListBuildsResponse
+	46,  // 129: v1.WorkloadService.GetBuildLogs:output_type -> v1.GetBuildLogsResponse
+	49,  // 130: v1.WorkloadService.AssignDomain:output_type -> v1.AssignDomainResponse
+	51,  // 131: v1.WorkloadService.ListDomains:output_type -> v1.ListDomainsResponse
+	53,  // 132: v1.WorkloadService.UnassignDomain:output_type -> v1.UnassignDomainResponse
+	56,  // 133: v1.WorkloadService.ListWorkloadReleases:output_type -> v1.ListWorkloadReleasesResponse
+	58,  // 134: v1.WorkloadService.RollbackWorkload:output_type -> v1.RollbackWorkloadResponse
+	60,  // 135: v1.WorkloadService.RevealWorkloadEnv:output_type -> v1.RevealWorkloadEnvResponse
+	78,  // 136: v1.WorkloadService.BackupWorkloadVolume:output_type -> v1.BackupWorkloadVolumeResponse
+	80,  // 137: v1.WorkloadService.DeleteWorkloadVolume:output_type -> v1.DeleteWorkloadVolumeResponse
+	62,  // 138: v1.WorkloadService.ListApplicationSharedVariables:output_type -> v1.ListApplicationSharedVariablesResponse
+	64,  // 139: v1.WorkloadService.UpsertApplicationSharedVariable:output_type -> v1.UpsertApplicationSharedVariableResponse
+	66,  // 140: v1.WorkloadService.DeleteApplicationSharedVariable:output_type -> v1.DeleteApplicationSharedVariableResponse
+	69,  // 141: v1.WorkloadService.ListWorkloadVariableRefs:output_type -> v1.ListWorkloadVariableRefsResponse
+	71,  // 142: v1.WorkloadService.UpsertWorkloadVariableRef:output_type -> v1.UpsertWorkloadVariableRefResponse
+	73,  // 143: v1.WorkloadService.DeleteWorkloadVariableRef:output_type -> v1.DeleteWorkloadVariableRefResponse
+	76,  // 144: v1.WorkloadService.ListSharedVariableCatalog:output_type -> v1.ListSharedVariableCatalogResponse
+	83,  // 145: v1.ProjectService.CreateProject:output_type -> v1.CreateProjectResponse
+	85,  // 146: v1.ProjectService.ListProjects:output_type -> v1.ListProjectsResponse
+	87,  // 147: v1.ProjectService.DeleteProject:output_type -> v1.DeleteProjectResponse
+	90,  // 148: v1.ProjectService.ListNotificationChannels:output_type -> v1.ListNotificationChannelsResponse
+	92,  // 149: v1.ProjectService.UpsertNotificationChannel:output_type -> v1.UpsertNotificationChannelResponse
+	94,  // 150: v1.ProjectService.DeleteNotificationChannel:output_type -> v1.DeleteNotificationChannelResponse
+	96,  // 151: v1.ProjectService.TestNotificationChannel:output_type -> v1.TestNotificationChannelResponse
+	99,  // 152: v1.ProjectService.CreateEnvironment:output_type -> v1.CreateEnvironmentResponse
+	101, // 153: v1.ProjectService.ListEnvironments:output_type -> v1.ListEnvironmentsResponse
+	103, // 154: v1.ProjectService.UpdateEnvironment:output_type -> v1.UpdateEnvironmentResponse
+	105, // 155: v1.ProjectService.DeleteEnvironment:output_type -> v1.DeleteEnvironmentResponse
+	108, // 156: v1.ProjectService.ListProjectSharedVariables:output_type -> v1.ListProjectSharedVariablesResponse
+	110, // 157: v1.ProjectService.UpsertProjectSharedVariable:output_type -> v1.UpsertProjectSharedVariableResponse
+	112, // 158: v1.ProjectService.DeleteProjectSharedVariable:output_type -> v1.DeleteProjectSharedVariableResponse
+	114, // 159: v1.ProjectService.ListEnvironmentSharedVariables:output_type -> v1.ListEnvironmentSharedVariablesResponse
+	116, // 160: v1.ProjectService.UpsertEnvironmentSharedVariable:output_type -> v1.UpsertEnvironmentSharedVariableResponse
+	118, // 161: v1.ProjectService.DeleteEnvironmentSharedVariable:output_type -> v1.DeleteEnvironmentSharedVariableResponse
+	122, // 162: v1.ProjectService.ListAppTemplates:output_type -> v1.ListAppTemplatesResponse
+	124, // 163: v1.ProjectService.DeployAppTemplate:output_type -> v1.DeployAppTemplateResponse
+	112, // [112:164] is the sub-list for method output_type
+	60,  // [60:112] is the sub-list for method input_type
+	60,  // [60:60] is the sub-list for extension type_name
+	60,  // [60:60] is the sub-list for extension extendee
+	0,   // [0:60] is the sub-list for field type_name
 }
 
 func init() { file_v1_workload_proto_init() }
@@ -8492,7 +8620,7 @@ func file_v1_workload_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_workload_proto_rawDesc), len(file_v1_workload_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   135,
+			NumMessages:   137,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

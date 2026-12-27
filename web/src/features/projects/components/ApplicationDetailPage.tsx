@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { FileText, Globe, HardDrive, History, KeyRound, LayoutGrid, Rocket, Settings2, SquareTerminal } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import type { Workload } from '../../../gen/v1/workload_pb'
 import { useLocale } from '../../../shared/i18n'
 import { changes } from '../../../shared/lib/changes'
@@ -16,10 +17,11 @@ import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { NodeShellPanel } from '../../nodes/components/LazyNodeShellPanel'
 import { listNodes } from '../../nodes/services/nodes-api'
 import { buildApp, deployApp, fromGit, needsBuild, patchApp, type AppPatch } from '../services/app-page-api'
-import { getProjectPage } from '../services/project-page-api'
+import { getProjectPage, type ProjectPage } from '../services/project-page-api'
 import { deleteWorkload, listWorkloads, stopWorkload } from '../services/projects-api'
 import { isRemoving } from '../lib/removal'
 import { ApplicationRemovalPanel } from './ApplicationRemovalPanel'
+import { DuplicateApp } from './DuplicateApp'
 import { AppDeployments } from './app/AppDeployments'
 import { AppDomains } from './app/AppDomains'
 import { AppLog } from './app/AppLog'
@@ -49,13 +51,14 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
   const navigate = useNavigate()
   const [app, setApp] = useState<Workload | null>(null)
   const [missing, setMissing] = useState(false)
-  const [projectName, setProjectName] = useState('')
+  const [owner, setOwner] = useState<ProjectPage | null>(null)
   const [hasNode, setHasNode] = useState(false)
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
   const [stopping, setStopping] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
   // Changes when a save ends: the forms start again from what the server has.
   const [saved, setSaved] = useState(0)
   // The app disappears when its delete is confirmed: that is the end of this page, not an error.
@@ -93,8 +96,8 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
   }, [refresh])
 
   useEffect(() => {
-    // Only for the path above: without it, the path says "Project".
-    getProjectPage(projectId).then((page) => setProjectName(page.name)).catch(() => undefined)
+    // For the path above and for Duplicate: the page works without it.
+    getProjectPage(projectId).then(setOwner).catch(() => undefined)
   }, [projectId])
 
   // An error of one form must not follow the person to another section.
@@ -166,6 +169,8 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
   const canDeploy = hasNode && !working
   const stopped = ['failed', 'stopped', 'pending'].includes(status)
 
+  const others = owner?.environments.filter((item) => item.id !== app.environmentId) ?? []
+
   const chrome: ResourceChrome = {
     id: app.id,
     name: app.name,
@@ -173,7 +178,7 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
     status,
     crumbs: [
       { label: t('nav.projects'), to: '/projects' },
-      { label: projectName || t('ui.project'), to: project },
+      { label: owner?.name || t('ui.project'), to: project },
       { label: app.name },
     ],
     actions: isRemoving(status) ? undefined : (
@@ -185,6 +190,10 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
         disabled={!canDeploy}
         items={[
           ...(fromGit(app) && !needsBuild(app) ? [{ label: t('application.action.rebuild'), onSelect: () => void rebuild(), disabled: !canDeploy }] : []),
+          ...(app.stackId || !owner ? [] : [{
+            label: t('app.duplicate'),
+            onSelect: () => (others.length ? setDuplicating(true) : navigate(`${project}?newEnvironment=1`)),
+          }]),
           ...(['running', 'unready', 'deploying', 'failed'].includes(status) ? [{ label: t('application.action.stop'), onSelect: () => setStopping(true), disabled: busy, destructive: true as const }] : []),
           { label: t('application.action.delete'), onSelect: () => setDeleting(true), destructive: true as const },
         ]}
@@ -244,6 +253,11 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
         <AppSummary {...props} onRetry={() => void (fromGit(app) ? rebuild() : deploy())} onChanged={changed} />
       )}
 
+      <Dialog open={duplicating} onOpenChange={setDuplicating}>
+        <DialogContent>
+          <DuplicateApp app={app} environments={others} onClose={() => setDuplicating(false)} />
+        </DialogContent>
+      </Dialog>
       <ConfirmDestructiveDialog
         open={stopping}
         onOpenChange={setStopping}

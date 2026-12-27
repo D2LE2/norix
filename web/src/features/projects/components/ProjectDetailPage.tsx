@@ -139,7 +139,8 @@ function ProjectView({ projectId, section }: { projectId: string; section: strin
 function Environments({ project, current, count, onCreated }: { project: ProjectPage; current: string; count: (id: string) => number; onCreated: () => Promise<void> }) {
   const { t, apiError } = useLocale()
   const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
+  // "Duplicate" in an app comes here when there is no other environment yet.
+  const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).has('newEnvironment'))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 

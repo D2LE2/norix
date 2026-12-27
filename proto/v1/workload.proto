@@ -132,6 +132,17 @@ message CreateWorkloadRequest {
 }
 message CreateWorkloadResponse { Workload workload = 1; }
 
+// Copies the settings of an application to an environment of its project (#617). The new one has no
+// domains and no data, and does not run until its first deployment.
+message DuplicateWorkloadRequest {
+  string id = 1;
+  string environment_id = 2;
+  string name = 3;
+  // Names of the variables that the new application does not get.
+  repeated string omit_variables = 4;
+}
+message DuplicateWorkloadResponse { Workload workload = 1; }
+
 message DeployRequest {
   Workload workload = 1;
   int32 container_port = 2;
@@ -529,6 +540,7 @@ message ListSharedVariableCatalogResponse {
 
 service WorkloadService {
   rpc CreateWorkload(CreateWorkloadRequest) returns (CreateWorkloadResponse);
+  rpc DuplicateWorkload(DuplicateWorkloadRequest) returns (DuplicateWorkloadResponse);
   rpc Deploy(DeployRequest) returns (DeployResponse);
   rpc DeployFromGit(DeployFromGitRequest) returns (DeployFromGitResponse);
   rpc AnalyzeComposeFromGit(AnalyzeComposeFromGitRequest) returns (AnalyzeComposeFromGitResponse);

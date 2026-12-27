@@ -92,6 +92,14 @@ func NormalizeUpdateStrategy(strategy string, maxSurge, maxUnavailable int32) (s
 }
 
 func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, workload Workload, actor AuditActor) (Workload, error) {
+	err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
+		workload, err = createWorkload(ctx, tx, tenantID, workload, actor)
+		return err
+	})
+	return workload, err
+}
+
+func createWorkload(ctx context.Context, tx pgx.Tx, tenantID string, workload Workload, actor AuditActor) (Workload, error) {
 	workload.Name = strings.TrimSpace(workload.Name)
 	workload.GitURL = strings.TrimSpace(workload.GitURL)
 	if workload.SourceKind == "" {
@@ -140,14 +148,6 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 	}
 	envJSON, err := encodeEnvironmentJSON(workload.Environment)
 	if err != nil {
-		return Workload{}, err
-	}
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return Workload{}, err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return Workload{}, err
 	}
 	envID, err := ResolveWorkloadEnvironmentID(ctx, tx, workload.ProjectID, workload.EnvironmentID, "")
@@ -207,7 +207,7 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 	}); err != nil {
 		return Workload{}, err
 	}
-	return workload, tx.Commit(ctx)
+	return workload, nil
 }
 
 func mapToJSON(values map[string]string) []byte {

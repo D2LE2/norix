@@ -193,37 +193,78 @@ func (service WorkloadService) CreateWorkload(ctx context.Context, request *paas
 			return nil, invalidArgument(err.Error())
 		}
 	}
-	if err := db.EnsureScaleRoom(ctx, service.pool, identity.OrganizationID, workload.ProjectID, "workload"); err != nil {
-		return nil, invalidArgument(err.Error())
-	}
-	replicas := workload.ReplicaCount
-	if replicas <= 0 {
-		replicas = 1
-	}
-	cpu := db.ApproxVCPU(workload.CPUShares)
-	if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, workload.ProjectID, db.QuotaDelta{
-		AdditionalCPU:       cpu * replicas,
-		AdditionalMemoryMB:  workload.MemoryLimitMB * int64(replicas),
-		AdditionalWorkloads: 1,
-		AdditionalReplicas:  replicas,
-	}); err != nil {
+	if err := roomForWorkload(ctx, service.pool, identity.OrganizationID, workload); err != nil {
 		return nil, err
 	}
 	created, err := db.CreateWorkload(ctx, service.pool, identity.OrganizationID, workload, db.AuditActor{
 		UserID: identity.UserID,
 		Email:  identity.Email,
 	})
-	if errors.Is(err, db.ErrEnvironmentInvalid) {
-		return nil, environmentError("create workload", err)
-	}
 	if err != nil {
-		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrPreferredNodeNotFound) {
-			return nil, invalidArgument(err.Error())
-		}
-		return nil, internalError("create workload", err)
+		return nil, createWorkloadError("create workload", err)
 	}
 	NotifyDesiredChanged("")
 	return &paasv1.CreateWorkloadResponse{Workload: workloadToProto(created)}, nil
+}
+
+// roomForWorkload checks the limits of the project before it gets a new application.
+func roomForWorkload(ctx context.Context, pool *pgxpool.Pool, organizationID string, workload db.Workload) error {
+	if err := db.EnsureScaleRoom(ctx, pool, organizationID, workload.ProjectID, "workload"); err != nil {
+		return invalidArgument(err.Error())
+	}
+	replicas := workload.ReplicaCount
+	if replicas <= 0 {
+		replicas = 1
+	}
+	cpu := db.ApproxVCPU(workload.CPUShares)
+	if err := enforceProjectQuota(ctx, pool, organizationID, workload.ProjectID, db.QuotaDelta{
+		AdditionalCPU:       cpu * replicas,
+		AdditionalMemoryMB:  workload.MemoryLimitMB * int64(replicas),
+		AdditionalWorkloads: 1,
+		AdditionalReplicas:  replicas,
+	}); err != nil {
+		return err
+	}
+	return nil
+}
+
+func createWorkloadError(operation string, err error) error {
+	switch {
+	case errors.Is(err, db.ErrEnvironmentInvalid):
+		return environmentError(operation, err)
+	case errors.Is(err, db.ErrCannotDuplicate):
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	case strings.Contains(err.Error(), "required"), strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY"), errors.Is(err, db.ErrPreferredNodeNotFound):
+		return invalidArgument(err.Error())
+	}
+	return internalError(operation, err)
+}
+
+// DuplicateWorkload never sends a value of a variable: the server copies them (#617).
+func (service WorkloadService) DuplicateWorkload(ctx context.Context, request *paasv1.DuplicateWorkloadRequest) (*paasv1.DuplicateWorkloadResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	if request.GetEnvironmentId() == "" {
+		return nil, invalidArgument("environment_id is required")
+	}
+	source, err := db.GetWorkload(ctx, service.pool, identity.OrganizationID, request.GetId())
+	if err != nil {
+		return nil, internalError("load workload", err)
+	}
+	if err := roomForWorkload(ctx, service.pool, identity.OrganizationID, source); err != nil {
+		return nil, err
+	}
+	created, err := db.DuplicateWorkload(ctx, service.pool, identity.OrganizationID, source, request.GetEnvironmentId(), request.GetName(),
+		request.GetOmitVariables(), db.AuditActor{UserID: identity.UserID, Email: identity.Email})
+	if err != nil {
+		return nil, createWorkloadError("duplicate workload", err)
+	}
+	return &paasv1.DuplicateWorkloadResponse{Workload: workloadToProto(created)}, nil
 }
 
 func (service WorkloadService) ListWorkloads(ctx context.Context, request *paasv1.ListWorkloadsRequest) (*paasv1.ListWorkloadsResponse, error) {
