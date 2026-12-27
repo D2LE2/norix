@@ -127,7 +127,7 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
 4. Keyboard: every action reachable, visible focus ring (2px brand), dialogs
    trap focus and return it, `aria-live="polite"` on deploy status and logs.
 5. Usable at 375px: no horizontal page scroll; tables stack.
-6. Routes are lazy (`React.lazy`) so login never downloads xterm or recharts.
+6. Routes are lazy (`React.lazy`) so login never downloads xterm.
 
 ## 6. Words
 

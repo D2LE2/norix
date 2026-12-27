@@ -11,7 +11,7 @@ After you sign in, you land on **Home**. The menu on the left changes with the p
 | **Infrastructure** | **Nodes** | Your servers: connect a node, see what it runs, empty it, update it |
 | | **Backups** | Copies of the database of Norix itself |
 | | **Networks** | What each app can reach on the internet, and the connection between servers |
-| | **Observability** | Metrics and alerts |
+| | **Metrics** | The last hour of each node, what failed and a search in the logs |
 | **Organization** | **Team & access** | People, teams, SSO and access tokens |
 | | **Notifications** | Where each project sends its messages |
 | **Tools** | **Services** | Ready-made apps: [app templates](./app-templates.md) |
@@ -39,6 +39,15 @@ It turns green when everything ends. If something fails it turns red, says why, 
 Apps with volumes and databases do not leave a node when you empty it, because their data is there. The task says which ones.
 
 Programs can read the same list with `GET /api/tasks` and an access token.
+
+## Metrics
+
+**Metrics** has a card for each node, with its processor and its memory of the last hour. Move the pointer over the line, or use the arrow keys, to read each minute. A gap in the line means that the node did not report.
+
+- **What failed** lists the last deployments, nodes and automatic backups that failed in 7 days.
+- **Search in the logs** looks for a text in every app at the same time. Norix keeps the last lines of each app: see [log retention](ops.md#log-retention).
+
+The panel keeps the samples for two hours. For more time, read `GET /metrics` with Prometheus.
 
 ## Inside an app
 

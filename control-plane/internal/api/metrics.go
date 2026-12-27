@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strconv"
 
 	"github.com/D2LE2/norix/control-plane/internal/db"
@@ -162,4 +163,21 @@ func (service MetricsService) UpsertAlertRule(ctx context.Context, request *paas
 		Channel:   stored.Channel,
 		Enabled:   stored.Enabled,
 	}}, nil
+}
+
+// MetricsPageHandler gives the last hour of each node, and what failed in the last days.
+func MetricsPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		identity, err := identityFromRequest(request, systemPool)
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		page, err := db.GetMetricsPage(request.Context(), appPool, identity.OrganizationID)
+		if err != nil {
+			http.Error(response, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(response, page)
+	}
 }

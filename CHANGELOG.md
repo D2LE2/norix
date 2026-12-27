@@ -17,12 +17,14 @@
 
 ### Changed
 
+- **Observability** is now **Metrics** (#308): a card for each node with its processor and memory of the last hour, what failed with its name, and a search in the logs of every app. It makes one request (`GET /api/metrics`), and an error no longer looks like a page without data.
+- The panel no longer needs a library of 370 kB for its charts (#308).
 - **Sandboxes** asks for a name, what it starts with and when it is deleted, and its page gives the command to use it (#307). It says before you start if the panel has no access to Docker.
 - **Previews** has the pull request, the app, the address and the state of each one (#307). Before they are configured, the page gives the exact lines for the panel and for GitHub.
 - **Runtimes** is now **Wasm functions** (#307). A function is pending until a node has it, and the page says when the node cannot run it. Before, it was always ready.
 - **Networks** is one table that says what each app can reach on the internet, and one for the connection between nodes when there are two or more (#304). It shows names and not identifiers.
 - **Team & access** has three parts: people, my account and organization (#305). The page of a team has its members, its limits and its variables.
-- **Backups** is one table with the state, the size and the person who made each backup of the panel, and with **Download** and **Restore** in each row (#306). The alerts are only in **Observability**.
+- **Backups** is one table with the state, the size and the person who made each backup of the panel, and with **Download** and **Restore** in each row (#306). The alerts are only in **Metrics**.
 - **Databases** is one table for all the projects, and the page of a database has three parts: summary, backups and settings (#303). **Connect to an app** saves the address with its password in the app and deploys it on the node of the database, because only the apps of the same node can use it.
 - **Domains** says what each domain needs to open (#302): the DNS record to create, the command for a node without a proxy, the ports to open, or the app that is stopped. The panel checks the DNS and the certificate itself (`GET /api/domains` and `GET /api/domains/{id}`). Before, a domain without a DNS record was shown as active.
 - A name that is not a domain is rejected when you add it, and the panel does not take a domain away from another app (#302).
@@ -45,6 +47,8 @@
 
 ### Fixed
 
+- The search in the logs only looked at the last 500 lines, and gave the same time to every line of an app (#308).
+- The samples of the nodes stay for two hours (#308). Before, 5,000 stayed for all the nodes together: with five nodes or more there was less than one hour of each.
 - The Docker installation gives the panel the settings of the previews (#307). Before, they were ignored.
 - The agent no longer starts a second copy of each Wasm function when any of them changes, and two functions with the same name in different projects no longer share a file (#307).
 - **Security:** the internet limits of an app now work (#645). Before, the panel saved and showed them, but nothing was blocked. A limited app still receives visits and reaches its project, and the page says when a node cannot apply the limit. **Update the agents**, and check your limits: an address that is not valid is now rejected.

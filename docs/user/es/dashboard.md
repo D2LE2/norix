@@ -11,7 +11,7 @@ Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según l
 | **Infraestructura** | **Nodos** | Tus servidores: conectar un nodo, ver qué ejecuta, vaciarlo y actualizarlo |
 | | **Backups** | Copias de la base de datos del propio Norix |
 | | **Redes** | A qué puede llegar cada app en internet, y la conexión entre servidores |
-| | **Observabilidad** | Métricas y alertas |
+| | **Métricas** | La última hora de cada nodo, lo que ha fallado y una búsqueda en los registros |
 | **Organización** | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
 | | **Notificaciones** | Dónde envía cada proyecto sus avisos |
 | **Herramientas** | **Servicios** | Apps ya preparadas: [plantillas](./app-templates.md) |
@@ -39,6 +39,15 @@ Se pone verde cuando todo termina. Si algo falla se pone rojo, dice por qué, y 
 Las apps con volúmenes y las bases de datos no salen de un nodo cuando lo vacías, porque sus datos están ahí. La tarea dice cuáles son.
 
 Un programa puede leer la misma lista con `GET /api/tasks` y un token de acceso.
+
+## Métricas
+
+**Métricas** tiene una tarjeta por nodo, con su procesador y su memoria de la última hora. Pasa el puntero por la línea, o usa las flechas del teclado, para leer cada minuto. Un hueco en la línea significa que el nodo no informó.
+
+- **Lo que ha fallado** reúne los últimos despliegues, nodos y copias automáticas que fallaron en 7 días.
+- **Buscar en los registros** busca un texto en todas las apps a la vez. Norix guarda las últimas líneas de cada app.
+
+El panel guarda las muestras dos horas. Para más tiempo, lee `GET /metrics` con Prometheus.
 
 ## Dentro de una app
 

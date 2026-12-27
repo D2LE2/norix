@@ -1,37 +1,37 @@
 import { create } from '@bufbuild/protobuf'
 import { metricsClient } from '../../../api/clients'
-import {
-  GetClusterMetricsRequestSchema,
-  ListAlertsRequestSchema,
-  QueryLogsRequestSchema,
-  type GetClusterMetricsResponse,
-  type ListAlertsResponse,
-  type QueryLogsResponse,
-} from '../../../gen/v1/metrics_pb'
+import { QueryLogsRequestSchema } from '../../../gen/v1/metrics_pb'
+import { opsFetch } from '../../ops/services/ops-api'
 
-export async function getClusterMetrics(): Promise<GetClusterMetricsResponse> {
-  // Heartbeats write cpu + memory samples; raise limit so Overview charts cover ~hours.
-  return metricsClient.getClusterMetrics(create(GetClusterMetricsRequestSchema, { limit: 500 }))
+/** What the page of the metrics shows (internal/db/metrics_page.go). */
+export type MetricsPage = { nodes: NodeMetrics[]; failures: RecentFailure[] }
+
+export type NodeMetrics = {
+  id: string
+  name: string
+  status: string
+  cpu: number
+  /** 0 until the node says it. */
+  memory_total_mb: number
+  memory_free_mb: number
+  disk_free_mb: number
+  /** One for each minute with reports of the last hour, the oldest first. */
+  points: { at: number; cpu: number; memory_free_mb: number }[]
 }
 
-export async function queryLogs(opts?: {
-  projectId?: string
-  workloadId?: string
-  level?: string
-  query?: string
-  limit?: number
-}): Promise<QueryLogsResponse> {
-  return metricsClient.queryLogs(
-    create(QueryLogsRequestSchema, {
-      projectId: opts?.projectId ?? '',
-      workloadId: opts?.workloadId ?? '',
-      level: opts?.level ?? '',
-      query: opts?.query ?? '',
-      limit: opts?.limit ?? 100,
-    }),
-  )
+export type RecentFailure = {
+  id: number
+  kind: string
+  resource_type: string
+  resource_id: string
+  /** Empty when it no longer exists. */
+  name: string
+  /** Only for an app. */
+  project_id: string
+  at: string
 }
 
-export async function listAlerts(): Promise<ListAlertsResponse> {
-  return metricsClient.listAlerts(create(ListAlertsRequestSchema, { limit: 50 }))
-}
+export const getMetricsPage = () => opsFetch<MetricsPage>('/metrics')
+
+export const searchLogs = async (query: string) =>
+  (await metricsClient.queryLogs(create(QueryLogsRequestSchema, { query, limit: 50 }))).segments

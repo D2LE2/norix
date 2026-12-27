@@ -55,7 +55,7 @@ const coreEn = {
   'nav.networks': 'Networks',
   'nav.sandboxes': 'Sandboxes',
   'nav.previews': 'Previews',
-  'nav.observability': 'Observability',
+  'nav.observability': 'Metrics',
   'nav.access': 'Access',
   'nav.settings': 'Settings',
 
@@ -88,9 +88,6 @@ const coreEn = {
   'common.openResourceHint': 'Open a resource — click a row to view details.',
 
 
-  'overview.metric.nodesOnline': 'Nodes connected',
-  'overview.agentMetrics': 'Processor and memory',
-  'overview.agentMetricsDesc': 'Processor in % (left) and free memory in GB (right) of your nodes',
   'overview.chart.cpuPct': 'CPU %',
   'overview.chart.freeRamGb': 'Free RAM GB',
 
@@ -480,7 +477,7 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'nav.networks': 'Redes',
   'nav.sandboxes': 'Sandboxes',
   'nav.previews': 'Vistas previas',
-  'nav.observability': 'Observabilidad',
+  'nav.observability': 'Métricas',
   'nav.access': 'Acceso',
   'nav.settings': 'Ajustes',
 
@@ -513,9 +510,6 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'common.openResourceHint': 'Abre un recurso — haz clic en una fila para ver el detalle.',
 
 
-  'overview.metric.nodesOnline': 'Nodos conectados',
-  'overview.agentMetrics': 'Procesador y memoria',
-  'overview.agentMetricsDesc': 'Procesador en % (izquierda) y memoria libre en GB (derecha) de tus nodos',
   'overview.chart.cpuPct': 'CPU %',
   'overview.chart.freeRamGb': 'RAM libre GB',
 
