@@ -26,20 +26,34 @@ Haz una copia **antes** de actualizar ([guía](../../UPDATE_AND_UNINSTALL.es.md)
 
 Una no sustituye a otra. Restaurar el panel no cambia tus bases de datos ni tus volúmenes, pero el panel olvida todo lo creado después de esa copia. Para recuperar los secretos necesitas además la misma `NORIX_BUILD_SECRETS_KEY`, que no está en la copia.
 
-## Notificaciones de proyecto
+## Avisos
 
-Cada proyecto puede avisar de despliegues y nodos caídos a webhook, Slack, Discord o email. Configúralo en **Notificaciones**, en el menú.
+**Avisos**, en el menú, dice dónde escribe Norix cuando algo falla. **Añadir un destino** pregunta dónde, el enlace o la dirección, y cuándo. Envía un mensaje de prueba al momento, y **Probar** envía otro cuando quieras.
 
-| Tipo | Destino | Notas |
+Un destino avisa de **todos los proyectos**, también de los que crees después, o de uno solo. Si un mensaje no llega, la lista dice por qué.
+
+| Tipo | Qué pide | Cómo conseguirlo |
 |---|---|---|
-| `webhook` | URL HTTPS | Cuerpo JSON con los campos del evento |
-| `slack` | Incoming webhook | Envía `{ "text": "…" }` |
-| `discord` | Incoming webhook | Envía `{ "content": "…" }` |
-| `email` | Dirección | Requiere `NORIX_SMTP_ADDR` y `NORIX_SMTP_FROM` en el panel |
+| `slack` | Enlace de un webhook | En Slack: Apps, Incoming Webhooks, Añadir a Slack |
+| `discord` | Enlace de un webhook | Ajustes del canal, Integraciones, Webhooks |
+| `telegram` | Clave de un bot, y el chat | Escribe `/newbot` a @BotFather. Mete el bot en el chat, y usa el `@nombre` del canal o el número del chat |
+| `email` | Dirección | El panel necesita un servidor de correo: mira abajo |
+| `webhook` | Dirección HTTPS | Otro programa: recibe un JSON con los datos del suceso |
 
-Eventos: `deploy.succeeded`, `deploy.failed`, `node.down`, `backup.failed` (una [copia automática de una base de datos](./databases.md#copias-automáticas)). El panel escribe una fila de outbox en la misma transacción del tenant y un worker la entrega con reintentos (hasta 6). El destino se cifra; la API solo devuelve una pista del host (o el email), nunca la ruta secreta.
+El correo necesita un servidor. Añade estas variables a los ajustes del panel (`/etc/norix/control-plane.env`, o `/data/norix/source/.env` con Docker) y arráncalo otra vez:
 
-Las URLs de webhook pasan por la misma validación SSRF que los clones Git, y Norix comprueba otra vez la dirección al conectar. Destinos privados o loopback necesitan `NORIX_GIT_SSRF_ALLOWLIST`. `NORIX_ALERT_WEBHOOK_URL` sigue siendo el webhook global de ops; los canales de proyecto son la ruta por app.
+```bash
+NORIX_SMTP_ADDR=smtp.example.com:587
+NORIX_SMTP_FROM=norix@example.com
+NORIX_SMTP_USER=norix@example.com   # si el servidor lo pide
+NORIX_SMTP_PASSWORD=...
+```
+
+Sucesos: `deploy.failed`, `node.down`, `backup.failed` (una [copia automática de una base de datos](./databases.md#copias-automáticas)) y `deploy.succeeded`. El panel guarda el mensaje en la misma transacción que el suceso, y lo intenta hasta 6 veces, esperando cada vez más. Los enlaces y las claves se guardan cifrados; la API solo devuelve el servidor, la dirección o el chat.
+
+Con la API: `ProjectService.UpsertNotificationChannel` sin `project_id` es para todos los proyectos, el destino de Telegram es `<clave> <chat>`, y `TestNotificationChannel` envía una prueba.
+
+Los enlaces pasan los mismos controles que las direcciones de Git, y Norix comprueba la dirección otra vez al conectar. Una dirección privada necesita `NORIX_GIT_SSRF_ALLOWLIST`. La variable `NORIX_ALERT_WEBHOOK_URL` sigue existiendo para las alertas de todo el panel.
 
 ## Retención de logs
 

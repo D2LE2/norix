@@ -615,31 +615,38 @@ message DeleteProjectResponse {}
 
 message NotificationChannel {
   string id = 1;
+  // Empty: it tells about every project.
   string project_id = 2;
   string name = 3;
-  // webhook | slack | discord | email
+  // webhook | slack | discord | telegram | email
   string kind = 4;
   // Host only for URLs. The secret path is never returned (#27).
   string target_hint = 5;
   repeated string events = 6;
   bool enabled = 7;
+  // Why the last message did not arrive. Empty after one that did.
+  string last_error = 8;
 }
 
 message ListNotificationChannelsRequest {
+  // Empty: the channels of the organization. A project: the ones that tell about it.
   string project_id = 1;
 }
 
 message ListNotificationChannelsResponse {
   repeated NotificationChannel channels = 1;
+  // The panel has a mail server (NORIX_SMTP_ADDR and NORIX_SMTP_FROM).
+  bool email_ready = 2;
 }
 
 message UpsertNotificationChannelRequest {
   // Empty creates a channel. Set it to update.
   string id = 1;
+  // Empty: every project.
   string project_id = 2;
   string name = 3;
   string kind = 4;
-  // Write-only. Empty on update keeps the stored target.
+  // Write-only. Empty on update keeps the stored target. Telegram: "<token of the bot> <chat>".
   string target = 5;
   repeated string events = 6;
   bool enabled = 7;
@@ -654,6 +661,12 @@ message DeleteNotificationChannelRequest {
 }
 
 message DeleteNotificationChannelResponse {}
+
+message TestNotificationChannelRequest {
+  string id = 1;
+}
+
+message TestNotificationChannelResponse {}
 
 message Environment {
   string id = 1;
@@ -814,6 +827,8 @@ service ProjectService {
   rpc ListNotificationChannels(ListNotificationChannelsRequest) returns (ListNotificationChannelsResponse);
   rpc UpsertNotificationChannel(UpsertNotificationChannelRequest) returns (UpsertNotificationChannelResponse);
   rpc DeleteNotificationChannel(DeleteNotificationChannelRequest) returns (DeleteNotificationChannelResponse);
+  // Sends a message now. Fails with the reason when it does not arrive.
+  rpc TestNotificationChannel(TestNotificationChannelRequest) returns (TestNotificationChannelResponse);
   rpc CreateEnvironment(CreateEnvironmentRequest) returns (CreateEnvironmentResponse);
   rpc ListEnvironments(ListEnvironmentsRequest) returns (ListEnvironmentsResponse);
   rpc UpdateEnvironment(UpdateEnvironmentRequest) returns (UpdateEnvironmentResponse);

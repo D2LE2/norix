@@ -24,7 +24,8 @@ var ErrNotificationInvalid = errors.New("invalid notification channel")
 // ErrNotificationNotFound is returned when the channel is missing for this tenant.
 var ErrNotificationNotFound = errors.New("notification channel not found")
 
-// NotificationChannel is a project destination. TargetHint never contains a secret path.
+// NotificationChannel is a destination. Without a project it tells about all of them.
+// TargetHint never contains a secret path.
 type NotificationChannel struct {
 	ID         string
 	ProjectID  string
@@ -33,6 +34,7 @@ type NotificationChannel struct {
 	TargetHint string
 	Events     []string
 	Enabled    bool
+	LastError  string // why the last message did not arrive
 }
 
 // NotificationChannelInput is a create or update. An empty Target on update keeps the stored one.
@@ -104,13 +106,18 @@ func validateNotificationTarget(kind, target string) error {
 			return invalidNotification("email address is invalid")
 		}
 		return nil
+	case "telegram":
+		if _, _, err := notify.TelegramTarget(target); err != nil {
+			return invalidNotification(err.Error())
+		}
+		return nil
 	case "webhook", "slack", "discord":
 		if err := gitssrf.PolicyFromEnv().ValidateWebhookURL(target); err != nil {
 			return invalidNotification(err.Error())
 		}
 		return nil
 	default:
-		return invalidNotification("kind must be webhook, slack, discord, or email")
+		return invalidNotification("kind must be webhook, slack, discord, telegram, or email")
 	}
 }
 
@@ -121,6 +128,13 @@ func targetHint(kind, target string) string {
 			return "configured"
 		}
 		return addr.Address
+	}
+	if kind == "telegram" {
+		_, chat, err := notify.TelegramTarget(target)
+		if err != nil {
+			return "configured"
+		}
+		return chat
 	}
 	parsed, err := url.Parse(target)
 	if err != nil || parsed.Host == "" {
@@ -140,15 +154,22 @@ func scanChannel(row pgx.Row) (NotificationChannel, error) {
 	return item, nil
 }
 
-// ListNotificationChannels returns channels for a project. Values stay encrypted.
+// ListNotificationChannels returns the channels that tell about a project, or all of them without one.
+// Values stay encrypted. An error older than the last change of the channel does not count.
 func ListNotificationChannels(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) ([]NotificationChannel, error) {
 	var out []NotificationChannel
 	err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT id::text, project_id::text, name, kind, target_ciphertext, target_nonce, events::text, enabled
-			FROM notification_channels
-			WHERE project_id = $1::uuid
-			ORDER BY created_at`, projectID)
+			SELECT c.id::text, COALESCE(c.project_id::text, ''), c.name, c.kind, c.target_ciphertext, c.target_nonce,
+			       c.events::text, c.enabled, COALESCE(last.last_error, '')
+			FROM notification_channels c
+			LEFT JOIN LATERAL (
+				SELECT o.last_error, o.updated_at FROM notification_outbox o
+				WHERE o.channel_id = c.id AND (o.status = 'delivered' OR o.last_error <> '')
+				ORDER BY o.updated_at DESC LIMIT 1
+			) last ON last.updated_at > c.updated_at
+			WHERE $1 = '' OR c.project_id IS NULL OR c.project_id = NULLIF($1, '')::uuid
+			ORDER BY c.created_at`, projectID)
 		if err != nil {
 			return err
 		}
@@ -158,7 +179,7 @@ func ListNotificationChannels(ctx context.Context, pool *pgxpool.Pool, tenantID,
 			var item NotificationChannel
 			var ciphertext, nonce []byte
 			var eventsJSON string
-			if err := rows.Scan(&item.ID, &item.ProjectID, &item.Name, &item.Kind, &ciphertext, &nonce, &eventsJSON, &item.Enabled); err != nil {
+			if err := rows.Scan(&item.ID, &item.ProjectID, &item.Name, &item.Kind, &ciphertext, &nonce, &eventsJSON, &item.Enabled, &item.LastError); err != nil {
 				return err
 			}
 			plain, decErr := openStackSecret(ciphertext, nonce)
@@ -198,14 +219,23 @@ func UpsertNotificationChannel(ctx context.Context, pool *pgxpool.Pool, tenantID
 	}
 	var out NotificationChannel
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		if in.ProjectID != "" {
+			var exists bool // the foreign key does not look at the organization
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1::uuid)`, in.ProjectID).Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				return ErrNotificationNotFound
+			}
+		}
 		if in.ID == "" {
 			var count int
 			if err := tx.QueryRow(ctx, `
-				SELECT count(*) FROM notification_channels WHERE project_id = $1::uuid`, in.ProjectID).Scan(&count); err != nil {
+				SELECT count(*) FROM notification_channels WHERE project_id IS NOT DISTINCT FROM NULLIF($1, '')::uuid`, in.ProjectID).Scan(&count); err != nil {
 				return err
 			}
 			if count >= maxNotificationChannels {
-				return invalidNotification("a project can have at most 20 notification channels")
+				return invalidNotification("at most 20 notification channels")
 			}
 			ciphertext, nonce, encErr := sealStackSecret(target)
 			if encErr != nil {
@@ -215,15 +245,10 @@ func UpsertNotificationChannel(ctx context.Context, pool *pgxpool.Pool, tenantID
 				INSERT INTO notification_channels (
 					organization_id, project_id, name, kind, target_ciphertext, target_nonce, events, enabled
 				)
-				SELECT $1::uuid, p.id, $3, $4, $5, $6, $7::jsonb, $8
-				FROM projects p
-				WHERE p.id = $2::uuid
-				RETURNING id::text, project_id::text, name, kind, $9, events::text, enabled`,
+				VALUES ($1::uuid, NULLIF($2, '')::uuid, $3, $4, $5, $6, $7::jsonb, $8)
+				RETURNING id::text, COALESCE(project_id::text, ''), name, kind, $9, events::text, enabled`,
 				tenantID, in.ProjectID, name, kind, ciphertext, nonce, string(eventsJSON), in.Enabled, targetHint(kind, target),
 			))
-			if errors.Is(scanErr, pgx.ErrNoRows) {
-				return ErrNotificationNotFound
-			}
 			if scanErr != nil {
 				return scanErr
 			}
@@ -232,8 +257,8 @@ func UpsertNotificationChannel(ctx context.Context, pool *pgxpool.Pool, tenantID
 			if target == "" {
 				var currentKind string
 				err := tx.QueryRow(ctx, `
-					SELECT kind FROM notification_channels WHERE id = $1::uuid AND project_id = $2::uuid`,
-					in.ID, in.ProjectID).Scan(&currentKind)
+					SELECT kind FROM notification_channels WHERE id = $1::uuid`,
+					in.ID).Scan(&currentKind)
 				if errors.Is(err, pgx.ErrNoRows) {
 					return ErrNotificationNotFound
 				}
@@ -260,9 +285,10 @@ func UpsertNotificationChannel(ctx context.Context, pool *pgxpool.Pool, tenantID
 					target_nonce = CASE WHEN $6::bytea IS NULL THEN target_nonce ELSE $6 END,
 					events = $7::jsonb,
 					enabled = $8,
+					project_id = NULLIF($2, '')::uuid,
 					updated_at = NOW()
-				WHERE id = $1::uuid AND project_id = $2::uuid
-				RETURNING id::text, project_id::text, name, kind,
+				WHERE id = $1::uuid
+				RETURNING id::text, COALESCE(project_id::text, ''), name, kind,
 					CASE WHEN $9 = '' THEN 'configured' ELSE $9 END,
 					events::text, enabled`,
 				in.ID, in.ProjectID, name, kind, ciphertext, nonce, string(eventsJSON), in.Enabled, targetHint(kind, target),
@@ -307,6 +333,32 @@ func DeleteNotificationChannel(ctx context.Context, pool *pgxpool.Pool, tenantID
 	})
 }
 
+// NotificationTarget returns the kind and the address of a channel, to send a message now.
+func NotificationTarget(ctx context.Context, pool *pgxpool.Pool, tenantID, channelID string) (kind, target string, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		var ciphertext, nonce []byte
+		err := tx.QueryRow(ctx, `SELECT kind, target_ciphertext, target_nonce FROM notification_channels WHERE id::text = $1`, channelID).
+			Scan(&kind, &ciphertext, &nonce)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotificationNotFound
+		}
+		if err != nil {
+			return err
+		}
+		target, err = openStackSecret(ciphertext, nonce)
+		return err
+	})
+	return kind, target, err
+}
+
+// NotificationArrived forgets the last error of a channel: a message has just arrived.
+func NotificationArrived(ctx context.Context, pool *pgxpool.Pool, tenantID, channelID string) error {
+	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE notification_channels SET updated_at = NOW() WHERE id = $1::uuid`, channelID)
+		return err
+	})
+}
+
 // EnqueueNotification writes one outbox row per matching channel. projectID empty
 // means every project in the org (used for node.down). Duplicate keys are ignored.
 func EnqueueNotification(ctx context.Context, tx pgx.Tx, tenantID, projectID, eventKind, dedupe string, payload map[string]string) error {
@@ -327,7 +379,7 @@ func EnqueueNotification(ctx context.Context, tx pgx.Tx, tenantID, projectID, ev
 		WHERE c.organization_id = $1::uuid
 		  AND c.enabled
 		  AND c.events ? $3
-		  AND ($2::uuid IS NULL OR c.project_id = $2::uuid)
+		  AND ($2::uuid IS NULL OR c.project_id IS NULL OR c.project_id = $2::uuid)
 		ON CONFLICT (channel_id, dedupe_key) DO NOTHING`,
 		tenantID, project, eventKind, dedupe, string(raw))
 	return err

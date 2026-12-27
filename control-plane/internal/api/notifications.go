@@ -8,6 +8,8 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
+	"github.com/D2LE2/norix/control-plane/internal/notify"
 )
 
 func notificationToProto(item db.NotificationChannel) *paasv1.NotificationChannel {
@@ -19,6 +21,7 @@ func notificationToProto(item db.NotificationChannel) *paasv1.NotificationChanne
 		TargetHint: item.TargetHint,
 		Events:     item.Events,
 		Enabled:    item.Enabled,
+		LastError:  item.LastError,
 	}
 }
 
@@ -39,11 +42,7 @@ func (service ProjectService) ListNotificationChannels(ctx context.Context, requ
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
-	projectID := strings.TrimSpace(request.GetProjectId())
-	if projectID == "" {
-		return nil, invalidArgument("project_id is required")
-	}
-	items, err := db.ListNotificationChannels(ctx, service.pool, identity.OrganizationID, projectID)
+	items, err := db.ListNotificationChannels(ctx, service.pool, identity.OrganizationID, strings.TrimSpace(request.GetProjectId()))
 	if err != nil {
 		return nil, notificationError("list notification channels", err)
 	}
@@ -51,7 +50,7 @@ func (service ProjectService) ListNotificationChannels(ctx context.Context, requ
 	for _, item := range items {
 		out = append(out, notificationToProto(item))
 	}
-	return &paasv1.ListNotificationChannelsResponse{Channels: out}, nil
+	return &paasv1.ListNotificationChannelsResponse{Channels: out, EmailReady: notify.EmailReady()}, nil
 }
 
 func (service ProjectService) UpsertNotificationChannel(ctx context.Context, request *paasv1.UpsertNotificationChannelRequest) (*paasv1.UpsertNotificationChannelResponse, error) {
@@ -94,4 +93,26 @@ func (service ProjectService) DeleteNotificationChannel(ctx context.Context, req
 		return nil, notificationError("delete notification channel", err)
 	}
 	return &paasv1.DeleteNotificationChannelResponse{}, nil
+}
+
+func (service ProjectService) TestNotificationChannel(ctx context.Context, request *paasv1.TestNotificationChannelRequest) (*paasv1.TestNotificationChannelResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(request.GetId())
+	kind, target, err := db.NotificationTarget(ctx, service.pool, identity.OrganizationID, id)
+	if err != nil {
+		return nil, notificationError("read notification channel", err)
+	}
+	if err := notify.Deliver(ctx, kind, target, map[string]string{"event": "test", "message": "Norix can write here."}, gitssrf.PolicyFromEnv()); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
+	if err := db.NotificationArrived(ctx, service.pool, identity.OrganizationID, id); err != nil {
+		return nil, notificationError("update notification channel", err)
+	}
+	return &paasv1.TestNotificationChannelResponse{}, nil
 }
