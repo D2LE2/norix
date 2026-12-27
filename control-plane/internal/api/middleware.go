@@ -67,6 +67,9 @@ func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
 				}
 				identity = patIdentity
 			}
+			if identity.ReadOnly && !isReadProcedure(spec.Procedure) {
+				return connect.NewError(connect.CodePermissionDenied, errReadOnlyToken.Error())
+			}
 			return next(contextWithSession(ctx, identity), spec, stream)
 		}
 	}
@@ -94,6 +97,20 @@ func isPublicProcedure(procedure string) bool {
 	default:
 		return false
 	}
+}
+
+var errReadOnlyToken = errors.New("this access token can only look, not change anything")
+
+// isReadProcedure says what a read-only token can call. A new method that is not a List, a Get or a
+// Query stays closed until someone adds it here.
+func isReadProcedure(procedure string) bool {
+	method := procedure[strings.LastIndex(procedure, "/")+1:]
+	for _, prefix := range []string{"List", "Get", "Query"} {
+		if strings.HasPrefix(method, prefix) {
+			return true
+		}
+	}
+	return method == "StreamLogs"
 }
 
 func isAgentProcedure(procedure string) bool {

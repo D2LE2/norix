@@ -4,6 +4,7 @@
 
 ### Added
 
+- An access token can **only look**, or do the same as you (#352). The panel suggests the first one.
 - **Invite a person** with a link (#305, #344). They choose their password; the link works once, for 7 days. You can also change what a person can do, and remove them, which ends their sessions and tokens.
 - An access token can expire in 30, 90 or 365 days (#305).
 - A circle in the top bar of every page shows everything that is running (#626): deployments, backups, restores, nodes that are being emptied, apps that move and new domains. It says what each one does now, ends green, and stays red after a failure until you open it. `GET /api/tasks` gives the same list.
@@ -39,6 +40,7 @@
 
 ### Fixed
 
+- The `scopes` of an access token are applied (#352). Before, a token that the API created with limits could do everything. A token with a scope other than `*` can now only look: create it again if it must change something.
 - The client secret of an SSO provider is encrypted in the database (#641). It was plain text. The update encrypts the ones that you already have; if someone else could read your database or a backup of the panel, change the secret at your provider too.
 - Someone who entered for the first time with SSO became an owner of the default team. Now they are a member, and the update corrects the existing ones (#305).
 - Saving an SSO provider with an empty secret deleted the secret, although the page said that it kept it (#305).

@@ -59,13 +59,18 @@ Hard org/project caps from env (`NORIX_MAX_*`) still apply — see [scale limits
 ## Personal access tokens
 
 1. Open **Team & access** → **My account**.
-2. **Create token**: a name (e.g. `cli` or `mcp`) and when it expires → copy the `norix_pat_…` value. It is shown once.
+2. **Create token**: a name (e.g. `cli` or `mcp`), what it can do and when it expires → copy the `norix_pat_…` value. It is shown once.
 3. Call the API with `Authorization: Bearer <token>` (same as a session cookie bearer).
 4. **Revoke** when done; hashes are stored, plaintext never again.
 
-A token can do the same as you: the `scopes` of the API are stored but not applied yet. Audit: `user.pat_created` / `user.pat_revoked`.
+| Can | In the API | What it does |
+|---|---|---|
+| Only look | `"scopes": ["read"]` | Works like a **Member**: sees projects, apps, nodes and logs. It cannot deploy, change, delete, open a terminal, show a secret or create other tokens |
+| The same as you | `"scopes": ["*"]`, or nothing | Everything that you can do. The CLI and Terraform need it to deploy |
 
-Use the same PAT for the Rust CLI (`norix login`) and the MCP server (`NORIX_TOKEN` / `~/.norix/token`) — see [MCP server](./mcp.md). Prefer a dedicated, revocable token for AI clients.
+Before 1.0.0, Norix saved other `scopes` and did not apply them. Those tokens can now only look. Audit: `user.pat_created` / `user.pat_revoked`.
+
+Use the same PAT for the Rust CLI (`norix login`) and the MCP server (`NORIX_TOKEN` / `~/.norix/token`) — see [MCP server](./mcp.md). For an AI assistant, start with a token that can only look.
 
 Invite collaborators at the **GitHub repo** level separately if they develop Norix itself; platform users only need a Norix login.
 

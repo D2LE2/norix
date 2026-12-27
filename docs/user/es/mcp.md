@@ -5,7 +5,7 @@
 ## Requisitos
 
 1. Un panel al que llegues (`curl -s http://127.0.0.1:8080/healthz`).
-2. Un token de **Equipo y acceso → Tokens de acceso personal** (`norix_pat_…`): consulta [Acceso y equipos](./access.md).
+2. Un token de **Equipo y acceso → Mi cuenta** (`norix_pat_…`): consulta [Acceso y equipos](./access.md).
 3. El programa `norix-mcp`: `norix-mcp-linux-amd64` o `arm64` en las releases, desde la 1.0.0-rc.1, o compílalo con `cd mcp && cargo build --release` → `mcp/target/release/norix-mcp`.
 
 ## Variables
@@ -47,7 +47,7 @@ Pide, por ejemplo: «estado de la app `<uuid>` del proyecto `<uuid>`» o «sube 
 
 ## Seguridad
 
-- Un token tiene todos los permisos de su usuario. Para un cliente que no deba cambiar mucho, crea un usuario con el rol member.
+- Empieza con un token de **Solo mirar**: `norix_status` y `norix_logs` funcionan, y el panel rechaza las otras tres herramientas. Dale **Lo mismo que tú** solo si el asistente debe desplegar, escalar o volver a una versión.
 - Usa tokens de poca duración y revócalos después de una demo.
 - Ejecuta el servidor MCP en tu máquina. No lo publiques en la red.
 - El modelo puede hacer cambios: trata esa conversación como una terminal con acceso a producción.

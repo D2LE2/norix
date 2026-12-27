@@ -13,7 +13,7 @@ import { LayerCard } from '../../../shared/ui/LayerCard'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
-import { createPersonalAccessToken, listPersonalAccessTokens, revokePersonalAccessToken } from '../../auth/services/auth-api'
+import { createPersonalAccessToken, listPersonalAccessTokens, revokePersonalAccessToken, type TokenScope } from '../../auth/services/auth-api'
 import { getPeople, type Person } from '../services/people-api'
 import { enableTOTP, verifyTOTP } from '../services/teams-api'
 import { SecretText } from './PeopleSection'
@@ -72,6 +72,7 @@ export function AccountSection() {
             <thead>
               <tr>
                 <th scope="col">{t('teams.patName')}</th>
+                <th scope="col">{t('access.can')}</th>
                 <th scope="col">{t('access.lastUse')}</th>
                 <th scope="col">{t('access.expires')}</th>
                 <th scope="col"><span className="sr-only">{t('ui.actions')}</span></th>
@@ -81,6 +82,7 @@ export function AccountSection() {
               {tokens.map((item) => (
                 <tr key={item.id}>
                   <td className="nx-cell-primary [overflow-wrap:anywhere]">{item.name}<span className="nx-mono block text-sm font-normal text-fg-dim">{item.tokenPrefix}…</span></td>
+                  <td data-label={t('access.can')}>{t(item.scopes.includes('*') ? 'access.scope.all' : 'access.scope.read')}</td>
                   <td data-label={t('access.lastUse')}>{item.lastUsedAt ? day(item.lastUsedAt) : t('access.never')}</td>
                   <td data-label={t('access.expires')}>{!item.expiresAt ? t('access.never') : new Date(item.expiresAt) < new Date() ? <StatusBadge status="failed" label={t('access.expired')} /> : day(item.expiresAt)}</td>
                   <td className="nx-cell-actions"><div className="flex justify-end"><Button type="button" size="sm" variant="ghost" onClick={() => setRevoking(item)}>{t('teams.patRevoke')}</Button></div></td>
@@ -170,6 +172,7 @@ function TwoStepForm({ active, onClose, onDone }: { active: boolean; onClose: ()
 function TokenForm({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<void> }) {
   const { t, apiError } = useLocale()
   const [name, setName] = useState('')
+  const [scope, setScope] = useState<TokenScope>('read')
   const [days, setDays] = useState('90')
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
@@ -181,7 +184,7 @@ function TokenForm({ onClose, onDone }: { onClose: () => void; onDone: () => Pro
     setError('')
     try {
       const expiresAt = days === 'never' ? '' : new Date(Date.now() + Number(days) * DAY).toISOString()
-      setToken((await createPersonalAccessToken(name.trim(), expiresAt)).plaintext)
+      setToken((await createPersonalAccessToken(name.trim(), scope, expiresAt)).plaintext)
       void onDone()
     } catch (cause) {
       setError(apiError(cause))
@@ -203,6 +206,11 @@ function TokenForm({ onClose, onDone }: { onClose: () => void; onDone: () => Pro
       <DialogHeader><DialogTitle>{t('teams.patCreate')}</DialogTitle><DialogDescription>{t('access.tokenPower')}</DialogDescription></DialogHeader>
       <FormField label={t('teams.patName')} help={t('access.tokenName')} error={error}>
         {(field) => <Input {...field} required autoFocus autoComplete="off" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />}
+      </FormField>
+      <FormField label={t('access.can')} help={t(scope === 'read' ? 'access.scope.readHelp' : 'access.scope.allHelp')}>
+        {(field) => (
+          <FormSelect id={field.id} value={scope} onValueChange={(value) => setScope(value as TokenScope)} options={[{ value: 'read', label: t('access.scope.read') }, { value: '*', label: t('access.scope.all') }]} />
+        )}
       </FormField>
       <FormField label={t('access.expires')}>
         {(field) => (

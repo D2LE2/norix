@@ -75,7 +75,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Preview environments | Beta | GitHub pull requests; the full path has no automatic test (#350) |
 | Dashboard | Beta | English and Spanish; create → deploy → delete in a real browser in CI (#314) |
 | CLI | Beta | Deploy, logs, variables, domains, nodes, rollback, update (#351) |
-| Personal access tokens | Beta | For the CLI, MCP and Terraform. A token has the role of its user, without a narrower scope (#352) |
+| Personal access tokens | Beta | For the CLI, MCP and Terraform. A token can only look, or do the same as its user (#352) |
 | MCP server for AI clients | Beta | Deploy, status, logs, rollback, scale (#352) |
 | Terraform provider | Beta | Creates and deploys apps (#334); `norix_workload` has no variables yet (#336) |
 | App catalog | Beta | 7 templates, started every night in CI |

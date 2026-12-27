@@ -59,10 +59,15 @@ Los topes duros de entorno (`NORIX_MAX_*`) siguen aplicando — ver [límites de
 ## Tokens de acceso personal (PAT)
 
 1. **Equipo y acceso** → **Mi cuenta**.
-2. **Crear token**: un nombre (p. ej. `cli` o `mcp`) y cuándo caduca → copia el valor `norix_pat_…`. Se muestra una sola vez.
+2. **Crear token**: un nombre (p. ej. `cli` o `mcp`), qué puede hacer y cuándo caduca → copia el valor `norix_pat_…`. Se muestra una sola vez.
 3. Llama a la API con `Authorization: Bearer <token>`.
 4. **Revocar** al terminar; en DB solo hay hash SHA-256.
 
-Un token puede hacer lo mismo que tú: los `scopes` de la API se guardan, pero todavía no se aplican. Auditoría: `user.pat_created` / `user.pat_revoked`. Issue #22.
+| Puede | En la API | Qué hace |
+|---|---|---|
+| Solo mirar | `"scopes": ["read"]` | Funciona como un **Miembro**: ve los proyectos, las apps, los nodos y los logs. No puede desplegar, cambiar, borrar, abrir una terminal, mostrar un secreto ni crear otros tokens |
+| Lo mismo que tú | `"scopes": ["*"]`, o nada | Todo lo que puedes hacer tú. La CLI y Terraform lo necesitan para desplegar |
 
-El mismo PAT sirve para la CLI (`norix login`) y el servidor MCP (`NORIX_TOKEN` / `~/.norix/token`) — ver [Servidor MCP](./mcp.md). Preferir un token dedicado y revocable para clientes AI.
+Antes de la 1.0.0, Norix guardaba otros `scopes` y no los aplicaba. Esos tokens ahora solo pueden mirar. Auditoría: `user.pat_created` / `user.pat_revoked`. Issue #22.
+
+El mismo PAT sirve para la CLI (`norix login`) y el servidor MCP (`NORIX_TOKEN` / `~/.norix/token`) — ver [Servidor MCP](./mcp.md). Para un asistente de IA, empieza con un token que solo pueda mirar.

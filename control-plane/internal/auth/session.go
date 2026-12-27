@@ -9,4 +9,5 @@ type SessionIdentity struct {
 	Name           string
 	Role           string
 	ExpiresAt      time.Time
+	ReadOnly       bool // An access token that can look and not change anything (#352).
 }

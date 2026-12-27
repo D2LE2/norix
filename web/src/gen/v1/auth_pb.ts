@@ -357,6 +357,8 @@ export type CreatePersonalAccessTokenRequest = Message<"v1.CreatePersonalAccessT
   name: string;
 
   /**
+   * One of them: "read" can only look, "*" can do the same as its user. Empty = "*".
+   *
    * @generated from field: repeated string scopes = 2;
    */
   scopes: string[];

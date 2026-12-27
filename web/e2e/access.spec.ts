@@ -76,15 +76,49 @@ test.describe('Team and access (#305)', () => {
     await page.route('**/v1.AuthService/ListPersonalAccessTokens', (route) => route.fulfill({ json: { tokens: [] } }))
     await page.route('**/v1.AuthService/CreatePersonalAccessToken', (route) => route.fulfill({ json: { plaintext: 'norix_pat_once' } }))
     await page.goto('/access/account')
-    await expect(page.getByText('Each one can do the same as you')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Choose what each one can do')).toBeVisible({ timeout: 15_000 })
     await page.getByRole('button', { name: 'Create token' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Name').fill('laptop')
     const sent = page.waitForRequest(/CreatePersonalAccessToken$/)
     await dialog.getByRole('button', { name: 'Create token' }).click()
-    const days = (Date.parse(((await sent).postDataJSON() as { expiresAt: string }).expiresAt) - Date.now()) / 86_400_000
+    const body = (await sent).postDataJSON() as { expiresAt: string; scopes: string[] }
+    expect(body.scopes).toEqual(['read'])
+    const days = (Date.parse(body.expiresAt) - Date.now()) / 86_400_000
     expect(Math.round(days)).toBe(90)
     await expect(page.getByTestId('new-token')).toHaveText('norix_pat_once')
+  })
+
+  // Against the real panel (#352).
+  test('a token that can only look does not change anything', async ({ page }) => {
+    await signedIn(page)
+    await page.goto('/access/account')
+    const name = `look-${Date.now()}`
+    const make = async (label: string, all: boolean) => {
+      await page.getByRole('button', { name: 'Create token' }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Name').fill(label)
+      if (all) {
+        await dialog.getByLabel('Can').click()
+        await page.getByRole('option', { name: 'The same as you' }).click()
+      }
+      await dialog.getByRole('button', { name: 'Create token' }).click()
+      const token = await page.getByTestId('new-token').innerText()
+      await page.getByRole('button', { name: 'Close', exact: true }).first().click()
+      return token
+    }
+    const call = async (token: string, method: string, data: object) =>
+      (await page.request.post(new URL(`/api/v1.${method}`, page.url()).href, { headers: { Authorization: `Bearer ${token}` }, data })).status()
+
+    const look = await make(name, false)
+    await expect(page.getByRole('row', { name })).toContainText('Only look')
+    expect(await call(look, 'ProjectService/ListProjects', {})).toBe(200)
+    expect((await page.request.get('/api/home', { headers: { Authorization: `Bearer ${look}` } })).status()).toBe(200)
+    expect(await call(look, 'ProjectService/CreateProject', { project: { name: 'no' } })).toBe(403)
+    expect(await call(look, 'AuthService/CreatePersonalAccessToken', { name: 'more', scopes: ['*'] })).toBe(403)
+
+    const all = await make(`all-${name}`, true)
+    expect(await call(all, 'AuthService/CreatePersonalAccessToken', { name: 'more', scopes: ['write'] })).toBe(400)
   })
 
   test('the organization has its teams, and a team saves its limits', async ({ page }) => {
