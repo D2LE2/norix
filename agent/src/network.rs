@@ -7,6 +7,9 @@ use tracing::{debug, warn};
 use crate::client::{DesiredNetworkPlan, ObservedNetwork};
 use crate::fsutil::{private_dir, write_private};
 
+/// The WireGuard configuration that this process started last.
+static APPLIED_WG: tokio::sync::Mutex<String> = tokio::sync::Mutex::const_new(String::new());
+
 pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> ObservedNetwork {
     let mut logs = vec![format!(
         "network generation {} address={} peers={} dns={} apply={}",
@@ -92,7 +95,12 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
         };
     }
 
-    if let Err(error) = run_wg_quick(&wg_path) {
+    // A new start closes every connection of the network for a moment, so only for a change.
+    let mut applied = APPLIED_WG.lock().await;
+    if *applied == plan.wg_config && wg_is_up(&wg_path) {
+        logs.push("wireguard already up".into());
+    } else if let Err(error) = run_wg_quick(&wg_path) {
+        applied.clear();
         logs.push(format!("wg-quick: {error}"));
         if let Some(prev) = prev_wg.as_ref() {
             let _ = write_private(&wg_path, prev);
@@ -108,8 +116,10 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
             log_lines: logs,
             ..Default::default()
         };
+    } else {
+        applied.clone_from(&plan.wg_config);
+        logs.push("wg-quick applied".into());
     }
-    logs.push("wg-quick applied".into());
     if let Err(error) = run_nft(&nft_path) {
         logs.push(format!("nft: {error}"));
         if let Some(prev) = prev_nft.as_ref() {
@@ -233,6 +243,15 @@ fn sanitize_file(value: &str) -> String {
     } else {
         out
     }
+}
+
+/// wg-quick names the interface like the file.
+fn wg_is_up(conf: &Path) -> bool {
+    Command::new("wg")
+        .arg("show")
+        .arg(conf.file_stem().unwrap_or_default())
+        .output()
+        .is_ok_and(|output| output.status.success())
 }
 
 fn run_wg_quick(conf: &PathBuf) -> Result<(), String> {

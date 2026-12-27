@@ -20,6 +20,10 @@ x-agent-common: &agent-common
     - ${NORIX_AGENT_BIN}:/usr/local/bin/norix-agent:ro
     - /var/run/docker.sock:/var/run/docker.sock
   networks: [norix-mn]
+  # For the private network between the servers (#348). Without the WireGuard module, wg-quick uses
+  # wireguard-go, which needs /dev/net/tun.
+  cap_add: [NET_ADMIN]
+  devices: [/dev/net/tun]
   environment:
     NORIX_CONTROL_PLANE_URL: http://control-plane:8080
     NORIX_AGENT_WORKDIR: /var/lib/norix-agent

@@ -224,7 +224,7 @@ Por defecto el CP marca `DesiredNetworkPlan.apply=true`. Los agents aplican `wg-
 NORIX_APPLY_WIREGUARD=0
 ```
 
-Abre UDP WireGuard entre nodos y verifica `wg show`. El scheduler multi-nodo funciona igual sin mesh.
+Abre el puerto UDP 51820 entre los nodos y verifica `wg show`. Los nodos se buscan por la IP que ve el panel, no por su nombre. El scheduler multi-nodo funciona igual sin mesh.
 
 ---
 
