@@ -77,6 +77,9 @@ func TestRestoreReturnsToTheBackup(t *testing.T) {
 
 	later, err := db.CreatePostgresBackup(f.ctx, f.app, f.org, "owner@example.com")
 	f.must(err)
+	if later.Filename == backup.Filename {
+		t.Fatal("two backups share a file")
+	}
 
 	other := "00000000-0000-0000-0000-000000000349"
 	if _, err := db.GetBackup(f.ctx, f.app, other, backup.ID); err == nil {

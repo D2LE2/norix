@@ -37,6 +37,7 @@
 ### Fixed
 
 - After a failed restore of the panel, the backup stays usable. Before, it was marked as failed and nobody could restore or download it again (#306).
+- Two backups of the panel made in the same second no longer write the same file (#306).
 - A restore of the panel keeps the list of backups. Before, the newer ones, and the one in use, disappeared from the page while their files stayed on the disk (#306).
 - The indicator of tasks shows a restore of the panel while it runs, and not when someone downloads a backup (#306).
 - Emptying a node now says that its apps with Compose stay (#301). Before, Norix said that the node was empty.
