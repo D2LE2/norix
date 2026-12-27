@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	WorkloadService_CreateWorkload_FullMethodName                  = "/v1.WorkloadService/CreateWorkload"
+	WorkloadService_DuplicateWorkload_FullMethodName               = "/v1.WorkloadService/DuplicateWorkload"
 	WorkloadService_Deploy_FullMethodName                          = "/v1.WorkloadService/Deploy"
 	WorkloadService_DeployFromGit_FullMethodName                   = "/v1.WorkloadService/DeployFromGit"
 	WorkloadService_AnalyzeComposeFromGit_FullMethodName           = "/v1.WorkloadService/AnalyzeComposeFromGit"
@@ -58,6 +59,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type WorkloadServiceClient interface {
 	CreateWorkload(ctx context.Context, in *CreateWorkloadRequest, opts ...grpc.CallOption) (*CreateWorkloadResponse, error)
+	DuplicateWorkload(ctx context.Context, in *DuplicateWorkloadRequest, opts ...grpc.CallOption) (*DuplicateWorkloadResponse, error)
 	Deploy(ctx context.Context, in *DeployRequest, opts ...grpc.CallOption) (*DeployResponse, error)
 	DeployFromGit(ctx context.Context, in *DeployFromGitRequest, opts ...grpc.CallOption) (*DeployFromGitResponse, error)
 	AnalyzeComposeFromGit(ctx context.Context, in *AnalyzeComposeFromGitRequest, opts ...grpc.CallOption) (*AnalyzeComposeFromGitResponse, error)
@@ -104,6 +106,16 @@ func (c *workloadServiceClient) CreateWorkload(ctx context.Context, in *CreateWo
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateWorkloadResponse)
 	err := c.cc.Invoke(ctx, WorkloadService_CreateWorkload_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) DuplicateWorkload(ctx context.Context, in *DuplicateWorkloadRequest, opts ...grpc.CallOption) (*DuplicateWorkloadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DuplicateWorkloadResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_DuplicateWorkload_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -425,6 +437,7 @@ func (c *workloadServiceClient) ListSharedVariableCatalog(ctx context.Context, i
 // for forward compatibility.
 type WorkloadServiceServer interface {
 	CreateWorkload(context.Context, *CreateWorkloadRequest) (*CreateWorkloadResponse, error)
+	DuplicateWorkload(context.Context, *DuplicateWorkloadRequest) (*DuplicateWorkloadResponse, error)
 	Deploy(context.Context, *DeployRequest) (*DeployResponse, error)
 	DeployFromGit(context.Context, *DeployFromGitRequest) (*DeployFromGitResponse, error)
 	AnalyzeComposeFromGit(context.Context, *AnalyzeComposeFromGitRequest) (*AnalyzeComposeFromGitResponse, error)
@@ -469,6 +482,9 @@ type UnimplementedWorkloadServiceServer struct{}
 
 func (UnimplementedWorkloadServiceServer) CreateWorkload(context.Context, *CreateWorkloadRequest) (*CreateWorkloadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateWorkload not implemented")
+}
+func (UnimplementedWorkloadServiceServer) DuplicateWorkload(context.Context, *DuplicateWorkloadRequest) (*DuplicateWorkloadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DuplicateWorkload not implemented")
 }
 func (UnimplementedWorkloadServiceServer) Deploy(context.Context, *DeployRequest) (*DeployResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Deploy not implemented")
@@ -598,6 +614,24 @@ func _WorkloadService_CreateWorkload_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkloadServiceServer).CreateWorkload(ctx, req.(*CreateWorkloadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_DuplicateWorkload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DuplicateWorkloadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).DuplicateWorkload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_DuplicateWorkload_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).DuplicateWorkload(ctx, req.(*DuplicateWorkloadRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1170,6 +1204,10 @@ var WorkloadService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreateWorkload",
 			Handler:    _WorkloadService_CreateWorkload_Handler,
+		},
+		{
+			MethodName: "DuplicateWorkload",
+			Handler:    _WorkloadService_DuplicateWorkload_Handler,
 		},
 		{
 			MethodName: "Deploy",

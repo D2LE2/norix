@@ -15,6 +15,15 @@ Each environment has its own names, databases and private network ([#616](https:
 
 **Environments created before this version** keep sharing the network of Production, so nothing stops working when you update. Their databases are now in Production. Two environments that share a network cannot have an app with the same name. To separate one, create a new environment and move its apps there. The agent of each node must also be updated.
 
+### Copy an app to another environment
+
+In the app, open the menu next to **Deploy** and select **Duplicate in another environment**. Choose the environment and the name.
+
+- It copies the image or repository, the port, the memory, the replicas, the health check, the internet limit and the volumes, which are empty.
+- It does not copy domains, data or the shared variables of the first environment.
+- The window lists the variables that are copied with their value. Uncheck the ones that must be different, such as `DATABASE_URL`.
+- The copy stays stopped until you deploy it, so you can review its variables first.
+
 To delete an empty environment, open **Danger zone** in the project; `production` always stays.
 
 See also: [getting started](./getting-started.md), [variable stores overview](./variable-stores.md).

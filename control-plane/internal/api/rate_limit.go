@@ -120,6 +120,7 @@ func isAuthenticatedMutateProcedure(procedure string) bool {
 		"/v1.ProjectService/UpsertEnvironmentSharedVariable",
 		"/v1.ProjectService/DeleteEnvironmentSharedVariable",
 		"/v1.WorkloadService/CreateWorkload",
+		"/v1.WorkloadService/DuplicateWorkload",
 		"/v1.WorkloadService/UpdateWorkload",
 		"/v1.WorkloadService/DeleteWorkload",
 		"/v1.WorkloadService/StopWorkload",

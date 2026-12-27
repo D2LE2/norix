@@ -29,6 +29,9 @@ const (
 	// WorkloadServiceCreateWorkloadProcedure is the procedure name of the WorkloadService's
 	// CreateWorkload RPC.
 	WorkloadServiceCreateWorkloadProcedure = "/v1.WorkloadService/CreateWorkload"
+	// WorkloadServiceDuplicateWorkloadProcedure is the procedure name of the WorkloadService's
+	// DuplicateWorkload RPC.
+	WorkloadServiceDuplicateWorkloadProcedure = "/v1.WorkloadService/DuplicateWorkload"
 	// WorkloadServiceDeployProcedure is the procedure name of the WorkloadService's Deploy RPC.
 	WorkloadServiceDeployProcedure = "/v1.WorkloadService/Deploy"
 	// WorkloadServiceDeployFromGitProcedure is the procedure name of the WorkloadService's
@@ -185,6 +188,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("CreateWorkload"),
 			Procedure:  WorkloadServiceCreateWorkloadProcedure,
+		}
+	})
+	workloadServiceDuplicateWorkloadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("DuplicateWorkload"),
+			Procedure:  WorkloadServiceDuplicateWorkloadProcedure,
 		}
 	})
 	workloadServiceDeploySpec = sync.OnceValue(func() connect.Spec {
@@ -409,6 +419,7 @@ var (
 // WorkloadServiceClient is a client for the v1.WorkloadService service.
 type WorkloadServiceClient interface {
 	CreateWorkload(context.Context, *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error)
+	DuplicateWorkload(context.Context, *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error)
 	Deploy(context.Context, *v1.DeployRequest) (*v1.DeployResponse, error)
 	DeployFromGit(context.Context, *v1.DeployFromGitRequest) (*v1.DeployFromGitResponse, error)
 	AnalyzeComposeFromGit(context.Context, *v1.AnalyzeComposeFromGitRequest) (*v1.AnalyzeComposeFromGitResponse, error)
@@ -452,6 +463,7 @@ func NewWorkloadServiceClient(client *connect.Client) WorkloadServiceClient {
 // WorkloadServiceHandler is an implementation of the v1.WorkloadService service.
 type WorkloadServiceHandler interface {
 	CreateWorkload(context.Context, *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error)
+	DuplicateWorkload(context.Context, *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error)
 	Deploy(context.Context, *v1.DeployRequest) (*v1.DeployResponse, error)
 	DeployFromGit(context.Context, *v1.DeployFromGitRequest) (*v1.DeployFromGitResponse, error)
 	AnalyzeComposeFromGit(context.Context, *v1.AnalyzeComposeFromGitRequest) (*v1.AnalyzeComposeFromGitResponse, error)
@@ -491,6 +503,7 @@ func RegisterWorkloadServiceHandler(server *connect.Server, svc WorkloadServiceH
 	adapter := workloadServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: workloadServiceCreateWorkloadSpec(), Handler: adapter.createWorkload},
+		connect.Method{Spec: workloadServiceDuplicateWorkloadSpec(), Handler: adapter.duplicateWorkload},
 		connect.Method{Spec: workloadServiceDeploySpec(), Handler: adapter.deploy},
 		connect.Method{Spec: workloadServiceDeployFromGitSpec(), Handler: adapter.deployFromGit},
 		connect.Method{Spec: workloadServiceAnalyzeComposeFromGitSpec(), Handler: adapter.analyzeComposeFromGit},
@@ -530,6 +543,10 @@ type UnimplementedWorkloadServiceHandler struct{}
 
 func (UnimplementedWorkloadServiceHandler) CreateWorkload(context.Context, *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.CreateWorkload is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) DuplicateWorkload(context.Context, *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DuplicateWorkload is not implemented")
 }
 
 func (UnimplementedWorkloadServiceHandler) Deploy(context.Context, *v1.DeployRequest) (*v1.DeployResponse, error) {
@@ -663,6 +680,14 @@ type workloadServiceClient struct {
 func (c *workloadServiceClient) CreateWorkload(ctx context.Context, req *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error) {
 	var res v1.CreateWorkloadResponse
 	if err := c.client.CallUnary(ctx, workloadServiceCreateWorkloadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) DuplicateWorkload(ctx context.Context, req *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error) {
+	var res v1.DuplicateWorkloadResponse
+	if err := c.client.CallUnary(ctx, workloadServiceDuplicateWorkloadSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -924,6 +949,18 @@ func (h workloadServiceHandler) createWorkload(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.CreateWorkload(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) duplicateWorkload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DuplicateWorkloadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DuplicateWorkload(ctx, &req)
 	if err != nil {
 		return err
 	}

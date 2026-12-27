@@ -12,6 +12,7 @@ import {
   type ComposeStackLogLine,
   CreateProjectRequestSchema,
   CreateWorkloadRequestSchema,
+  DuplicateWorkloadRequestSchema,
   CreateEnvironmentRequestSchema,
   DeleteEnvironmentRequestSchema,
   DeleteProjectRequestSchema,
@@ -305,6 +306,12 @@ export async function listSharedVariableCatalog(workloadId: string): Promise<Sha
     key: item.key,
     isSecret: item.isSecret,
   }))
+}
+
+export async function duplicateWorkload(input: { id: string; environmentId: string; name: string; omitVariables: string[] }): Promise<Workload> {
+  const response = await workloadClient.duplicateWorkload(create(DuplicateWorkloadRequestSchema, input))
+  if (!response.workload) throw new Error('empty answer')
+  return response.workload
 }
 
 export async function createWorkload(input: {
