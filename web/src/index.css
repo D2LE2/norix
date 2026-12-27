@@ -386,6 +386,10 @@
       font-size: 13px;
       text-align: left;
     }
+    /* Easy to press with a finger: 24 px or more (#320) */
+    .nx-table--stack tbody td a {
+      padding-block: 2px;
+    }
     .nx-table--stack tbody td.nx-cell-primary {
       justify-content: flex-start;
       text-align: left;

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { cn } from 'cn'
 import { useLocale } from '../i18n'
@@ -28,6 +28,13 @@ export function ResourceWorkspace({
   const location = useLocation()
   useResourceChrome(chrome)
   const items = chrome?.menu?.groups.flatMap((g) => g.items) ?? []
+  const strip = useRef<HTMLElement>(null)
+
+  // On a phone the strip is longer than the screen: it starts at the section that is open (#320).
+  useEffect(() => {
+    const open = strip.current?.querySelector<HTMLElement>('[aria-current]')
+    if (strip.current && open) strip.current.scrollLeft = open.offsetLeft - (strip.current.clientWidth - open.offsetWidth) / 2
+  }, [location.pathname, items.length])
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -50,7 +57,7 @@ export function ResourceWorkspace({
             {chrome.actions ? <div className="flex flex-wrap items-center gap-2 xl:hidden">{chrome.actions}</div> : null}
           </div>
           {items.length > 1 ? (
-            <nav aria-label={t('shell.sectionNav')} className="-mx-4 overflow-x-auto px-4 md:hidden">
+            <nav ref={strip} aria-label={t('shell.sectionNav')} className="relative -mx-4 overflow-x-auto px-4 md:hidden">
               <ul className="flex w-max gap-1 border-b border-[var(--nx-divider)]">
                 {items.map((item, index) => {
                   const end = item.end ?? index === 0
