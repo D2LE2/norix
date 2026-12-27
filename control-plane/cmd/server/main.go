@@ -204,6 +204,13 @@ func main() {
 			logger.Info("encrypted legacy plaintext workload env_vars", "rows", n)
 		}
 
+		if n, err := norixdb.BackfillEncryptSSOSecrets(ctx, systemPool); err != nil {
+			logger.Error("sso client secret encryption backfill failed", "error", err)
+			os.Exit(1)
+		} else if n > 0 {
+			logger.Info("encrypted legacy plaintext sso client secrets", "rows", n)
+		}
+
 		if n, err := norixdb.SeedBootstrapJoinToken(ctx, systemPool); err != nil {
 			logger.Warn("bootstrap join token seed failed", "error", err)
 		} else if n > 0 {
