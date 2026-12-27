@@ -8,11 +8,11 @@ const resource = (kind: string, id: string, name: string, more: object) => ({
 const PROJECT = {
   id: 'p1',
   name: 'Shop',
-  environments: [{ id: 'e1', name: 'Production', slug: 'production' }, { id: 'e2', name: 'Staging', slug: 'staging' }],
+  environments: [{ id: 'e1', name: 'Production', slug: 'production', isolated: false }, { id: 'e2', name: 'Staging', slug: 'staging', isolated: true }],
   resources: [
     resource('app', 'a1', 'web', { environment_id: 'e1', source: 'https://github.com/acme/web.git', from_git: true, domain: 'shop.example.com' }),
     resource('app', 'a2', 'web-next', { environment_id: 'e2', source: 'nginx:1.29', status: 'failed', address: 'http://10.0.0.4:30001' }),
-    resource('database', 'd1', 'orders', { source: 'postgres', status: 'ready' }),
+    resource('database', 'd1', 'orders', { environment_id: 'e1', source: 'postgres', status: 'ready' }),
     resource('compose', 's1', 'todo', { source: 'https://github.com/acme/todo.git', changed_at: null }),
   ],
 }
@@ -40,7 +40,6 @@ test.describe('Project (#299)', () => {
     await expect(page.getByRole('heading', { name: 'Shop', level: 1 })).toBeVisible()
     await expect(page.getByRole('row')).toHaveCount(4)
     await expect(page.getByRole('link', { name: 'shop.example.com' })).toHaveAttribute('href', 'https://shop.example.com')
-    await expect(page.getByRole('row', { name: /orders/ })).toContainText('In every environment')
     await expect(page.getByRole('link', { name: /orders/ })).toHaveAttribute('href', '/databases/d1')
     await expect(page.getByRole('link', { name: /^todo/ })).toHaveAttribute('href', '/projects/p1/compose/s1')
 
@@ -49,6 +48,8 @@ test.describe('Project (#299)', () => {
     await expect(page.getByRole('row', { name: /web-next/ })).toContainText('Failed')
     await expect(page.getByRole('link', { name: '10.0.0.4:30001' })).toBeVisible()
     await expect(page.getByText('shop.example.com')).toHaveCount(0)
+    // Production has the database and the Compose app: Staging has its own network (#616).
+    await expect(page.getByRole('row')).toHaveCount(2)
     await expect(page.getByRole('link', { name: 'New resource' }).locator('visible=true')).toHaveAttribute('href', '/projects/p1/new?env=staging')
     expect(lists).toBe(0) // one request has everything
 

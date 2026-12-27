@@ -5,7 +5,7 @@
 ## Crear
 
 1. Abre **Bases de datos** → **Nueva base de datos**
-2. Elige el proyecto y el motor, y escribe un nombre. Las copias automáticas vienen activadas, cada día a las 3:00 (UTC): ahí mismo puedes cambiarlas
+2. Elige el proyecto, el entorno y el motor, y escribe un nombre. Las copias automáticas vienen activadas, cada día a las 3:00 (UTC): ahí mismo puedes cambiarlas
 3. La página de la base de datos dice qué está haciendo Norix. Si falla, dice por qué
 4. Cuando está en marcha, [conecta tu app](#conectar-una-app)
 
@@ -21,7 +21,7 @@ Si la app está en otro nodo, Norix la despliega en el nodo de la base de datos.
 
 Para usar la dirección en otro sitio, pulsa **Copiar la dirección**. Norix apunta en la auditoría quién lee la contraseña.
 
-La app tiene que estar en el **mismo proyecto** y en el **mismo servidor** que la base de datos. Comparten una red privada, en la que la base de datos tiene un nombre fijo (`norix-mdb-…`). Las apps de otros proyectos están en otras redes y no llegan a ella.
+La app tiene que estar en el **mismo [entorno](./environments-variables.md#entornos)** y en el **mismo servidor** que la base de datos. Comparten una red privada, en la que la base de datos tiene un nombre fijo (`norix-mdb-…`). Las apps de otros entornos y proyectos están en otras redes y no llegan a ella.
 
 - Una app que ya estaba en marcha antes de actualizar Norix entra en la red en su próximo despliegue.
 - Si la app está en otro servidor, usa la dirección del servidor de la base de datos y su puerto, y define `NORIX_MANAGED_DB_BIND` (mira [Acceso por red](#acceso-por-red)).
@@ -29,7 +29,7 @@ La app tiene que estar en el **mismo proyecto** y en el **mismo servidor** que l
 
 ## Acceso por red
 
-Desde fuera de su proyecto, una base de datos nueva solo acepta conexiones de la misma máquina (`127.0.0.1`), en el puerto que aparece en **Ajustes**. Docker publica los puertos saltándose `ufw`, así que una base de datos abierta sería accesible desde internet.
+Desde fuera de su entorno, una base de datos nueva solo acepta conexiones de la misma máquina (`127.0.0.1`), en el puerto que aparece en **Ajustes**. Docker publica los puertos saltándose `ufw`, así que una base de datos abierta sería accesible desde internet.
 
 Para usar otra dirección, como la IP privada del nodo en tu red privada, define `NORIX_MANAGED_DB_BIND` en `agent.env` y reinicia el agent. Con `0.0.0.0` acepta conexiones de cualquier sitio. El ajuste se aplica a los contenedores creados después del cambio.
 

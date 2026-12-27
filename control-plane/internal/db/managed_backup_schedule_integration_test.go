@@ -64,10 +64,13 @@ func TestScheduledBackups(t *testing.T) {
 	}, actor)
 	must(err)
 
-	if _, err := db.CreateManagedDatabase(ctx, pool, org, project, "postgres", "bad", "every day"); !errors.Is(err, db.ErrManagedOperation) {
+	if _, err := admin.Exec(ctx, `INSERT INTO environments (organization_id, project_id, name, slug) VALUES ($1::uuid, $2::uuid, 'Production', 'production')`, org, project); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.CreateManagedDatabase(ctx, pool, org, project, "", "postgres", "bad", "every day"); !errors.Is(err, db.ErrManagedOperation) {
 		t.Fatalf("a schedule that is not valid: %v", err)
 	}
-	created, err := db.CreateManagedDatabase(ctx, pool, org, project, "postgres", "shop", " 0  3 * * * ")
+	created, err := db.CreateManagedDatabase(ctx, pool, org, project, "", "postgres", "shop", " 0  3 * * * ")
 	must(err)
 	if created.BackupSchedule != "0 3 * * *" || created.NextBackupAt == nil || created.BackupKeep != 7 {
 		t.Fatalf("created = %+v", created)

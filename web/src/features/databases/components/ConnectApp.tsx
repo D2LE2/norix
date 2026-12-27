@@ -12,7 +12,7 @@ import { FormField } from '../../../shared/ui/Form'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { isRemoving } from '../../projects/lib/removal'
 import { deployApp, patchApp } from '../../projects/services/app-page-api'
-import { listWorkloads } from '../../projects/services/projects-api'
+import { listEnvironments, listWorkloads } from '../../projects/services/projects-api'
 import { revealManagedDatabaseUri } from '../services/databases-api'
 
 /** Saves the address and the password of a database in a variable of an app, and deploys the app (#303). */
@@ -32,14 +32,17 @@ function ConnectForm({ database, nodeName, onClose }: { database: ManagedDatabas
   const [name, setName] = useState(database.engine === ManagedDatabaseEngine.REDIS ? 'REDIS_URL' : 'DATABASE_URL')
   const [wrong, setWrong] = useState('')
   const [busy, setBusy] = useState(false)
-  const { projectId, nodeId } = database
+  const { projectId, nodeId, environmentId } = database
 
   useEffect(() => {
     let left = false
-    listWorkloads(projectId).then(
-      (items) => {
+    Promise.all([listWorkloads(projectId), listEnvironments(projectId)]).then(
+      ([items, environments]) => {
         if (left) return
-        const all = items.filter((item) => !isRemoving(item.status))
+        // Only the apps in the network of the database: its environment, or the ones that share the project's (#616).
+        const shared = environments.filter((item) => !item.isolated).map((item) => item.id)
+        const reach = shared.includes(environmentId) ? shared : [environmentId]
+        const all = items.filter((item) => !isRemoving(item.status) && reach.includes(item.environmentId))
         setApps(all)
         setAppId(all[0]?.id ?? '')
       },
@@ -48,7 +51,7 @@ function ConnectForm({ database, nodeName, onClose }: { database: ManagedDatabas
       },
     )
     return () => { left = true }
-  }, [projectId, apiError])
+  }, [projectId, environmentId, apiError])
 
   const app = apps?.find((item) => item.id === appId)
   // Only the apps on the same node reach the database.
@@ -110,7 +113,7 @@ function ConnectForm({ database, nodeName, onClose }: { database: ManagedDatabas
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t('ui.cancel')}</Button>
         {apps && !apps.length ? (
-          <Button asChild><Link to={`/projects/${projectId}/new`}>{t('nodes.new.publish')}</Link></Button>
+          <Button asChild><Link to={`/projects/${projectId}/new?env=${environmentId}`}>{t('nodes.new.publish')}</Link></Button>
         ) : (
           <Button type="submit" disabled={busy || !app || stuck}>{t('databases.connect.go')}</Button>
         )}

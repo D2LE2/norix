@@ -55,7 +55,7 @@ func TestHostPortsAreNotShared(t *testing.T) {
 	var project string
 	f.must(f.admin.QueryRow(f.ctx, `SELECT project_id::text FROM workloads WHERE id = $1::uuid`, f.workload).Scan(&project))
 	for i := range 3 {
-		_, err := db.CreateManagedDatabase(f.ctx, f.app, f.org, project, "postgres", fmt.Sprintf("db%d", i), "")
+		_, err := db.CreateManagedDatabase(f.ctx, f.app, f.org, project, "", "postgres", fmt.Sprintf("db%d", i), "")
 		f.must(err)
 	}
 

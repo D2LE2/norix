@@ -106,7 +106,7 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 			VolumeName: item.VolumeName, VolumeMountPath: item.VolumeMountPath, Action: item.Action,
 			Operation: item.Operation, OperationId: item.OperationID, BackupFile: item.BackupFile,
 			TransferUrl: item.TransferURL, TransferError: item.TransferError,
-			DeleteBackupFiles: item.DeleteBackupFiles,
+			DeleteBackupFiles: item.DeleteBackupFiles, NetworkName: item.NetworkName,
 		})
 	}
 	if _, err := db.ClaimComposeStacksForNode(ctx, pool, organizationID, nodeID); err != nil {

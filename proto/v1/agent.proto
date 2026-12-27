@@ -271,6 +271,8 @@ message DesiredManagedDatabase {
   string transfer_error = 17;
   // Old backup files to delete from the node (#522).
   repeated string delete_backup_files = 18;
+  // Docker network of its environment (#616). Empty: the one of the project.
+  string network_name = 19;
 }
 
 message ObservedManagedDatabase {

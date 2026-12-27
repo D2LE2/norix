@@ -2037,8 +2037,10 @@ type DesiredManagedDatabase struct {
 	TransferError string `protobuf:"bytes,17,opt,name=transfer_error,json=transferError,proto3" json:"transfer_error,omitempty"`
 	// Old backup files to delete from the node (#522).
 	DeleteBackupFiles []string `protobuf:"bytes,18,rep,name=delete_backup_files,json=deleteBackupFiles,proto3" json:"delete_backup_files,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Docker network of its environment (#616). Empty: the one of the project.
+	NetworkName   string `protobuf:"bytes,19,opt,name=network_name,json=networkName,proto3" json:"network_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DesiredManagedDatabase) Reset() {
@@ -2195,6 +2197,13 @@ func (x *DesiredManagedDatabase) GetDeleteBackupFiles() []string {
 		return x.DeleteBackupFiles
 	}
 	return nil
+}
+
+func (x *DesiredManagedDatabase) GetNetworkName() string {
+	if x != nil {
+		return x.NetworkName
+	}
+	return ""
 }
 
 type ObservedManagedDatabase struct {
@@ -6172,7 +6181,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x14running_workload_ids\x18\x05 \x03(\tR\x12runningWorkloadIds\x128\n" +
 	"\fcapabilities\x18\x06 \x01(\v2\x14.v1.NodeCapabilitiesR\fcapabilities\x12Y\n" +
 	"\x1aobserved_managed_databases\x18\a \x03(\v2\x1b.v1.ObservedManagedDatabaseR\x18observedManagedDatabases\x12/\n" +
-	"\tinventory\x18\b \x01(\v2\x11.v1.NodeInventoryR\tinventory\"\xa8\x05\n" +
+	"\tinventory\x18\b \x01(\v2\x11.v1.NodeInventoryR\tinventory\"\xcb\x05\n" +
 	"\x16DesiredManagedDatabase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -6195,7 +6204,8 @@ const file_v1_agent_proto_rawDesc = "" +
 	"backupFile\x12!\n" +
 	"\ftransfer_url\x18\x10 \x01(\tR\vtransferUrl\x12%\n" +
 	"\x0etransfer_error\x18\x11 \x01(\tR\rtransferError\x12.\n" +
-	"\x13delete_backup_files\x18\x12 \x03(\tR\x11deleteBackupFiles\x1a:\n" +
+	"\x13delete_backup_files\x18\x12 \x03(\tR\x11deleteBackupFiles\x12!\n" +
+	"\fnetwork_name\x18\x13 \x01(\tR\vnetworkName\x1a:\n" +
 	"\fEnvVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf6\x02\n" +

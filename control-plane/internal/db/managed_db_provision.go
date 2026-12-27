@@ -23,6 +23,7 @@ type ManagedConnSecret struct {
 type DesiredManagedDatabase struct {
 	ID              string
 	ProjectID       string
+	NetworkName     string // empty: the network of the project
 	Name            string
 	Engine          string
 	Image           string
@@ -209,9 +210,9 @@ func DecryptManagedSecret(enc, nonce []byte) (ManagedConnSecret, error) {
 }
 
 type managedDBRow struct {
-	ID, ProjectID, Engine, Name, Status string
-	HostPort                            int32
-	Enc, Nonce                          []byte
+	ID, ProjectID, Engine, Name, Status, NetworkName string
+	HostPort                                         int32
+	Enc, Nonce                                       []byte
 }
 
 // ListDesiredManagedDatabasesForNode returns engine containers this node should run.
@@ -226,7 +227,8 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, project_id::text, engine, name, status, COALESCE(host_port, 0),
-		       connection_secret_enc, connection_secret_nonce
+		       connection_secret_enc, connection_secret_nonce,
+		       (SELECT `+environmentNetworkSQL+` FROM environments e WHERE e.id = environment_id)
 		FROM managed_databases
 		WHERE organization_id = $1::uuid
 		  AND (node_id IS NULL OR node_id = $2::uuid)
@@ -239,7 +241,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	var pending []managedDBRow
 	for rows.Next() {
 		var row managedDBRow
-		if err := rows.Scan(&row.ID, &row.ProjectID, &row.Engine, &row.Name, &row.Status, &row.HostPort, &row.Enc, &row.Nonce); err != nil {
+		if err := rows.Scan(&row.ID, &row.ProjectID, &row.Engine, &row.Name, &row.Status, &row.HostPort, &row.Enc, &row.Nonce, &row.NetworkName); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -308,6 +310,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 		if err != nil {
 			continue
 		}
+		item.NetworkName = row.NetworkName
 		item.ProjectID, item.Name, item.Engine, item.Image = row.ProjectID, row.Name, row.Engine, image
 		item.EnvVars, item.Command, item.HostPort, item.ContainerPort = env, cmd, hostPort, cport
 		item.VolumeName, item.VolumeMountPath, item.Action = ManagedDBVolumeName(row.ID), mount, "run"

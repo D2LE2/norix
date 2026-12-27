@@ -155,6 +155,9 @@ func CreateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		return Workload{}, err
 	}
 	workload.EnvironmentID = envID
+	if err := checkSharedName(ctx, tx, workload.ProjectID, envID, "", workload.Name); err != nil {
+		return Workload{}, err
+	}
 	var affinityOut, antiOut string
 	mountsJSON, err := EncodeVolumeMounts(workload.VolumeMounts)
 	if err != nil {
@@ -421,6 +424,14 @@ func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 		return Workload{}, err
 	}
 	if err := lockLiveWorkload(ctx, tx, workload.ID); err != nil {
+		return Workload{}, err
+	}
+	var projectID, environmentID string
+	if err := tx.QueryRow(ctx, `SELECT project_id::text, environment_id::text FROM workloads WHERE id = $1::uuid`,
+		workload.ID).Scan(&projectID, &environmentID); err != nil {
+		return Workload{}, err
+	}
+	if err := checkSharedName(ctx, tx, projectID, environmentID, workload.ID, workload.Name); err != nil {
 		return Workload{}, err
 	}
 	var affinityOut, antiOut string

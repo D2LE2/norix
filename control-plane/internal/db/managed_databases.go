@@ -12,22 +12,24 @@ import (
 )
 
 type ManagedDatabase struct {
-	ID             string
-	OrganizationID string
-	ProjectID      string
-	Engine         string
-	Name           string
-	Status         string
-	NodeID         string
-	VolumePath     string
-	BackupSchedule string
-	LastBackupAt   *time.Time
-	BackupKeep     int32
-	NextBackupAt   *time.Time
-	HostPort       int32
-	ContainerID    string
-	ConnectionURI  string
-	LastError      string
+	ID              string
+	OrganizationID  string
+	ProjectID       string
+	EnvironmentID   string
+	EnvironmentName string
+	Engine          string
+	Name            string
+	Status          string
+	NodeID          string
+	VolumePath      string
+	BackupSchedule  string
+	LastBackupAt    *time.Time
+	BackupKeep      int32
+	NextBackupAt    *time.Time
+	HostPort        int32
+	ContainerID     string
+	ConnectionURI   string
+	LastError       string
 }
 
 func engineFromString(engine string) (string, error) {
@@ -77,7 +79,7 @@ func DefaultBackupPath(volumePath, databaseID string) string {
 	return fmt.Sprintf("%s/backups/%s-%d.dump", base, id, time.Now().UTC().Unix())
 }
 
-func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, engine, name, backupSchedule string) (ManagedDatabase, error) {
+func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, environmentID, engine, name, backupSchedule string) (ManagedDatabase, error) {
 	engine, err := engineFromString(engine)
 	if err != nil {
 		return ManagedDatabase{}, err
@@ -111,19 +113,23 @@ func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return ManagedDatabase{}, err
 	}
+	environmentID, err = ResolveWorkloadEnvironmentID(ctx, tx, projectID, environmentID, "")
+	if err != nil {
+		return ManagedDatabase{}, err
+	}
 	var item ManagedDatabase
 	var lastBackup *time.Time
 	err = tx.QueryRow(ctx, `
 		INSERT INTO managed_databases (organization_id, project_id, engine, name, status, volume_path,
-		                               connection_secret_enc, connection_secret_nonce, backup_schedule, backup_next_at)
-		VALUES ($1::uuid, $2::uuid, $3, $4, 'provisioning', $5, $6, $7, $8, $9)
-		RETURNING id::text, organization_id::text, project_id::text, engine, name, status,
+		                               connection_secret_enc, connection_secret_nonce, backup_schedule, backup_next_at, environment_id)
+		VALUES ($1::uuid, $2::uuid, $3, $4, 'provisioning', $5, $6, $7, $8, $9, $10::uuid)
+		RETURNING id::text, organization_id::text, project_id::text, environment_id::text, (SELECT e.name FROM environments e WHERE e.id = environment_id) AS environment_name, engine, name, status,
 		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
 		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at`,
 		tenantID, projectID, engine, name, fmt.Sprintf("docker:%s", ManagedDBVolumeName("pending")),
-		secretEnc, secretNonce, backupSchedule, nextBackup,
+		secretEnc, secretNonce, backupSchedule, nextBackup, environmentID,
 	).Scan(
-		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Engine, &item.Name, &item.Status,
+		&item.ID, &item.OrganizationID, &item.ProjectID, &item.EnvironmentID, &item.EnvironmentName, &item.Engine, &item.Name, &item.Status,
 		&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
 		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError, &item.BackupKeep, &item.NextBackupAt,
 	)
@@ -149,7 +155,7 @@ func ListManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 		return nil, err
 	}
 	query := `
-		SELECT id::text, organization_id::text, project_id::text, engine, name, status,
+		SELECT id::text, organization_id::text, project_id::text, environment_id::text, (SELECT e.name FROM environments e WHERE e.id = environment_id) AS environment_name, engine, name, status,
 		       COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
 		       COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at
 		FROM managed_databases WHERE organization_id = $1::uuid`
@@ -169,7 +175,7 @@ func ListManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 		var item ManagedDatabase
 		var lastBackup *time.Time
 		if err := rows.Scan(
-			&item.ID, &item.OrganizationID, &item.ProjectID, &item.Engine, &item.Name, &item.Status,
+			&item.ID, &item.OrganizationID, &item.ProjectID, &item.EnvironmentID, &item.EnvironmentName, &item.Engine, &item.Name, &item.Status,
 			&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
 			&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError, &item.BackupKeep, &item.NextBackupAt,
 		); err != nil {
@@ -233,12 +239,12 @@ func DeleteManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 	err = tx.QueryRow(ctx, `
 		UPDATE managed_databases SET status = 'deleting', last_error = '', updated_at = NOW()
 		WHERE id = $1::uuid AND organization_id = $2::uuid
-		RETURNING id::text, organization_id::text, project_id::text, engine, name, status,
+		RETURNING id::text, organization_id::text, project_id::text, environment_id::text, (SELECT e.name FROM environments e WHERE e.id = environment_id) AS environment_name, engine, name, status,
 		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
 		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at`,
 		databaseID, tenantID,
 	).Scan(
-		&out.ID, &out.OrganizationID, &out.ProjectID, &out.Engine, &out.Name, &out.Status,
+		&out.ID, &out.OrganizationID, &out.ProjectID, &out.EnvironmentID, &out.EnvironmentName, &out.Engine, &out.Name, &out.Status,
 		&out.NodeID, &out.VolumePath, &out.BackupSchedule, &lastBackup,
 		&out.HostPort, &out.ContainerID, &out.ConnectionURI, &out.LastError, &out.BackupKeep, &out.NextBackupAt,
 	)

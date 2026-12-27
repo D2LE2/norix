@@ -4,7 +4,18 @@ Norix combina **entornos de proyecto** con **variables compartidas jerárquicas*
 
 ## Entornos
 
-Cada proyecto tiene uno o más **entornos** (por ejemplo `production`, `staging`). Cada app pertenece a un entorno. La página del proyecto tiene una pestaña por entorno. Las bases de datos y las apps con Compose son del proyecto, así que salen en todos los entornos. Para borrar un entorno vacío, abre **Zona de peligro** en el proyecto; `production` se queda siempre.
+Cada proyecto tiene uno o más **entornos** (por ejemplo `production`, `staging`). Cada app pertenece a un entorno. La página del proyecto tiene una pestaña por entorno.
+
+Cada entorno tiene sus propios nombres, bases de datos y red privada ([#616](https://github.com/D2LE2/norix/issues/616)):
+
+- `web` puede estar en Producción y en Staging a la vez.
+- Una app llega por su nombre solo a las bases de datos de su entorno. Los nombres internos son `<app>.<proyecto>.norix.internal` en Producción y `<app>.<entorno>.<proyecto>.norix.internal` en los demás.
+- Un puerto que una app publica en su servidor sigue abierto para todo lo que llegue a ese servidor. Para limitar a dónde se conecta una app, mira [Redes](./network.md).
+- Las [apps con Compose](./compose-stacks.md) están en la red de Producción.
+
+**Los entornos creados antes de esta versión** siguen compartiendo la red de Producción, para que nada deje de funcionar al actualizar. Sus bases de datos están ahora en Producción. Dos entornos que comparten red no pueden tener una app con el mismo nombre. Para separar uno, crea un entorno nuevo y lleva allí sus apps. También hay que actualizar el agente de cada nodo.
+
+Para borrar un entorno vacío, abre **Zona de peligro** en el proyecto; `production` se queda siempre.
 
 Ver también: [primeros pasos](./getting-started.md), [almacenes de variables](./variable-stores.md).
 

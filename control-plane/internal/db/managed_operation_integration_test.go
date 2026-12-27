@@ -48,7 +48,10 @@ func TestManagedDatabaseOperations(t *testing.T) {
 	node := one(`INSERT INTO nodes (organization_id, name, token_hash, status) VALUES ($1::uuid, 'n1', '\x01', 'online') RETURNING id::text`, org)
 	other := one(`INSERT INTO nodes (organization_id, name, token_hash, status) VALUES ($1::uuid, 'n2', '\x02', 'online') RETURNING id::text`, org)
 
-	created, err := db.CreateManagedDatabase(ctx, pool, org, project, "postgres", "shop", "")
+	if _, err := admin.Exec(ctx, `INSERT INTO environments (organization_id, project_id, name, slug) VALUES ($1::uuid, $2::uuid, 'Production', 'production')`, org, project); err != nil {
+		t.Fatal(err)
+	}
+	created, err := db.CreateManagedDatabase(ctx, pool, org, project, "", "postgres", "shop", "")
 	if err != nil {
 		t.Fatal(err)
 	}

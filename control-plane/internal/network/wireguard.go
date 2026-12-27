@@ -51,6 +51,11 @@ func ServiceFQDN(projectName, workloadName string) string {
 	return fmt.Sprintf("%s.%s.%s", sanitizeDNS(workloadName), sanitizeDNS(projectName), DNSSuffix)
 }
 
+// EnvironmentFQDN is the name of an app of an isolated environment (#616).
+func EnvironmentFQDN(projectName, environmentSlug, workloadName string) string {
+	return fmt.Sprintf("%s.%s", sanitizeDNS(workloadName), ServiceFQDN(projectName, environmentSlug))
+}
+
 // DNSRecord is an internal overlay DNS entry (hosts-file style).
 type DNSRecord struct {
 	Name  string

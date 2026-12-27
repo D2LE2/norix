@@ -110,8 +110,8 @@ func TestTasksOfADatabaseAndADomain(t *testing.T) {
 	f := newAdoptFixture(t)
 	var database string
 	f.must(f.admin.QueryRow(f.ctx, `
-		INSERT INTO managed_databases (organization_id, project_id, engine, name, status, node_id, container_id)
-		SELECT organization_id, project_id, 'postgres', 'orders', 'provisioning', $2::uuid, 'c9' FROM workloads WHERE id = $1::uuid
+		INSERT INTO managed_databases (organization_id, project_id, environment_id, engine, name, status, node_id, container_id)
+		SELECT organization_id, project_id, environment_id, 'postgres', 'orders', 'provisioning', $2::uuid, 'c9' FROM workloads WHERE id = $1::uuid
 		RETURNING id::text`, f.workload, f.node).Scan(&database))
 	f.task("database", "starting", false)
 	f.exec(`UPDATE managed_databases SET status = 'ready' WHERE id = $1::uuid`, database)

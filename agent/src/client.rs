@@ -156,6 +156,9 @@ pub struct DesiredManagedDatabase {
     pub id: String,
     #[serde(default)]
     pub project_id: String,
+    /// Empty: the network of the project.
+    #[serde(default)]
+    pub network_name: String,
     #[allow(dead_code)]
     #[serde(default)]
     pub name: String,

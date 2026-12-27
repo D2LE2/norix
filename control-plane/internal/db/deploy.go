@@ -13,8 +13,13 @@ import (
 )
 
 // workloadNetworkSQL is the Docker network of an app of a stack. Empty: the network of its project.
+// environmentNetworkSQL is the Docker network of the environment e (#616). Empty: the one of the
+// project, that the agent knows. Production and the environments older than migration 59 have it.
+const environmentNetworkSQL = `CASE WHEN e.isolated
+	THEN 'norix-p-' || replace(e.project_id::text, '-', '') || '-' || substr(replace(e.id::text, '-', ''), 1, 12) ELSE '' END`
+
 const workloadNetworkSQL = `CASE
-		         WHEN w.stack_id IS NULL THEN ''
+		         WHEN w.stack_id IS NULL THEN (SELECT ` + environmentNetworkSQL + ` FROM environments e WHERE e.id = w.environment_id)
 		         ELSE 'norix-stack-' || substr(replace(w.stack_id::text, '-', ''), 1, 12)
 		       END`
 

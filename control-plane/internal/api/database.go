@@ -36,18 +36,20 @@ func managedDBEngine(engine paasv1.ManagedDatabaseEngine) string {
 
 func managedDBToProto(item db.ManagedDatabase) *paasv1.ManagedDatabase {
 	out := &paasv1.ManagedDatabase{
-		Id:             item.ID,
-		ProjectId:      item.ProjectID,
-		Name:           item.Name,
-		Status:         item.Status,
-		NodeId:         item.NodeID,
-		VolumePath:     item.VolumePath,
-		BackupSchedule: item.BackupSchedule,
-		ConnectionUri:  item.ConnectionURI,
-		HostPort:       item.HostPort,
-		ContainerId:    item.ContainerID,
-		LastError:      item.LastError,
-		BackupKeep:     item.BackupKeep,
+		Id:              item.ID,
+		ProjectId:       item.ProjectID,
+		EnvironmentId:   item.EnvironmentID,
+		EnvironmentName: item.EnvironmentName,
+		Name:            item.Name,
+		Status:          item.Status,
+		NodeId:          item.NodeID,
+		VolumePath:      item.VolumePath,
+		BackupSchedule:  item.BackupSchedule,
+		ConnectionUri:   item.ConnectionURI,
+		HostPort:        item.HostPort,
+		ContainerId:     item.ContainerID,
+		LastError:       item.LastError,
+		BackupKeep:      item.BackupKeep,
 	}
 	if item.NextBackupAt != nil {
 		out.NextBackupAt = item.NextBackupAt.Unix()
@@ -101,8 +103,11 @@ func (service DatabaseService) CreateManagedDatabase(ctx context.Context, reques
 	}); err != nil {
 		return nil, err
 	}
-	item, err := db.CreateManagedDatabase(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), engine, request.GetName(), request.GetBackupSchedule())
+	item, err := db.CreateManagedDatabase(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), request.GetEnvironmentId(), engine, request.GetName(), request.GetBackupSchedule())
 	if err != nil {
+		if errors.Is(err, db.ErrEnvironmentInvalid) {
+			return nil, environmentError("create managed database", err)
+		}
 		if errors.Is(err, db.ErrManagedOperation) ||
 			strings.Contains(err.Error(), "required") ||
 			strings.Contains(err.Error(), "unsupported") ||

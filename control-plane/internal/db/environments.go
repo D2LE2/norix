@@ -16,7 +16,7 @@ const maxEnvironmentsPerProject = 32
 
 var ErrEnvironmentInvalid = errors.New("invalid environment")
 var ErrEnvironmentNotFound = errors.New("environment not found")
-var ErrEnvironmentInUse = errors.New("environment has applications")
+var ErrEnvironmentInUse = errors.New("environment has applications or databases")
 
 var environmentSlugPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`)
 
@@ -26,6 +26,7 @@ type Environment struct {
 	ProjectID string
 	Name      string
 	Slug      string
+	Isolated  bool
 	CreatedAt time.Time
 }
 
@@ -74,8 +75,8 @@ func validateEnvironmentName(name string) error {
 func EnsureDefaultProductionEnvironment(ctx context.Context, tx pgx.Tx, organizationID, projectID string) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `
-		INSERT INTO environments (organization_id, project_id, name, slug)
-		VALUES ($1::uuid, $2::uuid, 'Production', 'production')
+		INSERT INTO environments (organization_id, project_id, name, slug, isolated)
+		VALUES ($1::uuid, $2::uuid, 'Production', 'production', FALSE)
 		ON CONFLICT (project_id, slug) DO UPDATE SET name = EXCLUDED.name
 		RETURNING id::text`, organizationID, projectID).Scan(&id)
 	if err != nil {
@@ -126,6 +127,25 @@ func ResolveWorkloadEnvironmentID(ctx context.Context, tx pgx.Tx, projectID, env
 	return id, nil
 }
 
+// checkSharedName rejects a name that another environment uses, when both share the network of the
+// project: the two apps would have the same internal name (#616).
+func checkSharedName(ctx context.Context, tx pgx.Tx, projectID, environmentID, workloadID, name string) error {
+	var taken bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM environments mine
+			JOIN environments e ON e.project_id = mine.project_id AND e.id <> mine.id AND NOT e.isolated
+			JOIN workloads w ON w.environment_id = e.id AND w.name = $4 AND w.id::text <> $3
+			WHERE mine.id = $2::uuid AND mine.project_id = $1::uuid AND NOT mine.isolated)`,
+		projectID, environmentID, workloadID, name).Scan(&taken); err != nil {
+		return err
+	}
+	if taken {
+		return invalidEnvironment("another environment that shares its network with this one has an application with this name")
+	}
+	return nil
+}
+
 func ListEnvironments(ctx context.Context, pool *pgxpool.Pool, organizationID, projectID string) ([]Environment, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -136,7 +156,7 @@ func ListEnvironments(ctx context.Context, pool *pgxpool.Pool, organizationID, p
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, project_id::text, name, slug, created_at
+		SELECT id::text, project_id::text, name, slug, isolated, created_at
 		FROM environments
 		WHERE project_id = $1::uuid
 		ORDER BY created_at, slug`, projectID)
@@ -147,7 +167,7 @@ func ListEnvironments(ctx context.Context, pool *pgxpool.Pool, organizationID, p
 	out := make([]Environment, 0)
 	for rows.Next() {
 		var item Environment
-		if err := rows.Scan(&item.ID, &item.ProjectID, &item.Name, &item.Slug, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.ProjectID, &item.Name, &item.Slug, &item.Isolated, &item.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, item)
@@ -192,9 +212,9 @@ func CreateEnvironment(ctx context.Context, pool *pgxpool.Pool, organizationID s
 	err = tx.QueryRow(ctx, `
 		INSERT INTO environments (organization_id, project_id, name, slug)
 		VALUES ($1::uuid, $2::uuid, $3, $4)
-		RETURNING id::text, project_id::text, name, slug, created_at`,
+		RETURNING id::text, project_id::text, name, slug, isolated, created_at`,
 		organizationID, projectID, strings.TrimSpace(name), slug,
-	).Scan(&item.ID, &item.ProjectID, &item.Name, &item.Slug, &item.CreatedAt)
+	).Scan(&item.ID, &item.ProjectID, &item.Name, &item.Slug, &item.Isolated, &item.CreatedAt)
 	if err != nil {
 		if strings.Contains(err.Error(), "environments_project_id_slug_key") {
 			return Environment{}, invalidEnvironment("slug already exists in this project")
@@ -237,9 +257,9 @@ func UpdateEnvironment(ctx context.Context, pool *pgxpool.Pool, organizationID, 
 	err = tx.QueryRow(ctx, `
 		UPDATE environments SET name = $2, slug = $3
 		WHERE id = $1::uuid
-		RETURNING id::text, project_id::text, name, slug, created_at`,
+		RETURNING id::text, project_id::text, name, slug, isolated, created_at`,
 		id, strings.TrimSpace(name), slug,
-	).Scan(&item.ID, &item.ProjectID, &item.Name, &item.Slug, &item.CreatedAt)
+	).Scan(&item.ID, &item.ProjectID, &item.Name, &item.Slug, &item.Isolated, &item.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Environment{}, ErrEnvironmentNotFound
 	}
@@ -279,12 +299,12 @@ func DeleteEnvironment(ctx context.Context, pool *pgxpool.Pool, organizationID, 
 	}
 	var inUse int
 	if err := tx.QueryRow(ctx, `
-		SELECT count(*) FROM workloads
-		WHERE environment_id = $1::uuid AND status <> 'deleting'`, id).Scan(&inUse); err != nil {
+		SELECT (SELECT count(*) FROM workloads WHERE environment_id = $1::uuid)
+		     + (SELECT count(*) FROM managed_databases WHERE environment_id = $1::uuid)`, id).Scan(&inUse); err != nil {
 		return err
 	}
 	if inUse > 0 {
-		return fmt.Errorf("%w: remove or delete applications first", ErrEnvironmentInUse)
+		return fmt.Errorf("%w: delete them first", ErrEnvironmentInUse)
 	}
 	tag, err := tx.Exec(ctx, `DELETE FROM environments WHERE id = $1::uuid`, id)
 	if err != nil {
