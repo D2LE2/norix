@@ -35,8 +35,8 @@ test.describe('Networks (#304, #645)', () => {
     await expect(dialog).toHaveCount(0)
     await page.reload()
     await expect(row).toContainText('203.0.113.10, 198.51.100.0/24')
-    // No node runs it, so the panel must not say that it is limited now.
-    await expect(row).toContainText('Limited when it starts')
+    // Without a node it waits. With one that is not root, as in CI, it says that it is open, and why.
+    await expect(row).toContainText(/Limited when it starts|Not limited.*nft/)
 
     await row.getByRole('button').click()
     await dialog.getByRole('radio', { name: /All the internet/ }).check()
