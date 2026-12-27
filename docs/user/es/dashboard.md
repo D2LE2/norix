@@ -15,9 +15,9 @@ Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según l
 | **Organización** | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
 | | **Notificaciones** | Dónde envía cada proyecto sus avisos |
 | **Herramientas** | **Servicios** | Apps ya preparadas: [plantillas](./app-templates.md) |
-| | **Vistas previas** | Un despliegue por pull request |
+| | **Vistas previas** | Una copia temporal de la app por cada pull request: [guía](./previews.md) |
 | | **Sandboxes** | Entornos temporales: [guía](./sandboxes.md) |
-| | **Motores** | Funciones Wasm |
+| | **Funciones Wasm** | Programas pequeños en un archivo: [guía](./wasm.md) |
 
 El menú dice en rojo cuántas apps y dominios fallan, y cuántos nodos están conectados.
 

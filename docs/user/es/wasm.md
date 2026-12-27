@@ -2,7 +2,7 @@
 
 > **Experimental.** El agent no vuelve a arrancar un proceso `wasmtime serve` que se para ([#341](https://github.com/D2LE2/norix/issues/341)).
 
-Registra funciones Wasm en la página **Runtimes** del panel. El panel envía el plan a los agents en cada aviso. Los agents descargan los ficheros `.wasm` y los ejecutan con **Wasmtime**, con límites de cómputo (*fuel*) y de memoria.
+Registra funciones Wasm en la página **Funciones Wasm** del panel. El panel envía el plan a los agents en cada aviso. Los agents descargan los ficheros `.wasm` y los ejecutan con **Wasmtime**, con límites de cómputo (*fuel*) y de memoria.
 
 ## De dónde sale el fichero
 
@@ -20,6 +20,17 @@ Si no se consigue el fichero, la función queda en `failed`.
 - Puerto: `listen_port` fijo entre **19000 y 19999**, calculado con el id de la función; nombre del tipo `*.wasm.norix.internal`
 
 `wasmtime serve` arranca solo si está instalado. Para desactivarlo, pon `NORIX_WASM_SERVE=0` en el agent.
+
+## Estados
+
+| Estado | Significado |
+|---|---|
+| Pendiente | Ningún nodo ha dicho todavía que tiene el archivo |
+| En marcha | `wasmtime` responde las visitas |
+| No responde | El nodo tiene el archivo, pero `wasmtime` no está instalado en él |
+| Fallido | El nodo no pudo conseguir el archivo |
+
+**Borrar** quita la función y su dirección. Con su próximo plan, los nodos paran su proceso y borran su archivo. Un nodo con un agent anterior a 1.0.0 conserva el proceso hasta que el agent se reinicia.
 
 ## Proxy
 

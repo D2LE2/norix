@@ -6,12 +6,14 @@ Cada pull request recibe su propia dirección con la app desplegada (#21).
 
 ## Cómo funciona
 
-1. Configura en el panel la organización, el proyecto y los secretos de GitHub.
+1. Abre **Vistas previas** en el panel. Te da las tres líneas que hay que añadir al panel y la dirección para GitHub.
 2. Añade en GitHub un webhook de eventos `pull_request` hacia `POST /api/webhooks/github`.
 3. Al abrir, actualizar o reabrir un PR, Norix crea o actualiza la app `pr-<número>-<repositorio>-<código>`, construye el último commit y le pone el dominio `pr-<n>.<repositorio>-<código>.preview.localhost`. Si existe `NORIX_GITHUB_TOKEN`, comenta la dirección en el PR.
-4. Al cerrar el PR, al caducar o al pulsar **Destruir** en el panel, la preview queda como destruida y su app se borra.
+4. Al cerrar el PR, al caducar o al pulsar **Borrar** en el panel, la preview queda como destruida y su app se borra.
 
 ## Variables del panel
+
+Con Docker van en `/data/norix/source/.env`; sin Docker, en `/etc/norix/control-plane.env`. Reinicia el panel después de cambiarlas.
 
 | Variable | Obligatoria | Significado |
 |---|---|---|
@@ -33,4 +35,4 @@ Para direcciones públicas con HTTPS hace falta un DNS comodín para `*.preview.
 - Secret: el mismo valor que `NORIX_GITHUB_WEBHOOK_SECRET`
 - Eventos: **Pull requests**
 
-La página **Previews** del panel muestra la lista. Las que caducan se destruyen solas; Norix lo revisa cada 30 segundos.
+La página **Vistas previas** muestra las que existen, con un enlace al pull request, a la app y a su dirección. Las que caducan se borran solas; Norix lo revisa cada 30 segundos.

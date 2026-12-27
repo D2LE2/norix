@@ -13,6 +13,9 @@ message PRPreview {
   string preview_url = 6;
   int64 github_comment_id = 7;
   int64 created_at = 8;
+  // Output only. The app of the preview, empty when it does not exist (#307).
+  string app_id = 9;
+  int64 expires_at = 10;
 }
 
 message ListPreviewsRequest {
@@ -21,6 +24,9 @@ message ListPreviewsRequest {
 
 message ListPreviewsResponse {
   repeated PRPreview previews = 1;
+  // The webhook secret, the organization and the project are set on the server of the panel (#307).
+  bool configured = 2;
+  string organization_id = 3;
 }
 
 message UpsertPreviewRequest {

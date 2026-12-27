@@ -14,7 +14,7 @@ for (const locale of ['en', 'es'] as const) {
     const found = Object.entries(messages[locale])
       .filter(([key]) => !key.startsWith('find.words.')) // people may still search for the old words
       .filter(([key]) => !['nav.backups', 'ops.title', 'ops.breadcrumb'].includes(key)) // the name of the page
-      .map(([key, text]) => [key, text.replace(/\{\w+\}/g, '').replace(/NORIX_\w+|\((readiness|liveness)\)|\/var\/lib\/\S+/g, '')])
+      .map(([key, text]) => [key, text.replace(/\{\w+\}/g, '').replace(/NORIX_\w+|\((readiness|liveness)\)|\/(var\/lib|etc\/norix)\/\S+/g, '')])
       .filter(([, text]) => RETIRED[locale].test(text))
     expect(found).toEqual([])
   })

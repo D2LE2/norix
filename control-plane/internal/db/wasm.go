@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"strings"
@@ -76,13 +77,40 @@ func CreateWasmFunction(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	fn.ListenPort = WasmListenPort(fn.ID)
 	fn.Hostname = wasmHostname(projectName, fn.Name)
 	_, err = tx.Exec(ctx, `
-		UPDATE wasm_functions SET status = 'ready', listen_port = $2, hostname = $3, updated_at = NOW()
+		UPDATE wasm_functions SET listen_port = $2, hostname = $3, updated_at = NOW()
 		WHERE id = $1::uuid`, fn.ID, fn.ListenPort, fn.Hostname)
 	if err != nil {
 		return WasmFunction{}, err
 	}
-	fn.Status = "ready"
+	// It stays pending until a node says that it has the file (#307).
 	return fn, tx.Commit(ctx)
+}
+
+// ErrWasmFunctionNotFound is returned when the function does not exist in the tenant.
+var ErrWasmFunctionNotFound = errors.New("function not found")
+
+// DeleteWasmFunction removes the function and its route. The nodes stop it with their next plan.
+func DeleteWasmFunction(ctx context.Context, pool *pgxpool.Pool, tenantID, id string, actor AuditActor) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return err
+	}
+	var name string
+	err = tx.QueryRow(ctx, `DELETE FROM wasm_functions WHERE id::text = $1 RETURNING name`, id).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrWasmFunctionNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("delete wasm function: %w", err)
+	}
+	if err := writeAudit(ctx, tx, tenantID, "wasm.deleted", "wasm_function", id, actor, map[string]string{"name": name}); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // ApplyObservedWasm updates wasm_functions status from agent ReportWasm.

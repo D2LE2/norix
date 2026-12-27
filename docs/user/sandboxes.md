@@ -68,6 +68,8 @@ A container shares the kernel of the server. Do not use sandboxes for code that 
 
 Panel exec timeout override: `NORIX_SANDBOX_EXEC_TIMEOUT` (seconds or Go duration, e.g. `90s`).
 
-## UI
+## Panel
 
-**Sandboxes** in the dashboard lists project sandboxes, creates with TTL/template, and destroys. Use the CLI for `run` / `exec` streaming to a terminal.
+**Sandboxes** shows the ones that still exist and how much time each one has left. To create one, write a name and choose what it starts with (empty, Python, Node.js or Go) and when it is deleted. It has no internet, 1 processor and 512 MB; for other values, use the CLI. Its page gives the command to run something in it.
+
+If the panel has no access to Docker, the page says so before you create one. That is how the Docker installation starts: see [Docker socket](./docker-socket.md).

@@ -76,8 +76,8 @@ func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, san
 	if err != nil {
 		return Sandbox{}, err
 	}
-	if _, err := containerEngine(); err != nil {
-		return Sandbox{}, err
+	if !SandboxesAvailable(ctx) {
+		return Sandbox{}, ErrNoContainerEngine
 	}
 
 	// Prefer claiming a warm-pool sandbox (already pool_ready + container).

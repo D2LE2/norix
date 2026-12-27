@@ -339,6 +339,86 @@ func (x *CreateWasmFunctionResponse) GetFunction() *WasmFunction {
 	return nil
 }
 
+type DeleteWasmFunctionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteWasmFunctionRequest) Reset() {
+	*x = DeleteWasmFunctionRequest{}
+	mi := &file_v1_wasm_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteWasmFunctionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteWasmFunctionRequest) ProtoMessage() {}
+
+func (x *DeleteWasmFunctionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_wasm_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteWasmFunctionRequest.ProtoReflect.Descriptor instead.
+func (*DeleteWasmFunctionRequest) Descriptor() ([]byte, []int) {
+	return file_v1_wasm_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *DeleteWasmFunctionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteWasmFunctionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteWasmFunctionResponse) Reset() {
+	*x = DeleteWasmFunctionResponse{}
+	mi := &file_v1_wasm_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteWasmFunctionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteWasmFunctionResponse) ProtoMessage() {}
+
+func (x *DeleteWasmFunctionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_wasm_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteWasmFunctionResponse.ProtoReflect.Descriptor instead.
+func (*DeleteWasmFunctionResponse) Descriptor() ([]byte, []int) {
+	return file_v1_wasm_proto_rawDescGZIP(), []int{6}
+}
+
 var File_v1_wasm_proto protoreflect.FileDescriptor
 
 const file_v1_wasm_proto_rawDesc = "" +
@@ -371,10 +451,14 @@ const file_v1_wasm_proto_rawDesc = "" +
 	"fuel_limit\x18\x04 \x01(\x03R\tfuelLimit\x12&\n" +
 	"\x0fmemory_limit_mb\x18\x05 \x01(\x05R\rmemoryLimitMb\"J\n" +
 	"\x1aCreateWasmFunctionResponse\x12,\n" +
-	"\bfunction\x18\x01 \x01(\v2\x10.v1.WasmFunctionR\bfunction2\xb4\x01\n" +
+	"\bfunction\x18\x01 \x01(\v2\x10.v1.WasmFunctionR\bfunction\"+\n" +
+	"\x19DeleteWasmFunctionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1c\n" +
+	"\x1aDeleteWasmFunctionResponse2\x89\x02\n" +
 	"\vWasmService\x12P\n" +
 	"\x11ListWasmFunctions\x12\x1c.v1.ListWasmFunctionsRequest\x1a\x1d.v1.ListWasmFunctionsResponse\x12S\n" +
-	"\x12CreateWasmFunction\x12\x1d.v1.CreateWasmFunctionRequest\x1a\x1e.v1.CreateWasmFunctionResponseBx\n" +
+	"\x12CreateWasmFunction\x12\x1d.v1.CreateWasmFunctionRequest\x1a\x1e.v1.CreateWasmFunctionResponse\x12S\n" +
+	"\x12DeleteWasmFunction\x12\x1d.v1.DeleteWasmFunctionRequest\x1a\x1e.v1.DeleteWasmFunctionResponseBx\n" +
 	"\x06com.v1B\tWasmProtoP\x01Z;github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1\xa2\x02\x03VXX\xaa\x02\x02V1\xca\x02\x02V1\xe2\x02\x0eV1\\GPBMetadata\xea\x02\x02V1b\x06proto3"
 
 var (
@@ -389,23 +473,27 @@ func file_v1_wasm_proto_rawDescGZIP() []byte {
 	return file_v1_wasm_proto_rawDescData
 }
 
-var file_v1_wasm_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_v1_wasm_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_v1_wasm_proto_goTypes = []any{
 	(*WasmFunction)(nil),               // 0: v1.WasmFunction
 	(*ListWasmFunctionsRequest)(nil),   // 1: v1.ListWasmFunctionsRequest
 	(*ListWasmFunctionsResponse)(nil),  // 2: v1.ListWasmFunctionsResponse
 	(*CreateWasmFunctionRequest)(nil),  // 3: v1.CreateWasmFunctionRequest
 	(*CreateWasmFunctionResponse)(nil), // 4: v1.CreateWasmFunctionResponse
+	(*DeleteWasmFunctionRequest)(nil),  // 5: v1.DeleteWasmFunctionRequest
+	(*DeleteWasmFunctionResponse)(nil), // 6: v1.DeleteWasmFunctionResponse
 }
 var file_v1_wasm_proto_depIdxs = []int32{
 	0, // 0: v1.ListWasmFunctionsResponse.functions:type_name -> v1.WasmFunction
 	0, // 1: v1.CreateWasmFunctionResponse.function:type_name -> v1.WasmFunction
 	1, // 2: v1.WasmService.ListWasmFunctions:input_type -> v1.ListWasmFunctionsRequest
 	3, // 3: v1.WasmService.CreateWasmFunction:input_type -> v1.CreateWasmFunctionRequest
-	2, // 4: v1.WasmService.ListWasmFunctions:output_type -> v1.ListWasmFunctionsResponse
-	4, // 5: v1.WasmService.CreateWasmFunction:output_type -> v1.CreateWasmFunctionResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
+	5, // 4: v1.WasmService.DeleteWasmFunction:input_type -> v1.DeleteWasmFunctionRequest
+	2, // 5: v1.WasmService.ListWasmFunctions:output_type -> v1.ListWasmFunctionsResponse
+	4, // 6: v1.WasmService.CreateWasmFunction:output_type -> v1.CreateWasmFunctionResponse
+	6, // 7: v1.WasmService.DeleteWasmFunction:output_type -> v1.DeleteWasmFunctionResponse
+	5, // [5:8] is the sub-list for method output_type
+	2, // [2:5] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
 	2, // [2:2] is the sub-list for extension extendee
 	0, // [0:2] is the sub-list for field type_name
@@ -422,7 +510,7 @@ func file_v1_wasm_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_wasm_proto_rawDesc), len(file_v1_wasm_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -24,6 +24,8 @@ message ListSandboxesRequest {
 
 message ListSandboxesResponse {
   repeated Sandbox sandboxes = 1;
+  // The server of the panel can reach Docker, so sandboxes can start (#307).
+  bool available = 2;
 }
 
 message CreateSandboxRequest {

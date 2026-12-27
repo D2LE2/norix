@@ -759,6 +759,8 @@ async fn apply_desired(
         {
             warn!(%error, "report wasm failed after retries");
         }
+    } else {
+        wasm::remove_missing(&config.workdir, &[]);
     }
 }
 

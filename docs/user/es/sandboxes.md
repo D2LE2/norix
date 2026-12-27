@@ -68,6 +68,8 @@ Un contenedor comparte el kernel del servidor. No uses los sandboxes para códig
 
 Override de timeout en el panel: `NORIX_SANDBOX_EXEC_TIMEOUT` (segundos o duración Go, p.ej. `90s`).
 
-## UI
+## Panel
 
-**Sandboxes** en el dashboard lista, crea (TTL/template) y destruye. Para `run` / `exec` con salida en terminal, usa la CLI.
+**Sandboxes** enseña los que todavía existen y cuánto tiempo le queda a cada uno. Para crear uno, escribe un nombre y elige con qué empieza (vacío, Python, Node.js o Go) y cuándo se borra. No tiene internet, y usa 1 procesador y 512 MB; para otros valores, usa la CLI. Su página da el comando para ejecutar algo dentro.
+
+Si el panel no tiene acceso a Docker, la página lo dice antes de crear nada. Así empieza la instalación con Docker: consulta [socket de Docker](./docker-socket.md).

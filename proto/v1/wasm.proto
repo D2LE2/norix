@@ -38,7 +38,15 @@ message CreateWasmFunctionResponse {
   WasmFunction function = 1;
 }
 
+message DeleteWasmFunctionRequest {
+  string id = 1;
+}
+
+message DeleteWasmFunctionResponse {}
+
 service WasmService {
   rpc ListWasmFunctions(ListWasmFunctionsRequest) returns (ListWasmFunctionsResponse);
   rpc CreateWasmFunction(CreateWasmFunctionRequest) returns (CreateWasmFunctionResponse);
+  // The nodes stop it with their next plan (#307).
+  rpc DeleteWasmFunction(DeleteWasmFunctionRequest) returns (DeleteWasmFunctionResponse);
 }

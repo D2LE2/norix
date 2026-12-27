@@ -15,9 +15,9 @@ After you sign in, you land on **Home**. The menu on the left changes with the p
 | **Organization** | **Team & access** | People, teams, SSO and access tokens |
 | | **Notifications** | Where each project sends its messages |
 | **Tools** | **Services** | Ready-made apps: [app templates](./app-templates.md) |
-| | **Previews** | One deploy per pull request |
+| | **Previews** | A temporary copy of the app for each pull request: [guide](./previews.md) |
 | | **Sandboxes** | Temporary environments: [guide](./sandboxes.md) |
-| | **Runtimes** | Wasm functions |
+| | **Wasm functions** | Small programs in one file: [guide](./wasm.md) |
 
 The menu says in red how many apps and domains are failing, and how many nodes are connected.
 

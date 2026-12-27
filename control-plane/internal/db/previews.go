@@ -23,6 +23,8 @@ type PRPreview struct {
 	TTLSeconds      int32
 	ExpiresAt       time.Time
 	CreatedAt       time.Time
+	// AppID is set only by ListPRPreviews.
+	AppID string
 }
 
 func ListPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) ([]PRPreview, error) {
@@ -63,7 +65,36 @@ func ListPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	if err := addPreviewApps(ctx, tx, out); err != nil {
+		return nil, err
+	}
 	return out, tx.Commit(ctx)
+}
+
+func addPreviewApps(ctx context.Context, tx pgx.Tx, previews []PRPreview) error {
+	names := make([]string, 0, len(previews))
+	for _, item := range previews {
+		names = append(names, PreviewWorkloadName(item.Repo, item.PRNumber))
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT project_id::text || '/' || name, id::text FROM workloads
+		WHERE name = ANY($1) AND status <> 'deleting'`, names)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	apps := map[string]string{}
+	for rows.Next() {
+		var key, id string
+		if err := rows.Scan(&key, &id); err != nil {
+			return err
+		}
+		apps[key] = id
+	}
+	for i, item := range previews {
+		previews[i].AppID = apps[item.ProjectID+"/"+names[i]]
+	}
+	return rows.Err()
 }
 
 func UpsertPRPreview(ctx context.Context, pool *pgxpool.Pool, tenantID string, preview PRPreview) (PRPreview, error) {

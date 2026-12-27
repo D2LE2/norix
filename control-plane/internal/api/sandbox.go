@@ -53,7 +53,7 @@ func (service SandboxService) ListSandboxes(ctx context.Context, request *paasv1
 	for _, item := range items {
 		out = append(out, sandboxToProto(item))
 	}
-	return &paasv1.ListSandboxesResponse{Sandboxes: out}, nil
+	return &paasv1.ListSandboxesResponse{Sandboxes: out, Available: db.SandboxesAvailable(ctx)}, nil
 }
 
 func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1.CreateSandboxRequest) (*paasv1.CreateSandboxResponse, error) {

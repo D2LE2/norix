@@ -4,6 +4,7 @@
 
 ### Added
 
+- A Wasm function can be deleted (#307), also with `WasmService.DeleteWasmFunction`. The nodes stop it and delete its file.
 - An access token can **only look**, or do the same as you (#352). The panel suggests the first one.
 - **Invite a person** with a link (#305, #344). They choose their password; the link works once, for 7 days. You can also change what a person can do, and remove them, which ends their sessions and tokens.
 - An access token can expire in 30, 90 or 365 days (#305).
@@ -16,6 +17,9 @@
 
 ### Changed
 
+- **Sandboxes** asks for a name, what it starts with and when it is deleted, and its page gives the command to use it (#307). It says before you start if the panel has no access to Docker.
+- **Previews** has the pull request, the app, the address and the state of each one (#307). Before they are configured, the page gives the exact lines for the panel and for GitHub.
+- **Runtimes** is now **Wasm functions** (#307). A function is pending until a node has it, and the page says when the node cannot run it. Before, it was always ready.
 - **Networks** is one table that says what each app can reach on the internet, and one for the connection between nodes when there are two or more (#304). It shows names and not identifiers.
 - **Team & access** has three parts: people, my account and organization (#305). The page of a team has its members, its limits and its variables.
 - **Backups** is one table with the state, the size and the person who made each backup of the panel, and with **Download** and **Restore** in each row (#306). The alerts are only in **Observability**.
@@ -41,6 +45,8 @@
 
 ### Fixed
 
+- The Docker installation gives the panel the settings of the previews (#307). Before, they were ignored.
+- The agent no longer starts a second copy of each Wasm function when any of them changes, and two functions with the same name in different projects no longer share a file (#307).
 - **Security:** the internet limits of an app now work (#645). Before, the panel saved and showed them, but nothing was blocked. A limited app still receives visits and reaches its project, and the page says when a node cannot apply the limit. **Update the agents**, and check your limits: an address that is not valid is now rejected.
 - The `scopes` of an access token are applied (#352). Before, a token that the API created with limits could do everything. A token with a scope other than `*` can now only look: create it again if it must change something.
 - The client secret of an SSO provider is encrypted in the database (#641). It was plain text. The update encrypts the ones that you already have; if someone else could read your database or a backup of the panel, change the secret at your provider too.

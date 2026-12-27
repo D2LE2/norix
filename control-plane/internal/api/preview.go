@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 
 	"connectrpc.com/connect/v2"
@@ -29,6 +30,8 @@ func previewToProto(item db.PRPreview) *paasv1.PRPreview {
 		PreviewUrl:      item.PreviewURL,
 		GithubCommentId: item.GithubCommentID,
 		CreatedAt:       item.CreatedAt.Unix(),
+		AppId:           item.AppID,
+		ExpiresAt:       item.ExpiresAt.Unix(),
 	}
 }
 
@@ -45,7 +48,15 @@ func (service PreviewService) ListPreviews(ctx context.Context, request *paasv1.
 	for _, item := range items {
 		out = append(out, previewToProto(item))
 	}
-	return &paasv1.ListPreviewsResponse{Previews: out}, nil
+	return &paasv1.ListPreviewsResponse{
+		Previews: out, OrganizationId: identity.OrganizationID, Configured: previewsConfigured(identity.OrganizationID),
+	}, nil
+}
+
+// previewsConfigured says if the webhook of GitHub creates previews in this organization.
+func previewsConfigured(organizationID string) bool {
+	return os.Getenv("NORIX_GITHUB_WEBHOOK_SECRET") != "" && os.Getenv("NORIX_PREVIEW_PROJECT_ID") != "" &&
+		strings.TrimSpace(os.Getenv("NORIX_PREVIEW_ORG_ID")) == organizationID
 }
 
 func (service PreviewService) UpsertPreview(ctx context.Context, request *paasv1.UpsertPreviewRequest) (*paasv1.UpsertPreviewResponse, error) {
