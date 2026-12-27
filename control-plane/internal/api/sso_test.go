@@ -172,6 +172,7 @@ func TestOIDCSignIn(t *testing.T) {
 		return base64.RawURLEncoding.EncodeToString(raw)
 	}
 	email, nonce, signer := "grace."+f.stamp+"@example.com", "", key
+	identity := map[string]any{"email": email, "email_verified": true}
 	var issuer string
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
@@ -183,8 +184,11 @@ func TestOIDCSignIn(t *testing.T) {
 			"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()), "e": "AQAB"}}})
 	})
 	mux.HandleFunc("/token", func(w http.ResponseWriter, _ *http.Request) {
-		unsigned := segment(map[string]string{"alg": "RS256", "kid": "1"}) + "." + segment(map[string]any{"iss": issuer, "aud": "norix", "sub": "1",
-			"exp": time.Now().Add(time.Minute).Unix(), "nonce": nonce, "email": email, "email_verified": true, "name": "Grace"})
+		claims := map[string]any{"iss": issuer, "aud": "norix", "sub": "1", "exp": time.Now().Add(time.Minute).Unix(), "nonce": nonce, "name": "Grace"}
+		for name, value := range identity {
+			claims[name] = value
+		}
+		unsigned := segment(map[string]string{"alg": "RS256", "kid": "1"}) + "." + segment(claims)
 		sum := sha256.Sum256([]byte(unsigned))
 		signature, err := rsa.SignPKCS1v15(rand.Reader, signer, crypto.SHA256, sum[:])
 		if err != nil {
@@ -218,6 +222,25 @@ func TestOIDCSignIn(t *testing.T) {
 	if again := callback(state); again.Code != http.StatusBadRequest {
 		t.Errorf("the same answer works twice: %d", again.Code)
 	}
+	// The account exists now: only an email that the provider answers for opens it (#660).
+	for _, c := range []struct {
+		name     string
+		identity map[string]any
+		code     int
+	}{
+		{"not verified", map[string]any{"email": email, "email_verified": false}, http.StatusForbidden},
+		{"not verified, as text", map[string]any{"email": email, "email_verified": "false"}, http.StatusForbidden},
+		{"verified, as text", map[string]any{"email": email, "email_verified": "true"}, http.StatusFound},
+		{"the provider does not say", map[string]any{"email": email}, http.StatusFound},
+		{"only a user name", map[string]any{"preferred_username": email}, http.StatusBadRequest},
+	} {
+		identity = c.identity
+		if got := callback(start()); got.Code != c.code || (c.code != http.StatusFound && got.Header().Get("Location") != "") {
+			t.Errorf("%s: %d %s", c.name, got.Code, got.Body)
+		}
+	}
+	identity = map[string]any{"email": email, "email_verified": true}
+
 	state = start()
 	nonce = "of another sign-in"
 	if other := callback(state); other.Code != http.StatusUnauthorized {
