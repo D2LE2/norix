@@ -118,6 +118,10 @@ Register at the IdP:
 
 If unset, the control plane generates an ephemeral RSA keypair in memory (OK for local smoke; IdP trust breaks on CP restart).
 
+### What CI tests
+
+The whole sign-in with a simulated provider, OIDC and SAML: the account that it creates, an answer signed with another key, the same answer twice, and a provider that is off (`control-plane/internal/api/sso_test.go`). The client secret and the certificate never appear in an answer of the API.
+
 ### Tested metadata shapes
 
 Unit tests import two fixtures:

@@ -26,7 +26,7 @@ The token of the link is after the `#`, so browsers do not send it to the server
 
 ## Teams
 
-A team has its own people, limits and variables. **Organization** → select a team. Only someone who can already enter the panel can be added to a team.
+A team has its own people, limits and variables. **Organization** → select a team. Only someone who can already enter the panel can be added to a team: with another email, Norix answers that you have to invite them first.
 
 An empty limit means no limit:
 
@@ -38,7 +38,7 @@ An empty limit means no limit:
 | Copies | sum of `replica_count` | Create / Update / autoscaler |
 | Sandboxes / previews / disk (API only) | existing meters | create sandbox / preview / disk usage |
 
-In the API, `0` means no limit. Over-quota returns Connect `FailedPrecondition` and does not change other teams. Query usage via `TeamService.GetTeamUsage` (also shown in the UI).
+In the API, `0` means no limit and a negative number is an error. Over-quota returns Connect `FailedPrecondition` and does not change other teams. Query usage via `TeamService.GetTeamUsage` (also shown in the UI).
 
 Hard org/project caps from env (`NORIX_MAX_*`) still apply — see [scale limits](./scale-limits.md).
 

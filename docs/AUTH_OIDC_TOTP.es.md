@@ -118,6 +118,10 @@ Registra en el IdP:
 
 Si no lo defines, el control plane crea un par de claves RSA en memoria. Sirve para una prueba local, pero la confianza con el IdP se rompe cada vez que reinicias el control plane.
 
+### Qué prueba la CI
+
+La entrada completa con un proveedor simulado, con OIDC y con SAML: la cuenta que crea, una respuesta firmada con otra clave, la misma respuesta dos veces y un proveedor desactivado (`control-plane/internal/api/sso_test.go`). El secreto del cliente y el certificado nunca aparecen en una respuesta de la API.
+
 ### Formatos de metadatos probados
 
 Las pruebas unitarias importan dos ejemplos:

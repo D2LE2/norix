@@ -70,12 +70,12 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Managed databases | Beta | PostgreSQL, MySQL and Redis, private network (#512), checked backup and restore (#511), scheduled backups (#522), and the whole cycle until deletion in CI (#347). MongoDB is not planned: run it as an application or in a Compose stack |
 | Persistent volumes | Beta | Named volumes; the app stays on its server (#16) |
 | Variables (organization, team, project, environment, app) | Beta | Secrets encrypted with AES-GCM (#353) |
-| OIDC, SAML, TOTP | Beta | TOTP is tested; OIDC and SAML have few automatic tests (#344) |
-| Teams, quotas, usage | Beta | (#344) |
+| OIDC, SAML, TOTP | Beta | The whole sign-in is tested in CI with a simulated provider: wrong key, repeated answer (#344). Not tested in CI with a real one |
+| Teams, invitations, quotas, usage | Stable | The limits are tested through the API with a real database (#344) |
 | Preview environments | Beta | GitHub pull requests; the full path has no automatic test (#350) |
 | Dashboard | Beta | English and Spanish; create → deploy → delete in a real browser in CI (#314) |
 | CLI | Beta | Deploy, logs, variables, domains, nodes, rollback, update (#351) |
-| Personal access tokens | Beta | For the CLI, MCP and Terraform. A token can only look, or do the same as its user (#352) |
+| Personal access tokens | Stable | For the CLI, MCP and Terraform. A token can only look, or do the same as its user (#352). Shown once, revoked and expired in CI (#344) |
 | MCP server for AI clients | Beta | Deploy, status, logs, rollback, scale (#352) |
 | Terraform provider | Beta | Creates and deploys apps (#334); `norix_workload` has no variables yet (#336) |
 | App catalog | Beta | 7 templates, started every night in CI |

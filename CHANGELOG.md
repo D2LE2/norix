@@ -56,6 +56,7 @@
 
 ### Fixed
 
+- Adding someone without an account to a team says that you have to invite them first, and a negative limit is rejected with its reason (#344). Both were an internal error.
 - After removing a domain, the API and the CLI still gave it as the domain of the app (#346).
 - With Docker, almost 70 documented settings did nothing: they were in the settings file, and the containers never got them (#650). Among them, the backups in S3, the retention of logs and the limits.
 - The private network between nodes (#348). A node looked for the others by their name, and one name without DNS left it without connection: now it uses their IP. The agent closed and opened the network at each check-in, and now only when something changes. After deleting a node, two nodes could get the same address.

@@ -185,6 +185,9 @@ func AddTeamMember(ctx context.Context, pool *pgxpool.Pool, organizationID, team
 		ON CONFLICT (team_id, user_id) DO UPDATE SET role = EXCLUDED.role
 		RETURNING user_id::text`,
 		organizationID, teamID, userEmail, role).Scan(&userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TeamMember{}, ErrPersonNotFound
+	}
 	if err != nil {
 		return TeamMember{}, fmt.Errorf("add team member: %w", err)
 	}

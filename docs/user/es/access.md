@@ -26,7 +26,7 @@ El token del enlace va después del `#`: el navegador no lo envía al servidor a
 
 ## Equipos
 
-Un equipo tiene sus personas, sus límites y sus variables. **Organización** → elige un equipo. Solo se puede añadir a alguien que ya puede entrar en el panel.
+Un equipo tiene sus personas, sus límites y sus variables. **Organización** → elige un equipo. Solo se puede añadir a alguien que ya puede entrar en el panel: con otro correo, Norix responde que primero hay que invitarle.
 
 Un límite vacío significa sin límite:
 
@@ -38,7 +38,7 @@ Un límite vacío significa sin límite:
 | Copias en marcha | suma de `replica_count` | Crear / actualizar / autoscaler |
 | Sandboxes / previews / disco (solo API) | medidores existentes | crear sandbox / preview / disco |
 
-En la API, `0` significa sin límite. Si se supera → Connect `FailedPrecondition` (otros equipos no se ven afectados). Uso vía `TeamService.GetTeamUsage` y en la UI.
+En la API, `0` significa sin límite y un número negativo es un error. Si se supera → Connect `FailedPrecondition` (otros equipos no se ven afectados). Uso vía `TeamService.GetTeamUsage` y en la UI.
 
 Los topes duros de entorno (`NORIX_MAX_*`) siguen aplicando — ver [límites de escala](./scale-limits.md).
 
