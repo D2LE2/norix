@@ -115,6 +115,8 @@ Competitor data comes from their public docs and third-party reviews (Coolify's 
 | Persistent volumes / backups UX | ◐ app volumes + DB backups | ✅ | ✅ | ◐ | ✅ plugins | ◐ accessories |
 | Community / maturity | New (beta) | Very large (60K+ stars) | Large | Medium | Very large | Large |
 
+**Creating something** follows the same idea as Coolify (choose, configure, deploy) with fewer questions and a small catalog that CI checks: [New resource: Norix and Coolify](docs/user/new-resource-vs-coolify.md).
+
 **Takeaway.** Norix will not win by matching Coolify's catalog first. It wins where others are structurally weak: placement, tenancy and isolation. The basics (rollbacks, volumes, builds without a Dockerfile, HTTPS) are there in beta, and CI now checks the paths that used to leave leftovers behind.
 
 ## 5. Roadmap

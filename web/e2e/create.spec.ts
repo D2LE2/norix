@@ -53,6 +53,28 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     expect(deployed).toHaveLength(1)
   })
 
+  test('a repository is built with its branch, its file and its variables (#459)', async ({ page }) => {
+    await withNode(page)
+    const created = await answer(page, 'v1.WorkloadService/CreateWorkload', { workload: { id: 'w2', projectId, name: 'web', gitUrl: 'https://github.com/acme/web.git' } })
+    const built = await answer(page, 'v1.WorkloadService/DeployFromGit', {})
+    await signedIn(page)
+    await page.goto(`/projects/${projectId}/new`)
+    await page.getByPlaceholder(/Paste a GitHub link/).fill('https://github.com/acme/web/tree/main')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#git-url')).toHaveValue('https://github.com/acme/web.git')
+    await page.locator('#git-ref').fill('release')
+    await page.locator('#git-port').fill('3000')
+    await page.getByText('More options').click()
+    await page.locator('#git-dockerfile').fill('api/Dockerfile')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await page.locator('#create-git-env-key-0').fill('GREETING')
+    await page.locator('#create-git-env-val-0').fill('hello')
+    await page.getByRole('button', { name: 'Deploy', exact: true }).click()
+    await expect(page).toHaveURL(/\/workloads\/w2\/deployments$/)
+    expect(created[0]).toMatchObject({ workload: { sourceKind: 'git', gitRef: 'release', containerPort: 3000, envVars: { GREETING: 'hello' } } })
+    expect(built[0]).toMatchObject({ workloadId: 'w2', gitUrl: 'https://github.com/acme/web.git', gitRef: 'release', dockerfilePath: 'api/Dockerfile', containerPort: 3000 })
+  })
+
   test('an error in a hidden field opens "More options"', async ({ page }) => {
     await withNode(page)
     await signedIn(page)

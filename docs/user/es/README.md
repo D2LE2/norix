@@ -19,6 +19,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 3b. [Entornos y variables compartidas](./environments-variables.md)
 3c. [Almacenes de variables](./variable-stores.md)
 3d. [Plantillas de apps](./app-templates.md)
+3e. [Nuevo recurso: Norix y Coolify](./new-resource-vs-coolify.md)
 4. [Desplegar](./deploying.md)
 4a. [Stacks Compose](./compose-stacks.md) — el compose entero como una unidad con `docker compose`
 4b. [Historial de releases y volver a una versión](./releases-rollback.md) — snapshots inmutables, restore en un clic

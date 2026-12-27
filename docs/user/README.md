@@ -20,6 +20,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 3b. [Environments & shared variables](./environments-variables.md) — merge order, secrets, usage
 3c. [Variable stores](./variable-stores.md) — scoped stores overview
 3d. [App templates](./app-templates.md) — one-click catalog (#54)
+3e. [New resource: Norix and Coolify](./new-resource-vs-coolify.md) — what is alike, what is different and what is missing
 4. [Deploying](./deploying.md) — image, Git, Compose
 4a. [Compose stacks](./compose-stacks.md) — whole compose file as one unit via `docker compose`
 4b. [Release history & going back to a version](./releases-rollback.md) — immutable snapshots, one-click restore
