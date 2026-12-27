@@ -14,6 +14,7 @@ When a check fails, the log ends with `error:`, the state of the replicas and th
 | Message | Usual cause | Where to look |
 |---|---|---|
 | `expected online nodes named agent-1…` | The agent does not start (`GLIBC_… not found`) or its token is not valid | Log of the agents. The image must have the same glibc as the machine that builds the agent, or a newer one |
+| `agent-1 does not reach agent-2` | WireGuard did not start, or there is no handshake | `nodes.network_last_error`, and `docker exec norix-mn-agent-1 wg show` with `NORIX_MN_KEEP=1` |
 | `Deploy` | The scheduler finds no server | The error says why. Look at `scheduler.go`, and at the memory of the machine |
 | `two replicas on two servers: got '2 1'` | Both went to the same server | Scoring in `scheduler.Score` |
 | `two replicas on two servers: got '0 0'` | The agent could not create the containers | Log of the agents: usually the download of the image |

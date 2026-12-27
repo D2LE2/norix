@@ -24,7 +24,9 @@ A limited app still receives visits. The change takes a few seconds and the app 
 
 ## Private network (WireGuard) (#48)
 
-> **Beta.** CI does not test the connection between real servers yet ([#348](https://github.com/D2LE2/norix/issues/348)).
+> **Beta.** CI connects three agents through WireGuard, changes a key and connects them again (#348). They run on one machine: servers of different providers are not tested yet ([#595](https://github.com/D2LE2/norix/issues/595)).
+
+Each node needs `wireguard-tools` and `nftables`, and the **UDP port 51820** open for the other nodes. They look for each other at the IP that the panel sees for each node, so their names do not need DNS. If the panel cannot see it (its own server), that node connects to the others by itself.
 
 Private network `10.88.0.0/16` with FQDN `*.norix.internal`. The panel includes a DesiredNetworkPlan on check-ins.
 
@@ -34,7 +36,7 @@ Private network `10.88.0.0/16` with FQDN `*.norix.internal`. The panel includes 
 | **Dry-run** | `NORIX_APPLY_WIREGUARD=0` (or `false` / `off` / `dry-run`) — write `wg-norix.conf` / `norix.nft` / DNS snapshot only |
 | **Unsupported host** | Without `wg-quick` or `nft` the node is not connected, and **Networks** says so |
 
-On apply failure the agent **rolls back** to the previous WireGuard (and nft) config when a prior copy exists.
+The agent starts WireGuard again only when the plan changes. On apply failure the agent **rolls back** to the previous WireGuard (and nft) config when a prior copy exists.
 
 ### Key rotation
 
@@ -42,7 +44,7 @@ On apply failure the agent **rolls back** to the previous WireGuard (and nft) co
 
 ### Connectivity contract
 
-App DNS (`ServiceFQDN`) points at peer addresses in the private network that appear in WireGuard `AllowedIPs`. Unit test: `go test ./internal/network/ -run Connectivity -count=1`. Lab smoke: `./test/mesh/connectivity.sh`.
+App DNS (`ServiceFQDN`) points at peer addresses in the private network that appear in WireGuard `AllowedIPs`. Unit test: `go test ./internal/network/ -run Connectivity -count=1`. Real connection, with three agents: `./test/multinode/smoke.sh`.
 
 ## Networks page
 

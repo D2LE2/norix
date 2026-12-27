@@ -24,7 +24,9 @@ El **estado** dice lo que confirma el nodo: **Limitada** significa que las regla
 
 ## Red privada WireGuard (#48)
 
-> **Beta.** CI todavía no prueba la conexión entre servidores reales ([#348](https://github.com/D2LE2/norix/issues/348)).
+> **Beta.** La CI conecta tres agents con WireGuard, cambia una clave y los vuelve a conectar (#348). Están en una sola máquina: servidores de proveedores distintos no se han probado todavía ([#595](https://github.com/D2LE2/norix/issues/595)).
+
+Cada nodo necesita `wireguard-tools` y `nftables`, y el **puerto UDP 51820** abierto para los otros nodos. Se buscan en la IP que el panel ve de cada nodo, así que sus nombres no necesitan DNS. Si el panel no la puede ver (su propio servidor), ese nodo se conecta a los otros por sí mismo.
 
 Los nodos comparten la red `10.88.0.0/16`, con nombres `*.norix.internal`. El panel envía el plan de red a cada agent con sus avisos.
 
@@ -34,7 +36,7 @@ Los nodos comparten la red `10.88.0.0/16`, con nombres `*.norix.internal`. El pa
 | **Solo escribir** | `NORIX_APPLY_WIREGUARD=0` (o `false`, `off`, `dry-run`): solo se escriben `wg-norix.conf`, `norix.nft` y la copia del DNS |
 | **Faltan herramientas** | Sin `wg-quick` o `nft` el nodo no se conecta, y **Redes** lo dice |
 
-Si algo falla al aplicar, el agent **vuelve** a la configuración anterior de WireGuard y de nft, si existe.
+El agent reinicia WireGuard solo cuando cambia el plan. Si algo falla al aplicar, el agent **vuelve** a la configuración anterior de WireGuard y de nft, si existe.
 
 ### Cambio de claves
 
@@ -42,7 +44,7 @@ Si algo falla al aplicar, el agent **vuelve** a la configuración anterior de Wi
 
 ### Conexión entre apps
 
-El nombre interno de una app (`ServiceFQDN`) apunta a la dirección de su nodo en la red privada, que está en los `AllowedIPs` de WireGuard. Test: `go test ./internal/network/ -run Connectivity -count=1`. Laboratorio: `./test/mesh/connectivity.sh`.
+El nombre interno de una app (`ServiceFQDN`) apunta a la dirección de su nodo en la red privada, que está en los `AllowedIPs` de WireGuard. Test: `go test ./internal/network/ -run Connectivity -count=1`. Conexión real, con tres agents: `./test/multinode/smoke.sh`.
 
 ## Página Redes
 

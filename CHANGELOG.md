@@ -58,6 +58,7 @@
 
 - After removing a domain, the API and the CLI still gave it as the domain of the app (#346).
 - With Docker, almost 70 documented settings did nothing: they were in the settings file, and the containers never got them (#650). Among them, the backups in S3, the retention of logs and the limits.
+- The private network between nodes (#348). A node looked for the others by their name, and one name without DNS left it without connection: now it uses their IP. The agent closed and opened the network at each check-in, and now only when something changes. After deleting a node, two nodes could get the same address.
 - With a wrong installation token, the panel said that you had no permission (#296). Now it says what is wrong and asks for the token again.
 - With the Docker installation, the mail server of the notifications could not be configured: the `NORIX_SMTP_` variables did not reach the panel (#310).
 - The search in the logs only looked at the last 500 lines, and gave the same time to every line of an app (#308).

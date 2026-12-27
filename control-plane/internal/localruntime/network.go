@@ -14,6 +14,9 @@ import (
 
 // ApplyNetwork writes mesh artifacts locally; live wg-quick/nft when plan.Apply is true
 // and tools are present (#48). On apply failure, restores the previous wg conf when available.
+// appliedWG is the WireGuard configuration that this process started last. Only the loop uses it.
+var appliedWG string
+
 func (runtime *Runtime) ApplyNetwork(ctx context.Context, plan db.DesiredNetworkPlan) db.ObservedNetwork {
 	logs := []string{
 		fmt.Sprintf("network generation %d address=%s peers=%d dns=%d apply=%v",
@@ -83,7 +86,11 @@ func (runtime *Runtime) ApplyNetwork(ctx context.Context, plan db.DesiredNetwork
 		}
 	}
 
-	if err := applyWGQuick(ctx, wgPath, plan.Interface); err != nil {
+	// A new start closes every connection of the network for a moment, so only for a change.
+	if appliedWG == plan.WGConfig && exec.CommandContext(ctx, "wg", "show", "wg-norix").Run() == nil {
+		logs = append(logs, "wireguard already up")
+	} else if err := applyWGQuick(ctx, wgPath, plan.Interface); err != nil {
+		appliedWG = ""
 		logs = append(logs, "wg-quick: "+err.Error())
 		if len(prevWG) > 0 {
 			_ = os.WriteFile(wgPath, prevWG, 0o600)
@@ -97,8 +104,10 @@ func (runtime *Runtime) ApplyNetwork(ctx context.Context, plan db.DesiredNetwork
 			Generation: plan.Generation, Status: "degraded",
 			Message: err.Error(), LogLines: logs,
 		}
+	} else {
+		appliedWG = plan.WGConfig
+		logs = append(logs, "wg-quick applied")
 	}
-	logs = append(logs, "wg-quick applied")
 	if err := applyNft(ctx, nftPath); err != nil {
 		logs = append(logs, "nft: "+err.Error())
 		if len(prevNFT) > 0 {
