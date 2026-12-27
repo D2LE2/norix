@@ -16,6 +16,7 @@
 
 ### Changed
 
+- **Networks** is one table that says what each app can reach on the internet, and one for the connection between nodes when there are two or more (#304). It shows names and not identifiers.
 - **Team & access** has three parts: people, my account and organization (#305). The page of a team has its members, its limits and its variables.
 - **Backups** is one table with the state, the size and the person who made each backup of the panel, and with **Download** and **Restore** in each row (#306). The alerts are only in **Observability**.
 - **Databases** is one table for all the projects, and the page of a database has three parts: summary, backups and settings (#303). **Connect to an app** saves the address with its password in the app and deploys it on the node of the database, because only the apps of the same node can use it.
@@ -40,6 +41,7 @@
 
 ### Fixed
 
+- **Security:** the internet limits of an app now work (#645). Before, the panel saved and showed them, but nothing was blocked. A limited app still receives visits and reaches its project, and the page says when a node cannot apply the limit. **Update the agents**, and check your limits: an address that is not valid is now rejected.
 - The `scopes` of an access token are applied (#352). Before, a token that the API created with limits could do everything. A token with a scope other than `*` can now only look: create it again if it must change something.
 - The client secret of an SSO provider is encrypted in the database (#641). It was plain text. The update encrypts the ones that you already have; if someone else could read your database or a backup of the panel, change the secret at your provider too.
 - Someone who entered for the first time with SSO became an owner of the default team. Now they are a member, and the update corrects the existing ones (#305).

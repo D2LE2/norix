@@ -1,391 +1,152 @@
-import { isRemoving } from '../../projects/lib/removal'
-import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Loader2Icon, Network, Plus, TriangleAlert } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Box, Network } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import type { EgressPolicy, GetNetworkStatusResponse } from '../../../gen/v1/agent_pb'
 import type { Project, Workload } from '../../../gen/v1/workload_pb'
-import { listProjects, listWorkloads } from '../../projects/services/projects-api'
-import { getNetworkStatus, listEgressPolicies, upsertEgressPolicy } from '../services/network-api'
-import { FormSelect } from '../../../shared/ui/FormSelect'
 import { useLocale } from '../../../shared/i18n'
-import { modeLabel } from '../lib/mode'
+import { LayerCard } from '../../../shared/ui/LayerCard'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
+import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { isRemoving } from '../../projects/lib/removal'
+import { listProjects, listWorkloads } from '../../projects/services/projects-api'
+import { limitState } from '../lib/limits'
+import { getNetworkStatus, listEgressPolicies } from '../services/network-api'
+import { LimitForm } from './LimitForm'
 
-function statusVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  const key = (status || '').toLowerCase()
-  if (key === 'ready' || key === 'online' || key === 'allow') return 'default'
-  if (key === 'pending' || key === 'degraded') return 'secondary'
-  if (key === 'failed' || key === 'deny') return 'destructive'
-  return 'outline'
-}
+const REFRESH_MS = 5000
 
+type App = { app: Workload; project: Project }
+
+/** What each app can reach on the internet and, with more than one node, how the nodes talk. */
 export function NetworkPage() {
   const { t, apiError } = useLocale()
-  const navigate = useNavigate()
-  const [status, setStatus] = useState<GetNetworkStatusResponse | null>(null)
-  const [policies, setPolicies] = useState<EgressPolicy[]>([])
-  const [projects, setProjects] = useState<Project[]>([])
-  const [workloads, setWorkloads] = useState<Workload[]>([])
-  const [projectId, setProjectId] = useState('')
-  const [workloadId, setWorkloadId] = useState('')
+  const [apps, setApps] = useState<App[] | null>(null)
+  const [limits, setLimits] = useState<EgressPolicy[]>([])
+  const [mesh, setMesh] = useState<GetNetworkStatusResponse | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [egressMode, setEgressMode] = useState('allow')
+  const [editing, setEditing] = useState<App | null>(null)
+  const loaded = useRef(false)
 
-  async function refresh() {
+  const refresh = useCallback(async (all: boolean) => {
     try {
-      const [networkStatus, egress, projectItems] = await Promise.all([
-        getNetworkStatus(),
-        listEgressPolicies(),
-        listProjects(),
-      ])
-      setStatus(networkStatus)
-      setPolicies(egress)
-      setProjects(projectItems)
-      if (!projectId && projectItems[0]) setProjectId(projectItems[0].id)
+      const [found, network] = await Promise.all([listEgressPolicies(), getNetworkStatus()])
+      if (all || !loaded.current) {
+        const projects = await listProjects()
+        const lists = await Promise.all(projects.map(async (project) => (await listWorkloads(project.id)).map((app) => ({ app, project }))))
+        setApps(lists.flat().filter(({ app }) => !isRemoving(app.status)))
+        loaded.current = true
+      }
+      setLimits(found)
+      setMesh(network)
+      setError('')
     } catch (cause) {
       setError(apiError(cause))
-    } finally {
-      setLoading(false)
     }
-  }
+  }, [apiError])
 
   useEffect(() => {
-    void refresh()
+    const first = window.setTimeout(() => void refresh(true))
     const timer = window.setInterval(() => {
-      void getNetworkStatus().then(setStatus).catch(() => { /* keep last */ })
-    }, 5000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
-    if (!projectId) {
-      setWorkloads([])
-      setWorkloadId('')
-      return
+      if (!document.hidden) void refresh(false)
+    }, REFRESH_MS)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
     }
-    void listWorkloads(projectId)
-      .then((all) => {
-        const items = all.filter((item) => !isRemoving(item.status))
-        setWorkloads(items)
-        setWorkloadId((current) =>
-          current && items.some((item) => item.id === current) ? current : (items[0]?.id ?? ''),
-        )
-      })
-      .catch((cause) => setError(apiError(cause)))
-  }, [projectId])
+  }, [refresh])
 
-  async function onEgress(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    setNotice('')
-    const form = new FormData(event.currentTarget)
-    const mode = egressMode || String(form.get('mode') ?? 'allow')
-    const allowRaw = String(form.get('allowlist') ?? '')
-    const allowlist = allowRaw
-      .split(/[\s,]+/)
-      .map((item) => item.trim())
-      .filter(Boolean)
-    const targetWorkload = String(form.get('workloadId') ?? workloadId)
-    try {
-      await upsertEgressPolicy({
-        workloadId: targetWorkload,
-        mode,
-        allowlist,
-      })
-      setNotice(t('network.noticeEgress', { mode }))
-      setModalOpen(false)
-      await refresh()
-      navigate(`/network/policies/${encodeURIComponent(targetWorkload)}`)
-    } catch (cause) {
-      setError(apiError(cause))
-    } finally {
-      setBusy(false)
-    }
+  const limitOf = (id: string) => limits.find((limit) => limit.workloadId === id)
+  const reach = (limit?: EgressPolicy) => {
+    if (limit?.mode === 'deny') return t('network.reach.nothing')
+    if (limit?.mode === 'allowlist') return <span className="font-mono text-xs [overflow-wrap:anywhere]">{limit.allowlist.join(', ')}</span>
+    return t('network.reach.all')
   }
-
-  const nodes = status?.nodes ?? []
-  const records = status?.records ?? []
-  const pending = nodes.filter((node) => node.networkStatus === 'pending' || node.networkStatus === 'degraded').length
-
-  const metrics = [
-    { label: t('network.metric.nodesReady'), value: loading ? null : `${status?.nodesReady ?? 0}/${status?.nodesTotal ?? 0}` },
-    { label: t('network.metric.dns'), value: loading ? null : String(status?.dnsRecords ?? 0) },
-    { label: t('network.metric.certificates'), value: loading ? null : String(status?.certificates ?? 0) },
-    { label: t('network.metric.overlay'), value: status?.overlayCidr || '10.88.0.0/16' },
-    { label: t('network.metric.apply'), value: status?.applyEnabled ? 'active' : 'dry-run' },
-    { label: t('network.metric.policies'), value: loading ? null : String(policies.length) },
-  ]
+  const nodes = mesh?.nodes ?? []
 
   return (
-    <section className="flex flex-col gap-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="nx-title">{t('network.title')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t('network.subtitle')}
-          </p>
-        </div>
-        <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-          <Plus data-icon="inline-start" />
-          {t('network.egressPolicy')}
-        </Button>
+    <section className="flex flex-col gap-6">
+      <header>
+        <h1 className="nx-title">{t('nav.networks')}</h1>
+        <p className="text-sm text-fg-dim">{t('network.subtitle')}</p>
       </header>
-
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+      {error ? <ErrorState what={t('nav.networks')} message={error} onRetry={() => void refresh(true)} /> : null}
+      {!apps ? (
+        error ? null : <LoadingRows rows={3} columns={4} />
+      ) : apps.length ? (
+        <LayerCard flush title={t('network.internet')} description={t('network.internetHint')}>
+          <table className="nx-table nx-table--stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('network.app')}</th>
+                <th scope="col">{t('network.reach')}</th>
+                <th scope="col">{t('ui.state')}</th>
+                <th scope="col"><span className="sr-only">{t('network.change')}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {apps.map((item) => {
+                const limit = limitOf(item.app.id)
+                const state = limitState(limit?.state)
+                const why = limit?.state === 'old_agent' ? t('network.oldAgent') : limit?.message ? apiError(new Error(limit.message)) : ''
+                return (
+                  <tr key={item.app.id}>
+                    <td className="nx-cell-primary">
+                      <Link to={`/projects/${item.project.id}/workloads/${item.app.id}`} className="flex items-center gap-3 hover:underline">
+                        <span className="nx-tile" aria-hidden><Box /></span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {item.app.name}
+                          <span className="block text-xs font-normal text-fg-faint">{item.project.name}</span>
+                        </span>
+                      </Link>
+                    </td>
+                    <td data-label={t('network.reach')}>{reach(limit)}</td>
+                    <td data-label={t('ui.state')}><div>
+                      {state ? <StatusBadge tone={state.tone} label={t(state.label)} /> : <span className="text-fg-faint">{t('network.state.off')}</span>}
+                      {why ? <p className="mt-1 max-w-[44ch] text-xs text-err">{why}</p> : null}
+                    </div></td>
+                    <td className="text-right">
+                      <Button type="button" variant="outline" size="sm" aria-label={t('network.changeApp', { name: item.app.name })} onClick={() => setEditing(item)}>{t('network.change')}</Button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </LayerCard>
+      ) : (
+        <ResourceEmpty framed icon={<Network />} title={t('network.emptyTitle')} description={t('network.emptyDesc')} actionLabel={t('network.emptyAction')} actionHref="/projects" />
+      )}
+      {nodes.length > 1 ? (
+        <LayerCard flush title={t('network.nodes')} description={t(mesh?.applyEnabled ? 'network.nodesHint' : 'network.nodesOff')}>
+          <table className="nx-table nx-table--stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('ui.node')}</th>
+                <th scope="col">{t('network.address')}</th>
+                <th scope="col">{t('ui.state')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {nodes.map((node) => (
+                <tr key={node.nodeId}>
+                  <td className="nx-cell-primary"><Link to={`/nodes/${node.nodeId}`} className="hover:underline [overflow-wrap:anywhere]">{node.name}</Link></td>
+                  <td data-label={t('network.address')}><span className="font-mono text-xs">{node.wgAddress.replace('/32', '') || '—'}</span></td>
+                  <td data-label={t('ui.state')}><div>
+                    {mesh?.applyEnabled ? <StatusBadge status={node.networkStatus || 'pending'} /> : <span className="text-fg-faint">{t('network.off')}</span>}
+                    {mesh?.applyEnabled && node.networkStatus !== 'ready' && node.lastError ? <p className="mt-1 max-w-[44ch] text-xs text-err [overflow-wrap:anywhere]">{apiError(new Error(node.lastError))}</p> : null}
+                  </div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </LayerCard>
       ) : null}
-      {notice ? (
-        <Alert>
-          <AlertTitle>{t('network.updated')}</AlertTitle>
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {busy ? (
-        <Alert>
-          <Loader2Icon className="size-4 animate-spin" />
-          <AlertTitle>{t('network.applyingTitle')}</AlertTitle>
-          <AlertDescription>{t('network.applyingDesc')}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {pending > 0 ? (
-        <Alert>
-          <TriangleAlert />
-          <AlertTitle>{pending === 1 ? t('network.pendingTitle', { count: pending }) : t('network.pendingTitleMany', { count: pending })}</AlertTitle>
-          <AlertDescription>
-            {t('network.pendingDesc')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        {metrics.map((item) => (
-          <Card key={item.label} size="sm">
-            <CardHeader className="pb-2">
-              <CardDescription>{item.label}</CardDescription>
-              <CardTitle className="text-xl tabular-nums">
-                {item.value === null ? <Skeleton className="h-7 w-10" /> : item.value}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        ))}
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('network.egressMesh')}</CardTitle>
-          <CardDescription>
-            {loading ? '…' : (policies.length === 1 ? t('network.policyOne', { count: policies.length }) : t('network.policyMany', { count: policies.length }))}
-            {' · '}
-            {t('network.records', { count: records.length })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {loading ? (
-            <Skeleton className="h-24 w-full" />
-          ) : policies.length === 0 && nodes.length === 0 ? (
-            <Empty className="border border-dashed py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon"><Network /></EmptyMedia>
-                <EmptyTitle>{t('network.empty')}</EmptyTitle>
-                <EmptyDescription>{t('network.noLimits')}</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button type="button" size="sm" onClick={() => setModalOpen(true)}>
-                  <Plus data-icon="inline-start" />
-                  {t('network.egressPolicy')}
-                </Button>
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <>
-              <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('domains.field.workload')}</TableHead>
-                      <TableHead>{t('network.reach')}</TableHead>
-                      <TableHead>{t('network.allowed')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {policies.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} className="text-muted-foreground">{t('network.noLimitsShort')}</TableCell>
-                      </TableRow>
-                    ) : (
-                      policies.map((policy) => {
-                        const id = policy.id || policy.workloadId
-                        return (
-                          <TableRow
-                            key={id}
-                            className="cursor-pointer"
-                            onClick={() => navigate(`/network/policies/${encodeURIComponent(id)}`)}
-                          >
-                            <TableCell className="font-mono text-xs">{policy.workloadId}</TableCell>
-                            <TableCell>
-                              <Badge variant={statusVariant(policy.mode || 'allow')}>{t(modeLabel(policy.mode))}</Badge>
-                            </TableCell>
-                            <TableCell className="max-w-[200px] truncate font-mono text-xs">
-                              {policy.allowlist.length > 0 ? policy.allowlist.join(', ') : '—'}
-                            </TableCell>
-                          </TableRow>
-                        )
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-              {nodes.length > 0 ? (
-                <div className="overflow-x-auto rounded-lg border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t('ui.node')}</TableHead>
-                        <TableHead>{t('ui.state')}</TableHead>
-                        <TableHead>{t('network.address')}</TableHead>
-                        <TableHead>{t('ui.error')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {nodes.map((node) => (
-                        <TableRow
-                          key={node.nodeId}
-                          className="cursor-pointer"
-                          onClick={() => navigate(`/network/nodes/${encodeURIComponent(node.nodeId)}`)}
-                        >
-                          <TableCell className="font-medium">{node.name}</TableCell>
-                          <TableCell>
-                            <StatusBadge status={node.networkStatus || 'pending'} />
-                          </TableCell>
-                          <TableCell className="font-mono text-xs">{node.wgAddress || '—'}</TableCell>
-                          <TableCell>{node.lastError || '—'}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : null}
-              {records.length > 0 ? (
-                <div className="flex flex-col gap-2 rounded-lg border p-3">
-                  <h4 className="text-sm font-medium">{t('network.internalDns')}</h4>
-                  <ul className="flex flex-col gap-2 text-sm">
-                    {records.slice(0, 8).map((record) => (
-                      <li key={`${record.name}-${record.type}`}>
-                        <span className="font-mono font-medium">{record.name}</span>
-                        <p className="text-xs text-muted-foreground">{record.type} → {record.value}</p>
-                      </li>
-                    ))}
-                  </ul>
-                  {records.length > 8 ? (
-                    <p className="text-xs text-muted-foreground">{t('network.moreRecords', { count: records.length - 8 })}</p>
-                  ) : null}
-                </div>
-              ) : null}
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+      <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null) }}>
         <DialogContent>
-          <form className="flex flex-col gap-4" onSubmit={(event) => void onEgress(event)}>
-            <DialogHeader>
-              <DialogTitle>{t('network.egressPolicy')}</DialogTitle>
-              <DialogDescription>{t('network.egressDesc')}</DialogDescription>
-            </DialogHeader>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="net-project">{t('network.project')}</FieldLabel>
-                <FormSelect
-                  id="net-project"
-                  value={projectId || '__none__'}
-                  onValueChange={(value) => setProjectId(value === '__none__' ? '' : value)}
-                  options={projects.length
-                    ? projects.map((project) => ({ value: project.id, label: project.name }))
-                    : [{ value: '__none__', label: t('network.select') }]}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="net-workload">{t('network.workload')}</FieldLabel>
-                <FormSelect
-                  id="net-workload"
-                  name="workloadId"
-                  formValue
-                  value={workloadId || '__none__'}
-                  onValueChange={(value) => setWorkloadId(value === '__none__' ? '' : value)}
-                  options={workloads.length
-                    ? workloads.map((workload) => ({ value: workload.id, label: workload.name }))
-                    : [{ value: '__none__', label: t('network.select') }]}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="net-mode">{t('network.mode')}</FieldLabel>
-                <FormSelect
-                  id="net-mode"
-                  name="mode"
-                  formValue
-                  value={egressMode}
-                  onValueChange={setEgressMode}
-                  options={[
-                    { value: 'allow', label: t('network.mode.allow') },
-                    { value: 'deny', label: t('network.mode.deny') },
-                    { value: 'allowlist', label: t('network.mode.allowlist') },
-                  ]}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="net-allowlist">{t('network.allowlist')}</FieldLabel>
-                <Input id="net-allowlist" name="allowlist" placeholder="1.1.1.1/32 8.8.8.8/32" disabled={busy} />
-              </Field>
-            </FieldGroup>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={busy}>{t('network.cancel')}</Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-                {busy ? '…' : t('network.save')}
-              </Button>
-            </DialogFooter>
-          </form>
+          {editing ? <LimitForm app={editing.app} limit={limitOf(editing.app.id)} onClose={() => setEditing(null)} onDone={() => refresh(false)} /> : null}
         </DialogContent>
       </Dialog>
     </section>

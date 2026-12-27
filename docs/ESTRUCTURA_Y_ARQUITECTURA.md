@@ -265,6 +265,7 @@ Ver también [agent/README.md](../agent/README.md) y [AGENT_PRODUCTION_CHECKLIST
 | `agent/src/managed_db.rs` | Bases de datos gestionadas | `reconcile_managed_databases`: contenedores Postgres/MySQL/Redis. |
 | `agent/src/edge.rs` | Edge | `apply_edge`: configura Caddy por su API admin (`/load`) con rollback. |
 | `agent/src/network.rs` | Malla | `apply_network`: escribe `wg-norix.conf`, `norix.nft`, hosts DNS y certificados; aplica con `wg-quick`/`nft` si se pide y revierte si falla. |
+| `agent/src/egress.rs` | Límites de salida | `EgressGuard`: tabla `inet norix_egress` de nftables, por la red de Docker de cada proyecto; se repasa cada 5 s y guarda los límites en `network/egress.json`. |
 | `agent/src/wasm.rs` | Wasm (Experimental) | `apply_wasm_plan`: descarga `.wasm` (OCI con `oras`, HTTP o local), valida y ejecuta con wasmtime (fuel/memoria, `wasmtime serve`). |
 | `agent/src/microvm.rs` | Micro-VM (Experimental) | `reconcile_one`: exige KVM, convierte OCI → ext4, arranca Cloud Hypervisor o Firecracker con TAP y DNAT. |
 | `agent/src/shell.rs` | Web shell | Puente WebSocket con `/api/agent/shell-ws`: `docker exec` permitido o shell del host si `NORIX_NODE_HOST_SHELL` ([ADR-006](./adr/ADR-006-node-web-shell.md)). |
@@ -331,7 +332,7 @@ Ver también [control-plane/README.md](../control-plane/README.md).
 | `internal/limits/` | Límites duros | Máximos de nodos, proyectos, workloads y réplicas (`NORIX_MAX_*`). |
 | `internal/localruntime/` | Runtime embebido | Reconcilia en el propio CP cuando `NORIX_EMBEDDED_RUNTIME=1`: `loop.go` (bucle), `docker.go` (Docker/nerdctl), `build.go` y `railpack.go` (builds), `edge.go` (Caddy), `network.go` (malla), `wasm.go`, `embedded.go` (activación). |
 | `internal/microvm/` | Micro-VM (Experimental) | Validación de `BootSpec` y elección de hipervisor. |
-| `internal/network/` | Red | `wireguard.go` (claves, direcciones, hosts DNS), `nftables.go` (aislamiento y egress), `certs.go` y `certs_dns01.go` (certificados de plataforma: DNS-01 con lego o autofirmados). |
+| `internal/network/` | Red | `wireguard.go` (claves, direcciones, hosts DNS), `nftables.go` (valida las direcciones de los límites de salida), `certs.go` y `certs_dns01.go` (certificados de plataforma: DNS-01 con lego o autofirmados). |
 | `internal/notify/` | Notificaciones | `deliver.go` (Slack, Discord, webhook, email, reintentos), `github_comment.go` (comentario de preview en la PR). |
 | `internal/ops/` | Operaciones de fondo | `alerts.go` (`ops.Start`: nodos caídos, deploys fallidos, entrega de notificaciones, webhook de alertas), `sandboxes.go` (GC de sandboxes). |
 | `internal/samlauth/` | SAML 2.0 | Metadata del IdP (`metadata.go`), Service Provider y claims (`sp.go`); `testdata/` con metadata de ejemplo. |
@@ -437,7 +438,7 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 | `features/apptemplates/` | `AppTemplatesPage`: catálogo de apps de un clic. |
 | `features/nodes/` | `NodesPage`, `NodeDetailPage`, tarjeta de recursos, `NodeShellPanel` (web shell con xterm). |
 | `features/domains/` | `DomainsPage`, `DomainDetailPage` (fase TLS), helpers de presentación. |
-| `features/network/` | `NetworkPage`, detalle de nodo de malla y de política de egress. |
+| `features/network/` | `NetworkPage` (salida a internet de cada app y conexión entre nodos) y `LimitForm`. |
 | `features/observability/` | `ObservabilityPage`: métricas y logs. |
 | `features/databases/` | `DatabasesPage`, `DatabaseDetailPage`. |
 | `features/sandboxes/` | `SandboxesPage`, `SandboxDetailPage`. |

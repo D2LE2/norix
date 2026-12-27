@@ -105,7 +105,7 @@ export function SandboxDetailPage() {
             <DetailRow label={t('sandboxes.ttl')} value={`${sandbox.ttlSeconds}s`} />
             <DetailRow label={t('ui.cpu')} value={`${sandbox.cpu} vCPU`} />
             <DetailRow label={t('ui.memory')} value={`${sandbox.memoryMb} MB`} />
-            <DetailRow label={t('network.egressPolicy')} value={sandbox.egressMode || '—'} />
+            <DetailRow label={t('network.internet')} value={sandbox.egressMode || '—'} />
             <DetailRow label={t('sandboxes.pool')} value={sandbox.poolReady ? 'ready' : 'no'} />
             <DetailRow label={t('ui.project')} value={sandbox.projectId || '—'} mono />
             <DetailRow label="ID" value={sandbox.id} mono />

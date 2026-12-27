@@ -10,7 +10,7 @@ Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según l
 | | **Dominios** | Nombres, rutas y HTTPS |
 | **Infraestructura** | **Nodos** | Tus servidores: conectar un nodo, ver qué ejecuta, vaciarlo y actualizarlo |
 | | **Backups** | Copias de la base de datos del propio Norix |
-| | **Redes** | Red privada entre servidores |
+| | **Redes** | A qué puede llegar cada app en internet, y la conexión entre servidores |
 | | **Observabilidad** | Métricas y alertas |
 | **Organización** | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
 | | **Notificaciones** | Dónde envía cada proyecto sus avisos |

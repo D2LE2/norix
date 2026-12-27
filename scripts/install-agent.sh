@@ -66,6 +66,9 @@ EOF
 die() { echo "$*" >&2; exit 1; }
 
 warn_missing_container_runtime() {
+  if ! PATH="$PATH:/usr/sbin:/sbin" command -v nft >/dev/null 2>&1; then
+    echo "note: install the nftables package to limit the internet access of apps" >&2
+  fi
   local has_docker=0 has_containerd=0
   if [[ -S /var/run/docker.sock || -S /run/docker.sock ]]; then
     has_docker=1

@@ -1,5 +1,27 @@
 # Red y proxy
 
+## Salida a internet de una app
+
+En **Redes**, pulsa **Cambiar** junto a una app y elige a qué puede llegar:
+
+| Opción | A qué puede llegar la app |
+|---|---|
+| **Todo internet** | A todo. Es lo habitual |
+| **Nada** | Solo a las apps y bases de datos de su proyecto |
+| **Solo algunas direcciones** | A su proyecto y a las direcciones IP o rangos que escribas. También al DNS |
+
+Una app limitada sigue recibiendo visitas. El cambio tarda unos segundos y la app no se reinicia.
+
+El **estado** dice lo que confirma el nodo: **Limitada** significa que las reglas están puestas. **Sin limitar** dice por qué.
+
+- El nodo necesita el paquete `nftables` y un agente que se ejecute como root, como lo deja el instalador. `NORIX_APPLY_WIREGUARD` no cambia esto.
+- Escribe direcciones IP, no nombres: un nombre como `api.example.com` cambia de dirección.
+- El límite es para lo que sale del proyecto. La app sigue llegando al servidor donde se ejecuta, y puede que siga consultando nombres.
+- Después de reiniciar el servidor, el límite vuelve cuando arranca el agente. Las apps pueden arrancar unos segundos antes.
+- En un proyecto con una app limitada, un contenedor nuevo tiene internet cuando el agente lo ve, en unos 5 segundos.
+- Funciona con apps en contenedores. Las apps con Compose, las micro-VM y las funciones no se pueden limitar.
+- Si en el mismo proyecto hay Compose o una base de datos, una app limitada puede usarlos para llegar a internet si ellos se lo permiten.
+
 ## Red privada WireGuard (#48)
 
 > **Beta.** CI todavía no prueba la conexión entre servidores reales ([#348](https://github.com/D2LE2/norix/issues/348)).
@@ -8,9 +30,9 @@ Los nodos comparten la red `10.88.0.0/16`, con nombres `*.norix.internal`. El pa
 
 | Modo | Cómo |
 |---|---|
-| **Activo (por defecto)** | `NORIX_APPLY_WIREGUARD` sin definir, `1` o `true`: los agents ejecutan `wg-quick` y `nft` si están instalados |
+| **Activo (por defecto)** | `NORIX_APPLY_WIREGUARD` sin definir, `1` o `true`: los agents ejecutan `wg-quick` si `wg-quick` y `nft` están instalados |
 | **Solo escribir** | `NORIX_APPLY_WIREGUARD=0` (o `false`, `off`, `dry-run`): solo se escriben `wg-norix.conf`, `norix.nft` y la copia del DNS |
-| **Faltan herramientas** | Sin `wg-quick` o `nft` no se aplica nada; los ficheros se escriben igual |
+| **Faltan herramientas** | Sin `wg-quick` o `nft` el nodo no se conecta, y **Redes** lo dice |
 
 Si algo falla al aplicar, el agent **vuelve** a la configuración anterior de WireGuard y de nft, si existe.
 
@@ -22,9 +44,9 @@ Si algo falla al aplicar, el agent **vuelve** a la configuración anterior de Wi
 
 El nombre interno de una app (`ServiceFQDN`) apunta a la dirección de su nodo en la red privada, que está en los `AllowedIPs` de WireGuard. Test: `go test ./internal/network/ -run Connectivity -count=1`. Laboratorio: `./test/mesh/connectivity.sh`.
 
-## Página Red
+## Página Redes
 
-La página **Red** del panel muestra el estado (`GetNetworkStatus`), también si se aplica o solo se escribe (`apply_enabled`).
+Con dos nodos o más, **Redes** muestra la dirección privada de cada uno, su estado y el último error. Docker separa los proyectos de un nodo: cada uno tiene su propia red.
 
 ## Proxy
 

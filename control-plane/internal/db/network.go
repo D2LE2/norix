@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -51,6 +52,15 @@ type DesiredNetworkPlan struct {
 	WGConfig     string
 	Certificates []NetworkCertificate
 	Apply        bool
+	EgressLimits []EgressLimit
+}
+
+// EgressLimit is an app that only reaches Allowed outside of its project (#645).
+type EgressLimit struct {
+	WorkloadID  string
+	NetworkName string
+	ProjectID   string
+	Allowed     []string
 }
 
 type ObservedNetwork struct {
@@ -58,6 +68,9 @@ type ObservedNetwork struct {
 	Status     string
 	Message    string
 	LogLines   []string
+	// active | failed. Empty: the agent is too old to limit apps (#645).
+	EgressStatus  string
+	EgressMessage string
 }
 
 type EgressPolicy struct {
@@ -66,6 +79,9 @@ type EgressPolicy struct {
 	WorkloadID     string
 	Mode           string
 	Allowlist      []string
+	// off | not_running | applying | active | failed | old_agent.
+	State   string
+	Message string
 }
 
 type NetworkStatus struct {
@@ -453,45 +469,11 @@ func GetDesiredNetworkPlan(ctx context.Context, pool *pgxpool.Pool, tenantID, no
 	}
 	dnsRows.Close()
 
-	projectRows, err := tx.Query(ctx, `
-		SELECT pn.project_id::text, p.name, pn.isolation_mark
-		FROM project_network pn JOIN projects p ON p.id = pn.project_id
-		ORDER BY pn.isolation_mark`)
+	plan.Nftables = network.CleanupNftables
+	plan.EgressLimits, err = egressLimitsForNode(ctx, tx, nodeID)
 	if err != nil {
 		return DesiredNetworkPlan{}, err
 	}
-	isolations := make([]network.ProjectIsolation, 0)
-	for projectRows.Next() {
-		var item network.ProjectIsolation
-		if err := projectRows.Scan(&item.ProjectID, &item.ProjectName, &item.Mark); err != nil {
-			projectRows.Close()
-			return DesiredNetworkPlan{}, err
-		}
-		item.NodeAddrs = []string{plan.Address}
-		isolations = append(isolations, item)
-	}
-	projectRows.Close()
-
-	egressRows, err := tx.Query(ctx, `
-		SELECT e.workload_id::text, w.name, e.mode, e.allowlist::text
-		FROM workload_egress_policies e
-		JOIN workloads w ON w.id = e.workload_id`)
-	if err != nil {
-		return DesiredNetworkPlan{}, err
-	}
-	egress := make([]network.EgressRule, 0)
-	for egressRows.Next() {
-		var item network.EgressRule
-		var allowText string
-		if err := egressRows.Scan(&item.WorkloadID, &item.WorkloadName, &item.Mode, &allowText); err != nil {
-			egressRows.Close()
-			return DesiredNetworkPlan{}, err
-		}
-		_ = json.Unmarshal([]byte(allowText), &item.Allowlist)
-		egress = append(egress, item)
-	}
-	egressRows.Close()
-	plan.Nftables = network.RenderNftables(isolations, egress)
 
 	certRows, err := tx.Query(ctx, `
 		SELECT hostname, cert_pem, key_pem_enc, key_nonce, not_after, issuer
@@ -556,8 +538,10 @@ func ApplyObservedNetwork(ctx context.Context, pool *pgxpool.Pool, tenantID, nod
 			network_status = $2,
 			network_last_error = COALESCE($3, ''),
 			network_observed_generation = $4,
+			egress_status = $5,
+			egress_error = $6,
 			updated_at = NOW()
-		WHERE id = $1::uuid`, nodeID, status, observed.Message, observed.Generation)
+		WHERE id = $1::uuid`, nodeID, status, observed.Message, observed.Generation, observed.EgressStatus, observed.EgressMessage)
 	if err != nil {
 		return err
 	}
@@ -572,8 +556,15 @@ func UpsertEgressPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID, workl
 	if mode != "allow" && mode != "deny" && mode != "allowlist" {
 		return EgressPolicy{}, fmt.Errorf("mode must be allow, deny, or allowlist")
 	}
-	if allowlist == nil {
-		allowlist = []string{}
+	if mode != "allowlist" {
+		allowlist = nil
+	}
+	allowlist, err := network.ParseAllowedAddresses(allowlist)
+	if err != nil {
+		return EgressPolicy{}, err
+	}
+	if mode == "allowlist" && len(allowlist) == 0 {
+		return EgressPolicy{}, errors.New("write at least one IP address")
 	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -582,6 +573,19 @@ func UpsertEgressPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID, workl
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return EgressPolicy{}, err
+	}
+	// The foreign key does not see the organization: check that the app is of this one.
+	var runtime string
+	err = tx.QueryRow(ctx, `SELECT runtime FROM workloads WHERE id::text = $1`, workloadID).Scan(&runtime)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return EgressPolicy{}, errors.New("the app does not exist")
+	}
+	if err != nil {
+		return EgressPolicy{}, err
+	}
+	// Micro-VMs and functions are not in a Docker network, so the rules do not see them.
+	if mode != "allow" && (runtime == "microvm" || runtime == "wasm") {
+		return EgressPolicy{}, errors.New("only an app in a container can be limited")
 	}
 	raw, _ := json.Marshal(allowlist)
 	var policy EgressPolicy
@@ -598,8 +602,46 @@ func UpsertEgressPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID, workl
 	}
 	_ = json.Unmarshal([]byte(allowText), &policy.Allowlist)
 	_ = writeAudit(ctx, tx, tenantID, "network.egress_updated", "workload", workloadID, actor, map[string]string{"mode": mode})
-	_, _ = tx.Exec(ctx, `UPDATE nodes SET network_generation = network_generation + 1, updated_at = NOW()`)
+	// Without a new generation the nodes do not see the change.
+	if _, err := tx.Exec(ctx, `UPDATE nodes SET network_generation = network_generation + 1, updated_at = NOW()`); err != nil {
+		return EgressPolicy{}, err
+	}
 	return policy, tx.Commit(ctx)
+}
+
+// egressLimitsForNode lists every limited app: during a drain the old copy is still on a node that
+// it is no longer assigned to. Only the nodes where the app starts get the name of its network.
+func egressLimitsForNode(ctx context.Context, tx pgx.Tx, nodeID string) ([]EgressLimit, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT w.id::text,
+		       CASE WHEN here.found THEN w.project_id::text ELSE '' END,
+		       CASE WHEN here.found THEN `+workloadNetworkSQL+` ELSE '' END,
+		       CASE WHEN e.mode = 'allowlist' THEN e.allowlist ELSE '[]'::jsonb END::text
+		FROM workload_egress_policies e
+		JOIN workloads w ON w.id = e.workload_id
+		CROSS JOIN LATERAL (
+		  SELECT EXISTS (SELECT 1 FROM workload_replicas wr
+		                 WHERE wr.workload_id = w.id AND wr.assigned_node_id = $1::uuid) AS found
+		) here
+		WHERE e.mode <> 'allow'
+		ORDER BY w.id`, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []EgressLimit
+	for rows.Next() {
+		var item EgressLimit
+		var allowed string
+		if err := rows.Scan(&item.WorkloadID, &item.ProjectID, &item.NetworkName, &allowed); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(allowed), &item.Allowed); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
 }
 
 func ListEgressPolicies(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]EgressPolicy, error) {
@@ -612,8 +654,28 @@ func ListEgressPolicies(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, organization_id::text, workload_id::text, mode, allowlist::text
-		FROM workload_egress_policies ORDER BY updated_at DESC`)
+		SELECT e.id::text, e.organization_id::text, e.workload_id::text, e.mode, e.allowlist::text,
+		       CASE
+		         WHEN e.mode = 'allow' THEN 'off'
+		         WHEN node.total = 0 THEN 'not_running'
+		         WHEN node.failed > 0 THEN 'failed'
+		         WHEN node.behind > 0 THEN 'applying'
+		         WHEN node.old > 0 THEN 'old_agent'
+		         ELSE 'active'
+		       END,
+		       CASE WHEN e.mode = 'allow' THEN '' ELSE node.message END
+		FROM workload_egress_policies e
+		CROSS JOIN LATERAL (
+		  SELECT COUNT(*) AS total,
+		         COUNT(*) FILTER (WHERE n.egress_status = 'failed') AS failed,
+		         COUNT(*) FILTER (WHERE n.network_observed_generation < n.network_generation) AS behind,
+		         COUNT(*) FILTER (WHERE n.egress_status = '') AS old,
+		         COALESCE(MAX(n.name || ': ' || n.egress_error) FILTER (WHERE n.egress_status = 'failed'), '') AS message
+		  FROM nodes n
+		  WHERE EXISTS (SELECT 1 FROM workload_replicas wr
+		                WHERE wr.workload_id = e.workload_id AND wr.assigned_node_id = n.id)
+		) node
+		ORDER BY e.updated_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -622,7 +684,7 @@ func ListEgressPolicies(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	for rows.Next() {
 		var item EgressPolicy
 		var allowText string
-		if err := rows.Scan(&item.ID, &item.OrganizationID, &item.WorkloadID, &item.Mode, &allowText); err != nil {
+		if err := rows.Scan(&item.ID, &item.OrganizationID, &item.WorkloadID, &item.Mode, &allowText, &item.State, &item.Message); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(allowText), &item.Allowlist)

@@ -73,6 +73,11 @@ if [[ "$PURGE_WORKLOADS" -eq 1 ]] && command -v docker >/dev/null 2>&1; then
   fi
 fi
 
+# Without the agent nobody keeps the internet limits up to date, and new containers would have none.
+if command -v nft >/dev/null 2>&1 && nft delete table inet norix_egress 2>/dev/null; then
+  echo "removed the internet limits of the apps"
+fi
+
 rm -f "${INSTALL_DIR}/norix-agent"
 echo "removed ${INSTALL_DIR}/norix-agent"
 

@@ -12,6 +12,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// workloadNetworkSQL is the Docker network of an app of a stack. Empty: the network of its project.
+const workloadNetworkSQL = `CASE
+		         WHEN w.stack_id IS NULL THEN ''
+		         ELSE 'norix-stack-' || substr(replace(w.stack_id::text, '-', ''), 1, 12)
+		       END`
+
 type DesiredWorkload struct {
 	ID                  string
 	ProjectID           string
@@ -226,10 +232,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		       -- Stop keeps the container. Delete and drain must leave nothing on the node (#315).
 		       w.status <> 'deleting' AND NOT n.draining,
 		       COALESCE(NULLIF(w.runtime, ''), 'container'),
-		       CASE
-		         WHEN w.stack_id IS NULL THEN ''
-		         ELSE 'norix-stack-' || substr(replace(w.stack_id::text, '-', ''), 1, 12)
-		       END,
+		       `+workloadNetworkSQL+`,
 		       COALESCE(NULLIF(w.compose_service, ''), ''),
 		       -- Two containers cannot share a volume or a port that the user chose (#517).
 		       CASE WHEN jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0
