@@ -38,17 +38,12 @@ func AnalyzeComposeFromGit(gitURL, gitRef, composePath string) (composeparse.Sta
 	}
 	defer os.RemoveAll(workdir)
 	cloneDir := filepath.Join(workdir, "src")
-	cmd := gitrepo.Clone(context.Background(), gitURL, gitRef, cloneDir)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		_ = os.RemoveAll(cloneDir)
-		cmd = gitrepo.Clone(context.Background(), gitURL, "", cloneDir)
-		if out2, err2 := cmd.CombinedOutput(); err2 != nil {
-			msg := strings.TrimSpace(string(out) + "\n" + string(out2))
-			if len(msg) > 400 {
-				msg = msg[:400] + "…"
-			}
-			return composeparse.Stack{}, fmt.Errorf("git clone: %w (%s)", err2, msg)
+	if out, err := gitrepo.Checkout(context.Background(), gitURL, gitRef, cloneDir); err != nil {
+		msg := strings.TrimSpace(out)
+		if len(msg) > 400 {
+			msg = msg[:400] + "…"
 		}
+		return composeparse.Stack{}, fmt.Errorf("git clone: %w (%s)", err, msg)
 	}
 	raw, err := gitrepo.ReadFile(cloneDir, composePath)
 	if errors.Is(err, gitrepo.ErrOutside) {

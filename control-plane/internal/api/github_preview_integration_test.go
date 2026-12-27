@@ -52,7 +52,7 @@ func TestPreviewsOfTwoRepositories(t *testing.T) {
 	handler := GitHubPreviewWebhook(appPool)
 	send := func(action, repo string, want int) string {
 		t.Helper()
-		body := fmt.Sprintf(`{"action":%q,"number":5,"repository":{"full_name":%q,"clone_url":"https://git.test/%s.git"},"pull_request":{"head":{"sha":"abc"}}}`, action, repo, repo)
+		body := fmt.Sprintf(`{"action":%q,"number":5,"repository":{"full_name":%q,"clone_url":"https://git.test/%s.git"},"pull_request":{"head":{"sha":"abc","repo":{"full_name":%q}}}}`, action, repo, repo, repo)
 		request := httptest.NewRequest(http.MethodPost, "/api/webhooks/github", strings.NewReader(body))
 		request.Header.Set("X-Hub-Signature-256", signPreviewBody("s", []byte(body)))
 		request.Header.Set("X-GitHub-Event", "pull_request")

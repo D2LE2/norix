@@ -38,7 +38,7 @@ Los [volúmenes con nombre](./volumes.md) se conservan. Un proyecto solo se pued
 
 ## Desplegar desde Git
 
-1. Escribe la URL de Git y la rama
+1. Escribe la URL de Git y una rama, una etiqueta o un commit. Si no existe, la construcción falla y lo dice. Sin nada, Norix usa `main`, o la rama por defecto del repositorio
 2. Escribe la ruta del Dockerfile si no es la normal
 3. **Deploy from Git**: un nodo con Docker construye la imagen y después Norix la despliega
 

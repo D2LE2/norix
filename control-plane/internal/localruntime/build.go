@@ -97,22 +97,12 @@ func (runtime *Runtime) runBuild(ctx context.Context, build db.DesiredBuild, onL
 		ref = "main"
 	}
 	appendLog(fmt.Sprintf("cloning (depth=1, branch=%s)…", ref))
-	clone := gitrepo.Clone(ctx, build.GitURL, ref, cloneDir)
-	cloneOut, cloneErr := clone.CombinedOutput()
-	for _, line := range truncateLines(string(cloneOut), 40) {
+	cloneOut, cloneErr := gitrepo.Checkout(ctx, build.GitURL, ref, cloneDir)
+	for _, line := range truncateLines(cloneOut, 40) {
 		appendLog(line)
 	}
 	if cloneErr != nil {
-		_ = os.RemoveAll(cloneDir)
-		appendLog("branch clone failed; retrying without --branch")
-		clone = gitrepo.Clone(ctx, build.GitURL, "", cloneDir)
-		cloneOut, cloneErr = clone.CombinedOutput()
-		for _, line := range truncateLines(string(cloneOut), 40) {
-			appendLog(line)
-		}
-		if cloneErr != nil {
-			return db.ObservedBuild{}, fmt.Errorf("git clone: %w", cloneErr)
-		}
+		return db.ObservedBuild{}, fmt.Errorf("git clone: %w", cloneErr)
 	}
 	appendLog("clone complete")
 

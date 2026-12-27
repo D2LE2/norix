@@ -40,7 +40,7 @@ An `orphaned` app offers **Delete anyway**. The container may still exist on tha
 
 ## Deploy from Git
 
-1. Provide Git URL (+ ref/branch)
+1. Provide Git URL, and a branch, a tag or a commit. If it does not exist, the build fails and says so. Without one, Norix uses `main`, or the default branch of the repository
 2. Dockerfile path if not default
 3. **Deploy from Git** — a build runs on a capable node, then the resulting image is scheduled
 

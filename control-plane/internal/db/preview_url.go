@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -27,7 +28,11 @@ var notInName = regexp.MustCompile(`[^a-z0-9]+`)
 
 // PreviewHostname builds the ephemeral PR preview host (S14).
 func PreviewHostname(repo string, prNumber int32) string {
-	return fmt.Sprintf("pr-%d.%s.preview.localhost", max(prNumber, 1), previewRepo(repo))
+	domain := strings.Trim(NormalizeHostname(os.Getenv("NORIX_PREVIEW_DOMAIN")), ".")
+	if domain == "" {
+		domain = "preview.localhost"
+	}
+	return fmt.Sprintf("pr-%d.%s.%s", max(prNumber, 1), previewRepo(repo), domain)
 }
 
 // PreviewPublicURL returns the local edge HTTPS URL for a preview.

@@ -18,7 +18,7 @@ A **compose stack** is a `docker-compose.yml` from Git that Norix runs as one un
 What the agent runs, in `<agent workdir>/stacks/<stack id>/`:
 
 ```bash
-git clone --depth 1 --branch <ref> <url> src     # later deploys: fetch + reset --hard
+git init src; git -C src fetch --depth 1 <url> <ref>; git -C src reset --hard FETCH_HEAD   # the same in later deploys
 docker compose -p norix-<stack id prefix> --env-file stack.env \
   -f src/<compose file> -f norix.override.yml \
   up -d --build --remove-orphans
