@@ -81,7 +81,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | App catalog | Beta | 7 templates, started every night in CI |
 | Notifications | Beta | Webhook, Slack, Discord, email |
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
-| WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). Connection between nodes has no test in CI (#348) |
+| WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
 | High availability | Beta | Leases between control planes; the Patroni failover recipe is tested in CI (#52) |
 | Sandboxes | Experimental | Containers with limits. **Not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)) |
 | Wasm (Wasmtime) | Experimental | `wasmtime serve` is not supervised yet (#341) |

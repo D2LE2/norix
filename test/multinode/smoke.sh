@@ -208,6 +208,48 @@ fi
 log "3 named agents online"
 echo "$NODES_JSON" | jq -r '.nodes[] | "\(.name)\t\(.status)\t\(.id)"'
 
+# mesh_ip AGENT: its address in the private network. reaches FROM TO: a ping through WireGuard.
+mesh_ip() { sql "select split_part(wg_address, '/', 1) from nodes where name = '$1'"; }
+reaches() { docker exec "norix-mn-$1" ping -c 1 -W 2 "$(mesh_ip "$2")" >/dev/null 2>&1; }
+until_connected() {
+  local from to end=$((SECONDS + 60))
+  for from in agent-1 agent-2 agent-3; do
+    for to in agent-1 agent-2 agent-3; do
+      [[ "$from" == "$to" ]] && continue
+      until reaches "$from" "$to"; do
+        (( SECONDS < end )) || fail "$from does not reach $to: $(docker exec "norix-mn-$from" wg show 2>&1 | grep -v 'key')"
+        sleep 1
+      done
+    done
+  done
+}
+log "private network between the agents (#348)"
+until_sql "3 3" 60 "select count(*) || ' ' || count(distinct wg_address) from nodes where name like 'agent-%' and network_status = 'ready'" "agents in the private network"
+until_connected
+[[ "$(docker exec norix-mn-agent-1 ip route get "$(mesh_ip agent-2)")" == *"dev wg-norix"* ]] || fail "the ping did not go through WireGuard"
+# Every check-in brings the plan again: an equal one keeps the connection.
+interface() { docker exec norix-mn-agent-1 cat /sys/class/net/wg-norix/ifindex; }
+BEFORE="$(interface)"; sleep 12
+[[ "$(interface)" == "$BEFORE" ]] || fail "the agent starts WireGuard again without a change"
+log "rotate the key of agent-2"
+key() { sql "select wg_public_key from nodes where name = 'agent-2'"; }
+OLD_KEY="$(key)"
+norix_rpc_ok "v1.AgentService/RotateNodeWireGuardKeys" \
+  "$(jq -nc --arg id "$(sql "select id from nodes where name = 'agent-2'")" '{nodeId:$id}')" "$SESSION" >/dev/null
+[[ "$(key)" != "$OLD_KEY" ]] || fail "the key did not change"
+new_key_everywhere() {
+  local agent new peers
+  new="$(key)"
+  for agent in agent-1 agent-3; do
+    peers="$(docker exec "norix-mn-$agent" wg show wg-norix peers)" || return 1
+    [[ "$peers" == *"$new"* && "$peers" != *"$OLD_KEY"* ]] || return 1
+  done
+}
+for _ in $(seq 30); do new_key_everywhere && break; sleep 1; done
+new_key_everywhere || fail "the other agents still have the old key"
+until_connected
+log "the three agents reach each other, also after the rotation"
+
 log "create project + workload replica_count=2"
 PROJ="$(norix_rpc_ok "v1.ProjectService/CreateProject" \
   '{"name":"mn-smoke"}' "$SESSION")"

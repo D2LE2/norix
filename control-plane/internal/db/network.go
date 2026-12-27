@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -133,26 +135,37 @@ func EnsureNodeNetworkIdentity(ctx context.Context, pool *pgxpool.Pool, tenantID
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	var pub, addr string
-	err = tx.QueryRow(ctx, `SELECT wg_public_key, wg_address FROM nodes WHERE id = $1::uuid`, nodeID).Scan(&pub, &addr)
+	// Older versions could give the address of a node to a second one: the newest gets another.
+	var ready bool
+	err = tx.QueryRow(ctx, `
+		SELECT n.wg_public_key <> '' AND n.wg_address <> '' AND NOT EXISTS (
+			SELECT 1 FROM nodes older
+			WHERE older.wg_address = n.wg_address AND (older.created_at, older.id) < (n.created_at, n.id))
+		FROM nodes n WHERE n.id = $1::uuid`, nodeID).Scan(&ready)
 	if err != nil {
 		return err
 	}
-	if pub != "" && addr != "" {
+	if ready {
 		return tx.Commit(ctx)
 	}
 	pair, err := network.GenerateKeyPair()
 	if err != nil {
 		return err
 	}
-	var index uint32
-	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(COUNT(*) FILTER (WHERE wg_address <> ''), 0) + 1
-		FROM nodes`).Scan(&index); err != nil {
-		index = uint32(time.Now().UnixNano()%200 + 1)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('norix.wg_address:' || $1, 0))`, tenantID); err != nil {
+		return err
 	}
-	if index == 0 || index > 65000 {
-		index = 1
+	rows, err := tx.Query(ctx, `SELECT wg_address FROM nodes WHERE wg_address <> ''`)
+	if err != nil {
+		return err
+	}
+	used, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	index := uint32(1)
+	for slices.Contains(used, network.NodeAddress(index)) {
+		index++
 	}
 	address := network.NodeAddress(index)
 	key, keyErr := secrets.KeyFromEnv()
@@ -430,9 +443,10 @@ func GetDesiredNetworkPlan(ctx context.Context, pool *pgxpool.Pool, tenantID, no
 	}
 
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, name, wg_public_key, wg_address, wg_listen_port, COALESCE(hostname, '')
+		SELECT id::text, name, wg_public_key, wg_address, wg_listen_port, address
 		FROM nodes
-		WHERE id <> $1::uuid AND status = 'online' AND wg_public_key <> '' AND wg_address <> ''`, nodeID)
+		WHERE id <> $1::uuid AND status = 'online' AND wg_public_key <> '' AND wg_address <> ''
+		ORDER BY wg_address`, nodeID)
 	if err != nil {
 		return DesiredNetworkPlan{}, err
 	}
@@ -441,14 +455,16 @@ func GetDesiredNetworkPlan(ctx context.Context, pool *pgxpool.Pool, tenantID, no
 	for rows.Next() {
 		var peer NetworkPeer
 		var listenPort int32
-		var hostHint string
-		if err := rows.Scan(&peer.NodeID, &peer.NodeName, &peer.PublicKey, &peer.Address, &listenPort, &hostHint); err != nil {
+		var address string
+		if err := rows.Scan(&peer.NodeID, &peer.NodeName, &peer.PublicKey, &peer.Address, &listenPort, &address); err != nil {
 			rows.Close()
 			return DesiredNetworkPlan{}, err
 		}
 		peer.AllowedIPs = peer.Address
-		if hostHint != "" && listenPort > 0 {
-			peer.Endpoint = fmt.Sprintf("%s:%d", hostHint, listenPort)
+		// Never the hostname: wg-quick stops when one name has no DNS, and then no node is connected.
+		// A node without an address here connects by itself, and the others learn where it is.
+		if ip, err := netip.ParseAddr(address); err == nil && !ip.IsLoopback() && listenPort > 0 {
+			peer.Endpoint = netip.AddrPortFrom(ip, uint16(listenPort)).String()
 		}
 		peers = append(peers, peer)
 		wgPeers = append(wgPeers, network.PeerConfig{
