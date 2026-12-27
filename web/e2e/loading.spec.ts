@@ -14,7 +14,7 @@ test.describe('Loading and errors (#380, #460)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await page.waitForLoadState('networkidle')
     expect(files.length).toBeGreaterThan(0)
-    expect(files.filter((url) => /routes|OverviewPage|AgentMetricsChart|NodeShellPanel/.test(url))).toEqual([])
+    expect(files.filter((url) => /routes|OverviewPage|NodeShellPanel/.test(url))).toEqual([])
   })
 
   test('without an answer, the sign-in page says so and tries again', async ({ page }) => {

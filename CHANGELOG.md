@@ -19,6 +19,7 @@
 
 ### Changed
 
+- Every page with a list says the next step when it has nothing, and says what failed with **Retry** when it cannot load (#311). A test opens all of them in both cases.
 - **Notifications** is one table for all the projects (#310). It asks where, the link and when, sends a test at once, and shows the last error of each destination. If the panel has no mail server, it says so before you write.
 - The messages of Slack, Discord and email use plain words: `The app "web" (shop) could not be deployed` and not `[norix] deploy.failed shop/web` (#310). The JSON of a webhook is the same.
 - **Observability** is now **Metrics** (#308): a card for each node with its processor and memory of the last hour, what failed with its name, and a search in the logs of every app. It makes one request (`GET /api/metrics`), and an error no longer looks like a page without data.
