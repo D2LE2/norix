@@ -11,6 +11,7 @@ import { readHealth, writeHealth, type HealthKind } from '../../lib/health-check
 import { fromGit } from '../../services/app-page-api'
 import { DEFAULT_MEMORY_MB, MemoryField } from '../MemoryField'
 import { NodeField } from '../NodeField'
+import { DeployKeyPanel } from '../DeployKey'
 import { WebhooksPanel } from '../WebhooksPanel'
 import { SaveButtons, wantsDeploy, type AppSectionProps } from './parts'
 
@@ -206,6 +207,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
           <SaveButtons busy={busy} canDeploy={canDeploy} error={error} />
         </form>
       </LayerCard>
+      {app.sourceKind === 'git' ? <DeployKeyPanel owner={`apps/${app.id}`} gitUrl={app.gitUrl} onSsh={(gitUrl) => void save({ gitUrl }, false)} /> : null}
       {app.sourceKind === 'git' ? <WebhooksPanel key={app.id} workloadId={app.id} branch={app.gitRef || 'main'} /> : null}
       <LayerCard title={t('appDetail.deleteAppTitle')} description={t('appDetail.deleteAppDesc')}>
         <Button type="button" variant="destructive" onClick={onDelete}>{t('appDetail.deleteAppTitle')}</Button>

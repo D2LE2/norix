@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { keyPage, toSsh, usesSsh } from '../src/features/projects/lib/git-address'
 import { detect, portOf } from '../src/features/resources/catalog'
 import { connectPost, ensureSessionToken, requireE2E, signedIn } from './helpers'
 
@@ -9,6 +10,26 @@ test('the pasted text says what it is (#321)', () => {
   for (const image of ['nginx', 'nginx:1.29', 'ghcr.io/acme/web:2', 'localhost:5000/web']) expect(detect(image)).toEqual({ id: 'image', source: image })
   for (const text of ['', 'postgres', 'n8n', 'https://example.com', 'a b/c', 'javascript://x/y']) expect(detect(text)).toBeNull()
   expect(portOf('grafana/grafana:11')).toBe(3000)
+})
+
+test('a private repository is read through SSH, and its key has a page (#328)', () => {
+  for (const [link, ssh, page] of [
+    ['https://github.com/acme/web.git', 'git@github.com:acme/web.git', 'https://github.com/acme/web/settings/keys/new'],
+    [' https://github.com/acme/web/ ', 'git@github.com:acme/web.git', 'https://github.com/acme/web/settings/keys/new'],
+    ['git@github.com:123/web', 'git@github.com:123/web', 'https://github.com/123/web/settings/keys/new'],
+    ['https://gitlab.com/acme/team/web', 'git@gitlab.com:acme/team/web.git', 'https://gitlab.com/acme/team/web/-/settings/repository'],
+    ['ssh://git@gitlab.com:22/acme/team/web.git', 'ssh://git@gitlab.com:22/acme/team/web.git', 'https://gitlab.com/acme/team/web/-/settings/repository'],
+    ['ssh://git@git.example.com:2222/acme/web.git', 'ssh://git@git.example.com:2222/acme/web.git', undefined],
+    ['https://someone:secret@git.example.com/acme/web.git', 'git@git.example.com:acme/web.git', undefined],
+    // The port of https:// is not the one of SSH.
+    ['https://git.example.com:8443/acme/web.git', '', undefined],
+    ['github.com/acme/web', '', undefined],
+  ] as const) {
+    expect(toSsh(link)).toBe(ssh)
+    expect(keyPage(link)?.href).toBe(page)
+    if (ssh) expect(usesSsh(ssh)).toBe(true)
+  }
+  expect(usesSsh('https://git@github.com/acme/web.git')).toBe(false)
 })
 
 test.describe('New resource (#321, #324, #325, #331, #458)', () => {
@@ -73,6 +94,61 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     await expect(page).toHaveURL(/\/workloads\/w2\/deployments$/)
     expect(created[0]).toMatchObject({ workload: { sourceKind: 'git', gitRef: 'release', containerPort: 3000, envVars: { GREETING: 'hello' } } })
     expect(built[0]).toMatchObject({ workloadId: 'w2', gitUrl: 'https://github.com/acme/web.git', gitRef: 'release', dockerfilePath: 'api/Dockerfile', containerPort: 3000 })
+  })
+
+  const privateRepository = async (page: Page) => {
+    await withNode(page)
+    // Like the server: it answers with what it saved.
+    const created: Record<string, unknown>[] = []
+    await page.route('**/v1.WorkloadService/CreateWorkload', (route) => {
+      const { workload } = route.request().postDataJSON() as { workload: Record<string, unknown> }
+      created.push(workload)
+      return route.fulfill({ json: { workload: { ...workload, id: 'w3' } } })
+    })
+    const built = await answer(page, 'v1.WorkloadService/DeployFromGit', {})
+    await signedIn(page)
+    await page.goto(`/projects/${projectId}/new/git?source=${encodeURIComponent('https://github.com/acme/web.git')}`)
+    await expect(page.locator('#git-access')).toHaveText('Everybody')
+    await page.locator('#git-access').click()
+    await page.getByRole('option', { name: 'It is private' }).click()
+    await page.locator('#git-ref').fill('release')
+    return { created, built, deploy: () => page.getByRole('button', { name: 'Deploy', exact: true }).click() }
+  }
+  const KEY = 'ssh-ed25519 AAAAexample norix-w3'
+
+  test('a private repository waits until its key is added (#328)', async ({ page }) => {
+    const { created, built, deploy } = await privateRepository(page)
+    const keys = await answer(page, 'api/apps/w3/deploy-key', { public_key: KEY })
+    await deploy()
+    const dialog = page.getByRole('dialog', { name: 'Let Norix read your repository' })
+    await expect(dialog.getByTestId('deploy-key')).toHaveText(KEY)
+    await expect(dialog.getByRole('link', { name: 'Open GitHub' })).toHaveAttribute('href', 'https://github.com/acme/web/settings/keys/new')
+    await expect(dialog).toContainText('Allow write access')
+    expect(created[0]).toMatchObject({ gitUrl: 'git@github.com:acme/web.git', gitRef: 'release' })
+    expect(keys).toHaveLength(1)
+    expect(built).toHaveLength(0)
+    await dialog.getByRole('button', { name: 'I have added it: deploy' }).click()
+    await expect(page).toHaveURL(/\/workloads\/w3\/deployments$/)
+    expect(built).toHaveLength(1)
+    expect(built[0]).toMatchObject({ workloadId: 'w3', gitUrl: 'git@github.com:acme/web.git', gitRef: 'release', dockerfilePath: 'Dockerfile', containerPort: 80 })
+  })
+
+  test('“Later” goes to the app and builds nothing (#328)', async ({ page }) => {
+    const { built, deploy } = await privateRepository(page)
+    await answer(page, 'api/apps/w3/deploy-key', { public_key: KEY })
+    await deploy()
+    await page.getByRole('button', { name: 'Later' }).click()
+    await expect(page).toHaveURL(/\/workloads\/w3$/)
+    expect(built).toHaveLength(0)
+  })
+
+  test('without its key, the app opens where the key can be created again (#328)', async ({ page }) => {
+    const { built, deploy } = await privateRepository(page)
+    await page.route('**/api/apps/w3/deploy-key', (route) => route.fulfill({ status: 500, body: 'internal error' }))
+    await deploy()
+    await expect(page).toHaveURL(/\/workloads\/w3\/configuration$/)
+    await expect(page.getByText('internal error').first()).toBeVisible()
+    expect(built).toHaveLength(0)
   })
 
   test('an error in a hidden field opens "More options"', async ({ page }) => {
