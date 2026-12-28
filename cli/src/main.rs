@@ -114,6 +114,11 @@ enum Commands {
         #[command(subcommand)]
         command: VolumeCmd,
     },
+    /// See and run the scheduled jobs
+    Cron {
+        #[command(subcommand)]
+        command: CronCmd,
+    },
     /// Roll back a workload to a release
     Rollback {
         #[arg(long)]
@@ -274,6 +279,27 @@ enum VolumeCmd {
         backup: String,
         #[arg(long)]
         yes: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum CronCmd {
+    /// List the jobs: when each one runs, and how the last run ended
+    Ls {
+        #[arg(long)]
+        project_id: Option<String>,
+    },
+    /// Run a job now
+    Run {
+        /// Id of the job: see `norix cron ls`
+        job: String,
+    },
+    /// List the last runs of a job
+    History { job: String },
+    /// Print what a run wrote
+    Logs {
+        /// Id of the run: see `norix cron history`
+        run: String,
     },
 }
 
@@ -513,6 +539,10 @@ fn run() -> Result<()> {
         Commands::Volume { command } => {
             client.require_token()?;
             run_volume(&client, cli.output, command)?;
+        }
+        Commands::Cron { command } => {
+            client.require_token()?;
+            run_cron(&client, cli.output, command)?;
         }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;
@@ -756,6 +786,83 @@ fn run_volume(client: &ApiClient, output: OutputFormat, command: VolumeCmd) -> R
         _ => println!("deleting"),
     }
     Ok(())
+}
+
+fn run_cron(client: &ApiClient, output: OutputFormat, command: CronCmd) -> Result<()> {
+    let (procedure, request) = match &command {
+        CronCmd::Ls { project_id } => (
+            "/v1.JobService/ListJobs",
+            json!({ "projectId": project_id.clone().unwrap_or_default() }),
+        ),
+        CronCmd::Run { job } => ("/v1.JobService/RunJob", json!({ "id": job })),
+        CronCmd::History { job } => ("/v1.JobService/ListJobRuns", json!({ "jobId": job })),
+        CronCmd::Logs { run } => ("/v1.JobService/GetJobRun", json!({ "id": run })),
+    };
+    let body = client.connect_json(procedure, &request)?;
+    if output == OutputFormat::Json {
+        return print_value(output, &body);
+    }
+    let lines = |name: &str, line: fn(&Value) -> String| {
+        for item in body[name].as_array().into_iter().flatten() {
+            println!("{}", line(item));
+        }
+    };
+    match command {
+        CronCmd::Ls { .. } => lines("jobs", job_line),
+        CronCmd::History { .. } => lines("runs", run_line),
+        CronCmd::Run { .. } => println!("{}", run_line(&body["run"])),
+        CronCmd::Logs { .. } => print!("{}", body["log"].as_str().unwrap_or_default()),
+    }
+    Ok(())
+}
+
+fn joined(fields: &[String]) -> String {
+    let fields: Vec<&str> = fields
+        .iter()
+        .map(String::as_str)
+        .filter(|field| !field.is_empty())
+        .collect();
+    fields.join("\t")
+}
+
+fn job_line(job: &Value) -> String {
+    let text = |name: &str| job[name].as_str().unwrap_or_default().to_string();
+    let next = match (job["paused"] == true, text("nextAt")) {
+        (true, _) => "paused".into(),
+        (_, next) if next.is_empty() => "never".into(),
+        (_, next) => format!("next: {next}"),
+    };
+    let last = job["lastRun"]["status"].as_str();
+    joined(&[
+        text("id"),
+        text("name"),
+        format!("{} ({})", text("schedule"), text("timeZone")),
+        next,
+        last.map_or("no runs yet".into(), |status| format!("last: {status}")),
+    ])
+}
+
+fn run_line(run: &Value) -> String {
+    let text = |name: &str| run[name].as_str().unwrap_or_default().to_string();
+    let attempt = run["attempt"].as_i64().unwrap_or(1);
+    joined(&[
+        text("id"),
+        text("status"),
+        if run["manual"] == true {
+            "by hand"
+        } else {
+            "schedule"
+        }
+        .into(),
+        text("createdAt"),
+        text("finishedAt"),
+        if attempt > 1 {
+            format!("attempt {attempt}")
+        } else {
+            String::new()
+        },
+        text("error"),
+    ])
 }
 
 fn volume_lines(body: &Value) -> Vec<String> {

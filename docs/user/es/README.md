@@ -26,6 +26,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 4b. [Historial de releases y volver a una versión](./releases-rollback.md) — snapshots inmutables, restore en un clic
 4c. [Actualizaciones sin corte](./rolling-updates.md) — start-before-stop, maxSurge / maxUnavailable
 4d. [Probes](./probes.md) — liveness / readiness HTTP·TCP·exec
+4g. [Tareas programadas](./cron-jobs.md) — ejecutar una orden a una hora, con historial y reintentos
 4e. [Volúmenes persistentes](./volumes.md) — montajes Docker, nodo sticky, copia/delete
 5. [Nodos y agents](./nodes-agents.md)
 5a. [Cambios más rápidos](./faster-reconcile.md) — long-poll WatchDesired vs aviso (#44)

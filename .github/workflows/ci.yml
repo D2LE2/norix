@@ -784,6 +784,13 @@ jobs:
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/volume-backups.sh
 
+      - name: Scheduled jobs, with the leader killed at the time of a run (#482)
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
+        run: ./test/smoke/scheduled-jobs.sh
+
       - name: Run multinode smoke
         run: |
           chmod +x test/multinode/smoke.sh test/lib/rpc.sh

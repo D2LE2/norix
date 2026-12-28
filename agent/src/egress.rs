@@ -238,7 +238,8 @@ impl EgressGuard {
                 "--all",
                 "--no-trunc",
                 "--format",
-                "{{.ID}}|{{.Label \"norix.workload_id\"}}|{{.Label \"norix.replica_id\"}}|{{.Networks}}",
+                // A run of a job has the last two labels, and the limits of the app whose image it uses (#482).
+                "{{.ID}}|{{.Label \"norix.workload_id\"}}{{.Label \"norix.job_workload_id\"}}|{{.Label \"norix.replica_id\"}}{{.Label \"norix.job_run_id\"}}|{{.Networks}}",
             ],
             None,
             false,

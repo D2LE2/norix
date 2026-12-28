@@ -10,6 +10,7 @@ mod edge;
 mod egress;
 mod fsutil;
 mod gitssrf;
+mod jobs;
 mod managed_db;
 mod managed_db_ops;
 mod microvm;
@@ -611,6 +612,20 @@ async fn apply_desired(
             client,
             state,
             &desired.desired_volume_operations,
+        );
+        // The network plan of the same answer has the limits of the apps.
+        let limited: Vec<String> = desired
+            .desired_network
+            .iter()
+            .flat_map(|plan| &plan.egress_limits)
+            .map(|limit| limit.workload_id.clone())
+            .collect();
+        jobs::reconcile(
+            runtime,
+            client,
+            state,
+            desired.desired_job_runs.as_ref(),
+            &limited,
         );
         if !desired.desired_builds.is_empty() {
             // A git build can take many minutes. Running it inside the

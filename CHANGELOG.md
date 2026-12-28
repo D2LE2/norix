@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Scheduled jobs** (#482): a command that runs at a time and ends, with the image and the variables of an app or with another image. Time zones, retries, a maximum time, and what to do when the previous one has not ended. Each time runs once, also when the panel in charge dies at that moment. For now with the API and `norix cron`. Update the agents too. [Guide](docs/user/cron-jobs.md).
 - **Backups of the volumes of the apps** (#484), to S3 or on the server, automatic with the number that stays, and restore: in a stopped app, in a new volume, or in another app when the server is lost. For now only with `norix volume` and the API. [Guide](docs/user/volumes.md#backups).
 - **Recover the panel on a new server** (#480): `norix-control-plane restore FILE` puts a backup in an empty database, and the nodes connect again on their own. [The steps](docs/runbooks/DISASTER_RECOVERY.md) run in CI: the panel and its database are destroyed, and the apps never stop.
 - Service objectives with alerts for Prometheus, and what to do when each one fires (#480): [SLO.md](docs/runbooks/SLO.md) and [INCIDENT_RESPONSE.md](docs/runbooks/INCIDENT_RESPONSE.md). `/metrics` also has the requests of the API, the deployments, the nodes and the age of the last backup.
