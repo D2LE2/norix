@@ -9,6 +9,7 @@ import {
 } from 'react'
 import {
   formatMessage,
+  loadMessages,
   localizeApiError,
   LOCALE_STORAGE_KEY,
   readStoredLocale,
@@ -31,7 +32,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale())
 
   const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next)
+    // Without the texts yet, the page would change to the other language in pieces.
+    void loadMessages(next).then(() => setLocaleState(next), () => undefined)
     window.localStorage.setItem(LOCALE_STORAGE_KEY, next)
     document.documentElement.lang = next
   }, [])
