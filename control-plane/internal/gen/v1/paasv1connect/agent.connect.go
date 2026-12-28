@@ -38,6 +38,8 @@ const (
 	AgentServiceReportObservedProcedure = "/v1.AgentService/ReportObserved"
 	// AgentServiceReportBuildProcedure is the procedure name of the AgentService's ReportBuild RPC.
 	AgentServiceReportBuildProcedure = "/v1.AgentService/ReportBuild"
+	// AgentServiceGitTokenProcedure is the procedure name of the AgentService's GitToken RPC.
+	AgentServiceGitTokenProcedure = "/v1.AgentService/GitToken"
 	// AgentServiceReportEdgeProcedure is the procedure name of the AgentService's ReportEdge RPC.
 	AgentServiceReportEdgeProcedure = "/v1.AgentService/ReportEdge"
 	// AgentServiceReportNetworkProcedure is the procedure name of the AgentService's ReportNetwork RPC.
@@ -143,6 +145,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ReportBuild"),
 			Procedure:  AgentServiceReportBuildProcedure,
+		}
+	})
+	agentServiceGitTokenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("GitToken"),
+			Procedure:  AgentServiceGitTokenProcedure,
 		}
 	})
 	agentServiceReportEdgeSpec = sync.OnceValue(func() connect.Spec {
@@ -324,6 +333,7 @@ type AgentServiceClient interface {
 	WatchDesired(context.Context, *v1.WatchDesiredRequest) (*v1.WatchDesiredResponse, error)
 	ReportObserved(context.Context, *v1.ReportObservedRequest) (*v1.ReportObservedResponse, error)
 	ReportBuild(context.Context, *v1.ReportBuildRequest) (*v1.ReportBuildResponse, error)
+	GitToken(context.Context, *v1.GitTokenRequest) (*v1.GitTokenResponse, error)
 	ReportEdge(context.Context, *v1.ReportEdgeRequest) (*v1.ReportEdgeResponse, error)
 	ReportNetwork(context.Context, *v1.ReportNetworkRequest) (*v1.ReportNetworkResponse, error)
 	ReportWasm(context.Context, *v1.ReportWasmRequest) (*v1.ReportWasmResponse, error)
@@ -404,6 +414,7 @@ type AgentServiceHandler interface {
 	WatchDesired(context.Context, *v1.WatchDesiredRequest) (*v1.WatchDesiredResponse, error)
 	ReportObserved(context.Context, *v1.ReportObservedRequest) (*v1.ReportObservedResponse, error)
 	ReportBuild(context.Context, *v1.ReportBuildRequest) (*v1.ReportBuildResponse, error)
+	GitToken(context.Context, *v1.GitTokenRequest) (*v1.GitTokenResponse, error)
 	ReportEdge(context.Context, *v1.ReportEdgeRequest) (*v1.ReportEdgeResponse, error)
 	ReportNetwork(context.Context, *v1.ReportNetworkRequest) (*v1.ReportNetworkResponse, error)
 	ReportWasm(context.Context, *v1.ReportWasmRequest) (*v1.ReportWasmResponse, error)
@@ -442,6 +453,7 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceWatchDesiredSpec(), Handler: adapter.watchDesired},
 		connect.Method{Spec: agentServiceReportObservedSpec(), Handler: adapter.reportObserved},
 		connect.Method{Spec: agentServiceReportBuildSpec(), Handler: adapter.reportBuild},
+		connect.Method{Spec: agentServiceGitTokenSpec(), Handler: adapter.gitToken},
 		connect.Method{Spec: agentServiceReportEdgeSpec(), Handler: adapter.reportEdge},
 		connect.Method{Spec: agentServiceReportNetworkSpec(), Handler: adapter.reportNetwork},
 		connect.Method{Spec: agentServiceReportWasmSpec(), Handler: adapter.reportWasm},
@@ -519,6 +531,10 @@ func (UnimplementedAgentServiceHandler) ReportObserved(context.Context, *v1.Repo
 
 func (UnimplementedAgentServiceHandler) ReportBuild(context.Context, *v1.ReportBuildRequest) (*v1.ReportBuildResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.ReportBuild is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) GitToken(context.Context, *v1.GitTokenRequest) (*v1.GitTokenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.GitToken is not implemented")
 }
 
 func (UnimplementedAgentServiceHandler) ReportEdge(context.Context, *v1.ReportEdgeRequest) (*v1.ReportEdgeResponse, error) {
@@ -664,6 +680,14 @@ func (c *agentServiceClient) ReportObserved(ctx context.Context, req *v1.ReportO
 func (c *agentServiceClient) ReportBuild(ctx context.Context, req *v1.ReportBuildRequest) (*v1.ReportBuildResponse, error) {
 	var res v1.ReportBuildResponse
 	if err := c.client.CallUnary(ctx, agentServiceReportBuildSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) GitToken(ctx context.Context, req *v1.GitTokenRequest) (*v1.GitTokenResponse, error) {
+	var res v1.GitTokenResponse
+	if err := c.client.CallUnary(ctx, agentServiceGitTokenSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -929,6 +953,18 @@ func (h agentServiceHandler) reportBuild(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.ReportBuild(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) gitToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GitTokenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GitToken(ctx, &req)
 	if err != nil {
 		return err
 	}

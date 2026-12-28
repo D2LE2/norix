@@ -32,6 +32,7 @@ func previewToProto(item db.PRPreview) *paasv1.PRPreview {
 		CreatedAt:       item.CreatedAt.Unix(),
 		AppId:           item.AppID,
 		ExpiresAt:       item.ExpiresAt.Unix(),
+		PullUrl:         item.PullURL,
 	}
 }
 

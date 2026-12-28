@@ -30,25 +30,34 @@ type DeployKey struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// NewSSHKey returns the line for authorized_keys, and the private part.
+func NewSSHKey() (public, private string, err error) {
+	publicKey, privateKey, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		return "", "", err
+	}
+	sshPublic, err := ssh.NewPublicKey(publicKey)
+	if err != nil {
+		return "", "", err
+	}
+	block, err := ssh.MarshalPrivateKey(privateKey, "")
+	if err != nil {
+		return "", "", err
+	}
+	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sshPublic))), string(pem.EncodeToMemory(block)), nil
+}
+
 // CreateDeployKey makes a new key, which replaces the one before.
 func CreateDeployKey(ctx context.Context, pool *pgxpool.Pool, tenantID string, owner DeployKeyOwner, id string, actor AuditActor) (key DeployKey, err error) {
-	public, private, err := ed25519.GenerateKey(nil)
+	public, private, err := NewSSHKey()
 	if err != nil {
 		return key, err
 	}
-	sshPublic, err := ssh.NewPublicKey(public)
-	if err != nil {
-		return key, err
-	}
-	block, err := ssh.MarshalPrivateKey(private, "")
-	if err != nil {
-		return key, err
-	}
-	encrypted, nonce, err := sealVariableValue(string(pem.EncodeToMemory(block)))
+	encrypted, nonce, err := sealVariableValue(private)
 	if err != nil {
 		return key, fmt.Errorf("encrypt deploy key: %w", err)
 	}
-	key.PublicKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sshPublic))) + " norix-" + id
+	key.PublicKey = public + " norix-" + id
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		// The foreign key does not see the organization. The id comes from an address, so it may be anything.
 		var found bool

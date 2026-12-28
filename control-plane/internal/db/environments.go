@@ -322,3 +322,14 @@ func DeleteEnvironment(ctx context.Context, pool *pgxpool.Pool, organizationID, 
 	}
 	return tx.Commit(ctx)
 }
+
+// PreviewEnvironment is where the previews of a project live: the code of a pull request does not share a
+// network with the apps that are in use (#327).
+func PreviewEnvironment(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) (id string, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `
+			INSERT INTO environments (organization_id, project_id, name, slug, isolated) VALUES ($1::uuid, $2::uuid, 'Previews', 'previews', TRUE)
+			ON CONFLICT (project_id, slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id::text`, tenantID, projectID).Scan(&id)
+	})
+	return id, err
+}

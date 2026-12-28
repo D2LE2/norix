@@ -31,7 +31,7 @@ use crate::compose_model::{
     required_var_names,
 };
 use crate::gitssrf;
-use crate::ssh_key::SshFiles;
+use crate::ssh_key::GitAccess;
 
 const DEPLOY_LOG_SERVICE: &str = "_deploy";
 const DEFAULT_UP_TIMEOUT_SECS: u64 = 3600;
@@ -278,7 +278,7 @@ impl ComposeStacks {
         gitssrf::validate_git_url(&stack.git_url)?;
         crate::fsutil::private_dir(dir).context("create stack dir")?;
         let src = dir.join("src");
-        let ssh = SshFiles::new(&stack.ssh_private_key)?;
+        let ssh = GitAccess::ssh(&stack.ssh_private_key, "")?;
         sync_checkout(&stack.git_url, &stack.git_ref, &src, ssh.as_ref(), logs).await?;
         drop(ssh);
         let compose_file = safe_compose_file(&src, &stack.compose_path)?;
@@ -783,10 +783,10 @@ pub(crate) async fn sync_checkout(
     git_url: &str,
     git_ref: &str,
     src: &Path,
-    ssh: Option<&SshFiles>,
+    access: Option<&GitAccess>,
     logs: &mut Vec<String>,
 ) -> Result<()> {
-    sync_checkout_with(&GIT_PROTOCOLS, git_url, git_ref, src, ssh, logs).await
+    sync_checkout_with(&GIT_PROTOCOLS, git_url, git_ref, src, access, logs).await
 }
 
 async fn sync_checkout_with(
@@ -794,7 +794,7 @@ async fn sync_checkout_with(
     git_url: &str,
     git_ref: &str,
     src: &Path,
-    ssh: Option<&SshFiles>,
+    access: Option<&GitAccess>,
     logs: &mut Vec<String>,
 ) -> Result<()> {
     let git_ref = match git_ref.trim() {
@@ -809,24 +809,24 @@ async fn sync_checkout_with(
     let remote = if src.join(".git").is_dir() {
         ["-C", &dir, "remote", "set-url", "--", "origin", git_url]
     } else {
-        let (ok, out) = run_git(config, ssh, &["init", "--quiet", "--", &dir]).await;
+        let (ok, out) = run_git(config, access, &["init", "--quiet", "--", &dir]).await;
         if !ok {
             bail!("git init failed: {}", last_line(&out));
         }
         ["-C", &dir, "remote", "add", "--", "origin", git_url]
     };
-    let (ok, out) = run_git(config, ssh, &remote).await;
+    let (ok, out) = run_git(config, access, &remote).await;
     if !ok {
         bail!("git remote failed: {}", last_line(&out));
     }
     let fetch = |git_ref| ["-C", &dir, "fetch", "--depth", "1", "--", "origin", git_ref];
-    let (mut ok, mut out) = run_git(config, ssh, &fetch(git_ref)).await;
+    let (mut ok, mut out) = run_git(config, access, &fetch(git_ref)).await;
     logs.extend(tail_lines(&out, 20));
     // "main" is what Norix writes when nobody chooses. Any other name is never replaced: the app
     // would run a version that nobody asked for (#350).
     if !ok && git_ref == "main" {
         logs.push("could not get the branch main: trying the default branch".into());
-        (ok, out) = run_git(config, ssh, &fetch("HEAD")).await;
+        (ok, out) = run_git(config, access, &fetch("HEAD")).await;
         logs.extend(tail_lines(&out, 20));
     }
     if !ok {
@@ -835,7 +835,12 @@ async fn sync_checkout_with(
             last_line(&out)
         );
     }
-    let (ok, out) = run_git(config, ssh, &["-C", &dir, "reset", "--hard", "FETCH_HEAD"]).await;
+    let (ok, out) = run_git(
+        config,
+        access,
+        &["-C", &dir, "reset", "--hard", "FETCH_HEAD"],
+    )
+    .await;
     logs.extend(tail_lines(&out, 10));
     if !ok {
         bail!("git reset failed: {}", last_line(&out));
@@ -843,10 +848,10 @@ async fn sync_checkout_with(
     Ok(())
 }
 
-async fn run_git(config: &[&str], ssh: Option<&SshFiles>, args: &[&str]) -> (bool, String) {
+async fn run_git(config: &[&str], access: Option<&GitAccess>, args: &[&str]) -> (bool, String) {
     let mut command = Command::new("git");
-    if let Some(ssh) = ssh {
-        command.env("GIT_SSH_COMMAND", ssh.command());
+    if let Some(access) = access {
+        access.set(&mut command);
     }
     let output = command
         .args(config)
