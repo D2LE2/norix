@@ -759,7 +759,7 @@ jobs:
         with:
           bun-version-file: web/package.json
 
-      # Playwright runs on Node: with Bun it finds no tests and ends well (#676).
+      # Playwright runs on Node: its support of Bun is new and does not have everything (#676).
       - name: Set up Node
         uses: actions/setup-node@v4
         with:

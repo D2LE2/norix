@@ -17,7 +17,7 @@ Instalación en VPS: [Instalar](README.es.md#instalar). Este archivo es para qui
 | Docker | Postgres y, si quieres, todo el stack |
 | Go | La versión de CI (ver `.github/workflows/ci.yml` y `go.mod`) |
 | [Bun](https://bun.sh) 1.4.5 | Panel. La versión está en `web/package.json` |
-| Node.js 22 | Solo para las pruebas de navegador: Playwright no encuentra sus pruebas con Bun |
+| Node.js 22 | Solo para las pruebas de navegador: el soporte de Bun en Playwright es nuevo |
 | Rust 1.88 | Agent y CLI (`agent/`, `cli/`; `rustup toolchain install 1.88.0`). La CLI es Rust: [ADR-005](docs/adr/ADR-005-rust-cli.md) |
 | `buf` (opcional) | Revisa y genera los protos: obligatorio si tocas `proto/` |
 | `curl` | Comprobaciones rápidas |
