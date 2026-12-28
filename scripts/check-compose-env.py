@@ -31,6 +31,7 @@ EXCEPT = {
         "NORIX_EMBEDDED_RUNTIME": "docker-compose.embedded-runtime.yml sets it, with the Docker socket",
     },
     "agent": {
+        "NORIX_TEST_WASM": "only for a test",
         "NORIX_SKIP_COSIGN": CLI,
         "NORIX_CLOUD_HYPERVISOR": MICROVM,
         "NORIX_FIRECRACKER_JAILER": MICROVM,
