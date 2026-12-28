@@ -244,7 +244,13 @@ async fn download_file(url: &str, dest: &Path) -> Result<()> {
 fn file_sha256(path: &Path) -> Result<String> {
     let mut file = fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
     let mut hasher = Sha256::new();
-    std::io::copy(&mut file, &mut hasher)?;
+    let mut part = vec![0; 1 << 16];
+    loop {
+        match std::io::Read::read(&mut file, &mut part)? {
+            0 => break,
+            size => hasher.update(&part[..size]),
+        }
+    }
     Ok(hasher
         .finalize()
         .iter()

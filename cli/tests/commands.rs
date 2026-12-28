@@ -59,11 +59,11 @@ fn answers(server: &MockServer, procedure: &str, request: Value, answer: Value) 
                 .json_body(request);
             then.status(200).json_body(answer);
         })
-        .id
+        .id()
 }
 
 fn hits(server: &MockServer, id: usize) -> usize {
-    httpmock::Mock::new(id, server).hits()
+    httpmock::Mock::new(id, server).calls()
 }
 
 fn stdout(out: &Output) -> String {
