@@ -23,6 +23,7 @@ type desiredSnapshot struct {
 	Wasm             *paasv1.DesiredWasmPlan
 	AgentVersion     string
 	ManagedDatabases []*paasv1.DesiredManagedDatabase
+	VolumeOperations []*paasv1.DesiredVolumeOperation
 	ComposeStacks    []*paasv1.DesiredComposeStack
 	Fingerprint      string
 }
@@ -126,6 +127,16 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 			PurgeVolumes: stack.PurgeVolumes, SshPrivateKey: stack.SSHPrivateKey, NetworkName: stack.NetworkName,
 		})
 	}
+	operations, err := db.ListDesiredVolumeOperations(ctx, pool, organizationID, nodeID)
+	if err != nil {
+		return out, fmt.Errorf("list desired volume operations: %w", err)
+	}
+	for _, op := range operations {
+		out.VolumeOperations = append(out.VolumeOperations, &paasv1.DesiredVolumeOperation{
+			Id: op.ID, Kind: op.Kind, WorkloadId: op.WorkloadID, DockerVolume: db.DockerVolumeName(op.WorkloadID, op.Volume),
+			File: op.File, Remote: op.Remote, DownloadUrl: op.DownloadURL, Sha256: op.SHA256, NewVolume: op.NewVolume,
+		})
+	}
 	out.Fingerprint = fingerprintDesired(out)
 	return out, nil
 }
@@ -198,6 +209,10 @@ func fingerprintDesired(snap desiredSnapshot) string {
 	sort.Strings(stacks)
 	for _, s := range stacks {
 		fmt.Fprintf(h, "compose:%s\n", s)
+	}
+	// In the order of the query.
+	for _, op := range snap.VolumeOperations {
+		fmt.Fprintf(h, "volume:%s:%s\n", op.GetId(), op.GetKind())
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

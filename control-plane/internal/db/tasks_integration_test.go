@@ -137,8 +137,8 @@ func TestTasksOfADatabaseAndADomain(t *testing.T) {
 
 func TestTasksOfAVolume(t *testing.T) {
 	f := newAdoptFixture(t)
-	f.exec(`UPDATE workloads SET volume_pending_op = '{"id":"v1","op":"backup","name":"data"}' WHERE id = $1::uuid`, f.workload)
-	if task := f.task("volume", "backup", false); task.Detail != "data" {
+	f.exec(`UPDATE workloads SET volume_pending_op = '{"id":"v1","op":"delete","name":"data"}' WHERE id = $1::uuid`, f.workload)
+	if task := f.task("volume", "delete", false); task.Detail != "data" {
 		t.Fatalf("volume: %+v", task)
 	}
 }

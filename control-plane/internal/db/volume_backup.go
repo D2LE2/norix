@@ -38,7 +38,7 @@ type VolumeBackupPlan struct {
 // What the page of an app shows: the operation in progress, and the last backups. The ones from before
 // migration 62 are in the column.
 const (
-	volumePendingSQL = `COALESCE((
+	volumePendingSQL = `COALESCE(COALESCE((
 		SELECT jsonb_build_object('id', o.id, 'op', o.kind, 'name', o.volume) FROM volume_operations o
 		WHERE o.workload_id = workloads.id AND o.kind = 'backup' AND o.status IN ('pending', 'running')
 	), volume_pending_op)::text, '')`

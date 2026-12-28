@@ -408,7 +408,7 @@ async fn finish(mut command: Command, input: Option<&Path>, output: Option<&Path
     Ok(())
 }
 
-fn create(path: &Path) -> std::io::Result<std::fs::File> {
+pub(crate) fn create(path: &Path) -> std::io::Result<std::fs::File> {
     OpenOptions::new()
         .write(true)
         .create(true)
@@ -418,7 +418,7 @@ fn create(path: &Path) -> std::io::Result<std::fs::File> {
 }
 
 /// The reason is at the end of the output.
-fn last_lines(text: &str) -> String {
+pub(crate) fn last_lines(text: &str) -> String {
     let lines: Vec<&str> = text
         .lines()
         .filter(|line| !line.trim().is_empty())
@@ -431,7 +431,7 @@ fn last_lines(text: &str) -> String {
     }
 }
 
-fn is_plain_name(name: &str) -> bool {
+pub(crate) fn is_plain_name(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('.')
         && name
@@ -487,7 +487,7 @@ async fn download(url: &str, to: &Path) -> Result<()> {
 }
 
 /// The URL is a temporary key of the bucket, so it never goes into a message.
-async fn succeeded(
+pub(crate) async fn succeeded(
     response: reqwest::Result<reqwest::Response>,
     what: &'static str,
 ) -> Result<reqwest::Response> {

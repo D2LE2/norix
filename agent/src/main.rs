@@ -24,6 +24,7 @@ mod runtime_adopt_test;
 mod shell;
 mod ssh_key;
 mod update;
+mod volume_ops;
 mod wasm;
 
 use std::collections::BTreeMap;
@@ -603,6 +604,14 @@ async fn apply_desired(
         }
     }
     if let Some(runtime) = runtime {
+        // Each one has its own task: a large volume must not stop the rest.
+        volume_ops::reconcile(
+            runtime.bin(),
+            &config.workdir,
+            client,
+            state,
+            &desired.desired_volume_operations,
+        );
         if !desired.desired_builds.is_empty() {
             // A git build can take many minutes. Running it inside the
             // heartbeat loop marked the node offline and froze every

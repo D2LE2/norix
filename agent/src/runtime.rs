@@ -1125,7 +1125,7 @@ impl<R: CommandRunner> Runtime<R> {
         self.runner.exec(&args).await
     }
 
-    /// Runs pending backup/delete; returns norix-volume-op:… message for the control plane.
+    /// Deletes a volume; returns norix-volume-op:… message for the control plane.
     async fn apply_volume_op(&self, desired: &DesiredWorkload) -> Option<String> {
         let raw = desired.volume_pending_op_json.trim();
         if raw.is_empty() || raw == "null" {
@@ -1141,10 +1141,6 @@ impl<R: CommandRunner> Runtime<R> {
         let workload_id = parent_workload_id(desired);
         let docker_name = docker_volume_name(workload_id, name);
         match kind.as_str() {
-            "backup" => match self.backup_named_volume(&docker_name, id).await {
-                Ok(path) => Some(format!("norix-volume-op:{id}:done:{path}")),
-                Err(err) => Some(format!("norix-volume-op:{id}:failed:{err}")),
-            },
             "delete" => {
                 // Best-effort remove containers using the volume, then rm volume.
                 let inventory = self.scan_containers().await.unwrap_or_default();
@@ -1164,46 +1160,8 @@ impl<R: CommandRunner> Runtime<R> {
                     Err(err) => Some(format!("norix-volume-op:{id}:failed:{err}")),
                 }
             }
-            _ => None,
+            _ => Some(format!("norix-volume-op:{id}:failed:unknown operation")),
         }
-    }
-
-    async fn backup_named_volume(&self, docker_name: &str, op_id: &str) -> Result<String> {
-        let dir = std::path::PathBuf::from("/var/lib/norix/volume-backups");
-        tokio::fs::create_dir_all(&dir)
-            .await
-            .context("create volume backup dir")?;
-        let host_path = dir.join(format!("{docker_name}-{op_id}.tar.gz"));
-        let host_path_str = host_path.to_string_lossy().to_string();
-        let mount_vol = format!("{docker_name}:/source:ro");
-        let mount_out = format!("{}:/backup", dir.display());
-        let archive = format!("/backup/{docker_name}-{op_id}.tar.gz");
-        let output = Command::new(self.bin())
-            .args([
-                "run",
-                "--rm",
-                "-v",
-                &mount_vol,
-                "-v",
-                &mount_out,
-                "alpine:3.20",
-                "tar",
-                "czf",
-                &archive,
-                "-C",
-                "/source",
-                ".",
-            ])
-            .output()
-            .await
-            .context("volume backup docker run")?;
-        if !output.status.success() {
-            bail!(
-                "backup failed: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            );
-        }
-        Ok(host_path_str)
     }
 
     pub(crate) async fn ensure_network(&self, name: &str) -> Result<()> {

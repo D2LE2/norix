@@ -537,6 +537,31 @@ pub struct ObservedComposeStack {
     pub volumes: Vec<ComposeVolume>,
 }
 
+/// A backup or a restore of a volume, or an old backup to delete (#484).
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredVolumeOperation {
+    pub id: String,
+    pub kind: String,
+    pub docker_volume: String,
+    pub file: String,
+    pub remote: bool,
+    pub download_url: String,
+    pub sha256: String,
+    pub new_volume: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedVolumeOperation {
+    pub operation_id: String,
+    pub status: String,
+    pub error: String,
+    pub size_bytes: i64,
+    pub sha256: String,
+    pub etags: Vec<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct HeartbeatResult {
     pub desired_workloads: Vec<DesiredWorkload>,
@@ -549,6 +574,7 @@ pub struct HeartbeatResult {
     pub rotated_node_token: Option<String>,
     pub desired_managed_databases: Vec<DesiredManagedDatabase>,
     pub desired_compose_stacks: Vec<DesiredComposeStack>,
+    pub desired_volume_operations: Vec<DesiredVolumeOperation>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -574,6 +600,7 @@ fn decode_desired(response: &Value) -> HeartbeatResult {
         rotated_node_token: text(response, "rotatedNodeToken"),
         desired_managed_databases: items(response, "desiredManagedDatabases"),
         desired_compose_stacks: items(response, "desiredComposeStacks"),
+        desired_volume_operations: items(response, "desiredVolumeOperations"),
     }
 }
 
@@ -845,6 +872,38 @@ impl AgentClient {
         )
         .await?;
         Ok(())
+    }
+
+    pub async fn report_volume_operation(
+        &self,
+        state: &NodeState,
+        operation: &ObservedVolumeOperation,
+    ) -> Result<()> {
+        self.post_json(
+            "/v1.AgentService/ReportVolumeOperation",
+            Some(&state.node_token),
+            operation,
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// The URL for one part of a backup, from 1.
+    pub async fn volume_upload_part(
+        &self,
+        state: &NodeState,
+        operation_id: &str,
+        part: usize,
+    ) -> Result<String> {
+        let body = serde_json::json!({ "operationId": operation_id, "part": part });
+        let answer = self
+            .post_json(
+                "/v1.AgentService/VolumeUploadPart",
+                Some(&state.node_token),
+                &body,
+            )
+            .await?;
+        text(&answer, "url").context("the panel gave no address for the upload")
     }
 
     pub async fn report_build(&self, state: &NodeState, build: &ObservedBuild) -> Result<()> {

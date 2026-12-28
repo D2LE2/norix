@@ -66,6 +66,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		WorkloadService/ListSharedVariableCatalog
 		WorkloadService/ListWorkloadReleases
 		WorkloadService/ListWorkloadVariableRefs
+		WorkloadService/ListWorkloadVolumeBackups
 		WorkloadService/ListWorkloads
 	`)
 	if !slices.Equal(allowed, want) {
