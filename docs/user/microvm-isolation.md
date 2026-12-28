@@ -33,11 +33,18 @@ Requires docker/nerdctl + e2fsprogs + loop-mount (root/sudo). The script injects
 
 At runtime, if `NORIX_MICROVM_ROOTFS` is unset, the agent runs the same conversion for the app’s OCI image into `workdir/microvm/<id>/rootfs.ext4`.
 
+## Life of a guest (#371)
+
+- **Running** means that the hypervisor of that guest is alive. If it ends, the app shows that it does not answer, and the agent starts it again in the next cycle, with the same disk.
+- A new image or a new deployment restarts the guest: the agent stops it, prepares the new disk next to the old one, and changes them when it is complete. The disk of a live guest is never written. What the guest wrote in the old disk is lost, as in a container.
+- If the image cannot be prepared, the deployment fails and the guest stays stopped.
+- The agent only stops the hypervisor of that guest. If its PID belongs to another program now, for example after a restart of the server, that program gets no signal.
+
 ## Networking & logs
 
 - **TAP**: agent creates `nx…` tap and passes it to Cloud Hypervisor when `ip tuntap` succeeds (`CAP_NET_ADMIN`).
 - **host_port**: best-effort `iptables` DNAT to `NORIX_MICROVM_GUEST_IP`:`NORIX_MICROVM_GUEST_PORT` (defaults `192.168.249.2:80`). You must bridge the tap into that subnet (or change the env).
-- **Logs**: `ch.log` under the app micro-VM dir is tailed into observed `log_lines` / UI logs.
+- **Logs**: `hv.log` under the app micro-VM dir is tailed into observed `log_lines` / UI logs.
 
 Without TAP privileges the guest still boots; the agent records that `host_port` was not published.
 

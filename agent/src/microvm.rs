@@ -1,11 +1,27 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::Duration;
+use std::process::{Child, Command};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use tracing::{info, warn};
 
 use crate::client::{DesiredWorkload, ObservedWorkload};
+
+/// The hypervisors that this process started. One that ends stays as a zombie, and looks alive, until
+/// somebody asks for its result (#371).
+static CHILDREN: LazyLock<Mutex<HashMap<PathBuf, Child>>> = LazyLock::new(Mutex::default);
+
+/// What this node starts guests with.
+struct Host {
+    hv: Hypervisor,
+    hv_bin: String,
+    kernel: String,
+    /// `NORIX_MICROVM_ROOTFS`: the disk of the operator, that Norix never writes.
+    fixed_rootfs: String,
+    build_rootfs: fn(&str, &Path) -> Result<(), String>,
+}
 
 /// Reconcile micro-VM desired workloads (#46 GA + #51 Firecracker):
 /// - requires KVM (`/dev/kvm`)
@@ -19,7 +35,9 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
     }
 
     if desired.action == "stop" {
-        stop_guest(&dir);
+        if let Err(message) = stop_guest(&dir) {
+            return failed(desired, message, vec![]);
+        }
         cleanup_tap(&dir);
         let _ = fs::remove_dir_all(&dir);
         return ObservedWorkload {
@@ -44,14 +62,58 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
     }
 
     let mut logs: Vec<String> = Vec::new();
-    let kernel = resolve_kernel(&dir, &mut logs);
-    let rootfs = match resolve_rootfs(&dir, desired, &mut logs) {
+    let hv = select_hypervisor();
+    let host = Host {
+        hv,
+        hv_bin: hypervisor_bin(&hv),
+        kernel: resolve_kernel(&dir, &mut logs),
+        fixed_rootfs: env_or("NORIX_MICROVM_ROOTFS", ""),
+        build_rootfs: materialize_oci_rootfs,
+    };
+    run_guest(&dir, desired, &host, logs)
+}
+
+/// Starts the guest, or leaves the one that already runs this version. Its disk only changes while it
+/// is stopped.
+fn run_guest(
+    dir: &Path,
+    desired: &DesiredWorkload,
+    host: &Host,
+    mut logs: Vec<String>,
+) -> ObservedWorkload {
+    let (hv, hv_bin, kernel) = (host.hv, &host.hv_bin, &host.kernel);
+    let stamp = dir.join("rootfs.stamp");
+    let version = format!("{}@{}", desired.image.trim(), desired.desired_generation);
+    let same_version = fs::read_to_string(&stamp).is_ok_and(|text| text.trim() == version);
+    if same_version && guest_alive(dir) {
+        append_log_tail(dir, &mut logs);
+        return running(desired, hv, read_pid(dir).unwrap_or(0), logs);
+    }
+    if same_version && read_pid(dir).is_some() {
+        // It ended on its own. The panel sees it, and the next cycle starts it again.
+        append_log_tail(dir, &mut logs);
+        forget_guest(dir);
+        cleanup_tap(dir);
+        let message = format!("{} stopped; starting it again", hv.as_str());
+        logs.push(message.clone());
+        return ObservedWorkload {
+            status: "unready".into(),
+            ..failed(desired, message, logs)
+        };
+    }
+
+    if let Err(message) = stop_guest(dir) {
+        return failed(desired, message, logs);
+    }
+    cleanup_tap(dir);
+    let rootfs = match prepare_rootfs(dir, desired, host, same_version, &mut logs) {
         Ok(path) => path,
         Err(message) => return failed(desired, message, logs),
     };
+    if let Err(error) = fs::write(&stamp, &version) {
+        return failed(desired, format!("write {}: {error}", stamp.display()), logs);
+    }
 
-    let hv = select_hypervisor();
-    let hv_bin = hypervisor_bin(&hv);
     let memory_mb = desired.memory_limit_mb.max(128);
     let vcpus = 1u32.max((desired.cpu_shares.max(1024) / 1024) as u32);
 
@@ -77,7 +139,7 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
     }
     logs.push(format!("wrote {}", intent_path.display()));
 
-    if kernel.is_empty() || !Path::new(&kernel).exists() {
+    if kernel.is_empty() || !Path::new(kernel).exists() {
         let msg = "microvm boot deferred: set NORIX_MICROVM_KERNEL or run scripts/microvm/fetch-kernel.sh";
         info!(workload = %desired.id, "{msg}");
         logs.push(msg.into());
@@ -94,7 +156,7 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
         };
     }
 
-    if !command_exists(&hv_bin) {
+    if !command_exists(hv_bin) {
         return failed(
             desired,
             format!(
@@ -105,27 +167,8 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
         );
     }
 
-    // Already running?
-    if guest_alive(&dir) {
-        append_log_tail(&dir, &mut logs);
-        return ObservedWorkload {
-            id: desired.id.clone(),
-            status: "running".into(),
-            container_id: format!("microvm:{}:{}", hv.as_str(), read_pid(&dir).unwrap_or(0)),
-            observed_generation: desired.desired_generation,
-            message: String::new(),
-            host_port: desired.host_port,
-            log_lines: logs,
-            ready: true,
-            probe_status_json: "{}".into(),
-        };
-    }
-
-    stop_guest(&dir);
-    cleanup_tap(&dir);
-
     let tap_name = tap_name_for(&desired.id);
-    let net_ok = setup_tap(&tap_name, &dir, &mut logs);
+    let net_ok = setup_tap(&tap_name, dir, &mut logs);
     let mac = guest_mac_for(&desired.id);
     if net_ok {
         if desired.host_port > 0 {
@@ -143,43 +186,58 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
         hv_bin: hv_bin.clone(),
         kernel: kernel.clone(),
         rootfs: rootfs.clone(),
-        initrd: resolve_initramfs(&kernel),
+        initrd: resolve_initramfs(kernel),
         vcpus,
         memory_mb,
         tap: net_ok.then(|| tap_name.clone()),
         mac: net_ok.then_some(mac),
     };
 
-    match spawn_hypervisor(&dir, &boot, &mut logs) {
+    match spawn_hypervisor(dir, &boot, &mut logs) {
         Ok(pid) => {
             std::thread::sleep(Duration::from_millis(200));
-            append_log_tail(&dir, &mut logs);
-            if !guest_alive(&dir) {
+            append_log_tail(dir, &mut logs);
+            if !guest_alive(dir) {
+                forget_guest(dir);
+                cleanup_tap(dir);
                 return failed(
                     desired,
                     format!("{} exited immediately; see hv.log", hv.as_str()),
                     logs,
                 );
             }
+            // After a restart of the agent, this says if the PID is still the same program.
+            if let Some(exe) = process_exe(pid) {
+                let _ = fs::write(dir.join("exe"), exe.as_os_str().as_encoded_bytes());
+            }
             info!(workload = %desired.id, pid, hypervisor = hv.as_str(), "microvm started");
             logs.push(format!("{} pid={pid}", hv.as_str()));
-            ObservedWorkload {
-                id: desired.id.clone(),
-                status: "running".into(),
-                container_id: format!("microvm:{}:{pid}", hv.as_str()),
-                observed_generation: desired.desired_generation,
-                message: String::new(),
-                host_port: desired.host_port,
-                log_lines: logs,
-                ready: true,
-                probe_status_json: "{}".into(),
-            }
+            running(desired, hv, pid, logs)
         }
         Err(error) => {
             warn!(%error, hypervisor = hv.as_str(), "microvm spawn failed");
-            cleanup_tap(&dir);
+            cleanup_tap(dir);
             failed(desired, error, logs)
         }
+    }
+}
+
+fn running(
+    desired: &DesiredWorkload,
+    hv: Hypervisor,
+    pid: u32,
+    logs: Vec<String>,
+) -> ObservedWorkload {
+    ObservedWorkload {
+        id: desired.id.clone(),
+        status: "running".into(),
+        container_id: format!("microvm:{}:{pid}", hv.as_str()),
+        observed_generation: desired.desired_generation,
+        message: String::new(),
+        host_port: desired.host_port,
+        log_lines: logs,
+        ready: true,
+        probe_status_json: "{}".into(),
     }
 }
 
@@ -382,13 +440,9 @@ fn spawn_logged(bin: &str, args: &[String], log_path: &Path) -> Result<u32, Stri
         .spawn()
         .map_err(|e| format!("{bin} spawn failed: {e}"))?;
     let pid = child.id();
-    let _ = fs::write(
-        log_path
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .join("pid"),
-        pid.to_string(),
-    );
+    let dir = log_path.parent().unwrap_or_else(|| Path::new("."));
+    let _ = fs::write(dir.join("pid"), pid.to_string());
+    children().insert(dir.into(), child);
     Ok(pid)
 }
 
@@ -449,47 +503,39 @@ fn resolve_initramfs(kernel: &str) -> Option<String> {
     None
 }
 
-fn resolve_rootfs(
+/// The guest must be stopped. The new disk takes the place of the old one only when it is complete.
+fn prepare_rootfs(
     dir: &Path,
     desired: &DesiredWorkload,
+    host: &Host,
+    same_version: bool,
     logs: &mut Vec<String>,
 ) -> Result<String, String> {
-    let from_env = env_or("NORIX_MICROVM_ROOTFS", "");
-    if !from_env.is_empty() {
-        if Path::new(&from_env).exists() {
-            return Ok(from_env);
+    let fixed = &host.fixed_rootfs;
+    if !fixed.is_empty() {
+        if Path::new(fixed).exists() {
+            return Ok(fixed.clone());
         }
-        return Err(format!("NORIX_MICROVM_ROOTFS not found: {from_env}"));
+        return Err(format!("NORIX_MICROVM_ROOTFS not found: {fixed}"));
     }
-
     let cached = dir.join("rootfs.ext4");
     let image = desired.image.trim();
-    if image.is_empty() || image == "scratch" {
-        if cached.exists() {
-            return Ok(cached.display().to_string());
-        }
+    let no_image = image.is_empty() || image == "scratch";
+    if cached.exists() && (same_version || no_image) {
+        logs.push(format!("reusing rootfs {}", cached.display()));
+    } else if no_image {
         return Err(
             "microvm needs NORIX_MICROVM_ROOTFS or an OCI image to convert (scripts/microvm/oci-to-rootfs.sh)"
                 .into(),
         );
-    }
-
-    // Rebuild when image or generation changes.
-    let stamp = dir.join("rootfs.stamp");
-    let stamp_val = format!("{}@{}", image, desired.desired_generation);
-    let need_build = !cached.exists()
-        || fs::read_to_string(&stamp)
-            .map(|s| s.trim() != stamp_val)
-            .unwrap_or(true);
-    if need_build {
+    } else {
         logs.push(format!(
             "converting OCI image {image} → {}",
             cached.display()
         ));
-        materialize_oci_rootfs(image, &cached)?;
-        let _ = fs::write(&stamp, &stamp_val);
-    } else {
-        logs.push(format!("reusing rootfs {}", cached.display()));
+        let new = dir.join("rootfs.ext4.new");
+        (host.build_rootfs)(image, &new)?;
+        fs::rename(&new, &cached).map_err(|error| format!("replace the rootfs: {error}"))?;
     }
     Ok(cached.display().to_string())
 }
@@ -622,23 +668,80 @@ fn maybe_dnat_host_port(host_port: i32, tap: &str, logs: &mut Vec<String>) {
     }
 }
 
-fn stop_guest(dir: &Path) {
-    if let Some(pid) = read_pid(dir) {
+fn children() -> std::sync::MutexGuard<'static, HashMap<PathBuf, Child>> {
+    CHILDREN.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
+/// Never sends a signal to a process that is not the hypervisor of this guest. An error means that it
+/// still runs, so its disk cannot be touched.
+fn stop_guest(dir: &Path) -> Result<(), String> {
+    for (signal, wait) in [("-TERM", 2), ("-KILL", 5)] {
+        if !guest_alive(dir) {
+            break;
+        }
+        let Some(pid) = read_pid(dir) else { break };
         let _ = Command::new("kill")
-            .args(["-TERM", &pid.to_string()])
+            .args([signal, &pid.to_string()])
             .status();
-        std::thread::sleep(Duration::from_millis(150));
-        let _ = Command::new("kill")
-            .args(["-KILL", &pid.to_string()])
-            .status();
+        let limit = Instant::now() + Duration::from_secs(wait);
+        while guest_alive(dir) && Instant::now() < limit {
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
+    if guest_alive(dir) {
+        return Err("the hypervisor of the guest does not stop".into());
+    }
+    forget_guest(dir);
+    Ok(())
+}
+
+fn forget_guest(dir: &Path) {
+    children().remove(dir);
     let _ = fs::remove_file(dir.join("pid"));
+    let _ = fs::remove_file(dir.join("exe"));
 }
 
 fn guest_alive(dir: &Path) -> bool {
-    read_pid(dir)
-        .map(|pid| Path::new(&format!("/proc/{pid}")).exists())
-        .unwrap_or(false)
+    if let Some(child) = children().get_mut(dir) {
+        // It also removes the zombie.
+        return matches!(child.try_wait(), Ok(None));
+    }
+    // From before the agent restarted: the number may belong to another program now.
+    read_pid(dir).is_some_and(|pid| is_hypervisor_of(pid, dir))
+}
+
+fn is_hypervisor_of(pid: u32, dir: &Path) -> bool {
+    let read = |name: &str| fs::read(format!("/proc/{pid}/{name}")).unwrap_or_default();
+    // "pid (name) state …": the name can have spaces and parentheses.
+    let stat = String::from_utf8_lossy(&read("stat")).into_owned();
+    let state = stat
+        .rsplit(')')
+        .next()
+        .and_then(|rest| rest.trim().chars().next());
+    if matches!(state, None | Some('Z' | 'X')) {
+        return false;
+    }
+    let Some(exe) = process_exe(pid) else {
+        return false;
+    };
+    let expected = match fs::read(dir.join("exe")) {
+        Ok(saved) => exe.as_os_str().as_encoded_bytes() == saved,
+        // Started by an agent that did not save it.
+        Err(_) => [Hypervisor::CloudHypervisor, Hypervisor::Firecracker]
+            .iter()
+            .any(|hv| exe.file_name() == Path::new(&hypervisor_bin(hv)).file_name()),
+    };
+    // Each guest has its own folder, and its hypervisor receives files of it.
+    let folder = dir.as_os_str().as_encoded_bytes();
+    let arguments = read("cmdline");
+    expected && arguments.windows(folder.len()).any(|part| part == folder)
+}
+
+/// Also when an update replaced the file: then the kernel adds " (deleted)".
+fn process_exe(pid: u32) -> Option<PathBuf> {
+    let exe = fs::read_link(format!("/proc/{pid}/exe")).ok()?;
+    let text = exe.to_string_lossy();
+    Some(text.strip_suffix(" (deleted)").unwrap_or(&text).into())
 }
 
 fn read_pid(dir: &Path) -> Option<u32> {
@@ -763,5 +866,193 @@ mod tests {
         std::env::set_var("NORIX_MICROVM_HYPERVISOR", "cloud-hypervisor");
         assert_eq!(select_hypervisor(), Hypervisor::CloudHypervisor);
         std::env::remove_var("NORIX_MICROVM_HYPERVISOR");
+    }
+
+    /// A guest folder and a false hypervisor: a copy of bash with the name of the real one, that runs a
+    /// script. So `/proc/<pid>/exe` has the right name.
+    struct Lab(PathBuf);
+
+    impl Lab {
+        fn new(name: &str, script: &str) -> Self {
+            use std::os::unix::fs::PermissionsExt;
+            let root = std::env::temp_dir().join(format!("norix-vm-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            for dir in ["guest", "real", "bin"] {
+                fs::create_dir_all(root.join(dir)).unwrap();
+            }
+            let real = root.join("real/cloud-hypervisor");
+            fs::copy("/bin/bash", &real).unwrap();
+            let bin = root.join("bin/cloud-hypervisor");
+            fs::write(
+                &bin,
+                format!(
+                    "#!{}\n[ \"$1\" = --version ] && exit\n{script}\n",
+                    real.display()
+                ),
+            )
+            .unwrap();
+            fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+            // Another test that starts a process now may keep these files open for a moment.
+            while !command_exists(&bin.display().to_string()) {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            fs::write(root.join("vmlinux"), "kernel").unwrap();
+            Self(root)
+        }
+
+        fn guest(&self) -> PathBuf {
+            self.0.join("guest")
+        }
+
+        fn run(&self, image: &str, generation: i64) -> ObservedWorkload {
+            let host = Host {
+                hv: Hypervisor::CloudHypervisor,
+                hv_bin: self.0.join("bin/cloud-hypervisor").display().to_string(),
+                kernel: self.0.join("vmlinux").display().to_string(),
+                fixed_rootfs: String::new(),
+                build_rootfs: |image, out| {
+                    assert_eq!(out.file_name().unwrap(), "rootfs.ext4.new");
+                    let guest = out.parent().unwrap();
+                    assert!(!guest_alive(guest), "the disk changes under a live guest");
+                    if image == "broken" {
+                        return Err("no such image".into());
+                    }
+                    fs::write(out, image).map_err(|e| e.to_string())
+                },
+            };
+            let desired = DesiredWorkload {
+                id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890".into(),
+                image: image.into(),
+                desired_generation: generation,
+                action: "run".into(),
+                ..Default::default()
+            };
+            run_guest(&self.guest(), &desired, &host, Vec::new())
+        }
+
+        fn disk(&self) -> String {
+            fs::read_to_string(self.guest().join("rootfs.ext4")).unwrap()
+        }
+    }
+
+    impl Drop for Lab {
+        fn drop(&mut self) {
+            let _ = stop_guest(&self.guest());
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    const FOREVER: &str = "while :; do sleep 0.1; done";
+
+    #[test]
+    fn a_dead_hypervisor_is_not_running_and_starts_again() {
+        let lab = Lab::new("dead", FOREVER);
+        assert_eq!(lab.run("app:1", 1).status, "running");
+        let pid = read_pid(&lab.guest()).unwrap();
+        assert_eq!(
+            lab.run("app:1", 1).container_id,
+            format!("microvm:cloud-hypervisor:{pid}")
+        );
+
+        Command::new("kill")
+            .args(["-KILL", &pid.to_string()])
+            .status()
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!guest_alive(&lab.guest()), "a zombie is not alive");
+        assert!(
+            !Path::new(&format!("/proc/{pid}")).exists(),
+            "and it is gone"
+        );
+        fs::write(lab.guest().join("rootfs.ext4"), "app:1 with data").unwrap();
+        let seen = lab.run("app:1", 1);
+        assert_eq!((seen.status.as_str(), seen.ready), ("unready", false));
+        assert_eq!(lab.run("app:1", 1).status, "running");
+        assert_ne!(read_pid(&lab.guest()), Some(pid));
+        assert_eq!(
+            lab.disk(),
+            "app:1 with data",
+            "the same version keeps its disk"
+        );
+    }
+
+    #[test]
+    fn a_zombie_that_is_not_ours_to_collect_is_not_alive() {
+        let lab = Lab::new("zombie", FOREVER);
+        lab.run("app:1", 1);
+        let pid = read_pid(&lab.guest()).unwrap();
+        let mut child = children().remove(&lab.guest()).unwrap();
+        assert!(
+            guest_alive(&lab.guest()),
+            "found again after a restart of the agent"
+        );
+        child.kill().unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(Path::new(&format!("/proc/{pid}")).exists());
+        assert!(!guest_alive(&lab.guest()));
+        child.wait().unwrap();
+    }
+
+    #[test]
+    fn the_pid_of_another_program_gets_no_signal() {
+        let lab = Lab::new("pid", FOREVER);
+        let mut others = [
+            Command::new("sleep").arg("60").spawn().unwrap(),
+            // The hypervisor of another guest.
+            Command::new(lab.0.join("bin/cloud-hypervisor"))
+                .arg("/other/guest")
+                .spawn()
+                .unwrap(),
+        ];
+        std::thread::sleep(Duration::from_millis(100));
+        for other in &mut others {
+            fs::write(lab.guest().join("pid"), other.id().to_string()).unwrap();
+            assert!(!guest_alive(&lab.guest()));
+            stop_guest(&lab.guest()).unwrap();
+            assert!(other.try_wait().unwrap().is_none(), "it still runs");
+            assert!(!lab.guest().join("pid").exists());
+            other.kill().unwrap();
+            other.wait().unwrap();
+        }
+    }
+
+    #[test]
+    fn a_new_version_stops_the_guest_before_its_disk_changes() {
+        let lab = Lab::new("version", FOREVER);
+        lab.run("app:1", 1);
+        let first = read_pid(&lab.guest()).unwrap();
+        // The assert of Host::build_rootfs checks the order.
+        let seen = lab.run("app:2", 2);
+        assert_eq!(
+            (seen.status.as_str(), seen.observed_generation),
+            ("running", 2)
+        );
+        assert_ne!(read_pid(&lab.guest()), Some(first));
+        assert_eq!(lab.disk(), "app:2");
+        assert!(!lab.guest().join("rootfs.ext4.new").exists());
+
+        let seen = lab.run("broken", 3);
+        assert_eq!(seen.status, "failed");
+        assert_eq!(
+            lab.disk(),
+            "app:2",
+            "a disk that is not complete is not used"
+        );
+    }
+
+    #[test]
+    fn a_guest_that_ignores_term_is_killed() {
+        let lab = Lab::new("term", &format!("trap '' TERM; {FOREVER}"));
+        assert_eq!(lab.run("app:1", 1).status, "running");
+        stop_guest(&lab.guest()).unwrap();
+        assert!(!guest_alive(&lab.guest()));
+    }
+
+    #[test]
+    fn a_hypervisor_that_ends_at_once_failed() {
+        let lab = Lab::new("ends", "exit 1");
+        let seen = lab.run("app:1", 1);
+        assert_eq!(seen.status, "failed");
+        assert!(seen.message.contains("exited immediately"));
     }
 }
