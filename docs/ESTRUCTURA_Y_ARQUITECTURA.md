@@ -420,7 +420,7 @@ Ver también [web/README.md](../web/README.md).
 | `src/api/clients.ts` | Clientes Connect | Un cliente por servicio sobre un transporte con Bearer. |
 | `src/auth-client.ts` | Reexportación | Reexporta `authClient` (compatibilidad). |
 | `src/gen/v1/*_pb.ts` | Código generado | Tipos y descriptores de servicio desde `proto/v1`. **No editar.** |
-| `src/shared/i18n/` | Internacionalización | `LocaleContext.tsx`, `index.ts`, `messages.ts` (textos EN/ES) y su test. |
+| `src/shared/i18n/` | Internacionalización | `LocaleContext.tsx`, `index.ts`, `messages.ts` (textos en inglés y carga del otro idioma), `es.ts` (textos en español), `modules/` (los de cada parte) y su test. |
 | `src/shared/lib/` | Utilidades | `edge.ts` (URLs del edge), `format.ts` (formato), `status.ts` (estados). |
 | `src/shared/ui/` | Componentes de dominio compartidos | `FormSelect.tsx`, `LogViewer.tsx`, `ResourceEmpty.tsx`, `status-badge.ts`. |
 | `src/components/ui/` | Primitivas shadcn/ui | `alert`, `alert-dialog`, `avatar`, `badge`, `breadcrumb`, `button`, `card`, `command`, `dialog`, `dropdown-menu`, `empty`, `field`, `input`, `input-group`, `label`, `select`, `separator`, `sheet`, `sidebar`, `skeleton`, `sonner`, `table`, `tabs`, `textarea`, `tooltip`. Sin lógica de negocio. |
@@ -692,7 +692,7 @@ Se leen en `agent/src/config.rs` salvo que se indique. Tabla completa en [agent/
 | El borrado de workloads | `internal/db/workloads.go` (`DeleteWorkload`, `PurgeDeletingWorkloads`) y `runLeaderCleanup` en `cmd/server/main.go`. |
 | Dominios, Caddy, TLS | `internal/db/domains.go`, `agent/src/edge.rs`, `deploy/norix/Caddyfile.*`, `internal/network/certs.go`. |
 | La malla WireGuard / nftables | `internal/network/`, `internal/db/network.go`, `agent/src/network.rs`. |
-| Una página o un menú del panel | `web/src/app/routes.tsx`, `web/src/features/dashboard/AppSidebar.tsx` y la carpeta de la feature. Textos en `web/src/shared/i18n/messages.ts`. |
+| Una página o un menú del panel | `web/src/app/routes.tsx`, `web/src/features/dashboard/AppSidebar.tsx` y la carpeta de la feature. Textos en `web/src/shared/i18n/messages.ts` (inglés) y `es.ts` (español). |
 | Un componente visual base | `web/src/components/ui/` (shadcn) o `web/src/shared/ui/`. |
 | Un endpoint HTTP que no es Connect | `newHandler` en `control-plane/cmd/server/main.go` y el handler en `internal/api/` (`hooks.go`, `ops_http.go`, `oidc.go`, `saml.go`…). |
 | Un trabajo periódico | `internal/ops/alerts.go`, `internal/autoscaler/loop.go` o `runLeaderCleanup`; todos se lanzan en el callback de `ha.RunElection`. |

@@ -7,6 +7,7 @@ export {
 export {
   formatMessage,
   localizeApiError,
+  loadMessages,
   LOCALE_STORAGE_KEY,
   messages,
   readStoredLocale,

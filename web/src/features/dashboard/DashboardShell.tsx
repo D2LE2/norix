@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Check, ChevronsUpDown, Menu, Search } from 'lucide-react'
 import {
@@ -23,10 +23,12 @@ import { ErrorBoundary } from '../../shared/ui/ErrorBoundary'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { LoadingRows } from '../../shared/ui/States'
 import { AppSidebar, type MenuCounts } from './AppSidebar'
-import { CommandPalette } from './CommandPalette'
 import { NavProgress } from './NavProgress'
 import { TaskIndicator } from './TaskIndicator'
 import { useActiveResourceChrome, type Crumb } from './resource-chrome'
+
+// Most visits do not search: its code arrives the first time that it opens.
+const CommandPalette = lazy(() => import('./CommandPalette').then((m) => ({ default: m.CommandPalette })))
 
 interface DashboardShellProps {
   user: SessionUser
@@ -77,8 +79,21 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   const [counts, setCounts] = useState<MenuCounts>({ nodesOnline: 0, nodesTotal: 0, failingApps: 0, failingDomains: 0 })
   const [cpVersion, setCpVersion] = useState('')
   const [commandOpen, setCommandOpen] = useState(false)
+  const [searched, setSearched] = useState(false)
+  if (commandOpen && !searched) setSearched(true)
   const location = useLocation()
   const { t } = useLocale()
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setCommandOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -176,7 +191,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
           </div>
         </main>
       </SidebarInset>
-      <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
+      {searched ? <Suspense fallback={null}><CommandPalette open={commandOpen} onOpenChange={setCommandOpen} /></Suspense> : null}
     </SidebarProvider>
   )
 }

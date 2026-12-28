@@ -91,17 +91,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        onOpenChange(!open)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onOpenChange])
-
-  useEffect(() => {
     if (!open) return
     let cancelled = false
     let missing = false

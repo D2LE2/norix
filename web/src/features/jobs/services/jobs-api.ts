@@ -1,6 +1,10 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { jobClient } from '../../../api/clients'
-import { JobSchema, type Job, type JobRun } from '../../../gen/v1/job_pb'
+import { createClient } from '@connectrpc/connect'
+import { transport } from '../../../api/clients'
+import { JobSchema, JobService, type Job, type JobRun } from '../../../gen/v1/job_pb'
+
+// Here and not with the other clients, so that the first page does not download it.
+const jobClient = createClient(JobService, transport)
 
 export type JobInput = MessageInitShape<typeof JobSchema>
 
