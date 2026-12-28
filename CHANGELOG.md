@@ -62,6 +62,7 @@
 
 ### Fixed
 
+- **Security:** an app without internet could have it for some seconds if it started with the address that an open app of its project had just left (#648). The permission now also needs the network card of its container, and it ends as soon as the container stops. **Update the agents.**
 - **Security:** signing in with OIDC refuses an email that the provider says is not verified, and no longer uses `preferred_username` as an email (#660). Before, with a provider where people choose their own email, a person could enter the account of another. If your provider sends no `email`, add that claim to the ID token.
 - Adding someone without an account to a team says that you have to invite them first, and a negative limit is rejected with its reason (#344). Both were an internal error.
 - After removing a domain, the API and the CLI still gave it as the domain of the app (#346).

@@ -3,21 +3,25 @@
 //! The rules match the Docker bridge of the project, not only the app: there, a container that
 //! the agent does not know yet has no internet. So a limited app that starts with a new IP is not
 //! open. The rest of the project gets its internet back in the next refresh.
+//!
+//! An address goes to another container as soon as its owner stops (#648). So the rules also match
+//! the MAC address, which current versions of Docker change in every start, and the events of the
+//! engine close the address of a container that leaves and refresh the rules when one arrives.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as SyncMutex};
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use serde_json::Value;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
-use tokio::sync::Mutex;
-use tracing::warn;
+use tokio::sync::{Mutex, Notify};
+use tracing::{debug, warn};
 
 use crate::client::DesiredEgressLimit;
 use crate::compose_model::project_network_name;
@@ -28,11 +32,25 @@ const REFRESH: Duration = Duration::from_secs(5);
 /// The container engine or `nft` may hang; the agent must not wait for them forever.
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Without events, the refresh of every few seconds still works.
+const EVENTS_RETRY: Duration = Duration::from_secs(1);
+
 #[derive(Clone)]
 pub struct EgressGuard {
     runtime: Runtime,
     file: PathBuf,
-    limits: Arc<Mutex<Vec<DesiredEgressLimit>>>,
+    state: Arc<Mutex<State>>,
+    /// Network and container of the ones that left. It has its own lock: a refresh that is reading
+    /// an old view must not give them their address back.
+    gone: Arc<SyncMutex<HashSet<(String, String)>>>,
+    changed: Arc<Notify>,
+}
+
+#[derive(Default)]
+struct State {
+    limits: Vec<DesiredEgressLimit>,
+    /// What the rules in use were made from.
+    networks: Vec<Network>,
 }
 
 impl EgressGuard {
@@ -46,13 +64,19 @@ impl EgressGuard {
         let guard = Self {
             runtime,
             file,
-            limits: Arc::new(Mutex::new(saved)),
+            state: Arc::new(Mutex::new(State {
+                limits: saved,
+                networks: Vec::new(),
+            })),
+            gone: Arc::default(),
+            changed: Arc::default(),
         };
+        tokio::spawn(guard.clone().follow_events());
         let background = guard.clone();
         tokio::spawn(async move {
             let mut last_error = String::new();
             loop {
-                if !background.limits.lock().await.is_empty() {
+                if background.has_limits().await {
                     let error = match background.refresh().await {
                         Ok(()) => String::new(),
                         Err(error) => format!("{error:#}"),
@@ -62,18 +86,101 @@ impl EgressGuard {
                     }
                     last_error = error;
                 }
-                tokio::time::sleep(REFRESH).await;
+                let _ = tokio::time::timeout(REFRESH, background.changed.notified()).await;
             }
         });
         guard
     }
 
+    async fn has_limits(&self) -> bool {
+        !self.state.lock().await.limits.is_empty()
+    }
+
+    async fn follow_events(self) {
+        loop {
+            if self.has_limits().await {
+                if let Err(error) = self.read_events().await {
+                    debug!(%error, "the events of the container engine stopped");
+                }
+                self.gone().clear();
+                self.changed.notify_one();
+            }
+            tokio::time::sleep(EVENTS_RETRY).await;
+        }
+    }
+
+    /// Ends when the engine stops, or when no app has a limit.
+    async fn read_events(&self) -> Result<()> {
+        let mut child = Command::new(self.runtime.bin())
+            .args(["events", "--filter", "type=network"])
+            .args(["--format", "{{json .}}"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()?;
+        let mut lines = BufReader::new(child.stdout.take().context("no output")?).lines();
+        loop {
+            let line = match tokio::time::timeout(REFRESH, lines.next_line()).await {
+                Err(_) if self.has_limits().await => continue,
+                Err(_) => return Ok(()),
+                Ok(line) => line?.context("end of the output")?,
+            };
+            let Some((action, network, container)) = parse_event(&line) else {
+                continue;
+            };
+            if action == "disconnect" {
+                self.gone().insert((network, container));
+                self.close_gone().await?;
+            } else {
+                self.gone().remove(&(network, container));
+                self.changed.notify_one();
+            }
+        }
+    }
+
+    fn gone(&self) -> std::sync::MutexGuard<'_, HashSet<(String, String)>> {
+        self.gone
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    /// Only writes the rules again: asking the engine first would take longer.
+    async fn close_gone(&self) -> Result<()> {
+        let mut state = self.state.lock().await;
+        let State { limits, networks } = &mut *state;
+        if self.forget_gone(networks) {
+            self.apply(limits, networks).await?;
+        }
+        Ok(())
+    }
+
+    fn forget_gone(&self, networks: &mut [Network]) -> bool {
+        let gone = self.gone();
+        let mut forgot = false;
+        for network in networks {
+            let before = network.members.len();
+            let id = &network.id;
+            network
+                .members
+                .retain(|member| !gone.contains(&(id.clone(), member.container.clone())));
+            forgot |= network.members.len() != before;
+        }
+        forgot
+    }
+
+    async fn apply(&self, limits: &[DesiredEgressLimit], networks: &[Network]) -> Result<()> {
+        let rules = render(limits, networks, &resolvers());
+        run("nft", &["-f", "-"], Some(&rules), false).await?;
+        Ok(())
+    }
+
     /// Call it before the apps start: their network is limited first.
     pub async fn set(&self, limits: &[DesiredEgressLimit]) {
         {
-            let mut current = self.limits.lock().await;
-            if *current != limits {
-                *current = limits.to_vec();
+            let mut state = self.state.lock().await;
+            if state.limits != limits {
+                state.limits = limits.to_vec();
                 if let Err(error) = self.save(limits) {
                     warn!(%error, "could not save the internet limits");
                 }
@@ -101,11 +208,12 @@ impl EgressGuard {
     /// Reads the containers and replaces the rules in one step.
     pub async fn refresh(&self) -> Result<()> {
         // The lock is held until the end: an old view must not replace a newer one.
-        let limits = self.limits.lock().await;
+        let mut state = self.state.lock().await;
+        let limits = &state.limits;
         let mut networks = Vec::new();
         if !limits.is_empty() {
             let containers = self.containers().await?;
-            let names = limited_networks(&limits, &containers);
+            let names = limited_networks(limits, &containers);
             if !names.is_empty() {
                 let mut args = vec!["network", "inspect"];
                 args.extend(names.iter().map(String::as_str));
@@ -114,8 +222,9 @@ impl EgressGuard {
                 networks = parse_networks(&raw, &containers)?;
             }
         }
-        let rules = render(&limits, &networks, &resolvers());
-        run("nft", &["-f", "-"], Some(&rules), false).await?;
+        self.forget_gone(&mut networks);
+        self.apply(limits, &networks).await?;
+        state.networks = networks;
         Ok(())
     }
 
@@ -202,11 +311,42 @@ impl Container {
     }
 }
 
+/// `connect` or `disconnect`, with the ids of the network and of the container.
+fn parse_event(line: &str) -> Option<(String, String, String)> {
+    let event: Value = serde_json::from_str(line).ok()?;
+    let action = event["Action"].as_str()?;
+    let network = event["Actor"]["ID"].as_str()?;
+    let container = event["Actor"]["Attributes"]["container"].as_str()?;
+    matches!(action, "connect" | "disconnect")
+        .then(|| (action.into(), network.into(), container.into()))
+}
+
 #[derive(Debug, Default, PartialEq)]
 struct Network {
+    id: String,
     bridge: String,
-    /// Address of each member and the app that it belongs to. `None`: it is not from Norix.
-    members: Vec<(IpAddr, Option<String>)>,
+    members: Vec<Member>,
+}
+
+#[derive(Debug, PartialEq)]
+struct Member {
+    container: String,
+    ip: IpAddr,
+    /// Empty when the engine does not say it.
+    mac: String,
+    /// The app that it belongs to. `None`: it is not from Norix.
+    workload_id: Option<String>,
+}
+
+/// Only an address with this shape goes into the rules.
+fn parse_mac(text: &str) -> String {
+    let pairs: Vec<&str> = text.split(':').collect();
+    let hex = |pair: &&str| pair.len() == 2 && pair.chars().all(|c| c.is_ascii_hexdigit());
+    if pairs.len() == 6 && pairs.iter().all(hex) {
+        text.into()
+    } else {
+        String::new()
+    }
 }
 
 /// `None`: the app does not start here, but an old copy may still run.
@@ -253,15 +393,25 @@ fn parse_networks(raw: &str, containers: &[Container]) -> Result<Vec<Network>> {
                 let Some(owner) = by_id.get(id.as_str()).filter(|c| c.known) else {
                     continue; // Not known, so it stays without internet.
                 };
+                let mac = parse_mac(info["MacAddress"].as_str().unwrap_or_default());
                 let app = (!owner.workload_id.is_empty()).then(|| owner.workload_id.clone());
                 for key in ["IPv4Address", "IPv6Address"] {
                     let address = info[key].as_str().unwrap_or_default();
                     if let Ok(ip) = address.split('/').next().unwrap_or_default().parse() {
-                        members.push((ip, app.clone()));
+                        members.push(Member {
+                            container: id.clone(),
+                            ip,
+                            mac: mac.clone(),
+                            workload_id: app.clone(),
+                        });
                     }
                 }
             }
-            Ok(Network { bridge, members })
+            Ok(Network {
+                id: id.into(),
+                bridge,
+                members,
+            })
         })
         .collect()
 }
@@ -316,9 +466,14 @@ fn render(limits: &[DesiredEgressLimit], networks: &[Network], resolvers: &[IpAd
     for network in networks {
         let from = format!("    iifname \"{}\"", network.bridge);
         out.push_str(&format!("{from} oifname \"{}\" accept\n", network.bridge));
-        for (ip, workload_id) in &network.members {
-            let source = format!("{from} {} saddr {ip}", family(ip));
-            let limit = workload_id
+        for member in &network.members {
+            let ip = &member.ip;
+            let mut source = format!("{from} {} saddr {ip}", family(ip));
+            if !member.mac.is_empty() {
+                source.push_str(&format!(" ether saddr {}", member.mac));
+            }
+            let limit = member
+                .workload_id
                 .as_ref()
                 .and_then(|id| limits.iter().find(|limit| &limit.workload_id == id));
             let Some(limit) = limit else {
