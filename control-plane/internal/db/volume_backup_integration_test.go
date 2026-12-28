@@ -97,6 +97,9 @@ func TestVolumeBackupAndRestore(t *testing.T) {
 	if app, _ := db.GetWorkload(f.ctx, f.app, f.org, f.workload); app.VolumePendingOpJSON != "" || !strings.Contains(app.VolumeBackupsJSON, id) {
 		t.Fatalf("in the app: %q %q", app.VolumePendingOpJSON, app.VolumeBackupsJSON)
 	}
+	if list, err := db.ListWorkloads(f.ctx, f.app, f.org, f.home().Projects[0].ID, ""); err != nil || len(list) != 1 || !strings.Contains(list[0].VolumeBackupsJSON, id) {
+		t.Fatalf("in the list: %+v %v", list, err)
+	}
 
 	_, err = restore("data", id, false)
 	f.refused(err, "stop the app first")

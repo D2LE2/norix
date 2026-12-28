@@ -52,6 +52,8 @@ if [ -d .norix-new ]; then
 fi
 rm -rf .norix-old .norix-moved"#;
 const HALF_REPLACED: &str = "[ -e /volume/.norix-moved ]";
+const HALF_REPLACED_TEXT: &str =
+    "the files are half replaced: restore again before you start the app";
 
 /// Operations of this process, by id. `None`: still running. The control plane repeats an operation until it
 /// knows the end.
@@ -238,8 +240,9 @@ impl Job {
         } else if self.volume_exists(&op.docker_volume).await?
             && self.script(op, HALF_REPLACED).await.is_ok()
         {
-            // The agent stopped after the check of this same backup: only the end is missing.
-            return self.script(op, REPLACE).await.context("replace the files");
+            // A restore stopped between the current files and the new ones, maybe of another backup. Only
+            // its end leaves the volume in a known state.
+            self.script(op, REPLACE).await.context(HALF_REPLACED_TEXT)?;
         }
         let result = async {
             let mut child = self
@@ -267,7 +270,7 @@ impl Job {
             }
             return Err(error.context("the data was not changed"));
         }
-        self.script(op, REPLACE).await.context("replace the files")
+        self.script(op, REPLACE).await.context(HALF_REPLACED_TEXT)
     }
 
     async fn feed(
@@ -543,7 +546,7 @@ mod tests {
             .unwrap();
         shell(SAME).await.unwrap();
 
-        // It stopped when some files were already in place.
+        // It stopped when some files of another backup were already in place.
         shell("cd /volume; mkdir .norix-old .norix-new; echo x > .norix-old/later; touch .norix-moved; mv a .norix-new/; chown 999:999 .norix-new; chmod 700 .norix-new")
             .await
             .unwrap();

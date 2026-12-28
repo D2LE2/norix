@@ -37,18 +37,21 @@ type VolumeBackupPlan struct {
 
 // What the page of an app shows: the operation in progress, and the last backups. The ones from before
 // migration 62 are in the column.
-const (
-	volumePendingSQL = `COALESCE(COALESCE((
+func volumePendingSQL(table string) string {
+	return `COALESCE(COALESCE((
 		SELECT jsonb_build_object('id', o.id, 'op', o.kind, 'name', o.volume) FROM volume_operations o
-		WHERE o.workload_id = workloads.id AND o.kind = 'backup' AND o.status IN ('pending', 'running')
-	), volume_pending_op)::text, '')`
-	volumeBackupsSQL = `(COALESCE((
+		WHERE o.workload_id = ` + table + `.id AND o.kind = 'backup' AND o.status IN ('pending', 'running')
+	), ` + table + `.volume_pending_op)::text, '')`
+}
+
+func volumeBackupsSQL(table string) string {
+	return `(COALESCE((
 		SELECT jsonb_agg(jsonb_build_object('id', o.id, 'name', o.volume, 'status', o.status, 'error', o.error,
 		                                    'created_at', to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')) ORDER BY o.created_at DESC)
-		FROM (SELECT * FROM volume_operations WHERE workload_id = workloads.id AND kind = 'backup' AND status IN ('done', 'failed')
+		FROM (SELECT * FROM volume_operations WHERE workload_id = ` + table + `.id AND kind = 'backup' AND status IN ('done', 'failed')
 		      ORDER BY created_at DESC LIMIT 20) o
-	), '[]'::jsonb) || COALESCE(volume_backups, '[]'::jsonb))::text`
-)
+	), '[]'::jsonb) || COALESCE(` + table + `.volume_backups, '[]'::jsonb))::text`
+}
 
 func hasVolume(mounts []VolumeMount, name string) bool {
 	for _, mount := range mounts {

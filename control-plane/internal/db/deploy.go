@@ -156,8 +156,8 @@ func scanWorkload(ctx context.Context, tx pgx.Tx, query string, args ...any) (Wo
 		       COALESCE(max_surge, 1), COALESCE(max_unavailable, 0),
 		       COALESCE(probe_spec::text, '{}'),
 		       COALESCE(volume_mounts::text, '[]'),
-		       `+volumePendingSQL+`,
-		       `+volumeBackupsSQL+`
+		       `+volumePendingSQL("workloads")+`,
+		       `+volumeBackupsSQL("workloads")+`
 		FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(
 		&workload.UpdateStrategy, &workload.MaxSurge, &workload.MaxUnavailable, &probeRaw,
 		&mountsRaw, &pendingRaw, &backupsRaw,

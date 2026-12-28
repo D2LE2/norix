@@ -82,7 +82,7 @@ func FindWorkloadByName(ctx context.Context, pool *pgxpool.Pool, tenantID, proje
 		       COALESCE(stack_id::text, ''), COALESCE(compose_service, ''), COALESCE(compose_spec::text, '{}'),
 		       COALESCE(NULLIF(update_strategy, ''), 'rolling'), COALESCE(max_surge, 1), COALESCE(max_unavailable, 0),
 		       COALESCE(probe_spec::text, '{}'),
-		       COALESCE(volume_mounts::text, '[]'), `+volumePendingSQL+`, `+volumeBackupsSQL+`
+		       COALESCE(volume_mounts::text, '[]'), `+volumePendingSQL("workloads")+`, `+volumeBackupsSQL("workloads")+`
 		FROM workloads
 		WHERE project_id = $1::uuid AND name = $2 AND status <> 'deleting'
 		-- The same name can be in several environments (#616): Production first.

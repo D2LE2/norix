@@ -127,8 +127,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 61 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=61 dirty=false';
+            IF NOT (SELECT version = 62 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=62 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -170,6 +170,11 @@ jobs:
             IF (SELECT count(*) FROM pg_class WHERE relname = 'organization_invitations'
                   AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
               RAISE EXCEPTION 'organization_invitations must force RLS (#305 / 000055)';
+            END IF;
+            -- 000062: backups of volumes (#484).
+            IF (SELECT count(*) FROM pg_class WHERE relname IN ('volume_operations', 'volume_backup_plans')
+                  AND relrowsecurity AND relforcerowsecurity) <> 2 THEN
+              RAISE EXCEPTION 'the tables of volume backups must force RLS (#484 / 000062)';
             END IF;
             -- 000060: deploy keys (#328).
             IF (SELECT count(*) FROM pg_class WHERE relname = 'deploy_keys'
@@ -766,6 +771,13 @@ jobs:
           NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
         run: ./test/smoke/disaster-recovery.sh
+
+      - name: Volumes in S3, from a lost server to another one (#484)
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
+        run: ./test/smoke/volume-backups.sh
 
       - name: Run multinode smoke
         run: |

@@ -22,7 +22,7 @@ Haz una copia **antes** de actualizar ([guía](../../UPDATE_AND_UNINSTALL.es.md)
 |---|---|---|
 | El panel | **Backups** (`/ops`) | Usuarios, proyectos, configuración y secretos del panel. No los datos de tus apps |
 | Una base de datos creada por Norix | La página de la base de datos ([Bases de datos](./databases.md#copias)) | Los datos de esa base de datos |
-| Un volumen de una app | **Hacer copia** junto al volumen ([Volúmenes](./volumes.md)) | Los ficheros de ese volumen, en un `tar` en su servidor |
+| Un volumen de una app | **Hacer copia** junto al volumen ([Volúmenes](./volumes.md)) | Los archivos de ese volumen, en S3 o en su servidor |
 
 Una no sustituye a otra. Restaurar el panel no cambia tus bases de datos ni tus volúmenes, pero el panel olvida todo lo creado después de esa copia. Para recuperar los secretos necesitas además la misma `NORIX_BUILD_SECRETS_KEY`, que no está en la copia.
 
