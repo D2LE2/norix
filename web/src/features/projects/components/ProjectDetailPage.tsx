@@ -103,9 +103,7 @@ function ProjectView({ projectId, section }: { projectId: string; section: strin
       ],
     },
   }
-  // A Compose app is in the network of the project, and an isolated environment is not.
-  const isolated = new Set(project.environments.filter((item) => item.isolated).map((item) => item.id))
-  const inEnvironment = (id: string) => project.resources.filter((item) => (item.environment_id ? item.environment_id === id : !isolated.has(id)))
+  const inEnvironment = (id: string) => project.resources.filter((item) => item.environment_id === id)
   const resources = environment ? inEnvironment(environment.id) : project.resources
 
   return (
@@ -119,7 +117,7 @@ function ProjectView({ projectId, section }: { projectId: string; section: strin
         <>
           <Environments project={project} current={environment?.id ?? ''} count={(id) => inEnvironment(id).length} onCreated={refresh} />
           {resources.length ? (
-            <ProjectResources projectId={project.id} resources={resources} several={project.environments.length - isolated.size > 1} />
+            <ProjectResources projectId={project.id} resources={resources} />
           ) : (
             <ResourceEmpty
               icon={<FolderOpen />}

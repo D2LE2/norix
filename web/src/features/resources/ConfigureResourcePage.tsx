@@ -35,7 +35,7 @@ import { baseName, CODE, DATABASES, portOf, SERVICE_PREFIX, SERVICE_TEXT } from 
 import { ComposeForm } from './ComposeForm'
 import { Steps } from './Steps'
 
-type Target = { projectId: string; projectName: string; environmentId: string; environmentName: string; hasNode: boolean }
+export type Target = { projectId: string; projectName: string; environmentId: string; environmentName: string; hasNode: boolean }
 
 /** Step 2: a few fields, the rest under "More options", and one button that deploys (#331). */
 export function ConfigureResourcePage() {
@@ -116,15 +116,14 @@ export function ConfigureResourcePage() {
               {database ? <DatabaseForm target={target} engine={database.id} back={back} /> : null}
               {kind === 'git' ? <GitForm target={target} back={back} source={params.get('source') ?? ''} /> : null}
               {kind === 'image' ? <ImageForm target={target} back={back} source={params.get('source') ?? ''} /> : null}
-              {kind === 'compose' ? <ComposeForm projectId={projectId} back={back} /> : null}
+              {kind === 'compose' ? <ComposeForm target={target} back={back} /> : null}
               {template ? <ServiceForm key={template.id} target={target} template={template} back={back} /> : null}
             </div>
           </div>
           <Summary
             rows={[
               [t('ui.project'), target.projectName],
-              // A Compose file is in the network of the project, with Production.
-              ...(kind === 'compose' ? [] : [[t('appTemplates.environment'), target.environmentName] as [string, string]]),
+              [t('appTemplates.environment'), target.environmentName],
               ...(database
                 ? ([[t('create.does.password'), t('create.does.passwordText')], [t('create.does.access'), t('create.does.accessText')]] as [string, string][])
                 : []),

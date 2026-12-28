@@ -37,7 +37,7 @@ func ListAssistantResources(ctx context.Context, pool *pgxpool.Pool, organizatio
 				       COALESCE((SELECT hostname FROM domain_routes WHERE workload_id = w.id AND status = 'active' ORDER BY created_at LIMIT 1), '') AS domain
 				FROM workloads w
 				UNION ALL
-				SELECT id, 'compose', name, project_id, NULL, status, message, 0, '', assigned_node_id, '' FROM compose_stacks WHERE status <> 'removed'
+				SELECT id, 'compose', name, project_id, environment_id, status, message, 0, '', assigned_node_id, '' FROM compose_stacks WHERE status <> 'removed'
 				UNION ALL
 				SELECT id, 'database', name, project_id, environment_id, status, last_error, 0, engine, node_id, '' FROM managed_databases
 			) r

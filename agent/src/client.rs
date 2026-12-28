@@ -462,6 +462,9 @@ pub struct DesiredComposeStack {
     pub id: String,
     #[serde(default)]
     pub project_id: String,
+    /// The network of its environment (#658). Empty: the one of the project.
+    #[serde(default)]
+    pub network_name: String,
     #[allow(dead_code)]
     #[serde(default)]
     pub name: String,

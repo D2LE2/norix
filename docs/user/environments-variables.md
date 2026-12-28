@@ -11,7 +11,7 @@ Each environment has its own names, databases and private network ([#616](https:
 - `web` can be in Production and in Staging at the same time.
 - An app reaches only the databases of its environment by their name. Internal names are `<app>.<project>.norix.internal` in Production and `<app>.<environment>.<project>.norix.internal` in the others.
 - A port that an app publishes on its server is still open to everything that reaches that server. To limit where an app connects, see [Networks](./network.md).
-- [Compose apps](./compose-stacks.md) are in the network of Production.
+- [Compose apps](./compose-stacks.md) belong to one environment too. The ones from before 1.0.0 are in Production. Update the agents: an old one puts a new Compose app in the network of Production.
 
 **Environments created before this version** keep sharing the network of Production, so nothing stops working when you update. Their databases are now in Production. Two environments that share a network cannot have an app with the same name. To separate one, create a new environment and move its apps there. The agent of each node must also be updated.
 

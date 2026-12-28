@@ -11,7 +11,7 @@ Cada entorno tiene sus propios nombres, bases de datos y red privada ([#616](htt
 - `web` puede estar en Producción y en Staging a la vez.
 - Una app llega por su nombre solo a las bases de datos de su entorno. Los nombres internos son `<app>.<proyecto>.norix.internal` en Producción y `<app>.<entorno>.<proyecto>.norix.internal` en los demás.
 - Un puerto que una app publica en su servidor sigue abierto para todo lo que llegue a ese servidor. Para limitar a dónde se conecta una app, mira [Redes](./network.md).
-- Las [apps con Compose](./compose-stacks.md) están en la red de Producción.
+- Las [apps con Compose](./compose-stacks.md) también son de un entorno. Las de antes de 1.0.0 están en Producción. Actualiza los agents: uno viejo pone una app con Compose nueva en la red de Producción.
 
 **Los entornos creados antes de esta versión** siguen compartiendo la red de Producción, para que nada deje de funcionar al actualizar. Sus bases de datos están ahora en Producción. Dos entornos que comparten red no pueden tener una app con el mismo nombre. Para separar uno, crea un entorno nuevo y lleva allí sus apps. También hay que actualizar el agente de cada nodo.
 

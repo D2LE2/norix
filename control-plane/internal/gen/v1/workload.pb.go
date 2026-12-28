@@ -2016,13 +2016,15 @@ func (x *AnalyzeComposeFromGitResponse) GetServices() []*ComposeServiceSpec {
 }
 
 type DeployComposeStackRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	StackName     string                 `protobuf:"bytes,2,opt,name=stack_name,json=stackName,proto3" json:"stack_name,omitempty"`
-	GitUrl        string                 `protobuf:"bytes,3,opt,name=git_url,json=gitUrl,proto3" json:"git_url,omitempty"`
-	GitRef        string                 `protobuf:"bytes,4,opt,name=git_ref,json=gitRef,proto3" json:"git_ref,omitempty"`
-	ComposePath   string                 `protobuf:"bytes,5,opt,name=compose_path,json=composePath,proto3" json:"compose_path,omitempty"`
-	Services      []*ComposeServiceSpec  `protobuf:"bytes,6,rep,name=services,proto3" json:"services,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId   string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	StackName   string                 `protobuf:"bytes,2,opt,name=stack_name,json=stackName,proto3" json:"stack_name,omitempty"`
+	GitUrl      string                 `protobuf:"bytes,3,opt,name=git_url,json=gitUrl,proto3" json:"git_url,omitempty"`
+	GitRef      string                 `protobuf:"bytes,4,opt,name=git_ref,json=gitRef,proto3" json:"git_ref,omitempty"`
+	ComposePath string                 `protobuf:"bytes,5,opt,name=compose_path,json=composePath,proto3" json:"compose_path,omitempty"`
+	Services    []*ComposeServiceSpec  `protobuf:"bytes,6,rep,name=services,proto3" json:"services,omitempty"`
+	// Empty: Production.
+	EnvironmentId string `protobuf:"bytes,7,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2097,6 +2099,13 @@ func (x *DeployComposeStackRequest) GetServices() []*ComposeServiceSpec {
 		return x.Services
 	}
 	return nil
+}
+
+func (x *DeployComposeStackRequest) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
 }
 
 type DeployComposeStackResponse struct {
@@ -2332,6 +2341,7 @@ type ComposeStack struct {
 	VariableNames []string         `protobuf:"bytes,19,rep,name=variable_names,json=variableNames,proto3" json:"variable_names,omitempty"`
 	Volumes       []*ComposeVolume `protobuf:"bytes,20,rep,name=volumes,proto3" json:"volumes,omitempty"`
 	PurgeVolumes  bool             `protobuf:"varint,21,opt,name=purge_volumes,json=purgeVolumes,proto3" json:"purge_volumes,omitempty"`
+	EnvironmentId string           `protobuf:"bytes,22,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2513,6 +2523,13 @@ func (x *ComposeStack) GetPurgeVolumes() bool {
 	return false
 }
 
+func (x *ComposeStack) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
+}
+
 type CreateComposeStackRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId      string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -2523,7 +2540,9 @@ type CreateComposeStackRequest struct {
 	PublicServices []string               `protobuf:"bytes,6,rep,name=public_services,json=publicServices,proto3" json:"public_services,omitempty"`
 	Domains        map[string]string      `protobuf:"bytes,7,rep,name=domains,proto3" json:"domains,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Plaintext on the wire once; stored encrypted. Never logged.
-	Variables     map[string]string `protobuf:"bytes,8,rep,name=variables,proto3" json:"variables,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Variables map[string]string `protobuf:"bytes,8,rep,name=variables,proto3" json:"variables,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Empty: Production.
+	EnvironmentId string `protobuf:"bytes,9,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2612,6 +2631,13 @@ func (x *CreateComposeStackRequest) GetVariables() map[string]string {
 		return x.Variables
 	}
 	return nil
+}
+
+func (x *CreateComposeStackRequest) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
 }
 
 type UpdateComposeStackRequest struct {
@@ -7783,7 +7809,7 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\fcompose_path\x18\x03 \x01(\tR\vcomposePath\"v\n" +
 	"\x1dAnalyzeComposeFromGitResponse\x12!\n" +
 	"\fcompose_file\x18\x01 \x01(\tR\vcomposeFile\x122\n" +
-	"\bservices\x18\x02 \x03(\v2\x16.v1.ComposeServiceSpecR\bservices\"\xe2\x01\n" +
+	"\bservices\x18\x02 \x03(\v2\x16.v1.ComposeServiceSpecR\bservices\"\x89\x02\n" +
 	"\x19DeployComposeStackRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
@@ -7792,7 +7818,8 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\agit_url\x18\x03 \x01(\tR\x06gitUrl\x12\x17\n" +
 	"\agit_ref\x18\x04 \x01(\tR\x06gitRef\x12!\n" +
 	"\fcompose_path\x18\x05 \x01(\tR\vcomposePath\x122\n" +
-	"\bservices\x18\x06 \x03(\v2\x16.v1.ComposeServiceSpecR\bservices\"c\n" +
+	"\bservices\x18\x06 \x03(\v2\x16.v1.ComposeServiceSpecR\bservices\x12%\n" +
+	"\x0eenvironment_id\x18\a \x01(\tR\renvironmentId\"c\n" +
 	"\x1aDeployComposeStackResponse\x12\x19\n" +
 	"\bstack_id\x18\x01 \x01(\tR\astackId\x12*\n" +
 	"\tworkloads\x18\x02 \x03(\v2\f.v1.WorkloadR\tworkloads\"\xc7\x01\n" +
@@ -7807,7 +7834,7 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\rComposeVolume\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x16\n" +
-	"\x06source\x18\x03 \x01(\tR\x06source\"\xbc\x06\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\"\xe3\x06\n" +
 	"\fComposeStack\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -7833,10 +7860,11 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\adomains\x18\x12 \x03(\v2\x1d.v1.ComposeStack.DomainsEntryR\adomains\x12%\n" +
 	"\x0evariable_names\x18\x13 \x03(\tR\rvariableNames\x12+\n" +
 	"\avolumes\x18\x14 \x03(\v2\x11.v1.ComposeVolumeR\avolumes\x12#\n" +
-	"\rpurge_volumes\x18\x15 \x01(\bR\fpurgeVolumes\x1a:\n" +
+	"\rpurge_volumes\x18\x15 \x01(\bR\fpurgeVolumes\x12%\n" +
+	"\x0eenvironment_id\x18\x16 \x01(\tR\renvironmentId\x1a:\n" +
 	"\fDomainsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd8\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xff\x03\n" +
 	"\x19CreateComposeStackRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
@@ -7846,7 +7874,8 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\fcompose_path\x18\x05 \x01(\tR\vcomposePath\x12'\n" +
 	"\x0fpublic_services\x18\x06 \x03(\tR\x0epublicServices\x12D\n" +
 	"\adomains\x18\a \x03(\v2*.v1.CreateComposeStackRequest.DomainsEntryR\adomains\x12J\n" +
-	"\tvariables\x18\b \x03(\v2,.v1.CreateComposeStackRequest.VariablesEntryR\tvariables\x1a:\n" +
+	"\tvariables\x18\b \x03(\v2,.v1.CreateComposeStackRequest.VariablesEntryR\tvariables\x12%\n" +
+	"\x0eenvironment_id\x18\t \x01(\tR\renvironmentId\x1a:\n" +
 	"\fDomainsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a<\n" +

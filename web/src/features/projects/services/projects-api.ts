@@ -445,6 +445,7 @@ export interface ComposeStackSettings {
 
 export async function createComposeStack(input: {
   projectId: string
+  environmentId: string
   name: string
   gitUrl: string
   gitRef?: string
@@ -452,6 +453,7 @@ export async function createComposeStack(input: {
 } & ComposeStackSettings): Promise<ComposeStack | undefined> {
   const response = await workloadClient.createComposeStack(create(CreateComposeStackRequestSchema, {
     projectId: input.projectId,
+    environmentId: input.environmentId,
     name: input.name,
     gitUrl: input.gitUrl,
     gitRef: input.gitRef ?? 'main',
@@ -514,6 +516,7 @@ export async function analyzeComposeFromGit(input: {
 
 export async function deployComposeStack(input: {
   projectId: string
+  environmentId: string
   stackName: string
   gitUrl: string
   gitRef?: string
@@ -522,6 +525,7 @@ export async function deployComposeStack(input: {
 }) {
   return workloadClient.deployComposeStack(create(DeployComposeStackRequestSchema, {
     projectId: input.projectId,
+    environmentId: input.environmentId,
     stackName: input.stackName,
     gitUrl: input.gitUrl,
     gitRef: input.gitRef ?? 'main',

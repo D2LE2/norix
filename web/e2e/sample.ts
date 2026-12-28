@@ -47,7 +47,7 @@ const REST: Record<string, unknown> = {
     ...PROJECTS[0], environments: ENVIRONMENTS,
     resources: [
       resource('app', 'a1', 'web', { source: 'https://github.com/acme/web.git', from_git: true, domain: 'shop.example.com' }), resource('app', 'a2', 'mailer', { source: 'ghcr.io/acme/mailer:2', status: 'failed' }),
-      resource('database', 'd1', 'orders', { source: 'postgres', status: 'ready' }), resource('compose', 's1', 'todo', { environment_id: '', source: 'https://github.com/acme/todo.git', changed_at: null }),
+      resource('database', 'd1', 'orders', { source: 'postgres', status: 'ready' }), resource('compose', 's1', 'todo', { source: 'https://github.com/acme/todo.git', changed_at: null }),
     ],
   },
   'apps/a1/deployments': { deployments: [deployment(3, 'failed'), deployment(2, 'running', { live: true }), deployment(1, 'running')] },

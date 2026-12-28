@@ -24,7 +24,7 @@ function Icon({ resource }: { resource: ProjectResource }) {
 }
 
 /** Apps, databases and Compose apps of an environment, in one table (#299, #326). */
-export function ProjectResources({ projectId, resources, several }: { projectId: string; resources: ProjectResource[]; several: boolean }) {
+export function ProjectResources({ projectId, resources }: { projectId: string; resources: ProjectResource[] }) {
   const { t } = useLocale()
   const [query, setQuery] = useState('')
   const wanted = query.trim().toLowerCase()
@@ -68,10 +68,7 @@ export function ProjectResources({ projectId, resources, several }: { projectId:
                       </Link>
                     </td>
                     <td data-label={t('resources.list.col.type')}>
-                      <span>
-                        {t(TYPES[resource.kind])}
-                        {several && !resource.environment_id ? <span className="block text-xs text-fg-faint">{t('project.everyEnvironment')}</span> : null}
-                      </span>
+                      {t(TYPES[resource.kind])}
                     </td>
                     <td data-label={t('resources.list.col.status')}>
                       <StatusBadge status={resource.status} />

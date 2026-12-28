@@ -384,18 +384,22 @@ impl ComposeStacks {
                 );
             }
         }
+        // #144, #658: one network per environment.
+        let project_network = match stack.network_name.as_str() {
+            "" => project_network_name(&stack.project_id)?,
+            name => name.to_string(),
+        };
         if guarded {
             compose_guard::check_model(
                 &compose_model::config_json(&out)?,
                 src,
                 &allowlist,
                 &stack.compose_project,
-                &project_network_name(&stack.project_id)?,
+                &project_network,
             )?;
         }
 
-        // #144: one network per project; external networks the file declares must exist.
-        let project_network = project_network_name(&stack.project_id)?;
+        // The external networks that the file declares must exist.
         self.ensure_network(
             &project_network,
             &[("norix.project_id", stack.project_id.as_str())],
@@ -409,6 +413,7 @@ impl ComposeStacks {
             &model,
             &stack.id,
             &stack.project_id,
+            &project_network,
             &stack.compose_project,
             &stack.public_services,
         )?;
@@ -1115,6 +1120,95 @@ mod tests {
         }
     }
 
+    /// The same file in two environments: each one only reaches its own services (#658).
+    #[tokio::test]
+    #[ignore = "needs Docker"]
+    async fn real_containers_of_two_environments_do_not_meet() {
+        let id = format!("{:032x}", 0x658_0000_u128 + u128::from(std::process::id()));
+        let root = std::env::temp_dir().join(format!("norix-658-{}", std::process::id()));
+        let stacks = ComposeStacks::new("docker", &root);
+        let docker = |args: Vec<String>| async move {
+            let out = Command::new("docker").args(&args).output().await.unwrap();
+            (
+                out.status.success(),
+                String::from_utf8_lossy(&out.stdout).trim().to_string(),
+            )
+        };
+        let args = |text: &str| -> Vec<String> { text.split(' ').map(String::from).collect() };
+        let production = project_network_name(&id).unwrap();
+        let staging = format!("{production}-staging");
+        let mut names = Vec::new();
+        for (name, network) in [("prod", ""), ("stag", staging.as_str())] {
+            let dir = root.join(name);
+            let src = dir.join("src");
+            fs::create_dir_all(&src).await.unwrap();
+            let file = src.join("compose.yml");
+            let text = "services:\n  web:\n    image: nginx:alpine\n    expose: [80]\n";
+            fs::write(&file, text).await.unwrap();
+            fs::write(dir.join("stack.env"), "").await.unwrap();
+            let stack = DesiredComposeStack {
+                id: name.into(),
+                project_id: id.clone(),
+                network_name: network.into(),
+                compose_project: format!("norix-658-{name}-{}", std::process::id()),
+                ..Default::default()
+            };
+            let mut logs = Vec::new();
+            let env = BTreeMap::new();
+            let env_path = dir.join("stack.env");
+            stacks
+                .up_with_env(&stack, &dir, &src, &file, &src, &env_path, &env, &mut logs)
+                .await
+                .unwrap_or_else(|error| panic!("{name}: {error:#} {logs:?}"));
+            names.push(stack.compose_project);
+        }
+        let ask = |from: &str, to: &str| {
+            docker(args(&format!(
+                "exec {from}-web-1 wget -qO- -T 3 http://{to}-web"
+            )))
+        };
+        // nginx needs a moment after its container starts.
+        let mut own = Vec::new();
+        for name in &names {
+            let mut answer = ask(name, name).await;
+            for _ in 0..30 {
+                if answer.0 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                answer = ask(name, name).await;
+            }
+            own.push(answer);
+        }
+        let other = ask(&names[1], &names[0]).await;
+        let mut networks = Vec::new();
+        for name in &names {
+            let format = "{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}";
+            networks.push(
+                docker(vec![
+                    "inspect".into(),
+                    "-f".into(),
+                    format.into(),
+                    format!("{name}-web-1"),
+                ])
+                .await
+                .1,
+            );
+        }
+        for name in &names {
+            docker(args(&format!("compose -p {name} down"))).await;
+        }
+        docker(args(&format!("network rm {production} {staging}"))).await;
+        let _ = fs::remove_dir_all(&root).await;
+        for answer in &own {
+            assert!(answer.0 && answer.1.contains("nginx"), "own: {own:?}");
+        }
+        assert!(!other.0, "Staging reached Production: {other:?}");
+        assert!(networks[0].split(' ').any(|name| name == production));
+        assert!(!networks[1].split(' ').any(|name| name == production));
+        assert!(networks[1].split(' ').any(|name| name == staging));
+    }
+
     #[test]
     fn parses_ndjson_and_array_ps_output() {
         let ndjson = r#"{"Service":"web","State":"running","Health":"healthy","ExitCode":0,"Image":"nginx","Publishers":[{"PublishedPort":8080,"TargetPort":80,"Protocol":"tcp"}]}
@@ -1177,6 +1271,7 @@ mod tests {
             &model,
             "s1",
             "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+            "norix-p-3f2504e04f8911d39a0c0305e82c3301",
             "norix-3f2504e04f89",
             &["api".into()],
         )
