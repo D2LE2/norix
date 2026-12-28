@@ -200,9 +200,14 @@ log "the app that was newer than the backup still runs on server $LATE_NODE, and
 on "$LATE_NODE" rm -f "$(app_container late "$LATE_NODE")" >/dev/null
 # A deployment proves that the key opens the variables.
 rpc WorkloadService/Deploy "{\"workload\":{\"id\":\"${APP[web]}\"},\"containerPort\":80}" >/dev/null
-changed() { local now; now="$(app_container web one)"; [[ -n "$now" && "$now" != "${CONTAINER[web]}" && "$now" != *$'\n'* ]] && on one exec "$now" printenv SECRET; }
+# An app without volumes may move with a deployment: look for it where the panel says it is.
+changed() {
+  local node now
+  node="$(app_node web)" now="$(app_container web "$node")"
+  [[ -n "$now" && "$now" != "${CONTAINER[web]}" && "$now" != *$'\n'* ]] && on "$node" exec "$now" printenv SECRET
+}
 until_is kept-value changed
-log "a new deployment works, and its secret variable is the same"
+log "a new deployment works on server $(app_node web), and its secret variable is the same"
 
 [[ "${RTO%.*}" -le "$RTO_SECS" ]] || fail "it took ${RTO}s, and the limit is ${RTO_SECS}s"
 log "OK recovered in ${RTO}s"
