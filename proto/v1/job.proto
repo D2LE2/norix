@@ -1,0 +1,141 @@
+syntax = "proto3";
+
+package v1;
+
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
+
+// Scheduled jobs: a container that runs at a time and ends (#482).
+message Job {
+  string id = 1;
+  string project_id = 2;
+  string environment_id = 3;
+  string name = 4;
+  // The job uses the image and the variables of this app. Empty: `image`.
+  string workload_id = 5;
+  string workload_name = 6;
+  string image = 7;
+  // As in a terminal: it runs with /bin/sh. Empty only with `image`: what the image runs on its own.
+  string command = 8;
+  // Five fields, as in crontab, in `time_zone`.
+  string schedule = 9;
+  // A name of the IANA database, such as Europe/Madrid.
+  string time_zone = 10;
+  // forbid: a time that comes while the job still runs is lost | allow | replace: stops the previous one.
+  string concurrency_policy = 11;
+  int32 max_retries = 12; // 0 to 3
+  int32 timeout_seconds = 13;
+  bool paused = 14;
+  // The values are never returned.
+  repeated string variable_names = 15;
+  string next_at = 16; // empty when it is paused, or when that day does not exist
+  JobRun last_run = 17;
+  string created_at = 18;
+}
+
+message JobRun {
+  string id = 1;
+  string job_id = 2;
+  bool manual = 3;
+  string status = 4; // pending | running | succeeded | failed
+  // Why it failed: exit | timeout | start | lost | replaced
+  string reason = 5;
+  string error = 6;
+  int32 exit_code = 7;
+  int32 attempt = 8; // from 1
+  string node_name = 9;
+  string scheduled_at = 10;
+  string created_at = 11;
+  string started_at = 12;
+  string finished_at = 13;
+}
+
+message CreateJobRequest {
+  // `id`, `paused` and what the panel fills in are ignored.
+  Job job = 1;
+  map<string, string> variables = 2;
+}
+
+message CreateJobResponse {
+  Job job = 1;
+}
+
+message UpdateJobRequest {
+  // Replaces the settings of the job with this id. It stays in its project and environment.
+  Job job = 1;
+  // A value sets the variable, and an empty one deletes it.
+  map<string, string> variables = 2;
+}
+
+message UpdateJobResponse {
+  Job job = 1;
+}
+
+message GetJobRequest {
+  string id = 1;
+}
+
+message GetJobResponse {
+  Job job = 1;
+}
+
+message ListJobsRequest {
+  string project_id = 1; // empty: all
+}
+
+message ListJobsResponse {
+  repeated Job jobs = 1;
+}
+
+message DeleteJobRequest {
+  string id = 1;
+}
+
+message DeleteJobResponse {}
+
+message RunJobRequest {
+  string id = 1;
+}
+
+message RunJobResponse {
+  JobRun run = 1;
+}
+
+message ListJobRunsRequest {
+  string job_id = 1;
+}
+
+message ListJobRunsResponse {
+  repeated JobRun runs = 1; // newest first, up to 100
+}
+
+message GetJobRunRequest {
+  string id = 1;
+}
+
+message GetJobRunResponse {
+  JobRun run = 1;
+  // The end of what it wrote, up to 64 KiB for each attempt.
+  string log = 2;
+}
+
+message GetJobTimesRequest {
+  string schedule = 1;
+  string time_zone = 2;
+}
+
+message GetJobTimesResponse {
+  // The next three. Empty when it would never run.
+  repeated string times = 1;
+}
+
+service JobService {
+  rpc CreateJob(CreateJobRequest) returns (CreateJobResponse);
+  rpc UpdateJob(UpdateJobRequest) returns (UpdateJobResponse);
+  rpc GetJob(GetJobRequest) returns (GetJobResponse);
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse);
+  rpc DeleteJob(DeleteJobRequest) returns (DeleteJobResponse);
+  rpc RunJob(RunJobRequest) returns (RunJobResponse);
+  rpc ListJobRuns(ListJobRunsRequest) returns (ListJobRunsResponse);
+  rpc GetJobRun(GetJobRunRequest) returns (GetJobRunResponse);
+  rpc GetJobTimes(GetJobTimesRequest) returns (GetJobTimesResponse);
+}

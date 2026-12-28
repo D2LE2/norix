@@ -301,7 +301,8 @@ func DeleteEnvironment(ctx context.Context, pool *pgxpool.Pool, organizationID, 
 	if err := tx.QueryRow(ctx, `
 		SELECT (SELECT count(*) FROM workloads WHERE environment_id = $1::uuid)
 		     + (SELECT count(*) FROM compose_stacks WHERE environment_id = $1::uuid)
-		     + (SELECT count(*) FROM managed_databases WHERE environment_id = $1::uuid)`, id).Scan(&inUse); err != nil {
+		     + (SELECT count(*) FROM managed_databases WHERE environment_id = $1::uuid)
+		     + (SELECT count(*) FROM scheduled_jobs WHERE environment_id = $1::uuid)`, id).Scan(&inUse); err != nil {
 		return err
 	}
 	if inUse > 0 {

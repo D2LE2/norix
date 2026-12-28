@@ -115,7 +115,8 @@ func ComputeTeamUsage(ctx context.Context, pool *pgxpool.Pool, organizationID, t
 	if err := tx.QueryRow(ctx, `
 		SELECT COALESCE(SUM(GREATEST(w.cpu_shares / 1024, 1) * GREATEST(w.replica_count, 1)), 0)::int,
 		       COALESCE(SUM(w.memory_limit_mb * GREATEST(w.replica_count, 1)), 0)::bigint,
-		       COUNT(*)::int,
+		       COUNT(*)::int + (SELECT count(*)::int FROM scheduled_jobs j JOIN projects jp ON jp.id = j.project_id
+		                        WHERE j.organization_id = $1::uuid AND jp.team_id = $2::uuid), -- a job counts as an app (#482)
 		       COALESCE(SUM(GREATEST(w.replica_count, 1)), 0)::int
 		FROM workloads w
 		JOIN projects p ON p.id = w.project_id AND p.organization_id = w.organization_id
