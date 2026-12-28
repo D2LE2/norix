@@ -34,6 +34,8 @@ func TestHostedModeRunsNothingOnThePanel(t *testing.T) {
 		{"SandboxService/ExecSandbox", `{"id":"` + sandbox + `","command":["true"]}`, "sandboxes are off"},
 		{"WorkloadService/AnalyzeComposeFromGit", `{"gitUrl":"https://github.com/D2LE2/norix.git"}`, "does not copy repositories"},
 		{"WorkloadService/DeployFromGit", `{"workloadId":"` + app.ID + `","gitUrl":"https://github.com/D2LE2/norix.git","containerPort":80}`, "connect one in Nodes"},
+		{"DatabaseService/CreateManagedDatabase", `{"projectId":"` + project + `","name":"orders","engine":"MANAGED_DATABASE_ENGINE_POSTGRES"}`, "connect one in Nodes"},
+		{"WorkloadService/CreateComposeStack", `{"projectId":"` + project + `","name":"todo","gitUrl":"https://github.com/D2LE2/norix.git"}`, "connect one in Nodes"},
 	} {
 		code, body := f.call(owner, test.procedure, test.body)
 		if code != 400 || !strings.Contains(body, "failed_precondition") || !strings.Contains(body, test.want) {

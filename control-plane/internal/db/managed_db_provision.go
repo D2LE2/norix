@@ -215,8 +215,12 @@ type managedDBRow struct {
 	Enc, Nonce                                       []byte
 }
 
-// ListDesiredManagedDatabasesForNode returns engine containers this node should run.
+// ListDesiredManagedDatabasesForNode returns engine containers this node should run. First, the node
+// takes the new databases that have no node.
 func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) ([]DesiredManagedDatabase, error) {
+	if _, err := EnsureProvisioningDatabases(ctx, pool, tenantID, nodeID); err != nil {
+		return nil, fmt.Errorf("take new databases: %w", err)
+	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -231,7 +235,8 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 		       (SELECT `+environmentNetworkSQL+` FROM environments e WHERE e.id = environment_id)
 		FROM managed_databases
 		WHERE organization_id = $1::uuid
-		  AND (node_id IS NULL OR node_id = $2::uuid)
+		  -- One without a node runs nowhere yet, so any node can confirm that it is deleted.
+		  AND (node_id = $2::uuid OR (node_id IS NULL AND status = 'deleting'))
 		  AND status IN ('provisioning', 'ready', 'failed', 'backing_up', 'restoring', 'deleting')
 		  AND engine IN ('postgres', 'mysql', 'redis')
 		ORDER BY created_at`, tenantID, nodeID)
