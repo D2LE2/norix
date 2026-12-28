@@ -27,6 +27,11 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 						logger.Warn("sandbox containers", "org", orgID, "error", err)
 					}
 				}
+				if removed, err := db.RemoveSandboxesOverDisk(ctx, pool, orgID); err != nil {
+					logger.Warn("sandbox disk use", "org", orgID, "error", err)
+				} else if len(removed) > 0 {
+					logger.Warn("removed sandboxes that wrote more than NORIX_SANDBOX_DISK_MB", "org", orgID, "names", removed)
+				}
 				previews, previewErr := db.GCExpiredPRPreviews(ctx, pool, orgID)
 				if previewErr != nil {
 					logger.Warn("preview gc", "org", orgID, "error", previewErr)
