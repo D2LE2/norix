@@ -173,13 +173,9 @@ func (service AgentService) CloseNodeShell(ctx context.Context, request *paasv1.
 	if !ok {
 		return &paasv1.CloseNodeShellResponse{}, nil
 	}
-	if sess.OrganizationID != identity.OrganizationID {
+	if sess.OrganizationID != identity.OrganizationID || sess.UserID != identity.UserID {
 		return nil, connect.NewError(connect.CodePermissionDenied, "session not found")
 	}
 	shellhub.Default.Close(sessionID)
-	_ = db.RecordAudit(ctx, service.pool, identity.OrganizationID, "shell.close", "node", sess.NodeID, db.AuditActor{
-		UserID: identity.UserID,
-		Email:  identity.Email,
-	}, map[string]string{"session_id": sessionID})
 	return &paasv1.CloseNodeShellResponse{}, nil
 }

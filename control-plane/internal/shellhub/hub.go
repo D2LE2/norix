@@ -2,6 +2,7 @@
 package shellhub
 
 import (
+	"context"
 	"sync"
 	"time"
 )
@@ -10,6 +11,7 @@ const (
 	DefaultIdleTTL    = 30 * time.Minute
 	DefaultMaxPerNode = 4
 	DefaultMaxPerOrg  = 16
+	attachTTL         = time.Minute // to open the page of a session that was just created
 	ModeWorkload      = "workload"
 	ModeHost          = "host"
 )
@@ -41,13 +43,13 @@ type Session struct {
 type Hub struct {
 	mu       sync.Mutex
 	sessions map[string]*Session
-	byNode   map[string][]string // nodeID → session IDs waiting for agent
+	waiting  chan struct{} // closed when a session starts to wait for its agent
 }
 
 func New() *Hub {
 	h := &Hub{
 		sessions: make(map[string]*Session),
-		byNode:   make(map[string][]string),
+		waiting:  make(chan struct{}),
 	}
 	go h.reaper()
 	return h
@@ -64,7 +66,8 @@ func (h *Hub) reaper() {
 		var expired []string
 		for id, s := range h.sessions {
 			s.mu.Lock()
-			idle := now.After(s.ExpiresAt) || now.Sub(s.LastActive) > DefaultIdleTTL
+			idle := now.After(s.ExpiresAt) || now.Sub(s.LastActive) > DefaultIdleTTL ||
+				!s.hasBrowser && now.Sub(s.CreatedAt) > attachTTL
 			s.mu.Unlock()
 			if idle {
 				expired = append(expired, id)
@@ -112,7 +115,6 @@ func (h *Hub) Create(s *Session) error {
 		s.ExpiresAt = time.Now().Add(DefaultIdleTTL)
 	}
 	h.sessions[s.ID] = s
-	h.byNode[s.NodeID] = append(h.byNode[s.NodeID], s.ID)
 	return nil
 }
 
@@ -123,27 +125,52 @@ func (h *Hub) Get(id string) (*Session, bool) {
 	return s, ok && s != nil && !s.isClosed()
 }
 
-// ClaimNext returns the oldest unattached session for a node (agent claim).
-func (h *Hub) ClaimNext(nodeID string) (*Session, bool) {
+// Attach gives the session to the page that opened it. Only once: two pages do not share a terminal.
+func (h *Hub) Attach(s *Session) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	ids := h.byNode[nodeID]
-	for i, id := range ids {
-		s := h.sessions[id]
-		if s == nil || s.isClosed() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.hasBrowser {
+		return false
+	}
+	s.hasBrowser = true
+	close(h.waiting)
+	h.waiting = make(chan struct{})
+	return true
+}
+
+// Claim waits for a session of the node that has a page and no agent. nil when the context ends.
+func (h *Hub) Claim(ctx context.Context, nodeID string) *Session {
+	for {
+		s, waiting := h.claim(nodeID)
+		if s != nil {
+			return s
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-waiting:
+		}
+	}
+}
+
+func (h *Hub) claim(nodeID string) (*Session, <-chan struct{}) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, s := range h.sessions {
+		if s.NodeID != nodeID {
 			continue
 		}
 		s.mu.Lock()
-		if s.hasAgent {
-			s.mu.Unlock()
-			continue
-		}
-		s.hasAgent = true
+		free := s.hasBrowser && !s.hasAgent && !s.closed
+		s.hasAgent = s.hasAgent || free
 		s.mu.Unlock()
-		h.byNode[nodeID] = append(ids[:i], ids[i+1:]...)
-		return s, true
+		if free {
+			return s, nil
+		}
 	}
-	return nil, false
+	return nil, h.waiting
 }
 
 func (h *Hub) Close(id string) {
@@ -151,18 +178,6 @@ func (h *Hub) Close(id string) {
 	s, ok := h.sessions[id]
 	if ok {
 		delete(h.sessions, id)
-		list := h.byNode[s.NodeID]
-		filtered := list[:0]
-		for _, sid := range list {
-			if sid != id {
-				filtered = append(filtered, sid)
-			}
-		}
-		if len(filtered) == 0 {
-			delete(h.byNode, s.NodeID)
-		} else {
-			h.byNode[s.NodeID] = filtered
-		}
 	}
 	h.mu.Unlock()
 	if !ok || s == nil {
@@ -193,36 +208,23 @@ func (s *Session) Touch() {
 	s.mu.Unlock()
 }
 
-func (s *Session) MarkBrowser() {
-	s.mu.Lock()
-	s.hasBrowser = true
-	s.mu.Unlock()
-}
-
-func (s *Session) SendToAgent(frame []byte) bool {
+func (s *Session) HasAgent() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed {
-		return false
-	}
-	select {
-	case s.agent <- frame:
-		return true
-	default:
-		return false
-	}
+	return s.hasAgent
 }
 
-func (s *Session) SendToBrowser(frame []byte) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return false
-	}
+// SendToAgent waits when the other side is slower: a terminal cannot lose a part. False when it is closed.
+func (s *Session) SendToAgent(frame []byte) bool { return s.send(s.agent, frame) }
+
+// SendToBrowser waits like SendToAgent. A page that does not read for 10 seconds loses its session.
+func (s *Session) SendToBrowser(frame []byte) bool { return s.send(s.browser, frame) }
+
+func (s *Session) send(to chan<- []byte, frame []byte) bool {
 	select {
-	case s.browser <- frame:
+	case to <- frame:
 		return true
-	default:
+	case <-s.closeCh:
 		return false
 	}
 }

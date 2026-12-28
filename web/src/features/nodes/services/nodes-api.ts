@@ -2,7 +2,6 @@ import { create } from '@bufbuild/protobuf'
 import { opsFetch } from '../../ops/services/ops-api'
 import { agentClient } from '../../../api/clients'
 import {
-  CloseNodeShellRequestSchema,
   CordonNodeRequestSchema,
   CreateJoinTokenRequestSchema,
   DeleteNodeRequestSchema,
@@ -156,8 +155,4 @@ export async function openNodeShell(input: {
     expiresAt: response.expiresAt,
     mode: response.mode,
   }
-}
-
-export async function closeNodeShell(sessionId: string): Promise<void> {
-  await agentClient.closeNodeShell(create(CloseNodeShellRequestSchema, { sessionId }))
 }

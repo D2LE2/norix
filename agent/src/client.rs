@@ -714,6 +714,20 @@ impl AgentClient {
         Ok(Self { http, api_base })
     }
 
+    /// Asks the panel for the WebSocket of the web terminal (#196), with the certificates of the others.
+    pub async fn open_shell(&self, token: &str, key: &str) -> Result<reqwest::Response> {
+        self.http
+            .get(format!("{}/agent/shell-ws", self.api_base))
+            .bearer_auth(token)
+            .header("Connection", "Upgrade")
+            .header("Upgrade", "websocket")
+            .header("Sec-WebSocket-Version", "13")
+            .header("Sec-WebSocket-Key", key)
+            .send()
+            .await
+            .context("connect")
+    }
+
     pub async fn enroll(
         &self,
         join_token: &str,
