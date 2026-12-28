@@ -2,12 +2,12 @@
 
 > Una copia contiene toda la base de datos del panel. Solo los roles **owner** y **admin** pueden crearla, descargarla o restaurarla; los miembros solo ven la lista.
 >
-> `GET /metrics` (formato Prometheus) necesita un [token de acceso personal](access.md): `Authorization: Bearer <token>`. Devuelve las métricas de la organización del token.
+> `GET /metrics` (formato Prometheus) necesita un [token de acceso personal](access.md): `Authorization: Bearer <token>`. Devuelve las métricas de la organización del token. Los objetivos y las alertas para tu Prometheus están en [Objetivos de servicio](../../runbooks/SLO.es.md).
 
 **Backups** (`/ops`) tiene las copias del panel: usuarios, proyectos, apps y sus ajustes. No tiene los datos de tus bases de datos ni de tus volúmenes.
 
 - **Crear una copia** guarda un archivo en la carpeta de `NORIX_BACKUP_DIR`, en el servidor del panel. Si falla, la lista dice por qué.
-- **Descargar** te da ese archivo. Guarda uno en otro sitio: si pierdes el servidor, pierdes las copias que están en él.
+- **Descargar** te da ese archivo. Guarda uno en otro sitio: si pierdes el servidor, pierdes las copias que están en él. Para sacar una cada día, y para ponerla en un servidor nuevo: [Se ha perdido el servidor del panel](../../runbooks/DISASTER_RECOVERY.es.md).
 - **Restaurar** devuelve el panel a ese momento. Para confirmarlo escribes una palabra.
 
 Lo que ha fallado está en **Métricas**.
