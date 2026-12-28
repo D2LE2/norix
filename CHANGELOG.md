@@ -65,6 +65,7 @@
 
 ### Fixed
 
+- A new database goes to one node only (#677). With several nodes, two could start an empty copy each. It never goes to a paused node, nor to one without Docker.
 - Wasm functions (experimental, #341) work with current versions of Wasmtime: the agent used options that no longer exist, so none answered and the panel said **Running**. A function that stops starts again, and the panel says when it does not answer.
 - **Security:** updated dependencies of the panel, the agent and the CLI (#678). The driver of PostgreSQL fixes three vulnerabilities. If your `DATABASE_URL` has `sslmode=verify-ca` and no `sslrootcert`, the name of the server must now match its certificate.
 - Micro-VMs (experimental, #371): one that ends no longer looks as running for ever, and starts again. The agent never stops the program that has its old PID. A new version stops the guest before its disk changes.

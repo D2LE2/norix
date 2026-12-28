@@ -255,7 +255,8 @@ func DeleteManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 	return out, tx.Commit(ctx)
 }
 
-// EnsureProvisioningDatabases assigns provisioning DBs to a node (does not mark ready — agent does).
+// EnsureProvisioningDatabases gives the new databases to a node that can run them. Only one node gets each
+// one: two would start two empty copies.
 func EnsureProvisioningDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (int64, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -270,7 +271,7 @@ func EnsureProvisioningDatabases(ctx context.Context, pool *pgxpool.Pool, tenant
 		WHERE organization_id = $1::uuid
 		  AND status = 'provisioning'
 		  AND node_id IS NULL
-		  AND NOT EXISTS (SELECT 1 FROM nodes WHERE id = $2::uuid AND cordoned)`,
+		  AND EXISTS (SELECT 1 FROM nodes WHERE id = $2::uuid AND (docker_socket OR containerd_socket) AND NOT cordoned AND NOT draining)`,
 		tenantID, nodeID)
 	if err != nil {
 		return 0, err

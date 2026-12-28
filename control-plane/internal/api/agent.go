@@ -180,7 +180,6 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 			return nil, internalError("apply managed databases", err)
 		}
 	}
-	_, _ = db.EnsureProvisioningDatabases(ctx, service.pool, node.OrganizationID, node.ID)
 	desiredAgentVersion := strings.TrimSpace(node.DesiredAgentVersion)
 	// Prefer fresh DB value after heartbeat cleared a match.
 	if refreshed, err := db.GetNode(ctx, service.pool, node.OrganizationID, node.ID); err == nil {

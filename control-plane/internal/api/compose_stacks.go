@@ -158,6 +158,9 @@ func (service WorkloadService) CreateComposeStack(ctx context.Context, request *
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}
+	if err := requireNodeInHostedMode(ctx, service.pool, identity.OrganizationID); err != nil {
+		return nil, err
+	}
 	stack, err := db.CreateComposeStack(ctx, service.pool, identity.OrganizationID, db.CreateComposeStackInput{
 		ProjectID: projectID, Name: name, GitURL: gitURL, GitRef: gitRef, ComposePath: composePath,
 		PublicServices: public, Domains: domains, Variables: variables,

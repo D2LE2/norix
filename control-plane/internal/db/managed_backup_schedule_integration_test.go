@@ -58,7 +58,7 @@ func TestScheduledBackups(t *testing.T) {
 	org := one(`INSERT INTO organizations (name, slug) VALUES ('sched', 'sched-' || md5(random()::text)) RETURNING id::text`)
 	defer admin.Exec(ctx, `DELETE FROM organizations WHERE id = $1::uuid`, org)
 	project := one(`INSERT INTO projects (organization_id, name) VALUES ($1::uuid, 'p') RETURNING id::text`, org)
-	node := one(`INSERT INTO nodes (organization_id, name, token_hash, status) VALUES ($1::uuid, 'n1', '\x01', 'online') RETURNING id::text`, org)
+	node := one(`INSERT INTO nodes (organization_id, name, token_hash, status, docker_socket) VALUES ($1::uuid, 'n1', '\x01', 'online', TRUE) RETURNING id::text`, org)
 	_, err = db.UpsertNotificationChannel(ctx, pool, org, db.NotificationChannelInput{
 		ProjectID: project, Name: "ops", Kind: "email", Target: "ops@example.com", Events: []string{"backup.failed"}, Enabled: true,
 	}, actor)

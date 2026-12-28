@@ -9,6 +9,21 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// requireNodeInHostedMode refuses what would wait for ever: in hosted mode the server of the panel does
+// not take it (#677).
+func requireNodeInHostedMode(ctx context.Context, pool *pgxpool.Pool, organizationID string) error {
+	if !db.HostedMode() {
+		return nil
+	}
+	if _, err := db.PickOnlineNode(ctx, pool, organizationID); err != nil {
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return mapped
+		}
+		return internalError("look for a node", err)
+	}
+	return nil
+}
+
 func failedPrecondition(message string) error {
 	return connect.NewError(connect.CodeFailedPrecondition, message)
 }
