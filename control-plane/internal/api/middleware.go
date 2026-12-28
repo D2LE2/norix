@@ -35,29 +35,9 @@ func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
 			hash := auth.HashSessionToken(token)
 
 			if isAgentProcedure(spec.Procedure) {
-				node, err := db.FindNodeByTokenHash(ctx, systemPool, hash)
+				node, err := agentNode(ctx, systemPool, hash)
 				if err != nil {
-					// Optional mTLS: authenticate by client-cert fingerprint (#13).
-					if fp, ok := ClientCertFingerprintFromContext(ctx); ok {
-						node, err = db.FindNodeByClientCertSHA256(ctx, systemPool, fp)
-					}
-				}
-				if err != nil {
-					if !errors.Is(err, pgx.ErrNoRows) {
-						return internalError("look up node", err)
-					}
-					return connect.NewError(connect.CodeUnauthenticated, "node credential is invalid")
-				}
-				if AgentMTLSRequired() {
-					fp, ok := ClientCertFingerprintFromContext(ctx)
-					if !ok || !node.ClientCertConfigured {
-						return connect.NewError(connect.CodeUnauthenticated, "agent mTLS client certificate required")
-					}
-					// Fingerprint must match the node bound to this credential.
-					bound, ferr := db.FindNodeByClientCertSHA256(ctx, systemPool, fp)
-					if ferr != nil || bound.ID != node.ID {
-						return connect.NewError(connect.CodeUnauthenticated, "agent mTLS client certificate mismatch")
-					}
+					return err
 				}
 				return next(contextWithNode(ctx, node), spec, stream)
 			}
@@ -74,6 +54,33 @@ func WithAuthentication(systemPool *pgxpool.Pool) connect.ServerInterceptor {
 			return asIdentity(ctx, identity, next, spec, stream)
 		}
 	}
+}
+
+// agentNode returns the node of a credential.
+func agentNode(ctx context.Context, systemPool *pgxpool.Pool, hash []byte) (db.Node, error) {
+	node, err := db.FindNodeByTokenHash(ctx, systemPool, hash)
+	fp, hasCert := ClientCertFingerprintFromContext(ctx)
+	if err != nil && hasCert {
+		// Optional mTLS: authenticate by client-cert fingerprint (#13).
+		node, err = db.FindNodeByClientCertSHA256(ctx, systemPool, fp)
+	}
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return node, internalError("look up node", err)
+		}
+		return node, connect.NewError(connect.CodeUnauthenticated, "node credential is invalid")
+	}
+	if AgentMTLSRequired() {
+		if !hasCert || !node.ClientCertConfigured {
+			return node, connect.NewError(connect.CodeUnauthenticated, "agent mTLS client certificate required")
+		}
+		// Fingerprint must match the node bound to this credential.
+		bound, err := db.FindNodeByClientCertSHA256(ctx, systemPool, fp)
+		if err != nil || bound.ID != node.ID {
+			return node, connect.NewError(connect.CodeUnauthenticated, "agent mTLS client certificate mismatch")
+		}
+	}
+	return node, nil
 }
 
 func asIdentity(ctx context.Context, identity auth.SessionIdentity, next connect.ServerFunc, spec connect.Spec, stream connect.ServerStream) error {

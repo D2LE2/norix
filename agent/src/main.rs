@@ -218,11 +218,11 @@ async fn main() -> Result<()> {
 
     // Web shell bridge (#196) — reconnects when NORIX_WEB_SHELL is enabled on CP.
     {
-        let cp = config.control_plane_url.clone();
+        let client = client.clone();
         let state_shell = Arc::clone(&state);
         let engine = runtime.as_ref().map_or("docker", Runtime::bin);
         tokio::spawn(async move {
-            shell::run_bridge(cp, state_shell, engine).await;
+            shell::run_bridge(client, state_shell, engine).await;
         });
     }
 
