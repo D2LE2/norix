@@ -47,6 +47,12 @@ const (
 	// AgentServiceReportComposeStackProcedure is the procedure name of the AgentService's
 	// ReportComposeStack RPC.
 	AgentServiceReportComposeStackProcedure = "/v1.AgentService/ReportComposeStack"
+	// AgentServiceVolumeUploadPartProcedure is the procedure name of the AgentService's
+	// VolumeUploadPart RPC.
+	AgentServiceVolumeUploadPartProcedure = "/v1.AgentService/VolumeUploadPart"
+	// AgentServiceReportVolumeOperationProcedure is the procedure name of the AgentService's
+	// ReportVolumeOperation RPC.
+	AgentServiceReportVolumeOperationProcedure = "/v1.AgentService/ReportVolumeOperation"
 	// AgentServiceGetNetworkStatusProcedure is the procedure name of the AgentService's
 	// GetNetworkStatus RPC.
 	AgentServiceGetNetworkStatusProcedure = "/v1.AgentService/GetNetworkStatus"
@@ -163,6 +169,20 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ReportComposeStack"),
 			Procedure:  AgentServiceReportComposeStackProcedure,
+		}
+	})
+	agentServiceVolumeUploadPartSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("VolumeUploadPart"),
+			Procedure:  AgentServiceVolumeUploadPartProcedure,
+		}
+	})
+	agentServiceReportVolumeOperationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ReportVolumeOperation"),
+			Procedure:  AgentServiceReportVolumeOperationProcedure,
 		}
 	})
 	agentServiceGetNetworkStatusSpec = sync.OnceValue(func() connect.Spec {
@@ -299,6 +319,8 @@ type AgentServiceClient interface {
 	ReportNetwork(context.Context, *v1.ReportNetworkRequest) (*v1.ReportNetworkResponse, error)
 	ReportWasm(context.Context, *v1.ReportWasmRequest) (*v1.ReportWasmResponse, error)
 	ReportComposeStack(context.Context, *v1.ReportComposeStackRequest) (*v1.ReportComposeStackResponse, error)
+	VolumeUploadPart(context.Context, *v1.VolumeUploadPartRequest) (*v1.VolumeUploadPartResponse, error)
+	ReportVolumeOperation(context.Context, *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error)
 	GetNetworkStatus(context.Context, *v1.GetNetworkStatusRequest) (*v1.GetNetworkStatusResponse, error)
 	UpsertEgressPolicy(context.Context, *v1.UpsertEgressPolicyRequest) (*v1.UpsertEgressPolicyResponse, error)
 	ListEgressPolicies(context.Context, *v1.ListEgressPoliciesRequest) (*v1.ListEgressPoliciesResponse, error)
@@ -376,6 +398,8 @@ type AgentServiceHandler interface {
 	ReportNetwork(context.Context, *v1.ReportNetworkRequest) (*v1.ReportNetworkResponse, error)
 	ReportWasm(context.Context, *v1.ReportWasmRequest) (*v1.ReportWasmResponse, error)
 	ReportComposeStack(context.Context, *v1.ReportComposeStackRequest) (*v1.ReportComposeStackResponse, error)
+	VolumeUploadPart(context.Context, *v1.VolumeUploadPartRequest) (*v1.VolumeUploadPartResponse, error)
+	ReportVolumeOperation(context.Context, *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error)
 	GetNetworkStatus(context.Context, *v1.GetNetworkStatusRequest) (*v1.GetNetworkStatusResponse, error)
 	UpsertEgressPolicy(context.Context, *v1.UpsertEgressPolicyRequest) (*v1.UpsertEgressPolicyResponse, error)
 	ListEgressPolicies(context.Context, *v1.ListEgressPoliciesRequest) (*v1.ListEgressPoliciesResponse, error)
@@ -411,6 +435,8 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceReportNetworkSpec(), Handler: adapter.reportNetwork},
 		connect.Method{Spec: agentServiceReportWasmSpec(), Handler: adapter.reportWasm},
 		connect.Method{Spec: agentServiceReportComposeStackSpec(), Handler: adapter.reportComposeStack},
+		connect.Method{Spec: agentServiceVolumeUploadPartSpec(), Handler: adapter.volumeUploadPart},
+		connect.Method{Spec: agentServiceReportVolumeOperationSpec(), Handler: adapter.reportVolumeOperation},
 		connect.Method{Spec: agentServiceGetNetworkStatusSpec(), Handler: adapter.getNetworkStatus},
 		connect.Method{Spec: agentServiceUpsertEgressPolicySpec(), Handler: adapter.upsertEgressPolicy},
 		connect.Method{Spec: agentServiceListEgressPoliciesSpec(), Handler: adapter.listEgressPolicies},
@@ -497,6 +523,14 @@ func (UnimplementedAgentServiceHandler) ReportWasm(context.Context, *v1.ReportWa
 
 func (UnimplementedAgentServiceHandler) ReportComposeStack(context.Context, *v1.ReportComposeStackRequest) (*v1.ReportComposeStackResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.ReportComposeStack is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) VolumeUploadPart(context.Context, *v1.VolumeUploadPartRequest) (*v1.VolumeUploadPartResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.VolumeUploadPart is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) ReportVolumeOperation(context.Context, *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.ReportVolumeOperation is not implemented")
 }
 
 func (UnimplementedAgentServiceHandler) GetNetworkStatus(context.Context, *v1.GetNetworkStatusRequest) (*v1.GetNetworkStatusResponse, error) {
@@ -646,6 +680,22 @@ func (c *agentServiceClient) ReportWasm(ctx context.Context, req *v1.ReportWasmR
 func (c *agentServiceClient) ReportComposeStack(ctx context.Context, req *v1.ReportComposeStackRequest) (*v1.ReportComposeStackResponse, error) {
 	var res v1.ReportComposeStackResponse
 	if err := c.client.CallUnary(ctx, agentServiceReportComposeStackSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) VolumeUploadPart(ctx context.Context, req *v1.VolumeUploadPartRequest) (*v1.VolumeUploadPartResponse, error) {
+	var res v1.VolumeUploadPartResponse
+	if err := c.client.CallUnary(ctx, agentServiceVolumeUploadPartSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) ReportVolumeOperation(ctx context.Context, req *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error) {
+	var res v1.ReportVolumeOperationResponse
+	if err := c.client.CallUnary(ctx, agentServiceReportVolumeOperationSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -903,6 +953,30 @@ func (h agentServiceHandler) reportComposeStack(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.ReportComposeStack(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) volumeUploadPart(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.VolumeUploadPartRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.VolumeUploadPart(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) reportVolumeOperation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReportVolumeOperationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReportVolumeOperation(ctx, &req)
 	if err != nil {
 		return err
 	}
