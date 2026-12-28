@@ -26,7 +26,7 @@ func backupPlan(schedule string) (string, *time.Time, error) {
 	if err != nil {
 		return "", nil, managedOperationError("%v", err)
 	}
-	next, ok := cron.next(time.Now())
+	next, ok := cron.next(time.Now().UTC())
 	if !ok {
 		return "", nil, managedOperationError("the schedule %q has no date", schedule)
 	}

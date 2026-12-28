@@ -402,3 +402,52 @@ fn every_procedure_exists_in_the_api() {
         assert!(protos.contains(&format!("rpc {method}(")), "{call}");
     }
 }
+
+#[test]
+fn scheduled_jobs_are_listed_and_run() {
+    let server = MockServer::start();
+    let home = Home::signed_in(&server);
+    answers(
+        &server,
+        "JobService/ListJobs",
+        json!({"projectId": ""}),
+        json!({"jobs": [
+            {"id": "j1", "name": "night", "schedule": "0 3 * * *", "timeZone": "Europe/Madrid", "nextAt": "T1", "lastRun": {"status": "failed"}},
+            {"id": "j2", "name": "off", "schedule": "0 * * * *", "timeZone": "UTC", "paused": true},
+        ]}),
+    );
+    assert_eq!(
+        stdout(&home.norix(&server, &["cron", "ls"])),
+        "j1\tnight\t0 3 * * * (Europe/Madrid)\tnext: T1\tlast: failed\nj2\toff\t0 * * * * (UTC)\tpaused\tno runs yet\n"
+    );
+    answers(
+        &server,
+        "JobService/RunJob",
+        json!({"id": "j1"}),
+        json!({"run": {"id": "r2", "status": "pending", "manual": true, "attempt": 1, "createdAt": "T2"}}),
+    );
+    assert_eq!(
+        stdout(&home.norix(&server, &["cron", "run", "j1"])),
+        "r2\tpending\tby hand\tT2\n"
+    );
+    answers(
+        &server,
+        "JobService/ListJobRuns",
+        json!({"jobId": "j1"}),
+        json!({"runs": [{"id": "r1", "status": "failed", "attempt": 2, "createdAt": "T0", "finishedAt": "T1", "error": "it ended with code 3"}]}),
+    );
+    assert_eq!(
+        stdout(&home.norix(&server, &["cron", "history", "j1"])),
+        "r1\tfailed\tschedule\tT0\tT1\tattempt 2\tit ended with code 3\n"
+    );
+    answers(
+        &server,
+        "JobService/GetJobRun",
+        json!({"id": "r1"}),
+        json!({"run": {"id": "r1"}, "log": "one\ntwo\n"}),
+    );
+    assert_eq!(
+        stdout(&home.norix(&server, &["cron", "logs", "r1"])),
+        "one\ntwo\n"
+    );
+}

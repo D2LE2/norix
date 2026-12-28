@@ -468,6 +468,7 @@ message HeartbeatResponse {
   repeated DesiredManagedDatabase desired_managed_databases = 9;
   repeated DesiredComposeStack desired_compose_stacks = 10;
   repeated DesiredVolumeOperation desired_volume_operations = 11;
+  DesiredJobRuns desired_job_runs = 12;
 }
 
 // Long-poll for desired-state changes (#44). Returns when fingerprint differs from
@@ -497,6 +498,7 @@ message WatchDesiredResponse {
   repeated DesiredManagedDatabase desired_managed_databases = 11;
   repeated DesiredComposeStack desired_compose_stacks = 12;
   repeated DesiredVolumeOperation desired_volume_operations = 13;
+  DesiredJobRuns desired_job_runs = 14;
 }
 
 // One backup or restore of a volume of an app, or an old backup to delete from the node (#484).
@@ -538,6 +540,44 @@ message ReportVolumeOperationRequest {
 }
 
 message ReportVolumeOperationResponse {}
+
+// All the runs that this node has to do or finish (#482). A container of a run that is not here has to go.
+// It is a message so that the agent can tell an empty list from a panel that does not know about jobs.
+message DesiredJobRuns {
+  repeated DesiredJobRun runs = 1;
+}
+
+message DesiredJobRun {
+  string id = 1;
+  int32 attempt = 2;
+  // The agent already said that it started: without its container, it was lost and must not start again.
+  bool started = 3;
+  // App whose limits of internet access count.
+  string workload_id = 4;
+  string project_id = 5;
+  string network_name = 6;
+  string image = 7;
+  string command = 8;
+  map<string, string> env_vars = 9;
+  int64 memory_limit_mb = 10;
+  int32 cpu_shares = 11;
+  int32 timeout_seconds = 12;
+}
+
+message ReportJobRunRequest {
+  string run_id = 1;
+  int32 attempt = 2;
+  string status = 3; // running | succeeded | failed
+  string reason = 4; // see JobRun
+  string error = 5;
+  int32 exit_code = 6;
+  string log = 7;
+}
+
+message ReportJobRunResponse {
+  // False when the panel ended this attempt: the agent must not start it, or has to stop it.
+  bool active = 1;
+}
 
 message RotateNodeTokenRequest {
   string node_id = 1;
@@ -741,6 +781,7 @@ service AgentService {
   rpc ReportComposeStack(ReportComposeStackRequest) returns (ReportComposeStackResponse);
   rpc VolumeUploadPart(VolumeUploadPartRequest) returns (VolumeUploadPartResponse);
   rpc ReportVolumeOperation(ReportVolumeOperationRequest) returns (ReportVolumeOperationResponse);
+  rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
   rpc GetNetworkStatus(GetNetworkStatusRequest) returns (GetNetworkStatusResponse);
   rpc UpsertEgressPolicy(UpsertEgressPolicyRequest) returns (UpsertEgressPolicyResponse);
   rpc ListEgressPolicies(ListEgressPoliciesRequest) returns (ListEgressPoliciesResponse);

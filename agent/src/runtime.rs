@@ -1120,6 +1120,10 @@ impl<R: CommandRunner> Runtime<R> {
         Ok(())
     }
 
+    pub(crate) async fn run_args(&self, args: &[String]) -> Result<CommandOutput> {
+        self.runner.exec(args).await
+    }
+
     pub(crate) async fn exec_args(&self, args: &[&str]) -> Result<CommandOutput> {
         let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
         self.runner.exec(&args).await
@@ -1197,7 +1201,7 @@ impl<R: CommandRunner> Runtime<R> {
         Ok(())
     }
 
-    async fn inspect_any(&self, name: &str) -> Result<Option<serde_json::Value>> {
+    pub(crate) async fn inspect_any(&self, name: &str) -> Result<Option<serde_json::Value>> {
         let output = self.exec_args(&["inspect", name]).await?;
         if !output.success {
             if is_not_found(&output.stderr) {

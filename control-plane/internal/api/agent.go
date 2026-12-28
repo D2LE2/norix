@@ -201,6 +201,7 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		DesiredManagedDatabases: snap.ManagedDatabases,
 		DesiredComposeStacks:    snap.ComposeStacks,
 		DesiredVolumeOperations: snap.VolumeOperations,
+		DesiredJobRuns:          snap.JobRuns,
 	}, nil
 }
 
@@ -257,6 +258,7 @@ func (service AgentService) WatchDesired(ctx context.Context, request *paasv1.Wa
 		DesiredManagedDatabases: snap.ManagedDatabases,
 		DesiredComposeStacks:    snap.ComposeStacks,
 		DesiredVolumeOperations: snap.VolumeOperations,
+		DesiredJobRuns:          snap.JobRuns,
 	}, nil
 }
 
@@ -338,6 +340,21 @@ func (service AgentService) ReportVolumeOperation(ctx context.Context, request *
 		return nil, internalError("report volume operation", err)
 	}
 	return &paasv1.ReportVolumeOperationResponse{}, nil
+}
+
+func (service AgentService) ReportJobRun(ctx context.Context, request *paasv1.ReportJobRunRequest) (*paasv1.ReportJobRunResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	active, err := db.ApplyJobRun(ctx, service.pool, node.OrganizationID, node.ID, db.ObservedJobRun{
+		ID: request.GetRunId(), Attempt: request.GetAttempt(), Status: request.GetStatus(), Reason: request.GetReason(),
+		Error: request.GetError(), ExitCode: request.GetExitCode(), Log: request.GetLog(),
+	})
+	if err != nil {
+		return nil, internalError("report job run", err)
+	}
+	return &paasv1.ReportJobRunResponse{Active: active}, nil
 }
 
 func (service AgentService) ReportWasm(ctx context.Context, request *paasv1.ReportWasmRequest) (*paasv1.ReportWasmResponse, error) {

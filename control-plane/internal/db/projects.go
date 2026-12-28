@@ -109,17 +109,18 @@ func DeleteProject(ctx context.Context, pool *pgxpool.Pool, organizationID, proj
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM projects WHERE id = $1::uuid FOR UPDATE`, projectID); err != nil {
 		return fmt.Errorf("lock project: %w", err)
 	}
-	var apps, stacks, databases int
+	var apps, stacks, databases, jobs int
 	if err := tx.QueryRow(ctx, `
 		SELECT (SELECT count(*) FROM workloads WHERE project_id = $1::uuid),
 		       (SELECT count(*) FROM compose_stacks WHERE project_id = $1::uuid AND status <> 'removed'),
-		       (SELECT count(*) FROM managed_databases WHERE project_id = $1::uuid)`, projectID,
-	).Scan(&apps, &stacks, &databases); err != nil {
+		       (SELECT count(*) FROM managed_databases WHERE project_id = $1::uuid),
+		       (SELECT count(*) FROM scheduled_jobs WHERE project_id = $1::uuid)`, projectID,
+	).Scan(&apps, &stacks, &databases, &jobs); err != nil {
 		return fmt.Errorf("count project resources: %w", err)
 	}
-	if apps+stacks+databases > 0 {
-		return fmt.Errorf("%w: delete its %d application(s), %d stack(s) and %d database(s) first, and wait until they are gone",
-			ErrProjectNotEmpty, apps, stacks, databases)
+	if apps+stacks+databases+jobs > 0 {
+		return fmt.Errorf("%w: delete its %d application(s), %d stack(s), %d database(s) and %d job(s) first, and wait until they are gone",
+			ErrProjectNotEmpty, apps, stacks, databases, jobs)
 	}
 	command, err := tx.Exec(ctx, `DELETE FROM projects WHERE id = $1::uuid`, projectID)
 	if err != nil {

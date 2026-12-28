@@ -268,6 +268,7 @@ Ver también [agent/README.md](../agent/README.md) y [AGENT_PRODUCTION_CHECKLIST
 | `agent/src/egress.rs` | Límites de salida | `EgressGuard`: tabla `inet norix_egress` de nftables, por la red de Docker de cada proyecto; se repasa cada 5 s y guarda los límites en `network/egress.json`. |
 | `agent/src/wasm.rs` | Wasm (Experimental) | `apply_wasm_plan`: descarga `.wasm` (OCI con `oras`, HTTP o local), valida y ejecuta con wasmtime (fuel/memoria, `wasmtime serve`). |
 | `agent/src/microvm.rs` | Micro-VM (Experimental) | `reconcile_one`: exige KVM, convierte OCI → ext4, arranca Cloud Hypervisor o Firecracker con TAP y DNAT. |
+| `agent/src/jobs.rs` | Tareas programadas | Un contenedor por intento; el contenedor guarda el estado, así que un agente que se reinicia continúa. Avisa al panel antes de empezar, para no ejecutar dos veces. |
 | `agent/src/shell.rs` | Web shell | Puente WebSocket con `/api/agent/shell-ws`: `docker exec` permitido o shell del host si `NORIX_NODE_HOST_SHELL` ([ADR-006](./adr/ADR-006-node-web-shell.md)). |
 | `agent/src/update.rs` | Auto-actualización | `apply_desired_version` (versión deseada desde el CP), `norix-agent update` y `uninstall`. |
 
@@ -362,6 +363,7 @@ Ver también [control-plane/README.md](../control-plane/README.md).
 | Wasm | `wasm.go` | `WasmService` (Experimental). |
 | Previews | `preview.go` | `PreviewService`. |
 | Observabilidad y ops | `metrics.go`, `prometheus.go`, `logs_ingest.go`, `ops_http.go`, `export_http.go`, `notifications.go` | `MetricsService`, `GET /metrics`, ingesta de logs, backups/restore HTTP, exportación de auditoría y uso, canales de notificación. |
+| Tareas programadas | `jobs.go` (y `internal/db/jobs.go`, `cron.go`) | `JobService`. El líder crea las ejecuciones cada 5 s (`runJobs` en `main.go`); la clave única `(job_id, scheduled_at)` evita duplicados. |
 | Web shell | `shell.go`, `shell_ws.go` | WebSockets `/api/shell/ws` (navegador) y `/api/agent/shell-ws` (agente). |
 
 Los 44 archivos `*_test.go` de `api/` y `db/` incluyen pruebas unitarias y pruebas de integración que usan Postgres real (`NORIX_TEST_DATABASE_URL`, `NORIX_TEST_APP_DATABASE_URL`).

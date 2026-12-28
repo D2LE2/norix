@@ -55,6 +55,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		paasv1connect.RegisterPreviewServiceHandler(server, api.NewPreviewService(appPool))
 		paasv1connect.RegisterWasmServiceHandler(server, api.NewWasmService(appPool))
 		paasv1connect.RegisterTeamServiceHandler(server, api.NewTeamService(appPool))
+		paasv1connect.RegisterJobServiceHandler(server, api.NewJobService(appPool))
 	}
 	connecthttp.Mount(apiMux, server)
 	mux.Handle("/api/", http.StripPrefix("/api", apiMux))
@@ -239,6 +240,7 @@ func main() {
 			go localruntime.Start(leaderCtx, systemPool, logger)
 			go ops.Start(leaderCtx, systemPool, logger)
 			go runLeaderCleanup(leaderCtx, systemPool, logger)
+			go runJobs(leaderCtx, systemPool, logger)
 			if autoscaler.Enabled() {
 				logger.Info("autoscaler enabled", "env", "NORIX_AUTOSCALER")
 				go autoscaler.Start(leaderCtx, systemPool, logger)
@@ -297,6 +299,27 @@ func haHolderID() string {
 		hostname = "unknown"
 	}
 	return fmt.Sprintf("%s-%d", hostname, os.Getpid())
+}
+
+// runJobs starts the scheduled jobs (#482). An old leader that has not noticed it yet does no harm: the
+// database gives each time once.
+func runJobs(ctx context.Context, systemPool *pgxpool.Pool, logger *slog.Logger) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		nodes, err := norixdb.RunDueJobs(ctx, systemPool)
+		if err != nil && ctx.Err() == nil {
+			logger.Error("scheduled jobs", "error", err)
+		}
+		for _, node := range nodes {
+			api.NotifyDesiredChanged(node)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 // runLeaderCleanup owns session expiry, stale nodes, orphan reschedule, and purge.

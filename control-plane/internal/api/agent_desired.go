@@ -25,6 +25,7 @@ type desiredSnapshot struct {
 	ManagedDatabases []*paasv1.DesiredManagedDatabase
 	VolumeOperations []*paasv1.DesiredVolumeOperation
 	ComposeStacks    []*paasv1.DesiredComposeStack
+	JobRuns          *paasv1.DesiredJobRuns
 	Fingerprint      string
 }
 
@@ -137,6 +138,18 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 			File: op.File, Remote: op.Remote, DownloadUrl: op.DownloadURL, Sha256: op.SHA256, NewVolume: op.NewVolume,
 		})
 	}
+	runs, err := db.ListDesiredJobRuns(ctx, pool, organizationID, nodeID)
+	if err != nil {
+		return out, fmt.Errorf("list desired job runs: %w", err)
+	}
+	out.JobRuns = &paasv1.DesiredJobRuns{}
+	for _, run := range runs {
+		out.JobRuns.Runs = append(out.JobRuns.Runs, &paasv1.DesiredJobRun{
+			Id: run.ID, Attempt: run.Attempt, Started: run.Started, WorkloadId: run.WorkloadID, ProjectId: run.ProjectID,
+			NetworkName: run.NetworkName, Image: run.Image, Command: run.Command, EnvVars: run.Environment,
+			MemoryLimitMb: run.MemoryLimitMB, CpuShares: run.CPUShares, TimeoutSeconds: run.TimeoutSeconds,
+		})
+	}
 	out.Fingerprint = fingerprintDesired(out)
 	return out, nil
 }
@@ -213,6 +226,9 @@ func fingerprintDesired(snap desiredSnapshot) string {
 	// In the order of the query.
 	for _, op := range snap.VolumeOperations {
 		fmt.Fprintf(h, "volume:%s:%s\n", op.GetId(), op.GetKind())
+	}
+	for _, run := range snap.JobRuns.GetRuns() {
+		fmt.Fprintf(h, "job:%s:%d\n", run.GetId(), run.GetAttempt())
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

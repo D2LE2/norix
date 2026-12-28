@@ -575,6 +575,45 @@ pub struct HeartbeatResult {
     pub desired_managed_databases: Vec<DesiredManagedDatabase>,
     pub desired_compose_stacks: Vec<DesiredComposeStack>,
     pub desired_volume_operations: Vec<DesiredVolumeOperation>,
+    /// `None`: a panel older than the scheduled jobs, or a list that this agent cannot read.
+    pub desired_job_runs: Option<DesiredJobRuns>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredJobRuns {
+    pub runs: Vec<DesiredJobRun>,
+}
+
+/// One attempt of a scheduled job (#482).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredJobRun {
+    pub id: String,
+    pub attempt: i32,
+    pub started: bool,
+    pub workload_id: String,
+    pub project_id: String,
+    pub network_name: String,
+    pub image: String,
+    pub command: String,
+    pub env_vars: std::collections::BTreeMap<String, String>,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub memory_limit_mb: i64,
+    pub cpu_shares: i32,
+    pub timeout_seconds: u32,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedJobRun {
+    pub run_id: String,
+    pub attempt: i32,
+    pub status: &'static str,
+    pub reason: &'static str,
+    pub error: String,
+    pub exit_code: i32,
+    pub log: String,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -601,6 +640,7 @@ fn decode_desired(response: &Value) -> HeartbeatResult {
         desired_managed_databases: items(response, "desiredManagedDatabases"),
         desired_compose_stacks: items(response, "desiredComposeStacks"),
         desired_volume_operations: items(response, "desiredVolumeOperations"),
+        desired_job_runs: part(response, "desiredJobRuns"),
     }
 }
 
@@ -900,6 +940,19 @@ impl AgentClient {
         )
         .await?;
         Ok(())
+    }
+
+    /// False when the panel ended this attempt: it must not start, or it has to stop.
+    pub async fn report_job_run(&self, state: &NodeState, run: &ObservedJobRun) -> Result<bool> {
+        let answer = self
+            .post_json(
+                "/v1.AgentService/ReportJobRun",
+                Some(&state.node_token),
+                run,
+            )
+            .await?;
+        // The JSON of a false value has no field.
+        Ok(answer["active"] == true)
     }
 
     /// The URL for one part of a backup, from 1.

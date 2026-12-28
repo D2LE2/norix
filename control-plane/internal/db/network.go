@@ -643,7 +643,10 @@ func egressLimitsForNode(ctx context.Context, tx pgx.Tx, nodeID string) ([]Egres
 		JOIN workloads w ON w.id = e.workload_id
 		CROSS JOIN LATERAL (
 		  SELECT EXISTS (SELECT 1 FROM workload_replicas wr
-		                 WHERE wr.workload_id = w.id AND wr.assigned_node_id = $1::uuid) AS found
+		                 WHERE wr.workload_id = w.id AND wr.assigned_node_id = $1::uuid)
+		      -- A job that uses the image of the app has its limits (#482).
+		      OR EXISTS (SELECT 1 FROM job_runs r JOIN scheduled_jobs j ON j.id = r.job_id
+		                 WHERE j.workload_id = w.id AND r.node_id = $1::uuid AND r.status IN ('pending', 'running')) AS found
 		) here
 		WHERE e.mode <> 'allow'
 		ORDER BY w.id`, nodeID)
