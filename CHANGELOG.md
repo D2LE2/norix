@@ -65,6 +65,7 @@
 
 ### Fixed
 
+- **Security:** updated dependencies of the panel, the agent and the CLI (#678). The driver of PostgreSQL fixes three vulnerabilities. If your `DATABASE_URL` has `sslmode=verify-ca` and no `sslrootcert`, the name of the server must now match its certificate.
 - Micro-VMs (experimental, #371): one that ends no longer looks as running for ever, and starts again. The agent never stops the program that has its old PID. A new version stops the guest before its disk changes.
 - **Security:** an app without internet could have it for some seconds if it started with the address that an open app of its project had just left (#648). The permission now also needs the network card of its container, and it ends as soon as the container stops. **Update the agents.**
 - `NORIX_MAX_NODES_PER_ORG` counts the nodes of one organization (#677). It counted the ones of all of them.
