@@ -10,23 +10,27 @@ Spanish contributor guide: [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) · English
 
 | Milestone | Goal |
 |---|---|
-| [`v1.0.0-rc.1`](https://github.com/D2LE2/norix/milestone/2) | Usable platform without ghost resources, honest maturity matrix, dense UX, minimum E2E gates. Tracking epic: [#291](https://github.com/D2LE2/norix/issues/291). |
-| [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3) | GA, including Serverless Functions ([#355](https://github.com/D2LE2/norix/issues/355)). Starts once rc.1 is green. |
-| [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) | Sandboxes: useful, honest, isolated ([ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)). Epic: [#383](https://github.com/D2LE2/norix/issues/383) (`SBX-100`). Parent: [#338](https://github.com/D2LE2/norix/issues/338). |
-| [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5) | Sandboxes: fast, persistent, integrated ([ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)). Epic: [#422](https://github.com/D2LE2/norix/issues/422) (`SBX-200`). |
+| [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3) | Stable and secure: an option to run nothing from users on the server of the panel, security review, load test, backups of volumes, scheduled jobs. |
+| [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) | Sandboxes for AI agents on the nodes, isolated with gVisor (beta) ([ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)). |
+| [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5) | Teams, integrations and Terraform. Epic: [#333](https://github.com/D2LE2/norix/issues/333). |
+| [`v1.3.0`](https://github.com/D2LE2/norix/milestone/6) | Sandboxes in micro-VMs. Epic: [#383](https://github.com/D2LE2/norix/issues/383). |
+| [`v1.4.0`](https://github.com/D2LE2/norix/milestone/7) | Fast sandboxes at scale. Epic: [#422](https://github.com/D2LE2/norix/issues/422). |
+| [`v1.5.0`](https://github.com/D2LE2/norix/milestone/8) | AI agents in production. Epic: [#478](https://github.com/D2LE2/norix/issues/478). |
+| [`v1.6.0`](https://github.com/D2LE2/norix/milestone/9) | Serverless functions. Epic: [#355](https://github.com/D2LE2/norix/issues/355). |
+| [`Later`](https://github.com/D2LE2/norix/milestone/10) | Not planned for a version yet. |
+
+The milestones were reorganized on 2026-12-27. If the text of an issue names another version, its milestone is the valid one.
 
 ## Epics
 
 | Epic | Scope |
 |---|---|
-| [#291](https://github.com/D2LE2/norix/issues/291) | Path to `1.0.0-rc.1` |
-| [#343](https://github.com/D2LE2/norix/issues/343) | Stabilise core platform features (teams, nodes, domains, databases, mesh, ops, previews, CLI, MCP, variables) |
-| [#338](https://github.com/D2LE2/norix/issues/338) | Stabilise sandboxes, Wasm and micro-VM runtimes (rc.1 honesty); parent of sandbox release epics |
-| [#383](https://github.com/D2LE2/norix/issues/383) | Sandboxes **v1.1.0** (`SBX-100`) — Useful, honest, isolated |
-| [#422](https://github.com/D2LE2/norix/issues/422) | Sandboxes **v1.2.0** (`SBX-200`) — Fast, persistent, integrated |
-| [#333](https://github.com/D2LE2/norix/issues/333) | Terraform provider to Stable |
-| [#321](https://github.com/D2LE2/norix/issues/321) | "New resource" / "Choose a resource" flow in the dashboard |
-| [#355](https://github.com/D2LE2/norix/issues/355) | Serverless Functions (Wasm + scale-to-zero) |
+| [#333](https://github.com/D2LE2/norix/issues/333) | **v1.2.0**: Terraform provider to Stable |
+| [#338](https://github.com/D2LE2/norix/issues/338) | **v1.3.0**: sandboxes and micro-VM runtimes; parent of the sandbox epics |
+| [#383](https://github.com/D2LE2/norix/issues/383) | **v1.3.0** (`SBX-100`): sandboxes in micro-VMs. The part with gVisor is in v1.1.0 |
+| [#422](https://github.com/D2LE2/norix/issues/422) | **v1.4.0** (`SBX-200`): fast and persistent sandboxes |
+| [#478](https://github.com/D2LE2/norix/issues/478) | **v1.5.0**: platform to run AI agents |
+| [#355](https://github.com/D2LE2/norix/issues/355) | **v1.6.0**: serverless functions (Wasm + scale-to-zero) |
 
 ## Useful filters
 

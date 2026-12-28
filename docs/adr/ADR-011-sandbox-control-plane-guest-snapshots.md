@@ -4,6 +4,8 @@
 
 **Proposed** (2026-11-27) · Deciders: maintainers · Related [ADR-009](./ADR-009-sandboxes-scope-and-releases.md), [ADR-010](./ADR-010-sandbox-isolation-tiers.md), epic [#338](https://github.com/D2LE2/norix/issues/338)
 
+> **Versions (2026-12-27):** v1.1.0 and v1.2.0 below follow the old distribution. The current one is in [ADR-009](./ADR-009-sandboxes-scope-and-releases.md#update-of-2026-12-27-new-distribution-of-the-versions).
+
 ## Context
 
 The current agent model (Heartbeat plus WatchDesired for long-lived workloads) suits desired/observed reconcile but is too slow and indirect for **"create → exec now"**. Sandbox operations are imperative and latency-sensitive; their output (stdout, files, PTY) is a **data stream**, not desired state alone.
