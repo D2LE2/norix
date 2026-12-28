@@ -22,7 +22,7 @@ const BootstrapJoinTokenEnv = "NORIX_BOOTSTRAP_JOIN_TOKEN"
 // agent can enroll after first-admin bootstrap (#10).
 func SeedBootstrapJoinToken(ctx context.Context, pool *pgxpool.Pool) (int, error) {
 	plain := strings.TrimSpace(os.Getenv(BootstrapJoinTokenEnv))
-	if plain == "" {
+	if plain == "" || HostedMode() {
 		return 0, nil
 	}
 	hash := auth.HashSessionToken(plain)

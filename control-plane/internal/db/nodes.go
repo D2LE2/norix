@@ -1,6 +1,7 @@
 package db
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -91,6 +92,9 @@ func CreateJoinToken(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 }
 
 func EnrollNode(ctx context.Context, pool *pgxpool.Pool, joinTokenHash, nodeTokenHash []byte, nodeName string, caps NodeCapabilities) (Node, string, error) {
+	if HostedMode() && bytes.Equal(joinTokenHash, installerTokenHash()) {
+		return Node{}, "", ErrPanelServerNode
+	}
 	nodeName = strings.TrimSpace(nodeName)
 	if nodeName == "" {
 		nodeName = "node"
@@ -128,7 +132,7 @@ func EnrollNode(ctx context.Context, pool *pgxpool.Pool, joinTokenHash, nodeToke
 
 	scale := limits.FromEnv()
 	var nodeCount int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM nodes`).Scan(&nodeCount); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM nodes WHERE organization_id = $1::uuid`, organizationID).Scan(&nodeCount); err != nil {
 		return Node{}, "", err
 	}
 	if nodeCount >= scale.MaxNodesPerOrg {

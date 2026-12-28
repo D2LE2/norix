@@ -20,6 +20,10 @@ Trade-off: el agent (y quien lo comprometa) sigue pudiendo usar la API de Docker
 
 El installer escribe `NORIX_JOIN_TOKEN` / `NORIX_BOOTSTRAP_JOIN_TOKEN` en `.env`. Tras el primer admin, el panel siembra esa clave para añadir un nodo para que el agent de Compose se registre (reintentos con `restart: unless-stopped`).
 
+## Ninguna app en este servidor
+
+Con el [modo alojado](./hosted-mode.md), este servidor tampoco tiene agent: nada de los usuarios corre junto al panel y ningún contenedor de Norix tiene el socket.
+
 ## Opt-in: runtime embebido (el CP tiene el socket)
 
 Camino legacy one-box: montar el socket en el panel y `NORIX_EMBEDDED_RUNTIME=1`.
@@ -52,4 +56,5 @@ Matices: un agent Norix necesita API amplia (create/build/start). El proxy **red
 
 - Threat model: [`docs/threat-model-s19.md`](../../threat-model-s19.md)
 - Nodos: [`nodes-agents.md`](./nodes-agents.md)
+- [Modo alojado](./hosted-mode.md)
 - Issue [#10](https://github.com/D2LE2/norix/issues/10)

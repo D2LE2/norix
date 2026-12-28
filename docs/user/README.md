@@ -31,6 +31,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 5. [Nodes & agents](./nodes-agents.md) — workers, key to add a node, updates
 5a. [Faster reconcile](./faster-reconcile.md) — WatchDesired long-poll vs check-in (#44)
 5b. [Docker socket](./docker-socket.md) — who mounts `docker.sock`, proxy/rootless
+5b2. [Hosted mode](./hosted-mode.md) — the panel runs nothing on its own server (#677)
 5c. [Agent authentication](./agent-auth.md) — rotate/revoke node token, optional mTLS
 5d. [CLI (`norix`)](./cli.md) — Rust CLI: deploy, logs, nodes, going back to a version
 5e. [AI assistants](./mcp.md) — connect Claude Code or another MCP client from the panel (#603)

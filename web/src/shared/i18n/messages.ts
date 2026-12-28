@@ -330,6 +330,7 @@ const coreEn = {
 
   'nodes.subtitle': 'The servers where your apps run.',
   'nodes.empty': 'You have no nodes yet.',
+  'nodes.hosted': 'This panel runs nothing on its own server.',
   'nodes.emptyHint': 'A node is a server where your apps run. Paste one command on your server and it connects.',
   'nodes.joinHelp': 'The key works once, for one hour.',
 
@@ -375,6 +376,10 @@ const coreEn = {
   'destroy.ref': 'Reference removed. It applies on the next deploy.',
   'appDetail.stopBody': 'The app stops in a few seconds. It keeps its domain and its data, and you can start it again.',
   'error.noMemory': 'No node has enough free memory for this app. Lower its memory limit or free memory on a node.',
+  'error.hostedNoNode': 'This panel runs nothing on its own server, and no other node is connected. Connect one in Nodes.',
+  'error.hostedSandbox': 'Sandboxes are off: this panel runs nothing on its own server, and they cannot start on your nodes yet.',
+  'error.hostedClone': 'This panel does not copy repositories to its own server, so it cannot show the services first. You can deploy now.',
+  'error.panelServerNode': 'This node is the server of the panel, and it runs nothing from its users.',
   'error.unschedulable': 'No node can take this app. Look in Nodes for one that is connected and has free memory.',
   'error.noAgent': 'You have no nodes yet. Add one in Nodes.',
   'error.quota': 'Team quota exceeded.',
@@ -713,6 +718,7 @@ const coreEs: Record<keyof typeof coreEn, string> = {
 
   'nodes.subtitle': 'Los servidores donde se ejecutan tus apps.',
   'nodes.empty': 'Todavía no tienes nodos.',
+  'nodes.hosted': 'Este panel no ejecuta nada en su propio servidor.',
   'nodes.emptyHint': 'Un nodo es un servidor donde se ejecutan tus apps. Pega un comando en tu servidor y se conecta.',
   'nodes.joinHelp': 'La clave sirve una sola vez, durante una hora.',
 
@@ -758,6 +764,10 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'destroy.ref': 'Referencia quitada. Se aplica en el próximo despliegue.',
   'appDetail.stopBody': 'La app se para en unos segundos. Conserva su dominio y sus datos, y puedes volver a arrancarla.',
   'error.noMemory': 'Ningún nodo tiene memoria libre suficiente para esta app. Baja su límite de memoria o libera memoria en un nodo.',
+  'error.hostedNoNode': 'Este panel no ejecuta nada en su propio servidor y no hay otro nodo conectado. Conecta uno en Nodos.',
+  'error.hostedSandbox': 'Los sandboxes están apagados: este panel no ejecuta nada en su propio servidor, y todavía no pueden arrancar en tus nodos.',
+  'error.hostedClone': 'Este panel no copia repositorios a su propio servidor, así que no puede enseñarte antes los servicios. Puedes desplegar ya.',
+  'error.panelServerNode': 'Este nodo es el servidor del panel, y no ejecuta nada de los usuarios.',
   'error.unschedulable': 'Ningún nodo puede recibir esta app. Mira en Nodos si hay alguno conectado y con memoria libre.',
   'error.noAgent': 'Todavía no tienes nodos. Añade uno en Nodos.',
   'error.quota': 'Se superó la cuota del equipo.',
@@ -806,6 +816,10 @@ const NETWORK_ERROR = /failed to fetch|networkerror|load failed|network request 
 /** Server messages that the user can act on, with their translation. */
 const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/enough free memory/i, 'error.noMemory'],
+  [/runs nothing on its own server and no other node/, 'error.hostedNoNode'],
+  [/^sandboxes are off/, 'error.hostedSandbox'],
+  [/does not copy repositories/, 'error.hostedClone'],
+  [/node is the server of the panel/, 'error.panelServerNode'],
   [/unschedulable/i, 'error.unschedulable'],
   [/no runtime agent enrolled/i, 'error.noAgent'],
   [/quota/i, 'error.quota'],

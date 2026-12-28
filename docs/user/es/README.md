@@ -30,6 +30,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 5. [Nodos y agents](./nodes-agents.md)
 5a. [Cambios más rápidos](./faster-reconcile.md) — long-poll WatchDesired vs aviso (#44)
 5b. [Socket Docker](./docker-socket.md) — quién monta `docker.sock`, proxy/rootless
+5b2. [Modo alojado](./hosted-mode.md) — el panel no ejecuta nada en su propio servidor (#677)
 5c. [Autenticación del agent](./agent-auth.md) — rotar/revocar token, mTLS opcional
 5d. [CLI (`norix`)](./cli.md) — CLI en Rust: desplegar, logs, nodes, volver a una versión
 5e. [Asistentes de IA](./mcp.md) — conectar Claude Code u otro cliente MCP desde el panel (#603)

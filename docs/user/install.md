@@ -17,6 +17,7 @@ Norix has two parts. The **panel** is the panel and the API. The **agent** runs 
 |---|---|---|
 | What runs | Panel, Postgres and agent, in containers | The panel as a service of the system, and the Postgres of your distribution |
 | Runs apps | Yes, on the same server | After you [add a server](./nodes-agents.md) with Docker |
+| Without apps on this server | Add `--hosted`: [hosted mode](./hosted-mode.md) | The default, until you add an agent. To enforce it: [hosted mode](./hosted-mode.md) |
 | Needs | Docker. The installer adds it if it is missing | systemd |
 
 ## Install with Docker

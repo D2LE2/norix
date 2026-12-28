@@ -153,6 +153,9 @@ func (service SandboxService) ExecSandbox(ctx context.Context, request *paasv1.E
 	}
 	timeout := sandboxExecTimeout(request.GetTimeoutSeconds())
 	output, exitCode, execErr := db.ExecInSandbox(ctx, item, argv, timeout)
+	if errors.Is(execErr, db.ErrHostedSandbox) {
+		return nil, failedPrecondition(execErr.Error())
+	}
 	if execErr != nil {
 		return &paasv1.ExecSandboxResponse{
 			Output:   fmt.Sprintf("[%s] exec error: %v\n%s", item.Name, execErr, output),
@@ -274,7 +277,7 @@ func createSandboxError(err error) error {
 	switch {
 	case errors.Is(err, db.ErrInvalidSandbox):
 		return invalidArgument(err.Error())
-	case errors.Is(err, db.ErrNoContainerEngine):
+	case errors.Is(err, db.ErrNoContainerEngine), errors.Is(err, db.ErrHostedSandbox):
 		return failedPrecondition(err.Error())
 	default:
 		return internalError("create sandbox", err)

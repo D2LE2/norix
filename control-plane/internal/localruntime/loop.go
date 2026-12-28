@@ -17,6 +17,10 @@ func Start(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	if db.HostedMode() {
+		pausePanelServer(ctx, pool, logger)
+		return
+	}
 	if !EmbeddedRuntimeEnabled() {
 		logger.Info("embedded runtime off; workloads need an agent (set NORIX_EMBEDDED_RUNTIME=1 only with a mounted docker.sock)")
 		go touchLoop(ctx, pool, logger)
@@ -40,6 +44,27 @@ func Start(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 			return
 		case <-ticker.C:
 			runOnce(ctx, pool, runtime, logger)
+		}
+	}
+}
+
+// pausePanelServer takes the server of the panel out of the scheduler (#677). It never deletes what
+// is already there.
+func pausePanelServer(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
+	logger.Info("hosted mode: the panel runs nothing from its users on this server", "env", db.HostedModeEnv)
+	orgs, err := db.ListOrganizationIDs(ctx, pool)
+	if err != nil {
+		logger.Error("hosted mode: list organizations", "error", err)
+		return
+	}
+	for _, orgID := range orgs {
+		inUse, err := db.PauseNodesOnPanelServer(ctx, pool, orgID)
+		if err != nil {
+			logger.Error("hosted mode: pause the server of the panel", "org", orgID, "error", err)
+		}
+		for _, node := range inUse {
+			logger.Warn("hosted mode: this server still has apps, databases or Compose apps of users. They were not deleted: move them to another node",
+				"org", orgID, "node", node.Name, "count", node.Things)
 		}
 	}
 }
