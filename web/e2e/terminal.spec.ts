@@ -36,7 +36,7 @@ test.describe('Web terminal', () => {
     await signedIn(page)
     await page.goto(`/projects/${project}/workloads/${app}/terminal`)
     await page.getByRole('button', { name: 'Connect' }).click()
-    await expect(rows(page)).toContainText('#', { timeout: 20_000 })
+    await expect(rows(page)).toContainText(/[#$]/, { timeout: 20_000 })
     // The shell of Alpine asks where the cursor is, and the answer cannot arrive between two keys.
     await page.waitForTimeout(300)
   }
@@ -83,7 +83,7 @@ test.describe('Web terminal', () => {
     await page.goto(`/nodes/${nodes.nodes.find((node: { name: string }) => node.name === 'browser').id}/shell`)
     await page.getByRole('button', { name: 'Connect' }).click()
     await page.getByRole('button', { name: 'Open the terminal' }).click()
-    await expect(rows(page)).toContainText('#', { timeout: 20_000 })
+    await expect(rows(page)).toContainText(/[#$]/, { timeout: 20_000 })
     await page.waitForTimeout(500) // the dialog has gone, and what is typed goes to the terminal
     await run(page, 'echo "on $((40 + 2)) $TERM"')
     await expect(rows(page)).toContainText('on 42 xterm-256color')
