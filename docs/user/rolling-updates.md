@@ -39,6 +39,7 @@ A domain shares its traffic among the ready replicas on the same server as the f
 
 ## Good to know
 
+- With several servers, a deployment may place the app on another one with more room, unless you chose its server in **Settings** or it has a persistent volume. The old copy stops when the new one works.
 - During an update, the app uses the memory of two containers.
 - Close connections when your app gets `SIGTERM`. Docker waits 10 seconds before it kills the container.
 - To go back to an earlier version, see [releases and going back to a version](./releases-rollback.md).
