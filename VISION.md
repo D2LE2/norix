@@ -84,7 +84,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
 | High availability | Beta | Leases between control planes; the Patroni failover recipe is tested in CI (#52) |
 | Sandboxes | Experimental | Containers with limits. **Not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)) |
-| Wasm (Wasmtime) | Experimental | `wasmtime serve` is not supervised yet (#341) |
+| Wasm (Wasmtime) | Experimental | A process that stops starts again, tested in CI with a real Wasmtime (#341). A function can reach the network of its server |
 | Micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest does not run the command of the image yet (#342) |
 | SDKs (TypeScript, Python, Go) | Experimental | Minimal clients in `sdk/` |
 | Serverless functions | Planned | [#355](https://github.com/D2LE2/norix/issues/355) |

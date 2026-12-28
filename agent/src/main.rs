@@ -16,6 +16,7 @@ mod microvm;
 mod network;
 mod private_args;
 mod probes;
+mod process;
 mod proto_num;
 mod runtime;
 #[cfg(test)]

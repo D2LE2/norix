@@ -120,9 +120,10 @@ test.describe('Sandboxes, previews and functions (#307)', () => {
   })
 
   test('a file that no program can run does not look healthy', async ({ page }) => {
-    await fake(page, { ...project, 'WasmService/ListWasmFunctions': { functions: [{ id: 'f', projectId: 'p1', name: 'hash', imageRef: 'ghcr.io/acme/hash:v1', status: 'ready' }] } })
+    await fake(page, { ...project, 'WasmService/ListWasmFunctions': { functions: [{ id: 'f', projectId: 'p1', name: 'hash', imageRef: 'ghcr.io/acme/hash:v1', status: 'ready' }, { id: 'g', projectId: 'p1', name: 'crash', imageRef: 'ghcr.io/acme/crash:v1', status: 'degraded' }] } })
     await page.goto('/wasm')
     await expect(page.getByRole('row', { name: /hash/ })).toContainText('Does not answer')
     await expect(page.getByText(/install wasmtime there/)).toBeVisible()
+    await expect(page.getByRole('row', { name: /crash/ })).toContainText('Norix starts it again')
   })
 })
