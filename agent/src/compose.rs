@@ -1162,16 +1162,25 @@ mod tests {
                 .unwrap_or_else(|error| panic!("{name}: {error:#} {logs:?}"));
             names.push(stack.compose_project);
         }
-        let own = docker(args(&format!(
-            "exec {0}-web-1 wget -qO- -T 3 http://{0}-web",
-            names[1]
-        )))
-        .await;
-        let other = docker(args(&format!(
-            "exec {}-web-1 wget -qO- -T 3 http://{}-web",
-            names[1], names[0]
-        )))
-        .await;
+        let ask = |from: &str, to: &str| {
+            docker(args(&format!(
+                "exec {from}-web-1 wget -qO- -T 3 http://{to}-web"
+            )))
+        };
+        // nginx needs a moment after its container starts.
+        let mut own = Vec::new();
+        for name in &names {
+            let mut answer = ask(name, name).await;
+            for _ in 0..30 {
+                if answer.0 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                answer = ask(name, name).await;
+            }
+            own.push(answer);
+        }
+        let other = ask(&names[1], &names[0]).await;
         let mut networks = Vec::new();
         for name in &names {
             let format = "{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}";
@@ -1191,7 +1200,9 @@ mod tests {
         }
         docker(args(&format!("network rm {production} {staging}"))).await;
         let _ = fs::remove_dir_all(&root).await;
-        assert!(own.0 && own.1.contains("nginx"), "its own service: {own:?}");
+        for answer in &own {
+            assert!(answer.0 && answer.1.contains("nginx"), "own: {own:?}");
+        }
         assert!(!other.0, "Staging reached Production: {other:?}");
         assert!(networks[0].split(' ').any(|name| name == production));
         assert!(!networks[1].split(' ').any(|name| name == production));
