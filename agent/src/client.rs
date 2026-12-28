@@ -17,7 +17,7 @@ pub struct NodeState {
     pub organization_id: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesiredWorkload {
     pub id: String,
