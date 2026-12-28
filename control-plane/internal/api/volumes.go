@@ -86,7 +86,7 @@ func (service WorkloadService) RestoreWorkloadVolume(ctx context.Context, reques
 		return nil, invalidArgument("confirm must be true to replace the data of a volume")
 	}
 	id, err := db.RestoreVolume(ctx, service.pool, identity.OrganizationID, request.GetWorkloadId(), strings.TrimSpace(request.GetVolumeName()),
-		strings.TrimSpace(request.GetBackupId()), request.GetNewVolume(), actor)
+		strings.TrimSpace(request.GetBackupId()), db.RestoreHow{NewVolume: request.GetNewVolume(), StopApp: request.GetStopApp()}, actor)
 	if err != nil {
 		return nil, volumeError("restore volume", err)
 	}
@@ -135,7 +135,7 @@ func (service WorkloadService) ListWorkloadVolumeBackups(ctx context.Context, re
 	for _, op := range operations {
 		out.Operations = append(out.Operations, &paasv1.VolumeOperation{
 			Id: op.ID, Kind: op.Kind, VolumeName: op.Volume, Status: op.Status, BackupId: op.BackupID, Error: op.Error,
-			SizeBytes: op.SizeBytes, Sha256: op.SHA256, Remote: op.Remote, Scheduled: op.Scheduled, NodeName: op.NodeName,
+			SizeBytes: op.SizeBytes, Sha256: op.SHA256, Remote: op.Remote, Scheduled: op.Scheduled, NodeName: op.NodeName, SafetyId: op.SafetyID,
 			CreatedAt: op.CreatedAt.UTC().Format(time.RFC3339), FinishedAt: optionalTime(op.FinishedAt),
 		})
 	}

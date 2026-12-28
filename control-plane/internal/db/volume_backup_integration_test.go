@@ -65,13 +65,13 @@ func (f *volumeFixture) refused(err error, want string) {
 func TestVolumeBackupAndRestore(t *testing.T) {
 	f := newVolumeFixture(t)
 	restore := func(volume, backup string, fresh bool) (string, error) {
-		return db.RestoreVolume(f.ctx, f.app, f.org, f.workload, volume, backup, fresh, db.AuditActor{})
+		return db.RestoreVolume(f.ctx, f.app, f.org, f.workload, volume, backup, db.RestoreHow{NewVolume: fresh}, db.AuditActor{})
 	}
 	_, err := db.StartVolumeBackup(f.ctx, f.app, f.org, f.workload, "other", db.AuditActor{})
 	f.refused(err, "no volume")
 
 	id := f.backup("data")
-	_, err = db.StartVolumeBackup(f.ctx, f.app, f.org, f.workload, "logs", db.AuditActor{})
+	_, err = db.StartVolumeBackup(f.ctx, f.app, f.org, f.workload, "data", db.AuditActor{})
 	f.refused(err, "another operation")
 	_, err = db.EnqueueVolumeDelete(f.ctx, f.app, f.org, f.workload, "data", db.AuditActor{})
 	if err == nil || !strings.Contains(err.Error(), "already pending") {
@@ -109,7 +109,7 @@ func TestVolumeBackupAndRestore(t *testing.T) {
 	f.refused(err, "not valid")
 	_, err = restore("copy", "nothing", true)
 	f.refused(err, "does not exist")
-	_, err = db.RestoreVolume(other.ctx, other.app, other.org, other.workload, "copy", id, true, db.AuditActor{})
+	_, err = db.RestoreVolume(other.ctx, other.app, other.org, other.workload, "copy", id, db.RestoreHow{NewVolume: true}, db.AuditActor{})
 	f.refused(err, "does not exist")
 
 	// To a new volume, with the app running.
@@ -303,7 +303,7 @@ func TestVolumeBackupInS3(t *testing.T) {
 	}
 
 	// Another app, on another node, can read it.
-	restored, err := db.RestoreVolume(f.ctx, f.app, f.org, f.workload, "copy", id, true, db.AuditActor{})
+	restored, err := db.RestoreVolume(f.ctx, f.app, f.org, f.workload, "copy", id, db.RestoreHow{NewVolume: true}, db.AuditActor{})
 	f.must(err)
 	if plan := f.volumePlan(); len(plan) != 1 || !strings.Contains(plan[0].DownloadURL, "/volumes/"+f.workload+"/") {
 		t.Fatalf("plan: %+v", plan)

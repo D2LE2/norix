@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/D2LE2/norix/control-plane/internal/auth"
@@ -107,8 +105,8 @@ func OpsBackupDownloadHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFun
 			http.Error(response, "backup file is not available", http.StatusBadRequest)
 			return
 		}
-		path := filepath.Join(db.BackupDir(), backup.Filename)
-		if _, statErr := os.Stat(path); statErr != nil {
+		path, err := db.BackupFile(request.Context(), appPool, identity.OrganizationID, backup)
+		if err != nil {
 			http.Error(response, "backup file missing on disk", http.StatusNotFound)
 			return
 		}

@@ -10,11 +10,11 @@ import (
 func TestBackupS3PrefixDefault(t *testing.T) {
 	t.Setenv("NORIX_BACKUP_S3_PREFIX", "")
 	t.Setenv("NORIX_BACKUP_PREFIX", "")
-	if got := backupS3Prefix(); got != "norix/managed" {
+	if got := backupPrefix(); got != "norix/managed" {
 		t.Fatalf("prefix = %q", got)
 	}
 	t.Setenv("NORIX_BACKUP_S3_PREFIX", "backups/prod")
-	if got := backupS3Prefix(); got != "backups/prod" {
+	if got := backupPrefix(); got != "backups/prod" {
 		t.Fatalf("prefix = %q", got)
 	}
 }
@@ -29,7 +29,11 @@ func TestPresignS3MatchesTheAWSExample(t *testing.T) {
 	t.Setenv("NORIX_BACKUP_S3_ACCESS_KEY_ID", "AKIAIOSFODNN7EXAMPLE")
 	t.Setenv("NORIX_BACKUP_S3_SECRET_ACCESS_KEY", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
 	t.Setenv("AWS_REGION", "us-east-1")
-	got, err := presignS3("GET", "test.txt", time.Date(2013, 5, 24, 0, 0, 0, 0, time.UTC), 24*time.Hour)
+	store, err := settingsStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.presign("GET", "test.txt", nil, time.Date(2013, 5, 24, 0, 0, 0, 0, time.UTC), 24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}

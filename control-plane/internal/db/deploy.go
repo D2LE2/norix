@@ -276,7 +276,8 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		  -- An app that starts while its data is being replaced would see half of it (#484).
 		  AND NOT EXISTS (
 			SELECT 1 FROM volume_operations o WHERE o.workload_id = w.id AND o.kind = 'restore' AND NOT o.new_volume
-			  AND o.status IN ('pending', 'running')
+			  -- Until it saves the data that is there, the app still has to stop.
+			  AND (o.status IN ('pending', 'running') OR o.status = 'waiting' AND o.safety_id IS NOT NULL)
 		  )
 		ORDER BY wr.updated_at`, nodeID)
 	if err != nil {

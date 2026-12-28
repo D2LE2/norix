@@ -19,7 +19,7 @@ import (
 type Task struct {
 	// ID is the same while the task lasts, and changes when it is done again.
 	ID   string `json:"id"`
-	Kind string `json:"kind"`   // deploy, move, delete, volume, database, backup, restore, compose, compose_delete, job, drain, domain, panel_backup, panel_restore
+	Kind string `json:"kind"`   // deploy, move, delete, volume, volume_restore, database, backup, restore, compose, compose_delete, job, drain, domain, panel_backup, panel_restore
 	Step string `json:"step"`   // what it does now, or why it failed
 	Fail bool   `json:"failed"` // failed in the last day
 	Name string `json:"name"`
@@ -104,6 +104,12 @@ const databaseTasks = `
 	WHERE o.status IN ('pending', 'running') OR (o.status = 'failed' AND o.finished_at > NOW() - INTERVAL '1 day')`
 
 const volumeTasks = `
+	SELECT 'volume_restore:' || o.id, 'volume_restore', CASE WHEN o.status = 'failed' THEN 'failed' WHEN o.status <> 'waiting' THEN 'restoring' WHEN o.safety_id IS NULL THEN 'stopping' ELSE 'saving' END,
+	       o.status = 'failed', w.name, w.id::text, w.project_id::text, p.name || ' / ' || e.name, '', '', 0, 0, CASE WHEN o.status = 'failed' THEN o.error ELSE o.volume END, o.created_at
+	FROM (SELECT DISTINCT ON (workload_id) * FROM volume_operations WHERE kind = 'restore' ORDER BY workload_id, created_at DESC) o
+	JOIN workloads w ON w.id = o.workload_id JOIN projects p ON p.id = w.project_id JOIN environments e ON e.id = w.environment_id
+	WHERE o.status IN ('waiting', 'pending', 'running') OR (o.status = 'failed' AND o.finished_at > NOW() - INTERVAL '1 day')
+	UNION ALL
 	SELECT 'volume:' || v.id, 'volume', v.op, FALSE,
 	       w.name, w.id::text, w.project_id::text, p.name || ' / ' || e.name, '', '', 0, 0, v.name, v.at
 	FROM (
