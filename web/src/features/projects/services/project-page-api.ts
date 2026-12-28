@@ -1,7 +1,7 @@
 import { opsFetch } from '../../ops/services/ops-api'
 
 export type ProjectResource = {
-  kind: 'app' | 'database' | 'compose'
+  kind: 'app' | 'database' | 'compose' | 'job'
   id: string
   name: string
   environment_id: string
@@ -11,7 +11,7 @@ export type ProjectResource = {
   domain: string
   address: string
   nodes: string
-  /** The last deployment. A Compose file does not keep it. */
+  /** The last deployment, or the last run of a job. A Compose file does not keep it. */
   changed_at: string | null
 }
 
@@ -28,5 +28,6 @@ export const getProjectPage = (id: string) => opsFetch<ProjectPage>(`/projects/$
 
 export function resourcePath(projectId: string, resource: Pick<ProjectResource, 'kind' | 'id'>) {
   if (resource.kind === 'database') return `/databases/${resource.id}`
-  return `/projects/${projectId}/${resource.kind === 'compose' ? 'compose' : 'workloads'}/${resource.id}`
+  const page = { app: 'workloads', compose: 'compose', job: 'jobs' }[resource.kind]
+  return `/projects/${projectId}/${page}/${resource.id}`
 }

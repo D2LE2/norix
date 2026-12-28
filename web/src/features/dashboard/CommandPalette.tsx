@@ -5,6 +5,7 @@ import {
   Bell,
   Box,
   Boxes,
+  CalendarClock,
   Database,
   DatabaseBackup,
   FileText,
@@ -27,6 +28,7 @@ import { Command, CommandDialog, CommandGroup, CommandInput, CommandItem, Comman
 import { Button } from '@/components/ui/button'
 import { useLocale, type MessageKey } from '../../shared/i18n'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { listJobs } from '../jobs/services/jobs-api'
 import { listManagedDatabases } from '../databases/services/databases-api'
 import { ManagedDatabaseEngine } from '../../gen/v1/database_pb'
 import { listDomains } from '../domains/services/domains-api'
@@ -66,6 +68,7 @@ type Found = {
   projects: Awaited<ReturnType<typeof listProjects>>
   apps: Awaited<ReturnType<typeof listWorkloads>>
   databases: Awaited<ReturnType<typeof listManagedDatabases>>
+  jobs: Awaited<ReturnType<typeof listJobs>>
   nodes: Awaited<ReturnType<typeof listNodes>>
   domains: Awaited<ReturnType<typeof listDomains>>
 }
@@ -76,7 +79,7 @@ const ENGINES: Partial<Record<ManagedDatabaseEngine, string>> = {
   [ManagedDatabaseEngine.REDIS]: 'Redis',
 }
 
-const NOTHING: Found = { projects: [], apps: [], databases: [], nodes: [], domains: [] }
+const NOTHING: Found = { projects: [], apps: [], databases: [], jobs: [], nodes: [], domains: [] }
 
 /** Search (Ctrl K): goes to any application, node, domain or page of the panel. */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -86,17 +89,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [data, setData] = useState<Found>(NOTHING)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        onOpenChange(!open)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onOpenChange])
 
   useEffect(() => {
     if (!open) return
@@ -123,6 +115,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       load('projects', projects),
       load('apps', apps),
       load('databases', listManagedDatabases()),
+      load('jobs', listJobs()),
       load('nodes', listNodes()),
       load('domains', listDomains()),
     ]).then(() => {
@@ -143,6 +136,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         places: [
           ...data.apps.map((a) => ({ to: app(a.id, a.projectId), name: a.name, icon: AppWindow, words: `${a.imageOrSource} ${a.gitUrl}`, status: a.status })),
           ...data.databases.map((d) => ({ to: `/databases/${d.id}`, name: d.name, icon: Database, words: ENGINES[d.engine], status: d.status })),
+          ...data.jobs.map((j) => ({ to: `/projects/${j.projectId}/jobs/${j.id}`, name: j.name, icon: CalendarClock, words: `${t('jobs.kind')} ${j.workloadName}` })),
         ],
       },
       { kind: 'find.projects', places: data.projects.map((p) => ({ to: `/projects/${p.id}`, name: p.name, icon: FolderKanban })) },

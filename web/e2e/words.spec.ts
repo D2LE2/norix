@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { findLiterals } from './literals'
-import { localizeApiError, messages } from '../src/shared/i18n/messages'
+import { es } from '../src/shared/i18n/es'
+import { loadMessages, localizeApiError, messages } from '../src/shared/i18n/messages'
 
 // The words of the panel are listed in web/design/NORIX_UI.md. These are the ones that it stopped using.
 const RETIRED = {
@@ -11,7 +12,7 @@ const RETIRED = {
 
 for (const locale of ['en', 'es'] as const) {
   test(`the ${locale} texts do not use a retired word`, () => {
-    const found = Object.entries(messages[locale])
+    const found = Object.entries({ en: messages.en, es }[locale])
       .filter(([key]) => !key.startsWith('find.words.')) // people may still search for the old words
       .filter(([key]) => !['nav.backups', 'ops.title', 'ops.breadcrumb'].includes(key)) // the name of the page
       .map(([key, text]) => [key, text.replace(/\{\w+\}/g, '').replace(/NORIX_\w+|\((readiness|liveness)\)|\/(var\/lib|etc\/norix)\/\S+/g, '')])
@@ -20,7 +21,8 @@ for (const locale of ['en', 'es'] as const) {
   })
 }
 
-test('an error of the API says “app”, like the rest of the panel', () => {
+test('an error of the API says “app”, like the rest of the panel', async () => {
+  await loadMessages('es')
   expect(localizeApiError('en', new Error('[invalid_argument] volume "x" is not declared on this workload')))
     .toBe('volume "x" is not declared on this app')
   expect(localizeApiError('es', new Error('[failed_precondition] unschedulable: no node'))).toContain('Mira en Nodos')
@@ -35,7 +37,7 @@ const SAME = new RegExp(`^(${[
   'Ctrl K', '… \\(Ctrl/⌘\\+B\\)', 'KEY', 'LOG_LEVEL', '\\w+=\\S+', 'https?://\\S+', 'docker ps .*', 'systemctl status norix-agent', '… MB', 'AAAA', '\\S+@example\\.com',
   // examples inside a field
   '/data', 'api-platform', 'app-db', 'app\\.localhost', 'docker-compose\\.yml', 'edge-1', 'Engineering', 'eval-01', 'ghcr\\.io\\S+',
-  'hello-go', 'nginx:alpine', 'org/app', 'Staging', 'todo', 'token-hasher', 'value', 'web',
+  'hello-go', 'nginx:alpine', 'alpine:3\\.20', 'npm run report', '0 9 1 \\* \\*', 'org/app', 'Staging', 'todo', 'token-hasher', 'value', 'web',
   // values of the API
   'app', 'auto', 'cpu_usage_percent', 'default', 'deploy', 'edge', 'image', 'info', 'local', 'main', 'oidc', 'ok', 'ready', 'saml', 'system', 'worker',
   // for programmers, or translated by localizeApiError

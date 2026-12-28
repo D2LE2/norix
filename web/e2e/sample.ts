@@ -27,6 +27,12 @@ const DOMAIN = {
   id: 'dom1', hostname: 'shop.example.com', status: 'active', last_error: '', tls_mode: 'acme', url: 'https://shop.example.com', app_id: 'a1', app_name: 'web', app_status: 'running', project_id: 'p1',
   node: 'fra-1', no_proxy: false, address: '203.0.113.4', dns: 'ok', found: ['203.0.113.4'], certificate: 'ok',
 }
+const run = (id: string, status: string, minutes: number, more = {}) => ({ id, jobId: 'j1', status, attempt: 1, nodeName: 'fra-1', scheduledAt: ago(minutes), createdAt: ago(minutes), startedAt: ago(minutes), finishedAt: ago(minutes - 2), ...more })
+const RUNS = [run('r3', 'failed', 420, { reason: 'exit', error: 'it ended with code 3', exitCode: 3, attempt: 2 }), run('r2', 'succeeded', 900, { manual: true, scheduledAt: '' }), run('r1', 'succeeded', 1860)]
+const JOB = {
+  id: 'j1', projectId: 'p1', environmentId: 'e1', name: 'nightly-report', workloadId: 'a1', workloadName: 'web', command: 'bin/report --send', schedule: '0 3 * * *', timeZone: 'Europe/Madrid',
+  concurrencyPolicy: 'forbid', maxRetries: 1, timeoutSeconds: 3600, variableNames: ['REPORT_TO'], nextAt: '2026-12-21T02:00:00Z', lastRun: RUNS[0],
+}
 const STACK = {
   id: 's1', projectId: 'p1', name: 'todo', gitUrl: 'https://github.com/acme/todo.git', gitRef: 'main', composePath: 'compose.yml', assignedNodeId: 'n1', desiredAction: 'up', status: 'running',
   publicServices: ['web'], domains: { web: 'todo.example.com' }, services: [{ name: 'web', state: 'running', ports: '80/tcp' }, { name: 'migrate', state: 'exited', exitCode: 0 }],
@@ -47,7 +53,7 @@ const REST: Record<string, unknown> = {
     ...PROJECTS[0], environments: ENVIRONMENTS,
     resources: [
       resource('app', 'a1', 'web', { source: 'https://github.com/acme/web.git', from_git: true, domain: 'shop.example.com' }), resource('app', 'a2', 'mailer', { source: 'ghcr.io/acme/mailer:2', status: 'failed' }),
-      resource('database', 'd1', 'orders', { source: 'postgres', status: 'ready' }), resource('compose', 's1', 'todo', { source: 'https://github.com/acme/todo.git', changed_at: null }),
+      resource('database', 'd1', 'orders', { source: 'postgres', status: 'ready' }), resource('compose', 's1', 'todo', { source: 'https://github.com/acme/todo.git', changed_at: null }), resource('job', 'j1', 'nightly-report', { source: 'web', status: 'failed', changed_at: ago(420) }),
     ],
   },
   'apps/a1/deployments': { deployments: [deployment(3, 'failed'), deployment(2, 'running', { live: true }), deployment(1, 'running')] },
@@ -76,6 +82,11 @@ const RPC: Record<string, unknown> = {
   'ProjectService/ListEnvironments': { environments: ENVIRONMENTS },
   'ProjectService/ListAppTemplates': { templates: [{ id: 'umami', name: 'Umami', category: 'Analytics', image: 'umami:2', containerPort: 3000 }, { id: 'gitea', name: 'Gitea', category: 'Code', image: 'gitea:1', containerPort: 3000 }] },
   'ProjectService/ListNotificationChannels': { emailReady: true, channels: [{ id: 'c1', name: 'Guard', kind: 'slack', targetHint: 'https://hooks.slack.com/…', events: ['deploy.failed', 'node.down'], enabled: true }] },
+  'JobService/ListJobs': { jobs: [JOB] },
+  'JobService/GetJob': { job: JOB },
+  'JobService/ListJobRuns': { runs: RUNS },
+  'JobService/GetJobRun': { run: RUNS[0], log: 'Reading orders\nerror: no connection to the mail server\n' },
+  'JobService/GetJobTimes': { times: ['2026-12-21T02:00:00Z', '2026-12-22T02:00:00Z', '2026-12-23T02:00:00Z'] },
   'WorkloadService/ListWorkloads': { workloads: [APP, MAILER] },
   'WorkloadService/ListDomains': { routes: [{ id: 'dom1', workloadId: 'a1', hostname: 'shop.example.com', status: 'active', httpsUrl: 'https://shop.example.com' }] },
   'WorkloadService/GetWorkloadLogs': { lines: ['GET / 200', 'POST /cart 500'] },
@@ -98,9 +109,10 @@ const RPC: Record<string, unknown> = {
 /** Every page of the panel with something in it. */
 export const PAGES = {
   home: '/', projects: '/projects', project: '/projects/p1', 'project-variables': '/projects/p1/shared', 'project-danger': '/projects/p1/danger',
-  'new-resource': '/projects/p1/new', 'new-git': '/projects/p1/new/git', 'new-database': '/projects/p1/new/postgres', 'new-compose': '/projects/p1/new/compose', services: '/app-templates',
+  'new-resource': '/projects/p1/new', 'new-git': '/projects/p1/new/git', 'new-database': '/projects/p1/new/postgres', 'new-compose': '/projects/p1/new/compose', 'new-job': '/projects/p1/new/job', services: '/app-templates',
   app: '/projects/p1/workloads/a1', 'app-deployments': '/projects/p1/workloads/a1/deployments', 'app-logs': '/projects/p1/workloads/a1/logs', 'app-variables': '/projects/p1/workloads/a1/environment-variables',
   'app-domains': '/projects/p1/workloads/a1/domains', 'app-volumes': '/projects/p1/workloads/a1/volumes', 'app-settings': '/projects/p1/workloads/a1/configuration', compose: '/projects/p1/compose/s1',
+  job: '/projects/p1/jobs/j1', 'job-runs': '/projects/p1/jobs/j1/runs', 'job-variables': '/projects/p1/jobs/j1/variables', 'job-settings': '/projects/p1/jobs/j1/settings',
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
   network: '/network', metrics: '/observability', backups: '/ops', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', team: '/teams/t1',

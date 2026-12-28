@@ -1,0 +1,26 @@
+import type { en } from '../auth'
+
+export const es: Record<keyof typeof en, string> = {
+  'auth.createTitle': 'Crea tu cuenta',
+  'auth.createBody': 'Solo se hace una vez. Serás la persona propietaria del panel.',
+  'auth.createAccount': 'Crear la cuenta',
+  'auth.passwordHelp': 'Al menos 12 caracteres.',
+  'auth.show': 'Mostrar',
+  'auth.hide': 'Ocultar',
+  'auth.back': 'Volver',
+  'auth.copyKey': 'Copiar la clave',
+  'auth.orgName': 'Nombre de la organización (opcional)',
+  'auth.orgHelp': 'Lo ven las personas que invites. Si lo dejas vacío, lleva tu nombre.',
+  'welcome.title': 'Tu panel está listo',
+  'welcome.subtitle': 'En tres pasos tendrás una app en marcha.',
+  'welcome.node': 'Conectar un nodo',
+  'welcome.nodeBody': 'Pegas un comando en tu servidor.',
+  'welcome.nodeDone': 'Hecho: ya hay un servidor conectado.',
+  'welcome.choose': 'Elegir qué publicar',
+  'welcome.chooseBody': 'Tu repositorio, una imagen o un servicio ya preparado.',
+  'welcome.deploy': 'Desplegar',
+  'welcome.deployBody': 'Norix la pone en marcha y te da su dirección.',
+  'welcome.start': 'Empezar',
+  'welcome.later': 'Lo haré después',
+  'auth.noAnswer': 'El panel no responde',
+}

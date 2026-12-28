@@ -35,6 +35,7 @@ const TITLES: Record<string, MessageKey> = {
   restore: 'tasks.restore',
   compose: 'tasks.deploy',
   compose_delete: 'tasks.delete',
+  job: 'tasks.job',
   drain: 'tasks.drain',
   domain: 'tasks.domain',
   panel_backup: 'tasks.panelBackup',
@@ -63,10 +64,10 @@ export function taskPlace(t: Translate, task: Task) {
 }
 
 /** What it does now, or why it failed. */
-export function taskStep(t: Translate, task: Task) {
+export function taskStep(t: Translate, task: Task, apiError: (cause: unknown) => string) {
   if (task.step === 'stays') return t('tasks.step.stays', { names: task.detail })
   if (task.step === 'moving') return t(task.total === 1 ? 'tasks.step.leftOne' : 'tasks.step.left', { n: task.total })
-  if (task.failed && task.detail) return task.detail
+  if (task.failed && task.detail) return task.kind === 'job' ? apiError(task.detail) : task.detail
   if (task.failed && task.step === 'failed') return t('tasks.step.failed')
   if (task.kind === 'domain') return t('tasks.step.domain')
   if (task.step === 'starting' && task.total > 1) return t('tasks.step.replicas', { done: task.done, total: task.total })
@@ -84,6 +85,8 @@ export function taskPath(task: Task) {
     case 'compose':
     case 'compose_delete':
       return `/projects/${task.project_id}/compose/${task.target_id}`
+    case 'job':
+      return `/projects/${task.project_id}/jobs/${task.target_id}`
     case 'database':
     case 'backup':
     case 'restore':

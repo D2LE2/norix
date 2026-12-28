@@ -19,7 +19,7 @@ import (
 type Task struct {
 	// ID is the same while the task lasts, and changes when it is done again.
 	ID   string `json:"id"`
-	Kind string `json:"kind"`   // deploy, move, delete, volume, database, backup, restore, compose, compose_delete, drain, domain, panel_backup, panel_restore
+	Kind string `json:"kind"`   // deploy, move, delete, volume, database, backup, restore, compose, compose_delete, job, drain, domain, panel_backup, panel_restore
 	Step string `json:"step"`   // what it does now, or why it failed
 	Fail bool   `json:"failed"` // failed in the last day
 	Name string `json:"name"`
@@ -124,6 +124,14 @@ const composeTasks = `
 	FROM compose_stacks s JOIN projects p ON p.id = s.project_id LEFT JOIN nodes n ON n.id = s.assigned_node_id
 	WHERE s.status IN ('pending', 'deploying', 'removing') OR (s.status = 'failed' AND s.updated_at > NOW() - INTERVAL '1 day')`
 
+// Only the runs that a person asked for (#482): the ones of the schedule come and go by themselves.
+const jobTasks = `
+	SELECT 'job:' || r.id, 'job', CASE WHEN r.status = 'failed' THEN 'failed' WHEN r.node_id IS NULL OR r.not_before > NOW() THEN 'waiting' WHEN r.status = 'pending' THEN 'starting' ELSE 'running' END,
+	       r.status = 'failed', j.name, j.id::text, j.project_id::text, p.name || ' / ' || e.name, '', '', 0, 0, r.error, r.created_at
+	FROM (SELECT DISTINCT ON (job_id) * FROM job_runs WHERE scheduled_at IS NULL ORDER BY job_id, created_at DESC) r
+	JOIN scheduled_jobs j ON j.id = r.job_id JOIN projects p ON p.id = j.project_id JOIN environments e ON e.id = j.environment_id
+	WHERE r.status IN ('pending', 'running') OR (r.status = 'failed' AND r.reason <> 'replaced' AND r.finished_at > NOW() - INTERVAL '1 day')`
+
 // Only new domains: a deployment publishes the others again, and that is not news.
 const domainTasks = `
 	SELECT 'domain:' || d.id, 'domain', CASE WHEN d.status = 'failed' THEN 'failed' ELSE 'checking' END, d.status = 'failed',
@@ -168,7 +176,7 @@ func ListTasks(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Task
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, volumeTasks, composeTasks, domainTasks, drainTasks}, "\nUNION ALL\n")+`
+		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, volumeTasks, composeTasks, jobTasks, domainTasks, drainTasks}, "\nUNION ALL\n")+`
 		) t(`+taskColumns+`) ORDER BY started_at DESC, id LIMIT 100`)
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)

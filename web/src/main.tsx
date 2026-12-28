@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import { LocaleProvider } from './shared/i18n'
+import { loadMessages, LocaleProvider, readStoredLocale } from './shared/i18n'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ErrorBoundary } from './shared/ui/ErrorBoundary'
 import { Toaster } from '@/components/ui/sonner'
@@ -15,6 +15,9 @@ window.addEventListener('vite:preloadError', () => {
   sessionStorage.setItem('norix-reload', String(Date.now()))
   window.location.reload()
 })
+
+// Without them the page is in English, which is better than no page.
+await loadMessages(readStoredLocale()).catch(() => undefined)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

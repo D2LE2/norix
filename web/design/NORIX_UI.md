@@ -120,8 +120,9 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
 1. One primary button per area. Other actions neutral, destructive in red text.
 2. Every list has loading (skeleton rows), empty (`ResourceEmpty`), and error
    (`Alert` with what failed and a Retry) states.
-3. All user-visible copy goes through `t()`; keys live in the feature's
-   `i18n.ts` (EN + ES) and are merged in `shared/i18n/messages.ts`.
+3. All user-visible copy goes through `t()`; keys live in
+   `shared/i18n/modules/<feature>.ts` (English) and `modules/es/<feature>.ts` (Spanish).
+   The browser downloads Spanish only for whoever reads it (`loadMessages`).
    A text written in a page fails `e2e/words.spec.ts`; names, examples and API values are in its `SAME` list.
    A large library (chart, terminal) goes in its own component with `lazy()` and a `Skeleton`; `bun run check:size` measures the start.
 4. Keyboard: every action reachable, visible focus ring (2px brand), dialogs
@@ -145,6 +146,7 @@ settings (`NORIX_…`) keep their own names.
 | Backup | Copia (the page of the panel is **Backups**) | backup inside a Spanish sentence |
 | Deploy | Desplegar, despliegue | redeploy, deploy in Spanish |
 | Go back to this version | Volver a esta versión | rollback |
+| Scheduled job, run | Tarea programada, ejecución | cron job, cron, scheduler |
 | Pause a node · Use again | Pausar un nodo · Volver a usar | cordon |
 | Empty a node | Vaciar un nodo | drain |
 | Key to add a node | Clave para añadir un nodo | join token, enroll |

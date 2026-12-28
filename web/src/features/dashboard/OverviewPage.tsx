@@ -189,6 +189,7 @@ const REASONS: Record<string, MessageKey> = {
   domain: 'home.need.domain',
   database: 'home.need.database',
   backup: 'home.need.backup',
+  job: 'home.need.job',
   panel_backup: 'home.need.panelBackup',
   node: 'home.need.node',
   panel_server: 'home.need.panelServer',
@@ -199,6 +200,7 @@ function Attention({ items }: { items: Home['attention'] }) {
   const path = (item: Home['attention'][number]) => {
     if (item.kind === 'app' || item.kind === 'unready') return `/projects/${item.project_id}/workloads/${item.id}`
     if (item.kind === 'compose' || item.kind === 'compose_part') return `/projects/${item.project_id}/compose/${item.id}`
+    if (item.kind === 'job') return `/projects/${item.project_id}/jobs/${item.id}`
     if (item.kind === 'domain') return `/domains/${item.id}`
     if (item.kind === 'node') return `/nodes/${item.id}`
     if (item.kind === 'panel_server') return '/nodes'

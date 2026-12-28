@@ -5,6 +5,7 @@ export const CODE = [
   { id: 'git', title: 'create.git', desc: 'create.gitDesc' },
   { id: 'image', title: 'create.image', desc: 'create.imageDesc' },
   { id: 'compose', title: 'create.compose', desc: 'create.composeDesc' },
+  { id: 'job', title: 'create.job', desc: 'create.jobDesc' },
 ] as const satisfies readonly { id: string; title: MessageKey; desc: MessageKey }[]
 
 export const DATABASES = [

@@ -2,9 +2,13 @@
 
 A scheduled job runs a command at a time, and ends: a report every night, a cleanup every hour. Norix keeps how each run ended and what it wrote. Español: [es/cron-jobs.md](./es/cron-jobs.md).
 
-For now you create jobs with the API; the CLI lists them, runs them and shows their history.
-
 ## Create one
+
+**New resource → Scheduled job**. Choose what it uses, write the command and choose how often. Below you see the next three times, in the time zone of your browser. **More options** has what to do if the previous one has not ended, if it fails, and its maximum time.
+
+Its page has a summary with the next time and the last five runs, all the **Runs** with what each one wrote, its **Variables** and its **Settings**. At the top, **Pause** and **Run now**. If the last run failed, the page and **Home** say it. Only owners and admins can change a job; everybody in the organization can look at it.
+
+## With the API
 
 ```bash
 curl -sS "$NORIX/api/v1.JobService/CreateJob" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{

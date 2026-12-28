@@ -32,6 +32,7 @@ import {
   listProjects,
 } from '../projects/services/projects-api'
 import { baseName, CODE, DATABASES, portOf, SERVICE_PREFIX, SERVICE_TEXT } from './catalog'
+import { JobForm } from '../jobs/components/JobForm'
 import { ComposeForm } from './ComposeForm'
 import { Steps } from './Steps'
 
@@ -117,6 +118,7 @@ export function ConfigureResourcePage() {
               {kind === 'git' ? <GitForm target={target} back={back} source={params.get('source') ?? ''} /> : null}
               {kind === 'image' ? <ImageForm target={target} back={back} source={params.get('source') ?? ''} /> : null}
               {kind === 'compose' ? <ComposeForm target={target} back={back} /> : null}
+              {kind === 'job' ? <JobForm target={target} back={back} /> : null}
               {template ? <ServiceForm key={template.id} target={target} template={template} back={back} /> : null}
             </div>
           </div>
