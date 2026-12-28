@@ -281,6 +281,24 @@ async fn stop_keeps_the_container_and_start_reuses_it() {
     assert_eq!(docker.only().id, before);
 }
 
+/// The files outside of the volumes are in the container (#484).
+#[tokio::test]
+async fn the_start_that_arrives_twice_does_not_replace_the_container() {
+    let docker = deployed().await;
+    let before = docker.only().id;
+    docker.with(|e| e.containers[0].running = false);
+    let runtime = docker.runtime();
+    for _ in 0..2 {
+        let observed = runtime.reconcile(&[desired("run", 3)]).await;
+        assert_eq!(observed[0].container_id, before);
+    }
+    assert_eq!((docker.count("start"), docker.count("run")), (1, 0));
+
+    // A restart is another order, and it does.
+    runtime.reconcile(&[desired("run", 4)]).await;
+    assert_ne!(docker.only().id, before);
+}
+
 #[tokio::test]
 async fn failed_start_keeps_the_container() {
     let docker = deployed().await;
