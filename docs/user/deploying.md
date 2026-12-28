@@ -114,7 +114,7 @@ Norix can build and deploy an app after each push to its branch.
 - To change the secret, create a new webhook, update GitHub, and revoke the old one.
 - `NORIX_BUILD_SECRETS_KEY` encrypts the secrets. If it changes, create the webhooks again.
 
-**Webhooks from versions before 1.0.0-rc.1** use the token of their address as their secret, so anyone who sees the address (for example, in the log of a proxy) can start builds. They still work and the panel marks them as **Insecure**. Create new ones: they stop working in v1.1.0.
+**Webhooks from versions before 1.0.0-rc.1 do not work since 1.0.0.** They used the token of their address as their secret, so anyone who saw the address (for example, in the log of a proxy) could start builds. A push gets the answer `410` with this explanation, and the app marks them as **Does not work**. Create a new one, change its address and its secret in GitHub, and revoke the old one.
 
 | API (session Bearer, owner or admin) | |
 |---|---|

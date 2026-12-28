@@ -103,7 +103,7 @@ Norix puede construir y desplegar una app después de cada push a su rama.
 - Para cambiar el secreto, crea un webhook nuevo, actualiza GitHub y revoca el anterior.
 - `NORIX_BUILD_SECRETS_KEY` cifra los secretos. Si cambia, crea los webhooks de nuevo.
 
-**Los webhooks de versiones anteriores a 1.0.0-rc.1** usan como secreto el token de su dirección, así que quien vea la dirección (por ejemplo, en el log de un proxy) puede lanzar builds. Siguen funcionando y el panel los marca como **Inseguro**. Crea otros nuevos: dejarán de funcionar en v1.1.0.
+**Los webhooks de versiones anteriores a 1.0.0-rc.1 no funcionan desde la 1.0.0.** Usaban como secreto el token de su dirección, así que quien viera la dirección (por ejemplo, en el log de un proxy) podía lanzar construcciones. Un push recibe la respuesta `410` con esta explicación, y la app los marca como **No funciona**. Crea uno nuevo, cambia la dirección y el secreto en GitHub, y revoca el antiguo.
 
 | API (Bearer de sesión, owner o admin) | |
 |---|---|

@@ -50,22 +50,20 @@ func GitHubWebhook(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		orgID, workloadID := hook.OrganizationID, hook.WorkloadID
+		if hook.Legacy {
+			slog.Warn("push refused: this webhook is from before 1.0.0-rc.1", "workload_id", workloadID, "webhook_id", hook.ID)
+			http.Error(response, "this webhook is from an old version of Norix and does not work since 1.0.0: "+
+				"create a new one in the settings of the app, and write its address and its secret here", http.StatusGone)
+			return
+		}
 		body, err := io.ReadAll(io.LimitReader(request.Body, 1<<20))
 		if err != nil {
 			http.Error(response, "read body", http.StatusBadRequest)
 			return
 		}
-		secret := hook.Secret
-		if hook.Legacy {
-			secret = token
-		}
-		if !verifyGitHubSignature(secret, request.Header.Get("X-Hub-Signature-256"), body) {
+		if !verifyGitHubSignature(hook.Secret, request.Header.Get("X-Hub-Signature-256"), body) {
 			http.Error(response, "invalid signature", http.StatusUnauthorized)
 			return
-		}
-		if hook.Legacy {
-			slog.Warn("push webhook signed with its own address: create a new one, this kind stops working in v1.1.0",
-				"workload_id", workloadID, "webhook_id", hook.ID)
 		}
 		if err := db.TouchWebhookToken(request.Context(), appPool, hook); err != nil {
 			slog.Warn("update webhook", "webhook_id", hook.ID, "error", err)
