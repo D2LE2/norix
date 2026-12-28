@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	connectrpc.com/connect/v2 v2.2.0
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/crewjam/saml v0.6.3
 	github.com/go-acme/lego/v4 v4.25.2
