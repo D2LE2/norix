@@ -80,6 +80,7 @@ SECRETS_KEY="$(openssl rand -hex 32)"
   MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
   HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none \
   NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
+  NORIX_WEB_SHELL=1 NORIX_NODE_HOST_SHELL=1 \
   "$NORIX_CP_BIN" >"$WORK/cp.log" 2>&1) &
 CP_PID=$!
 wait_http_ok "$NORIX_CP_URL/healthz" 60
@@ -87,7 +88,7 @@ TOKEN="$(norix_rpc_ok v1.AuthService/CreateInitialAdmin \
   "{\"organizationName\":\"browser\",\"adminName\":\"Browser\",\"adminEmail\":\"$EMAIL\",\"adminPassword\":\"$PASSWORD\",\"bootstrapToken\":\"$(norix_bootstrap_token "$SECRETS_KEY")\"}" | jq -r .token)"
 JOIN="$(norix_rpc_ok v1.AgentService/CreateJoinToken '{"nodeName":"browser","ttlSeconds":3600}' "$TOKEN" | jq -r .token)"
 NORIX_CONTROL_PLANE_URL="$NORIX_CP_URL" NORIX_JOIN_TOKEN="$JOIN" NORIX_NODE_NAME=browser \
-  NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=1 "$NORIX_AGENT_BIN" >"$WORK/agent.log" 2>&1 &
+  NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=1 NORIX_NODE_HOST_SHELL=1 "$NORIX_AGENT_BIN" >"$WORK/agent.log" 2>&1 &
 AGENT_PID=$!
 for _ in $(seq 120); do
   [[ "$(sql "select count(*) from nodes where status='online' and docker_socket")" == 1 ]] && break

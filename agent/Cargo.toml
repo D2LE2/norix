@@ -18,12 +18,13 @@ futures-util = "0.3"
 hostname = "0.4"
 http-body = "1"
 http-body-util = "0.1"
+pty-process = { version = "0.5", features = ["async"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time", "fs", "process"] }
-tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 yaml-rust2 = { version = "0.13.2", default-features = false }

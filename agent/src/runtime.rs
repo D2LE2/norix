@@ -1484,11 +1484,6 @@ fn container_name(workload_id: &str) -> String {
     format!("norix-{}", &compact[..compact.len().min(12)])
 }
 
-/// Public name used by the web-shell bridge (#196).
-pub fn container_name_for_shell(workload_id: &str) -> String {
-    container_name(workload_id)
-}
-
 fn label<'a>(info: &'a serde_json::Value, key: &str) -> &'a str {
     info.get("Config")
         .and_then(|cfg| cfg.get("Labels"))
