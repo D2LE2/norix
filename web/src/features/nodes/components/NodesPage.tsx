@@ -6,6 +6,7 @@ import type { Node } from '../../../gen/v1/agent_pb'
 import { useLocale } from '../../../shared/i18n'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { fetchControlPlaneStatus } from '../../../shared/lib/status'
 import { useList } from '../../../shared/ui/useList'
 import { ownNodes } from '../lib/node-state'
 import { listNodes } from '../services/nodes-api'
@@ -17,6 +18,7 @@ export function NodesPage() {
   const { t, apiError } = useLocale()
   const [nodes, setNodes] = useState<Node[] | null>(null)
   const [error, setError] = useState('')
+  const [hosted, setHosted] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
@@ -26,6 +28,10 @@ export function NodesPage() {
       setError(apiError(cause))
     }
   }, [apiError])
+
+  useEffect(() => {
+    void fetchControlPlaneStatus().then((status) => setHosted(!!status?.features?.hosted))
+  }, [])
 
   useEffect(() => {
     const look = () => {
@@ -46,7 +52,7 @@ export function NodesPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="nx-title">{t('shell.nodes')}</h1>
-          <p className="text-sm text-fg-dim">{t('nodes.subtitle')}</p>
+          <p className="text-sm text-fg-dim">{t('nodes.subtitle')}{hosted ? ` ${t('nodes.hosted')}` : ''}</p>
         </div>
         {nodes?.length ? (
           <Button asChild>

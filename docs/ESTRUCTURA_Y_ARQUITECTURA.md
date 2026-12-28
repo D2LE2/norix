@@ -306,7 +306,7 @@ Ver también [control-plane/README.md](../control-plane/README.md).
 | `control-plane/.env.example` | Plantilla | `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `HTTP_ADDR`, `NORIX_BUILD_SECRETS_KEY`… |
 | `control-plane/.dockerignore` | Exclusiones | Contexto de build Docker. |
 | `control-plane/Dockerfile` | Imagen de desarrollo | Compila la web y el servidor; la usa `deploy/norix/docker-compose.yml`. |
-| `control-plane/Dockerfile.prod` | Imagen de producción | UI embebida + CLI de Docker; la usa `docker-compose.prod.yml`. |
+| `control-plane/Dockerfile.prod` | Imagen de producción | UI embebida, CLI de Docker y cliente de PostgreSQL (backups); la usa `docker-compose.prod.yml`. |
 | `control-plane/README.md` | Documentación | Responsabilidades, ejecución local, subcomandos, notas de seguridad. |
 | `control-plane/cmd/server/main.go` | Binario principal | Lee los DSN, migra con el rol owner, abre `appPool` y `systemPool`, exige la clave de secretos, cifra env heredadas, siembra el join token, arranca la elección de líder y sus bucles, monta rutas (`newHandler`), TLS/mTLS opcional y apagado ordenado. Contiene `runLeaderCleanup`. |
 | `control-plane/cmd/server/lifecycle.go` | Subcomandos | `check`, `update` (descarga y verifica `SHA256SUMS`) y `uninstall` para instalaciones bare. |
@@ -463,6 +463,7 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 |---|---|---|
 | `deploy/norix/docker-compose.yml` | Stack de laboratorio | Postgres, control plane (Dockerfile de desarrollo), registro (zot), Pebble y Caddy. |
 | `deploy/norix/docker-compose.prod.yml` | Stack de producción | Postgres + control plane + agente + proxy (perfil `edge`); lo usa `get-norix.sh --mode docker`. |
+| `deploy/norix/docker-compose.hosted.yml`, `Caddyfile.hosted` | Override opcional | Modo alojado (#677): sin agente en el servidor del panel; el proxy solo sirve el panel. |
 | `deploy/norix/docker-compose.embedded-runtime.yml` | Override opcional | Monta `docker.sock` en el CP y activa `NORIX_EMBEDDED_RUNTIME`. Mayor riesgo. |
 | `deploy/norix/docker-compose.panel-tls.yml` | Override | URL pública y proxies de confianza cuando el panel tiene dominio. |
 | `deploy/norix/docker-compose.patroni.yml` | Stack HA | etcd + 2 Patroni + HAProxy. |

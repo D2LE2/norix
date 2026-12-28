@@ -3,7 +3,9 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -159,6 +161,11 @@ func PickScheduledNode(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 			return Node{}, fmt.Errorf("unschedulable: microvm_required but no node with KVM")
 		}
 	}
+	if HostedMode() && !slices.ContainsFunc(candidates, func(node scheduler.Node) bool {
+		return node.Status == "online" && !node.Cordoned && !node.IsLocal
+	}) {
+		return Node{}, errors.New(ErrHostedNoNode)
+	}
 	if len(candidates) == 0 {
 		local, ensureErr := EnsureLocalNode(ctx, pool, tenantID, DetectHostCapabilities())
 		if ensureErr != nil {
@@ -275,6 +282,11 @@ func SetNodeCordon(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID str
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return Node{}, err
 	}
+	if !cordoned {
+		if err := refusePanelServer(ctx, tx, nodeID); err != nil {
+			return Node{}, err
+		}
+	}
 	tag, err := tx.Exec(ctx, `
 		UPDATE nodes SET cordoned = $2, updated_at = NOW()
 		WHERE id = $1::uuid`, nodeID, cordoned)
@@ -306,6 +318,11 @@ func SetNodeDrain(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID stri
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return Node{}, err
+	}
+	if !draining {
+		if err := refusePanelServer(ctx, tx, nodeID); err != nil {
+			return Node{}, err
+		}
 	}
 	tag, err := tx.Exec(ctx, `
 		UPDATE nodes SET draining = $2, cordoned = $2, updated_at = NOW()

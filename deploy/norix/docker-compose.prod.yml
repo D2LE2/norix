@@ -9,6 +9,8 @@
 #     -f deploy/norix/docker-compose.prod.yml \
 #     -f deploy/norix/docker-compose.embedded-runtime.yml up -d
 #
+# Opt-in hosted mode: no apps of users on this server (#677): docker-compose.hosted.yml
+#
 # Usage:
 #   docker compose --env-file /data/norix/source/.env -f docker-compose.prod.yml up -d --build
 

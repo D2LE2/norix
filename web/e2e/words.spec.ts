@@ -24,6 +24,9 @@ test('an error of the API says “app”, like the rest of the panel', () => {
   expect(localizeApiError('en', new Error('[invalid_argument] volume "x" is not declared on this workload')))
     .toBe('volume "x" is not declared on this app')
   expect(localizeApiError('es', new Error('[failed_precondition] unschedulable: no node'))).toContain('Mira en Nodos')
+  // Hosted mode (#677): the messages of control-plane/internal/db/hosted_mode.go.
+  expect(localizeApiError('es', new Error('[failed_precondition] unschedulable: this panel runs nothing on its own server and no other node is connected; connect one in Nodes'))).toContain('Conecta uno en Nodos')
+  expect(localizeApiError('es', new Error('[failed_precondition] this panel does not copy repositories to its own server: deploy the Compose file without looking at its services first'))).toContain('Puedes desplegar ya')
 })
 
 // Names, examples and values of the API that are the same in every language.

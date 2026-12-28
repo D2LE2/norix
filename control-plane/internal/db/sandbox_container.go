@@ -30,6 +30,9 @@ func SandboxContainerName(sandboxID string) string {
 }
 
 func containerEngine() (string, error) {
+	if HostedMode() {
+		return "", ErrHostedSandbox
+	}
 	for _, engine := range []string{"docker", "nerdctl"} {
 		if _, err := exec.LookPath(engine); err == nil {
 			return engine, nil

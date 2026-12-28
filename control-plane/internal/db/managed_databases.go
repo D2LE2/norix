@@ -269,7 +269,8 @@ func EnsureProvisioningDatabases(ctx context.Context, pool *pgxpool.Pool, tenant
 		UPDATE managed_databases SET node_id = $2::uuid, updated_at = NOW()
 		WHERE organization_id = $1::uuid
 		  AND status = 'provisioning'
-		  AND node_id IS NULL`,
+		  AND node_id IS NULL
+		  AND NOT EXISTS (SELECT 1 FROM nodes WHERE id = $2::uuid AND cordoned)`,
 		tenantID, nodeID)
 	if err != nil {
 		return 0, err
