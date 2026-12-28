@@ -8,6 +8,20 @@ Companion ADRs: [ADR-010](./ADR-010-sandbox-isolation-tiers.md) (isolation) · [
 
 > **Numbering note:** [ADR-008](https://github.com/D2LE2/norix/issues/356) is reserved for Serverless Functions (issue #356 / plan Fase 10). Sandbox ADRs start at **009**.
 
+## Update of 2026-12-27: new distribution of the versions
+
+The sandboxes are now spread over more, smaller versions. **Where the text below names v1.1.0 or v1.2.0, this table is the valid one**, and the milestone of each issue decides. The rest of the decision does not change.
+
+| Version | What it has | Text below |
+|---|---|---|
+| [**v1.1.0**](https://github.com/D2LE2/norix/milestone/4) | Sandboxes for AI agents on the nodes, isolated with gVisor (beta): API, CLI, SDKs, MCP and panel; internet closed by default; addresses for their ports; limits for each team | v1.1.0, without micro-VMs |
+| [**v1.3.0**](https://github.com/D2LE2/norix/milestone/6) | Micro-VMs, filesystem snapshots, persistent volumes, recovery and the minimal E2B facade | v1.1.0 |
+| [**v1.4.0**](https://github.com/D2LE2/norix/milestone/7) | Fast and at scale: memory snapshots, prebuilt templates, fork, scheduling, metering and the egress proxy that adds credentials | v1.2.0 |
+| [**v1.5.0**](https://github.com/D2LE2/norix/milestone/8) | Agents in production: code interpreter, browser and adapters for agent frameworks | v1.2.0 |
+| [**Later**](https://github.com/D2LE2/norix/milestone/10) | GPU, desktop and Firecracker for long-lived sandboxes | v1.2.0 or stretch |
+
+v1.2.0 (teams, integrations and Terraform) and v1.6.0 (serverless functions) have no work of this ADR. The release gate of point 4 is split in the same way: the isolation with gVisor is needed for v1.1.0, and micro-VMs become Beta only with the gate of v1.3.0 ([#421](https://github.com/D2LE2/norix/issues/421)).
+
 ## Context
 
 AI agents need a place to run generated code: install packages, run tests, start servers, browse, and keep state between steps. The category has matured quickly. Comparable offerings (E2B, Vercel Sandbox, Cloudflare Sandbox SDK, Modal, Daytona and several self-hosted projects) converge on the same capabilities: fast creation, exec with streaming and PTY, file operations, exposed ports, snapshots and persistence, network policy, credential isolation, quotas and metering. Isolation differs: Firecracker micro-VMs (E2B, Vercel), micro-VM-per-instance (Cloudflare), gVisor (Modal), Kata/gVisor (others). E2B's runtime is open source, so "self-hosted sandboxes" alone is not a differentiator.

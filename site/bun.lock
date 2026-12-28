@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 0,
+  "workspaces": {
+    "": {
+      "name": "norix-site",
+      "devDependencies": {
+        "marked": "16.4.1",
+      },
+    },
+  },
+  "packages": {
+    "marked": ["marked@16.4.1", "", { "bin": "bin/marked.js" }, "sha512-ntROs7RaN3EvWfy3EZi14H4YxmT6A5YvywfhO+0pm+cH/dnSQRmdAmoFIc3B9aiwTehyk7pESH4ofyBY+V5hZg=="],
+  }
+}

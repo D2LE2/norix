@@ -25,6 +25,7 @@
 
 ### Changed
 
+- For contributors: the panel and the website use [Bun](https://bun.sh) 1.4.5 instead of npm (#676). Run `bun install` in `web/`. Node is only needed for the browser tests. The panel that you use is the same.
 - **Projects**, **Nodes**, **Domains** and **Databases** have pages and a search when they are long (#316).
 - **Each environment is separate** (#616): it has its own app names, databases and private network. `web` of Staging cannot open the database of Production. The environments that you already have keep sharing the network, so nothing stops working, and your databases are now in Production. Update the agents too.
 - The first account of the panel needs three answers (#296): your name, your email and a password. The installer prints a link that already has the installation token. Then a page shows the three steps to your first app.

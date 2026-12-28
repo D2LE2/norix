@@ -29,8 +29,9 @@ Norix está en **versión candidata**: el camino normal funciona y está probado
 
 ### Qué falta para la v1.0.0
 
-- Tests de integración por área (epic [#343](https://github.com/D2LE2/norix/issues/343)).
-- Micro-VM y Wasm: arreglar su ciclo de vida o dejarlos como experimentales (#341, #342, #371).
+- Seguridad: el modo que no ejecuta nada en el servidor del panel ([#677](https://github.com/D2LE2/norix/issues/677)) y la revisión de lo cambiado desde la rc.1 ([#678](https://github.com/D2LE2/norix/issues/678)).
+- Estabilidad: ciclo de vida de Wasm (#341) y de las micro-VMs, que siguen experimentales (#371), y simulacro de recuperación (#480).
+- Backups de volúmenes (#484), tareas programadas (#482) y prueba de carga (#679).
 - Ejecutar la rc.1 en servidores reales y corregir lo que aparezca.
 
 ## 2. Madurez de funcionalidades
