@@ -46,7 +46,26 @@ export interface BackupItem {
   Message: string
   CreatedBy: string
   CreatedAt: string
+  Remote?: boolean
 }
+
+/** The place outside of the nodes for all the backups. */
+export type Destination = {
+  /** panel: chosen here; settings: the ones of the server; empty: there is none. */
+  source: 'panel' | 'settings' | ''
+  service: string
+  endpoint: string
+  bucket: string
+  access_key_id: string
+  problem: string
+}
+
+export const getDestination = () => opsFetch<Destination>('/ops/destination')
+
+export const checkDestination = () => opsFetch<{ ok: boolean }>('/ops/destination/check', { method: 'POST' })
+
+export const saveDestination = (value: Pick<Destination, 'service' | 'endpoint' | 'bucket' | 'access_key_id'> & { secret_key: string }) =>
+  opsFetch<Destination>('/ops/destination', { method: 'PUT', body: JSON.stringify(value) })
 
 export async function listBackups() {
   const response = await opsFetch<{ backups: BackupItem[] }>('/ops/backups')

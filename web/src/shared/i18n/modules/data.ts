@@ -14,6 +14,7 @@ export const en = {
   'ops.state.good': 'Good',
   'ops.state.restored': 'Restored',
   'ops.onlyHere': 'They are on the server of the panel: if you lose that server, you lose them too. Download one and keep it in another place, with the value of NORIX_BUILD_SECRETS_KEY: without it, nobody can read the saved passwords.',
+  'ops.alsoOutside': 'Keep also the value of NORIX_BUILD_SECRETS_KEY in another place: without it, nobody can read the saved passwords.',
   'ops.restoreLose': 'Remove what you changed in the panel later: projects, apps, variables, domains and users.',
   'ops.restoreKeep': 'Keep the data of your databases and volumes as it is now.',
   'ops.restoreSignIn': 'Close your session, if it is newer than the backup.',

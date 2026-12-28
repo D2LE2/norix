@@ -9,14 +9,14 @@ Cómo volver a tener el panel en un servidor nuevo, con una copia. Mientras tant
 | **Lo que puedes perder** (RPO) | 24 horas | Lo que cambió en el panel desde la última copia. Con la copia diaria de abajo |
 | **Lo que se tarda** (RTO) | 1 hora | Con un servidor nuevo listo, estos dos archivos y esta página. El simulacro mide solo la parte de Norix: segundos |
 
-No devuelve lo que solo estaba en el servidor perdido: sus apps con volúmenes, y sus bases de datos sin copia en otro sitio. Para esas, activa las [copias automáticas en S3](../user/es/databases.md#copias-automáticas).
+No devuelve lo que solo estaba en el servidor perdido: sus apps con volúmenes, y sus bases de datos sin copia en otro sitio. Para esas, elige [un sitio fuera para las copias](../user/es/ops.md#dónde-se-guardan) y activa las automáticas.
 
 ## Cada día
 
 Necesitas dos archivos, y **ninguno puede estar solo en el servidor del panel**:
 
 1. **El archivo de ajustes**: `/data/norix/source/.env` con Docker, `/etc/norix/control-plane.env` sin él. Tiene `NORIX_BUILD_SECRETS_KEY`: sin esa clave nadie puede leer las variables y contraseñas de la copia. Cambia poco, así que basta una copia en un gestor de contraseñas.
-2. **Una copia del panel.** Norix no la hace por su cuenta. Descarga una de **Backups**, o deja que otro servidor la recoja cada día. Con Docker, en el crontab de ese servidor:
+2. **Una copia del panel.** Norix no la hace por su cuenta. **Crear una copia** en **Backups** también la guarda [fuera](../user/es/ops.md#dónde-se-guardan), si elegiste un sitio: entonces cógela del bucket, en `norix/managed/panel/`. También puedes descargarla, o dejar que otro servidor la recoja cada día. Con Docker, en el crontab de ese servidor:
 
    ```bash
    0 3 * * * f=/backups/norix-$(date +\%F).sql; ssh root@panel.example.com 'docker exec norix-postgres-1 pg_dump -U norix --no-owner --no-acl norix' > $f.part && mv $f.part $f

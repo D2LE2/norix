@@ -10,6 +10,30 @@
 - **Download** gives you that file. Keep one in another place: if you lose the server, you lose the backups that are on it. To take one every day, and to put it on a new server: [The server of the panel is lost](../runbooks/DISASTER_RECOVERY.md).
 - **Restore** takes the panel back to that moment. You type a word to confirm it.
 
+## Where they are saved
+
+Until you choose a place outside, each backup is on the same server as its data. In **Backups** → **Where they are saved**, choose **Save them outside too**. One place is enough for the panel, the databases and the volumes.
+
+1. In your service (Cloudflare R2, Amazon S3, Backblaze B2 or another one that works like S3) create a bucket that is **not public**, and a key that can read, write and delete files only in it.
+2. Write the bucket, the address, the id of the key and the secret key. The address does not have the name of the bucket:
+
+| Service | Address |
+|---|---|
+| Cloudflare R2 | `https://<account id>.r2.cloudflarestorage.com` |
+| Amazon S3 | `https://s3.<region>.amazonaws.com` |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
+| Another one | The one it shows. The panel and the nodes must reach it |
+
+3. **Check and save** writes, reads and deletes a small file. If something is wrong, the page says what and nothing changes.
+
+- The secret key is saved encrypted with `NORIX_BUILD_SECRETS_KEY`, and nobody can read it again in the panel or the API. The nodes never get it.
+- Only the owner and admins can change it. The others see which place it is.
+- The backups that you already have stay where they are, also when you change the place later. Norix keeps the key of the previous place to restore and delete them.
+- **Check** tries it again. A panel that is configured with [`NORIX_BACKUP_S3_…`](./databases.md#copy-to-s3) keeps working, and the page says so.
+- With the API: `GET` and `PUT /api/ops/destination`, and `POST /api/ops/destination/check`.
+
+A backup of the panel also stays on its server. If it cannot go outside, the backup is still good and the list says why it is only there. In the bucket it is in `norix/managed/panel/`.
+
 What failed is in **Metrics**.
 
 Set `NORIX_PG_DOCKER` if Postgres runs in a container whose name is not `norix-postgres` / `norix-postgres-1`. Prefer `MIGRATION_DATABASE_URL` (superuser) for restore so `DROP SCHEMA` succeeds.
@@ -20,7 +44,7 @@ Set `NORIX_PG_DOCKER` if Postgres runs in a container whose name is not `norix-p
 |---|---|---|
 | The panel | **Backups** (`/ops`) | Users, projects, configuration and secrets of the panel. Not the data of your apps |
 | A database that Norix created | The page of the database ([Databases](./databases.md#backups)) | The data of that database |
-| A volume of an app | **Backup** next to the volume ([Volumes](./volumes.md)) | The files of that volume, in S3 or on its server |
+| A volume of an app | **Backups** in the menu of the app ([Volumes](./volumes.md#backups)) | The files of that volume |
 
 They do not replace each other. Restoring the panel does not change your databases or volumes, but the panel forgets everything created after that backup. To recover the secrets you also need the same `NORIX_BUILD_SECRETS_KEY`, which is not in the backup.
 

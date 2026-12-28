@@ -8,7 +8,7 @@ When you create an app, or in the app → **Volumes**: **Add volume**, then a na
 
 A read-only volume needs the API (`read_only: true`); the panel keeps that value. Names: `[a-zA-Z0-9._-]`, max 63. Mount paths must be clean absolute paths (not `/`).
 
-The same page has a table with the last backup of each volume, and why it failed if it did. **Back up** makes a [backup](#backups). **Delete data** asks for the name of the volume and deletes the Docker volume on the node. Both need an app that is already on a node.
+The same page has a table with the last backup of each volume, why it failed if it did, and when the last good one was. **Back up** makes a [backup](#backups), and **See the backups** opens them. **Delete data** asks for the name of the volume and deletes the Docker volume on the node. Both need an app that is already on a node.
 
 ## Behaviour
 
@@ -25,11 +25,13 @@ Docker volume name pattern: `norix-wv-<12hex>-<logical>`.
 
 ## Backups
 
-A backup holds all the files of one volume, with their owner and permissions. With [S3 set up in the panel](./databases.md#copy-to-s3) it goes there in parts, without a copy on the server, up to 156 GiB. Without S3 it stays on the server, in `volume-backups/` inside the working directory of the agent (`NORIX_AGENT_WORKDIR`). **A file on the same server does not protect you if you lose the server.**
+A backup holds all the files of one volume, with their owner and permissions. With [a place outside](./ops.md#where-they-are-saved) it goes there in parts, without a copy on the server, up to 156 GiB. Without one it stays on the server, in `volume-backups/` inside the working directory of the agent (`NORIX_AGENT_WORKDIR`). **A file on the same server does not protect you if you lose the server.**
 
 The app keeps running, so a file that changes during the backup can be saved half written. For a database, use a [managed database](./databases.md): its backups do not have that problem.
 
-The panel makes a backup when you choose **Back up** in **Volumes**. The rest is in the terminal, or in the API:
+In the menu of the app, **Backups** says which volumes are backed up and when, and has the list with where each one is: **Back up now** saves all the volumes, and **Change the schedule** makes it automatic, for all of them or for the ones that you choose. Members only look.
+
+In the terminal, or with the API:
 
 ```bash
 norix volume ls --workload-id "$APP"                                              # backups, restores and schedules
@@ -45,19 +47,23 @@ norix volume delete-backup --workload-id "$APP" --backup "$BACKUP" --yes
 
 ### Restore
 
+Choose **Restore** next to a backup, and where:
+
+- **In its place.** Norix stops the app, saves a backup of what is there now, puts the files back and starts the app. If that first backup fails, nothing is replaced. The circle of tasks shows each step.
+- **In a new volume**, to look at them first. The app does not change. To see the files, add a volume with that name to the app.
+
 ```bash
-norix stop --workload-id "$APP"
-norix volume restore --workload-id "$APP" --volume data --backup "$BACKUP" --yes   # replaces the current files
+norix volume restore --workload-id "$APP" --volume data --backup "$BACKUP" --stop-app --yes   # in its place
 norix volume restore --workload-id "$APP" --volume data-old --backup "$BACKUP" --new # to look at it first
 ```
 
-- To replace the files, the app must be stopped. What was saved after the backup is lost, so make another one first if you need it.
+- Without `--stop-app`, the app must be stopped already, and Norix does not save what is there now.
 - Norix checks the checksum before it changes anything. If the file is damaged or the download fails, the volume stays as it was. It needs free space for both copies.
-- With `--new`, the app does not change. To use the files, add a volume with that name to the app.
+- An app that was stopped stays stopped.
 
 ### You lost the server
 
-The volumes of an app do not move to another server, but its backups in S3 do. Create the app again on another server, with the same volumes. Deploy it once, stop it, and restore the backup of the old app in it: `--workload-id` is the new app, and `--backup` is an id of `norix volume ls` of the old one. **Do it before you delete the old app**: Norix forgets its backups with it, although the files stay in S3.
+The volumes of an app do not move to another server, but its backups outside do. This is only in the terminal or with the API. Create the app again on another server, with the same volumes. Deploy it once, stop it, and restore the backup of the old app in it: `--workload-id` is the new app, and `--backup` is an id of `norix volume ls` of the old one. **Do it before you delete the old app**: Norix forgets its backups with it, although the files stay in S3.
 
 The servers need the same version of the agent as the panel.
 

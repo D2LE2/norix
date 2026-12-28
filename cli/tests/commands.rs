@@ -341,19 +341,23 @@ fn volumes_are_backed_up_and_restored() {
         json!({"opId": "b2", "status": "pending"}),
     );
     assert!(stdout(&volume(&["backup", "--volume", "data"])).starts_with("b2\tpending"));
-    for (new, confirm, flag) in [(false, true, "--yes"), (true, false, "--new")] {
+    for (new, stop, confirm, flags) in [
+        (false, false, true, &["--yes"][..]),
+        (true, false, false, &["--new"]),
+        (false, true, true, &["--stop-app", "--yes"]),
+    ] {
         let call = answers(
             &server,
             "WorkloadService/RestoreWorkloadVolume",
-            json!({"workloadId": "w1", "volumeName": "data", "backupId": "b1", "newVolume": new, "confirm": confirm}),
+            json!({"workloadId": "w1", "volumeName": "data", "backupId": "b1", "newVolume": new, "stopApp": stop, "confirm": confirm}),
             json!({"opId": "r2", "status": "pending"}),
         );
         let args = ["restore", "--volume", "data", "--backup", "b1"];
         let out = volume(&args);
         assert_eq!((out.status.code(), hits(&server, call)), (Some(1), 0));
         assert!(stderr(&out).contains("--yes"));
-        volume(&[&args[..], &[flag]].concat());
-        assert_eq!(hits(&server, call), 1, "{flag}");
+        volume(&[&args[..], flags].concat());
+        assert_eq!(hits(&server, call), 1, "{flags:?}");
     }
     answers(
         &server,

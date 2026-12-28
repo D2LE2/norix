@@ -34,7 +34,7 @@ cleanup() {
   local pid id
   for pid in "${AGENT_PID[@]}" $CP_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
   for id in "${APP[@]}"; do docker ps -aq --filter "label=norix.workload_id=$id" | xargs -r docker rm -fv >/dev/null; done
-  [[ -z "${APP[old]:-}" ]] || docker volume rm "$(volume_of old)" >/dev/null 2>&1 || true
+  [[ -z "${APP[old]:-}" ]] || docker volume rm "$(volume_of old)" "$(volume_of old | sed 's/data$/before/')" >/dev/null 2>&1 || true
   [[ -z "$PROJECT" ]] || docker network rm "norix-p-${PROJECT//-/}" >/dev/null 2>&1 || true
   docker rm -fv "$PG" "$DIND" "$S3" >/dev/null 2>&1 || true
   rm -rf "$WORK" 2>/dev/null || true
@@ -70,7 +70,7 @@ docker run -d --name "$PG" -e POSTGRES_DB=norix -e POSTGRES_USER=norix -e POSTGR
   -p "127.0.0.1:${PG_PORT}:5432" postgres:16-alpine >/dev/null
 until_is 1 sql 'select 1'
 sql "CREATE ROLE norix_app LOGIN PASSWORD 'smoke'" >/dev/null
-docker exec "$S3" mkdir /tmp/norix
+docker exec "$S3" mkdir /tmp/norix /tmp/panel
 for image in "$IMAGE" alpine:3.20; do docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null; done
 docker_ready() { on two info -f ok; }
 until_is ok docker_ready
@@ -153,11 +153,36 @@ diff "$WORK/before" <(snapshot old one) || fail "the data is not the same"
 deploy old
 log "restored in its place"
 
+# From now on the destination is the one of the panel. The backup of before is still in the first bucket.
+address="http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$S3"):7070"
+destination() { curl -sS -w '%{http_code}' -X "$1" "$NORIX_CP_URL/api/ops/destination${2:-}" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "${3:-}"; }
+place() { jq -nc --arg e "$address" --arg s "$1" '{service:"other", endpoint:$e, bucket:"panel", access_key_id:"smoke", secret_key:$s}'; }
+[[ "$(destination GET)" == *'"source":"settings"'*200 ]] || fail "$(destination GET)"
+[[ "$(destination PUT "" "$(place wrong)")" == *"secret key is not right"*400 ]] || fail "a wrong key: $(destination PUT "" "$(place wrong)")"
+saved="$(destination PUT "" "$(place smoke-secret)")"
+[[ "$saved" == *'"source":"panel"'*200 && "$saved" != *smoke-secret* ]] || fail "$saved"
+[[ "$(destination POST /check)" == *200 ]] || fail "$(destination POST /check)"
+[[ -z "$(docker exec "$S3" find /tmp/panel -type f)" ]] || fail "the file of the check stays"
+
+# The app runs. Norix stops it, saves what it has now, and starts it at the end.
+docker exec "$(container old one)" sh -c 'echo later > /data/new'
+snapshot old one >"$WORK/changed"
+again="$(norix volume restore --workload-id "${APP[old]}" --volume data --backup "$BACKUP" --stop-app --yes | cut -f1)"
+until_is 'done' operation "$again"
+until_is running app_state old
+diff "$WORK/before" <(snapshot old one) || fail "the data is not the same after --stop-app"
+[[ "$(docker exec "$S3" find /tmp/panel -name '*.tar.gz' | wc -l)" == 1 ]] || fail "what the volume had was not saved in the new place"
+SAFETY="$(sql "select safety_id from volume_operations where id='$again'")"
+norix volume restore --workload-id "${APP[old]}" --volume before --backup "$SAFETY" --new >/dev/null
+until_is 'done' sql "select status from volume_operations where volume='before'"
+[[ "$(docker run --rm -v "$(volume_of old | sed 's/data$/before/'):/v" alpine:3.20 cat /v/new)" == later ]] || fail "the saved data is not the one of before"
+log "the panel has the destination, and a running app is restored in its place"
+
 # Only the last automatic one stays, and the one made by hand too.
 norix volume schedule --workload-id "${APP[old]}" --volume data --cron '0 3 * * *' --keep 1 | grep -q 'keeps 1' || fail "schedule"
 automatic() { sql "select count(*) from volume_operations where scheduled and status='done'"; }
 finished() { sql "select count(*) from volume_operations where scheduled and finished_at is not null or status='deleting'"; }
-objects() { docker exec "$S3" find /tmp/norix -name '*.tar.gz' | wc -l; }
+objects() { docker exec "$S3" find /tmp/norix /tmp/panel -name '*.tar.gz' | wc -l; }
 for turn in 1 2; do
   previous="$(sql "select coalesce(max(created_at)::text, '') from volume_operations where scheduled")"
   sql "update volume_backup_plans set next_at = now()" >/dev/null
@@ -165,7 +190,7 @@ for turn in 1 2; do
   until_is 'done' newer
 done
 until_is 1 automatic
-until_is 2 objects
+until_is 3 objects
 log "automatic backups: turn $turn, and only the last one stays"
 
 # The first server is lost, with its volume.

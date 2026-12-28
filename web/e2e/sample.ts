@@ -72,9 +72,11 @@ const REST: Record<string, unknown> = {
     { ID: 'b1', Filename: 'norix-one.sql', SizeBytes: 2048, Status: 'completed', Message: '', CreatedBy: 'ana@example.com', CreatedAt: ago(1000) },
     { ID: 'b2', Filename: 'norix-two.sql', SizeBytes: 0, Status: 'failed', Message: 'pg_dump failed: no space left on device', CreatedBy: 'ana@example.com', CreatedAt: ago(2000) },
   ] },
+  'ops/destination': { source: '', service: '', endpoint: '', bucket: '', access_key_id: '', problem: '' },
   'webhooks/workloads/a1': { webhooks: [] },
   status: { status: 'ok', version: '1.0.0', public_url: 'https://panel.example.com' },
 }
+const volumeOp = (id: string, minutes: number, more = {}) => ({ id, kind: 'backup', volumeName: 'files', status: 'done', sizeBytes: '7340032', sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', scheduled: true, nodeName: 'fra-1', createdAt: ago(minutes), finishedAt: ago(minutes - 1), ...more })
 const RPC: Record<string, unknown> = {
   'AuthService/GetBootstrapStatus': { configured: true },
   'AuthService/ListPersonalAccessTokens': { tokens: [{ id: 'k1', name: 'laptop', tokenPrefix: 'norix_pat_ab12', scopes: ['read'], createdAt: ago(5000), expiresAt: ago(-90_000), lastUsedAt: ago(60) }, { id: 'k2', name: 'Claude Code', tokenPrefix: 'norix_pat_cd34', scopes: ['read', 'assistant'], createdAt: ago(5000), lastUsedAt: ago(60) }] },
@@ -88,6 +90,10 @@ const RPC: Record<string, unknown> = {
   'JobService/GetJobRun': { run: RUNS[0], log: 'Reading orders\nerror: no connection to the mail server\n' },
   'JobService/GetJobTimes': { times: ['2026-12-21T02:00:00Z', '2026-12-22T02:00:00Z', '2026-12-23T02:00:00Z'] },
   'WorkloadService/ListWorkloads': { workloads: [APP, MAILER] },
+  'WorkloadService/ListWorkloadVolumeBackups': {
+    operations: [volumeOp('v4', 420, { status: 'failed', error: 'no space left on device', sizeBytes: '0', sha256: '' }), volumeOp('v3', 1000, { scheduled: false, remote: true }), volumeOp('v2', 1860)],
+    plans: [{ volumeName: 'files', schedule: '0 3 * * *', keep: 7, nextAt: '2026-12-21T03:00:00Z' }],
+  },
   'WorkloadService/ListDomains': { routes: [{ id: 'dom1', workloadId: 'a1', hostname: 'shop.example.com', status: 'active', httpsUrl: 'https://shop.example.com' }] },
   'WorkloadService/GetWorkloadLogs': { lines: ['GET / 200', 'POST /cart 500'] },
   'WorkloadService/GetComposeStack': { stack: STACK, logs: [{ service: 'web', line: 'ready', createdAt: ago(5) }] },
@@ -111,7 +117,7 @@ export const PAGES = {
   home: '/', projects: '/projects', project: '/projects/p1', 'project-variables': '/projects/p1/shared', 'project-danger': '/projects/p1/danger',
   'new-resource': '/projects/p1/new', 'new-git': '/projects/p1/new/git', 'new-database': '/projects/p1/new/postgres', 'new-compose': '/projects/p1/new/compose', 'new-job': '/projects/p1/new/job', services: '/app-templates',
   app: '/projects/p1/workloads/a1', 'app-deployments': '/projects/p1/workloads/a1/deployments', 'app-logs': '/projects/p1/workloads/a1/logs', 'app-variables': '/projects/p1/workloads/a1/environment-variables',
-  'app-domains': '/projects/p1/workloads/a1/domains', 'app-volumes': '/projects/p1/workloads/a1/volumes', 'app-settings': '/projects/p1/workloads/a1/configuration', compose: '/projects/p1/compose/s1',
+  'app-domains': '/projects/p1/workloads/a1/domains', 'app-volumes': '/projects/p1/workloads/a1/volumes', 'app-backups': '/projects/p1/workloads/a1/backups', 'app-settings': '/projects/p1/workloads/a1/configuration', compose: '/projects/p1/compose/s1',
   job: '/projects/p1/jobs/j1', 'job-runs': '/projects/p1/jobs/j1/runs', 'job-variables': '/projects/p1/jobs/j1/variables', 'job-settings': '/projects/p1/jobs/j1/settings',
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',

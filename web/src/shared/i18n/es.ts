@@ -1,5 +1,6 @@
 import type { coreEn, MessageKey } from './messages'
 import { es as shell } from './modules/es/shell'
+import { es as backups } from './modules/es/backups'
 import { es as jobs } from './modules/es/jobs'
 import { es as overview } from './modules/es/overview'
 import { es as projects } from './modules/es/projects'
@@ -218,7 +219,7 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'databases.deleteBackupOnly': 'Es la única copia buena de {name}.',
   'databases.deleteBackupBody': 'La copia de {date} no se puede recuperar. La base de datos no cambia.',
   'databases.deleteBackupStarted': 'Se está borrando la copia',
-  'databases.backupsOnlyHere': 'Las copias están solo en {node}: si pierdes ese nodo, las pierdes también. Configura S3 en el servidor del panel para guardarlas además fuera.',
+  'databases.backupsOnlyHere': 'Estas copias solo están en {node}. Las próximas también van fuera.',
   'databases.plan.offText': 'Esta base de datos no tiene copias automáticas.',
   'databases.plan.hourText': 'Se copia cada hora.',
   'databases.plan.dayText': 'Se copia cada día a las {time} UTC.',
@@ -395,6 +396,7 @@ export const es: Record<MessageKey, string> = {
   ...overview,
   ...projects,
   ...jobs,
+  ...backups,
   ...application,
   ...resources,
   ...infra,

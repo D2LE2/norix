@@ -69,7 +69,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Push webhooks | Beta | Own secret, HMAC, only the branch of the app (#367) |
 | Managed databases | Beta | PostgreSQL, MySQL and Redis, private network (#512), checked backup and restore (#511), scheduled backups (#522), and the whole cycle until deletion in CI (#347). MongoDB is not planned: run it as an application or in a Compose stack |
 | Scheduled jobs | Beta | From the panel, the API and the CLI, with history and retries (#482). In CI, the control plane in charge dies at the time of a run, and each time runs once |
-| Persistent volumes | Beta | Named volumes; the app stays on its server (#16). Backups to S3, automatic ones and restore from the terminal; in CI, a lost server and another one with its data (#484) |
+| Persistent volumes | Beta | Named volumes; the app stays on its server (#16). Backups outside or on the node, automatic ones and restore, from the panel and the terminal; in CI, a lost server and another one with its data (#484) |
 | Variables (organization, team, project, environment, app) | Beta | Secrets encrypted with AES-GCM (#353) |
 | OIDC, SAML, TOTP | Beta | The whole sign-in is tested in CI with a simulated provider: wrong key, repeated answer (#344). Not tested in CI with a real one |
 | Teams, invitations, quotas, usage | Stable | The limits are tested through the API with a real database (#344) |

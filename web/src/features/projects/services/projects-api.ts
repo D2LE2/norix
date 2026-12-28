@@ -386,6 +386,15 @@ export async function backupWorkloadVolume(workloadId: string, volumeName: strin
   return { opId: response.opId, status: response.status }
 }
 
+export const listVolumeBackups = (workloadId: string) => workloadClient.listWorkloadVolumeBackups({ workloadId })
+
+export const setVolumeBackups = (workloadId: string, volumeName: string, schedule: string, keep: number) =>
+  workloadClient.setWorkloadVolumeBackups({ workloadId, volumeName, schedule, keep })
+
+/** In its place, Norix stops the app and saves what the volume has now before it replaces it. */
+export const restoreVolumeBackup = (workloadId: string, backupId: string, volumeName: string, newVolume: boolean) =>
+  workloadClient.restoreWorkloadVolume({ workloadId, backupId, volumeName, newVolume, stopApp: !newVolume, confirm: true })
+
 export async function deleteWorkloadVolume(workloadId: string, volumeName: string): Promise<{ opId: string; status: string }> {
   const response = await workloadClient.deleteWorkloadVolume(create(DeleteWorkloadVolumeRequestSchema, {
     workloadId,

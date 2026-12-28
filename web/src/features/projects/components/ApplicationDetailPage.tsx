@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { FileText, Globe, HardDrive, History, KeyRound, LayoutGrid, Rocket, Settings2, SquareTerminal } from 'lucide-react'
+import { DatabaseBackup, FileText, Globe, HardDrive, History, KeyRound, LayoutGrid, Rocket, Settings2, SquareTerminal } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -22,6 +22,7 @@ import { deleteWorkload, listWorkloads, stopWorkload } from '../services/project
 import { isRemoving } from '../lib/removal'
 import { ApplicationRemovalPanel } from './ApplicationRemovalPanel'
 import { DuplicateApp } from './DuplicateApp'
+import { AppBackups } from './app/AppBackups'
 import { AppDeployments } from './app/AppDeployments'
 import { AppDomains } from './app/AppDomains'
 import { AppLog } from './app/AppLog'
@@ -31,7 +32,7 @@ import { AppVariables } from './app/AppVariables'
 import { AppVolumes } from './app/AppVolumes'
 
 const REFRESH_MS = 4000
-const SECTIONS = ['deployments', 'logs', 'environment-variables', 'domains', 'volumes', 'terminal', 'configuration']
+const SECTIONS = ['deployments', 'logs', 'environment-variables', 'domains', 'volumes', 'backups', 'terminal', 'configuration']
 /** Addresses that Norix used before, so that a saved link still works. */
 const OLD: Record<string, string> = { general: '', releases: 'deployments', build: 'deployments', env: 'environment-variables', shell: 'terminal', edit: 'configuration' }
 
@@ -209,6 +210,7 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
             { to: `${base}/environment-variables`, label: t('application.menu.envVars'), icon: KeyRound },
             { to: `${base}/domains`, label: t('nav.domains'), icon: Globe },
             { to: `${base}/volumes`, label: t('appDetail.field.volumes'), icon: HardDrive },
+            { to: `${base}/backups`, label: t('databases.backupsTitle'), icon: DatabaseBackup },
             { to: `${base}/terminal`, label: t('application.menu.terminal'), icon: SquareTerminal },
             { to: `${base}/configuration`, label: t('ui.settings'), icon: Settings2 },
           ],
@@ -243,6 +245,8 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
         <AppDomains app={app} />
       ) : section === 'volumes' ? (
         <AppVolumes key={saved} {...props} onChanged={changed} />
+      ) : section === 'backups' ? (
+        <AppBackups app={app} base={base} />
       ) : section === 'terminal' ? (
         <LayerCard title={t('appDetail.shellTitle')} description={t('appDetail.shellDesc')}>
           <NodeShellPanel mode="workload" nodeId={app.assignedNodeId || ''} workloadId={app.id} />

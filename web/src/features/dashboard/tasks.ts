@@ -30,6 +30,7 @@ const TITLES: Record<string, MessageKey> = {
   move: 'tasks.move',
   delete: 'tasks.delete',
   volume: 'tasks.volume',
+  volume_restore: 'tasks.volumeRestore',
   database: 'tasks.database',
   backup: 'tasks.backup',
   restore: 'tasks.restore',
@@ -49,6 +50,9 @@ const STEPS: Record<string, MessageKey> = {
   starting: 'tasks.step.starting',
   checking: 'tasks.step.checking',
   no_node: 'tasks.step.noNode',
+  stopping: 'tasks.step.stopping',
+  saving: 'tasks.step.saving',
+  restoring: 'tasks.step.restoring',
 }
 
 export function taskTitle(t: Translate, task: Task) {
@@ -67,7 +71,7 @@ export function taskPlace(t: Translate, task: Task) {
 export function taskStep(t: Translate, task: Task, apiError: (cause: unknown) => string) {
   if (task.step === 'stays') return t('tasks.step.stays', { names: task.detail })
   if (task.step === 'moving') return t(task.total === 1 ? 'tasks.step.leftOne' : 'tasks.step.left', { n: task.total })
-  if (task.failed && task.detail) return task.kind === 'job' ? apiError(task.detail) : task.detail
+  if (task.failed && task.detail) return ['job', 'volume_restore'].includes(task.kind) ? apiError(task.detail) : task.detail
   if (task.failed && task.step === 'failed') return t('tasks.step.failed')
   if (task.kind === 'domain') return t('tasks.step.domain')
   if (task.step === 'starting' && task.total > 1) return t('tasks.step.replicas', { done: task.done, total: task.total })
@@ -80,6 +84,8 @@ export function taskPath(task: Task) {
     case 'move':
       return `/projects/${task.project_id}/workloads/${task.target_id}/deployments`
     case 'volume':
+    case 'volume_restore':
+      return `/projects/${task.project_id}/workloads/${task.target_id}/backups`
     case 'delete':
       return `/projects/${task.project_id}/workloads/${task.target_id}`
     case 'compose':

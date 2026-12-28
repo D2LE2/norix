@@ -15,6 +15,7 @@ export const es: Record<keyof typeof en, string> = {
   'ops.state.good': 'Buena',
   'ops.state.restored': 'Restaurada',
   'ops.onlyHere': 'Están en el servidor del panel: si pierdes ese servidor, también las pierdes. Descarga una y guárdala en otro sitio, con el valor de NORIX_BUILD_SECRETS_KEY: sin él, nadie puede leer las contraseñas guardadas.',
+  'ops.alsoOutside': 'Guarda también el valor de NORIX_BUILD_SECRETS_KEY en otro sitio: sin él, nadie puede leer las contraseñas guardadas.',
   'ops.restoreLose': 'Se quita lo que cambiaste después en el panel: proyectos, apps, variables, dominios y usuarios.',
   'ops.restoreKeep': 'Los datos de tus bases de datos y volúmenes se quedan como están.',
   'ops.restoreSignIn': 'Se cierra tu sesión, si es más nueva que la copia.',
