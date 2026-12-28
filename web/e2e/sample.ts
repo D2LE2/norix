@@ -73,6 +73,17 @@ const REST: Record<string, unknown> = {
     { ID: 'b2', Filename: 'norix-two.sql', SizeBytes: 0, Status: 'failed', Message: 'pg_dump failed: no space left on device', CreatedBy: 'ana@example.com', CreatedAt: ago(2000) },
   ] },
   'ops/destination': { source: '', service: '', endpoint: '', bucket: '', access_key_id: '', problem: '' },
+  'git/connections': { connections: [
+    { id: 'g1', provider: 'github', address: 'https://github.com', account: 'acme', ready: true, choose_url: 'https://github.com/apps/norix-ab12/installations/new' },
+    { id: 'g2', provider: 'gitea', address: 'https://git.example.com', account: 'ana', ready: true, choose_url: '' },
+  ] },
+  'git/connections/g1/repositories': { total: 3, repositories: [
+    { id: 1, name: 'acme/web', private: true, default_branch: 'main', clone_url: 'https://github.com/acme/web.git' }, { id: 2, name: 'acme/docs', private: false, default_branch: 'main', clone_url: 'https://github.com/acme/docs.git' },
+    { id: 3, name: 'acme/a-repository-with-a-very-long-name-that-has-to-fit', private: true, default_branch: 'trunk', clone_url: 'https://github.com/acme/a-repository-with-a-very-long-name-that-has-to-fit.git' },
+  ] },
+  'git/connections/g2/repositories': { total: 1, repositories: [{ id: 9, name: 'ana/tools', private: false, default_branch: 'main', clone_url: 'https://git.example.com/ana/tools.git' }] },
+  'git/connections/g1/branches': { branches: ['main', 'dev'] },
+  'apps/a1/git': { link: null },
   'webhooks/workloads/a1': { webhooks: [] },
   status: { status: 'ok', version: '1.0.0', public_url: 'https://panel.example.com' },
 }
@@ -121,7 +132,7 @@ export const PAGES = {
   job: '/projects/p1/jobs/j1', 'job-runs': '/projects/p1/jobs/j1/runs', 'job-variables': '/projects/p1/jobs/j1/variables', 'job-settings': '/projects/p1/jobs/j1/settings',
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
-  network: '/network', metrics: '/observability', backups: '/ops', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', team: '/teams/t1',
+  network: '/network', metrics: '/observability', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', team: '/teams/t1',
   sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 

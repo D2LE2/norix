@@ -66,6 +66,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Rolling updates | Beta | The old container answers until the new one is ready (#517). Apps with a volume or a fixed port stop first |
 | Releases and rollback | Beta | Immutable releases, one click |
 | Domains, proxy and HTTPS | Beta | Docker installs start one Caddy for the panel and the apps, with Let's Encrypt (#518); in CI with a test authority. Other servers need their proxy started by hand |
+| Accounts of GitHub, GitLab and Gitea | Alpha | Repositories from a list, deploy on push and previews (#327). In CI with a real Gitea; GitHub and GitLab only simulated |
 | Push webhooks | Beta | Own secret, HMAC, only the branch of the app (#367) |
 | Managed databases | Beta | PostgreSQL, MySQL and Redis, private network (#512), checked backup and restore (#511), scheduled backups (#522), and the whole cycle until deletion in CI (#347). MongoDB is not planned: run it as an application or in a Compose stack |
 | Scheduled jobs | Beta | From the panel, the API and the CLI, with history and retries (#482). In CI, the control plane in charge dies at the time of a run, and each time runs once |

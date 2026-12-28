@@ -17,7 +17,7 @@ In both, you open a project, create a resource, choose what it is, fill in a for
 | The form | Two or three answers; the rest is under **More options** | See their guides |
 | Database | PostgreSQL, MySQL and Redis. In the panel, with a backup every day unless you choose another schedule | [More engines](https://coolify.io/docs/databases/choose-a-database) |
 | Ready-made services | 7, and CI starts each one every night | A [much larger library](https://coolify.io/docs/services/introduction) |
-| Private repositories | A [deploy key](./deploy-keys.md) for each app ([#328](https://github.com/D2LE2/norix/issues/328)) | [Deploy key or GitHub App](https://coolify.io/docs/applications/ci-cd/github/setup-app) |
+| Private repositories | A [connected account](./git-providers.md) of GitHub, GitLab or Gitea, or a [deploy key](./deploy-keys.md) for each app ([#328](https://github.com/D2LE2/norix/issues/328)) | [Deploy key or GitHub App](https://coolify.io/docs/applications/ci-cd/github/setup-app) |
 
 ## Why only a few services
 

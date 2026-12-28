@@ -45,12 +45,16 @@ func (service PreviewService) ListPreviews(ctx context.Context, request *paasv1.
 	if err != nil {
 		return nil, internalError("list previews", err)
 	}
+	connected, err := db.GitPreviewsOn(ctx, service.pool, identity.OrganizationID)
+	if err != nil {
+		return nil, internalError("list previews", err)
+	}
 	out := make([]*paasv1.PRPreview, 0, len(items))
 	for _, item := range items {
 		out = append(out, previewToProto(item))
 	}
 	return &paasv1.ListPreviewsResponse{
-		Previews: out, OrganizationId: identity.OrganizationID, Configured: previewsConfigured(identity.OrganizationID),
+		Previews: out, OrganizationId: identity.OrganizationID, Configured: connected || previewsConfigured(identity.OrganizationID),
 	}, nil
 }
 

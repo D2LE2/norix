@@ -9,6 +9,7 @@ import {
   CircleUserRound,
   Database,
   DatabaseBackup,
+  FolderGit2,
   FolderKanban,
   GitPullRequest,
   Globe,
@@ -137,6 +138,7 @@ export function AppSidebar({
       title: 'shell.orgNav',
       items: [
         { to: '/access', labelKey: 'shell.teamAccess', icon: Users },
+        { to: '/repositories', labelKey: 'nav.repositories', icon: FolderGit2 },
         { to: '/settings/notifications', labelKey: 'shell.notifications', icon: Bell },
       ],
     },

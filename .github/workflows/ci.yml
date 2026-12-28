@@ -171,6 +171,11 @@ jobs:
                   AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
               RAISE EXCEPTION 'organization_invitations must force RLS (#305 / 000055)';
             END IF;
+            -- 000065: accounts of GitHub, GitLab and Gitea (#327).
+            IF (SELECT count(*) FROM pg_class WHERE relname IN ('git_connections', 'git_connection_states', 'git_repositories', 'git_links')
+                  AND relrowsecurity AND relforcerowsecurity) <> 4 THEN
+              RAISE EXCEPTION 'the tables of the git accounts must force RLS (#327 / 000065)';
+            END IF;
             -- 000064: the destination of the backups (#484).
             IF (SELECT count(*) FROM pg_class WHERE relname = 'backup_destinations'
                   AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
@@ -795,6 +800,12 @@ jobs:
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/scheduled-jobs.sh
+
+      - name: A connected account, with a real Gitea (#327)
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+        run: ./test/smoke/git-providers.sh
 
       - name: Run multinode smoke
         run: |

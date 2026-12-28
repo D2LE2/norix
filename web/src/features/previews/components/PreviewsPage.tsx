@@ -56,7 +56,7 @@ export function PreviewsPage() {
                     {data.previews.map((item) => (
                       <tr key={item.id}>
                         <td className="nx-cell-primary">
-                          <a href={`https://github.com/${item.repo}/pull/${item.prNumber}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 hover:underline">
+                          <a href={item.pullUrl || `https://github.com/${item.repo}/pull/${item.prNumber}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 hover:underline">
                             <span className="nx-tile" aria-hidden><GitPullRequest /></span>
                             <span className="min-w-0 [overflow-wrap:anywhere]">
                               #{item.prNumber}

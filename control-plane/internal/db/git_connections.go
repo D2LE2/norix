@@ -349,3 +349,11 @@ func GitHubOfBuild(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID, bu
 	})
 	return app, repositoryID, err
 }
+
+// GitPreviewsOn says if an app of a connected account makes previews.
+func GitPreviewsOn(ctx context.Context, pool *pgxpool.Pool, tenantID string) (on bool, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM git_links WHERE on_pull_request)`).Scan(&on)
+	})
+	return on, err
+}
