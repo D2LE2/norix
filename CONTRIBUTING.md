@@ -16,7 +16,8 @@ Production install (VPS): [README Install](README.md#install). This file is for 
 | Git | Clone from GitHub |
 | Docker | Postgres (and optional full stack) |
 | Go | Match CI (see `.github/workflows/ci.yml` / `go.mod`) |
-| Node.js 22 + npm | Dashboard |
+| [Bun](https://bun.sh) 1.4.5 | Dashboard. The version is in `web/package.json` |
+| Node.js 22 | Only for the browser tests: Playwright does not find its tests with Bun |
 | Rust 1.88 | Agent + CLI (`agent/`, `cli/`; `rustup toolchain install 1.88.0`). CLI is Rust — [ADR-005](docs/adr/ADR-005-rust-cli.md) |
 | `buf` (optional) | Proto lint/generate — required if you touch `proto/` |
 | `curl` | Smoke checks |
@@ -83,7 +84,7 @@ cd control-plane && set -a && . ./.env && set +a && go run ./cmd/server
 ### 3. Dashboard (second terminal)
 
 ```bash
-cd web && npm install && npm run dev -- --host 127.0.0.1 --port 5173
+cd web && bun install && bun run dev --host 127.0.0.1 --port 5173
 # → http://127.0.0.1:5173  (API via Vite proxy / CORS)
 ```
 
@@ -132,7 +133,7 @@ Do not commit `.env`, join tokens, or `NORIX_BUILD_SECRETS_KEY`.
 cd control-plane && gofmt -l . && go test ./...
 
 # UI
-cd web && npm ci && npm run lint && npm run build
+cd web && bun install --frozen-lockfile && bun run lint && bun run build
 
 # Agent
 cd agent && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test

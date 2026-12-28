@@ -220,7 +220,7 @@ Convención: los archivos `*_test.go` (Go), `*.test.ts` (web) y los módulos `mo
 | Ruta | Qué es | Para qué sirve |
 |---|---|---|
 | `.github/PULL_REQUEST_TEMPLATE.md` | Plantilla de PR | Pide descripción, issue y la sección "Cómo probarlo". |
-| `.github/dependabot.yml` | Dependabot | Actualizaciones de `gomod` (`/control-plane`), `cargo` (`/cli`, `/agent`), `npm` (`/web`) y GitHub Actions. |
+| `.github/dependabot.yml` | Dependabot | Actualizaciones de `gomod` (`/control-plane`), `cargo` (`/cli`, `/agent`), `bun` (`/web`) y GitHub Actions. |
 | `.github/workflows/ci.yml` | Pipeline de CI | Jobs: validación de protos, migraciones y RLS en Postgres, upgrade smoke N-1→N, pruebas de navegador con agent real, build web, build agente/CLI/MCP, auditoría de seguridad, ejemplos Railpack y Compose, E2E multinodo, failover Patroni, smoke de micro-VM, footprint, k6, build del control plane. |
 | `.github/workflows/release.yml` | Pipeline de release | Al hacer push de un tag `v*`: binarios multi-arquitectura (Go, agente, CLI), SBOM, `SHA256SUMS` y firma cosign *keyless*. |
 | `.github/workflows/chaos-nightly.yml` | Chaos nocturno | Ejecuta los escenarios de `test/chaos/` cada noche (cron `17 5 * * *`). |
@@ -395,7 +395,7 @@ Ver también [web/README.md](../web/README.md).
 
 | Ruta | Qué es | Para qué sirve |
 |---|---|---|
-| `web/package.json`, `package-lock.json` | Manifiesto npm | Scripts `dev`, `build` (`tsc -b && vite build`), `lint` (oxlint), `test:e2e`; dependencias (React 19, Connect, Radix, Tailwind 4, xterm). |
+| `web/package.json`, `bun.lock` | Dependencias, con Bun | Scripts `dev`, `build` (`tsc -b && vite build`), `lint` (oxlint), `test:e2e`; dependencias (React 19, Connect, Radix, Tailwind 4, xterm). |
 | `web/vite.config.ts` | Vite | Plugins, alias `@`, proxy de desarrollo a `:8080`, salida `dist/`. |
 | `web/tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` | TypeScript | Config de la app y de los archivos de Node (Vite). |
 | `web/.oxlintrc.json` | Linter | Reglas oxlint (React, TS). |
@@ -597,7 +597,7 @@ Objetivos del `Makefile`:
 | `make proto` | `proto-lint` + `proto-generate`. |
 | `make proto-lint` | `buf lint`. |
 | `make proto-generate` | `buf generate` y `git diff --exit-code proto/`. |
-| `make web` | `npm ci && npm run build` en `web/`. |
+| `make web` | `bun install --frozen-lockfile && bun run build` en `web/`. |
 | `make embed-web` | Copia `web/dist` a `control-plane/internal/webui/dist`. |
 | `make control-plane` | Copia `VERSION`, compila `bin/norix-control-plane` con la versión en ldflags. |
 | `make agent` | `cargo build --release` del agente. |

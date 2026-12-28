@@ -3,12 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "check:size": "node scripts/check-size.mjs",
-    "lint": "oxlint",
-    "preview": "vite preview",
+    "dev": "bun --bun vite",
+    "build": "bun --bun tsc -b && bun --bun vite build",
+    "check:size": "bun scripts/check-size.mjs",
+    "lint": "bun --bun oxlint",
+    "preview": "bun --bun vite preview",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "NORIX_E2E=1 playwright test"
   },

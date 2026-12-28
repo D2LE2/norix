@@ -1,4 +1,4 @@
-// Fails when the panel downloads too much before the first page (#380). Run it after `npm run build`.
+// Fails when the panel downloads too much before the first page (#380). Run it after `bun run build`.
 import { readFileSync, readdirSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 

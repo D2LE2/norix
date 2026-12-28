@@ -339,20 +339,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          bun-version-file: web/package.json
 
       - name: Install and build
         working-directory: web
         run: |
-          npm ci
-          npm run lint
-          npm run build
-          npm run check:size
+          bun install --frozen-lockfile
+          bun run lint
+          bun run build
+          bun run check:size
+
+      - name: The same version of Bun everywhere (#676)
+        run: |
+          version="$(jq -r '.packageManager | ltrimstr("bun@")' web/package.json)"
+          [ "$(jq -r .packageManager site/package.json)" = "bun@$version" ]
+          for file in control-plane/Dockerfile control-plane/Dockerfile.prod; do
+            grep -q "^FROM oven/bun:$version-alpine " "$file" || { echo "$file does not use Bun $version"; exit 1; }
+          done
 
       - name: Upload web dist
         uses: actions/upload-artifact@v4
@@ -526,20 +532,18 @@ jobs:
           fi
           exit "$code"
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          bun-version-file: web/package.json
 
-      - name: npm audit (web, high+)
+      - name: bun audit (web, high+)
         working-directory: web
         run: |
-          npm ci
+          bun install --frozen-lockfile
           # Production deps only — Vite/picomatch ReDoS advisories are currently
           # mis-ranged against vite@8 (devDependency; not shipped in dist).
-          npm audit --audit-level=high --omit=dev
+          bun audit --audit-level=high --prod
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
@@ -750,12 +754,16 @@ jobs:
           go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+
+      # Playwright runs on Node: with Bun it finds no tests and ends well (#676).
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
@@ -770,7 +778,7 @@ jobs:
       - name: Install Playwright
         working-directory: web
         run: |
-          npm ci
+          bun install --frozen-lockfile
           npx playwright install --with-deps chromium
 
       - name: Create, deploy and delete an application in the browser
@@ -792,17 +800,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          bun-version-file: web/package.json
 
       # A wanted change: run "web/scripts/screens.sh --update" and commit the images.
       - name: Compare each page with its saved image
         run: |
-          (cd web && npm ci)
+          (cd web && bun install --frozen-lockfile)
           web/scripts/screens.sh
 
       - name: Upload what changed

@@ -10,7 +10,7 @@ proto-generate: proto-lint
 	git diff --exit-code proto/
 
 web:
-	cd web && npm ci && npm run build
+	cd web && bun install --frozen-lockfile && bun run build
 
 embed-web: web
 	rm -rf control-plane/internal/webui/dist
@@ -33,7 +33,7 @@ agent:
 
 test:
 	cd control-plane && go test ./...
-	cd web && npm run build
+	cd web && bun run build
 	cd agent && cargo test
 
 clean:
