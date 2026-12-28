@@ -86,6 +86,9 @@ rpc() { norix_rpc_ok "v1.$1" "$2" "$TOKEN"; }
 norix() { NORIX_API="$NORIX_CP_URL" NORIX_TOKEN="$TOKEN" "$NORIX_CLI_BIN" "$@"; }
 JOIN="$(rpc AgentService/CreateJoinToken '{"nodeName":"one","ttlSeconds":3600}' | jq -r .token)"
 start_agent
+# An agent that is killed at once has no time to write that a job started, so ask Docker.
+docker events --filter event=start --filter label=norix.job_run_id --format '{{.Actor.ID}}' >"$WORK/starts" &
+PID[events]=$!
 until_is online sql "select status from nodes where name='one' and docker_socket"
 
 PROJECT="$(rpc ProjectService/CreateProject '{"name":"jobs"}' | jq -r .project.id)"
@@ -155,6 +158,6 @@ done
 norix cron ls | grep -P "minute\t.*\tpaused\tlast: succeeded" >/dev/null || fail "$(norix cron ls)"
 # Every container that the agent started belongs to one attempt. The deleted job had one.
 attempts="$(sql "select sum(attempt) + 1 from job_runs")"
-starts="$(grep -c "a job started" "$WORK/agent.log")"
+starts="$(wc -l <"$WORK/starts")"
 [[ "$attempts" == "$starts" ]] || fail "$attempts attempts and $starts containers"
 log "ok"
