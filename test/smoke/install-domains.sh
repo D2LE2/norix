@@ -129,4 +129,27 @@ eventually 60 removed
 serves curl -fsSk --resolve "$LOCAL:443:127.0.0.1" "https://$LOCAL/" || fail "the other domain of the app closed too"
 https "$PANEL" /healthz >/dev/null || fail "removing a domain closed the panel"
 log "after removing a domain: only that one is closed"
+
+# The panel makes its backups and has no access to Docker (#677).
+docker inspect norix-control-plane-1 --format '{{json .Mounts}}' | grep -q docker.sock && fail "the panel has the Docker socket"
+backup() {
+  curl -fsS -X POST -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/ops/backups" >"$WORK/backup.json" || return 1
+  jq -e '[.. | objects | .Status? // empty] | index("completed")' "$WORK/backup.json"
+}
+backup >/dev/null || fail "backup of the panel: $(cat "$WORK/backup.json")"
+log "backup of the panel: OK, without Docker"
+
+# Hosted mode on a server that already has an app: the panel says it, and does not delete it (#677).
+container="$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")"
+NORIX_REPO="$WORK/source" NORIX_REF=smoke "$ROOT/scripts/get-norix.sh" --hosted
+[[ -z "$(docker ps -aq --filter name=norix-agent-1)" ]] || fail "hosted mode has an agent on the server of the panel"
+eventually 60 https "$PANEL" /healthz
+[[ "$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")" == "$container" ]] || fail "hosted mode touched an app"
+warned() { docker logs norix-control-plane-1 2>&1 | grep -q "this server still has apps"; }
+eventually 30 warned
+refused() { ! rpc "$1" "$2" >"$WORK/refused" 2>&1 || fail "$1 was accepted in hosted mode"; }
+refused SandboxService/CreateSandbox "{\"projectId\":\"$PROJECT\",\"name\":\"lab\"}"
+refused WorkloadService/Deploy "{\"workload\":{\"id\":\"$WORKLOAD\"},\"containerPort\":80}"
+backup >/dev/null || fail "backup in hosted mode: $(cat "$WORK/backup.json")"
+log "hosted mode: no agent, HTTPS for the panel, the old app is still there and nothing new starts"
 log OK

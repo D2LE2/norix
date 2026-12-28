@@ -76,6 +76,9 @@ func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, san
 	if err != nil {
 		return Sandbox{}, err
 	}
+	if HostedMode() {
+		return Sandbox{}, ErrHostedSandbox
+	}
 	if !SandboxesAvailable(ctx) {
 		return Sandbox{}, ErrNoContainerEngine
 	}

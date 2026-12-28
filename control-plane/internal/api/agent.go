@@ -81,6 +81,9 @@ func (service AgentService) EnrollNode(ctx context.Context, request *paasv1.Enro
 		if strings.Contains(err.Error(), "join token is invalid") {
 			return nil, connect.NewError(connect.CodeUnauthenticated, "join token is invalid or expired")
 		}
+		if errors.Is(err, db.ErrPanelServerNode) {
+			return nil, failedPrecondition(err.Error())
+		}
 		if strings.Contains(err.Error(), "NORIX_MAX_NODES_PER_ORG") {
 			return nil, invalidArgument(err.Error())
 		}
@@ -575,7 +578,7 @@ func (service AgentService) ListNodes(ctx context.Context, _ *paasv1.ListNodesRe
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
-	if _, err := db.EnsureLocalNode(ctx, service.pool, identity.OrganizationID, db.DetectHostCapabilities()); err != nil {
+	if _, err := db.EnsureLocalNode(ctx, service.pool, identity.OrganizationID, db.DetectHostCapabilities()); err != nil && !db.HostedMode() {
 		agentLogger.Warn("ensure local node failed", "error", err)
 	}
 	stored, err := db.ListNodes(ctx, service.pool, identity.OrganizationID)
@@ -584,6 +587,9 @@ func (service AgentService) ListNodes(ctx context.Context, _ *paasv1.ListNodesRe
 	}
 	nodes := make([]*paasv1.Node, 0, len(stored))
 	for _, item := range stored {
+		if item.IsLocal && db.HostedMode() {
+			continue
+		}
 		nodes = append(nodes, nodeToProto(item))
 	}
 	return &paasv1.ListNodesResponse{Nodes: nodes}, nil
@@ -764,6 +770,9 @@ func (service AgentService) CordonNode(ctx context.Context, request *paasv1.Cord
 	node, err := db.SetNodeCordon(ctx, service.pool, identity.OrganizationID, nodeID, request.GetCordoned(), db.AuditActor{
 		UserID: identity.UserID, Email: identity.Email,
 	})
+	if errors.Is(err, db.ErrPanelServerNode) {
+		return nil, failedPrecondition(err.Error())
+	}
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}
@@ -800,6 +809,9 @@ func (service AgentService) DrainNode(ctx context.Context, request *paasv1.Drain
 	node, err := db.SetNodeDrain(ctx, service.pool, identity.OrganizationID, nodeID, request.GetDraining(), db.AuditActor{
 		UserID: identity.UserID, Email: identity.Email,
 	})
+	if errors.Is(err, db.ErrPanelServerNode) {
+		return nil, failedPrecondition(err.Error())
+	}
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}

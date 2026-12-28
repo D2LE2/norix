@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Hosted mode** (#677): the panel runs nothing from its users on its own server, only on the nodes that you connect. Install or update with `--hosted`, or set `NORIX_HOSTED_MODE=1`. It is off by default, and it never deletes what the server already has. [Guide](docs/user/hosted-mode.md).
 - **AI assistants** (#603): connect Claude Code or another MCP client from the panel, with nothing to install. It finds apps by their name, and can only look unless you choose more. The panel serves MCP at `/mcp`; `norix-mcp` stays for clients that need a local program.
 - **Duplicate in another environment** (#617), in the menu of an app: the same settings, without data or domains. You choose which variables are copied, and it stays stopped until you deploy it.
 - Notifications by **Telegram**, and for **every project at once**, also the ones that come later (#310). Before, each new project was silent until somebody added a channel to it.
@@ -62,6 +63,8 @@
 
 ### Fixed
 
+- `NORIX_MAX_NODES_PER_ORG` counts the nodes of one organization (#677). It counted the ones of all of them.
+- With Docker, the panel can make and restore its own backups (#677). Its image had no PostgreSQL client, so it asked Docker, which it cannot use by default, and the backup failed.
 - **Security:** signing in with OIDC refuses an email that the provider says is not verified, and no longer uses `preferred_username` as an email (#660). Before, with a provider where people choose their own email, a person could enter the account of another. If your provider sends no `email`, add that claim to the ID token.
 - Adding someone without an account to a team says that you have to invite them first, and a negative limit is rejected with its reason (#344). Both were an internal error.
 - After removing a domain, the API and the CLI still gave it as the domain of the app (#346).

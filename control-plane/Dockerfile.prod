@@ -16,7 +16,8 @@ COPY --from=web /web/dist ./internal/webui/dist
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /norix-control-plane ./cmd/server
 
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates curl \
+# The PostgreSQL client makes and restores the backups of the panel, without access to Docker (#677).
+RUN apk add --no-cache ca-certificates curl postgresql17-client \
     && addgroup -S norix \
     && adduser -S -D -H -G norix norix
 # docker CLI only — daemon is the host via /var/run/docker.sock

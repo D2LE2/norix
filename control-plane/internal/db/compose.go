@@ -19,6 +19,9 @@ import (
 
 // AnalyzeComposeFromGit shallow-clones the repo and parses the compose file.
 func AnalyzeComposeFromGit(gitURL, gitRef, composePath string) (composeparse.Stack, error) {
+	if HostedMode() {
+		return composeparse.Stack{}, ErrHostedClone
+	}
 	gitURL = strings.TrimSpace(gitURL)
 	if gitURL == "" {
 		return composeparse.Stack{}, fmt.Errorf("git url is required")

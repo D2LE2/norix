@@ -31,6 +31,7 @@
   ["autoscaler","beta","Autoscaler","Autoescalado"],
   ["web-shell","beta","Web terminal","Terminal web"],
   ["agent-auth","beta","Agent credentials","Credenciales del agent"],
+  ["hosted-mode","beta","No apps on the server of the panel","Sin apps en el servidor del panel"],
   ["docker-socket","beta","The Docker socket","El socket de Docker"]]},
  {"en":"Automate","es":"Automatizar","items":[
   ["cli","beta","Command line","Línea de comandos"],

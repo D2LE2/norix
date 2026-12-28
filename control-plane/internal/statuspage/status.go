@@ -21,6 +21,7 @@ type Component struct {
 type Features struct {
 	WebShell  bool `json:"web_shell"`
 	HostShell bool `json:"host_shell"`
+	Hosted    bool `json:"hosted"`
 }
 
 type Report struct {
@@ -93,6 +94,7 @@ func Build(ctx context.Context, pool *pgxpool.Pool, version string) Report {
 		Features: Features{
 			WebShell:  webShell,
 			HostShell: webShell && envOn("NORIX_NODE_HOST_SHELL"),
+			Hosted:    envOn("NORIX_HOSTED_MODE"),
 		},
 	}
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
@@ -23,6 +24,9 @@ func (service WorkloadService) AnalyzeComposeFromGit(ctx context.Context, reques
 		return nil, invalidArgument("git url is required")
 	}
 	stack, err := db.AnalyzeComposeFromGit(gitURL, request.GetGitRef(), request.GetComposePath())
+	if errors.Is(err, db.ErrHostedClone) {
+		return nil, failedPrecondition(err.Error())
+	}
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}

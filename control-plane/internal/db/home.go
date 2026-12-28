@@ -29,7 +29,7 @@ type HomeProject struct {
 
 // HomeAttention is something that a person has to look at.
 type HomeAttention struct {
-	Kind      string    `json:"kind"` // app, unready, compose, compose_part, domain, database, backup, panel_backup, node
+	Kind      string    `json:"kind"` // app, unready, compose, compose_part, domain, database, backup, panel_backup, node, panel_server
 	ID        string    `json:"id"`
 	ProjectID string    `json:"project_id"`
 	Name      string    `json:"name"`
@@ -149,6 +149,17 @@ func GetHome(ctx context.Context, pool *pgxpool.Pool, tenantID string) (Home, er
 	})
 	if err != nil {
 		return home, fmt.Errorf("home attention: %w", err)
+	}
+	if HostedMode() {
+		nodes, err := panelServerNodes(ctx, tx)
+		if err != nil {
+			return home, err
+		}
+		for _, node := range nodes {
+			if node.Things > 0 {
+				home.Attention = append(home.Attention, HomeAttention{Kind: "panel_server", ID: node.ID, Name: node.Name, Since: time.Now()})
+			}
+		}
 	}
 	rows, err = tx.Query(ctx, homeDeployments)
 	if err != nil {

@@ -191,6 +191,7 @@ const REASONS: Record<string, MessageKey> = {
   backup: 'home.need.backup',
   panel_backup: 'home.need.panelBackup',
   node: 'home.need.node',
+  panel_server: 'home.need.panelServer',
 }
 
 function Attention({ items }: { items: Home['attention'] }) {
@@ -200,6 +201,7 @@ function Attention({ items }: { items: Home['attention'] }) {
     if (item.kind === 'compose' || item.kind === 'compose_part') return `/projects/${item.project_id}/compose/${item.id}`
     if (item.kind === 'domain') return `/domains/${item.id}`
     if (item.kind === 'node') return `/nodes/${item.id}`
+    if (item.kind === 'panel_server') return '/nodes'
     return item.kind === 'panel_backup' ? '/ops' : `/databases/${item.id}`
   }
   return (

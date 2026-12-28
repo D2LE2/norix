@@ -590,6 +590,7 @@ func ReclaimPendingBuilds(ctx context.Context, pool *pgxpool.Pool, organizationI
 		    status = 'pending',
 		    updated_at = NOW()
 		WHERE status IN ('pending', 'building', 'queued')
+		  AND NOT EXISTS (SELECT 1 FROM nodes WHERE id = $1::uuid AND cordoned)
 		  AND (
 			assigned_node_id IS NULL
 			OR assigned_node_id IN (

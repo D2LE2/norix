@@ -6,6 +6,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import type { Sandbox } from '../../../gen/v1/sandbox_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { useLocale } from '../../../shared/i18n'
+import { fetchControlPlaneStatus } from '../../../shared/lib/status'
 import { useRefresh } from '../../../shared/lib/useRefresh'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
@@ -14,7 +15,7 @@ import { templateLabel, timeLeft } from '../lib/sandbox'
 import { listSandboxes } from '../services/sandboxes-api'
 import { SandboxForm } from './SandboxForm'
 
-type Data = { sandboxes: Sandbox[]; available: boolean; projects: Project[] }
+type Data = { sandboxes: Sandbox[]; available: boolean; hosted: boolean; projects: Project[] }
 
 export function SandboxesPage() {
   const { t, apiError } = useLocale()
@@ -24,8 +25,8 @@ export function SandboxesPage() {
 
   const refresh = useCallback(async () => {
     try {
-      const [found, projects] = await Promise.all([listSandboxes(), listProjects()])
-      setData({ ...found, projects })
+      const [found, projects, status] = await Promise.all([listSandboxes(), listProjects(), fetchControlPlaneStatus()])
+      setData({ ...found, projects, hosted: !!status?.features?.hosted })
       setError('')
     } catch (cause) {
       setError(apiError(cause))
@@ -82,6 +83,8 @@ export function SandboxesPage() {
             </table>
           </div>
         </div>
+      ) : data.hosted ? (
+        <ResourceEmpty framed icon={<Boxes />} title={t('sandboxes.hostedTitle')} description={t('sandboxes.hostedDesc')} actionLabel={t('sandboxes.offAction')} actionHref="https://github.com/D2LE2/norix/blob/main/docs/user/hosted-mode.md" />
       ) : !data.available ? (
         <ResourceEmpty framed icon={<Boxes />} title={t('sandboxes.offTitle')} description={t('sandboxes.offDesc')} actionLabel={t('sandboxes.offAction')} actionHref="https://github.com/D2LE2/norix/blob/main/docs/user/docker-socket.md" />
       ) : !canCreate ? (

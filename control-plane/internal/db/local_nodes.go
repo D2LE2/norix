@@ -31,10 +31,7 @@ const localNodeName = "control-plane"
 const EmbeddedRuntimeEnv = "NORIX_EMBEDDED_RUNTIME"
 
 // EmbeddedRuntimeEnabled reports whether the control plane runs containers itself.
-func EmbeddedRuntimeEnabled() bool {
-	v := strings.TrimSpace(strings.ToLower(os.Getenv(EmbeddedRuntimeEnv)))
-	return v == "1" || v == "true" || v == "yes" || v == "on"
-}
+func EmbeddedRuntimeEnabled() bool { return envOn(EmbeddedRuntimeEnv) && !HostedMode() }
 
 // idleLocalNode is true for the row of the control plane in nodes n when nothing runs containers there.
 const idleLocalNode = `(n.is_local AND NOT n.docker_socket AND NOT n.containerd_socket)`
@@ -157,6 +154,9 @@ func detectKVMLevel() uint32 {
 
 // EnsureLocalNode upserts the per-org embedded control-plane node and marks it online.
 func EnsureLocalNode(ctx context.Context, pool *pgxpool.Pool, organizationID string, caps NodeCapabilities) (Node, error) {
+	if HostedMode() {
+		return Node{}, ErrPanelServerNode
+	}
 	if caps.Hostname == "" {
 		caps = DetectHostCapabilities()
 	}
