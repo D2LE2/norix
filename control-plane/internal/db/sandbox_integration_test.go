@@ -84,6 +84,73 @@ func TestSandboxRunsCommandsWithLimits(t *testing.T) {
 	}
 }
 
+// Every control of the baseline, as the kernel and Docker see it (#388).
+func TestSandboxBaseline(t *testing.T) {
+	f, create := sandboxFixture(t)
+	t.Setenv("NORIX_SANDBOX_DISK_MB", "20")
+	item := create(db.Sandbox{Name: "baseline"})
+	name := db.SandboxContainerName(item.ID)
+	for control, want := range map[string]string{
+		"{{.HostConfig.Privileged}}":                           "false",
+		"{{len .Mounts}} {{len .HostConfig.Binds}}":            "0 0",
+		"{{len .HostConfig.Devices}}":                          "0",
+		"{{.HostConfig.NetworkMode}}":                          "none",
+		"{{.HostConfig.PidMode}}|{{.HostConfig.UTSMode}}":      "|",
+		"{{.HostConfig.IpcMode}} {{.HostConfig.CgroupnsMode}}": "private private",
+		"{{.HostConfig.PidsLimit}} {{.HostConfig.NanoCpus}}":   "512 1000000000",
+		"{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}":    "67108864 67108864",
+	} {
+		out, err := exec.Command("docker", "inspect", "-f", control, name).CombinedOutput()
+		if err != nil || strings.TrimSpace(string(out)) != want {
+			t.Errorf("%s = %s, want %s", control, out, want)
+		}
+	}
+	run := func(script string) (string, int32) {
+		t.Helper()
+		out, code, err := db.ExecInSandbox(f.ctx, item, []string{"sh", "-c", script}, time.Minute)
+		f.must(err)
+		return out, code
+	}
+	status, _ := run("cat /proc/self/status")
+	// CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID and SETUID.
+	for _, want := range []string{"NoNewPrivs:\t1", "Seccomp:\t2", "CapEff:\t00000000000000eb", "CapBnd:\t00000000000000eb"} {
+		if !strings.Contains(status, want) {
+			t.Errorf("no %q in:\n%s", want, status)
+		}
+	}
+	for what, script := range map[string]string{
+		"the Docker socket":     "ls /var/run/docker.sock /run/docker.sock",
+		"mount":                 "mount -t tmpfs none /mnt",
+		"the clock":             "date -s 2020-01-01; [ $(date +%Y) = 2020 ]",
+		"a device of the disk":  "mknod /tmp/disk b 8 0",
+		"the kernel settings":   "echo 1 > /proc/sys/kernel/panic",
+		"the network":           "ping -c 1 -W 1 1.1.1.1",
+		"a file over the limit": "head -c 30000000 /dev/zero > /big && [ $(wc -c < /big) = 30000000 ]",
+	} {
+		if out, code := run(script); code == 0 {
+			t.Errorf("a sandbox can use %s: %s", what, out)
+		}
+	}
+	if out, code := run("apk --version && touch /etc/test /root/test /tmp/test"); code != 0 {
+		t.Errorf("normal use: %d %s", code, out)
+	}
+
+	// Many files that are small enough.
+	small := create(db.Sandbox{Name: "small"})
+	run("rm -f /big; for i in 1 2 3; do head -c 10000000 /dev/zero > /big$i; done")
+	removed, err := db.RemoveSandboxesOverDisk(f.ctx, f.app, f.org)
+	f.must(err)
+	if len(removed) != 1 || removed[0] != "baseline" || sandboxExists(item) || !sandboxExists(small) {
+		t.Fatalf("removed %v", removed)
+	}
+
+	t.Setenv("NORIX_SANDBOX_READ_ONLY", "1")
+	item = create(db.Sandbox{Name: "read-only"})
+	if out, code := run("touch /tmp/a /root/a && ! touch /etc/a && ! touch /usr/bin/a"); code != 0 {
+		t.Errorf("read-only: %d %s", code, out)
+	}
+}
+
 func TestSandboxesLeaveNoContainers(t *testing.T) {
 	f, create := sandboxFixture(t)
 	cancelled, cancel := context.WithCancel(f.ctx)

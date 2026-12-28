@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -90,6 +91,7 @@ func EnsureSandboxContainer(ctx context.Context, item Sandbox) error {
 		return fmt.Errorf("sandbox %s has expired", item.Name)
 	}
 	name := SandboxContainerName(item.ID)
+	disk := sandboxDiskBytes()
 	out, err := exec.CommandContext(ctx, engine, "inspect", "-f", "{{.State.Running}}", name).CombinedOutput()
 	if err == nil && strings.TrimSpace(string(out)) == "true" {
 		return nil
@@ -105,12 +107,23 @@ func EnsureSandboxContainer(ctx context.Context, item Sandbox) error {
 		"--pids-limit", "512",
 		"--security-opt", "no-new-privileges",
 		"--cap-drop", "ALL",
+		"--ulimit", "core=0",
+		// One file. RemoveSandboxesOverDisk looks at all of them together.
+		"--ulimit", fmt.Sprintf("fsize=%d", disk),
 		"--label", "norix.sandbox_id=" + item.ID,
 		"--label", "norix.sandbox=1",
 	}
 	// What installing packages needs.
 	for _, capability := range []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"} {
 		args = append(args, "--cap-add", capability)
+	}
+	if engine == "docker" {
+		// Also when somebody turned the profile off for the other containers of the server.
+		args = append(args, "--security-opt", "seccomp=builtin", "--cgroupns", "private")
+	}
+	if envOn("NORIX_SANDBOX_READ_ONLY") {
+		// Only in memory, so it counts for the memory limit.
+		args = append(args, "--read-only", "--tmpfs", "/tmp", "--tmpfs", "/root")
 	}
 	if item.EgressMode != "open" {
 		args = append(args, "--network", "none")
@@ -179,6 +192,38 @@ func sandboxContainers(ctx context.Context) ([]string, error) {
 	defer cancel()
 	out, err := exec.CommandContext(ctx, engine, "ps", "-a", "--filter", "label=norix.sandbox=1", "--format", "{{.Names}}").Output()
 	return strings.Fields(string(out)), err
+}
+
+// sandboxDiskBytes is what a sandbox can write (NORIX_SANDBOX_DISK_MB).
+func sandboxDiskBytes() int64 {
+	if mb, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("NORIX_SANDBOX_DISK_MB")), 10, 32); err == nil && mb > 0 {
+		return mb << 20
+	}
+	return 5 << 30
+}
+
+// writtenBySandboxes maps the name of each container to the bytes that it wrote on the disk.
+func writtenBySandboxes(ctx context.Context, names []string) (map[string]int64, error) {
+	engine, err := containerEngine()
+	if err != nil {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	// It fails when one of them has just ended, and prints the others.
+	out, err := exec.CommandContext(ctx, engine, append([]string{"inspect", "-s", "-f", "{{.Name}} {{.SizeRw}}"}, names...)...).Output()
+	written := map[string]int64{}
+	for line := range strings.Lines(string(out)) {
+		var name string
+		var bytes int64
+		if _, scanErr := fmt.Sscan(line, &name, &bytes); scanErr == nil {
+			written[strings.TrimPrefix(name, "/")] = bytes
+		}
+	}
+	if len(written) == 0 {
+		return nil, err
+	}
+	return written, nil
 }
 
 type limitedOutput struct{ buf bytes.Buffer }
