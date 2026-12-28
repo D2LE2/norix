@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Recover the panel on a new server** (#480): `norix-control-plane restore FILE` puts a backup in an empty database, and the nodes connect again on their own. [The steps](docs/runbooks/DISASTER_RECOVERY.md) run in CI: the panel and its database are destroyed, and the apps never stop.
+- Service objectives with alerts for Prometheus, and what to do when each one fires (#480): [SLO.md](docs/runbooks/SLO.md) and [INCIDENT_RESPONSE.md](docs/runbooks/INCIDENT_RESPONSE.md). `/metrics` also has the requests of the API, the deployments, the nodes and the age of the last backup.
 - **Hosted mode** (#677): the panel runs nothing from its users on its own server, only on the nodes that you connect. Install or update with `--hosted`, or set `NORIX_HOSTED_MODE=1`. It is off by default, and it never deletes what the server already has. [Guide](docs/user/hosted-mode.md).
 - **AI assistants** (#603): connect Claude Code or another MCP client from the panel, with nothing to install. It finds apps by their name, and can only look unless you choose more. The panel serves MCP at `/mcp`; `norix-mcp` stays for clients that need a local program.
 - **Duplicate in another environment** (#617), in the menu of an app: the same settings, without data or domains. You choose which variables are copied, and it stays stopped until you deploy it.
@@ -65,6 +67,7 @@
 
 ### Fixed
 
+- `/metrics` repeated the same series, and Prometheus refused all of them (#480).
 - A new database goes to one node only (#677). With several nodes, two could start an empty copy each. It never goes to a paused node, nor to one without Docker.
 - Wasm functions (experimental, #341) work with current versions of Wasmtime: the agent used options that no longer exist, so none answered and the panel said **Running**. A function that stops starts again, and the panel says when it does not answer.
 - **Security:** updated dependencies of the panel, the agent and the CLI (#678). The driver of PostgreSQL fixes three vulnerabilities. If your `DATABASE_URL` has `sslmode=verify-ca` and no `sslrootcert`, the name of the server must now match its certificate.

@@ -246,7 +246,7 @@ func main() {
 		})
 	}
 
-	handler := api.WithClientCertFingerprint(api.WithCORS(newHandler(authService)))
+	handler := api.WithRequestMetrics(api.WithClientCertFingerprint(api.WithCORS(newHandler(authService))))
 	server := &http.Server{
 		Addr:              httpAddress(),
 		Handler:           handler,

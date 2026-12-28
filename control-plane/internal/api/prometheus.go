@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/D2LE2/norix/control-plane/internal/db"
@@ -24,28 +25,61 @@ func PrometheusMetricsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFun
 			http.Error(response, "org_id is not your organization", http.StatusForbidden)
 			return
 		}
-		samples, err := db.ListMetricSamples(request.Context(), appPool, orgID, "", "", 50)
+		samples, err := db.ListMetricSamples(request.Context(), appPool, orgID, "", "", 500)
+		if err != nil {
+			http.Error(response, "metrics error", http.StatusInternalServerError)
+			return
+		}
+		slo, err := db.GetSLOMetrics(request.Context(), appPool, orgID)
 		if err != nil {
 			http.Error(response, "metrics error", http.StatusInternalServerError)
 			return
 		}
 		var builder strings.Builder
-		for _, sample := range samples {
-			name := sanitizePromName(sample.Name)
-			builder.WriteString("# TYPE ")
-			builder.WriteString(name)
-			builder.WriteString(" gauge\n")
-			builder.WriteString(name)
-			builder.WriteString("{node_id=\"")
-			builder.WriteString(sample.NodeID)
-			builder.WriteString("\"}")
-			builder.WriteString(" ")
-			builder.WriteString(fmt.Sprintf("%g", sample.Value))
-			builder.WriteString("\n")
+		writeSamples(&builder, samples)
+		writeSLOMetrics(&builder, slo)
+		// These are of the whole panel, not of one organization.
+		if requireMutator(identity) == nil {
+			requests.write(&builder)
 		}
 		response.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		response.WriteHeader(http.StatusOK)
 		_, _ = response.Write([]byte(builder.String()))
+	}
+}
+
+// writeSamples writes the newest value of each series: Prometheus refuses two of the same.
+func writeSamples(out *strings.Builder, newestFirst []db.MetricSample) {
+	names := []string{}
+	series := map[string][]string{}
+	seen := map[string]bool{}
+	for _, sample := range newestFirst {
+		name := sanitizePromName(sample.Name)
+		if key := name + " " + sample.NodeID; seen[key] {
+			continue
+		} else {
+			seen[key] = true
+		}
+		if series[name] == nil {
+			names = append(names, name)
+		}
+		series[name] = append(series[name], fmt.Sprintf("%s{node_id=\"%s\"} %g\n", name, sample.NodeID, sample.Value))
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		fmt.Fprintf(out, "# TYPE %s gauge\n%s", name, strings.Join(series[name], ""))
+	}
+}
+
+func writeSLOMetrics(out *strings.Builder, slo db.SLOMetrics) {
+	fmt.Fprintf(out, "# TYPE norix_nodes gauge\nnorix_nodes{state=\"online\"} %d\nnorix_nodes{state=\"offline\"} %d\n", slo.NodesOnline, slo.NodesOffline)
+	out.WriteString("# TYPE norix_deployments gauge\n")
+	for _, window := range db.SLOWindows {
+		fmt.Fprintf(out, "norix_deployments{result=\"ok\",window=\"%s\"} %d\n", window, slo.Deployed[window])
+		fmt.Fprintf(out, "norix_deployments{result=\"failed\",window=\"%s\"} %d\n", window, slo.Failed[window])
+	}
+	if slo.PanelBackupAge >= 0 {
+		fmt.Fprintf(out, "# TYPE norix_panel_backup_age_seconds gauge\nnorix_panel_backup_age_seconds %.0f\n", slo.PanelBackupAge)
 	}
 }
 

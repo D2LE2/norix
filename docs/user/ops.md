@@ -2,12 +2,12 @@
 
 > A backup holds the whole panel database. Only the **owner** and **admin** roles can create, download or restore one; members only see the list.
 >
-> `GET /metrics` (Prometheus format) needs a [personal access token](access.md): `Authorization: Bearer <token>`. It returns the metrics of the token's organization.
+> `GET /metrics` (Prometheus format) needs a [personal access token](access.md): `Authorization: Bearer <token>`. It returns the metrics of the token's organization. The objectives and alerts for your Prometheus are in [Service objectives](../runbooks/SLO.md).
 
 **Backups** (`/ops`) has the backups of the panel: users, projects, apps and their settings. It does not have the data of your databases or volumes.
 
 - **Create a backup** saves a file in the folder of `NORIX_BACKUP_DIR`, on the server of the panel. If it fails, the list says why.
-- **Download** gives you that file. Keep one in another place: if you lose the server, you lose the backups that are on it.
+- **Download** gives you that file. Keep one in another place: if you lose the server, you lose the backups that are on it. To take one every day, and to put it on a new server: [The server of the panel is lost](../runbooks/DISASTER_RECOVERY.md).
 - **Restore** takes the panel back to that moment. You type a word to confirm it.
 
 What failed is in **Metrics**.

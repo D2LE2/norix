@@ -139,6 +139,27 @@ backup() {
 backup >/dev/null || fail "backup of the panel: $(cat "$WORK/backup.json")"
 log "backup of the panel: OK, without Docker"
 
+# The server of the panel is lost, and only a downloaded backup and the settings file are left:
+# docs/runbooks/DISASTER_RECOVERY.md with Docker (#480).
+container="$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")"
+curl -fsS -H "Authorization: Bearer $TOKEN" -o "$WORK/panel.sql" \
+  "$NORIX_CP_URL/api/ops/backups/$(jq -r '[.. | objects | select(.Status? == "completed") | .ID][0]' "$WORK/backup.json")/download"
+cp "$ENV_FILE" "$WORK/saved.env"
+docker rm -fv norix-control-plane-1 norix-postgres-1 >/dev/null
+docker volume rm norix_norix_postgres_data >/dev/null
+rm -rf /data/norix/source
+install -D -m 600 "$WORK/saved.env" "$ENV_FILE"
+NORIX_REPO="$WORK/source" NORIX_REF=smoke "$ROOT/scripts/get-norix.sh"
+docker stop norix-control-plane-1 >/dev/null
+(cd /data/norix/source && docker compose --env-file .env -f deploy/norix/docker-compose.prod.yml \
+  run --rm -v "$WORK/panel.sql:/restore/panel.sql:ro" control-plane restore /restore/panel.sql)
+docker start norix-control-plane-1 >/dev/null
+eventually 60 https "$PANEL" /healthz
+eventually 60 online
+eventually 60 settled
+[[ "$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")" == "$container" ]] || fail "the recovery started the app again"
+log "new panel from a backup: the node is connected and the app was not restarted"
+
 # Hosted mode on a server that already has an app: the panel says it, and does not delete it (#677).
 container="$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")"
 NORIX_REPO="$WORK/source" NORIX_REF=smoke "$ROOT/scripts/get-norix.sh" --hosted
