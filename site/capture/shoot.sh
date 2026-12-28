@@ -7,7 +7,7 @@ TMP="$(mktemp -d)"; PG=norix-site-shots; PORT=18293; CP=''; ALIVE=''
 trap '[[ -z "$ALIVE" ]] || kill "$ALIVE" 2>/dev/null; [[ -z "$CP" ]] || kill "$CP" 2>/dev/null; docker rm -f -v "$PG" >/dev/null 2>&1; git checkout -q -- control-plane/internal/webui; git clean -fdq control-plane/internal/webui; rm -rf "$TMP"' EXIT
 sql() { docker exec -i "$PG" psql -h 127.0.0.1 -U norix -d norix -v ON_ERROR_STOP=1 -qAt "$@"; }
 
-(cd web && npx vite build >"$TMP/web.log")
+(cd web && bun run build >"$TMP/web.log")
 rm -rf control-plane/internal/webui/dist && cp -r web/dist control-plane/internal/webui/dist
 (cd control-plane && go build -o "$TMP/norix" ./cmd/server)
 

@@ -1,9 +1,9 @@
-FROM node:22-alpine AS web
+FROM oven/bun:1.4.5-alpine AS web
 WORKDIR /web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci
+COPY web/package.json web/bun.lock ./
+RUN bun install --frozen-lockfile
 COPY web/ ./
-RUN npm run build
+RUN bun run build
 
 FROM golang:1.27-alpine AS build
 WORKDIR /src

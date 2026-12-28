@@ -230,7 +230,7 @@ $([ "$WITH_REGISTRY" -eq 1 ] && printf '  Registry   127.0.0.1:5000 (zot)\n' || 
 Next (separate terminals):
 
   cd control-plane && set -a && . ./.env && set +a && go run ./cmd/server
-  cd web && npm install && npm run dev -- --host 127.0.0.1 --port 5173
+  cd web && bun install && bun run dev --host 127.0.0.1 --port 5173
   # agent: UI → Nodes → join token, then cargo run in agent/
 
 Smoke:

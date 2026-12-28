@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the Playwright tests against a real control plane, with its web, and a real agent (#314).
-# Needs docker, jq, curl, openssl, npm packages of web/ and "npx playwright install chromium".
+# Needs docker, jq, curl, openssl, the packages of web/ (bun install) and "npx playwright install chromium".
 #
 #   test/smoke/browser.sh [arguments of playwright test]
 #
@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
 # shellcheck source=../lib/rpc.sh
 source "$ROOT/test/lib/rpc.sh"
-for tool in docker jq curl openssl npx; do
+for tool in docker jq curl openssl bun npx; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 
@@ -56,7 +56,7 @@ trap cleanup EXIT
 
 if [[ -z "${NORIX_CP_BIN:-}" ]]; then
   NORIX_CP_BIN="$WORK/norix-control-plane"
-  (cd "$ROOT/web" && npm run build >/dev/null)
+  (cd "$ROOT/web" && bun run build >/dev/null)
   # The copy in the repository is not changed.
   mkdir "$WORK/src"
   cp -r "$ROOT/control-plane" "$WORK/src/"
