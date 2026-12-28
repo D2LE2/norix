@@ -1,0 +1,94 @@
+# Alerts of the SLOs of the panel (#480). What each one means and what to do: docs/runbooks/SLO.md
+# Test: promtool test rules deploy/prometheus/slo-rules.test.yml
+groups:
+  - name: norix-slo
+    interval: 30s
+    rules:
+      - record: norix:api_errors:ratio5m
+        expr: sum(rate(norix_http_requests_total{code="5xx"}[5m])) / sum(rate(norix_http_requests_total[5m]))
+      - record: norix:api_errors:ratio30m
+        expr: sum(rate(norix_http_requests_total{code="5xx"}[30m])) / sum(rate(norix_http_requests_total[30m]))
+      - record: norix:api_errors:ratio1h
+        expr: sum(rate(norix_http_requests_total{code="5xx"}[1h])) / sum(rate(norix_http_requests_total[1h]))
+      - record: norix:api_errors:ratio6h
+        expr: sum(rate(norix_http_requests_total{code="5xx"}[6h])) / sum(rate(norix_http_requests_total[6h]))
+      - record: norix:api_slow:ratio5m
+        expr: 1 - sum(rate(norix_http_request_duration_seconds_bucket{le="1"}[5m])) / sum(rate(norix_http_request_duration_seconds_count[5m]))
+      - record: norix:api_slow:ratio30m
+        expr: 1 - sum(rate(norix_http_request_duration_seconds_bucket{le="1"}[30m])) / sum(rate(norix_http_request_duration_seconds_count[30m]))
+      - record: norix:api_slow:ratio1h
+        expr: 1 - sum(rate(norix_http_request_duration_seconds_bucket{le="1"}[1h])) / sum(rate(norix_http_request_duration_seconds_count[1h]))
+      - record: norix:api_slow:ratio6h
+        expr: 1 - sum(rate(norix_http_request_duration_seconds_bucket{le="1"}[6h])) / sum(rate(norix_http_request_duration_seconds_count[6h]))
+
+      # The panel does not answer at all.
+      - alert: NorixPanelDown
+        expr: up{job="norix"} == 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: The panel has not answered for 5 minutes
+          runbook: docs/runbooks/SLO.md#availability-of-the-api
+
+      # 14.4 times too fast: the errors of a month in two days. 6 times: in five days.
+      - alert: NorixApiErrorsFast
+        expr: norix:api_errors:ratio1h > 14.4 * 0.005 and norix:api_errors:ratio5m > 14.4 * 0.005
+        labels: { severity: page }
+        annotations:
+          summary: "The API fails: {{ $value | humanizePercentage }} of the requests of the last hour"
+          runbook: docs/runbooks/SLO.md#availability-of-the-api
+      - alert: NorixApiErrorsSlow
+        expr: norix:api_errors:ratio6h > 6 * 0.005 and norix:api_errors:ratio30m > 6 * 0.005
+        labels: { severity: ticket }
+        annotations:
+          summary: "The API fails more than it should: {{ $value | humanizePercentage }} in 6 hours"
+          runbook: docs/runbooks/SLO.md#availability-of-the-api
+
+      - alert: NorixApiSlowFast
+        expr: norix:api_slow:ratio1h > 14.4 * 0.01 and norix:api_slow:ratio5m > 14.4 * 0.01
+        labels: { severity: page }
+        annotations:
+          summary: "The API is slow: {{ $value | humanizePercentage }} of the requests take more than one second"
+          runbook: docs/runbooks/SLO.md#speed-of-the-api
+      - alert: NorixApiSlowSlow
+        expr: norix:api_slow:ratio6h > 6 * 0.01 and norix:api_slow:ratio30m > 6 * 0.01
+        labels: { severity: ticket }
+        annotations:
+          summary: "The API is slower than it should be: {{ $value | humanizePercentage }} in 6 hours"
+          runbook: docs/runbooks/SLO.md#speed-of-the-api
+
+      # At least 3, because one bad deployment of one app is not a problem of Norix.
+      - alert: NorixDeploymentsFail
+        expr: |
+          sum(norix_deployments{result="failed",window="1h"}) >= 3
+          and sum(norix_deployments{result="failed",window="1h"}) / sum(norix_deployments{window="1h"}) > 0.5
+          and sum(norix_deployments{result="failed",window="6h"}) / sum(norix_deployments{window="6h"}) > 0.2
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: More than half of the deployments of the last hour failed
+          runbook: docs/runbooks/SLO.md#deployments-that-work
+
+      - alert: NorixNodeOffline
+        expr: sum(norix_nodes{state="offline"}) > 0
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "Nodes that have not been connected for 10 minutes: {{ $value }}"
+          runbook: docs/runbooks/SLO.md#connected-nodes
+      - alert: NorixNodesUnstable
+        expr: |
+          sum(avg_over_time(norix_nodes{state="offline"}[6h])) / sum(avg_over_time(norix_nodes[6h])) > 6 * 0.005
+          and sum(avg_over_time(norix_nodes{state="offline"}[30m])) / sum(avg_over_time(norix_nodes[30m])) > 6 * 0.005
+        labels: { severity: ticket }
+        annotations:
+          summary: The nodes lose their connection too often
+          runbook: docs/runbooks/SLO.md#connected-nodes
+
+      - alert: NorixPanelBackupOld
+        expr: norix_panel_backup_age_seconds > 26 * 3600 or absent(norix_panel_backup_age_seconds) and on() up{job="norix"} == 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: There is no backup of the panel from the last day
+          runbook: docs/runbooks/SLO.md#backup-of-the-panel

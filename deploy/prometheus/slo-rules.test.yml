@@ -1,0 +1,139 @@
+# Each alert with the failure that it is for, and none when all is well (#480).
+#   promtool test rules slo-rules.test.yml
+rule_files: [slo-rules.yml]
+evaluation_interval: 30s
+tests:
+  - name: all is well
+    interval: 30s
+    input_series:
+      - { series: 'up{job="norix"}', values: "1x900" }
+      - { series: 'norix_http_requests_total{code="2xx"}', values: "0+100x900" }
+      - { series: 'norix_http_requests_total{code="5xx"}', values: "0x900" }
+      - { series: 'norix_http_request_duration_seconds_bucket{le="1"}', values: "0+100x900" }
+      - { series: 'norix_http_request_duration_seconds_count', values: "0+100x900" }
+      - { series: 'norix_deployments{result="ok",window="1h"}', values: "10x900" }
+      - { series: 'norix_deployments{result="failed",window="1h"}', values: "2x900" }
+      - { series: 'norix_deployments{result="ok",window="6h"}', values: "30x900" }
+      - { series: 'norix_deployments{result="failed",window="6h"}', values: "2x900" }
+      - { series: 'norix_nodes{state="online"}', values: "3x900" }
+      - { series: 'norix_nodes{state="offline"}', values: "0x900" }
+      - { series: 'norix_panel_backup_age_seconds', values: "3600x900" }
+    alert_rule_test:
+      - { eval_time: 7h, alertname: NorixPanelDown }
+      - { eval_time: 7h, alertname: NorixApiErrorsFast }
+      - { eval_time: 7h, alertname: NorixApiErrorsSlow }
+      - { eval_time: 7h, alertname: NorixApiSlowFast }
+      - { eval_time: 7h, alertname: NorixApiSlowSlow }
+      - { eval_time: 7h, alertname: NorixDeploymentsFail }
+      - { eval_time: 7h, alertname: NorixNodeOffline }
+      - { eval_time: 7h, alertname: NorixNodesUnstable }
+      - { eval_time: 7h, alertname: NorixPanelBackupOld }
+
+  - name: one request in ten fails, and is slow
+    interval: 30s
+    input_series:
+      - { series: 'norix_http_requests_total{code="2xx"}', values: "0+90x900" }
+      - { series: 'norix_http_requests_total{code="5xx"}', values: "0+10x900" }
+      - { series: 'norix_http_request_duration_seconds_bucket{le="1"}', values: "0+80x900" }
+      - { series: 'norix_http_request_duration_seconds_count', values: "0+100x900" }
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: NorixApiErrorsFast
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "The API fails: 10% of the requests of the last hour"
+              runbook: docs/runbooks/SLO.md#availability-of-the-api
+      - eval_time: 1h
+        alertname: NorixApiSlowFast
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "The API is slow: 20% of the requests take more than one second"
+              runbook: docs/runbooks/SLO.md#speed-of-the-api
+
+  - name: a small part fails for hours
+    interval: 30s
+    input_series:
+      - { series: 'norix_http_requests_total{code="2xx"}', values: "0+96x900" }
+      - { series: 'norix_http_requests_total{code="5xx"}', values: "0+4x900" }
+      - { series: 'norix_http_request_duration_seconds_bucket{le="1"}', values: "0+92x900" }
+      - { series: 'norix_http_request_duration_seconds_count', values: "0+100x900" }
+    alert_rule_test:
+      - { eval_time: 7h, alertname: NorixApiErrorsFast }
+      - { eval_time: 7h, alertname: NorixApiSlowFast }
+      - eval_time: 7h
+        alertname: NorixApiErrorsSlow
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: "The API fails more than it should: 4% in 6 hours"
+              runbook: docs/runbooks/SLO.md#availability-of-the-api
+      - eval_time: 7h
+        alertname: NorixApiSlowSlow
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: "The API is slower than it should be: 8% in 6 hours"
+              runbook: docs/runbooks/SLO.md#speed-of-the-api
+
+  - name: the errors ended, so the alert ends too
+    interval: 30s
+    input_series:
+      - { series: 'norix_http_requests_total{code="2xx"}', values: "0+90x60 5400+100x60" }
+      - { series: 'norix_http_requests_total{code="5xx"}', values: "0+10x60 600+0x60" }
+    alert_rule_test:
+      - { eval_time: 40m, alertname: NorixApiErrorsFast }
+
+  - name: the panel is down
+    interval: 30s
+    input_series:
+      - { series: 'up{job="norix"}', values: "1x10 0x30" }
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: NorixPanelDown
+        exp_alerts:
+          - exp_labels: { severity: page, job: norix }
+            exp_annotations:
+              summary: The panel has not answered for 5 minutes
+              runbook: docs/runbooks/SLO.md#availability-of-the-api
+
+  - name: deployments fail, a node is off and nobody makes backups
+    interval: 30s
+    input_series:
+      - { series: 'up{job="norix"}', values: "1x900" }
+      - { series: 'norix_deployments{result="ok",window="1h"}', values: "1x900" }
+      - { series: 'norix_deployments{result="failed",window="1h"}', values: "4x900" }
+      - { series: 'norix_deployments{result="ok",window="6h"}', values: "10x900" }
+      - { series: 'norix_deployments{result="failed",window="6h"}', values: "4x900" }
+      - { series: 'norix_nodes{state="online"}', values: "2x900" }
+      - { series: 'norix_nodes{state="offline"}', values: "1x900" }
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: NorixDeploymentsFail
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: More than half of the deployments of the last hour failed
+              runbook: docs/runbooks/SLO.md#deployments-that-work
+      - eval_time: 7h
+        alertname: NorixNodeOffline
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "Nodes that have not been connected for 10 minutes: 1"
+              runbook: docs/runbooks/SLO.md#connected-nodes
+      - eval_time: 7h
+        alertname: NorixNodesUnstable
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: The nodes lose their connection too often
+              runbook: docs/runbooks/SLO.md#connected-nodes
+      - eval_time: 7h
+        alertname: NorixPanelBackupOld
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: There is no backup of the panel from the last day
+              runbook: docs/runbooks/SLO.md#backup-of-the-panel

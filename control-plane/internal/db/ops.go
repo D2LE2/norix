@@ -279,6 +279,46 @@ func ListBackups(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Ba
 	return result, rows.Err()
 }
 
+// RestoreDump puts a dump in the place of the database of the panel. The message is what psql printed.
+func RestoreDump(ctx context.Context, path string) (message string, err error) {
+	// Prefer the migration (superuser) DSN so DROP SCHEMA / restore can succeed.
+	dsn := strings.TrimSpace(os.Getenv("MIGRATION_DATABASE_URL"))
+	if dsn == "" {
+		dsn = strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	}
+	if dsn == "" {
+		return "", fmt.Errorf("MIGRATION_DATABASE_URL or DATABASE_URL required for restore")
+	}
+	path, err = restorableDump(path)
+	if err != nil {
+		return "", fmt.Errorf("prepare the backup: %w", err)
+	}
+	defer os.Remove(path)
+
+	if bin, lookPathErr := pgTool("NORIX_PSQL", "psql"); lookPathErr == nil {
+		output, runErr := exec.CommandContext(ctx, bin, append([]string{dsn}, restoreArgs(path)...)...).CombinedOutput()
+		message, err = strings.TrimSpace(string(output)), runErr
+	} else {
+		container := postgresDockerContainer()
+		// Copy dump into the container then restore.
+		remote := "/tmp/" + filepath.Base(path)
+		if out, copyErr := exec.CommandContext(ctx, "docker", "cp", path, container+":"+remote).CombinedOutput(); copyErr != nil {
+			return "", fmt.Errorf("docker cp to %s failed (set NORIX_PG_DOCKER to your Postgres container, or install psql / NORIX_PSQL): %w (%s); also: %v", container, copyErr, strings.TrimSpace(string(out)), lookPathErr)
+		}
+		output, runErr := exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", container, "psql", "-U", "norix", "-d", "norix"}, restoreArgs(remote)...)...).CombinedOutput()
+		message, err = strings.TrimSpace(string(output)), runErr
+		if err == nil && message == "" {
+			message = fmt.Sprintf("restored via docker container %s", container)
+		}
+	}
+	if err != nil {
+		return message, err
+	}
+	// The dump has no grants and may come from an older version: without this the runtime
+	// roles cannot read the restored tables (#365).
+	return message, Migrate(dsn)
+}
+
 func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (_ Backup, err error) {
 	finish := panelTasks.start(tenantID, "panel_restore")
 	defer func() { finish(err) }()
@@ -310,55 +350,8 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 	if _, statErr := os.Stat(path); statErr != nil {
 		return backup, fmt.Errorf("backup file missing on disk at %s (set NORIX_BACKUP_DIR to the directory used when the dump was created): %w", path, statErr)
 	}
-	// Prefer the migration (superuser) DSN so DROP SCHEMA / restore can succeed.
-	dsn := strings.TrimSpace(os.Getenv("MIGRATION_DATABASE_URL"))
-	if dsn == "" {
-		dsn = strings.TrimSpace(os.Getenv("DATABASE_URL"))
-	}
-	if dsn == "" {
-		return backup, fmt.Errorf("MIGRATION_DATABASE_URL or DATABASE_URL required for restore")
-	}
-
-	path, err = restorableDump(path)
-	if err != nil {
-		return backup, fmt.Errorf("prepare the backup: %w", err)
-	}
-	defer os.Remove(path)
-
+	message, restoreErr := RestoreDump(ctx, path)
 	status := "restored"
-	message := ""
-	var restoreErr error
-
-	if bin, err := pgTool("NORIX_PSQL", "psql"); err == nil {
-		cmd := exec.CommandContext(ctx, bin, append([]string{dsn}, restoreArgs(path)...)...)
-		output, err := cmd.CombinedOutput()
-		message = strings.TrimSpace(string(output))
-		restoreErr = err
-	} else {
-		lookPathErr := err
-		container := postgresDockerContainer()
-		// Copy dump into the container then restore.
-		remote := "/tmp/" + filepath.Base(path)
-		copyCmd := exec.CommandContext(ctx, "docker", "cp", path, container+":"+remote)
-		if out, copyErr := copyCmd.CombinedOutput(); copyErr != nil {
-			restoreErr = fmt.Errorf("docker cp to %s failed (set NORIX_PG_DOCKER to your Postgres container, or install psql / NORIX_PSQL): %w (%s); also: %v", container, copyErr, strings.TrimSpace(string(out)), lookPathErr)
-			message = restoreErr.Error()
-		} else {
-			cmd := exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", container, "psql", "-U", "norix", "-d", "norix"}, restoreArgs(remote)...)...)
-			output, runErr := cmd.CombinedOutput()
-			message = strings.TrimSpace(string(output))
-			restoreErr = runErr
-			if restoreErr == nil && message == "" {
-				message = fmt.Sprintf("restored via docker container %s", container)
-			}
-		}
-	}
-
-	if restoreErr == nil {
-		// The dump has no grants and may come from an older version: without this the runtime
-		// roles cannot read the restored tables (#365).
-		restoreErr = Migrate(dsn)
-	}
 	// Open connections remember the types of the old tables and fail with "cache lookup failed" (#592).
 	pool.Reset()
 	if restoreErr != nil {
