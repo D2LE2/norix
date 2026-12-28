@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AppWindow, Database, GitBranch, Layers, Search } from 'lucide-react'
+import { AppWindow, CalendarClock, Database, GitBranch, Layers, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { appUrl } from '../../../shared/lib/app-url'
 import { relativeAge } from '../../../shared/lib/format'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { JOB_STATES } from '../../jobs/lib/job-state'
 import { resourcePath, type ProjectResource } from '../services/project-page-api'
 
 /** With fewer resources, the search only takes room. */
@@ -15,11 +16,13 @@ const TYPES: Record<ProjectResource['kind'], MessageKey> = {
   app: 'resources.list.type.application',
   database: 'project.type.database',
   compose: 'project.type.compose',
+  job: 'jobs.kind',
 }
 
 function Icon({ resource }: { resource: ProjectResource }) {
   if (resource.kind === 'database') return <Database aria-hidden />
   if (resource.kind === 'compose') return <Layers aria-hidden />
+  if (resource.kind === 'job') return <CalendarClock aria-hidden />
   return resource.from_git ? <GitBranch aria-hidden /> : <AppWindow aria-hidden />
 }
 
@@ -71,7 +74,7 @@ export function ProjectResources({ projectId, resources }: { projectId: string; 
                       {t(TYPES[resource.kind])}
                     </td>
                     <td data-label={t('resources.list.col.status')}>
-                      <StatusBadge status={resource.status} />
+                      <ResourceState resource={resource} />
                     </td>
                     <td data-label={t('resources.list.col.endpoint')}>
                       <Address resource={resource} />
@@ -87,6 +90,12 @@ export function ProjectResources({ projectId, resources }: { projectId: string; 
       )}
     </div>
   )
+}
+
+function ResourceState({ resource }: { resource: ProjectResource }) {
+  const { t } = useLocale()
+  const state = resource.kind === 'job' ? JOB_STATES[resource.status] : undefined
+  return <StatusBadge status={resource.status} tone={state?.tone} label={state ? t(state.label) : undefined} />
 }
 
 function Address({ resource }: { resource: ProjectResource }) {

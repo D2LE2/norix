@@ -281,3 +281,52 @@ func TestJobChecks(t *testing.T) {
 		t.Errorf("31 February = %v %v", times, err)
 	}
 }
+
+// Where a job is seen outside of its page.
+func TestJobInHomeProjectAndTasks(t *testing.T) {
+	f := newJobFixture(t)
+	job := f.save(db.Job{Name: "report", Image: "alpine", Command: "true", Schedule: "0 0 1 1 *"}, nil)
+	state := func() string {
+		page, err := db.GetProjectPage(f.ctx, f.app, f.org, job.ProjectID)
+		f.must(err)
+		for _, item := range page.Resources {
+			if item.Kind == "job" && item.ID == job.ID && item.Source == "alpine" {
+				return item.Status
+			}
+		}
+		return "missing"
+	}
+	tasks := func() []db.Task {
+		all, err := db.ListTasks(f.ctx, f.app, f.org)
+		f.must(err)
+		return slices.DeleteFunc(all, func(task db.Task) bool { return task.Kind != "job" })
+	}
+	if p := f.home().Projects[0]; state() != "active" || p.Resources != 2 || p.Running != 2 || p.Failing != 0 {
+		t.Fatalf("new: %s %+v", state(), p)
+	}
+	// The ones of the schedule are not a task: one every minute would never leave the indicator alone.
+	f.due(job)
+	if state() != "job_running" || len(tasks()) != 0 {
+		t.Fatalf("scheduled: %s %+v", state(), tasks())
+	}
+	f.report(f.runs(job)[0].ID, 1, "failed", "exit", "it ended with code 3", "")
+	if got := f.attention("job")[0]; state() != "failed" || got.ID != job.ID || got.ProjectID != job.ProjectID || got.Detail != "it ended with code 3" || f.home().Projects[0].Failing != 1 {
+		t.Fatalf("failed: %s %+v", state(), got)
+	}
+	run, err := db.RunJob(f.ctx, f.app, f.org, job.ID, db.AuditActor{})
+	f.must(err)
+	if got := tasks(); len(got) != 1 || got[0].Fail || got[0].Name != "report" || got[0].TargetID != job.ID {
+		t.Fatalf("by hand: %+v", got)
+	}
+	f.attention()
+	f.report(run.ID, 1, "failed", "timeout", "it took more than 3600 seconds", "")
+	if got := tasks(); len(got) != 1 || !got[0].Fail || got[0].Detail != "it took more than 3600 seconds" {
+		t.Fatalf("failed by hand: %+v", got)
+	}
+	job.Paused = true
+	f.save(job, nil)
+	f.attention()
+	if p := f.home().Projects[0]; state() != "paused" || p.Failing != 0 || p.Running != 1 {
+		t.Fatalf("paused: %s %+v", state(), p)
+	}
+}

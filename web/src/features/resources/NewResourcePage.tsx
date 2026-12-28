@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Box, Boxes, Database, GitBranch, LayoutTemplate, Loader2Icon, Search, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Box, Boxes, CalendarClock, Database, GitBranch, LayoutTemplate, Loader2Icon, Search, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -14,7 +14,7 @@ import { CODE, DATABASES, detect, SERVICE_PREFIX, SERVICE_TEXT } from './catalog
 import { Steps } from './Steps'
 
 const LAST_PROJECT = 'norix-last-project'
-const ICONS: Record<string, LucideIcon> = { git: GitBranch, image: Box, compose: Boxes }
+const ICONS: Record<string, LucideIcon> = { git: GitBranch, image: Box, compose: Boxes, job: CalendarClock }
 type Show = 'databases' | 'services' | null
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

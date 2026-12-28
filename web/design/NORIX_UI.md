@@ -145,6 +145,7 @@ settings (`NORIX_…`) keep their own names.
 | Backup | Copia (the page of the panel is **Backups**) | backup inside a Spanish sentence |
 | Deploy | Desplegar, despliegue | redeploy, deploy in Spanish |
 | Go back to this version | Volver a esta versión | rollback |
+| Scheduled job, run | Tarea programada, ejecución | cron job, cron, scheduler |
 | Pause a node · Use again | Pausar un nodo · Volver a usar | cordon |
 | Empty a node | Vaciar un nodo | drain |
 | Key to add a node | Clave para añadir un nodo | join token, enroll |

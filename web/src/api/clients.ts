@@ -3,6 +3,7 @@ import { createConnectTransport } from '@connectrpc/connect-web'
 import { AgentService } from '../gen/v1/agent_pb'
 import { AuthService } from '../gen/v1/auth_pb'
 import { DatabaseService } from '../gen/v1/database_pb'
+import { JobService } from '../gen/v1/job_pb'
 import { MetricsService } from '../gen/v1/metrics_pb'
 import { PreviewService } from '../gen/v1/preview_pb'
 import { SandboxService } from '../gen/v1/sandbox_pb'
@@ -49,6 +50,7 @@ export const projectClient = createClient(ProjectService, transport)
 export const workloadClient = createClient(WorkloadService, transport)
 export const agentClient = createClient(AgentService, transport)
 export const metricsClient = createClient(MetricsService, transport)
+export const jobClient = createClient(JobService, transport)
 export const databaseClient = createClient(DatabaseService, transport)
 export const sandboxClient = createClient(SandboxService, transport)
 export const previewClient = createClient(PreviewService, transport)

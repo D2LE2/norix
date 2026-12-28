@@ -2,9 +2,13 @@
 
 Una tarea programada ejecuta una orden a una hora, y termina: un informe cada noche, una limpieza cada hora. Norix guarda cómo acabó cada ejecución y lo que escribió. English: [../cron-jobs.md](../cron-jobs.md).
 
-Por ahora las tareas se crean con la API; el CLI las lista, las ejecuta y enseña su historial.
-
 ## Crear una
+
+**Nuevo recurso → Tarea programada**. Elige qué usa, escribe la orden y elige cada cuánto. Debajo ves las tres próximas veces, en la zona horaria de tu navegador. En **Más opciones** está qué hacer si la anterior no ha acabado, si falla, y su tiempo máximo.
+
+Su página tiene un resumen con la próxima vez y las cinco últimas ejecuciones, todas las **Ejecuciones** con lo que escribió cada una, sus **Variables** y sus **Ajustes**. Arriba, **Pausar** y **Ejecutar ahora**. Si la última ejecución falló, lo dicen la página e **Inicio**. Solo owner y admin pueden cambiar una tarea; toda la organización puede verla.
+
+## Con la API
 
 ```bash
 curl -sS "$NORIX/api/v1.JobService/CreateJob" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{

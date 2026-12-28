@@ -57,6 +57,12 @@ type JobRun struct {
 	Log                                        string // only in GetJobRun
 }
 
+// jobStateSQL is the state of the job j, with its last run l: running, paused, failed or active.
+const (
+	jobLastRunSQL = ` LEFT JOIN LATERAL (SELECT * FROM job_runs WHERE job_id = j.id ORDER BY created_at DESC, id LIMIT 1) l ON TRUE`
+	jobStateSQL   = `CASE WHEN l.status IN ('pending', 'running') THEN 'job_running' WHEN j.paused THEN 'paused' WHEN l.status = 'failed' THEN 'failed' ELSE 'active' END`
+)
+
 // JobTimes returns the next times of a schedule in a place. None when it would never run.
 func JobTimes(schedule, zone string, after time.Time, count int) ([]time.Time, error) {
 	cron, err := parseCron(schedule)

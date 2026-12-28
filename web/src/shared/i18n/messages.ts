@@ -1,4 +1,5 @@
 import * as shellMod from './modules/shell'
+import * as jobsMod from './modules/jobs'
 import * as overviewMod from './modules/overview'
 import * as projectsMod from './modules/projects'
 import * as applicationMod from './modules/application'
@@ -390,6 +391,7 @@ const en = {
   ...shellMod.en,
   ...overviewMod.en,
   ...projectsMod.en,
+  ...jobsMod.en,
   ...applicationMod.en,
   ...resourcesMod.en,
   ...infraMod.en,
@@ -778,6 +780,7 @@ const es: Record<MessageKey, string> = {
   ...shellMod.es,
   ...overviewMod.es,
   ...projectsMod.es,
+  ...jobsMod.es,
   ...applicationMod.es,
   ...resourcesMod.es,
   ...infraMod.es,
@@ -815,6 +818,21 @@ const NETWORK_ERROR = /failed to fetch|networkerror|load failed|network request 
 
 /** Server messages that the user can act on, with their translation. */
 const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
+  // The runs of a job: internal/db/jobs.go and agent/src/jobs.rs.
+  [/^it ended with code (?<code>-?\d+)$/, 'error.job.exit'],
+  [/^it needed more than (?<mb>\d+) MB of memory$/, 'error.job.memory'],
+  [/^it took more than (?<seconds>\d+) seconds$/, 'error.job.timeout'],
+  [/^(its container is gone|somebody removed its container|its node lost the connection)/, 'error.job.lost'],
+  [/^the next run stopped it$/, 'error.job.replaced'],
+  [/^its node did not start it/, 'error.job.noStart'],
+  [/^its app (was|is being) deleted/, 'error.job.appGone'],
+  [/^its app has not been built yet/, 'error.job.notBuilt'],
+  [/^the node with the image of its app is not connected$/, 'error.job.nodeAway'],
+  [/^(its variables|the variables of (its app|this job)) were saved with another key/, 'error.job.variables'],
+  [/^it is already running: wait until it ends$/, 'error.job.running'],
+  [/^this environment already has a job called/, 'error.job.name'],
+  [/^a schedule has 5 fields/, 'error.job.cron'],
+  [/^(minute|hour|day of the month|month|day of the week) "(?<part>[^"]*)" is not valid/, 'error.job.cronPart'],
   [/enough free memory/i, 'error.noMemory'],
   [/runs nothing on its own server and no other node/, 'error.hostedNoNode'],
   [/^sandboxes are off/, 'error.hostedSandbox'],
