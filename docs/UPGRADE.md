@@ -19,6 +19,10 @@ Norix is tested to upgrade from the **previous published version**. If yours is 
 5. **Update the agents** on the page of each node (**Update**), or on each server with `install-agent.sh --update --version vX.Y.Z`.
 6. **Deploy one application** and open one domain with HTTPS.
 
+## To 1.0.0
+
+- **Push webhooks from before 1.0.0-rc.1 stop working.** Before you update, look at **Deploy on push** in the settings of each app: the ones marked as **Insecure** are old. Create a new one, change its address and its secret in GitHub, and revoke the old one. After the update they are marked as **Does not work**, and GitHub gets the answer `410`. See [Deploying](./user/deploying.md).
+
 ## If something fails
 
 | What you see | What to do |

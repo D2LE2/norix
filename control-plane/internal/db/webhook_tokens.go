@@ -21,7 +21,8 @@ type WebhookToken struct {
 	WorkloadID     string     `json:"-"`
 	CreatedAt      time.Time  `json:"created_at"`
 	LastUsedAt     *time.Time `json:"last_used_at"`
-	// Legacy webhooks sign with the token of their address, so whoever sees it can start builds.
+	// Legacy webhooks signed with the token of their address, so whoever saw it could start builds.
+	// They are refused since 1.0.0, and stay in the list so that the panel can say it (#678).
 	Legacy bool   `json:"legacy"`
 	Secret string `json:"-"`
 }
