@@ -16,7 +16,7 @@ const maxEnvironmentsPerProject = 32
 
 var ErrEnvironmentInvalid = errors.New("invalid environment")
 var ErrEnvironmentNotFound = errors.New("environment not found")
-var ErrEnvironmentInUse = errors.New("environment has applications or databases")
+var ErrEnvironmentInUse = errors.New("environment has applications, Compose apps or databases")
 
 var environmentSlugPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`)
 
@@ -300,6 +300,7 @@ func DeleteEnvironment(ctx context.Context, pool *pgxpool.Pool, organizationID, 
 	var inUse int
 	if err := tx.QueryRow(ctx, `
 		SELECT (SELECT count(*) FROM workloads WHERE environment_id = $1::uuid)
+		     + (SELECT count(*) FROM compose_stacks WHERE environment_id = $1::uuid)
 		     + (SELECT count(*) FROM managed_databases WHERE environment_id = $1::uuid)`, id).Scan(&inUse); err != nil {
 		return err
 	}

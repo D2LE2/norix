@@ -45,18 +45,18 @@ pub fn build_override_yaml(
     model: &ComposeModel,
     stack_id: &str,
     project_id: &str,
+    network: &str,
     compose_project: &str,
     public_services: &[String],
 ) -> Result<String> {
-    let network = project_network_name(project_id)?;
-    if !is_dns_name(&network) || !is_dns_name(compose_project) {
+    if !is_dns_name(network) || !is_dns_name(compose_project) {
         bail!("invalid project network or compose project name");
     }
     let mut out = String::new();
     // External networks the user's own file declares are created by the agent before
     // `up` (see ComposeModel::external_networks). The override only adds the project one.
     out.push_str("networks:\n  norix_project:\n    external: true\n    name: ");
-    out.push_str(&network);
+    out.push_str(network);
     out.push_str("\nservices:\n");
     let public: BTreeSet<&str> = public_services.iter().map(String::as_str).collect();
     for service in &model.services {
@@ -485,9 +485,17 @@ mod tests {
             volumes: vec![],
         };
         let project = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
-        let yaml =
-            build_override_yaml(&model, "stack-1", project, "norix-aaaaaaaaaaaa", &[]).unwrap();
-        assert!(yaml.contains("name: norix-p-3f2504e04f8911d39a0c0305e82c3301"));
+        let network = "norix-p-3f2504e04f8911d39a0c0305e82c3301-abc123abc123";
+        let yaml = build_override_yaml(
+            &model,
+            "stack-1",
+            project,
+            network,
+            "norix-aaaaaaaaaaaa",
+            &[],
+        )
+        .unwrap();
+        assert!(yaml.contains("name: norix-p-3f2504e04f8911d39a0c0305e82c3301-abc123abc123"));
         assert!(yaml.contains("ports: !reset []"));
         assert!(yaml.contains("- postgres-develop"));
         assert!(yaml.contains("- norix-aaaaaaaaaaaa-db"));
@@ -495,6 +503,7 @@ mod tests {
             &model,
             "stack-1",
             project,
+            network,
             "norix-aaaaaaaaaaaa",
             &["db".into()],
         )

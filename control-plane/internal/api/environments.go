@@ -30,7 +30,7 @@ func environmentError(operation string, err error) error {
 	case errors.Is(err, db.ErrEnvironmentNotFound):
 		return connect.NewError(connect.CodeNotFound, "environment not found")
 	case errors.Is(err, db.ErrEnvironmentInUse):
-		return connect.NewError(connect.CodeFailedPrecondition, "environment still has applications or databases")
+		return connect.NewError(connect.CodeFailedPrecondition, "environment still has applications, Compose apps or databases")
 	default:
 		return internalError(operation, err)
 	}

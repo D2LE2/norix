@@ -145,7 +145,7 @@ func TestTasksOfAVolume(t *testing.T) {
 
 func TestTasksOfACompose(t *testing.T) {
 	f := newAdoptFixture(t)
-	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, name, git_url) SELECT organization_id, project_id, 'todo', 'https://example.com/a.git' FROM workloads WHERE id = $1::uuid`, f.workload)
+	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, environment_id, name, git_url) SELECT organization_id, project_id, environment_id, 'todo', 'https://example.com/a.git' FROM workloads WHERE id = $1::uuid`, f.workload)
 	set := func(query string) {
 		f.t.Helper()
 		f.exec(`UPDATE compose_stacks SET `+query+` WHERE organization_id = $1::uuid`, f.org)

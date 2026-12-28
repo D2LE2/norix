@@ -415,6 +415,8 @@ message DesiredComposeStack {
   bool purge_volumes = 13;
   // The same as DesiredBuild.ssh_private_key.
   string ssh_private_key = 14;
+  // The network of its environment (#658). Empty: the one of the project.
+  string network_name = 15;
 }
 
 message ObservedComposeService {

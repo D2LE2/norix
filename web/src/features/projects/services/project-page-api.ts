@@ -4,7 +4,6 @@ export type ProjectResource = {
   kind: 'app' | 'database' | 'compose'
   id: string
   name: string
-  /** Empty for databases and Compose files: every environment of the project has them. */
   environment_id: string
   source: string
   from_git: boolean

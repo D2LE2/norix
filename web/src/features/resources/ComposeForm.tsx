@@ -9,13 +9,14 @@ import { useLocale } from '../../shared/i18n'
 import { parseDomainLines, parseServiceList, parseVariableLines } from '../projects/services/compose-stack-form'
 import { analyzeComposeFromGit, createComposeStack, deployComposeStack, type ComposeStackSettings } from '../projects/services/projects-api'
 import { baseName } from './catalog'
-import { FormEnd, MoreOptions, useCreate } from './ConfigureResourcePage'
+import { FormEnd, MoreOptions, useCreate, type Target } from './ConfigureResourcePage'
 
 type Source = { name: string; gitUrl: string; gitRef: string; composePath: string }
 const AREA = 'w-full rounded-lg border border-input bg-transparent px-3 py-2 text-base'
 
 /** A Compose file of a repository. It was a dialog of the project page (#458). */
-export function ComposeForm({ projectId, back }: { projectId: string; back: string }) {
+export function ComposeForm({ target, back }: { target: Target; back: string }) {
+  const { projectId, environmentId } = target
   const { t } = useLocale()
   const navigate = useNavigate()
   const { busy, error, run } = useCreate()
@@ -27,7 +28,7 @@ export function ComposeForm({ projectId, back }: { projectId: string; back: stri
   const name = typedName ?? baseName(url)
 
   const deploy = async (from: Source, options: ComposeStackSettings) => {
-    const made = await createComposeStack({ projectId, ...from, ...options })
+    const made = await createComposeStack({ projectId, environmentId, ...from, ...options })
     toast.success(t('compose.queued', { name: from.name }))
     navigate(made ? `/projects/${projectId}/compose/${made.id}` : `/projects/${projectId}`)
   }
@@ -148,7 +149,7 @@ export function ComposeForm({ projectId, back }: { projectId: string; back: stri
               variant="outline"
               disabled={busy || !services.some((service) => service.enabled)}
               onClick={() => void run(async () => {
-                const { workloads } = await deployComposeStack({ projectId, stackName: source.name, gitUrl: source.gitUrl, gitRef: source.gitRef, composePath: source.composePath, services })
+                const { workloads } = await deployComposeStack({ projectId, environmentId, stackName: source.name, gitUrl: source.gitUrl, gitRef: source.gitRef, composePath: source.composePath, services })
                 toast.success(t('compose.splitDone', { count: workloads.length }))
                 navigate(`/projects/${projectId}`)
               })}

@@ -105,6 +105,7 @@ func (service WorkloadService) DeployComposeStack(ctx context.Context, request *
 		name := fmt.Sprintf("%s-%s", stackName, svc.Name)
 		wl := db.Workload{
 			ProjectID:      projectID,
+			EnvironmentID:  request.GetEnvironmentId(),
 			Name:           name,
 			Runtime:        "docker-compose",
 			Environment:    svc.Environment,

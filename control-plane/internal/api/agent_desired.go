@@ -123,7 +123,7 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 			ComposePath: stack.ComposePath, ComposeProject: stack.ComposeProject(),
 			Action: stack.DesiredAction, Generation: stack.DesiredGeneration,
 			PublicServices: stack.PublicServices, Env: stack.Env, Domains: stack.Domains,
-			PurgeVolumes: stack.PurgeVolumes, SshPrivateKey: stack.SSHPrivateKey,
+			PurgeVolumes: stack.PurgeVolumes, SshPrivateKey: stack.SSHPrivateKey, NetworkName: stack.NetworkName,
 		})
 	}
 	out.Fingerprint = fingerprintDesired(out)

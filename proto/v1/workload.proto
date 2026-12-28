@@ -237,6 +237,8 @@ message DeployComposeStackRequest {
   string git_ref = 4;
   string compose_path = 5;
   repeated ComposeServiceSpec services = 6;
+  // Empty: Production.
+  string environment_id = 7;
 }
 
 message DeployComposeStackResponse {
@@ -288,6 +290,7 @@ message ComposeStack {
   repeated string variable_names = 19;
   repeated ComposeVolume volumes = 20;
   bool purge_volumes = 21;
+  string environment_id = 22;
 }
 
 message CreateComposeStackRequest {
@@ -300,6 +303,8 @@ message CreateComposeStackRequest {
   map<string, string> domains = 7;
   // Plaintext on the wire once; stored encrypted. Never logged.
   map<string, string> variables = 8;
+  // Empty: Production.
+  string environment_id = 9;
 }
 
 message UpdateComposeStackRequest {

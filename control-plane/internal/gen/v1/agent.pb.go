@@ -3289,6 +3289,8 @@ type DesiredComposeStack struct {
 	PurgeVolumes bool              `protobuf:"varint,13,opt,name=purge_volumes,json=purgeVolumes,proto3" json:"purge_volumes,omitempty"`
 	// The same as DesiredBuild.ssh_private_key.
 	SshPrivateKey string `protobuf:"bytes,14,opt,name=ssh_private_key,json=sshPrivateKey,proto3" json:"ssh_private_key,omitempty"`
+	// The network of its environment (#658). Empty: the one of the project.
+	NetworkName   string `protobuf:"bytes,15,opt,name=network_name,json=networkName,proto3" json:"network_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3417,6 +3419,13 @@ func (x *DesiredComposeStack) GetPurgeVolumes() bool {
 func (x *DesiredComposeStack) GetSshPrivateKey() string {
 	if x != nil {
 		return x.SshPrivateKey
+	}
+	return ""
+}
+
+func (x *DesiredComposeStack) GetNetworkName() string {
+	if x != nil {
+		return x.NetworkName
 	}
 	return ""
 }
@@ -6343,7 +6352,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12\x1b\n" +
 	"\tlog_lines\x18\x04 \x03(\tR\blogLines\x12#\n" +
 	"\regress_status\x18\x05 \x01(\tR\fegressStatus\x12%\n" +
-	"\x0eegress_message\x18\x06 \x01(\tR\regressMessage\"\xec\x04\n" +
+	"\x0eegress_message\x18\x06 \x01(\tR\regressMessage\"\x8f\x05\n" +
 	"\x13DesiredComposeStack\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -6362,7 +6371,8 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x03env\x18\v \x03(\v2 .v1.DesiredComposeStack.EnvEntryR\x03env\x12>\n" +
 	"\adomains\x18\f \x03(\v2$.v1.DesiredComposeStack.DomainsEntryR\adomains\x12#\n" +
 	"\rpurge_volumes\x18\r \x01(\bR\fpurgeVolumes\x12&\n" +
-	"\x0fssh_private_key\x18\x0e \x01(\tR\rsshPrivateKey\x1a6\n" +
+	"\x0fssh_private_key\x18\x0e \x01(\tR\rsshPrivateKey\x12!\n" +
+	"\fnetwork_name\x18\x0f \x01(\tR\vnetworkName\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +

@@ -24,7 +24,7 @@ docker compose -p norix-<prefijo del stack id> --env-file stack.env \
   up -d --build --remove-orphans
 ```
 
-`norix.override.yml` lo genera Norix. Etiqueta cada servicio, se une a la red del proyecto, fija los aliases de servicio y quita los puertos del host de los servicios internos. `stack.env` contiene las variables para la interpolación. Se escribe con modo `0600` y se borra tras cada app. El checkout se conserva entre despliegues para que los bind mounts relativos mantengan sus datos.
+`norix.override.yml` lo genera Norix. Etiqueta cada servicio, se une a la red de su entorno, fija los aliases de servicio y quita los puertos del host de los servicios internos. `stack.env` contiene las variables para la interpolación. Se escribe con modo `0600` y se borra tras cada app. El checkout se conserva entre despliegues para que los bind mounts relativos mantengan sus datos.
 
 ## Estado
 
@@ -42,7 +42,7 @@ El build y el `up` corren en segundo plano, así que el agente sigue enviando av
 
 ## Red
 
-Todos los stacks de un proyecto comparten una red Docker, `norix-p-<id del proyecto en hex>`, en el mismo nodo. Cada servicio es alcanzable desde otros stacks del proyecto con dos nombres:
+Un stack es del entorno donde lo creas. Todos los stacks y apps de un entorno comparten una red Docker, y los stacks están en el mismo nodo. La red de Producción es `norix-p-<id del proyecto en hex>`; los demás entornos tienen la suya ([Entornos](./environments-variables.md)). El resto de su entorno llega a cada servicio con dos nombres, y otro entorno no:
 
 - `<servicio>`: el nombre del archivo compose, por ejemplo `db`.
 - `<proyecto compose>-<servicio>`, por ejemplo `norix-3f2504e0-db`. Usa este cuando quieras un nombre que no pueda chocar.
@@ -51,7 +51,7 @@ Un stack también puede unirse a una red que ya existe en el nodo. Decláralo en
 
 ## Servicios públicos e internos
 
-Los servicios son **internos por defecto**: Norix quita sus puertos del host (`ports: !reset []`), así que solo son alcanzables en la red del proyecto. Pon un servicio en **Servicios abiertos a la red** para conservar sus puertos publicados tal como están en el archivo compose.
+Los servicios son **internos por defecto**: Norix quita sus puertos del host (`ports: !reset []`), así que solo son alcanzables en la red de su entorno. Pon un servicio en **Servicios abiertos a la red** para conservar sus puertos publicados tal como están en el archivo compose.
 
 ## Dominios
 
@@ -65,7 +65,7 @@ api=api.example.com
 Requisitos:
 
 - El servicio debe declarar un puerto de contenedor en el archivo compose (`ports` o `expose`). Sin puerto, Norix omite el dominio.
-- El nodo que ejecuta el stack debe tener también el edge Caddy local (el contenedor con la etiqueta `caddy`). Norix une Caddy a la red del proyecto y enruta a `http://norix-<id>-<servicio>:<puerto>`.
+- El nodo que ejecuta el stack debe tener también el edge Caddy local (el contenedor con la etiqueta `caddy`). Norix une Caddy a la red del entorno y enruta a `http://norix-<id>-<servicio>:<puerto>`.
 - El registro DNS del hostname debe apuntar al edge del nodo. Caddy gestiona el certificado TLS.
 
 Las rutas se reemplazan completas en cada plan del edge, así que un stack parado o eliminado sale de Caddy en el siguiente plan.
@@ -121,7 +121,7 @@ Cada acción suma uno a la versión que el agente tiene que aplicar.
 
 ## Ubicación
 
-Todos los stacks de un proyecto corren en el **mismo nodo**, así que pueden compartir la red del proyecto. Un stack se queda en su nodo. Norix no lo mueve, porque sus volúmenes viven ahí.
+Todos los stacks de un entorno corren en el **mismo nodo**, así que pueden compartir su red. Un stack se queda en su nodo. Norix no lo mueve, porque sus volúmenes viven ahí.
 
 ## Repositorios privados
 

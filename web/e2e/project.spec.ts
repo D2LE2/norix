@@ -13,7 +13,7 @@ const PROJECT = {
     resource('app', 'a1', 'web', { environment_id: 'e1', source: 'https://github.com/acme/web.git', from_git: true, domain: 'shop.example.com' }),
     resource('app', 'a2', 'web-next', { environment_id: 'e2', source: 'nginx:1.29', status: 'failed', address: 'http://10.0.0.4:30001' }),
     resource('database', 'd1', 'orders', { environment_id: 'e1', source: 'postgres', status: 'ready' }),
-    resource('compose', 's1', 'todo', { source: 'https://github.com/acme/todo.git', changed_at: null }),
+    resource('compose', 's1', 'todo', { environment_id: 'e1', source: 'https://github.com/acme/todo.git', changed_at: null }),
   ],
 }
 const STACK = {
@@ -48,7 +48,7 @@ test.describe('Project (#299)', () => {
     await expect(page.getByRole('row', { name: /web-next/ })).toContainText('Failed')
     await expect(page.getByRole('link', { name: '10.0.0.4:30001' })).toBeVisible()
     await expect(page.getByText('shop.example.com')).toHaveCount(0)
-    // Production has the database and the Compose app: Staging has its own network (#616).
+    // Production has the database and the Compose app (#616, #658).
     await expect(page.getByRole('row')).toHaveCount(2)
     await expect(page.getByRole('link', { name: 'New resource' }).locator('visible=true')).toHaveAttribute('href', '/projects/p1/new?env=staging')
     expect(lists).toBe(0) // one request has everything

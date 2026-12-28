@@ -27,6 +27,7 @@
 
 ### Changed
 
+- **A Compose app belongs to an environment** (#658): it has the network and the names of that environment, and Staging can have one with the same name as Production. The ones that you already have stay in Production, without a restart.
 - **Behaviour change:** push webhooks from before 1.0.0-rc.1 no longer work (#678). They answer `410` and say how to create a new one. The panel marks them. [What to do before you update](docs/UPGRADE.md#to-100).
 - **Sandboxes** have more limits (#388): the disk (5 GB, or `NORIX_SANDBOX_DISK_MB`), no core files, and always the seccomp filter of Docker. `NORIX_SANDBOX_READ_ONLY=1` makes their system read-only. They are still **not safe for code you do not trust**.
 - For contributors: the panel and the website use [Bun](https://bun.sh) 1.4.5 instead of npm (#676). Run `bun install` in `web/`. Node is only needed for the browser tests. The panel that you use is the same.
