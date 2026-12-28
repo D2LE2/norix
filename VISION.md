@@ -60,13 +60,13 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Upgrade from the previous version | Stable | N-1 → N with data and running apps, in CI (#313) |
 | Sign-in protection, first admin, signed releases | Stable | Limits on password guessing (#366), installation token (#368), and `cosign` signatures checked by the installers and by `update` (#378, #540) |
 | Multi-tenancy (RLS), RBAC, audit log | Stable | Every request runs as a restricted database role (#365); isolation test in CI |
-| Backup and restore of the control plane | Beta | By hand, on the server of the panel: taking the file to another place is yours to do. CI restores a backup and checks the data (#349), also after a failure in the middle (#592) and on a new server, with the nodes and apps as before (#480) |
+| Backup and restore of the control plane | Beta | By hand, on the server of the panel and in the place outside, if you chose one (#484). CI restores a backup and checks the data (#349), also after a failure in the middle (#592) and on a new server, with the nodes and apps as before (#480) |
 | Deploy from Git (Dockerfile, Containerfile, Railpack) | Beta | Railpack examples in CI; private repositories with a deploy key for each app (#328) |
 | Compose stacks | Beta | Run as one unit by the agent. Cannot ask for access to the server (#540) |
 | Rolling updates | Beta | The old container answers until the new one is ready (#517). Apps with a volume or a fixed port stop first |
 | Releases and rollback | Beta | Immutable releases, one click |
 | Domains, proxy and HTTPS | Beta | Docker installs start one Caddy for the panel and the apps, with Let's Encrypt (#518); in CI with a test authority. Other servers need their proxy started by hand |
-| Accounts of GitHub, GitLab and Gitea | Alpha | Repositories from a list, deploy on push and previews (#327). In CI with a real Gitea; GitHub and GitLab only simulated |
+| Accounts of GitHub, GitLab and Gitea | Beta | Repositories from a list, deploy on push and previews (#327). In CI with a real Gitea; GitHub and GitLab only simulated |
 | Push webhooks | Beta | Own secret, HMAC, only the branch of the app (#367) |
 | Managed databases | Beta | PostgreSQL, MySQL and Redis, private network (#512), checked backup and restore (#511), scheduled backups (#522), and the whole cycle until deletion in CI (#347). MongoDB is not planned: run it as an application or in a Compose stack |
 | Scheduled jobs | Beta | From the panel, the API and the CLI, with history and retries (#482). In CI, the control plane in charge dies at the time of a run, and each time runs once |
