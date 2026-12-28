@@ -329,6 +329,9 @@ pub struct Runtime<R = CliRunner> {
     replaced: Arc<Mutex<HashMap<String, Instant>>>,
     /// Liveness of the running containers, by id (#373).
     liveness: Arc<Mutex<HashMap<String, crate::probes::Liveness>>>,
+    /// For each replica, the stopped container that was started again and for which generation: its label
+    /// has an older one, and the same order can arrive twice before the panel knows (#484).
+    started: Arc<Mutex<HashMap<String, (String, i64)>>>,
 }
 
 impl<R: CommandRunner> ContainerCommandBuilder for Runtime<R> {
@@ -378,6 +381,7 @@ impl Runtime {
                     },
                     replaced: Arc::default(),
                     liveness: Arc::default(),
+                    started: Arc::default(),
                 })
             }
             Some(Engine::Nerdctl) => {
@@ -388,6 +392,7 @@ impl Runtime {
                     },
                     replaced: Arc::default(),
                     liveness: Arc::default(),
+                    started: Arc::default(),
                 })
             }
             None => {
@@ -404,6 +409,7 @@ impl<R: CommandRunner> Runtime<R> {
             runner,
             replaced: Arc::default(),
             liveness: Arc::default(),
+            started: Arc::default(),
         }
     }
 
@@ -593,7 +599,15 @@ impl<R: CommandRunner> Runtime<R> {
         containers: &ReplicaContainers,
     ) -> Result<ObservedWorkload> {
         let primary = containers.primary();
-        let decision = decide_reconcile(desired, primary.map(|c| &c.observed));
+        let mut observed = primary.map(|c| c.observed.clone());
+        if let (Some(observed), Some(current)) = (&mut observed, primary) {
+            if let Some((id, generation)) = self.started.lock().unwrap().get(&desired.id) {
+                if *id == current.id {
+                    observed.generation = *generation;
+                }
+            }
+        }
+        let decision = decide_reconcile(desired, observed.as_ref());
         match (decision, primary) {
             (ReconcileDecision::Stop, _) => self.stop_replica(desired, name, containers).await,
             (ReconcileDecision::Remove, _) => self.remove_replica(desired, name, containers).await,
@@ -612,6 +626,10 @@ impl<R: CommandRunner> Runtime<R> {
                     failed.log_lines = self.logs(&existing.id, 40).await.unwrap_or_default();
                     return Ok(failed);
                 }
+                self.started.lock().unwrap().insert(
+                    desired.id.clone(),
+                    (existing.id.clone(), desired.desired_generation),
+                );
                 let effective = existing.with_published_port(desired);
                 self.settle(&effective, &existing.id, &existing.id).await
             }

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '../../../../shared/i18n'
@@ -20,7 +21,7 @@ function read<T>(text: string, otherwise: T): T {
   }
 }
 
-export function AppVolumes({ app, busy, canDeploy, error, save, onChanged }: AppSectionProps & { onChanged: () => void }) {
+export function AppVolumes({ app, base, busy, canDeploy, error, save, onChanged }: AppSectionProps & { onChanged: () => void }) {
   const { t, apiError } = useLocale()
   const [rows, setRows] = useState(() => volumeMountsToRows(app.volumeMounts))
   const [wrong, setWrong] = useState('')
@@ -28,7 +29,7 @@ export function AppVolumes({ app, busy, canDeploy, error, save, onChanged }: App
   const [gone, setGone] = useState<string | null>(null)
   const pending = read<{ op?: string; name?: string }>(app.volumePendingOpJson, {})
   const backups = read<Backup[]>(app.volumeBackupsJson, [])
-  const last = (name: string) => backups.filter((item) => item.name === name).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+  const last = (name: string, good = false) => backups.filter((item) => item.name === name && (!good || item.status === 'done')).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const blocked = asking || !!pending.op || !app.assignedNodeId
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -64,7 +65,7 @@ export function AppVolumes({ app, busy, canDeploy, error, save, onChanged }: App
         </form>
       </LayerCard>
       {app.volumeMounts.length ? (
-        <LayerCard flush title={t('app.volumes.data')} description={t('appDetail.volumesStay')}>
+        <LayerCard flush title={t('app.volumes.data')} description={t('appDetail.volumesStay')} actions={<Button asChild variant="outline" size="sm"><Link to={`${base}/backups`}>{t('databases.seeBackups')}</Link></Button>}>
           <table className="nx-table nx-table--stack">
             <thead>
               <tr>
@@ -76,6 +77,7 @@ export function AppVolumes({ app, busy, canDeploy, error, save, onChanged }: App
             <tbody>
               {app.volumeMounts.map((mount) => {
                 const saved = last(mount.name)
+                const good = last(mount.name, true)
                 return (
                   <tr key={mount.name}>
                     <td className="nx-cell-primary [overflow-wrap:anywhere]">{mount.name}</td>
@@ -85,7 +87,8 @@ export function AppVolumes({ app, busy, canDeploy, error, save, onChanged }: App
                       ) : saved ? (
                         <span className="min-w-0">
                           <StatusBadge status={saved.status === 'done' ? 'ok' : 'failed'} label={saved.status === 'done' ? relativeAge(t, saved.created_at) : undefined} />
-                          {saved.error ? <span className="block text-xs text-err [overflow-wrap:anywhere]">{saved.error}</span> : null}
+                          {saved.error ? <span className="block text-xs text-err [overflow-wrap:anywhere]">{apiError(saved.error)}</span> : null}
+                          {saved.status === 'done' ? null : <span className="block text-xs">{good ? t('backups.lastGood', { age: relativeAge(t, good.created_at) }) : t('databases.plan.noGood')}</span>}
                         </span>
                       ) : (
                         t('time.never')

@@ -197,7 +197,7 @@ func EnqueueVolumeDelete(ctx context.Context, pool *pgxpool.Pool, tenantID, work
 	if _, ok := DecodeVolumePendingOp(pendingRaw); ok {
 		return VolumePendingOp{}, fmt.Errorf("a volume operation is already pending")
 	}
-	if active, err := volumeOperationActive(ctx, tx, workloadID); err != nil {
+	if active, err := volumeOperationActive(ctx, tx, workloadID, ""); err != nil {
 		return VolumePendingOp{}, err
 	} else if active {
 		return VolumePendingOp{}, fmt.Errorf("a volume operation is already pending")

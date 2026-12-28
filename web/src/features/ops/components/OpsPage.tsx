@@ -11,9 +11,12 @@ import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { sessionStore } from '../../auth/services/session'
 import { sizeLabel } from '../../databases/lib/database-display'
-import { createBackup, downloadBackup, listBackups, restoreBackup, type BackupItem } from '../services/ops-api'
+import { createBackup, downloadBackup, listBackups, restoreBackup, type BackupItem, type Destination } from '../services/ops-api'
+import { DestinationCard } from './DestinationCard'
 
 const REFRESH_MS = 4000
+/** How the control plane starts the reason of a copy that did not go outside (keepOutside). */
+const ONLY_HERE = 'it is only on this server: '
 
 /** Backups of the panel itself. Each database and volume has its own ones on its page. */
 export function OpsPage() {
@@ -22,6 +25,7 @@ export function OpsPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [toRestore, setToRestore] = useState<BackupItem | null>(null)
+  const [destination, setDestination] = useState<Destination | null>(null)
   const role = sessionStore.getUser()?.role
   const canChange = role === Role.OWNER || role === Role.ADMIN
 
@@ -80,13 +84,14 @@ export function OpsPage() {
       {!backups ? (
         error ? null : <LoadingRows rows={3} columns={4} />
       ) : backups.length ? (
-        <LayerCard flush title={t('ops.saved')} description={t('ops.onlyHere')}>
+        <LayerCard flush title={t('ops.saved')} description={t(destination?.source ? 'ops.alsoOutside' : 'ops.onlyHere')}>
           <table className="nx-table nx-table--stack">
             <thead>
               <tr>
                 <th scope="col">{t('ui.created')}</th>
                 <th scope="col">{t('ui.state')}</th>
                 <th scope="col">{t('ui.size')}</th>
+                <th scope="col">{t('backups.place')}</th>
                 <th scope="col">{t('ops.by')}</th>
                 <th scope="col"><span className="sr-only">{t('ui.actions')}</span></th>
               </tr>
@@ -103,9 +108,13 @@ export function OpsPage() {
                         status={usable ? 'ok' : failed ? 'failed' : 'pending'}
                         label={t(item.Status === 'restored' ? 'ops.state.restored' : usable ? 'ops.state.good' : failed ? 'databases.op.failed' : 'databases.op.running')}
                       />
-                      {failed && item.Message ? <p className="mt-1 text-sm text-err [overflow-wrap:anywhere]">{item.Message}</p> : null}
+                      {failed && item.Message ? <p className="mt-1 text-sm text-err [overflow-wrap:anywhere]">{apiError(item.Message)}</p> : null}
                     </td>
                     <td data-label={t('ui.size')}>{usable ? sizeLabel(item.SizeBytes) : '—'}</td>
+                    <td data-label={t('backups.place')}>
+                      {usable ? t(item.Remote ? 'backups.place.panelOutside' : 'backups.place.panel') : '—'}
+                      {usable && !item.Remote && item.Message.startsWith(ONLY_HERE) ? <p className="mt-1 text-sm text-err [overflow-wrap:anywhere]">{apiError(item.Message.slice(ONLY_HERE.length))}</p> : null}
+                    </td>
                     <td data-label={t('ops.by')} className="[overflow-wrap:anywhere]">{item.CreatedBy || '—'}</td>
                     <td className="nx-cell-actions">
                       {canChange && usable ? (
@@ -135,6 +144,8 @@ export function OpsPage() {
           onAction={canChange && !busy ? create : undefined}
         />
       )}
+
+      <DestinationCard canChange={canChange} onChanged={setDestination} />
 
       <ConfirmDestructiveDialog
         open={toRestore !== null}

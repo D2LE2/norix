@@ -94,6 +94,10 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("POST /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/ops/backups/{backupID}/download", api.OpsBackupDownloadHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/ops/backups/{backupID}/restore", api.OpsRestoreHandler(appPool, systemPool))
+		destination := api.BackupDestinationHandler(appPool, systemPool)
+		mux.HandleFunc("GET /api/ops/destination", destination)
+		mux.HandleFunc("PUT /api/ops/destination", destination)
+		mux.HandleFunc("POST /api/ops/destination/check", destination)
 		mux.HandleFunc("GET /api/ops/alerts", api.OpsAlertsHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/ops/logs/ingest", api.OpsLogsIngestHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/webhooks/github", api.GitHubPreviewWebhook(appPool))
@@ -301,7 +305,7 @@ func haHolderID() string {
 	return fmt.Sprintf("%s-%d", hostname, os.Getpid())
 }
 
-// runJobs starts the scheduled jobs (#482). An old leader that has not noticed it yet does no harm: the
+// runJobs starts the scheduled jobs (#482) and moves the restores of volumes (#484). An old leader that has not noticed it yet does no harm: the
 // database gives each time once.
 func runJobs(ctx context.Context, systemPool *pgxpool.Pool, logger *slog.Logger) {
 	ticker := time.NewTicker(5 * time.Second)
@@ -313,6 +317,13 @@ func runJobs(ctx context.Context, systemPool *pgxpool.Pool, logger *slog.Logger)
 		}
 		for _, node := range nodes {
 			api.NotifyDesiredChanged(node)
+		}
+		moved, err := norixdb.AdvanceVolumeRestores(ctx, systemPool)
+		if err != nil && ctx.Err() == nil {
+			logger.Error("restore volumes", "error", err)
+		}
+		if moved {
+			api.NotifyDesiredChanged("")
 		}
 		select {
 		case <-ctx.Done():

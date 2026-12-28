@@ -8,7 +8,7 @@ Al crear una app, o en la app → **Volúmenes**: **Añadir volumen**, y despué
 
 Un volumen de solo lectura necesita la API (`read_only: true`); el panel conserva ese valor. Nombres: `[a-zA-Z0-9._-]`, máx. 63. Las rutas de montaje deben ser absolutas y limpias (no `/`).
 
-La misma página tiene una tabla con la última copia de cada volumen, y el motivo si falló. **Hacer copia** hace una [copia](#copias). **Borrar los datos** pide el nombre del volumen y borra el volumen Docker en el nodo. Las dos cosas necesitan una app que ya esté en un nodo.
+La misma página tiene una tabla con la última copia de cada volumen, el motivo si falló, y cuándo fue la última buena. **Hacer copia** hace una [copia](#copias), y **Ver las copias** las abre. **Borrar los datos** pide el nombre del volumen y borra el volumen Docker en el nodo. Las dos cosas necesitan una app que ya esté en un nodo.
 
 ## Comportamiento
 
@@ -25,11 +25,13 @@ Patrón de nombre Docker: `norix-wv-<12hex>-<logical>`.
 
 ## Copias
 
-Una copia tiene todos los archivos de un volumen, con su dueño y sus permisos. Con [S3 configurado en el panel](./databases.md#copia-en-s3) va allí por partes, sin dejar una copia en el servidor, hasta 156 GiB. Sin S3 se queda en el servidor, en `volume-backups/` dentro de la carpeta de trabajo del agent (`NORIX_AGENT_WORKDIR`). **Un archivo en el mismo servidor no te protege si pierdes el servidor.**
+Una copia tiene todos los archivos de un volumen, con su dueño y sus permisos. Con [un sitio fuera](./ops.md#dónde-se-guardan) va allí por partes, sin dejar una copia en el servidor, hasta 156 GiB. Sin él se queda en el servidor, en `volume-backups/` dentro de la carpeta de trabajo del agent (`NORIX_AGENT_WORKDIR`). **Un archivo en el mismo servidor no te protege si pierdes el servidor.**
 
 La app sigue funcionando, así que un archivo que cambia durante la copia puede guardarse a medias. Para una base de datos, usa una [base de datos gestionada](./databases.md): sus copias no tienen ese problema.
 
-El panel hace una copia cuando eliges **Hacer copia** en **Volúmenes**. Lo demás está en la terminal, o en la API:
+En el menú de la app, **Copias** dice qué volúmenes se copian y cuándo, y tiene la lista con dónde está cada una: **Hacer una copia ahora** guarda todos los volúmenes, y **Cambiar el horario** la hace automática, para todos o para los que elijas. Los miembros solo miran.
+
+En la terminal, o con la API:
 
 ```bash
 norix volume ls --workload-id "$APP"                                              # copias, restauraciones y horarios
@@ -45,19 +47,23 @@ norix volume delete-backup --workload-id "$APP" --backup "$BACKUP" --yes
 
 ### Restaurar
 
+Elige **Restaurar** junto a una copia, y dónde:
+
+- **En su sitio.** Norix para la app, guarda una copia de lo que hay ahora, pone los archivos y vuelve a iniciar la app. Si esa primera copia falla, no se cambia nada. El círculo de tareas muestra cada paso.
+- **En un volumen nuevo**, para mirarlos antes. La app no cambia. Para ver los archivos, añade a la app un volumen con ese nombre.
+
 ```bash
-norix stop --workload-id "$APP"
-norix volume restore --workload-id "$APP" --volume data --backup "$BACKUP" --yes   # sustituye los archivos de ahora
+norix volume restore --workload-id "$APP" --volume data --backup "$BACKUP" --stop-app --yes   # en su sitio
 norix volume restore --workload-id "$APP" --volume data-old --backup "$BACKUP" --new # para mirarla antes
 ```
 
-- Para sustituir los archivos, la app tiene que estar parada. Lo guardado después de la copia se pierde, así que haz otra antes si lo necesitas.
+- Sin `--stop-app`, la app ya tiene que estar parada, y Norix no guarda lo que hay ahora.
 - Norix comprueba la suma de verificación antes de cambiar nada. Si el archivo está dañado o falla la descarga, el volumen se queda como estaba. Hace falta espacio libre para las dos copias.
-- Con `--new`, la app no cambia. Para usar los archivos, añade a la app un volumen con ese nombre.
+- Una app que estaba parada sigue parada.
 
 ### Has perdido el servidor
 
-Los volúmenes de una app no se mueven a otro servidor, pero sus copias en S3 sí. Crea la app otra vez en otro servidor, con los mismos volúmenes. Despliégala una vez, párala y restaura en ella la copia de la app vieja: `--workload-id` es la app nueva, y `--backup` es un id de `norix volume ls` de la vieja. **Hazlo antes de borrar la app vieja**: Norix olvida sus copias con ella, aunque los archivos se quedan en S3.
+Los volúmenes de una app no se mueven a otro servidor, pero sus copias de fuera sí. Esto solo está en la terminal o con la API. Crea la app otra vez en otro servidor, con los mismos volúmenes. Despliégala una vez, párala y restaura en ella la copia de la app vieja: `--workload-id` es la app nueva, y `--backup` es un id de `norix volume ls` de la vieja. **Hazlo antes de borrar la app vieja**: Norix olvida sus copias con ella, aunque los archivos se quedan en S3.
 
 Los servidores necesitan la misma versión del agent que el panel.
 

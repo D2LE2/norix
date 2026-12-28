@@ -5129,20 +5129,22 @@ func (x *BackupWorkloadVolumeResponse) GetStatus() string {
 }
 
 type VolumeOperation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"` // backup | restore
-	VolumeName    string                 `protobuf:"bytes,3,opt,name=volume_name,json=volumeName,proto3" json:"volume_name,omitempty"`
-	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`                     // pending | running | done | failed | deleting
-	BackupId      string                 `protobuf:"bytes,5,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"` // for a restore, the backup that it reads
-	Error         string                 `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
-	SizeBytes     int64                  `protobuf:"varint,7,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	Sha256        string                 `protobuf:"bytes,8,opt,name=sha256,proto3" json:"sha256,omitempty"`
-	Remote        bool                   `protobuf:"varint,9,opt,name=remote,proto3" json:"remote,omitempty"` // in S3; otherwise only on the node
-	Scheduled     bool                   `protobuf:"varint,10,opt,name=scheduled,proto3" json:"scheduled,omitempty"`
-	NodeName      string                 `protobuf:"bytes,11,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
-	CreatedAt     string                 `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	FinishedAt    string                 `protobuf:"bytes,13,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind       string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"` // backup | restore
+	VolumeName string                 `protobuf:"bytes,3,opt,name=volume_name,json=volumeName,proto3" json:"volume_name,omitempty"`
+	Status     string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`                     // waiting | pending | running | done | failed | deleting
+	BackupId   string                 `protobuf:"bytes,5,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"` // for a restore, the backup that it reads
+	Error      string                 `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	SizeBytes  int64                  `protobuf:"varint,7,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	Sha256     string                 `protobuf:"bytes,8,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	Remote     bool                   `protobuf:"varint,9,opt,name=remote,proto3" json:"remote,omitempty"` // in S3; otherwise only on the node
+	Scheduled  bool                   `protobuf:"varint,10,opt,name=scheduled,proto3" json:"scheduled,omitempty"`
+	NodeName   string                 `protobuf:"bytes,11,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
+	CreatedAt  string                 `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	FinishedAt string                 `protobuf:"bytes,13,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// For a restore with stop_app, the backup of the data that was there.
+	SafetyId      string `protobuf:"bytes,14,opt,name=safety_id,json=safetyId,proto3" json:"safety_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5264,6 +5266,13 @@ func (x *VolumeOperation) GetCreatedAt() string {
 func (x *VolumeOperation) GetFinishedAt() string {
 	if x != nil {
 		return x.FinishedAt
+	}
+	return ""
+}
+
+func (x *VolumeOperation) GetSafetyId() string {
+	if x != nil {
+		return x.SafetyId
 	}
 	return ""
 }
@@ -5552,8 +5561,10 @@ type RestoreWorkloadVolumeRequest struct {
 	// A backup of any app of the organization, so that a new app can have the data of a lost one.
 	BackupId string `protobuf:"bytes,3,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"`
 	// Write to a volume with this name that does not exist yet, and leave the current ones alone.
-	NewVolume     bool `protobuf:"varint,4,opt,name=new_volume,json=newVolume,proto3" json:"new_volume,omitempty"`
-	Confirm       bool `protobuf:"varint,5,opt,name=confirm,proto3" json:"confirm,omitempty"`
+	NewVolume bool `protobuf:"varint,4,opt,name=new_volume,json=newVolume,proto3" json:"new_volume,omitempty"`
+	Confirm   bool `protobuf:"varint,5,opt,name=confirm,proto3" json:"confirm,omitempty"`
+	// Without a new volume: Norix stops the app, backs up what the volume has now, replaces it, and starts the app.
+	StopApp       bool `protobuf:"varint,6,opt,name=stop_app,json=stopApp,proto3" json:"stop_app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5619,6 +5630,13 @@ func (x *RestoreWorkloadVolumeRequest) GetNewVolume() bool {
 func (x *RestoreWorkloadVolumeRequest) GetConfirm() bool {
 	if x != nil {
 		return x.Confirm
+	}
+	return false
+}
+
+func (x *RestoreWorkloadVolumeRequest) GetStopApp() bool {
+	if x != nil {
+		return x.StopApp
 	}
 	return false
 }
@@ -8708,7 +8726,7 @@ const file_v1_workload_proto_rawDesc = "" +
 	"volumeName\"K\n" +
 	"\x1cBackupWorkloadVolumeResponse\x12\x13\n" +
 	"\x05op_id\x18\x01 \x01(\tR\x04opId\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\tR\x06status\"\xeb\x02\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\"\x88\x03\n" +
 	"\x0fVolumeOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1f\n" +
@@ -8727,7 +8745,8 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\f \x01(\tR\tcreatedAt\x12\x1f\n" +
 	"\vfinished_at\x18\r \x01(\tR\n" +
-	"finishedAt\"|\n" +
+	"finishedAt\x12\x1b\n" +
+	"\tsafety_id\x18\x0e \x01(\tR\bsafetyId\"|\n" +
 	"\x10VolumeBackupPlan\x12\x1f\n" +
 	"\vvolume_name\x18\x01 \x01(\tR\n" +
 	"volumeName\x12\x1a\n" +
@@ -8750,7 +8769,7 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\bschedule\x18\x03 \x01(\tR\bschedule\x12\x12\n" +
 	"\x04keep\x18\x04 \x01(\x05R\x04keep\"L\n" +
 	" SetWorkloadVolumeBackupsResponse\x12(\n" +
-	"\x04plan\x18\x01 \x01(\v2\x14.v1.VolumeBackupPlanR\x04plan\"\xb6\x01\n" +
+	"\x04plan\x18\x01 \x01(\v2\x14.v1.VolumeBackupPlanR\x04plan\"\xd1\x01\n" +
 	"\x1cRestoreWorkloadVolumeRequest\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12\x1f\n" +
@@ -8759,7 +8778,8 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\tbackup_id\x18\x03 \x01(\tR\bbackupId\x12\x1d\n" +
 	"\n" +
 	"new_volume\x18\x04 \x01(\bR\tnewVolume\x12\x18\n" +
-	"\aconfirm\x18\x05 \x01(\bR\aconfirm\"L\n" +
+	"\aconfirm\x18\x05 \x01(\bR\aconfirm\x12\x19\n" +
+	"\bstop_app\x18\x06 \x01(\bR\astopApp\"L\n" +
 	"\x1dRestoreWorkloadVolumeResponse\x12\x13\n" +
 	"\x05op_id\x18\x01 \x01(\tR\x04opId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\"a\n" +

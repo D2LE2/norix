@@ -21,10 +21,12 @@ func volumeOperationError(format string, args ...any) error {
 // VolumeOperation is one backup or restore of a volume. The agent of the node runs it (#484).
 type VolumeOperation struct {
 	ID, WorkloadID, Volume, Kind, Status, BackupID, NodeName, File, Error, SHA256 string
-	Remote, Scheduled, NewVolume                                                  bool
-	SizeBytes                                                                     int64
-	CreatedAt                                                                     time.Time
-	FinishedAt                                                                    *time.Time
+	// SafetyID is the backup that a restore in its place made of the data that was there.
+	SafetyID                     string
+	Remote, Scheduled, NewVolume bool
+	SizeBytes                    int64
+	CreatedAt                    time.Time
+	FinishedAt                   *time.Time
 	// DownloadURL is only in the plan of the agent.
 	DownloadURL string
 }
@@ -40,7 +42,7 @@ type VolumeBackupPlan struct {
 func volumePendingSQL(table string) string {
 	return `COALESCE(COALESCE((
 		SELECT jsonb_build_object('id', o.id, 'op', o.kind, 'name', o.volume) FROM volume_operations o
-		WHERE o.workload_id = ` + table + `.id AND o.kind = 'backup' AND o.status IN ('pending', 'running')
+		WHERE o.workload_id = ` + table + `.id AND o.kind = 'backup' AND o.status IN ('pending', 'running') ORDER BY o.created_at LIMIT 1
 	), ` + table + `.volume_pending_op)::text, '')`
 }
 
@@ -62,14 +64,13 @@ func hasVolume(mounts []VolumeMount, name string) bool {
 	return false
 }
 
-func volumeOperationActive(ctx context.Context, tx pgx.Tx, workloadID string) (active bool, err error) {
+// volumeOperationActive says if something uses a volume of the app. A restore is always alone. Without a
+// volume, it asks for all of them.
+func volumeOperationActive(ctx context.Context, tx pgx.Tx, workloadID, volume string) (active bool, err error) {
 	err = tx.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM volume_operations WHERE workload_id = $1::uuid AND status IN ('pending', 'running'))`, workloadID).Scan(&active)
+		SELECT EXISTS (SELECT 1 FROM volume_operations WHERE workload_id = $1::uuid AND status IN ('waiting', 'pending', 'running')
+			AND ($2 = '' OR volume = $2 OR kind = 'restore'))`, workloadID, volume).Scan(&active)
 	return active, err
-}
-
-func volumeObjectKey(workloadID, file string) string {
-	return backupS3Prefix() + "/volumes/" + workloadID + "/" + file
 }
 
 type volumeApp struct {
@@ -77,8 +78,9 @@ type volumeApp struct {
 	nodeID string
 }
 
-// lockVolumeApp locks an app that can start an operation, with its volumes and the node of its data.
-func lockVolumeApp(ctx context.Context, tx pgx.Tx, workloadID string) (volumeApp, error) {
+// lockVolumeApp locks an app that can start an operation, with its volumes and the node of its data. See
+// volumeOperationActive for the volume.
+func lockVolumeApp(ctx context.Context, tx pgx.Tx, workloadID, volume string) (volumeApp, error) {
 	var app volumeApp
 	if err := lockLiveWorkload(ctx, tx, workloadID); err != nil {
 		return app, err
@@ -95,7 +97,7 @@ func lockVolumeApp(ctx context.Context, tx pgx.Tx, workloadID string) (volumeApp
 	if app.mounts, err = DecodeVolumeMounts(mounts); err != nil {
 		return app, err
 	}
-	active, err := volumeOperationActive(ctx, tx, workloadID)
+	active, err := volumeOperationActive(ctx, tx, workloadID, volume)
 	if err != nil {
 		return app, err
 	}
@@ -122,66 +124,80 @@ func StartVolumeBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, worklo
 
 // startVolumeBackup writes nothing when it returns ErrVolumeOperation.
 func startVolumeBackup(ctx context.Context, tx pgx.Tx, tenantID, workloadID, volume string, scheduled bool, actor AuditActor) (string, error) {
-	app, err := lockVolumeApp(ctx, tx, workloadID)
+	app, err := lockVolumeApp(ctx, tx, workloadID, volume)
 	if err != nil {
 		return "", err
 	}
 	if !hasVolume(app.mounts, volume) {
 		return "", volumeOperationError("the app has no volume %q", volume)
 	}
-	remote := backupS3Configured()
+	return insertVolumeBackup(ctx, tx, tenantID, workloadID, volume, app.nodeID, scheduled, actor)
+}
+
+func insertVolumeBackup(ctx context.Context, tx pgx.Tx, tenantID, workloadID, volume, nodeID string, scheduled bool, actor AuditActor) (string, error) {
+	// Without valid settings the upload can only fail, so say it now.
+	store, err := currentStore(ctx, tx)
+	if err != nil {
+		return "", volumeOperationError("%s", storeProblem(err))
+	}
+	remote, destination := store != nil, ""
 	if remote {
-		// Without valid settings the upload can only fail, so say it now.
-		if _, err := presignPart("check", "check", 1); err != nil {
-			return "", volumeOperationError("S3 is not set up correctly: %v", err)
-		}
+		destination = store.id
 	}
 	file := fmt.Sprintf("%s-%s.tar.gz", time.Now().UTC().Format("20060102T150405Z"), newVolumeOpID())
 	var id string
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO volume_operations (organization_id, workload_id, volume, kind, node_id, file, remote, scheduled)
-		VALUES ($1::uuid, $2::uuid, $3, 'backup', $4::uuid, $5, $6, $7) RETURNING id::text`,
-		tenantID, workloadID, volume, app.nodeID, file, remote, scheduled).Scan(&id); err != nil {
+		INSERT INTO volume_operations (organization_id, workload_id, volume, kind, node_id, file, remote, scheduled, destination_id)
+		VALUES ($1::uuid, $2::uuid, $3, 'backup', $4::uuid, $5, $6, $7, NULLIF($8, '')::uuid) RETURNING id::text`,
+		tenantID, workloadID, volume, nodeID, file, remote, scheduled, destination).Scan(&id); err != nil {
 		return "", err
 	}
 	return id, writeAudit(ctx, tx, tenantID, "workload.volume_backup", "workload", workloadID, actor, map[string]string{"volume": volume, "op_id": id})
 }
 
-// RestoreVolume puts a backup in a volume of a stopped app, or in a volume that does not exist yet. The
+// RestoreHow is where and how a backup goes back.
+type RestoreHow struct {
+	NewVolume bool // in a volume that does not exist yet
+	// StopApp lets Norix stop the app, save what the volume has now, and start the app again (#484).
+	StopApp bool
+}
+
+// RestoreVolume puts a backup in a volume of an app, or in a volume that does not exist yet. The
 // backup can be of another app of the organization: that is how a new app gets the data of a lost server.
-func RestoreVolume(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, volume, backupID string, newVolume bool, actor AuditActor) (id string, err error) {
+func RestoreVolume(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, volume, backupID string, how RestoreHow, actor AuditActor) (id string, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		app, err := lockVolumeApp(ctx, tx, workloadID)
+		app, err := lockVolumeApp(ctx, tx, workloadID, "")
 		if err != nil {
 			return err
 		}
 		switch {
-		case newVolume && !volumeNameRe.MatchString(volume):
+		case how.NewVolume && !volumeNameRe.MatchString(volume):
 			return volumeOperationError("the name %q is not valid: use letters, numbers, dots and dashes, up to 63", volume)
-		case newVolume && hasVolume(app.mounts, volume):
+		case how.NewVolume && hasVolume(app.mounts, volume):
 			return volumeOperationError("the app already uses a volume %q: choose another name", volume)
-		case !newVolume && !hasVolume(app.mounts, volume):
+		case !how.NewVolume && !hasVolume(app.mounts, volume):
 			return volumeOperationError("the app has no volume %q", volume)
 		}
-		if !newVolume {
-			var stopped bool
-			if err := tx.QueryRow(ctx, `
-				SELECT w.status = 'stopped' AND NOT EXISTS (
-					SELECT 1 FROM workload_replicas r WHERE r.workload_id = w.id AND (r.desired_action <> 'none' OR r.status <> 'stopped'))
-				FROM workloads w WHERE w.id = $1::uuid`, workloadID).Scan(&stopped); err != nil {
+		status, stop := "pending", false
+		if !how.NewVolume {
+			stopped, running, err := volumeAppStopped(ctx, tx, workloadID)
+			if err != nil {
 				return err
 			}
-			if !stopped {
+			if !stopped && !how.StopApp {
 				return volumeOperationError("stop the app first, and wait until it has stopped: the restore replaces its data")
+			}
+			if how.StopApp {
+				status, stop = "waiting", running
 			}
 		}
 		// The lock waits for a backup that is being deleted.
-		var file, sha256 string
+		var file, sha256, destination string
 		var remote bool
 		err = tx.QueryRow(ctx, `
-			SELECT file, sha256, remote FROM volume_operations
+			SELECT file, sha256, remote, COALESCE(destination_id::text, '') FROM volume_operations
 			WHERE id::text = $1 AND kind = 'backup' AND status = 'done' AND (remote OR node_id = $2::uuid) FOR SHARE`, backupID, app.nodeID).
-			Scan(&file, &sha256, &remote)
+			Scan(&file, &sha256, &remote, &destination)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return volumeOperationError("this backup does not exist, or it is only on another server")
 		}
@@ -189,10 +205,15 @@ func RestoreVolume(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID
 			return err
 		}
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO volume_operations (organization_id, workload_id, volume, kind, backup_id, node_id, file, remote, sha256, new_volume)
-			VALUES ($1::uuid, $2::uuid, $3, 'restore', $4::uuid, $5::uuid, $6, $7, $8, $9) RETURNING id::text`,
-			tenantID, workloadID, volume, backupID, app.nodeID, file, remote, sha256, newVolume).Scan(&id); err != nil {
+			INSERT INTO volume_operations (organization_id, workload_id, volume, kind, backup_id, node_id, file, remote, sha256, new_volume, status, start_after, destination_id)
+			VALUES ($1::uuid, $2::uuid, $3, 'restore', $4::uuid, $5::uuid, $6, $7, $8, $9, $10, $11, NULLIF($12, '')::uuid) RETURNING id::text`,
+			tenantID, workloadID, volume, backupID, app.nodeID, file, remote, sha256, how.NewVolume, status, stop, destination).Scan(&id); err != nil {
 			return err
+		}
+		if stop {
+			if err := stopWorkload(ctx, tx, tenantID, workloadID, actor); err != nil {
+				return volumeOperationError("the app could not be stopped: %v", err)
+			}
 		}
 		return writeAudit(ctx, tx, tenantID, "workload.volume_restore", "workload", workloadID, actor, map[string]string{
 			"volume": volume, "op_id": id, "backup_id": backupID,
@@ -201,11 +222,125 @@ func RestoreVolume(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID
 	return id, err
 }
 
+// volumeAppStopped: stopped when its containers are gone for sure, and running when somebody wants it up.
+func volumeAppStopped(ctx context.Context, tx pgx.Tx, workloadID string) (stopped, running bool, err error) {
+	err = tx.QueryRow(ctx, `
+		SELECT w.status = 'stopped' AND NOT EXISTS (
+			SELECT 1 FROM workload_replicas r WHERE r.workload_id = w.id AND (r.desired_action <> 'none' OR r.status <> 'stopped')), w.status <> 'stopped'
+		FROM workloads w WHERE w.id = $1::uuid`, workloadID).Scan(&stopped, &running)
+	return stopped, running, err
+}
+
+// AdvanceVolumeRestores looks for them in every organization, every few seconds. True: the agents have news.
+func AdvanceVolumeRestores(ctx context.Context, systemPool *pgxpool.Pool) (moved bool, err error) {
+	rows, err := systemPool.Query(ctx, `SELECT DISTINCT organization_id::text FROM volume_operations WHERE kind = 'restore' AND (status = 'waiting' OR start_after)`)
+	if err != nil {
+		return false, err
+	}
+	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	for _, tenant := range tenants {
+		err = errors.Join(err, advanceVolumeRestores(ctx, systemPool, tenant))
+	}
+	return len(tenants) > 0, err
+}
+
+// advanceVolumeRestores moves the restores in their place: when the app has stopped it saves the data that is
+// there, and when that is safe the restore can start. In the end the app starts again.
+func advanceVolumeRestores(ctx context.Context, pool *pgxpool.Pool, tenantID string) error {
+	type start struct {
+		operationID, workloadID string
+		port                    int32
+	}
+	var starts []start
+	if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		type restore struct{ id, workloadID, volume, nodeID, safetyID, safety, safetyError string }
+		rows, err := tx.Query(ctx, `
+			SELECT o.id::text, o.workload_id::text, o.volume, COALESCE(o.node_id::text, ''), COALESCE(o.safety_id::text, ''), COALESCE(b.status, ''), COALESCE(b.error, '')
+			FROM volume_operations o LEFT JOIN volume_operations b ON b.id = o.safety_id
+			WHERE o.status = 'waiting' FOR UPDATE OF o SKIP LOCKED`)
+		if err != nil {
+			return err
+		}
+		waiting, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (r restore, err error) {
+			return r, row.Scan(&r.id, &r.workloadID, &r.volume, &r.nodeID, &r.safetyID, &r.safety, &r.safetyError)
+		})
+		if err != nil {
+			return err
+		}
+		for _, item := range waiting {
+			failure := ""
+			switch {
+			case item.nodeID == "":
+				failure = "its server is no longer in Norix"
+			case item.safety == "failed":
+				failure = "the data that is there now could not be saved, so it was not replaced: " + item.safetyError
+			case item.safety == "done":
+				if _, err := tx.Exec(ctx, `UPDATE volume_operations SET status = 'pending', sent_at = NULL WHERE id = $1::uuid`, item.id); err != nil {
+					return err
+				}
+			case item.safetyID == "":
+				stopped, running, err := volumeAppStopped(ctx, tx, item.workloadID)
+				if err != nil {
+					return err
+				}
+				if running {
+					failure = "the app was started again before its data was saved, so nothing was replaced"
+					break
+				}
+				if !stopped {
+					continue
+				}
+				safety, err := insertVolumeBackup(ctx, tx, tenantID, item.workloadID, item.volume, item.nodeID, false, AuditActor{})
+				if errors.Is(err, ErrVolumeOperation) {
+					failure = err.Error()
+					break
+				}
+				if err != nil {
+					return err
+				}
+				if _, err := tx.Exec(ctx, `UPDATE volume_operations SET safety_id = $2::uuid WHERE id = $1::uuid`, item.id, safety); err != nil {
+					return err
+				}
+			}
+			if failure != "" {
+				if err := finishVolumeOperation(ctx, tx, tenantID, ObservedVolumeOperation{ID: item.id, Status: "failed", Error: failure}); err != nil {
+					return err
+				}
+			}
+		}
+		// After a failure too: the volume has the data of before. Not when the agent says that its files are
+		// half replaced.
+		rows, err = tx.Query(ctx, `
+			UPDATE volume_operations o SET start_after = FALSE FROM workloads w
+			WHERE w.id = o.workload_id AND o.kind = 'restore' AND o.start_after AND o.status IN ('done', 'failed')
+			RETURNING o.id::text, CASE WHEN o.error LIKE '%half replaced%' THEN '' ELSE w.id::text END, w.container_port`)
+		if err != nil {
+			return err
+		}
+		starts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (s start, err error) {
+			return s, row.Scan(&s.operationID, &s.workloadID, &s.port)
+		})
+		return err
+	}); err != nil {
+		return err
+	}
+	var failures []error
+	for _, item := range starts {
+		if item.workloadID == "" {
+			continue
+		}
+		if _, _, err := DeployWorkloadReplicas(ctx, pool, tenantID, item.workloadID, item.port, AuditActor{}); err != nil {
+			failures = append(failures, fmt.Errorf("start the app after the restore %s: %w", item.operationID, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
 // ListVolumeOperations returns the last backups and restores of an app, newest first, and its plans.
 func ListVolumeOperations(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string) (operations []VolumeOperation, plans []VolumeBackupPlan, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT o.id::text, o.volume, o.kind, o.status, COALESCE(o.backup_id::text, ''), COALESCE(n.name, ''), o.error, o.sha256,
+			SELECT o.id::text, o.volume, o.kind, o.status, COALESCE(o.backup_id::text, ''), COALESCE(n.name, ''), o.error, o.sha256, COALESCE(o.safety_id::text, ''),
 			       o.remote, o.scheduled, o.new_volume, o.size_bytes, o.created_at, o.finished_at
 			FROM volume_operations o LEFT JOIN nodes n ON n.id = o.node_id
 			WHERE o.workload_id = $1::uuid ORDER BY o.created_at DESC, o.id LIMIT 300`, workloadID)
@@ -214,7 +349,7 @@ func ListVolumeOperations(ctx context.Context, pool *pgxpool.Pool, tenantID, wor
 		}
 		if operations, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (op VolumeOperation, err error) {
 			op.WorkloadID = workloadID
-			err = row.Scan(&op.ID, &op.Volume, &op.Kind, &op.Status, &op.BackupID, &op.NodeName, &op.Error, &op.SHA256,
+			err = row.Scan(&op.ID, &op.Volume, &op.Kind, &op.Status, &op.BackupID, &op.NodeName, &op.Error, &op.SHA256, &op.SafetyID,
 				&op.Remote, &op.Scheduled, &op.NewVolume, &op.SizeBytes, &op.CreatedAt, &op.FinishedAt)
 			return op, err
 		}); err != nil {
@@ -277,7 +412,7 @@ func DeleteVolumeBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, workl
 		tag, err := tx.Exec(ctx, `
 			UPDATE volume_operations b SET status = 'deleting'
 			WHERE b.id::text = $2 AND b.workload_id = $1::uuid AND b.kind = 'backup' AND b.status = 'done'
-			  AND NOT EXISTS (SELECT 1 FROM volume_operations r WHERE r.backup_id = b.id AND r.status IN ('pending', 'running'))`, workloadID, backupID)
+			  AND NOT EXISTS (SELECT 1 FROM volume_operations r WHERE r.backup_id = b.id AND r.status IN ('waiting', 'pending', 'running'))`, workloadID, backupID)
 		if err != nil {
 			return err
 		}
@@ -293,7 +428,7 @@ func DeleteVolumeBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, workl
 func ListDesiredVolumeOperations(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (out []VolumeOperation, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT id::text, workload_id::text, volume, CASE status WHEN 'deleting' THEN 'delete' ELSE kind END, file, remote, sha256, new_volume,
+			SELECT id::text, workload_id::text, volume, CASE status WHEN 'deleting' THEN 'delete' ELSE kind END, file, remote, sha256, new_volume, COALESCE(destination_id::text, ''),
 			       COALESCE((SELECT b.workload_id::text FROM volume_operations b WHERE b.id = o.backup_id), workload_id::text)
 			FROM volume_operations o
 			WHERE node_id = $1::uuid AND (status IN ('pending', 'running') OR status = 'deleting' AND NOT remote)
@@ -301,20 +436,25 @@ func ListDesiredVolumeOperations(ctx context.Context, pool *pgxpool.Pool, tenant
 		if err != nil {
 			return err
 		}
-		var owner string
+		type place struct{ destination, owner string }
+		var places []place
 		if out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (op VolumeOperation, err error) {
-			if err = row.Scan(&op.ID, &op.WorkloadID, &op.Volume, &op.Kind, &op.File, &op.Remote, &op.SHA256, &op.NewVolume, &owner); err != nil {
-				return op, err
-			}
-			if op.Kind == "restore" && op.Remote {
-				// The agent gets a URL for this one file, never the credentials of the bucket.
-				if op.DownloadURL, err = presignS3("GET", volumeObjectKey(owner, op.File), time.Now(), transferTime); err != nil {
-					op.DownloadURL, err = "", nil // the agent says that it could not download it
-				}
-			}
+			var p place
+			err = row.Scan(&op.ID, &op.WorkloadID, &op.Volume, &op.Kind, &op.File, &op.Remote, &op.SHA256, &op.NewVolume, &p.destination, &p.owner)
+			places = append(places, p)
 			return op, err
 		}); err != nil || len(out) == 0 {
 			return err
+		}
+		for i := range out {
+			if out[i].Kind != "restore" || !out[i].Remote {
+				continue
+			}
+			// The agent gets a URL for this one file, never the credentials of the bucket. Without a URL, it
+			// says that it could not download it.
+			if store, err := storeOf(ctx, tx, places[i].destination); err == nil {
+				out[i].DownloadURL, _ = store.transfer("GET", store.volumeKey(places[i].owner, out[i].File))
+			}
 		}
 		_, err = tx.Exec(ctx, `
 			UPDATE volume_operations SET sent_at = NOW() WHERE node_id = $1::uuid AND status = 'pending' AND sent_at IS NULL`, nodeID)
@@ -324,20 +464,25 @@ func ListDesiredVolumeOperations(ctx context.Context, pool *pgxpool.Pool, tenant
 }
 
 // activeVolumeUpload finds a backup to S3 that this node is making.
-func activeVolumeUpload(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID, operationID string) (key, uploadID string, err error) {
+func activeVolumeUpload(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID, operationID string) (store *backupStore, key, uploadID string, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		var workloadID, file string
-		err := tx.QueryRow(ctx, `
-			SELECT workload_id::text, file, upload_id FROM volume_operations
+		var workloadID, file, destination string
+		if err := tx.QueryRow(ctx, `
+			SELECT workload_id::text, file, upload_id, COALESCE(destination_id::text, '') FROM volume_operations
 			WHERE id::text = $1 AND node_id = $2::uuid AND kind = 'backup' AND remote AND status IN ('pending', 'running')`, operationID, nodeID).
-			Scan(&workloadID, &file, &uploadID)
-		key = volumeObjectKey(workloadID, file)
-		return err
+			Scan(&workloadID, &file, &uploadID, &destination); err != nil {
+			return err
+		}
+		if store, err = storeOf(ctx, tx, destination); err != nil {
+			return volumeOperationError("%s", storeProblem(err))
+		}
+		key = store.volumeKey(workloadID, file)
+		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", volumeOperationError("this node is not making this backup")
+		return nil, "", "", volumeOperationError("this node is not making this backup")
 	}
-	return key, uploadID, err
+	return store, key, uploadID, err
 }
 
 // VolumeUploadPart returns the URL for one part of a backup. The first part starts the upload, again if the
@@ -346,15 +491,15 @@ func VolumeUploadPart(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID,
 	if part < 1 || part > maxUploadParts {
 		return "", volumeOperationError("the volume is too large: a backup in S3 has up to %d parts", maxUploadParts)
 	}
-	key, uploadID, err := activeVolumeUpload(ctx, pool, tenantID, nodeID, operationID)
+	store, key, uploadID, err := activeVolumeUpload(ctx, pool, tenantID, nodeID, operationID)
 	if err != nil {
 		return "", err
 	}
 	if part == 1 {
 		if uploadID != "" {
-			_ = abortUpload(ctx, key, uploadID)
+			_ = store.abortUpload(ctx, key, uploadID)
 		}
-		if uploadID, err = startUpload(ctx, key); err != nil {
+		if uploadID, err = store.startUpload(ctx, key); err != nil {
 			return "", volumeOperationError("%v", err)
 		}
 		if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
@@ -367,7 +512,7 @@ func VolumeUploadPart(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID,
 	if uploadID == "" {
 		return "", volumeOperationError("the upload has not started")
 	}
-	return presignPart(key, uploadID, part)
+	return store.presignPart(key, uploadID, part)
 }
 
 // ObservedVolumeOperation is what the agent says about one operation.
@@ -409,7 +554,7 @@ func ApplyVolumeOperation(ctx context.Context, pool *pgxpool.Pool, tenantID, nod
 		observed.Status, observed.Error = "failed", "the agent did not send the checksum"
 	}
 	if kind == "backup" && remote && (observed.Status == "done" || observed.Status == "failed") {
-		key, uploadID, err := activeVolumeUpload(ctx, pool, tenantID, nodeID, observed.ID)
+		store, key, uploadID, err := activeVolumeUpload(ctx, pool, tenantID, nodeID, observed.ID)
 		if errors.Is(err, ErrVolumeOperation) {
 			return nil
 		}
@@ -417,12 +562,12 @@ func ApplyVolumeOperation(ctx context.Context, pool *pgxpool.Pool, tenantID, nod
 			return err
 		}
 		if observed.Status == "done" {
-			if err := finishUpload(ctx, key, uploadID, observed.ETags); err != nil {
+			if err := store.finishUpload(ctx, key, uploadID, observed.ETags); err != nil {
 				observed.Status, observed.Error = "failed", err.Error()
 			}
 		}
 		if observed.Status == "failed" && uploadID != "" {
-			_ = abortUpload(ctx, key, uploadID) // S3 keeps the parts, and their cost, until this
+			_ = store.abortUpload(ctx, key, uploadID) // S3 keeps the parts, and their cost, until this
 		}
 	}
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
@@ -443,7 +588,7 @@ func finishVolumeOperation(ctx context.Context, tx pgx.Tx, tenantID string, obse
 	err := tx.QueryRow(ctx, `
 		UPDATE volume_operations SET status = $2, error = $3, size_bytes = $4, finished_at = NOW(),
 			sha256 = CASE WHEN kind = 'backup' AND $2 = 'done' THEN $5 ELSE sha256 END, upload_id = ''
-		WHERE id::text = $1 AND status IN ('pending', 'running')
+		WHERE id::text = $1 AND status IN ('waiting', 'pending', 'running')
 		RETURNING workload_id::text, volume, kind, scheduled`,
 		observed.ID, observed.Status, truncate(observed.Error, 1000), observed.SizeBytes, observed.SHA256).Scan(&workloadID, &volume, &kind, &scheduled)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -463,7 +608,7 @@ func finishVolumeOperation(ctx context.Context, tx pgx.Tx, tenantID string, obse
 		UPDATE volume_operations SET status = 'deleting' WHERE id IN (
 			SELECT id FROM volume_operations b
 			WHERE workload_id = $1::uuid AND volume = $2 AND kind = 'backup' AND scheduled AND status = 'done'
-			  AND NOT EXISTS (SELECT 1 FROM volume_operations r WHERE r.backup_id = b.id AND r.status IN ('pending', 'running'))
+			  AND NOT EXISTS (SELECT 1 FROM volume_operations r WHERE r.backup_id = b.id AND r.status IN ('waiting', 'pending', 'running'))
 			ORDER BY created_at DESC, id
 			OFFSET COALESCE((SELECT keep FROM volume_backup_plans WHERE workload_id = $1::uuid AND volume = $2), 7))`, workloadID, volume); err != nil {
 		return err
@@ -563,7 +708,7 @@ func startVolumePlans(ctx context.Context, tx pgx.Tx, tenantID string) error {
 		       EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(w.volume_mounts, '[]'::jsonb)) m WHERE m->>'name' = p.volume)
 		FROM volume_backup_plans p JOIN workloads w ON w.id = p.workload_id
 		WHERE p.next_at <= NOW() AND w.status <> 'deleting' AND w.volume_pending_op IS NULL
-		  AND NOT EXISTS (SELECT 1 FROM volume_operations o WHERE o.workload_id = p.workload_id AND o.status IN ('pending', 'running'))
+		  AND NOT EXISTS (SELECT 1 FROM volume_operations o WHERE o.workload_id = p.workload_id AND o.status IN ('waiting', 'pending', 'running') AND (o.volume = p.volume OR o.kind = 'restore'))
 		ORDER BY p.next_at FOR UPDATE OF p SKIP LOCKED`)
 	if err != nil {
 		return err
@@ -574,16 +719,12 @@ func startVolumePlans(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	if err != nil {
 		return err
 	}
-	started := map[string]bool{}
 	for _, item := range items {
 		if !item.used {
 			if _, err := tx.Exec(ctx, `DELETE FROM volume_backup_plans WHERE workload_id = $1::uuid AND volume = $2`, item.workloadID, item.volume); err != nil {
 				return err
 			}
 			continue
-		}
-		if started[item.workloadID] {
-			continue // another volume of the same app: in the next turn
 		}
 		_, startErr := startVolumeBackup(ctx, tx, tenantID, item.workloadID, item.volume, true, AuditActor{})
 		if startErr != nil && !errors.Is(startErr, ErrVolumeOperation) {
@@ -597,7 +738,6 @@ func startVolumePlans(ctx context.Context, tx pgx.Tx, tenantID string) error {
 			return err
 		}
 		if startErr == nil {
-			started[item.workloadID] = true
 			continue
 		}
 		var id string
@@ -615,23 +755,23 @@ func startVolumePlans(ctx context.Context, tx pgx.Tx, tenantID string) error {
 }
 
 func deleteRemoteVolumeBackups(ctx context.Context, pool *pgxpool.Pool, tenantID string) error {
-	type object struct{ id, workloadID, file string }
+	type object struct{ id, workloadID, file, destination string }
 	var objects []object
 	if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT id::text, workload_id::text, file FROM volume_operations WHERE status = 'deleting' AND remote ORDER BY random() LIMIT 20`)
+			SELECT id::text, workload_id::text, file, COALESCE(destination_id::text, '') FROM volume_operations WHERE status = 'deleting' AND remote ORDER BY random() LIMIT 20`)
 		if err != nil {
 			return err
 		}
 		objects, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (item object, err error) {
-			return item, row.Scan(&item.id, &item.workloadID, &item.file)
+			return item, row.Scan(&item.id, &item.workloadID, &item.file, &item.destination)
 		})
 		return err
 	}); err != nil {
 		return err
 	}
 	for _, item := range objects {
-		failure := deleteS3(ctx, volumeObjectKey(item.workloadID, item.file))
+		failure := deleteFrom(ctx, pool, tenantID, item.destination, func(store *backupStore) string { return store.volumeKey(item.workloadID, item.file) })
 		if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 			if failure != nil {
 				_, err := tx.Exec(ctx, `UPDATE volume_operations SET error = $2 WHERE id = $1::uuid`, item.id, truncate(failure.Error(), 1000))

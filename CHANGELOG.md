@@ -5,7 +5,8 @@
 ### Added
 
 - **Scheduled jobs** (#482): a command that runs at a time and ends, with the image and the variables of an app or with another image. Time zones, retries, a maximum time, and what to do when the previous one has not ended. Each time runs once, also when the panel in charge dies at that moment. From **New resource**, with its history and what each run wrote; also with the API and `norix cron`. Update the agents too. [Guide](docs/user/cron-jobs.md).
-- **Backups of the volumes of the apps** (#484), to S3 or on the server, automatic with the number that stays, and restore: in a stopped app, in a new volume, or in another app when the server is lost. For now only with `norix volume` and the API. [Guide](docs/user/volumes.md#backups).
+- **Backups of the volumes of the apps** (#484): **Backups** in the menu of an app, with the schedule, how many stay, where each one is, and restore. In its place, Norix stops the app, saves what is there now and starts it again; or in a new volume, to look first. Also with `norix volume` and the API, and in another app when the server is lost. [Guide](docs/user/volumes.md#backups).
+- **One place outside for all the backups** (#484), chosen in **Backups** and checked before it is saved: Cloudflare R2, Amazon S3, Backblaze B2 or another one that works like S3. It is for the databases, the volumes and, new, the panel itself. `NORIX_BACKUP_S3_…` still works. [Guide](docs/user/ops.md#where-they-are-saved).
 - **Recover the panel on a new server** (#480): `norix-control-plane restore FILE` puts a backup in an empty database, and the nodes connect again on their own. [The steps](docs/runbooks/DISASTER_RECOVERY.md) run in CI: the panel and its database are destroyed, and the apps never stop.
 - Service objectives with alerts for Prometheus, and what to do when each one fires (#480): [SLO.md](docs/runbooks/SLO.md) and [INCIDENT_RESPONSE.md](docs/runbooks/INCIDENT_RESPONSE.md). `/metrics` also has the requests of the API, the deployments, the nodes and the age of the last backup.
 - **Hosted mode** (#677): the panel runs nothing from its users on its own server, only on the nodes that you connect. Install or update with `--hosted`, or set `NORIX_HOSTED_MODE=1`. It is off by default, and it never deletes what the server already has. [Guide](docs/user/hosted-mode.md).
@@ -71,6 +72,7 @@
 
 ### Fixed
 
+- **An app that was stopped and started again could be created again a second later** (#484), when its node read the same order twice: a second restart, and the files outside of its volumes were lost. Update the agents too.
 - **The web terminal** of an app and of a node connects (#698). It never did. It is a real terminal: colors, accents, `Ctrl+C` and the size of the window. Several can be open at the same time, and closing the page ends its programs. It is still off by default. Update the panel first, and then the agents. [Guide](docs/user/web-shell.md).
 - `/metrics` repeated the same series, and Prometheus refused all of them (#480).
 - A new database goes to one node only (#677). With several nodes, two could start an empty copy each. It never goes to a paused node, nor to one without Docker.

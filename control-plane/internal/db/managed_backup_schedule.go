@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
@@ -234,21 +232,21 @@ func applyDeletedBackups(ctx context.Context, tx pgx.Tx, databaseID, nodeID stri
 
 // DeleteRemoteBackups deletes from S3 the backups marked for it, and forgets the ones without any file.
 func DeleteRemoteBackups(ctx context.Context, pool *pgxpool.Pool, tenantID string) error {
-	type object struct{ id, databaseID, file string }
+	type object struct{ id, databaseID, file, destination string }
 	var objects []object
 	if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM managed_database_operations WHERE status = 'deleting' AND node_id IS NULL AND NOT remote`); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `
-			SELECT id::text, database_id::text, file FROM managed_database_operations
+			SELECT id::text, database_id::text, file, COALESCE(destination_id::text, '') FROM managed_database_operations
 			WHERE status = 'deleting' AND remote ORDER BY random() LIMIT 20`)
 		if err != nil {
 			return err
 		}
 		objects, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (object, error) {
 			var item object
-			return item, row.Scan(&item.id, &item.databaseID, &item.file)
+			return item, row.Scan(&item.id, &item.databaseID, &item.file, &item.destination)
 		})
 		return err
 	}); err != nil {
@@ -257,7 +255,7 @@ func DeleteRemoteBackups(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 	var failure error
 	for _, item := range objects {
 		reason := ""
-		if err := deleteS3(ctx, backupObjectKey(item.databaseID, item.file)); err != nil {
+		if err := deleteFrom(ctx, pool, tenantID, item.destination, func(store *backupStore) string { return store.databaseKey(item.databaseID, item.file) }); err != nil {
 			reason, failure = err.Error(), err
 		}
 		if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
@@ -274,27 +272,14 @@ func DeleteRemoteBackups(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 	return failure
 }
 
-// deleteS3 is also right when the object does not exist.
-func deleteS3(ctx context.Context, key string) error {
-	target, err := presignS3(http.MethodDelete, key, time.Now(), 5*time.Minute)
-	if err != nil {
+// deleteFrom is also right when the object does not exist.
+func deleteFrom(ctx context.Context, pool *pgxpool.Pool, tenantID, destination string, key func(*backupStore) string) error {
+	var store *backupStore
+	if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
+		store, err = storeOf(ctx, tx, destination)
+		return err
+	}); err != nil {
 		return fmt.Errorf("S3: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodDelete, target, nil)
-	if err != nil {
-		return errors.New("S3: the address is not valid")
-	}
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		// The error of the client has the URL, which is a temporary key.
-		return errors.New("S3 does not answer")
-	}
-	defer response.Body.Close()
-	if response.StatusCode/100 == 2 || response.StatusCode == http.StatusNotFound {
-		return nil
-	}
-	text, _ := io.ReadAll(io.LimitReader(response.Body, 300))
-	return fmt.Errorf("S3 did not delete the file: %s %s", response.Status, strings.TrimSpace(string(text)))
+	return store.delete(ctx, key(store))
 }

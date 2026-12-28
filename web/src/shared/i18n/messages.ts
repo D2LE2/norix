@@ -1,3 +1,4 @@
+import { en as backups } from './modules/backups'
 import { en as shell } from './modules/shell'
 import { en as jobs } from './modules/jobs'
 import { en as overview } from './modules/overview'
@@ -220,7 +221,7 @@ export const coreEn = {
   'databases.deleteBackupOnly': 'It is the only good backup of {name}.',
   'databases.deleteBackupBody': 'The backup of {date} cannot be recovered. The database does not change.',
   'databases.deleteBackupStarted': 'Backup being deleted',
-  'databases.backupsOnlyHere': 'The backups are only on {node}: if you lose that node, you lose them too. Set up S3 on the server of the panel to keep them outside as well.',
+  'databases.backupsOnlyHere': 'These backups are only on {node}. The next ones also go outside.',
   'databases.plan.offText': 'This database has no automatic backups.',
   'databases.plan.hourText': 'Backed up every hour.',
   'databases.plan.dayText': 'Backed up every day at {time} UTC.',
@@ -397,6 +398,7 @@ const en = {
   ...overview,
   ...projects,
   ...jobs,
+  ...backups,
   ...application,
   ...resources,
   ...infra,
@@ -441,6 +443,32 @@ const NETWORK_ERROR = /failed to fetch|networkerror|load failed|network request 
 
 /** Server messages that the user can act on, with their translation. */
 const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
+  // Volumes and the place of the backups: internal/db/volume_backup.go, backup_destination.go and agent/src/volume_ops.rs.
+  [/^another operation with the volumes of this app/, 'error.backup.busy'],
+  [/^the app has no server yet/, 'error.backup.noServer'],
+  [/^the server (?<node>.+) is offline$/, 'error.backup.offline'],
+  [/^the name "(?<name>.*)" is not valid: use letters/, 'error.backup.name'],
+  [/^the app already uses a volume/, 'error.backup.used'],
+  [/this server already has a volume with this name/, 'error.backup.exists'],
+  [/^this backup does not exist, or it is only on another server$/, 'error.backup.elsewhere'],
+  [/^its server is no longer in Norix$/, 'error.backup.gone'],
+  [/^the data that is there now could not be saved/, 'error.backup.unsaved'],
+  [/^the app was started again before its data was saved/, 'error.backup.started'],
+  [/half replaced/, 'error.backup.half'],
+  [/the backup is damaged/, 'error.backup.damaged'],
+  [/^the volume does not exist on this server yet/, 'error.backup.missing'],
+  [/^the agent of this server did not start/, 'error.backup.agent'],
+  [/no space left on device/, 'error.backup.space'],
+  [/the name of the bucket is not valid$/, 'error.backup.bucketName'],
+  [/^the address is not valid: it is like/, 'error.backup.address'],
+  [/^the address (?<address>\S+) does not answer/, 'error.backup.silent'],
+  [/^write the secret key$/, 'error.backup.secret'],
+  [/^the id of the key or the secret key is not right$/, 'error.backup.key'],
+  [/^the bucket "(?<bucket>.+)" does not exist there$/, 'error.backup.bucket'],
+  [/^the key cannot (?:write|read|delete) files in the bucket "(?<bucket>.+)"$/, 'error.backup.permission'],
+  [/^there is no place outside/, 'error.backup.none'],
+  [/was saved with another key of the panel/, 'error.backup.sealed'],
+  [/^S3 is not set up correctly/, 'error.backup.setup'],
   // The runs of a job: internal/db/jobs.go and agent/src/jobs.rs.
   [/^it ended with code (?<code>-?\d+)$/, 'error.job.exit'],
   [/^it needed more than (?<mb>\d+) MB of memory$/, 'error.job.memory'],

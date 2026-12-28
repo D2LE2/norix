@@ -238,7 +238,7 @@ enum VolumeCmd {
         #[arg(long)]
         volume: String,
     },
-    /// Put a backup in a volume of a stopped app, or in a new volume
+    /// Put a backup in a volume of an app, or in a new volume
     Restore {
         #[arg(long)]
         workload_id: String,
@@ -251,6 +251,9 @@ enum VolumeCmd {
         /// Create a volume with this name, and do not touch the current ones
         #[arg(long)]
         new: bool,
+        /// Norix stops the app, backs up what the volume has now, and starts the app at the end
+        #[arg(long, conflicts_with = "new")]
+        stop_app: bool,
         /// Confirm it: the current data of the volume is replaced
         #[arg(long)]
         yes: bool,
@@ -743,6 +746,7 @@ fn run_volume(client: &ApiClient, output: OutputFormat, command: VolumeCmd) -> R
             volume,
             backup,
             new,
+            stop_app,
             yes,
         } => {
             anyhow::ensure!(
@@ -751,7 +755,7 @@ fn run_volume(client: &ApiClient, output: OutputFormat, command: VolumeCmd) -> R
             );
             (
                 "/v1.WorkloadService/RestoreWorkloadVolume",
-                json!({ "workloadId": workload_id, "volumeName": volume, "backupId": backup, "newVolume": new, "confirm": yes }),
+                json!({ "workloadId": workload_id, "volumeName": volume, "backupId": backup, "newVolume": new, "stopApp": stop_app, "confirm": yes }),
             )
         }
         VolumeCmd::Schedule {

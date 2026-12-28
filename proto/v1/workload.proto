@@ -598,7 +598,7 @@ message VolumeOperation {
   string id = 1;
   string kind = 2; // backup | restore
   string volume_name = 3;
-  string status = 4; // pending | running | done | failed | deleting
+  string status = 4; // waiting | pending | running | done | failed | deleting
   string backup_id = 5; // for a restore, the backup that it reads
   string error = 6;
   int64 size_bytes = 7;
@@ -608,6 +608,8 @@ message VolumeOperation {
   string node_name = 11;
   string created_at = 12;
   string finished_at = 13;
+  // For a restore with stop_app, the backup of the data that was there.
+  string safety_id = 14;
 }
 
 message VolumeBackupPlan {
@@ -646,6 +648,8 @@ message RestoreWorkloadVolumeRequest {
   // Write to a volume with this name that does not exist yet, and leave the current ones alone.
   bool new_volume = 4;
   bool confirm = 5;
+  // Without a new volume: Norix stops the app, backs up what the volume has now, replaces it, and starts the app.
+  bool stop_app = 6;
 }
 
 message RestoreWorkloadVolumeResponse {
