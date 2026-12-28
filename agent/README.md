@@ -95,6 +95,6 @@ Run the installer from the **repository root**, not from `agent/`. The script pa
 
 ## Honest v1 limits
 
-- Wasm GA stages real `.wasm` and serves when wasmtime is installed; OCI images must contain a `.wasm` blob.
+- Wasm (experimental) stages real `.wasm` and serves when wasmtime is installed; OCI images must contain a `.wasm` blob.
 - Micro-VM is **Experimental** (#46; open work in #340 / #342): needs KVM + `cloud-hypervisor`; kernel via fetch script; rootfs via OCI conversion or `NORIX_MICROVM_ROOTFS`. See `docs/user/microvm-isolation.md`.
 - Mesh apply defaults on; opt out with `NORIX_APPLY_WIREGUARD=0` (see `docs/user/network.md`, #48).

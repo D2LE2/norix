@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use tracing::{info, warn};
 
 use crate::client::{DesiredWorkload, ObservedWorkload};
+use crate::process::{mentions, running_program};
 
 /// The hypervisors that this process started. One that ends stays as a zombie, and looks alive, until
 /// somebody asks for its result (#371).
@@ -207,7 +208,7 @@ fn run_guest(
                 );
             }
             // After a restart of the agent, this says if the PID is still the same program.
-            if let Some(exe) = process_exe(pid) {
+            if let Some(exe) = running_program(pid) {
                 let _ = fs::write(dir.join("exe"), exe.as_os_str().as_encoded_bytes());
             }
             info!(workload = %desired.id, pid, hypervisor = hv.as_str(), "microvm started");
@@ -711,17 +712,7 @@ fn guest_alive(dir: &Path) -> bool {
 }
 
 fn is_hypervisor_of(pid: u32, dir: &Path) -> bool {
-    let read = |name: &str| fs::read(format!("/proc/{pid}/{name}")).unwrap_or_default();
-    // "pid (name) state …": the name can have spaces and parentheses.
-    let stat = String::from_utf8_lossy(&read("stat")).into_owned();
-    let state = stat
-        .rsplit(')')
-        .next()
-        .and_then(|rest| rest.trim().chars().next());
-    if matches!(state, None | Some('Z' | 'X')) {
-        return false;
-    }
-    let Some(exe) = process_exe(pid) else {
+    let Some(exe) = running_program(pid) else {
         return false;
     };
     let expected = match fs::read(dir.join("exe")) {
@@ -732,16 +723,7 @@ fn is_hypervisor_of(pid: u32, dir: &Path) -> bool {
             .any(|hv| exe.file_name() == Path::new(&hypervisor_bin(hv)).file_name()),
     };
     // Each guest has its own folder, and its hypervisor receives files of it.
-    let folder = dir.as_os_str().as_encoded_bytes();
-    let arguments = read("cmdline");
-    expected && arguments.windows(folder.len()).any(|part| part == folder)
-}
-
-/// Also when an update replaced the file: then the kernel adds " (deleted)".
-fn process_exe(pid: u32) -> Option<PathBuf> {
-    let exe = fs::read_link(format!("/proc/{pid}/exe")).ok()?;
-    let text = exe.to_string_lossy();
-    Some(text.strip_suffix(" (deleted)").unwrap_or(&text).into())
+    expected && mentions(pid, dir.as_os_str().as_encoded_bytes())
 }
 
 fn read_pid(dir: &Path) -> Option<u32> {

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import type { WasmFunction } from '../../../gen/v1/wasm_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
-import { useLocale } from '../../../shared/i18n'
+import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { useRefresh } from '../../../shared/lib/useRefresh'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
@@ -13,6 +13,8 @@ import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { listProjects } from '../../projects/services/projects-api'
 import { deleteWasmFunction, listWasmFunctions } from '../services/wasm-api'
 import { WasmForm } from './WasmForm'
+
+const HELP: Record<string, MessageKey> = { ready: 'wasm.needsWasmtime', degraded: 'wasm.stoppedHelp', failed: 'wasm.failedHelp' }
 
 export function WasmPage() {
   const { t, apiError } = useLocale()
@@ -73,8 +75,8 @@ export function WasmPage() {
                     <td data-label={t('wasm.file')}><span className="font-mono text-xs [overflow-wrap:anywhere]">{item.imageRef}</span></td>
                     <td data-label={t('ui.state')}><div>
                       {/* `ready` is only a file on the node: nothing answers yet. */}
-                      {item.status === 'ready' ? <StatusBadge tone="warn" label={t('wasm.notAnswering')} /> : <StatusBadge status={item.status} />}
-                      {item.status === 'ready' || item.status === 'failed' ? <p className="mt-1 max-w-[44ch] text-xs text-fg-dim">{t(item.status === 'ready' ? 'wasm.needsWasmtime' : 'wasm.failedHelp')}</p> : null}
+                      {item.status === 'ready' || item.status === 'degraded' ? <StatusBadge tone="warn" label={t('wasm.notAnswering')} /> : <StatusBadge status={item.status} />}
+                      {HELP[item.status] ? <p className="mt-1 max-w-[44ch] text-xs text-fg-dim">{t(HELP[item.status])}</p> : null}
                     </div></td>
                     <td className="text-right">
                       <Button type="button" variant="outline" size="sm" aria-label={t('wasm.remove', { name: item.name })} onClick={() => setDeleting(item)}>{t('common.delete')}</Button>

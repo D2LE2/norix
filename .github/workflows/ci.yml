@@ -415,6 +415,20 @@ jobs:
           [ -x /usr/sbin/sshd ] || sudo apt-get install -y openssh-server
           cargo test real_ssh -- --ignored
 
+      # The version is also in docs/user/wasm.md. 48 has support for two years.
+      - name: A function with a real Wasmtime (#341)
+        working-directory: agent
+        run: |
+          version=48.0.9
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/wasmtime.tar.xz \
+            "https://github.com/bytecodealliance/wasmtime/releases/download/v${version}/wasmtime-v${version}-x86_64-linux.tar.xz"
+          echo "7b217431f77fb010bb34817ff8074d0370c9583ec16055c12b7b0a7747331430  /tmp/wasmtime.tar.xz" | sha256sum -c -
+          mkdir /tmp/wasmtime && tar -xJf /tmp/wasmtime.tar.xz -C /tmp/wasmtime --strip-components=1
+          rustup target add wasm32-wasip2
+          (cd ../examples/hello-wasm && cargo build --release --locked --target wasm32-wasip2)
+          export NORIX_TEST_WASM="$PWD/../examples/hello-wasm/target/wasm32-wasip2/release/hello_wasm.wasm"
+          PATH="/tmp/wasmtime:$PATH" cargo test real_wasmtime -- --ignored
+
   build-cli:
     name: Build Rust CLI
     runs-on: ubuntu-latest
