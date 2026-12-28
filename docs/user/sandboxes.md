@@ -1,6 +1,8 @@
 # Sandboxes
 
-Ephemeral isolated environments for one-off commands (`#50`). Quotas and TTLs apply; the panel destroys expired sandboxes in the background.
+> **Experimental.** A sandbox is a container on the server of the panel. Do not use it for code that you do not trust: [why](#isolation-container-vs-micro-vm).
+
+Temporary containers for one-off commands (`#50`). Quotas and TTLs apply; the panel destroys expired sandboxes in the background.
 
 ## CLI (`norix sandbox`)
 

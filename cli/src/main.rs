@@ -126,7 +126,7 @@ enum Commands {
         #[arg(long, default_value_t = 20)]
         limit: i32,
     },
-    /// Ephemeral sandboxes: create / exec / destroy / one-shot run (#50)
+    /// Experimental: temporary containers for commands. Not safe for code you do not trust (#50)
     Sandbox {
         #[command(subcommand)]
         command: SandboxCmd,
