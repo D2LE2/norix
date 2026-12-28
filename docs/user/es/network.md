@@ -18,7 +18,7 @@ El **estado** dice lo que confirma el nodo: **Limitada** significa que las regla
 - Escribe direcciones IP, no nombres: un nombre como `api.example.com` cambia de dirección.
 - El límite es para lo que sale del proyecto. La app sigue llegando al servidor donde se ejecuta, y puede que siga consultando nombres.
 - Después de reiniciar el servidor, el límite vuelve cuando arranca el agente. Las apps pueden arrancar unos segundos antes.
-- En un proyecto con una app limitada, un contenedor nuevo tiene internet cuando el agente lo ve, en unos 5 segundos.
+- En un proyecto con una app limitada, un contenedor nuevo tiene internet cuando el agente lo ve: al momento con Docker, y en unos 5 segundos con otros motores. Cuando un contenedor se para, su permiso no pasa al siguiente que recibe su dirección.
 - Funciona con apps en contenedores. Las apps con Compose, las micro-VM y las funciones no se pueden limitar.
 - Si en el mismo proyecto hay Compose o una base de datos, una app limitada puede usarlos para llegar a internet si ellos se lo permiten.
 

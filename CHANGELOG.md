@@ -63,6 +63,7 @@
 
 ### Fixed
 
+- **Security:** an app without internet could have it for some seconds if it started with the address that an open app of its project had just left (#648). The permission now also needs the network card of its container, and it ends as soon as the container stops. **Update the agents.**
 - `NORIX_MAX_NODES_PER_ORG` counts the nodes of one organization (#677). It counted the ones of all of them.
 - With Docker, the panel can make and restore its own backups (#677). Its image had no PostgreSQL client, so it asked Docker, which it cannot use by default, and the backup failed.
 - **Security:** signing in with OIDC refuses an email that the provider says is not verified, and no longer uses `preferred_username` as an email (#660). Before, with a provider where people choose their own email, a person could enter the account of another. If your provider sends no `email`, add that claim to the ID token.

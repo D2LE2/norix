@@ -18,7 +18,7 @@ A limited app still receives visits. The change takes a few seconds and the app 
 - Write IP addresses, not names: a name like `api.example.com` changes its address.
 - The limit is for what leaves the project. The app still reaches the server where it runs, and it may still look up names.
 - After the server restarts, the limit comes back when the agent starts. Apps may start some seconds before.
-- In a project with a limited app, a new container gets internet when the agent sees it, in about 5 seconds.
+- In a project with a limited app, a new container gets internet when the agent sees it: at once with Docker, and in about 5 seconds with other engines. When a container stops, its permission is not for the next one that gets its address.
 - It works for apps in containers. Apps with Compose, micro-VMs and functions cannot be limited.
 - With Compose or a database in the same project, a limited app can use them to reach the internet if they allow it.
 
