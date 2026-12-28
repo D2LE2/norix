@@ -48,7 +48,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 10b3. [Wasm runtime](./wasm.md) — OCI → Wasmtime + edge (Experimental)
 10c. [Resource footprint](./footprint.md) — binary size / RSS (#43)
 10d. [Chaos tests](./chaos.md) — agent crash, CP/DB restart, partition (#41)
-10e. [Sandboxes](./sandboxes.md) — ephemeral isolated environments for one-off commands
+10e. [Sandboxes](./sandboxes.md) — temporary containers for one-off commands (Experimental)
 10f. [Micro-VM isolation](./microvm-isolation.md) — Cloud Hypervisor runtime (Experimental)
 11. [Access & teams](./access.md)
 12. [Troubleshooting](./troubleshooting.md)

@@ -1,5 +1,7 @@
 # Modelo de aislamiento micro-VM (#46)
 
+> **Experimental.** El guest arranca, pero todavía no ejecuta el comando de tu imagen ([#342](https://github.com/D2LE2/norix/issues/342)), así que no sirve para una app de verdad. Está previsto para la [v1.3.0](https://github.com/D2LE2/norix/milestone/6).
+
 Norix puede colocar apps en un guest **Cloud Hypervisor** cuando el agente tiene KVM y assets de boot. Los contenedores siguen siendo el runtime por defecto; micro-VM es opt-in con `runtime=microvm`.
 
 ## Modelo de amenaza (corto)
@@ -11,7 +13,7 @@ Norix puede colocar apps en un guest **Cloud Hypervisor** cuando el agente tiene
 | Hardware | cgroup/namespace | **KVM** (`/dev/kvm`) |
 | Arranque en frío | Segundos (pull) | Cientos de ms–segundos (boot + rootfs) |
 
-Usa micro-VM para código no confiable o aislamiento “VM grade”. Prefiere contenedores para apps densas y de confianza.
+Ese es el objetivo para código en el que no confías. Hoy, usa contenedores, y solo con código en el que confías.
 
 ## Assets de boot
 
@@ -50,7 +52,7 @@ Sin privilegios TAP el guest arranca igual; el agente registra que `host_port` n
 
 ## Scheduler
 
-`isolation_mode=microvm_required` / `require_kvm` rechaza nodos sin KVM (Sprint 11).
+`isolation_mode=microvm_required` / `require_kvm` rechaza nodos sin KVM (Sprint 11). Los sandboxes corren siempre en un contenedor.
 
 ## Smoke / CI
 

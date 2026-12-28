@@ -37,7 +37,7 @@ Most self-hosted PaaS tools are Compose-centric: one server (or SSH to several),
 5. **One typed API for everything.** The dashboard, agent, CLI and SDKs speak the same protobuf contracts, so integrations and automation are first-class, not an afterthought.
 6. **Built-in HA and mesh primitives.** Control-plane leases, WireGuard mesh planning, and a Patroni deployment recipe for Postgres.
 
-**Who it's for:** teams and platform builders who need to run many apps (or other people's apps) across several machines they control, with real isolation and placement control — internal developer platforms, hosting providers, sandbox / code-execution services, agencies running client workloads.
+**Who it's for:** teams and platform builders who need to run many apps (or other people's apps) across several machines they control, with tenants separated by the database and control over where each app runs — internal developer platforms, hosting providers, agencies running client workloads. Running code that you do not trust is a goal, not something that works today.
 
 **Who it's not for (yet):** someone who wants one-click WordPress on a single VPS today. Coolify and Dokploy are excellent at that.
 
@@ -83,7 +83,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
 | High availability | Beta | Leases between control planes; the Patroni failover recipe is tested in CI (#52) |
-| Sandboxes | Experimental | Containers with limits. **Not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)) |
+| Sandboxes | Experimental | Containers with limits. **Not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)). What they will be: [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) |
 | Wasm (Wasmtime) | Experimental | A process that stops starts again, tested in CI with a real Wasmtime (#341). A function can reach the network of its server |
 | Micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest does not run the command of the image yet (#342) |
 | SDKs (TypeScript, Python, Go) | Experimental | Minimal clients in `sdk/` |

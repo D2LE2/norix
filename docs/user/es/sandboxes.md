@@ -1,6 +1,8 @@
 # Sandboxes
 
-Entornos efímeros aislados para comandos puntuales (`#50`). Aplican cuotas y TTL; el panel destruye sandboxes caducados en segundo plano.
+> **Experimental.** Un sandbox es un contenedor en el servidor del panel. No lo uses para código en el que no confías: [por qué](#aislamiento-contenedor-vs-micro-vm).
+
+Contenedores temporales para comandos puntuales (`#50`). Aplican cuotas y TTL; el panel destruye sandboxes caducados en segundo plano.
 
 ## CLI (`norix sandbox`)
 

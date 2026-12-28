@@ -3,6 +3,7 @@
 
     python3 scripts/check-docs.py
 """
+import json
 import re
 import subprocess
 import sys
@@ -72,6 +73,13 @@ for en, es in pairs:
     levels = [[len(mark) for mark, _ in headings(p.read_text())] if p.exists() else None for p in (en, es)]
     if levels[0] != levels[1]:
         errors.append(f"{es.relative_to(ROOT)}: its sections are not the ones of {en.name}: {levels[0]} / {levels[1]}")
+
+# A page of something experimental says it before anything else (#384).
+for section in json.loads((ROOT / "site/docs.json").read_text()):
+    for name, maturity, *_ in section["items"]:
+        for page in (english.get(f"{name}.md"), spanish.get(f"{name}.md")) if maturity == "experimental" else ():
+            if not page or "> **Experimental.**" not in page.read_text()[:300]:
+                errors.append(f"docs/user: {name} is experimental and its page does not start with it")
 
 print("\n".join(sorted(errors)) or f"{len(pages)} pages, {len(pairs)} in both languages: ok")
 sys.exit(bool(errors))
