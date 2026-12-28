@@ -64,6 +64,7 @@ Global options: `--api` (env `NORIX_API`, default `http://127.0.0.1:8080`), `--t
 | `norix nodes cordon <node>` / `uncordon <node>` | Pauses the node: it takes no new apps. Or uses it again. `<node>` is its name or its id. |
 | `norix nodes drain <node>` / `undrain <node>` | Empties the node: its apps move to other nodes. Or stops doing it. It says what stays because it keeps data there. |
 | `norix nodes delete <node> --yes` | Removes an empty node (owner/admin). While the node still has something, it refuses and says what. |
+| `norix volume ls\|backup\|restore\|schedule\|delete-backup --workload-id <id>` | Backs up the volumes of an app, automatically too, and restores them. See [Volumes](./volumes.md#backups). |
 | `norix releases --workload-id <id> [--limit 20]` | Lists the release history of an app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Rolls back to a specific release, or to the n-th previous release (`--previous` defaults to `1`). |
 | `norix sandbox list --project <id>` | Lists the sandboxes of a project. |
@@ -88,7 +89,7 @@ The CLI covers daily work and automation. For the rest, use the panel. The API h
 
 | Area | CLI | Only in the panel |
 |---|---|---|
-| Apps | create from an image, deploy, stop, logs, versions, go back | change the settings, delete, deploy from Git, Compose, templates |
+| Apps | create from an image, deploy, stop, logs, versions, go back, backups of volumes | change the settings, delete, deploy from Git, Compose, templates |
 | Variables | read those of an app | change them, shared variables |
 | Domains | list | add, remove |
 | Nodes | list, pause, empty, remove | add, change or revoke the credential, update the agent, terminal |

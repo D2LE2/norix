@@ -20,7 +20,7 @@ Set `NORIX_PG_DOCKER` if Postgres runs in a container whose name is not `norix-p
 |---|---|---|
 | The panel | **Backups** (`/ops`) | Users, projects, configuration and secrets of the panel. Not the data of your apps |
 | A database that Norix created | The page of the database ([Databases](./databases.md#backups)) | The data of that database |
-| A volume of an app | **Backup** next to the volume ([Volumes](./volumes.md)) | The files of that volume, as a `tar` on its server |
+| A volume of an app | **Backup** next to the volume ([Volumes](./volumes.md)) | The files of that volume, in S3 or on its server |
 
 They do not replace each other. Restoring the panel does not change your databases or volumes, but the panel forgets everything created after that backup. To recover the secrets you also need the same `NORIX_BUILD_SECRETS_KEY`, which is not in the backup.
 

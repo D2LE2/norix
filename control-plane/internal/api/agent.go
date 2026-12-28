@@ -200,6 +200,7 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		RotatedNodeToken:        rotatedToken,
 		DesiredManagedDatabases: snap.ManagedDatabases,
 		DesiredComposeStacks:    snap.ComposeStacks,
+		DesiredVolumeOperations: snap.VolumeOperations,
 	}, nil
 }
 
@@ -255,6 +256,7 @@ func (service AgentService) WatchDesired(ctx context.Context, request *paasv1.Wa
 		DesiredAgentVersion:     snap.AgentVersion,
 		DesiredManagedDatabases: snap.ManagedDatabases,
 		DesiredComposeStacks:    snap.ComposeStacks,
+		DesiredVolumeOperations: snap.VolumeOperations,
 	}, nil
 }
 
@@ -307,6 +309,35 @@ func (service AgentService) ReportComposeStack(ctx context.Context, request *paa
 		return nil, internalError("apply observed compose stack", err)
 	}
 	return &paasv1.ReportComposeStackResponse{}, nil
+}
+
+func (service AgentService) VolumeUploadPart(ctx context.Context, request *paasv1.VolumeUploadPartRequest) (*paasv1.VolumeUploadPartResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	url, err := db.VolumeUploadPart(ctx, service.pool, node.OrganizationID, node.ID, request.GetOperationId(), request.GetPart())
+	if errors.Is(err, db.ErrVolumeOperation) {
+		return nil, failedPrecondition(err.Error())
+	}
+	if err != nil {
+		return nil, internalError("volume upload", err)
+	}
+	return &paasv1.VolumeUploadPartResponse{Url: url}, nil
+}
+
+func (service AgentService) ReportVolumeOperation(ctx context.Context, request *paasv1.ReportVolumeOperationRequest) (*paasv1.ReportVolumeOperationResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	if err := db.ApplyVolumeOperation(ctx, service.pool, node.OrganizationID, node.ID, db.ObservedVolumeOperation{
+		ID: request.GetOperationId(), Status: request.GetStatus(), Error: request.GetError(),
+		SizeBytes: request.GetSizeBytes(), SHA256: request.GetSha256(), ETags: request.GetEtags(),
+	}); err != nil {
+		return nil, internalError("report volume operation", err)
+	}
+	return &paasv1.ReportVolumeOperationResponse{}, nil
 }
 
 func (service AgentService) ReportWasm(ctx context.Context, request *paasv1.ReportWasmRequest) (*paasv1.ReportWasmResponse, error) {

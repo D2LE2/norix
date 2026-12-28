@@ -570,6 +570,10 @@ service WorkloadService {
   rpc RevealWorkloadEnv(RevealWorkloadEnvRequest) returns (RevealWorkloadEnvResponse);
   rpc BackupWorkloadVolume(BackupWorkloadVolumeRequest) returns (BackupWorkloadVolumeResponse);
   rpc DeleteWorkloadVolume(DeleteWorkloadVolumeRequest) returns (DeleteWorkloadVolumeResponse);
+  rpc ListWorkloadVolumeBackups(ListWorkloadVolumeBackupsRequest) returns (ListWorkloadVolumeBackupsResponse);
+  rpc SetWorkloadVolumeBackups(SetWorkloadVolumeBackupsRequest) returns (SetWorkloadVolumeBackupsResponse);
+  rpc RestoreWorkloadVolume(RestoreWorkloadVolumeRequest) returns (RestoreWorkloadVolumeResponse);
+  rpc DeleteWorkloadVolumeBackup(DeleteWorkloadVolumeBackupRequest) returns (DeleteWorkloadVolumeBackupResponse);
   // Application private store + shared refs (#250 / #254).
   rpc ListApplicationSharedVariables(ListApplicationSharedVariablesRequest) returns (ListApplicationSharedVariablesResponse);
   rpc UpsertApplicationSharedVariable(UpsertApplicationSharedVariableRequest) returns (UpsertApplicationSharedVariableResponse);
@@ -589,6 +593,72 @@ message BackupWorkloadVolumeResponse {
   string op_id = 1;
   string status = 2; // pending
 }
+
+message VolumeOperation {
+  string id = 1;
+  string kind = 2; // backup | restore
+  string volume_name = 3;
+  string status = 4; // pending | running | done | failed | deleting
+  string backup_id = 5; // for a restore, the backup that it reads
+  string error = 6;
+  int64 size_bytes = 7;
+  string sha256 = 8;
+  bool remote = 9; // in S3; otherwise only on the node
+  bool scheduled = 10;
+  string node_name = 11;
+  string created_at = 12;
+  string finished_at = 13;
+}
+
+message VolumeBackupPlan {
+  string volume_name = 1;
+  string schedule = 2; // five fields, as in crontab, in UTC
+  int32 keep = 3;
+  string next_at = 4;
+}
+
+message ListWorkloadVolumeBackupsRequest {
+  string workload_id = 1;
+}
+
+message ListWorkloadVolumeBackupsResponse {
+  repeated VolumeOperation operations = 1; // newest first
+  repeated VolumeBackupPlan plans = 2;
+}
+
+message SetWorkloadVolumeBackupsRequest {
+  string workload_id = 1;
+  string volume_name = 2;
+  string schedule = 3; // empty: no automatic backups
+  int32 keep = 4;      // 1 to 100; 0 does not change it
+}
+
+message SetWorkloadVolumeBackupsResponse {
+  VolumeBackupPlan plan = 1;
+}
+
+message RestoreWorkloadVolumeRequest {
+  string workload_id = 1;
+  // The volume that receives the data. The app must be stopped.
+  string volume_name = 2;
+  // A backup of any app of the organization, so that a new app can have the data of a lost one.
+  string backup_id = 3;
+  // Write to a volume with this name that does not exist yet, and leave the current ones alone.
+  bool new_volume = 4;
+  bool confirm = 5;
+}
+
+message RestoreWorkloadVolumeResponse {
+  string op_id = 1;
+  string status = 2;
+}
+
+message DeleteWorkloadVolumeBackupRequest {
+  string workload_id = 1;
+  string backup_id = 2;
+}
+
+message DeleteWorkloadVolumeBackupResponse {}
 
 message DeleteWorkloadVolumeRequest {
   string workload_id = 1;

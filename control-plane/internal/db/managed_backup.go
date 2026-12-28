@@ -289,6 +289,10 @@ func s3ObjectURL(endpoint, bucket, key string, pathStyle bool) (string, string) 
 
 // presignS3 returns a URL that allows one request on one object for a time (SigV4 in the query).
 func presignS3(method, key string, now time.Time, valid time.Duration) (string, error) {
+	return presignS3Query(method, key, nil, now, valid)
+}
+
+func presignS3Query(method, key string, extra url.Values, now time.Time, valid time.Duration) (string, error) {
 	accessKey, secretKey, region, endpoint, bucket, pathStyle, err := s3Credentials()
 	if err != nil {
 		return "", err
@@ -309,6 +313,9 @@ func presignS3(method, key string, now time.Time, valid time.Duration) (string, 
 	}
 	if token := firstEnv("NORIX_BACKUP_S3_SESSION_TOKEN", "AWS_SESSION_TOKEN"); token != "" {
 		query.Set("X-Amz-Security-Token", token)
+	}
+	for name, values := range extra {
+		query[name] = values
 	}
 	// Encode sorts the keys, as the signature needs; it writes spaces as "+", which S3 does not accept.
 	canonicalQuery := strings.ReplaceAll(query.Encode(), "+", "%20")

@@ -75,6 +75,9 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 		if err := db.DeleteRemoteBackups(ctx, pool, orgID); err != nil {
 			logger.Warn("delete old backups", "org", orgID, "error", err)
 		}
+		if err := db.RunVolumeBackups(ctx, pool, orgID); err != nil {
+			logger.Warn("volume backups", "org", orgID, "error", err)
+		}
 		if err := db.EnqueueRecentDeployEvents(ctx, pool, orgID); err != nil {
 			logger.Warn("enqueue deploy notifications", "org", orgID, "error", err)
 		}

@@ -45,6 +45,10 @@ const (
 	WorkloadService_RevealWorkloadEnv_FullMethodName               = "/v1.WorkloadService/RevealWorkloadEnv"
 	WorkloadService_BackupWorkloadVolume_FullMethodName            = "/v1.WorkloadService/BackupWorkloadVolume"
 	WorkloadService_DeleteWorkloadVolume_FullMethodName            = "/v1.WorkloadService/DeleteWorkloadVolume"
+	WorkloadService_ListWorkloadVolumeBackups_FullMethodName       = "/v1.WorkloadService/ListWorkloadVolumeBackups"
+	WorkloadService_SetWorkloadVolumeBackups_FullMethodName        = "/v1.WorkloadService/SetWorkloadVolumeBackups"
+	WorkloadService_RestoreWorkloadVolume_FullMethodName           = "/v1.WorkloadService/RestoreWorkloadVolume"
+	WorkloadService_DeleteWorkloadVolumeBackup_FullMethodName      = "/v1.WorkloadService/DeleteWorkloadVolumeBackup"
 	WorkloadService_ListApplicationSharedVariables_FullMethodName  = "/v1.WorkloadService/ListApplicationSharedVariables"
 	WorkloadService_UpsertApplicationSharedVariable_FullMethodName = "/v1.WorkloadService/UpsertApplicationSharedVariable"
 	WorkloadService_DeleteApplicationSharedVariable_FullMethodName = "/v1.WorkloadService/DeleteApplicationSharedVariable"
@@ -84,6 +88,10 @@ type WorkloadServiceClient interface {
 	RevealWorkloadEnv(ctx context.Context, in *RevealWorkloadEnvRequest, opts ...grpc.CallOption) (*RevealWorkloadEnvResponse, error)
 	BackupWorkloadVolume(ctx context.Context, in *BackupWorkloadVolumeRequest, opts ...grpc.CallOption) (*BackupWorkloadVolumeResponse, error)
 	DeleteWorkloadVolume(ctx context.Context, in *DeleteWorkloadVolumeRequest, opts ...grpc.CallOption) (*DeleteWorkloadVolumeResponse, error)
+	ListWorkloadVolumeBackups(ctx context.Context, in *ListWorkloadVolumeBackupsRequest, opts ...grpc.CallOption) (*ListWorkloadVolumeBackupsResponse, error)
+	SetWorkloadVolumeBackups(ctx context.Context, in *SetWorkloadVolumeBackupsRequest, opts ...grpc.CallOption) (*SetWorkloadVolumeBackupsResponse, error)
+	RestoreWorkloadVolume(ctx context.Context, in *RestoreWorkloadVolumeRequest, opts ...grpc.CallOption) (*RestoreWorkloadVolumeResponse, error)
+	DeleteWorkloadVolumeBackup(ctx context.Context, in *DeleteWorkloadVolumeBackupRequest, opts ...grpc.CallOption) (*DeleteWorkloadVolumeBackupResponse, error)
 	// Application private store + shared refs (#250 / #254).
 	ListApplicationSharedVariables(ctx context.Context, in *ListApplicationSharedVariablesRequest, opts ...grpc.CallOption) (*ListApplicationSharedVariablesResponse, error)
 	UpsertApplicationSharedVariable(ctx context.Context, in *UpsertApplicationSharedVariableRequest, opts ...grpc.CallOption) (*UpsertApplicationSharedVariableResponse, error)
@@ -362,6 +370,46 @@ func (c *workloadServiceClient) DeleteWorkloadVolume(ctx context.Context, in *De
 	return out, nil
 }
 
+func (c *workloadServiceClient) ListWorkloadVolumeBackups(ctx context.Context, in *ListWorkloadVolumeBackupsRequest, opts ...grpc.CallOption) (*ListWorkloadVolumeBackupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListWorkloadVolumeBackupsResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_ListWorkloadVolumeBackups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) SetWorkloadVolumeBackups(ctx context.Context, in *SetWorkloadVolumeBackupsRequest, opts ...grpc.CallOption) (*SetWorkloadVolumeBackupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetWorkloadVolumeBackupsResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_SetWorkloadVolumeBackups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) RestoreWorkloadVolume(ctx context.Context, in *RestoreWorkloadVolumeRequest, opts ...grpc.CallOption) (*RestoreWorkloadVolumeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreWorkloadVolumeResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_RestoreWorkloadVolume_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) DeleteWorkloadVolumeBackup(ctx context.Context, in *DeleteWorkloadVolumeBackupRequest, opts ...grpc.CallOption) (*DeleteWorkloadVolumeBackupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteWorkloadVolumeBackupResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_DeleteWorkloadVolumeBackup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workloadServiceClient) ListApplicationSharedVariables(ctx context.Context, in *ListApplicationSharedVariablesRequest, opts ...grpc.CallOption) (*ListApplicationSharedVariablesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListApplicationSharedVariablesResponse)
@@ -462,6 +510,10 @@ type WorkloadServiceServer interface {
 	RevealWorkloadEnv(context.Context, *RevealWorkloadEnvRequest) (*RevealWorkloadEnvResponse, error)
 	BackupWorkloadVolume(context.Context, *BackupWorkloadVolumeRequest) (*BackupWorkloadVolumeResponse, error)
 	DeleteWorkloadVolume(context.Context, *DeleteWorkloadVolumeRequest) (*DeleteWorkloadVolumeResponse, error)
+	ListWorkloadVolumeBackups(context.Context, *ListWorkloadVolumeBackupsRequest) (*ListWorkloadVolumeBackupsResponse, error)
+	SetWorkloadVolumeBackups(context.Context, *SetWorkloadVolumeBackupsRequest) (*SetWorkloadVolumeBackupsResponse, error)
+	RestoreWorkloadVolume(context.Context, *RestoreWorkloadVolumeRequest) (*RestoreWorkloadVolumeResponse, error)
+	DeleteWorkloadVolumeBackup(context.Context, *DeleteWorkloadVolumeBackupRequest) (*DeleteWorkloadVolumeBackupResponse, error)
 	// Application private store + shared refs (#250 / #254).
 	ListApplicationSharedVariables(context.Context, *ListApplicationSharedVariablesRequest) (*ListApplicationSharedVariablesResponse, error)
 	UpsertApplicationSharedVariable(context.Context, *UpsertApplicationSharedVariableRequest) (*UpsertApplicationSharedVariableResponse, error)
@@ -557,6 +609,18 @@ func (UnimplementedWorkloadServiceServer) BackupWorkloadVolume(context.Context, 
 }
 func (UnimplementedWorkloadServiceServer) DeleteWorkloadVolume(context.Context, *DeleteWorkloadVolumeRequest) (*DeleteWorkloadVolumeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteWorkloadVolume not implemented")
+}
+func (UnimplementedWorkloadServiceServer) ListWorkloadVolumeBackups(context.Context, *ListWorkloadVolumeBackupsRequest) (*ListWorkloadVolumeBackupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListWorkloadVolumeBackups not implemented")
+}
+func (UnimplementedWorkloadServiceServer) SetWorkloadVolumeBackups(context.Context, *SetWorkloadVolumeBackupsRequest) (*SetWorkloadVolumeBackupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetWorkloadVolumeBackups not implemented")
+}
+func (UnimplementedWorkloadServiceServer) RestoreWorkloadVolume(context.Context, *RestoreWorkloadVolumeRequest) (*RestoreWorkloadVolumeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreWorkloadVolume not implemented")
+}
+func (UnimplementedWorkloadServiceServer) DeleteWorkloadVolumeBackup(context.Context, *DeleteWorkloadVolumeBackupRequest) (*DeleteWorkloadVolumeBackupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteWorkloadVolumeBackup not implemented")
 }
 func (UnimplementedWorkloadServiceServer) ListApplicationSharedVariables(context.Context, *ListApplicationSharedVariablesRequest) (*ListApplicationSharedVariablesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListApplicationSharedVariables not implemented")
@@ -1068,6 +1132,78 @@ func _WorkloadService_DeleteWorkloadVolume_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkloadService_ListWorkloadVolumeBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListWorkloadVolumeBackupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).ListWorkloadVolumeBackups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_ListWorkloadVolumeBackups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).ListWorkloadVolumeBackups(ctx, req.(*ListWorkloadVolumeBackupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_SetWorkloadVolumeBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetWorkloadVolumeBackupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).SetWorkloadVolumeBackups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_SetWorkloadVolumeBackups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).SetWorkloadVolumeBackups(ctx, req.(*SetWorkloadVolumeBackupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_RestoreWorkloadVolume_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreWorkloadVolumeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).RestoreWorkloadVolume(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_RestoreWorkloadVolume_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).RestoreWorkloadVolume(ctx, req.(*RestoreWorkloadVolumeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_DeleteWorkloadVolumeBackup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteWorkloadVolumeBackupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).DeleteWorkloadVolumeBackup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_DeleteWorkloadVolumeBackup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).DeleteWorkloadVolumeBackup(ctx, req.(*DeleteWorkloadVolumeBackupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkloadService_ListApplicationSharedVariables_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListApplicationSharedVariablesRequest)
 	if err := dec(in); err != nil {
@@ -1304,6 +1440,22 @@ var WorkloadService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteWorkloadVolume",
 			Handler:    _WorkloadService_DeleteWorkloadVolume_Handler,
+		},
+		{
+			MethodName: "ListWorkloadVolumeBackups",
+			Handler:    _WorkloadService_ListWorkloadVolumeBackups_Handler,
+		},
+		{
+			MethodName: "SetWorkloadVolumeBackups",
+			Handler:    _WorkloadService_SetWorkloadVolumeBackups_Handler,
+		},
+		{
+			MethodName: "RestoreWorkloadVolume",
+			Handler:    _WorkloadService_RestoreWorkloadVolume_Handler,
+		},
+		{
+			MethodName: "DeleteWorkloadVolumeBackup",
+			Handler:    _WorkloadService_DeleteWorkloadVolumeBackup_Handler,
 		},
 		{
 			MethodName: "ListApplicationSharedVariables",

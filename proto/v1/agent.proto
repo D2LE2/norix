@@ -467,6 +467,7 @@ message HeartbeatResponse {
   string rotated_node_token = 8;
   repeated DesiredManagedDatabase desired_managed_databases = 9;
   repeated DesiredComposeStack desired_compose_stacks = 10;
+  repeated DesiredVolumeOperation desired_volume_operations = 11;
 }
 
 // Long-poll for desired-state changes (#44). Returns when fingerprint differs from
@@ -495,7 +496,48 @@ message WatchDesiredResponse {
   string desired_agent_version = 10;
   repeated DesiredManagedDatabase desired_managed_databases = 11;
   repeated DesiredComposeStack desired_compose_stacks = 12;
+  repeated DesiredVolumeOperation desired_volume_operations = 13;
 }
+
+// One backup or restore of a volume of an app, or an old backup to delete from the node (#484).
+message DesiredVolumeOperation {
+  string id = 1;
+  string kind = 2; // backup | restore | delete
+  string workload_id = 3;
+  string docker_volume = 4;
+  string file = 5;
+  // The backup goes to S3 in parts: see VolumeUploadPart. Otherwise it stays on the node.
+  bool remote = 6;
+  // For a restore from S3: a URL that is valid for this file only.
+  string download_url = 7;
+  // For a restore: the data goes to the volume only when the file has this checksum.
+  string sha256 = 8;
+  // For a restore: the volume must not exist. Otherwise its content is replaced.
+  bool new_volume = 9;
+}
+
+message VolumeUploadPartRequest {
+  string node_id = 1;
+  string operation_id = 2;
+  int32 part = 3; // from 1
+}
+
+message VolumeUploadPartResponse {
+  string url = 1;
+}
+
+message ReportVolumeOperationRequest {
+  string node_id = 1;
+  string operation_id = 2;
+  string status = 3; // running | done | failed
+  string error = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  // The answer of S3 to each part, in order.
+  repeated string etags = 7;
+}
+
+message ReportVolumeOperationResponse {}
 
 message RotateNodeTokenRequest {
   string node_id = 1;
@@ -697,6 +739,8 @@ service AgentService {
   rpc ReportNetwork(ReportNetworkRequest) returns (ReportNetworkResponse);
   rpc ReportWasm(ReportWasmRequest) returns (ReportWasmResponse);
   rpc ReportComposeStack(ReportComposeStackRequest) returns (ReportComposeStackResponse);
+  rpc VolumeUploadPart(VolumeUploadPartRequest) returns (VolumeUploadPartResponse);
+  rpc ReportVolumeOperation(ReportVolumeOperationRequest) returns (ReportVolumeOperationResponse);
   rpc GetNetworkStatus(GetNetworkStatusRequest) returns (GetNetworkStatusResponse);
   rpc UpsertEgressPolicy(UpsertEgressPolicyRequest) returns (UpsertEgressPolicyResponse);
   rpc ListEgressPolicies(ListEgressPoliciesRequest) returns (ListEgressPoliciesResponse);

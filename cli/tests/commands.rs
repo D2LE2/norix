@@ -304,6 +304,83 @@ fn nodes_can_be_cordoned_drained_and_removed() {
     assert_eq!(hits(&server, delete), 1);
 }
 
+#[test]
+fn volumes_are_backed_up_and_restored() {
+    let server = MockServer::start();
+    let home = Home::signed_in(&server);
+    let volume = |args: &[&str]| {
+        let mut all = vec!["volume", args[0], "--workload-id", "w1"];
+        all.extend(&args[1..]);
+        home.norix(&server, &all)
+    };
+    answers(
+        &server,
+        "WorkloadService/ListWorkloadVolumeBackups",
+        json!({"workloadId": "w1"}),
+        json!({
+            "plans": [{"volumeName": "data", "schedule": "0 3 * * *", "keep": 7, "nextAt": "2027-01-01T03:00:00Z"}],
+            "operations": [
+                {"id": "r1", "kind": "restore", "volumeName": "copy", "status": "failed", "backupId": "b1", "createdAt": "T2", "error": "damaged"},
+                {"id": "b1", "kind": "backup", "volumeName": "data", "status": "done", "remote": true, "createdAt": "T1", "sizeBytes": "120"},
+            ],
+        }),
+    );
+    let out = volume(&["ls"]);
+    assert_eq!(
+        stdout(&out),
+        "data\tautomatic: 0 3 * * *\tkeeps 7\tnext: 2027-01-01T03:00:00Z\n\
+         r1\trestore\tcopy\tfailed\tT2\tfrom b1\tdamaged\n\
+         b1\tbackup\tdata\tdone\tT1\tS3\t120 bytes\n",
+        "{}",
+        stderr(&out)
+    );
+    answers(
+        &server,
+        "WorkloadService/BackupWorkloadVolume",
+        json!({"workloadId": "w1", "volumeName": "data"}),
+        json!({"opId": "b2", "status": "pending"}),
+    );
+    assert!(stdout(&volume(&["backup", "--volume", "data"])).starts_with("b2\tpending"));
+    for (new, confirm, flag) in [(false, true, "--yes"), (true, false, "--new")] {
+        let call = answers(
+            &server,
+            "WorkloadService/RestoreWorkloadVolume",
+            json!({"workloadId": "w1", "volumeName": "data", "backupId": "b1", "newVolume": new, "confirm": confirm}),
+            json!({"opId": "r2", "status": "pending"}),
+        );
+        let args = ["restore", "--volume", "data", "--backup", "b1"];
+        let out = volume(&args);
+        assert_eq!((out.status.code(), hits(&server, call)), (Some(1), 0));
+        assert!(stderr(&out).contains("--yes"));
+        volume(&[&args[..], &[flag]].concat());
+        assert_eq!(hits(&server, call), 1, "{flag}");
+    }
+    answers(
+        &server,
+        "WorkloadService/SetWorkloadVolumeBackups",
+        json!({"workloadId": "w1", "volumeName": "data", "schedule": "", "keep": 0}),
+        json!({"plan": {"volumeName": "data", "keep": 7}}),
+    );
+    let out = volume(&["schedule", "--volume", "data", "--off"]);
+    assert_eq!(stdout(&out), "data\tno automatic backups\n");
+    assert_eq!(
+        volume(&["schedule", "--volume", "data"]).status.code(),
+        Some(2)
+    );
+    let delete = answers(
+        &server,
+        "WorkloadService/DeleteWorkloadVolumeBackup",
+        json!({"workloadId": "w1", "backupId": "b1"}),
+        json!({}),
+    );
+    volume(&["delete-backup", "--backup", "b1"]);
+    assert_eq!(hits(&server, delete), 0);
+    assert_eq!(
+        stdout(&volume(&["delete-backup", "--backup", "b1", "--yes"])),
+        "deleting\n"
+    );
+}
+
 /// The other tests use a fake control plane, so a wrong name would pass in them.
 #[test]
 fn every_procedure_exists_in_the_api() {

@@ -156,8 +156,8 @@ func scanWorkload(ctx context.Context, tx pgx.Tx, query string, args ...any) (Wo
 		       COALESCE(max_surge, 1), COALESCE(max_unavailable, 0),
 		       COALESCE(probe_spec::text, '{}'),
 		       COALESCE(volume_mounts::text, '[]'),
-		       COALESCE(volume_pending_op::text, ''),
-		       COALESCE(volume_backups::text, '[]')
+		       `+volumePendingSQL("workloads")+`,
+		       `+volumeBackupsSQL("workloads")+`
 		FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(
 		&workload.UpdateStrategy, &workload.MaxSurge, &workload.MaxUnavailable, &probeRaw,
 		&mountsRaw, &pendingRaw, &backupsRaw,
@@ -261,7 +261,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 			-- Self-heal: keep ensuring containers that should already be up
 			-- (covers host restarts / accidental docker rm while action=none).
 			OR (wr.desired_action = 'none' AND wr.status IN ('running', 'deploying', 'unready'))
-			-- Volume backup/delete ops must reach the agent even when settled.
+			-- The delete of a volume must reach the agent even when settled.
 			OR w.volume_pending_op IS NOT NULL
 		  )
 		  AND (
@@ -272,6 +272,11 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 				AND w.image_or_source <> 'pending-build'
 				AND w.status NOT IN ('building', 'pending')
 			)
+		  )
+		  -- An app that starts while its data is being replaced would see half of it (#484).
+		  AND NOT EXISTS (
+			SELECT 1 FROM volume_operations o WHERE o.workload_id = w.id AND o.kind = 'restore' AND NOT o.new_volume
+			  AND o.status IN ('pending', 'running')
 		  )
 		ORDER BY wr.updated_at`, nodeID)
 	if err != nil {
@@ -449,9 +454,8 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 	}
 	failedWorkloadIDs := make([]string, 0)
 	edgeRefreshWorkloadIDs := make(map[string]struct{})
-	volumeOpResults := make([]struct {
-		workloadID, opID, status, detail string
-	}, 0)
+	type volumeDelete struct{ workloadID, opID, status string }
+	var volumeDeletes []volumeDelete
 	for _, item := range observed {
 		if leftover, err := reportOfLeftover(ctx, tx, nodeID, item); err != nil {
 			return err
@@ -612,10 +616,8 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 				SELECT id FROM workload_logs WHERE workload_id = $1::uuid ORDER BY id DESC OFFSET GREATEST($2::int - 1, 0) LIMIT 1
 			  ), 0)`, workloadID, WorkloadLogMaxLines())
 		if workloadID != "" {
-			if opID, status, detail, ok := parseVolumeOpMessage(item.Message); ok {
-				volumeOpResults = append(volumeOpResults, struct {
-					workloadID, opID, status, detail string
-				}{workloadID, opID, status, detail})
+			if opID, status, _, ok := parseVolumeOpMessage(item.Message); ok {
+				volumeDeletes = append(volumeDeletes, volumeDelete{workloadID, opID, status})
 			}
 		}
 	}
@@ -632,14 +634,8 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	for _, res := range volumeOpResults {
-		hostPath, errMsg := "", ""
-		if res.status == "done" {
-			hostPath = res.detail
-		} else {
-			errMsg = res.detail
-		}
-		_ = ApplyVolumeOpResult(ctx, pool, organizationID, res.workloadID, res.opID, res.status, hostPath, errMsg)
+	for _, item := range volumeDeletes {
+		_ = applyVolumeDelete(ctx, pool, organizationID, item.workloadID, item.opID, item.status)
 	}
 	_, _ = PurgeDeletingWorkloads(ctx, pool, organizationID)
 	if AutoRollbackEnabled() {

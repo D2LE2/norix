@@ -109,6 +109,11 @@ enum Commands {
         #[command(subcommand)]
         command: Option<NodesCmd>,
     },
+    /// Back up the volumes of an app, automatically too, and restore them
+    Volume {
+        #[command(subcommand)]
+        command: VolumeCmd,
+    },
     /// Roll back a workload to a release
     Rollback {
         #[arg(long)]
@@ -211,6 +216,64 @@ enum SandboxCmd {
         prefer_microvm: bool,
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         command: Vec<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum VolumeCmd {
+    /// List the backups and restores of an app, and its schedules
+    Ls {
+        #[arg(long)]
+        workload_id: String,
+    },
+    /// Back up a volume now
+    Backup {
+        #[arg(long)]
+        workload_id: String,
+        #[arg(long)]
+        volume: String,
+    },
+    /// Put a backup in a volume of a stopped app, or in a new volume
+    Restore {
+        #[arg(long)]
+        workload_id: String,
+        /// The volume that receives the data
+        #[arg(long)]
+        volume: String,
+        /// Id of the backup, also of another app: see `norix volume ls`
+        #[arg(long)]
+        backup: String,
+        /// Create a volume with this name, and do not touch the current ones
+        #[arg(long)]
+        new: bool,
+        /// Confirm it: the current data of the volume is replaced
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Back up a volume automatically
+    Schedule {
+        #[arg(long)]
+        workload_id: String,
+        #[arg(long)]
+        volume: String,
+        /// Five fields as in crontab, in UTC: "0 3 * * *" is every day at 3:00
+        #[arg(long, required_unless_present = "off")]
+        cron: Option<String>,
+        /// How many automatic backups stay, 1 to 100 [default: 7, or the current number]
+        #[arg(long, default_value_t = 0, hide_default_value = true)]
+        keep: i32,
+        /// Stop the automatic backups. It deletes nothing
+        #[arg(long, conflicts_with = "cron")]
+        off: bool,
+    },
+    /// Delete a backup from the node or from S3
+    DeleteBackup {
+        #[arg(long)]
+        workload_id: String,
+        #[arg(long)]
+        backup: String,
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -447,6 +510,10 @@ fn run() -> Result<()> {
             client.require_token()?;
             run_nodes(&client, cli.output, command.unwrap_or(NodesCmd::List))?;
         }
+        Commands::Volume { command } => {
+            client.require_token()?;
+            run_volume(&client, cli.output, command)?;
+        }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;
             let body = client.connect_json(
@@ -617,6 +684,125 @@ fn new_log_lines_start(previous: &[String], window: &[String]) -> usize {
         .rev()
         .find(|&overlap| previous[previous.len() - overlap..] == window[..overlap])
         .unwrap_or(0)
+}
+
+fn run_volume(client: &ApiClient, output: OutputFormat, command: VolumeCmd) -> Result<()> {
+    let (procedure, request) = match command {
+        VolumeCmd::Ls { workload_id } => {
+            let body = client.connect_json(
+                "/v1.WorkloadService/ListWorkloadVolumeBackups",
+                &json!({ "workloadId": workload_id }),
+            )?;
+            if output == OutputFormat::Json {
+                return print_value(output, &body);
+            }
+            for line in volume_lines(&body) {
+                println!("{line}");
+            }
+            return Ok(());
+        }
+        VolumeCmd::Backup {
+            workload_id,
+            volume,
+        } => (
+            "/v1.WorkloadService/BackupWorkloadVolume",
+            json!({ "workloadId": workload_id, "volumeName": volume }),
+        ),
+        VolumeCmd::Restore {
+            workload_id,
+            volume,
+            backup,
+            new,
+            yes,
+        } => {
+            anyhow::ensure!(
+                yes || new,
+                "this replaces the data that {volume} has now: add --yes, or --new to use another volume"
+            );
+            (
+                "/v1.WorkloadService/RestoreWorkloadVolume",
+                json!({ "workloadId": workload_id, "volumeName": volume, "backupId": backup, "newVolume": new, "confirm": yes }),
+            )
+        }
+        VolumeCmd::Schedule {
+            workload_id,
+            volume,
+            cron,
+            keep,
+            ..
+        } => (
+            "/v1.WorkloadService/SetWorkloadVolumeBackups",
+            json!({ "workloadId": workload_id, "volumeName": volume, "schedule": cron.unwrap_or_default(), "keep": keep }),
+        ),
+        VolumeCmd::DeleteBackup {
+            workload_id,
+            backup,
+            yes,
+        } => {
+            anyhow::ensure!(yes, "this deletes the backup {backup}: add --yes");
+            (
+                "/v1.WorkloadService/DeleteWorkloadVolumeBackup",
+                json!({ "workloadId": workload_id, "backupId": backup }),
+            )
+        }
+    };
+    let body = client.connect_json(procedure, &request)?;
+    if output == OutputFormat::Json {
+        return print_value(output, &body);
+    }
+    match (body.get("plan"), body["opId"].as_str()) {
+        (Some(plan), _) => println!("{}", plan_line(plan)),
+        (_, Some(id)) => println!("{id}\tpending\tsee `norix volume ls`"),
+        _ => println!("deleting"),
+    }
+    Ok(())
+}
+
+fn volume_lines(body: &Value) -> Vec<String> {
+    let items = |name: &str| body[name].as_array().cloned().unwrap_or_default();
+    let mut lines: Vec<String> = items("plans").iter().map(plan_line).collect();
+    for op in items("operations") {
+        let text = |name: &str| op[name].as_str().unwrap_or_default().to_string();
+        let place = match (text("kind") == "backup", op["remote"] == true) {
+            (false, _) => format!("from {}", text("backupId")),
+            (true, true) => "S3".into(),
+            (true, false) => format!("only on {}", text("nodeName")),
+        };
+        // The API writes 64-bit numbers as text.
+        let size = format!("{} bytes", text("sizeBytes"));
+        let fields = [
+            text("id"),
+            text("kind"),
+            text("volumeName"),
+            text("status"),
+            text("createdAt"),
+            place,
+            if text("sizeBytes").is_empty() {
+                String::new()
+            } else {
+                size
+            },
+            text("error"),
+        ];
+        let fields: Vec<String> = fields
+            .into_iter()
+            .filter(|field| !field.is_empty())
+            .collect();
+        lines.push(fields.join("\t"));
+    }
+    lines
+}
+
+fn plan_line(plan: &Value) -> String {
+    let volume = plan["volumeName"].as_str().unwrap_or_default();
+    match plan["schedule"].as_str().unwrap_or_default() {
+        "" => format!("{volume}\tno automatic backups"),
+        schedule => format!(
+            "{volume}\tautomatic: {schedule}\tkeeps {}\tnext: {}",
+            plan["keep"],
+            plan["nextAt"].as_str().unwrap_or("never")
+        ),
+    }
 }
 
 fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Result<()> {

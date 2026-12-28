@@ -761,59 +761,6 @@ func (service WorkloadService) RevealWorkloadEnv(ctx context.Context, request *p
 	return &paasv1.RevealWorkloadEnvResponse{EnvVars: env}, nil
 }
 
-func (service WorkloadService) BackupWorkloadVolume(ctx context.Context, request *paasv1.BackupWorkloadVolumeRequest) (*paasv1.BackupWorkloadVolumeResponse, error) {
-	identity, ok := SessionFromContext(ctx)
-	if err := requireSession(identity, ok); err != nil {
-		return nil, err
-	}
-	if err := requireMutator(identity); err != nil {
-		return nil, err
-	}
-	workloadID := strings.TrimSpace(request.GetWorkloadId())
-	name := strings.TrimSpace(request.GetVolumeName())
-	if workloadID == "" || name == "" {
-		return nil, invalidArgument("workload_id and volume_name are required")
-	}
-	op, err := db.EnqueueVolumeOp(ctx, service.pool, identity.OrganizationID, workloadID, "backup", name, db.AuditActor{
-		UserID: identity.UserID, Email: identity.Email,
-	})
-	if err != nil {
-		if mapped := placementFailedPrecondition(err); mapped != nil {
-			return nil, mapped
-		}
-		return nil, invalidArgument(err.Error())
-	}
-	return &paasv1.BackupWorkloadVolumeResponse{OpId: op.ID, Status: "pending"}, nil
-}
-
-func (service WorkloadService) DeleteWorkloadVolume(ctx context.Context, request *paasv1.DeleteWorkloadVolumeRequest) (*paasv1.DeleteWorkloadVolumeResponse, error) {
-	identity, ok := SessionFromContext(ctx)
-	if err := requireSession(identity, ok); err != nil {
-		return nil, err
-	}
-	if err := requireMutator(identity); err != nil {
-		return nil, err
-	}
-	if !request.GetConfirm() {
-		return nil, invalidArgument("confirm must be true to delete volume data")
-	}
-	workloadID := strings.TrimSpace(request.GetWorkloadId())
-	name := strings.TrimSpace(request.GetVolumeName())
-	if workloadID == "" || name == "" {
-		return nil, invalidArgument("workload_id and volume_name are required")
-	}
-	op, err := db.EnqueueVolumeOp(ctx, service.pool, identity.OrganizationID, workloadID, "delete", name, db.AuditActor{
-		UserID: identity.UserID, Email: identity.Email,
-	})
-	if err != nil {
-		if mapped := placementFailedPrecondition(err); mapped != nil {
-			return nil, mapped
-		}
-		return nil, invalidArgument(err.Error())
-	}
-	return &paasv1.DeleteWorkloadVolumeResponse{OpId: op.ID, Status: "pending"}, nil
-}
-
 func releaseToProto(rel db.WorkloadRelease) *paasv1.WorkloadRelease {
 	return &paasv1.WorkloadRelease{
 		Id: rel.ID, WorkloadId: rel.WorkloadID, DeploymentId: rel.DeploymentID,

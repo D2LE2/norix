@@ -104,10 +104,15 @@ const databaseTasks = `
 	WHERE o.status IN ('pending', 'running') OR (o.status = 'failed' AND o.finished_at > NOW() - INTERVAL '1 day')`
 
 const volumeTasks = `
-	SELECT 'volume:' || (w.volume_pending_op->>'id'), 'volume', w.volume_pending_op->>'op', FALSE,
-	       w.name, w.id::text, w.project_id::text, p.name || ' / ' || e.name, '', '', 0, 0, w.volume_pending_op->>'name', w.updated_at
-	FROM workloads w JOIN projects p ON p.id = w.project_id JOIN environments e ON e.id = w.environment_id
-	WHERE w.volume_pending_op->>'id' <> ''`
+	SELECT 'volume:' || v.id, 'volume', v.op, FALSE,
+	       w.name, w.id::text, w.project_id::text, p.name || ' / ' || e.name, '', '', 0, 0, v.name, v.at
+	FROM (
+		SELECT id AS workload_id, volume_pending_op->>'id' AS id, volume_pending_op->>'op' AS op, volume_pending_op->>'name' AS name, updated_at AS at
+		FROM workloads WHERE volume_pending_op->>'id' <> ''
+		UNION ALL
+		SELECT workload_id, id::text, kind, volume, created_at FROM volume_operations WHERE kind = 'backup' AND status IN ('pending', 'running')
+	) v
+	JOIN workloads w ON w.id = v.workload_id JOIN projects p ON p.id = w.project_id JOIN environments e ON e.id = w.environment_id`
 
 // A Compose file starts and stops as a whole. Its generation changes with each deployment.
 const composeTasks = `

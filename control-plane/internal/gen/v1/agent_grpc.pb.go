@@ -29,6 +29,8 @@ const (
 	AgentService_ReportNetwork_FullMethodName           = "/v1.AgentService/ReportNetwork"
 	AgentService_ReportWasm_FullMethodName              = "/v1.AgentService/ReportWasm"
 	AgentService_ReportComposeStack_FullMethodName      = "/v1.AgentService/ReportComposeStack"
+	AgentService_VolumeUploadPart_FullMethodName        = "/v1.AgentService/VolumeUploadPart"
+	AgentService_ReportVolumeOperation_FullMethodName   = "/v1.AgentService/ReportVolumeOperation"
 	AgentService_GetNetworkStatus_FullMethodName        = "/v1.AgentService/GetNetworkStatus"
 	AgentService_UpsertEgressPolicy_FullMethodName      = "/v1.AgentService/UpsertEgressPolicy"
 	AgentService_ListEgressPolicies_FullMethodName      = "/v1.AgentService/ListEgressPolicies"
@@ -63,6 +65,8 @@ type AgentServiceClient interface {
 	ReportNetwork(ctx context.Context, in *ReportNetworkRequest, opts ...grpc.CallOption) (*ReportNetworkResponse, error)
 	ReportWasm(ctx context.Context, in *ReportWasmRequest, opts ...grpc.CallOption) (*ReportWasmResponse, error)
 	ReportComposeStack(ctx context.Context, in *ReportComposeStackRequest, opts ...grpc.CallOption) (*ReportComposeStackResponse, error)
+	VolumeUploadPart(ctx context.Context, in *VolumeUploadPartRequest, opts ...grpc.CallOption) (*VolumeUploadPartResponse, error)
+	ReportVolumeOperation(ctx context.Context, in *ReportVolumeOperationRequest, opts ...grpc.CallOption) (*ReportVolumeOperationResponse, error)
 	GetNetworkStatus(ctx context.Context, in *GetNetworkStatusRequest, opts ...grpc.CallOption) (*GetNetworkStatusResponse, error)
 	UpsertEgressPolicy(ctx context.Context, in *UpsertEgressPolicyRequest, opts ...grpc.CallOption) (*UpsertEgressPolicyResponse, error)
 	ListEgressPolicies(ctx context.Context, in *ListEgressPoliciesRequest, opts ...grpc.CallOption) (*ListEgressPoliciesResponse, error)
@@ -186,6 +190,26 @@ func (c *agentServiceClient) ReportComposeStack(ctx context.Context, in *ReportC
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReportComposeStackResponse)
 	err := c.cc.Invoke(ctx, AgentService_ReportComposeStack_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) VolumeUploadPart(ctx context.Context, in *VolumeUploadPartRequest, opts ...grpc.CallOption) (*VolumeUploadPartResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(VolumeUploadPartResponse)
+	err := c.cc.Invoke(ctx, AgentService_VolumeUploadPart_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ReportVolumeOperation(ctx context.Context, in *ReportVolumeOperationRequest, opts ...grpc.CallOption) (*ReportVolumeOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportVolumeOperationResponse)
+	err := c.cc.Invoke(ctx, AgentService_ReportVolumeOperation_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -380,6 +404,8 @@ type AgentServiceServer interface {
 	ReportNetwork(context.Context, *ReportNetworkRequest) (*ReportNetworkResponse, error)
 	ReportWasm(context.Context, *ReportWasmRequest) (*ReportWasmResponse, error)
 	ReportComposeStack(context.Context, *ReportComposeStackRequest) (*ReportComposeStackResponse, error)
+	VolumeUploadPart(context.Context, *VolumeUploadPartRequest) (*VolumeUploadPartResponse, error)
+	ReportVolumeOperation(context.Context, *ReportVolumeOperationRequest) (*ReportVolumeOperationResponse, error)
 	GetNetworkStatus(context.Context, *GetNetworkStatusRequest) (*GetNetworkStatusResponse, error)
 	UpsertEgressPolicy(context.Context, *UpsertEgressPolicyRequest) (*UpsertEgressPolicyResponse, error)
 	ListEgressPolicies(context.Context, *ListEgressPoliciesRequest) (*ListEgressPoliciesResponse, error)
@@ -438,6 +464,12 @@ func (UnimplementedAgentServiceServer) ReportWasm(context.Context, *ReportWasmRe
 }
 func (UnimplementedAgentServiceServer) ReportComposeStack(context.Context, *ReportComposeStackRequest) (*ReportComposeStackResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportComposeStack not implemented")
+}
+func (UnimplementedAgentServiceServer) VolumeUploadPart(context.Context, *VolumeUploadPartRequest) (*VolumeUploadPartResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method VolumeUploadPart not implemented")
+}
+func (UnimplementedAgentServiceServer) ReportVolumeOperation(context.Context, *ReportVolumeOperationRequest) (*ReportVolumeOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportVolumeOperation not implemented")
 }
 func (UnimplementedAgentServiceServer) GetNetworkStatus(context.Context, *GetNetworkStatusRequest) (*GetNetworkStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetNetworkStatus not implemented")
@@ -687,6 +719,42 @@ func _AgentService_ReportComposeStack_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ReportComposeStack(ctx, req.(*ReportComposeStackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_VolumeUploadPart_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VolumeUploadPartRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).VolumeUploadPart(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_VolumeUploadPart_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).VolumeUploadPart(ctx, req.(*VolumeUploadPartRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ReportVolumeOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportVolumeOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ReportVolumeOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ReportVolumeOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ReportVolumeOperation(ctx, req.(*ReportVolumeOperationRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1032,6 +1100,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportComposeStack",
 			Handler:    _AgentService_ReportComposeStack_Handler,
+		},
+		{
+			MethodName: "VolumeUploadPart",
+			Handler:    _AgentService_VolumeUploadPart_Handler,
+		},
+		{
+			MethodName: "ReportVolumeOperation",
+			Handler:    _AgentService_ReportVolumeOperation_Handler,
 		},
 		{
 			MethodName: "GetNetworkStatus",

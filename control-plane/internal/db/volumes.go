@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
-	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -21,21 +22,11 @@ type VolumeMount struct {
 	ReadOnly  bool   `json:"read_only,omitempty"`
 }
 
-// VolumePendingOp is a one-shot backup/delete for the assigned agent.
+// VolumePendingOp deletes a volume on the assigned node. Backups are in volume_operations (#484).
 type VolumePendingOp struct {
 	ID   string `json:"id"`
-	Op   string `json:"op"` // backup | delete
+	Op   string `json:"op"` // delete
 	Name string `json:"name"`
-}
-
-// VolumeBackup records a completed (or failed) volume backup on a node.
-type VolumeBackup struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	HostPath  string `json:"host_path,omitempty"`
-	Status    string `json:"status"` // done | failed
-	Error     string `json:"error,omitempty"`
-	CreatedAt string `json:"created_at"`
 }
 
 var volumeNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$`)
@@ -161,7 +152,7 @@ func DecodeVolumePendingOp(raw string) (VolumePendingOp, bool) {
 	op.Op = strings.ToLower(strings.TrimSpace(op.Op))
 	op.Name = strings.TrimSpace(op.Name)
 	op.ID = strings.TrimSpace(op.ID)
-	if op.ID == "" || (op.Op != "backup" && op.Op != "delete") || op.Name == "" {
+	if op.ID == "" || op.Op != "delete" || op.Name == "" {
 		return VolumePendingOp{}, false
 	}
 	return op, true
@@ -175,29 +166,15 @@ func EncodeVolumePendingOp(op VolumePendingOp) string {
 	return string(b)
 }
 
-func DecodeVolumeBackups(raw string) []VolumeBackup {
-	raw = strings.TrimSpace(raw)
-	if raw == "" || raw == "null" {
-		return nil
-	}
-	var out []VolumeBackup
-	_ = json.Unmarshal([]byte(raw), &out)
-	return out
-}
-
 func newVolumeOpID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
 }
 
-// EnqueueVolumeOp sets a pending backup/delete for the agent on the pinned node.
-func EnqueueVolumeOp(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, op, volumeName string, actor AuditActor) (VolumePendingOp, error) {
+// EnqueueVolumeDelete asks the agent of the node to delete a volume.
+func EnqueueVolumeDelete(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, volumeName string, actor AuditActor) (VolumePendingOp, error) {
 	volumeName = strings.TrimSpace(volumeName)
-	op = strings.ToLower(strings.TrimSpace(op))
-	if op != "backup" && op != "delete" {
-		return VolumePendingOp{}, fmt.Errorf("op must be backup or delete")
-	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return VolumePendingOp{}, err
@@ -220,24 +197,22 @@ func EnqueueVolumeOp(ctx context.Context, pool *pgxpool.Pool, tenantID, workload
 	if _, ok := DecodeVolumePendingOp(pendingRaw); ok {
 		return VolumePendingOp{}, fmt.Errorf("a volume operation is already pending")
 	}
+	if active, err := volumeOperationActive(ctx, tx, workloadID); err != nil {
+		return VolumePendingOp{}, err
+	} else if active {
+		return VolumePendingOp{}, fmt.Errorf("a volume operation is already pending")
+	}
 	mounts, err := DecodeVolumeMounts(mountsRaw)
 	if err != nil {
 		return VolumePendingOp{}, err
 	}
-	found := false
-	for _, m := range mounts {
-		if m.Name == volumeName {
-			found = true
-			break
-		}
-	}
-	if !found {
+	if !hasVolume(mounts, volumeName) {
 		return VolumePendingOp{}, fmt.Errorf("volume %q is not declared on this workload", volumeName)
 	}
 	if assigned == "" {
 		return VolumePendingOp{}, fmt.Errorf("workload has no assigned node yet")
 	}
-	pending := VolumePendingOp{ID: newVolumeOpID(), Op: op, Name: volumeName}
+	pending := VolumePendingOp{ID: newVolumeOpID(), Op: "delete", Name: volumeName}
 	tag, err := tx.Exec(ctx, `
 		UPDATE workloads SET volume_pending_op = $2::jsonb, updated_at = NOW()
 		WHERE id = $1::uuid`, workloadID, EncodeVolumePendingOp(pending))
@@ -251,7 +226,7 @@ func EnqueueVolumeOp(ctx context.Context, pool *pgxpool.Pool, tenantID, workload
 	_, _ = tx.Exec(ctx, `
 		UPDATE workload_replicas SET desired_generation = desired_generation + 1, updated_at = NOW()
 		WHERE workload_id = $1::uuid`, workloadID)
-	if err := writeAudit(ctx, tx, tenantID, "workload.volume_"+op, "workload", workloadID, actor, map[string]string{
+	if err := writeAudit(ctx, tx, tenantID, "workload.volume_delete", "workload", workloadID, actor, map[string]string{
 		"volume": volumeName, "op_id": pending.ID,
 	}); err != nil {
 		return VolumePendingOp{}, err
@@ -259,57 +234,29 @@ func EnqueueVolumeOp(ctx context.Context, pool *pgxpool.Pool, tenantID, workload
 	return pending, tx.Commit(ctx)
 }
 
-// ApplyVolumeOpResult clears pending op and appends backup history when applicable.
-func ApplyVolumeOpResult(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, opID, status, hostPath, errMsg string) error {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return err
-	}
-	var pendingRaw, backupsRaw string
-	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(volume_pending_op::text, ''), COALESCE(volume_backups::text, '[]')
-		FROM workloads WHERE id = $1::uuid`, workloadID).Scan(&pendingRaw, &backupsRaw); err != nil {
-		return err
-	}
-	pending, ok := DecodeVolumePendingOp(pendingRaw)
-	if !ok || pending.ID != opID {
-		return nil
-	}
-	backups := DecodeVolumeBackups(backupsRaw)
-	if pending.Op == "backup" {
-		backups = append([]VolumeBackup{{
-			ID: pending.ID, Name: pending.Name, HostPath: hostPath,
-			Status: status, Error: errMsg, CreatedAt: time.Now().UTC().Format(time.RFC3339),
-		}}, backups...)
-		if len(backups) > 20 {
-			backups = backups[:20]
+// applyVolumeDelete stores the answer of the agent to EnqueueVolumeDelete.
+func applyVolumeDelete(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, opID, status string) error {
+	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		var pendingRaw, mountsRaw string
+		if err := tx.QueryRow(ctx, `
+			SELECT COALESCE(volume_pending_op::text, ''), COALESCE(volume_mounts::text, '[]')
+			FROM workloads WHERE id = $1::uuid FOR UPDATE`, workloadID).Scan(&pendingRaw, &mountsRaw); err != nil {
+			return err
 		}
-	}
-	if pending.Op == "delete" && status == "done" {
-		mountsRaw := "[]"
-		_ = tx.QueryRow(ctx, `SELECT COALESCE(volume_mounts::text, '[]') FROM workloads WHERE id = $1::uuid`, workloadID).Scan(&mountsRaw)
-		mounts, _ := DecodeVolumeMounts(mountsRaw)
-		filtered := mounts[:0]
-		for _, m := range mounts {
-			if m.Name != pending.Name {
-				filtered = append(filtered, m)
-			}
+		pending, ok := DecodeVolumePendingOp(pendingRaw)
+		if !ok || pending.ID != opID {
+			return nil
 		}
-		enc, _ := EncodeVolumeMounts(filtered)
-		_, _ = tx.Exec(ctx, `UPDATE workloads SET volume_mounts = $2::jsonb WHERE id = $1::uuid`, workloadID, string(enc))
-	}
-	encBackups, _ := json.Marshal(backups)
-	_, err = tx.Exec(ctx, `
-		UPDATE workloads SET volume_pending_op = NULL, volume_backups = $2::jsonb, updated_at = NOW()
-		WHERE id = $1::uuid`, workloadID, string(encBackups))
-	if err != nil {
+		if status == "done" {
+			mounts, _ := DecodeVolumeMounts(mountsRaw)
+			mounts = slices.DeleteFunc(mounts, func(m VolumeMount) bool { return m.Name == pending.Name })
+			mountsRaw = VolumeMountsJSON(mounts)
+		}
+		_, err := tx.Exec(ctx, `
+			UPDATE workloads SET volume_pending_op = NULL, volume_mounts = $2::jsonb, updated_at = NOW()
+			WHERE id = $1::uuid`, workloadID, mountsRaw)
 		return err
-	}
-	return tx.Commit(ctx)
+	})
 }
 
 // ListStatefulNamesOnNode returns workload names with volume mounts on a node (drain warnings).

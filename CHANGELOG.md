@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Backups of the volumes of the apps** (#484), to S3 or on the server, automatic with the number that stays, and restore: in a stopped app, in a new volume, or in another app when the server is lost. For now only with `norix volume` and the API. [Guide](docs/user/volumes.md#backups).
 - **Recover the panel on a new server** (#480): `norix-control-plane restore FILE` puts a backup in an empty database, and the nodes connect again on their own. [The steps](docs/runbooks/DISASTER_RECOVERY.md) run in CI: the panel and its database are destroyed, and the apps never stop.
 - Service objectives with alerts for Prometheus, and what to do when each one fires (#480): [SLO.md](docs/runbooks/SLO.md) and [INCIDENT_RESPONSE.md](docs/runbooks/INCIDENT_RESPONSE.md). `/metrics` also has the requests of the API, the deployments, the nodes and the age of the last backup.
 - **Hosted mode** (#677): the panel runs nothing from its users on its own server, only on the nodes that you connect. Install or update with `--hosted`, or set `NORIX_HOSTED_MODE=1`. It is off by default, and it never deletes what the server already has. [Guide](docs/user/hosted-mode.md).
@@ -27,6 +28,7 @@
 
 ### Changed
 
+- The backups of volumes are now in the working directory of the agent, or in S3 when it is set up (#484). The ones in `/var/lib/norix/volume-backups` stay there; Norix does not restore them.
 - **A Compose app belongs to an environment** (#658): it has the network and the names of that environment, and Staging can have one with the same name as Production. The ones that you already have stay in Production, without a restart.
 - **Behaviour change:** push webhooks from before 1.0.0-rc.1 no longer work (#678). They answer `410` and say how to create a new one. The panel marks them. [What to do before you update](docs/UPGRADE.md#to-100).
 - **Sandboxes** have more limits (#388): the disk (5 GB, or `NORIX_SANDBOX_DISK_MB`), no core files, and always the seccomp filter of Docker. `NORIX_SANDBOX_READ_ONLY=1` makes their system read-only. They are still **not safe for code you do not trust**.
