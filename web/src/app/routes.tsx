@@ -1,6 +1,7 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import type { SessionUser } from '../features/auth/services/session'
+import { ErrorBoundary } from '../shared/ui/ErrorBoundary'
 import { DashboardShell } from '../features/dashboard/DashboardShell'
 
 const OverviewPage = lazy(() => import('../features/dashboard/OverviewPage').then((m) => ({ default: m.OverviewPage })))
@@ -42,9 +43,9 @@ export function AuthenticatedRoutes({
 }) {
   return (
     <Routes>
+      <Route path="welcome" element={<ErrorBoundary><Suspense fallback={null}><WelcomePage /></Suspense></ErrorBoundary>} />
       <Route element={<DashboardShell user={user} onSignOut={onSignOut} />}>
         <Route index element={<Navigate to="/overview" replace />} />
-        <Route path="welcome" element={<WelcomePage />} />
         <Route path="overview" element={<OverviewPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="app-templates" element={<NewResourcePage key="services" show="services" />} />

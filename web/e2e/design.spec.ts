@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSample, PAGES } from './sample'
+import { DOORS, openDoor, openSample, PAGES } from './sample'
 
 /** The approved style, on every page (#733, web/design/NORIX_UI.md). */
 const SIZES = ['14px', '16px', '20px', '32px', '48px']
@@ -16,13 +16,9 @@ const glassOf = (page: Page, selector: string) =>
     return { blur: style.backdropFilter !== 'none', opaque: !/\/ 0?\.|rgba\(.*, 0?\.\d+\)/.test(style.backgroundColor) }
   })
 
-test('every text has a size of the scale', async ({ page }) => {
-  test.setTimeout(120_000)
-  await openSample(page)
-  for (const [name, path] of Object.entries(PAGES)) {
-    await open(page, path, name)
-    for (const more of await page.locator('main details:not([open]) > summary').all()) await more.click()
-    const others = await page.evaluate((sizes) => {
+/** Texts of the page that is open with another size. */
+const otherSizes = (page: Page) =>
+    page.evaluate((sizes) => {
       const found = new Set<string>()
       for (const item of document.querySelectorAll('body *')) {
         const text = [...item.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) || item.matches('input, select, textarea')
@@ -31,7 +27,45 @@ test('every text has a size of the scale', async ({ page }) => {
       }
       return [...found]
     }, SIZES)
-    expect.soft(others, name).toEqual([])
+
+test('every text has a size of the scale', async ({ page }) => {
+  test.setTimeout(120_000)
+  await openSample(page)
+  for (const [name, path] of Object.entries(PAGES)) {
+    await open(page, path, name)
+    for (const more of await page.locator('main details:not([open]) > summary').all()) await more.click()
+    expect.soft(await otherSizes(page), name).toEqual([])
+  }
+})
+
+for (const name of Object.keys(DOORS) as (keyof typeof DOORS)[]) {
+  test(`${name}: the image fills the screen, in both themes, and the form is on it`, async ({ page }) => {
+    const seen: string[] = []
+    for (const theme of ['light', 'dark']) {
+      await openDoor(page, name, { theme })
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      const canvas = page.locator('canvas')
+      await expect.poll(() => canvas.evaluate((item: HTMLCanvasElement) => [item.width === innerWidth, item.height === innerHeight, item.getContext('2d')!.getImageData(5, 5, 1, 1).data[3]])).toEqual([true, true, 255])
+      seen.push((await canvas.evaluate((item: HTMLCanvasElement) => [...item.getContext('2d')!.getImageData(5, 5, 1, 1).data])).join())
+    }
+    expect(seen[0]).not.toBe(seen[1])
+    expect(await otherSizes(page)).toEqual([])
+    await expect(page.locator('[data-slot=button][data-variant=default]:visible')).toHaveCount(1)
+    expect(await glassOf(page, '.nx-door')).toEqual({ blur: true, opaque: false })
+    await page.setViewportSize({ width: 390, height: 700 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    await expect.poll(() => page.locator('canvas').evaluate((item: HTMLCanvasElement) => item.width)).toBe(390)
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] })
+    expect(await glassOf(page, '.nx-door')).toEqual({ blur: false, opaque: true })
+  })
+}
+
+test('no other page has the image', async ({ page }) => {
+  await openSample(page)
+  for (const path of [PAGES.home, PAGES.projects, PAGES.node, PAGES.account]) {
+    await open(page, path, path)
+    await expect(page.locator('main canvas')).toHaveCount(0)
   }
 })
 
