@@ -25,7 +25,7 @@ func TestSSOSecretIsEncrypted(t *testing.T) {
 	}
 	save := func(secret string) {
 		t.Helper()
-		_, err := db.UpsertSSOProvider(f.ctx, f.app, f.org, provider, secret)
+		_, err := db.UpsertSSOProvider(f.ctx, f.app, f.org, provider, secret, db.AuditActor{})
 		f.must(err)
 	}
 

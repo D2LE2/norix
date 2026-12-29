@@ -158,7 +158,9 @@ func EmailAndName(assertion *saml.Assertion) (email, name string, err error) {
 			break
 		}
 	}
-	if email == "" && assertion.Subject != nil && assertion.Subject.NameID != nil {
+	// Only when the provider says that it is an email. A user name can look like one, and people choose it (#660).
+	if email == "" && assertion.Subject != nil && assertion.Subject.NameID != nil &&
+		assertion.Subject.NameID.Format == string(saml.EmailAddressNameIDFormat) {
 		nid := strings.TrimSpace(assertion.Subject.NameID.Value)
 		if strings.Contains(nid, "@") {
 			email = strings.ToLower(nid)

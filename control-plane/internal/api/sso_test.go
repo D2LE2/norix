@@ -42,7 +42,7 @@ func (f *apiFixture) signedInAs(response *httptest.ResponseRecorder) auth.Sessio
 	if err != nil || response.Code != http.StatusFound {
 		f.t.Fatalf("sign in: %d %s", response.Code, response.Body)
 	}
-	identity, err := findActiveSession(f.ctx, f.system, auth.HashSessionToken(target.Query().Get("sso_token")))
+	identity, err := findActiveSession(f.ctx, f.system, auth.HashSessionToken(strings.TrimPrefix(target.Fragment, "sso_token=")))
 	f.must(err)
 	return identity
 }

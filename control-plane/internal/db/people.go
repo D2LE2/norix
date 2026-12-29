@@ -193,17 +193,31 @@ func ChangeRole(ctx context.Context, pool *pgxpool.Pool, organizationID, userID,
 		if _, err := tx.Exec(ctx, `UPDATE team_members SET role = $3 WHERE organization_id = $1::uuid AND user_id = $2::uuid AND role = $4`, organizationID, userID, role, old); err != nil {
 			return err
 		}
+		if role == "member" {
+			if err := cancelInvitationsOf(ctx, tx, organizationID, email); err != nil {
+				return err
+			}
+		}
 		return writeAudit(ctx, tx, organizationID, "user.role_changed", "user", userID, actor, map[string]string{"email": email, "from": old, "to": role})
 	})
 }
 
 // RemovePerson deletes the account with its sessions and tokens: the person is out at once.
+// cancelInvitationsOf stops who loses the role from coming back with a link that they made before.
+func cancelInvitationsOf(ctx context.Context, tx pgx.Tx, organizationID, email string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM organization_invitations WHERE organization_id = $1::uuid AND lower(invited_by) = lower($2)`, organizationID, email)
+	return err
+}
+
 func RemovePerson(ctx context.Context, pool *pgxpool.Pool, organizationID, userID string, actor AuditActor) error {
 	return changePerson(ctx, pool, organizationID, userID, actor, func(tx pgx.Tx, email, _ string) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE organization_id = $1::uuid AND user_id = $2::uuid`, organizationID, userID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM users WHERE organization_id = $1::uuid AND id = $2::uuid`, organizationID, userID); err != nil {
+			return err
+		}
+		if err := cancelInvitationsOf(ctx, tx, organizationID, email); err != nil {
 			return err
 		}
 		return writeAudit(ctx, tx, organizationID, "user.removed", "user", userID, actor, map[string]string{"email": email})

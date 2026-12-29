@@ -6,7 +6,9 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
@@ -22,6 +24,32 @@ type Event struct {
 	URL    string
 	Fork   bool
 }
+
+// HookSecret is the one of the webhook of a repository: who can read it there cannot speak for another one.
+func HookSecret(secret string, repository int64) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	fmt.Fprintf(mac, "repository %d", repository)
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// Sender is the repository that a message says it is from. It is not true until Verify says so.
+func Sender(body []byte) int64 {
+	var in struct {
+		Repository struct {
+			ID int64 `json:"id"`
+		} `json:"repository"`
+		Project struct {
+			ID int64 `json:"id"`
+		} `json:"project"`
+	}
+	_ = json.Unmarshal(body, &in)
+	return max(in.Repository.ID, in.Project.ID)
+}
+
+var commit = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// IsCommit is false for any other thing that git can get, such as the branch of a pull request of a fork.
+func IsCommit(text string) bool { return commit.MatchString(text) }
 
 // Verify says if the one who knows the secret sent this. GitLab sends the secret itself.
 func Verify(provider, secret string, header http.Header, body []byte) bool {

@@ -551,8 +551,8 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 						WHEN $2 = 'stopped' AND desired_action = 'stop' THEN 'none'
 						ELSE desired_action
 					END
-				WHERE id = $1::uuid`,
-				item.ID, status, item.ObservedGeneration, item.ContainerID, item.HostPort, item.Message,
+				WHERE id = $1::uuid AND assigned_node_id = NULLIF($7, '')::uuid`,
+				item.ID, status, item.ObservedGeneration, item.ContainerID, item.HostPort, item.Message, nodeID,
 			)
 			if err != nil {
 				return fmt.Errorf("apply observed %s: %w", item.ID, err)

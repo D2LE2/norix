@@ -228,7 +228,7 @@ func SAMLACSHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "could not create session", http.StatusInternalServerError)
 			return
 		}
-		redirect := webOrigin() + "/login?sso_token=" + url.QueryEscape(sessionToken)
+		redirect := webOrigin() + "/login#sso_token=" + url.QueryEscape(sessionToken)
 		http.Redirect(response, request, redirect, http.StatusFound)
 	}
 }

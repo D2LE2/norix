@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -159,6 +162,9 @@ func cleanEndpoint(text string) (string, error) {
 		address.User != nil || address.RawQuery != "" || address.Fragment != "" || address.Path != "" {
 		return "", destinationError("the address is not valid: it is like https://s3.eu-west-1.amazonaws.com, without the bucket")
 	}
+	if err := gitssrf.PolicyFromEnv().WithPrivateNetworks().ValidateWebhookURL(text); err != nil {
+		return "", destinationError("the address %s does not answer, or it is not allowed", text)
+	}
 	return address.Scheme + "://" + strings.ToLower(address.Host), nil
 }
 
@@ -262,8 +268,9 @@ func (s *backupStore) upload(ctx context.Context, path, key string) error {
 	return err
 }
 
-// download writes the whole file, or nothing.
-func (s *backupStore) download(ctx context.Context, key, path string) error {
+// download writes the whole file, or nothing. psql runs what a backup says, so it must be the one that this panel
+// made: others can write in the bucket.
+func (s *backupStore) download(ctx context.Context, key, path, wanted string) error {
 	response, err := s.open(ctx, http.MethodGet, key, nil, nil, 0)
 	if err != nil {
 		return err
@@ -280,6 +287,9 @@ func (s *backupStore) download(ctx context.Context, key, path string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if found, err := fileChecksum(partial.Name()); err != nil || found != wanted {
+		return errors.Join(errors.New("the file outside is not the one that this panel saved, so it is not used"), err)
 	}
 	return os.Rename(partial.Name(), path)
 }
@@ -303,6 +313,17 @@ func keepOutside(ctx context.Context, pool *pgxpool.Pool, tenantID, path string)
 	return true, store.id, ""
 }
 
+func fileChecksum(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	sum := sha256.New()
+	_, err = io.Copy(sum, file)
+	return hex.EncodeToString(sum.Sum(nil)), err
+}
+
 // BackupFile returns the file of a backup of the panel, and brings it from the destination when this server
 // does not have it.
 func BackupFile(ctx context.Context, pool *pgxpool.Pool, tenantID string, backup Backup) (string, error) {
@@ -320,5 +341,5 @@ func BackupFile(ctx context.Context, pool *pgxpool.Pool, tenantID string, backup
 	if err := os.MkdirAll(BackupDir(), 0o700); err != nil {
 		return "", err
 	}
-	return path, store.download(ctx, store.panelKey(filepath.Base(backup.Filename)), path)
+	return path, store.download(ctx, store.panelKey(filepath.Base(backup.Filename)), path, backup.sha256)
 }

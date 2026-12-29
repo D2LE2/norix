@@ -25,6 +25,7 @@ type Backup struct {
 	CreatedAt      time.Time
 	Remote         bool // it is also in the destination
 	destination    string
+	sha256         string // of the file that was made here
 }
 
 type AlertEvent struct {
@@ -205,9 +206,12 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 			size = info.Size()
 		}
 	}
-	remote, destination := false, ""
+	remote, destination, checksum := false, "", ""
 	if status == "completed" {
 		var problem string
+		if checksum, err = fileChecksum(path); err != nil {
+			return Backup{}, err
+		}
 		if remote, destination, problem = keepOutside(ctx, pool, tenantID, path); problem != "" {
 			message = problem
 		}
@@ -223,11 +227,11 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 	}
 	var backup Backup
 	err = tx.QueryRow(ctx, `
-		INSERT INTO backups (organization_id, filename, size_bytes, status, message, created_by, remote, destination_id)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid)
-		RETURNING id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, '')`,
-		tenantID, filename, size, status, message, createdBy, remote, destination,
-	).Scan(&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination)
+		INSERT INTO backups (organization_id, filename, size_bytes, status, message, created_by, remote, destination_id, sha256)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, $9)
+		RETURNING id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, ''), sha256`,
+		tenantID, filename, size, status, message, createdBy, remote, destination, checksum,
+	).Scan(&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination, &backup.sha256)
 	if err != nil {
 		return Backup{}, err
 	}
@@ -251,9 +255,9 @@ func GetBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID strin
 	}
 	var backup Backup
 	err = tx.QueryRow(ctx, `
-		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, '')
+		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, ''), sha256
 		FROM backups WHERE id = $1::uuid`, backupID).Scan(
-		&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination,
+		&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination, &backup.sha256,
 	)
 	if err != nil {
 		return Backup{}, fmt.Errorf("backup not found")
@@ -271,7 +275,7 @@ func ListBackups(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Ba
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, '')
+		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, ''), sha256
 		FROM backups ORDER BY created_at DESC LIMIT 50`)
 	if err != nil {
 		return nil, err
@@ -280,7 +284,7 @@ func ListBackups(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Ba
 	result := make([]Backup, 0)
 	for rows.Next() {
 		var item Backup
-		if err := rows.Scan(&item.ID, &item.OrganizationID, &item.Filename, &item.SizeBytes, &item.Status, &item.Message, &item.CreatedBy, &item.CreatedAt, &item.Remote, &item.destination); err != nil {
+		if err := rows.Scan(&item.ID, &item.OrganizationID, &item.Filename, &item.SizeBytes, &item.Status, &item.Message, &item.CreatedBy, &item.CreatedAt, &item.Remote, &item.destination, &item.sha256); err != nil {
 			return nil, err
 		}
 		result = append(result, item)
@@ -341,9 +345,9 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 	}
 	var backup Backup
 	err = tx.QueryRow(ctx, `
-		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, '')
+		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, ''), sha256
 		FROM backups WHERE id = $1::uuid`, backupID).Scan(
-		&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination,
+		&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination, &backup.sha256,
 	)
 	if err != nil {
 		return Backup{}, fmt.Errorf("backup not found")

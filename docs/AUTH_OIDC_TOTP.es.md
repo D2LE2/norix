@@ -94,7 +94,7 @@ En el formulario de SSO de Norix:
 - Client ID: `norix-local`
 - Client secret: `norix-oidc-secret`
 
-Después abre la página de inicio → **Entrar con …** → Dex → vuelve a `/login?sso_token=…` y la sesión queda guardada.
+Después abre la página de inicio → **Entrar con …** → Dex → vuelve a `/login#sso_token=…` y la sesión queda guardada.
 
 ## SSO con SAML (#55)
 

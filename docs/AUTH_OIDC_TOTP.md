@@ -94,7 +94,7 @@ In Norix Teams SSO form:
 - Client ID: `norix-local`
 - Client secret: `norix-oidc-secret`
 
-Then open the login page → **Sign in with …** → Dex → lands on `/login?sso_token=…` and the session is stored.
+Then open the login page → **Sign in with …** → Dex → lands on `/login#sso_token=…` and the session is stored.
 
 ## SAML SSO (#55)
 

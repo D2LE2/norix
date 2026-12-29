@@ -46,7 +46,7 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
   const [enrollment, setEnrollment] = useState<{ token: string; secret: string; url: string } | null>(null)
 
   useEffect(() => {
-    const ssoToken = new URLSearchParams(window.location.search).get('sso_token')
+    const ssoToken = new URLSearchParams(window.location.hash.slice(1)).get('sso_token')
     if (ssoToken) {
       void completeSSO(ssoToken)
       return

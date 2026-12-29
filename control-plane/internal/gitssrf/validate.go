@@ -216,6 +216,9 @@ func checkIP(ip net.IP, allowlist []string) error {
 	if v4 := ip.To4(); v4 != nil {
 		ip = v4
 	}
+	if isMetadata(ip) {
+		return fmt.Errorf("cloud metadata addresses are not allowed")
+	}
 	for _, entry := range allowlist {
 		if _, network, err := net.ParseCIDR(entry); err == nil && network.Contains(ip) {
 			return nil
@@ -228,6 +231,17 @@ func checkIP(ip net.IP, allowlist []string) error {
 		return fmt.Errorf("%s", reason)
 	}
 	return nil
+}
+
+// isMetadata has the address that gives the credentials of a server in each cloud. Some are inside a range that
+// WithPrivateNetworks or an allowlist opens.
+func isMetadata(ip net.IP) bool {
+	for _, address := range []string{"169.254.169.254", "169.254.170.2", "100.100.100.200", "fd00:ec2::254", "fd20:ce::254"} {
+		if net.ParseIP(address).Equal(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 func isBlockedIP(ip net.IP) (bool, string) {

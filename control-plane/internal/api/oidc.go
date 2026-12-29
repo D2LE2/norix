@@ -241,7 +241,7 @@ func OIDCCallbackHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 
-		redirect := webOrigin() + "/login?sso_token=" + url.QueryEscape(sessionToken)
+		redirect := webOrigin() + "/login#sso_token=" + url.QueryEscape(sessionToken)
 		http.Redirect(response, request, redirect, http.StatusFound)
 	}
 }
