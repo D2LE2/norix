@@ -6,6 +6,7 @@
 package sandboxhub
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -29,6 +30,10 @@ const (
 	// own stream, and not the others.
 	Window     = 256 << 10
 	maxPayload = 32 << 10
+	// chunkCost is what each message counts besides its bytes: many of one byte also use memory.
+	chunkCost = 64
+	// maxOpen is the largest operation, such as a command with its arguments.
+	maxOpen = 1 << 20
 	// MaxMessage is the largest message of the channel: the report of many sandboxes.
 	MaxMessage = 4 << 20
 )
@@ -37,6 +42,8 @@ var (
 	// ErrOffline: the node has no channel with this panel now.
 	ErrOffline = errors.New("the node of the sandbox does not answer")
 	errClosed  = errors.New("the stream is closed")
+	// ErrTooLarge: the operation does not fit in one message.
+	ErrTooLarge = errors.New("the command and its variables are larger than 1 MiB: write a file first")
 )
 
 // Socket is what the channel needs of a WebSocket. Write can be called from several goroutines.
@@ -175,6 +182,9 @@ func (h *Hub) Open(nodeID string, operation any) (*Stream, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(body) > maxOpen {
+		return nil, ErrTooLarge
+	}
 	conn.mu.Lock()
 	conn.next++
 	stream := &Stream{conn: conn, id: conn.next, credit: Window, changed: make(chan struct{})}
@@ -202,7 +212,7 @@ type Stream struct {
 	mu       sync.Mutex
 	changed  chan struct{} // Closed, and another one made, each time that something below changes.
 	received []Chunk
-	waiting  int // Bytes in received.
+	waiting  int // Bytes in received, with chunkCost for each one.
 	read     int // Bytes that the caller took and the agent does not know yet.
 	credit   int // Bytes that this side can send.
 	ended    bool
@@ -245,12 +255,13 @@ func (s *Stream) receive(kind byte, body []byte) {
 		if len(body) < 2 {
 			return
 		}
-		if s.waiting+len(body)-1 > Window+maxPayload {
+		cost := len(body) - 1 + chunkCost
+		if s.waiting+cost > Window {
 			s.over, s.err = true, errors.New("the node sent more than it can")
 			break
 		}
-		s.received = append(s.received, Chunk{body[0], body[1:]})
-		s.waiting += len(body) - 1
+		s.received = append(s.received, Chunk{body[0], bytes.Clone(body[1:])}) // The buffer of a small message is large.
+		s.waiting += cost
 	case kindEnd:
 		s.ended = true
 	case kindResult:
@@ -287,8 +298,8 @@ func (s *Stream) Next(ctx context.Context) (chunk Chunk, err error) {
 		switch {
 		case len(s.received) > 0:
 			chunk, s.received = s.received[0], s.received[1:]
-			s.waiting -= len(chunk.Data)
-			s.read += len(chunk.Data)
+			s.waiting -= len(chunk.Data) + chunkCost
+			s.read += len(chunk.Data) + chunkCost
 			if s.read >= Window/4 {
 				give, s.read = s.read, 0
 			}
@@ -320,12 +331,12 @@ func (s *Stream) Send(ctx context.Context, data []byte) error {
 				over = errClosed
 				return true
 			}
-			size := min(len(data), s.credit, maxPayload)
+			size := min(len(data), s.credit-chunkCost, maxPayload)
 			if size <= 0 {
 				return false
 			}
 			part, data = data[:size], data[size:]
-			s.credit -= size
+			s.credit -= size + chunkCost
 			return true
 		}); err != nil {
 			return err
