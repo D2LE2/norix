@@ -117,7 +117,9 @@ test.describe('Team and access (#305)', () => {
     expect(await call(look, 'AuthService/CreatePersonalAccessToken', { name: 'more', scopes: ['*'] })).toBe(403)
 
     const all = await make(`all-${name}`, true)
-    expect(await call(all, 'AuthService/CreatePersonalAccessToken', { name: 'more', scopes: ['write'] })).toBe(400)
+    expect(await call(all, 'ProjectService/CreateProject', {})).toBe(400) // It can, but the name is missing.
+    // It does not give an access that stays when somebody revokes it (#678).
+    expect(await call(all, 'AuthService/CreatePersonalAccessToken', { name: 'more', scopes: ['*'] })).toBe(403)
   })
 
   test('the organization has its teams, and a team saves its limits', async ({ page }) => {
