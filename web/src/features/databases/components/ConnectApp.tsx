@@ -85,7 +85,7 @@ function ConnectForm({ database, nodeName, onClose }: { database: ManagedDatabas
   }
 
   return (
-    <form className="flex flex-col gap-5" noValidate onSubmit={(event) => void onSubmit(event)}>
+    <form className="flex flex-col gap-6" noValidate onSubmit={(event) => void onSubmit(event)}>
       <DialogHeader>
         <DialogTitle>{t('databases.connect')}</DialogTitle>
         <DialogDescription>{t('databases.connect.hint')}</DialogDescription>

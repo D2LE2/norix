@@ -96,7 +96,7 @@ export function DatabaseBackups({ database, operations, nodeName, canMutate, bus
       </LayerCard>
       <LayerCard flush title={t('databases.backupsTitle')} description={destination?.source && good.length > 0 && !good.some((op) => op.remote) ? t('databases.backupsOnlyHere', { node: nodeName }) : undefined}>
         {operations.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-fg-dim">{t('databases.backupsEmpty')}</p>
+          <p className="px-6 py-6 text-sm text-fg-dim">{t('databases.backupsEmpty')}</p>
         ) : (
           <table className="nx-table nx-table--stack">
             <thead>

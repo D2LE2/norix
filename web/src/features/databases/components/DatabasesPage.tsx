@@ -53,7 +53,7 @@ export function DatabasesPage() {
           <p className="text-sm text-fg-dim">{t('databases.pageDesc')}</p>
         </div>
         {databases?.length ? (
-          <Button asChild>
+          <Button asChild size="lg">
             <Link to="/new?show=databases"><Plus data-icon="inline-start" aria-hidden />{t('databases.create')}</Link>
           </Button>
         ) : null}
