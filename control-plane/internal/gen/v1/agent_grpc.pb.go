@@ -33,6 +33,12 @@ const (
 	AgentService_VolumeUploadPart_FullMethodName        = "/v1.AgentService/VolumeUploadPart"
 	AgentService_ReportVolumeOperation_FullMethodName   = "/v1.AgentService/ReportVolumeOperation"
 	AgentService_ReportJobRun_FullMethodName            = "/v1.AgentService/ReportJobRun"
+	AgentService_ImagesToKeep_FullMethodName            = "/v1.AgentService/ImagesToKeep"
+	AgentService_ReportImageCleanup_FullMethodName      = "/v1.AgentService/ReportImageCleanup"
+	AgentService_CleanNodeImages_FullMethodName         = "/v1.AgentService/CleanNodeImages"
+	AgentService_SetNodeImageCleanup_FullMethodName     = "/v1.AgentService/SetNodeImageCleanup"
+	AgentService_GetNodeImageCleanup_FullMethodName     = "/v1.AgentService/GetNodeImageCleanup"
+	AgentService_ListNodeImageCleanups_FullMethodName   = "/v1.AgentService/ListNodeImageCleanups"
 	AgentService_GetNetworkStatus_FullMethodName        = "/v1.AgentService/GetNetworkStatus"
 	AgentService_UpsertEgressPolicy_FullMethodName      = "/v1.AgentService/UpsertEgressPolicy"
 	AgentService_ListEgressPolicies_FullMethodName      = "/v1.AgentService/ListEgressPolicies"
@@ -71,6 +77,12 @@ type AgentServiceClient interface {
 	VolumeUploadPart(ctx context.Context, in *VolumeUploadPartRequest, opts ...grpc.CallOption) (*VolumeUploadPartResponse, error)
 	ReportVolumeOperation(ctx context.Context, in *ReportVolumeOperationRequest, opts ...grpc.CallOption) (*ReportVolumeOperationResponse, error)
 	ReportJobRun(ctx context.Context, in *ReportJobRunRequest, opts ...grpc.CallOption) (*ReportJobRunResponse, error)
+	ImagesToKeep(ctx context.Context, in *ImagesToKeepRequest, opts ...grpc.CallOption) (*ImagesToKeepResponse, error)
+	ReportImageCleanup(ctx context.Context, in *ReportImageCleanupRequest, opts ...grpc.CallOption) (*ReportImageCleanupResponse, error)
+	CleanNodeImages(ctx context.Context, in *CleanNodeImagesRequest, opts ...grpc.CallOption) (*CleanNodeImagesResponse, error)
+	SetNodeImageCleanup(ctx context.Context, in *SetNodeImageCleanupRequest, opts ...grpc.CallOption) (*SetNodeImageCleanupResponse, error)
+	GetNodeImageCleanup(ctx context.Context, in *GetNodeImageCleanupRequest, opts ...grpc.CallOption) (*GetNodeImageCleanupResponse, error)
+	ListNodeImageCleanups(ctx context.Context, in *ListNodeImageCleanupsRequest, opts ...grpc.CallOption) (*ListNodeImageCleanupsResponse, error)
 	GetNetworkStatus(ctx context.Context, in *GetNetworkStatusRequest, opts ...grpc.CallOption) (*GetNetworkStatusResponse, error)
 	UpsertEgressPolicy(ctx context.Context, in *UpsertEgressPolicyRequest, opts ...grpc.CallOption) (*UpsertEgressPolicyResponse, error)
 	ListEgressPolicies(ctx context.Context, in *ListEgressPoliciesRequest, opts ...grpc.CallOption) (*ListEgressPoliciesResponse, error)
@@ -234,6 +246,66 @@ func (c *agentServiceClient) ReportJobRun(ctx context.Context, in *ReportJobRunR
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReportJobRunResponse)
 	err := c.cc.Invoke(ctx, AgentService_ReportJobRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImagesToKeep(ctx context.Context, in *ImagesToKeepRequest, opts ...grpc.CallOption) (*ImagesToKeepResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImagesToKeepResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImagesToKeep_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ReportImageCleanup(ctx context.Context, in *ReportImageCleanupRequest, opts ...grpc.CallOption) (*ReportImageCleanupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportImageCleanupResponse)
+	err := c.cc.Invoke(ctx, AgentService_ReportImageCleanup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CleanNodeImages(ctx context.Context, in *CleanNodeImagesRequest, opts ...grpc.CallOption) (*CleanNodeImagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CleanNodeImagesResponse)
+	err := c.cc.Invoke(ctx, AgentService_CleanNodeImages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetNodeImageCleanup(ctx context.Context, in *SetNodeImageCleanupRequest, opts ...grpc.CallOption) (*SetNodeImageCleanupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetNodeImageCleanupResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetNodeImageCleanup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) GetNodeImageCleanup(ctx context.Context, in *GetNodeImageCleanupRequest, opts ...grpc.CallOption) (*GetNodeImageCleanupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetNodeImageCleanupResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetNodeImageCleanup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListNodeImageCleanups(ctx context.Context, in *ListNodeImageCleanupsRequest, opts ...grpc.CallOption) (*ListNodeImageCleanupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListNodeImageCleanupsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListNodeImageCleanups_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -432,6 +504,12 @@ type AgentServiceServer interface {
 	VolumeUploadPart(context.Context, *VolumeUploadPartRequest) (*VolumeUploadPartResponse, error)
 	ReportVolumeOperation(context.Context, *ReportVolumeOperationRequest) (*ReportVolumeOperationResponse, error)
 	ReportJobRun(context.Context, *ReportJobRunRequest) (*ReportJobRunResponse, error)
+	ImagesToKeep(context.Context, *ImagesToKeepRequest) (*ImagesToKeepResponse, error)
+	ReportImageCleanup(context.Context, *ReportImageCleanupRequest) (*ReportImageCleanupResponse, error)
+	CleanNodeImages(context.Context, *CleanNodeImagesRequest) (*CleanNodeImagesResponse, error)
+	SetNodeImageCleanup(context.Context, *SetNodeImageCleanupRequest) (*SetNodeImageCleanupResponse, error)
+	GetNodeImageCleanup(context.Context, *GetNodeImageCleanupRequest) (*GetNodeImageCleanupResponse, error)
+	ListNodeImageCleanups(context.Context, *ListNodeImageCleanupsRequest) (*ListNodeImageCleanupsResponse, error)
 	GetNetworkStatus(context.Context, *GetNetworkStatusRequest) (*GetNetworkStatusResponse, error)
 	UpsertEgressPolicy(context.Context, *UpsertEgressPolicyRequest) (*UpsertEgressPolicyResponse, error)
 	ListEgressPolicies(context.Context, *ListEgressPoliciesRequest) (*ListEgressPoliciesResponse, error)
@@ -502,6 +580,24 @@ func (UnimplementedAgentServiceServer) ReportVolumeOperation(context.Context, *R
 }
 func (UnimplementedAgentServiceServer) ReportJobRun(context.Context, *ReportJobRunRequest) (*ReportJobRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportJobRun not implemented")
+}
+func (UnimplementedAgentServiceServer) ImagesToKeep(context.Context, *ImagesToKeepRequest) (*ImagesToKeepResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImagesToKeep not implemented")
+}
+func (UnimplementedAgentServiceServer) ReportImageCleanup(context.Context, *ReportImageCleanupRequest) (*ReportImageCleanupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportImageCleanup not implemented")
+}
+func (UnimplementedAgentServiceServer) CleanNodeImages(context.Context, *CleanNodeImagesRequest) (*CleanNodeImagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CleanNodeImages not implemented")
+}
+func (UnimplementedAgentServiceServer) SetNodeImageCleanup(context.Context, *SetNodeImageCleanupRequest) (*SetNodeImageCleanupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetNodeImageCleanup not implemented")
+}
+func (UnimplementedAgentServiceServer) GetNodeImageCleanup(context.Context, *GetNodeImageCleanupRequest) (*GetNodeImageCleanupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetNodeImageCleanup not implemented")
+}
+func (UnimplementedAgentServiceServer) ListNodeImageCleanups(context.Context, *ListNodeImageCleanupsRequest) (*ListNodeImageCleanupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListNodeImageCleanups not implemented")
 }
 func (UnimplementedAgentServiceServer) GetNetworkStatus(context.Context, *GetNetworkStatusRequest) (*GetNetworkStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetNetworkStatus not implemented")
@@ -823,6 +919,114 @@ func _AgentService_ReportJobRun_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ReportJobRun(ctx, req.(*ReportJobRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImagesToKeep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImagesToKeepRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImagesToKeep(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImagesToKeep_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImagesToKeep(ctx, req.(*ImagesToKeepRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ReportImageCleanup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportImageCleanupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ReportImageCleanup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ReportImageCleanup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ReportImageCleanup(ctx, req.(*ReportImageCleanupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CleanNodeImages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CleanNodeImagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CleanNodeImages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CleanNodeImages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CleanNodeImages(ctx, req.(*CleanNodeImagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetNodeImageCleanup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetNodeImageCleanupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetNodeImageCleanup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetNodeImageCleanup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetNodeImageCleanup(ctx, req.(*SetNodeImageCleanupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_GetNodeImageCleanup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetNodeImageCleanupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetNodeImageCleanup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetNodeImageCleanup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetNodeImageCleanup(ctx, req.(*GetNodeImageCleanupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListNodeImageCleanups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListNodeImageCleanupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListNodeImageCleanups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListNodeImageCleanups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListNodeImageCleanups(ctx, req.(*ListNodeImageCleanupsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1184,6 +1388,30 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportJobRun",
 			Handler:    _AgentService_ReportJobRun_Handler,
+		},
+		{
+			MethodName: "ImagesToKeep",
+			Handler:    _AgentService_ImagesToKeep_Handler,
+		},
+		{
+			MethodName: "ReportImageCleanup",
+			Handler:    _AgentService_ReportImageCleanup_Handler,
+		},
+		{
+			MethodName: "CleanNodeImages",
+			Handler:    _AgentService_CleanNodeImages_Handler,
+		},
+		{
+			MethodName: "SetNodeImageCleanup",
+			Handler:    _AgentService_SetNodeImageCleanup_Handler,
+		},
+		{
+			MethodName: "GetNodeImageCleanup",
+			Handler:    _AgentService_GetNodeImageCleanup_Handler,
+		},
+		{
+			MethodName: "ListNodeImageCleanups",
+			Handler:    _AgentService_ListNodeImageCleanups_Handler,
 		},
 		{
 			MethodName: "GetNetworkStatus",

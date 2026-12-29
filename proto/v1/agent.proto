@@ -50,6 +50,12 @@ message Node {
   bool client_cert_configured = 19;
   // True after RevokeNodeToken until the node row is removed (#221).
   bool token_revoked = 20;
+  // Of the disk where Docker keeps its data (#732). 0: the agent is older and does not say it.
+  int64 disk_total_mb = 21;
+  // Empty, "low" or "critical".
+  string disk_alert = 22;
+  // This node removes the images that nobody needs on its own. Off until somebody turns it on (#732).
+  bool automatic_image_cleanup = 23;
 }
 
 message DeleteNodeRequest {
@@ -246,6 +252,9 @@ message HeartbeatRequest {
   repeated ObservedManagedDatabase observed_managed_databases = 7;
   // Unset = unknown (older agent, or the scan failed). It never means "no containers".
   NodeInventory inventory = 8;
+  // The disk where Docker keeps its data (#732). A total of 0 means unknown, and not a full disk.
+  int64 disk_free_mb = 9;
+  int64 disk_total_mb = 10;
 }
 
 // Desired managed DB engine container for a node (#20).
@@ -483,6 +492,112 @@ message HeartbeatResponse {
   repeated DesiredComposeStack desired_compose_stacks = 10;
   repeated DesiredVolumeOperation desired_volume_operations = 11;
   DesiredJobRuns desired_job_runs = 12;
+  // Set while a person waits for it. WatchDesired does not have it.
+  DesiredImageCleanup desired_image_cleanup = 13;
+}
+
+// What a person asked for in CleanNodeImages (#732).
+message DesiredImageCleanup {
+  string id = 1;
+  bool list_only = 2;
+  // Without list_only: only these, which are the ones that the person saw.
+  repeated string images = 3;
+}
+
+// The agent asks right before it removes images. Without an answer it removes nothing (#732).
+message ImagesToKeepRequest {
+  string node_id = 1;
+}
+
+message ImagesToKeepResponse {
+  // False: only when a person asks for it.
+  bool automatic = 1;
+  // Images of the apps, of the versions that can come back, of the jobs and of the builds that are not finished.
+  repeated string keep = 2;
+  // Images that Norix built, also before the agent wrote down which ones are its own.
+  repeated string built = 3;
+  // Limit of the build cache. 0: no limit.
+  int64 build_cache_mb = 4;
+  // Below this free space, the agent does not wait for the next day.
+  int32 low_percent = 5;
+}
+
+message NodeImage {
+  string name = 1;
+  // Images share parts, so removing it can free less.
+  int64 size_bytes = 2;
+  bool removed = 3;
+  // Why it is still there.
+  string error = 4;
+  // The app that it is an old version of, when Norix built it. The agent does not send them.
+  string app_id = 5;
+  string app_name = 6;
+}
+
+message ReportImageCleanupRequest {
+  string node_id = 1;
+  // Empty: the agent did it on its own.
+  string id = 2;
+  repeated NodeImage images = 3;
+  // Measured on the disk, with the build cache.
+  int64 freed_bytes = 4;
+  string error = 5;
+}
+
+message ReportImageCleanupResponse {}
+
+message ImageCleanup {
+  string id = 1;
+  string node_id = 2;
+  // pending | done | failed
+  string status = 3;
+  bool list_only = 4;
+  // Nobody asked for it: it was the daily one, or the disk was almost full.
+  bool automatic = 5;
+  repeated NodeImage images = 6;
+  int64 freed_bytes = 7;
+  string error = 8;
+  string created_at = 9;
+  string finished_at = 10;
+}
+
+// Removes from a node the images that nobody needs (#732). It ends later: see GetNodeImageCleanup.
+message CleanNodeImagesRequest {
+  string node_id = 1;
+  // Only says which ones and how large they are.
+  bool list_only = 2;
+  // The id of a finished list, from the last hour: only its images are removed. Required without list_only.
+  string list_id = 3;
+}
+
+message CleanNodeImagesResponse {
+  ImageCleanup cleanup = 1;
+}
+
+message GetNodeImageCleanupRequest {
+  string id = 1;
+}
+
+message GetNodeImageCleanupResponse {
+  ImageCleanup cleanup = 1;
+}
+
+message SetNodeImageCleanupRequest {
+  string node_id = 1;
+  bool automatic = 2;
+}
+
+message SetNodeImageCleanupResponse {
+  Node node = 1;
+}
+
+message ListNodeImageCleanupsRequest {
+  string node_id = 1;
+}
+
+message ListNodeImageCleanupsResponse {
+  // Newest first, at most 20.
+  repeated ImageCleanup cleanups = 1;
 }
 
 // Long-poll for desired-state changes (#44). Returns when fingerprint differs from
@@ -797,6 +912,12 @@ service AgentService {
   rpc VolumeUploadPart(VolumeUploadPartRequest) returns (VolumeUploadPartResponse);
   rpc ReportVolumeOperation(ReportVolumeOperationRequest) returns (ReportVolumeOperationResponse);
   rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
+  rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
+  rpc ReportImageCleanup(ReportImageCleanupRequest) returns (ReportImageCleanupResponse);
+  rpc CleanNodeImages(CleanNodeImagesRequest) returns (CleanNodeImagesResponse);
+  rpc SetNodeImageCleanup(SetNodeImageCleanupRequest) returns (SetNodeImageCleanupResponse);
+  rpc GetNodeImageCleanup(GetNodeImageCleanupRequest) returns (GetNodeImageCleanupResponse);
+  rpc ListNodeImageCleanups(ListNodeImageCleanupsRequest) returns (ListNodeImageCleanupsResponse);
   rpc GetNetworkStatus(GetNetworkStatusRequest) returns (GetNetworkStatusResponse);
   rpc UpsertEgressPolicy(UpsertEgressPolicyRequest) returns (UpsertEgressPolicyResponse);
   rpc ListEgressPolicies(ListEgressPoliciesRequest) returns (ListEgressPoliciesResponse);

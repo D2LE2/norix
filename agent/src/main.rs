@@ -10,6 +10,7 @@ mod edge;
 mod egress;
 mod fsutil;
 mod gitssrf;
+mod images;
 mod jobs;
 mod managed_db;
 mod managed_db_ops;
@@ -255,6 +256,11 @@ async fn main() -> Result<()> {
         tokio::spawn(async move {
             shell::run_bridge(client, state_shell, engine).await;
         });
+    }
+
+    // Only with Docker: nerdctl does not say as clearly which images a container has.
+    if runtime.as_ref().is_some_and(|rt| rt.bin() == "docker") {
+        images::start(&config.workdir, client.clone(), Arc::clone(&state));
     }
 
     let mut backoff = Duration::from_secs(1);
@@ -633,6 +639,9 @@ async fn apply_desired(
         if !desired.desired_compose_stacks.is_empty() {
             stacks.reconcile(client, state, &desired.desired_compose_stacks);
         }
+    }
+    if let Some(request) = &desired.desired_image_cleanup {
+        images::asked(client, state, request);
     }
     if let Some(runtime) = runtime {
         // Each one has its own task: a large volume must not stop the rest.

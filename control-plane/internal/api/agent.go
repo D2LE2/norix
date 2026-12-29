@@ -140,7 +140,8 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		caps,
 		request.GetCpuUsagePercent(),
 		request.GetMemoryFreeMb(),
-		0,
+		request.GetDiskFreeMb(),
+		request.GetDiskTotalMb(),
 		request.GetRunningWorkloadIds(),
 	); err != nil {
 		if strings.Contains(err.Error(), "node not found") {
@@ -190,7 +191,12 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 	if err != nil {
 		return nil, internalError("load desired snapshot", err)
 	}
+	cleanup, err := desiredImageCleanup(ctx, service.pool, node)
+	if err != nil {
+		return nil, internalError("load the cleanup of images", err)
+	}
 	return &paasv1.HeartbeatResponse{
+		DesiredImageCleanup:     cleanup,
 		NodeId:                  node.ID,
 		DesiredWorkloads:        snap.Workloads,
 		DesiredBuilds:           snap.Builds,
@@ -702,7 +708,7 @@ func (service AgentService) ConnectStream(ctx context.Context, stream paasv1conn
 			cpuUsage = hb.GetCpuUsagePercent()
 			memoryFree = hb.GetMemoryFreeMb()
 		}
-		if err := db.RecordHeartbeat(ctx, service.pool, node.OrganizationID, node.ID, status, caps, cpuUsage, memoryFree, 0, request.GetRunningWorkloadIds()); err != nil {
+		if err := db.RecordHeartbeat(ctx, service.pool, node.OrganizationID, node.ID, status, caps, cpuUsage, memoryFree, 0, 0, request.GetRunningWorkloadIds()); err != nil {
 			agentLogger.Error("stream heartbeat failed", "error", err, "node_id", node.ID)
 			return internalError("connect stream", err)
 		}
@@ -777,6 +783,9 @@ func nodeToProto(node db.Node) *paasv1.Node {
 		CpuUsagePercent:         node.CPUUsagePercent,
 		MemoryFreeMb:            node.MemoryFreeMB,
 		DiskFreeMb:              node.DiskFreeMB,
+		DiskTotalMb:             node.DiskTotalMB,
+		DiskAlert:               node.DiskAlert,
+		AutomaticImageCleanup:   node.AutomaticImageCleanup,
 		Role:                    role,
 		Cordoned:                node.Cordoned,
 		Draining:                node.Draining,

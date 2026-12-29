@@ -28,8 +28,10 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 	slices.Sort(allowed)
 	want := strings.Fields(`
 		AgentService/GetNetworkStatus
+		AgentService/GetNodeImageCleanup
 		AgentService/GetNodeShellFeatures
 		AgentService/ListEgressPolicies
+		AgentService/ListNodeImageCleanups
 		AgentService/ListNodes
 		AuthService/GetBootstrapStatus
 		AuthService/GetCurrentUser

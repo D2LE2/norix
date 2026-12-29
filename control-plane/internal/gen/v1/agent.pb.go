@@ -208,9 +208,15 @@ type Node struct {
 	// True when a client-cert SHA-256 fingerprint is stored for optional mTLS (#13).
 	ClientCertConfigured bool `protobuf:"varint,19,opt,name=client_cert_configured,json=clientCertConfigured,proto3" json:"client_cert_configured,omitempty"`
 	// True after RevokeNodeToken until the node row is removed (#221).
-	TokenRevoked  bool `protobuf:"varint,20,opt,name=token_revoked,json=tokenRevoked,proto3" json:"token_revoked,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	TokenRevoked bool `protobuf:"varint,20,opt,name=token_revoked,json=tokenRevoked,proto3" json:"token_revoked,omitempty"`
+	// Of the disk where Docker keeps its data (#732). 0: the agent is older and does not say it.
+	DiskTotalMb int64 `protobuf:"varint,21,opt,name=disk_total_mb,json=diskTotalMb,proto3" json:"disk_total_mb,omitempty"`
+	// Empty, "low" or "critical".
+	DiskAlert string `protobuf:"bytes,22,opt,name=disk_alert,json=diskAlert,proto3" json:"disk_alert,omitempty"`
+	// This node removes the images that nobody needs on its own. Off until somebody turns it on (#732).
+	AutomaticImageCleanup bool `protobuf:"varint,23,opt,name=automatic_image_cleanup,json=automaticImageCleanup,proto3" json:"automatic_image_cleanup,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Node) Reset() {
@@ -379,6 +385,27 @@ func (x *Node) GetClientCertConfigured() bool {
 func (x *Node) GetTokenRevoked() bool {
 	if x != nil {
 		return x.TokenRevoked
+	}
+	return false
+}
+
+func (x *Node) GetDiskTotalMb() int64 {
+	if x != nil {
+		return x.DiskTotalMb
+	}
+	return 0
+}
+
+func (x *Node) GetDiskAlert() string {
+	if x != nil {
+		return x.DiskAlert
+	}
+	return ""
+}
+
+func (x *Node) GetAutomaticImageCleanup() bool {
+	if x != nil {
+		return x.AutomaticImageCleanup
 	}
 	return false
 }
@@ -1922,7 +1949,10 @@ type HeartbeatRequest struct {
 	// Observed managed database containers (#20).
 	ObservedManagedDatabases []*ObservedManagedDatabase `protobuf:"bytes,7,rep,name=observed_managed_databases,json=observedManagedDatabases,proto3" json:"observed_managed_databases,omitempty"`
 	// Unset = unknown (older agent, or the scan failed). It never means "no containers".
-	Inventory     *NodeInventory `protobuf:"bytes,8,opt,name=inventory,proto3" json:"inventory,omitempty"`
+	Inventory *NodeInventory `protobuf:"bytes,8,opt,name=inventory,proto3" json:"inventory,omitempty"`
+	// The disk where Docker keeps its data (#732). A total of 0 means unknown, and not a full disk.
+	DiskFreeMb    int64 `protobuf:"varint,9,opt,name=disk_free_mb,json=diskFreeMb,proto3" json:"disk_free_mb,omitempty"`
+	DiskTotalMb   int64 `protobuf:"varint,10,opt,name=disk_total_mb,json=diskTotalMb,proto3" json:"disk_total_mb,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2011,6 +2041,20 @@ func (x *HeartbeatRequest) GetInventory() *NodeInventory {
 		return x.Inventory
 	}
 	return nil
+}
+
+func (x *HeartbeatRequest) GetDiskFreeMb() int64 {
+	if x != nil {
+		return x.DiskFreeMb
+	}
+	return 0
+}
+
+func (x *HeartbeatRequest) GetDiskTotalMb() int64 {
+	if x != nil {
+		return x.DiskTotalMb
+	}
+	return 0
 }
 
 // Desired managed DB engine container for a node (#20).
@@ -3888,8 +3932,10 @@ type HeartbeatResponse struct {
 	DesiredComposeStacks    []*DesiredComposeStack    `protobuf:"bytes,10,rep,name=desired_compose_stacks,json=desiredComposeStacks,proto3" json:"desired_compose_stacks,omitempty"`
 	DesiredVolumeOperations []*DesiredVolumeOperation `protobuf:"bytes,11,rep,name=desired_volume_operations,json=desiredVolumeOperations,proto3" json:"desired_volume_operations,omitempty"`
 	DesiredJobRuns          *DesiredJobRuns           `protobuf:"bytes,12,opt,name=desired_job_runs,json=desiredJobRuns,proto3" json:"desired_job_runs,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Set while a person waits for it. WatchDesired does not have it.
+	DesiredImageCleanup *DesiredImageCleanup `protobuf:"bytes,13,opt,name=desired_image_cleanup,json=desiredImageCleanup,proto3" json:"desired_image_cleanup,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *HeartbeatResponse) Reset() {
@@ -4006,6 +4052,900 @@ func (x *HeartbeatResponse) GetDesiredJobRuns() *DesiredJobRuns {
 	return nil
 }
 
+func (x *HeartbeatResponse) GetDesiredImageCleanup() *DesiredImageCleanup {
+	if x != nil {
+		return x.DesiredImageCleanup
+	}
+	return nil
+}
+
+// What a person asked for in CleanNodeImages (#732).
+type DesiredImageCleanup struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ListOnly bool                   `protobuf:"varint,2,opt,name=list_only,json=listOnly,proto3" json:"list_only,omitempty"`
+	// Without list_only: only these, which are the ones that the person saw.
+	Images        []string `protobuf:"bytes,3,rep,name=images,proto3" json:"images,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesiredImageCleanup) Reset() {
+	*x = DesiredImageCleanup{}
+	mi := &file_v1_agent_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesiredImageCleanup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesiredImageCleanup) ProtoMessage() {}
+
+func (x *DesiredImageCleanup) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesiredImageCleanup.ProtoReflect.Descriptor instead.
+func (*DesiredImageCleanup) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *DesiredImageCleanup) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DesiredImageCleanup) GetListOnly() bool {
+	if x != nil {
+		return x.ListOnly
+	}
+	return false
+}
+
+func (x *DesiredImageCleanup) GetImages() []string {
+	if x != nil {
+		return x.Images
+	}
+	return nil
+}
+
+// The agent asks right before it removes images. Without an answer it removes nothing (#732).
+type ImagesToKeepRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImagesToKeepRequest) Reset() {
+	*x = ImagesToKeepRequest{}
+	mi := &file_v1_agent_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImagesToKeepRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImagesToKeepRequest) ProtoMessage() {}
+
+func (x *ImagesToKeepRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImagesToKeepRequest.ProtoReflect.Descriptor instead.
+func (*ImagesToKeepRequest) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *ImagesToKeepRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+type ImagesToKeepResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False: only when a person asks for it.
+	Automatic bool `protobuf:"varint,1,opt,name=automatic,proto3" json:"automatic,omitempty"`
+	// Images of the apps, of the versions that can come back, of the jobs and of the builds that are not finished.
+	Keep []string `protobuf:"bytes,2,rep,name=keep,proto3" json:"keep,omitempty"`
+	// Images that Norix built, also before the agent wrote down which ones are its own.
+	Built []string `protobuf:"bytes,3,rep,name=built,proto3" json:"built,omitempty"`
+	// Limit of the build cache. 0: no limit.
+	BuildCacheMb int64 `protobuf:"varint,4,opt,name=build_cache_mb,json=buildCacheMb,proto3" json:"build_cache_mb,omitempty"`
+	// Below this free space, the agent does not wait for the next day.
+	LowPercent    int32 `protobuf:"varint,5,opt,name=low_percent,json=lowPercent,proto3" json:"low_percent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImagesToKeepResponse) Reset() {
+	*x = ImagesToKeepResponse{}
+	mi := &file_v1_agent_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImagesToKeepResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImagesToKeepResponse) ProtoMessage() {}
+
+func (x *ImagesToKeepResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImagesToKeepResponse.ProtoReflect.Descriptor instead.
+func (*ImagesToKeepResponse) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *ImagesToKeepResponse) GetAutomatic() bool {
+	if x != nil {
+		return x.Automatic
+	}
+	return false
+}
+
+func (x *ImagesToKeepResponse) GetKeep() []string {
+	if x != nil {
+		return x.Keep
+	}
+	return nil
+}
+
+func (x *ImagesToKeepResponse) GetBuilt() []string {
+	if x != nil {
+		return x.Built
+	}
+	return nil
+}
+
+func (x *ImagesToKeepResponse) GetBuildCacheMb() int64 {
+	if x != nil {
+		return x.BuildCacheMb
+	}
+	return 0
+}
+
+func (x *ImagesToKeepResponse) GetLowPercent() int32 {
+	if x != nil {
+		return x.LowPercent
+	}
+	return 0
+}
+
+type NodeImage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Images share parts, so removing it can free less.
+	SizeBytes int64 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	Removed   bool  `protobuf:"varint,3,opt,name=removed,proto3" json:"removed,omitempty"`
+	// Why it is still there.
+	Error string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	// The app that it is an old version of, when Norix built it. The agent does not send them.
+	AppId         string `protobuf:"bytes,5,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	AppName       string `protobuf:"bytes,6,opt,name=app_name,json=appName,proto3" json:"app_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NodeImage) Reset() {
+	*x = NodeImage{}
+	mi := &file_v1_agent_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NodeImage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NodeImage) ProtoMessage() {}
+
+func (x *NodeImage) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NodeImage.ProtoReflect.Descriptor instead.
+func (*NodeImage) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *NodeImage) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *NodeImage) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *NodeImage) GetRemoved() bool {
+	if x != nil {
+		return x.Removed
+	}
+	return false
+}
+
+func (x *NodeImage) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *NodeImage) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *NodeImage) GetAppName() string {
+	if x != nil {
+		return x.AppName
+	}
+	return ""
+}
+
+type ReportImageCleanupRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// Empty: the agent did it on its own.
+	Id     string       `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Images []*NodeImage `protobuf:"bytes,3,rep,name=images,proto3" json:"images,omitempty"`
+	// Measured on the disk, with the build cache.
+	FreedBytes    int64  `protobuf:"varint,4,opt,name=freed_bytes,json=freedBytes,proto3" json:"freed_bytes,omitempty"`
+	Error         string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportImageCleanupRequest) Reset() {
+	*x = ReportImageCleanupRequest{}
+	mi := &file_v1_agent_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportImageCleanupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportImageCleanupRequest) ProtoMessage() {}
+
+func (x *ReportImageCleanupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportImageCleanupRequest.ProtoReflect.Descriptor instead.
+func (*ReportImageCleanupRequest) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ReportImageCleanupRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ReportImageCleanupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReportImageCleanupRequest) GetImages() []*NodeImage {
+	if x != nil {
+		return x.Images
+	}
+	return nil
+}
+
+func (x *ReportImageCleanupRequest) GetFreedBytes() int64 {
+	if x != nil {
+		return x.FreedBytes
+	}
+	return 0
+}
+
+func (x *ReportImageCleanupRequest) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type ReportImageCleanupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportImageCleanupResponse) Reset() {
+	*x = ReportImageCleanupResponse{}
+	mi := &file_v1_agent_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportImageCleanupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportImageCleanupResponse) ProtoMessage() {}
+
+func (x *ReportImageCleanupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportImageCleanupResponse.ProtoReflect.Descriptor instead.
+func (*ReportImageCleanupResponse) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{53}
+}
+
+type ImageCleanup struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	NodeId string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// pending | done | failed
+	Status   string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	ListOnly bool   `protobuf:"varint,4,opt,name=list_only,json=listOnly,proto3" json:"list_only,omitempty"`
+	// Nobody asked for it: it was the daily one, or the disk was almost full.
+	Automatic     bool         `protobuf:"varint,5,opt,name=automatic,proto3" json:"automatic,omitempty"`
+	Images        []*NodeImage `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
+	FreedBytes    int64        `protobuf:"varint,7,opt,name=freed_bytes,json=freedBytes,proto3" json:"freed_bytes,omitempty"`
+	Error         string       `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
+	CreatedAt     string       `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	FinishedAt    string       `protobuf:"bytes,10,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImageCleanup) Reset() {
+	*x = ImageCleanup{}
+	mi := &file_v1_agent_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImageCleanup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImageCleanup) ProtoMessage() {}
+
+func (x *ImageCleanup) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImageCleanup.ProtoReflect.Descriptor instead.
+func (*ImageCleanup) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *ImageCleanup) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ImageCleanup) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ImageCleanup) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ImageCleanup) GetListOnly() bool {
+	if x != nil {
+		return x.ListOnly
+	}
+	return false
+}
+
+func (x *ImageCleanup) GetAutomatic() bool {
+	if x != nil {
+		return x.Automatic
+	}
+	return false
+}
+
+func (x *ImageCleanup) GetImages() []*NodeImage {
+	if x != nil {
+		return x.Images
+	}
+	return nil
+}
+
+func (x *ImageCleanup) GetFreedBytes() int64 {
+	if x != nil {
+		return x.FreedBytes
+	}
+	return 0
+}
+
+func (x *ImageCleanup) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *ImageCleanup) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *ImageCleanup) GetFinishedAt() string {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return ""
+}
+
+// Removes from a node the images that nobody needs (#732). It ends later: see GetNodeImageCleanup.
+type CleanNodeImagesRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// Only says which ones and how large they are.
+	ListOnly bool `protobuf:"varint,2,opt,name=list_only,json=listOnly,proto3" json:"list_only,omitempty"`
+	// The id of a finished list, from the last hour: only its images are removed. Required without list_only.
+	ListId        string `protobuf:"bytes,3,opt,name=list_id,json=listId,proto3" json:"list_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CleanNodeImagesRequest) Reset() {
+	*x = CleanNodeImagesRequest{}
+	mi := &file_v1_agent_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CleanNodeImagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CleanNodeImagesRequest) ProtoMessage() {}
+
+func (x *CleanNodeImagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CleanNodeImagesRequest.ProtoReflect.Descriptor instead.
+func (*CleanNodeImagesRequest) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *CleanNodeImagesRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *CleanNodeImagesRequest) GetListOnly() bool {
+	if x != nil {
+		return x.ListOnly
+	}
+	return false
+}
+
+func (x *CleanNodeImagesRequest) GetListId() string {
+	if x != nil {
+		return x.ListId
+	}
+	return ""
+}
+
+type CleanNodeImagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cleanup       *ImageCleanup          `protobuf:"bytes,1,opt,name=cleanup,proto3" json:"cleanup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CleanNodeImagesResponse) Reset() {
+	*x = CleanNodeImagesResponse{}
+	mi := &file_v1_agent_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CleanNodeImagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CleanNodeImagesResponse) ProtoMessage() {}
+
+func (x *CleanNodeImagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CleanNodeImagesResponse.ProtoReflect.Descriptor instead.
+func (*CleanNodeImagesResponse) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *CleanNodeImagesResponse) GetCleanup() *ImageCleanup {
+	if x != nil {
+		return x.Cleanup
+	}
+	return nil
+}
+
+type GetNodeImageCleanupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetNodeImageCleanupRequest) Reset() {
+	*x = GetNodeImageCleanupRequest{}
+	mi := &file_v1_agent_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetNodeImageCleanupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetNodeImageCleanupRequest) ProtoMessage() {}
+
+func (x *GetNodeImageCleanupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetNodeImageCleanupRequest.ProtoReflect.Descriptor instead.
+func (*GetNodeImageCleanupRequest) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *GetNodeImageCleanupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetNodeImageCleanupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cleanup       *ImageCleanup          `protobuf:"bytes,1,opt,name=cleanup,proto3" json:"cleanup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetNodeImageCleanupResponse) Reset() {
+	*x = GetNodeImageCleanupResponse{}
+	mi := &file_v1_agent_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetNodeImageCleanupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetNodeImageCleanupResponse) ProtoMessage() {}
+
+func (x *GetNodeImageCleanupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetNodeImageCleanupResponse.ProtoReflect.Descriptor instead.
+func (*GetNodeImageCleanupResponse) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *GetNodeImageCleanupResponse) GetCleanup() *ImageCleanup {
+	if x != nil {
+		return x.Cleanup
+	}
+	return nil
+}
+
+type SetNodeImageCleanupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Automatic     bool                   `protobuf:"varint,2,opt,name=automatic,proto3" json:"automatic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetNodeImageCleanupRequest) Reset() {
+	*x = SetNodeImageCleanupRequest{}
+	mi := &file_v1_agent_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetNodeImageCleanupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetNodeImageCleanupRequest) ProtoMessage() {}
+
+func (x *SetNodeImageCleanupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetNodeImageCleanupRequest.ProtoReflect.Descriptor instead.
+func (*SetNodeImageCleanupRequest) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *SetNodeImageCleanupRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *SetNodeImageCleanupRequest) GetAutomatic() bool {
+	if x != nil {
+		return x.Automatic
+	}
+	return false
+}
+
+type SetNodeImageCleanupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Node          *Node                  `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetNodeImageCleanupResponse) Reset() {
+	*x = SetNodeImageCleanupResponse{}
+	mi := &file_v1_agent_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetNodeImageCleanupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetNodeImageCleanupResponse) ProtoMessage() {}
+
+func (x *SetNodeImageCleanupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetNodeImageCleanupResponse.ProtoReflect.Descriptor instead.
+func (*SetNodeImageCleanupResponse) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *SetNodeImageCleanupResponse) GetNode() *Node {
+	if x != nil {
+		return x.Node
+	}
+	return nil
+}
+
+type ListNodeImageCleanupsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListNodeImageCleanupsRequest) Reset() {
+	*x = ListNodeImageCleanupsRequest{}
+	mi := &file_v1_agent_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListNodeImageCleanupsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListNodeImageCleanupsRequest) ProtoMessage() {}
+
+func (x *ListNodeImageCleanupsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListNodeImageCleanupsRequest.ProtoReflect.Descriptor instead.
+func (*ListNodeImageCleanupsRequest) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *ListNodeImageCleanupsRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+type ListNodeImageCleanupsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first, at most 20.
+	Cleanups      []*ImageCleanup `protobuf:"bytes,1,rep,name=cleanups,proto3" json:"cleanups,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListNodeImageCleanupsResponse) Reset() {
+	*x = ListNodeImageCleanupsResponse{}
+	mi := &file_v1_agent_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListNodeImageCleanupsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListNodeImageCleanupsResponse) ProtoMessage() {}
+
+func (x *ListNodeImageCleanupsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_agent_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListNodeImageCleanupsResponse.ProtoReflect.Descriptor instead.
+func (*ListNodeImageCleanupsResponse) Descriptor() ([]byte, []int) {
+	return file_v1_agent_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *ListNodeImageCleanupsResponse) GetCleanups() []*ImageCleanup {
+	if x != nil {
+		return x.Cleanups
+	}
+	return nil
+}
+
 // Long-poll for desired-state changes (#44). Returns when fingerprint differs from
 // known_fingerprint, or after timeout_seconds (default 25). Does not record a heartbeat;
 // keep Heartbeat for liveness / reclaim.
@@ -4022,7 +4962,7 @@ type WatchDesiredRequest struct {
 
 func (x *WatchDesiredRequest) Reset() {
 	*x = WatchDesiredRequest{}
-	mi := &file_v1_agent_proto_msgTypes[48]
+	mi := &file_v1_agent_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4034,7 +4974,7 @@ func (x *WatchDesiredRequest) String() string {
 func (*WatchDesiredRequest) ProtoMessage() {}
 
 func (x *WatchDesiredRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[48]
+	mi := &file_v1_agent_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4047,7 +4987,7 @@ func (x *WatchDesiredRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDesiredRequest.ProtoReflect.Descriptor instead.
 func (*WatchDesiredRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{48}
+	return file_v1_agent_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *WatchDesiredRequest) GetNodeId() string {
@@ -4095,7 +5035,7 @@ type WatchDesiredResponse struct {
 
 func (x *WatchDesiredResponse) Reset() {
 	*x = WatchDesiredResponse{}
-	mi := &file_v1_agent_proto_msgTypes[49]
+	mi := &file_v1_agent_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4107,7 +5047,7 @@ func (x *WatchDesiredResponse) String() string {
 func (*WatchDesiredResponse) ProtoMessage() {}
 
 func (x *WatchDesiredResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[49]
+	mi := &file_v1_agent_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4120,7 +5060,7 @@ func (x *WatchDesiredResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDesiredResponse.ProtoReflect.Descriptor instead.
 func (*WatchDesiredResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{49}
+	return file_v1_agent_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *WatchDesiredResponse) GetNodeId() string {
@@ -4243,7 +5183,7 @@ type DesiredVolumeOperation struct {
 
 func (x *DesiredVolumeOperation) Reset() {
 	*x = DesiredVolumeOperation{}
-	mi := &file_v1_agent_proto_msgTypes[50]
+	mi := &file_v1_agent_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4255,7 +5195,7 @@ func (x *DesiredVolumeOperation) String() string {
 func (*DesiredVolumeOperation) ProtoMessage() {}
 
 func (x *DesiredVolumeOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[50]
+	mi := &file_v1_agent_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4268,7 +5208,7 @@ func (x *DesiredVolumeOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesiredVolumeOperation.ProtoReflect.Descriptor instead.
 func (*DesiredVolumeOperation) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{50}
+	return file_v1_agent_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *DesiredVolumeOperation) GetId() string {
@@ -4345,7 +5285,7 @@ type VolumeUploadPartRequest struct {
 
 func (x *VolumeUploadPartRequest) Reset() {
 	*x = VolumeUploadPartRequest{}
-	mi := &file_v1_agent_proto_msgTypes[51]
+	mi := &file_v1_agent_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4357,7 +5297,7 @@ func (x *VolumeUploadPartRequest) String() string {
 func (*VolumeUploadPartRequest) ProtoMessage() {}
 
 func (x *VolumeUploadPartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[51]
+	mi := &file_v1_agent_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4370,7 +5310,7 @@ func (x *VolumeUploadPartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VolumeUploadPartRequest.ProtoReflect.Descriptor instead.
 func (*VolumeUploadPartRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{51}
+	return file_v1_agent_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *VolumeUploadPartRequest) GetNodeId() string {
@@ -4403,7 +5343,7 @@ type VolumeUploadPartResponse struct {
 
 func (x *VolumeUploadPartResponse) Reset() {
 	*x = VolumeUploadPartResponse{}
-	mi := &file_v1_agent_proto_msgTypes[52]
+	mi := &file_v1_agent_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4415,7 +5355,7 @@ func (x *VolumeUploadPartResponse) String() string {
 func (*VolumeUploadPartResponse) ProtoMessage() {}
 
 func (x *VolumeUploadPartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[52]
+	mi := &file_v1_agent_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4428,7 +5368,7 @@ func (x *VolumeUploadPartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VolumeUploadPartResponse.ProtoReflect.Descriptor instead.
 func (*VolumeUploadPartResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{52}
+	return file_v1_agent_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *VolumeUploadPartResponse) GetUrl() string {
@@ -4454,7 +5394,7 @@ type ReportVolumeOperationRequest struct {
 
 func (x *ReportVolumeOperationRequest) Reset() {
 	*x = ReportVolumeOperationRequest{}
-	mi := &file_v1_agent_proto_msgTypes[53]
+	mi := &file_v1_agent_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4466,7 +5406,7 @@ func (x *ReportVolumeOperationRequest) String() string {
 func (*ReportVolumeOperationRequest) ProtoMessage() {}
 
 func (x *ReportVolumeOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[53]
+	mi := &file_v1_agent_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4479,7 +5419,7 @@ func (x *ReportVolumeOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportVolumeOperationRequest.ProtoReflect.Descriptor instead.
 func (*ReportVolumeOperationRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{53}
+	return file_v1_agent_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ReportVolumeOperationRequest) GetNodeId() string {
@@ -4539,7 +5479,7 @@ type ReportVolumeOperationResponse struct {
 
 func (x *ReportVolumeOperationResponse) Reset() {
 	*x = ReportVolumeOperationResponse{}
-	mi := &file_v1_agent_proto_msgTypes[54]
+	mi := &file_v1_agent_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4551,7 +5491,7 @@ func (x *ReportVolumeOperationResponse) String() string {
 func (*ReportVolumeOperationResponse) ProtoMessage() {}
 
 func (x *ReportVolumeOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[54]
+	mi := &file_v1_agent_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4564,7 +5504,7 @@ func (x *ReportVolumeOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportVolumeOperationResponse.ProtoReflect.Descriptor instead.
 func (*ReportVolumeOperationResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{54}
+	return file_v1_agent_proto_rawDescGZIP(), []int{69}
 }
 
 // All the runs that this node has to do or finish (#482). A container of a run that is not here has to go.
@@ -4578,7 +5518,7 @@ type DesiredJobRuns struct {
 
 func (x *DesiredJobRuns) Reset() {
 	*x = DesiredJobRuns{}
-	mi := &file_v1_agent_proto_msgTypes[55]
+	mi := &file_v1_agent_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4590,7 +5530,7 @@ func (x *DesiredJobRuns) String() string {
 func (*DesiredJobRuns) ProtoMessage() {}
 
 func (x *DesiredJobRuns) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[55]
+	mi := &file_v1_agent_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4603,7 +5543,7 @@ func (x *DesiredJobRuns) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesiredJobRuns.ProtoReflect.Descriptor instead.
 func (*DesiredJobRuns) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{55}
+	return file_v1_agent_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *DesiredJobRuns) GetRuns() []*DesiredJobRun {
@@ -4635,7 +5575,7 @@ type DesiredJobRun struct {
 
 func (x *DesiredJobRun) Reset() {
 	*x = DesiredJobRun{}
-	mi := &file_v1_agent_proto_msgTypes[56]
+	mi := &file_v1_agent_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4647,7 +5587,7 @@ func (x *DesiredJobRun) String() string {
 func (*DesiredJobRun) ProtoMessage() {}
 
 func (x *DesiredJobRun) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[56]
+	mi := &file_v1_agent_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4660,7 +5600,7 @@ func (x *DesiredJobRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesiredJobRun.ProtoReflect.Descriptor instead.
 func (*DesiredJobRun) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{56}
+	return file_v1_agent_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *DesiredJobRun) GetId() string {
@@ -4762,7 +5702,7 @@ type ReportJobRunRequest struct {
 
 func (x *ReportJobRunRequest) Reset() {
 	*x = ReportJobRunRequest{}
-	mi := &file_v1_agent_proto_msgTypes[57]
+	mi := &file_v1_agent_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4774,7 +5714,7 @@ func (x *ReportJobRunRequest) String() string {
 func (*ReportJobRunRequest) ProtoMessage() {}
 
 func (x *ReportJobRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[57]
+	mi := &file_v1_agent_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4787,7 +5727,7 @@ func (x *ReportJobRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportJobRunRequest.ProtoReflect.Descriptor instead.
 func (*ReportJobRunRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{57}
+	return file_v1_agent_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ReportJobRunRequest) GetRunId() string {
@@ -4849,7 +5789,7 @@ type ReportJobRunResponse struct {
 
 func (x *ReportJobRunResponse) Reset() {
 	*x = ReportJobRunResponse{}
-	mi := &file_v1_agent_proto_msgTypes[58]
+	mi := &file_v1_agent_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4861,7 +5801,7 @@ func (x *ReportJobRunResponse) String() string {
 func (*ReportJobRunResponse) ProtoMessage() {}
 
 func (x *ReportJobRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[58]
+	mi := &file_v1_agent_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4874,7 +5814,7 @@ func (x *ReportJobRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportJobRunResponse.ProtoReflect.Descriptor instead.
 func (*ReportJobRunResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{58}
+	return file_v1_agent_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ReportJobRunResponse) GetActive() bool {
@@ -4893,7 +5833,7 @@ type RotateNodeTokenRequest struct {
 
 func (x *RotateNodeTokenRequest) Reset() {
 	*x = RotateNodeTokenRequest{}
-	mi := &file_v1_agent_proto_msgTypes[59]
+	mi := &file_v1_agent_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4905,7 +5845,7 @@ func (x *RotateNodeTokenRequest) String() string {
 func (*RotateNodeTokenRequest) ProtoMessage() {}
 
 func (x *RotateNodeTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[59]
+	mi := &file_v1_agent_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4918,7 +5858,7 @@ func (x *RotateNodeTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateNodeTokenRequest.ProtoReflect.Descriptor instead.
 func (*RotateNodeTokenRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{59}
+	return file_v1_agent_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *RotateNodeTokenRequest) GetNodeId() string {
@@ -4938,7 +5878,7 @@ type RotateNodeTokenResponse struct {
 
 func (x *RotateNodeTokenResponse) Reset() {
 	*x = RotateNodeTokenResponse{}
-	mi := &file_v1_agent_proto_msgTypes[60]
+	mi := &file_v1_agent_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4950,7 +5890,7 @@ func (x *RotateNodeTokenResponse) String() string {
 func (*RotateNodeTokenResponse) ProtoMessage() {}
 
 func (x *RotateNodeTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[60]
+	mi := &file_v1_agent_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4963,7 +5903,7 @@ func (x *RotateNodeTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateNodeTokenResponse.ProtoReflect.Descriptor instead.
 func (*RotateNodeTokenResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{60}
+	return file_v1_agent_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *RotateNodeTokenResponse) GetNode() *Node {
@@ -4990,7 +5930,7 @@ type RotateNodeWireGuardKeysRequest struct {
 
 func (x *RotateNodeWireGuardKeysRequest) Reset() {
 	*x = RotateNodeWireGuardKeysRequest{}
-	mi := &file_v1_agent_proto_msgTypes[61]
+	mi := &file_v1_agent_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5002,7 +5942,7 @@ func (x *RotateNodeWireGuardKeysRequest) String() string {
 func (*RotateNodeWireGuardKeysRequest) ProtoMessage() {}
 
 func (x *RotateNodeWireGuardKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[61]
+	mi := &file_v1_agent_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5015,7 +5955,7 @@ func (x *RotateNodeWireGuardKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateNodeWireGuardKeysRequest.ProtoReflect.Descriptor instead.
 func (*RotateNodeWireGuardKeysRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{61}
+	return file_v1_agent_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *RotateNodeWireGuardKeysRequest) GetNodeId() string {
@@ -5037,7 +5977,7 @@ type RotateNodeWireGuardKeysResponse struct {
 
 func (x *RotateNodeWireGuardKeysResponse) Reset() {
 	*x = RotateNodeWireGuardKeysResponse{}
-	mi := &file_v1_agent_proto_msgTypes[62]
+	mi := &file_v1_agent_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5049,7 +5989,7 @@ func (x *RotateNodeWireGuardKeysResponse) String() string {
 func (*RotateNodeWireGuardKeysResponse) ProtoMessage() {}
 
 func (x *RotateNodeWireGuardKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[62]
+	mi := &file_v1_agent_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5062,7 +6002,7 @@ func (x *RotateNodeWireGuardKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateNodeWireGuardKeysResponse.ProtoReflect.Descriptor instead.
 func (*RotateNodeWireGuardKeysResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{62}
+	return file_v1_agent_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *RotateNodeWireGuardKeysResponse) GetNode() *Node {
@@ -5102,7 +6042,7 @@ type RevokeNodeTokenRequest struct {
 
 func (x *RevokeNodeTokenRequest) Reset() {
 	*x = RevokeNodeTokenRequest{}
-	mi := &file_v1_agent_proto_msgTypes[63]
+	mi := &file_v1_agent_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5114,7 +6054,7 @@ func (x *RevokeNodeTokenRequest) String() string {
 func (*RevokeNodeTokenRequest) ProtoMessage() {}
 
 func (x *RevokeNodeTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[63]
+	mi := &file_v1_agent_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5127,7 +6067,7 @@ func (x *RevokeNodeTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeNodeTokenRequest.ProtoReflect.Descriptor instead.
 func (*RevokeNodeTokenRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{63}
+	return file_v1_agent_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *RevokeNodeTokenRequest) GetNodeId() string {
@@ -5146,7 +6086,7 @@ type RevokeNodeTokenResponse struct {
 
 func (x *RevokeNodeTokenResponse) Reset() {
 	*x = RevokeNodeTokenResponse{}
-	mi := &file_v1_agent_proto_msgTypes[64]
+	mi := &file_v1_agent_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5158,7 +6098,7 @@ func (x *RevokeNodeTokenResponse) String() string {
 func (*RevokeNodeTokenResponse) ProtoMessage() {}
 
 func (x *RevokeNodeTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[64]
+	mi := &file_v1_agent_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5171,7 +6111,7 @@ func (x *RevokeNodeTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeNodeTokenResponse.ProtoReflect.Descriptor instead.
 func (*RevokeNodeTokenResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{64}
+	return file_v1_agent_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *RevokeNodeTokenResponse) GetNode() *Node {
@@ -5192,7 +6132,7 @@ type SetNodeClientCertRequest struct {
 
 func (x *SetNodeClientCertRequest) Reset() {
 	*x = SetNodeClientCertRequest{}
-	mi := &file_v1_agent_proto_msgTypes[65]
+	mi := &file_v1_agent_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5204,7 +6144,7 @@ func (x *SetNodeClientCertRequest) String() string {
 func (*SetNodeClientCertRequest) ProtoMessage() {}
 
 func (x *SetNodeClientCertRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[65]
+	mi := &file_v1_agent_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5217,7 +6157,7 @@ func (x *SetNodeClientCertRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetNodeClientCertRequest.ProtoReflect.Descriptor instead.
 func (*SetNodeClientCertRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{65}
+	return file_v1_agent_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *SetNodeClientCertRequest) GetNodeId() string {
@@ -5243,7 +6183,7 @@ type SetNodeClientCertResponse struct {
 
 func (x *SetNodeClientCertResponse) Reset() {
 	*x = SetNodeClientCertResponse{}
-	mi := &file_v1_agent_proto_msgTypes[66]
+	mi := &file_v1_agent_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5255,7 +6195,7 @@ func (x *SetNodeClientCertResponse) String() string {
 func (*SetNodeClientCertResponse) ProtoMessage() {}
 
 func (x *SetNodeClientCertResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[66]
+	mi := &file_v1_agent_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5268,7 +6208,7 @@ func (x *SetNodeClientCertResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetNodeClientCertResponse.ProtoReflect.Descriptor instead.
 func (*SetNodeClientCertResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{66}
+	return file_v1_agent_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *SetNodeClientCertResponse) GetNode() *Node {
@@ -5289,7 +6229,7 @@ type UpdateNodeAgentRequest struct {
 
 func (x *UpdateNodeAgentRequest) Reset() {
 	*x = UpdateNodeAgentRequest{}
-	mi := &file_v1_agent_proto_msgTypes[67]
+	mi := &file_v1_agent_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5301,7 +6241,7 @@ func (x *UpdateNodeAgentRequest) String() string {
 func (*UpdateNodeAgentRequest) ProtoMessage() {}
 
 func (x *UpdateNodeAgentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[67]
+	mi := &file_v1_agent_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5314,7 +6254,7 @@ func (x *UpdateNodeAgentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNodeAgentRequest.ProtoReflect.Descriptor instead.
 func (*UpdateNodeAgentRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{67}
+	return file_v1_agent_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *UpdateNodeAgentRequest) GetNodeId() string {
@@ -5340,7 +6280,7 @@ type UpdateNodeAgentResponse struct {
 
 func (x *UpdateNodeAgentResponse) Reset() {
 	*x = UpdateNodeAgentResponse{}
-	mi := &file_v1_agent_proto_msgTypes[68]
+	mi := &file_v1_agent_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5352,7 +6292,7 @@ func (x *UpdateNodeAgentResponse) String() string {
 func (*UpdateNodeAgentResponse) ProtoMessage() {}
 
 func (x *UpdateNodeAgentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[68]
+	mi := &file_v1_agent_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5365,7 +6305,7 @@ func (x *UpdateNodeAgentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNodeAgentResponse.ProtoReflect.Descriptor instead.
 func (*UpdateNodeAgentResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{68}
+	return file_v1_agent_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *UpdateNodeAgentResponse) GetNode() *Node {
@@ -5385,7 +6325,7 @@ type ReportObservedRequest struct {
 
 func (x *ReportObservedRequest) Reset() {
 	*x = ReportObservedRequest{}
-	mi := &file_v1_agent_proto_msgTypes[69]
+	mi := &file_v1_agent_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5397,7 +6337,7 @@ func (x *ReportObservedRequest) String() string {
 func (*ReportObservedRequest) ProtoMessage() {}
 
 func (x *ReportObservedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[69]
+	mi := &file_v1_agent_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5410,7 +6350,7 @@ func (x *ReportObservedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportObservedRequest.ProtoReflect.Descriptor instead.
 func (*ReportObservedRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{69}
+	return file_v1_agent_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *ReportObservedRequest) GetNodeId() string {
@@ -5435,7 +6375,7 @@ type ReportObservedResponse struct {
 
 func (x *ReportObservedResponse) Reset() {
 	*x = ReportObservedResponse{}
-	mi := &file_v1_agent_proto_msgTypes[70]
+	mi := &file_v1_agent_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5447,7 +6387,7 @@ func (x *ReportObservedResponse) String() string {
 func (*ReportObservedResponse) ProtoMessage() {}
 
 func (x *ReportObservedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[70]
+	mi := &file_v1_agent_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5460,7 +6400,7 @@ func (x *ReportObservedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportObservedResponse.ProtoReflect.Descriptor instead.
 func (*ReportObservedResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{70}
+	return file_v1_agent_proto_rawDescGZIP(), []int{85}
 }
 
 type ReportBuildRequest struct {
@@ -5473,7 +6413,7 @@ type ReportBuildRequest struct {
 
 func (x *ReportBuildRequest) Reset() {
 	*x = ReportBuildRequest{}
-	mi := &file_v1_agent_proto_msgTypes[71]
+	mi := &file_v1_agent_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5485,7 +6425,7 @@ func (x *ReportBuildRequest) String() string {
 func (*ReportBuildRequest) ProtoMessage() {}
 
 func (x *ReportBuildRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[71]
+	mi := &file_v1_agent_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5498,7 +6438,7 @@ func (x *ReportBuildRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportBuildRequest.ProtoReflect.Descriptor instead.
 func (*ReportBuildRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{71}
+	return file_v1_agent_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *ReportBuildRequest) GetNodeId() string {
@@ -5523,7 +6463,7 @@ type ReportBuildResponse struct {
 
 func (x *ReportBuildResponse) Reset() {
 	*x = ReportBuildResponse{}
-	mi := &file_v1_agent_proto_msgTypes[72]
+	mi := &file_v1_agent_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5535,7 +6475,7 @@ func (x *ReportBuildResponse) String() string {
 func (*ReportBuildResponse) ProtoMessage() {}
 
 func (x *ReportBuildResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[72]
+	mi := &file_v1_agent_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5548,7 +6488,7 @@ func (x *ReportBuildResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportBuildResponse.ProtoReflect.Descriptor instead.
 func (*ReportBuildResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{72}
+	return file_v1_agent_proto_rawDescGZIP(), []int{87}
 }
 
 type ReportEdgeRequest struct {
@@ -5561,7 +6501,7 @@ type ReportEdgeRequest struct {
 
 func (x *ReportEdgeRequest) Reset() {
 	*x = ReportEdgeRequest{}
-	mi := &file_v1_agent_proto_msgTypes[73]
+	mi := &file_v1_agent_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5573,7 +6513,7 @@ func (x *ReportEdgeRequest) String() string {
 func (*ReportEdgeRequest) ProtoMessage() {}
 
 func (x *ReportEdgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[73]
+	mi := &file_v1_agent_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5586,7 +6526,7 @@ func (x *ReportEdgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportEdgeRequest.ProtoReflect.Descriptor instead.
 func (*ReportEdgeRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{73}
+	return file_v1_agent_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ReportEdgeRequest) GetNodeId() string {
@@ -5611,7 +6551,7 @@ type ReportEdgeResponse struct {
 
 func (x *ReportEdgeResponse) Reset() {
 	*x = ReportEdgeResponse{}
-	mi := &file_v1_agent_proto_msgTypes[74]
+	mi := &file_v1_agent_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5623,7 +6563,7 @@ func (x *ReportEdgeResponse) String() string {
 func (*ReportEdgeResponse) ProtoMessage() {}
 
 func (x *ReportEdgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[74]
+	mi := &file_v1_agent_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5636,7 +6576,7 @@ func (x *ReportEdgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportEdgeResponse.ProtoReflect.Descriptor instead.
 func (*ReportEdgeResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{74}
+	return file_v1_agent_proto_rawDescGZIP(), []int{89}
 }
 
 type ReportNetworkRequest struct {
@@ -5649,7 +6589,7 @@ type ReportNetworkRequest struct {
 
 func (x *ReportNetworkRequest) Reset() {
 	*x = ReportNetworkRequest{}
-	mi := &file_v1_agent_proto_msgTypes[75]
+	mi := &file_v1_agent_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5661,7 +6601,7 @@ func (x *ReportNetworkRequest) String() string {
 func (*ReportNetworkRequest) ProtoMessage() {}
 
 func (x *ReportNetworkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[75]
+	mi := &file_v1_agent_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5674,7 +6614,7 @@ func (x *ReportNetworkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportNetworkRequest.ProtoReflect.Descriptor instead.
 func (*ReportNetworkRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{75}
+	return file_v1_agent_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *ReportNetworkRequest) GetNodeId() string {
@@ -5699,7 +6639,7 @@ type ReportNetworkResponse struct {
 
 func (x *ReportNetworkResponse) Reset() {
 	*x = ReportNetworkResponse{}
-	mi := &file_v1_agent_proto_msgTypes[76]
+	mi := &file_v1_agent_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5711,7 +6651,7 @@ func (x *ReportNetworkResponse) String() string {
 func (*ReportNetworkResponse) ProtoMessage() {}
 
 func (x *ReportNetworkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[76]
+	mi := &file_v1_agent_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5724,7 +6664,7 @@ func (x *ReportNetworkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportNetworkResponse.ProtoReflect.Descriptor instead.
 func (*ReportNetworkResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{76}
+	return file_v1_agent_proto_rawDescGZIP(), []int{91}
 }
 
 type GetNetworkStatusRequest struct {
@@ -5735,7 +6675,7 @@ type GetNetworkStatusRequest struct {
 
 func (x *GetNetworkStatusRequest) Reset() {
 	*x = GetNetworkStatusRequest{}
-	mi := &file_v1_agent_proto_msgTypes[77]
+	mi := &file_v1_agent_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5747,7 +6687,7 @@ func (x *GetNetworkStatusRequest) String() string {
 func (*GetNetworkStatusRequest) ProtoMessage() {}
 
 func (x *GetNetworkStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[77]
+	mi := &file_v1_agent_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5760,7 +6700,7 @@ func (x *GetNetworkStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNetworkStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetNetworkStatusRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{77}
+	return file_v1_agent_proto_rawDescGZIP(), []int{92}
 }
 
 type NodeNetworkStatus struct {
@@ -5781,7 +6721,7 @@ type NodeNetworkStatus struct {
 
 func (x *NodeNetworkStatus) Reset() {
 	*x = NodeNetworkStatus{}
-	mi := &file_v1_agent_proto_msgTypes[78]
+	mi := &file_v1_agent_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5793,7 +6733,7 @@ func (x *NodeNetworkStatus) String() string {
 func (*NodeNetworkStatus) ProtoMessage() {}
 
 func (x *NodeNetworkStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[78]
+	mi := &file_v1_agent_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5806,7 +6746,7 @@ func (x *NodeNetworkStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeNetworkStatus.ProtoReflect.Descriptor instead.
 func (*NodeNetworkStatus) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{78}
+	return file_v1_agent_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *NodeNetworkStatus) GetNodeId() string {
@@ -5896,7 +6836,7 @@ type GetNetworkStatusResponse struct {
 
 func (x *GetNetworkStatusResponse) Reset() {
 	*x = GetNetworkStatusResponse{}
-	mi := &file_v1_agent_proto_msgTypes[79]
+	mi := &file_v1_agent_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5908,7 +6848,7 @@ func (x *GetNetworkStatusResponse) String() string {
 func (*GetNetworkStatusResponse) ProtoMessage() {}
 
 func (x *GetNetworkStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[79]
+	mi := &file_v1_agent_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5921,7 +6861,7 @@ func (x *GetNetworkStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNetworkStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetNetworkStatusResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{79}
+	return file_v1_agent_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *GetNetworkStatusResponse) GetNodesReady() int32 {
@@ -5999,7 +6939,7 @@ type UpsertEgressPolicyRequest struct {
 
 func (x *UpsertEgressPolicyRequest) Reset() {
 	*x = UpsertEgressPolicyRequest{}
-	mi := &file_v1_agent_proto_msgTypes[80]
+	mi := &file_v1_agent_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6011,7 +6951,7 @@ func (x *UpsertEgressPolicyRequest) String() string {
 func (*UpsertEgressPolicyRequest) ProtoMessage() {}
 
 func (x *UpsertEgressPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[80]
+	mi := &file_v1_agent_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6024,7 +6964,7 @@ func (x *UpsertEgressPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertEgressPolicyRequest.ProtoReflect.Descriptor instead.
 func (*UpsertEgressPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{80}
+	return file_v1_agent_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *UpsertEgressPolicyRequest) GetWorkloadId() string {
@@ -6059,7 +6999,7 @@ type UpsertEgressPolicyResponse struct {
 
 func (x *UpsertEgressPolicyResponse) Reset() {
 	*x = UpsertEgressPolicyResponse{}
-	mi := &file_v1_agent_proto_msgTypes[81]
+	mi := &file_v1_agent_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6071,7 +7011,7 @@ func (x *UpsertEgressPolicyResponse) String() string {
 func (*UpsertEgressPolicyResponse) ProtoMessage() {}
 
 func (x *UpsertEgressPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[81]
+	mi := &file_v1_agent_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6084,7 +7024,7 @@ func (x *UpsertEgressPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertEgressPolicyResponse.ProtoReflect.Descriptor instead.
 func (*UpsertEgressPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{81}
+	return file_v1_agent_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *UpsertEgressPolicyResponse) GetWorkloadId() string {
@@ -6116,7 +7056,7 @@ type ListEgressPoliciesRequest struct {
 
 func (x *ListEgressPoliciesRequest) Reset() {
 	*x = ListEgressPoliciesRequest{}
-	mi := &file_v1_agent_proto_msgTypes[82]
+	mi := &file_v1_agent_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6128,7 +7068,7 @@ func (x *ListEgressPoliciesRequest) String() string {
 func (*ListEgressPoliciesRequest) ProtoMessage() {}
 
 func (x *ListEgressPoliciesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[82]
+	mi := &file_v1_agent_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6141,7 +7081,7 @@ func (x *ListEgressPoliciesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEgressPoliciesRequest.ProtoReflect.Descriptor instead.
 func (*ListEgressPoliciesRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{82}
+	return file_v1_agent_proto_rawDescGZIP(), []int{97}
 }
 
 type EgressPolicy struct {
@@ -6160,7 +7100,7 @@ type EgressPolicy struct {
 
 func (x *EgressPolicy) Reset() {
 	*x = EgressPolicy{}
-	mi := &file_v1_agent_proto_msgTypes[83]
+	mi := &file_v1_agent_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6172,7 +7112,7 @@ func (x *EgressPolicy) String() string {
 func (*EgressPolicy) ProtoMessage() {}
 
 func (x *EgressPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[83]
+	mi := &file_v1_agent_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6185,7 +7125,7 @@ func (x *EgressPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EgressPolicy.ProtoReflect.Descriptor instead.
 func (*EgressPolicy) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{83}
+	return file_v1_agent_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *EgressPolicy) GetId() string {
@@ -6239,7 +7179,7 @@ type ListEgressPoliciesResponse struct {
 
 func (x *ListEgressPoliciesResponse) Reset() {
 	*x = ListEgressPoliciesResponse{}
-	mi := &file_v1_agent_proto_msgTypes[84]
+	mi := &file_v1_agent_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6251,7 +7191,7 @@ func (x *ListEgressPoliciesResponse) String() string {
 func (*ListEgressPoliciesResponse) ProtoMessage() {}
 
 func (x *ListEgressPoliciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[84]
+	mi := &file_v1_agent_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6264,7 +7204,7 @@ func (x *ListEgressPoliciesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEgressPoliciesResponse.ProtoReflect.Descriptor instead.
 func (*ListEgressPoliciesResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{84}
+	return file_v1_agent_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *ListEgressPoliciesResponse) GetPolicies() []*EgressPolicy {
@@ -6282,7 +7222,7 @@ type ListNodesRequest struct {
 
 func (x *ListNodesRequest) Reset() {
 	*x = ListNodesRequest{}
-	mi := &file_v1_agent_proto_msgTypes[85]
+	mi := &file_v1_agent_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6294,7 +7234,7 @@ func (x *ListNodesRequest) String() string {
 func (*ListNodesRequest) ProtoMessage() {}
 
 func (x *ListNodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[85]
+	mi := &file_v1_agent_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6307,7 +7247,7 @@ func (x *ListNodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNodesRequest.ProtoReflect.Descriptor instead.
 func (*ListNodesRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{85}
+	return file_v1_agent_proto_rawDescGZIP(), []int{100}
 }
 
 type ListNodesResponse struct {
@@ -6319,7 +7259,7 @@ type ListNodesResponse struct {
 
 func (x *ListNodesResponse) Reset() {
 	*x = ListNodesResponse{}
-	mi := &file_v1_agent_proto_msgTypes[86]
+	mi := &file_v1_agent_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6331,7 +7271,7 @@ func (x *ListNodesResponse) String() string {
 func (*ListNodesResponse) ProtoMessage() {}
 
 func (x *ListNodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[86]
+	mi := &file_v1_agent_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6344,7 +7284,7 @@ func (x *ListNodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNodesResponse.ProtoReflect.Descriptor instead.
 func (*ListNodesResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{86}
+	return file_v1_agent_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ListNodesResponse) GetNodes() []*Node {
@@ -6366,7 +7306,7 @@ type ConnectStreamRequest struct {
 
 func (x *ConnectStreamRequest) Reset() {
 	*x = ConnectStreamRequest{}
-	mi := &file_v1_agent_proto_msgTypes[87]
+	mi := &file_v1_agent_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6378,7 +7318,7 @@ func (x *ConnectStreamRequest) String() string {
 func (*ConnectStreamRequest) ProtoMessage() {}
 
 func (x *ConnectStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[87]
+	mi := &file_v1_agent_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6391,7 +7331,7 @@ func (x *ConnectStreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectStreamRequest.ProtoReflect.Descriptor instead.
 func (*ConnectStreamRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{87}
+	return file_v1_agent_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *ConnectStreamRequest) GetNodeId() string {
@@ -6433,7 +7373,7 @@ type ConnectStreamResponse struct {
 
 func (x *ConnectStreamResponse) Reset() {
 	*x = ConnectStreamResponse{}
-	mi := &file_v1_agent_proto_msgTypes[88]
+	mi := &file_v1_agent_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6445,7 +7385,7 @@ func (x *ConnectStreamResponse) String() string {
 func (*ConnectStreamResponse) ProtoMessage() {}
 
 func (x *ConnectStreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[88]
+	mi := &file_v1_agent_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6458,7 +7398,7 @@ func (x *ConnectStreamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectStreamResponse.ProtoReflect.Descriptor instead.
 func (*ConnectStreamResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{88}
+	return file_v1_agent_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *ConnectStreamResponse) GetNodeId() string {
@@ -6490,7 +7430,7 @@ type GetNodeShellFeaturesRequest struct {
 
 func (x *GetNodeShellFeaturesRequest) Reset() {
 	*x = GetNodeShellFeaturesRequest{}
-	mi := &file_v1_agent_proto_msgTypes[89]
+	mi := &file_v1_agent_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6502,7 +7442,7 @@ func (x *GetNodeShellFeaturesRequest) String() string {
 func (*GetNodeShellFeaturesRequest) ProtoMessage() {}
 
 func (x *GetNodeShellFeaturesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[89]
+	mi := &file_v1_agent_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6515,7 +7455,7 @@ func (x *GetNodeShellFeaturesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNodeShellFeaturesRequest.ProtoReflect.Descriptor instead.
 func (*GetNodeShellFeaturesRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{89}
+	return file_v1_agent_proto_rawDescGZIP(), []int{104}
 }
 
 type GetNodeShellFeaturesResponse struct {
@@ -6530,7 +7470,7 @@ type GetNodeShellFeaturesResponse struct {
 
 func (x *GetNodeShellFeaturesResponse) Reset() {
 	*x = GetNodeShellFeaturesResponse{}
-	mi := &file_v1_agent_proto_msgTypes[90]
+	mi := &file_v1_agent_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6542,7 +7482,7 @@ func (x *GetNodeShellFeaturesResponse) String() string {
 func (*GetNodeShellFeaturesResponse) ProtoMessage() {}
 
 func (x *GetNodeShellFeaturesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[90]
+	mi := &file_v1_agent_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6555,7 +7495,7 @@ func (x *GetNodeShellFeaturesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNodeShellFeaturesResponse.ProtoReflect.Descriptor instead.
 func (*GetNodeShellFeaturesResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{90}
+	return file_v1_agent_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *GetNodeShellFeaturesResponse) GetEnabled() bool {
@@ -6601,7 +7541,7 @@ type OpenNodeShellRequest struct {
 
 func (x *OpenNodeShellRequest) Reset() {
 	*x = OpenNodeShellRequest{}
-	mi := &file_v1_agent_proto_msgTypes[91]
+	mi := &file_v1_agent_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6613,7 +7553,7 @@ func (x *OpenNodeShellRequest) String() string {
 func (*OpenNodeShellRequest) ProtoMessage() {}
 
 func (x *OpenNodeShellRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[91]
+	mi := &file_v1_agent_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6626,7 +7566,7 @@ func (x *OpenNodeShellRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenNodeShellRequest.ProtoReflect.Descriptor instead.
 func (*OpenNodeShellRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{91}
+	return file_v1_agent_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *OpenNodeShellRequest) GetNodeId() string {
@@ -6684,7 +7624,7 @@ type OpenNodeShellResponse struct {
 
 func (x *OpenNodeShellResponse) Reset() {
 	*x = OpenNodeShellResponse{}
-	mi := &file_v1_agent_proto_msgTypes[92]
+	mi := &file_v1_agent_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6696,7 +7636,7 @@ func (x *OpenNodeShellResponse) String() string {
 func (*OpenNodeShellResponse) ProtoMessage() {}
 
 func (x *OpenNodeShellResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[92]
+	mi := &file_v1_agent_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6709,7 +7649,7 @@ func (x *OpenNodeShellResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenNodeShellResponse.ProtoReflect.Descriptor instead.
 func (*OpenNodeShellResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{92}
+	return file_v1_agent_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *OpenNodeShellResponse) GetSessionId() string {
@@ -6749,7 +7689,7 @@ type CloseNodeShellRequest struct {
 
 func (x *CloseNodeShellRequest) Reset() {
 	*x = CloseNodeShellRequest{}
-	mi := &file_v1_agent_proto_msgTypes[93]
+	mi := &file_v1_agent_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6761,7 +7701,7 @@ func (x *CloseNodeShellRequest) String() string {
 func (*CloseNodeShellRequest) ProtoMessage() {}
 
 func (x *CloseNodeShellRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[93]
+	mi := &file_v1_agent_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6774,7 +7714,7 @@ func (x *CloseNodeShellRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseNodeShellRequest.ProtoReflect.Descriptor instead.
 func (*CloseNodeShellRequest) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{93}
+	return file_v1_agent_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *CloseNodeShellRequest) GetSessionId() string {
@@ -6792,7 +7732,7 @@ type CloseNodeShellResponse struct {
 
 func (x *CloseNodeShellResponse) Reset() {
 	*x = CloseNodeShellResponse{}
-	mi := &file_v1_agent_proto_msgTypes[94]
+	mi := &file_v1_agent_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6804,7 +7744,7 @@ func (x *CloseNodeShellResponse) String() string {
 func (*CloseNodeShellResponse) ProtoMessage() {}
 
 func (x *CloseNodeShellResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_agent_proto_msgTypes[94]
+	mi := &file_v1_agent_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6817,7 +7757,7 @@ func (x *CloseNodeShellResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseNodeShellResponse.ProtoReflect.Descriptor instead.
 func (*CloseNodeShellResponse) Descriptor() ([]byte, []int) {
-	return file_v1_agent_proto_rawDescGZIP(), []int{94}
+	return file_v1_agent_proto_rawDescGZIP(), []int{109}
 }
 
 var File_v1_agent_proto protoreflect.FileDescriptor
@@ -6837,7 +7777,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12*\n" +
 	"\x11cpu_usage_percent\x18\x02 \x01(\x01R\x0fcpuUsagePercent\x12$\n" +
 	"\x0ememory_free_mb\x18\x03 \x01(\x03R\fmemoryFreeMb\x12\x1b\n" +
-	"\tkvm_level\x18\x04 \x01(\rR\bkvmLevel\"\x9e\x06\n" +
+	"\tkvm_level\x18\x04 \x01(\rR\bkvmLevel\"\x99\a\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x12\n" +
@@ -6861,7 +7801,11 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x15desired_agent_version\x18\x11 \x01(\tR\x13desiredAgentVersion\x12:\n" +
 	"\x19credential_rotate_pending\x18\x12 \x01(\bR\x17credentialRotatePending\x124\n" +
 	"\x16client_cert_configured\x18\x13 \x01(\bR\x14clientCertConfigured\x12#\n" +
-	"\rtoken_revoked\x18\x14 \x01(\bR\ftokenRevoked\x1a9\n" +
+	"\rtoken_revoked\x18\x14 \x01(\bR\ftokenRevoked\x12\"\n" +
+	"\rdisk_total_mb\x18\x15 \x01(\x03R\vdiskTotalMb\x12\x1d\n" +
+	"\n" +
+	"disk_alert\x18\x16 \x01(\tR\tdiskAlert\x126\n" +
+	"\x17automatic_image_cleanup\x18\x17 \x01(\bR\x15automaticImageCleanup\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\",\n" +
@@ -7002,7 +7946,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\rNodeInventory\x12\x17\n" +
 	"\aboot_id\x18\x01 \x01(\tR\x06bootId\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x03R\bsequence\x12/\n" +
-	"\breplicas\x18\x03 \x03(\v2\x13.v1.ObservedReplicaR\breplicas\"\x8d\x03\n" +
+	"\breplicas\x18\x03 \x03(\v2\x13.v1.ObservedReplicaR\breplicas\"\xd3\x03\n" +
 	"\x10HeartbeatRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12*\n" +
 	"\x11cpu_usage_percent\x18\x02 \x01(\x01R\x0fcpuUsagePercent\x12$\n" +
@@ -7011,7 +7955,11 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x14running_workload_ids\x18\x05 \x03(\tR\x12runningWorkloadIds\x128\n" +
 	"\fcapabilities\x18\x06 \x01(\v2\x14.v1.NodeCapabilitiesR\fcapabilities\x12Y\n" +
 	"\x1aobserved_managed_databases\x18\a \x03(\v2\x1b.v1.ObservedManagedDatabaseR\x18observedManagedDatabases\x12/\n" +
-	"\tinventory\x18\b \x01(\v2\x11.v1.NodeInventoryR\tinventory\"\xcb\x05\n" +
+	"\tinventory\x18\b \x01(\v2\x11.v1.NodeInventoryR\tinventory\x12 \n" +
+	"\fdisk_free_mb\x18\t \x01(\x03R\n" +
+	"diskFreeMb\x12\"\n" +
+	"\rdisk_total_mb\x18\n" +
+	" \x01(\x03R\vdiskTotalMb\"\xcb\x05\n" +
 	"\x16DesiredManagedDatabase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -7215,7 +8163,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x19ReportComposeStackRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12.\n" +
 	"\x05stack\x18\x02 \x01(\v2\x18.v1.ObservedComposeStackR\x05stack\"\x1c\n" +
-	"\x1aReportComposeStackResponse\"\xf7\x05\n" +
+	"\x1aReportComposeStackResponse\"\xc4\x06\n" +
 	"\x11HeartbeatResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12@\n" +
 	"\x11desired_workloads\x18\x02 \x03(\v2\x13.v1.DesiredWorkloadR\x10desiredWorkloads\x127\n" +
@@ -7229,7 +8177,71 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x16desired_compose_stacks\x18\n" +
 	" \x03(\v2\x17.v1.DesiredComposeStackR\x14desiredComposeStacks\x12V\n" +
 	"\x19desired_volume_operations\x18\v \x03(\v2\x1a.v1.DesiredVolumeOperationR\x17desiredVolumeOperations\x12<\n" +
-	"\x10desired_job_runs\x18\f \x01(\v2\x12.v1.DesiredJobRunsR\x0edesiredJobRuns\"\x84\x01\n" +
+	"\x10desired_job_runs\x18\f \x01(\v2\x12.v1.DesiredJobRunsR\x0edesiredJobRuns\x12K\n" +
+	"\x15desired_image_cleanup\x18\r \x01(\v2\x17.v1.DesiredImageCleanupR\x13desiredImageCleanup\"Z\n" +
+	"\x13DesiredImageCleanup\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tlist_only\x18\x02 \x01(\bR\blistOnly\x12\x16\n" +
+	"\x06images\x18\x03 \x03(\tR\x06images\".\n" +
+	"\x13ImagesToKeepRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"\xa5\x01\n" +
+	"\x14ImagesToKeepResponse\x12\x1c\n" +
+	"\tautomatic\x18\x01 \x01(\bR\tautomatic\x12\x12\n" +
+	"\x04keep\x18\x02 \x03(\tR\x04keep\x12\x14\n" +
+	"\x05built\x18\x03 \x03(\tR\x05built\x12$\n" +
+	"\x0ebuild_cache_mb\x18\x04 \x01(\x03R\fbuildCacheMb\x12\x1f\n" +
+	"\vlow_percent\x18\x05 \x01(\x05R\n" +
+	"lowPercent\"\xa0\x01\n" +
+	"\tNodeImage\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x02 \x01(\x03R\tsizeBytes\x12\x18\n" +
+	"\aremoved\x18\x03 \x01(\bR\aremoved\x12\x14\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\x12\x15\n" +
+	"\x06app_id\x18\x05 \x01(\tR\x05appId\x12\x19\n" +
+	"\bapp_name\x18\x06 \x01(\tR\aappName\"\xa2\x01\n" +
+	"\x19ReportImageCleanupRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12%\n" +
+	"\x06images\x18\x03 \x03(\v2\r.v1.NodeImageR\x06images\x12\x1f\n" +
+	"\vfreed_bytes\x18\x04 \x01(\x03R\n" +
+	"freedBytes\x12\x14\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\"\x1c\n" +
+	"\x1aReportImageCleanupResponse\"\xa8\x02\n" +
+	"\fImageCleanup\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12\x1b\n" +
+	"\tlist_only\x18\x04 \x01(\bR\blistOnly\x12\x1c\n" +
+	"\tautomatic\x18\x05 \x01(\bR\tautomatic\x12%\n" +
+	"\x06images\x18\x06 \x03(\v2\r.v1.NodeImageR\x06images\x12\x1f\n" +
+	"\vfreed_bytes\x18\a \x01(\x03R\n" +
+	"freedBytes\x12\x14\n" +
+	"\x05error\x18\b \x01(\tR\x05error\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\t \x01(\tR\tcreatedAt\x12\x1f\n" +
+	"\vfinished_at\x18\n" +
+	" \x01(\tR\n" +
+	"finishedAt\"g\n" +
+	"\x16CleanNodeImagesRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1b\n" +
+	"\tlist_only\x18\x02 \x01(\bR\blistOnly\x12\x17\n" +
+	"\alist_id\x18\x03 \x01(\tR\x06listId\"E\n" +
+	"\x17CleanNodeImagesResponse\x12*\n" +
+	"\acleanup\x18\x01 \x01(\v2\x10.v1.ImageCleanupR\acleanup\",\n" +
+	"\x1aGetNodeImageCleanupRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"I\n" +
+	"\x1bGetNodeImageCleanupResponse\x12*\n" +
+	"\acleanup\x18\x01 \x01(\v2\x10.v1.ImageCleanupR\acleanup\"S\n" +
+	"\x1aSetNodeImageCleanupRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1c\n" +
+	"\tautomatic\x18\x02 \x01(\bR\tautomatic\";\n" +
+	"\x1bSetNodeImageCleanupResponse\x12\x1c\n" +
+	"\x04node\x18\x01 \x01(\v2\b.v1.NodeR\x04node\"7\n" +
+	"\x1cListNodeImageCleanupsRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"M\n" +
+	"\x1dListNodeImageCleanupsResponse\x12,\n" +
+	"\bcleanups\x18\x01 \x03(\v2\x10.v1.ImageCleanupR\bcleanups\"\x84\x01\n" +
 	"\x13WatchDesiredRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12+\n" +
 	"\x11known_fingerprint\x18\x02 \x01(\tR\x10knownFingerprint\x12'\n" +
@@ -7441,7 +8453,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x15CloseNodeShellRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"\x18\n" +
-	"\x16CloseNodeShellResponse2\xe3\x11\n" +
+	"\x16CloseNodeShellResponse2\xd5\x15\n" +
 	"\fAgentService\x12J\n" +
 	"\x0fCreateJoinToken\x12\x1a.v1.CreateJoinTokenRequest\x1a\x1b.v1.CreateJoinTokenResponse\x12;\n" +
 	"\n" +
@@ -7459,7 +8471,13 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x12ReportComposeStack\x12\x1d.v1.ReportComposeStackRequest\x1a\x1e.v1.ReportComposeStackResponse\x12M\n" +
 	"\x10VolumeUploadPart\x12\x1b.v1.VolumeUploadPartRequest\x1a\x1c.v1.VolumeUploadPartResponse\x12\\\n" +
 	"\x15ReportVolumeOperation\x12 .v1.ReportVolumeOperationRequest\x1a!.v1.ReportVolumeOperationResponse\x12A\n" +
-	"\fReportJobRun\x12\x17.v1.ReportJobRunRequest\x1a\x18.v1.ReportJobRunResponse\x12M\n" +
+	"\fReportJobRun\x12\x17.v1.ReportJobRunRequest\x1a\x18.v1.ReportJobRunResponse\x12A\n" +
+	"\fImagesToKeep\x12\x17.v1.ImagesToKeepRequest\x1a\x18.v1.ImagesToKeepResponse\x12S\n" +
+	"\x12ReportImageCleanup\x12\x1d.v1.ReportImageCleanupRequest\x1a\x1e.v1.ReportImageCleanupResponse\x12J\n" +
+	"\x0fCleanNodeImages\x12\x1a.v1.CleanNodeImagesRequest\x1a\x1b.v1.CleanNodeImagesResponse\x12V\n" +
+	"\x13SetNodeImageCleanup\x12\x1e.v1.SetNodeImageCleanupRequest\x1a\x1f.v1.SetNodeImageCleanupResponse\x12V\n" +
+	"\x13GetNodeImageCleanup\x12\x1e.v1.GetNodeImageCleanupRequest\x1a\x1f.v1.GetNodeImageCleanupResponse\x12\\\n" +
+	"\x15ListNodeImageCleanups\x12 .v1.ListNodeImageCleanupsRequest\x1a!.v1.ListNodeImageCleanupsResponse\x12M\n" +
 	"\x10GetNetworkStatus\x12\x1b.v1.GetNetworkStatusRequest\x1a\x1c.v1.GetNetworkStatusResponse\x12S\n" +
 	"\x12UpsertEgressPolicy\x12\x1d.v1.UpsertEgressPolicyRequest\x1a\x1e.v1.UpsertEgressPolicyResponse\x12S\n" +
 	"\x12ListEgressPolicies\x12\x1d.v1.ListEgressPoliciesRequest\x1a\x1e.v1.ListEgressPoliciesResponse\x128\n" +
@@ -7494,7 +8512,7 @@ func file_v1_agent_proto_rawDescGZIP() []byte {
 	return file_v1_agent_proto_rawDescData
 }
 
-var file_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 105)
+var file_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 120)
 var file_v1_agent_proto_goTypes = []any{
 	(*NodeCapabilities)(nil),                // 0: v1.NodeCapabilities
 	(*NodeHeartbeat)(nil),                   // 1: v1.NodeHeartbeat
@@ -7544,74 +8562,89 @@ var file_v1_agent_proto_goTypes = []any{
 	(*ReportComposeStackRequest)(nil),       // 45: v1.ReportComposeStackRequest
 	(*ReportComposeStackResponse)(nil),      // 46: v1.ReportComposeStackResponse
 	(*HeartbeatResponse)(nil),               // 47: v1.HeartbeatResponse
-	(*WatchDesiredRequest)(nil),             // 48: v1.WatchDesiredRequest
-	(*WatchDesiredResponse)(nil),            // 49: v1.WatchDesiredResponse
-	(*DesiredVolumeOperation)(nil),          // 50: v1.DesiredVolumeOperation
-	(*VolumeUploadPartRequest)(nil),         // 51: v1.VolumeUploadPartRequest
-	(*VolumeUploadPartResponse)(nil),        // 52: v1.VolumeUploadPartResponse
-	(*ReportVolumeOperationRequest)(nil),    // 53: v1.ReportVolumeOperationRequest
-	(*ReportVolumeOperationResponse)(nil),   // 54: v1.ReportVolumeOperationResponse
-	(*DesiredJobRuns)(nil),                  // 55: v1.DesiredJobRuns
-	(*DesiredJobRun)(nil),                   // 56: v1.DesiredJobRun
-	(*ReportJobRunRequest)(nil),             // 57: v1.ReportJobRunRequest
-	(*ReportJobRunResponse)(nil),            // 58: v1.ReportJobRunResponse
-	(*RotateNodeTokenRequest)(nil),          // 59: v1.RotateNodeTokenRequest
-	(*RotateNodeTokenResponse)(nil),         // 60: v1.RotateNodeTokenResponse
-	(*RotateNodeWireGuardKeysRequest)(nil),  // 61: v1.RotateNodeWireGuardKeysRequest
-	(*RotateNodeWireGuardKeysResponse)(nil), // 62: v1.RotateNodeWireGuardKeysResponse
-	(*RevokeNodeTokenRequest)(nil),          // 63: v1.RevokeNodeTokenRequest
-	(*RevokeNodeTokenResponse)(nil),         // 64: v1.RevokeNodeTokenResponse
-	(*SetNodeClientCertRequest)(nil),        // 65: v1.SetNodeClientCertRequest
-	(*SetNodeClientCertResponse)(nil),       // 66: v1.SetNodeClientCertResponse
-	(*UpdateNodeAgentRequest)(nil),          // 67: v1.UpdateNodeAgentRequest
-	(*UpdateNodeAgentResponse)(nil),         // 68: v1.UpdateNodeAgentResponse
-	(*ReportObservedRequest)(nil),           // 69: v1.ReportObservedRequest
-	(*ReportObservedResponse)(nil),          // 70: v1.ReportObservedResponse
-	(*ReportBuildRequest)(nil),              // 71: v1.ReportBuildRequest
-	(*ReportBuildResponse)(nil),             // 72: v1.ReportBuildResponse
-	(*ReportEdgeRequest)(nil),               // 73: v1.ReportEdgeRequest
-	(*ReportEdgeResponse)(nil),              // 74: v1.ReportEdgeResponse
-	(*ReportNetworkRequest)(nil),            // 75: v1.ReportNetworkRequest
-	(*ReportNetworkResponse)(nil),           // 76: v1.ReportNetworkResponse
-	(*GetNetworkStatusRequest)(nil),         // 77: v1.GetNetworkStatusRequest
-	(*NodeNetworkStatus)(nil),               // 78: v1.NodeNetworkStatus
-	(*GetNetworkStatusResponse)(nil),        // 79: v1.GetNetworkStatusResponse
-	(*UpsertEgressPolicyRequest)(nil),       // 80: v1.UpsertEgressPolicyRequest
-	(*UpsertEgressPolicyResponse)(nil),      // 81: v1.UpsertEgressPolicyResponse
-	(*ListEgressPoliciesRequest)(nil),       // 82: v1.ListEgressPoliciesRequest
-	(*EgressPolicy)(nil),                    // 83: v1.EgressPolicy
-	(*ListEgressPoliciesResponse)(nil),      // 84: v1.ListEgressPoliciesResponse
-	(*ListNodesRequest)(nil),                // 85: v1.ListNodesRequest
-	(*ListNodesResponse)(nil),               // 86: v1.ListNodesResponse
-	(*ConnectStreamRequest)(nil),            // 87: v1.ConnectStreamRequest
-	(*ConnectStreamResponse)(nil),           // 88: v1.ConnectStreamResponse
-	(*GetNodeShellFeaturesRequest)(nil),     // 89: v1.GetNodeShellFeaturesRequest
-	(*GetNodeShellFeaturesResponse)(nil),    // 90: v1.GetNodeShellFeaturesResponse
-	(*OpenNodeShellRequest)(nil),            // 91: v1.OpenNodeShellRequest
-	(*OpenNodeShellResponse)(nil),           // 92: v1.OpenNodeShellResponse
-	(*CloseNodeShellRequest)(nil),           // 93: v1.CloseNodeShellRequest
-	(*CloseNodeShellResponse)(nil),          // 94: v1.CloseNodeShellResponse
-	nil,                                     // 95: v1.Node.LabelsEntry
-	nil,                                     // 96: v1.UpdateNodeScheduleRequest.LabelsEntry
-	nil,                                     // 97: v1.DesiredWorkload.EnvVarsEntry
-	nil,                                     // 98: v1.DesiredManagedDatabase.EnvVarsEntry
-	nil,                                     // 99: v1.DesiredBuild.BuildArgsEntry
-	nil,                                     // 100: v1.ObservedEdge.RouteStatusesEntry
-	nil,                                     // 101: v1.DesiredComposeStack.EnvEntry
-	nil,                                     // 102: v1.DesiredComposeStack.DomainsEntry
-	nil,                                     // 103: v1.ObservedComposeStack.GeneratedEnvEntry
-	nil,                                     // 104: v1.DesiredJobRun.EnvVarsEntry
-	(*ComposeVolume)(nil),                   // 105: v1.ComposeVolume
+	(*DesiredImageCleanup)(nil),             // 48: v1.DesiredImageCleanup
+	(*ImagesToKeepRequest)(nil),             // 49: v1.ImagesToKeepRequest
+	(*ImagesToKeepResponse)(nil),            // 50: v1.ImagesToKeepResponse
+	(*NodeImage)(nil),                       // 51: v1.NodeImage
+	(*ReportImageCleanupRequest)(nil),       // 52: v1.ReportImageCleanupRequest
+	(*ReportImageCleanupResponse)(nil),      // 53: v1.ReportImageCleanupResponse
+	(*ImageCleanup)(nil),                    // 54: v1.ImageCleanup
+	(*CleanNodeImagesRequest)(nil),          // 55: v1.CleanNodeImagesRequest
+	(*CleanNodeImagesResponse)(nil),         // 56: v1.CleanNodeImagesResponse
+	(*GetNodeImageCleanupRequest)(nil),      // 57: v1.GetNodeImageCleanupRequest
+	(*GetNodeImageCleanupResponse)(nil),     // 58: v1.GetNodeImageCleanupResponse
+	(*SetNodeImageCleanupRequest)(nil),      // 59: v1.SetNodeImageCleanupRequest
+	(*SetNodeImageCleanupResponse)(nil),     // 60: v1.SetNodeImageCleanupResponse
+	(*ListNodeImageCleanupsRequest)(nil),    // 61: v1.ListNodeImageCleanupsRequest
+	(*ListNodeImageCleanupsResponse)(nil),   // 62: v1.ListNodeImageCleanupsResponse
+	(*WatchDesiredRequest)(nil),             // 63: v1.WatchDesiredRequest
+	(*WatchDesiredResponse)(nil),            // 64: v1.WatchDesiredResponse
+	(*DesiredVolumeOperation)(nil),          // 65: v1.DesiredVolumeOperation
+	(*VolumeUploadPartRequest)(nil),         // 66: v1.VolumeUploadPartRequest
+	(*VolumeUploadPartResponse)(nil),        // 67: v1.VolumeUploadPartResponse
+	(*ReportVolumeOperationRequest)(nil),    // 68: v1.ReportVolumeOperationRequest
+	(*ReportVolumeOperationResponse)(nil),   // 69: v1.ReportVolumeOperationResponse
+	(*DesiredJobRuns)(nil),                  // 70: v1.DesiredJobRuns
+	(*DesiredJobRun)(nil),                   // 71: v1.DesiredJobRun
+	(*ReportJobRunRequest)(nil),             // 72: v1.ReportJobRunRequest
+	(*ReportJobRunResponse)(nil),            // 73: v1.ReportJobRunResponse
+	(*RotateNodeTokenRequest)(nil),          // 74: v1.RotateNodeTokenRequest
+	(*RotateNodeTokenResponse)(nil),         // 75: v1.RotateNodeTokenResponse
+	(*RotateNodeWireGuardKeysRequest)(nil),  // 76: v1.RotateNodeWireGuardKeysRequest
+	(*RotateNodeWireGuardKeysResponse)(nil), // 77: v1.RotateNodeWireGuardKeysResponse
+	(*RevokeNodeTokenRequest)(nil),          // 78: v1.RevokeNodeTokenRequest
+	(*RevokeNodeTokenResponse)(nil),         // 79: v1.RevokeNodeTokenResponse
+	(*SetNodeClientCertRequest)(nil),        // 80: v1.SetNodeClientCertRequest
+	(*SetNodeClientCertResponse)(nil),       // 81: v1.SetNodeClientCertResponse
+	(*UpdateNodeAgentRequest)(nil),          // 82: v1.UpdateNodeAgentRequest
+	(*UpdateNodeAgentResponse)(nil),         // 83: v1.UpdateNodeAgentResponse
+	(*ReportObservedRequest)(nil),           // 84: v1.ReportObservedRequest
+	(*ReportObservedResponse)(nil),          // 85: v1.ReportObservedResponse
+	(*ReportBuildRequest)(nil),              // 86: v1.ReportBuildRequest
+	(*ReportBuildResponse)(nil),             // 87: v1.ReportBuildResponse
+	(*ReportEdgeRequest)(nil),               // 88: v1.ReportEdgeRequest
+	(*ReportEdgeResponse)(nil),              // 89: v1.ReportEdgeResponse
+	(*ReportNetworkRequest)(nil),            // 90: v1.ReportNetworkRequest
+	(*ReportNetworkResponse)(nil),           // 91: v1.ReportNetworkResponse
+	(*GetNetworkStatusRequest)(nil),         // 92: v1.GetNetworkStatusRequest
+	(*NodeNetworkStatus)(nil),               // 93: v1.NodeNetworkStatus
+	(*GetNetworkStatusResponse)(nil),        // 94: v1.GetNetworkStatusResponse
+	(*UpsertEgressPolicyRequest)(nil),       // 95: v1.UpsertEgressPolicyRequest
+	(*UpsertEgressPolicyResponse)(nil),      // 96: v1.UpsertEgressPolicyResponse
+	(*ListEgressPoliciesRequest)(nil),       // 97: v1.ListEgressPoliciesRequest
+	(*EgressPolicy)(nil),                    // 98: v1.EgressPolicy
+	(*ListEgressPoliciesResponse)(nil),      // 99: v1.ListEgressPoliciesResponse
+	(*ListNodesRequest)(nil),                // 100: v1.ListNodesRequest
+	(*ListNodesResponse)(nil),               // 101: v1.ListNodesResponse
+	(*ConnectStreamRequest)(nil),            // 102: v1.ConnectStreamRequest
+	(*ConnectStreamResponse)(nil),           // 103: v1.ConnectStreamResponse
+	(*GetNodeShellFeaturesRequest)(nil),     // 104: v1.GetNodeShellFeaturesRequest
+	(*GetNodeShellFeaturesResponse)(nil),    // 105: v1.GetNodeShellFeaturesResponse
+	(*OpenNodeShellRequest)(nil),            // 106: v1.OpenNodeShellRequest
+	(*OpenNodeShellResponse)(nil),           // 107: v1.OpenNodeShellResponse
+	(*CloseNodeShellRequest)(nil),           // 108: v1.CloseNodeShellRequest
+	(*CloseNodeShellResponse)(nil),          // 109: v1.CloseNodeShellResponse
+	nil,                                     // 110: v1.Node.LabelsEntry
+	nil,                                     // 111: v1.UpdateNodeScheduleRequest.LabelsEntry
+	nil,                                     // 112: v1.DesiredWorkload.EnvVarsEntry
+	nil,                                     // 113: v1.DesiredManagedDatabase.EnvVarsEntry
+	nil,                                     // 114: v1.DesiredBuild.BuildArgsEntry
+	nil,                                     // 115: v1.ObservedEdge.RouteStatusesEntry
+	nil,                                     // 116: v1.DesiredComposeStack.EnvEntry
+	nil,                                     // 117: v1.DesiredComposeStack.DomainsEntry
+	nil,                                     // 118: v1.ObservedComposeStack.GeneratedEnvEntry
+	nil,                                     // 119: v1.DesiredJobRun.EnvVarsEntry
+	(*ComposeVolume)(nil),                   // 120: v1.ComposeVolume
 }
 var file_v1_agent_proto_depIdxs = []int32{
 	0,   // 0: v1.Node.capabilities:type_name -> v1.NodeCapabilities
-	95,  // 1: v1.Node.labels:type_name -> v1.Node.LabelsEntry
+	110, // 1: v1.Node.labels:type_name -> v1.Node.LabelsEntry
 	2,   // 2: v1.CordonNodeResponse.node:type_name -> v1.Node
 	2,   // 3: v1.DrainNodeResponse.node:type_name -> v1.Node
-	96,  // 4: v1.UpdateNodeScheduleRequest.labels:type_name -> v1.UpdateNodeScheduleRequest.LabelsEntry
+	111, // 4: v1.UpdateNodeScheduleRequest.labels:type_name -> v1.UpdateNodeScheduleRequest.LabelsEntry
 	2,   // 5: v1.UpdateNodeScheduleResponse.node:type_name -> v1.Node
 	0,   // 6: v1.EnrollNodeRequest.capabilities:type_name -> v1.NodeCapabilities
-	97,  // 7: v1.DesiredWorkload.env_vars:type_name -> v1.DesiredWorkload.EnvVarsEntry
+	112, // 7: v1.DesiredWorkload.env_vars:type_name -> v1.DesiredWorkload.EnvVarsEntry
 	16,  // 8: v1.DesiredWasmPlan.functions:type_name -> v1.DesiredWasmFunction
 	18,  // 9: v1.ObservedWasm.functions:type_name -> v1.ObservedWasmFunction
 	19,  // 10: v1.ReportWasmRequest.wasm:type_name -> v1.ObservedWasm
@@ -7619,20 +8652,20 @@ var file_v1_agent_proto_depIdxs = []int32{
 	0,   // 12: v1.HeartbeatRequest.capabilities:type_name -> v1.NodeCapabilities
 	27,  // 13: v1.HeartbeatRequest.observed_managed_databases:type_name -> v1.ObservedManagedDatabase
 	24,  // 14: v1.HeartbeatRequest.inventory:type_name -> v1.NodeInventory
-	98,  // 15: v1.DesiredManagedDatabase.env_vars:type_name -> v1.DesiredManagedDatabase.EnvVarsEntry
-	99,  // 16: v1.DesiredBuild.build_args:type_name -> v1.DesiredBuild.BuildArgsEntry
+	113, // 15: v1.DesiredManagedDatabase.env_vars:type_name -> v1.DesiredManagedDatabase.EnvVarsEntry
+	114, // 16: v1.DesiredBuild.build_args:type_name -> v1.DesiredBuild.BuildArgsEntry
 	32,  // 17: v1.DesiredEdgePlan.routes:type_name -> v1.DesiredEdgeRoute
-	100, // 18: v1.ObservedEdge.route_statuses:type_name -> v1.ObservedEdge.RouteStatusesEntry
+	115, // 18: v1.ObservedEdge.route_statuses:type_name -> v1.ObservedEdge.RouteStatusesEntry
 	35,  // 19: v1.DesiredNetworkPlan.peers:type_name -> v1.DesiredNetworkPeer
 	36,  // 20: v1.DesiredNetworkPlan.dns_records:type_name -> v1.DesiredNetworkDNSRecord
 	37,  // 21: v1.DesiredNetworkPlan.certificates:type_name -> v1.DesiredNetworkCertificate
 	39,  // 22: v1.DesiredNetworkPlan.egress_limits:type_name -> v1.DesiredEgressLimit
-	101, // 23: v1.DesiredComposeStack.env:type_name -> v1.DesiredComposeStack.EnvEntry
-	102, // 24: v1.DesiredComposeStack.domains:type_name -> v1.DesiredComposeStack.DomainsEntry
+	116, // 23: v1.DesiredComposeStack.env:type_name -> v1.DesiredComposeStack.EnvEntry
+	117, // 24: v1.DesiredComposeStack.domains:type_name -> v1.DesiredComposeStack.DomainsEntry
 	42,  // 25: v1.ObservedComposeStack.services:type_name -> v1.ObservedComposeService
 	43,  // 26: v1.ObservedComposeStack.log_lines:type_name -> v1.ObservedComposeLogLine
-	103, // 27: v1.ObservedComposeStack.generated_env:type_name -> v1.ObservedComposeStack.GeneratedEnvEntry
-	105, // 28: v1.ObservedComposeStack.volumes:type_name -> v1.ComposeVolume
+	118, // 27: v1.ObservedComposeStack.generated_env:type_name -> v1.ObservedComposeStack.GeneratedEnvEntry
+	120, // 28: v1.ObservedComposeStack.volumes:type_name -> v1.ComposeVolume
 	44,  // 29: v1.ReportComposeStackRequest.stack:type_name -> v1.ObservedComposeStack
 	15,  // 30: v1.HeartbeatResponse.desired_workloads:type_name -> v1.DesiredWorkload
 	28,  // 31: v1.HeartbeatResponse.desired_builds:type_name -> v1.DesiredBuild
@@ -7641,101 +8674,120 @@ var file_v1_agent_proto_depIdxs = []int32{
 	17,  // 34: v1.HeartbeatResponse.desired_wasm:type_name -> v1.DesiredWasmPlan
 	26,  // 35: v1.HeartbeatResponse.desired_managed_databases:type_name -> v1.DesiredManagedDatabase
 	41,  // 36: v1.HeartbeatResponse.desired_compose_stacks:type_name -> v1.DesiredComposeStack
-	50,  // 37: v1.HeartbeatResponse.desired_volume_operations:type_name -> v1.DesiredVolumeOperation
-	55,  // 38: v1.HeartbeatResponse.desired_job_runs:type_name -> v1.DesiredJobRuns
-	15,  // 39: v1.WatchDesiredResponse.desired_workloads:type_name -> v1.DesiredWorkload
-	28,  // 40: v1.WatchDesiredResponse.desired_builds:type_name -> v1.DesiredBuild
-	33,  // 41: v1.WatchDesiredResponse.desired_edge:type_name -> v1.DesiredEdgePlan
-	38,  // 42: v1.WatchDesiredResponse.desired_network:type_name -> v1.DesiredNetworkPlan
-	17,  // 43: v1.WatchDesiredResponse.desired_wasm:type_name -> v1.DesiredWasmPlan
-	26,  // 44: v1.WatchDesiredResponse.desired_managed_databases:type_name -> v1.DesiredManagedDatabase
-	41,  // 45: v1.WatchDesiredResponse.desired_compose_stacks:type_name -> v1.DesiredComposeStack
-	50,  // 46: v1.WatchDesiredResponse.desired_volume_operations:type_name -> v1.DesiredVolumeOperation
-	55,  // 47: v1.WatchDesiredResponse.desired_job_runs:type_name -> v1.DesiredJobRuns
-	56,  // 48: v1.DesiredJobRuns.runs:type_name -> v1.DesiredJobRun
-	104, // 49: v1.DesiredJobRun.env_vars:type_name -> v1.DesiredJobRun.EnvVarsEntry
-	2,   // 50: v1.RotateNodeTokenResponse.node:type_name -> v1.Node
-	2,   // 51: v1.RotateNodeWireGuardKeysResponse.node:type_name -> v1.Node
-	2,   // 52: v1.RevokeNodeTokenResponse.node:type_name -> v1.Node
-	2,   // 53: v1.SetNodeClientCertResponse.node:type_name -> v1.Node
-	2,   // 54: v1.UpdateNodeAgentResponse.node:type_name -> v1.Node
-	22,  // 55: v1.ReportObservedRequest.workloads:type_name -> v1.ObservedWorkload
-	31,  // 56: v1.ReportBuildRequest.build:type_name -> v1.ObservedBuild
-	34,  // 57: v1.ReportEdgeRequest.edge:type_name -> v1.ObservedEdge
-	40,  // 58: v1.ReportNetworkRequest.network:type_name -> v1.ObservedNetwork
-	78,  // 59: v1.GetNetworkStatusResponse.nodes:type_name -> v1.NodeNetworkStatus
-	36,  // 60: v1.GetNetworkStatusResponse.records:type_name -> v1.DesiredNetworkDNSRecord
-	83,  // 61: v1.ListEgressPoliciesResponse.policies:type_name -> v1.EgressPolicy
-	2,   // 62: v1.ListNodesResponse.nodes:type_name -> v1.Node
-	1,   // 63: v1.ConnectStreamRequest.heartbeat:type_name -> v1.NodeHeartbeat
-	15,  // 64: v1.ConnectStreamResponse.desired_workloads:type_name -> v1.DesiredWorkload
-	11,  // 65: v1.AgentService.CreateJoinToken:input_type -> v1.CreateJoinTokenRequest
-	13,  // 66: v1.AgentService.EnrollNode:input_type -> v1.EnrollNodeRequest
-	25,  // 67: v1.AgentService.Heartbeat:input_type -> v1.HeartbeatRequest
-	48,  // 68: v1.AgentService.WatchDesired:input_type -> v1.WatchDesiredRequest
-	69,  // 69: v1.AgentService.ReportObserved:input_type -> v1.ReportObservedRequest
-	71,  // 70: v1.AgentService.ReportBuild:input_type -> v1.ReportBuildRequest
-	29,  // 71: v1.AgentService.GitToken:input_type -> v1.GitTokenRequest
-	73,  // 72: v1.AgentService.ReportEdge:input_type -> v1.ReportEdgeRequest
-	75,  // 73: v1.AgentService.ReportNetwork:input_type -> v1.ReportNetworkRequest
-	20,  // 74: v1.AgentService.ReportWasm:input_type -> v1.ReportWasmRequest
-	45,  // 75: v1.AgentService.ReportComposeStack:input_type -> v1.ReportComposeStackRequest
-	51,  // 76: v1.AgentService.VolumeUploadPart:input_type -> v1.VolumeUploadPartRequest
-	53,  // 77: v1.AgentService.ReportVolumeOperation:input_type -> v1.ReportVolumeOperationRequest
-	57,  // 78: v1.AgentService.ReportJobRun:input_type -> v1.ReportJobRunRequest
-	77,  // 79: v1.AgentService.GetNetworkStatus:input_type -> v1.GetNetworkStatusRequest
-	80,  // 80: v1.AgentService.UpsertEgressPolicy:input_type -> v1.UpsertEgressPolicyRequest
-	82,  // 81: v1.AgentService.ListEgressPolicies:input_type -> v1.ListEgressPoliciesRequest
-	85,  // 82: v1.AgentService.ListNodes:input_type -> v1.ListNodesRequest
-	5,   // 83: v1.AgentService.CordonNode:input_type -> v1.CordonNodeRequest
-	7,   // 84: v1.AgentService.DrainNode:input_type -> v1.DrainNodeRequest
-	9,   // 85: v1.AgentService.UpdateNodeSchedule:input_type -> v1.UpdateNodeScheduleRequest
-	67,  // 86: v1.AgentService.UpdateNodeAgent:input_type -> v1.UpdateNodeAgentRequest
-	59,  // 87: v1.AgentService.RotateNodeToken:input_type -> v1.RotateNodeTokenRequest
-	61,  // 88: v1.AgentService.RotateNodeWireGuardKeys:input_type -> v1.RotateNodeWireGuardKeysRequest
-	63,  // 89: v1.AgentService.RevokeNodeToken:input_type -> v1.RevokeNodeTokenRequest
-	3,   // 90: v1.AgentService.DeleteNode:input_type -> v1.DeleteNodeRequest
-	65,  // 91: v1.AgentService.SetNodeClientCert:input_type -> v1.SetNodeClientCertRequest
-	87,  // 92: v1.AgentService.ConnectStream:input_type -> v1.ConnectStreamRequest
-	89,  // 93: v1.AgentService.GetNodeShellFeatures:input_type -> v1.GetNodeShellFeaturesRequest
-	91,  // 94: v1.AgentService.OpenNodeShell:input_type -> v1.OpenNodeShellRequest
-	93,  // 95: v1.AgentService.CloseNodeShell:input_type -> v1.CloseNodeShellRequest
-	12,  // 96: v1.AgentService.CreateJoinToken:output_type -> v1.CreateJoinTokenResponse
-	14,  // 97: v1.AgentService.EnrollNode:output_type -> v1.EnrollNodeResponse
-	47,  // 98: v1.AgentService.Heartbeat:output_type -> v1.HeartbeatResponse
-	49,  // 99: v1.AgentService.WatchDesired:output_type -> v1.WatchDesiredResponse
-	70,  // 100: v1.AgentService.ReportObserved:output_type -> v1.ReportObservedResponse
-	72,  // 101: v1.AgentService.ReportBuild:output_type -> v1.ReportBuildResponse
-	30,  // 102: v1.AgentService.GitToken:output_type -> v1.GitTokenResponse
-	74,  // 103: v1.AgentService.ReportEdge:output_type -> v1.ReportEdgeResponse
-	76,  // 104: v1.AgentService.ReportNetwork:output_type -> v1.ReportNetworkResponse
-	21,  // 105: v1.AgentService.ReportWasm:output_type -> v1.ReportWasmResponse
-	46,  // 106: v1.AgentService.ReportComposeStack:output_type -> v1.ReportComposeStackResponse
-	52,  // 107: v1.AgentService.VolumeUploadPart:output_type -> v1.VolumeUploadPartResponse
-	54,  // 108: v1.AgentService.ReportVolumeOperation:output_type -> v1.ReportVolumeOperationResponse
-	58,  // 109: v1.AgentService.ReportJobRun:output_type -> v1.ReportJobRunResponse
-	79,  // 110: v1.AgentService.GetNetworkStatus:output_type -> v1.GetNetworkStatusResponse
-	81,  // 111: v1.AgentService.UpsertEgressPolicy:output_type -> v1.UpsertEgressPolicyResponse
-	84,  // 112: v1.AgentService.ListEgressPolicies:output_type -> v1.ListEgressPoliciesResponse
-	86,  // 113: v1.AgentService.ListNodes:output_type -> v1.ListNodesResponse
-	6,   // 114: v1.AgentService.CordonNode:output_type -> v1.CordonNodeResponse
-	8,   // 115: v1.AgentService.DrainNode:output_type -> v1.DrainNodeResponse
-	10,  // 116: v1.AgentService.UpdateNodeSchedule:output_type -> v1.UpdateNodeScheduleResponse
-	68,  // 117: v1.AgentService.UpdateNodeAgent:output_type -> v1.UpdateNodeAgentResponse
-	60,  // 118: v1.AgentService.RotateNodeToken:output_type -> v1.RotateNodeTokenResponse
-	62,  // 119: v1.AgentService.RotateNodeWireGuardKeys:output_type -> v1.RotateNodeWireGuardKeysResponse
-	64,  // 120: v1.AgentService.RevokeNodeToken:output_type -> v1.RevokeNodeTokenResponse
-	4,   // 121: v1.AgentService.DeleteNode:output_type -> v1.DeleteNodeResponse
-	66,  // 122: v1.AgentService.SetNodeClientCert:output_type -> v1.SetNodeClientCertResponse
-	88,  // 123: v1.AgentService.ConnectStream:output_type -> v1.ConnectStreamResponse
-	90,  // 124: v1.AgentService.GetNodeShellFeatures:output_type -> v1.GetNodeShellFeaturesResponse
-	92,  // 125: v1.AgentService.OpenNodeShell:output_type -> v1.OpenNodeShellResponse
-	94,  // 126: v1.AgentService.CloseNodeShell:output_type -> v1.CloseNodeShellResponse
-	96,  // [96:127] is the sub-list for method output_type
-	65,  // [65:96] is the sub-list for method input_type
-	65,  // [65:65] is the sub-list for extension type_name
-	65,  // [65:65] is the sub-list for extension extendee
-	0,   // [0:65] is the sub-list for field type_name
+	65,  // 37: v1.HeartbeatResponse.desired_volume_operations:type_name -> v1.DesiredVolumeOperation
+	70,  // 38: v1.HeartbeatResponse.desired_job_runs:type_name -> v1.DesiredJobRuns
+	48,  // 39: v1.HeartbeatResponse.desired_image_cleanup:type_name -> v1.DesiredImageCleanup
+	51,  // 40: v1.ReportImageCleanupRequest.images:type_name -> v1.NodeImage
+	51,  // 41: v1.ImageCleanup.images:type_name -> v1.NodeImage
+	54,  // 42: v1.CleanNodeImagesResponse.cleanup:type_name -> v1.ImageCleanup
+	54,  // 43: v1.GetNodeImageCleanupResponse.cleanup:type_name -> v1.ImageCleanup
+	2,   // 44: v1.SetNodeImageCleanupResponse.node:type_name -> v1.Node
+	54,  // 45: v1.ListNodeImageCleanupsResponse.cleanups:type_name -> v1.ImageCleanup
+	15,  // 46: v1.WatchDesiredResponse.desired_workloads:type_name -> v1.DesiredWorkload
+	28,  // 47: v1.WatchDesiredResponse.desired_builds:type_name -> v1.DesiredBuild
+	33,  // 48: v1.WatchDesiredResponse.desired_edge:type_name -> v1.DesiredEdgePlan
+	38,  // 49: v1.WatchDesiredResponse.desired_network:type_name -> v1.DesiredNetworkPlan
+	17,  // 50: v1.WatchDesiredResponse.desired_wasm:type_name -> v1.DesiredWasmPlan
+	26,  // 51: v1.WatchDesiredResponse.desired_managed_databases:type_name -> v1.DesiredManagedDatabase
+	41,  // 52: v1.WatchDesiredResponse.desired_compose_stacks:type_name -> v1.DesiredComposeStack
+	65,  // 53: v1.WatchDesiredResponse.desired_volume_operations:type_name -> v1.DesiredVolumeOperation
+	70,  // 54: v1.WatchDesiredResponse.desired_job_runs:type_name -> v1.DesiredJobRuns
+	71,  // 55: v1.DesiredJobRuns.runs:type_name -> v1.DesiredJobRun
+	119, // 56: v1.DesiredJobRun.env_vars:type_name -> v1.DesiredJobRun.EnvVarsEntry
+	2,   // 57: v1.RotateNodeTokenResponse.node:type_name -> v1.Node
+	2,   // 58: v1.RotateNodeWireGuardKeysResponse.node:type_name -> v1.Node
+	2,   // 59: v1.RevokeNodeTokenResponse.node:type_name -> v1.Node
+	2,   // 60: v1.SetNodeClientCertResponse.node:type_name -> v1.Node
+	2,   // 61: v1.UpdateNodeAgentResponse.node:type_name -> v1.Node
+	22,  // 62: v1.ReportObservedRequest.workloads:type_name -> v1.ObservedWorkload
+	31,  // 63: v1.ReportBuildRequest.build:type_name -> v1.ObservedBuild
+	34,  // 64: v1.ReportEdgeRequest.edge:type_name -> v1.ObservedEdge
+	40,  // 65: v1.ReportNetworkRequest.network:type_name -> v1.ObservedNetwork
+	93,  // 66: v1.GetNetworkStatusResponse.nodes:type_name -> v1.NodeNetworkStatus
+	36,  // 67: v1.GetNetworkStatusResponse.records:type_name -> v1.DesiredNetworkDNSRecord
+	98,  // 68: v1.ListEgressPoliciesResponse.policies:type_name -> v1.EgressPolicy
+	2,   // 69: v1.ListNodesResponse.nodes:type_name -> v1.Node
+	1,   // 70: v1.ConnectStreamRequest.heartbeat:type_name -> v1.NodeHeartbeat
+	15,  // 71: v1.ConnectStreamResponse.desired_workloads:type_name -> v1.DesiredWorkload
+	11,  // 72: v1.AgentService.CreateJoinToken:input_type -> v1.CreateJoinTokenRequest
+	13,  // 73: v1.AgentService.EnrollNode:input_type -> v1.EnrollNodeRequest
+	25,  // 74: v1.AgentService.Heartbeat:input_type -> v1.HeartbeatRequest
+	63,  // 75: v1.AgentService.WatchDesired:input_type -> v1.WatchDesiredRequest
+	84,  // 76: v1.AgentService.ReportObserved:input_type -> v1.ReportObservedRequest
+	86,  // 77: v1.AgentService.ReportBuild:input_type -> v1.ReportBuildRequest
+	29,  // 78: v1.AgentService.GitToken:input_type -> v1.GitTokenRequest
+	88,  // 79: v1.AgentService.ReportEdge:input_type -> v1.ReportEdgeRequest
+	90,  // 80: v1.AgentService.ReportNetwork:input_type -> v1.ReportNetworkRequest
+	20,  // 81: v1.AgentService.ReportWasm:input_type -> v1.ReportWasmRequest
+	45,  // 82: v1.AgentService.ReportComposeStack:input_type -> v1.ReportComposeStackRequest
+	66,  // 83: v1.AgentService.VolumeUploadPart:input_type -> v1.VolumeUploadPartRequest
+	68,  // 84: v1.AgentService.ReportVolumeOperation:input_type -> v1.ReportVolumeOperationRequest
+	72,  // 85: v1.AgentService.ReportJobRun:input_type -> v1.ReportJobRunRequest
+	49,  // 86: v1.AgentService.ImagesToKeep:input_type -> v1.ImagesToKeepRequest
+	52,  // 87: v1.AgentService.ReportImageCleanup:input_type -> v1.ReportImageCleanupRequest
+	55,  // 88: v1.AgentService.CleanNodeImages:input_type -> v1.CleanNodeImagesRequest
+	59,  // 89: v1.AgentService.SetNodeImageCleanup:input_type -> v1.SetNodeImageCleanupRequest
+	57,  // 90: v1.AgentService.GetNodeImageCleanup:input_type -> v1.GetNodeImageCleanupRequest
+	61,  // 91: v1.AgentService.ListNodeImageCleanups:input_type -> v1.ListNodeImageCleanupsRequest
+	92,  // 92: v1.AgentService.GetNetworkStatus:input_type -> v1.GetNetworkStatusRequest
+	95,  // 93: v1.AgentService.UpsertEgressPolicy:input_type -> v1.UpsertEgressPolicyRequest
+	97,  // 94: v1.AgentService.ListEgressPolicies:input_type -> v1.ListEgressPoliciesRequest
+	100, // 95: v1.AgentService.ListNodes:input_type -> v1.ListNodesRequest
+	5,   // 96: v1.AgentService.CordonNode:input_type -> v1.CordonNodeRequest
+	7,   // 97: v1.AgentService.DrainNode:input_type -> v1.DrainNodeRequest
+	9,   // 98: v1.AgentService.UpdateNodeSchedule:input_type -> v1.UpdateNodeScheduleRequest
+	82,  // 99: v1.AgentService.UpdateNodeAgent:input_type -> v1.UpdateNodeAgentRequest
+	74,  // 100: v1.AgentService.RotateNodeToken:input_type -> v1.RotateNodeTokenRequest
+	76,  // 101: v1.AgentService.RotateNodeWireGuardKeys:input_type -> v1.RotateNodeWireGuardKeysRequest
+	78,  // 102: v1.AgentService.RevokeNodeToken:input_type -> v1.RevokeNodeTokenRequest
+	3,   // 103: v1.AgentService.DeleteNode:input_type -> v1.DeleteNodeRequest
+	80,  // 104: v1.AgentService.SetNodeClientCert:input_type -> v1.SetNodeClientCertRequest
+	102, // 105: v1.AgentService.ConnectStream:input_type -> v1.ConnectStreamRequest
+	104, // 106: v1.AgentService.GetNodeShellFeatures:input_type -> v1.GetNodeShellFeaturesRequest
+	106, // 107: v1.AgentService.OpenNodeShell:input_type -> v1.OpenNodeShellRequest
+	108, // 108: v1.AgentService.CloseNodeShell:input_type -> v1.CloseNodeShellRequest
+	12,  // 109: v1.AgentService.CreateJoinToken:output_type -> v1.CreateJoinTokenResponse
+	14,  // 110: v1.AgentService.EnrollNode:output_type -> v1.EnrollNodeResponse
+	47,  // 111: v1.AgentService.Heartbeat:output_type -> v1.HeartbeatResponse
+	64,  // 112: v1.AgentService.WatchDesired:output_type -> v1.WatchDesiredResponse
+	85,  // 113: v1.AgentService.ReportObserved:output_type -> v1.ReportObservedResponse
+	87,  // 114: v1.AgentService.ReportBuild:output_type -> v1.ReportBuildResponse
+	30,  // 115: v1.AgentService.GitToken:output_type -> v1.GitTokenResponse
+	89,  // 116: v1.AgentService.ReportEdge:output_type -> v1.ReportEdgeResponse
+	91,  // 117: v1.AgentService.ReportNetwork:output_type -> v1.ReportNetworkResponse
+	21,  // 118: v1.AgentService.ReportWasm:output_type -> v1.ReportWasmResponse
+	46,  // 119: v1.AgentService.ReportComposeStack:output_type -> v1.ReportComposeStackResponse
+	67,  // 120: v1.AgentService.VolumeUploadPart:output_type -> v1.VolumeUploadPartResponse
+	69,  // 121: v1.AgentService.ReportVolumeOperation:output_type -> v1.ReportVolumeOperationResponse
+	73,  // 122: v1.AgentService.ReportJobRun:output_type -> v1.ReportJobRunResponse
+	50,  // 123: v1.AgentService.ImagesToKeep:output_type -> v1.ImagesToKeepResponse
+	53,  // 124: v1.AgentService.ReportImageCleanup:output_type -> v1.ReportImageCleanupResponse
+	56,  // 125: v1.AgentService.CleanNodeImages:output_type -> v1.CleanNodeImagesResponse
+	60,  // 126: v1.AgentService.SetNodeImageCleanup:output_type -> v1.SetNodeImageCleanupResponse
+	58,  // 127: v1.AgentService.GetNodeImageCleanup:output_type -> v1.GetNodeImageCleanupResponse
+	62,  // 128: v1.AgentService.ListNodeImageCleanups:output_type -> v1.ListNodeImageCleanupsResponse
+	94,  // 129: v1.AgentService.GetNetworkStatus:output_type -> v1.GetNetworkStatusResponse
+	96,  // 130: v1.AgentService.UpsertEgressPolicy:output_type -> v1.UpsertEgressPolicyResponse
+	99,  // 131: v1.AgentService.ListEgressPolicies:output_type -> v1.ListEgressPoliciesResponse
+	101, // 132: v1.AgentService.ListNodes:output_type -> v1.ListNodesResponse
+	6,   // 133: v1.AgentService.CordonNode:output_type -> v1.CordonNodeResponse
+	8,   // 134: v1.AgentService.DrainNode:output_type -> v1.DrainNodeResponse
+	10,  // 135: v1.AgentService.UpdateNodeSchedule:output_type -> v1.UpdateNodeScheduleResponse
+	83,  // 136: v1.AgentService.UpdateNodeAgent:output_type -> v1.UpdateNodeAgentResponse
+	75,  // 137: v1.AgentService.RotateNodeToken:output_type -> v1.RotateNodeTokenResponse
+	77,  // 138: v1.AgentService.RotateNodeWireGuardKeys:output_type -> v1.RotateNodeWireGuardKeysResponse
+	79,  // 139: v1.AgentService.RevokeNodeToken:output_type -> v1.RevokeNodeTokenResponse
+	4,   // 140: v1.AgentService.DeleteNode:output_type -> v1.DeleteNodeResponse
+	81,  // 141: v1.AgentService.SetNodeClientCert:output_type -> v1.SetNodeClientCertResponse
+	103, // 142: v1.AgentService.ConnectStream:output_type -> v1.ConnectStreamResponse
+	105, // 143: v1.AgentService.GetNodeShellFeatures:output_type -> v1.GetNodeShellFeaturesResponse
+	107, // 144: v1.AgentService.OpenNodeShell:output_type -> v1.OpenNodeShellResponse
+	109, // 145: v1.AgentService.CloseNodeShell:output_type -> v1.CloseNodeShellResponse
+	109, // [109:146] is the sub-list for method output_type
+	72,  // [72:109] is the sub-list for method input_type
+	72,  // [72:72] is the sub-list for extension type_name
+	72,  // [72:72] is the sub-list for extension extendee
+	0,   // [0:72] is the sub-list for field type_name
 }
 
 func init() { file_v1_agent_proto_init() }
@@ -7750,7 +8802,7 @@ func file_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_agent_proto_rawDesc), len(file_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   105,
+			NumMessages:   120,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

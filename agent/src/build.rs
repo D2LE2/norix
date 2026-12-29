@@ -153,6 +153,8 @@ impl Runtime {
             // Also the detected files: they can be symbolic links.
             confine_to(&clone_dir, &path)?;
         }
+        // Before it exists: the cleanup must never see it as one that nobody uses (#732).
+        crate::images::own(&build.image_tag, true).await;
         match kind.as_str() {
             "dockerfile" => {
                 logs.push(format!("using Dockerfile {path}"));
@@ -182,6 +184,7 @@ impl Runtime {
             }
         }
 
+        crate::images::own(&build.image_tag, true).await;
         logs.push("build succeeded".into());
         Ok(ObservedBuild {
             id: build.id.clone(),
@@ -350,6 +353,7 @@ impl Runtime {
         }
 
         let local_image = format!("{project}-{service}");
+        crate::images::own(&local_image, true).await;
         let (ok, out) = self
             .engine_capture(
                 &["tag".into(), local_image.clone(), build.image_tag.clone()],
