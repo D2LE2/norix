@@ -5,7 +5,7 @@ on:
     # Integration tip is main only (develop retired). nightly/release kept for legacy branches.
     branches: [main, nightly, release, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 jobs:
   validate-protos:
