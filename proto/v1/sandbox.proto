@@ -37,6 +37,10 @@ message Sandbox {
   int32 disk_mb = 23;
   // Names of its secrets. The values never come back.
   repeated string secret_names = 24;
+  // The coding agent that opens in its terminal, or empty.
+  string agent = 25;
+  // It is not installed yet: the first terminal does it.
+  bool agent_pending = 26;
 }
 
 enum SandboxState {
@@ -109,10 +113,37 @@ message CreateSandboxRequest {
   // Only for this sandbox: not in its image, its description or its logs.
   map<string, string> secrets = 12;
   int32 disk_mb = 13;
+  // The id of one of ListSandboxAgents, instead of a template. It needs the key of a model in `secrets`.
+  string agent = 14;
 }
 
 message CreateSandboxResponse {
   Sandbox sandbox = 1;
+}
+
+// A program that writes code with a model. It runs commands without asking, and here it can only reach its model.
+message SandboxAgent {
+  string id = 1;
+  string name = 2;
+  string version = 3;
+  string license = 4;
+  string website = 5;
+  // By language: en and es.
+  map<string, string> about = 6;
+  // The secret with the key of the model: one of them.
+  repeated SandboxAgentProvider providers = 7;
+}
+
+message SandboxAgentProvider {
+  string name = 1;
+  string secret = 2;
+  repeated string egress_allow = 3;
+}
+
+message ListSandboxAgentsRequest {}
+
+message ListSandboxAgentsResponse {
+  repeated SandboxAgent agents = 1;
 }
 
 message GetSandboxRequest {
@@ -320,5 +351,6 @@ service SandboxService {
   rpc DeleteSandboxFile(DeleteSandboxFileRequest) returns (DeleteSandboxFileResponse);
   rpc ExposeSandboxPort(ExposeSandboxPortRequest) returns (ExposeSandboxPortResponse);
   rpc CloseSandboxPort(CloseSandboxPortRequest) returns (CloseSandboxPortResponse);
+  rpc ListSandboxAgents(ListSandboxAgentsRequest) returns (ListSandboxAgentsResponse);
   rpc SnapshotSandbox(SnapshotSandboxRequest) returns (SnapshotSandboxResponse);
 }

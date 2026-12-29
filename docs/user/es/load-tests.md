@@ -114,6 +114,23 @@ El 2026-12-25, contra un panel y un PostgreSQL reales en la misma máquina que k
 
 Las 2 comprobaciones fallidas son una app que no se creó: el script crea y despliega, 120 cambios en 30 segundos, y Norix acepta 120 cambios por minuto de una sesión. Al terminar, el panel usaba 39 MiB de memoria.
 
+## Sandboxes
+
+`test/load/sandboxes.py` crea sandboxes en un nodo, ejecuta comandos y mueve archivos a través del panel, como hacen los SDK. El 2026-12-29, con el panel, PostgreSQL, el agent y el cliente en la misma máquina: 4 procesadores de un Intel Xeon a 2,30 GHz, 16 GB de memoria, gVisor 20261229.0, 20 sandboxes.
+
+| Medida | Resultado |
+|---|---:|
+| Crear uno, con su imagen ya descargada, mediana y p95 | 393 y 712 ms |
+| Un comando, uno detrás de otro, mediana y p95 | 17 y 19 ms |
+| Un comando, 20 a la vez, mediana y p95 | 136 y 218 ms |
+| Comandos por segundo | 139 |
+| Escribir y leer un archivo de 200 MiB | 257 y 310 MiB/s |
+| Memoria del panel: antes, con 20 sandboxes, con 100 comandos abiertos | 33, 36 y 43 MiB |
+| Memoria del agent, en los mismos momentos | 6, 6 y 10 MiB |
+| Memoria de un sandbox en gVisor que no hace nada | unos 25 MiB |
+
+Entre dos servidores reales, a cada comando se suma el tiempo de la red, y los archivos van a la velocidad del más lento.
+
 ## Relacionado
 
 - Pruebas de navegador: [`web/e2e/`](../../../web/e2e/) · [web/README.md](../../../web/README.md)

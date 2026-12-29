@@ -121,6 +121,27 @@ A file appears complete or does not appear: a copy that is cut leaves the one be
 
 The terminal is a WebSocket, `/api/sandboxes/<id>/terminal`. The first message is text with the size, `{"columns":80,"rows":24}`; send it again when it changes. The keys and the output are binary messages. At the end comes `{"exit":0}`.
 
+## Coding agents
+
+A coding agent runs commands without asking. In a sandbox it cannot touch your server, and it only reaches its model and what you allow:
+
+```bash
+norix sandbox agents                      # The ones that there are, and the key that each one needs
+export ANTHROPIC_API_KEY=…
+norix sandbox create --project <project-id> --name helper --agent freehand --secret ANTHROPIC_API_KEY --ttl 86400
+norix sandbox shell --id helper           # The first time it installs the agent; then it opens it
+norix sandbox shell --id helper -- sh     # A normal terminal, to look at what it did
+```
+
+- **The agent can read its own key**, and it could write it in what it sends to its model. Use a key only for this, with a limit of spending.
+- While it is being installed, it also reaches the places it comes from (`pypi.org`, `deb.debian.org`…), without the key. Then that closes.
+- To let it clone a repository or install packages, add `--allow github.com:443` when you create it, or `norix sandbox egress` later.
+- Its sessions stay while the sandbox exists, also stopped. **To destroy the sandbox deletes its work, its sessions and its key.** Copy what you want to keep.
+
+Norix does not make these agents and does not have them inside: each sandbox installs its own from its authors. FreeHand is in alpha. We checked how Norix opens an agent with one of our tests; FreeHand and Aider themselves have not been tried here yet.
+
+Yours can be there too: a file for each one in a folder of the panel, and its path in `NORIX_SANDBOX_AGENTS_DIR`. [The ones of Norix](../../control-plane/internal/sandboxagents/agents) are the example. If a file is wrong, the list says which one and what field.
+
 ## Ports
 
 A program of the sandbox can have an address: `https://8080-<id>.<your domain>`. First, give the panel a domain only for this, with a wildcard:
@@ -189,6 +210,7 @@ As in 1.0.0, when no node can take a sandbox and the panel has access to [Docker
 |---|---|---|
 | Panel | `NORIX_SANDBOX_DISK_MB` | What each sandbox can write |
 | Panel | `NORIX_SANDBOX_DOMAIN` | The domain of the ports |
+| Panel | `NORIX_SANDBOX_AGENTS_DIR` | A folder with your own coding agents |
 | Agent | `NORIX_SANDBOX_DNS` | The DNS server that the agent asks. Without it, the ones of the node |
 
 ## Problems

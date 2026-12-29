@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/sandbox.proto.
  */
 export const file_v1_sandbox: GenFile = /*@__PURE__*/
-  fileDesc("ChB2MS9zYW5kYm94LnByb3RvEgJ2MSLvAwoHU2FuZGJveBIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIdGVtcGxhdGUYBCABKAkSDgoGc3RhdHVzGAUgASgJEhMKC3R0bF9zZWNvbmRzGAYgASgFEgsKA2NwdRgHIAEoBRIRCgltZW1vcnlfbWIYCCABKAUSEwoLZWdyZXNzX21vZGUYCSABKAkSEgoKZXhwaXJlc19hdBgKIAEoAxISCgpwb29sX3JlYWR5GAsgASgIEh8KBXN0YXRlGAwgASgOMhAudjEuU2FuZGJveFN0YXRlEhUKDXN0YXRlX21lc3NhZ2UYDSABKAkSEQoJaXNvbGF0aW9uGA4gASgJEgwKBHRpZXIYDyABKAkSDwoHbm9kZV9pZBgQIAEoCRIRCglub2RlX25hbWUYESABKAkSHAoUaWRsZV90aW1lb3V0X3NlY29uZHMYEiABKAUSFgoObGFzdF9hY3RpdmVfYXQYEyABKAMSEgoKY3JlYXRlZF9hdBgUIAEoAxIUCgxlZ3Jlc3NfYWxsb3cYFSADKAkSHgoFcG9ydHMYFiADKAsyDy52MS5TYW5kYm94UG9ydBIPCgdkaXNrX21iGBcgASgFEhQKDHNlY3JldF9uYW1lcxgYIAMoCSJHCgtTYW5kYm94UG9ydBIMCgRwb3J0GAEgASgFEg4KBmFjY2VzcxgCIAEoCRILCgN1cmwYAyABKAkSDQoFdG9rZW4YBCABKAkiNgoMU2FuZGJveEVycm9yEiYKBnJlYXNvbhgBIAEoDjIWLnYxLlNhbmRib3hFcnJvclJlYXNvbiIqChRMaXN0U2FuZGJveGVzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJIkoKFUxpc3RTYW5kYm94ZXNSZXNwb25zZRIeCglzYW5kYm94ZXMYASADKAsyCy52MS5TYW5kYm94EhEKCWF2YWlsYWJsZRgCIAEoCCKwAwoUQ3JlYXRlU2FuZGJveFJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHRlbXBsYXRlGAMgASgJEhMKC3R0bF9zZWNvbmRzGAQgASgFEgsKA2NwdRgFIAEoBRIRCgltZW1vcnlfbWIYBiABKAUSEwoLZWdyZXNzX21vZGUYByABKAkSEQoJaXNvbGF0aW9uGAggASgJEhwKFGlkbGVfdGltZW91dF9zZWNvbmRzGAkgASgFEhQKDGVncmVzc19hbGxvdxgKIAMoCRIuCgNlbnYYCyADKAsyIS52MS5DcmVhdGVTYW5kYm94UmVxdWVzdC5FbnZFbnRyeRI2CgdzZWNyZXRzGAwgAygLMiUudjEuQ3JlYXRlU2FuZGJveFJlcXVlc3QuU2VjcmV0c0VudHJ5Eg8KB2Rpc2tfbWIYDSABKAUaKgoIRW52RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARouCgxTZWNyZXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASI1ChVDcmVhdGVTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giHwoRR2V0U2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkiMgoSR2V0U2FuZGJveFJlc3BvbnNlEhwKB3NhbmRib3gYASABKAsyCy52MS5TYW5kYm94IiEKE1N0YXJ0U2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkiNAoUU3RhcnRTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giIAoSU3RvcFNhbmRib3hSZXF1ZXN0EgoKAmlkGAEgASgJIjMKE1N0b3BTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giNwoURXh0ZW5kU2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkSEwoLdHRsX3NlY29uZHMYAiABKAUiNQoVRXh0ZW5kU2FuZGJveFJlc3BvbnNlEhwKB3NhbmRib3gYASABKAsyCy52MS5TYW5kYm94IlAKF1NldFNhbmRib3hFZ3Jlc3NSZXF1ZXN0EgoKAmlkGAEgASgJEhMKC2VncmVzc19tb2RlGAIgASgJEhQKDGVncmVzc19hbGxvdxgDIAMoCSI4ChhTZXRTYW5kYm94RWdyZXNzUmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3gizAEKGFN0cmVhbUV4ZWNTYW5kYm94UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdjb21tYW5kGAIgAygJEjIKA2VudhgDIAMoCzIlLnYxLlN0cmVhbUV4ZWNTYW5kYm94UmVxdWVzdC5FbnZFbnRyeRILCgNjd2QYBCABKAkSDQoFc3RkaW4YBSABKAwSFwoPdGltZW91dF9zZWNvbmRzGAYgASgFGioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiaQoZU3RyZWFtRXhlY1NhbmRib3hSZXNwb25zZRIQCgZzdGRvdXQYASABKAxIABIQCgZzdGRlcnIYAiABKAxIABIfCgRleGl0GAMgASgLMg8udjEuU2FuZGJveEV4aXRIAEIHCgVldmVudCIuCgtTYW5kYm94RXhpdBIMCgRjb2RlGAEgASgFEhEKCXRpbWVkX291dBgCIAEoCCJzCgtTYW5kYm94RmlsZRIMCgRwYXRoGAEgASgJEhEKCWRpcmVjdG9yeRgCIAEoCBISCgpzaXplX2J5dGVzGAMgASgDEhMKC21vZGlmaWVkX2F0GAQgASgDEgwKBG1vZGUYBSABKA0SDAoEbGluaxgGIAEoCSIzChdMaXN0U2FuZGJveEZpbGVzUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRwYXRoGAIgASgJIkcKGExpc3RTYW5kYm94RmlsZXNSZXNwb25zZRIeCgVmaWxlcxgBIAMoCzIPLnYxLlNhbmRib3hGaWxlEgsKA2N1dBgCIAEoCCIyChZTdGF0U2FuZGJveEZpbGVSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBhdGgYAiABKAkiOAoXU3RhdFNhbmRib3hGaWxlUmVzcG9uc2USHQoEZmlsZRgBIAEoCzIPLnYxLlNhbmRib3hGaWxlIjEKFU1ha2VTYW5kYm94RGlyUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRwYXRoGAIgASgJIhgKFk1ha2VTYW5kYm94RGlyUmVzcG9uc2UiRwoYRGVsZXRlU2FuZGJveEZpbGVSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBhdGgYAiABKAkSEQoJcmVjdXJzaXZlGAMgASgIIhsKGURlbGV0ZVNhbmRib3hGaWxlUmVzcG9uc2UiRAoYRXhwb3NlU2FuZGJveFBvcnRSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBvcnQYAiABKAUSDgoGYWNjZXNzGAMgASgJIjoKGUV4cG9zZVNhbmRib3hQb3J0UmVzcG9uc2USHQoEcG9ydBgBIAEoCzIPLnYxLlNhbmRib3hQb3J0IjMKF0Nsb3NlU2FuZGJveFBvcnRSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBvcnQYAiABKAUiGgoYQ2xvc2VTYW5kYm94UG9ydFJlc3BvbnNlIjIKFlNuYXBzaG90U2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCSIuChdTbmFwc2hvdFNhbmRib3hSZXNwb25zZRITCgtzbmFwc2hvdF9pZBgBIAEoCSIjChVEZXN0cm95U2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkiGAoWRGVzdHJveVNhbmRib3hSZXNwb25zZSJKChJFeGVjU2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkSDwoHY29tbWFuZBgCIAMoCRIXCg90aW1lb3V0X3NlY29uZHMYAyABKAUiSQoTRXhlY1NhbmRib3hSZXNwb25zZRIOCgZvdXRwdXQYASABKAkSEQoJZXhpdF9jb2RlGAIgASgFEg8KB3J1bnRpbWUYAyABKAki0wEKEVJ1blNhbmRib3hSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCgh0ZW1wbGF0ZRgDIAEoCRITCgt0dGxfc2Vjb25kcxgEIAEoBRILCgNjcHUYBSABKAUSEQoJbWVtb3J5X21iGAYgASgFEhMKC2VncmVzc19tb2RlGAcgASgJEg8KB2NvbW1hbmQYCCADKAkSFwoPdGltZW91dF9zZWNvbmRzGAkgASgFEhYKDnByZWZlcl9taWNyb3ZtGAogASgIImYKElJ1blNhbmRib3hSZXNwb25zZRIcCgdzYW5kYm94GAEgASgLMgsudjEuU2FuZGJveBIOCgZvdXRwdXQYAiABKAkSEQoJZXhpdF9jb2RlGAMgASgFEg8KB3J1bnRpbWUYBCABKAkqhQIKDFNhbmRib3hTdGF0ZRIdChlTQU5EQk9YX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWU0FOREJPWF9TVEFURV9DUkVBVElORxABEhkKFVNBTkRCT1hfU1RBVEVfUlVOTklORxACEhgKFFNBTkRCT1hfU1RBVEVfUEFVU0VEEAMSGgoWU0FOREJPWF9TVEFURV9TVE9QUElORxAEEhkKFVNBTkRCT1hfU1RBVEVfU1RPUFBFRBAFEhgKFFNBTkRCT1hfU1RBVEVfRkFJTEVEEAYSGQoVU0FOREJPWF9TVEFURV9FWFBJUkVEEAcSGQoVU0FOREJPWF9TVEFURV9ERUxFVEVEEAgqmAMKElNhbmRib3hFcnJvclJlYXNvbhIkCiBTQU5EQk9YX0VSUk9SX1JFQVNPTl9VTlNQRUNJRklFRBAAEiAKHFNBTkRCT1hfRVJST1JfUkVBU09OX0lOVkFMSUQQARIiCh5TQU5EQk9YX0VSUk9SX1JFQVNPTl9OT1RfRk9VTkQQAhIeChpTQU5EQk9YX0VSUk9SX1JFQVNPTl9RVU9UQRADEiAKHFNBTkRCT1hfRVJST1JfUkVBU09OX05PX05PREUQBBIiCh5TQU5EQk9YX0VSUk9SX1JFQVNPTl9JU09MQVRJT04QBRIlCiFTQU5EQk9YX0VSUk9SX1JFQVNPTl9OT0RFX09GRkxJTkUQBhIkCiBTQU5EQk9YX0VSUk9SX1JFQVNPTl9OT1RfUlVOTklORxAHEh0KGVNBTkRCT1hfRVJST1JfUkVBU09OX0ZJTEUQCBIkCiBTQU5EQk9YX0VSUk9SX1JFQVNPTl9VTlNVUFBPUlRFRBAJEh4KGlNBTkRCT1hfRVJST1JfUkVBU09OX1NUQVJUEAoyrgoKDlNhbmRib3hTZXJ2aWNlEkQKDUxpc3RTYW5kYm94ZXMSGC52MS5MaXN0U2FuZGJveGVzUmVxdWVzdBoZLnYxLkxpc3RTYW5kYm94ZXNSZXNwb25zZRJECg1DcmVhdGVTYW5kYm94EhgudjEuQ3JlYXRlU2FuZGJveFJlcXVlc3QaGS52MS5DcmVhdGVTYW5kYm94UmVzcG9uc2USRwoORGVzdHJveVNhbmRib3gSGS52MS5EZXN0cm95U2FuZGJveFJlcXVlc3QaGi52MS5EZXN0cm95U2FuZGJveFJlc3BvbnNlEj4KC0V4ZWNTYW5kYm94EhYudjEuRXhlY1NhbmRib3hSZXF1ZXN0GhcudjEuRXhlY1NhbmRib3hSZXNwb25zZRI7CgpSdW5TYW5kYm94EhUudjEuUnVuU2FuZGJveFJlcXVlc3QaFi52MS5SdW5TYW5kYm94UmVzcG9uc2USOwoKR2V0U2FuZGJveBIVLnYxLkdldFNhbmRib3hSZXF1ZXN0GhYudjEuR2V0U2FuZGJveFJlc3BvbnNlEkEKDFN0YXJ0U2FuZGJveBIXLnYxLlN0YXJ0U2FuZGJveFJlcXVlc3QaGC52MS5TdGFydFNhbmRib3hSZXNwb25zZRI+CgtTdG9wU2FuZGJveBIWLnYxLlN0b3BTYW5kYm94UmVxdWVzdBoXLnYxLlN0b3BTYW5kYm94UmVzcG9uc2USRAoNRXh0ZW5kU2FuZGJveBIYLnYxLkV4dGVuZFNhbmRib3hSZXF1ZXN0GhkudjEuRXh0ZW5kU2FuZGJveFJlc3BvbnNlEk0KEFNldFNhbmRib3hFZ3Jlc3MSGy52MS5TZXRTYW5kYm94RWdyZXNzUmVxdWVzdBocLnYxLlNldFNhbmRib3hFZ3Jlc3NSZXNwb25zZRJSChFTdHJlYW1FeGVjU2FuZGJveBIcLnYxLlN0cmVhbUV4ZWNTYW5kYm94UmVxdWVzdBodLnYxLlN0cmVhbUV4ZWNTYW5kYm94UmVzcG9uc2UwARJNChBMaXN0U2FuZGJveEZpbGVzEhsudjEuTGlzdFNhbmRib3hGaWxlc1JlcXVlc3QaHC52MS5MaXN0U2FuZGJveEZpbGVzUmVzcG9uc2USSgoPU3RhdFNhbmRib3hGaWxlEhoudjEuU3RhdFNhbmRib3hGaWxlUmVxdWVzdBobLnYxLlN0YXRTYW5kYm94RmlsZVJlc3BvbnNlEkcKDk1ha2VTYW5kYm94RGlyEhkudjEuTWFrZVNhbmRib3hEaXJSZXF1ZXN0GhoudjEuTWFrZVNhbmRib3hEaXJSZXNwb25zZRJQChFEZWxldGVTYW5kYm94RmlsZRIcLnYxLkRlbGV0ZVNhbmRib3hGaWxlUmVxdWVzdBodLnYxLkRlbGV0ZVNhbmRib3hGaWxlUmVzcG9uc2USUAoRRXhwb3NlU2FuZGJveFBvcnQSHC52MS5FeHBvc2VTYW5kYm94UG9ydFJlcXVlc3QaHS52MS5FeHBvc2VTYW5kYm94UG9ydFJlc3BvbnNlEk0KEENsb3NlU2FuZGJveFBvcnQSGy52MS5DbG9zZVNhbmRib3hQb3J0UmVxdWVzdBocLnYxLkNsb3NlU2FuZGJveFBvcnRSZXNwb25zZRJKCg9TbmFwc2hvdFNhbmRib3gSGi52MS5TbmFwc2hvdFNhbmRib3hSZXF1ZXN0GhsudjEuU25hcHNob3RTYW5kYm94UmVzcG9uc2VCewoGY29tLnYxQgxTYW5kYm94UHJvdG9QAVo7Z2l0aHViLmNvbS9EMkxFMi9ub3JpeC9jb250cm9sLXBsYW5lL2ludGVybmFsL2dlbi92MTtwYWFzdjGiAgNWWFiqAgJWMcoCAlYx4gIOVjFcR1BCTWV0YWRhdGHqAgJWMWIGcHJvdG8z");
+  fileDesc("ChB2MS9zYW5kYm94LnByb3RvEgJ2MSKVBAoHU2FuZGJveBIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIdGVtcGxhdGUYBCABKAkSDgoGc3RhdHVzGAUgASgJEhMKC3R0bF9zZWNvbmRzGAYgASgFEgsKA2NwdRgHIAEoBRIRCgltZW1vcnlfbWIYCCABKAUSEwoLZWdyZXNzX21vZGUYCSABKAkSEgoKZXhwaXJlc19hdBgKIAEoAxISCgpwb29sX3JlYWR5GAsgASgIEh8KBXN0YXRlGAwgASgOMhAudjEuU2FuZGJveFN0YXRlEhUKDXN0YXRlX21lc3NhZ2UYDSABKAkSEQoJaXNvbGF0aW9uGA4gASgJEgwKBHRpZXIYDyABKAkSDwoHbm9kZV9pZBgQIAEoCRIRCglub2RlX25hbWUYESABKAkSHAoUaWRsZV90aW1lb3V0X3NlY29uZHMYEiABKAUSFgoObGFzdF9hY3RpdmVfYXQYEyABKAMSEgoKY3JlYXRlZF9hdBgUIAEoAxIUCgxlZ3Jlc3NfYWxsb3cYFSADKAkSHgoFcG9ydHMYFiADKAsyDy52MS5TYW5kYm94UG9ydBIPCgdkaXNrX21iGBcgASgFEhQKDHNlY3JldF9uYW1lcxgYIAMoCRINCgVhZ2VudBgZIAEoCRIVCg1hZ2VudF9wZW5kaW5nGBogASgIIkcKC1NhbmRib3hQb3J0EgwKBHBvcnQYASABKAUSDgoGYWNjZXNzGAIgASgJEgsKA3VybBgDIAEoCRINCgV0b2tlbhgEIAEoCSI2CgxTYW5kYm94RXJyb3ISJgoGcmVhc29uGAEgASgOMhYudjEuU2FuZGJveEVycm9yUmVhc29uIioKFExpc3RTYW5kYm94ZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiSgoVTGlzdFNhbmRib3hlc1Jlc3BvbnNlEh4KCXNhbmRib3hlcxgBIAMoCzILLnYxLlNhbmRib3gSEQoJYXZhaWxhYmxlGAIgASgIIr8DChRDcmVhdGVTYW5kYm94UmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEAoIdGVtcGxhdGUYAyABKAkSEwoLdHRsX3NlY29uZHMYBCABKAUSCwoDY3B1GAUgASgFEhEKCW1lbW9yeV9tYhgGIAEoBRITCgtlZ3Jlc3NfbW9kZRgHIAEoCRIRCglpc29sYXRpb24YCCABKAkSHAoUaWRsZV90aW1lb3V0X3NlY29uZHMYCSABKAUSFAoMZWdyZXNzX2FsbG93GAogAygJEi4KA2VudhgLIAMoCzIhLnYxLkNyZWF0ZVNhbmRib3hSZXF1ZXN0LkVudkVudHJ5EjYKB3NlY3JldHMYDCADKAsyJS52MS5DcmVhdGVTYW5kYm94UmVxdWVzdC5TZWNyZXRzRW50cnkSDwoHZGlza19tYhgNIAEoBRINCgVhZ2VudBgOIAEoCRoqCghFbnZFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBGi4KDFNlY3JldHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIjUKFUNyZWF0ZVNhbmRib3hSZXNwb25zZRIcCgdzYW5kYm94GAEgASgLMgsudjEuU2FuZGJveCLiAQoMU2FuZGJveEFnZW50EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRIPCgdsaWNlbnNlGAQgASgJEg8KB3dlYnNpdGUYBSABKAkSKgoFYWJvdXQYBiADKAsyGy52MS5TYW5kYm94QWdlbnQuQWJvdXRFbnRyeRIrCglwcm92aWRlcnMYByADKAsyGC52MS5TYW5kYm94QWdlbnRQcm92aWRlchosCgpBYm91dEVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiSgoUU2FuZGJveEFnZW50UHJvdmlkZXISDAoEbmFtZRgBIAEoCRIOCgZzZWNyZXQYAiABKAkSFAoMZWdyZXNzX2FsbG93GAMgAygJIhoKGExpc3RTYW5kYm94QWdlbnRzUmVxdWVzdCI9ChlMaXN0U2FuZGJveEFnZW50c1Jlc3BvbnNlEiAKBmFnZW50cxgBIAMoCzIQLnYxLlNhbmRib3hBZ2VudCIfChFHZXRTYW5kYm94UmVxdWVzdBIKCgJpZBgBIAEoCSIyChJHZXRTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giIQoTU3RhcnRTYW5kYm94UmVxdWVzdBIKCgJpZBgBIAEoCSI0ChRTdGFydFNhbmRib3hSZXNwb25zZRIcCgdzYW5kYm94GAEgASgLMgsudjEuU2FuZGJveCIgChJTdG9wU2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkiMwoTU3RvcFNhbmRib3hSZXNwb25zZRIcCgdzYW5kYm94GAEgASgLMgsudjEuU2FuZGJveCI3ChRFeHRlbmRTYW5kYm94UmVxdWVzdBIKCgJpZBgBIAEoCRITCgt0dGxfc2Vjb25kcxgCIAEoBSI1ChVFeHRlbmRTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giUAoXU2V0U2FuZGJveEVncmVzc1JlcXVlc3QSCgoCaWQYASABKAkSEwoLZWdyZXNzX21vZGUYAiABKAkSFAoMZWdyZXNzX2FsbG93GAMgAygJIjgKGFNldFNhbmRib3hFZ3Jlc3NSZXNwb25zZRIcCgdzYW5kYm94GAEgASgLMgsudjEuU2FuZGJveCLMAQoYU3RyZWFtRXhlY1NhbmRib3hSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB2NvbW1hbmQYAiADKAkSMgoDZW52GAMgAygLMiUudjEuU3RyZWFtRXhlY1NhbmRib3hSZXF1ZXN0LkVudkVudHJ5EgsKA2N3ZBgEIAEoCRINCgVzdGRpbhgFIAEoDBIXCg90aW1lb3V0X3NlY29uZHMYBiABKAUaKgoIRW52RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJpChlTdHJlYW1FeGVjU2FuZGJveFJlc3BvbnNlEhAKBnN0ZG91dBgBIAEoDEgAEhAKBnN0ZGVychgCIAEoDEgAEh8KBGV4aXQYAyABKAsyDy52MS5TYW5kYm94RXhpdEgAQgcKBWV2ZW50Ii4KC1NhbmRib3hFeGl0EgwKBGNvZGUYASABKAUSEQoJdGltZWRfb3V0GAIgASgIInMKC1NhbmRib3hGaWxlEgwKBHBhdGgYASABKAkSEQoJZGlyZWN0b3J5GAIgASgIEhIKCnNpemVfYnl0ZXMYAyABKAMSEwoLbW9kaWZpZWRfYXQYBCABKAMSDAoEbW9kZRgFIAEoDRIMCgRsaW5rGAYgASgJIjMKF0xpc3RTYW5kYm94RmlsZXNSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBhdGgYAiABKAkiRwoYTGlzdFNhbmRib3hGaWxlc1Jlc3BvbnNlEh4KBWZpbGVzGAEgAygLMg8udjEuU2FuZGJveEZpbGUSCwoDY3V0GAIgASgIIjIKFlN0YXRTYW5kYm94RmlsZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCSI4ChdTdGF0U2FuZGJveEZpbGVSZXNwb25zZRIdCgRmaWxlGAEgASgLMg8udjEuU2FuZGJveEZpbGUiMQoVTWFrZVNhbmRib3hEaXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBhdGgYAiABKAkiGAoWTWFrZVNhbmRib3hEaXJSZXNwb25zZSJHChhEZWxldGVTYW5kYm94RmlsZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIRCglyZWN1cnNpdmUYAyABKAgiGwoZRGVsZXRlU2FuZGJveEZpbGVSZXNwb25zZSJEChhFeHBvc2VTYW5kYm94UG9ydFJlcXVlc3QSCgoCaWQYASABKAkSDAoEcG9ydBgCIAEoBRIOCgZhY2Nlc3MYAyABKAkiOgoZRXhwb3NlU2FuZGJveFBvcnRSZXNwb25zZRIdCgRwb3J0GAEgASgLMg8udjEuU2FuZGJveFBvcnQiMwoXQ2xvc2VTYW5kYm94UG9ydFJlcXVlc3QSCgoCaWQYASABKAkSDAoEcG9ydBgCIAEoBSIaChhDbG9zZVNhbmRib3hQb3J0UmVzcG9uc2UiMgoWU25hcHNob3RTYW5kYm94UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIi4KF1NuYXBzaG90U2FuZGJveFJlc3BvbnNlEhMKC3NuYXBzaG90X2lkGAEgASgJIiMKFURlc3Ryb3lTYW5kYm94UmVxdWVzdBIKCgJpZBgBIAEoCSIYChZEZXN0cm95U2FuZGJveFJlc3BvbnNlIkoKEkV4ZWNTYW5kYm94UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdjb21tYW5kGAIgAygJEhcKD3RpbWVvdXRfc2Vjb25kcxgDIAEoBSJJChNFeGVjU2FuZGJveFJlc3BvbnNlEg4KBm91dHB1dBgBIAEoCRIRCglleGl0X2NvZGUYAiABKAUSDwoHcnVudGltZRgDIAEoCSLTAQoRUnVuU2FuZGJveFJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHRlbXBsYXRlGAMgASgJEhMKC3R0bF9zZWNvbmRzGAQgASgFEgsKA2NwdRgFIAEoBRIRCgltZW1vcnlfbWIYBiABKAUSEwoLZWdyZXNzX21vZGUYByABKAkSDwoHY29tbWFuZBgIIAMoCRIXCg90aW1lb3V0X3NlY29uZHMYCSABKAUSFgoOcHJlZmVyX21pY3Jvdm0YCiABKAgiZgoSUnVuU2FuZGJveFJlc3BvbnNlEhwKB3NhbmRib3gYASABKAsyCy52MS5TYW5kYm94Eg4KBm91dHB1dBgCIAEoCRIRCglleGl0X2NvZGUYAyABKAUSDwoHcnVudGltZRgEIAEoCSqFAgoMU2FuZGJveFN0YXRlEh0KGVNBTkRCT1hfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZTQU5EQk9YX1NUQVRFX0NSRUFUSU5HEAESGQoVU0FOREJPWF9TVEFURV9SVU5OSU5HEAISGAoUU0FOREJPWF9TVEFURV9QQVVTRUQQAxIaChZTQU5EQk9YX1NUQVRFX1NUT1BQSU5HEAQSGQoVU0FOREJPWF9TVEFURV9TVE9QUEVEEAUSGAoUU0FOREJPWF9TVEFURV9GQUlMRUQQBhIZChVTQU5EQk9YX1NUQVRFX0VYUElSRUQQBxIZChVTQU5EQk9YX1NUQVRFX0RFTEVURUQQCCqYAwoSU2FuZGJveEVycm9yUmVhc29uEiQKIFNBTkRCT1hfRVJST1JfUkVBU09OX1VOU1BFQ0lGSUVEEAASIAocU0FOREJPWF9FUlJPUl9SRUFTT05fSU5WQUxJRBABEiIKHlNBTkRCT1hfRVJST1JfUkVBU09OX05PVF9GT1VORBACEh4KGlNBTkRCT1hfRVJST1JfUkVBU09OX1FVT1RBEAMSIAocU0FOREJPWF9FUlJPUl9SRUFTT05fTk9fTk9ERRAEEiIKHlNBTkRCT1hfRVJST1JfUkVBU09OX0lTT0xBVElPThAFEiUKIVNBTkRCT1hfRVJST1JfUkVBU09OX05PREVfT0ZGTElORRAGEiQKIFNBTkRCT1hfRVJST1JfUkVBU09OX05PVF9SVU5OSU5HEAcSHQoZU0FOREJPWF9FUlJPUl9SRUFTT05fRklMRRAIEiQKIFNBTkRCT1hfRVJST1JfUkVBU09OX1VOU1VQUE9SVEVEEAkSHgoaU0FOREJPWF9FUlJPUl9SRUFTT05fU1RBUlQQCjKACwoOU2FuZGJveFNlcnZpY2USRAoNTGlzdFNhbmRib3hlcxIYLnYxLkxpc3RTYW5kYm94ZXNSZXF1ZXN0GhkudjEuTGlzdFNhbmRib3hlc1Jlc3BvbnNlEkQKDUNyZWF0ZVNhbmRib3gSGC52MS5DcmVhdGVTYW5kYm94UmVxdWVzdBoZLnYxLkNyZWF0ZVNhbmRib3hSZXNwb25zZRJHCg5EZXN0cm95U2FuZGJveBIZLnYxLkRlc3Ryb3lTYW5kYm94UmVxdWVzdBoaLnYxLkRlc3Ryb3lTYW5kYm94UmVzcG9uc2USPgoLRXhlY1NhbmRib3gSFi52MS5FeGVjU2FuZGJveFJlcXVlc3QaFy52MS5FeGVjU2FuZGJveFJlc3BvbnNlEjsKClJ1blNhbmRib3gSFS52MS5SdW5TYW5kYm94UmVxdWVzdBoWLnYxLlJ1blNhbmRib3hSZXNwb25zZRI7CgpHZXRTYW5kYm94EhUudjEuR2V0U2FuZGJveFJlcXVlc3QaFi52MS5HZXRTYW5kYm94UmVzcG9uc2USQQoMU3RhcnRTYW5kYm94EhcudjEuU3RhcnRTYW5kYm94UmVxdWVzdBoYLnYxLlN0YXJ0U2FuZGJveFJlc3BvbnNlEj4KC1N0b3BTYW5kYm94EhYudjEuU3RvcFNhbmRib3hSZXF1ZXN0GhcudjEuU3RvcFNhbmRib3hSZXNwb25zZRJECg1FeHRlbmRTYW5kYm94EhgudjEuRXh0ZW5kU2FuZGJveFJlcXVlc3QaGS52MS5FeHRlbmRTYW5kYm94UmVzcG9uc2USTQoQU2V0U2FuZGJveEVncmVzcxIbLnYxLlNldFNhbmRib3hFZ3Jlc3NSZXF1ZXN0GhwudjEuU2V0U2FuZGJveEVncmVzc1Jlc3BvbnNlElIKEVN0cmVhbUV4ZWNTYW5kYm94EhwudjEuU3RyZWFtRXhlY1NhbmRib3hSZXF1ZXN0Gh0udjEuU3RyZWFtRXhlY1NhbmRib3hSZXNwb25zZTABEk0KEExpc3RTYW5kYm94RmlsZXMSGy52MS5MaXN0U2FuZGJveEZpbGVzUmVxdWVzdBocLnYxLkxpc3RTYW5kYm94RmlsZXNSZXNwb25zZRJKCg9TdGF0U2FuZGJveEZpbGUSGi52MS5TdGF0U2FuZGJveEZpbGVSZXF1ZXN0GhsudjEuU3RhdFNhbmRib3hGaWxlUmVzcG9uc2USRwoOTWFrZVNhbmRib3hEaXISGS52MS5NYWtlU2FuZGJveERpclJlcXVlc3QaGi52MS5NYWtlU2FuZGJveERpclJlc3BvbnNlElAKEURlbGV0ZVNhbmRib3hGaWxlEhwudjEuRGVsZXRlU2FuZGJveEZpbGVSZXF1ZXN0Gh0udjEuRGVsZXRlU2FuZGJveEZpbGVSZXNwb25zZRJQChFFeHBvc2VTYW5kYm94UG9ydBIcLnYxLkV4cG9zZVNhbmRib3hQb3J0UmVxdWVzdBodLnYxLkV4cG9zZVNhbmRib3hQb3J0UmVzcG9uc2USTQoQQ2xvc2VTYW5kYm94UG9ydBIbLnYxLkNsb3NlU2FuZGJveFBvcnRSZXF1ZXN0GhwudjEuQ2xvc2VTYW5kYm94UG9ydFJlc3BvbnNlElAKEUxpc3RTYW5kYm94QWdlbnRzEhwudjEuTGlzdFNhbmRib3hBZ2VudHNSZXF1ZXN0Gh0udjEuTGlzdFNhbmRib3hBZ2VudHNSZXNwb25zZRJKCg9TbmFwc2hvdFNhbmRib3gSGi52MS5TbmFwc2hvdFNhbmRib3hSZXF1ZXN0GhsudjEuU25hcHNob3RTYW5kYm94UmVzcG9uc2VCewoGY29tLnYxQgxTYW5kYm94UHJvdG9QAVo7Z2l0aHViLmNvbS9EMkxFMi9ub3JpeC9jb250cm9sLXBsYW5lL2ludGVybmFsL2dlbi92MTtwYWFzdjGiAgNWWFiqAgJWMcoCAlYx4gIOVjFcR1BCTWV0YWRhdGHqAgJWMWIGcHJvdG8z");
 
 /**
  * @generated from message v1.Sandbox
@@ -150,6 +150,20 @@ export type Sandbox = Message<"v1.Sandbox"> & {
    * @generated from field: repeated string secret_names = 24;
    */
   secretNames: string[];
+
+  /**
+   * The coding agent that opens in its terminal, or empty.
+   *
+   * @generated from field: string agent = 25;
+   */
+  agent: string;
+
+  /**
+   * It is not installed yet: the first terminal does it.
+   *
+   * @generated from field: bool agent_pending = 26;
+   */
+  agentPending: boolean;
 };
 
 /**
@@ -325,6 +339,13 @@ export type CreateSandboxRequest = Message<"v1.CreateSandboxRequest"> & {
    * @generated from field: int32 disk_mb = 13;
    */
   diskMb: number;
+
+  /**
+   * The id of one of ListSandboxAgents, instead of a template. It needs the key of a model in `secrets`.
+   *
+   * @generated from field: string agent = 14;
+   */
+  agent: string;
 };
 
 /**
@@ -352,6 +373,116 @@ export const CreateSandboxResponseSchema: GenMessage<CreateSandboxResponse> = /*
   messageDesc(file_v1_sandbox, 6);
 
 /**
+ * A program that writes code with a model. It runs commands without asking, and here it can only reach its model.
+ *
+ * @generated from message v1.SandboxAgent
+ */
+export type SandboxAgent = Message<"v1.SandboxAgent"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string version = 3;
+   */
+  version: string;
+
+  /**
+   * @generated from field: string license = 4;
+   */
+  license: string;
+
+  /**
+   * @generated from field: string website = 5;
+   */
+  website: string;
+
+  /**
+   * By language: en and es.
+   *
+   * @generated from field: map<string, string> about = 6;
+   */
+  about: { [key: string]: string };
+
+  /**
+   * The secret with the key of the model: one of them.
+   *
+   * @generated from field: repeated v1.SandboxAgentProvider providers = 7;
+   */
+  providers: SandboxAgentProvider[];
+};
+
+/**
+ * Describes the message v1.SandboxAgent.
+ * Use `create(SandboxAgentSchema)` to create a new message.
+ */
+export const SandboxAgentSchema: GenMessage<SandboxAgent> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 7);
+
+/**
+ * @generated from message v1.SandboxAgentProvider
+ */
+export type SandboxAgentProvider = Message<"v1.SandboxAgentProvider"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string secret = 2;
+   */
+  secret: string;
+
+  /**
+   * @generated from field: repeated string egress_allow = 3;
+   */
+  egressAllow: string[];
+};
+
+/**
+ * Describes the message v1.SandboxAgentProvider.
+ * Use `create(SandboxAgentProviderSchema)` to create a new message.
+ */
+export const SandboxAgentProviderSchema: GenMessage<SandboxAgentProvider> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 8);
+
+/**
+ * @generated from message v1.ListSandboxAgentsRequest
+ */
+export type ListSandboxAgentsRequest = Message<"v1.ListSandboxAgentsRequest"> & {
+};
+
+/**
+ * Describes the message v1.ListSandboxAgentsRequest.
+ * Use `create(ListSandboxAgentsRequestSchema)` to create a new message.
+ */
+export const ListSandboxAgentsRequestSchema: GenMessage<ListSandboxAgentsRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 9);
+
+/**
+ * @generated from message v1.ListSandboxAgentsResponse
+ */
+export type ListSandboxAgentsResponse = Message<"v1.ListSandboxAgentsResponse"> & {
+  /**
+   * @generated from field: repeated v1.SandboxAgent agents = 1;
+   */
+  agents: SandboxAgent[];
+};
+
+/**
+ * Describes the message v1.ListSandboxAgentsResponse.
+ * Use `create(ListSandboxAgentsResponseSchema)` to create a new message.
+ */
+export const ListSandboxAgentsResponseSchema: GenMessage<ListSandboxAgentsResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 10);
+
+/**
  * @generated from message v1.GetSandboxRequest
  */
 export type GetSandboxRequest = Message<"v1.GetSandboxRequest"> & {
@@ -366,7 +497,7 @@ export type GetSandboxRequest = Message<"v1.GetSandboxRequest"> & {
  * Use `create(GetSandboxRequestSchema)` to create a new message.
  */
 export const GetSandboxRequestSchema: GenMessage<GetSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 7);
+  messageDesc(file_v1_sandbox, 11);
 
 /**
  * @generated from message v1.GetSandboxResponse
@@ -383,7 +514,7 @@ export type GetSandboxResponse = Message<"v1.GetSandboxResponse"> & {
  * Use `create(GetSandboxResponseSchema)` to create a new message.
  */
 export const GetSandboxResponseSchema: GenMessage<GetSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 8);
+  messageDesc(file_v1_sandbox, 12);
 
 /**
  * @generated from message v1.StartSandboxRequest
@@ -400,7 +531,7 @@ export type StartSandboxRequest = Message<"v1.StartSandboxRequest"> & {
  * Use `create(StartSandboxRequestSchema)` to create a new message.
  */
 export const StartSandboxRequestSchema: GenMessage<StartSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 9);
+  messageDesc(file_v1_sandbox, 13);
 
 /**
  * @generated from message v1.StartSandboxResponse
@@ -417,7 +548,7 @@ export type StartSandboxResponse = Message<"v1.StartSandboxResponse"> & {
  * Use `create(StartSandboxResponseSchema)` to create a new message.
  */
 export const StartSandboxResponseSchema: GenMessage<StartSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 10);
+  messageDesc(file_v1_sandbox, 14);
 
 /**
  * Its files stay, and its programs end.
@@ -436,7 +567,7 @@ export type StopSandboxRequest = Message<"v1.StopSandboxRequest"> & {
  * Use `create(StopSandboxRequestSchema)` to create a new message.
  */
 export const StopSandboxRequestSchema: GenMessage<StopSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 11);
+  messageDesc(file_v1_sandbox, 15);
 
 /**
  * @generated from message v1.StopSandboxResponse
@@ -453,7 +584,7 @@ export type StopSandboxResponse = Message<"v1.StopSandboxResponse"> & {
  * Use `create(StopSandboxResponseSchema)` to create a new message.
  */
 export const StopSandboxResponseSchema: GenMessage<StopSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 12);
+  messageDesc(file_v1_sandbox, 16);
 
 /**
  * @generated from message v1.ExtendSandboxRequest
@@ -477,7 +608,7 @@ export type ExtendSandboxRequest = Message<"v1.ExtendSandboxRequest"> & {
  * Use `create(ExtendSandboxRequestSchema)` to create a new message.
  */
 export const ExtendSandboxRequestSchema: GenMessage<ExtendSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 13);
+  messageDesc(file_v1_sandbox, 17);
 
 /**
  * @generated from message v1.ExtendSandboxResponse
@@ -494,7 +625,7 @@ export type ExtendSandboxResponse = Message<"v1.ExtendSandboxResponse"> & {
  * Use `create(ExtendSandboxResponseSchema)` to create a new message.
  */
 export const ExtendSandboxResponseSchema: GenMessage<ExtendSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 14);
+  messageDesc(file_v1_sandbox, 18);
 
 /**
  * @generated from message v1.SetSandboxEgressRequest
@@ -521,7 +652,7 @@ export type SetSandboxEgressRequest = Message<"v1.SetSandboxEgressRequest"> & {
  * Use `create(SetSandboxEgressRequestSchema)` to create a new message.
  */
 export const SetSandboxEgressRequestSchema: GenMessage<SetSandboxEgressRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 15);
+  messageDesc(file_v1_sandbox, 19);
 
 /**
  * @generated from message v1.SetSandboxEgressResponse
@@ -538,7 +669,7 @@ export type SetSandboxEgressResponse = Message<"v1.SetSandboxEgressResponse"> & 
  * Use `create(SetSandboxEgressResponseSchema)` to create a new message.
  */
 export const SetSandboxEgressResponseSchema: GenMessage<SetSandboxEgressResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 16);
+  messageDesc(file_v1_sandbox, 20);
 
 /**
  * The output of a command while it runs.
@@ -586,7 +717,7 @@ export type StreamExecSandboxRequest = Message<"v1.StreamExecSandboxRequest"> & 
  * Use `create(StreamExecSandboxRequestSchema)` to create a new message.
  */
 export const StreamExecSandboxRequestSchema: GenMessage<StreamExecSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 17);
+  messageDesc(file_v1_sandbox, 21);
 
 /**
  * @generated from message v1.StreamExecSandboxResponse
@@ -621,7 +752,7 @@ export type StreamExecSandboxResponse = Message<"v1.StreamExecSandboxResponse"> 
  * Use `create(StreamExecSandboxResponseSchema)` to create a new message.
  */
 export const StreamExecSandboxResponseSchema: GenMessage<StreamExecSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 18);
+  messageDesc(file_v1_sandbox, 22);
 
 /**
  * @generated from message v1.SandboxExit
@@ -645,7 +776,7 @@ export type SandboxExit = Message<"v1.SandboxExit"> & {
  * Use `create(SandboxExitSchema)` to create a new message.
  */
 export const SandboxExitSchema: GenMessage<SandboxExit> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 19);
+  messageDesc(file_v1_sandbox, 23);
 
 /**
  * @generated from message v1.SandboxFile
@@ -689,7 +820,7 @@ export type SandboxFile = Message<"v1.SandboxFile"> & {
  * Use `create(SandboxFileSchema)` to create a new message.
  */
 export const SandboxFileSchema: GenMessage<SandboxFile> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 20);
+  messageDesc(file_v1_sandbox, 24);
 
 /**
  * The contents go in HTTP: GET and PUT /api/sandboxes/{id}/files?path=…
@@ -713,7 +844,7 @@ export type ListSandboxFilesRequest = Message<"v1.ListSandboxFilesRequest"> & {
  * Use `create(ListSandboxFilesRequestSchema)` to create a new message.
  */
 export const ListSandboxFilesRequestSchema: GenMessage<ListSandboxFilesRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 21);
+  messageDesc(file_v1_sandbox, 25);
 
 /**
  * @generated from message v1.ListSandboxFilesResponse
@@ -737,7 +868,7 @@ export type ListSandboxFilesResponse = Message<"v1.ListSandboxFilesResponse"> & 
  * Use `create(ListSandboxFilesResponseSchema)` to create a new message.
  */
 export const ListSandboxFilesResponseSchema: GenMessage<ListSandboxFilesResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 22);
+  messageDesc(file_v1_sandbox, 26);
 
 /**
  * @generated from message v1.StatSandboxFileRequest
@@ -759,7 +890,7 @@ export type StatSandboxFileRequest = Message<"v1.StatSandboxFileRequest"> & {
  * Use `create(StatSandboxFileRequestSchema)` to create a new message.
  */
 export const StatSandboxFileRequestSchema: GenMessage<StatSandboxFileRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 23);
+  messageDesc(file_v1_sandbox, 27);
 
 /**
  * @generated from message v1.StatSandboxFileResponse
@@ -776,7 +907,7 @@ export type StatSandboxFileResponse = Message<"v1.StatSandboxFileResponse"> & {
  * Use `create(StatSandboxFileResponseSchema)` to create a new message.
  */
 export const StatSandboxFileResponseSchema: GenMessage<StatSandboxFileResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 24);
+  messageDesc(file_v1_sandbox, 28);
 
 /**
  * @generated from message v1.MakeSandboxDirRequest
@@ -798,7 +929,7 @@ export type MakeSandboxDirRequest = Message<"v1.MakeSandboxDirRequest"> & {
  * Use `create(MakeSandboxDirRequestSchema)` to create a new message.
  */
 export const MakeSandboxDirRequestSchema: GenMessage<MakeSandboxDirRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 25);
+  messageDesc(file_v1_sandbox, 29);
 
 /**
  * @generated from message v1.MakeSandboxDirResponse
@@ -811,7 +942,7 @@ export type MakeSandboxDirResponse = Message<"v1.MakeSandboxDirResponse"> & {
  * Use `create(MakeSandboxDirResponseSchema)` to create a new message.
  */
 export const MakeSandboxDirResponseSchema: GenMessage<MakeSandboxDirResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 26);
+  messageDesc(file_v1_sandbox, 30);
 
 /**
  * @generated from message v1.DeleteSandboxFileRequest
@@ -840,7 +971,7 @@ export type DeleteSandboxFileRequest = Message<"v1.DeleteSandboxFileRequest"> & 
  * Use `create(DeleteSandboxFileRequestSchema)` to create a new message.
  */
 export const DeleteSandboxFileRequestSchema: GenMessage<DeleteSandboxFileRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 27);
+  messageDesc(file_v1_sandbox, 31);
 
 /**
  * @generated from message v1.DeleteSandboxFileResponse
@@ -853,7 +984,7 @@ export type DeleteSandboxFileResponse = Message<"v1.DeleteSandboxFileResponse"> 
  * Use `create(DeleteSandboxFileResponseSchema)` to create a new message.
  */
 export const DeleteSandboxFileResponseSchema: GenMessage<DeleteSandboxFileResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 28);
+  messageDesc(file_v1_sandbox, 32);
 
 /**
  * @generated from message v1.ExposeSandboxPortRequest
@@ -880,7 +1011,7 @@ export type ExposeSandboxPortRequest = Message<"v1.ExposeSandboxPortRequest"> & 
  * Use `create(ExposeSandboxPortRequestSchema)` to create a new message.
  */
 export const ExposeSandboxPortRequestSchema: GenMessage<ExposeSandboxPortRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 29);
+  messageDesc(file_v1_sandbox, 33);
 
 /**
  * @generated from message v1.ExposeSandboxPortResponse
@@ -897,7 +1028,7 @@ export type ExposeSandboxPortResponse = Message<"v1.ExposeSandboxPortResponse"> 
  * Use `create(ExposeSandboxPortResponseSchema)` to create a new message.
  */
 export const ExposeSandboxPortResponseSchema: GenMessage<ExposeSandboxPortResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 30);
+  messageDesc(file_v1_sandbox, 34);
 
 /**
  * @generated from message v1.CloseSandboxPortRequest
@@ -919,7 +1050,7 @@ export type CloseSandboxPortRequest = Message<"v1.CloseSandboxPortRequest"> & {
  * Use `create(CloseSandboxPortRequestSchema)` to create a new message.
  */
 export const CloseSandboxPortRequestSchema: GenMessage<CloseSandboxPortRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 31);
+  messageDesc(file_v1_sandbox, 35);
 
 /**
  * @generated from message v1.CloseSandboxPortResponse
@@ -932,7 +1063,7 @@ export type CloseSandboxPortResponse = Message<"v1.CloseSandboxPortResponse"> & 
  * Use `create(CloseSandboxPortResponseSchema)` to create a new message.
  */
 export const CloseSandboxPortResponseSchema: GenMessage<CloseSandboxPortResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 32);
+  messageDesc(file_v1_sandbox, 36);
 
 /**
  * Planned for 1.3.0: until then it answers "unimplemented".
@@ -956,7 +1087,7 @@ export type SnapshotSandboxRequest = Message<"v1.SnapshotSandboxRequest"> & {
  * Use `create(SnapshotSandboxRequestSchema)` to create a new message.
  */
 export const SnapshotSandboxRequestSchema: GenMessage<SnapshotSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 33);
+  messageDesc(file_v1_sandbox, 37);
 
 /**
  * @generated from message v1.SnapshotSandboxResponse
@@ -973,7 +1104,7 @@ export type SnapshotSandboxResponse = Message<"v1.SnapshotSandboxResponse"> & {
  * Use `create(SnapshotSandboxResponseSchema)` to create a new message.
  */
 export const SnapshotSandboxResponseSchema: GenMessage<SnapshotSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 34);
+  messageDesc(file_v1_sandbox, 38);
 
 /**
  * @generated from message v1.DestroySandboxRequest
@@ -990,7 +1121,7 @@ export type DestroySandboxRequest = Message<"v1.DestroySandboxRequest"> & {
  * Use `create(DestroySandboxRequestSchema)` to create a new message.
  */
 export const DestroySandboxRequestSchema: GenMessage<DestroySandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 35);
+  messageDesc(file_v1_sandbox, 39);
 
 /**
  * @generated from message v1.DestroySandboxResponse
@@ -1003,7 +1134,7 @@ export type DestroySandboxResponse = Message<"v1.DestroySandboxResponse"> & {
  * Use `create(DestroySandboxResponseSchema)` to create a new message.
  */
 export const DestroySandboxResponseSchema: GenMessage<DestroySandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 36);
+  messageDesc(file_v1_sandbox, 40);
 
 /**
  * @generated from message v1.ExecSandboxRequest
@@ -1032,7 +1163,7 @@ export type ExecSandboxRequest = Message<"v1.ExecSandboxRequest"> & {
  * Use `create(ExecSandboxRequestSchema)` to create a new message.
  */
 export const ExecSandboxRequestSchema: GenMessage<ExecSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 37);
+  messageDesc(file_v1_sandbox, 41);
 
 /**
  * @generated from message v1.ExecSandboxResponse
@@ -1061,7 +1192,7 @@ export type ExecSandboxResponse = Message<"v1.ExecSandboxResponse"> & {
  * Use `create(ExecSandboxResponseSchema)` to create a new message.
  */
 export const ExecSandboxResponseSchema: GenMessage<ExecSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 38);
+  messageDesc(file_v1_sandbox, 42);
 
 /**
  * RunSandbox is the one-shot CLI path: create → exec → destroy.
@@ -1127,7 +1258,7 @@ export type RunSandboxRequest = Message<"v1.RunSandboxRequest"> & {
  * Use `create(RunSandboxRequestSchema)` to create a new message.
  */
 export const RunSandboxRequestSchema: GenMessage<RunSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 39);
+  messageDesc(file_v1_sandbox, 43);
 
 /**
  * @generated from message v1.RunSandboxResponse
@@ -1159,7 +1290,7 @@ export type RunSandboxResponse = Message<"v1.RunSandboxResponse"> & {
  * Use `create(RunSandboxResponseSchema)` to create a new message.
  */
 export const RunSandboxResponseSchema: GenMessage<RunSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 40);
+  messageDesc(file_v1_sandbox, 44);
 
 /**
  * @generated from enum v1.SandboxState
@@ -1432,6 +1563,14 @@ export const SandboxService: GenService<{
     methodKind: "unary";
     input: typeof CloseSandboxPortRequestSchema;
     output: typeof CloseSandboxPortResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.ListSandboxAgents
+   */
+  listSandboxAgents: {
+    methodKind: "unary";
+    input: typeof ListSandboxAgentsRequestSchema;
+    output: typeof ListSandboxAgentsResponseSchema;
   },
   /**
    * @generated from rpc v1.SandboxService.SnapshotSandbox

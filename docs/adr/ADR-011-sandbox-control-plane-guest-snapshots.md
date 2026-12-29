@@ -92,7 +92,7 @@ Rules of the channel:
 | If it fails | The panel fails too; the sandboxes keep running | The data stops, the panel works |
 | Traffic | Passes through the server of the panel | Can go directly to the node |
 
-The cost is that the traffic of all the sandboxes passes through one server. The load test of the web terminal and of this proxy ([#399](https://github.com/D2LE2/norix/issues/399)) measures it. If it stops being enough, the proxy can move: the clients only know the address of the panel, and the node only knows who it connects to. No measure asks for it today, so there is no prototype of the other option.
+The cost is that the traffic of all the sandboxes passes through one server. [Measured](../user/load-tests.md#sandboxes): 139 commands in a second and 257 MiB/s on one machine, with 10 MiB more of memory for 100 open commands. If it stops being enough, the proxy can move: the clients only know the address of the panel, and the node only knows who it connects to. No measure asks for it today, so there is no prototype of the other option.
 
 With several panels ([HA](../runbooks/POSTGRES_HA_FAILOVER.md)), a node is connected to one of them. In v1.1.0 only that one can reach its sandboxes; [#446](https://github.com/D2LE2/norix/issues/446) (v1.4.0) solves it.
 

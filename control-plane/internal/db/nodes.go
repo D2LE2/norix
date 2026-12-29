@@ -40,6 +40,8 @@ type Node struct {
 	DiskTotalMB             int64
 	DiskAlert               string // low or critical
 	AutomaticImageCleanup   bool
+	SandboxTiers            []string // Isolations for sandboxes (#387).
+	GVisorVersion           string
 	DiskUse                 *DiskUse // nil: not measured
 	Role                    string
 	Cordoned                bool
@@ -267,7 +269,7 @@ func ListNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) (
 		SELECT id::text, organization_id::text, name, status, last_seen_at,
 		       cpu_cores, memory_total_mb, docker_socket, containerd_socket,
 		       kvm_level, hostname, agent_version, is_local,
-		       cpu_usage_percent, memory_free_mb, disk_free_mb, disk_total_mb, disk_alert, automatic_image_cleanup, `+diskUseColumn+`,
+		       cpu_usage_percent, memory_free_mb, disk_free_mb, disk_total_mb, disk_alert, automatic_image_cleanup, sandbox_tiers, gvisor_version, `+diskUseColumn+`,
 		       role, cordoned, draining, zone, labels::text,
 		       COALESCE(reported_workload_ids, '{}'),
 		       COALESCE(desired_agent_version, ''),
@@ -294,7 +296,7 @@ func ListNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) (
 			&node.Capabilities.CPUCores, &node.Capabilities.MemoryTotalMB,
 			&node.Capabilities.DockerSocket, &node.Capabilities.ContainerdSocket,
 			&node.Capabilities.KVMLevel, &node.Capabilities.Hostname, &node.Capabilities.AgentVersion,
-			&node.IsLocal, &node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert, &node.AutomaticImageCleanup, &node.DiskUse,
+			&node.IsLocal, &node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert, &node.AutomaticImageCleanup, &node.SandboxTiers, &node.GVisorVersion, &node.DiskUse,
 			&node.Role, &node.Cordoned, &node.Draining, &node.Zone, &labelsText,
 			&node.ReportedWorkloadIDs, &node.DesiredAgentVersion, &rotateAt, &cert, &revokedAt,
 		); err != nil {
