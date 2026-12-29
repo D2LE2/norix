@@ -4,6 +4,8 @@ Cada pull request recibe su propia dirección con la app desplegada (#21).
 
 > **Beta.** Varios repositorios pueden usar el mismo panel. Todas sus previews van al mismo proyecto.
 
+Con una [cuenta conectada](./git-providers.md) de GitHub, GitLab o Gitea no necesitas nada de esto: elige **Crear una preview** en la app. Esta página es para el webhook sin cuenta.
+
 ## Cómo funciona
 
 1. Abre **Vistas previas** en el panel. Te da las tres líneas que hay que añadir al panel y la dirección para GitHub.

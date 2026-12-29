@@ -1,3 +1,4 @@
+import { en as repositories } from './modules/repositories'
 import { en as backups } from './modules/backups'
 import { en as shell } from './modules/shell'
 import { en as jobs } from './modules/jobs'
@@ -399,6 +400,7 @@ const en = {
   ...projects,
   ...jobs,
   ...backups,
+  ...repositories,
   ...application,
   ...resources,
   ...infra,
@@ -469,6 +471,23 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/^there is no place outside/, 'error.backup.none'],
   [/was saved with another key of the panel/, 'error.backup.sealed'],
   [/^S3 is not set up correctly/, 'error.backup.setup'],
+  // Connected accounts: internal/gitprovider and internal/api/git_connections.go.
+  [/^this account is no longer connected$/, 'error.git.gone'],
+  [/^this link is not valid any more: start again from Repositories$/, 'error.git.state'],
+  [/^this account of GitHub is already connected/, 'error.git.twice'],
+  [/^another app already makes the previews/, 'error.git.preview'],
+  [/^Norix does not know its own address/, 'error.git.panel'],
+  [/^the address is not valid: it is like https:\/\/gitlab/, 'error.git.address'],
+  [/^the address must start with https/, 'error.git.https'],
+  [/^Norix cannot use the address (?<address>\S+):/, 'error.git.private'],
+  [/^(?<site>\S+) does not accept the key/, 'error.git.key'],
+  [/^the key has no permission to do this in (?<site>\S+)$/, 'error.git.permission'],
+  [/^(?<site>\S+) does not have this, or the key cannot see it$/, 'error.git.missing'],
+  [/^(?<site>\S+) does not answer with SSH/, 'error.git.ssh'],
+  [/^(?<site>\S+) does not answer$/, 'error.git.silent'],
+  [/did not answer like a (?:github|gitlab|gitea)$/, 'error.git.other'],
+  [/^(?<site>\S+) answered (?<code>\d+)$/, 'error.git.code'],
+  [/^choose the repositories in GitHub first$/, 'error.git.choose'],
   // The runs of a job: internal/db/jobs.go and agent/src/jobs.rs.
   [/^it ended with code (?<code>-?\d+)$/, 'error.job.exit'],
   [/^it needed more than (?<mb>\d+) MB of memory$/, 'error.job.memory'],

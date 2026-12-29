@@ -25,6 +25,7 @@ const (
 	AgentService_WatchDesired_FullMethodName            = "/v1.AgentService/WatchDesired"
 	AgentService_ReportObserved_FullMethodName          = "/v1.AgentService/ReportObserved"
 	AgentService_ReportBuild_FullMethodName             = "/v1.AgentService/ReportBuild"
+	AgentService_GitToken_FullMethodName                = "/v1.AgentService/GitToken"
 	AgentService_ReportEdge_FullMethodName              = "/v1.AgentService/ReportEdge"
 	AgentService_ReportNetwork_FullMethodName           = "/v1.AgentService/ReportNetwork"
 	AgentService_ReportWasm_FullMethodName              = "/v1.AgentService/ReportWasm"
@@ -62,6 +63,7 @@ type AgentServiceClient interface {
 	WatchDesired(ctx context.Context, in *WatchDesiredRequest, opts ...grpc.CallOption) (*WatchDesiredResponse, error)
 	ReportObserved(ctx context.Context, in *ReportObservedRequest, opts ...grpc.CallOption) (*ReportObservedResponse, error)
 	ReportBuild(ctx context.Context, in *ReportBuildRequest, opts ...grpc.CallOption) (*ReportBuildResponse, error)
+	GitToken(ctx context.Context, in *GitTokenRequest, opts ...grpc.CallOption) (*GitTokenResponse, error)
 	ReportEdge(ctx context.Context, in *ReportEdgeRequest, opts ...grpc.CallOption) (*ReportEdgeResponse, error)
 	ReportNetwork(ctx context.Context, in *ReportNetworkRequest, opts ...grpc.CallOption) (*ReportNetworkResponse, error)
 	ReportWasm(ctx context.Context, in *ReportWasmRequest, opts ...grpc.CallOption) (*ReportWasmResponse, error)
@@ -152,6 +154,16 @@ func (c *agentServiceClient) ReportBuild(ctx context.Context, in *ReportBuildReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReportBuildResponse)
 	err := c.cc.Invoke(ctx, AgentService_ReportBuild_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) GitToken(ctx context.Context, in *GitTokenRequest, opts ...grpc.CallOption) (*GitTokenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GitTokenResponse)
+	err := c.cc.Invoke(ctx, AgentService_GitToken_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -412,6 +424,7 @@ type AgentServiceServer interface {
 	WatchDesired(context.Context, *WatchDesiredRequest) (*WatchDesiredResponse, error)
 	ReportObserved(context.Context, *ReportObservedRequest) (*ReportObservedResponse, error)
 	ReportBuild(context.Context, *ReportBuildRequest) (*ReportBuildResponse, error)
+	GitToken(context.Context, *GitTokenRequest) (*GitTokenResponse, error)
 	ReportEdge(context.Context, *ReportEdgeRequest) (*ReportEdgeResponse, error)
 	ReportNetwork(context.Context, *ReportNetworkRequest) (*ReportNetworkResponse, error)
 	ReportWasm(context.Context, *ReportWasmRequest) (*ReportWasmResponse, error)
@@ -465,6 +478,9 @@ func (UnimplementedAgentServiceServer) ReportObserved(context.Context, *ReportOb
 }
 func (UnimplementedAgentServiceServer) ReportBuild(context.Context, *ReportBuildRequest) (*ReportBuildResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportBuild not implemented")
+}
+func (UnimplementedAgentServiceServer) GitToken(context.Context, *GitTokenRequest) (*GitTokenResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GitToken not implemented")
 }
 func (UnimplementedAgentServiceServer) ReportEdge(context.Context, *ReportEdgeRequest) (*ReportEdgeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportEdge not implemented")
@@ -663,6 +679,24 @@ func _AgentService_ReportBuild_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ReportBuild(ctx, req.(*ReportBuildRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_GitToken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GitTokenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GitToken(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GitToken_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GitToken(ctx, req.(*GitTokenRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1118,6 +1152,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportBuild",
 			Handler:    _AgentService_ReportBuild_Handler,
+		},
+		{
+			MethodName: "GitToken",
+			Handler:    _AgentService_GitToken_Handler,
 		},
 		{
 			MethodName: "ReportEdge",

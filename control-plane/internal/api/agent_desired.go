@@ -48,7 +48,7 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 		out.Builds = append(out.Builds, &paasv1.DesiredBuild{
 			Id: item.ID, WorkloadId: item.WorkloadID, GitUrl: item.GitURL, GitRef: item.GitRef,
 			DockerfilePath: item.DockerfilePath, ImageTag: item.ImageTag, BuildArgs: item.BuildArgs,
-			Registry: item.Registry, SshPrivateKey: item.SSHPrivateKey,
+			Registry: item.Registry, SshPrivateKey: item.SSHPrivateKey, SshKnownHost: item.SSHKnownHost, AsksGitToken: item.AsksGitToken,
 		})
 	}
 	edgePlan, err := db.GetDesiredEdgePlan(ctx, pool, organizationID, nodeID)

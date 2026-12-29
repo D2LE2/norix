@@ -32,6 +32,9 @@ import {
   listProjects,
 } from '../projects/services/projects-api'
 import { baseName, CODE, DATABASES, portOf, SERVICE_PREFIX, SERVICE_TEXT } from './catalog'
+import { RepositoryPicker, type Picked } from '../repositories/components/RepositoryPicker'
+import { WhenFields } from '../repositories/components/WhenFields'
+import { listConnections, saveGitLink, type Connection } from '../repositories/services/git-api'
 import { JobForm } from '../jobs/components/JobForm'
 import { ComposeForm } from './ComposeForm'
 import { Steps } from './Steps'
@@ -310,8 +313,14 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
   const { t, apiError } = useLocale()
   const navigate = useNavigate()
   const { busy, error, run } = useCreate()
+  // Not known yet, or the accounts that a person can choose from.
+  const [connections, setConnections] = useState<Connection[] | null>(null)
+  const [pasting, setPasting] = useState(!!source)
+  const [picked, setPicked] = useState<Picked | null>(null)
+  const [when, setWhen] = useState({ push: true, pull: false })
   const [url, setUrl] = useState(source)
-  const [name, setName] = useName(url)
+  const fromList = !pasting && !!connections?.length
+  const [name, setName] = useName(fromList ? (picked?.repository.name ?? '') : url)
   const [nodeId, setNodeId] = useState('')
   const [envRows, setEnvRows] = useState<EnvRow[]>([])
   const [access, setAccess] = useState<'public' | 'private' | null>(null)
@@ -320,6 +329,13 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
   // An SSH link needs a key, also for a public repository.
   const isPrivate = access ? access === 'private' : usesSsh(url)
   const page = (app: Workload) => `/projects/${target.projectId}/workloads/${app.id}`
+
+  useEffect(() => {
+    let cancelled = false
+    // Without the list, a person can still paste a link.
+    listConnections().then((all) => { if (!cancelled) setConnections(all.filter((item) => item.ready)) }, () => { if (!cancelled) setConnections([]) })
+    return () => { cancelled = true }
+  }, [])
 
   async function build(app: Workload) {
     try {
@@ -334,11 +350,12 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const gitRef = String(form.get('gitRef') || 'main')
+    const gitRef = fromList ? (picked?.branch ?? '') : String(form.get('gitRef') || 'main')
     const dockerfilePath = String(form.get('dockerfile') || 'Dockerfile')
     const containerPort = Number(form.get('port') || 80)
     void run(async () => {
-      const gitUrl = isPrivate ? toSsh(url) : url.trim()
+      if (fromList && !picked) throw new Error(t('repositories.pickOne'))
+      const gitUrl = fromList ? (picked?.repository.clone_url ?? '') : isPrivate ? toSsh(url) : url.trim()
       if (!gitUrl) throw new Error(t('deployKey.needSsh'))
       const app = await createWorkload({
         projectId: target.projectId,
@@ -355,6 +372,16 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
         envVars: envRowsToMap(envRows),
       })
       const made = { ...app, gitUrl: app.gitUrl || gitUrl, gitRef, dockerfilePath, containerPort }
+      if (fromList && picked) {
+        try {
+          await saveGitLink(app.id, { connection_id: picked.connection.id, repository_id: picked.repository.id, on_push: when.push, on_pull_request: when.pull })
+        } catch (cause) {
+          toast.error(apiError(cause), { duration: 15_000 })
+          navigate(`${page(app)}/configuration`)
+          return
+        }
+        return build(made)
+      }
       if (!isPrivate) return build(made)
       try {
         setWaiting({ app: made, key: await createDeployKey(`apps/${app.id}`) })
@@ -366,10 +393,20 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
     })
   }
 
+  if (!connections) return <LoadingRows rows={4} />
   return (
     <>
+      {connections.length ? (
+        <Button type="button" variant="outline" size="sm" className="mb-5" disabled={busy} onClick={() => setPasting(!pasting)}>{t(pasting ? 'repositories.fromList' : 'repositories.paste')}</Button>
+      ) : (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-hover px-5 py-4 text-sm">
+          <p className="min-w-0 flex-1 basis-64"><strong className="block font-[650]">{t('repositories.offer')}</strong><span className="text-fg-dim">{t('repositories.offerHint')}</span></p>
+          <Button asChild variant="outline"><Link to="/repositories">{t('repositories.offerGo')}</Link></Button>
+        </div>
+      )}
       <form onSubmit={onSubmit}>
         <FieldGroup>
+          {fromList ? <RepositoryPicker connections={connections} value={picked} onChange={setPicked} disabled={busy} /> : <>
           <Field>
             <FieldLabel htmlFor="git-url">{t('create.repository')}</FieldLabel>
             <Input id="git-url" required placeholder="https://github.com/org/repo.git" value={url} onChange={(event) => setUrl(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} />
@@ -379,15 +416,19 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
             <FormSelect id="git-access" value={isPrivate ? 'private' : 'public'} onValueChange={(value) => setAccess(value as 'public' | 'private')} disabled={busy} options={[{ value: 'public', label: t('create.access.public') }, { value: 'private', label: t('create.access.private') }]} />
             <p className="text-sm text-fg-dim">{t('create.accessHint')}</p>
           </Field>
+          </>}
           <Field>
             <FieldLabel htmlFor="git-name">{t('ui.name')}</FieldLabel>
             <Input id="git-name" required value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" disabled={busy} />
           </Field>
+          {fromList ? <WhenFields value={when} onChange={setWhen} disabled={busy} /> : null}
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>
-              <Input id="git-ref" name="gitRef" defaultValue="main" disabled={busy} />
-            </Field>
+            {fromList ? null : (
+              <Field>
+                <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>
+                <Input id="git-ref" name="gitRef" defaultValue="main" disabled={busy} />
+              </Field>
+            )}
             <Field>
               <FieldLabel htmlFor="git-port">{t('ui.containerPort')}</FieldLabel>
               <Input id="git-port" name="port" type="number" min={1} max={65535} required defaultValue={80} disabled={busy} />

@@ -39,6 +39,10 @@ type DesiredBuild struct {
 	BuildArgs      map[string]string
 	Registry       string
 	SSHPrivateKey  string
+	// SSHKnownHost is the identity of a server that the agent does not know.
+	SSHKnownHost string
+	// AsksGitToken: the agent has to ask for a token of GitHub, which works for one hour (#327).
+	AsksGitToken bool
 }
 
 type ObservedBuild struct {
@@ -334,7 +338,10 @@ func ListDesiredBuildsForNode(ctx context.Context, pool *pgxpool.Pool, organizat
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT b.id::text, b.workload_id::text, b.git_url, b.git_ref, b.dockerfile_path, w.name
+		SELECT b.id::text, b.workload_id::text, b.git_url, b.git_ref, b.dockerfile_path, w.name,
+		       EXISTS (SELECT 1 FROM git_links l JOIN git_repositories r USING (connection_id, repository_id)
+		               JOIN git_connections c ON c.id = l.connection_id
+		               WHERE l.workload_id = b.workload_id AND r.clone_url = b.git_url AND c.provider = 'github')
 		FROM builds b
 		JOIN workloads w ON w.id = b.workload_id
 		WHERE b.assigned_node_id = $1::uuid AND b.status = 'pending'
@@ -350,7 +357,7 @@ func ListDesiredBuildsForNode(ctx context.Context, pool *pgxpool.Pool, organizat
 	for rows.Next() {
 		var item DesiredBuild
 		var workloadName string
-		if err := rows.Scan(&item.ID, &item.WorkloadID, &item.GitURL, &item.GitRef, &item.DockerfilePath, &workloadName); err != nil {
+		if err := rows.Scan(&item.ID, &item.WorkloadID, &item.GitURL, &item.GitRef, &item.DockerfilePath, &workloadName, &item.AsksGitToken); err != nil {
 			return nil, err
 		}
 		item.Registry = registry
@@ -370,6 +377,11 @@ func ListDesiredBuildsForNode(ctx context.Context, pool *pgxpool.Pool, organizat
 		result[i].BuildArgs = args
 		if result[i].SSHPrivateKey, err = deployPrivateKey(ctx, tx, AppDeployKey, result[i].WorkloadID, result[i].GitURL); err != nil {
 			return nil, err
+		}
+		if result[i].SSHPrivateKey == "" && !result[i].AsksGitToken {
+			if result[i].SSHPrivateKey, result[i].SSHKnownHost, err = gitRepositoryKey(ctx, tx, result[i].WorkloadID); err != nil {
+				return nil, err
+			}
 		}
 		_, _ = tx.Exec(ctx, `UPDATE builds SET status = 'building', updated_at = NOW() WHERE id = $1::uuid AND status = 'pending'`, result[i].ID)
 	}

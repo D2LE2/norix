@@ -300,6 +300,20 @@ message DesiredBuild {
   string registry = 8;
   // Private deploy key (OpenSSH) for an SSH repository. Only for the assigned node; never log it (#328).
   string ssh_private_key = 9;
+  // Identity of the SSH server, as a line of known_hosts, for one that the agent does not know (#327).
+  string ssh_known_host = 10;
+  // The repository is of a connected GitHub account: ask for its token with GitToken.
+  bool asks_git_token = 11;
+}
+
+message GitTokenRequest {
+  // A build that this node is making.
+  string build_id = 1;
+}
+
+message GitTokenResponse {
+  // Reads one repository, for one hour. Never log it, and never write it to a file.
+  string token = 1;
 }
 
 message ObservedBuild {
@@ -775,6 +789,7 @@ service AgentService {
   rpc WatchDesired(WatchDesiredRequest) returns (WatchDesiredResponse);
   rpc ReportObserved(ReportObservedRequest) returns (ReportObservedResponse);
   rpc ReportBuild(ReportBuildRequest) returns (ReportBuildResponse);
+  rpc GitToken(GitTokenRequest) returns (GitTokenResponse);
   rpc ReportEdge(ReportEdgeRequest) returns (ReportEdgeResponse);
   rpc ReportNetwork(ReportNetworkRequest) returns (ReportNetworkResponse);
   rpc ReportWasm(ReportWasmRequest) returns (ReportWasmResponse);

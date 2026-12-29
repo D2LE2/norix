@@ -75,9 +75,31 @@ async fn run_build_task(
             slots.acquire().await
         }
     };
-    let observed = runtime.run_build_with_timeout(build).await;
+    // Only now: it works for one hour, and the wait can be long.
+    let observed = match build_access(client, state, build).await {
+        Ok(build) => runtime.run_build_with_timeout(&build).await,
+        Err(error) => ObservedBuild {
+            id: build.id.clone(),
+            status: "failed".into(),
+            image: String::new(),
+            message: format!("{error:#}"),
+            log_lines: vec![format!("{error:#}")],
+        },
+    };
     drop(permit);
     report_build_result(client, state, &observed).await;
+}
+
+async fn build_access(
+    client: &AgentClient,
+    state: &NodeState,
+    build: &DesiredBuild,
+) -> Result<DesiredBuild> {
+    let mut build = build.clone();
+    if build.asks_git_token {
+        build.git_token = client.git_token(state, &build.id).await?;
+    }
+    Ok(build)
 }
 
 async fn report_build_result(client: &AgentClient, state: &NodeState, observed: &ObservedBuild) {

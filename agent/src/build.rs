@@ -16,7 +16,7 @@ use crate::compose::sync_checkout;
 use crate::fsutil::confine_to;
 use crate::gitssrf;
 use crate::runtime::Runtime;
-use crate::ssh_key::SshFiles;
+use crate::ssh_key::GitAccess;
 
 /// Default number of builds that run at the same time on one node (#24).
 pub const DEFAULT_BUILD_CONCURRENCY: usize = 2;
@@ -129,16 +129,19 @@ impl Runtime {
         gitssrf::validate_git_url(&build.git_url)?;
         let workdir = BuildDir::new(&std::env::temp_dir())?;
         let clone_dir = workdir.0.join("src");
-        let ssh = SshFiles::new(&build.ssh_private_key)?;
+        let access = match GitAccess::token(&build.git_url, &build.git_token) {
+            Some(token) => Some(token),
+            None => GitAccess::ssh(&build.ssh_private_key, &build.ssh_known_host)?,
+        };
         sync_checkout(
             &build.git_url,
             &build.git_ref,
             &clone_dir,
-            ssh.as_ref(),
+            access.as_ref(),
             &mut logs,
         )
         .await?;
-        drop(ssh); // The build runs code of the repository.
+        drop(access); // The build runs code of the repository.
 
         let (kind, path, discover_logs) =
             resolve_build_source(&clone_dir, &build.dockerfile_path).await?;

@@ -233,6 +233,14 @@ pub struct DesiredBuild {
     pub registry: String,
     #[serde(default)]
     pub ssh_private_key: PrivateKey,
+    /// A line of known_hosts, for a server that this agent does not know.
+    #[serde(default)]
+    pub ssh_known_host: String,
+    #[serde(default)]
+    pub asks_git_token: bool,
+    /// The answer to `asks_git_token` (#327).
+    #[serde(skip)]
+    pub git_token: PrivateKey,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -971,6 +979,20 @@ impl AgentClient {
             )
             .await?;
         text(&answer, "url").context("the panel gave no address for the upload")
+    }
+
+    /// A token of GitHub that reads the repository of a build, for one hour (#327).
+    pub async fn git_token(&self, state: &NodeState, build_id: &str) -> Result<PrivateKey> {
+        let answer = self
+            .post_json(
+                "/v1.AgentService/GitToken",
+                Some(&state.node_token),
+                &serde_json::json!({ "buildId": build_id }),
+            )
+            .await?;
+        text(&answer, "token")
+            .map(PrivateKey::from)
+            .context("the panel gave no token for the repository")
     }
 
     pub async fn report_build(&self, state: &NodeState, build: &ObservedBuild) -> Result<()> {

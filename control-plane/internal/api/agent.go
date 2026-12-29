@@ -16,6 +16,7 @@ import (
 	"github.com/D2LE2/norix/control-plane/internal/desiredwatch"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
+	"github.com/D2LE2/norix/control-plane/internal/gitprovider"
 	versionpkg "github.com/D2LE2/norix/control-plane/internal/version"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -311,6 +312,30 @@ func (service AgentService) ReportComposeStack(ctx context.Context, request *paa
 		return nil, internalError("apply observed compose stack", err)
 	}
 	return &paasv1.ReportComposeStackResponse{}, nil
+}
+
+// GitToken is for a build of this node, while it makes it (#327).
+func (service AgentService) GitToken(ctx context.Context, request *paasv1.GitTokenRequest) (*paasv1.GitTokenResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	app, repository, err := db.GitHubOfBuild(ctx, service.pool, node.OrganizationID, node.ID, request.GetBuildId())
+	if errors.Is(err, db.ErrGitConnectionNotFound) {
+		return nil, failedPrecondition(err.Error())
+	}
+	if err != nil {
+		return nil, internalError("git token", err)
+	}
+	token, err := app.CloneToken(ctx, repository)
+	var problem *gitprovider.Error
+	if errors.As(err, &problem) {
+		return nil, failedPrecondition(problem.Error())
+	}
+	if err != nil {
+		return nil, internalError("git token", err)
+	}
+	return &paasv1.GitTokenResponse{Token: token}, nil
 }
 
 func (service AgentService) VolumeUploadPart(ctx context.Context, request *paasv1.VolumeUploadPartRequest) (*paasv1.VolumeUploadPartResponse, error) {

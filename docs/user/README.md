@@ -23,6 +23,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 3e. [New resource: Norix and Coolify](./new-resource-vs-coolify.md) — what is alike, what is different and what is missing
 4. [Deploying](./deploying.md) — image, Git, Compose
 4f. [Private Git repositories](./deploy-keys.md) — a deploy key for each app (#328)
+4g. [Repositories of GitHub, GitLab and Gitea](./git-providers.md) — a connected account (#327)
 4a. [Compose stacks](./compose-stacks.md) — whole compose file as one unit via `docker compose`
 4b. [Release history & going back to a version](./releases-rollback.md) — immutable snapshots, one-click restore
 4c. [Rolling updates](./rolling-updates.md) — start-before-stop, maxSurge / maxUnavailable
