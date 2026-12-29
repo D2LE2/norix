@@ -45,13 +45,13 @@ func DomainsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		id := request.PathValue("domainID")
 		pages, err := db.ListDomainPages(request.Context(), appPool, identity.OrganizationID, id)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
 			return
 		}
 		checks := checkDomains(request.Context(), net.DefaultResolver, pages, panelAddress(request.Context(), net.DefaultResolver), ownPrefixes())

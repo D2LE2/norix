@@ -75,3 +75,16 @@ func TestGitRemote(t *testing.T) {
 		t.Errorf("a repository in its place: %s %v %v", remote, options, err)
 	}
 }
+
+// An allowlist can open the network of a cloud, but not the address that gives the keys of the server.
+func TestARangeDoesNotOpenTheMetadata(t *testing.T) {
+	policy := Policy{Allowlist: []string{"169.254.0.0/16", "100.64.0.0/10"}}
+	if err := policy.validateResolvedHost("169.254.1.1"); err != nil {
+		t.Error(err)
+	}
+	for _, host := range []string{"169.254.169.254", "100.100.100.200", "::ffff:169.254.169.254"} {
+		if policy.validateResolvedHost(host) == nil {
+			t.Errorf("%s is allowed", host)
+		}
+	}
+}

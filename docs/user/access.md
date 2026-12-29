@@ -18,7 +18,7 @@ The token of the link is after the `#`, so browsers do not send it to the server
 | Administrator | Everything: also invite, remove people and restore the panel |
 | Member | See projects, apps and their logs, but not change them |
 
-**Remove** ends the sessions of the person and their access tokens at once. Their projects and apps stay. Someone who signs in with the account of your company can enter again: remove them there too.
+**Remove** ends the sessions of the person, their access tokens and the invitations that they made at once. Their projects and apps stay. Someone who signs in with the account of your company can enter again: remove them there too.
 
 ## Second step to sign in
 
@@ -73,5 +73,7 @@ Before 1.0.0, Norix saved other `scopes` and did not apply them. Those tokens ca
 Use the same PAT for the Rust CLI (`norix login`) and the MCP server (`NORIX_TOKEN` / `~/.norix/token`) — see [MCP server](./mcp.md).
 
 Invite collaborators at the **GitHub repo** level separately if they develop Norix itself; platform users only need a Norix login.
+
+A token cannot create other tokens, or change the SSO providers, the two-step sign-in or the place of the backups. Do that in the panel. So a stolen token gives no access after you revoke it.
 
 See [`AUTH_OIDC_TOTP.md`](../AUTH_OIDC_TOTP.md) for operator OIDC, **SAML** (metadata import, ACS, SP cert), and TOTP setup.

@@ -100,6 +100,8 @@ Después abre la página de inicio → **Entrar con …** → Dex → vuelve a `
 
 También se puede empezar desde el portal del proveedor de identidad: el panel le pregunta otra vez, y la persona no nota nada.
 
+El proveedor tiene que enviar el correo en un atributo (`email` o `mail`), o un `NameID` con el formato `emailAddress`. Norix no toma otro `NameID` como correo, aunque lo parezca (#678).
+
 Rutas HTTP:
 
 | Método | Ruta | Para qué |

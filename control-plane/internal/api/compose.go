@@ -15,6 +15,8 @@ import (
 	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
+var composeClones = make(chan struct{}, 3)
+
 func (service WorkloadService) AnalyzeComposeFromGit(ctx context.Context, request *paasv1.AnalyzeComposeFromGitRequest) (*paasv1.AnalyzeComposeFromGitResponse, error) {
 	identity, ok := SessionFromContext(ctx)
 	if err := requireSession(identity, ok); err != nil {
@@ -27,6 +29,13 @@ func (service WorkloadService) AnalyzeComposeFromGit(ctx context.Context, reques
 	gitURL := strings.TrimSpace(request.GetGitUrl())
 	if gitURL == "" {
 		return nil, invalidArgument("git url is required")
+	}
+	// They use the disk of the panel.
+	select {
+	case composeClones <- struct{}{}:
+		defer func() { <-composeClones }()
+	default:
+		return nil, connect.NewError(connect.CodeResourceExhausted, "other repositories are being read: try again in a moment")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()

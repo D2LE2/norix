@@ -98,7 +98,10 @@ func (s *backupStore) client() *http.Client {
 	if s.id == "" && s.service == "" {
 		return http.DefaultClient
 	}
-	return gitssrf.PolicyFromEnv().WithPrivateNetworks().HTTPClient(0)
+	client := gitssrf.PolicyFromEnv().WithPrivateNetworks().HTTPClient(0)
+	// S3 does not need them, and one could point to any page of the local network.
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return client
 }
 
 func (s *backupStore) databaseKey(databaseID, file string) string {

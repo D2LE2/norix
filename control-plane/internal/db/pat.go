@@ -198,6 +198,7 @@ func findToken(ctx context.Context, pool *pgxpool.Pool, tokenHash []byte, assist
 		identity.ReadOnly = true
 		identity.Role = "member"
 	}
+	identity.Token = true
 	identity.ExpiresAt = time.Now().UTC().Add(24 * time.Hour)
 	if expiresAt != nil {
 		identity.ExpiresAt = *expiresAt

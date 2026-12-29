@@ -22,7 +22,7 @@ Necesitas dos archivos, y **ninguno puede estar solo en el servidor del panel**:
    0 3 * * * f=/backups/norix-$(date +\%F).sql; ssh root@panel.example.com 'docker exec norix-postgres-1 pg_dump -U norix --no-owner --no-acl norix' > $f.part && mv $f.part $f
    ```
 
-Una copia tiene los datos de todos los usuarios. Guárdala donde solo tú puedas leerla, y lejos del archivo de ajustes.
+Una copia tiene los datos de todos los usuarios. Guárdala donde solo tú puedas leerla y cambiarla, y lejos del archivo de ajustes: la restauración ejecuta lo que dice el archivo. El panel no usa un archivo del bucket que alguien ha cambiado, pero en un servidor nuevo solo tú puedes saber que es el bueno.
 
 ## Recuperar el panel
 

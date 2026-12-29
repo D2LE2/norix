@@ -18,7 +18,7 @@ El token del enlace va después del `#`: el navegador no lo envía al servidor a
 | Administrador | Todo: también invitar, quitar personas y restaurar el panel |
 | Miembro | Ver los proyectos, las apps y sus logs, pero no cambiarlos |
 
-**Quitar** cierra al momento las sesiones de la persona y anula sus tokens. Sus proyectos y apps se quedan. Quien entra con la cuenta de tu empresa puede volver a entrar: quítalo también allí.
+**Quitar** cierra al momento las sesiones de la persona y anula sus tokens y las invitaciones que hizo. Sus proyectos y apps se quedan. Quien entra con la cuenta de tu empresa puede volver a entrar: quítalo también allí.
 
 ## Segundo paso para entrar
 
@@ -69,5 +69,7 @@ Los topes duros de entorno (`NORIX_MAX_*`) siguen aplicando — ver [límites de
 | Lo mismo que tú | `"scopes": ["*"]`, o nada | Todo lo que puedes hacer tú. La CLI y Terraform lo necesitan para desplegar |
 
 Antes de la 1.0.0, Norix guardaba otros `scopes` y no los aplicaba. Esos tokens ahora solo pueden mirar. Auditoría: `user.pat_created` / `user.pat_revoked`. Issue #22.
+
+Un token no puede crear otros tokens, ni cambiar los proveedores de SSO, la verificación en dos pasos o el sitio de las copias. Hazlo en el panel. Así, un token robado no da acceso después de revocarlo.
 
 El mismo PAT sirve para la CLI (`norix login`) y el servidor MCP (`NORIX_TOKEN` / `~/.norix/token`) — ver [Servidor MCP](./mcp.md).

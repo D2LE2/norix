@@ -26,7 +26,7 @@ func OpsLogsIngestHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		if err := requireMutator(identity); err != nil {
@@ -53,7 +53,7 @@ func OpsLogsIngestHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		level := strings.ToLower(strings.TrimSpace(payload.Level))
 		inserted, err := db.InsertLogSegmentsBatch(request.Context(), appPool, identity.OrganizationID, payload.ProjectID, payload.WorkloadID, payload.Lines, level)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("save log lines", err).Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(response, map[string]any{"ingested": inserted})

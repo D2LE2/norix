@@ -15,7 +15,7 @@ func DeployKeyHandler(appPool, systemPool *pgxpool.Pool, owner db.DeployKeyOwner
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		if request.Method != http.MethodGet && requireMutator(identity) != nil {

@@ -170,12 +170,12 @@ func MetricsPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		page, err := db.GetMetricsPage(request.Context(), appPool, identity.OrganizationID)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(response, page)

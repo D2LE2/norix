@@ -81,6 +81,26 @@ func TestChangeAndRemovePerson(t *testing.T) {
 	if role := f.teamRole(person.ID); role != "admin" {
 		t.Fatalf("role in the team = %s", role)
 	}
+	// Who loses the role cannot come back with a link that they made.
+	invite := func(by string) string {
+		token, err := db.CreateInvitation(f.ctx, f.app, f.admin, f.org, "back."+time.Now().Format("150405.000000000")+"@example.com", "admin", db.AuditActor{Email: by})
+		f.must(err)
+		return token
+	}
+	gone := func(token string) {
+		t.Helper()
+		if _, err := db.FindInvitation(f.ctx, f.admin, token); !errors.Is(err, db.ErrInvitationInvalid) {
+			t.Fatalf("the link still works: %v", err)
+		}
+	}
+	mine, kept := invite(person.Email), invite("owner@example.com")
+	f.must(db.ChangeRole(f.ctx, f.app, f.org, person.ID, "member", actor))
+	gone(mine)
+	if _, err := db.FindInvitation(f.ctx, f.admin, kept); err != nil {
+		t.Fatalf("the link of another person: %v", err)
+	}
+	f.must(db.ChangeRole(f.ctx, f.app, f.org, person.ID, "admin", actor))
+	mine = invite(person.Email)
 	for who, by := range map[string]string{owner: person.ID, person.ID: person.ID} {
 		if err := db.RemovePerson(f.ctx, f.app, f.org, who, db.AuditActor{UserID: by}); !errors.Is(err, db.ErrPersonProtected) {
 			t.Fatalf("the owner or oneself was removed: %v", err)
@@ -94,6 +114,7 @@ func TestChangeAndRemovePerson(t *testing.T) {
 	f.must(err)
 	f.must(db.CreateSession(f.ctx, f.admin, f.org, person.ID, hash, time.Now().Add(time.Hour)))
 	f.must(db.RemovePerson(f.ctx, f.app, f.org, person.ID, actor))
+	gone(mine)
 	var left int
 	f.must(f.admin.QueryRow(f.ctx, `SELECT (SELECT count(*) FROM sessions WHERE user_id = $1::uuid) + (SELECT count(*) FROM team_members WHERE user_id = $1::uuid)`, person.ID).Scan(&left))
 	people, err := db.ListPeople(f.ctx, f.app, f.org)

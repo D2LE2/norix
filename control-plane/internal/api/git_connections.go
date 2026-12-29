@@ -58,7 +58,7 @@ func (g GitConnections) handle(change bool, answer func(context.Context, gitRequ
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, g.SystemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		// Also to look at the repositories: their names can be private.
@@ -308,7 +308,7 @@ func (g GitConnections) useRepository(ctx context.Context, r gitRequest, connect
 		if err != nil {
 			return err
 		}
-		if err := server.EnsureHook(ctx, repository, hookAddress(panel, connection.ID), connection.WebhookSecret); err != nil {
+		if err := server.EnsureHook(ctx, repository, hookAddress(panel, connection.ID), gitprovider.HookSecret(connection.WebhookSecret, repository.ID)); err != nil {
 			return err
 		}
 	}
@@ -356,7 +356,12 @@ func (g GitConnections) webhook(response http.ResponseWriter, request *http.Requ
 		http.Error(response, "read body", http.StatusBadRequest)
 		return
 	}
-	if !gitprovider.Verify(connection.Provider, connection.WebhookSecret, request.Header, body) {
+	secret, sender := connection.WebhookSecret, int64(0)
+	if connection.Provider != gitprovider.GitHub {
+		sender = gitprovider.Sender(body)
+		secret = gitprovider.HookSecret(secret, sender)
+	}
+	if !gitprovider.Verify(connection.Provider, secret, request.Header, body) {
 		http.Error(response, "invalid signature", http.StatusUnauthorized)
 		return
 	}
@@ -364,6 +369,9 @@ func (g GitConnections) webhook(response http.ResponseWriter, request *http.Requ
 	if err != nil {
 		http.Error(response, "invalid json", http.StatusBadRequest)
 		return
+	}
+	if sender != 0 {
+		event.Repository = sender
 	}
 	done := 0
 	if event.Kind != "" {
@@ -438,7 +446,7 @@ func (g GitConnections) preview(ctx context.Context, connection db.GitConnection
 		return true, destroyPreview(ctx, g.AppPool, connection.TenantID, app.ProjectID, name, event.Number, comment)
 	}
 	// Anyone can open one, and a preview runs its code on the servers of Norix (#350).
-	if event.Fork || event.Commit == "" {
+	if event.Fork || !gitprovider.IsCommit(event.Commit) {
 		return false, nil
 	}
 	environment, err := db.PreviewEnvironment(ctx, g.AppPool, connection.TenantID, app.ProjectID)
