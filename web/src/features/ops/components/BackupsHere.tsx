@@ -17,7 +17,7 @@ export function BackupsHere({ destination, canChange }: { destination: Destinati
   const { t } = useLocale()
   if (!destination || destination.source) return null
   return (
-    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hover px-6 py-4 text-sm">
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hover px-(--nx-pad) py-4 text-sm">
       <div>
         <h2 className="font-[650]">{t('backups.here')}</h2>
         <p className="text-fg-dim">{t('backups.hereWhy')}</p>

@@ -186,7 +186,7 @@ function InviteForm({ onClose, onCreated }: { onClose: () => void; onCreated: ()
 
   if (link) {
     return (
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-6">
         <DialogHeader>
           <DialogTitle>{t('access.linkTitle')}</DialogTitle>
           <DialogDescription>{t('access.linkBody', { email: email.trim() })}</DialogDescription>
@@ -197,7 +197,7 @@ function InviteForm({ onClose, onCreated }: { onClose: () => void; onCreated: ()
     )
   }
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader>
         <DialogTitle>{t('access.invite')}</DialogTitle>
         <DialogDescription>{t('access.inviteBody')}</DialogDescription>
@@ -233,7 +233,7 @@ function RoleForm({ person, onClose, onSaved }: { person: Person; onClose: () =>
     }
   }
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader>
         <DialogTitle>{t('access.changeRole')}</DialogTitle>
         <DialogDescription>{person.name} · {person.email}</DialogDescription>

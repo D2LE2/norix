@@ -80,7 +80,7 @@ export function SharedVariables({ teamId, canChange }: { teamId?: string; canCha
             </tbody>
           </table>
         ) : (
-          <ResourceEmpty icon={<KeyRound />} title={t('teams.sharedVars.empty')} description={t(add ? 'project.vars.emptyHint' : 'projectDetail.sharedVars.readOnly')} actionLabel={add ? t('project.vars.add') : undefined} onAction={add} />
+          <ResourceEmpty quiet={!!teamId} icon={<KeyRound />} title={t('teams.sharedVars.empty')} description={t(add ? 'project.vars.emptyHint' : 'projectDetail.sharedVars.readOnly')} actionLabel={add ? t('project.vars.add') : undefined} onAction={add} />
         )}
       </LayerCard>
       <Dialog open={adding} onOpenChange={setAdding}>
@@ -131,7 +131,7 @@ function VariableForm({ save, onClose, onSaved }: { save: (key: string, value: s
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader><DialogTitle>{t('project.vars.add')}</DialogTitle><DialogDescription>{t('project.vars.addHint')}</DialogDescription></DialogHeader>
       <FormField label={t('project.vars.name')} error={error}>
         {(field) => <Input {...field} name="key" required autoFocus autoComplete="off" spellCheck={false} className="nx-mono" />}

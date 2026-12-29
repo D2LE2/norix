@@ -123,7 +123,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
 }
 
 function Nothing({ children }: { children: ReactNode }) {
-  return <p className="p-6 text-sm text-fg-dim">{children}</p>
+  return <p className="p-(--nx-pad) text-sm text-fg-dim">{children}</p>
 }
 
 /** `quiet`: something else is the main action now. */

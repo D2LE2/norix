@@ -69,7 +69,7 @@ export function PreviewsPage() {
                         </td>
                         <td data-label={t('previews.address')}>
                           {item.previewUrl ? (
-                            <a href={item.previewUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:underline [overflow-wrap:anywhere]">
+                            <a href={item.previewUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:underline [overflow-wrap:anywhere]">
                               {item.previewUrl.replace(/^https?:\/\//, '')}
                               <ExternalLink className="size-3.5 shrink-0 text-fg-faint" aria-hidden />
                             </a>

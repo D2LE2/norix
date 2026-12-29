@@ -137,7 +137,7 @@ function JobView({ projectId, jobId, section }: { projectId: string; jobId: stri
   return (
     <ResourceWorkspace chrome={chrome} summary={sentence(job, t, locale)}>
       {failure}
-      {orphan ? <p role="alert" className="rounded-2xl bg-err-wash px-6 py-4 text-sm">{t('jobs.orphan')} <Link to={`${base}/settings`} className="underline underline-offset-4">{t('ui.settings')}</Link></p> : null}
+      {orphan ? <p role="alert" className="rounded-2xl bg-err-wash px-(--nx-pad) py-4 text-sm">{t('jobs.orphan')} <Link to={`${base}/settings`} className="underline underline-offset-4">{t('ui.settings')}</Link></p> : null}
       {section === 'runs' ? (
         <LayerCard flush title={t('jobs.runs')} description={t('jobs.runsHint')}>
           <Runs runs={runs} onOpen={setOpenRun} />
@@ -154,7 +154,7 @@ function JobView({ projectId, jobId, section }: { projectId: string; jobId: stri
       ) : (
         <>
           {failed ? (
-            <section role="alert" className="rounded-2xl bg-err-wash px-6 py-4 text-sm">
+            <section role="alert" className="rounded-2xl bg-err-wash px-(--nx-pad) py-4 text-sm">
               <h2 className="mb-1 font-[650]">{t('jobs.lastFailed')}</h2>
               <p className="text-fg-dim [overflow-wrap:anywhere]">{apiError(failed.error)}</p>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -178,7 +178,7 @@ function JobView({ projectId, jobId, section }: { projectId: string; jobId: stri
           </LayerCard>
           <LayerCard flush title={t('jobs.lastRuns')}>
             <Runs runs={runs.slice(0, 5)} onOpen={setOpenRun} />
-            {runs.length > 5 ? <p className="border-t border-[var(--nx-divider)] px-6 py-3 text-sm"><Link to={`${base}/runs`} className="underline underline-offset-4">{t('jobs.allRuns')}</Link></p> : null}
+            {runs.length > 5 ? <p className="border-t border-[var(--nx-divider)] px-(--nx-pad) py-3 text-sm"><Link to={`${base}/runs`} className="underline underline-offset-4">{t('jobs.allRuns')}</Link></p> : null}
           </LayerCard>
         </>
       )}
@@ -241,7 +241,7 @@ function RunState({ run }: { run: JobRun }) {
 
 function Runs({ runs, onOpen }: { runs: JobRun[]; onOpen: (run: JobRun) => void }) {
   const { t, locale } = useLocale()
-  if (runs.length === 0) return <p className="px-6 py-6 text-sm text-fg-dim">{t('jobs.noRuns')}</p>
+  if (runs.length === 0) return <p className="p-(--nx-pad) text-sm text-fg-dim">{t('jobs.noRuns')}</p>
   return (
     <table className="nx-table nx-table--stack">
       <thead>

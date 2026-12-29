@@ -59,7 +59,7 @@ export function CardToolbar({ children, className }: { children: ReactNode; clas
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-2 border-b border-[var(--nx-divider)] px-4 py-3 sm:px-6',
+        'flex flex-wrap items-center gap-2 border-b border-[var(--nx-divider)] px-(--nx-pad) py-3',
         className,
       )}
     >

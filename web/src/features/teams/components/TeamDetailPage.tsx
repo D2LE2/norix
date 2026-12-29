@@ -95,7 +95,7 @@ export function TeamDetailPage() {
               ))}
             </tbody>
           </table>
-        ) : <p className="px-5 py-6 text-sm text-fg-dim">{t('teams.noMembers')}</p>}
+        ) : <p className="p-(--nx-pad) text-sm text-fg-dim">{t('teams.noMembers')}</p>}
       </LayerCard>
 
       <Limits key={JSON.stringify(LIMITS.map((item) => String(quota[item.name])))} usage={usage} quota={quota} canChange={manages} onSaved={refresh} />
@@ -131,7 +131,7 @@ function Limits({ usage, quota, canChange, onSaved }: { usage: TeamUsageItem; qu
 
   return (
     <LayerCard title={t('access.limits')} description={t('access.limitsHint')}>
-      <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+      <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
         <FieldGrid>
           {LIMITS.map((item) => (
             <FormField key={item.name} label={t(item.label)} help={t('access.limit.used', { n: String(usage[item.used]) })}>
@@ -140,7 +140,7 @@ function Limits({ usage, quota, canChange, onSaved }: { usage: TeamUsageItem; qu
           ))}
         </FieldGrid>
         {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
-        {canChange ? <Button type="submit" className="self-start" disabled={busy}>{t('access.save')}</Button> : null}
+        {canChange ? <Button type="submit" variant="outline" className="self-start" disabled={busy}>{t('access.save')}</Button> : null}
       </form>
     </LayerCard>
   )
@@ -180,7 +180,7 @@ function AddMember({ team, members, onClose, onSaved }: { team: TeamItem; member
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader><DialogTitle>{t('teams.inviteMember')}</DialogTitle><DialogDescription>{t('access.addMemberHint')}</DialogDescription></DialogHeader>
       {people?.length ? (
         <>

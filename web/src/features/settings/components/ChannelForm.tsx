@@ -78,7 +78,7 @@ export function ChannelForm({ channel, projects, emailReady, onClose, onDone }: 
   }
 
   return (
-    <form className="flex min-w-0 flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex min-w-0 flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader>
         <DialogTitle>{channel ? t('notify.change', { name: channel.name }) : t('notify.add')}</DialogTitle>
         <DialogDescription>{t('notify.formHint')}</DialogDescription>
@@ -151,7 +151,7 @@ export function ChannelForm({ channel, projects, emailReady, onClose, onDone }: 
 
 function Check({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (
-    <label className="flex min-h-6 cursor-pointer items-center gap-2.5 text-sm">
+    <label className="flex min-h-6 cursor-pointer items-center gap-2 text-sm">
       <input type="checkbox" className="size-4 shrink-0 accent-[var(--nx-brand)]" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       {label}
     </label>

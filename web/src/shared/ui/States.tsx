@@ -21,7 +21,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        'flex flex-col gap-4 rounded-2xl bg-err-wash px-6 py-4 sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-4 rounded-2xl bg-err-wash px-(--nx-pad) py-4 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
@@ -48,7 +48,7 @@ export function LoadingRows({ rows = 4, columns = 4, className }: { rows?: numbe
   return (
     <div className={cn('divide-y divide-[var(--nx-divider)]', className)} role="status" aria-label={t('ui.loading')}>
       {Array.from({ length: rows }).map((_, r) => (
-        <div key={r} className="flex h-(--nx-row) items-center gap-6 px-6">
+        <div key={r} className="flex h-(--nx-row) items-center gap-6 px-(--nx-pad)">
           {Array.from({ length: columns }).map((__, c) => (
             <div
               key={c}
