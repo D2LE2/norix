@@ -16,6 +16,70 @@ message Sandbox {
   string egress_mode = 9;
   int64 expires_at = 10;
   bool pool_ready = 11;
+  // The state of the sandbox (#386). `status` keeps the words of 1.0.0.
+  SandboxState state = 12;
+  // Why it failed, for a person.
+  string state_message = 13;
+  // What was asked: best-available, require-gvisor, require-microvm or allow-container.
+  string isolation = 14;
+  // What it has: container or gvisor. Empty until it has a node.
+  string tier = 15;
+  string node_id = 16;
+  string node_name = 17;
+  // It stops after this time without a command, a file or a visit. 0: never.
+  int32 idle_timeout_seconds = 18;
+  int64 last_active_at = 19;
+  int64 created_at = 20;
+  // Addresses that the sandbox can reach with egress_mode "restricted": example.com, *.example.com,
+  // 203.0.113.0/24, and with a port after ":".
+  repeated string egress_allow = 21;
+  repeated SandboxPort ports = 22;
+  int32 disk_mb = 23;
+  // Names of its secrets. The values never come back.
+  repeated string secret_names = 24;
+}
+
+enum SandboxState {
+  SANDBOX_STATE_UNSPECIFIED = 0;
+  SANDBOX_STATE_CREATING = 1;
+  SANDBOX_STATE_RUNNING = 2;
+  // Reserved for the versions with snapshots.
+  SANDBOX_STATE_PAUSED = 3;
+  SANDBOX_STATE_STOPPING = 4;
+  SANDBOX_STATE_STOPPED = 5;
+  SANDBOX_STATE_FAILED = 6;
+  SANDBOX_STATE_EXPIRED = 7;
+  SANDBOX_STATE_DELETED = 8;
+}
+
+message SandboxPort {
+  int32 port = 1;
+  // public: everybody with the address. token: also needs its token. private: a session of the panel.
+  string access = 2;
+  string url = 3;
+  // Only in the answer of ExposeSandboxPort, for "token".
+  string token = 4;
+}
+
+// SandboxError goes with the errors of this service, for a program that has to decide what to do.
+message SandboxError {
+  SandboxErrorReason reason = 1;
+}
+
+enum SandboxErrorReason {
+  SANDBOX_ERROR_REASON_UNSPECIFIED = 0;
+  SANDBOX_ERROR_REASON_INVALID = 1;
+  SANDBOX_ERROR_REASON_NOT_FOUND = 2;
+  SANDBOX_ERROR_REASON_QUOTA = 3;
+  // No node can take it now: not connected, paused or full.
+  SANDBOX_ERROR_REASON_NO_NODE = 4;
+  // No node has the isolation that was asked. It is never lowered in silence.
+  SANDBOX_ERROR_REASON_ISOLATION = 5;
+  SANDBOX_ERROR_REASON_NODE_OFFLINE = 6;
+  // It is stopped, expired or failed.
+  SANDBOX_ERROR_REASON_NOT_RUNNING = 7;
+  SANDBOX_ERROR_REASON_FILE = 8;
+  SANDBOX_ERROR_REASON_UNSUPPORTED = 9;
 }
 
 message ListSandboxesRequest {
@@ -36,10 +100,162 @@ message CreateSandboxRequest {
   int32 cpu = 5;
   int32 memory_mb = 6;
   string egress_mode = 7;
+  string isolation = 8;
+  int32 idle_timeout_seconds = 9;
+  repeated string egress_allow = 10;
+  map<string, string> env = 11;
+  // Only for this sandbox: not in its image, its description or its logs.
+  map<string, string> secrets = 12;
+  int32 disk_mb = 13;
 }
 
 message CreateSandboxResponse {
   Sandbox sandbox = 1;
+}
+
+message GetSandboxRequest {
+  string id = 1;
+}
+
+message GetSandboxResponse {
+  Sandbox sandbox = 1;
+}
+
+message StartSandboxRequest {
+  string id = 1;
+}
+
+message StartSandboxResponse {
+  Sandbox sandbox = 1;
+}
+
+// Its files stay, and its programs end.
+message StopSandboxRequest {
+  string id = 1;
+}
+
+message StopSandboxResponse {
+  Sandbox sandbox = 1;
+}
+
+message ExtendSandboxRequest {
+  string id = 1;
+  // From now.
+  int32 ttl_seconds = 2;
+}
+
+message ExtendSandboxResponse {
+  Sandbox sandbox = 1;
+}
+
+message SetSandboxEgressRequest {
+  string id = 1;
+  string egress_mode = 2;
+  repeated string egress_allow = 3;
+}
+
+message SetSandboxEgressResponse {
+  Sandbox sandbox = 1;
+}
+
+// The output of a command while it runs.
+message StreamExecSandboxRequest {
+  string id = 1;
+  repeated string command = 2;
+  map<string, string> env = 3;
+  string cwd = 4;
+  // At most 1 MiB. For more, write a file.
+  bytes stdin = 5;
+  // 0: until the command ends.
+  int32 timeout_seconds = 6;
+}
+
+message StreamExecSandboxResponse {
+  oneof event {
+    bytes stdout = 1;
+    bytes stderr = 2;
+    SandboxExit exit = 3;
+  }
+}
+
+message SandboxExit {
+  int32 code = 1;
+  // It passed timeout_seconds.
+  bool timed_out = 2;
+}
+
+message SandboxFile {
+  string path = 1;
+  bool directory = 2;
+  int64 size_bytes = 3;
+  int64 modified_at = 4;
+  uint32 mode = 5;
+  // Where a symbolic link goes. Empty for the rest.
+  string link = 6;
+}
+
+// The contents go in HTTP: GET and PUT /api/sandboxes/{id}/files?path=…
+message ListSandboxFilesRequest {
+  string id = 1;
+  string path = 2;
+}
+
+message ListSandboxFilesResponse {
+  repeated SandboxFile files = 1;
+  // There are more, and they are not here.
+  bool cut = 2;
+}
+
+message StatSandboxFileRequest {
+  string id = 1;
+  string path = 2;
+}
+
+message StatSandboxFileResponse {
+  SandboxFile file = 1;
+}
+
+message MakeSandboxDirRequest {
+  string id = 1;
+  string path = 2;
+}
+
+message MakeSandboxDirResponse {}
+
+message DeleteSandboxFileRequest {
+  string id = 1;
+  string path = 2;
+  // Needed for a directory with something in it.
+  bool recursive = 3;
+}
+
+message DeleteSandboxFileResponse {}
+
+message ExposeSandboxPortRequest {
+  string id = 1;
+  int32 port = 2;
+  string access = 3;
+}
+
+message ExposeSandboxPortResponse {
+  SandboxPort port = 1;
+}
+
+message CloseSandboxPortRequest {
+  string id = 1;
+  int32 port = 2;
+}
+
+message CloseSandboxPortResponse {}
+
+// Planned for 1.3.0: until then it answers "unimplemented".
+message SnapshotSandboxRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message SnapshotSandboxResponse {
+  string snapshot_id = 1;
 }
 
 message DestroySandboxRequest {
@@ -90,4 +306,17 @@ service SandboxService {
   rpc DestroySandbox(DestroySandboxRequest) returns (DestroySandboxResponse);
   rpc ExecSandbox(ExecSandboxRequest) returns (ExecSandboxResponse);
   rpc RunSandbox(RunSandboxRequest) returns (RunSandboxResponse);
+  rpc GetSandbox(GetSandboxRequest) returns (GetSandboxResponse);
+  rpc StartSandbox(StartSandboxRequest) returns (StartSandboxResponse);
+  rpc StopSandbox(StopSandboxRequest) returns (StopSandboxResponse);
+  rpc ExtendSandbox(ExtendSandboxRequest) returns (ExtendSandboxResponse);
+  rpc SetSandboxEgress(SetSandboxEgressRequest) returns (SetSandboxEgressResponse);
+  rpc StreamExecSandbox(StreamExecSandboxRequest) returns (stream StreamExecSandboxResponse);
+  rpc ListSandboxFiles(ListSandboxFilesRequest) returns (ListSandboxFilesResponse);
+  rpc StatSandboxFile(StatSandboxFileRequest) returns (StatSandboxFileResponse);
+  rpc MakeSandboxDir(MakeSandboxDirRequest) returns (MakeSandboxDirResponse);
+  rpc DeleteSandboxFile(DeleteSandboxFileRequest) returns (DeleteSandboxFileResponse);
+  rpc ExposeSandboxPort(ExposeSandboxPortRequest) returns (ExposeSandboxPortResponse);
+  rpc CloseSandboxPort(CloseSandboxPortRequest) returns (CloseSandboxPortResponse);
+  rpc SnapshotSandbox(SnapshotSandboxRequest) returns (SnapshotSandboxResponse);
 }

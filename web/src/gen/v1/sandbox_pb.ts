@@ -2,15 +2,15 @@
 // @generated from file v1/sandbox.proto (package v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file v1/sandbox.proto.
  */
 export const file_v1_sandbox: GenFile = /*@__PURE__*/
-  fileDesc("ChB2MS9zYW5kYm94LnByb3RvEgJ2MSLLAQoHU2FuZGJveBIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIdGVtcGxhdGUYBCABKAkSDgoGc3RhdHVzGAUgASgJEhMKC3R0bF9zZWNvbmRzGAYgASgFEgsKA2NwdRgHIAEoBRIRCgltZW1vcnlfbWIYCCABKAUSEwoLZWdyZXNzX21vZGUYCSABKAkSEgoKZXhwaXJlc19hdBgKIAEoAxISCgpwb29sX3JlYWR5GAsgASgIIioKFExpc3RTYW5kYm94ZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiSgoVTGlzdFNhbmRib3hlc1Jlc3BvbnNlEh4KCXNhbmRib3hlcxgBIAMoCzILLnYxLlNhbmRib3gSEQoJYXZhaWxhYmxlGAIgASgIIpQBChRDcmVhdGVTYW5kYm94UmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEAoIdGVtcGxhdGUYAyABKAkSEwoLdHRsX3NlY29uZHMYBCABKAUSCwoDY3B1GAUgASgFEhEKCW1lbW9yeV9tYhgGIAEoBRITCgtlZ3Jlc3NfbW9kZRgHIAEoCSI1ChVDcmVhdGVTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giIwoVRGVzdHJveVNhbmRib3hSZXF1ZXN0EgoKAmlkGAEgASgJIhgKFkRlc3Ryb3lTYW5kYm94UmVzcG9uc2UiSgoSRXhlY1NhbmRib3hSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB2NvbW1hbmQYAiADKAkSFwoPdGltZW91dF9zZWNvbmRzGAMgASgFIkkKE0V4ZWNTYW5kYm94UmVzcG9uc2USDgoGb3V0cHV0GAEgASgJEhEKCWV4aXRfY29kZRgCIAEoBRIPCgdydW50aW1lGAMgASgJItMBChFSdW5TYW5kYm94UmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEAoIdGVtcGxhdGUYAyABKAkSEwoLdHRsX3NlY29uZHMYBCABKAUSCwoDY3B1GAUgASgFEhEKCW1lbW9yeV9tYhgGIAEoBRITCgtlZ3Jlc3NfbW9kZRgHIAEoCRIPCgdjb21tYW5kGAggAygJEhcKD3RpbWVvdXRfc2Vjb25kcxgJIAEoBRIWCg5wcmVmZXJfbWljcm92bRgKIAEoCCJmChJSdW5TYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3gSDgoGb3V0cHV0GAIgASgJEhEKCWV4aXRfY29kZRgDIAEoBRIPCgdydW50aW1lGAQgASgJMuICCg5TYW5kYm94U2VydmljZRJECg1MaXN0U2FuZGJveGVzEhgudjEuTGlzdFNhbmRib3hlc1JlcXVlc3QaGS52MS5MaXN0U2FuZGJveGVzUmVzcG9uc2USRAoNQ3JlYXRlU2FuZGJveBIYLnYxLkNyZWF0ZVNhbmRib3hSZXF1ZXN0GhkudjEuQ3JlYXRlU2FuZGJveFJlc3BvbnNlEkcKDkRlc3Ryb3lTYW5kYm94EhkudjEuRGVzdHJveVNhbmRib3hSZXF1ZXN0GhoudjEuRGVzdHJveVNhbmRib3hSZXNwb25zZRI+CgtFeGVjU2FuZGJveBIWLnYxLkV4ZWNTYW5kYm94UmVxdWVzdBoXLnYxLkV4ZWNTYW5kYm94UmVzcG9uc2USOwoKUnVuU2FuZGJveBIVLnYxLlJ1blNhbmRib3hSZXF1ZXN0GhYudjEuUnVuU2FuZGJveFJlc3BvbnNlQnsKBmNvbS52MUIMU2FuZGJveFByb3RvUAFaO2dpdGh1Yi5jb20vRDJMRTIvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
+  fileDesc("ChB2MS9zYW5kYm94LnByb3RvEgJ2MSLvAwoHU2FuZGJveBIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIdGVtcGxhdGUYBCABKAkSDgoGc3RhdHVzGAUgASgJEhMKC3R0bF9zZWNvbmRzGAYgASgFEgsKA2NwdRgHIAEoBRIRCgltZW1vcnlfbWIYCCABKAUSEwoLZWdyZXNzX21vZGUYCSABKAkSEgoKZXhwaXJlc19hdBgKIAEoAxISCgpwb29sX3JlYWR5GAsgASgIEh8KBXN0YXRlGAwgASgOMhAudjEuU2FuZGJveFN0YXRlEhUKDXN0YXRlX21lc3NhZ2UYDSABKAkSEQoJaXNvbGF0aW9uGA4gASgJEgwKBHRpZXIYDyABKAkSDwoHbm9kZV9pZBgQIAEoCRIRCglub2RlX25hbWUYESABKAkSHAoUaWRsZV90aW1lb3V0X3NlY29uZHMYEiABKAUSFgoObGFzdF9hY3RpdmVfYXQYEyABKAMSEgoKY3JlYXRlZF9hdBgUIAEoAxIUCgxlZ3Jlc3NfYWxsb3cYFSADKAkSHgoFcG9ydHMYFiADKAsyDy52MS5TYW5kYm94UG9ydBIPCgdkaXNrX21iGBcgASgFEhQKDHNlY3JldF9uYW1lcxgYIAMoCSJHCgtTYW5kYm94UG9ydBIMCgRwb3J0GAEgASgFEg4KBmFjY2VzcxgCIAEoCRILCgN1cmwYAyABKAkSDQoFdG9rZW4YBCABKAkiNgoMU2FuZGJveEVycm9yEiYKBnJlYXNvbhgBIAEoDjIWLnYxLlNhbmRib3hFcnJvclJlYXNvbiIqChRMaXN0U2FuZGJveGVzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJIkoKFUxpc3RTYW5kYm94ZXNSZXNwb25zZRIeCglzYW5kYm94ZXMYASADKAsyCy52MS5TYW5kYm94EhEKCWF2YWlsYWJsZRgCIAEoCCKwAwoUQ3JlYXRlU2FuZGJveFJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHRlbXBsYXRlGAMgASgJEhMKC3R0bF9zZWNvbmRzGAQgASgFEgsKA2NwdRgFIAEoBRIRCgltZW1vcnlfbWIYBiABKAUSEwoLZWdyZXNzX21vZGUYByABKAkSEQoJaXNvbGF0aW9uGAggASgJEhwKFGlkbGVfdGltZW91dF9zZWNvbmRzGAkgASgFEhQKDGVncmVzc19hbGxvdxgKIAMoCRIuCgNlbnYYCyADKAsyIS52MS5DcmVhdGVTYW5kYm94UmVxdWVzdC5FbnZFbnRyeRI2CgdzZWNyZXRzGAwgAygLMiUudjEuQ3JlYXRlU2FuZGJveFJlcXVlc3QuU2VjcmV0c0VudHJ5Eg8KB2Rpc2tfbWIYDSABKAUaKgoIRW52RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARouCgxTZWNyZXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASI1ChVDcmVhdGVTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giHwoRR2V0U2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkiMgoSR2V0U2FuZGJveFJlc3BvbnNlEhwKB3NhbmRib3gYASABKAsyCy52MS5TYW5kYm94IiEKE1N0YXJ0U2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkiNAoUU3RhcnRTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giIAoSU3RvcFNhbmRib3hSZXF1ZXN0EgoKAmlkGAEgASgJIjMKE1N0b3BTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giNwoURXh0ZW5kU2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkSEwoLdHRsX3NlY29uZHMYAiABKAUiNQoVRXh0ZW5kU2FuZGJveFJlc3BvbnNlEhwKB3NhbmRib3gYASABKAsyCy52MS5TYW5kYm94IlAKF1NldFNhbmRib3hFZ3Jlc3NSZXF1ZXN0EgoKAmlkGAEgASgJEhMKC2VncmVzc19tb2RlGAIgASgJEhQKDGVncmVzc19hbGxvdxgDIAMoCSI4ChhTZXRTYW5kYm94RWdyZXNzUmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3gizAEKGFN0cmVhbUV4ZWNTYW5kYm94UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdjb21tYW5kGAIgAygJEjIKA2VudhgDIAMoCzIlLnYxLlN0cmVhbUV4ZWNTYW5kYm94UmVxdWVzdC5FbnZFbnRyeRILCgNjd2QYBCABKAkSDQoFc3RkaW4YBSABKAwSFwoPdGltZW91dF9zZWNvbmRzGAYgASgFGioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiaQoZU3RyZWFtRXhlY1NhbmRib3hSZXNwb25zZRIQCgZzdGRvdXQYASABKAxIABIQCgZzdGRlcnIYAiABKAxIABIfCgRleGl0GAMgASgLMg8udjEuU2FuZGJveEV4aXRIAEIHCgVldmVudCIuCgtTYW5kYm94RXhpdBIMCgRjb2RlGAEgASgFEhEKCXRpbWVkX291dBgCIAEoCCJzCgtTYW5kYm94RmlsZRIMCgRwYXRoGAEgASgJEhEKCWRpcmVjdG9yeRgCIAEoCBISCgpzaXplX2J5dGVzGAMgASgDEhMKC21vZGlmaWVkX2F0GAQgASgDEgwKBG1vZGUYBSABKA0SDAoEbGluaxgGIAEoCSIzChdMaXN0U2FuZGJveEZpbGVzUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRwYXRoGAIgASgJIkcKGExpc3RTYW5kYm94RmlsZXNSZXNwb25zZRIeCgVmaWxlcxgBIAMoCzIPLnYxLlNhbmRib3hGaWxlEgsKA2N1dBgCIAEoCCIyChZTdGF0U2FuZGJveEZpbGVSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBhdGgYAiABKAkiOAoXU3RhdFNhbmRib3hGaWxlUmVzcG9uc2USHQoEZmlsZRgBIAEoCzIPLnYxLlNhbmRib3hGaWxlIjEKFU1ha2VTYW5kYm94RGlyUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRwYXRoGAIgASgJIhgKFk1ha2VTYW5kYm94RGlyUmVzcG9uc2UiRwoYRGVsZXRlU2FuZGJveEZpbGVSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBhdGgYAiABKAkSEQoJcmVjdXJzaXZlGAMgASgIIhsKGURlbGV0ZVNhbmRib3hGaWxlUmVzcG9uc2UiRAoYRXhwb3NlU2FuZGJveFBvcnRSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBvcnQYAiABKAUSDgoGYWNjZXNzGAMgASgJIjoKGUV4cG9zZVNhbmRib3hQb3J0UmVzcG9uc2USHQoEcG9ydBgBIAEoCzIPLnYxLlNhbmRib3hQb3J0IjMKF0Nsb3NlU2FuZGJveFBvcnRSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHBvcnQYAiABKAUiGgoYQ2xvc2VTYW5kYm94UG9ydFJlc3BvbnNlIjIKFlNuYXBzaG90U2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCSIuChdTbmFwc2hvdFNhbmRib3hSZXNwb25zZRITCgtzbmFwc2hvdF9pZBgBIAEoCSIjChVEZXN0cm95U2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkiGAoWRGVzdHJveVNhbmRib3hSZXNwb25zZSJKChJFeGVjU2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkSDwoHY29tbWFuZBgCIAMoCRIXCg90aW1lb3V0X3NlY29uZHMYAyABKAUiSQoTRXhlY1NhbmRib3hSZXNwb25zZRIOCgZvdXRwdXQYASABKAkSEQoJZXhpdF9jb2RlGAIgASgFEg8KB3J1bnRpbWUYAyABKAki0wEKEVJ1blNhbmRib3hSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCgh0ZW1wbGF0ZRgDIAEoCRITCgt0dGxfc2Vjb25kcxgEIAEoBRILCgNjcHUYBSABKAUSEQoJbWVtb3J5X21iGAYgASgFEhMKC2VncmVzc19tb2RlGAcgASgJEg8KB2NvbW1hbmQYCCADKAkSFwoPdGltZW91dF9zZWNvbmRzGAkgASgFEhYKDnByZWZlcl9taWNyb3ZtGAogASgIImYKElJ1blNhbmRib3hSZXNwb25zZRIcCgdzYW5kYm94GAEgASgLMgsudjEuU2FuZGJveBIOCgZvdXRwdXQYAiABKAkSEQoJZXhpdF9jb2RlGAMgASgFEg8KB3J1bnRpbWUYBCABKAkqhQIKDFNhbmRib3hTdGF0ZRIdChlTQU5EQk9YX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWU0FOREJPWF9TVEFURV9DUkVBVElORxABEhkKFVNBTkRCT1hfU1RBVEVfUlVOTklORxACEhgKFFNBTkRCT1hfU1RBVEVfUEFVU0VEEAMSGgoWU0FOREJPWF9TVEFURV9TVE9QUElORxAEEhkKFVNBTkRCT1hfU1RBVEVfU1RPUFBFRBAFEhgKFFNBTkRCT1hfU1RBVEVfRkFJTEVEEAYSGQoVU0FOREJPWF9TVEFURV9FWFBJUkVEEAcSGQoVU0FOREJPWF9TVEFURV9ERUxFVEVEEAgq+AIKElNhbmRib3hFcnJvclJlYXNvbhIkCiBTQU5EQk9YX0VSUk9SX1JFQVNPTl9VTlNQRUNJRklFRBAAEiAKHFNBTkRCT1hfRVJST1JfUkVBU09OX0lOVkFMSUQQARIiCh5TQU5EQk9YX0VSUk9SX1JFQVNPTl9OT1RfRk9VTkQQAhIeChpTQU5EQk9YX0VSUk9SX1JFQVNPTl9RVU9UQRADEiAKHFNBTkRCT1hfRVJST1JfUkVBU09OX05PX05PREUQBBIiCh5TQU5EQk9YX0VSUk9SX1JFQVNPTl9JU09MQVRJT04QBRIlCiFTQU5EQk9YX0VSUk9SX1JFQVNPTl9OT0RFX09GRkxJTkUQBhIkCiBTQU5EQk9YX0VSUk9SX1JFQVNPTl9OT1RfUlVOTklORxAHEh0KGVNBTkRCT1hfRVJST1JfUkVBU09OX0ZJTEUQCBIkCiBTQU5EQk9YX0VSUk9SX1JFQVNPTl9VTlNVUFBPUlRFRBAJMq4KCg5TYW5kYm94U2VydmljZRJECg1MaXN0U2FuZGJveGVzEhgudjEuTGlzdFNhbmRib3hlc1JlcXVlc3QaGS52MS5MaXN0U2FuZGJveGVzUmVzcG9uc2USRAoNQ3JlYXRlU2FuZGJveBIYLnYxLkNyZWF0ZVNhbmRib3hSZXF1ZXN0GhkudjEuQ3JlYXRlU2FuZGJveFJlc3BvbnNlEkcKDkRlc3Ryb3lTYW5kYm94EhkudjEuRGVzdHJveVNhbmRib3hSZXF1ZXN0GhoudjEuRGVzdHJveVNhbmRib3hSZXNwb25zZRI+CgtFeGVjU2FuZGJveBIWLnYxLkV4ZWNTYW5kYm94UmVxdWVzdBoXLnYxLkV4ZWNTYW5kYm94UmVzcG9uc2USOwoKUnVuU2FuZGJveBIVLnYxLlJ1blNhbmRib3hSZXF1ZXN0GhYudjEuUnVuU2FuZGJveFJlc3BvbnNlEjsKCkdldFNhbmRib3gSFS52MS5HZXRTYW5kYm94UmVxdWVzdBoWLnYxLkdldFNhbmRib3hSZXNwb25zZRJBCgxTdGFydFNhbmRib3gSFy52MS5TdGFydFNhbmRib3hSZXF1ZXN0GhgudjEuU3RhcnRTYW5kYm94UmVzcG9uc2USPgoLU3RvcFNhbmRib3gSFi52MS5TdG9wU2FuZGJveFJlcXVlc3QaFy52MS5TdG9wU2FuZGJveFJlc3BvbnNlEkQKDUV4dGVuZFNhbmRib3gSGC52MS5FeHRlbmRTYW5kYm94UmVxdWVzdBoZLnYxLkV4dGVuZFNhbmRib3hSZXNwb25zZRJNChBTZXRTYW5kYm94RWdyZXNzEhsudjEuU2V0U2FuZGJveEVncmVzc1JlcXVlc3QaHC52MS5TZXRTYW5kYm94RWdyZXNzUmVzcG9uc2USUgoRU3RyZWFtRXhlY1NhbmRib3gSHC52MS5TdHJlYW1FeGVjU2FuZGJveFJlcXVlc3QaHS52MS5TdHJlYW1FeGVjU2FuZGJveFJlc3BvbnNlMAESTQoQTGlzdFNhbmRib3hGaWxlcxIbLnYxLkxpc3RTYW5kYm94RmlsZXNSZXF1ZXN0GhwudjEuTGlzdFNhbmRib3hGaWxlc1Jlc3BvbnNlEkoKD1N0YXRTYW5kYm94RmlsZRIaLnYxLlN0YXRTYW5kYm94RmlsZVJlcXVlc3QaGy52MS5TdGF0U2FuZGJveEZpbGVSZXNwb25zZRJHCg5NYWtlU2FuZGJveERpchIZLnYxLk1ha2VTYW5kYm94RGlyUmVxdWVzdBoaLnYxLk1ha2VTYW5kYm94RGlyUmVzcG9uc2USUAoRRGVsZXRlU2FuZGJveEZpbGUSHC52MS5EZWxldGVTYW5kYm94RmlsZVJlcXVlc3QaHS52MS5EZWxldGVTYW5kYm94RmlsZVJlc3BvbnNlElAKEUV4cG9zZVNhbmRib3hQb3J0EhwudjEuRXhwb3NlU2FuZGJveFBvcnRSZXF1ZXN0Gh0udjEuRXhwb3NlU2FuZGJveFBvcnRSZXNwb25zZRJNChBDbG9zZVNhbmRib3hQb3J0EhsudjEuQ2xvc2VTYW5kYm94UG9ydFJlcXVlc3QaHC52MS5DbG9zZVNhbmRib3hQb3J0UmVzcG9uc2USSgoPU25hcHNob3RTYW5kYm94EhoudjEuU25hcHNob3RTYW5kYm94UmVxdWVzdBobLnYxLlNuYXBzaG90U2FuZGJveFJlc3BvbnNlQnsKBmNvbS52MUIMU2FuZGJveFByb3RvUAFaO2dpdGh1Yi5jb20vRDJMRTIvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
 
 /**
  * @generated from message v1.Sandbox
@@ -70,6 +70,86 @@ export type Sandbox = Message<"v1.Sandbox"> & {
    * @generated from field: bool pool_ready = 11;
    */
   poolReady: boolean;
+
+  /**
+   * The state of the sandbox (#386). `status` keeps the words of 1.0.0.
+   *
+   * @generated from field: v1.SandboxState state = 12;
+   */
+  state: SandboxState;
+
+  /**
+   * Why it failed, for a person.
+   *
+   * @generated from field: string state_message = 13;
+   */
+  stateMessage: string;
+
+  /**
+   * What was asked: best-available, require-gvisor, require-microvm or allow-container.
+   *
+   * @generated from field: string isolation = 14;
+   */
+  isolation: string;
+
+  /**
+   * What it has: container or gvisor. Empty until it has a node.
+   *
+   * @generated from field: string tier = 15;
+   */
+  tier: string;
+
+  /**
+   * @generated from field: string node_id = 16;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string node_name = 17;
+   */
+  nodeName: string;
+
+  /**
+   * It stops after this time without a command, a file or a visit. 0: never.
+   *
+   * @generated from field: int32 idle_timeout_seconds = 18;
+   */
+  idleTimeoutSeconds: number;
+
+  /**
+   * @generated from field: int64 last_active_at = 19;
+   */
+  lastActiveAt: bigint;
+
+  /**
+   * @generated from field: int64 created_at = 20;
+   */
+  createdAt: bigint;
+
+  /**
+   * Addresses that the sandbox can reach with egress_mode "restricted": example.com, *.example.com,
+   * 203.0.113.0/24, and with a port after ":".
+   *
+   * @generated from field: repeated string egress_allow = 21;
+   */
+  egressAllow: string[];
+
+  /**
+   * @generated from field: repeated v1.SandboxPort ports = 22;
+   */
+  ports: SandboxPort[];
+
+  /**
+   * @generated from field: int32 disk_mb = 23;
+   */
+  diskMb: number;
+
+  /**
+   * Names of its secrets. The values never come back.
+   *
+   * @generated from field: repeated string secret_names = 24;
+   */
+  secretNames: string[];
 };
 
 /**
@@ -78,6 +158,61 @@ export type Sandbox = Message<"v1.Sandbox"> & {
  */
 export const SandboxSchema: GenMessage<Sandbox> = /*@__PURE__*/
   messageDesc(file_v1_sandbox, 0);
+
+/**
+ * @generated from message v1.SandboxPort
+ */
+export type SandboxPort = Message<"v1.SandboxPort"> & {
+  /**
+   * @generated from field: int32 port = 1;
+   */
+  port: number;
+
+  /**
+   * public: everybody with the address. token: also needs its token. private: a session of the panel.
+   *
+   * @generated from field: string access = 2;
+   */
+  access: string;
+
+  /**
+   * @generated from field: string url = 3;
+   */
+  url: string;
+
+  /**
+   * Only in the answer of ExposeSandboxPort, for "token".
+   *
+   * @generated from field: string token = 4;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message v1.SandboxPort.
+ * Use `create(SandboxPortSchema)` to create a new message.
+ */
+export const SandboxPortSchema: GenMessage<SandboxPort> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 1);
+
+/**
+ * SandboxError goes with the errors of this service, for a program that has to decide what to do.
+ *
+ * @generated from message v1.SandboxError
+ */
+export type SandboxError = Message<"v1.SandboxError"> & {
+  /**
+   * @generated from field: v1.SandboxErrorReason reason = 1;
+   */
+  reason: SandboxErrorReason;
+};
+
+/**
+ * Describes the message v1.SandboxError.
+ * Use `create(SandboxErrorSchema)` to create a new message.
+ */
+export const SandboxErrorSchema: GenMessage<SandboxError> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 2);
 
 /**
  * @generated from message v1.ListSandboxesRequest
@@ -94,7 +229,7 @@ export type ListSandboxesRequest = Message<"v1.ListSandboxesRequest"> & {
  * Use `create(ListSandboxesRequestSchema)` to create a new message.
  */
 export const ListSandboxesRequestSchema: GenMessage<ListSandboxesRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 1);
+  messageDesc(file_v1_sandbox, 3);
 
 /**
  * @generated from message v1.ListSandboxesResponse
@@ -118,7 +253,7 @@ export type ListSandboxesResponse = Message<"v1.ListSandboxesResponse"> & {
  * Use `create(ListSandboxesResponseSchema)` to create a new message.
  */
 export const ListSandboxesResponseSchema: GenMessage<ListSandboxesResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 2);
+  messageDesc(file_v1_sandbox, 4);
 
 /**
  * @generated from message v1.CreateSandboxRequest
@@ -158,6 +293,38 @@ export type CreateSandboxRequest = Message<"v1.CreateSandboxRequest"> & {
    * @generated from field: string egress_mode = 7;
    */
   egressMode: string;
+
+  /**
+   * @generated from field: string isolation = 8;
+   */
+  isolation: string;
+
+  /**
+   * @generated from field: int32 idle_timeout_seconds = 9;
+   */
+  idleTimeoutSeconds: number;
+
+  /**
+   * @generated from field: repeated string egress_allow = 10;
+   */
+  egressAllow: string[];
+
+  /**
+   * @generated from field: map<string, string> env = 11;
+   */
+  env: { [key: string]: string };
+
+  /**
+   * Only for this sandbox: not in its image, its description or its logs.
+   *
+   * @generated from field: map<string, string> secrets = 12;
+   */
+  secrets: { [key: string]: string };
+
+  /**
+   * @generated from field: int32 disk_mb = 13;
+   */
+  diskMb: number;
 };
 
 /**
@@ -165,7 +332,7 @@ export type CreateSandboxRequest = Message<"v1.CreateSandboxRequest"> & {
  * Use `create(CreateSandboxRequestSchema)` to create a new message.
  */
 export const CreateSandboxRequestSchema: GenMessage<CreateSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 3);
+  messageDesc(file_v1_sandbox, 5);
 
 /**
  * @generated from message v1.CreateSandboxResponse
@@ -182,7 +349,631 @@ export type CreateSandboxResponse = Message<"v1.CreateSandboxResponse"> & {
  * Use `create(CreateSandboxResponseSchema)` to create a new message.
  */
 export const CreateSandboxResponseSchema: GenMessage<CreateSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 4);
+  messageDesc(file_v1_sandbox, 6);
+
+/**
+ * @generated from message v1.GetSandboxRequest
+ */
+export type GetSandboxRequest = Message<"v1.GetSandboxRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message v1.GetSandboxRequest.
+ * Use `create(GetSandboxRequestSchema)` to create a new message.
+ */
+export const GetSandboxRequestSchema: GenMessage<GetSandboxRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 7);
+
+/**
+ * @generated from message v1.GetSandboxResponse
+ */
+export type GetSandboxResponse = Message<"v1.GetSandboxResponse"> & {
+  /**
+   * @generated from field: v1.Sandbox sandbox = 1;
+   */
+  sandbox?: Sandbox | undefined;
+};
+
+/**
+ * Describes the message v1.GetSandboxResponse.
+ * Use `create(GetSandboxResponseSchema)` to create a new message.
+ */
+export const GetSandboxResponseSchema: GenMessage<GetSandboxResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 8);
+
+/**
+ * @generated from message v1.StartSandboxRequest
+ */
+export type StartSandboxRequest = Message<"v1.StartSandboxRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message v1.StartSandboxRequest.
+ * Use `create(StartSandboxRequestSchema)` to create a new message.
+ */
+export const StartSandboxRequestSchema: GenMessage<StartSandboxRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 9);
+
+/**
+ * @generated from message v1.StartSandboxResponse
+ */
+export type StartSandboxResponse = Message<"v1.StartSandboxResponse"> & {
+  /**
+   * @generated from field: v1.Sandbox sandbox = 1;
+   */
+  sandbox?: Sandbox | undefined;
+};
+
+/**
+ * Describes the message v1.StartSandboxResponse.
+ * Use `create(StartSandboxResponseSchema)` to create a new message.
+ */
+export const StartSandboxResponseSchema: GenMessage<StartSandboxResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 10);
+
+/**
+ * Its files stay, and its programs end.
+ *
+ * @generated from message v1.StopSandboxRequest
+ */
+export type StopSandboxRequest = Message<"v1.StopSandboxRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message v1.StopSandboxRequest.
+ * Use `create(StopSandboxRequestSchema)` to create a new message.
+ */
+export const StopSandboxRequestSchema: GenMessage<StopSandboxRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 11);
+
+/**
+ * @generated from message v1.StopSandboxResponse
+ */
+export type StopSandboxResponse = Message<"v1.StopSandboxResponse"> & {
+  /**
+   * @generated from field: v1.Sandbox sandbox = 1;
+   */
+  sandbox?: Sandbox | undefined;
+};
+
+/**
+ * Describes the message v1.StopSandboxResponse.
+ * Use `create(StopSandboxResponseSchema)` to create a new message.
+ */
+export const StopSandboxResponseSchema: GenMessage<StopSandboxResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 12);
+
+/**
+ * @generated from message v1.ExtendSandboxRequest
+ */
+export type ExtendSandboxRequest = Message<"v1.ExtendSandboxRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * From now.
+   *
+   * @generated from field: int32 ttl_seconds = 2;
+   */
+  ttlSeconds: number;
+};
+
+/**
+ * Describes the message v1.ExtendSandboxRequest.
+ * Use `create(ExtendSandboxRequestSchema)` to create a new message.
+ */
+export const ExtendSandboxRequestSchema: GenMessage<ExtendSandboxRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 13);
+
+/**
+ * @generated from message v1.ExtendSandboxResponse
+ */
+export type ExtendSandboxResponse = Message<"v1.ExtendSandboxResponse"> & {
+  /**
+   * @generated from field: v1.Sandbox sandbox = 1;
+   */
+  sandbox?: Sandbox | undefined;
+};
+
+/**
+ * Describes the message v1.ExtendSandboxResponse.
+ * Use `create(ExtendSandboxResponseSchema)` to create a new message.
+ */
+export const ExtendSandboxResponseSchema: GenMessage<ExtendSandboxResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 14);
+
+/**
+ * @generated from message v1.SetSandboxEgressRequest
+ */
+export type SetSandboxEgressRequest = Message<"v1.SetSandboxEgressRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string egress_mode = 2;
+   */
+  egressMode: string;
+
+  /**
+   * @generated from field: repeated string egress_allow = 3;
+   */
+  egressAllow: string[];
+};
+
+/**
+ * Describes the message v1.SetSandboxEgressRequest.
+ * Use `create(SetSandboxEgressRequestSchema)` to create a new message.
+ */
+export const SetSandboxEgressRequestSchema: GenMessage<SetSandboxEgressRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 15);
+
+/**
+ * @generated from message v1.SetSandboxEgressResponse
+ */
+export type SetSandboxEgressResponse = Message<"v1.SetSandboxEgressResponse"> & {
+  /**
+   * @generated from field: v1.Sandbox sandbox = 1;
+   */
+  sandbox?: Sandbox | undefined;
+};
+
+/**
+ * Describes the message v1.SetSandboxEgressResponse.
+ * Use `create(SetSandboxEgressResponseSchema)` to create a new message.
+ */
+export const SetSandboxEgressResponseSchema: GenMessage<SetSandboxEgressResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 16);
+
+/**
+ * The output of a command while it runs.
+ *
+ * @generated from message v1.StreamExecSandboxRequest
+ */
+export type StreamExecSandboxRequest = Message<"v1.StreamExecSandboxRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: repeated string command = 2;
+   */
+  command: string[];
+
+  /**
+   * @generated from field: map<string, string> env = 3;
+   */
+  env: { [key: string]: string };
+
+  /**
+   * @generated from field: string cwd = 4;
+   */
+  cwd: string;
+
+  /**
+   * At most 1 MiB. For more, write a file.
+   *
+   * @generated from field: bytes stdin = 5;
+   */
+  stdin: Uint8Array;
+
+  /**
+   * 0: until the command ends.
+   *
+   * @generated from field: int32 timeout_seconds = 6;
+   */
+  timeoutSeconds: number;
+};
+
+/**
+ * Describes the message v1.StreamExecSandboxRequest.
+ * Use `create(StreamExecSandboxRequestSchema)` to create a new message.
+ */
+export const StreamExecSandboxRequestSchema: GenMessage<StreamExecSandboxRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 17);
+
+/**
+ * @generated from message v1.StreamExecSandboxResponse
+ */
+export type StreamExecSandboxResponse = Message<"v1.StreamExecSandboxResponse"> & {
+  /**
+   * @generated from oneof v1.StreamExecSandboxResponse.event
+   */
+  event: {
+    /**
+     * @generated from field: bytes stdout = 1;
+     */
+    value: Uint8Array;
+    case: "stdout";
+  } | {
+    /**
+     * @generated from field: bytes stderr = 2;
+     */
+    value: Uint8Array;
+    case: "stderr";
+  } | {
+    /**
+     * @generated from field: v1.SandboxExit exit = 3;
+     */
+    value: SandboxExit;
+    case: "exit";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message v1.StreamExecSandboxResponse.
+ * Use `create(StreamExecSandboxResponseSchema)` to create a new message.
+ */
+export const StreamExecSandboxResponseSchema: GenMessage<StreamExecSandboxResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 18);
+
+/**
+ * @generated from message v1.SandboxExit
+ */
+export type SandboxExit = Message<"v1.SandboxExit"> & {
+  /**
+   * @generated from field: int32 code = 1;
+   */
+  code: number;
+
+  /**
+   * It passed timeout_seconds.
+   *
+   * @generated from field: bool timed_out = 2;
+   */
+  timedOut: boolean;
+};
+
+/**
+ * Describes the message v1.SandboxExit.
+ * Use `create(SandboxExitSchema)` to create a new message.
+ */
+export const SandboxExitSchema: GenMessage<SandboxExit> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 19);
+
+/**
+ * @generated from message v1.SandboxFile
+ */
+export type SandboxFile = Message<"v1.SandboxFile"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: bool directory = 2;
+   */
+  directory: boolean;
+
+  /**
+   * @generated from field: int64 size_bytes = 3;
+   */
+  sizeBytes: bigint;
+
+  /**
+   * @generated from field: int64 modified_at = 4;
+   */
+  modifiedAt: bigint;
+
+  /**
+   * @generated from field: uint32 mode = 5;
+   */
+  mode: number;
+
+  /**
+   * Where a symbolic link goes. Empty for the rest.
+   *
+   * @generated from field: string link = 6;
+   */
+  link: string;
+};
+
+/**
+ * Describes the message v1.SandboxFile.
+ * Use `create(SandboxFileSchema)` to create a new message.
+ */
+export const SandboxFileSchema: GenMessage<SandboxFile> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 20);
+
+/**
+ * The contents go in HTTP: GET and PUT /api/sandboxes/{id}/files?path=…
+ *
+ * @generated from message v1.ListSandboxFilesRequest
+ */
+export type ListSandboxFilesRequest = Message<"v1.ListSandboxFilesRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message v1.ListSandboxFilesRequest.
+ * Use `create(ListSandboxFilesRequestSchema)` to create a new message.
+ */
+export const ListSandboxFilesRequestSchema: GenMessage<ListSandboxFilesRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 21);
+
+/**
+ * @generated from message v1.ListSandboxFilesResponse
+ */
+export type ListSandboxFilesResponse = Message<"v1.ListSandboxFilesResponse"> & {
+  /**
+   * @generated from field: repeated v1.SandboxFile files = 1;
+   */
+  files: SandboxFile[];
+
+  /**
+   * There are more, and they are not here.
+   *
+   * @generated from field: bool cut = 2;
+   */
+  cut: boolean;
+};
+
+/**
+ * Describes the message v1.ListSandboxFilesResponse.
+ * Use `create(ListSandboxFilesResponseSchema)` to create a new message.
+ */
+export const ListSandboxFilesResponseSchema: GenMessage<ListSandboxFilesResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 22);
+
+/**
+ * @generated from message v1.StatSandboxFileRequest
+ */
+export type StatSandboxFileRequest = Message<"v1.StatSandboxFileRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message v1.StatSandboxFileRequest.
+ * Use `create(StatSandboxFileRequestSchema)` to create a new message.
+ */
+export const StatSandboxFileRequestSchema: GenMessage<StatSandboxFileRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 23);
+
+/**
+ * @generated from message v1.StatSandboxFileResponse
+ */
+export type StatSandboxFileResponse = Message<"v1.StatSandboxFileResponse"> & {
+  /**
+   * @generated from field: v1.SandboxFile file = 1;
+   */
+  file?: SandboxFile | undefined;
+};
+
+/**
+ * Describes the message v1.StatSandboxFileResponse.
+ * Use `create(StatSandboxFileResponseSchema)` to create a new message.
+ */
+export const StatSandboxFileResponseSchema: GenMessage<StatSandboxFileResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 24);
+
+/**
+ * @generated from message v1.MakeSandboxDirRequest
+ */
+export type MakeSandboxDirRequest = Message<"v1.MakeSandboxDirRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message v1.MakeSandboxDirRequest.
+ * Use `create(MakeSandboxDirRequestSchema)` to create a new message.
+ */
+export const MakeSandboxDirRequestSchema: GenMessage<MakeSandboxDirRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 25);
+
+/**
+ * @generated from message v1.MakeSandboxDirResponse
+ */
+export type MakeSandboxDirResponse = Message<"v1.MakeSandboxDirResponse"> & {
+};
+
+/**
+ * Describes the message v1.MakeSandboxDirResponse.
+ * Use `create(MakeSandboxDirResponseSchema)` to create a new message.
+ */
+export const MakeSandboxDirResponseSchema: GenMessage<MakeSandboxDirResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 26);
+
+/**
+ * @generated from message v1.DeleteSandboxFileRequest
+ */
+export type DeleteSandboxFileRequest = Message<"v1.DeleteSandboxFileRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * Needed for a directory with something in it.
+   *
+   * @generated from field: bool recursive = 3;
+   */
+  recursive: boolean;
+};
+
+/**
+ * Describes the message v1.DeleteSandboxFileRequest.
+ * Use `create(DeleteSandboxFileRequestSchema)` to create a new message.
+ */
+export const DeleteSandboxFileRequestSchema: GenMessage<DeleteSandboxFileRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 27);
+
+/**
+ * @generated from message v1.DeleteSandboxFileResponse
+ */
+export type DeleteSandboxFileResponse = Message<"v1.DeleteSandboxFileResponse"> & {
+};
+
+/**
+ * Describes the message v1.DeleteSandboxFileResponse.
+ * Use `create(DeleteSandboxFileResponseSchema)` to create a new message.
+ */
+export const DeleteSandboxFileResponseSchema: GenMessage<DeleteSandboxFileResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 28);
+
+/**
+ * @generated from message v1.ExposeSandboxPortRequest
+ */
+export type ExposeSandboxPortRequest = Message<"v1.ExposeSandboxPortRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int32 port = 2;
+   */
+  port: number;
+
+  /**
+   * @generated from field: string access = 3;
+   */
+  access: string;
+};
+
+/**
+ * Describes the message v1.ExposeSandboxPortRequest.
+ * Use `create(ExposeSandboxPortRequestSchema)` to create a new message.
+ */
+export const ExposeSandboxPortRequestSchema: GenMessage<ExposeSandboxPortRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 29);
+
+/**
+ * @generated from message v1.ExposeSandboxPortResponse
+ */
+export type ExposeSandboxPortResponse = Message<"v1.ExposeSandboxPortResponse"> & {
+  /**
+   * @generated from field: v1.SandboxPort port = 1;
+   */
+  port?: SandboxPort | undefined;
+};
+
+/**
+ * Describes the message v1.ExposeSandboxPortResponse.
+ * Use `create(ExposeSandboxPortResponseSchema)` to create a new message.
+ */
+export const ExposeSandboxPortResponseSchema: GenMessage<ExposeSandboxPortResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 30);
+
+/**
+ * @generated from message v1.CloseSandboxPortRequest
+ */
+export type CloseSandboxPortRequest = Message<"v1.CloseSandboxPortRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int32 port = 2;
+   */
+  port: number;
+};
+
+/**
+ * Describes the message v1.CloseSandboxPortRequest.
+ * Use `create(CloseSandboxPortRequestSchema)` to create a new message.
+ */
+export const CloseSandboxPortRequestSchema: GenMessage<CloseSandboxPortRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 31);
+
+/**
+ * @generated from message v1.CloseSandboxPortResponse
+ */
+export type CloseSandboxPortResponse = Message<"v1.CloseSandboxPortResponse"> & {
+};
+
+/**
+ * Describes the message v1.CloseSandboxPortResponse.
+ * Use `create(CloseSandboxPortResponseSchema)` to create a new message.
+ */
+export const CloseSandboxPortResponseSchema: GenMessage<CloseSandboxPortResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 32);
+
+/**
+ * Planned for 1.3.0: until then it answers "unimplemented".
+ *
+ * @generated from message v1.SnapshotSandboxRequest
+ */
+export type SnapshotSandboxRequest = Message<"v1.SnapshotSandboxRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message v1.SnapshotSandboxRequest.
+ * Use `create(SnapshotSandboxRequestSchema)` to create a new message.
+ */
+export const SnapshotSandboxRequestSchema: GenMessage<SnapshotSandboxRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 33);
+
+/**
+ * @generated from message v1.SnapshotSandboxResponse
+ */
+export type SnapshotSandboxResponse = Message<"v1.SnapshotSandboxResponse"> & {
+  /**
+   * @generated from field: string snapshot_id = 1;
+   */
+  snapshotId: string;
+};
+
+/**
+ * Describes the message v1.SnapshotSandboxResponse.
+ * Use `create(SnapshotSandboxResponseSchema)` to create a new message.
+ */
+export const SnapshotSandboxResponseSchema: GenMessage<SnapshotSandboxResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 34);
 
 /**
  * @generated from message v1.DestroySandboxRequest
@@ -199,7 +990,7 @@ export type DestroySandboxRequest = Message<"v1.DestroySandboxRequest"> & {
  * Use `create(DestroySandboxRequestSchema)` to create a new message.
  */
 export const DestroySandboxRequestSchema: GenMessage<DestroySandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 5);
+  messageDesc(file_v1_sandbox, 35);
 
 /**
  * @generated from message v1.DestroySandboxResponse
@@ -212,7 +1003,7 @@ export type DestroySandboxResponse = Message<"v1.DestroySandboxResponse"> & {
  * Use `create(DestroySandboxResponseSchema)` to create a new message.
  */
 export const DestroySandboxResponseSchema: GenMessage<DestroySandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 6);
+  messageDesc(file_v1_sandbox, 36);
 
 /**
  * @generated from message v1.ExecSandboxRequest
@@ -241,7 +1032,7 @@ export type ExecSandboxRequest = Message<"v1.ExecSandboxRequest"> & {
  * Use `create(ExecSandboxRequestSchema)` to create a new message.
  */
 export const ExecSandboxRequestSchema: GenMessage<ExecSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 7);
+  messageDesc(file_v1_sandbox, 37);
 
 /**
  * @generated from message v1.ExecSandboxResponse
@@ -270,7 +1061,7 @@ export type ExecSandboxResponse = Message<"v1.ExecSandboxResponse"> & {
  * Use `create(ExecSandboxResponseSchema)` to create a new message.
  */
 export const ExecSandboxResponseSchema: GenMessage<ExecSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 8);
+  messageDesc(file_v1_sandbox, 38);
 
 /**
  * RunSandbox is the one-shot CLI path: create → exec → destroy.
@@ -336,7 +1127,7 @@ export type RunSandboxRequest = Message<"v1.RunSandboxRequest"> & {
  * Use `create(RunSandboxRequestSchema)` to create a new message.
  */
 export const RunSandboxRequestSchema: GenMessage<RunSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 9);
+  messageDesc(file_v1_sandbox, 39);
 
 /**
  * @generated from message v1.RunSandboxResponse
@@ -368,7 +1159,132 @@ export type RunSandboxResponse = Message<"v1.RunSandboxResponse"> & {
  * Use `create(RunSandboxResponseSchema)` to create a new message.
  */
 export const RunSandboxResponseSchema: GenMessage<RunSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_v1_sandbox, 10);
+  messageDesc(file_v1_sandbox, 40);
+
+/**
+ * @generated from enum v1.SandboxState
+ */
+export enum SandboxState {
+  /**
+   * @generated from enum value: SANDBOX_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SANDBOX_STATE_CREATING = 1;
+   */
+  CREATING = 1,
+
+  /**
+   * @generated from enum value: SANDBOX_STATE_RUNNING = 2;
+   */
+  RUNNING = 2,
+
+  /**
+   * Reserved for the versions with snapshots.
+   *
+   * @generated from enum value: SANDBOX_STATE_PAUSED = 3;
+   */
+  PAUSED = 3,
+
+  /**
+   * @generated from enum value: SANDBOX_STATE_STOPPING = 4;
+   */
+  STOPPING = 4,
+
+  /**
+   * @generated from enum value: SANDBOX_STATE_STOPPED = 5;
+   */
+  STOPPED = 5,
+
+  /**
+   * @generated from enum value: SANDBOX_STATE_FAILED = 6;
+   */
+  FAILED = 6,
+
+  /**
+   * @generated from enum value: SANDBOX_STATE_EXPIRED = 7;
+   */
+  EXPIRED = 7,
+
+  /**
+   * @generated from enum value: SANDBOX_STATE_DELETED = 8;
+   */
+  DELETED = 8,
+}
+
+/**
+ * Describes the enum v1.SandboxState.
+ */
+export const SandboxStateSchema: GenEnum<SandboxState> = /*@__PURE__*/
+  enumDesc(file_v1_sandbox, 0);
+
+/**
+ * @generated from enum v1.SandboxErrorReason
+ */
+export enum SandboxErrorReason {
+  /**
+   * @generated from enum value: SANDBOX_ERROR_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SANDBOX_ERROR_REASON_INVALID = 1;
+   */
+  INVALID = 1,
+
+  /**
+   * @generated from enum value: SANDBOX_ERROR_REASON_NOT_FOUND = 2;
+   */
+  NOT_FOUND = 2,
+
+  /**
+   * @generated from enum value: SANDBOX_ERROR_REASON_QUOTA = 3;
+   */
+  QUOTA = 3,
+
+  /**
+   * No node can take it now: not connected, paused or full.
+   *
+   * @generated from enum value: SANDBOX_ERROR_REASON_NO_NODE = 4;
+   */
+  NO_NODE = 4,
+
+  /**
+   * No node has the isolation that was asked. It is never lowered in silence.
+   *
+   * @generated from enum value: SANDBOX_ERROR_REASON_ISOLATION = 5;
+   */
+  ISOLATION = 5,
+
+  /**
+   * @generated from enum value: SANDBOX_ERROR_REASON_NODE_OFFLINE = 6;
+   */
+  NODE_OFFLINE = 6,
+
+  /**
+   * It is stopped, expired or failed.
+   *
+   * @generated from enum value: SANDBOX_ERROR_REASON_NOT_RUNNING = 7;
+   */
+  NOT_RUNNING = 7,
+
+  /**
+   * @generated from enum value: SANDBOX_ERROR_REASON_FILE = 8;
+   */
+  FILE = 8,
+
+  /**
+   * @generated from enum value: SANDBOX_ERROR_REASON_UNSUPPORTED = 9;
+   */
+  UNSUPPORTED = 9,
+}
+
+/**
+ * Describes the enum v1.SandboxErrorReason.
+ */
+export const SandboxErrorReasonSchema: GenEnum<SandboxErrorReason> = /*@__PURE__*/
+  enumDesc(file_v1_sandbox, 1);
 
 /**
  * @generated from service v1.SandboxService
@@ -413,6 +1329,110 @@ export const SandboxService: GenService<{
     methodKind: "unary";
     input: typeof RunSandboxRequestSchema;
     output: typeof RunSandboxResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.GetSandbox
+   */
+  getSandbox: {
+    methodKind: "unary";
+    input: typeof GetSandboxRequestSchema;
+    output: typeof GetSandboxResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.StartSandbox
+   */
+  startSandbox: {
+    methodKind: "unary";
+    input: typeof StartSandboxRequestSchema;
+    output: typeof StartSandboxResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.StopSandbox
+   */
+  stopSandbox: {
+    methodKind: "unary";
+    input: typeof StopSandboxRequestSchema;
+    output: typeof StopSandboxResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.ExtendSandbox
+   */
+  extendSandbox: {
+    methodKind: "unary";
+    input: typeof ExtendSandboxRequestSchema;
+    output: typeof ExtendSandboxResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.SetSandboxEgress
+   */
+  setSandboxEgress: {
+    methodKind: "unary";
+    input: typeof SetSandboxEgressRequestSchema;
+    output: typeof SetSandboxEgressResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.StreamExecSandbox
+   */
+  streamExecSandbox: {
+    methodKind: "server_streaming";
+    input: typeof StreamExecSandboxRequestSchema;
+    output: typeof StreamExecSandboxResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.ListSandboxFiles
+   */
+  listSandboxFiles: {
+    methodKind: "unary";
+    input: typeof ListSandboxFilesRequestSchema;
+    output: typeof ListSandboxFilesResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.StatSandboxFile
+   */
+  statSandboxFile: {
+    methodKind: "unary";
+    input: typeof StatSandboxFileRequestSchema;
+    output: typeof StatSandboxFileResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.MakeSandboxDir
+   */
+  makeSandboxDir: {
+    methodKind: "unary";
+    input: typeof MakeSandboxDirRequestSchema;
+    output: typeof MakeSandboxDirResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.DeleteSandboxFile
+   */
+  deleteSandboxFile: {
+    methodKind: "unary";
+    input: typeof DeleteSandboxFileRequestSchema;
+    output: typeof DeleteSandboxFileResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.ExposeSandboxPort
+   */
+  exposeSandboxPort: {
+    methodKind: "unary";
+    input: typeof ExposeSandboxPortRequestSchema;
+    output: typeof ExposeSandboxPortResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.CloseSandboxPort
+   */
+  closeSandboxPort: {
+    methodKind: "unary";
+    input: typeof CloseSandboxPortRequestSchema;
+    output: typeof CloseSandboxPortResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.SnapshotSandbox
+   */
+  snapshotSandbox: {
+    methodKind: "unary";
+    input: typeof SnapshotSandboxRequestSchema;
+    output: typeof SnapshotSandboxResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_v1_sandbox, 0);
