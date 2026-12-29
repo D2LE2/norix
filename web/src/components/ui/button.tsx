@@ -11,7 +11,7 @@ const buttonVariants = cva(
         default:
           "bg-[var(--nx-brand)] text-white hover:bg-[var(--nx-brand-hover)]",
         outline:
-          "border-[var(--nx-control-border)] bg-[var(--nx-control)] text-foreground hover:bg-accent aria-expanded:bg-accent",
+          "border-[var(--nx-control-border)] bg-[var(--nx-control)] text-foreground hover:bg-accent aria-expanded:bg-accent aria-pressed:border-brand-text aria-pressed:bg-accent",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:

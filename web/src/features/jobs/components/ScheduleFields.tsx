@@ -34,7 +34,7 @@ export function ScheduleFields({ value, zone, onChange, disabled }: { value: Sch
         )}
       </FormField>
       {timed ? (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-6 sm:grid-cols-2">
           {value.every === 'week' ? (
             <FormField label={t('jobs.day')}>
               {(field) => <FormSelect id={field.id} className="w-full" value={value.day} disabled={disabled} onValueChange={(day) => onChange({ ...value, day })} options={DAYS.map((day) => ({ value: day, label: weekday(day, locale) }))} />}

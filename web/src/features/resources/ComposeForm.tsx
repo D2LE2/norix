@@ -69,7 +69,7 @@ export function ComposeForm({ target, back }: { target: Target; back: string }) 
             <FieldLabel htmlFor="compose-name">{t('ui.name')}</FieldLabel>
             <Input id="compose-name" required value={name} onChange={(event) => setTypedName(event.target.value)} autoComplete="off" disabled={busy} />
           </Field>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="compose-ref">{t('ui.gitRef')}</FieldLabel>
               <Input id="compose-ref" name="gitRef" defaultValue="main" disabled={busy} />
@@ -143,9 +143,10 @@ export function ComposeForm({ target, back }: { target: Target; back: string }) 
           </div>
           {error ? <p role="alert" className="mt-4 text-sm text-err">{error}</p> : null}
           <div className="mt-6 flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy}>{t('compose.deploy')}</Button>
+            <Button type="submit" size="lg" disabled={busy}>{t('compose.deploy')}</Button>
             <Button
               type="button"
+              size="lg"
               variant="outline"
               disabled={busy || !services.some((service) => service.enabled)}
               onClick={() => void run(async () => {

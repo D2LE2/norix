@@ -174,7 +174,7 @@ function AddVariable({ project, onCancel, onSaved }: { project: ProjectPage; onC
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void onSubmit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void onSubmit(event)}>
       <DialogHeader>
         <DialogTitle>{t('project.vars.add')}</DialogTitle>
         <DialogDescription>{t('project.vars.addHint')}</DialogDescription>

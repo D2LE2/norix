@@ -29,9 +29,9 @@ export function AppLog({ app }: { app: Workload }) {
   }, [id, apiError])
   return (
     <LayerCard title={t('ui.logs')} description={t('app.logHint')}>
-      {error ? <p role="alert" className="mb-3 text-sm text-err">{error}</p> : null}
+      {error ? <p role="alert" className="mb-4 text-sm text-err">{error}</p> : null}
       <LogViewer label={t('ui.logs')} text={(lines ?? []).join('\n')} loading={!lines && !error} emptyMessage={t('appDetail.summary.logsEmpty')} maxHeightClass="max-h-[60vh]" />
-      <p className="mt-3 text-sm text-fg-faint">{t('appDetail.summary.logsRetention')}</p>
+      <p className="mt-4 text-sm text-fg-faint">{t('appDetail.summary.logsRetention')}</p>
     </LayerCard>
   )
 }

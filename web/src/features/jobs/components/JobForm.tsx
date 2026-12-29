@@ -25,7 +25,7 @@ export function JobForm({ target, back }: { target: Target; back: string }) {
 
   return (
     <form onSubmit={onSubmit}>
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-6">
         <WhatFields draft={draft} projectId={target.projectId} environmentId={target.environmentId} disabled={busy} />
         <ScheduleFields value={draft.schedule} zone={draft.zone} onChange={draft.setSchedule} disabled={busy} />
         <FormField label={t('ui.name')}>

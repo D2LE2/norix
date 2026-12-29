@@ -77,7 +77,7 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
 
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border/70 p-3">
+    <div className="nx-card gap-4 p-(--nx-pad)">
       <div>
         <h3 className="text-sm font-medium">{t('sharedRefs.title')}</h3>
         <p className="text-xs text-muted-foreground">
@@ -109,7 +109,7 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
         <div className="min-w-0 flex-1">
           <select
             id="shared-ref-pick"
-            className="h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+            className="h-10 w-full rounded-lg border border-input bg-transparent px-2 text-sm"
             aria-label={t('sharedRefs.choose')}
             value={pick}
             onChange={(e) => setPick(e.target.value)}
@@ -131,7 +131,7 @@ export function WorkloadSharedRefsPanel({ workloadId }: Props) {
           onChange={(e) => setAlias(e.target.value)}
           disabled={busy}
         />
-        <Button type="button" size="sm" disabled={busy || !pick} onClick={() => void onAttach()}>
+        <Button type="button" size="sm" variant="outline" disabled={busy || !pick} onClick={() => void onAttach()}>
           {t('sharedRefs.add')}
         </Button>
       </div>

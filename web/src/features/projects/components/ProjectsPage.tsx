@@ -77,7 +77,7 @@ export function ProjectsPage() {
         title={t('projects.title')}
         description={t('projects.subtitle')}
         actions={
-          <Button type="button" onClick={() => setOpen(true)}>
+          <Button type="button" size="lg" onClick={() => setOpen(true)}>
             <Plus data-icon="inline-start" aria-hidden />
             {t('projects.new')}
           </Button>
@@ -117,7 +117,7 @@ export function ProjectsPage() {
         }}
       >
         <DialogContent>
-          <form className="flex flex-col gap-5" onSubmit={(event) => void onCreate(event)}>
+          <form className="flex flex-col gap-6" onSubmit={(event) => void onCreate(event)}>
             <DialogHeader>
               <DialogTitle>{t('projects.new')}</DialogTitle>
               <DialogDescription>{t('projects.createHint')}</DialogDescription>

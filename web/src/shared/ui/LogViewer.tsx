@@ -59,7 +59,8 @@ export function LogViewer({
         <Button
           type="button"
           size="sm"
-          variant={follow ? 'default' : 'secondary'}
+          variant="outline"
+          aria-pressed={follow}
           onClick={() => setFollow((v) => !v)}
           title={t('logs.followHelp')}
         >
