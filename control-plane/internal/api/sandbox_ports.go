@@ -66,7 +66,7 @@ func (service SandboxService) ExposeSandboxPort(ctx context.Context, request *pa
 	plain := ""
 	item, err := usableSandbox(ctx, service.pool, identity.OrganizationID, request.GetId())
 	if err == nil {
-		err = checkSandboxPort(item, port)
+		err = checkSandboxPort(port)
 	}
 	if err == nil {
 		// To know that the node can reach it. Nothing has to answer there yet.
@@ -80,8 +80,13 @@ func (service SandboxService) ExposeSandboxPort(ctx context.Context, request *pa
 			}
 			plain, port.TokenHash = token, hex.EncodeToString(hash)
 		}
-		ports := slices.DeleteFunc(item.Ports, func(old db.SandboxPort) bool { return old.Port == port.Port })
-		item, err = db.SetSandboxPorts(ctx, service.pool, identity.OrganizationID, item.ID, append(ports, port))
+		item, err = db.ChangeSandboxPorts(ctx, service.pool, identity.OrganizationID, item.ID, func(ports []db.SandboxPort) ([]db.SandboxPort, error) {
+			ports = withoutPort(ports, port.Port)
+			if len(ports) >= maxSandboxPorts {
+				return nil, db.SandboxProblemf(db.SandboxInvalid, "a sandbox can have %d open ports", maxSandboxPorts)
+			}
+			return append(ports, port), nil
+		})
 	}
 	if err != nil {
 		return nil, sandboxError("open a port", err)
@@ -90,7 +95,11 @@ func (service SandboxService) ExposeSandboxPort(ctx context.Context, request *pa
 	return &paasv1.ExposeSandboxPortResponse{Port: &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Url: sandboxPortURL(item, port.Port), Token: plain}}, nil
 }
 
-func checkSandboxPort(item db.Sandbox, port db.SandboxPort) error {
+func withoutPort(ports []db.SandboxPort, port int32) []db.SandboxPort {
+	return slices.DeleteFunc(ports, func(old db.SandboxPort) bool { return old.Port == port })
+}
+
+func checkSandboxPort(port db.SandboxPort) error {
 	if _, domain := sandboxPortBase(); domain == "" {
 		return db.SandboxProblemf(db.SandboxUnsupported, "the ports of the sandboxes need a domain of their own: set NORIX_SANDBOX_DOMAIN in the panel")
 	}
@@ -100,9 +109,6 @@ func checkSandboxPort(item db.Sandbox, port db.SandboxPort) error {
 	if !slices.Contains([]string{sandboxPublic, sandboxToken, sandboxPrivate}, port.Access) {
 		return db.SandboxProblemf(db.SandboxInvalid, "access must be public, token or private")
 	}
-	if len(item.Ports) >= maxSandboxPorts {
-		return db.SandboxProblemf(db.SandboxInvalid, "a sandbox can have %d open ports", maxSandboxPorts)
-	}
 	return nil
 }
 
@@ -111,11 +117,9 @@ func (service SandboxService) CloseSandboxPort(ctx context.Context, request *paa
 	if err != nil {
 		return nil, err
 	}
-	item, err := db.GetSandbox(ctx, service.pool, identity.OrganizationID, request.GetId())
-	if err == nil {
-		ports := slices.DeleteFunc(item.Ports, func(old db.SandboxPort) bool { return old.Port == request.GetPort() })
-		item, err = db.SetSandboxPorts(ctx, service.pool, identity.OrganizationID, item.ID, ports)
-	}
+	item, err := db.ChangeSandboxPorts(ctx, service.pool, identity.OrganizationID, request.GetId(), func(ports []db.SandboxPort) ([]db.SandboxPort, error) {
+		return withoutPort(ports, request.GetPort()), nil
+	})
 	if err != nil {
 		return nil, sandboxError("close a port", err)
 	}

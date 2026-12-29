@@ -16,7 +16,7 @@ use tokio::process::Command;
 use tokio::sync::{mpsc, oneshot, Mutex};
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::handshake::{client::generate_key, derive_accept_key};
-use tokio_tungstenite::tungstenite::protocol::Role;
+use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 use tracing::{debug, info, warn};
@@ -26,6 +26,7 @@ use crate::client::{AgentClient, NodeState};
 pub(crate) type Socket = WebSocketStream<reqwest::Upgraded>;
 type Sink = Arc<Mutex<SplitSink<Socket, Message>>>;
 
+const LARGEST: usize = 128 << 20;
 /// The panel sends a ping every 30 seconds: with no news in this time, the connection is lost.
 pub(crate) const SILENCE: Duration = Duration::from_secs(90);
 
@@ -149,8 +150,12 @@ pub(crate) async fn connect(
         "the answer is not from a WebSocket: is there a proxy that does not let them through?"
     );
     let stream = response.upgrade().await.context("open the WebSocket")?;
+    // The list of the sandboxes of a node comes in one message, and it can be large.
+    let config = WebSocketConfig::default()
+        .max_message_size(Some(LARGEST))
+        .max_frame_size(Some(LARGEST));
     Ok(Some(
-        WebSocketStream::from_raw_socket(stream, Role::Client, None).await,
+        WebSocketStream::from_raw_socket(stream, Role::Client, Some(config)).await,
     ))
 }
 
