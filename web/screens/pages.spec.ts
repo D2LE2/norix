@@ -28,7 +28,15 @@ for (const look of LOOKS) {
       await page.waitForLoadState('networkidle')
       await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible()
       await expect(page.locator('main [aria-busy=true]')).toHaveCount(0)
-      await page.evaluate(() => document.fonts.ready)
+      await page.evaluate(async () => {
+        await document.fonts.ready
+        // Chromium places the text of a <select> once, maybe with the font of before: one pixel higher or lower.
+        for (const item of document.querySelectorAll('select')) {
+          item.style.display = 'none'
+          void item.offsetHeight
+          item.style.display = ''
+        }
+      })
       await expect(page).toHaveScreenshot(`${name}-${look.name}.png`, { fullPage: true })
     })
   }
