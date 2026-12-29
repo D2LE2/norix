@@ -83,7 +83,7 @@ export function DestinationCard({ canChange, onChanged }: { canChange: boolean; 
           {problem ? <p role="alert" className="rounded-lg bg-err-wash px-4 py-3 [overflow-wrap:anywhere]"><strong className="block font-[650]">{t('backups.broken')}</strong>{problem}</p> : null}
           {canChange ? (
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant={destination.source ? 'outline' : 'default'} onClick={() => setOpen(true)}>{t(destination.source ? 'backups.change' : 'backups.outside')}</Button>
+              <Button type="button" variant="outline" onClick={() => setOpen(true)}>{t(destination.source ? 'backups.change' : 'backups.outside')}</Button>
               {destination.source ? (
                 <Button type="button" variant="outline" disabled={checking} onClick={() => void check()}>
                   {checking ? <Loader2Icon data-icon="inline-start" className="animate-spin" aria-hidden /> : null}

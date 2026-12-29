@@ -74,7 +74,7 @@ export function OpsPage() {
           <p className="text-sm text-fg-dim">{t('ops.subtitle')}</p>
         </div>
         {canChange && backups?.length ? (
-          <Button type="button" disabled={!!busy} onClick={create}>
+          <Button type="button" size="lg" disabled={!!busy} onClick={create}>
             {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" aria-hidden /> : <DatabaseBackup data-icon="inline-start" aria-hidden />}
             {t(creating ? 'ops.creatingBackup' : 'ops.createBackup')}
           </Button>
