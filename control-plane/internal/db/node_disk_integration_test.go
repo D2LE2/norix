@@ -102,7 +102,7 @@ func TestImagesToKeep(t *testing.T) {
 	_, failed := old("failed")
 	f.exec(`INSERT INTO scheduled_jobs (organization_id, project_id, environment_id, name, image, schedule)
 		SELECT organization_id, project_id, environment_id, 'night', 'alpine:3', '0 3 * * *' FROM workloads WHERE id = $1::uuid`, f.workload)
-	found, err := db.ListImagesToKeep(f.ctx, f.app, f.org)
+	found, err := db.ListImagesToKeep(f.ctx, f.app, f.org, f.node)
 	f.must(err)
 	for i, image := range images {
 		if kept, built := slices.Contains(found.Keep, image), slices.Contains(found.Built, image); kept != (i >= 5) || built != (i < 5) {
@@ -114,18 +114,18 @@ func TestImagesToKeep(t *testing.T) {
 			t.Errorf("%s is not kept", image)
 		}
 	}
-	if !slices.Contains(found.Built, failed) || !found.Automatic || found.BuildCacheMB != 10240 {
+	if !slices.Contains(found.Built, failed) || found.Automatic || found.BuildCacheMB != 10240 {
 		t.Errorf("found = %+v", found)
 	}
 	// Two apps with the same image, and one goes.
 	second := f.addWorkload("second")
 	f.exec(`UPDATE workloads SET image_or_source = 'shared:1' WHERE id IN ($1::uuid, $2::uuid)`, f.workload, second)
 	f.exec(`DELETE FROM workloads WHERE id = $1::uuid`, second)
-	t.Setenv("NORIX_IMAGE_CLEANUP", "0")
+	f.must(db.SetImageCleanup(f.ctx, f.app, f.org, f.node, true, db.AuditActor{}))
 	t.Setenv("NORIX_BUILD_CACHE_MB", "0")
-	found, err = db.ListImagesToKeep(f.ctx, f.app, f.org)
+	found, err = db.ListImagesToKeep(f.ctx, f.app, f.org, f.node)
 	f.must(err)
-	if !slices.Contains(found.Keep, "shared:1") || found.Automatic || found.BuildCacheMB != 0 {
+	if !slices.Contains(found.Keep, "shared:1") || !found.Automatic || found.BuildCacheMB != 0 {
 		t.Errorf("found = %+v", found)
 	}
 }
@@ -167,8 +167,12 @@ func TestImageCleanup(t *testing.T) {
 	if got := read(list.ID); got.Status != "pending" {
 		t.Fatalf("another node answered: %+v", got)
 	}
-	images := []db.NodeImage{{Name: "nginx:1", SizeBytes: 7}}
-	report(f.node, db.ImageCleanup{ID: list.ID, Images: images})
+	f.exec(`INSERT INTO builds (organization_id, workload_id, git_url, git_ref, status, image) VALUES ($1::uuid, $2::uuid, 'https://example.com/a.git', 'main', 'succeeded', 'norix/web:01234567')`, f.org, f.workload)
+	report(f.node, db.ImageCleanup{ID: list.ID, Images: []db.NodeImage{{Name: "nginx:1", SizeBytes: 7}, {Name: "norix/web:01234567", SizeBytes: 9}}})
+	images := read(list.ID).Images
+	if images[0].AppID != "" || images[1].AppID != f.workload || images[1].AppName != "web" {
+		t.Fatalf("apps of the images: %+v", images)
+	}
 	if _, err := db.StartImageCleanup(f.ctx, f.app, f.org, other, list.ID, db.AuditActor{}); !errors.Is(err, db.ErrImageCleanupRefused) {
 		t.Fatalf("the list of another node: %v", err)
 	}

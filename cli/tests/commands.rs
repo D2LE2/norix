@@ -351,6 +351,15 @@ fn a_node_shows_its_images_before_it_removes_them() {
         "norix/web:0123abcd\t120.0 MB\tremoved\nnorix/web:0123abcd\t120.0 MB\tstays: a container has it\nFreed 90.0 MB\n"
     );
     assert_eq!(hits(&server, clean), 1);
+    let automatic = answers(
+        &server,
+        "AgentService/SetNodeImageCleanup",
+        json!({"nodeId": "n2", "automatic": true}),
+        json!({"node": {"id": "n2", "name": "beta", "status": "online"}}),
+    );
+    let out = home.norix(&server, &["nodes", "clean", "beta", "--automatic", "on"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!((hits(&server, automatic), hits(&server, clean)), (1, 1));
     let out = home.norix(&server, &["nodes", "clean", "twin", "--yes"]);
     assert_eq!(out.status.code(), Some(1));
 }

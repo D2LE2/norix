@@ -21,6 +21,9 @@ type NodeImage struct {
 	SizeBytes int64  `json:"size_bytes"`
 	Removed   bool   `json:"removed,omitempty"`
 	Error     string `json:"error,omitempty"`
+	// The app that it is an old version of, when Norix built it.
+	AppID   string `json:"app_id,omitempty"`
+	AppName string `json:"app_name,omitempty"`
 }
 
 type ImageCleanup struct {
@@ -56,8 +59,7 @@ type ImagesToKeep struct {
 
 // ListImagesToKeep returns the images that some app, version, job or build of the organization still needs,
 // on any node: one that Norix built may not exist in any other place. Built has the rest of the builds.
-func ListImagesToKeep(ctx context.Context, pool *pgxpool.Pool, tenantID string) (out ImagesToKeep, err error) {
-	out.Automatic = !slices.Contains([]string{"0", "false", "off", "no"}, strings.ToLower(strings.TrimSpace(os.Getenv("NORIX_IMAGE_CLEANUP"))))
+func ListImagesToKeep(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (out ImagesToKeep, err error) {
 	out.BuildCacheMB = 10240
 	if value, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("NORIX_BUILD_CACHE_MB")), 10, 64); err == nil && value >= 0 {
 		out.BuildCacheMB = value
@@ -68,6 +70,9 @@ func ListImagesToKeep(ctx context.Context, pool *pgxpool.Pool, tenantID string) 
 		}
 	}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT automatic_image_cleanup FROM nodes WHERE id = $1::uuid`, nodeID).Scan(&out.Automatic); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `
 			SELECT image_or_source FROM workloads
 			UNION SELECT image_or_source FROM workload_releases
@@ -108,6 +113,20 @@ func ListImagesToKeep(ctx context.Context, pool *pgxpool.Pool, tenantID string) 
 	out.Keep = tidy(out.Keep)
 	out.Built = slices.DeleteFunc(tidy(out.Built), func(image string) bool { _, kept := slices.BinarySearch(out.Keep, image); return kept })
 	return out, err
+}
+
+// SetImageCleanup turns the automatic cleanup of a node on or off.
+func SetImageCleanup(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, automatic bool, actor AuditActor) error {
+	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE nodes SET automatic_image_cleanup = $2, updated_at = NOW() WHERE id::text = $1`, nodeID, automatic)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNodeNotFound
+		}
+		return writeAudit(ctx, tx, tenantID, "node.image_cleanup", "node", nodeID, actor, map[string]string{"automatic": strconv.FormatBool(automatic)})
+	})
 }
 
 const imageCleanupColumns = `id::text, node_id::text, status, list_only, automatic, images, freed_bytes, error, created_at, finished_at`
@@ -225,6 +244,28 @@ func PendingImageCleanup(ctx context.Context, pool *pgxpool.Pool, tenantID, node
 	return item, err
 }
 
+// nameApps says of which app each image is an old version, for the ones that Norix built.
+func nameApps(ctx context.Context, tx pgx.Tx, images []NodeImage) error {
+	names := make([]string, len(images))
+	for i, image := range images {
+		names[i] = image.Name
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT b.image, w.id::text, w.name FROM builds b JOIN workloads w ON w.id = b.workload_id WHERE b.image = ANY($1)`, names)
+	if err != nil {
+		return err
+	}
+	var name, id, app string
+	_, err = pgx.ForEachRow(rows, []any{&name, &id, &app}, func() error {
+		for i := range images {
+			if images[i].Name == name {
+				images[i].AppID, images[i].AppName = id, app
+			}
+		}
+		return nil
+	})
+	return err
+}
+
 // ApplyImageCleanup saves the report of a node. Without an id, the node did it on its own.
 func ApplyImageCleanup(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, report ImageCleanup) error {
 	if report.Images == nil {
@@ -233,15 +274,18 @@ func ApplyImageCleanup(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID
 	for i := range report.Images {
 		report.Images[i].Name, report.Images[i].Error = truncate(report.Images[i].Name, 500), truncate(report.Images[i].Error, 500)
 	}
-	images, err := json.Marshal(report.Images)
-	if err != nil {
-		return err
-	}
 	status := "done"
 	if report.Error != "" {
 		status = "failed"
 	}
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		if err := nameApps(ctx, tx, report.Images); err != nil {
+			return err
+		}
+		images, err := json.Marshal(report.Images)
+		if err != nil {
+			return err
+		}
 		if report.ID != "" {
 			_, err := tx.Exec(ctx, `UPDATE image_cleanups SET status = $3, images = $4::jsonb, freed_bytes = $5, error = $6, finished_at = NOW()
 				WHERE id::text = $1 AND node_id = $2::uuid AND status = 'pending'`, report.ID, nodeID, status, string(images), max(report.FreedBytes, 0), truncate(report.Error, 1000))
@@ -251,7 +295,7 @@ func ApplyImageCleanup(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID
 			VALUES ($1::uuid, $2::uuid, $3, TRUE, $4::jsonb, $5, $6, NOW())`, tenantID, nodeID, status, string(images), max(report.FreedBytes, 0), truncate(report.Error, 1000)); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM image_cleanups WHERE node_id = $1::uuid AND status <> 'pending' AND id NOT IN (
+		_, err = tx.Exec(ctx, `DELETE FROM image_cleanups WHERE node_id = $1::uuid AND status <> 'pending' AND id NOT IN (
 			SELECT id FROM image_cleanups WHERE node_id = $1::uuid ORDER BY created_at DESC LIMIT 50)`, nodeID)
 		return err
 	})

@@ -785,6 +785,7 @@ func nodeToProto(node db.Node) *paasv1.Node {
 		DiskFreeMb:              node.DiskFreeMB,
 		DiskTotalMb:             node.DiskTotalMB,
 		DiskAlert:               node.DiskAlert,
+		AutomaticImageCleanup:   node.AutomaticImageCleanup,
 		Role:                    role,
 		Cordoned:                node.Cordoned,
 		Draining:                node.Draining,

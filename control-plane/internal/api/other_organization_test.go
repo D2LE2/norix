@@ -39,6 +39,7 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 
 	for _, c := range []struct{ procedure, body, id string }{
 		{"AgentService/CleanNodeImages", `{"nodeId":"ID","listOnly":true}`, node},
+		{"AgentService/SetNodeImageCleanup", `{"nodeId":"ID","automatic":true}`, node},
 		{"AgentService/GetNodeImageCleanup", `{"id":"ID"}`, cleanup},
 		{"AgentService/ListNodeImageCleanups", `{"nodeId":"ID"}`, node},
 		{"WorkloadService/DuplicateWorkload", `{"id":"ID","environmentId":"` + app.EnvironmentID + `","name":"copy"}`, app.ID},
@@ -151,8 +152,15 @@ func TestANodeOnlyReachesItsOwnWork(t *testing.T) {
 	if status, body := f.call(intruder, "AgentService/CleanNodeImages", `{"nodeId":"`+first+`","listOnly":true}`); status != http.StatusUnauthorized {
 		t.Errorf("a node orders a cleanup: %d %s", status, body)
 	}
-	if status, body := f.call(intruder, "AgentService/ImagesToKeep", `{}`); status != http.StatusOK || !strings.Contains(body, "nginx:1") || !strings.Contains(body, `"automatic":true`) {
+	if status, body := f.call(intruder, "AgentService/ImagesToKeep", `{}`); status != http.StatusOK || !strings.Contains(body, "nginx:1") || strings.Contains(body, `"automatic"`) {
 		t.Errorf("what to keep: %d %s", status, body)
+	}
+	// Off until somebody turns it on, and only on that node.
+	if status, body := f.call(owner, "AgentService/SetNodeImageCleanup", `{"nodeId":"`+second+`","automatic":true}`); status != http.StatusOK || !strings.Contains(body, `"automaticImageCleanup":true`) {
+		t.Errorf("turn it on: %d %s", status, body)
+	}
+	if _, body := f.call(intruder, "AgentService/ImagesToKeep", `{}`); !strings.Contains(body, `"automatic":true`) {
+		t.Errorf("it is on, and the node does not know: %s", body)
 	}
 	if runStatus != "running" || operationStatus != "running" || cleanupStatus != "pending" {
 		t.Errorf("the work of the other node: job %s, backup %s", runStatus, operationStatus)

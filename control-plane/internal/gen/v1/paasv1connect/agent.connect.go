@@ -65,6 +65,9 @@ const (
 	// AgentServiceCleanNodeImagesProcedure is the procedure name of the AgentService's CleanNodeImages
 	// RPC.
 	AgentServiceCleanNodeImagesProcedure = "/v1.AgentService/CleanNodeImages"
+	// AgentServiceSetNodeImageCleanupProcedure is the procedure name of the AgentService's
+	// SetNodeImageCleanup RPC.
+	AgentServiceSetNodeImageCleanupProcedure = "/v1.AgentService/SetNodeImageCleanup"
 	// AgentServiceGetNodeImageCleanupProcedure is the procedure name of the AgentService's
 	// GetNodeImageCleanup RPC.
 	AgentServiceGetNodeImageCleanupProcedure = "/v1.AgentService/GetNodeImageCleanup"
@@ -238,6 +241,13 @@ var (
 			Procedure:  AgentServiceCleanNodeImagesProcedure,
 		}
 	})
+	agentServiceSetNodeImageCleanupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("SetNodeImageCleanup"),
+			Procedure:  AgentServiceSetNodeImageCleanupProcedure,
+		}
+	})
 	agentServiceGetNodeImageCleanupSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -393,6 +403,7 @@ type AgentServiceClient interface {
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
 	CleanNodeImages(context.Context, *v1.CleanNodeImagesRequest) (*v1.CleanNodeImagesResponse, error)
+	SetNodeImageCleanup(context.Context, *v1.SetNodeImageCleanupRequest) (*v1.SetNodeImageCleanupResponse, error)
 	GetNodeImageCleanup(context.Context, *v1.GetNodeImageCleanupRequest) (*v1.GetNodeImageCleanupResponse, error)
 	ListNodeImageCleanups(context.Context, *v1.ListNodeImageCleanupsRequest) (*v1.ListNodeImageCleanupsResponse, error)
 	GetNetworkStatus(context.Context, *v1.GetNetworkStatusRequest) (*v1.GetNetworkStatusResponse, error)
@@ -479,6 +490,7 @@ type AgentServiceHandler interface {
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
 	CleanNodeImages(context.Context, *v1.CleanNodeImagesRequest) (*v1.CleanNodeImagesResponse, error)
+	SetNodeImageCleanup(context.Context, *v1.SetNodeImageCleanupRequest) (*v1.SetNodeImageCleanupResponse, error)
 	GetNodeImageCleanup(context.Context, *v1.GetNodeImageCleanupRequest) (*v1.GetNodeImageCleanupResponse, error)
 	ListNodeImageCleanups(context.Context, *v1.ListNodeImageCleanupsRequest) (*v1.ListNodeImageCleanupsResponse, error)
 	GetNetworkStatus(context.Context, *v1.GetNetworkStatusRequest) (*v1.GetNetworkStatusResponse, error)
@@ -523,6 +535,7 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceImagesToKeepSpec(), Handler: adapter.imagesToKeep},
 		connect.Method{Spec: agentServiceReportImageCleanupSpec(), Handler: adapter.reportImageCleanup},
 		connect.Method{Spec: agentServiceCleanNodeImagesSpec(), Handler: adapter.cleanNodeImages},
+		connect.Method{Spec: agentServiceSetNodeImageCleanupSpec(), Handler: adapter.setNodeImageCleanup},
 		connect.Method{Spec: agentServiceGetNodeImageCleanupSpec(), Handler: adapter.getNodeImageCleanup},
 		connect.Method{Spec: agentServiceListNodeImageCleanupsSpec(), Handler: adapter.listNodeImageCleanups},
 		connect.Method{Spec: agentServiceGetNetworkStatusSpec(), Handler: adapter.getNetworkStatus},
@@ -639,6 +652,10 @@ func (UnimplementedAgentServiceHandler) ReportImageCleanup(context.Context, *v1.
 
 func (UnimplementedAgentServiceHandler) CleanNodeImages(context.Context, *v1.CleanNodeImagesRequest) (*v1.CleanNodeImagesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.CleanNodeImages is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) SetNodeImageCleanup(context.Context, *v1.SetNodeImageCleanupRequest) (*v1.SetNodeImageCleanupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.SetNodeImageCleanup is not implemented")
 }
 
 func (UnimplementedAgentServiceHandler) GetNodeImageCleanup(context.Context, *v1.GetNodeImageCleanupRequest) (*v1.GetNodeImageCleanupResponse, error) {
@@ -852,6 +869,14 @@ func (c *agentServiceClient) ReportImageCleanup(ctx context.Context, req *v1.Rep
 func (c *agentServiceClient) CleanNodeImages(ctx context.Context, req *v1.CleanNodeImagesRequest) (*v1.CleanNodeImagesResponse, error) {
 	var res v1.CleanNodeImagesResponse
 	if err := c.client.CallUnary(ctx, agentServiceCleanNodeImagesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) SetNodeImageCleanup(ctx context.Context, req *v1.SetNodeImageCleanupRequest) (*v1.SetNodeImageCleanupResponse, error) {
+	var res v1.SetNodeImageCleanupResponse
+	if err := c.client.CallUnary(ctx, agentServiceSetNodeImageCleanupSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1209,6 +1234,18 @@ func (h agentServiceHandler) cleanNodeImages(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.CleanNodeImages(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) setNodeImageCleanup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetNodeImageCleanupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetNodeImageCleanup(ctx, &req)
 	if err != nil {
 		return err
 	}

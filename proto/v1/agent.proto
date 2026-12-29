@@ -54,6 +54,8 @@ message Node {
   int64 disk_total_mb = 21;
   // Empty, "low" or "critical".
   string disk_alert = 22;
+  // This node removes the images that nobody needs on its own. Off until somebody turns it on (#732).
+  bool automatic_image_cleanup = 23;
 }
 
 message DeleteNodeRequest {
@@ -527,6 +529,9 @@ message NodeImage {
   bool removed = 3;
   // Why it is still there.
   string error = 4;
+  // The app that it is an old version of, when Norix built it. The agent does not send them.
+  string app_id = 5;
+  string app_name = 6;
 }
 
 message ReportImageCleanupRequest {
@@ -575,6 +580,15 @@ message GetNodeImageCleanupRequest {
 
 message GetNodeImageCleanupResponse {
   ImageCleanup cleanup = 1;
+}
+
+message SetNodeImageCleanupRequest {
+  string node_id = 1;
+  bool automatic = 2;
+}
+
+message SetNodeImageCleanupResponse {
+  Node node = 1;
 }
 
 message ListNodeImageCleanupsRequest {
@@ -901,6 +915,7 @@ service AgentService {
   rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
   rpc ReportImageCleanup(ReportImageCleanupRequest) returns (ReportImageCleanupResponse);
   rpc CleanNodeImages(CleanNodeImagesRequest) returns (CleanNodeImagesResponse);
+  rpc SetNodeImageCleanup(SetNodeImageCleanupRequest) returns (SetNodeImageCleanupResponse);
   rpc GetNodeImageCleanup(GetNodeImageCleanupRequest) returns (GetNodeImageCleanupResponse);
   rpc ListNodeImageCleanups(ListNodeImageCleanupsRequest) returns (ListNodeImageCleanupsResponse);
   rpc GetNetworkStatus(GetNetworkStatusRequest) returns (GetNetworkStatusResponse);

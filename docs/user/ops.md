@@ -87,9 +87,11 @@ Operators can also use `scripts/backup-postgres.sh` / host `pg_dump` for the pan
 
 ## The disk of each node
 
-Each deployment leaves an image on its node. Every node with Docker says how much space is free where Docker keeps its data, and removes the images that nobody needs (#732). Update the agents: an older one does neither, and never gives a false warning.
+Each deployment leaves an image on its node. Every node with Docker says how much space is free where Docker keeps its data, and can remove the images that nobody needs (#732). Update the agents: an older one does neither, and never gives a false warning.
 
 **The warning.** Below 15 % of free space, Norix sends `node.disk_low` to the [notifications](#project-notifications). Below 5 % it sends an urgent one. Each one comes once, and again only after the disk had 5 points more than the limit.
+
+**The cleanup** is yours to start. Norix removes nothing on its own until you turn it on for that node.
 
 **What goes:** the images that Norix built or downloaded and that no app, saved version, scheduled job, unfinished build or container uses, running or stopped. And the oldest part of the build cache, when it passes 10 GB. The cache belongs to the Docker of the node, so it also has the builds that you make by hand there; Norix only limits it on a node where it builds.
 
@@ -101,23 +103,23 @@ Each deployment leaves an image on its node. Every node with Docker says how muc
 - What was used in the last hour, and everything while the node has no connection to the panel.
 - The images of Compose apps, and everything on nodes with nerdctl.
 
-It happens once a day, and up to once an hour while the disk is almost full. To look, or to do it now:
-
 ```bash
-norix nodes clean <node> --dry-run   # only the list
-norix nodes clean <node> --yes       # removes exactly that list
+norix nodes clean <node> --dry-run        # only the list
+norix nodes clean <node> --yes            # removes exactly that list
+norix nodes clean <node> --automatic on   # from now on, on its own; off stops it
 ```
+
+The automatic one runs once a day, and up to once an hour while the disk is almost full.
 
 The size in the list is the most that it can free, because the images share parts.
 
 | Variable of the panel | Default | Meaning |
 |---|---|---|
-| `NORIX_IMAGE_CLEANUP` | `1` | `0`: only when you ask for it |
 | `NORIX_BUILD_CACHE_MB` | `10240` | Limit of the build cache. `0`: no limit |
 | `NORIX_DISK_LOW_PERCENT` | `15` | Free space for the warning, and to clean before the next day |
 | `NORIX_DISK_CRITICAL_PERCENT` | `5` | Free space for the urgent warning |
 
-With the API: `AgentService.CleanNodeImages` with `list_only`, then `GetNodeImageCleanup` until it is `done`, and `CleanNodeImages` with the `list_id` of that list, which is valid for one hour. `ListNodeImageCleanups` has the last ones, also the automatic ones. The nodes of `ListNodes` and `GET /api/metrics` have the total, the free space and the warning.
+With the API: `AgentService.CleanNodeImages` with `list_only`, then `GetNodeImageCleanup` until it is `done`, and `CleanNodeImages` with the `list_id` of that list, which is valid for one hour. `SetNodeImageCleanup` turns on the automatic one. `ListNodeImageCleanups` has the last ones, also the automatic ones. The nodes of `ListNodes` and `GET /api/metrics` have the total, the free space and the warning.
 
 ## Log retention
 

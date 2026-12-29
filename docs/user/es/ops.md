@@ -81,9 +81,11 @@ Los enlaces pasan los mismos controles que las direcciones de Git, y Norix compr
 
 ## El disco de cada nodo
 
-Cada despliegue deja una imagen en su nodo. Cada nodo con Docker dice cuánto espacio queda donde Docker guarda sus datos, y borra las imágenes que nadie necesita (#732). Actualiza los agents: uno más antiguo no hace ninguna de las dos cosas, y nunca da un aviso falso.
+Cada despliegue deja una imagen en su nodo. Cada nodo con Docker dice cuánto espacio queda donde Docker guarda sus datos, y puede borrar las imágenes que nadie necesita (#732). Actualiza los agents: uno más antiguo no hace ninguna de las dos cosas, y nunca da un aviso falso.
 
 **El aviso.** Con menos del 15 % libre, Norix manda `node.disk_low` a las [notificaciones](#avisos). Con menos del 5 % manda uno urgente. Cada uno llega una vez, y solo se repite si antes el disco tuvo 5 puntos más que el límite.
+
+**La limpieza** la empiezas tú. Norix no borra nada por su cuenta hasta que la enciendas en ese nodo.
 
 **Lo que se borra:** las imágenes que Norix construyó o descargó y que no usa ninguna app, versión guardada, tarea programada, construcción sin terminar ni contenedor, en marcha o parado. Y la parte más antigua de la caché de construcción, cuando pasa de 10 GB. Esa caché es del Docker del nodo, así que también tiene lo que construyas a mano allí; Norix solo la limita en un nodo donde construye.
 
@@ -95,23 +97,23 @@ Cada despliegue deja una imagen en su nodo. Cada nodo con Docker dice cuánto es
 - Lo que se usó en la última hora, y todo mientras el nodo no tenga conexión con el panel.
 - Las imágenes de las apps con Compose, y todo en los nodos con nerdctl.
 
-Se hace una vez al día, y hasta una vez por hora mientras el disco esté casi lleno. Para mirarlo, o para hacerlo ahora:
-
 ```bash
-norix nodes clean <nodo> --dry-run   # solo la lista
-norix nodes clean <nodo> --yes       # borra exactamente esa lista
+norix nodes clean <nodo> --dry-run        # solo la lista
+norix nodes clean <nodo> --yes            # borra exactamente esa lista
+norix nodes clean <nodo> --automatic on   # desde ahora, por su cuenta; off la apaga
 ```
+
+La automática se hace una vez al día, y hasta una vez por hora mientras el disco esté casi lleno.
 
 El tamaño de la lista es lo máximo que puede liberar, porque las imágenes comparten partes.
 
 | Variable del panel | Por defecto | Qué hace |
 |---|---|---|
-| `NORIX_IMAGE_CLEANUP` | `1` | `0`: solo cuando tú lo pidas |
 | `NORIX_BUILD_CACHE_MB` | `10240` | Límite de la caché de construcción. `0`: sin límite |
 | `NORIX_DISK_LOW_PERCENT` | `15` | Espacio libre para el aviso, y para limpiar antes del día siguiente |
 | `NORIX_DISK_CRITICAL_PERCENT` | `5` | Espacio libre para el aviso urgente |
 
-Con la API: `AgentService.CleanNodeImages` con `list_only`, después `GetNodeImageCleanup` hasta que esté `done`, y `CleanNodeImages` con el `list_id` de esa lista, que vale una hora. `ListNodeImageCleanups` tiene las últimas, también las automáticas. Los nodos de `ListNodes` y `GET /api/metrics` tienen el total, el espacio libre y el aviso.
+Con la API: `AgentService.CleanNodeImages` con `list_only`, después `GetNodeImageCleanup` hasta que esté `done`, y `CleanNodeImages` con el `list_id` de esa lista, que vale una hora. `SetNodeImageCleanup` enciende la automática. `ListNodeImageCleanups` tiene las últimas, también las automáticas. Los nodos de `ListNodes` y `GET /api/metrics` tienen el total, el espacio libre y el aviso.
 
 ## Retención de logs
 

@@ -40,7 +40,7 @@ func (service AgentService) ImagesToKeep(ctx context.Context, request *paasv1.Im
 	if err != nil {
 		return nil, err
 	}
-	images, err := db.ListImagesToKeep(ctx, service.pool, node.OrganizationID)
+	images, err := db.ListImagesToKeep(ctx, service.pool, node.OrganizationID, node.ID)
 	if err != nil {
 		return nil, internalError("list the images to keep", err)
 	}
@@ -87,6 +87,28 @@ func (service AgentService) CleanNodeImages(ctx context.Context, request *paasv1
 		return nil, internalError("start the cleanup of images", err)
 	}
 	return &paasv1.CleanNodeImagesResponse{Cleanup: imageCleanupToProto(item)}, nil
+}
+
+func (service AgentService) SetNodeImageCleanup(ctx context.Context, request *paasv1.SetNodeImageCleanupRequest) (*paasv1.SetNodeImageCleanupResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	err := db.SetImageCleanup(ctx, service.pool, identity.OrganizationID, request.GetNodeId(), request.GetAutomatic(), db.AuditActor{UserID: identity.UserID, Email: identity.Email})
+	if errors.Is(err, db.ErrNodeNotFound) {
+		return nil, connect.NewError(connect.CodeNotFound, err.Error())
+	}
+	if err != nil {
+		return nil, internalError("set the cleanup of images", err)
+	}
+	node, err := db.GetNode(ctx, service.pool, identity.OrganizationID, request.GetNodeId())
+	if err != nil {
+		return nil, internalError("load the node", err)
+	}
+	return &paasv1.SetNodeImageCleanupResponse{Node: nodeToProto(node)}, nil
 }
 
 func (service AgentService) GetNodeImageCleanup(ctx context.Context, request *paasv1.GetNodeImageCleanupRequest) (*paasv1.GetNodeImageCleanupResponse, error) {
@@ -136,7 +158,7 @@ func imageCleanupToProto(item db.ImageCleanup) *paasv1.ImageCleanup {
 		out.FinishedAt = item.FinishedAt.UTC().Format(time.RFC3339)
 	}
 	for _, image := range item.Images {
-		out.Images = append(out.Images, &paasv1.NodeImage{Name: image.Name, SizeBytes: image.SizeBytes, Removed: image.Removed, Error: image.Error})
+		out.Images = append(out.Images, &paasv1.NodeImage{Name: image.Name, SizeBytes: image.SizeBytes, Removed: image.Removed, Error: image.Error, AppId: image.AppID, AppName: image.AppName})
 	}
 	return out
 }

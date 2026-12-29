@@ -1,7 +1,9 @@
 -- The disk where Docker keeps its data, on each node (#732). A total of 0: the agent is older and does not say it.
 ALTER TABLE nodes
     ADD COLUMN disk_total_mb BIGINT NOT NULL DEFAULT 0,
-    ADD COLUMN disk_alert TEXT NOT NULL DEFAULT '' CHECK (disk_alert IN ('', 'low', 'critical'));
+    ADD COLUMN disk_alert TEXT NOT NULL DEFAULT '' CHECK (disk_alert IN ('', 'low', 'critical')),
+    -- Nothing is removed on its own until somebody turns it on.
+    ADD COLUMN automatic_image_cleanup BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- What the nodes removed, or would remove.
 CREATE TABLE image_cleanups (

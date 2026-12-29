@@ -339,6 +339,9 @@ enum NodesCmd {
         dry_run: bool,
         #[arg(long)]
         yes: bool,
+        /// Let the node do it on its own once a day, or stop it. It removes nothing now
+        #[arg(long, value_parser = ["on", "off"], conflicts_with_all = ["yes", "dry_run"])]
+        automatic: Option<String>,
     },
     /// Remove an empty node from Norix
     Delete {
@@ -952,7 +955,18 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
             node,
             json!({"draining": false}),
         ),
-        NodesCmd::Clean { node, dry_run, yes } => {
+        NodesCmd::Clean {
+            node,
+            automatic: Some(value),
+            ..
+        } => (
+            "/v1.AgentService/SetNodeImageCleanup",
+            node,
+            json!({"automatic": value == "on"}),
+        ),
+        NodesCmd::Clean {
+            node, dry_run, yes, ..
+        } => {
             return clean_node(client, output, &node, dry_run, yes);
         }
         NodesCmd::Delete { node, yes } => {
