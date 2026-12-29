@@ -23,7 +23,9 @@ jobs:
           test/smoke/installers.sh
 
       - name: Documentation (links, English and Spanish, #318)
-        run: python3 scripts/check-docs.py
+        run: |
+          python3 scripts/check-docs.py
+          python3 scripts/sandbox-api-doc.py --check
 
       - name: Documented settings reach the containers (#650)
         run: python3 scripts/check-compose-env.py

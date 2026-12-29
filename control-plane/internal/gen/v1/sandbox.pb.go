@@ -564,7 +564,7 @@ func (x *ListSandboxesRequest) GetProjectId() string {
 type ListSandboxesResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Sandboxes []*Sandbox             `protobuf:"bytes,1,rep,name=sandboxes,proto3" json:"sandboxes,omitempty"`
-	// The server of the panel can reach Docker, so sandboxes can start (#307).
+	// A node or the server of the panel can start one now (#307).
 	Available     bool `protobuf:"varint,2,opt,name=available,proto3" json:"available,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

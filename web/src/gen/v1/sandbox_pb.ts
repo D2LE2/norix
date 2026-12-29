@@ -241,7 +241,7 @@ export type ListSandboxesResponse = Message<"v1.ListSandboxesResponse"> & {
   sandboxes: Sandbox[];
 
   /**
-   * The server of the panel can reach Docker, so sandboxes can start (#307).
+   * A node or the server of the panel can start one now (#307).
    *
    * @generated from field: bool available = 2;
    */
