@@ -599,23 +599,26 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 		if status == "failed" && workloadID != "" {
 			failedWorkloadIDs = append(failedWorkloadIDs, workloadID)
 		}
+		var lines []string
 		for _, line := range item.LogLines {
-			line = strings.TrimSpace(line)
-			if line == "" {
-				continue
-			}
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO workload_logs (organization_id, workload_id, line)
-				VALUES ($1::uuid, $2::uuid, $3)`, organizationID, workloadID, truncate(line, 4000)); err != nil {
-				return fmt.Errorf("insert log: %w", err)
+			if line = strings.TrimSpace(line); line != "" {
+				lines = append(lines, truncate(line, 4000))
 			}
 		}
-		_, _ = tx.Exec(ctx, `
-			DELETE FROM workload_logs
-			WHERE workload_id = $1::uuid
-			  AND id < COALESCE((
-				SELECT id FROM workload_logs WHERE workload_id = $1::uuid ORDER BY id DESC OFFSET GREATEST($2::int - 1, 0) LIMIT 1
-			  ), 0)`, workloadID, WorkloadLogMaxLines())
+		if len(lines) > 0 {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO workload_logs (organization_id, workload_id, line)
+				SELECT $1::uuid, $2::uuid, line FROM unnest($3::text[]) WITH ORDINALITY AS l (line, place) ORDER BY place`,
+				organizationID, workloadID, lines); err != nil {
+				return fmt.Errorf("insert log: %w", err)
+			}
+			_, _ = tx.Exec(ctx, `
+				DELETE FROM workload_logs
+				WHERE workload_id = $1::uuid
+				  AND id < COALESCE((
+					SELECT id FROM workload_logs WHERE workload_id = $1::uuid ORDER BY id DESC OFFSET GREATEST($2::int - 1, 0) LIMIT 1
+				  ), 0)`, workloadID, WorkloadLogMaxLines())
+		}
 		if workloadID != "" {
 			if opID, status, _, ok := parseVolumeOpMessage(item.Message); ok {
 				volumeDeletes = append(volumeDeletes, volumeDelete{workloadID, opID, status})
