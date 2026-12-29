@@ -41,18 +41,18 @@ export function ResourceEmpty({
       className={cn(
         'flex flex-col items-center justify-center px-6 text-center',
         size === 'sm' && 'min-h-32 py-6',
-        size === 'md' && 'min-h-44 py-10',
-        size === 'lg' && 'min-h-80 py-14',
+        size === 'md' && 'min-h-48 py-8',
+        size === 'lg' && 'min-h-80 py-12',
         className,
       )}
     >
-      <div className="nx-tile mb-4 !size-11 [&_svg]:!size-5" aria-hidden>
+      <div className="nx-tile mb-4 !size-12 [&_svg]:!size-6" aria-hidden>
         {icon}
       </div>
-      <h3 className="text-sm font-medium text-fg">{title}</h3>
-      <p className="mt-1 max-w-md text-sm leading-5 text-fg-faint">{description}</p>
+      <h3 className="text-base font-[650] text-fg">{title}</h3>
+      <p className="mt-1 max-w-md text-sm text-fg-faint">{description}</p>
       {actionLabel || secondaryLabel ? (
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           {actionLabel ? (
             actionHref ? (
               <Button asChild size="sm">

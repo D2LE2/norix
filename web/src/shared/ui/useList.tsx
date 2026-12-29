@@ -27,7 +27,7 @@ export function useList<T>(items: T[], text: (item: T) => string, label: string)
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-faint" aria-hidden />
           <Input
             type="search"
-            className="pl-9"
+            className="pl-10"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value)

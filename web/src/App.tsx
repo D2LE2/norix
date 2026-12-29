@@ -78,7 +78,7 @@ function AuthGate() {
           <main className="flex min-h-svh flex-col items-center bg-background px-4 py-10 sm:justify-center">
             <div className="flex w-full max-w-sm flex-col gap-8">
               <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                <span className="flex items-center gap-2 text-xl font-[650] tracking-tight">
                   <NorixMark className="size-7 text-brand-text" />
                   norix
                 </span>

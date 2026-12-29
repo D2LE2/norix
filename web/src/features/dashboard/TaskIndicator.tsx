@@ -147,7 +147,7 @@ export function TaskIndicator() {
           title={label}
           data-state-of-tasks={state}
           className={cn(
-            'flex h-9 shrink-0 items-center gap-2 rounded-full border border-[var(--nx-control-border)] bg-[var(--nx-control)] px-3 text-sm font-[650] text-fg hover:bg-accent',
+            'flex h-(--nx-control-height) shrink-0 items-center gap-2 rounded-full border border-[var(--nx-control-border)] bg-[var(--nx-control)] px-3 text-sm font-[650] text-fg hover:bg-accent',
             state === 'failed' && 'border-err text-err',
             state === 'done' && 'text-ok',
           )}
@@ -156,11 +156,11 @@ export function TaskIndicator() {
           <span className="tabular-nums">{state === 'done' ? t('tasks.done') : list.length}</span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" collisionPadding={14} className="max-h-[70vh] w-[min(370px,calc(100vw-28px))]">
-        {list.length === 0 ? <p className="px-2.5 py-2 text-sm text-fg-dim">{t('tasks.allDone')}</p> : null}
+      <DropdownMenuContent align="end" collisionPadding={16} className="max-h-[70vh] w-[min(368px,calc(100vw-32px))]">
+        {list.length === 0 ? <p className="p-2 text-sm text-fg-dim">{t('tasks.allDone')}</p> : null}
         {list.map((task) => (
           <DropdownMenuItem key={task.id} asChild>
-            <Link to={taskPath(task)} className="flex items-start gap-3 py-2.5">
+            <Link to={taskPath(task)} className="flex items-start gap-3">
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <strong className="block text-sm font-[650] text-fg">{taskTitle(t, task)}</strong>
                 {taskPlace(t, task) ? <span className="block text-xs text-fg-dim">{taskPlace(t, task)}</span> : null}

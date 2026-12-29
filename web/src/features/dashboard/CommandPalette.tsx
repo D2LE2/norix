@@ -179,7 +179,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     >
       {/* `rank` filters and sorts: cmdk only moves the selection. */}
       <Command shouldFilter={false} value={selected} onValueChange={(to) => setSelection({ first, to })} label={t('find.label')} className="h-auto p-0">
-        <div className="flex items-center gap-2 border-b border-[var(--nx-divider)] py-1.5 pr-3 pl-2">
+        <div className="flex items-center gap-2 border-b border-[var(--nx-divider)] p-2">
           <div className="min-w-0 flex-1">
             <CommandInput value={query} onValueChange={setQuery} placeholder={t('find.hint')} />
           </div>
@@ -187,7 +187,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             {t('find.close')}
           </Button>
         </div>
-        <CommandList className="max-h-[min(58vh,480px)] px-1 pb-2" label={t('find.title')}>
+        <CommandList className="max-h-[min(58vh,480px)] px-2 pb-2" label={t('find.title')}>
           {shown.map((group) => (
             <CommandGroup key={group.kind} heading={t(group.kind)}>
               {group.places.map((place) => (
@@ -200,7 +200,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             </CommandGroup>
           ))}
         </CommandList>
-        <p role="status" className="px-5 text-sm text-fg-dim not-empty:py-3">
+        <p role="status" className="px-6 text-sm text-fg-dim not-empty:py-4">
           {loading ? t('find.loading') : shown.length === 0 ? t('find.none', { query: query.trim() }) : failed ? t('find.failed') : null}
         </p>
       </Command>

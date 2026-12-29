@@ -84,7 +84,7 @@ export function OverviewPage() {
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <div className="mb-2 flex min-h-10 items-center justify-between gap-3">
+      <div className="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="text-base font-[650] text-fg">{title}</h2>
         {action}
       </div>
@@ -109,7 +109,7 @@ function Start({ connected, hasApps }: { connected: boolean; hasApps: boolean })
   return (
     <section className="nx-card mb-8" aria-labelledby="home-start">
       <div className="nx-well">
-        <h2 id="home-start" className="text-lg font-[650] text-fg">{t('home.start.title')}</h2>
+        <h2 id="home-start" className="text-base font-[650] text-fg">{t('home.start.title')}</h2>
         <ol className="mt-3 flex flex-col">
           {steps.map((step, index) => (
             <li key={step.to} className="flex flex-wrap items-center gap-3 border-t border-[var(--nx-divider)] py-3 last:pb-0">
