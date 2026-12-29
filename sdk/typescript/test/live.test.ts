@@ -35,12 +35,15 @@ test.skipIf(!project)(
 
       const said = await new Promise<string>((resolve, reject) => {
         const terminal = box.terminal();
-        let text = "";
+        let [text, sent] = ["", false];
         terminal.onopen = () => terminal.send(JSON.stringify({ columns: 90, rows: 20 }));
         terminal.onerror = () => reject(new Error("the terminal did not open"));
         terminal.onmessage = ({ data }) => {
           if (typeof data === "string") resolve(text + data);
-          else if ((text += new TextDecoder().decode(data)).endsWith("# \x1b[6n")) terminal.send(new TextEncoder().encode("stty size; exit 5\n"));
+          else if ((text += new TextDecoder().decode(data)).includes("#") && !sent) {
+            sent = true;
+            terminal.send(new TextEncoder().encode("stty size; exit 5\n"));
+          }
         };
       });
       expect(said).toContain("20 90");
