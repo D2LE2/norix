@@ -33,3 +33,6 @@ yaml-rust2 = { version = "0.13.2", default-features = false }
 lto = true
 codegen-units = 1
 strip = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

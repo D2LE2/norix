@@ -26,6 +26,7 @@ mod runtime_adopt_test;
 mod sandbox;
 mod sandbox_channel;
 mod sandbox_net;
+mod sandbox_terminal;
 mod shell;
 mod ssh_key;
 mod update;

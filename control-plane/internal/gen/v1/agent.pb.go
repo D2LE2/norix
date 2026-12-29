@@ -678,11 +678,14 @@ func (x *CordonNodeResponse) GetNode() *Node {
 }
 
 type DrainNodeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	Draining      bool                   `protobuf:"varint,2,opt,name=draining,proto3" json:"draining,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	NodeId   string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Draining bool                   `protobuf:"varint,2,opt,name=draining,proto3" json:"draining,omitempty"`
+	// A sandbox cannot move. Without this, the ones of the node stay until their time ends; with it, they are
+	// destroyed now, with their files (#401).
+	DestroySandboxes bool `protobuf:"varint,3,opt,name=destroy_sandboxes,json=destroySandboxes,proto3" json:"destroy_sandboxes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DrainNodeRequest) Reset() {
@@ -725,6 +728,13 @@ func (x *DrainNodeRequest) GetNodeId() string {
 func (x *DrainNodeRequest) GetDraining() bool {
 	if x != nil {
 		return x.Draining
+	}
+	return false
+}
+
+func (x *DrainNodeRequest) GetDestroySandboxes() bool {
+	if x != nil {
+		return x.DestroySandboxes
 	}
 	return false
 }
@@ -7931,10 +7941,11 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
 	"\bcordoned\x18\x02 \x01(\bR\bcordoned\"2\n" +
 	"\x12CordonNodeResponse\x12\x1c\n" +
-	"\x04node\x18\x01 \x01(\v2\b.v1.NodeR\x04node\"G\n" +
+	"\x04node\x18\x01 \x01(\v2\b.v1.NodeR\x04node\"t\n" +
 	"\x10DrainNodeRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
-	"\bdraining\x18\x02 \x01(\bR\bdraining\"M\n" +
+	"\bdraining\x18\x02 \x01(\bR\bdraining\x12+\n" +
+	"\x11destroy_sandboxes\x18\x03 \x01(\bR\x10destroySandboxes\"M\n" +
 	"\x11DrainNodeResponse\x12\x1c\n" +
 	"\x04node\x18\x01 \x01(\v2\b.v1.NodeR\x04node\x12\x1a\n" +
 	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xda\x01\n" +

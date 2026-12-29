@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -22,6 +23,7 @@ use tracing::{debug, info, warn};
 
 use crate::client::{AgentClient, NodeState};
 use crate::sandbox::{container_name, end_programs, Report, Sandboxes, Wanted, MARK};
+use crate::sandbox_terminal::{Terminal, Terminals};
 use crate::shell::{connect, Socket, SILENCE};
 
 const CONTROL: u8 = 0;
@@ -32,14 +34,16 @@ const RESULT: u8 = 4;
 const WINDOW: u8 = 5;
 const RESET: u8 = 6;
 
-const STDOUT: u8 = 0;
+pub(crate) const STDOUT: u8 = 0;
 const STDERR: u8 = 1;
+/// JSON for the person: which terminal it is, and where what follows is in its output.
+pub(crate) const NOTE: u8 = 2;
 
 /// What one side sends before the other one reads. The same number is in the panel.
-const CREDIT: usize = 256 << 10;
-const PART: usize = 32 << 10;
+pub(crate) const CREDIT: usize = 256 << 10;
+pub(crate) const PART: usize = 32 << 10;
 /// What each message counts besides its bytes.
-const COST: usize = 64;
+pub(crate) const COST: usize = 64;
 /// Visits to ports, which can be of strangers: they leave room for the rest.
 const MOST_VISITS: usize = 768;
 const MOST_VISITS_OF_ONE: usize = 128;
@@ -65,33 +69,47 @@ impl Wire {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-struct Operation {
+pub(crate) struct Operation {
     /// `exec`, `port`, `egress`, or empty for the new size of a terminal.
     op: String,
-    sandbox: String,
+    pub(crate) sandbox: String,
     command: Vec<String>,
     env: BTreeMap<String, String>,
     cwd: String,
     /// 0: until it ends.
     timeout_seconds: u64,
     terminal: bool,
-    columns: u16,
-    rows: u16,
+    pub(crate) columns: u16,
+    pub(crate) rows: u16,
+    /// The name of a terminal that stays when the person goes away (#392).
+    pub(crate) session: String,
+    /// The person comes back, and has this much of its output.
+    pub(crate) seen: Option<u64>,
     port: u16,
     egress_mode: String,
     egress_allow: Vec<String>,
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Outcome {
+pub(crate) struct Outcome {
     code: i64,
     timed_out: bool,
     /// The operation could not start.
     error: String,
 }
 
-enum Input {
+impl Outcome {
+    pub(crate) fn failed(error: anyhow::Error) -> Self {
+        Self {
+            code: -1,
+            error: format!("{error:#}"),
+            ..Self::default()
+        }
+    }
+}
+
+pub(crate) enum Input {
     Data(Vec<u8>),
     End,
     Size(u16, u16),
@@ -108,14 +126,16 @@ struct Stream {
 }
 
 /// What an operation uses to send its output.
-struct Output {
+pub(crate) struct Output {
     wire: Wire,
     id: u32,
     credit: Arc<Semaphore>,
+    /// What was read and the panel does not know yet.
+    read: AtomicUsize,
 }
 
 impl Output {
-    async fn data(&self, channel: u8, data: &[u8]) -> Result<()> {
+    pub(crate) async fn data(&self, channel: u8, data: &[u8]) -> Result<()> {
         for part in data.chunks(PART) {
             self.credit
                 .acquire_many((part.len() + COST) as u32)
@@ -125,6 +145,39 @@ impl Output {
             self.wire.send(DATA, self.id, &body).await?;
         }
         Ok(())
+    }
+
+    /// The panel can send this much more.
+    pub(crate) async fn took(&self, count: usize) {
+        if self.read.fetch_add(count, Ordering::Relaxed) + count >= CREDIT / 4 {
+            let read = self.read.swap(0, Ordering::Relaxed) as u32;
+            let _ = self.wire.send(WINDOW, self.id, &read.to_be_bytes()).await;
+        }
+    }
+}
+
+/// Where the output of a program goes.
+pub(crate) enum Sink<'a> {
+    Panel(&'a Output),
+    Terminal(Arc<Terminal>),
+}
+
+impl Sink<'_> {
+    async fn data(&self, channel: u8, data: &[u8]) -> Result<()> {
+        match self {
+            Self::Panel(output) => output.data(channel, data).await,
+            Self::Terminal(terminal) => {
+                terminal.wrote(data).await;
+                Ok(())
+            }
+        }
+    }
+
+    async fn took(&self, count: usize) {
+        match self {
+            Self::Panel(output) => output.took(count).await,
+            Self::Terminal(terminal) => terminal.took(count),
+        }
     }
 }
 
@@ -140,6 +193,7 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
     let node_id = state.lock().await.node_id.clone();
     let (reports, mut news) = mpsc::channel(256);
     let sandboxes = Sandboxes::new(node_id, workdir, reports).await;
+    let terminals = Arc::new(Terminals::default());
     let (lists, mut newest) = watch::channel(Vec::<Wanted>::new());
     let all = Arc::clone(&sandboxes);
     tokio::spawn(async move {
@@ -157,7 +211,7 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
             Ok(Some(socket)) => {
                 info!("the sandboxes are connected to the panel");
                 last.clear();
-                let end = serve(socket, &sandboxes, &docker, &lists, &mut news).await;
+                let end = serve(socket, &sandboxes, &terminals, &docker, &lists, &mut news).await;
                 if let Err(error) = end {
                     warn!(error = %format!("{error:#}"), "the sandboxes lost the panel");
                 }
@@ -179,6 +233,7 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
 async fn serve(
     socket: Socket,
     sandboxes: &Arc<Sandboxes>,
+    terminals: &Arc<Terminals>,
     docker: &reqwest::Client,
     lists: &watch::Sender<Vec<Wanted>>,
     news: &mut mpsc::Receiver<Report>,
@@ -265,6 +320,7 @@ async fn serve(
                     wire: wire.clone(),
                     id,
                     credit: Arc::clone(&credit),
+                    read: AtomicUsize::new(0),
                 };
                 streams.insert(
                     id,
@@ -275,15 +331,17 @@ async fn serve(
                         _open,
                     },
                 );
-                let (sandboxes, docker) = (Arc::clone(sandboxes), docker.clone());
+                let (sandboxes, terminals) = (Arc::clone(sandboxes), Arc::clone(terminals));
+                let docker = docker.clone();
                 tokio::spawn(async move {
-                    let done =
-                        run_operation(&sandboxes, &docker, operation, keys, closed, &output).await;
-                    let outcome = done.unwrap_or_else(|error| Outcome {
-                        code: -1,
-                        error: format!("{error:#}"),
-                        ..Outcome::default()
-                    });
+                    let done = if operation.op == "exec" && !operation.session.is_empty() {
+                        terminals
+                            .open(&sandboxes, &docker, operation, keys, closed, &output)
+                            .await
+                    } else {
+                        run_operation(&sandboxes, &docker, operation, keys, closed, &output).await
+                    };
+                    let outcome = done.unwrap_or_else(Outcome::failed);
                     let body = serde_json::to_vec(&outcome).unwrap_or_default();
                     let _ = output.wire.send(RESULT, id, &body).await;
                 });
@@ -322,7 +380,10 @@ async fn run_operation(
     output: &Output,
 ) -> Result<Outcome> {
     match operation.op.as_str() {
-        "exec" => exec(sandboxes, docker, operation, keys, closed, output).await,
+        "exec" => {
+            let output = Sink::Panel(output);
+            exec(sandboxes, docker, operation, keys, closed, &output).await
+        }
         "port" => {
             let address = sandboxes.address(&operation.sandbox).await?;
             let program = timeout(
@@ -336,6 +397,7 @@ async fn run_operation(
                 format!("nothing answers on port {} of the sandbox", operation.port)
             })?;
             let (mut read, write) = program.into_split();
+            let sink = Sink::Panel(output);
             let mut buffer = vec![0; PART];
             let copy = async {
                 while let Ok(count @ 1..) = read.read(&mut buffer).await {
@@ -345,7 +407,7 @@ async fn run_operation(
             };
             tokio::select! {
                 done = copy => done,
-                () = write_input(write, keys, output, |_, _| async {}) => Ok(Outcome::default()),
+                () = write_input(write, keys, &sink, |_, _| async {}) => Ok(Outcome::default()),
                 _ = closed => Ok(Outcome::default()),
             }
         }
@@ -370,23 +432,15 @@ async fn run_operation(
 async fn write_input<F: std::future::Future<Output = ()>>(
     mut program: impl AsyncWrite + Unpin,
     mut keys: mpsc::UnboundedReceiver<Input>,
-    output: &Output,
+    output: &Sink<'_>,
     resize: impl Fn(u16, u16) -> F,
 ) {
-    let mut read = 0u32;
     while let Some(event) = keys.recv().await {
         match event {
             Input::Data(bytes) => {
                 // A program that does not read any more still can write.
                 let _ = program.write_all(&bytes).await;
-                read += (bytes.len() + COST) as u32;
-                if read as usize >= CREDIT / 4 {
-                    let _ = output
-                        .wire
-                        .send(WINDOW, output.id, &read.to_be_bytes())
-                        .await;
-                    read = 0;
-                }
+                output.took(bytes.len() + COST).await;
             }
             Input::End => drop(program.shutdown().await),
             Input::Size(rows, columns) => resize(rows, columns).await,
@@ -406,13 +460,13 @@ async fn call(request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
 
 /// Runs a program with the API of Docker and not with its command: the variables come from people, and one
 /// such as DOCKER_HOST or LD_PRELOAD must not reach a program of the server.
-async fn exec(
+pub(crate) async fn exec(
     sandboxes: &Sandboxes,
     docker: &reqwest::Client,
     operation: Operation,
     keys: mpsc::UnboundedReceiver<Input>,
     closed: oneshot::Receiver<()>,
-    output: &Output,
+    output: &Sink<'_>,
 ) -> Result<Outcome> {
     let wanted = sandboxes.wanted(&operation.sandbox).await?;
     ensure!(!operation.command.is_empty(), "the command is missing");
@@ -497,7 +551,7 @@ async fn exec(
 }
 
 fn next_mark() -> u64 {
-    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::atomic::AtomicU64;
     static NEXT: AtomicU64 = AtomicU64::new(0);
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
@@ -506,7 +560,7 @@ fn next_mark() -> u64 {
 async fn copy_output(
     mut program: impl AsyncRead + Unpin,
     terminal: bool,
-    output: &Output,
+    output: &Sink<'_>,
 ) -> Result<()> {
     let mut buffer = vec![0; PART];
     let (mut channel, mut left) = (STDOUT, 0usize);

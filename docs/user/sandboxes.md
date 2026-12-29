@@ -84,6 +84,7 @@ stateDiagram-v2
 - `ttl_seconds` counts from its creation, also while it is stopped. `ExtendSandbox` gives it more time, at most 7 days from now.
 - `idle_timeout_seconds` stops it when nobody ran a command, moved a file, opened a terminal or visited a port for that time.
 - When the panel or the agent start again, the sandboxes stay. If the node loses the panel, they keep running, and each one still ends at its time.
+- A sandbox cannot move to another node. **When you empty a node**, its sandboxes stay until their time ends, and Norix says which ones. To not wait, `norix nodes drain <node> --destroy-sandboxes` destroys them with their files (`destroy_sandboxes` in the API).
 
 ## Internet
 
@@ -119,7 +120,20 @@ curl -H "Authorization: Bearer $NORIX_TOKEN" -o out.csv "$PANEL/api/sandboxes/<i
 
 A file appears complete or does not appear: a copy that is cut leaves the one before. `mode=755` sets its permissions.
 
-The terminal is a WebSocket, `/api/sandboxes/<id>/terminal`. The first message is text with the size, `{"columns":80,"rows":24}`; send it again when it changes. The keys and the output are binary messages. At the end comes `{"exit":0}`.
+The terminal is a WebSocket, `/api/sandboxes/<id>/terminal`. The first message is text with the size, `{"columns":80,"rows":24}`; send it again when it changes. The keys and the output are binary messages. At the end comes `{"exit":0}`, or `{"error":"…","code":"…"}`.
+
+**If the connection is cut**, the program goes on. The CLI connects again alone, for 10 minutes, and shows what you missed. To leave a terminal open and come back, also from another computer, give it a name:
+
+```bash
+norix sandbox shell --id lab --session work
+```
+
+- Without anybody, its program runs for one hour more. It does not count as use for `idle_timeout_seconds`.
+- It keeps the last 128 KiB of what the program wrote. A sandbox has at most 8 of these terminals.
+- One person at a time: who opens it last stays with it.
+- It is lost if the sandbox stops, or if the agent of the node starts again, as in an update.
+
+In the WebSocket, put the name in the first message, `{"columns":80,"rows":24,"session":"work"}`. The answer is text, `{"session":"work","at":0}`: where the output that follows begins, in bytes since the start of the program. To come back with a part of it, add how much you have, `"seen":5120`; if the terminal ended, that is an error and not a new one. When you do not give a name, the program ends with the connection.
 
 ## Coding agents
 
@@ -195,7 +209,7 @@ Only owners and administrators create and use sandboxes. The rest of the team se
 
 - The node looks at the disk every 15 seconds and stops the sandbox that wrote too much, so it can go over for a moment.
 - `ExecSandbox` ends after 60 seconds, or `timeout_seconds`, at most 600. The exit code is then 124. `StreamExecSandbox` has no limit unless you give one.
-- When the client goes away, its command ends. To leave a program running, start it in the background (`nohup … &`).
+- When the client goes away, its command ends (a [terminal with a name](#files-and-terminal) does not). To leave a program running, start it in the background (`nohup … &`).
 - The quota of a team (sandboxes, processors, memory) counts the ones that are stopped too.
 
 ## Without a node: on the server of the panel

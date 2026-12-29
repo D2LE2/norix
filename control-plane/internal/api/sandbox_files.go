@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -402,7 +403,13 @@ type sandboxTerminalStart struct {
 	Columns uint16   `json:"columns"`
 	Rows    uint16   `json:"rows"`
 	Command []string `json:"command"`
+	// Session is a name for the terminal: its program stays when the connection is cut, and the same name
+	// finds it again. Seen says how much of its output the person has.
+	Session string  `json:"session"`
+	Seen    *uint64 `json:"seen"`
 }
+
+var sandboxSession = regexp.MustCompile(`^[A-Za-z0-9._-]{0,64}$`)
 
 // The best shell of the image.
 const sandboxShell = `cd 2>/dev/null; if command -v bash >/dev/null; then exec bash -i; fi; exec sh -i`
@@ -435,6 +442,10 @@ func SandboxTerminalHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc 
 		end := map[string]any{"exit": outcome.Code}
 		if err != nil {
 			end = map[string]any{"error": err.Error()}
+			var problem *db.SandboxProblem
+			if errors.As(err, &problem) {
+				end["code"] = sandboxCodes[problem.Reason].String()
+			}
 		}
 		text, _ := json.Marshal(end)
 		_ = writeShell(ctx, conn, text)
@@ -492,6 +503,9 @@ func sandboxTerminal(ctx context.Context, cancel context.CancelFunc, conn *webso
 	if err != nil || json.Unmarshal(text, &start) != nil {
 		return outcome, db.SandboxProblemf(db.SandboxInvalid, `the first message must be the size: {"columns":80,"rows":24}`)
 	}
+	if !sandboxSession.MatchString(start.Session) {
+		return outcome, db.SandboxProblemf(db.SandboxInvalid, "the name of a terminal has at most 64 letters, numbers, dots, - and _")
+	}
 	keys := &sandboxKeys{size: start}
 	go func() {
 		defer cancel()
@@ -505,6 +519,7 @@ func sandboxTerminal(ctx context.Context, cancel context.CancelFunc, conn *webso
 			return outcome, err
 		}
 	}
+	operation.Session, operation.Seen = start.Session, start.Seen
 	stream, err := keys.open(ctx, pool, item, operation)
 	if err != nil {
 		return outcome, err
@@ -519,8 +534,12 @@ func sandboxTerminal(ctx context.Context, cancel context.CancelFunc, conn *webso
 		if err != nil {
 			return outcome, sandboxStreamError(err)
 		}
+		kind := websocket.MessageBinary
+		if chunk.Channel == sandboxhub.Note {
+			kind = websocket.MessageText
+		}
 		write, done := context.WithTimeout(ctx, shellPing)
-		err = conn.Write(write, websocket.MessageBinary, chunk.Data)
+		err = conn.Write(write, kind, chunk.Data)
 		done()
 		if err != nil {
 			return outcome, err
