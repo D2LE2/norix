@@ -2,7 +2,7 @@
 # Sandboxes on a node (#395, #405): starts a panel and an agent on this host, and does the same things in each
 # isolation that the node has (control-plane/internal/api/sandbox_live_test.go).
 #
-#   sudo -E test/smoke/sandboxes.sh
+#   sudo env "PATH=$PATH" test/smoke/sandboxes.sh
 #
 # It needs Docker, nftables and root for the rules of the network. It only removes what it created.
 #
