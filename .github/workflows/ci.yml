@@ -847,7 +847,7 @@ jobs:
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
           NORIX_SANDBOX_TIERS: container
-        run: sudo -E env "PATH=$PATH" ./test/smoke/sandboxes.sh
+        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" ./test/smoke/sandboxes.sh
 
       - name: Sandboxes in gVisor (#389)
         env:
@@ -856,7 +856,7 @@ jobs:
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: |
           sudo ./scripts/install-gvisor.sh
-          sudo -E env "PATH=$PATH" ./test/smoke/sandboxes.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" ./test/smoke/sandboxes.sh
 
       - name: A connected account, with a real Gitea (#327)
         env:
@@ -1067,7 +1067,7 @@ jobs:
           NORIX_CP_BIN: ${{ github.workspace }}/control-plane/bin/norix-control-plane
         run: |
           set -o pipefail
-          go run ./internal/loadtest -duration 1m -check -slow 3 | tee -a "$GITHUB_STEP_SUMMARY"
+          go run ./internal/loadtest -duration 3m -check -slow 3 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload benchmark
         if: always()
