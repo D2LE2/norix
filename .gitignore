@@ -83,3 +83,8 @@ docs/progress/
 
 # Local multi-VPS lab (generated / machine-specific; see CONTRIBUTING tip)
 /local-test/
+
+sdk/typescript/dist/
+sdk/python/build/
+*.egg-info/
+__pycache__/

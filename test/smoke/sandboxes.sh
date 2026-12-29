@@ -16,7 +16,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
 # shellcheck source=../lib/rpc.sh
 source "$ROOT/test/lib/rpc.sh"
-for tool in docker jq curl openssl nft ip python3 go; do
+for tool in docker jq curl openssl nft ip python3 go bun; do
   command -v "$tool" >/dev/null || { echo "error: $tool required" >&2; exit 1; }
 done
 
@@ -149,6 +149,12 @@ cli ports --id cli --open 8000 | grep -q token || fail "ports"
 cli kill --id cli >/dev/null
 until_is 0 there
 log "the CLI does the same"
+
+# The SDKs (#416).
+(cd "$ROOT/sdk/python" && NORIX_API="$NORIX_CP_URL" PYTHONPATH=src python3 -m unittest discover tests) >"$WORK/python.log" 2>&1 || fail "Python: $(cat "$WORK/python.log")"
+(cd "$ROOT/sdk/typescript" && NORIX_API="$NORIX_CP_URL" bun test) >"$WORK/typescript.log" 2>&1 || fail "TypeScript: $(cat "$WORK/typescript.log")"
+until_is 0 there
+log "the SDKs do the same"
 
 # The panel and the agent start again, and each one finds what the other has.
 ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"stays\",\"memoryMb\":128}" | jq -r .sandbox.id)"
