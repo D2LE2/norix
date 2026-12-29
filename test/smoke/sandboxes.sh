@@ -159,6 +159,10 @@ start_cp
 start_agent
 until_is kept run 'cat /root/file'
 log "the sandbox is the same after the panel and the agent start again"
+# The firewall of the server starts again, and takes the rules away.
+nft delete table inet norix_sandbox
+until_is yes sh -c 'nft list table inet norix_sandbox >/dev/null && echo yes'
+log "the network is closed again"
 # Destroyed while the agent is away.
 kill -9 "$AGENT_PID"; wait "$AGENT_PID" 2>/dev/null || true
 rpc SandboxService/DestroySandbox "{\"id\":\"$ID\"}" >/dev/null
