@@ -37,7 +37,7 @@ test.describe('On a phone and without a mouse (#320)', () => {
       await page.goto(path)
       await expect(page.getByRole('main').getByRole('heading').first(), name).toBeVisible()
       await expect(page.getByRole('main').locator('[aria-busy=true]'), name).toHaveCount(0)
-      for (const more of await page.locator('main details:not([open]) > summary').all()) await more.click()
+      await page.locator('main details').evaluateAll((all) => all.forEach((item) => { (item as HTMLDetailsElement).open = true }))
       expect.soft(await problems(page), name).toEqual([])
     }
   })

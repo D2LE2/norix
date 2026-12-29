@@ -21,7 +21,7 @@ test('every text has a size of the scale', async ({ page }) => {
   await openSample(page)
   for (const [name, path] of Object.entries(PAGES)) {
     await open(page, path, name)
-    for (const more of await page.locator('main details:not([open]) > summary').all()) await more.click()
+    await page.locator('main details').evaluateAll((all) => all.forEach((item) => { (item as HTMLDetailsElement).open = true }))
     const others = await page.evaluate((sizes) => {
       const found = new Set<string>()
       for (const item of document.querySelectorAll('body *')) {
