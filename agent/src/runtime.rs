@@ -1080,12 +1080,18 @@ impl<R: CommandRunner> Runtime<R> {
     /// Asks the registry for the image, because a tag such as `latest` changes (#373). When that is
     /// not possible and the node has the image, uses it and returns a note for the logs.
     pub(crate) async fn pull(&self, image: &str) -> Result<Option<String>> {
+        crate::images::uses(image).await;
         let here = self.image_exists(image).await;
         if here && never_changes(image) {
             return Ok(None);
         }
+        let before = crate::images::id_if_own(image).await;
         let output = self.runner.exec(&build_pull_argv(image)).await?;
         if output.success {
+            if !here {
+                crate::images::own(image, false).await;
+            }
+            crate::images::lost_its_name(before, image).await;
             return Ok(None);
         }
         // The last line is the reason. The panel shows it, so it has to be short.
@@ -1102,6 +1108,7 @@ impl<R: CommandRunner> Runtime<R> {
 
     /// Any copy of the image is enough.
     pub(crate) async fn ensure_image(&self, image: &str) -> Result<()> {
+        crate::images::uses(image).await;
         if !self.image_exists(image).await {
             self.pull(image).await?;
         }

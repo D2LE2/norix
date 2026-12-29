@@ -70,6 +70,7 @@ export const es: Record<keyof typeof en, string> = {
   'notify.when.some': 'Lo elijo yo',
   'notify.event.deployFail': 'No se pudo desplegar una app',
   'notify.event.nodeDown': 'Un nodo dejó de responder',
+  'notify.event.diskLow': 'El disco de un nodo está casi lleno',
   'notify.event.backupFail': 'Falló una copia automática',
   'notify.event.jobFail': 'Falló una tarea programada',
   'notify.event.deployOk': 'Se desplegó una app',

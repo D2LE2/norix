@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -158,6 +159,9 @@ func cleanEndpoint(text string) (string, error) {
 	if err != nil || address.Hostname() == "" || address.Scheme != "https" && address.Scheme != "http" ||
 		address.User != nil || address.RawQuery != "" || address.Fragment != "" || address.Path != "" {
 		return "", destinationError("the address is not valid: it is like https://s3.eu-west-1.amazonaws.com, without the bucket")
+	}
+	if err := gitssrf.PolicyFromEnv().WithPrivateNetworks().ValidateWebhookURL(text); err != nil {
+		return "", destinationError("the address %s does not answer, or it is not allowed", text)
 	}
 	return address.Scheme + "://" + strings.ToLower(address.Host), nil
 }

@@ -3,11 +3,13 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/D2LE2/norix/control-plane/internal/auth"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -15,14 +17,14 @@ func OpsBackupsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		switch request.Method {
 		case http.MethodGet:
 			items, listErr := db.ListBackups(request.Context(), appPool, identity.OrganizationID)
 			if listErr != nil {
-				http.Error(response, listErr.Error(), http.StatusInternalServerError)
+				http.Error(response, internalError("read for a page", listErr).Error(), http.StatusInternalServerError)
 				return
 			}
 			writeJSON(response, map[string]any{"backups": items})
@@ -57,7 +59,7 @@ func OpsRestoreHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		if err := requireMutator(identity); err != nil {
@@ -88,7 +90,7 @@ func OpsBackupDownloadHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFun
 		}
 		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		if err := requireMutator(identity); err != nil {
@@ -124,12 +126,12 @@ func OpsAlertsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		items, listErr := db.ListAlerts(request.Context(), appPool, identity.OrganizationID, 50)
 		if listErr != nil {
-			http.Error(response, listErr.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", listErr).Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(response, map[string]any{"alerts": items})
@@ -141,12 +143,12 @@ func TasksHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		tasks, err := db.ListTasks(request.Context(), appPool, identity.OrganizationID)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(response, map[string]any{"tasks": tasks})
@@ -158,12 +160,12 @@ func HomeHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		home, err := db.GetHome(request.Context(), appPool, identity.OrganizationID)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(response, home)
@@ -175,12 +177,12 @@ func AppDeploymentsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		items, err := db.ListAppDeployments(request.Context(), appPool, identity.OrganizationID, request.PathValue("workloadID"))
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(response, map[string]any{"deployments": items})
@@ -192,12 +194,12 @@ func NodeResourcesHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		items, err := db.ListNodeResources(request.Context(), appPool, identity.OrganizationID, request.PathValue("nodeID"))
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(response, map[string]any{"resources": items})
@@ -209,7 +211,7 @@ func ProjectPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		page, err := db.GetProjectPage(request.Context(), appPool, identity.OrganizationID, request.PathValue("projectID"))
@@ -218,7 +220,7 @@ func ProjectPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
 			return
 		}
 		for i := range page.Resources {
@@ -250,6 +252,20 @@ func identityFromRequest(request *http.Request, systemPool *pgxpool.Pool) (auth.
 		return auth.SessionIdentity{}, errReadOnlyToken
 	}
 	return identity, err
+}
+
+// refuse answers to a request without a valid session. A database that does not answer is another thing, and its
+// text is only for the log.
+func refuse(response http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, errUnauthorized), errors.Is(err, errReadOnlyToken):
+		http.Error(response, err.Error(), http.StatusUnauthorized)
+	case errors.Is(err, pgx.ErrNoRows):
+		http.Error(response, "session is invalid or expired", http.StatusUnauthorized)
+	default:
+		slog.Error("look up session", "error", err)
+		http.Error(response, "could not check the session, try again", http.StatusServiceUnavailable)
+	}
 }
 
 var errUnauthorized = &httpError{message: "Bearer token required"}

@@ -409,6 +409,10 @@ func SetVolumeBackupPlan(ctx context.Context, pool *pgxpool.Pool, tenantID, work
 // DeleteVolumeBackup marks a backup. Its file goes with the next plan of the agent, or with RunVolumeBackups from S3.
 func DeleteVolumeBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, backupID string, actor AuditActor) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		// It waits for a restore that is starting with it: the next statement sees that one.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM volume_operations WHERE id::text = $1 FOR UPDATE`, backupID); err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `
 			UPDATE volume_operations b SET status = 'deleting'
 			WHERE b.id::text = $2 AND b.workload_id = $1::uuid AND b.kind = 'backup' AND b.status = 'done'
@@ -602,6 +606,10 @@ func finishVolumeOperation(ctx context.Context, tx pgx.Tx, tenantID string, obse
 	}
 	if observed.Status == "failed" {
 		return reportFailedVolumeBackup(ctx, tx, tenantID, workloadID, volume, observed.ID, observed.Error)
+	}
+	// It waits for the restores that are starting with one of them: the next statement sees them.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM volume_operations WHERE workload_id = $1::uuid AND volume = $2 AND kind = 'backup' AND status = 'done' ORDER BY id FOR UPDATE`, workloadID, volume); err != nil {
+		return err
 	}
 	// Only backups that work count, so the last good one always stays. The ones made by hand are never here.
 	if _, err := tx.Exec(ctx, `

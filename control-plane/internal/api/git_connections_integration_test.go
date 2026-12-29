@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/gitprovider"
 	"github.com/D2LE2/norix/control-plane/internal/gitprovider/simulated"
 )
 
@@ -227,16 +228,21 @@ func TestGitHubConnection(t *testing.T) {
 
 	// A pull request has a preview in its own network. One from a fork never has one.
 	pull := func(action string, number, head int) string {
-		return fmt.Sprintf(`{"action":%q,"number":%d,"repository":{"id":1},"pull_request":{"html_url":"https://github.test/acme/web/pull/%d","head":{"sha":"abc123","repo":{"id":%d}}}}`, action, number, number, head)
+		return fmt.Sprintf(`{"action":%q,"number":%d,"repository":{"id":1},"pull_request":{"html_url":"https://github.test/acme/web/pull/%d","head":{"sha":"0123456789abcdef0123456789abcdef01234567","repo":{"id":%d}}}}`, action, number, number, head)
 	}
 	previews := func() int {
 		return f.count(`SELECT count(*) FROM workloads w JOIN environments e ON e.id = w.environment_id
-			WHERE w.project_id = $1::uuid AND e.slug = 'previews' AND e.isolated AND w.status <> 'deleting' AND w.git_ref = 'abc123'`, f.projectID)
+			WHERE w.project_id = $1::uuid AND e.slug = 'previews' AND e.isolated AND w.status <> 'deleting' AND w.git_ref = '0123456789abcdef0123456789abcdef01234567'`, f.projectID)
 	}
 	f.provider.Calls()
 	send("pull_request", pull("opened", 6, 999), simulated.WebhookSecret, 202)
 	if previews() != 0 || f.count(`SELECT count(*) FROM pr_previews WHERE organization_id = $1::uuid`, f.org) != 0 {
 		t.Fatal("a fork has a preview")
+	}
+	// Something that is not a commit could be the branch of a fork.
+	send("pull_request", strings.Replace(pull("opened", 7, 1), "0123456789abcdef0123456789abcdef01234567", "refs/pull/6/head", 1), simulated.WebhookSecret, 202)
+	if previews() != 0 || f.count(`SELECT count(*) FROM pr_previews WHERE organization_id = $1::uuid`, f.org) != 0 {
+		t.Fatal("a branch instead of a commit has a preview")
 	}
 	send("pull_request", pull("opened", 5, 1), simulated.WebhookSecret, 202)
 	calls := f.provider.Calls()
@@ -299,7 +305,7 @@ func TestGitLabAndGiteaConnections(t *testing.T) {
 				return map[string]string{"X-Gitlab-Event": event, "X-Gitlab-Token": secret}
 			},
 			push: `{"ref":"refs/heads/main","after":"abc","project":{"id":1}}`, pushEvent: "Push Hook",
-			pull:      `{"project":{"id":1},"object_attributes":{"iid":5,"action":"%s","url":"https://lab.test/5","source_project_id":%d,"target_project_id":1,"last_commit":{"id":"abc123"}}}`,
+			pull:      `{"project":{"id":1},"object_attributes":{"iid":5,"action":"%s","url":"https://lab.test/5","source_project_id":%d,"target_project_id":1,"last_commit":{"id":"0123456789abcdef0123456789abcdef01234567"}}}`,
 			pullEvent: "Merge Request Hook", comment: "POST /api/v4/projects/1/merge_requests/5/notes", change: "PUT /api/v4/projects/1/merge_requests/5/notes/900",
 		},
 		{
@@ -308,7 +314,7 @@ func TestGitLabAndGiteaConnections(t *testing.T) {
 				return map[string]string{"X-Gitea-Event": event, "X-Gitea-Signature": sign(secret, body)}
 			},
 			push: `{"ref":"refs/heads/main","after":"abc","repository":{"id":1}}`, pushEvent: "push",
-			pull:      `{"action":"%s","number":5,"repository":{"id":1},"pull_request":{"html_url":"https://tea.test/5","head":{"sha":"abc123","repo":{"id":%d}}}}`,
+			pull:      `{"action":"%s","number":5,"repository":{"id":1},"pull_request":{"html_url":"https://tea.test/5","head":{"sha":"0123456789abcdef0123456789abcdef01234567","repo":{"id":%d}}}}`,
 			pullEvent: "pull_request", comment: "POST /api/v1/repos/acme/web/issues/5/comments", change: "PATCH /api/v1/repos/acme/web/issues/comments/900",
 		},
 	} {
@@ -358,9 +364,14 @@ func TestGitLabAndGiteaConnections(t *testing.T) {
 			}
 			connection, err := db.GetGitConnection(f.ctx, f.app, f.org, id)
 			f.must(err)
-			secret := connection.WebhookSecret
+			secret := gitprovider.HookSecret(connection.WebhookSecret, 1)
+			if !strings.Contains(hook, secret) || strings.Contains(hook, connection.WebhookSecret) {
+				t.Fatal("the webhook of a repository must have its own secret")
+			}
 
 			f.send(id, test.push, test.headers(test.pushEvent, "wrong", test.push), 401)
+			// Who administers another repository knows its secret, and not this one.
+			f.send(id, test.push, test.headers(test.pushEvent, gitprovider.HookSecret(connection.WebhookSecret, 2), test.push), 401)
 			f.send(id, test.push, test.headers(test.pushEvent, secret, test.push), 202)
 			desired, err := db.ListDesiredBuildsForNode(f.ctx, f.app, f.org, f.nodeID)
 			f.must(err)
@@ -385,7 +396,7 @@ func TestGitLabAndGiteaConnections(t *testing.T) {
 			pull(open, 1)
 			desired, err = db.ListDesiredBuildsForNode(f.ctx, f.app, f.org, f.nodeID)
 			f.must(err)
-			if len(desired) != 1 || desired[0].GitRef != "abc123" || desired[0].SSHPrivateKey == "" {
+			if len(desired) != 1 || desired[0].GitRef != "0123456789abcdef0123456789abcdef01234567" || desired[0].SSHPrivateKey == "" {
 				t.Fatalf("the preview = %+v", desired)
 			}
 			pull(closed, 1)

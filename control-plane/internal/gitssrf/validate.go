@@ -248,7 +248,8 @@ func checkIP(ip net.IP, allowlist []string) error {
 
 // cloudMetadata has the addresses of cloud providers that are inside a private range. A range in the
 // allowlist does not open them, only the address itself.
-var cloudMetadata = []net.IP{net.ParseIP("100.100.100.200"), net.ParseIP("fd00:ec2::254")}
+var cloudMetadata = []net.IP{net.ParseIP("169.254.169.254"), net.ParseIP("169.254.170.2"),
+	net.ParseIP("100.100.100.200"), net.ParseIP("fd00:ec2::254"), net.ParseIP("fd20:ce::254")}
 
 func isBlockedIP(ip net.IP) (bool, string) {
 	// NAT64 (64:ff9b::/96) takes the packet to the IPv4 address that it has inside.

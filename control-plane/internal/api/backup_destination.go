@@ -15,9 +15,14 @@ import (
 // Everybody sees if there is one; only owners and admins see its key and can change it.
 func BackupDestinationHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
-		identity, err := identityFromRequest(request, systemPool)
+		// A stolen access token must not send the next backups to another place.
+		find := sessionFromRequest
+		if request.Method == http.MethodGet {
+			find = identityFromRequest
+		}
+		identity, err := find(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		ctx, tenant := request.Context(), identity.OrganizationID

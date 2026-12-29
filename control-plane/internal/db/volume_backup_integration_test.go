@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/D2LE2/norix/control-plane/internal/db"
 )
@@ -123,6 +124,22 @@ func TestVolumeBackupAndRestore(t *testing.T) {
 	}
 	f.refused(db.DeleteVolumeBackup(f.ctx, f.app, f.org, f.workload, id, db.AuditActor{}), "is using it")
 	f.report(copied, "done", "")
+
+	// A restore that has not ended its transaction holds the backup too.
+	tx, err := f.admin.Begin(f.ctx)
+	f.must(err)
+	defer tx.Rollback(f.ctx)
+	_, err = tx.Exec(f.ctx, `SELECT 1 FROM volume_operations WHERE id = $1::uuid FOR SHARE`, id)
+	f.must(err)
+	_, err = tx.Exec(f.ctx, `INSERT INTO volume_operations (organization_id, workload_id, volume, kind, backup_id, node_id, file, new_volume, status)
+		SELECT organization_id, workload_id, 'late', 'restore', id, node_id, file, true, 'pending' FROM volume_operations WHERE id = $1::uuid`, id)
+	f.must(err)
+	deleted := make(chan error, 1)
+	go func() { deleted <- db.DeleteVolumeBackup(f.ctx, f.app, f.org, f.workload, id, db.AuditActor{}) }()
+	time.Sleep(300 * time.Millisecond)
+	f.must(tx.Commit(f.ctx))
+	f.refused(<-deleted, "is using it")
+	f.exec(`DELETE FROM volume_operations WHERE volume = 'late'`)
 
 	// In place: only a stopped app, and it does not start until the data is there.
 	f.must(db.StopWorkload(f.ctx, f.app, f.org, f.workload, db.AuditActor{}))

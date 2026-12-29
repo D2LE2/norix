@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The images that nobody needs, and a warning before the disk is full** (#732). `norix nodes clean` shows the images that Norix built or downloaded on a node and that no app, version or job needs, and `--yes` removes them. `--automatic on` lets the node do it once a day; it is off by default. It never touches volumes, images of others or the versions that you can go back to. A new notification, `node.disk_low`, comes when less than 15 % is free. Update the agents. [Guide](docs/user/ops.md#the-disk-of-each-node).
 - **Repositories** (#327): connect GitHub, GitLab or Gitea once, also your own server, and choose the repositories from a list, private ones too. An app can deploy alone on each push, and make a preview for each pull request, never for one from a fork. In GitHub, Norix has no permission to change the code. Not tried yet with real accounts of GitHub and GitLab. Update the agents too. [Guide](docs/user/git-providers.md), [ADR-012](docs/adr/ADR-012-git-providers.md).
 - **Scheduled jobs** (#482): a command that runs at a time and ends, with the image and the variables of an app or with another image. Time zones, retries, a maximum time, and what to do when the previous one has not ended. Each time runs once, also when the panel in charge dies at that moment. From **New resource**, with its history and what each run wrote; also with the API and `norix cron`. Update the agents too. [Guide](docs/user/cron-jobs.md).
 - **Backups of the volumes of the apps** (#484): **Backups** in the menu of an app, with the schedule, how many stay, where each one is, and restore. In its place, Norix stops the app, saves what is there now and starts it again; or in a new volume, to look first. Also with `norix volume` and the API, and in another app when the server is lost. [Guide](docs/user/volumes.md#backups).
@@ -174,6 +175,10 @@ The first version we recommend trying on your own servers. There was no beta.6: 
   - A node can only say how its own apps and builds are.
   - With `NORIX_EMBEDDED_RUNTIME=1`, a Compose file or the scripts of `npm` cannot read the settings of the panel.
   - `norix --help` no longer shows your token, and what an app writes cannot give orders to your terminal.
+  - An access token can no longer create other tokens, or change SSO, the two-step sign-in or the place of the backups: sign in to do that.
+  - A SAML provider must say that the `NameID` is an email.
+  - Only owners and admins download the audit and the usage, and a change of SSO is in the audit.
+  - The addresses that give the keys of a cloud server are never allowed because of a range.
 - App templates (#546): PostgreSQL and RabbitMQ need a password (PostgreSQL used `changeme` when the field was empty), and Norix makes the internal keys of n8n and Umami. The Redis template is gone: its image ignored `REDIS_PASSWORD`, so it ran without a password. **If you deployed one of these two templates, change the PostgreSQL password, and replace that Redis with a managed one in Databases.** MinIO and Plausible are gone too: their images no longer exist.
 - App templates keep their data in a volume, and Vaultwarden starts (#546). Before, Gitea, n8n, PostgreSQL and Uptime Kuma lost their data with every change.
 - Go 1.27.5, `go-jose/v4` 4.1.6 and `golang.org/x/net` 0.64.0: fixes the 9 vulnerabilities `govulncheck` reported in the control plane. Also `serde_json` 1.0.157 (agent, CLI, MCP) and `vite` 8.3.8.

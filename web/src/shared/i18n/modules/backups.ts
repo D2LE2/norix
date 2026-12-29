@@ -61,6 +61,7 @@ export const en = {
   'error.backup.exists': 'The node already has a volume with this name: choose another one.',
   'error.backup.elsewhere': 'This backup is only on another node, or it no longer exists.',
   'error.backup.gone': 'Its node is no longer in Norix.',
+  'error.backup.changed': 'The file in the bucket is not the one that this panel saved, so Norix does not use it. Look at who can write there, and use another backup.',
   'error.backup.unsaved': 'Nothing was replaced: the data that is there now could not be saved. Its backup says why.',
   'error.backup.started': 'Nothing was replaced: somebody started the app again.',
   'error.backup.half': 'The files are half replaced. Restore again before you start the app.',
