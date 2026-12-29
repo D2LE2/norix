@@ -15,7 +15,7 @@ N="${N:-20}"
 SEED="${SEED:-$$}"
 IMAGE="${IMAGE:-nginx:alpine}"
 CONTAINER_PORT="${CONTAINER_PORT:-80}"
-PG_PORT="${PG_PORT:-55432}"
+PG_PORT="${PG_PORT:-15432}"
 CP_PORT="${CP_PORT:-18315}"
 # On a busy machine heartbeats can be 10 s apart: a lower limit marks a healthy node as offline.
 STALE_SECS="${STALE_SECS:-20}"

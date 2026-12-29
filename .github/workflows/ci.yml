@@ -1060,6 +1060,15 @@ jobs:
           set -o pipefail
           python3 scripts/benchmark.py --check --json benchmark.json | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # A minute of the load of the guide. A shared machine is slower: three times the objective is accepted.
+      - name: 32 nodes and 100 apps; fail if it gets much worse (#679)
+        working-directory: control-plane
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/control-plane/bin/norix-control-plane
+        run: |
+          set -o pipefail
+          go run ./internal/loadtest -duration 1m -check -slow 3 | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Upload benchmark
         if: always()
         uses: actions/upload-artifact@v4

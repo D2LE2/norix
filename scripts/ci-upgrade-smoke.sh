@@ -10,7 +10,7 @@
 set -euo pipefail
 
 REPO="${NORIX_GITHUB_REPO:-D2LE2/norix}"
-PG_PORT="${PG_PORT:-55435}"
+PG_PORT="${PG_PORT:-15435}"
 CP_PORT="${CP_PORT:-18330}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"

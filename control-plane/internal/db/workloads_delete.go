@@ -170,13 +170,8 @@ func markWorkloadDeleting(ctx context.Context, tx pgx.Tx, tenantID, workloadID s
 	if tag.RowsAffected() == 0 {
 		return nil
 	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO edge_snapshots (organization_id, generation, status, message)
-		SELECT $1::uuid, COALESCE(MAX(generation), 0) + 1, 'pending', 'application deleted'
-		FROM edge_snapshots WHERE organization_id = $1::uuid`, tenantID); err != nil {
-		return fmt.Errorf("bump edge generation: %w", err)
-	}
-	return nil
+	_, err = nextEdgeGeneration(ctx, tx, tenantID, "application deleted")
+	return err
 }
 
 // PurgeDeletingWorkloads is the last phase: it removes the applications whose containers and
