@@ -62,7 +62,7 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong className="text-sm">{t('envVars.title')}</strong>
         <div className="flex flex-wrap items-center gap-1">

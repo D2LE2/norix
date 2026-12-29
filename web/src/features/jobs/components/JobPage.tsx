@@ -111,7 +111,7 @@ function JobView({ projectId, jobId, section }: { projectId: string; jobId: stri
           {job.paused ? <Play data-icon="inline-start" aria-hidden /> : <Pause data-icon="inline-start" aria-hidden />}
           {t(job.paused ? 'jobs.activate' : 'jobs.pause')}
         </Button>
-        <Button type="button" disabled={busy || (running && job.concurrencyPolicy === 'forbid')} onClick={() => void start()}>
+        <Button type="button" variant={section === 'variables' || section === 'settings' ? 'outline' : 'default'} disabled={busy || (running && job.concurrencyPolicy === 'forbid')} onClick={() => void start()}>
           {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" aria-hidden /> : <Play data-icon="inline-start" aria-hidden />}
           {t('jobs.runNow')}
         </Button>
@@ -137,7 +137,7 @@ function JobView({ projectId, jobId, section }: { projectId: string; jobId: stri
   return (
     <ResourceWorkspace chrome={chrome} summary={sentence(job, t, locale)}>
       {failure}
-      {orphan ? <p role="alert" className="rounded-xl bg-err-wash px-5 py-4 text-sm">{t('jobs.orphan')} <Link to={`${base}/settings`} className="underline underline-offset-4">{t('ui.settings')}</Link></p> : null}
+      {orphan ? <p role="alert" className="rounded-2xl bg-err-wash px-6 py-4 text-sm">{t('jobs.orphan')} <Link to={`${base}/settings`} className="underline underline-offset-4">{t('ui.settings')}</Link></p> : null}
       {section === 'runs' ? (
         <LayerCard flush title={t('jobs.runs')} description={t('jobs.runsHint')}>
           <Runs runs={runs} onOpen={setOpenRun} />
@@ -154,10 +154,10 @@ function JobView({ projectId, jobId, section }: { projectId: string; jobId: stri
       ) : (
         <>
           {failed ? (
-            <section role="alert" className="rounded-xl bg-err-wash px-5 py-4 text-sm">
+            <section role="alert" className="rounded-2xl bg-err-wash px-6 py-4 text-sm">
               <h2 className="mb-1 font-[650]">{t('jobs.lastFailed')}</h2>
               <p className="text-fg-dim [overflow-wrap:anywhere]">{apiError(failed.error)}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={() => setOpenRun(failed)}>{t('jobs.seeWhy')}</Button>
                 {canChange ? <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void start()}>{t('jobs.runAgain')}</Button> : null}
               </div>
@@ -178,7 +178,7 @@ function JobView({ projectId, jobId, section }: { projectId: string; jobId: stri
           </LayerCard>
           <LayerCard flush title={t('jobs.lastRuns')}>
             <Runs runs={runs.slice(0, 5)} onOpen={setOpenRun} />
-            {runs.length > 5 ? <p className="border-t border-[var(--nx-divider)] px-5 py-3 text-sm"><Link to={`${base}/runs`} className="underline underline-offset-4">{t('jobs.allRuns')}</Link></p> : null}
+            {runs.length > 5 ? <p className="border-t border-[var(--nx-divider)] px-6 py-3 text-sm"><Link to={`${base}/runs`} className="underline underline-offset-4">{t('jobs.allRuns')}</Link></p> : null}
           </LayerCard>
         </>
       )}
@@ -241,7 +241,7 @@ function RunState({ run }: { run: JobRun }) {
 
 function Runs({ runs, onOpen }: { runs: JobRun[]; onOpen: (run: JobRun) => void }) {
   const { t, locale } = useLocale()
-  if (runs.length === 0) return <p className="px-5 py-6 text-sm text-fg-dim">{t('jobs.noRuns')}</p>
+  if (runs.length === 0) return <p className="px-6 py-6 text-sm text-fg-dim">{t('jobs.noRuns')}</p>
   return (
     <table className="nx-table nx-table--stack">
       <thead>
@@ -344,7 +344,7 @@ function WhenForm({ job, onClose, onSaved }: { job: Job; onClose: () => void; on
   const [schedule, setSchedule] = useState(() => readSchedule(job.schedule))
   const { busy, error, save } = useSave(job, onSaved)
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); void save({ schedule: writeSchedule(schedule) }) }}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => { event.preventDefault(); void save({ schedule: writeSchedule(schedule) }) }}>
       <DialogHeader>
         <DialogTitle>{t('jobs.changeWhen')}</DialogTitle>
         <DialogDescription>{job.name}</DialogDescription>
@@ -367,7 +367,7 @@ function Settings({ job, canChange, onSaved }: { job: Job; canChange: boolean; o
   return (
     <LayerCard title={t('ui.settings')} description={canChange ? undefined : t('jobs.onlyAdmins')}>
       <form onSubmit={(event: FormEvent) => { event.preventDefault(); void save(draft.input) }}>
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-6">
           <WhatFields draft={draft} projectId={job.projectId} environmentId={job.environmentId} disabled={disabled} />
           <ScheduleFields value={draft.schedule} zone={draft.zone} onChange={draft.setSchedule} disabled={disabled} />
           <FormField label={t('ui.name')}>
@@ -377,7 +377,7 @@ function Settings({ job, canChange, onSaved }: { job: Job; canChange: boolean; o
         <MoreOptions><LimitFields draft={draft} disabled={disabled} /></MoreOptions>
         <div className="mt-6 flex flex-col gap-4">
           <SaveError text={error} />
-          {canChange ? <Button type="submit" className="self-start" disabled={busy}>{t('ui.saveChanges')}</Button> : null}
+          {canChange ? <Button type="submit" size="lg" className="self-start" disabled={busy}>{t('ui.saveChanges')}</Button> : null}
         </div>
       </form>
     </LayerCard>
@@ -404,7 +404,7 @@ function Variables({ job, canChange, onSaved }: { job: Job; canChange: boolean; 
           <EnvVarsEditor idPrefix="job-env" rows={rows} onChange={setRows} hint={t('jobs.varsHelp')} />
           <div className="mt-6 flex flex-col gap-4">
             <SaveError text={error} />
-            <Button type="submit" className="self-start" disabled={busy}>{t('ui.saveChanges')}</Button>
+            <Button type="submit" size="lg" className="self-start" disabled={busy}>{t('ui.saveChanges')}</Button>
           </div>
         </form>
       ) : job.variableNames.length ? (

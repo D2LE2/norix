@@ -189,6 +189,8 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
         onClick={() => void deploy()}
         busy={busy}
         disabled={!canDeploy}
+        // The other sections have their own main action.
+        variant={['', 'deployments', 'logs', 'terminal'].includes(section) ? 'default' : 'outline'}
         items={[
           ...(fromGit(app) && !needsBuild(app) ? [{ label: t('application.action.rebuild'), onSelect: () => void rebuild(), disabled: !canDeploy }] : []),
           ...(app.stackId || !owner ? [] : [{

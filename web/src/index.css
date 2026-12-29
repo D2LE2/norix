@@ -413,6 +413,9 @@
       border: 0;
       text-align: right;
     }
+    .nx-table--stack tbody td:empty {
+      display: none;
+    }
     .nx-table--stack tbody td[data-label]::before {
       content: attr(data-label);
       flex-shrink: 0;

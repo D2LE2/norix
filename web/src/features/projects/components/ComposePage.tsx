@@ -284,7 +284,7 @@ function StackLogs({ stack }: { stack: ComposeStack }) {
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor={`stack-logs-${stack.id}`}>{t('compose.service')}</Label>
         <FormSelect
           id={`stack-logs-${stack.id}`}
@@ -382,8 +382,8 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
   }
 
   return (
-    <form className="space-y-5" onSubmit={(event) => void onSubmit(event)}>
-      <div className="space-y-1.5">
+    <form className="space-y-6" onSubmit={(event) => void onSubmit(event)}>
+      <div className="space-y-2">
         <Label htmlFor={`stack-public-${stack.id}`}>{t('compose.publicField')}</Label>
         <Input
           id={`stack-public-${stack.id}`}
@@ -392,7 +392,7 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
           placeholder="web"
         />
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor={`stack-domains-${stack.id}`}>{t('compose.domainsField')}</Label>
         <Textarea
           id={`stack-domains-${stack.id}`}
@@ -402,7 +402,7 @@ function StackConfigForm({ stack, onSaved }: { stack: ComposeStack; onSaved: (st
           placeholder="web=app.example.com"
         />
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor={`stack-vars-${stack.id}`}>{t('compose.variablesField')}</Label>
         <Textarea
           id={`stack-vars-${stack.id}`}

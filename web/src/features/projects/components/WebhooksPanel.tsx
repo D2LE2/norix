@@ -54,7 +54,7 @@ export function WebhooksPanel({ workloadId, branch, connected = false }: { workl
       description={t(connected ? 'application.webhook.oldDescription' : 'application.webhook.description', { branch })}
       actions={connected ? undefined : <Button type="button" variant="outline" disabled={busy} onClick={() => void onCreate()}>{t('application.webhook.create')}</Button>}
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
         {created ? (
           <Alert>

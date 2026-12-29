@@ -101,7 +101,7 @@ export function LimitFields({ draft, disabled }: { draft: JobDraft; disabled?: b
           ]} />
         )}
       </FormField>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-6 sm:grid-cols-2">
         <FormField label={t('jobs.retries')}>
           {(field) => (
             <FormSelect id={field.id} className="w-full" value={draft.retries} disabled={disabled} onValueChange={draft.setRetries} options={[

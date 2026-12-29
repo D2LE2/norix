@@ -41,7 +41,7 @@ export function DuplicateApp({ app, environments, onClose }: { app: Workload; en
   }
 
   return (
-    <form className="flex min-w-0 flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex min-w-0 flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader>
         <DialogTitle>{t('app.duplicate.title', { name: app.name })}</DialogTitle>
         <DialogDescription>{t('app.duplicate.body')}</DialogDescription>

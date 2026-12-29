@@ -47,7 +47,7 @@ export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & {
       {BUSY.includes(app.status) && app.desiredGeneration > 0n ? (
         <div>
           <DeployProgressSteps status={app.status} fromGit={fromGit(app)} />
-          <p className="mt-3 text-sm text-fg-dim">{t(app.ready ? 'app.busyReady' : 'app.busy')}</p>
+          <p className="mt-4 text-sm text-fg-dim">{t(app.ready ? 'app.busyReady' : 'app.busy')}</p>
         </div>
       ) : app.status === 'failed' ? (
         <Failed {...props} onRetry={onRetry} />
@@ -87,7 +87,7 @@ export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & {
           <ul className="nx-well nx-well--flush divide-y divide-[var(--nx-divider)]">
             {app.placements.length ? (
               app.placements.map((replica) => (
-                <li key={replica.index} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3 text-sm">
+                <li key={replica.index} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-6 py-3 text-sm">
                   <span className="min-w-32 font-medium text-fg [overflow-wrap:anywhere]">{replica.nodeName || t('appDetail.replica.noNode')}</span>
                   <StatusBadge status={replica.status} />
                   {app.placements.length > 1 && replica.ready && replica.endpoint ? (
@@ -96,7 +96,7 @@ export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & {
                 </li>
               ))
             ) : (
-              <li className="px-5 py-3 text-sm text-fg-dim">{t('appDetail.replica.noNode')}</li>
+              <li className="px-6 py-3 text-sm text-fg-dim">{t('appDetail.replica.noNode')}</li>
             )}
           </ul>
         </div>
@@ -118,7 +118,7 @@ function Failed({ app, base, busy, canDeploy, save, error, onRetry }: AppSection
     void save({ imageOrSource: String(new FormData(event.currentTarget).get('image') ?? '').trim() }, true)
   }
   return (
-    <section role="alert" className="rounded-xl bg-err-wash px-5 py-5">
+    <section role="alert" className="rounded-2xl bg-err-wash px-6 py-6">
       <h2 className="nx-card-title">{t(app.ready ? 'appDetail.failedStillRunning' : 'appDetail.failedNotRunning')}</h2>
       {app.lastError ? <p className="nx-mono mt-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{app.lastError}</p> : null}
       <form className="mt-4 flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
@@ -158,7 +158,7 @@ function NextSteps({ app, base, hasDomain }: Pick<AppSectionProps, 'app' | 'base
         <ul className="nx-well nx-well--flush divide-y divide-[var(--nx-divider)]">
           {steps.map((step) => (
             <li key={step.id}>
-              <Link to={step.to} className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-hover">
+              <Link to={step.to} className="flex items-center justify-between gap-4 px-6 py-3 hover:bg-hover">
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-fg">{step.title}</span>
                   <span className="block text-sm text-fg-dim">{step.text}</span>

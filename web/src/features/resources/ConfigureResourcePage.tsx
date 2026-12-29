@@ -108,7 +108,7 @@ export function ConfigureResourcePage() {
           <div className="nx-card min-w-0">
             <div className="nx-well">
               {!target.hasNode ? (
-                <Alert className="mb-5">
+                <Alert className="mb-6">
                   <AlertDescription>
                     {t('create.noNode')}{' '}
                     <Link to="/nodes/new" className="font-medium text-brand-text underline underline-offset-4">
@@ -150,7 +150,7 @@ function Summary({ rows, notes }: { rows: [string, string][]; notes: string }) {
     <aside className="nx-card" aria-labelledby="create-summary">
       <div className="nx-well">
         <h2 id="create-summary" className="text-base font-[650] text-fg">{t('create.does')}</h2>
-        <dl className="mt-3 flex flex-col gap-3 text-sm">
+        <dl className="mt-4 flex flex-col gap-4 text-sm">
           {rows.map(([name, value]) => (
             <div key={name}>
               <dt className="text-fg-dim">{name}</dt>
@@ -170,7 +170,7 @@ export function MoreOptions({ children }: { children: ReactNode }) {
   return (
     <details className="mt-6 border-t border-[var(--nx-divider)] pt-4" onInvalidCapture={(event) => { event.currentTarget.open = true }}>
       <summary className="cursor-pointer py-1 font-[650] text-fg">{t('create.more')}</summary>
-      <div className="mt-4 flex flex-col gap-5">{children}</div>
+      <div className="mt-4 flex flex-col gap-6">{children}</div>
     </details>
   )
 }
@@ -185,11 +185,11 @@ export function FormEnd({ busy, error, back, label, disabled }: { busy: boolean;
         </Alert>
       ) : null}
       <div className="mt-6 flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy || disabled}>
+        <Button type="submit" size="lg" disabled={busy || disabled}>
           {busy ? <Loader2Icon className="animate-spin" data-icon="inline-start" /> : null}
           {label}
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild size="lg" variant="outline">
           <Link to={back}>{t('common.back')}</Link>
         </Button>
       </div>
@@ -269,7 +269,7 @@ function ImageForm({ target, back, source }: FormProps & { source: string }) {
           <Input id="workload-image" required placeholder="nginx:alpine" value={image} onChange={(event) => setImage(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} />
           <p className="text-sm text-fg-dim">{t('create.imageHint')}</p>
         </Field>
-        <div className="grid gap-5 sm:grid-cols-[1fr_180px]">
+        <div className="grid gap-6 sm:grid-cols-[1fr_180px]">
           <Field>
             <FieldLabel htmlFor="workload-name">{t('ui.name')}</FieldLabel>
             <Input id="workload-name" required value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" disabled={busy} />
@@ -285,7 +285,7 @@ function ImageForm({ target, back, source }: FormProps & { source: string }) {
         <VolumeMountsEditor idPrefix="create-vol" rows={volumeRows} onChange={setVolumeRows} disabled={busy} />
         <MemoryField id="workload-memory" disabled={busy} />
         <NodeField id="workload-node" value={nodeId} onChange={setNodeId} disabled={busy} />
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-6 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="workload-replicas">{t('ui.replicas')}</FieldLabel>
             <Input id="workload-replicas" name="replicas" type="number" defaultValue={1} min={1} max={32} disabled={busy} />
@@ -397,9 +397,9 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
   return (
     <>
       {connections.length ? (
-        <Button type="button" variant="outline" size="sm" className="mb-5" disabled={busy} onClick={() => setPasting(!pasting)}>{t(pasting ? 'repositories.fromList' : 'repositories.paste')}</Button>
+        <Button type="button" variant="outline" size="sm" className="mb-6" disabled={busy} onClick={() => setPasting(!pasting)}>{t(pasting ? 'repositories.fromList' : 'repositories.paste')}</Button>
       ) : (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-hover px-5 py-4 text-sm">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hover px-6 py-4 text-sm">
           <p className="min-w-0 flex-1 basis-64"><strong className="block font-[650]">{t('repositories.offer')}</strong><span className="text-fg-dim">{t('repositories.offerHint')}</span></p>
           <Button asChild variant="outline"><Link to="/repositories">{t('repositories.offerGo')}</Link></Button>
         </div>
@@ -422,7 +422,7 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
             <Input id="git-name" required value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" disabled={busy} />
           </Field>
           {fromList ? <WhenFields value={when} onChange={setWhen} disabled={busy} /> : null}
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2">
             {fromList ? null : (
               <Field>
                 <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>

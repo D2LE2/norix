@@ -76,7 +76,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
     <>
       <LayerCard title={t('ui.settings')}>
         <form className="max-w-3xl" onSubmit={onSubmit}>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="edit-name">{t('ui.name')}</FieldLabel>
               <Input id="edit-name" name="name" required autoComplete="off" defaultValue={app.name} />
@@ -130,7 +130,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
             ) : null}
           </div>
           {health === 'custom' ? (
-            <Field className="mt-5">
+            <Field className="mt-6">
               <FieldLabel htmlFor="edit-probes">{t('appDetail.health.json')}</FieldLabel>
               <textarea id="edit-probes" name="probes" rows={6} spellCheck={false} className="nx-mono w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm" defaultValue={app.probeSpecJson} />
               <p className="text-sm text-fg-faint">{t('appDetail.health.help')}</p>
@@ -138,7 +138,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
           ) : null}
 
           <MoreOptions>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-6 sm:grid-cols-2">
               {git ? (
                 <Field>
                   <FieldLabel htmlFor="edit-dockerfile">Dockerfile</FieldLabel>
@@ -194,7 +194,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
               </label>
               <p className="mt-1 text-sm text-fg-faint">{t('appDetail.autoscaler.help')}</p>
               {autoscale.enabled ? (
-                <div className="mt-4 grid gap-5 sm:grid-cols-2">
+                <div className="mt-4 grid gap-6 sm:grid-cols-2">
                   {LIMITS.map((limit) => (
                     <Field key={limit.id}>
                       <FieldLabel htmlFor={`edit-as-${limit.id}`}>{t(limit.text)}</FieldLabel>

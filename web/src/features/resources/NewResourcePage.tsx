@@ -192,7 +192,7 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
         </label>
         <div aria-live="polite">
           {found ? (
-            <div className="nx-card mt-3">
+            <div className="nx-card mt-4">
               <div className="nx-well flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <strong className="block font-[650] text-fg">{t(found.id === 'git' ? 'create.seenGit' : 'create.seenImage')}</strong>
@@ -212,8 +212,8 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
       <div className="flex flex-col gap-8">
         {(found ? [] : groups).map((group) => (
           <section key={group.id} aria-labelledby={`create-${group.id}`}>
-            <h2 id={`create-${group.id}`} className="mb-3 text-base font-[650] text-fg">{group.title}</h2>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <h2 id={`create-${group.id}`} className="mb-4 text-base font-[650] text-fg">{group.title}</h2>
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {group.items.map(({ kind, title: name, desc, icon: Icon }) => (
                 <li key={kind}>
                   <Pick to={projectId ? address(projectId, kind) : ''} disabled={busy || !projects} onPick={() => void open(kind)}>
@@ -222,7 +222,7 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
                     </span>
                     <span className="min-w-0 flex-1">
                       <strong className="block font-[650] text-fg">{name}</strong>
-                      <span className="mt-0.5 block text-sm text-fg-dim">{desc}</span>
+                      <span className="mt-1 block text-sm text-fg-dim">{desc}</span>
                     </span>
                     <ArrowRight className="size-4 shrink-0 self-center text-fg-faint" aria-hidden />
                   </Pick>
