@@ -79,6 +79,7 @@ Deploy webhook: `POST /hooks/github/{token}`
 
 1. Create it in the panel: app → **Settings** → **Deploy on push**. The panel shows when it was last used.
 2. **401**: the webhook was revoked, or the **Secret** in GitHub is not the one that Norix showed. Create a new one.
+   **410**: the webhook is from before 1.0.0-rc.1 and no longer works. Create a new one, and change its address and its secret in GitHub.
 3. **202** with `ignored`: the push was to another branch, or it was a tag or another event.
 4. **500**: `NORIX_BUILD_SECRETS_KEY` is missing or changed. See the panel log.
 5. Content type must be `application/json`.

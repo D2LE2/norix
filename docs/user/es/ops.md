@@ -32,7 +32,7 @@ Hasta que elijas un sitio fuera, cada copia está en el mismo servidor que sus d
 - **Comprobar** lo prueba otra vez. Un panel configurado con [`NORIX_BACKUP_S3_…`](./databases.md#copia-en-s3) sigue funcionando, y la página lo dice.
 - Con la API: `GET` y `PUT /api/ops/destination`, y `POST /api/ops/destination/check`.
 
-Una copia del panel también se queda en su servidor. Si no puede salir fuera, la copia sigue siendo buena y la lista dice por qué solo está ahí. En el bucket está en `norix/managed/panel/`.
+Una copia del panel también se queda en su servidor. Si no puede salir fuera, la copia sigue siendo buena y la lista dice por qué solo está ahí. En el bucket está en `norix/managed/panel/`. Antes de restaurar, Norix comprueba que el archivo es el que guardó. En un servidor nuevo no tiene con qué compararlo, así que usa solo un archivo del que te fíes: una copia del panel puede ejecutar órdenes en el servidor que la restaura.
 
 Lo que ha fallado está en **Métricas**.
 

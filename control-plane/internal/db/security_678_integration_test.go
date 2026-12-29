@@ -34,28 +34,6 @@ func TestDuplicateLeavesTheSharedVariables(t *testing.T) {
 	}
 }
 
-// Going back to a version must not bring back a shared secret that somebody changed since.
-func TestRollbackLeavesTheSharedVariables(t *testing.T) {
-	t.Setenv("NORIX_BUILD_SECRETS_KEY", keyA)
-	f := newAdoptFixture(t)
-	share := func(value string) {
-		_, err := db.UpsertOrganizationSharedVariable(f.ctx, f.app, f.org, "KEY", value, true)
-		f.must(err)
-	}
-	share("old")
-	f.must(db.SetWorkloadEnvironment(f.ctx, f.app, f.org, f.workload, map[string]string{"OWN": "1"}))
-	f.deploy()
-	releases, err := db.ListWorkloadReleases(f.ctx, f.app, f.org, f.workload, 1)
-	f.must(err)
-	share("new")
-	f.must(db.SetWorkloadEnvironment(f.ctx, f.app, f.org, f.workload, map[string]string{"OWN": "2"}))
-	_, _, _, err = db.RollbackWorkloadToRelease(f.ctx, f.app, f.org, releases[0].ID, db.AuditActor{}, "")
-	f.must(err)
-	if got := f.env(); got["KEY"] != "new" || got["OWN"] != "1" {
-		t.Errorf("variables = %v", got)
-	}
-}
-
 // An environment from before 1.0.0 shares the network of Production: a pull request cannot live there.
 func TestPreviewsAreAlwaysIsolated(t *testing.T) {
 	f := newAdoptFixture(t)

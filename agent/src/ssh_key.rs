@@ -66,6 +66,14 @@ impl GitAccess {
         })
     }
 
+    /// The value of the header `Authorization`, for the server of the address.
+    pub(crate) fn authorization(&self) -> Option<&str> {
+        match self {
+            Self::Ssh(_) => None,
+            Self::Token { header, .. } => header.strip_prefix("Authorization: "),
+        }
+    }
+
     pub(crate) fn set(&self, command: &mut tokio::process::Command) {
         match self {
             Self::Ssh(files) => command.env("GIT_SSH_COMMAND", &files.command),

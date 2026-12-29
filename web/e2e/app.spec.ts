@@ -113,6 +113,19 @@ test.describe('App (#300)', () => {
     return calls
   }
 
+  test('an app of a connected account shows its old webhooks, to revoke them (#678)', async ({ page }) => {
+    let webhooks = [{ id: 'w1', created_at: new Date().toISOString() }]
+    await page.route('**/api/webhooks/workloads/a1', (route) => route.fulfill({ json: { webhooks } }))
+    await page.route('**/api/webhooks/workloads/a1/w1', (route) => { webhooks = []; return route.fulfill({ json: {} }) })
+    await page.route('**/api/apps/a1/git', (route) => route.fulfill({ json: { link: { connection_id: 'c1', provider: 'github', account: 'acme', repository_id: 1, repository: 'acme/web', on_push: false, on_pull_request: false } } }))
+    await open(page, '/configuration', GIT)
+    await expect(page.getByText('Webhooks from before')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Create webhook' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Revoke' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click()
+    await expect(page.getByText('Webhooks from before')).toHaveCount(0)
+  })
+
   test('an app gets a key, and then its link uses it (#328)', async ({ page }) => {
     const calls = await keyServer(page, '')
     await open(page, '/configuration', GIT)

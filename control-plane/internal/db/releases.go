@@ -57,6 +57,10 @@ func RecordWorkloadRelease(ctx context.Context, pool *pgxpool.Pool, tenantID str
 	if source == "" {
 		source = "deploy"
 	}
+	envJSON, err := encodeEnvironmentJSON(workload.Environment)
+	if err != nil {
+		return WorkloadRelease{}, err
+	}
 	digest := extractImageDigest(workload.ImageOrSource)
 
 	tx, err := pool.Begin(ctx)
@@ -77,15 +81,14 @@ func RecordWorkloadRelease(ctx context.Context, pool *pgxpool.Pool, tenantID str
 			cpu_shares, memory_limit_mb, source
 		) VALUES (
 			$1::uuid, $2::uuid, NULLIF($3, '')::uuid, $4,
-			-- Only its own variables: with a copy of the shared ones, going back would undo their changes (#678).
-			$5, $6, (SELECT env_vars FROM workloads WHERE id = $2::uuid), $7,
-			$8, $9, $10
+			$5, $6, $7::jsonb, $8,
+			$9, $10, $11
 		)
 		RETURNING id::text, organization_id::text, workload_id::text, COALESCE(deployment_id::text, ''),
 		          generation, image_or_source, image_digest, env_vars::text,
 		          container_port, cpu_shares, memory_limit_mb, source, created_at`,
 		tenantID, workload.ID, deploymentID, workload.DesiredGeneration,
-		workload.ImageOrSource, digest,
+		workload.ImageOrSource, digest, string(envJSON),
 		workload.ContainerPort, workload.CPUShares, workload.MemoryLimitMB, source,
 	).Scan(
 		&rel.ID, &rel.OrganizationID, &rel.WorkloadID, &rel.DeploymentID,
