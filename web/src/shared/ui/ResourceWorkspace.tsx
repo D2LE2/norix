@@ -42,10 +42,10 @@ export function ResourceWorkspace({
         <div className={cn('flex flex-col gap-4', !summary && 'xl:sr-only')}>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              {chrome.kind ? <p className="text-xs text-fg-faint xl:hidden">{chrome.kind}</p> : null}
+              {chrome.kind ? <p className="text-xs text-fg-dim xl:hidden">{chrome.kind}</p> : null}
               {/* From xl the top bar carries the identity (Coolify); keep the heading for assistive tech. */}
               <h1 className="nx-title truncate xl:sr-only">{chrome.name}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-faint">
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-dim">
                 {chrome.status ? (
                   <span className="xl:hidden">
                     <StatusBadge status={chrome.status} label={chrome.statusLabel} />

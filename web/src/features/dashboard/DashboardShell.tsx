@@ -180,7 +180,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
         onThemeChange={setDark}
         onOpenSearch={() => setCommandOpen(true)}
       />
-      <SidebarInset className="min-h-svh min-w-0 bg-background">
+      <SidebarInset className="isolate min-h-svh min-w-0 bg-background">
         <TopBar onOpenSearch={() => setCommandOpen(true)} />
         <main id="main-content" tabIndex={-1} className="flex-1 px-4 pt-6 pb-24 outline-none md:px-8 md:pt-8">
           <div className="mx-auto w-full max-w-[1400px]">

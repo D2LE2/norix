@@ -8,9 +8,11 @@ const seconds = (minutes: number) => Math.floor(NOW.getTime() / 1000) + minutes 
 const PROJECTS = [{ id: 'p1', name: 'Shop' }, { id: 'p2', name: 'Internal tools' }]
 const ENVIRONMENTS = [{ id: 'e1', projectId: 'p1', name: 'Production', slug: 'production', isolated: false }, { id: 'e2', projectId: 'p1', name: 'Staging', slug: 'staging', isolated: true }]
 const NODES = [
-  { id: 'n1', name: 'fra-1', status: 'online', lastSeenAt: ago(0), role: 'worker', zone: 'eu', labels: { disk: 'ssd' }, cpuUsagePercent: 20, memoryFreeMb: '2400', capabilities: { dockerSocket: true, memoryTotalMb: '4000', cpuCores: 2, hostname: 'fra-1', agentVersion: '1.0.0' } },
+  { id: 'n1', name: 'fra-1', status: 'online', lastSeenAt: ago(0), role: 'worker', zone: 'eu', labels: { disk: 'ssd' }, cpuUsagePercent: 20, memoryFreeMb: '2400', diskFreeMb: '2970', diskTotalMb: '81920', diskAlert: 'critical', diskUse: { dataMb: '21400', imagesMb: '16900', removableMb: '17600' }, capabilities: { dockerSocket: true, memoryTotalMb: '4000', cpuCores: 2, hostname: 'fra-1', agentVersion: '1.0.0' } },
   { id: 'n2', name: 'a-node-with-a-very-long-name-that-has-to-fit', status: 'offline', lastSeenAt: ago(95), role: 'worker', zone: 'eu', cpuUsagePercent: 0, memoryFreeMb: '900', capabilities: { dockerSocket: true, memoryTotalMb: '2000', cpuCores: 2, hostname: 'fra-2', agentVersion: '0.9.0' } },
 ]
+const image = (name: string, mb: number, app = '') => ({ name, sizeBytes: String(mb * 1048576), freesBytes: String(mb * 1048576), ...(app ? { appId: app, appName: 'web' } : {}) })
+const CLEANUP = { id: 'c2', nodeId: 'n1', status: 'done', listOnly: true, createdAt: ago(1), finishedAt: ago(1), images: [image('norix/web:3f1c2a90', 6200, 'a1'), image('norix/web:77ab01de', 5900, 'a1'), image('ghcr.io/acme/reports-with-a-long-name:2026-11-02', 3100)] }
 const APP = {
   id: 'a1', projectId: 'p1', name: 'web', runtime: 'RUNTIME_TYPE_CONTAINER', imageOrSource: 'nginx:1.29', sourceKind: 'image', status: 'running', desiredGeneration: '2', ready: true,
   endpoint: 'http://203.0.113.4:30001', containerPort: 80, replicaCount: 2, memoryLimitMb: '256', cpuShares: 1024, maxSurge: 1, updateStrategy: 'rolling', scheduleStrategy: 'spread',
@@ -110,6 +112,8 @@ const RPC: Record<string, unknown> = {
   'WorkloadService/GetComposeStack': { stack: STACK, logs: [{ service: 'web', line: 'ready', createdAt: ago(5) }] },
   'WorkloadService/ListComposeStacks': { stacks: [STACK] },
   'AgentService/ListNodes': { nodes: NODES },
+  'AgentService/CleanNodeImages': { cleanup: CLEANUP },
+  'AgentService/ListNodeImageCleanups': { cleanups: [{ id: 'c1', nodeId: 'n1', status: 'done', freedBytes: '4400000000', createdAt: ago(20000), finishedAt: ago(20000) }] },
   'AgentService/CreateJoinToken': { token: 'a-key-of-example', expiresAt: ago(-60) },
   'AgentService/ListEgressPolicies': { policies: [{ workloadId: 'a1', mode: 'allowlist', allowlist: ['203.0.113.10'], state: 'active' }, { workloadId: 'a2', mode: 'deny', state: 'failed', message: 'fra-1: nft is not installed on this node' }] },
   'AgentService/GetNetworkStatus': { applyEnabled: true, nodes: NODES.map((node, i) => ({ nodeId: node.id, name: node.name, status: node.status, wgAddress: `10.88.0.${i + 1}/32`, networkStatus: i ? 'degraded' : 'ready', lastError: i ? 'wg-quick: no route' : '' })) },
@@ -131,7 +135,7 @@ export const PAGES = {
   'app-domains': '/projects/p1/workloads/a1/domains', 'app-volumes': '/projects/p1/workloads/a1/volumes', 'app-backups': '/projects/p1/workloads/a1/backups', 'app-settings': '/projects/p1/workloads/a1/configuration', compose: '/projects/p1/compose/s1',
   job: '/projects/p1/jobs/j1', 'job-runs': '/projects/p1/jobs/j1/runs', 'job-variables': '/projects/p1/jobs/j1/variables', 'job-settings': '/projects/p1/jobs/j1/settings',
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-settings': '/databases/d1/settings',
-  domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
+  domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
   network: '/network', metrics: '/observability', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', team: '/teams/t1',
   sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }

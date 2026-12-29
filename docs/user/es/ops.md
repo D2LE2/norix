@@ -85,6 +85,8 @@ Cada despliegue deja una imagen en su nodo. Cada nodo con Docker dice cuánto es
 
 **El aviso.** Con menos del 15 % libre, Norix manda `node.disk_low` a las [notificaciones](#avisos). Con menos del 5 % manda uno urgente. Cada uno llega una vez, y solo se repite si antes el disco tuvo 5 puntos más que el límite.
 
+**En el panel.** Inicio dice lo primero qué nodo tiene poco espacio. La página del nodo enseña qué llena su disco y enciende o apaga la limpieza automática, y **Liberar espacio** enseña la lista exacta antes de borrar nada.
+
 **La limpieza** la empiezas tú. Norix no borra nada por su cuenta hasta que la enciendas en ese nodo.
 
 **Lo que se borra:** las imágenes que Norix construyó o descargó y que no usa ninguna app, versión guardada, tarea programada, construcción sin terminar ni contenedor, en marcha o parado. Y la parte más antigua de la caché de construcción, cuando pasa de 10 GB. Esa caché es del Docker del nodo, así que también tiene lo que construyas a mano allí; Norix solo la limita en un nodo donde construye.

@@ -48,8 +48,8 @@ export function NodesPage() {
   const list = useList(nodes ?? [], (node) => `${node.name} ${node.capabilities?.hostname ?? ''}`, t('nodes.search'))
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <section className="flex flex-col gap-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="nx-title">{t('shell.nodes')}</h1>
           <p className="text-sm text-fg-dim">{t('nodes.subtitle')}{hosted ? ` ${t('nodes.hosted')}` : ''}</p>
