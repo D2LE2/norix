@@ -187,7 +187,7 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
             placeholder={t(show ? 'create.search' : 'create.paste')}
             autoComplete="off"
             spellCheck={false}
-            className="h-14 pl-12 text-base"
+            className="h-(--nx-main-height) pl-12 text-base"
           />
         </label>
         <div aria-live="polite">

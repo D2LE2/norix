@@ -11,7 +11,7 @@ import (
 
 func (f *adoptFixture) disk(freeMB, totalMB int64) (alert string) {
 	f.t.Helper()
-	f.must(db.RecordHeartbeat(f.ctx, f.app, f.org, f.node, "online", nil, 1, 100, freeMB, totalMB, nil))
+	f.must(db.RecordHeartbeat(f.ctx, f.app, f.org, f.node, "online", nil, 1, 100, freeMB, totalMB, nil, nil))
 	node, err := db.GetNode(f.ctx, f.app, f.org, f.node)
 	f.must(err)
 	if totalMB > 0 && (node.DiskFreeMB != freeMB || node.DiskTotalMB != totalMB) {
@@ -74,6 +74,26 @@ func TestDiskAlertIsSaidOnce(t *testing.T) {
 	f.must(f.admin.QueryRow(f.ctx, `SELECT count(*) FROM ops_alert_events WHERE organization_id = $1::uuid AND kind = 'node.disk_low' AND resource_id = $2`, f.org, f.node).Scan(&alerts))
 	if alerts != 3 {
 		t.Errorf("alerts = %d", alerts)
+	}
+}
+
+// #732: an agent measures what fills the disk from time to time, and not with each check-in.
+func TestDiskUseStaysUntilTheNextMeasure(t *testing.T) {
+	f := newAdoptFixture(t)
+	use := func(sent *db.DiskUse) *db.DiskUse {
+		f.must(db.RecordHeartbeat(f.ctx, f.app, f.org, f.node, "online", nil, 1, 100, 50_000, 100_000, sent, nil))
+		nodes, err := db.ListNodes(f.ctx, f.app, f.org)
+		f.must(err)
+		return nodes[slices.IndexFunc(nodes, func(n db.Node) bool { return n.ID == f.node })].DiskUse
+	}
+	if got := use(nil); got != nil {
+		t.Fatalf("an old agent: %+v", got)
+	}
+	want := db.DiskUse{DataMB: 10, ImagesMB: 20, RemovableMB: 30}
+	for _, sent := range []*db.DiskUse{&want, nil} {
+		if got := use(sent); got == nil || *got != want {
+			t.Fatalf("use = %+v", got)
+		}
 	}
 }
 
@@ -178,6 +198,20 @@ func TestImageCleanup(t *testing.T) {
 	}
 	clean, err := start(list.ID)
 	f.must(err)
+	tasks := func() (kinds []string) {
+		t.Helper()
+		found, err := db.ListTasks(f.ctx, f.app, f.org)
+		f.must(err)
+		for _, task := range found {
+			if task.Kind == "cleanup" {
+				kinds = append(kinds, task.Step)
+			}
+		}
+		return kinds
+	}
+	if got := tasks(); !slices.Equal(got, []string{"cleaning"}) {
+		t.Fatalf("tasks = %v", got)
+	}
 	if clean.ListOnly || !slices.Equal(clean.Images, images) {
 		t.Fatalf("clean = %+v", clean)
 	}
@@ -186,6 +220,9 @@ func TestImageCleanup(t *testing.T) {
 	report(f.node, db.ImageCleanup{ID: clean.ID, Error: "late"})
 	if got := read(clean.ID); got.Status != "done" || got.FreedBytes != 5 || !got.Images[0].Removed || got.FinishedAt == nil {
 		t.Fatalf("done = %+v", got)
+	}
+	if got := tasks(); len(got) != 0 {
+		t.Fatalf("tasks at the end = %v", got)
 	}
 	// The daily one.
 	report(f.node, db.ImageCleanup{Images: images})

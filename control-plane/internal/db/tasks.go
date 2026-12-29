@@ -19,7 +19,7 @@ import (
 type Task struct {
 	// ID is the same while the task lasts, and changes when it is done again.
 	ID   string `json:"id"`
-	Kind string `json:"kind"`   // deploy, move, delete, volume, volume_restore, database, backup, restore, compose, compose_delete, job, drain, domain, panel_backup, panel_restore
+	Kind string `json:"kind"`   // deploy, move, delete, volume, volume_restore, database, backup, restore, compose, compose_delete, job, drain, cleanup, domain, panel_backup, panel_restore
 	Step string `json:"step"`   // what it does now, or why it failed
 	Fail bool   `json:"failed"` // failed in the last day
 	Name string `json:"name"`
@@ -170,6 +170,14 @@ const drainTasks = `
 	) x
 	WHERE n.draining AND (x.leaving > 0 OR x.stay <> '')`
 
+// A cleanup of images that a person asked for. The list alone is not news (#732).
+const cleanupTasks = `
+	SELECT 'cleanup:' || c.id, 'cleanup', CASE WHEN c.status = 'failed' THEN 'failed' WHEN n.status <> 'online' THEN 'node_offline' ELSE 'cleaning' END,
+	       c.status = 'failed', n.name, n.id::text, '', '', '', '', 0, 0, c.error, c.created_at
+	FROM (SELECT DISTINCT ON (node_id) * FROM image_cleanups WHERE NOT list_only AND NOT automatic ORDER BY node_id, created_at DESC) c
+	JOIN nodes n ON n.id = c.node_id
+	WHERE c.status = 'pending' OR (c.status = 'failed' AND c.finished_at > NOW() - INTERVAL '1 day')`
+
 // ListTasks returns what is running now and what failed in the last day, newest first.
 func ListTasks(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Task, error) {
 	tasks := panelTasks.list(tenantID)
@@ -182,7 +190,7 @@ func ListTasks(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Task
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, volumeTasks, composeTasks, jobTasks, domainTasks, drainTasks}, "\nUNION ALL\n")+`
+		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, volumeTasks, composeTasks, jobTasks, domainTasks, drainTasks, cleanupTasks}, "\nUNION ALL\n")+`
 		) t(`+taskColumns+`) ORDER BY started_at DESC, id LIMIT 100`)
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)

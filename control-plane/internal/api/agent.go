@@ -131,6 +131,10 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		}
 	}
 
+	var diskUse *db.DiskUse
+	if use := request.GetDiskUse(); use != nil {
+		diskUse = &db.DiskUse{DataMB: use.GetDataMb(), ImagesMB: use.GetImagesMb(), RemovableMB: use.GetRemovableMb()}
+	}
 	if err := db.RecordHeartbeat(
 		ctx,
 		service.pool,
@@ -142,6 +146,7 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		request.GetMemoryFreeMb(),
 		request.GetDiskFreeMb(),
 		request.GetDiskTotalMb(),
+		diskUse,
 		request.GetRunningWorkloadIds(),
 	); err != nil {
 		if strings.Contains(err.Error(), "node not found") {
@@ -708,7 +713,7 @@ func (service AgentService) ConnectStream(ctx context.Context, stream paasv1conn
 			cpuUsage = hb.GetCpuUsagePercent()
 			memoryFree = hb.GetMemoryFreeMb()
 		}
-		if err := db.RecordHeartbeat(ctx, service.pool, node.OrganizationID, node.ID, status, caps, cpuUsage, memoryFree, 0, 0, request.GetRunningWorkloadIds()); err != nil {
+		if err := db.RecordHeartbeat(ctx, service.pool, node.OrganizationID, node.ID, status, caps, cpuUsage, memoryFree, 0, 0, nil, request.GetRunningWorkloadIds()); err != nil {
 			agentLogger.Error("stream heartbeat failed", "error", err, "node_id", node.ID)
 			return internalError("connect stream", err)
 		}
@@ -773,6 +778,10 @@ func nodeToProto(node db.Node) *paasv1.Node {
 	if zone == "" {
 		zone = "default"
 	}
+	var diskUse *paasv1.DiskUse
+	if use := node.DiskUse; use != nil {
+		diskUse = &paasv1.DiskUse{DataMb: use.DataMB, ImagesMb: use.ImagesMB, RemovableMb: use.RemovableMB}
+	}
 	return &paasv1.Node{
 		Id:                      node.ID,
 		OrganizationId:          node.OrganizationID,
@@ -786,6 +795,7 @@ func nodeToProto(node db.Node) *paasv1.Node {
 		DiskTotalMb:             node.DiskTotalMB,
 		DiskAlert:               node.DiskAlert,
 		AutomaticImageCleanup:   node.AutomaticImageCleanup,
+		DiskUse:                 diskUse,
 		Role:                    role,
 		Cordoned:                node.Cordoned,
 		Draining:                node.Draining,

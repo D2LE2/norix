@@ -125,7 +125,7 @@ function ShellTerminal({ nodeId, workloadId, mode }: ShellPanelProps) {
   useEffect(() => {
     const terminal = new Terminal({
       cursorBlink: true,
-      fontSize: 13,
+      fontSize: 14,
       theme: { background: '#0b1220', foreground: '#e2e8f0' },
     })
     const fit = new FitAddon()

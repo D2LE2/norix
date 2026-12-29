@@ -182,7 +182,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
       />
       <SidebarInset className="min-h-svh min-w-0 bg-background">
         <TopBar onOpenSearch={() => setCommandOpen(true)} />
-        <main id="main-content" tabIndex={-1} className="flex-1 px-4 pt-5 pb-10 outline-none sm:px-6 lg:px-8 lg:pt-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 pt-6 pb-24 outline-none md:px-8 md:pt-8">
           <div className="mx-auto w-full max-w-[1400px]">
             <ErrorBoundary page={location.pathname}>
               <Suspense fallback={<LoadingRows rows={6} />}>
@@ -232,11 +232,8 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
   return (
     <header
-      className={`sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 transition-[background-color,box-shadow,border-color] md:h-15 md:px-6 lg:px-8 ${
-        scrolled
-          ? 'border-b border-[var(--nx-divider)] bg-background/85 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md'
-          : 'border-b border-transparent bg-background'
-      }`}
+      data-over={scrolled}
+      className="nx-bar sticky top-0 z-30 flex min-h-14 shrink-0 items-center gap-2 px-4 py-2 md:px-8"
     >
       {/* Mobile: menu, current page and search */}
       <div className="flex min-w-0 items-center gap-2 md:hidden">
@@ -248,11 +245,11 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
       {/* Desktop: breadcrumb */}
       <nav aria-label={t('shell.breadcrumb')} className="hidden min-w-0 md:block">
-        <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+        <ol className="flex min-w-0 items-center gap-2 text-sm">
           {crumbs.map((crumb, index) => {
             const last = index === crumbs.length - 1
             return (
-              <li key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
+              <li key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-2">
                 {index > 0 ? (
                   <span className="text-fg-faint" aria-hidden>
                     /
@@ -280,7 +277,7 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
         </div>
       ) : null}
 
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <TaskIndicator />
         {chrome?.actions ? <div className="hidden items-center gap-2 xl:flex">{chrome.actions}</div> : null}
         <Button type="button" variant="outline" size="icon" onClick={onOpenSearch} aria-label={t('find.title')} className="md:hidden">
@@ -299,7 +296,7 @@ function CrumbSwitcher({ label, items }: { label: string; items: NonNullable<Cru
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="-ml-0.5 flex size-6 items-center justify-center rounded text-fg-faint hover:bg-hover hover:text-fg"
+          className="-ml-1 flex size-6 items-center justify-center rounded text-fg-faint hover:bg-hover hover:text-fg"
           aria-label={t('shell.switchFrom', { name: label })}
         >
           <ChevronsUpDown className="size-3.5" aria-hidden />

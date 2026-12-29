@@ -39,9 +39,18 @@ func nextDiskAlert(current string, freeMB, totalMB int64) string {
 	return ""
 }
 
+// DiskUse is what fills the disk of a node. Approximate: images share parts.
+type DiskUse struct {
+	DataMB      int64 `json:"data"`
+	ImagesMB    int64 `json:"images"`
+	RemovableMB int64 `json:"removable"`
+}
+
+const diskUseColumn = `CASE WHEN disk_data_mb IS NOT NULL THEN jsonb_build_object('data', disk_data_mb, 'images', disk_images_mb, 'removable', disk_removable_mb) END`
+
 // recordDisk saves the disk of a node, and tells about it when it gets worse. Without a total it knows
 // nothing: an older agent does not send it, and "0 free" would be false.
-func recordDisk(ctx context.Context, tx pgx.Tx, organizationID, nodeID string, freeMB, totalMB int64) error {
+func recordDisk(ctx context.Context, tx pgx.Tx, organizationID, nodeID string, freeMB, totalMB int64, use *DiskUse) error {
 	if totalMB <= 0 {
 		return nil
 	}
@@ -53,6 +62,12 @@ func recordDisk(ctx context.Context, tx pgx.Tx, organizationID, nodeID string, f
 	next := nextDiskAlert(current, freeMB, totalMB)
 	if _, err := tx.Exec(ctx, `UPDATE nodes SET disk_free_mb = $2, disk_total_mb = $3, disk_alert = $4 WHERE id = $1::uuid`, nodeID, freeMB, totalMB, next); err != nil {
 		return fmt.Errorf("save the disk of the node: %w", err)
+	}
+	if use != nil {
+		if _, err := tx.Exec(ctx, `UPDATE nodes SET disk_data_mb = $2, disk_images_mb = $3, disk_removable_mb = $4 WHERE id = $1::uuid`,
+			nodeID, max(use.DataMB, 0), max(use.ImagesMB, 0), max(use.RemovableMB, 0)); err != nil {
+			return fmt.Errorf("save what fills the disk: %w", err)
+		}
 	}
 	if next == current || next == "" || current == "critical" {
 		return nil

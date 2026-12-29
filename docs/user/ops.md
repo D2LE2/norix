@@ -111,7 +111,9 @@ norix nodes clean <node> --automatic on   # from now on, on its own; off stops i
 
 The automatic one runs once a day, and up to once an hour while the disk is almost full.
 
-The size in the list is the most that it can free, because the images share parts.
+The size in the list is the most that it can free, because the images share parts. The API also has `frees_bytes`, what only that image has: removing it frees at least that.
+
+**What fills the disk.** The agent measures it when it starts, every six hours and after each cleanup: the volumes of the apps and databases, the images that stay, and what a cleanup would free. It is approximate, and the images of Compose apps count as the rest of the server.
 
 | Variable of the panel | Default | Meaning |
 |---|---|---|
@@ -119,7 +121,7 @@ The size in the list is the most that it can free, because the images share part
 | `NORIX_DISK_LOW_PERCENT` | `15` | Free space for the warning, and to clean before the next day |
 | `NORIX_DISK_CRITICAL_PERCENT` | `5` | Free space for the urgent warning |
 
-With the API: `AgentService.CleanNodeImages` with `list_only`, then `GetNodeImageCleanup` until it is `done`, and `CleanNodeImages` with the `list_id` of that list, which is valid for one hour. `SetNodeImageCleanup` turns on the automatic one. `ListNodeImageCleanups` has the last ones, also the automatic ones. The nodes of `ListNodes` and `GET /api/metrics` have the total, the free space and the warning.
+With the API: `AgentService.CleanNodeImages` with `list_only`, then `GetNodeImageCleanup` until it is `done`, and `CleanNodeImages` with the `list_id` of that list, which is valid for one hour. `SetNodeImageCleanup` turns on the automatic one. `ListNodeImageCleanups` has the last ones, also the automatic ones. The nodes of `ListNodes` and `GET /api/metrics` have the total, the free space and the warning; `ListNodes` also has `disk_use`, what fills the disk. A cleanup that a person started is in `GET /api/tasks` until it ends.
 
 ## Log retention
 

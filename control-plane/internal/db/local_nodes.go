@@ -217,7 +217,7 @@ func EnsureLocalNode(ctx context.Context, pool *pgxpool.Pool, organizationID str
 		if err != nil {
 			return Node{}, fmt.Errorf("refresh local node: %w", err)
 		}
-		if err := recordDisk(ctx, tx, organizationID, node.ID, diskFree, diskTotal); err != nil {
+		if err := recordDisk(ctx, tx, organizationID, node.ID, diskFree, diskTotal, nil); err != nil {
 			return Node{}, err
 		}
 		node.Status = "online"

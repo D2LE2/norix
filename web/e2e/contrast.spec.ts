@@ -32,6 +32,11 @@ const TEXT: Record<string, string[]> = {
 }
 const SQUARES = ['ok', 'warn', 'err']
 
+/** What is seen through a surface that is not opaque. */
+const through = (surface: string, behind: string, opacity: number) =>
+  '#' + [1, 3, 5].map((at) => Math.round(parseInt(surface.slice(at, at + 2), 16) * opacity + parseInt(behind.slice(at, at + 2), 16) * (1 - opacity)).toString(16).padStart(2, '0')).join('')
+const opacity = (name: string) => Number(new RegExp(`${name}[^}]*?var\\(--nx-(?:well|canvas)\\) (\\d+)%, transparent`).exec(css.slice(css.indexOf('@supports (backdrop-filter')))?.[1]) / 100
+
 for (const [theme, selector] of [['light', ':root'], ['dark', '.dark']]) {
   test(`contrast of the ${theme} theme`, () => {
     const color = tokens(selector)
@@ -43,6 +48,15 @@ for (const [theme, selector] of [['light', ':root'], ['dark', '.dark']]) {
     }
     for (const [surface, texts] of Object.entries(TEXT)) for (const text of texts) check(text, surface, 4.5)
     for (const surface of ['canvas', 'well']) for (const square of SQUARES) check(square, surface, 3)
+    // Glass over the strongest things of a page: a green button, and blurred text (#733).
+    const glass: [string, string, number, string[]][] = [['menu', 'well', opacity('\\.nx-glass'), TEXT.well], ['bar', 'canvas', opacity('\\.nx-bar'), TEXT.canvas]]
+    for (const [name, surface, share, texts] of glass) {
+      expect(share, name).toBeGreaterThan(0.5)
+      for (const behind of [color.brand, through(color.fg, color.canvas, 0.4)]) {
+        color[name] = through(color[surface], behind, share)
+        for (const text of texts) check(text, name, 4.5)
+      }
+    }
     check('white', 'brand', 4.5, '#ffffff')
     check('white', 'brand-hover', 3, '#ffffff')
     expect(low).toEqual([])
