@@ -212,7 +212,7 @@ pub struct ObservedManagedDatabase {
     pub deleted_backup_files: Vec<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesiredBuild {
     pub id: String,

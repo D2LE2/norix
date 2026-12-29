@@ -226,12 +226,17 @@ async fn send(sink: &Sink, kind: &str, id: &str, data: Option<&[u8]>, message: O
 async fn running_container(engine: &str, workload_id: &str) -> Result<String> {
     let label = format!("label=norix.workload_id={workload_id}");
     let output = Command::new(engine)
-        .args(["ps", "-q", "--filter", &label, "--filter", "status=running"])
+        // Not one of a stack: its image could have the label of another app.
+        .args(["ps", "--filter", &label, "--filter", "status=running"])
+        .args([
+            "--format",
+            "{{if not (.Label \"norix.stack_id\")}}{{.ID}}{{end}}",
+        ])
         .output()
         .await
         .context("look for the container of the app")?;
     let ids = String::from_utf8_lossy(&output.stdout);
-    let newest = ids.lines().next();
+    let newest = ids.split_whitespace().next();
     Ok(newest
         .context("the app is not running on this node")?
         .into())

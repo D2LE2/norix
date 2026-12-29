@@ -256,7 +256,15 @@ mod tests {
                 .map(GitAccess::Ssh);
             let src = dir.join(format!("src-{name}"));
             let mut logs = Vec::new();
-            let done = sync_checkout(&url, "main", &src, files.as_ref(), &mut logs).await;
+            let done = sync_checkout(
+                &url,
+                "main",
+                &src.join(".git"),
+                &src,
+                files.as_ref(),
+                &mut logs,
+            )
+            .await;
             let text = format!("{logs:?} {:?}", done.as_ref().err().map(|e| e.to_string()));
             results.push((done.is_ok(), src.join("file").exists(), text));
         }
