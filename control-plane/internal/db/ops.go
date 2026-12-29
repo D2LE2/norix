@@ -3,6 +3,8 @@ package db
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
@@ -205,8 +207,11 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 			size = info.Size()
 		}
 	}
-	remote, destination := false, ""
+	remote, destination, checksum := false, "", ""
 	if status == "completed" {
+		if checksum, err = fileChecksum(path); err != nil {
+			return Backup{}, err
+		}
 		var problem string
 		if remote, destination, problem = keepOutside(ctx, pool, tenantID, path); problem != "" {
 			message = problem
@@ -223,10 +228,10 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 	}
 	var backup Backup
 	err = tx.QueryRow(ctx, `
-		INSERT INTO backups (organization_id, filename, size_bytes, status, message, created_by, remote, destination_id)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid)
+		INSERT INTO backups (organization_id, filename, size_bytes, status, message, created_by, remote, destination_id, sha256)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, $9)
 		RETURNING id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, '')`,
-		tenantID, filename, size, status, message, createdBy, remote, destination,
+		tenantID, filename, size, status, message, createdBy, remote, destination, checksum,
 	).Scan(&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination)
 	if err != nil {
 		return Backup{}, err
@@ -238,6 +243,19 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 		return backup, fmt.Errorf("%s", message)
 	}
 	return backup, nil
+}
+
+func fileChecksum(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	sum := sha256.New()
+	if _, err := io.Copy(sum, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
 func GetBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (Backup, error) {

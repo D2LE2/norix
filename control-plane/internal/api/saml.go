@@ -124,7 +124,7 @@ func SAMLStartHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "could not build authn request: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
-		relayState, err := randomURLToken(32)
+		relayState, err := loginState(request)
 		if err != nil {
 			http.Error(response, "could not create relay state", http.StatusInternalServerError)
 			return
@@ -184,26 +184,23 @@ func SAMLACSHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 
 		relayState := strings.TrimSpace(request.FormValue("RelayState"))
-		var possibleRequestIDs []string
-		if relayState != "" {
-			loginState, err := db.ConsumeOIDCLoginState(request.Context(), systemPool, relayState)
-			if err != nil {
-				http.Error(response, "invalid or expired saml relay state", http.StatusBadRequest)
-				return
-			}
-			if loginState.ProviderID != provider.ID {
-				http.Error(response, "saml relay state provider mismatch", http.StatusBadRequest)
-				return
-			}
-			possibleRequestIDs = []string{loginState.Nonce}
-		} else if sp.AllowIDPInitiated {
-			possibleRequestIDs = nil
-		} else {
-			http.Error(response, "relay state is required", http.StatusBadRequest)
+		if relayState == "" {
+			// The person started at the identity provider. Its answer does not say which browser asked, so the
+			// panel asks again: the person has already signed in there and sees nothing (#678).
+			http.Redirect(response, request, webOrigin()+"/login?saml="+url.QueryEscape(provider.ID), http.StatusSeeOther)
+			return
+		}
+		loginState, err := db.ConsumeOIDCLoginState(request.Context(), systemPool, relayState)
+		if err != nil {
+			http.Error(response, "invalid or expired saml relay state", http.StatusBadRequest)
+			return
+		}
+		if loginState.ProviderID != provider.ID {
+			http.Error(response, "saml relay state provider mismatch", http.StatusBadRequest)
 			return
 		}
 
-		assertion, err := sp.ParseResponse(request, possibleRequestIDs)
+		assertion, err := sp.ParseResponse(request, []string{loginState.Nonce})
 		if err != nil {
 			http.Error(response, "saml assertion invalid: "+err.Error(), http.StatusUnauthorized)
 			return
@@ -228,7 +225,6 @@ func SAMLACSHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "could not create session", http.StatusInternalServerError)
 			return
 		}
-		redirect := webOrigin() + "/login?sso_token=" + url.QueryEscape(sessionToken)
-		http.Redirect(response, request, redirect, http.StatusFound)
+		http.Redirect(response, request, signedInURL(sessionToken, relayState), http.StatusFound)
 	}
 }

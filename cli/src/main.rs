@@ -13,7 +13,7 @@ use clap_complete::{generate, Shell};
 use serde_json::{json, Value};
 
 use client::ApiClient;
-use output::{print_value, OutputFormat};
+use output::{for_screen, print_value, OutputFormat};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -32,7 +32,7 @@ struct Cli {
     api: String,
 
     /// Session bearer token (falls back to ~/.norix/token)
-    #[arg(long, global = true, env = "NORIX_TOKEN")]
+    #[arg(long, global = true, env = "NORIX_TOKEN", hide_env_values = true)]
     token: Option<String>,
 
     #[arg(long, global = true, value_enum, default_value_t = OutputFormat::Text)]
@@ -509,7 +509,7 @@ fn run() -> Result<()> {
                     .filter_map(|line| line.as_str().map(str::to_owned))
                     .collect();
                 for text in &window[new_log_lines_start(&printed, &window)..] {
-                    println!("{text}");
+                    println!("{}", for_screen(text));
                 }
                 printed = window;
                 let _ = io::stdout().flush();
@@ -639,7 +639,7 @@ fn run() -> Result<()> {
                 if cli.output == OutputFormat::Json {
                     print_value(cli.output, &body)?;
                 } else {
-                    print!("{output}");
+                    print!("{}", for_screen(output));
                     let _ = io::stdout().flush();
                 }
                 if exit_code != 0 {
@@ -690,7 +690,7 @@ fn run() -> Result<()> {
                 if cli.output == OutputFormat::Json {
                     print_value(cli.output, &body)?;
                 } else {
-                    print!("{output}");
+                    print!("{}", for_screen(output));
                     let _ = io::stdout().flush();
                     if let Some(runtime) = body.get("runtime").and_then(Value::as_str) {
                         eprintln!("norix: sandbox runtime={runtime} exit={exit_code}");
@@ -730,7 +730,7 @@ fn run_volume(client: &ApiClient, output: OutputFormat, command: VolumeCmd) -> R
                 return print_value(output, &body);
             }
             for line in volume_lines(&body) {
-                println!("{line}");
+                println!("{}", for_screen(&line));
             }
             return Ok(());
         }
@@ -785,7 +785,7 @@ fn run_volume(client: &ApiClient, output: OutputFormat, command: VolumeCmd) -> R
         return print_value(output, &body);
     }
     match (body.get("plan"), body["opId"].as_str()) {
-        (Some(plan), _) => println!("{}", plan_line(plan)),
+        (Some(plan), _) => println!("{}", for_screen(&plan_line(plan))),
         (_, Some(id)) => println!("{id}\tpending\tsee `norix volume ls`"),
         _ => println!("deleting"),
     }
@@ -808,14 +808,14 @@ fn run_cron(client: &ApiClient, output: OutputFormat, command: CronCmd) -> Resul
     }
     let lines = |name: &str, line: fn(&Value) -> String| {
         for item in body[name].as_array().into_iter().flatten() {
-            println!("{}", line(item));
+            println!("{}", for_screen(&line(item)));
         }
     };
     match command {
         CronCmd::Ls { .. } => lines("jobs", job_line),
         CronCmd::History { .. } => lines("runs", run_line),
-        CronCmd::Run { .. } => println!("{}", run_line(&body["run"])),
-        CronCmd::Logs { .. } => print!("{}", body["log"].as_str().unwrap_or_default()),
+        CronCmd::Run { .. } => println!("{}", for_screen(&run_line(&body["run"]))),
+        CronCmd::Logs { .. } => print!("{}", for_screen(body["log"].as_str().unwrap_or_default())),
     }
     Ok(())
 }
@@ -963,7 +963,7 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
     }
     print_value(output, &json!({ "nodes": [body["node"]] }))?;
     for warning in body["warnings"].as_array().into_iter().flatten() {
-        eprintln!("note: {}", warning.as_str().unwrap_or_default());
+        eprintln!("note: {}", for_screen(warning.as_str().unwrap_or_default()));
     }
     Ok(())
 }

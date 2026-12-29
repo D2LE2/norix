@@ -1,3 +1,6 @@
+use std::borrow::Cow;
+use std::io::IsTerminal;
+
 use anyhow::Result;
 use clap::ValueEnum;
 use serde_json::Value;
@@ -15,10 +18,43 @@ pub fn print_value(fmt: OutputFormat, value: &Value) -> Result<()> {
             println!("{}", serde_json::to_string_pretty(value)?);
         }
         OutputFormat::Text => {
-            println!("{}", text_preview(value));
+            println!("{}", for_screen(&text_preview(value)));
         }
     }
     Ok(())
+}
+
+/// The text of an app, ready for a terminal: a program could write there an order for it, for example to
+/// change the clipboard (#678). A file or another program gets the text as it is.
+pub fn for_screen(text: &str) -> Cow<'_, str> {
+    if std::io::stdout().is_terminal() {
+        Cow::Owned(without_orders(text))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+/// Only the colours stay.
+fn without_orders(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(|c: char| c.is_control() && c != '\n' && c != '\t') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let colour = rest.strip_prefix("\x1b[").and_then(|code| {
+            let end = code.find(|c: char| !c.is_ascii_digit() && c != ';')?;
+            code[end..].starts_with('m').then_some(end + 3)
+        });
+        let skip = match colour {
+            Some(length) => {
+                out.push_str(&rest[..length]);
+                length
+            }
+            None => rest.chars().next().map_or(0, char::len_utf8),
+        };
+        rest = &rest[skip..];
+    }
+    out + rest
 }
 
 fn text_preview(value: &Value) -> String {
@@ -81,5 +117,23 @@ fn compact(value: &Value) -> String {
         Value::Bool(b) => b.to_string(),
         Value::Null => String::new(),
         other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_orders;
+
+    #[test]
+    fn an_app_cannot_give_orders_to_the_terminal() {
+        for (text, want) in [
+            ("a\tb\r\nñ 日本", "a\tb\nñ 日本"),
+            ("\x1b[1;32mok\x1b[0m", "\x1b[1;32mok\x1b[0m"),
+            ("\x1b]52;c;eA==\x07end", "]52;c;eA==end"),
+            ("\x1b[2Jx\x1b[", "[2Jx["),
+            ("\u{9b}2Jx", "2Jx"),
+        ] {
+            assert_eq!(without_orders(text), want, "{text:?}");
+        }
     }
 }

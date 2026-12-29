@@ -44,6 +44,14 @@ func TestValidate_Table(t *testing.T) {
 		{name: "https public ok", url: "https://github.com/org/repo.git"},
 		{name: "ssh public ok", url: "ssh://git@github.com/org/repo.git"},
 		{name: "scp-like public ok", url: "git@github.com:org/repo.git"},
+		{name: "a user with a key", url: "https://user:key@github.com/org/repo.git"},
+
+		// git and Norix must see the same host (#678).
+		{name: "two hosts, scp-like", url: "git@10.0.0.5:x@github.com:y", wantErr: "10.0.0.5"},
+		{name: "a port in brackets", url: "[git@127.0.0.1:5432]:x@github.com:y", wantErr: "must be"},
+		{name: "two hosts", url: "ssh://git@10.0.0.5:x@github.com/y", wantErr: "not clear"},
+		{name: "a backslash", url: `https://github.com\@10.0.0.5/y`, wantErr: "not clear"},
+		{name: "nat64", url: "https://[64:ff9b::a9fe:a9fe]/y", wantErr: "link-local"},
 
 		{name: "http rejected", url: "http://github.com/org/repo.git", wantErr: "http is not allowed"},
 		{name: "file rejected", url: "file:///tmp/repo", wantErr: "file is not allowed"},
