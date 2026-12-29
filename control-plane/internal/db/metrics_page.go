@@ -28,6 +28,8 @@ type NodeMetrics struct {
 	MemoryTotalMB int64         `json:"memory_total_mb"`
 	MemoryFreeMB  int64         `json:"memory_free_mb"`
 	DiskFreeMB    int64         `json:"disk_free_mb"`
+	DiskTotalMB   int64         `json:"disk_total_mb"` // 0: its agent does not say it
+	DiskAlert     string        `json:"disk_alert"`    // low or critical
 	Points        []MetricPoint `json:"points"`
 }
 
@@ -60,14 +62,14 @@ func GetMetricsPage(ctx context.Context, pool *pgxpool.Pool, organizationID stri
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, name, status, COALESCE(cpu_usage_percent, 0)::float8, COALESCE(memory_total_mb, 0)::bigint,
-		       COALESCE(memory_free_mb, 0)::bigint, COALESCE(disk_free_mb, 0)::bigint
+		       COALESCE(memory_free_mb, 0)::bigint, COALESCE(disk_free_mb, 0)::bigint, disk_total_mb, disk_alert
 		FROM nodes WHERE organization_id = $1::uuid ORDER BY name, id`, organizationID)
 	if err != nil {
 		return page, fmt.Errorf("list the nodes of the metrics: %w", err)
 	}
 	page.Nodes, err = pgx.AppendRows(page.Nodes, rows, func(row pgx.CollectableRow) (NodeMetrics, error) {
 		node := NodeMetrics{Points: []MetricPoint{}}
-		return node, row.Scan(&node.ID, &node.Name, &node.Status, &node.CPU, &node.MemoryTotalMB, &node.MemoryFreeMB, &node.DiskFreeMB)
+		return node, row.Scan(&node.ID, &node.Name, &node.Status, &node.CPU, &node.MemoryTotalMB, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert)
 	})
 	if err != nil {
 		return page, fmt.Errorf("read the nodes of the metrics: %w", err)

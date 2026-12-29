@@ -92,8 +92,8 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// SampleHostMetrics returns coarse CPU%, free memory MB, and free root disk MB.
-func SampleHostMetrics() (cpuPercent float64, memoryFreeMB, diskFreeMB int64) {
+// SampleHostMetrics returns coarse CPU%, free memory MB, and the free and total MB of the root disk.
+func SampleHostMetrics() (cpuPercent float64, memoryFreeMB, diskFreeMB, diskTotalMB int64) {
 	if data, err := os.ReadFile("/proc/meminfo"); err == nil {
 		for _, line := range strings.Split(string(data), "\n") {
 			if strings.HasPrefix(line, "MemAvailable:") {
@@ -110,6 +110,7 @@ func SampleHostMetrics() (cpuPercent float64, memoryFreeMB, diskFreeMB int64) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs("/", &st); err == nil && st.Bsize > 0 {
 		diskFreeMB = int64(st.Bavail*uint64(st.Bsize)) / (1024 * 1024)
+		diskTotalMB = int64(st.Blocks*uint64(st.Bsize)) / (1024 * 1024)
 	}
 	if data, err := os.ReadFile("/proc/loadavg"); err == nil {
 		fields := strings.Fields(string(data))
@@ -129,7 +130,7 @@ func SampleHostMetrics() (cpuPercent float64, memoryFreeMB, diskFreeMB int64) {
 			}
 		}
 	}
-	return cpuPercent, memoryFreeMB, diskFreeMB
+	return cpuPercent, memoryFreeMB, diskFreeMB, diskTotalMB
 }
 
 func detectKVMLevel() uint32 {
@@ -175,7 +176,7 @@ func EnsureLocalNode(ctx context.Context, pool *pgxpool.Pool, organizationID str
 	}
 
 	now := time.Now().UTC()
-	cpuUsage, memFree, diskFree := SampleHostMetrics()
+	cpuUsage, memFree, diskFree, diskTotal := SampleHostMetrics()
 	var node Node
 	err = tx.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, name, status, last_seen_at,
@@ -215,6 +216,9 @@ func EnsureLocalNode(ctx context.Context, pool *pgxpool.Pool, organizationID str
 		)
 		if err != nil {
 			return Node{}, fmt.Errorf("refresh local node: %w", err)
+		}
+		if err := recordDisk(ctx, tx, organizationID, node.ID, diskFree, diskTotal); err != nil {
+			return Node{}, err
 		}
 		node.Status = "online"
 		node.LastSeenAt = &now

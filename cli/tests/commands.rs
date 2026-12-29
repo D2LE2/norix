@@ -305,6 +305,57 @@ fn nodes_can_be_cordoned_drained_and_removed() {
 }
 
 #[test]
+fn a_node_shows_its_images_before_it_removes_them() {
+    let server = MockServer::start();
+    two_nodes(&server);
+    let home = Home::signed_in(&server);
+    let image = |more: Value| {
+        let mut image = json!({"name": "norix/web:0123abcd", "sizeBytes": "120000000"});
+        image
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        image
+    };
+    let list = answers(
+        &server,
+        "AgentService/CleanNodeImages",
+        json!({"nodeId": "n2", "listOnly": true}),
+        json!({"cleanup": {"id": "l1", "status": "pending", "listOnly": true}}),
+    );
+    answers(
+        &server,
+        "AgentService/GetNodeImageCleanup",
+        json!({"id": "l1"}),
+        json!({"cleanup": {"id": "l1", "status": "done", "listOnly": true, "images": [image(json!({}))]}}),
+    );
+    let clean = answers(
+        &server,
+        "AgentService/CleanNodeImages",
+        json!({"nodeId": "n2", "listId": "l1"}),
+        json!({"cleanup": {"id": "c1", "status": "done", "freedBytes": "90000000", "images": [
+            image(json!({"removed": true})), image(json!({"error": "a container has it"})),
+        ]}}),
+    );
+    let listed = "norix/web:0123abcd\t120.0 MB\tcan be removed\n1 images, at most 120.0 MB\n";
+    let out = home.norix(&server, &["nodes", "clean", "beta", "--dry-run"]);
+    assert_eq!((stdout(&out).as_str(), stderr(&out).as_str()), (listed, ""));
+    let out = home.norix(&server, &["nodes", "clean", "beta"]);
+    assert_eq!(stdout(&out), listed);
+    assert!(stderr(&out).contains("--yes"));
+    assert_eq!((hits(&server, list), hits(&server, clean)), (2, 0));
+
+    let out = home.norix(&server, &["nodes", "clean", "beta", "--yes"]);
+    assert_eq!(
+        stdout(&out),
+        "norix/web:0123abcd\t120.0 MB\tremoved\nnorix/web:0123abcd\t120.0 MB\tstays: a container has it\nFreed 90.0 MB\n"
+    );
+    assert_eq!(hits(&server, clean), 1);
+    let out = home.norix(&server, &["nodes", "clean", "twin", "--yes"]);
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
 fn volumes_are_backed_up_and_restored() {
     let server = MockServer::start();
     let home = Home::signed_in(&server);

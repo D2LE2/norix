@@ -33,7 +33,14 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 	channel := insert(`INSERT INTO notification_channels (organization_id, project_id, name, kind, target_ciphertext, target_nonce) VALUES ($1::uuid, $2::uuid, 'c', 'webhook', 'x', 'x') RETURNING id::text`, f.org, project)
 	wasm := insert(`INSERT INTO wasm_functions (organization_id, project_id, name, image_ref) VALUES ($1::uuid, $2::uuid, 'f', 'https://example.com/f.wasm') RETURNING id::text`, f.org, project)
 
+	node := insert(`INSERT INTO nodes (organization_id, name, token_hash, status, last_seen_at, disk_total_mb, disk_free_mb)
+		VALUES ($1::uuid, 'one', decode(md5(random()::text), 'hex'), 'online', NOW(), 1000, 500) RETURNING id::text`, f.org)
+	cleanup := insert(`INSERT INTO image_cleanups (organization_id, node_id, status) VALUES ($1::uuid, $2::uuid, 'done') RETURNING id::text`, f.org, node)
+
 	for _, c := range []struct{ procedure, body, id string }{
+		{"AgentService/CleanNodeImages", `{"nodeId":"ID","listOnly":true}`, node},
+		{"AgentService/GetNodeImageCleanup", `{"id":"ID"}`, cleanup},
+		{"AgentService/ListNodeImageCleanups", `{"nodeId":"ID"}`, node},
 		{"WorkloadService/DuplicateWorkload", `{"id":"ID","environmentId":"` + app.EnvironmentID + `","name":"copy"}`, app.ID},
 		{"WorkloadService/ListWorkloadVolumeBackups", `{"workloadId":"ID"}`, app.ID},
 		{"WorkloadService/SetWorkloadVolumeBackups", `{"workloadId":"ID","volumeName":"data","schedule":"0 3 * * *","keep":3}`, app.ID},
@@ -46,7 +53,7 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 	} {
 		status, real := f.call(stranger, c.procedure, strings.Replace(c.body, "ID", c.id, 1))
 		missing, invented := f.call(stranger, c.procedure, strings.Replace(c.body, "ID", nothing, 1))
-		if c.procedure == "WorkloadService/ListWorkloadVolumeBackups" && status == http.StatusOK {
+		if strings.Contains(c.procedure, "/List") && status == http.StatusOK {
 			if real != invented {
 				t.Errorf("%s: %s and %s", c.procedure, real, invented)
 			}
@@ -55,7 +62,7 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		if status == http.StatusOK || status >= 500 || status != missing || strings.ReplaceAll(real, c.id, nothing) != invented {
 			t.Errorf("%s: %d %s, and of nothing: %d %s", c.procedure, status, real, missing, invented)
 		}
-		if status, body := f.call(member, c.procedure, strings.Replace(c.body, "ID", c.id, 1)); !strings.Contains(c.procedure, "/List") && status != http.StatusForbidden {
+		if status, body := f.call(member, c.procedure, strings.Replace(c.body, "ID", c.id, 1)); !strings.Contains(c.procedure, "/List") && !strings.Contains(c.procedure, "/Get") && status != http.StatusForbidden {
 			t.Errorf("%s of a member: %d %s", c.procedure, status, body)
 		}
 	}
@@ -107,7 +114,8 @@ func TestANodeOnlyReachesItsOwnWork(t *testing.T) {
 	first, _ := enroll("one")
 	second, intruder := enroll("two")
 	project, _ := f.project("shop")
-	var job, run, operation string
+	var job, run, operation, cleanup string
+	f.must(f.system.QueryRow(f.ctx, `INSERT INTO image_cleanups (organization_id, node_id) VALUES ($1::uuid, $2::uuid) RETURNING id::text`, f.org, first).Scan(&cleanup))
 	f.must(f.system.QueryRow(f.ctx, `INSERT INTO scheduled_jobs (organization_id, project_id, environment_id, name, image, command, schedule, time_zone)
 		SELECT $1::uuid, $2::uuid, id, 'night', 'alpine', 'date', '0 3 * * *', 'UTC' FROM environments WHERE project_id = $2::uuid LIMIT 1 RETURNING id::text`, f.org, project).Scan(&job))
 	f.must(f.system.QueryRow(f.ctx, `INSERT INTO job_runs (organization_id, job_id, node_id, status) VALUES ($1::uuid, $2::uuid, $3::uuid, 'running') RETURNING id::text`, f.org, job, first).Scan(&run))
@@ -121,6 +129,7 @@ func TestANodeOnlyReachesItsOwnWork(t *testing.T) {
 		{"AgentService/ReportJobRun", `{"runId":"` + run + `","attempt":1,"status":"succeeded"}`},
 		{"AgentService/ReportVolumeOperation", `{"nodeId":"` + second + `","operationId":"` + operation + `","status":"done"}`},
 		{"AgentService/VolumeUploadPart", `{"nodeId":"` + second + `","operationId":"` + operation + `","part":1}`},
+		{"AgentService/ReportImageCleanup", `{"nodeId":"` + second + `","id":"` + cleanup + `"}`},
 		{"AgentService/GitToken", `{"buildId":"` + nothing + `"}`},
 	} {
 		status, body := f.call(intruder, c.procedure, c.body)
@@ -132,9 +141,20 @@ func TestANodeOnlyReachesItsOwnWork(t *testing.T) {
 			t.Errorf("%s with the id of the other node: %d %s", c.procedure, status, body)
 		}
 	}
-	var runStatus, operationStatus string
-	f.must(f.system.QueryRow(f.ctx, `SELECT (SELECT status FROM job_runs WHERE id = $1::uuid), (SELECT status FROM volume_operations WHERE id = $2::uuid)`, run, operation).Scan(&runStatus, &operationStatus))
-	if runStatus != "running" || operationStatus != "running" {
+	var runStatus, operationStatus, cleanupStatus string
+	f.must(f.system.QueryRow(f.ctx, `SELECT (SELECT status FROM job_runs WHERE id = $1::uuid), (SELECT status FROM volume_operations WHERE id = $2::uuid),
+		(SELECT status FROM image_cleanups WHERE id = $3::uuid)`, run, operation, cleanup).Scan(&runStatus, &operationStatus, &cleanupStatus))
+	// What a person can do, a node cannot, and the other way round.
+	if status, body := f.call(owner, "AgentService/GetImagesToKeep", `{}`); status != http.StatusUnauthorized {
+		t.Errorf("a person asks what to keep: %d %s", status, body)
+	}
+	if status, body := f.call(intruder, "AgentService/CleanNodeImages", `{"nodeId":"`+first+`","listOnly":true}`); status != http.StatusUnauthorized {
+		t.Errorf("a node orders a cleanup: %d %s", status, body)
+	}
+	if status, body := f.call(intruder, "AgentService/GetImagesToKeep", `{}`); status != http.StatusOK || !strings.Contains(body, "nginx:1") || !strings.Contains(body, `"automatic":true`) {
+		t.Errorf("what to keep: %d %s", status, body)
+	}
+	if runStatus != "running" || operationStatus != "running" || cleanupStatus != "pending" {
 		t.Errorf("the work of the other node: job %s, backup %s", runStatus, operationStatus)
 	}
 }

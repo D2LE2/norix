@@ -63,6 +63,7 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix nodes` | Lista los nodos y dice cuáles están en pausa (`cordoned`) o vaciándose (`draining`). |
 | `norix nodes cordon <nodo>` / `uncordon <nodo>` | Pone el nodo en pausa: no recibe apps nuevas. O vuelve a usarlo. `<nodo>` es su nombre o su id. |
 | `norix nodes drain <nodo>` / `undrain <nodo>` | Vacía el nodo: sus apps pasan a otros nodos. O deja de hacerlo. Dice qué se queda porque tiene datos ahí. |
+| `norix nodes clean <nodo>` | Enseña las [imágenes que nadie necesita](./ops.md#el-disco-de-cada-nodo) en el nodo. Con `--yes` las borra (owner/admin). |
 | `norix nodes delete <nodo> --yes` | Quita un nodo vacío (owner/admin). Mientras el nodo tenga algo, se niega y dice qué es. |
 | `norix cron ls\|run\|history\|logs` | Lista las tareas programadas, ejecuta una ahora, y enseña cómo acabaron sus ejecuciones y lo que escribieron. Mira [Tareas programadas](./cron-jobs.md). |
 | `norix volume ls\|backup\|restore\|schedule\|delete-backup --workload-id <id>` | Hace copias de los volúmenes de una app, también automáticas, y las restaura. Mira [Volúmenes](./volumes.md#copias). |

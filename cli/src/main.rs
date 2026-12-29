@@ -330,6 +330,16 @@ enum NodesCmd {
         /// Name or id of the node
         node: String,
     },
+    /// Remove the images that nobody needs. Without --yes it only shows them
+    Clean {
+        /// Name or id
+        node: String,
+        /// Only show the list
+        #[arg(long, conflicts_with = "yes")]
+        dry_run: bool,
+        #[arg(long)]
+        yes: bool,
+    },
     /// Remove an empty node from Norix
     Delete {
         /// Name or id of the node
@@ -942,6 +952,9 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
             node,
             json!({"draining": false}),
         ),
+        NodesCmd::Clean { node, dry_run, yes } => {
+            return clean_node(client, output, &node, dry_run, yes);
+        }
         NodesCmd::Delete { node, yes } => {
             let (id, name) = find_node(client, &node)?;
             anyhow::ensure!(yes, "this removes {name} ({id}) from Norix: add --yes");
@@ -966,6 +979,84 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
         eprintln!("note: {}", for_screen(warning.as_str().unwrap_or_default()));
     }
     Ok(())
+}
+
+/// Shows the images that nobody needs, and with `yes` removes exactly those (#732).
+fn clean_node(
+    client: &ApiClient,
+    output: OutputFormat,
+    node: &str,
+    dry_run: bool,
+    yes: bool,
+) -> Result<()> {
+    let (id, name) = find_node(client, node)?;
+    let list = wait_cleanup(client, json!({ "nodeId": id, "listOnly": true }))?;
+    let images = list["images"].as_array().map_or(0, Vec::len);
+    if dry_run || !yes || images == 0 {
+        if output == OutputFormat::Json {
+            return print_value(output, &json!({ "cleanup": list }));
+        }
+        for line in image_lines(&list) {
+            println!("{}", for_screen(&line));
+        }
+        if images > 0 && !dry_run {
+            eprintln!("note: nothing was removed from {name}: add --yes");
+        }
+        return Ok(());
+    }
+    let done = wait_cleanup(client, json!({ "nodeId": id, "listId": list["id"] }))?;
+    if output == OutputFormat::Json {
+        return print_value(output, &json!({ "cleanup": done }));
+    }
+    for line in image_lines(&done) {
+        println!("{}", for_screen(&line));
+    }
+    Ok(())
+}
+
+/// Starts it and waits for the node, which answers with its next check-in.
+fn wait_cleanup(client: &ApiClient, request: Value) -> Result<Value> {
+    let body = client.connect_json("/v1.AgentService/CleanNodeImages", &request)?;
+    let mut item = body["cleanup"].clone();
+    while item["status"] == "pending" {
+        thread::sleep(Duration::from_secs(1));
+        let body = client.connect_json(
+            "/v1.AgentService/GetNodeImageCleanup",
+            &json!({ "id": item["id"] }),
+        )?;
+        item = body["cleanup"].clone();
+    }
+    match item["error"].as_str() {
+        Some(error) if !error.is_empty() => bail!("the node could not do it: {error}"),
+        _ => Ok(item),
+    }
+}
+
+fn image_lines(cleanup: &Value) -> Vec<String> {
+    // The JSON of an int64 is a text, and a zero has no field.
+    let number = |value: &Value| value.as_str().and_then(|v| v.parse::<f64>().ok());
+    let size = |value: &Value| format!("{:.1} MB", number(value).unwrap_or(0.0) / 1e6);
+    let list_only = cleanup["listOnly"] == true;
+    let images = cleanup["images"].as_array().cloned().unwrap_or_default();
+    let mut lines: Vec<String> = images
+        .iter()
+        .map(|image| {
+            let state = match image["error"].as_str().unwrap_or_default() {
+                _ if image["removed"] == true => "removed".to_string(),
+                "" => "can be removed".to_string(),
+                error => format!("stays: {error}"),
+            };
+            let name = image["name"].as_str().unwrap_or_default();
+            joined(&[name.into(), size(&image["sizeBytes"]), state])
+        })
+        .collect();
+    let total: f64 = images.iter().filter_map(|i| number(&i["sizeBytes"])).sum();
+    lines.push(match (images.len(), list_only) {
+        (0, _) => "Every image is needed: there is nothing to remove".into(),
+        (count, true) => format!("{count} images, at most {:.1} MB", total / 1e6),
+        _ => format!("Freed {}", size(&cleanup["freedBytes"])),
+    });
+    lines
 }
 
 /// The id and the name of the node that the user means. A name can be repeated, an id cannot.

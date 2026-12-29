@@ -127,8 +127,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 66 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=66 dirty=false';
+            IF NOT (SELECT version = 67 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=67 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -170,6 +170,11 @@ jobs:
             IF (SELECT count(*) FROM pg_class WHERE relname = 'organization_invitations'
                   AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
               RAISE EXCEPTION 'organization_invitations must force RLS (#305 / 000055)';
+            END IF;
+            -- 000067: the images that the nodes removed (#732).
+            IF (SELECT count(*) FROM pg_class WHERE relname = 'image_cleanups'
+                  AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
+              RAISE EXCEPTION 'image_cleanups must force RLS (#732 / 000067)';
             END IF;
             -- 000065: accounts of GitHub, GitLab and Gitea (#327).
             IF (SELECT count(*) FROM pg_class WHERE relname IN ('git_connections', 'git_connection_states', 'git_repositories', 'git_links')
@@ -800,6 +805,13 @@ jobs:
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/scheduled-jobs.sh
+
+      - name: Images that nobody needs, and going back without the registry (#732)
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
+        run: ./test/smoke/image-cleanup.sh
 
       - name: A connected account, with a real Gitea (#327)
         env:

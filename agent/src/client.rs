@@ -136,6 +136,9 @@ struct HeartbeatRequest<'a> {
     node_id: &'a str,
     cpu_usage_percent: f64,
     memory_free_mb: i64,
+    /// A total of 0: unknown.
+    disk_free_mb: i64,
+    disk_total_mb: i64,
     status: &'a str,
     capabilities: &'a Capabilities,
     #[serde(default)]
@@ -585,6 +588,46 @@ pub struct HeartbeatResult {
     pub desired_volume_operations: Vec<DesiredVolumeOperation>,
     /// `None`: a panel older than the scheduled jobs, or a list that this agent cannot read.
     pub desired_job_runs: Option<DesiredJobRuns>,
+    pub desired_image_cleanup: Option<DesiredImageCleanup>,
+}
+
+/// What a person asked for (#732).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredImageCleanup {
+    pub id: String,
+    pub list_only: bool,
+    pub images: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ImagesToKeep {
+    pub automatic: bool,
+    pub keep: Vec<String>,
+    pub built: Vec<String>,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub build_cache_mb: i64,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub low_percent: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NodeImage {
+    pub name: String,
+    pub size_bytes: i64,
+    pub removed: bool,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedImageCleanup {
+    pub id: String,
+    pub images: Vec<NodeImage>,
+    pub freed_bytes: i64,
+    pub error: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -649,6 +692,7 @@ fn decode_desired(response: &Value) -> HeartbeatResult {
         desired_compose_stacks: items(response, "desiredComposeStacks"),
         desired_volume_operations: items(response, "desiredVolumeOperations"),
         desired_job_runs: part(response, "desiredJobRuns"),
+        desired_image_cleanup: part(response, "desiredImageCleanup"),
     }
 }
 
@@ -777,10 +821,13 @@ impl AgentClient {
                     .collect()
             })
             .unwrap_or_default();
+        let disk = crate::images::disk().await.unwrap_or_default();
         let body = HeartbeatRequest {
             node_id: &state.node_id,
             cpu_usage_percent,
             memory_free_mb,
+            disk_free_mb: disk.free_mb,
+            disk_total_mb: disk.total_mb,
             status: "online",
             capabilities,
             running_workload_ids,
@@ -961,6 +1008,29 @@ impl AgentClient {
             .await?;
         // The JSON of a false value has no field.
         Ok(answer["active"] == true)
+    }
+
+    /// An error is not an empty answer: without it, no image may be removed.
+    pub async fn images_to_keep(&self, state: &NodeState) -> Result<ImagesToKeep> {
+        let path = "/v1.AgentService/GetImagesToKeep";
+        let answer = self
+            .post_json(path, Some(&state.node_token), &serde_json::json!({}))
+            .await?;
+        let plan: ImagesToKeep = serde_json::from_value(answer).context("read the images")?;
+        // The panel always names some, at least the ones of its databases.
+        anyhow::ensure!(!plan.keep.is_empty(), "the panel did not say what to keep");
+        Ok(plan)
+    }
+
+    pub async fn report_image_cleanup(
+        &self,
+        state: &NodeState,
+        report: &ObservedImageCleanup,
+    ) -> Result<()> {
+        let path = "/v1.AgentService/ReportImageCleanup";
+        self.post_json(path, Some(&state.node_token), report)
+            .await?;
+        Ok(())
     }
 
     /// The URL for one part of a backup, from 1.

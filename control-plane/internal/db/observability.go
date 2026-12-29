@@ -545,7 +545,7 @@ func UpsertAlertRule(ctx context.Context, pool *pgxpool.Pool, tenantID string, r
 
 // SampleNodeHostMetrics records coarse host metrics for the local node.
 func SampleNodeHostMetrics(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) error {
-	cpu, memFree, diskFree := SampleHostMetrics()
+	cpu, memFree, diskFree, _ := SampleHostMetrics()
 	_ = InsertMetricSample(ctx, pool, tenantID, nodeID, "node_cpu_usage_percent", nil, cpu)
 	_ = InsertMetricSample(ctx, pool, tenantID, nodeID, "node_memory_free_mb", nil, float64(memFree))
 	_ = InsertMetricSample(ctx, pool, tenantID, nodeID, "node_disk_free_mb", nil, float64(diskFree))

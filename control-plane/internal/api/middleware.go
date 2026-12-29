@@ -142,6 +142,8 @@ func isAgentProcedure(procedure string) bool {
 		"/v1.AgentService/GitToken",
 		"/v1.AgentService/ReportVolumeOperation",
 		"/v1.AgentService/ReportJobRun",
+		"/v1.AgentService/GetImagesToKeep",
+		"/v1.AgentService/ReportImageCleanup",
 		"/v1.AgentService/ConnectStream":
 		return true
 	default:

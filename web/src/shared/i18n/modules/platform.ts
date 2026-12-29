@@ -69,6 +69,7 @@ export const en = {
   'notify.when.some': 'I choose',
   'notify.event.deployFail': 'An app could not be deployed',
   'notify.event.nodeDown': 'A node stopped answering',
+  'notify.event.diskLow': 'The disk of a node is almost full',
   'notify.event.backupFail': 'An automatic backup failed',
   'notify.event.jobFail': 'A scheduled job failed',
   'notify.event.deployOk': 'An app was deployed',

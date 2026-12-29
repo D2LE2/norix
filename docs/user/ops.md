@@ -71,7 +71,7 @@ NORIX_SMTP_USER=norix@example.com   # if the server asks for it
 NORIX_SMTP_PASSWORD=...
 ```
 
-Events: `deploy.failed`, `node.down`, `backup.failed` (an [automatic backup of a database](./databases.md#automatic-backups)) and `deploy.succeeded`. The panel stores the message in the same transaction as the event, and tries up to 6 times, waiting longer each time. The links and tokens are encrypted; the API only returns the host, the address or the chat.
+Events: `deploy.failed`, `node.down`, `node.disk_low` ([the disk of a node](#the-disk-of-each-node)), `backup.failed` (an [automatic backup of a database](./databases.md#automatic-backups)), `job.failed` (a [scheduled job](./cron-jobs.md)) and `deploy.succeeded`. The panel stores the message in the same transaction as the event, and tries up to 6 times, waiting longer each time. The links and tokens are encrypted; the API only returns the host, the address or the chat.
 
 With the API: `ProjectService.UpsertNotificationChannel` without `project_id` is for every project, the target of Telegram is `<token> <chat>`, and `TestNotificationChannel` sends a test.
 
@@ -84,6 +84,40 @@ Webhook URLs go through the same checks as Git clone URLs, and Norix checks the 
 3. Confirm agents connected and versions match
 
 Operators can also use `scripts/backup-postgres.sh` / host `pg_dump` for the panel database.
+
+## The disk of each node
+
+Each deployment leaves an image on its node. Every node with Docker says how much space is free where Docker keeps its data, and removes the images that nobody needs (#732). Update the agents: an older one does neither, and never gives a false warning.
+
+**The warning.** Below 15 % of free space, Norix sends `node.disk_low` to the [notifications](#project-notifications). Below 5 % it sends an urgent one. Each one comes once, and again only after the disk had 5 points more than the limit.
+
+**What goes:** the images that Norix built or downloaded and that no app, saved version, scheduled job, unfinished build or container uses, running or stopped. And the oldest part of the build cache, when it passes 10 GB. The cache belongs to the Docker of the node, so it also has the builds that you make by hand there; Norix only limits it on a node where it builds.
+
+**What stays, always:**
+
+- The volumes.
+- The images that Norix did not build or download, and the ones that the agent downloaded before this version.
+- The [versions that you can go back to](./releases-rollback.md), because an image that Norix built may only be on that node.
+- What was used in the last hour, and everything while the node has no connection to the panel.
+- The images of Compose apps, and everything on nodes with nerdctl.
+
+It happens once a day, and up to once an hour while the disk is almost full. To look, or to do it now:
+
+```bash
+norix nodes clean <node> --dry-run   # only the list
+norix nodes clean <node> --yes       # removes exactly that list
+```
+
+The size in the list is the most that it can free, because the images share parts.
+
+| Variable of the panel | Default | Meaning |
+|---|---|---|
+| `NORIX_IMAGE_CLEANUP` | `1` | `0`: only when you ask for it |
+| `NORIX_BUILD_CACHE_MB` | `10240` | Limit of the build cache. `0`: no limit |
+| `NORIX_DISK_LOW_PERCENT` | `15` | Free space for the warning, and to clean before the next day |
+| `NORIX_DISK_CRITICAL_PERCENT` | `5` | Free space for the urgent warning |
+
+With the API: `AgentService.CleanNodeImages` with `list_only`, then `GetNodeImageCleanup` until it is `done`, and `CleanNodeImages` with the `list_id` of that list, which is valid for one hour. `ListNodeImageCleanups` has the last ones, also the automatic ones. The nodes of `ListNodes` and `GET /api/metrics` have the total, the free space and the warning.
 
 ## Log retention
 

@@ -217,7 +217,7 @@ func GetNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (
 		SELECT id::text, organization_id::text, name, status, last_seen_at, is_local,
 		       cpu_cores, memory_total_mb, docker_socket, containerd_socket,
 		       kvm_level, hostname, agent_version,
-		       cpu_usage_percent, memory_free_mb, disk_free_mb,
+		       cpu_usage_percent, memory_free_mb, disk_free_mb, disk_total_mb, disk_alert,
 		       role, cordoned, draining, zone, labels::text,
 		       COALESCE(desired_agent_version, ''),
 		       credential_rotate_requested_at,
@@ -228,7 +228,7 @@ func GetNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (
 		&node.Capabilities.CPUCores, &node.Capabilities.MemoryTotalMB,
 		&node.Capabilities.DockerSocket, &node.Capabilities.ContainerdSocket,
 		&node.Capabilities.KVMLevel, &node.Capabilities.Hostname, &node.Capabilities.AgentVersion,
-		&node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB,
+		&node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert,
 		&node.Role, &node.Cordoned, &node.Draining, &node.Zone, &labelsText,
 		&node.DesiredAgentVersion, &rotateAt, &cert, &revokedAt,
 	)
