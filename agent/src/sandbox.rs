@@ -38,6 +38,7 @@ pub(crate) struct Wanted {
     pub cpu: i32,
     pub memory_mb: i64,
     pub disk_mb: i64,
+    /// For its programs. Its container does not have them.
     pub env: BTreeMap<String, String>,
     pub secrets: BTreeMap<String, String>,
     /// `deny`, `restricted` or `open`.
@@ -64,7 +65,7 @@ pub(crate) struct Sandboxes {
     reports: mpsc::Sender<Report>,
 }
 
-pub(crate) fn now() -> u64 {
+fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_secs())
@@ -74,18 +75,9 @@ pub(crate) fn container_name(id: &str) -> String {
     format!("norix-sbx-{}", id.replace('-', ""))
 }
 
-/// Runs the engine. `secret` are variables for its own process, so they are not in the list of processes.
-pub(crate) async fn engine(
-    args: &[&str],
-    secret: &BTreeMap<String, String>,
-    limit: Duration,
-) -> Result<String> {
+async fn engine(args: &[&str], limit: Duration) -> Result<String> {
     let mut command = Command::new("docker");
-    command
-        .args(args)
-        .envs(secret)
-        .stdin(Stdio::null())
-        .kill_on_drop(true);
+    command.args(args).stdin(Stdio::null()).kill_on_drop(true);
     let output = tokio::time::timeout(limit, command.output())
         .await
         .with_context(|| format!("docker {} does not end", args[0]))??;
@@ -98,7 +90,7 @@ pub(crate) async fn engine(
 }
 
 async fn docker(args: &[&str]) -> Result<String> {
-    engine(args, &BTreeMap::new(), COMMAND_TIME).await
+    engine(args, COMMAND_TIME).await
 }
 
 /// What this node can run (#387). A tier is here only after it ran a container of test.
@@ -116,7 +108,7 @@ const TEST_IMAGE: &str = "alpine:3.20";
 static TIERS: OnceCell<Tiers> = OnceCell::const_new();
 
 /// Empty until the test ends.
-pub(crate) fn tiers() -> Tiers {
+fn tiers() -> Tiers {
     TIERS.get().cloned().unwrap_or_default()
 }
 
@@ -156,7 +148,7 @@ async fn test_gvisor() -> Result<String> {
         let run = ["run", "-d", "--name", &name, "--runtime", "runsc"];
         let rest = ["--network", "none", TEST_IMAGE, "sleep", "60"];
         let all: Vec<&str> = run.into_iter().chain(rest).collect();
-        engine(&all, &BTreeMap::new(), START_TIME).await?;
+        engine(&all, START_TIME).await?;
         let version = docker(&["exec", &name, "cat", "/proc/version"]).await?;
         ensure!(
             version.contains("gVisor") || version.contains("gvisor"),
@@ -202,6 +194,10 @@ impl Sandboxes {
         });
         tokio::spawn(Arc::clone(&all).watch());
         all
+    }
+
+    pub(crate) fn has_network(&self) -> bool {
+        self.network.is_some()
     }
 
     pub(crate) async fn wanted(&self, id: &str) -> Result<Wanted> {
@@ -256,7 +252,7 @@ impl Sandboxes {
                     Ok(state) => (state, String::new()),
                     Err(error) => ("failed", format!("{error:#}")),
                 };
-                all.report(&item, state, message).await;
+                all.report(&item, state, message);
                 let mut busy = all.busy.lock().await;
                 let list = all.list.lock().await;
                 match list.get(&item.id) {
@@ -270,14 +266,15 @@ impl Sandboxes {
         });
     }
 
-    async fn report(&self, item: &Wanted, state: &'static str, message: String) {
+    fn report(&self, item: &Wanted, state: &'static str, message: String) {
         let report = Report {
             id: item.id.clone(),
             generation: item.generation,
             state,
             message,
         };
-        let _ = self.reports.send(report).await;
+        // Without the panel they are not needed: its next list asks again for all of them.
+        let _ = self.reports.try_send(report);
     }
 
     /// Does what one sandbox needs. Doing it twice changes nothing.
@@ -324,11 +321,11 @@ impl Sandboxes {
         };
         match found {
             Ok(text) if text.starts_with("true") => {}
-            Ok(_) => drop(engine(&["start", &name], &BTreeMap::new(), START_TIME).await?),
+            Ok(_) => drop(engine(&["start", &name], START_TIME).await?),
             Err(_) => {
                 let args = self.run_args(item, &name, connected);
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
-                if let Err(error) = engine(&args, &item.env, START_TIME).await {
+                if let Err(error) = engine(&args, START_TIME).await {
                     let _ = docker(&["rm", "-f", "-v", &name]).await;
                     return Err(error);
                 }
@@ -340,17 +337,45 @@ impl Sandboxes {
     fn run_args(&self, item: &Wanted, name: &str, network: Vec<String>) -> Vec<String> {
         let memory = format!("{}m", item.memory_mb);
         let mut args: Vec<String> = [
-            "run", "-d", "--init", "--name", name, "--memory", &memory, "--memory-swap", &memory,
-            "--cpus", &item.cpu.to_string(), "--pids-limit", "512",
-            "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--ulimit", "core=0",
-            "--log-driver", "none", "--restart", "no",
-            "--label", &format!("{LABEL}={}", self.node_id),
-            "--label", &format!("norix.sandbox_id={}", item.id),
+            "run",
+            "-d",
+            "--init",
+            "--name",
+            name,
+            "--memory",
+            &memory,
+            "--memory-swap",
+            &memory,
+            "--cpus",
+            &item.cpu.to_string(),
+            "--pids-limit",
+            "512",
+            "--security-opt",
+            "no-new-privileges",
+            "--cap-drop",
+            "ALL",
+            "--ulimit",
+            "core=0",
+            "--log-driver",
+            "none",
+            "--restart",
+            "no",
+            "--label",
+            &format!("{LABEL}={}", self.node_id),
+            "--label",
+            &format!("norix.sandbox_id={}", item.id),
         ]
         .map(String::from)
         .into();
         // What installing packages needs.
-        for capability in ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"] {
+        for capability in [
+            "CHOWN",
+            "DAC_OVERRIDE",
+            "FOWNER",
+            "KILL",
+            "SETGID",
+            "SETUID",
+        ] {
             args.extend(["--cap-add".into(), capability.into()]);
         }
         if item.disk_mb > 0 {
@@ -363,9 +388,6 @@ impl Sandboxes {
             // Also when somebody turned the profile off for the other containers of the server.
             let more = ["--security-opt", "seccomp=builtin", "--cgroupns", "private"];
             args.extend(more.map(String::from));
-        }
-        for key in item.env.keys() {
-            args.extend(["-e".into(), key.clone()]);
         }
         if network.is_empty() {
             args.extend(["--network".into(), "none".into()]);
@@ -400,7 +422,9 @@ impl Sandboxes {
                 if self.busy.lock().await.contains(&item.id) {
                     continue;
                 }
-                let line = text.lines().find_map(|line| line.strip_prefix(&format!("/{name} ")));
+                let line = text
+                    .lines()
+                    .find_map(|line| line.strip_prefix(&format!("/{name} ")));
                 let mut parts = line.unwrap_or_default().split_whitespace();
                 let running = parts.next() == Some("true");
                 let no_memory = parts.next() == Some("true");
@@ -422,7 +446,7 @@ impl Sandboxes {
                     network.close(&item.id).await;
                 }
                 let _ = docker(&["stop", "-t", "0", name]).await;
-                self.report(item, "failed", problem.into()).await;
+                self.report(item, "failed", problem.into());
             }
         }
     }

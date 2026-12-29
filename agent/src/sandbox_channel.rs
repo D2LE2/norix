@@ -1,0 +1,488 @@
+//! The channel of the sandboxes (#398, ADR-011): one WebSocket to the panel, with the list of what must
+//! exist and many streams inside. control-plane/internal/sandboxhub is the other side.
+//!
+//! Every message is binary: one byte with its kind, four with the stream, and the rest.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::{ensure, Context, Result};
+use futures_util::stream::SplitSink;
+use futures_util::{SinkExt, StreamExt};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::net::TcpStream;
+use tokio::sync::{mpsc, oneshot, watch, Mutex, Semaphore};
+use tokio::time::timeout;
+use tokio_tungstenite::tungstenite::Message;
+use tracing::{debug, info, warn};
+
+use crate::client::{AgentClient, NodeState};
+use crate::sandbox::{container_name, detect_tiers, end_programs, Report, Sandboxes, Wanted, MARK};
+use crate::shell::{connect, Socket, SILENCE};
+
+const CONTROL: u8 = 0;
+const OPEN: u8 = 1;
+const DATA: u8 = 2;
+const END: u8 = 3;
+const RESULT: u8 = 4;
+const WINDOW: u8 = 5;
+const RESET: u8 = 6;
+
+const STDOUT: u8 = 0;
+const STDERR: u8 = 1;
+
+/// What one side sends before the other one reads. The same number is in the panel.
+const CREDIT: usize = 256 << 10;
+const PART: usize = 32 << 10;
+const MOST_STREAMS: usize = 1024;
+
+#[derive(Clone)]
+struct Wire(Arc<Mutex<SplitSink<Socket, Message>>>);
+
+impl Wire {
+    async fn send(&self, kind: u8, stream: u32, body: &[u8]) -> Result<()> {
+        let mut message = Vec::with_capacity(5 + body.len());
+        message.push(kind);
+        message.extend(stream.to_be_bytes());
+        message.extend(body);
+        let message = Message::Binary(message.into());
+        self.0.lock().await.send(message).await.context("write")
+    }
+
+    async fn control(&self, message: &Value) -> Result<()> {
+        self.send(CONTROL, 0, message.to_string().as_bytes()).await
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Operation {
+    /// `exec`, `port`, or empty for the new size of a terminal.
+    op: String,
+    sandbox: String,
+    command: Vec<String>,
+    env: BTreeMap<String, String>,
+    cwd: String,
+    /// 0: until it ends.
+    timeout_seconds: u64,
+    terminal: bool,
+    columns: u16,
+    rows: u16,
+    port: u16,
+}
+
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Outcome {
+    code: i64,
+    timed_out: bool,
+    /// The operation could not start.
+    error: String,
+}
+
+enum Input {
+    Data(Vec<u8>),
+    End,
+    Size(u16, u16),
+}
+
+/// What the channel keeps of a stream. Dropping it ends the operation.
+struct Stream {
+    // Never more than CREDIT bytes: the panel waits for WINDOW.
+    input: mpsc::UnboundedSender<Input>,
+    credit: Arc<Semaphore>,
+    _open: oneshot::Sender<()>,
+}
+
+/// What an operation uses to send its output.
+struct Output {
+    wire: Wire,
+    id: u32,
+    credit: Arc<Semaphore>,
+}
+
+impl Output {
+    async fn data(&self, channel: u8, data: &[u8]) -> Result<()> {
+        for part in data.chunks(PART) {
+            self.credit.acquire_many(part.len() as u32).await?.forget();
+            let body = [&[channel], part].concat();
+            self.wire.send(DATA, self.id, &body).await?;
+        }
+        Ok(())
+    }
+}
+
+/// Reconnects for as long as the agent runs. The sandboxes stay when the panel is not there.
+pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workdir: &Path) {
+    let tiers = detect_tiers().await;
+    if tiers.sandbox_tiers.is_empty() {
+        return;
+    }
+    let docker = match reqwest::Client::builder()
+        .unix_socket("/var/run/docker.sock")
+        .build()
+    {
+        Ok(docker) => docker,
+        Err(error) => return warn!(%error, "the sandboxes cannot use Docker"),
+    };
+    let node_id = state.lock().await.node_id.clone();
+    let (reports, mut news) = mpsc::channel(256);
+    let sandboxes = Sandboxes::new(node_id, workdir, reports).await;
+    let hello = json!({"type": "hello", "tiers": tiers, "network": sandboxes.has_network()});
+    let (lists, mut newest) = watch::channel(Vec::<Wanted>::new());
+    let all = Arc::clone(&sandboxes);
+    tokio::spawn(async move {
+        while newest.changed().await.is_ok() {
+            let list = newest.borrow_and_update().clone();
+            if let Err(error) = all.sync(list).await {
+                warn!(error = %format!("{error:#}"), "could not look at the sandboxes");
+            }
+        }
+    });
+    let mut last = String::new();
+    loop {
+        let token = state.lock().await.node_token.clone();
+        match connect(&client, "sandbox-ws", &token).await {
+            Ok(Some(socket)) => {
+                info!("the sandboxes are connected to the panel");
+                last.clear();
+                let end = serve(socket, &hello, &sandboxes, &docker, &lists, &mut news).await;
+                if let Err(error) = end {
+                    warn!(error = %format!("{error:#}"), "the sandboxes lost the panel");
+                }
+            }
+            Ok(None) => debug!("this panel has no channel for sandboxes"),
+            Err(error) => {
+                let reason = format!("{error:#}");
+                if reason != last {
+                    warn!(error = %reason, "the sandboxes cannot connect to the panel");
+                    last = reason;
+                }
+            }
+        }
+        // Short: until it is back, nobody can use the sandboxes of this node.
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+}
+
+async fn serve(
+    socket: Socket,
+    hello: &Value,
+    sandboxes: &Arc<Sandboxes>,
+    docker: &reqwest::Client,
+    lists: &watch::Sender<Vec<Wanted>>,
+    news: &mut mpsc::Receiver<Report>,
+) -> Result<()> {
+    let (sink, mut incoming) = socket.split();
+    let wire = Wire(Arc::new(Mutex::new(sink)));
+    wire.control(hello).await?;
+    let mut streams: HashMap<u32, Stream> = HashMap::new();
+    loop {
+        let message = tokio::select! {
+            Some(report) = news.recv() => {
+                wire.control(&json!({"type": "report", "report": report})).await?;
+                continue;
+            }
+            message = timeout(SILENCE, incoming.next()) => message.context("the panel does not answer")?,
+        };
+        let Some(message) = message else {
+            return Ok(());
+        };
+        let bytes = match message.context("read")? {
+            Message::Binary(bytes) if bytes.len() >= 5 => bytes,
+            Message::Close(_) => return Ok(()),
+            Message::Ping(_) => {
+                // The library has the answer ready, and sends it with the next write.
+                wire.0.lock().await.flush().await.context("write")?;
+                continue;
+            }
+            _ => continue,
+        };
+        let id = u32::from_be_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
+        let body = &bytes[5..];
+        match bytes[0] {
+            CONTROL => {
+                #[derive(Deserialize)]
+                struct List {
+                    sandboxes: Vec<Wanted>,
+                }
+                match serde_json::from_slice::<List>(body) {
+                    Ok(list) => drop(lists.send(list.sandboxes)),
+                    // Never an empty list in its place: that would remove all of them.
+                    Err(error) => {
+                        warn!(%error, "the panel sent a list that this agent does not understand")
+                    }
+                }
+            }
+            OPEN => {
+                let operation: Operation = serde_json::from_slice(body).unwrap_or_default();
+                if let Some(stream) = streams.get(&id) {
+                    let _ = stream
+                        .input
+                        .send(Input::Size(operation.rows, operation.columns));
+                    continue;
+                }
+                streams.retain(|_, stream| !stream.input.is_closed());
+                if streams.len() >= MOST_STREAMS {
+                    let full =
+                        json!({"error": "this node has too many operations at the same time"});
+                    wire.send(RESULT, id, full.to_string().as_bytes()).await?;
+                    continue;
+                }
+                let (input, keys) = mpsc::unbounded_channel();
+                let (_open, closed) = oneshot::channel();
+                let credit = Arc::new(Semaphore::new(CREDIT));
+                let output = Output {
+                    wire: wire.clone(),
+                    id,
+                    credit: Arc::clone(&credit),
+                };
+                streams.insert(
+                    id,
+                    Stream {
+                        input,
+                        credit,
+                        _open,
+                    },
+                );
+                let (sandboxes, docker) = (Arc::clone(sandboxes), docker.clone());
+                tokio::spawn(async move {
+                    let done =
+                        run_operation(&sandboxes, &docker, operation, keys, closed, &output).await;
+                    let outcome = done.unwrap_or_else(|error| Outcome {
+                        code: -1,
+                        error: format!("{error:#}"),
+                        ..Outcome::default()
+                    });
+                    let body = serde_json::to_vec(&outcome).unwrap_or_default();
+                    let _ = output.wire.send(RESULT, id, &body).await;
+                });
+            }
+            DATA if body.len() > 1 => {
+                if let Some(stream) = streams.get(&id) {
+                    let _ = stream.input.send(Input::Data(body[1..].to_vec()));
+                }
+            }
+            END => {
+                if let Some(stream) = streams.get(&id) {
+                    let _ = stream.input.send(Input::End);
+                }
+            }
+            WINDOW => {
+                if let (Some(stream), Ok(more)) = (streams.get(&id), <[u8; 4]>::try_from(body)) {
+                    let more = u32::from_be_bytes(more) as usize;
+                    // More than it can owe would be a mistake of the panel.
+                    if stream.credit.available_permits() + more <= CREDIT {
+                        stream.credit.add_permits(more);
+                    }
+                }
+            }
+            RESET => drop(streams.remove(&id)),
+            _ => {}
+        }
+    }
+}
+
+async fn run_operation(
+    sandboxes: &Sandboxes,
+    docker: &reqwest::Client,
+    operation: Operation,
+    keys: mpsc::UnboundedReceiver<Input>,
+    closed: oneshot::Receiver<()>,
+    output: &Output,
+) -> Result<Outcome> {
+    match operation.op.as_str() {
+        "exec" => exec(sandboxes, docker, operation, keys, closed, output).await,
+        "port" => {
+            let address = sandboxes.address(&operation.sandbox).await?;
+            let program = timeout(
+                Duration::from_secs(5),
+                TcpStream::connect((address, operation.port)),
+            )
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .with_context(|| {
+                format!("nothing answers on port {} of the sandbox", operation.port)
+            })?;
+            let (mut read, write) = program.into_split();
+            let mut buffer = vec![0; PART];
+            let copy = async {
+                while let Ok(count @ 1..) = read.read(&mut buffer).await {
+                    output.data(STDOUT, &buffer[..count]).await?;
+                }
+                Ok(Outcome::default())
+            };
+            tokio::select! {
+                done = copy => done,
+                () = write_input(write, keys, output, |_, _| async {}) => Ok(Outcome::default()),
+                _ = closed => Ok(Outcome::default()),
+            }
+        }
+        _ => anyhow::bail!(
+            "this agent does not know the operation \"{}\"",
+            operation.op
+        ),
+    }
+}
+
+/// Returns when the stream is closed. The end of the input does not close it: the answer comes later.
+async fn write_input<F: std::future::Future<Output = ()>>(
+    mut program: impl AsyncWrite + Unpin,
+    mut keys: mpsc::UnboundedReceiver<Input>,
+    output: &Output,
+    resize: impl Fn(u16, u16) -> F,
+) {
+    let mut read = 0u32;
+    while let Some(event) = keys.recv().await {
+        match event {
+            Input::Data(bytes) => {
+                // A program that does not read any more still can write.
+                let _ = program.write_all(&bytes).await;
+                read += bytes.len() as u32;
+                if read as usize >= CREDIT / 4 {
+                    let _ = output
+                        .wire
+                        .send(WINDOW, output.id, &read.to_be_bytes())
+                        .await;
+                    read = 0;
+                }
+            }
+            Input::End => drop(program.shutdown().await),
+            Input::Size(rows, columns) => resize(rows, columns).await,
+        }
+    }
+}
+
+async fn call(request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
+    let response = request.send().await.context("Docker does not answer")?;
+    if response.status().is_success() || response.status().as_u16() == 101 {
+        return Ok(response);
+    }
+    let body: Value = response.json().await.unwrap_or_default();
+    let message = body["message"].as_str().unwrap_or("Docker does not do it");
+    anyhow::bail!("{message}")
+}
+
+/// Runs a program with the API of Docker and not with its command: the variables come from people, and one
+/// such as DOCKER_HOST or LD_PRELOAD must not reach a program of the server.
+async fn exec(
+    sandboxes: &Sandboxes,
+    docker: &reqwest::Client,
+    operation: Operation,
+    keys: mpsc::UnboundedReceiver<Input>,
+    closed: oneshot::Receiver<()>,
+    output: &Output,
+) -> Result<Outcome> {
+    let wanted = sandboxes.wanted(&operation.sandbox).await?;
+    ensure!(!operation.command.is_empty(), "the command is missing");
+    let name = container_name(&operation.sandbox);
+    let mark = format!("{:x}-{}", std::process::id(), next_mark());
+    let mut env = wanted.env;
+    env.extend(wanted.secrets);
+    if operation.terminal {
+        env.entry("TERM".into()).or_insert("xterm-256color".into());
+    }
+    env.extend(operation.env);
+    env.insert(MARK.into(), mark.clone());
+    let env: Vec<String> = env
+        .iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect();
+    let mut create = json!({
+        "AttachStdin": true, "AttachStdout": true, "AttachStderr": true,
+        "Tty": operation.terminal, "Env": env, "Cmd": operation.command,
+    });
+    if !operation.cwd.is_empty() {
+        create["WorkingDir"] = operation.cwd.into();
+    }
+    if operation.terminal {
+        create["ConsoleSize"] = json!([operation.rows.max(1), operation.columns.max(1)]);
+    }
+    let created = docker
+        .post(format!("http://docker/containers/{name}/exec"))
+        .json(&create);
+    let created: Value = call(created).await?.json().await?;
+    let id = created["Id"]
+        .as_str()
+        .context("Docker did not start the program")?;
+    let start = docker
+        .post(format!("http://docker/exec/{id}/start"))
+        .header("Connection", "Upgrade")
+        .header("Upgrade", "tcp")
+        .json(&json!({"Detach": false, "Tty": operation.terminal}));
+    let program = call(start)
+        .await?
+        .upgrade()
+        .await
+        .context("talk with the program")?;
+    let (read, write) = tokio::io::split(program);
+
+    let resize = |rows: u16, columns: u16| async move {
+        let size = [("h", rows.max(1)), ("w", columns.max(1))];
+        let _ = docker
+            .post(format!("http://docker/exec/{id}/resize"))
+            .query(&size)
+            .send()
+            .await;
+    };
+    let limit = match operation.timeout_seconds {
+        0 => Duration::from_secs(365 * 86400),
+        seconds => Duration::from_secs(seconds),
+    };
+    let timed_out = tokio::select! {
+        done = copy_output(read, operation.terminal, output) => {
+            done?;
+            let state: Value = call(docker.get(format!("http://docker/exec/{id}/json"))).await?.json().await?;
+            // It has no code when the sandbox was stopped before the program ended.
+            let code = state["ExitCode"].as_i64().unwrap_or(137);
+            return Ok(Outcome { code, ..Outcome::default() });
+        }
+        () = tokio::time::sleep(limit) => true,
+        () = write_input(write, keys, output, resize) => false,
+        _ = closed => false,
+    };
+    end_programs(&name, &mark).await;
+    Ok(Outcome {
+        code: 124,
+        timed_out,
+        ..Outcome::default()
+    })
+}
+
+fn next_mark() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Without a terminal, Docker puts eight bytes before each part: which output it is, and its size.
+async fn copy_output(
+    mut program: impl AsyncRead + Unpin,
+    terminal: bool,
+    output: &Output,
+) -> Result<()> {
+    let mut buffer = vec![0; PART];
+    let (mut channel, mut left) = (STDOUT, 0usize);
+    loop {
+        if !terminal && left == 0 {
+            let mut head = [0u8; 8];
+            if program.read_exact(&mut head).await.is_err() {
+                return Ok(());
+            }
+            channel = if head[0] == 2 { STDERR } else { STDOUT };
+            left = u32::from_be_bytes([head[4], head[5], head[6], head[7]]) as usize;
+            continue;
+        }
+        let most = if terminal { PART } else { left.min(PART) };
+        let Ok(count @ 1..) = program.read(&mut buffer[..most]).await else {
+            return Ok(());
+        };
+        left = left.saturating_sub(count);
+        output.data(channel, &buffer[..count]).await?;
+    }
+}
