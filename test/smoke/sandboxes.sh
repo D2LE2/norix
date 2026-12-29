@@ -6,7 +6,7 @@
 #
 # It needs Docker, nftables and root for the rules of the network. It only removes what it created.
 #
-# Env: NORIX_CP_BIN, NORIX_AGENT_BIN (built when unset), NORIX_SANDBOX_TIERS ("container gvisor")
+# Env: NORIX_CP_BIN, NORIX_AGENT_BIN, NORIX_CLI_BIN (built when unset), NORIX_SANDBOX_TIERS ("container gvisor")
 set -euo pipefail
 
 PG_PORT="${PG_PORT:-15440}"
@@ -16,7 +16,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
 # shellcheck source=../lib/rpc.sh
 source "$ROOT/test/lib/rpc.sh"
-for tool in docker jq curl openssl nft ip python3 go; do
+for tool in docker jq curl openssl nft ip python3 go bun; do
   command -v "$tool" >/dev/null || { echo "error: $tool required" >&2; exit 1; }
 done
 
@@ -44,7 +44,9 @@ if [[ -z "${NORIX_CP_BIN:-}" ]]; then
   NORIX_CP_BIN="$WORK/norix-control-plane"
   (cd "$ROOT/control-plane" && go build -o "$NORIX_CP_BIN" ./cmd/server)
 fi
-[[ -n "${NORIX_AGENT_BIN:-}" ]] || NORIX_AGENT_BIN="$(cd "$ROOT/agent" && cargo build --message-format=json-render-diagnostics | jq -r 'select(.executable != null) | .executable' | tail -1)"
+built() { (cd "$ROOT/$1" && cargo build --message-format=json-render-diagnostics | jq -r 'select(.executable != null) | .executable' | tail -1); }
+[[ -n "${NORIX_AGENT_BIN:-}" ]] || NORIX_AGENT_BIN="$(built agent)"
+[[ -n "${NORIX_CLI_BIN:-}" ]] || NORIX_CLI_BIN="$(built cli)"
 
 docker run -d --name "$PG" -e POSTGRES_DB=norix -e POSTGRES_USER=norix -e POSTGRES_PASSWORD=smoke \
   -p "127.0.0.1:${PG_PORT}:5432" postgres:16-alpine >/dev/null
@@ -108,6 +110,51 @@ export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 there() { docker ps -aq --filter "label=norix.sandbox_node=$NODE" | wc -l; }
 until_is 0 there
 log "nothing is left on the node"
+
+# The CLI (#414), by the name of the sandbox.
+cli() { env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" sandbox "$@"; }
+PASSWORD=from-the-terminal cli create --project "$NORIX_SANDBOX_PROJECT" --name cli --memory-mb 128 --env COLOR=blue --secret PASSWORD >/dev/null
+code=0
+cli exec --id cli --cwd /tmp -- sh -c 'echo "$COLOR $PASSWORD $(pwd)"; echo bad >&2; exit 9' >"$WORK/out" 2>"$WORK/err" || code=$?
+[[ "$code" == 9 && "$(cat "$WORK/out")" == "blue from-the-terminal /tmp" && "$(cat "$WORK/err")" == bad ]] || fail "exec: $code $(cat "$WORK/out" "$WORK/err")"
+[[ "$(echo typed | cli exec --id cli -i -- cat)" == typed ]] || fail "exec -i"
+head -c 9000000 /dev/urandom >"$WORK/big"
+cli cp "$WORK/big" cli:/root/there/
+cli files --id cli /root/there | grep -q ' 9000000  /root/there/big$' || fail "files: $(cli files --id cli /root/there)"
+cli cp cli:/root/there/big "$WORK/back"
+cmp "$WORK/big" "$WORK/back" || fail "the file came back different"
+# A real terminal for the CLI, of 91 columns.
+printf 'stty size\nexit 4\n' | python3 -c 'import os, pty, sys, fcntl, termios, struct
+pid, fd = pty.fork()
+if pid == 0:
+    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 41, 91, 0, 0))
+    os.execvp(sys.argv[1], sys.argv[1:])
+seen = b""
+sent = False
+while True:
+    try: data = os.read(fd, 4096)
+    except OSError: break
+    if not data: break
+    seen += data
+    if b"#" in seen and not sent:
+        os.write(fd, sys.stdin.buffer.read()); sent = True
+print(seen.decode(errors="replace"))
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" sandbox shell --id cli >"$WORK/shell" && code=0 || code=$?
+[[ "$code" == 4 ]] && grep -q '41 91' "$WORK/shell" || fail "shell: $code $(cat "$WORK/shell")"
+cli stop --id cli >/dev/null
+cli start --id cli >/dev/null
+cli egress --id cli --allow example.com:443 >/dev/null
+cli ports --id cli --open 8000 | grep -q token || fail "ports"
+[[ "$(cli ports --id cli)" == *"8000"*"token"*"http://8000-"* ]] || fail "ports: $(cli ports --id cli)"
+cli kill --id cli >/dev/null
+until_is 0 there
+log "the CLI does the same"
+
+# The SDKs (#416).
+(cd "$ROOT/sdk/python" && NORIX_API="$NORIX_CP_URL" PYTHONPATH=src python3 -m unittest discover tests) >"$WORK/python.log" 2>&1 || fail "Python: $(cat "$WORK/python.log")"
+(cd "$ROOT/sdk/typescript" && NORIX_API="$NORIX_CP_URL" bun test) >"$WORK/typescript.log" 2>&1 || fail "TypeScript: $(cat "$WORK/typescript.log")"
+until_is 0 there
+log "the SDKs do the same"
 
 # The panel and the agent start again, and each one finds what the other has.
 ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"stays\",\"memoryMb\":128}" | jq -r .sandbox.id)"

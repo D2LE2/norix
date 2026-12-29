@@ -1,18 +1,43 @@
 # norix (Python SDK)
 
-Minimal client for the Norix control plane — mirrors [`sdk/typescript`](../typescript/README.md).
+Run code apart from the rest, in a [sandbox](../../docs/user/sandboxes.md) of your Norix. It needs Python 3.10 and nothing else.
 
-> These SDKs (Go, Python, TypeScript) are minimal, experimental clients. Their API may change without notice.
+> Experimental: its functions may change without notice. It is not on PyPI: install it from a copy of the repository.
 
 ```bash
-pip install -e .
+pip install ./sdk/python
 ```
 
 ```python
-from norix import NorixClient
+from norix import NorixClient, NorixError
 
-client = NorixClient("http://127.0.0.1:8080", token="...")
-print(client.health())
-print(client.status())
-print(client.list_projects())
+client = NorixClient("https://panel.example.com", token="norix_pat_…")  # Or NORIX_API and NORIX_TOKEN.
+
+# "with" destroys it at the end.
+with client.sandbox("<project-id>", template="python", allow=["pypi.org:443", "files.pythonhosted.org:443"]) as box:
+    box.write("/root/main.py", "print(6 * 7)")
+    done = box.run("python /root/main.py")
+    print(done.text, done.exit_code)
+
+    # The output while it runs. The last one is a Result.
+    for part in box.stream("pip install rich", timeout=300):
+        print(part)
+
+    box.upload("data.csv", "/root/data.csv")
+    box.download("/root/out.csv", "out.csv")
+    print(box.expose(8000))  # Its address and its token.
 ```
+
+`run` gives a text to the shell; with a list, `box.run(["ls", "-l"])`, there is no shell. A command that ends badly is not an exception: look at `exit_code`. When Norix cannot do something, it raises `NorixError`, with a `reason` that does not change:
+
+```python
+try:
+    client.sandbox("<project-id>", isolation="require-gvisor")
+except NorixError as error:
+    if error.reason == "ISOLATION":
+        print("No node has gVisor:", error)
+```
+
+Also `stop`, `start`, `extend`, `set_egress`, `files`, `make_dir`, `remove`, `close_port`, and `client.sandboxes()` and `client.get_sandbox(id)`.
+
+Tests: `PYTHONPATH=src python3 -m unittest discover tests`.

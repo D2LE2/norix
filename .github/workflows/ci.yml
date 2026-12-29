@@ -456,6 +456,27 @@ jobs:
           export NORIX_TEST_WASM="$PWD/../examples/hello-wasm/target/wasm32-wasip2/release/hello_wasm.wasm"
           PATH="/tmp/wasmtime:$PATH" cargo test real_wasmtime -- --ignored
 
+  sdks:
+    name: SDKs of the sandboxes (#416)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+      - name: Python
+        working-directory: sdk/python
+        run: |
+          pip install .
+          python3 -m unittest discover tests
+      - name: TypeScript, and its package in Node
+        working-directory: sdk/typescript
+        run: |
+          bun install --frozen-lockfile
+          bun run check
+          bun run build
+          node --input-type=module -e 'import { NorixClient } from "@norix/sdk"; if (!new NorixClient({ baseUrl: "x" }).createSandbox) process.exit(1)'
+
   build-cli:
     name: Build Rust CLI
     runs-on: ubuntu-latest
@@ -747,6 +768,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
@@ -819,16 +845,18 @@ jobs:
         env:
           NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
           NORIX_SANDBOX_TIERS: container
-        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" ./test/smoke/sandboxes.sh
+        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" ./test/smoke/sandboxes.sh
 
       - name: Sandboxes in gVisor (#389)
         env:
           NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: |
           sudo ./scripts/install-gvisor.sh
-          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" ./test/smoke/sandboxes.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" ./test/smoke/sandboxes.sh
 
       - name: A connected account, with a real Gitea (#327)
         env:
