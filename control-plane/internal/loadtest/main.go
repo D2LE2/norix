@@ -46,6 +46,7 @@ type report struct {
 	PostgreSQL  usage             `json:"postgresql"`
 	Connections int               `json:"connections"`
 	ReconnectS  float64           `json:"reconnect_seconds"`
+	Moved       int               `json:"apps_restarted_before"`
 	Restarted   int               `json:"apps_restarted"`
 	Growth      float64           `json:"memory_growth"`
 	Errors      map[string]int    `json:"errors"`
@@ -109,6 +110,8 @@ func run(o options) error {
 		person(lab, stats, stop, &work, i)
 	}
 	time.Sleep(5 * time.Second)
+	// Creating an app and deploying it at once can start it twice: that is not a restart.
+	settled := startsOf(nodes)
 	stats.reset()
 	_, _ = lab.sql("select pg_stat_statements_reset()")
 	log("measuring for %s", o.Duration)
@@ -118,6 +121,14 @@ func run(o options) error {
 	if queries, err := lab.sql("select round(total_exec_time) || ' ms, ' || calls || ' calls, ' || left(regexp_replace(query, '\\s+', ' ', 'g'), 150) from pg_stat_statements order by total_exec_time desc limit 12"); err == nil {
 		log("the queries that take the most time:\n%s", queries)
 	}
+
+	for name, count := range startsOf(nodes) {
+		if count != settled[name] {
+			result.Moved++
+			log("started again without a restart of the panel: %s", name)
+		}
+	}
+	settled = startsOf(nodes)
 
 	log("restarting the panel with every node connected")
 	before := lab.generations()
@@ -133,11 +144,15 @@ func run(o options) error {
 	time.Sleep(2 * heartbeat)
 	for id, generation := range lab.generations() {
 		if before[id] != generation {
+			log("another version of the app %s", id)
 			result.Restarted++
 		}
 	}
-	for _, n := range nodes {
-		result.Restarted += n.restarts()
+	for name, count := range startsOf(nodes) {
+		if count != settled[name] {
+			log("started again with the panel: %s", name)
+			result.Restarted++
+		}
 	}
 
 	fmt.Println(result.markdown())
@@ -170,8 +185,8 @@ func (r report) verdict() error {
 	if limit := maxReconnect.Seconds() * r.Options.slow; r.ReconnectS > limit {
 		bad("the nodes came back in %.0f s, more than %.0f", r.ReconnectS, limit)
 	}
-	if r.Restarted > 0 {
-		bad("%d apps restarted with the panel", r.Restarted)
+	if r.Restarted+r.Moved > 0 {
+		bad("%d apps restarted with the panel, and %d before", r.Restarted, r.Moved)
 	}
 	if r.Options.Duration >= 30*time.Minute && r.Growth > maxGrowth {
 		bad("the memory of the panel grew %.0f %%", (r.Growth-1)*100)

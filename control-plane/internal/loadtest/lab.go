@@ -64,6 +64,9 @@ func newClient() *http.Client {
 func (l *lab) close() {
 	l.stopPanel()
 	_ = exec.Command("docker", "rm", "-fv", l.pg).Run()
+	if keep := os.Getenv("NORIX_LOAD_LOG"); keep != "" {
+		_ = os.Rename(filepath.Join(l.work, "panel.log"), keep)
+	}
 	_ = os.RemoveAll(l.work)
 }
 

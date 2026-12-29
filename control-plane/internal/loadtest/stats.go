@@ -97,6 +97,7 @@ func (r report) markdown() string {
 	line("| Connections to PostgreSQL, at most | %d |", r.Connections)
 	line("| Memory of the panel, last third against the first | %+.1f %% |", (r.Growth-1)*100)
 	line("| Every node back after a restart of the panel | %.1f s |", r.ReconnectS)
+	line("| Apps that started again during the test | %d |", r.Moved)
 	line("| Apps that restarted with the panel | %d |", r.Restarted)
 	total := 0
 	for _, what := range slices.Sorted(maps.Keys(r.Errors)) {

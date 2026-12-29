@@ -200,14 +200,17 @@ func (n *node) apply(s *stats, want desired) {
 	}
 }
 
-// restarts counts the containers that were started more than once.
-func (n *node) restarts() (count int) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	for _, item := range n.replicas {
-		count += item.starts - 1
+// startsOf has how many times each node started each replica.
+func startsOf(nodes []*node) map[string]int {
+	out := map[string]int{}
+	for _, n := range nodes {
+		n.mu.Lock()
+		for id, item := range n.replicas {
+			out[id+" on "+n.id] = item.starts
+		}
+		n.mu.Unlock()
 	}
-	return count
+	return out
 }
 
 // allBack says if every node has spoken with the panel since then.

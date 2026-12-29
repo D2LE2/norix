@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/D2LE2/norix/control-plane/internal/scheduler"
@@ -625,15 +627,19 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 			}
 		}
 	}
-	for workloadID := range edgeRefreshWorkloadIDs {
-		_, _ = tx.Exec(ctx, `
+	if len(edgeRefreshWorkloadIDs) > 0 {
+		tag, err := tx.Exec(ctx, `
 			UPDATE domain_routes SET status = 'provisioning', updated_at = NOW()
-			WHERE workload_id = $1::uuid AND status IN ('active', 'failed', 'pending', 'provisioning')`, workloadID)
-		_, _ = tx.Exec(ctx, `
-			INSERT INTO edge_snapshots (organization_id, generation, status, message)
-			SELECT $1::uuid,
-			       COALESCE((SELECT MAX(generation) FROM edge_snapshots WHERE organization_id = $1::uuid), 0) + 1,
-			       'pending', 'the replicas behind a domain changed'`, organizationID)
+			WHERE workload_id = ANY($1::uuid[]) AND status IN ('active', 'failed', 'pending', 'provisioning')`,
+			slices.Collect(maps.Keys(edgeRefreshWorkloadIDs)))
+		if err != nil {
+			return fmt.Errorf("refresh the domains: %w", err)
+		}
+		if tag.RowsAffected() > 0 {
+			if _, err := nextEdgeGeneration(ctx, tx, organizationID, "the replicas behind a domain changed"); err != nil {
+				return err
+			}
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
