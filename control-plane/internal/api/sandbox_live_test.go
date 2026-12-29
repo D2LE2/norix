@@ -153,15 +153,14 @@ func (s *liveSandbox) create(more object) {
 	maps.Copy(body, more)
 	sandbox := s.do("CreateSandbox", body)["sandbox"].(object)
 	s.id = sandbox["id"].(string)
+	id := s.id
 	s.Cleanup(func() {
-		if s.id != "" {
-			data, _ := json.Marshal(object{"id": s.id})
-			request, _ := http.NewRequest("POST", s.url+"/api/v1.SandboxService/DestroySandbox", bytes.NewReader(data))
-			request.Header.Set("Authorization", "Bearer "+s.token)
-			request.Header.Set("Content-Type", "application/json")
-			if response, err := http.DefaultClient.Do(request); err == nil {
-				response.Body.Close()
-			}
+		data, _ := json.Marshal(object{"id": id})
+		request, _ := http.NewRequest("POST", s.url+"/api/v1.SandboxService/DestroySandbox", bytes.NewReader(data))
+		request.Header.Set("Authorization", "Bearer "+s.token)
+		request.Header.Set("Content-Type", "application/json")
+		if response, err := http.DefaultClient.Do(request); err == nil {
+			response.Body.Close()
 		}
 	})
 	if sandbox["state"] != "SANDBOX_STATE_RUNNING" || s.tier != "container" && sandbox["tier"] != s.tier {
@@ -731,6 +730,15 @@ func TestLiveSandboxAgent(t *testing.T) {
 		}
 		if now := sandbox(); now["agentPending"] == true || now["agent"] != "robot" || fmt.Sprint(now["egressAllow"]) != "[allowed.test:80]" || strings.Contains(fmt.Sprint(now), key) {
 			t.Errorf("after the installation: %v", now)
+		}
+
+		// Who changes the network before the end of the installation keeps the change.
+		s.create(object{"agent": "robot", "secrets": object{"ROBOT_KEY": key}})
+		s.do("SetSandboxEgress", object{"egressAllow": []string{"other.test:80"}})
+		s.sh("touch /root/fixed")
+		terminal(`{"exit":0}`)
+		if now := sandbox(); now["agentPending"] == true || fmt.Sprint(now["egressAllow"]) != "[other.test:80]" {
+			t.Errorf("a change before the end: %v", now)
 		}
 	})
 }
