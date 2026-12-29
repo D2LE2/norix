@@ -128,6 +128,8 @@ docker image inspect "$FOREIGN" >/dev/null || fail "an image of somebody else is
 docker volume inspect "$VOLUME" >/dev/null || fail "a volume is gone"
 [[ "$(answer)" == 5 ]] || fail "the app does not answer"
 log "OK only those three are gone"
+until_is t sql "select disk_images_mb > 0 and disk_data_mb + disk_images_mb + disk_removable_mb < disk_total_mb from nodes where name='one'"
+log "OK the node says what fills its disk"
 
 docker rm -fv "$REGISTRY" >/dev/null
 cli rollback --workload-id "$WORKLOAD" >/dev/null

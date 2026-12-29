@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fullStackEnabled, signedIn } from './helpers'
 import { openSample, PAGES } from './sample'
 
 /** The disk of the nodes and the light that goes with it (#732, #733). */
@@ -154,4 +155,16 @@ test('with less motion, the light changes at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, '/', FULL)
   expect(await light(page).evaluate((item) => parseFloat(getComputedStyle(item, '::after').transitionDuration))).toBeLessThan(0.01)
+})
+
+test('with a real node: its disk, and the list that it answers', async ({ page }) => {
+  test.skip(!fullStackEnabled(), 'NORIX_E2E_FULL=1 and an online agent required')
+  await signedIn(page)
+  await page.goto('/nodes')
+  await page.getByRole('link', { name: 'browser' }).click()
+  await expect(page.getByText(/GB free of [\d.,]+ GB/)).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByText('The automatic cleanup is off')).toBeVisible()
+  await expect(page.getByRole('term').filter({ hasText: 'Your apps, and the versions to go back to' })).toBeVisible({ timeout: 60_000 })
+  await page.getByRole('link', { name: /^(Free up space|See what can be removed)$/ }).first().click()
+  await expect(page.getByRole('heading', { name: /^(There is nothing to remove|This will be removed)$/ })).toBeVisible({ timeout: 60_000 })
 })
