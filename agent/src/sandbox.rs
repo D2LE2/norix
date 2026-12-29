@@ -633,5 +633,10 @@ pub(crate) async fn end_programs(name: &str, operation: &str) {
     let script = format!(
         "for p in /proc/[0-9]*; do grep -qs {MARK}={operation} $p/environ && kill -KILL ${{p#/proc/}}; done"
     );
-    let _ = docker(&["exec", name, "/bin/sh", "-c", &script]).await;
+    // One without memory can be frozen, and somebody waits for the end.
+    let _ = engine(
+        &["exec", name, "/bin/sh", "-c", &script],
+        Duration::from_secs(10),
+    )
+    .await;
 }
