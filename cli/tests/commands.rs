@@ -282,6 +282,15 @@ fn nodes_can_be_cordoned_drained_and_removed() {
     assert_eq!(stdout(&out), "n2\tbeta\tonline\tdraining\n");
     assert_eq!(stderr(&out), "note: still on this node: web\n");
 
+    let destroy = answers(
+        &server,
+        "AgentService/DrainNode",
+        json!({"nodeId": "n2", "draining": true, "destroySandboxes": true}),
+        json!({"node": {"id": "n2", "name": "beta", "status": "online", "draining": true}}),
+    );
+    home.norix(&server, &["nodes", "drain", "beta", "--destroy-sandboxes"]);
+    assert_eq!(hits(&server, destroy), 1);
+
     let delete = answers(
         &server,
         "AgentService/DeleteNode",

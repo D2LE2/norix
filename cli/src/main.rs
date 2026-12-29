@@ -776,7 +776,11 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
         } => (
             "/v1.AgentService/DrainNode",
             node,
-            json!({"draining": true, "destroySandboxes": destroy_sandboxes}),
+            if destroy_sandboxes {
+                json!({"draining": true, "destroySandboxes": true})
+            } else {
+                json!({"draining": true})
+            },
         ),
         NodesCmd::Undrain { node } => (
             "/v1.AgentService/DrainNode",
