@@ -21,7 +21,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tracing::{debug, info, warn};
 
 use crate::client::{AgentClient, NodeState};
-use crate::sandbox::{container_name, detect_tiers, end_programs, Report, Sandboxes, Wanted, MARK};
+use crate::sandbox::{container_name, end_programs, Report, Sandboxes, Wanted, MARK};
 use crate::shell::{connect, Socket, SILENCE};
 
 const CONTROL: u8 = 0;
@@ -38,6 +38,11 @@ const STDERR: u8 = 1;
 /// What one side sends before the other one reads. The same number is in the panel.
 const CREDIT: usize = 256 << 10;
 const PART: usize = 32 << 10;
+/// What each message counts besides its bytes.
+const COST: usize = 64;
+/// Visits to ports, which can be of strangers: they leave room for the rest.
+const MOST_VISITS: usize = 768;
+const MOST_VISITS_OF_ONE: usize = 128;
 const MOST_STREAMS: usize = 1024;
 
 #[derive(Clone)]
@@ -97,6 +102,8 @@ struct Stream {
     // Never more than CREDIT bytes: the panel waits for WINDOW.
     input: mpsc::UnboundedSender<Input>,
     credit: Arc<Semaphore>,
+    /// The sandbox, if it is a visit to one of its ports.
+    visit: Option<String>,
     _open: oneshot::Sender<()>,
 }
 
@@ -110,7 +117,10 @@ struct Output {
 impl Output {
     async fn data(&self, channel: u8, data: &[u8]) -> Result<()> {
         for part in data.chunks(PART) {
-            self.credit.acquire_many(part.len() as u32).await?.forget();
+            self.credit
+                .acquire_many((part.len() + COST) as u32)
+                .await?
+                .forget();
             let body = [&[channel], part].concat();
             self.wire.send(DATA, self.id, &body).await?;
         }
@@ -120,10 +130,6 @@ impl Output {
 
 /// Reconnects for as long as the agent runs. The sandboxes stay when the panel is not there.
 pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workdir: &Path) {
-    let tiers = detect_tiers().await;
-    if tiers.sandbox_tiers.is_empty() {
-        return;
-    }
     let docker = match reqwest::Client::builder()
         .unix_socket("/var/run/docker.sock")
         .build()
@@ -134,7 +140,6 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
     let node_id = state.lock().await.node_id.clone();
     let (reports, mut news) = mpsc::channel(256);
     let sandboxes = Sandboxes::new(node_id, workdir, reports).await;
-    let hello = json!({"type": "hello", "tiers": tiers, "network": sandboxes.has_network()});
     let (lists, mut newest) = watch::channel(Vec::<Wanted>::new());
     let all = Arc::clone(&sandboxes);
     tokio::spawn(async move {
@@ -152,7 +157,7 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
             Ok(Some(socket)) => {
                 info!("the sandboxes are connected to the panel");
                 last.clear();
-                let end = serve(socket, &hello, &sandboxes, &docker, &lists, &mut news).await;
+                let end = serve(socket, &sandboxes, &docker, &lists, &mut news).await;
                 if let Err(error) = end {
                     warn!(error = %format!("{error:#}"), "the sandboxes lost the panel");
                 }
@@ -173,7 +178,6 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
 
 async fn serve(
     socket: Socket,
-    hello: &Value,
     sandboxes: &Arc<Sandboxes>,
     docker: &reqwest::Client,
     lists: &watch::Sender<Vec<Wanted>>,
@@ -181,7 +185,8 @@ async fn serve(
 ) -> Result<()> {
     let (sink, mut incoming) = socket.split();
     let wire = Wire(Arc::new(Mutex::new(sink)));
-    wire.control(hello).await?;
+    let mut said = sandboxes.hello().await;
+    wire.control(&said).await?;
     let mut streams: HashMap<u32, Stream> = HashMap::new();
     loop {
         let message = tokio::select! {
@@ -213,7 +218,15 @@ async fn serve(
                     sandboxes: Vec<Wanted>,
                 }
                 match serde_json::from_slice::<List>(body) {
-                    Ok(list) => drop(lists.send(list.sandboxes)),
+                    Ok(list) => {
+                        drop(lists.send(list.sandboxes));
+                        // What failed when the agent started can work now.
+                        let now = sandboxes.hello().await;
+                        if now != said {
+                            wire.control(&now).await?;
+                            said = now;
+                        }
+                    }
                     // Never an empty list in its place: that would remove all of them.
                     Err(error) => {
                         warn!(%error, "the panel sent a list that this agent does not understand")
@@ -229,7 +242,17 @@ async fn serve(
                     continue;
                 }
                 streams.retain(|_, stream| !stream.input.is_closed());
-                if streams.len() >= MOST_STREAMS {
+                let visit = (operation.op == "port").then(|| operation.sandbox.clone());
+                let visits = |one: bool| {
+                    let same = |stream: &&Stream| {
+                        stream.visit.is_some() && (!one || stream.visit == visit)
+                    };
+                    streams.values().filter(same).count()
+                };
+                if streams.len() >= MOST_STREAMS
+                    || visit.is_some()
+                        && (visits(false) >= MOST_VISITS || visits(true) >= MOST_VISITS_OF_ONE)
+                {
                     let full =
                         json!({"error": "this node has too many operations at the same time"});
                     wire.send(RESULT, id, full.to_string().as_bytes()).await?;
@@ -248,6 +271,7 @@ async fn serve(
                     Stream {
                         input,
                         credit,
+                        visit,
                         _open,
                     },
                 );
@@ -355,7 +379,7 @@ async fn write_input<F: std::future::Future<Output = ()>>(
             Input::Data(bytes) => {
                 // A program that does not read any more still can write.
                 let _ = program.write_all(&bytes).await;
-                read += bytes.len() as u32;
+                read += (bytes.len() + COST) as u32;
                 if read as usize >= CREDIT / 4 {
                     let _ = output
                         .wire

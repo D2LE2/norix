@@ -219,6 +219,9 @@ func sandboxStreamError(err error) error {
 	if errors.Is(err, sandboxhub.ErrOffline) {
 		return db.SandboxProblemf(db.SandboxNodeOffline, "%s", err.Error())
 	}
+	if errors.Is(err, sandboxhub.ErrTooLarge) {
+		return db.SandboxProblemf(db.SandboxInvalid, "%s", err.Error())
+	}
 	return err
 }
 

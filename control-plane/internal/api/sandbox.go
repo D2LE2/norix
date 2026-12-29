@@ -186,6 +186,9 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 // runs on the server of the panel, if the person did not ask for more.
 func (service SandboxService) create(ctx context.Context, identity auth.SessionIdentity, asked db.Sandbox, secrets map[string]string) (db.Sandbox, error) {
 	wanted, err := db.NormalizeSandbox(asked)
+	if err == nil && db.SandboxNameReserved(wanted.Name) {
+		err = db.SandboxProblemf(db.SandboxInvalid, "a name cannot start with warm-")
+	}
 	if err == nil {
 		err = db.CheckSandboxVariables(wanted.Env, secrets)
 	}
