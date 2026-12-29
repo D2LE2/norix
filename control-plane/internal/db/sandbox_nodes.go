@@ -288,8 +288,8 @@ func changeSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID,
 }
 
 var (
-	sandboxDomain   = regexp.MustCompile(`^(\*\.)?([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
-	sandboxVariable = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	sandboxLabel    = regexp.MustCompile(`^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?$`)
+	sandboxVariable = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	// The panel, the nodes and the data of the cloud are in one of these, or the agent closes them.
 	sandboxNever   = prefixes("0.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "192.0.0.0/24", "198.18.0.0/15", "224.0.0.0/3")
 	sandboxPrivate = prefixes("10.0.0.0/8", "100.64.0.0/10", "172.16.0.0/12", "192.168.0.0/16")
@@ -325,7 +325,7 @@ func NormalizeSandboxEgress(allow []string) (out, private []string, err error) {
 				}
 				private = append(private, text)
 			}
-		} else if len(host) > 253 || !sandboxDomain.MatchString(host) {
+		} else if !sandboxDomain(host) {
 			return nil, nil, fmt.Errorf("%w: %q is not a name, an IPv4 address or a range, with a port after \":\" if you want", ErrInvalidSandbox, text)
 		}
 		if !slices.Contains(out, text) {
@@ -333,6 +333,15 @@ func NormalizeSandboxEgress(allow []string) (out, private []string, err error) {
 		}
 	}
 	return out, private, nil
+}
+
+// sandboxDomain says if it is like example.com or *.example.com.
+func sandboxDomain(host string) bool {
+	name := strings.TrimPrefix(host, "*.")
+	labels := strings.Split(name, ".")
+	return len(name) <= 253 && len(labels) > 1 && !slices.ContainsFunc(labels, func(label string) bool {
+		return len(label) > 63 || !sandboxLabel.MatchString(label)
+	})
 }
 
 func parseIPv4(text string) (netip.Prefix, bool) {
@@ -379,7 +388,7 @@ func CheckSandboxVariables(maps ...map[string]string) error {
 	size := 0
 	for _, variables := range maps {
 		for name, value := range variables {
-			if !sandboxVariable.MatchString(name) {
+			if len(name) > 128 || !sandboxVariable.MatchString(name) {
 				return fmt.Errorf("%w: %q is not a name for a variable", ErrInvalidSandbox, name)
 			}
 			if strings.ContainsRune(value, 0) {
