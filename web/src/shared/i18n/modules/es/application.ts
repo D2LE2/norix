@@ -11,6 +11,8 @@ export const es: Record<keyof typeof en, string> = {
   'application.action.delete': 'Eliminar',
   'application.webhook.title': 'Desplegar con cada push',
   'application.webhook.description': 'GitHub avisa a Norix después de cada push a {branch}, y Norix construye y despliega la app.',
+  'application.webhook.oldTitle': 'Webhooks de antes',
+  'application.webhook.oldDescription': 'Todavía funcionan: cada push a {branch} despliega la app, también con la opción de arriba apagada. Revoca los que no necesites.',
   'application.webhook.empty': 'Todavía no hay webhooks.',
   'application.webhook.create': 'Crear webhook',
   'application.webhook.created': 'Creado el {date}',

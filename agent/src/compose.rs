@@ -277,15 +277,7 @@ impl ComposeStacks {
         let src = dir.join("src");
         let git_dir = dir.join("git");
         let ssh = GitAccess::ssh(&stack.ssh_private_key, "")?;
-        fetch_checkout(
-            &GIT_PROTOCOLS,
-            &stack.git_url,
-            &stack.git_ref,
-            &git_dir,
-            ssh.as_ref(),
-            logs,
-        )
-        .await?;
+        fetch_remote(&stack.git_url, &stack.git_ref, &git_dir, ssh.as_ref(), logs).await?;
         drop(ssh);
         let result = self.deploy(stack, dir, &git_dir, &src, logs).await;
         let _ = fs::remove_file(dir.join("stack.env")).await;
@@ -917,8 +909,22 @@ pub(crate) async fn sync_checkout(
     access: Option<&GitAccess>,
     logs: &mut Vec<String>,
 ) -> Result<()> {
-    fetch_checkout(&GIT_PROTOCOLS, git_url, git_ref, git_dir, access, logs).await?;
+    fetch_remote(git_url, git_ref, git_dir, access, logs).await?;
     reset_checkout(git_dir, src, logs).await
+}
+
+async fn fetch_remote(
+    git_url: &str,
+    git_ref: &str,
+    git_dir: &Path,
+    access: Option<&GitAccess>,
+    logs: &mut Vec<String>,
+) -> Result<()> {
+    let auth = access.and_then(GitAccess::authorization);
+    let (url, options) = gitssrf::git_remote(git_url, auth).await?;
+    let mut config = GIT_PROTOCOLS.to_vec();
+    config.extend(options.iter().map(String::as_str));
+    fetch_checkout(&config, &url, git_ref, git_dir, access, logs).await
 }
 
 async fn fetch_checkout(

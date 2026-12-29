@@ -168,6 +168,12 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 ### Security
 
 - **Update every agent**: the security review of 1.0.0 (#678) found that the code of a repository, or the image of an app, could do more on its node than it should. Norix now deploys exactly the Compose file that it checked, keeps the git data out of the reach of the containers, checks every service of a build, and no longer trusts the labels or the file names of an image. Apps and jobs cannot send raw network packets. Deploying the same stack again no longer restarts the services that it builds. A few Compose files need a change: [What a stack cannot ask for](docs/user/compose-stacks.md#what-a-stack-cannot-ask-for).
+- **Security review of the panel, the CLI and the web** (#678):
+  - The address of a Git repository has to be clear, and Norix checks where its server sends it before Git goes there. Only the owner and admins can read a Compose file from a repository.
+  - After signing in with SSO, the session no longer goes in a part of the address that a proxy can save, and it only works in the tab that started.
+  - A node can only say how its own apps and builds are.
+  - With `NORIX_EMBEDDED_RUNTIME=1`, a Compose file or the scripts of `npm` cannot read the settings of the panel.
+  - `norix --help` no longer shows your token, and what an app writes cannot give orders to your terminal.
 - App templates (#546): PostgreSQL and RabbitMQ need a password (PostgreSQL used `changeme` when the field was empty), and Norix makes the internal keys of n8n and Umami. The Redis template is gone: its image ignored `REDIS_PASSWORD`, so it ran without a password. **If you deployed one of these two templates, change the PostgreSQL password, and replace that Redis with a managed one in Databases.** MinIO and Plausible are gone too: their images no longer exist.
 - App templates keep their data in a volume, and Vaultwarden starts (#546). Before, Gitea, n8n, PostgreSQL and Uptime Kuma lost their data with every change.
 - Go 1.27.5, `go-jose/v4` 4.1.6 and `golang.org/x/net` 0.64.0: fixes the 9 vulnerabilities `govulncheck` reported in the control plane. Also `serde_json` 1.0.157 (agent, CLI, MCP) and `vite` 8.3.8.
@@ -198,7 +204,7 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 - Git only uses HTTPS and SSH, also after a redirect, and never reads a repository address as an option (#374).
 - **Behaviour change:** the installers stop when they cannot download the signature of a release (#378). Before, they went on with only the checksum. Checksums are only accepted over HTTPS.
 - Installing again in bare mode keeps the address and port of the panel (#378). Before, a panel that listened only on `127.0.0.1` was opened to all the interfaces.
-- A push webhook has its own secret, which is not in its address (#367). Before, anyone who saw the address could start builds. The secrets are encrypted, and the panel can list, create and revoke webhooks. Webhooks from earlier versions still work, with a warning, until v1.1.0: **create new ones**.
+- A push webhook has its own secret, which is not in its address (#367). Before, anyone who saw the address could start builds. The secrets are encrypted, and the panel can list, create and revoke webhooks. Webhooks from earlier versions still work in this version, with a warning: **create new ones**. They stop working in 1.0.0.
 - The agent log no longer shows the content of an app that it cannot read, because it can have passwords (#375).
 
 ### Added

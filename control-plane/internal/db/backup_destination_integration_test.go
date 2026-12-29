@@ -239,6 +239,16 @@ func TestPanelBackupGoesOutside(t *testing.T) {
 	if got != path || info.Size() != backup.SizeBytes || info.Mode().Perm() != 0o600 {
 		t.Fatalf("brought back: %s %v", got, info)
 	}
+	// Somebody who can write there changes it: it does not come back, so psql never reads it (#678).
+	f.must(os.Remove(path))
+	key := s3.keys()[0]
+	s3.objects[key] = append([]byte("x"), s3.objects[key][1:]...)
+	if _, err := db.RestorePostgresBackup(f.ctx, f.app, f.org, backup.ID); err == nil || !strings.Contains(err.Error(), "is not the one that Norix saved") {
+		t.Fatalf("a changed file: %v", err)
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Fatal("the changed file is in the directory of the backups")
+	}
 	// Without the destination, the backup is still good here.
 	s3.refuse = func(*http.Request) (int, string) { return 503, "" }
 	if backup := make(); backup.Remote || backup.Status != "completed" || !strings.Contains(backup.Message, "only on this server") {

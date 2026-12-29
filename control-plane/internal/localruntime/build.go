@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -255,12 +256,12 @@ func (runtime *Runtime) tryHostNodeBuild(ctx context.Context, cloneDir, dockerfi
 	}
 	appendLog("host path: npm install + npm run build (then nginx:alpine image)")
 	install := exec.CommandContext(ctx, npm, "install", "--fetch-retries=5", "--fetch-retry-mintimeout=20000", "--fetch-retry-maxtimeout=120000")
-	install.Dir = cloneDir
+	install.Dir, install.Env = cloneDir, repositoryEnv()
 	if err := streamCommand(ctx, install, appendLog, "host npm install failed"); err != nil {
 		return true, err
 	}
 	runBuild := exec.CommandContext(ctx, npm, "run", "build")
-	runBuild.Dir = cloneDir
+	runBuild.Dir, runBuild.Env = cloneDir, repositoryEnv()
 	if err := streamCommand(ctx, runBuild, appendLog, "host npm run build failed"); err != nil {
 		return true, err
 	}
@@ -293,6 +294,18 @@ func (runtime *Runtime) tryHostNodeBuild(ctx context.Context, cloneDir, dockerfi
 		return true, err
 	}
 	return true, nil
+}
+
+// repositoryEnv is the environment of a program that does what a repository says: a Compose file can read
+// any variable of it, and so can the scripts of npm. The keys of the panel are not there (#678).
+func repositoryEnv() []string {
+	return slices.DeleteFunc(os.Environ(), func(item string) bool {
+		name, _, _ := strings.Cut(strings.ToUpper(item), "=")
+		if slices.Contains([]string{"PATH", "HOME", "USER", "LANG", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"}, name) {
+			return false
+		}
+		return !slices.ContainsFunc([]string{"DOCKER_", "BUILDKIT_", "BUILDX_", "XDG_", "NPM_CONFIG_"}, func(prefix string) bool { return strings.HasPrefix(name, prefix) })
+	})
 }
 
 func dirExists(path string) bool {
@@ -476,7 +489,7 @@ func (runtime *Runtime) buildCompose(ctx context.Context, cloneDir, composeFile 
 		all := append([]string{"compose", "-p", project, "-f", composeFile}, args...)
 		cmd := exec.CommandContext(ctx, bin, all...)
 		cmd.Dir = cloneDir
-		cmd.Env = append(os.Environ(), "DOCKER_BUILDKIT=1", "BUILDKIT_PROGRESS=plain", "COMPOSE_DOCKER_CLI_BUILD=1")
+		cmd.Env = append(repositoryEnv(), "DOCKER_BUILDKIT=1", "BUILDKIT_PROGRESS=plain", "COMPOSE_DOCKER_CLI_BUILD=1")
 		return cmd
 	}
 
@@ -486,7 +499,7 @@ func (runtime *Runtime) buildCompose(ctx context.Context, cloneDir, composeFile 
 	}
 	if err != nil {
 		legacy := exec.CommandContext(ctx, "docker-compose", "-p", project, "-f", composeFile, "config", "--services")
-		legacy.Dir = cloneDir
+		legacy.Dir, legacy.Env = cloneDir, repositoryEnv()
 		servicesOut, err = legacy.CombinedOutput()
 		for _, line := range truncateLines(string(servicesOut), 20) {
 			appendLog(line)
@@ -498,7 +511,7 @@ func (runtime *Runtime) buildCompose(ctx context.Context, cloneDir, composeFile 
 			all := append([]string{"-p", project, "-f", composeFile}, args...)
 			cmd := exec.CommandContext(ctx, "docker-compose", all...)
 			cmd.Dir = cloneDir
-			cmd.Env = append(os.Environ(), "DOCKER_BUILDKIT=1", "BUILDKIT_PROGRESS=plain", "COMPOSE_DOCKER_CLI_BUILD=1")
+			cmd.Env = append(repositoryEnv(), "DOCKER_BUILDKIT=1", "BUILDKIT_PROGRESS=plain", "COMPOSE_DOCKER_CLI_BUILD=1")
 			return cmd
 		}
 	}

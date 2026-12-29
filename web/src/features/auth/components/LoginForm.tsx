@@ -32,6 +32,15 @@ async function listProviders(kind: Provider['kind']): Promise<Provider[]> {
   return (Array.isArray(items) ? items : []).map((item) => ({ ...item, kind }))
 }
 
+const SSO_BROWSER = 'norix.sso'
+
+/** The number comes back with the session: a link that somebody else made does not have it (#678). */
+function startSSO(kind: Provider['kind'], id: string) {
+  const browser = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  sessionStorage.setItem(SSO_BROWSER, browser)
+  window.location.assign(`${apiOrigin()}/auth/${kind}/start?provider_id=${encodeURIComponent(id)}&browser=${browser}`)
+}
+
 /** Email and password first. The code of the phone is a second step, and only when the account has it. */
 export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthenticated: (user: SessionUser) => void; initialEmail?: string }) {
   const { t, apiError } = useLocale()
@@ -46,9 +55,21 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
   const [enrollment, setEnrollment] = useState<{ token: string; secret: string; url: string } | null>(null)
 
   useEffect(() => {
-    const ssoToken = new URLSearchParams(window.location.search).get('sso_token')
+    const answer = new URLSearchParams(window.location.hash.slice(1))
+    const ssoToken = answer.get('sso_token')
     if (ssoToken) {
-      void completeSSO(ssoToken)
+      const browser = sessionStorage.getItem(SSO_BROWSER)
+      sessionStorage.removeItem(SSO_BROWSER)
+      window.history.replaceState({}, '', '/login')
+      if (browser && browser === answer.get('browser')) {
+        void completeSSO(ssoToken)
+        return
+      }
+      setError(t('auth.ssoOtherBrowser'))
+    }
+    const saml = new URLSearchParams(window.location.search).get('saml')
+    if (saml) {
+      startSSO('saml', saml)
       return
     }
     void Promise.all([listProviders('oidc'), listProviders('saml')])
@@ -62,7 +83,6 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
       sessionStore.save(token, toSessionUser())
       const user = toSessionUser((await authClient.getCurrentUser(create(GetCurrentUserRequestSchema, {}))).user)
       sessionStore.save(token, user)
-      window.history.replaceState({}, '', '/login')
       onAuthenticated(user)
     } catch (cause) {
       sessionStore.clear()
@@ -140,9 +160,7 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
       {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
       <Button type="submit" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
       {providers.map((provider) => (
-        <Button key={`${provider.kind}-${provider.id}`} type="button" variant="outline" className="w-full" disabled={busy} onClick={() => {
-          window.location.href = `${apiOrigin()}/auth/${provider.kind}/start?provider_id=${encodeURIComponent(provider.id)}`
-        }}>
+        <Button key={`${provider.kind}-${provider.id}`} type="button" variant="outline" className="w-full" disabled={busy} onClick={() => startSSO(provider.kind, provider.id)}>
           {t('auth.signInWith', { name: provider.name })}
         </Button>
       ))}

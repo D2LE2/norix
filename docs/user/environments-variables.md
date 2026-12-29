@@ -20,7 +20,7 @@ Each environment has its own names, databases and private network ([#616](https:
 In the app, open the menu next to **Deploy** and select **Duplicate in another environment**. Choose the environment and the name.
 
 - It copies the image or repository, the port, the memory, the replicas, the health check, the internet limit and the volumes, which are empty.
-- It does not copy domains, data or the shared variables of the first environment.
+- It does not copy domains, data or shared variables. The copy uses the shared variables of its own environment.
 - The window lists the variables that are copied with their value. Uncheck the ones that must be different, such as `DATABASE_URL`.
 - The copy stays stopped until you deploy it, so you can review its variables first.
 

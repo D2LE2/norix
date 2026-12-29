@@ -28,6 +28,7 @@ export const coreEn = {
   'auth.totp': 'Code of your phone',
   'auth.signIn': 'Sign in',
   'auth.signingIn': 'Signing in…',
+  'auth.ssoOtherBrowser': 'This sign-in did not start in this tab. Sign in again.',
   'auth.signInWith': 'Sign in with {name}',
   'auth.bootstrapToken': 'Installation token',
   'auth.bootstrapTokenHelp': 'The installer prints it at the end. It is also in the log of the panel, as “bootstrap_token”.',

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -58,6 +59,23 @@ func randomURLToken(nbytes int) (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(buf), nil
+}
+
+// loginState also has the number that the browser chose, so that only that browser enters at the end (#678).
+func loginState(request *http.Request) (string, error) {
+	state, err := randomURLToken(32)
+	if browser := request.URL.Query().Get("browser"); browserNumber.MatchString(browser) {
+		state += "." + browser
+	}
+	return state, err
+}
+
+var browserNumber = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// signedInURL is the page of the panel that saves the session. After the #, no server or proxy sees the token.
+func signedInURL(token, state string) string {
+	_, browser, _ := strings.Cut(state, ".")
+	return webOrigin() + "/login#" + url.Values{"sso_token": {token}, "browser": {browser}}.Encode()
 }
 
 // OIDCProvidersHandler lists enabled OIDC providers for the login UI (no secrets).
@@ -118,7 +136,7 @@ func OIDCStartHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		_ = verifier
 
-		state, err := randomURLToken(32)
+		state, err := loginState(request)
 		if err != nil {
 			http.Error(response, "could not create state", http.StatusInternalServerError)
 			return
@@ -241,8 +259,7 @@ func OIDCCallbackHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 
-		redirect := webOrigin() + "/login?sso_token=" + url.QueryEscape(sessionToken)
-		http.Redirect(response, request, redirect, http.StatusFound)
+		http.Redirect(response, request, signedInURL(sessionToken, stateToken), http.StatusFound)
 	}
 }
 

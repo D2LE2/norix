@@ -26,6 +26,7 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'auth.totp': 'Código de tu móvil',
   'auth.signIn': 'Entrar',
   'auth.signingIn': 'Entrando…',
+  'auth.ssoOtherBrowser': 'Esta entrada no empezó en esta pestaña. Entra otra vez.',
   'auth.signInWith': 'Entrar con {name}',
   'auth.bootstrapToken': 'Código de instalación',
   'auth.bootstrapTokenHelp': 'El instalador lo muestra al terminar. También está en el registro del panel, como «bootstrap_token».',
