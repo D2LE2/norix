@@ -57,7 +57,7 @@ func (service AgentService) ReportImageCleanup(ctx context.Context, request *paa
 	}
 	report := db.ImageCleanup{ID: request.GetId(), FreedBytes: request.GetFreedBytes(), Error: request.GetError()}
 	for _, image := range request.GetImages() {
-		report.Images = append(report.Images, db.NodeImage{Name: image.GetName(), SizeBytes: image.GetSizeBytes(), Removed: image.GetRemoved(), Error: image.GetError()})
+		report.Images = append(report.Images, db.NodeImage{Name: image.GetName(), SizeBytes: image.GetSizeBytes(), Removed: image.GetRemoved(), Error: image.GetError(), FreesBytes: image.GetFreesBytes()})
 	}
 	if err := db.ApplyImageCleanup(ctx, service.pool, node.OrganizationID, node.ID, report); err != nil {
 		return nil, internalError("report the cleanup of images", err)
@@ -158,7 +158,7 @@ func imageCleanupToProto(item db.ImageCleanup) *paasv1.ImageCleanup {
 		out.FinishedAt = item.FinishedAt.UTC().Format(time.RFC3339)
 	}
 	for _, image := range item.Images {
-		out.Images = append(out.Images, &paasv1.NodeImage{Name: image.Name, SizeBytes: image.SizeBytes, Removed: image.Removed, Error: image.Error, AppId: image.AppID, AppName: image.AppName})
+		out.Images = append(out.Images, &paasv1.NodeImage{Name: image.Name, SizeBytes: image.SizeBytes, Removed: image.Removed, Error: image.Error, AppId: image.AppID, AppName: image.AppName, FreesBytes: image.FreesBytes})
 	}
 	return out
 }

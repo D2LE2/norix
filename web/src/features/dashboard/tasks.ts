@@ -38,6 +38,7 @@ const TITLES: Record<string, MessageKey> = {
   compose_delete: 'tasks.delete',
   job: 'tasks.job',
   drain: 'tasks.drain',
+  cleanup: 'tasks.cleanup',
   domain: 'tasks.domain',
   panel_backup: 'tasks.panelBackup',
   panel_restore: 'tasks.panelRestore',
@@ -52,6 +53,7 @@ const STEPS: Record<string, MessageKey> = {
   no_node: 'tasks.step.noNode',
   stopping: 'tasks.step.stopping',
   saving: 'tasks.step.saving',
+  cleaning: 'tasks.step.cleaning',
   restoring: 'tasks.step.restoring',
 }
 
@@ -98,6 +100,7 @@ export function taskPath(task: Task) {
     case 'restore':
       return `/databases/${task.target_id}`
     case 'drain':
+    case 'cleanup':
       return `/nodes/${task.target_id}`
     case 'domain':
       return `/domains/${task.target_id}`

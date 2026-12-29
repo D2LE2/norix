@@ -56,6 +56,19 @@ message Node {
   string disk_alert = 22;
   // This node removes the images that nobody needs on its own. Off until somebody turns it on (#732).
   bool automatic_image_cleanup = 23;
+  // Unset: the agent has not measured it.
+  DiskUse disk_use = 24;
+}
+
+// What fills the disk of a node, measured from time to time and approximate: images share parts (#732).
+// The rest is of the server.
+message DiskUse {
+  // Volumes of the apps and of the databases.
+  int64 data_mb = 1;
+  // Images of the apps, with the versions that can come back.
+  int64 images_mb = 2;
+  // What a cleanup would free.
+  int64 removable_mb = 3;
 }
 
 message DeleteNodeRequest {
@@ -255,6 +268,7 @@ message HeartbeatRequest {
   // The disk where Docker keeps its data (#732). A total of 0 means unknown, and not a full disk.
   int64 disk_free_mb = 9;
   int64 disk_total_mb = 10;
+  DiskUse disk_use = 11;
 }
 
 // Desired managed DB engine container for a node (#20).
@@ -532,6 +546,8 @@ message NodeImage {
   // The app that it is an old version of, when Norix built it. The agent does not send them.
   string app_id = 5;
   string app_name = 6;
+  // What no other image has: removing it frees at least this. 0: unknown.
+  int64 frees_bytes = 7;
 }
 
 message ReportImageCleanupRequest {
