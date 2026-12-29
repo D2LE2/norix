@@ -131,8 +131,11 @@ func WithSandboxPorts(appPool, systemPool *pgxpool.Pool, panel http.Handler) htt
 		return panel
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The domain can have a port, to test.
-		name, ours := strings.CutSuffix(strings.ToLower(r.Host), "."+domain)
+		host := strings.ToLower(r.Host)
+		if name, _, err := net.SplitHostPort(host); err == nil && !strings.Contains(domain, ":") { // It has one to test.
+			host = name
+		}
+		name, ours := strings.CutSuffix(host, "."+domain)
 		if !ours {
 			panel.ServeHTTP(w, r)
 			return
