@@ -3,7 +3,7 @@
 //
 //	go run ./internal/loadtest                       # ten minutes
 //	go run ./internal/loadtest -duration 1h          # does the memory grow?
-//	go run ./internal/loadtest -duration 1m -check   # CI: fails far from the objectives
+//	go run ./internal/loadtest -duration 3m -check   # CI: fails far from the objectives
 //
 // It needs Docker, for a disposable PostgreSQL, and removes only what it created. NORIX_CP_BIN: a panel that is
 // already built.
