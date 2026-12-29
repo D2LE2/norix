@@ -29,23 +29,24 @@ No se incluye la memoria de tus apps, del proxy Caddy ni de los builds. Un build
 
 Los [límites de escala](./scale-limits.md) que soporta Norix, con nodos simulados (#679):
 
-| Medida | 10 minutos |
-|---|---:|
-| Panel, memoria máxima | 61,9 MiB |
-| PostgreSQL, memoria máxima | 229,4 MiB |
-| Panel, procesador | 12,4 % de un núcleo |
-| PostgreSQL, procesador | 20,2 % de un núcleo |
-| Conexiones a PostgreSQL, como máximo | 19 |
-| Inicio, p50 / p95 / p99 | 5,0 / 7,2 / 7,9 ms |
-| Proyectos | 1,7 / 2,5 / 4,4 ms |
-| Un proyecto con sus 100 apps | 9,1 / 12,1 / 14,6 ms |
-| Una app | 9,7 / 14,5 / 20,6 ms |
-| Nodos | 4,0 / 8,8 / 14,8 ms |
-| Señal de un nodo | 19,7 / 32,7 / 44,5 ms |
-| Todos los nodos de vuelta tras reiniciar el panel | 9,9 s |
-| Apps reiniciadas, y errores | 0 |
+| Medida | 10 minutos | Una hora |
+|---|---:|---:|
+| Panel, memoria máxima | 61,9 MiB | 62,8 MiB |
+| PostgreSQL, memoria máxima | 229,4 MiB | 226,3 MiB |
+| Memoria del panel, último tercio frente al primero | +2,9 % | -0,7 % |
+| Panel, procesador | 12,4 % de un núcleo | 13,3 % de un núcleo |
+| PostgreSQL, procesador | 20,2 % de un núcleo | 22,9 % de un núcleo |
+| Conexiones a PostgreSQL, como máximo | 19 | 19 |
+| Inicio, p50 / p95 / p99 | 5,0 / 7,2 / 7,9 ms | 5,0 / 13,7 / 25,7 ms |
+| Proyectos | 1,7 / 2,5 / 4,4 ms | 2,2 / 6,2 / 10,8 ms |
+| Un proyecto con sus 100 apps | 9,1 / 12,1 / 14,6 ms | 10,2 / 24,0 / 37,0 ms |
+| Una app | 9,7 / 14,5 / 20,6 ms | 12,0 / 32,8 / 53,4 ms |
+| Nodos | 4,0 / 8,8 / 14,8 ms | 5,1 / 14,1 / 26,3 ms |
+| Señal de un nodo | 19,7 / 32,7 / 44,5 ms | 25,5 / 59,8 / 101,1 ms |
+| Todos los nodos de vuelta tras reiniciar el panel | 9,9 s | 9,4 s |
+| Apps reiniciadas, y errores | 0 | 0 |
 
-Máquina: Intel Xeon a 2,3 GHz, 4 núcleos, virtual, el 2026-12-29. El tiempo es de la API, sin la red ni el navegador. [Cómo repetirlo](./load-tests.md#100-apps-y-32-nodos).
+Máquina: Intel Xeon a 2,3 GHz, 4 núcleos, virtual, el 2026-12-29. Durante la hora, la máquina también compilaba otras cosas, así que sus tiempos son los peores. El tiempo es de la API, sin la red ni el navegador. [Cómo repetirlo](./load-tests.md#100-apps-y-32-nodos).
 
 ## Memoria mientras alguien inicia sesión
 
