@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,11 +53,14 @@ if [ "$2" = all ]; then rm -rf -- "$1"; elif [ -d "$1" ] && [ ! -L "$1" ]; then 
 if [ -d "$1" ]; then echo "it is a directory" >&2; exit 1; fi
 exec cat -- "$1"`
 
-	// Nobody sees half of a file. $2 is the file until it is complete, $3 its permissions, and $4 its size when
-	// the client said it.
+	// Nobody sees half of a file. $2 is the file until it is complete, $3 its permissions, and $4 its size. When
+	// the client did not say it, the data ends with the mark $5: without it, something was cut.
 	sandboxWriteScript = `if [ -d "$1" ]; then echo "it is a directory" >&2; exit 1; fi
 mkdir -p -- "${1%/*}/" && cat > "$2" || { rm -f -- "$2"; exit 1; }
 if [ -n "$4" ] && [ "$(stat -c %s -- "$2")" != "$4" ]; then rm -f -- "$2"; echo "it did not arrive complete" >&2; exit 1; fi
+if [ -z "$4" ]; then
+  [ "$(tail -c 32 -- "$2")" = "$5" ] && truncate -s $(($(stat -c %s -- "$2") - 32)) "$2" || { rm -f -- "$2"; echo "it did not arrive complete" >&2; exit 1; }
+fi
 mode=$3
 if [ -z "$mode" ] && [ -f "$1" ]; then mode=$(stat -c %a -- "$1"); fi
 if [ -n "$mode" ]; then chmod "$mode" -- "$2"; fi
@@ -327,12 +331,13 @@ func writeSandboxFile(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, 
 	if file == "/" {
 		return db.SandboxProblemf(db.SandboxInvalid, "the path has no name of a file")
 	}
-	size := ""
+	size, mark := "", rand.Text()+rand.Text()
+	mark = mark[:32]
 	if length >= 0 {
 		size = strconv.FormatInt(length, 10)
 	}
 	part := fmt.Sprintf("%s.norix-%d", file, time.Now().UnixNano())
-	stream, err := openSandbox(ctx, pool, item, sandboxScript(sandboxWriteScript, file, part, mode, size))
+	stream, err := openSandbox(ctx, pool, item, sandboxScript(sandboxWriteScript, file, part, mode, size, mark))
 	if err != nil {
 		return err
 	}
@@ -347,6 +352,9 @@ func writeSandboxFile(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, 
 				return
 			}
 			if errors.Is(err, io.EOF) {
+				if size == "" {
+					_ = stream.Send(ctx, []byte(mark))
+				}
 				sent <- stream.End()
 				return
 			}
