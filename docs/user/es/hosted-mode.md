@@ -47,7 +47,7 @@ Para volver atrás, pon `NORIX_HOSTED_MODE=0` en el archivo de ajustes y ejecuta
 | Apps, bases de datos, apps de Compose, funciones | En los nodos. El instalador convierte este servidor en uno | Solo en otros nodos |
 | Construcciones, y copias de los repositorios para construir | En los nodos | Solo en otros nodos |
 | **Ver sus servicios**, antes de desplegar un archivo Compose | El panel copia el repositorio y lee el archivo | Se rechaza. Puedes desplegar sin verlos |
-| Sandboxes | En el Docker del panel, si tiene acceso | Se rechazan, hasta que puedan correr en los nodos ([v1.1.0](https://github.com/D2LE2/norix/milestone/4)) |
+| Sandboxes | En un nodo. Sin uno, en el Docker del panel, si tiene acceso | En un nodo, con gVisor ([guía](./sandboxes.md#aislamiento)) |
 | `NORIX_EMBEDDED_RUNTIME` | El panel arranca contenedores él mismo | Se ignora |
 | Terminal web | En el nodo. El panel solo pasa el texto | Igual |
 | Webhooks de push y previews de pull requests | El panel lee el mensaje y pide la construcción a un nodo. No ejecuta código | Igual |

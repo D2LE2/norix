@@ -1,0 +1,606 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// liveSandbox talks with a panel that has a real node (test/smoke/sandboxes.sh). The same tests run in each
+// isolation: what a person can do must not depend on it (#395).
+type liveSandbox struct {
+	*testing.T
+	url, token, tier, id string
+}
+
+type object = map[string]any
+
+func (s *liveSandbox) must(err error) {
+	s.Helper()
+	if err != nil {
+		s.Fatal(err)
+	}
+}
+
+func (s *liveSandbox) request(method, path string, body io.Reader) *http.Response {
+	s.Helper()
+	request, err := http.NewRequestWithContext(s.Context(), method, s.url+path, body)
+	s.must(err)
+	request.Header.Set("Authorization", "Bearer "+s.token)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := http.DefaultClient.Do(request)
+	s.must(err)
+	return response
+}
+
+// call returns the answer, or "code: message".
+func (s *liveSandbox) call(method string, body object) (answer object, problem string) {
+	s.Helper()
+	if _, given := body["id"]; !given && method != "CreateSandbox" && method != "ListSandboxes" {
+		body["id"] = s.id
+	}
+	data, _ := json.Marshal(body)
+	response := s.request("POST", "/api/v1.SandboxService/"+method, bytes.NewReader(data))
+	defer response.Body.Close()
+	s.must(json.NewDecoder(response.Body).Decode(&answer))
+	if response.StatusCode != 200 {
+		return answer, fmt.Sprint(answer["code"], ": ", answer["message"])
+	}
+	return answer, ""
+}
+
+func (s *liveSandbox) do(method string, body object) object {
+	s.Helper()
+	answer, problem := s.call(method, body)
+	if problem != "" {
+		s.Fatalf("%s: %s", method, problem)
+	}
+	return answer
+}
+
+type liveResult struct {
+	stdout, stderr string
+	size, code     int
+	timedOut       bool
+}
+
+// exec runs a command with StreamExecSandbox, as the SDKs do.
+func (s *liveSandbox) exec(more object, command ...string) (out liveResult) {
+	s.Helper()
+	body := object{"id": s.id, "command": command}
+	maps.Copy(body, more)
+	data, _ := json.Marshal(body)
+	frame := append(binary.BigEndian.AppendUint32([]byte{0}, uint32(len(data))), data...)
+	request, err := http.NewRequestWithContext(s.Context(), "POST", s.url+"/api/v1.SandboxService/StreamExecSandbox", bytes.NewReader(frame))
+	s.must(err)
+	request.Header.Set("Authorization", "Bearer "+s.token)
+	request.Header.Set("Content-Type", "application/connect+json")
+	response, err := http.DefaultClient.Do(request)
+	s.must(err)
+	defer response.Body.Close()
+	for {
+		var head [5]byte
+		if _, err := io.ReadFull(response.Body, head[:]); err != nil {
+			s.Fatalf("%v: the stream has no end: %v", command, err)
+		}
+		message := make([]byte, binary.BigEndian.Uint32(head[1:]))
+		_, err := io.ReadFull(response.Body, message)
+		s.must(err)
+		var event struct {
+			Stdout, Stderr []byte
+			Exit           *struct {
+				Code     int
+				TimedOut bool
+			}
+			Error *struct{ Message string }
+		}
+		s.must(json.Unmarshal(message, &event))
+		if head[0]&2 != 0 {
+			if event.Error != nil {
+				s.Fatalf("%v: %s", command, event.Error.Message)
+			}
+			return out
+		}
+		out.size += len(event.Stdout)
+		if len(out.stdout) < 1<<16 {
+			out.stdout += string(event.Stdout)
+		}
+		out.stderr += string(event.Stderr)
+		if event.Exit != nil {
+			out.code, out.timedOut = event.Exit.Code, event.Exit.TimedOut
+		}
+	}
+}
+
+func (s *liveSandbox) sh(script string) string {
+	s.Helper()
+	out := s.exec(nil, "sh", "-c", script)
+	return strings.TrimSpace(out.stdout)
+}
+
+func (s *liveSandbox) file(method, path string, body io.Reader) (int, []byte) {
+	s.Helper()
+	response := s.request(method, "/api/sandboxes/"+s.id+"/files?path="+url.QueryEscape(path), body)
+	defer response.Body.Close()
+	data, err := io.ReadAll(response.Body)
+	s.must(err)
+	return response.StatusCode, data
+}
+
+func (s *liveSandbox) create(more object) {
+	s.Helper()
+	isolation := "require-gvisor"
+	if s.tier == "container" {
+		isolation = "allow-container"
+	}
+	body := object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": fmt.Sprint("live-", time.Now().UnixNano()), "memoryMb": 256, "isolation": isolation}
+	maps.Copy(body, more)
+	sandbox := s.do("CreateSandbox", body)["sandbox"].(object)
+	s.id = sandbox["id"].(string)
+	s.Cleanup(func() {
+		if s.id != "" {
+			data, _ := json.Marshal(object{"id": s.id})
+			request, _ := http.NewRequest("POST", s.url+"/api/v1.SandboxService/DestroySandbox", bytes.NewReader(data))
+			request.Header.Set("Authorization", "Bearer "+s.token)
+			request.Header.Set("Content-Type", "application/json")
+			if response, err := http.DefaultClient.Do(request); err == nil {
+				response.Body.Close()
+			}
+		}
+	})
+	if sandbox["state"] != "SANDBOX_STATE_RUNNING" || s.tier != "container" && sandbox["tier"] != s.tier {
+		s.Fatalf("created: %v", sandbox)
+	}
+	s.tier = sandbox["tier"].(string)
+}
+
+// eachTier runs a test in every isolation of the node.
+func eachTier(t *testing.T, test func(s *liveSandbox)) {
+	base := os.Getenv("NORIX_SANDBOX_URL")
+	if base == "" {
+		t.Skip("NORIX_SANDBOX_URL required: run test/smoke/sandboxes.sh")
+	}
+	for tier := range strings.FieldsSeq(os.Getenv("NORIX_SANDBOX_TIERS")) {
+		t.Run(tier, func(t *testing.T) {
+			// "allow-container" gives gVisor where there is gVisor: the weak one needs a node without it.
+			if tier == "container" && strings.Contains(os.Getenv("NORIX_SANDBOX_TIERS"), "gvisor") {
+				t.Skip("this node has gVisor, and Norix always takes the best one")
+			}
+			test(&liveSandbox{T: t, url: base, token: os.Getenv("NORIX_TOKEN"), tier: tier})
+		})
+	}
+}
+
+func TestLiveSandboxCommands(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(object{"env": object{"COLOR": "blue sky"}})
+		out := s.exec(object{"env": object{"SIZE": "7\nlines"}, "cwd": "/tmp", "stdin": []byte("typed")}, "sh", "-c", `echo "$COLOR $SIZE $(pwd) $(cat)"; echo bad >&2; exit 5`)
+		if out.stdout != "blue sky 7\nlines /tmp typed\n" || out.stderr != "bad\n" || out.code != 5 {
+			t.Errorf("%+v", out)
+		}
+		if out := s.exec(nil, "/no/such/program"); out.code != 126 && out.code != 127 {
+			t.Errorf("a program that does not exist: %+v", out)
+		}
+		started := time.Now()
+		out = s.exec(object{"timeoutSeconds": 2}, "sh", "-c", "sleep 1234 & echo first; sleep 1234")
+		if !out.timedOut || out.code != 124 || out.stdout != "first\n" || time.Since(started) > 15*time.Second {
+			t.Errorf("a limit of 2 seconds: %+v after %s", out, time.Since(started))
+		}
+		if left := s.sh("ps | grep -c 'sleep 123[4]'"); left != "0" {
+			t.Errorf("%s programs are still running after the limit", left)
+		}
+		if out := s.exec(nil, "sh", "-c", "head -c 50000000 /dev/zero"); out.size != 50000000 {
+			t.Errorf("50 MB of output are %d bytes", out.size)
+		}
+		old := s.do("ExecSandbox", object{"command": []string{"echo", "hello"}})
+		if !strings.HasSuffix(old["output"].(string), "\nhello\n") || old["runtime"] != s.tier {
+			t.Errorf("as 1.0.0: %v", old)
+		}
+	})
+}
+
+func TestLiveSandboxStopsWhenTheClientLeaves(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(nil)
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		data, _ := json.Marshal(object{"id": s.id, "command": []string{"sleep", "4321"}})
+		request, _ := http.NewRequestWithContext(ctx, "POST", s.url+"/api/v1.SandboxService/StreamExecSandbox", bytes.NewReader(append(binary.BigEndian.AppendUint32([]byte{0}, uint32(len(data))), data...)))
+		request.Header.Set("Authorization", "Bearer "+s.token)
+		request.Header.Set("Content-Type", "application/connect+json")
+		if response, err := http.DefaultClient.Do(request); err == nil {
+			_, _ = io.Copy(io.Discard, response.Body)
+			response.Body.Close()
+		}
+		for range 20 {
+			if s.sh("ps | grep -c 'sleep 432[1]'") == "0" {
+				return
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+		t.Error("the command is still running")
+	})
+}
+
+func TestLiveSandboxFiles(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(nil)
+		big := make([]byte, 40<<20)
+		_, _ = rand.Read(big)
+		name := "/root/new dir/a 'file'\nof two lines"
+		if code, body := s.file("PUT", name, bytes.NewReader(big)); code != 204 {
+			t.Fatalf("write: %d %s", code, body)
+		}
+		if code, back := s.file("GET", name, nil); code != 200 || sha256.Sum256(back) != sha256.Sum256(big) {
+			t.Errorf("read: %d, %d bytes", code, len(back))
+		}
+		if code, body := s.file("PUT", "/root/new dir/-empty", nil); code != 204 {
+			t.Errorf("an empty file: %d %s", code, body)
+		}
+		if code, body := s.file("GET", "/root/new dir/-empty", nil); code != 200 || len(body) != 0 {
+			t.Errorf("an empty file: %d %s", code, body)
+		}
+		s.do("MakeSandboxDir", object{"path": "/root/new dir/.hidden/deep"})
+		s.sh(`ln -s -- -empty '/root/new dir/link'; chmod 600 '/root/new dir/-empty'`)
+		var names []string
+		for _, item := range s.do("ListSandboxFiles", object{"path": "/root/new dir"})["files"].([]any) {
+			file := item.(object)
+			names = append(names, fmt.Sprintf("%s|%v|%v", strings.TrimPrefix(file["path"].(string), "/root/new dir/"), file["directory"], file["sizeBytes"]))
+		}
+		for _, want := range []string{"a 'file'\nof two lines|<nil>|41943040", ".hidden|true|", "-empty|<nil>|<nil>", "link|<nil>|"} {
+			if !strings.Contains(strings.Join(names, "\x00")+"\x00", want) {
+				t.Errorf("%q is not in %q", want, names)
+			}
+		}
+		if len(names) != 4 {
+			t.Errorf("files: %q", names)
+		}
+		if files := s.do("ListSandboxFiles", object{"path": "/root/new dir/.hidden/deep"})["files"]; files != nil {
+			t.Errorf("an empty directory: %v", files)
+		}
+		if file := s.do("StatSandboxFile", object{"path": "/root/new dir/link"})["file"].(object); file["link"] != "-empty" {
+			t.Errorf("link: %v", file)
+		}
+		if file := s.do("StatSandboxFile", object{"path": "/root/new dir/-empty"})["file"].(object); uint32(file["mode"].(float64))&0o777 != 0o600 {
+			t.Errorf("mode: %v", file)
+		}
+		// What cannot be done says why, and changes nothing.
+		for _, bad := range []struct {
+			method, path, want string
+		}{
+			{"StatSandboxFile", "/no/such", "does not exist"},
+			{"ListSandboxFiles", "/no/such", "does not exist"},
+			{"DeleteSandboxFile", "/no/such", "does not exist"},
+			{"DeleteSandboxFile", "/root/new dir", "not empty"},
+			{"MakeSandboxDir", "relative", "must start with /"},
+			{"MakeSandboxDir", "/etc/passwd/x", "/etc/passwd"},
+		} {
+			if _, problem := s.call(bad.method, object{"path": bad.path}); !strings.Contains(problem, bad.want) {
+				t.Errorf("%s %s: %q", bad.method, bad.path, problem)
+			}
+		}
+		if code, body := s.file("GET", "/root", nil); code != 409 || !strings.Contains(string(body), "it is a directory") {
+			t.Errorf("a directory: %d %s", code, body)
+		}
+		if code, body := s.file("GET", "/nothing", nil); code != 409 || !strings.Contains(string(body), "does not exist") {
+			t.Errorf("a file that does not exist: %d %s", code, body)
+		}
+		s.do("DeleteSandboxFile", object{"path": "/root/new dir", "recursive": true})
+		if left := s.sh("ls -A /root"); left != "" {
+			t.Errorf("left: %q", left)
+		}
+
+		// A file that does not arrive complete does not replace the one before.
+		s.file("PUT", "/root/kept", strings.NewReader("before"))
+		reader, writer := io.Pipe()
+		ctx, cancel := context.WithCancel(t.Context())
+		request, _ := http.NewRequestWithContext(ctx, "PUT", s.url+"/api/sandboxes/"+s.id+"/files?path=/root/kept", reader)
+		request.Header.Set("Authorization", "Bearer "+s.token)
+		go func() {
+			_, _ = writer.Write(big[:1<<20])
+			time.Sleep(time.Second)
+			cancel()
+			_ = writer.CloseWithError(io.ErrClosedPipe)
+		}()
+		if response, err := http.DefaultClient.Do(request); err == nil {
+			t.Errorf("a cut write = %d", response.StatusCode)
+		}
+		got := ""
+		for range 20 {
+			if got = s.sh("ls -A /root; cat /root/kept"); got == "kept\nbefore" {
+				break
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+		if got != "kept\nbefore" {
+			t.Errorf("after a cut write: %q", got)
+		}
+	})
+}
+
+// The panel removes the ones that it prepares, and their names are its own.
+func TestLiveSandboxReservedName(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "warm-cache"}); !strings.Contains(problem, "warm-") {
+			t.Errorf("a reserved name: %q", problem)
+		}
+	})
+}
+
+func TestLiveSandboxStopAndStart(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(object{"ttlSeconds": 600})
+		s.sh("echo kept > /root/file")
+		if got := s.do("StopSandbox", object{})["sandbox"].(object)["state"]; got != "SANDBOX_STATE_STOPPED" {
+			t.Fatalf("stopped: %v", got)
+		}
+		s.do("StopSandbox", object{}) // Twice is the same.
+		if _, problem := s.call("ExecSandbox", object{"command": []string{"true"}}); !strings.Contains(problem, "is not running") {
+			t.Errorf("a command in a stopped sandbox: %q", problem)
+		}
+		s.do("StartSandbox", object{})
+		if got := s.sh("cat /root/file"); got != "kept" {
+			t.Errorf("after a stop: %q", got)
+		}
+		before := s.do("GetSandbox", object{})["sandbox"].(object)["expiresAt"].(string)
+		if after := s.do("ExtendSandbox", object{"ttlSeconds": 5000})["sandbox"].(object)["expiresAt"].(string); after <= before {
+			t.Errorf("more time: %s, before %s", after, before)
+		}
+		// It ends by itself.
+		s.do("ExtendSandbox", object{"ttlSeconds": 1})
+		time.Sleep(1500 * time.Millisecond)
+		if _, problem := s.call("ExecSandbox", object{"command": []string{"true"}}); !strings.Contains(problem, "is not running") {
+			t.Errorf("a command after its time: %q", problem)
+		}
+	})
+}
+
+func TestLiveSandboxTerminal(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(nil)
+		conn, _, err := websocket.Dial(t.Context(), s.url+"/api/sandboxes/"+s.id+"/terminal", &websocket.DialOptions{Subprotocols: []string{"norix-terminal", "bearer." + s.token}})
+		s.must(err)
+		defer conn.CloseNow()
+		say := func(kind websocket.MessageType, text string) { s.must(conn.Write(t.Context(), kind, []byte(text))) }
+		var seen string
+		until := func(want string) {
+			t.Helper()
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			for !strings.Contains(seen, want) {
+				_, data, err := conn.Read(ctx)
+				if err != nil {
+					t.Fatalf("%v, without %q in %q", err, want, seen)
+				}
+				seen += string(data)
+			}
+		}
+		say(websocket.MessageText, `{"columns":101,"rows":33}`)
+		until("#")
+		say(websocket.MessageBinary, "stty size; tty\n")
+		until("33 101")
+		until("/dev/pts/")
+		say(websocket.MessageText, `{"columns":77,"rows":22}`)
+		time.Sleep(300 * time.Millisecond)
+		say(websocket.MessageBinary, "stty size\n")
+		until("22 77")
+		say(websocket.MessageBinary, "sleep 1111\n")
+		time.Sleep(300 * time.Millisecond)
+		say(websocket.MessageBinary, "\x03")
+		say(websocket.MessageBinary, "echo a$((40+2))\n")
+		until("a42")
+		say(websocket.MessageBinary, "exit 3\n")
+		until(`{"exit":3}`)
+	})
+}
+
+func TestLiveSandboxNetwork(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(nil)
+		get := func(address string) string {
+			return s.sh("wget -T 4 -q -O - " + address + " 2>&1 | head -c 100000 | grep -ic html")
+		}
+		if got := get("http://example.com"); got != "0" {
+			t.Error("a new sandbox reaches the internet")
+		}
+		if out := s.sh("nslookup example.com 2>&1"); !strings.Contains(out, "NXDOMAIN") {
+			t.Errorf("a name that is not allowed: %s", out)
+		}
+		// The node and the panel, by the address of its own network.
+		gateway := s.sh("ip route | sed -n 's/default via \\([0-9.]*\\).*/\\1/p'")
+		if gateway == "" {
+			t.Fatal("no gateway")
+		}
+		panel, _ := url.Parse(s.url)
+		closed := []string{gateway + ":22", gateway + ":" + panel.Port(), "169.254.169.254:80", "1.1.1.1:443", "8.8.8.8:53"}
+		connect := func(address string) bool {
+			host, port, _ := strings.Cut(address, ":")
+			return s.exec(nil, "sh", "-c", "nc -w 3 "+host+" "+port+" </dev/null").code == 0
+		}
+		for _, address := range closed {
+			if connect(address) {
+				t.Errorf("a new sandbox reaches %s", address)
+			}
+		}
+		// Another DNS is not a way out.
+		if out := s.sh("nslookup example.com 1.1.1.1 2>&1"); strings.Contains(out, "Name:") {
+			t.Errorf("another DNS: %s", out)
+		}
+		for _, bad := range []struct{ address, want string }{
+			{"169.254.169.254:80", "cannot be opened"}, {"10.0.0.0/8:80", "private network"}, {"192.168.1.20", "private network"}, {"a b", "is not a name"},
+		} {
+			if _, problem := s.call("SetSandboxEgress", object{"egressMode": "restricted", "egressAllow": []string{bad.address}}); !strings.Contains(problem, bad.want) {
+				t.Errorf("%s: %q", bad.address, problem)
+			}
+		}
+	})
+}
+
+// The internet is test/smoke/sandbox_internet.py.
+func TestLiveSandboxInternet(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(object{"egressAllow": []string{"allowed.test:80", "*.wild.test", "rebind.test", "192.168.177.20:11434"}})
+		check := func(when string, open bool, addresses ...string) {
+			t.Helper()
+			for _, address := range addresses {
+				out := s.exec(nil, "sh", "-c", "wget -T 3 -q -O - "+address)
+				if got := out.stdout == "the internet\n"; got != open {
+					t.Errorf("%s: %s = %v, %s", when, address, got, out.stderr)
+				}
+			}
+		}
+		check("allowed", true, "http://allowed.test", "http://a.wild.test", "http://a.wild.test:443", "http://192.168.177.20:11434")
+		check("not allowed", false, "http://allowed.test:443", "http://other.test", "http://203.0.113.9",
+			"http://192.168.177.20", "http://192.168.177.1", "http://rebind.test", "http://203.0.113.2:443")
+		s.do("SetSandboxEgress", object{"egressMode": "open"})
+		check("open", true, "http://other.test", "http://203.0.113.3")
+		check("open", false, "http://192.168.177.20", "http://192.168.177.20:11434", "http://rebind.test", "http://203.0.113.1")
+		s.do("SetSandboxEgress", object{"egressMode": "deny"})
+		check("closed", false, "http://allowed.test", "http://203.0.113.2", "http://203.0.113.3")
+	})
+}
+
+func TestLiveSandboxesDoNotSeeEachOther(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(object{"egressMode": "open"})
+		s.sh("(while true; do echo hello | nc -l -p 9000; done) >/dev/null 2>&1 &")
+		address := s.sh("hostname -i")
+		other := &liveSandbox{T: t, url: s.url, token: s.token, tier: s.tier}
+		other.create(object{"egressMode": "open"})
+		if out := other.exec(nil, "sh", "-c", "nc -w 3 "+address+" 9000 </dev/null"); out.code == 0 || out.stdout != "" {
+			t.Errorf("one sandbox reaches another: %+v", out)
+		}
+	})
+}
+
+func TestLiveSandboxSecrets(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		secret := "s3cret-" + base64.RawURLEncoding.EncodeToString([]byte(time.Now().String()))
+		s.create(object{"secrets": object{"API_KEY": secret}})
+		if got := s.sh("echo $API_KEY"); got != secret {
+			t.Errorf("the program does not have its secret")
+		}
+		shown, _ := json.Marshal(s.do("GetSandbox", object{}))
+		if strings.Contains(string(shown), secret) || !strings.Contains(string(shown), "API_KEY") {
+			t.Errorf("the panel shows %s", shown)
+		}
+		name := "norix-sbx-" + strings.ReplaceAll(s.id, "-", "")
+		described, err := exec.Command("docker", "inspect", name).CombinedOutput()
+		if err != nil || bytes.Contains(described, []byte(secret)) {
+			t.Errorf("the secret is in the description of the container (%v)", err)
+		}
+		logs, _ := exec.Command("docker", "logs", name).CombinedOutput()
+		if bytes.Contains(logs, []byte(secret)) {
+			t.Error("the secret is in the logs of the container")
+		}
+	})
+}
+
+func TestLiveSandboxPorts(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(nil)
+		s.file("PUT", "/www/index.html", strings.NewReader("from the sandbox"))
+		s.sh("busybox-extras httpd -h /www -p 8080 2>/dev/null || (while true; do { printf 'HTTP/1.0 200 OK\\r\\nSet-Cookie: a=b; Domain=localhost\\r\\n\\r\\n'; cat /www/index.html; } | nc -l -p 8080; done) >/dev/null 2>&1 &")
+		visit := func(port object, token string) (int, string, http.Header) {
+			t.Helper()
+			address, err := url.Parse(port["url"].(string))
+			s.must(err)
+			request, _ := http.NewRequest("GET", s.url+"/", nil)
+			request.Host = address.Host
+			if token != "" {
+				request.Header.Set("X-Norix-Token", token)
+			}
+			response, err := http.DefaultClient.Do(request)
+			s.must(err)
+			defer response.Body.Close()
+			body, _ := io.ReadAll(response.Body)
+			return response.StatusCode, string(body), response.Header
+		}
+		port := s.do("ExposeSandboxPort", object{"port": 8080})["port"].(object)
+		if code, body, _ := visit(port, ""); code != 401 {
+			t.Errorf("without the token: %d %s", code, body)
+		}
+		code, body, header := 0, "", http.Header(nil)
+		for range 10 {
+			if code, body, header = visit(port, port["token"].(string)); code == 200 {
+				break
+			}
+			time.Sleep(300 * time.Millisecond)
+		}
+		if code != 200 || body != "from the sandbox" || header.Get("Set-Cookie") != "a=b" {
+			t.Errorf("with the token: %d %s %v", code, body, header)
+		}
+		port = s.do("ExposeSandboxPort", object{"port": 8080, "access": "private"})["port"].(object)
+		if code, _, _ := visit(port, "x"); code != 401 {
+			t.Errorf("private, for a stranger: %d", code)
+		}
+		time.Sleep(200 * time.Millisecond)
+		if code, body, _ := visit(port, s.token); code != 200 {
+			t.Errorf("private, for the owner: %d %s", code, body)
+		}
+		s.do("CloseSandboxPort", object{"port": 8080})
+		if code, _, _ := visit(port, s.token); code != 404 {
+			t.Errorf("a closed port: %d", code)
+		}
+		port = s.do("ExposeSandboxPort", object{"port": 9999, "access": "public"})["port"].(object)
+		if code, body, _ := visit(port, ""); code != 502 || !strings.Contains(body, "nothing answers on port 9999") {
+			t.Errorf("nobody listens: %d %s", code, body)
+		}
+		s.do("DestroySandbox", object{})
+		if code, _, _ := visit(port, ""); code != 404 {
+			t.Errorf("a destroyed sandbox: %d", code)
+		}
+	})
+}
+
+func TestLiveSandboxOverItsDisk(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(object{"diskMb": 32})
+		s.sh("for i in 1 2 3; do head -c 20000000 /dev/zero > /root/$i; done")
+		for range 40 {
+			sandbox := s.do("GetSandbox", object{})["sandbox"].(object)
+			if sandbox["state"] == "SANDBOX_STATE_FAILED" {
+				if sandbox["stateMessage"] != "it wrote more than its disk" {
+					t.Errorf("%v", sandbox)
+				}
+				return
+			}
+			time.Sleep(time.Second)
+		}
+		t.Error("it is still running")
+	})
+}
+
+func TestLiveSandboxIsolationIsNeverLower(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "vm", "isolation": "require-microvm"}); !strings.Contains(problem, "micro-VM") {
+			t.Errorf("a micro-VM: %q", problem)
+		}
+		if s.tier == "container" {
+			if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "strict", "isolation": "require-gvisor"}); !strings.Contains(problem, "no node has gVisor") {
+				t.Errorf("gVisor without gVisor: %q", problem)
+			}
+			return
+		}
+		s.create(nil)
+		if version := s.sh("cat /proc/version"); !strings.Contains(strings.ToLower(version), "gvisor") {
+			t.Errorf("the kernel of the sandbox is %q", version)
+		}
+	})
+}

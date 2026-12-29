@@ -23,7 +23,9 @@ jobs:
           test/smoke/installers.sh
 
       - name: Documentation (links, English and Spanish, #318)
-        run: python3 scripts/check-docs.py
+        run: |
+          python3 scripts/check-docs.py
+          python3 scripts/sandbox-api-doc.py --check
 
       - name: Documented settings reach the containers (#650)
         run: python3 scripts/check-compose-env.py
@@ -127,8 +129,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 68 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=68 dirty=false';
+            IF NOT (SELECT version = 69 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=69 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -812,6 +814,21 @@ jobs:
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/image-cleanup.sh
+
+      - name: Sandboxes in containers, on a node without gVisor (#395)
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_SANDBOX_TIERS: container
+        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" ./test/smoke/sandboxes.sh
+
+      - name: Sandboxes in gVisor (#389)
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+        run: |
+          sudo ./scripts/install-gvisor.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" ./test/smoke/sandboxes.sh
 
       - name: A connected account, with a real Gitea (#327)
         env:

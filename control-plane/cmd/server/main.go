@@ -107,6 +107,10 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /api/ops/usage/export", api.OpsUsageExportHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/shell/ws", api.ShellBrowserWSHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/agent/shell-ws", api.ShellAgentWSHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/agent/sandbox-ws", api.SandboxAgentHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
+		mux.HandleFunc("PUT /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/terminal", api.SandboxTerminalHandler(appPool, systemPool))
 		mux.Handle("/mcp", api.NewAssistantHandler(appPool, systemPool, apiMux))
 		mux.HandleFunc("GET /auth/oidc/providers", api.OIDCProvidersHandler(systemPool))
 		mux.HandleFunc("GET /auth/oidc/start", api.OIDCStartHandler(systemPool))
@@ -253,7 +257,8 @@ func main() {
 		})
 	}
 
-	handler := api.WithRequestMetrics(api.WithClientCertFingerprint(api.WithCORS(newHandler(authService))))
+	handler := api.WithSandboxPorts(authService.AppPool(), authService.SystemPool(),
+		api.WithRequestMetrics(api.WithClientCertFingerprint(api.WithCORS(newHandler(authService)))))
 	server := &http.Server{
 		Addr:              httpAddress(),
 		Handler:           handler,

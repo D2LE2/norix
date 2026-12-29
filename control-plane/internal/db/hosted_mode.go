@@ -28,8 +28,8 @@ func envOn(name string) bool {
 }
 
 var (
-	// ErrHostedSandbox: sandboxes only run on the server of the panel until v1.1.0.
-	ErrHostedSandbox = errors.New("sandboxes are off: this panel runs nothing on its own server, and they cannot run on the nodes yet")
+	// ErrHostedSandbox is for a sandbox without a node, as the ones of 1.0.0.
+	ErrHostedSandbox = errors.New("sandboxes are off on the server of this panel: they run on a node, connect one in Nodes")
 	// ErrHostedClone: reading a Compose file before it is deployed needs a copy of the repository.
 	ErrHostedClone = errors.New("this panel does not copy repositories to its own server: deploy the Compose file without looking at its services first")
 	// ErrPanelServerNode: its agent came with the installation of the panel.
