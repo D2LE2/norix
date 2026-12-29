@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/preview.proto.
  */
 export const file_v1_preview: GenFile = /*@__PURE__*/
-  fileDesc("ChB2MS9wcmV2aWV3LnByb3RvEgJ2MSKgAQoJUFJQcmV2aWV3EgoKAmlkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSDAoEcmVwbxgDIAEoCRIRCglwcl9udW1iZXIYBCABKAUSDgoGc3RhdHVzGAUgASgJEhMKC3ByZXZpZXdfdXJsGAYgASgJEhkKEWdpdGh1Yl9jb21tZW50X2lkGAcgASgDEhIKCmNyZWF0ZWRfYXQYCCABKAMiKQoTTGlzdFByZXZpZXdzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJIjcKFExpc3RQcmV2aWV3c1Jlc3BvbnNlEh8KCHByZXZpZXdzGAEgAygLMg0udjEuUFJQcmV2aWV3IjYKFFVwc2VydFByZXZpZXdSZXF1ZXN0Eh4KB3ByZXZpZXcYASABKAsyDS52MS5QUlByZXZpZXciNwoVVXBzZXJ0UHJldmlld1Jlc3BvbnNlEh4KB3ByZXZpZXcYASABKAsyDS52MS5QUlByZXZpZXcymQEKDlByZXZpZXdTZXJ2aWNlEkEKDExpc3RQcmV2aWV3cxIXLnYxLkxpc3RQcmV2aWV3c1JlcXVlc3QaGC52MS5MaXN0UHJldmlld3NSZXNwb25zZRJECg1VcHNlcnRQcmV2aWV3EhgudjEuVXBzZXJ0UHJldmlld1JlcXVlc3QaGS52MS5VcHNlcnRQcmV2aWV3UmVzcG9uc2VCgQEKBmNvbS52MUIMUHJldmlld1Byb3RvUAFaQWdpdGh1Yi5jb20veGlyb245MDIyMjQvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
+  fileDesc("ChB2MS9wcmV2aWV3LnByb3RvEgJ2MSLWAQoJUFJQcmV2aWV3EgoKAmlkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSDAoEcmVwbxgDIAEoCRIRCglwcl9udW1iZXIYBCABKAUSDgoGc3RhdHVzGAUgASgJEhMKC3ByZXZpZXdfdXJsGAYgASgJEhkKEWdpdGh1Yl9jb21tZW50X2lkGAcgASgDEhIKCmNyZWF0ZWRfYXQYCCABKAMSDgoGYXBwX2lkGAkgASgJEhIKCmV4cGlyZXNfYXQYCiABKAMSEAoIcHVsbF91cmwYCyABKAkiKQoTTGlzdFByZXZpZXdzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJImQKFExpc3RQcmV2aWV3c1Jlc3BvbnNlEh8KCHByZXZpZXdzGAEgAygLMg0udjEuUFJQcmV2aWV3EhIKCmNvbmZpZ3VyZWQYAiABKAgSFwoPb3JnYW5pemF0aW9uX2lkGAMgASgJIjYKFFVwc2VydFByZXZpZXdSZXF1ZXN0Eh4KB3ByZXZpZXcYASABKAsyDS52MS5QUlByZXZpZXciNwoVVXBzZXJ0UHJldmlld1Jlc3BvbnNlEh4KB3ByZXZpZXcYASABKAsyDS52MS5QUlByZXZpZXcymQEKDlByZXZpZXdTZXJ2aWNlEkEKDExpc3RQcmV2aWV3cxIXLnYxLkxpc3RQcmV2aWV3c1JlcXVlc3QaGC52MS5MaXN0UHJldmlld3NSZXNwb25zZRJECg1VcHNlcnRQcmV2aWV3EhgudjEuVXBzZXJ0UHJldmlld1JlcXVlc3QaGS52MS5VcHNlcnRQcmV2aWV3UmVzcG9uc2VCewoGY29tLnYxQgxQcmV2aWV3UHJvdG9QAVo7Z2l0aHViLmNvbS9EMkxFMi9ub3JpeC9jb250cm9sLXBsYW5lL2ludGVybmFsL2dlbi92MTtwYWFzdjGiAgNWWFiqAgJWMcoCAlYx4gIOVjFcR1BCTWV0YWRhdGHqAgJWMWIGcHJvdG8z");
 
 /**
  * @generated from message v1.PRPreview
@@ -55,6 +55,25 @@ export type PRPreview = Message<"v1.PRPreview"> & {
    * @generated from field: int64 created_at = 8;
    */
   createdAt: bigint;
+
+  /**
+   * Output only. The app of the preview, empty when it does not exist (#307).
+   *
+   * @generated from field: string app_id = 9;
+   */
+  appId: string;
+
+  /**
+   * @generated from field: int64 expires_at = 10;
+   */
+  expiresAt: bigint;
+
+  /**
+   * Output only. Empty: it is in github.com.
+   *
+   * @generated from field: string pull_url = 11;
+   */
+  pullUrl: string;
 };
 
 /**
@@ -89,6 +108,18 @@ export type ListPreviewsResponse = Message<"v1.ListPreviewsResponse"> & {
    * @generated from field: repeated v1.PRPreview previews = 1;
    */
   previews: PRPreview[];
+
+  /**
+   * The webhook secret, the organization and the project are set on the server of the panel (#307).
+   *
+   * @generated from field: bool configured = 2;
+   */
+  configured: boolean;
+
+  /**
+   * @generated from field: string organization_id = 3;
+   */
+  organizationId: string;
 };
 
 /**

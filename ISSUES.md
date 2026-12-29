@@ -1,79 +1,61 @@
-# Norix — contribution backlog
+# Norix — how to find work
 
-Canonical tracker: **[GitHub Issues](https://github.com/xiron902224/norix/issues)** (55 open as of 2026-11-15).  
-This file is a **snapshot + triage** so newcomers see priorities without scrolling the board. Prefer linking/closing GitHub issues over editing this file for day-to-day work.
+The canonical backlog is **[GitHub Issues](https://github.com/D2LE2/norix/issues)**. This file only explains how the backlog is organised. It deliberately contains no issue lists, so it cannot go stale. Comment on an issue before starting large work, then branch from **`main`** and open the PR against **`main`**.
 
-Vision / stages: [`VISION.md`](VISION.md) · Sprint detail: [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md)
-
----
-
-## Snapshot (2026-11-15)
-
-| Priority | Count | Role |
-|---|---:|---|
-| **P0** | 10 | Trust, safety, first impressions — block confident public beta ops |
-| **P1** | 14 | Table stakes for rc / production walkthrough |
-| **P2** | 19 | Confidence, UX polish, CI depth |
-| **P3** | 12 | Differentiation + ecosystem (1.x → 2.0) |
-| **good first issue** | 17 | Docs, small security defaults, coverage |
-
-**Stages** (labels `stage/0`…`stage/4`): 11 / 14 / 9 / 7 / 5 — plus 9 unstaged (mostly docs/CI P2).
-
-### What beta.3 does *not* close
-
-Stage 0 (trust & safety) is **still open**. Beta.3 ships installer/agent supervise + docs refresh; the P0 security issues below remain the next focus before calling Stage 0 done.
+Spanish contributor guide: [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) · English: [`CONTRIBUTING.md`](CONTRIBUTING.md) · Product maturity: [`VISION.md`](VISION.md).
 
 ---
 
-## Stage 0 — Trust & safety (P0 / early P1)
+## Milestones
 
-| # | Title | Notes |
+| Milestone | Goal |
+|---|---|
+| [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3) | Stable and secure: an option to run nothing from users on the server of the panel, security review, load test, backups of volumes, scheduled jobs. |
+| [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) | Sandboxes for AI agents on the nodes, isolated with gVisor (beta) ([ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)). |
+| [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5) | Teams, integrations and Terraform. Epic: [#333](https://github.com/D2LE2/norix/issues/333). |
+| [`v1.3.0`](https://github.com/D2LE2/norix/milestone/6) | Sandboxes in micro-VMs. Epic: [#383](https://github.com/D2LE2/norix/issues/383). |
+| [`v1.4.0`](https://github.com/D2LE2/norix/milestone/7) | Fast sandboxes at scale. Epic: [#422](https://github.com/D2LE2/norix/issues/422). |
+| [`v1.5.0`](https://github.com/D2LE2/norix/milestone/8) | AI agents in production. Epic: [#478](https://github.com/D2LE2/norix/issues/478). |
+| [`v1.6.0`](https://github.com/D2LE2/norix/milestone/9) | Serverless functions. Epic: [#355](https://github.com/D2LE2/norix/issues/355). |
+| [`Later`](https://github.com/D2LE2/norix/milestone/10) | Not planned for a version yet. |
+
+The milestones were reorganized on 2026-12-27. If the text of an issue names another version, its milestone is the valid one.
+
+## Epics
+
+| Epic | Scope |
+|---|---|
+| [#333](https://github.com/D2LE2/norix/issues/333) | **v1.2.0**: Terraform provider to Stable |
+| [#338](https://github.com/D2LE2/norix/issues/338) | **v1.3.0**: sandboxes and micro-VM runtimes; parent of the sandbox epics |
+| [#383](https://github.com/D2LE2/norix/issues/383) | **v1.3.0** (`SBX-100`): sandboxes in micro-VMs. The part with gVisor is in v1.1.0 |
+| [#422](https://github.com/D2LE2/norix/issues/422) | **v1.4.0** (`SBX-200`): fast and persistent sandboxes |
+| [#478](https://github.com/D2LE2/norix/issues/478) | **v1.5.0**: platform to run AI agents |
+| [#355](https://github.com/D2LE2/norix/issues/355) | **v1.6.0**: serverless functions (Wasm + scale-to-zero) |
+
+## Useful filters
+
+| What | Link |
+|---|---|
+| Release blockers (P0) | [`priority/P0`](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3Apriority%2FP0) |
+| Security and trust | [`area/security`](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3Aarea%2Fsecurity) · [`stage/0`](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3Astage%2F0) |
+| Confirmed bugs | [`type/bug`](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3Atype%2Fbug) |
+| Good first issues | [`good first issue`](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3A%22good+first+issue%22) |
+
+## Labels
+
+| Family | Values | Meaning |
 |---|---|---|
-| [#3](https://github.com/xiron902224/norix/issues/3) | Verify GitHub webhook signatures | HMAC |
-| [#4](https://github.com/xiron902224/norix/issues/4) | Block SSRF in Git-based builds | |
-| [#5](https://github.com/xiron902224/norix/issues/5) | Verify integrity of the installer and bare binary | Partial: release SHA256 in get-norix / install-agent |
-| [#6](https://github.com/xiron902224/norix/issues/6) | Require TLS (or localhost) before first-admin bootstrap | |
-| [#7](https://github.com/xiron902224/norix/issues/7) | Fail closed when the secrets key is missing | GFI |
-| [#8](https://github.com/xiron902224/norix/issues/8) | Encrypt workload environment variables at rest | P1 |
-| [#9](https://github.com/xiron902224/norix/issues/9) | Safe CORS defaults in the installer | GFI · P0 |
-| [#10](https://github.com/xiron902224/norix/issues/10) | Harden and document Docker-socket exposure | |
-| [#11](https://github.com/xiron902224/norix/issues/11) | Always require the preview-webhook secret | GFI · P1 |
-| [#12](https://github.com/xiron902224/norix/issues/12) | Add vulnerability scanning to CI | GFI |
-| [#30](https://github.com/xiron902224/norix/issues/30) | Refresh status doc + maturity matrix | GFI · addressed in VISION / this release |
-| [#33](https://github.com/xiron902224/norix/issues/33) | Repository metadata and first impressions | GFI |
-
-**Suggested next P0 slice:** #9 CORS · #7 secrets fail-closed · #12 vuln scan · #3 webhook HMAC.
-
----
-
-## Stage 1 — Table stakes (→ rc.1)
-
-Rollbacks [#14], rolling updates [#15], volumes [#16], probes [#17], buildpacks [#18], managed DBs for real [#20], env/secret UX [#23], HTTPS OOTB [#26], PAT [#22], CLI [#28], typed SDKs [#29], TLS guide [#31], onboarding [#19], previews E2E [#21].
-
----
-
-## Stage 2 — Production confidence (→ GA)
-
-Multi-node E2E [#37], upgrade tests [#38], agent coverage [#39], load [#40], chaos [#41], Playwright [#42], footprint [#43], scale limits [#45], faster reconcile [#44], log retention [#25], notifications [#27], doctor/preflight [#34], examples [#35], troubleshooting [#32], build progress UX [#36], agent auth beyond bearer [#13], parallel builds [#24].
-
----
-
-## Stage 3 — Differentiation (1.x)
-
-Micro-VM GA [#46], Wasm GA [#47], WireGuard default [#48], autoscaler GA [#49], Sandboxes API [#50], Firecracker [#51], Postgres HA runbook [#52].
-
----
-
-## Stage 4 — Ecosystem
-
-MCP [#53], app catalog [#54], SAML [#55], quotas [#56], Terraform [#57].
-
----
+| `priority/*` | `P0` … `P3` | P0 = release blocker (trust, safety, data loss). P1 = needed for the milestone. P2 = confidence and UX. P3 = differentiation. |
+| `area/*` | `control-plane`, `agent`, `web`, `cli`, `sdk`, `installer`, `ci`, `docs`, `security`, `sandbox` | Component the change touches. |
+| `sandbox/*` | `runtime`, `guest`, `network`, `snapshots`, `api`, `sdk`, `cli`, `ui`, `security`, `obs`, `docs`, `integration` | Sandbox sub-area (use with `area/sandbox`). |
+| `type/*` | `bug`, `feature`, `hardening` | Kind of work. `hardening` = tests, limits and docs needed to call a feature Stable. |
+| `size/*` | `S`, `M`, `L`, `XL` | Rough effort: S ≈ a day, M ≈ a few days, L ≈ a week or more, XL = epic. |
+| `stage/*` | `0` … `4` | Roadmap stage from [`VISION.md`](VISION.md) (0 = trust and safety). |
 
 ## How to pick work
 
-1. **Security / P0** if you know Go control-plane or installer shells.
-2. **good first issue** for docs and small defaults (`#9`, `#7`, `#31`, `#32`, `#35`).
-3. **P1 product gaps** (`#14` rollback, `#16` volumes, `#18` buildpacks) if you want user-visible impact.
+1. **Security / P0** if you know the Go control plane or the installer shell scripts.
+2. **good first issue** for docs and small, well-scoped fixes.
+3. **P1 issues in the current milestone** for user-visible impact.
 
-Comment on the GitHub issue before large work; open PRs against `develop`.
+Every issue states its current state in the repo, acceptance criteria and how to test it. If what you find in the code contradicts the issue, say so in a comment: issues are verified against `main` during triage, but the code moves.

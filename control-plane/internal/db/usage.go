@@ -10,13 +10,13 @@ import (
 )
 
 type UsageRecord struct {
-	ID        int64
-	TeamID    string
-	Metric    string
-	Quantity  float64
-	Unit      string
-	Recorded  time.Time
-	Metadata  map[string]string
+	ID       int64
+	TeamID   string
+	Metric   string
+	Quantity float64
+	Unit     string
+	Recorded time.Time
+	Metadata map[string]string
 }
 
 func RecordUsage(ctx context.Context, pool *pgxpool.Pool, organizationID, teamID, metric string, quantity float64, unit string, metadata map[string]string) error {

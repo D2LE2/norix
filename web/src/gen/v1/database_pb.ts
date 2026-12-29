@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/database.proto.
  */
 export const file_v1_database: GenFile = /*@__PURE__*/
-  fileDesc("ChF2MS9kYXRhYmFzZS5wcm90bxICdjEi0QEKD01hbmFnZWREYXRhYmFzZRIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEikKBmVuZ2luZRgDIAEoDjIZLnYxLk1hbmFnZWREYXRhYmFzZUVuZ2luZRIMCgRuYW1lGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIPCgdub2RlX2lkGAYgASgJEhMKC3ZvbHVtZV9wYXRoGAcgASgJEhcKD2JhY2t1cF9zY2hlZHVsZRgIIAEoCRIWCg5sYXN0X2JhY2t1cF9hdBgJIAEoAyIxChtMaXN0TWFuYWdlZERhdGFiYXNlc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSJGChxMaXN0TWFuYWdlZERhdGFiYXNlc1Jlc3BvbnNlEiYKCWRhdGFiYXNlcxgBIAMoCzITLnYxLk1hbmFnZWREYXRhYmFzZSKEAQocQ3JlYXRlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEikKBmVuZ2luZRgCIAEoDjIZLnYxLk1hbmFnZWREYXRhYmFzZUVuZ2luZRIMCgRuYW1lGAMgASgJEhcKD2JhY2t1cF9zY2hlZHVsZRgEIAEoCSJGCh1DcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSIqChxCYWNrdXBNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJIkYKHUJhY2t1cE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlIisKHVJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJIkcKHlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSrRAQoVTWFuYWdlZERhdGFiYXNlRW5naW5lEicKI01BTkFHRURfREFUQUJBU0VfRU5HSU5FX1VOU1BFQ0lGSUVEEAASJAogTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfUE9TVEdSRVMQARIhCh1NQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9NWVNRTBACEiEKHU1BTkFHRURfREFUQUJBU0VfRU5HSU5FX1JFRElTEAMSIwofTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfTU9OR09EQhAEMokDCg9EYXRhYmFzZVNlcnZpY2USWQoUTGlzdE1hbmFnZWREYXRhYmFzZXMSHy52MS5MaXN0TWFuYWdlZERhdGFiYXNlc1JlcXVlc3QaIC52MS5MaXN0TWFuYWdlZERhdGFiYXNlc1Jlc3BvbnNlElwKFUNyZWF0ZU1hbmFnZWREYXRhYmFzZRIgLnYxLkNyZWF0ZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QaIS52MS5DcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJcChVCYWNrdXBNYW5hZ2VkRGF0YWJhc2USIC52MS5CYWNrdXBNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0GiEudjEuQmFja3VwTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USXwoWUmVzdG9yZU1hbmFnZWREYXRhYmFzZRIhLnYxLlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0GiIudjEuUmVzdG9yZU1hbmFnZWREYXRhYmFzZVJlc3BvbnNlQoIBCgZjb20udjFCDURhdGFiYXNlUHJvdG9QAVpBZ2l0aHViLmNvbS94aXJvbjkwMjIyNC9ub3JpeC9jb250cm9sLXBsYW5lL2ludGVybmFsL2dlbi92MTtwYWFzdjGiAgNWWFiqAgJWMcoCAlYx4gIOVjFcR1BCTWV0YWRhdGHqAgJWMWIGcHJvdG8z");
+  fileDesc("ChF2MS9kYXRhYmFzZS5wcm90bxICdjEihQMKD01hbmFnZWREYXRhYmFzZRIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEikKBmVuZ2luZRgDIAEoDjIZLnYxLk1hbmFnZWREYXRhYmFzZUVuZ2luZRIMCgRuYW1lGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIPCgdub2RlX2lkGAYgASgJEhMKC3ZvbHVtZV9wYXRoGAcgASgJEhcKD2JhY2t1cF9zY2hlZHVsZRgIIAEoCRIWCg5sYXN0X2JhY2t1cF9hdBgJIAEoAxIWCg5jb25uZWN0aW9uX3VyaRgKIAEoCRIRCglob3N0X3BvcnQYCyABKAUSFAoMY29udGFpbmVyX2lkGAwgASgJEhIKCmxhc3RfZXJyb3IYDSABKAkSEwoLYmFja3VwX2tlZXAYDiABKAUSFgoObmV4dF9iYWNrdXBfYXQYDyABKAMSFgoOZW52aXJvbm1lbnRfaWQYECABKAkSGAoQZW52aXJvbm1lbnRfbmFtZRgRIAEoCSIxChtMaXN0TWFuYWdlZERhdGFiYXNlc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSJGChxMaXN0TWFuYWdlZERhdGFiYXNlc1Jlc3BvbnNlEiYKCWRhdGFiYXNlcxgBIAMoCzITLnYxLk1hbmFnZWREYXRhYmFzZSInChlHZXRNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJInUKGkdldE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlEjAKCm9wZXJhdGlvbnMYAiADKAsyHC52MS5NYW5hZ2VkRGF0YWJhc2VPcGVyYXRpb24i1AEKGE1hbmFnZWREYXRhYmFzZU9wZXJhdGlvbhIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIRCgliYWNrdXBfaWQYBCABKAkSDAoEZmlsZRgFIAEoCRINCgVlcnJvchgGIAEoCRIOCgZyZW1vdGUYByABKAgSEgoKc2l6ZV9ieXRlcxgIIAEoAxISCgpjcmVhdGVkX2F0GAkgASgDEhMKC2ZpbmlzaGVkX2F0GAogASgDEhEKCXNjaGVkdWxlZBgLIAEoCCItCh9SZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmlSZXF1ZXN0EgoKAmlkGAEgASgJIjoKIFJldmVhbE1hbmFnZWREYXRhYmFzZVVyaVJlc3BvbnNlEhYKDmNvbm5lY3Rpb25fdXJpGAEgASgJIpwBChxDcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSKQoGZW5naW5lGAIgASgOMhkudjEuTWFuYWdlZERhdGFiYXNlRW5naW5lEgwKBG5hbWUYAyABKAkSFwoPYmFja3VwX3NjaGVkdWxlGAQgASgJEhYKDmVudmlyb25tZW50X2lkGAUgASgJIkYKHUNyZWF0ZU1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlIioKHERlbGV0ZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QSCgoCaWQYASABKAkiRgodRGVsZXRlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USJQoIZGF0YWJhc2UYASABKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2UiKgocQmFja3VwTWFuYWdlZERhdGFiYXNlUmVxdWVzdBIKCgJpZBgBIAEoCSJGCh1CYWNrdXBNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSJOCiBTZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghzY2hlZHVsZRgCIAEoCRIMCgRrZWVwGAMgASgFIkoKIVNldE1hbmFnZWREYXRhYmFzZUJhY2t1cHNSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSJDCiJEZWxldGVNYW5hZ2VkRGF0YWJhc2VCYWNrdXBSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCWJhY2t1cF9pZBgCIAEoCSIlCiNEZWxldGVNYW5hZ2VkRGF0YWJhc2VCYWNrdXBSZXNwb25zZSI+Ch1SZXN0b3JlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgliYWNrdXBfaWQYAiABKAkiRwoeUmVzdG9yZU1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlKtEBChVNYW5hZ2VkRGF0YWJhc2VFbmdpbmUSJwojTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfVU5TUEVDSUZJRUQQABIkCiBNQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9QT1NUR1JFUxABEiEKHU1BTkFHRURfREFUQUJBU0VfRU5HSU5FX01ZU1FMEAISIQodTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfUkVESVMQAxIjCh9NQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9NT05HT0RCEAQy/QYKD0RhdGFiYXNlU2VydmljZRJZChRMaXN0TWFuYWdlZERhdGFiYXNlcxIfLnYxLkxpc3RNYW5hZ2VkRGF0YWJhc2VzUmVxdWVzdBogLnYxLkxpc3RNYW5hZ2VkRGF0YWJhc2VzUmVzcG9uc2USUwoSR2V0TWFuYWdlZERhdGFiYXNlEh0udjEuR2V0TWFuYWdlZERhdGFiYXNlUmVxdWVzdBoeLnYxLkdldE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlElwKFUNyZWF0ZU1hbmFnZWREYXRhYmFzZRIgLnYxLkNyZWF0ZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QaIS52MS5DcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJcChVEZWxldGVNYW5hZ2VkRGF0YWJhc2USIC52MS5EZWxldGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0GiEudjEuRGVsZXRlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USXAoVQmFja3VwTWFuYWdlZERhdGFiYXNlEiAudjEuQmFja3VwTWFuYWdlZERhdGFiYXNlUmVxdWVzdBohLnYxLkJhY2t1cE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEl8KFlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2USIS52MS5SZXN0b3JlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBoiLnYxLlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJoChlTZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzEiQudjEuU2V0TWFuYWdlZERhdGFiYXNlQmFja3Vwc1JlcXVlc3QaJS52MS5TZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzUmVzcG9uc2USbgobRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwEiYudjEuRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwUmVxdWVzdBonLnYxLkRlbGV0ZU1hbmFnZWREYXRhYmFzZUJhY2t1cFJlc3BvbnNlEmUKGFJldmVhbE1hbmFnZWREYXRhYmFzZVVyaRIjLnYxLlJldmVhbE1hbmFnZWREYXRhYmFzZVVyaVJlcXVlc3QaJC52MS5SZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmlSZXNwb25zZUJ8CgZjb20udjFCDURhdGFiYXNlUHJvdG9QAVo7Z2l0aHViLmNvbS9EMkxFMi9ub3JpeC9jb250cm9sLXBsYW5lL2ludGVybmFsL2dlbi92MTtwYWFzdjGiAgNWWFiqAgJWMcoCAlYx4gIOVjFcR1BCTWV0YWRhdGHqAgJWMWIGcHJvdG8z");
 
 /**
  * @generated from message v1.ManagedDatabase
@@ -52,6 +52,8 @@ export type ManagedDatabase = Message<"v1.ManagedDatabase"> & {
   volumePath: string;
 
   /**
+   * Automatic backups, in the format of crontab and in UTC. Empty: none.
+   *
    * @generated from field: string backup_schedule = 8;
    */
   backupSchedule: string;
@@ -60,6 +62,52 @@ export type ManagedDatabase = Message<"v1.ManagedDatabase"> & {
    * @generated from field: int64 last_backup_at = 9;
    */
   lastBackupAt: bigint;
+
+  /**
+   * Without the password. RevealManagedDatabaseUri returns the complete one.
+   *
+   * @generated from field: string connection_uri = 10;
+   */
+  connectionUri: string;
+
+  /**
+   * @generated from field: int32 host_port = 11;
+   */
+  hostPort: number;
+
+  /**
+   * @generated from field: string container_id = 12;
+   */
+  containerId: string;
+
+  /**
+   * Last provision/reconcile error from the agent (empty when healthy).
+   *
+   * @generated from field: string last_error = 13;
+   */
+  lastError: string;
+
+  /**
+   * Automatic backups that stay. The older ones are deleted.
+   *
+   * @generated from field: int32 backup_keep = 14;
+   */
+  backupKeep: number;
+
+  /**
+   * @generated from field: int64 next_backup_at = 15;
+   */
+  nextBackupAt: bigint;
+
+  /**
+   * @generated from field: string environment_id = 16;
+   */
+  environmentId: string;
+
+  /**
+   * @generated from field: string environment_name = 17;
+   */
+  environmentName: string;
 };
 
 /**
@@ -104,6 +152,164 @@ export const ListManagedDatabasesResponseSchema: GenMessage<ListManagedDatabases
   messageDesc(file_v1_database, 2);
 
 /**
+ * @generated from message v1.GetManagedDatabaseRequest
+ */
+export type GetManagedDatabaseRequest = Message<"v1.GetManagedDatabaseRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message v1.GetManagedDatabaseRequest.
+ * Use `create(GetManagedDatabaseRequestSchema)` to create a new message.
+ */
+export const GetManagedDatabaseRequestSchema: GenMessage<GetManagedDatabaseRequest> = /*@__PURE__*/
+  messageDesc(file_v1_database, 3);
+
+/**
+ * @generated from message v1.GetManagedDatabaseResponse
+ */
+export type GetManagedDatabaseResponse = Message<"v1.GetManagedDatabaseResponse"> & {
+  /**
+   * @generated from field: v1.ManagedDatabase database = 1;
+   */
+  database?: ManagedDatabase | undefined;
+
+  /**
+   * Last backups and restores, newest first.
+   *
+   * @generated from field: repeated v1.ManagedDatabaseOperation operations = 2;
+   */
+  operations: ManagedDatabaseOperation[];
+};
+
+/**
+ * Describes the message v1.GetManagedDatabaseResponse.
+ * Use `create(GetManagedDatabaseResponseSchema)` to create a new message.
+ */
+export const GetManagedDatabaseResponseSchema: GenMessage<GetManagedDatabaseResponse> = /*@__PURE__*/
+  messageDesc(file_v1_database, 4);
+
+/**
+ * A backup or a restore. The agent on the server of the database runs it.
+ *
+ * @generated from message v1.ManagedDatabaseOperation
+ */
+export type ManagedDatabaseOperation = Message<"v1.ManagedDatabaseOperation"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * backup | restore
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * pending | running | done | failed | deleting
+   *
+   * @generated from field: string status = 3;
+   */
+  status: string;
+
+  /**
+   * For a restore, the backup it reads.
+   *
+   * @generated from field: string backup_id = 4;
+   */
+  backupId: string;
+
+  /**
+   * @generated from field: string file = 5;
+   */
+  file: string;
+
+  /**
+   * Why it failed.
+   *
+   * @generated from field: string error = 6;
+   */
+  error: string;
+
+  /**
+   * The backup is also in S3.
+   *
+   * @generated from field: bool remote = 7;
+   */
+  remote: boolean;
+
+  /**
+   * @generated from field: int64 size_bytes = 8;
+   */
+  sizeBytes: bigint;
+
+  /**
+   * @generated from field: int64 created_at = 9;
+   */
+  createdAt: bigint;
+
+  /**
+   * @generated from field: int64 finished_at = 10;
+   */
+  finishedAt: bigint;
+
+  /**
+   * Started by the schedule.
+   *
+   * @generated from field: bool scheduled = 11;
+   */
+  scheduled: boolean;
+};
+
+/**
+ * Describes the message v1.ManagedDatabaseOperation.
+ * Use `create(ManagedDatabaseOperationSchema)` to create a new message.
+ */
+export const ManagedDatabaseOperationSchema: GenMessage<ManagedDatabaseOperation> = /*@__PURE__*/
+  messageDesc(file_v1_database, 5);
+
+/**
+ * @generated from message v1.RevealManagedDatabaseUriRequest
+ */
+export type RevealManagedDatabaseUriRequest = Message<"v1.RevealManagedDatabaseUriRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message v1.RevealManagedDatabaseUriRequest.
+ * Use `create(RevealManagedDatabaseUriRequestSchema)` to create a new message.
+ */
+export const RevealManagedDatabaseUriRequestSchema: GenMessage<RevealManagedDatabaseUriRequest> = /*@__PURE__*/
+  messageDesc(file_v1_database, 6);
+
+/**
+ * @generated from message v1.RevealManagedDatabaseUriResponse
+ */
+export type RevealManagedDatabaseUriResponse = Message<"v1.RevealManagedDatabaseUriResponse"> & {
+  /**
+   * Includes the password. Works from the apps of the same project on the same server.
+   *
+   * @generated from field: string connection_uri = 1;
+   */
+  connectionUri: string;
+};
+
+/**
+ * Describes the message v1.RevealManagedDatabaseUriResponse.
+ * Use `create(RevealManagedDatabaseUriResponseSchema)` to create a new message.
+ */
+export const RevealManagedDatabaseUriResponseSchema: GenMessage<RevealManagedDatabaseUriResponse> = /*@__PURE__*/
+  messageDesc(file_v1_database, 7);
+
+/**
  * @generated from message v1.CreateManagedDatabaseRequest
  */
 export type CreateManagedDatabaseRequest = Message<"v1.CreateManagedDatabaseRequest"> & {
@@ -123,9 +329,18 @@ export type CreateManagedDatabaseRequest = Message<"v1.CreateManagedDatabaseRequ
   name: string;
 
   /**
+   * Five fields of crontab in UTC, for example "0 3 * * *". Empty: no automatic backups.
+   *
    * @generated from field: string backup_schedule = 4;
    */
   backupSchedule: string;
+
+  /**
+   * Empty: Production (#616).
+   *
+   * @generated from field: string environment_id = 5;
+   */
+  environmentId: string;
 };
 
 /**
@@ -133,7 +348,7 @@ export type CreateManagedDatabaseRequest = Message<"v1.CreateManagedDatabaseRequ
  * Use `create(CreateManagedDatabaseRequestSchema)` to create a new message.
  */
 export const CreateManagedDatabaseRequestSchema: GenMessage<CreateManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 3);
+  messageDesc(file_v1_database, 8);
 
 /**
  * @generated from message v1.CreateManagedDatabaseResponse
@@ -150,7 +365,41 @@ export type CreateManagedDatabaseResponse = Message<"v1.CreateManagedDatabaseRes
  * Use `create(CreateManagedDatabaseResponseSchema)` to create a new message.
  */
 export const CreateManagedDatabaseResponseSchema: GenMessage<CreateManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 4);
+  messageDesc(file_v1_database, 9);
+
+/**
+ * @generated from message v1.DeleteManagedDatabaseRequest
+ */
+export type DeleteManagedDatabaseRequest = Message<"v1.DeleteManagedDatabaseRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message v1.DeleteManagedDatabaseRequest.
+ * Use `create(DeleteManagedDatabaseRequestSchema)` to create a new message.
+ */
+export const DeleteManagedDatabaseRequestSchema: GenMessage<DeleteManagedDatabaseRequest> = /*@__PURE__*/
+  messageDesc(file_v1_database, 10);
+
+/**
+ * @generated from message v1.DeleteManagedDatabaseResponse
+ */
+export type DeleteManagedDatabaseResponse = Message<"v1.DeleteManagedDatabaseResponse"> & {
+  /**
+   * @generated from field: v1.ManagedDatabase database = 1;
+   */
+  database?: ManagedDatabase | undefined;
+};
+
+/**
+ * Describes the message v1.DeleteManagedDatabaseResponse.
+ * Use `create(DeleteManagedDatabaseResponseSchema)` to create a new message.
+ */
+export const DeleteManagedDatabaseResponseSchema: GenMessage<DeleteManagedDatabaseResponse> = /*@__PURE__*/
+  messageDesc(file_v1_database, 11);
 
 /**
  * @generated from message v1.BackupManagedDatabaseRequest
@@ -167,7 +416,7 @@ export type BackupManagedDatabaseRequest = Message<"v1.BackupManagedDatabaseRequ
  * Use `create(BackupManagedDatabaseRequestSchema)` to create a new message.
  */
 export const BackupManagedDatabaseRequestSchema: GenMessage<BackupManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 5);
+  messageDesc(file_v1_database, 12);
 
 /**
  * @generated from message v1.BackupManagedDatabaseResponse
@@ -184,7 +433,90 @@ export type BackupManagedDatabaseResponse = Message<"v1.BackupManagedDatabaseRes
  * Use `create(BackupManagedDatabaseResponseSchema)` to create a new message.
  */
 export const BackupManagedDatabaseResponseSchema: GenMessage<BackupManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 6);
+  messageDesc(file_v1_database, 13);
+
+/**
+ * @generated from message v1.SetManagedDatabaseBackupsRequest
+ */
+export type SetManagedDatabaseBackupsRequest = Message<"v1.SetManagedDatabaseBackupsRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Five fields of crontab in UTC, for example "0 3 * * *". Empty: no automatic backups.
+   *
+   * @generated from field: string schedule = 2;
+   */
+  schedule: string;
+
+  /**
+   * Automatic backups that stay, from 1 to 100. 0: no change.
+   *
+   * @generated from field: int32 keep = 3;
+   */
+  keep: number;
+};
+
+/**
+ * Describes the message v1.SetManagedDatabaseBackupsRequest.
+ * Use `create(SetManagedDatabaseBackupsRequestSchema)` to create a new message.
+ */
+export const SetManagedDatabaseBackupsRequestSchema: GenMessage<SetManagedDatabaseBackupsRequest> = /*@__PURE__*/
+  messageDesc(file_v1_database, 14);
+
+/**
+ * @generated from message v1.SetManagedDatabaseBackupsResponse
+ */
+export type SetManagedDatabaseBackupsResponse = Message<"v1.SetManagedDatabaseBackupsResponse"> & {
+  /**
+   * @generated from field: v1.ManagedDatabase database = 1;
+   */
+  database?: ManagedDatabase | undefined;
+};
+
+/**
+ * Describes the message v1.SetManagedDatabaseBackupsResponse.
+ * Use `create(SetManagedDatabaseBackupsResponseSchema)` to create a new message.
+ */
+export const SetManagedDatabaseBackupsResponseSchema: GenMessage<SetManagedDatabaseBackupsResponse> = /*@__PURE__*/
+  messageDesc(file_v1_database, 15);
+
+/**
+ * @generated from message v1.DeleteManagedDatabaseBackupRequest
+ */
+export type DeleteManagedDatabaseBackupRequest = Message<"v1.DeleteManagedDatabaseBackupRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string backup_id = 2;
+   */
+  backupId: string;
+};
+
+/**
+ * Describes the message v1.DeleteManagedDatabaseBackupRequest.
+ * Use `create(DeleteManagedDatabaseBackupRequestSchema)` to create a new message.
+ */
+export const DeleteManagedDatabaseBackupRequestSchema: GenMessage<DeleteManagedDatabaseBackupRequest> = /*@__PURE__*/
+  messageDesc(file_v1_database, 16);
+
+/**
+ * @generated from message v1.DeleteManagedDatabaseBackupResponse
+ */
+export type DeleteManagedDatabaseBackupResponse = Message<"v1.DeleteManagedDatabaseBackupResponse"> & {
+};
+
+/**
+ * Describes the message v1.DeleteManagedDatabaseBackupResponse.
+ * Use `create(DeleteManagedDatabaseBackupResponseSchema)` to create a new message.
+ */
+export const DeleteManagedDatabaseBackupResponseSchema: GenMessage<DeleteManagedDatabaseBackupResponse> = /*@__PURE__*/
+  messageDesc(file_v1_database, 17);
 
 /**
  * @generated from message v1.RestoreManagedDatabaseRequest
@@ -194,6 +526,13 @@ export type RestoreManagedDatabaseRequest = Message<"v1.RestoreManagedDatabaseRe
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * Empty: the newest backup.
+   *
+   * @generated from field: string backup_id = 2;
+   */
+  backupId: string;
 };
 
 /**
@@ -201,7 +540,7 @@ export type RestoreManagedDatabaseRequest = Message<"v1.RestoreManagedDatabaseRe
  * Use `create(RestoreManagedDatabaseRequestSchema)` to create a new message.
  */
 export const RestoreManagedDatabaseRequestSchema: GenMessage<RestoreManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 7);
+  messageDesc(file_v1_database, 18);
 
 /**
  * @generated from message v1.RestoreManagedDatabaseResponse
@@ -218,7 +557,7 @@ export type RestoreManagedDatabaseResponse = Message<"v1.RestoreManagedDatabaseR
  * Use `create(RestoreManagedDatabaseResponseSchema)` to create a new message.
  */
 export const RestoreManagedDatabaseResponseSchema: GenMessage<RestoreManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 8);
+  messageDesc(file_v1_database, 19);
 
 /**
  * @generated from enum v1.ManagedDatabaseEngine
@@ -269,12 +608,28 @@ export const DatabaseService: GenService<{
     output: typeof ListManagedDatabasesResponseSchema;
   },
   /**
+   * @generated from rpc v1.DatabaseService.GetManagedDatabase
+   */
+  getManagedDatabase: {
+    methodKind: "unary";
+    input: typeof GetManagedDatabaseRequestSchema;
+    output: typeof GetManagedDatabaseResponseSchema;
+  },
+  /**
    * @generated from rpc v1.DatabaseService.CreateManagedDatabase
    */
   createManagedDatabase: {
     methodKind: "unary";
     input: typeof CreateManagedDatabaseRequestSchema;
     output: typeof CreateManagedDatabaseResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.DatabaseService.DeleteManagedDatabase
+   */
+  deleteManagedDatabase: {
+    methodKind: "unary";
+    input: typeof DeleteManagedDatabaseRequestSchema;
+    output: typeof DeleteManagedDatabaseResponseSchema;
   },
   /**
    * @generated from rpc v1.DatabaseService.BackupManagedDatabase
@@ -291,6 +646,30 @@ export const DatabaseService: GenService<{
     methodKind: "unary";
     input: typeof RestoreManagedDatabaseRequestSchema;
     output: typeof RestoreManagedDatabaseResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.DatabaseService.SetManagedDatabaseBackups
+   */
+  setManagedDatabaseBackups: {
+    methodKind: "unary";
+    input: typeof SetManagedDatabaseBackupsRequestSchema;
+    output: typeof SetManagedDatabaseBackupsResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.DatabaseService.DeleteManagedDatabaseBackup
+   */
+  deleteManagedDatabaseBackup: {
+    methodKind: "unary";
+    input: typeof DeleteManagedDatabaseBackupRequestSchema;
+    output: typeof DeleteManagedDatabaseBackupResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.DatabaseService.RevealManagedDatabaseUri
+   */
+  revealManagedDatabaseUri: {
+    methodKind: "unary";
+    input: typeof RevealManagedDatabaseUriRequestSchema;
+    output: typeof RevealManagedDatabaseUriResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_v1_database, 0);

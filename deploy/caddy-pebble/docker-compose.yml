@@ -21,13 +21,15 @@ services:
     ports:
       - "80:80"
       - "443:443"
-      - "2019:2019" # API de administración para recargas en caliente (POST /load)
+      - "127.0.0.1:2019:2019" # API de administración para recargas en caliente (POST /load)
     volumes:
       - caddy_data:/data
       - caddy_config:/config
     environment:
       # Apunta el entorno ACME de Caddy hacia el servidor de pruebas local (Pebble)
       - ACME_CA=https://pebble:14000/dir
+      # Dentro del contenedor escucha en todas las interfaces; en el host solo se publica en 127.0.0.1.
+      - CADDY_ADMIN=0.0.0.0:2019
     depends_on:
       - pebble
     networks:

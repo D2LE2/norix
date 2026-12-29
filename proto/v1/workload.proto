@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package v1;
 
-option go_package = "github.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1";
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
 
 enum RuntimeType {
   RUNTIME_TYPE_UNSPECIFIED = 0;
@@ -49,10 +49,51 @@ message Workload {
   string stack_id = 30;
   string compose_service = 31;
   string compose_spec_json = 32;
+  // rolling | recreate (#15)
+  string update_strategy = 33;
+  int32 max_surge = 34;
+  int32 max_unavailable = 35;
+  // JSON ProbeSpec (#17): {readiness,liveness}
+  string probe_spec_json = 36;
+  bool ready = 37;
+  string probe_status_json = 38;
+  // Named Docker volumes (#16); node-local, sticky placement.
+  repeated VolumeMount volume_mounts = 39;
+  // Pending backup|delete op JSON (read-only in list responses).
+  string volume_pending_op_json = 40;
+  // Completed volume backups JSON array.
+  string volume_backups_json = 41;
+  // Preferred host publish port (0 = auto). Assigned port remains host_port.
+  int32 preferred_host_port = 42;
+  // Project environment (staging, production, …). Empty on create → default for project.
+  string environment_id = 43;
+  // Node where the replicas go while it can take them; empty is automatic. In an update, a request
+  // without this field keeps the saved value (#574).
+  optional string preferred_node_id = 44;
+  // Where each replica is (read-only, only in list responses). Not "replicas": some
+  // clients send that name with a number, and it has to stay ignored.
+  repeated WorkloadReplica placements = 45;
+}
+
+message WorkloadReplica {
+  int32 index = 1;
+  string node_id = 2;
+  string node_name = 3;
+  string status = 4;
+  string endpoint = 5;
+  bool ready = 6;
+}
+
+message VolumeMount {
+  string name = 1;
+  string mount_path = 2;
+  bool read_only = 3;
 }
 
 message ListWorkloadsRequest {
   string project_id = 1;
+  // When set, only workloads in this environment are returned.
+  string environment_id = 2;
 }
 
 message ListWorkloadsResponse {
@@ -67,8 +108,21 @@ message UpdateWorkloadResponse {
   Workload workload = 1;
 }
 
+// Deleting is asynchronous: the workload stays listed as "deleting" until its node confirms
+// that the container is gone, and as "orphaned" when an offline node does not answer.
 message DeleteWorkloadRequest {
   string id = 1;
+  // Remove an "orphaned" workload without that confirmation. Its container may still exist on
+  // the node. Rejected with FAILED_PRECONDITION in any other state.
+  bool force = 2;
+}
+
+message StopWorkloadRequest {
+  string workload_id = 1;
+}
+
+message StopWorkloadResponse {
+  string status = 1;
 }
 
 message DeleteWorkloadResponse {}
@@ -78,9 +132,22 @@ message CreateWorkloadRequest {
 }
 message CreateWorkloadResponse { Workload workload = 1; }
 
+// Copies the settings of an application to an environment of its project (#617). The new one has no
+// domains and no data, and does not run until its first deployment.
+message DuplicateWorkloadRequest {
+  string id = 1;
+  string environment_id = 2;
+  string name = 3;
+  // Names of the variables that the new application does not get.
+  repeated string omit_variables = 4;
+}
+message DuplicateWorkloadResponse { Workload workload = 1; }
+
 message DeployRequest {
   Workload workload = 1;
   int32 container_port = 2;
+  // 0 = auto-allocate in HostPortMin–Max; otherwise request this host publish port.
+  int32 host_port = 3;
 }
 
 message DeployResponse {
@@ -170,11 +237,128 @@ message DeployComposeStackRequest {
   string git_ref = 4;
   string compose_path = 5;
   repeated ComposeServiceSpec services = 6;
+  // Empty: Production.
+  string environment_id = 7;
 }
 
 message DeployComposeStackResponse {
   string stack_id = 1;
   repeated Workload workloads = 2;
+}
+
+// Compose stack deployed as a unit by the agent with `docker compose up` (#143).
+message ComposeStackService {
+  string name = 1;
+  string state = 2;   // running | exited | restarting | created | paused | dead
+  string health = 3;  // healthy | unhealthy | starting | ""
+  int32 exit_code = 4;
+  string image = 5;
+  string ports = 6;
+  // Container port the edge dials on the project network (#146). 0 = unknown.
+  int32 container_port = 7;
+}
+
+message ComposeVolume {
+  string name = 1;
+  string kind = 2; // named | bind
+  string source = 3;
+}
+
+message ComposeStack {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string git_url = 4;
+  string git_ref = 5;
+  string compose_path = 6;
+  string assigned_node_id = 7;
+  string desired_action = 8; // up | stop | down | none
+  int64 desired_generation = 9;
+  int64 observed_generation = 10;
+  // pending | deploying | running | degraded | stopped | failed | removing
+  string status = 11;
+  string message = 12;
+  repeated ComposeStackService services = 13;
+  string compose_project = 14;
+  string created_at = 15;
+  string updated_at = 16;
+  // Services that keep a published host port. Everyone else is internal (#146).
+  repeated string public_services = 17;
+  // service name → hostname. The edge dials the service on the project network.
+  map<string, string> domains = 18;
+  // Names only. Values stay encrypted and are never returned (#145).
+  repeated string variable_names = 19;
+  repeated ComposeVolume volumes = 20;
+  bool purge_volumes = 21;
+  string environment_id = 22;
+}
+
+message CreateComposeStackRequest {
+  string project_id = 1;
+  string name = 2;
+  string git_url = 3;
+  string git_ref = 4;
+  string compose_path = 5;
+  repeated string public_services = 6;
+  map<string, string> domains = 7;
+  // Plaintext on the wire once; stored encrypted. Never logged.
+  map<string, string> variables = 8;
+  // Empty: Production.
+  string environment_id = 9;
+}
+
+message UpdateComposeStackRequest {
+  string id = 1;
+  repeated string public_services = 2;
+  map<string, string> domains = 3;
+  // Non-empty value sets the variable. Empty value deletes it.
+  map<string, string> variables = 4;
+}
+
+message UpdateComposeStackResponse {
+  ComposeStack stack = 1;
+}
+
+message CreateComposeStackResponse {
+  ComposeStack stack = 1;
+}
+
+message ListComposeStacksRequest {
+  string project_id = 1;
+}
+
+message ListComposeStacksResponse {
+  repeated ComposeStack stacks = 1;
+}
+
+message GetComposeStackRequest {
+  string id = 1;
+  // Optional service filter for logs; empty = all services.
+  string service = 2;
+  int32 tail_lines = 3;
+}
+
+message ComposeStackLogLine {
+  string service = 1;
+  string line = 2;
+  string created_at = 3;
+}
+
+message GetComposeStackResponse {
+  ComposeStack stack = 1;
+  repeated ComposeStackLogLine logs = 2;
+}
+
+message ComposeStackActionRequest {
+  string id = 1;
+  // start | stop | redeploy | delete
+  string action = 2;
+  // Delete only. Removes named volumes and the checkout (#147).
+  bool purge_volumes = 3;
+}
+
+message ComposeStackActionResponse {
+  ComposeStack stack = 1;
 }
 
 message ListBuildsRequest {
@@ -231,27 +415,273 @@ message UnassignDomainRequest {
 
 message UnassignDomainResponse {}
 
+// Immutable deploy snapshot for rollback (#14).
+message WorkloadRelease {
+  string id = 1;
+  string workload_id = 2;
+  string deployment_id = 3;
+  int64 generation = 4;
+  string image_or_source = 5;
+  string image_digest = 6;
+  map<string, string> env_vars = 7; // masked in list responses
+  int32 container_port = 8;
+  int32 cpu_shares = 9;
+  int64 memory_limit_mb = 10;
+  string source = 11; // deploy | rollback | auto-rollback
+  string created_at = 12;
+}
+
+message ListWorkloadReleasesRequest {
+  string workload_id = 1;
+  int32 limit = 2;
+}
+
+message ListWorkloadReleasesResponse {
+  repeated WorkloadRelease releases = 1;
+}
+
+message RollbackWorkloadRequest {
+  string workload_id = 1;
+  string release_id = 2;
+}
+
+message RollbackWorkloadResponse {
+  string deployment_id = 1;
+  string status = 2;
+  int32 host_port = 3;
+  string assigned_node_id = 4;
+  WorkloadRelease release = 5;
+}
+
+// Reveal plaintext env (#23). Owner/admin only; audited.
+message RevealWorkloadEnvRequest {
+  string workload_id = 1;
+}
+
+message RevealWorkloadEnvResponse {
+  map<string, string> env_vars = 1;
+}
+
+// Application private store + shared refs (#254 / ADR-007).
+message ListApplicationSharedVariablesRequest {
+  string workload_id = 1;
+}
+
+message ListApplicationSharedVariablesResponse {
+  repeated ScopedVariableEntry entries = 1;
+}
+
+message UpsertApplicationSharedVariableRequest {
+  string workload_id = 1;
+  string key = 2;
+  string value = 3;
+  bool is_secret = 4;
+}
+
+message UpsertApplicationSharedVariableResponse {
+  ScopedVariableEntry entry = 1;
+}
+
+message DeleteApplicationSharedVariableRequest {
+  string workload_id = 1;
+  string key = 2;
+}
+
+message DeleteApplicationSharedVariableResponse {}
+
+message WorkloadVariableRef {
+  string id = 1;
+  string store_id = 2;
+  string scope_type = 3;
+  string scope_id = 4;
+  string entry_key = 5;
+  string alias = 6;
+  bool is_secret = 7;
+}
+
+message ListWorkloadVariableRefsRequest {
+  string workload_id = 1;
+}
+
+message ListWorkloadVariableRefsResponse {
+  repeated WorkloadVariableRef refs = 1;
+}
+
+message UpsertWorkloadVariableRefRequest {
+  string workload_id = 1;
+  string store_id = 2;
+  string entry_key = 3;
+  string alias = 4;
+}
+
+message UpsertWorkloadVariableRefResponse {
+  WorkloadVariableRef ref = 1;
+}
+
+message DeleteWorkloadVariableRefRequest {
+  string workload_id = 1;
+  string store_id = 2;
+  string entry_key = 3;
+}
+
+message DeleteWorkloadVariableRefResponse {}
+
+message SharedVariableCatalogItem {
+  string store_id = 1;
+  string scope_type = 2;
+  string scope_id = 3;
+  string scope_name = 4;
+  string key = 5;
+  bool is_secret = 6;
+}
+
+message ListSharedVariableCatalogRequest {
+  string workload_id = 1;
+}
+
+message ListSharedVariableCatalogResponse {
+  repeated SharedVariableCatalogItem items = 1;
+}
+
 service WorkloadService {
   rpc CreateWorkload(CreateWorkloadRequest) returns (CreateWorkloadResponse);
+  rpc DuplicateWorkload(DuplicateWorkloadRequest) returns (DuplicateWorkloadResponse);
   rpc Deploy(DeployRequest) returns (DeployResponse);
   rpc DeployFromGit(DeployFromGitRequest) returns (DeployFromGitResponse);
   rpc AnalyzeComposeFromGit(AnalyzeComposeFromGitRequest) returns (AnalyzeComposeFromGitResponse);
   rpc DeployComposeStack(DeployComposeStackRequest) returns (DeployComposeStackResponse);
+  rpc CreateComposeStack(CreateComposeStackRequest) returns (CreateComposeStackResponse);
+  rpc ListComposeStacks(ListComposeStacksRequest) returns (ListComposeStacksResponse);
+  rpc GetComposeStack(GetComposeStackRequest) returns (GetComposeStackResponse);
+  rpc UpdateComposeStack(UpdateComposeStackRequest) returns (UpdateComposeStackResponse);
+  rpc ComposeStackAction(ComposeStackActionRequest) returns (ComposeStackActionResponse);
   rpc ListWorkloads(ListWorkloadsRequest) returns (ListWorkloadsResponse);
   rpc UpdateWorkload(UpdateWorkloadRequest) returns (UpdateWorkloadResponse);
   rpc DeleteWorkload(DeleteWorkloadRequest) returns (DeleteWorkloadResponse);
+  rpc StopWorkload(StopWorkloadRequest) returns (StopWorkloadResponse);
   rpc GetWorkloadLogs(GetWorkloadLogsRequest) returns (GetWorkloadLogsResponse);
   rpc ListBuilds(ListBuildsRequest) returns (ListBuildsResponse);
   rpc GetBuildLogs(GetBuildLogsRequest) returns (GetBuildLogsResponse);
   rpc AssignDomain(AssignDomainRequest) returns (AssignDomainResponse);
   rpc ListDomains(ListDomainsRequest) returns (ListDomainsResponse);
   rpc UnassignDomain(UnassignDomainRequest) returns (UnassignDomainResponse);
+  rpc ListWorkloadReleases(ListWorkloadReleasesRequest) returns (ListWorkloadReleasesResponse);
+  rpc RollbackWorkload(RollbackWorkloadRequest) returns (RollbackWorkloadResponse);
+  rpc RevealWorkloadEnv(RevealWorkloadEnvRequest) returns (RevealWorkloadEnvResponse);
+  rpc BackupWorkloadVolume(BackupWorkloadVolumeRequest) returns (BackupWorkloadVolumeResponse);
+  rpc DeleteWorkloadVolume(DeleteWorkloadVolumeRequest) returns (DeleteWorkloadVolumeResponse);
+  rpc ListWorkloadVolumeBackups(ListWorkloadVolumeBackupsRequest) returns (ListWorkloadVolumeBackupsResponse);
+  rpc SetWorkloadVolumeBackups(SetWorkloadVolumeBackupsRequest) returns (SetWorkloadVolumeBackupsResponse);
+  rpc RestoreWorkloadVolume(RestoreWorkloadVolumeRequest) returns (RestoreWorkloadVolumeResponse);
+  rpc DeleteWorkloadVolumeBackup(DeleteWorkloadVolumeBackupRequest) returns (DeleteWorkloadVolumeBackupResponse);
+  // Application private store + shared refs (#250 / #254).
+  rpc ListApplicationSharedVariables(ListApplicationSharedVariablesRequest) returns (ListApplicationSharedVariablesResponse);
+  rpc UpsertApplicationSharedVariable(UpsertApplicationSharedVariableRequest) returns (UpsertApplicationSharedVariableResponse);
+  rpc DeleteApplicationSharedVariable(DeleteApplicationSharedVariableRequest) returns (DeleteApplicationSharedVariableResponse);
+  rpc ListWorkloadVariableRefs(ListWorkloadVariableRefsRequest) returns (ListWorkloadVariableRefsResponse);
+  rpc UpsertWorkloadVariableRef(UpsertWorkloadVariableRefRequest) returns (UpsertWorkloadVariableRefResponse);
+  rpc DeleteWorkloadVariableRef(DeleteWorkloadVariableRefRequest) returns (DeleteWorkloadVariableRefResponse);
+  rpc ListSharedVariableCatalog(ListSharedVariableCatalogRequest) returns (ListSharedVariableCatalogResponse);
+}
+
+message BackupWorkloadVolumeRequest {
+  string workload_id = 1;
+  string volume_name = 2;
+}
+
+message BackupWorkloadVolumeResponse {
+  string op_id = 1;
+  string status = 2; // pending
+}
+
+message VolumeOperation {
+  string id = 1;
+  string kind = 2; // backup | restore
+  string volume_name = 3;
+  string status = 4; // waiting | pending | running | done | failed | deleting
+  string backup_id = 5; // for a restore, the backup that it reads
+  string error = 6;
+  int64 size_bytes = 7;
+  string sha256 = 8;
+  bool remote = 9; // in S3; otherwise only on the node
+  bool scheduled = 10;
+  string node_name = 11;
+  string created_at = 12;
+  string finished_at = 13;
+  // For a restore with stop_app, the backup of the data that was there.
+  string safety_id = 14;
+}
+
+message VolumeBackupPlan {
+  string volume_name = 1;
+  string schedule = 2; // five fields, as in crontab, in UTC
+  int32 keep = 3;
+  string next_at = 4;
+}
+
+message ListWorkloadVolumeBackupsRequest {
+  string workload_id = 1;
+}
+
+message ListWorkloadVolumeBackupsResponse {
+  repeated VolumeOperation operations = 1; // newest first
+  repeated VolumeBackupPlan plans = 2;
+}
+
+message SetWorkloadVolumeBackupsRequest {
+  string workload_id = 1;
+  string volume_name = 2;
+  string schedule = 3; // empty: no automatic backups
+  int32 keep = 4;      // 1 to 100; 0 does not change it
+}
+
+message SetWorkloadVolumeBackupsResponse {
+  VolumeBackupPlan plan = 1;
+}
+
+message RestoreWorkloadVolumeRequest {
+  string workload_id = 1;
+  // The volume that receives the data. The app must be stopped.
+  string volume_name = 2;
+  // A backup of any app of the organization, so that a new app can have the data of a lost one.
+  string backup_id = 3;
+  // Write to a volume with this name that does not exist yet, and leave the current ones alone.
+  bool new_volume = 4;
+  bool confirm = 5;
+  // Without a new volume: Norix stops the app, backs up what the volume has now, replaces it, and starts the app.
+  bool stop_app = 6;
+}
+
+message RestoreWorkloadVolumeResponse {
+  string op_id = 1;
+  string status = 2;
+}
+
+message DeleteWorkloadVolumeBackupRequest {
+  string workload_id = 1;
+  string backup_id = 2;
+}
+
+message DeleteWorkloadVolumeBackupResponse {}
+
+message DeleteWorkloadVolumeRequest {
+  string workload_id = 1;
+  string volume_name = 2;
+  // Must be true — deletes Docker volume data on the node after stop.
+  bool confirm = 3;
+}
+
+message DeleteWorkloadVolumeResponse {
+  string op_id = 1;
+  string status = 2; // pending
 }
 
 message Project {
   string id = 1;
   string organization_id = 2;
   string name = 3;
+  // Applications whose last update failed (read-only, only in list responses).
+  int32 failed_workloads = 4;
 }
 
 message CreateProjectRequest {
@@ -274,8 +704,234 @@ message DeleteProjectRequest {
 
 message DeleteProjectResponse {}
 
+message NotificationChannel {
+  string id = 1;
+  // Empty: it tells about every project.
+  string project_id = 2;
+  string name = 3;
+  // webhook | slack | discord | telegram | email
+  string kind = 4;
+  // Host only for URLs. The secret path is never returned (#27).
+  string target_hint = 5;
+  repeated string events = 6;
+  bool enabled = 7;
+  // Why the last message did not arrive. Empty after one that did.
+  string last_error = 8;
+}
+
+message ListNotificationChannelsRequest {
+  // Empty: the channels of the organization. A project: the ones that tell about it.
+  string project_id = 1;
+}
+
+message ListNotificationChannelsResponse {
+  repeated NotificationChannel channels = 1;
+  // The panel has a mail server (NORIX_SMTP_ADDR and NORIX_SMTP_FROM).
+  bool email_ready = 2;
+}
+
+message UpsertNotificationChannelRequest {
+  // Empty creates a channel. Set it to update.
+  string id = 1;
+  // Empty: every project.
+  string project_id = 2;
+  string name = 3;
+  string kind = 4;
+  // Write-only. Empty on update keeps the stored target. Telegram: "<token of the bot> <chat>".
+  string target = 5;
+  repeated string events = 6;
+  bool enabled = 7;
+}
+
+message UpsertNotificationChannelResponse {
+  NotificationChannel channel = 1;
+}
+
+message DeleteNotificationChannelRequest {
+  string id = 1;
+}
+
+message DeleteNotificationChannelResponse {}
+
+message TestNotificationChannelRequest {
+  string id = 1;
+}
+
+message TestNotificationChannelResponse {}
+
+message Environment {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string slug = 4;
+  string created_at = 5;
+  // It has its own network. The others share the one of the project (#616).
+  bool isolated = 6;
+}
+
+message CreateEnvironmentRequest {
+  string project_id = 1;
+  string name = 2;
+  // Optional; derived from name when empty.
+  string slug = 3;
+}
+
+message CreateEnvironmentResponse {
+  Environment environment = 1;
+}
+
+message ListEnvironmentsRequest {
+  string project_id = 1;
+}
+
+message ListEnvironmentsResponse {
+  repeated Environment environments = 1;
+}
+
+message UpdateEnvironmentRequest {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+}
+
+message UpdateEnvironmentResponse {
+  Environment environment = 1;
+}
+
+message DeleteEnvironmentRequest {
+  string id = 1;
+}
+
+message DeleteEnvironmentResponse {}
+
+// Project / environment shared variables (#253 / ADR-007).
+message ScopedVariableEntry {
+  string key = 1;
+  string value = 2;
+  bool is_secret = 3;
+}
+
+message ListProjectSharedVariablesRequest {
+  string project_id = 1;
+}
+
+message ListProjectSharedVariablesResponse {
+  repeated ScopedVariableEntry entries = 1;
+}
+
+message UpsertProjectSharedVariableRequest {
+  string project_id = 1;
+  string key = 2;
+  string value = 3;
+  bool is_secret = 4;
+}
+
+message UpsertProjectSharedVariableResponse {
+  ScopedVariableEntry entry = 1;
+}
+
+message DeleteProjectSharedVariableRequest {
+  string project_id = 1;
+  string key = 2;
+}
+
+message DeleteProjectSharedVariableResponse {}
+
+message ListEnvironmentSharedVariablesRequest {
+  string project_id = 1;
+  string environment_id = 2;
+}
+
+message ListEnvironmentSharedVariablesResponse {
+  repeated ScopedVariableEntry entries = 1;
+}
+
+message UpsertEnvironmentSharedVariableRequest {
+  string project_id = 1;
+  string environment_id = 2;
+  string key = 3;
+  string value = 4;
+  bool is_secret = 5;
+}
+
+message UpsertEnvironmentSharedVariableResponse {
+  ScopedVariableEntry entry = 1;
+}
+
+message DeleteEnvironmentSharedVariableRequest {
+  string project_id = 1;
+  string environment_id = 2;
+  string key = 3;
+}
+
+message DeleteEnvironmentSharedVariableResponse {}
+
+// App template catalog (#54): embedded YAML starters, deploy as container workloads.
+message AppTemplateEnvVar {
+  string key = 1;
+  string value = 2;
+  bool secret = 3;
+  string description = 4;
+  // The application is not deployed without a value.
+  bool required = 5;
+}
+
+message AppTemplate {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string category = 4;
+  string image = 5;
+  int32 container_port = 6;
+  int32 cpu_shares = 7;
+  int64 memory_limit_mb = 8;
+  string default_workload_name = 9;
+  repeated AppTemplateEnvVar env = 10;
+  string notes = 11;
+}
+
+message ListAppTemplatesRequest {}
+
+message ListAppTemplatesResponse {
+  repeated AppTemplate templates = 1;
+}
+
+message DeployAppTemplateRequest {
+  string template_id = 1;
+  string project_id = 2;
+  string environment_id = 3;
+  // Optional override; default comes from the template.
+  string workload_name = 4;
+  map<string, string> env_overrides = 5;
+}
+
+message DeployAppTemplateResponse {
+  Workload workload = 1;
+  string deployment_id = 2;
+  string deploy_status = 3;
+  int32 host_port = 4;
+  string assigned_node_id = 5;
+}
+
 service ProjectService {
   rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
   rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse);
+  rpc ListNotificationChannels(ListNotificationChannelsRequest) returns (ListNotificationChannelsResponse);
+  rpc UpsertNotificationChannel(UpsertNotificationChannelRequest) returns (UpsertNotificationChannelResponse);
+  rpc DeleteNotificationChannel(DeleteNotificationChannelRequest) returns (DeleteNotificationChannelResponse);
+  // Sends a message now. Fails with the reason when it does not arrive.
+  rpc TestNotificationChannel(TestNotificationChannelRequest) returns (TestNotificationChannelResponse);
+  rpc CreateEnvironment(CreateEnvironmentRequest) returns (CreateEnvironmentResponse);
+  rpc ListEnvironments(ListEnvironmentsRequest) returns (ListEnvironmentsResponse);
+  rpc UpdateEnvironment(UpdateEnvironmentRequest) returns (UpdateEnvironmentResponse);
+  rpc DeleteEnvironment(DeleteEnvironmentRequest) returns (DeleteEnvironmentResponse);
+  rpc ListProjectSharedVariables(ListProjectSharedVariablesRequest) returns (ListProjectSharedVariablesResponse);
+  rpc UpsertProjectSharedVariable(UpsertProjectSharedVariableRequest) returns (UpsertProjectSharedVariableResponse);
+  rpc DeleteProjectSharedVariable(DeleteProjectSharedVariableRequest) returns (DeleteProjectSharedVariableResponse);
+  rpc ListEnvironmentSharedVariables(ListEnvironmentSharedVariablesRequest) returns (ListEnvironmentSharedVariablesResponse);
+  rpc UpsertEnvironmentSharedVariable(UpsertEnvironmentSharedVariableRequest) returns (UpsertEnvironmentSharedVariableResponse);
+  rpc DeleteEnvironmentSharedVariable(DeleteEnvironmentSharedVariableRequest) returns (DeleteEnvironmentSharedVariableResponse);
+  rpc ListAppTemplates(ListAppTemplatesRequest) returns (ListAppTemplatesResponse);
+  rpc DeployAppTemplate(DeployAppTemplateRequest) returns (DeployAppTemplateResponse);
 }

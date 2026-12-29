@@ -1,7 +1,7 @@
 # Propuesta: self-host installer (Norix)
 
 **Estado:** implementado — `scripts/get-norix.sh` con `--mode docker|bare`, preflight, SHA256, `--supervise`, install-state.  
-URL pública temporal: `raw.githubusercontent.com/xiron902224/norix/<ref>/scripts/get-norix.sh` (CDN `get.norix.dev` pendiente).
+URL pública temporal: `raw.githubusercontent.com/D2LE2/norix/<ref>/scripts/get-norix.sh` (CDN `get.norix.dev` pendiente).
 
 ## Objetivo
 

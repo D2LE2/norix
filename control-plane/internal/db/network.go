@@ -3,15 +3,18 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/network"
+	"github.com/D2LE2/norix/control-plane/internal/secrets"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/network"
-	"github.com/xiron902224/norix/control-plane/internal/secrets"
 )
 
 type NetworkPeer struct {
@@ -31,11 +34,11 @@ type NetworkDNSRecord struct {
 }
 
 type NetworkCertificate struct {
-	Hostname  string
-	CertPEM   string
-	KeyPEM    string
-	NotAfter  time.Time
-	Issuer    string
+	Hostname string
+	CertPEM  string
+	KeyPEM   string
+	NotAfter time.Time
+	Issuer   string
 }
 
 type DesiredNetworkPlan struct {
@@ -51,6 +54,15 @@ type DesiredNetworkPlan struct {
 	WGConfig     string
 	Certificates []NetworkCertificate
 	Apply        bool
+	EgressLimits []EgressLimit
+}
+
+// EgressLimit is an app that only reaches Allowed outside of its project (#645).
+type EgressLimit struct {
+	WorkloadID  string
+	NetworkName string
+	ProjectID   string
+	Allowed     []string
 }
 
 type ObservedNetwork struct {
@@ -58,14 +70,20 @@ type ObservedNetwork struct {
 	Status     string
 	Message    string
 	LogLines   []string
+	// active | failed. Empty: the agent is too old to limit apps (#645).
+	EgressStatus  string
+	EgressMessage string
 }
 
 type EgressPolicy struct {
-	ID           string
+	ID             string
 	OrganizationID string
-	WorkloadID   string
-	Mode         string
-	Allowlist    []string
+	WorkloadID     string
+	Mode           string
+	Allowlist      []string
+	// off | not_running | applying | active | failed | old_agent.
+	State   string
+	Message string
 }
 
 type NetworkStatus struct {
@@ -93,13 +111,19 @@ type NodeNetworkView struct {
 }
 
 // NetworkApplyEnabled gates WireGuard/nft apply on the local runtime and sets DesiredNetworkPlan.apply
-// in agent heartbeats. Default is dry-run (false): configs are written under NORIX_NETWORK_STATE_DIR
-// (control plane) or <agent-workdir>/network (agent) without calling wg-quick/nft.
-// Enable live apply on a single node with NORIX_APPLY_WIREGUARD=1|true|yes on the control plane process.
+// in agent heartbeats (#48). Default is **on** (live apply when the agent has wg-quick + nft).
+// Opt out with NORIX_APPLY_WIREGUARD=0|false|off|no|dry-run (configs still written; no wg-quick/nft).
+// Agents skip live apply when tools/capabilities are missing even if this returns true.
 // GetNetworkStatusResponse.apply_enabled mirrors this flag for the dashboard.
 func NetworkApplyEnabled() bool {
 	value := strings.ToLower(strings.TrimSpace(os.Getenv("NORIX_APPLY_WIREGUARD")))
-	return value == "1" || value == "true" || value == "yes"
+	switch value {
+	case "0", "false", "no", "off", "dry-run", "dryrun":
+		return false
+	default:
+		// empty, 1, true, yes, on, or unknown → apply enabled
+		return true
+	}
 }
 
 func EnsureNodeNetworkIdentity(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) error {
@@ -111,26 +135,37 @@ func EnsureNodeNetworkIdentity(ctx context.Context, pool *pgxpool.Pool, tenantID
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	var pub, addr string
-	err = tx.QueryRow(ctx, `SELECT wg_public_key, wg_address FROM nodes WHERE id = $1::uuid`, nodeID).Scan(&pub, &addr)
+	// Older versions could give the address of a node to a second one: the newest gets another.
+	var ready bool
+	err = tx.QueryRow(ctx, `
+		SELECT n.wg_public_key <> '' AND n.wg_address <> '' AND NOT EXISTS (
+			SELECT 1 FROM nodes older
+			WHERE older.wg_address = n.wg_address AND (older.created_at, older.id) < (n.created_at, n.id))
+		FROM nodes n WHERE n.id = $1::uuid`, nodeID).Scan(&ready)
 	if err != nil {
 		return err
 	}
-	if pub != "" && addr != "" {
+	if ready {
 		return tx.Commit(ctx)
 	}
 	pair, err := network.GenerateKeyPair()
 	if err != nil {
 		return err
 	}
-	var index uint32
-	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(COUNT(*) FILTER (WHERE wg_address <> ''), 0) + 1
-		FROM nodes`).Scan(&index); err != nil {
-		index = uint32(time.Now().UnixNano()%200 + 1)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('norix.wg_address:' || $1, 0))`, tenantID); err != nil {
+		return err
 	}
-	if index == 0 || index > 65000 {
-		index = 1
+	rows, err := tx.Query(ctx, `SELECT wg_address FROM nodes WHERE wg_address <> ''`)
+	if err != nil {
+		return err
+	}
+	used, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	index := uint32(1)
+	for slices.Contains(used, network.NodeAddress(index)) {
+		index++
 	}
 	address := network.NodeAddress(index)
 	key, keyErr := secrets.KeyFromEnv()
@@ -143,7 +178,7 @@ func EnsureNodeNetworkIdentity(ctx context.Context, pool *pgxpool.Pool, tenantID
 	} else {
 		// Dev fallback: store plaintext bytes when secrets key is unset.
 		enc = []byte(pair.PrivateKey)
-		nonce = []byte("dev-nonce")
+		nonce = []byte(secrets.DevNonceMarker)
 	}
 	_, err = tx.Exec(ctx, `
 		UPDATE nodes SET
@@ -161,6 +196,80 @@ func EnsureNodeNetworkIdentity(ctx context.Context, pool *pgxpool.Pool, tenantID
 	return tx.Commit(ctx)
 }
 
+// WireGuardRotation is the result of RotateNodeWireGuardKeys (#48).
+type WireGuardRotation struct {
+	Node        Node
+	WGPublicKey string
+	WGAddress   string
+}
+
+// RotateNodeWireGuardKeys replaces the node's WireGuard keypair, keeps the overlay address,
+// and bumps network_generation on every node in the org so peers rebuild AllowedIPs/endpoints (#48).
+func RotateNodeWireGuardKeys(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, actor AuditActor) (WireGuardRotation, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return WireGuardRotation{}, err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return WireGuardRotation{}, err
+	}
+	pair, err := network.GenerateKeyPair()
+	if err != nil {
+		return WireGuardRotation{}, err
+	}
+	key, keyErr := secrets.KeyFromEnv()
+	var enc, nonce []byte
+	if keyErr == nil {
+		enc, nonce, err = secrets.Encrypt(key, []byte(pair.PrivateKey))
+		if err != nil {
+			return WireGuardRotation{}, err
+		}
+	} else {
+		enc = []byte(pair.PrivateKey)
+		nonce = []byte(secrets.DevNonceMarker)
+	}
+	gen := time.Now().Unix()
+	var wgAddress string
+	err = tx.QueryRow(ctx, `
+		UPDATE nodes SET
+			wg_public_key = $2,
+			wg_private_key_enc = $3,
+			wg_private_key_nonce = $4,
+			network_generation = $5,
+			network_status = 'pending',
+			updated_at = NOW()
+		WHERE id = $1::uuid AND organization_id = $6::uuid
+		RETURNING COALESCE(wg_address, '')`,
+		nodeID, pair.PublicKey, enc, nonce, gen, tenantID).Scan(&wgAddress)
+	if err == pgx.ErrNoRows {
+		return WireGuardRotation{}, fmt.Errorf("node not found")
+	}
+	if err != nil {
+		return WireGuardRotation{}, fmt.Errorf("rotate wg keys: %w", err)
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE nodes SET network_generation = $2, updated_at = NOW()
+		WHERE organization_id = $1::uuid AND id <> $3::uuid`,
+		tenantID, gen, nodeID)
+	if err != nil {
+		return WireGuardRotation{}, fmt.Errorf("bump peer generations: %w", err)
+	}
+	if err := writeAudit(ctx, tx, tenantID, "node.wg_rotate", "node", nodeID, actor, map[string]string{
+		"wg_public_key": pair.PublicKey,
+	}); err != nil {
+		return WireGuardRotation{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return WireGuardRotation{}, err
+	}
+	node, err := GetNode(ctx, pool, tenantID, nodeID)
+	if err != nil {
+		return WireGuardRotation{}, err
+	}
+	return WireGuardRotation{Node: node, WGPublicKey: pair.PublicKey, WGAddress: wgAddress}, nil
+}
+
 func EnsureOrgNetwork(ctx context.Context, pool *pgxpool.Pool, tenantID string) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -170,31 +279,28 @@ func EnsureOrgNetwork(ctx context.Context, pool *pgxpool.Pool, tenantID string) 
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `SELECT id::text, name FROM projects ORDER BY created_at`)
+	rows, err := tx.Query(ctx, `SELECT id::text FROM projects ORDER BY created_at`)
 	if err != nil {
 		return err
 	}
-	type project struct{ ID, Name string }
-	projects := make([]project, 0)
-	for rows.Next() {
-		var item project
-		if err := rows.Scan(&item.ID, &item.Name); err != nil {
-			rows.Close()
-			return err
-		}
-		projects = append(projects, item)
+	projects, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
 	}
-	rows.Close()
-	for i, project := range projects {
-		mark := network.ProjectMark(i + 1)
-		_, err = tx.Exec(ctx, `
-			INSERT INTO project_network (organization_id, project_id, isolation_mark, subnet_cidr)
-			VALUES ($1::uuid, $2::uuid, $3, $4)
-			ON CONFLICT (project_id) DO UPDATE SET isolation_mark = EXCLUDED.isolation_mark, updated_at = NOW()`,
-			tenantID, project.ID, mark, network.OverlayCIDR)
-		if err != nil {
-			return err
-		}
+	marks := make([]int32, len(projects))
+	for i := range projects {
+		marks[i] = int32(network.ProjectMark(i + 1))
+	}
+	// Every node asks for this all the time. A row that is right is not written: a write locks it, and
+	// the nodes wait for each other (#679).
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO project_network (organization_id, project_id, isolation_mark, subnet_cidr)
+		SELECT $1::uuid, v.project_id, v.mark, $4 FROM unnest($2::uuid[], $3::int[]) AS v (project_id, mark)
+		WHERE NOT EXISTS (SELECT 1 FROM project_network n WHERE n.project_id = v.project_id AND n.isolation_mark = v.mark)
+		ORDER BY v.project_id
+		ON CONFLICT (project_id) DO UPDATE SET isolation_mark = EXCLUDED.isolation_mark, updated_at = NOW()`,
+		tenantID, projects, marks, network.OverlayCIDR); err != nil {
+		return err
 	}
 	if err := ensurePlatformCertTx(ctx, tx, tenantID); err != nil {
 		return err
@@ -228,7 +334,7 @@ func ensurePlatformCertTx(ctx context.Context, tx pgx.Tx, tenantID string) error
 		}
 	} else {
 		enc = []byte(bundle.KeyPEM)
-		nonce = []byte("dev-nonce")
+		nonce = []byte(secrets.DevNonceMarker)
 	}
 	_, err = tx.Exec(ctx, `
 		INSERT INTO platform_certificates (organization_id, hostname, cert_pem, key_pem_enc, key_nonce, not_before, not_after, issuer)
@@ -247,22 +353,26 @@ func ensurePlatformCertTx(ctx context.Context, tx pgx.Tx, tenantID string) error
 
 func syncWorkloadDNSTx(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	rows, err := tx.Query(ctx, `
-		SELECT w.id::text, w.project_id::text, w.name, p.name, COALESCE(n.wg_address, ''), COALESCE(w.host_port, 0)
+		SELECT w.id::text, w.project_id::text, w.name, p.name, COALESCE(n.wg_address, ''), COALESCE(w.host_port, 0),
+		       CASE WHEN e.isolated THEN e.slug ELSE '' END
 		FROM workloads w
+		JOIN environments e ON e.id = w.environment_id
 		JOIN projects p ON p.id = w.project_id
 		LEFT JOIN nodes n ON n.id = w.assigned_node_id
-		WHERE w.status <> 'deleting'`)
+		WHERE w.status <> 'deleting'
+		ORDER BY w.created_at, w.id`)
 	if err != nil {
 		return err
 	}
 	type dnsRow struct {
 		WorkloadID, ProjectID, WorkloadName, ProjectName, WGAddress string
 		HostPort                                                    int32
+		IsolatedSlug                                                string
 	}
 	items := make([]dnsRow, 0)
 	for rows.Next() {
 		var item dnsRow
-		if err := rows.Scan(&item.WorkloadID, &item.ProjectID, &item.WorkloadName, &item.ProjectName, &item.WGAddress, &item.HostPort); err != nil {
+		if err := rows.Scan(&item.WorkloadID, &item.ProjectID, &item.WorkloadName, &item.ProjectName, &item.WGAddress, &item.HostPort, &item.IsolatedSlug); err != nil {
 			rows.Close()
 			return err
 		}
@@ -272,23 +382,35 @@ func syncWorkloadDNSTx(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	// Two projects can give the same name: the first application keeps it.
+	taken := map[string]bool{}
+	var names, values, projects, workloads []string
 	for _, item := range items {
 		fqdn := network.ServiceFQDN(item.ProjectName, item.WorkloadName)
+		if item.IsolatedSlug != "" {
+			fqdn = network.EnvironmentFQDN(item.ProjectName, item.IsolatedSlug, item.WorkloadName)
+		}
 		value := strings.TrimSuffix(item.WGAddress, "/32")
 		if value == "" {
 			value = "127.0.0.1"
 		}
-		_, err = tx.Exec(ctx, `
-			INSERT INTO network_dns_records (organization_id, project_id, workload_id, name, record_type, value, ttl_seconds)
-			VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'A', $5, 30)
-			ON CONFLICT (organization_id, name, record_type) DO UPDATE SET
-				value = EXCLUDED.value, workload_id = EXCLUDED.workload_id, updated_at = NOW()`,
-			tenantID, item.ProjectID, item.WorkloadID, fqdn, value)
-		if err != nil {
-			return err
+		if taken[fqdn] {
+			continue
 		}
+		taken[fqdn] = true
+		names, values, projects, workloads = append(names, fqdn), append(values, value), append(projects, item.ProjectID), append(workloads, item.WorkloadID)
 	}
-	return nil
+	_, err = tx.Exec(ctx, `
+		INSERT INTO network_dns_records (organization_id, project_id, workload_id, name, record_type, value, ttl_seconds)
+		SELECT $1::uuid, v.project_id, v.workload_id, v.name, 'A', v.value, 30
+		FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[]) AS v (project_id, workload_id, name, value)
+		WHERE NOT EXISTS (SELECT 1 FROM network_dns_records r WHERE r.organization_id = $1::uuid AND r.name = v.name AND r.record_type = 'A'
+			AND r.value = v.value AND r.workload_id = v.workload_id)
+		ORDER BY v.name
+		ON CONFLICT (organization_id, name, record_type) DO UPDATE SET
+			value = EXCLUDED.value, workload_id = EXCLUDED.workload_id, updated_at = NOW()`,
+		tenantID, projects, workloads, names, values)
+	return err
 }
 
 func GetDesiredNetworkPlan(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (DesiredNetworkPlan, error) {
@@ -328,9 +450,10 @@ func GetDesiredNetworkPlan(ctx context.Context, pool *pgxpool.Pool, tenantID, no
 	}
 
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, name, wg_public_key, wg_address, wg_listen_port, COALESCE(hostname, '')
+		SELECT id::text, name, wg_public_key, wg_address, wg_listen_port, address
 		FROM nodes
-		WHERE id <> $1::uuid AND status = 'online' AND wg_public_key <> '' AND wg_address <> ''`, nodeID)
+		WHERE id <> $1::uuid AND status = 'online' AND wg_public_key <> '' AND wg_address <> ''
+		ORDER BY wg_address`, nodeID)
 	if err != nil {
 		return DesiredNetworkPlan{}, err
 	}
@@ -339,14 +462,16 @@ func GetDesiredNetworkPlan(ctx context.Context, pool *pgxpool.Pool, tenantID, no
 	for rows.Next() {
 		var peer NetworkPeer
 		var listenPort int32
-		var hostHint string
-		if err := rows.Scan(&peer.NodeID, &peer.NodeName, &peer.PublicKey, &peer.Address, &listenPort, &hostHint); err != nil {
+		var address string
+		if err := rows.Scan(&peer.NodeID, &peer.NodeName, &peer.PublicKey, &peer.Address, &listenPort, &address); err != nil {
 			rows.Close()
 			return DesiredNetworkPlan{}, err
 		}
 		peer.AllowedIPs = peer.Address
-		if hostHint != "" && listenPort > 0 {
-			peer.Endpoint = fmt.Sprintf("%s:%d", hostHint, listenPort)
+		// Never the hostname: wg-quick stops when one name has no DNS, and then no node is connected.
+		// A node without an address here connects by itself, and the others learn where it is.
+		if ip, err := netip.ParseAddr(address); err == nil && !ip.IsLoopback() && listenPort > 0 {
+			peer.Endpoint = netip.AddrPortFrom(ip, uint16(listenPort)).String()
 		}
 		peers = append(peers, peer)
 		wgPeers = append(wgPeers, network.PeerConfig{
@@ -373,45 +498,11 @@ func GetDesiredNetworkPlan(ctx context.Context, pool *pgxpool.Pool, tenantID, no
 	}
 	dnsRows.Close()
 
-	projectRows, err := tx.Query(ctx, `
-		SELECT pn.project_id::text, p.name, pn.isolation_mark
-		FROM project_network pn JOIN projects p ON p.id = pn.project_id
-		ORDER BY pn.isolation_mark`)
+	plan.Nftables = network.CleanupNftables
+	plan.EgressLimits, err = egressLimitsForNode(ctx, tx, nodeID)
 	if err != nil {
 		return DesiredNetworkPlan{}, err
 	}
-	isolations := make([]network.ProjectIsolation, 0)
-	for projectRows.Next() {
-		var item network.ProjectIsolation
-		if err := projectRows.Scan(&item.ProjectID, &item.ProjectName, &item.Mark); err != nil {
-			projectRows.Close()
-			return DesiredNetworkPlan{}, err
-		}
-		item.NodeAddrs = []string{plan.Address}
-		isolations = append(isolations, item)
-	}
-	projectRows.Close()
-
-	egressRows, err := tx.Query(ctx, `
-		SELECT e.workload_id::text, w.name, e.mode, e.allowlist::text
-		FROM workload_egress_policies e
-		JOIN workloads w ON w.id = e.workload_id`)
-	if err != nil {
-		return DesiredNetworkPlan{}, err
-	}
-	egress := make([]network.EgressRule, 0)
-	for egressRows.Next() {
-		var item network.EgressRule
-		var allowText string
-		if err := egressRows.Scan(&item.WorkloadID, &item.WorkloadName, &item.Mode, &allowText); err != nil {
-			egressRows.Close()
-			return DesiredNetworkPlan{}, err
-		}
-		_ = json.Unmarshal([]byte(allowText), &item.Allowlist)
-		egress = append(egress, item)
-	}
-	egressRows.Close()
-	plan.Nftables = network.RenderNftables(isolations, egress)
 
 	certRows, err := tx.Query(ctx, `
 		SELECT hostname, cert_pem, key_pem_enc, key_nonce, not_after, issuer
@@ -441,13 +532,19 @@ func decryptNetworkSecret(enc, nonce []byte) string {
 	if len(enc) == 0 {
 		return ""
 	}
+	// Legacy local/dev rows stored plaintext with a fixed nonce marker
+	// (same convention as TOTP). Do not pass that nonce to AES-GCM.
+	if secrets.IsDevNonce(nonce) {
+		return string(enc)
+	}
 	key, err := secrets.KeyFromEnv()
 	if err != nil {
 		return string(enc)
 	}
 	plain, err := secrets.Decrypt(key, enc, nonce)
 	if err != nil {
-		return string(enc)
+		// Wrong key / corrupt blob: empty string, never treat ciphertext as a key.
+		return ""
 	}
 	return string(plain)
 }
@@ -470,8 +567,10 @@ func ApplyObservedNetwork(ctx context.Context, pool *pgxpool.Pool, tenantID, nod
 			network_status = $2,
 			network_last_error = COALESCE($3, ''),
 			network_observed_generation = $4,
+			egress_status = $5,
+			egress_error = $6,
 			updated_at = NOW()
-		WHERE id = $1::uuid`, nodeID, status, observed.Message, observed.Generation)
+		WHERE id = $1::uuid`, nodeID, status, observed.Message, observed.Generation, observed.EgressStatus, observed.EgressMessage)
 	if err != nil {
 		return err
 	}
@@ -486,8 +585,15 @@ func UpsertEgressPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID, workl
 	if mode != "allow" && mode != "deny" && mode != "allowlist" {
 		return EgressPolicy{}, fmt.Errorf("mode must be allow, deny, or allowlist")
 	}
-	if allowlist == nil {
-		allowlist = []string{}
+	if mode != "allowlist" {
+		allowlist = nil
+	}
+	allowlist, err := network.ParseAllowedAddresses(allowlist)
+	if err != nil {
+		return EgressPolicy{}, err
+	}
+	if mode == "allowlist" && len(allowlist) == 0 {
+		return EgressPolicy{}, errors.New("write at least one IP address")
 	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -496,6 +602,19 @@ func UpsertEgressPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID, workl
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return EgressPolicy{}, err
+	}
+	// The foreign key does not see the organization: check that the app is of this one.
+	var runtime string
+	err = tx.QueryRow(ctx, `SELECT runtime FROM workloads WHERE id::text = $1`, workloadID).Scan(&runtime)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return EgressPolicy{}, errors.New("the app does not exist")
+	}
+	if err != nil {
+		return EgressPolicy{}, err
+	}
+	// Micro-VMs and functions are not in a Docker network, so the rules do not see them.
+	if mode != "allow" && (runtime == "microvm" || runtime == "wasm") {
+		return EgressPolicy{}, errors.New("only an app in a container can be limited")
 	}
 	raw, _ := json.Marshal(allowlist)
 	var policy EgressPolicy
@@ -512,8 +631,49 @@ func UpsertEgressPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID, workl
 	}
 	_ = json.Unmarshal([]byte(allowText), &policy.Allowlist)
 	_ = writeAudit(ctx, tx, tenantID, "network.egress_updated", "workload", workloadID, actor, map[string]string{"mode": mode})
-	_, _ = tx.Exec(ctx, `UPDATE nodes SET network_generation = network_generation + 1, updated_at = NOW()`)
+	// Without a new generation the nodes do not see the change.
+	if _, err := tx.Exec(ctx, `UPDATE nodes SET network_generation = network_generation + 1, updated_at = NOW()`); err != nil {
+		return EgressPolicy{}, err
+	}
 	return policy, tx.Commit(ctx)
+}
+
+// egressLimitsForNode lists every limited app: during a drain the old copy is still on a node that
+// it is no longer assigned to. Only the nodes where the app starts get the name of its network.
+func egressLimitsForNode(ctx context.Context, tx pgx.Tx, nodeID string) ([]EgressLimit, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT w.id::text,
+		       CASE WHEN here.found THEN w.project_id::text ELSE '' END,
+		       CASE WHEN here.found THEN `+workloadNetworkSQL+` ELSE '' END,
+		       CASE WHEN e.mode = 'allowlist' THEN e.allowlist ELSE '[]'::jsonb END::text
+		FROM workload_egress_policies e
+		JOIN workloads w ON w.id = e.workload_id
+		CROSS JOIN LATERAL (
+		  SELECT EXISTS (SELECT 1 FROM workload_replicas wr
+		                 WHERE wr.workload_id = w.id AND wr.assigned_node_id = $1::uuid)
+		      -- A job that uses the image of the app has its limits (#482).
+		      OR EXISTS (SELECT 1 FROM job_runs r JOIN scheduled_jobs j ON j.id = r.job_id
+		                 WHERE j.workload_id = w.id AND r.node_id = $1::uuid AND r.status IN ('pending', 'running')) AS found
+		) here
+		WHERE e.mode <> 'allow'
+		ORDER BY w.id`, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []EgressLimit
+	for rows.Next() {
+		var item EgressLimit
+		var allowed string
+		if err := rows.Scan(&item.WorkloadID, &item.ProjectID, &item.NetworkName, &allowed); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(allowed), &item.Allowed); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
 }
 
 func ListEgressPolicies(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]EgressPolicy, error) {
@@ -526,8 +686,28 @@ func ListEgressPolicies(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, organization_id::text, workload_id::text, mode, allowlist::text
-		FROM workload_egress_policies ORDER BY updated_at DESC`)
+		SELECT e.id::text, e.organization_id::text, e.workload_id::text, e.mode, e.allowlist::text,
+		       CASE
+		         WHEN e.mode = 'allow' THEN 'off'
+		         WHEN node.total = 0 THEN 'not_running'
+		         WHEN node.failed > 0 THEN 'failed'
+		         WHEN node.behind > 0 THEN 'applying'
+		         WHEN node.old > 0 THEN 'old_agent'
+		         ELSE 'active'
+		       END,
+		       CASE WHEN e.mode = 'allow' THEN '' ELSE node.message END
+		FROM workload_egress_policies e
+		CROSS JOIN LATERAL (
+		  SELECT COUNT(*) AS total,
+		         COUNT(*) FILTER (WHERE n.egress_status = 'failed') AS failed,
+		         COUNT(*) FILTER (WHERE n.network_observed_generation < n.network_generation) AS behind,
+		         COUNT(*) FILTER (WHERE n.egress_status = '') AS old,
+		         COALESCE(MAX(n.name || ': ' || n.egress_error) FILTER (WHERE n.egress_status = 'failed'), '') AS message
+		  FROM nodes n
+		  WHERE EXISTS (SELECT 1 FROM workload_replicas wr
+		                WHERE wr.workload_id = e.workload_id AND wr.assigned_node_id = n.id)
+		) node
+		ORDER BY e.updated_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -536,7 +716,7 @@ func ListEgressPolicies(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	for rows.Next() {
 		var item EgressPolicy
 		var allowText string
-		if err := rows.Scan(&item.ID, &item.OrganizationID, &item.WorkloadID, &item.Mode, &allowText); err != nil {
+		if err := rows.Scan(&item.ID, &item.OrganizationID, &item.WorkloadID, &item.Mode, &allowText, &item.State, &item.Message); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(allowText), &item.Allowlist)

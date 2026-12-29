@@ -2,7 +2,9 @@ syntax = "proto3";
 
 package v1;
 
-option go_package = "github.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1";
+import "v1/workload.proto";
+
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
 
 message NodeCapabilities {
   int32 cpu_cores = 1;
@@ -40,7 +42,40 @@ message Node {
   map<string, string> labels = 15;
   // Workload IDs last reported by the agent (container labels).
   repeated string reported_workload_ids = 16;
+  // Target agent release (e.g. 1.0.0-beta.4). Empty = no pending update.
+  string desired_agent_version = 17;
+  // True after RotateNodeToken until the agent receives rotated_node_token (#13).
+  bool credential_rotate_pending = 18;
+  // True when a client-cert SHA-256 fingerprint is stored for optional mTLS (#13).
+  bool client_cert_configured = 19;
+  // True after RevokeNodeToken until the node row is removed (#221).
+  bool token_revoked = 20;
+  // Of the disk where Docker keeps its data (#732). 0: the agent is older and does not say it.
+  int64 disk_total_mb = 21;
+  // Empty, "low" or "critical".
+  string disk_alert = 22;
+  // This node removes the images that nobody needs on its own. Off until somebody turns it on (#732).
+  bool automatic_image_cleanup = 23;
+  // Unset: the agent has not measured it.
+  DiskUse disk_use = 24;
 }
+
+// What fills the disk of a node, measured from time to time and approximate: images share parts (#732).
+// The rest is of the server.
+message DiskUse {
+  // Volumes of the apps and of the databases.
+  int64 data_mb = 1;
+  // Images of the apps, with the versions that can come back.
+  int64 images_mb = 2;
+  // What a cleanup would free.
+  int64 removable_mb = 3;
+}
+
+message DeleteNodeRequest {
+  string node_id = 1;
+}
+
+message DeleteNodeResponse {}
 
 message CordonNodeRequest {
   string node_id = 1;
@@ -58,6 +93,8 @@ message DrainNodeRequest {
 
 message DrainNodeResponse {
   Node node = 1;
+  // Stateful workloads with volumes that will not be auto-moved (#16).
+  repeated string warnings = 2;
 }
 
 message UpdateNodeScheduleRequest {
@@ -110,6 +147,24 @@ message DesiredWorkload {
   // Optional docker network for compose stacks (norix-stack-<id>).
   string network_name = 13;
   string network_alias = 14;
+  // rolling | recreate (#15). Empty defaults to rolling on the agent.
+  string update_strategy = 15;
+  // Temporary host port for start-before-stop; 0 = agent picks a free port.
+  int32 surge_host_port = 16;
+  // HTTP path for readiness during rolling (default "/"); empty skips HTTP and uses TCP.
+  string readiness_path = 17;
+  // JSON ProbeSpec (#17).
+  string probe_spec_json = 18;
+  // JSON array of {name,mount_path,read_only} (#16).
+  string volume_mounts_json = 19;
+  // Pending backup|delete JSON (#16).
+  string volume_pending_op_json = 20;
+  // Parent workload id (stable Docker volume naming).
+  string workload_id = 21;
+  // With action=stop: true = stop and keep the container so the next run can start the same
+  // one; false = stop and remove it (delete, drain). Older control planes never set it, so
+  // the default keeps their meaning of stop (#315).
+  bool keep_container = 22;
 }
 
 message DesiredWasmFunction {
@@ -119,6 +174,8 @@ message DesiredWasmFunction {
   string image_ref = 4;
   int64 fuel_limit = 5;
   int32 memory_limit_mb = 6;
+  int32 listen_port = 7;
+  string hostname = 8;
 }
 
 message DesiredWasmPlan {
@@ -148,7 +205,15 @@ message ReportWasmRequest {
 
 message ReportWasmResponse {}
 
+// Report of one replica after reconcile. It is also the ack of a stop or delete (#315, I4):
+//   - stop with keep_container: status "stopped" only when no container of the replica runs.
+//   - stop without it (delete):  status "stopped" and empty container_id only after inspect
+//     confirmed that the container is gone.
+// If the engine refuses, the agent reports "running" plus a message and the control plane
+// keeps asking. observed_generation is the desired_generation that was served; the control
+// plane compares it by equality and ignores acks of any other generation.
 message ObservedWorkload {
+  // Replica id (workload_replicas.id), same value as DesiredWorkload.id.
   string id = 1;
   string status = 2;
   string container_id = 3;
@@ -156,6 +221,37 @@ message ObservedWorkload {
   string message = 5;
   int32 host_port = 6;
   repeated string log_lines = 7;
+  bool ready = 8;
+  string probe_status_json = 9;
+}
+
+// One replica found on the node by container label, whatever the control plane believes (#315).
+message ObservedReplica {
+  string workload_id = 1;
+  // workload_replicas.id. Reconcile identity.
+  string replica_id = 2;
+  // running | stopped | unhealthy (restart loop or OOM-killed)
+  string state = 3;
+  string container_id = 4;
+  string image = 5;
+  // Hash of the effective spec the container was created with. Empty before #315.
+  string spec_hash = 6;
+  // desired_generation the container was created for.
+  int64 generation = 7;
+  int32 host_port = 8;
+  int32 restart_count = 9;
+  // Extra containers of the same replica. 0 is the healthy value.
+  int32 duplicates = 10;
+}
+
+// Versioned view of the node. The control plane drops an inventory whose sequence is not
+// newer within the same boot_id, or whose boot_id was already replaced by another.
+message NodeInventory {
+  // Random per agent process.
+  string boot_id = 1;
+  // Starts at 1 and grows with every scan of that process.
+  int64 sequence = 2;
+  repeated ObservedReplica replicas = 3;
 }
 
 message HeartbeatRequest {
@@ -165,6 +261,55 @@ message HeartbeatRequest {
   string status = 4;
   repeated string running_workload_ids = 5;
   NodeCapabilities capabilities = 6;
+  // Observed managed database containers (#20).
+  repeated ObservedManagedDatabase observed_managed_databases = 7;
+  // Unset = unknown (older agent, or the scan failed). It never means "no containers".
+  NodeInventory inventory = 8;
+  // The disk where Docker keeps its data (#732). A total of 0 means unknown, and not a full disk.
+  int64 disk_free_mb = 9;
+  int64 disk_total_mb = 10;
+  DiskUse disk_use = 11;
+}
+
+// Desired managed DB engine container for a node (#20).
+message DesiredManagedDatabase {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string engine = 4; // postgres | mysql | redis
+  string image = 5;
+  map<string, string> env_vars = 6;
+  repeated string command = 7;
+  int32 host_port = 8;
+  int32 container_port = 9;
+  string volume_name = 10;
+  string volume_mount_path = 11;
+  string action = 12; // run | stop
+  // Backup or restore to run once (#511).
+  string operation = 13; // backup | restore
+  string operation_id = 14;
+  string backup_file = 15;
+  // URL to upload the backup (PUT) or to download it (GET). Empty: only on the node.
+  string transfer_url = 16;
+  string transfer_error = 17;
+  // Old backup files to delete from the node (#522).
+  repeated string delete_backup_files = 18;
+  // Docker network of its environment (#616). Empty: the one of the project.
+  string network_name = 19;
+}
+
+message ObservedManagedDatabase {
+  string id = 1;
+  string status = 2; // ready | provisioning | failed | stopped
+  string container_id = 3;
+  string message = 4;
+  int32 host_port = 5;
+  string operation_id = 6;
+  string operation_status = 7; // running | done | failed
+  string operation_error = 8;
+  int64 operation_size_bytes = 9;
+  // Files of delete_backup_files that are no longer on the node.
+  repeated string deleted_backup_files = 10;
 }
 
 message DesiredBuild {
@@ -176,6 +321,22 @@ message DesiredBuild {
   string image_tag = 6;
   map<string, string> build_args = 7;
   string registry = 8;
+  // Private deploy key (OpenSSH) for an SSH repository. Only for the assigned node; never log it (#328).
+  string ssh_private_key = 9;
+  // Identity of the SSH server, as a line of known_hosts, for one that the agent does not know (#327).
+  string ssh_known_host = 10;
+  // The repository is of a connected GitHub account: ask for its token with GitToken.
+  bool asks_git_token = 11;
+}
+
+message GitTokenRequest {
+  // A build that this node is making.
+  string build_id = 1;
+}
+
+message GitTokenResponse {
+  // Reads one repository, for one hour. Never log it, and never write it to a file.
+  string token = 1;
 }
 
 message ObservedBuild {
@@ -193,6 +354,8 @@ message DesiredEdgeRoute {
   string tls_mode = 4;
   int64 edge_generation = 5;
   string action = 6; // upsert | delete
+  // Every ready replica on the node of the proxy; upstream is the first one.
+  repeated string upstreams = 7;
 }
 
 message DesiredEdgePlan {
@@ -247,6 +410,18 @@ message DesiredNetworkPlan {
   string wg_config = 10;
   repeated DesiredNetworkCertificate certificates = 11;
   bool apply = 12;
+  // Apps that cannot reach the whole internet (#645).
+  repeated DesiredEgressLimit egress_limits = 13;
+}
+
+message DesiredEgressLimit {
+  string workload_id = 1;
+  // Docker network of the app, limited before the app starts. With no project_id either, the app
+  // does not start on this node.
+  string network_name = 2;
+  string project_id = 3;
+  // IP addresses or CIDR ranges that the app can reach. Empty: none.
+  repeated string allowed = 4;
 }
 
 message ObservedNetwork {
@@ -254,7 +429,67 @@ message ObservedNetwork {
   string status = 2;
   string message = 3;
   repeated string log_lines = 4;
+  // active | failed. Empty: the agent is too old to limit apps (#645).
+  string egress_status = 5;
+  string egress_message = 6;
 }
+
+// Compose stack the agent applies with `docker compose` (#143).
+message DesiredComposeStack {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string git_url = 4;
+  string git_ref = 5;
+  string compose_path = 6;
+  string compose_project = 7; // docker compose -p value
+  string action = 8;          // up | stop | down
+  int64 generation = 9;
+  repeated string public_services = 10;
+  // Decrypted only for the assigned node. The agent must not log values (#145).
+  map<string, string> env = 11;
+  map<string, string> domains = 12;
+  bool purge_volumes = 13;
+  // The same as DesiredBuild.ssh_private_key.
+  string ssh_private_key = 14;
+  // The network of its environment (#658). Empty: the one of the project.
+  string network_name = 15;
+}
+
+message ObservedComposeService {
+  string name = 1;
+  string state = 2;
+  string health = 3;
+  int32 exit_code = 4;
+  string image = 5;
+  string ports = 6;
+  int32 container_port = 7;
+}
+
+message ObservedComposeLogLine {
+  string service = 1;
+  string line = 2;
+}
+
+message ObservedComposeStack {
+  string id = 1;
+  // deploying | running | degraded | stopped | failed | removed
+  string status = 2;
+  int64 observed_generation = 3;
+  string message = 4;
+  repeated ObservedComposeService services = 5;
+  repeated ObservedComposeLogLine log_lines = 6;
+  // Newly generated SERVICE_PASSWORD_* / SERVICE_BASE64_* values. Persist once (#145).
+  map<string, string> generated_env = 7;
+  repeated ComposeVolume volumes = 8;
+}
+
+message ReportComposeStackRequest {
+  string node_id = 1;
+  ObservedComposeStack stack = 2;
+}
+
+message ReportComposeStackResponse {}
 
 message HeartbeatResponse {
   string node_id = 1;
@@ -263,6 +498,279 @@ message HeartbeatResponse {
   DesiredEdgePlan desired_edge = 4;
   DesiredNetworkPlan desired_network = 5;
   DesiredWasmPlan desired_wasm = 6;
+  // When set and different from the running agent, the agent should self-update.
+  string desired_agent_version = 7;
+  // One-shot replacement node bearer after RotateNodeToken (#13). Agent must persist it.
+  string rotated_node_token = 8;
+  repeated DesiredManagedDatabase desired_managed_databases = 9;
+  repeated DesiredComposeStack desired_compose_stacks = 10;
+  repeated DesiredVolumeOperation desired_volume_operations = 11;
+  DesiredJobRuns desired_job_runs = 12;
+  // Set while a person waits for it. WatchDesired does not have it.
+  DesiredImageCleanup desired_image_cleanup = 13;
+}
+
+// What a person asked for in CleanNodeImages (#732).
+message DesiredImageCleanup {
+  string id = 1;
+  bool list_only = 2;
+  // Without list_only: only these, which are the ones that the person saw.
+  repeated string images = 3;
+}
+
+// The agent asks right before it removes images. Without an answer it removes nothing (#732).
+message ImagesToKeepRequest {
+  string node_id = 1;
+}
+
+message ImagesToKeepResponse {
+  // False: only when a person asks for it.
+  bool automatic = 1;
+  // Images of the apps, of the versions that can come back, of the jobs and of the builds that are not finished.
+  repeated string keep = 2;
+  // Images that Norix built, also before the agent wrote down which ones are its own.
+  repeated string built = 3;
+  // Limit of the build cache. 0: no limit.
+  int64 build_cache_mb = 4;
+  // Below this free space, the agent does not wait for the next day.
+  int32 low_percent = 5;
+}
+
+message NodeImage {
+  string name = 1;
+  // Images share parts, so removing it can free less.
+  int64 size_bytes = 2;
+  bool removed = 3;
+  // Why it is still there.
+  string error = 4;
+  // The app that it is an old version of, when Norix built it. The agent does not send them.
+  string app_id = 5;
+  string app_name = 6;
+  // What no other image has: removing it frees at least this. 0: unknown.
+  int64 frees_bytes = 7;
+}
+
+message ReportImageCleanupRequest {
+  string node_id = 1;
+  // Empty: the agent did it on its own.
+  string id = 2;
+  repeated NodeImage images = 3;
+  // Measured on the disk, with the build cache.
+  int64 freed_bytes = 4;
+  string error = 5;
+}
+
+message ReportImageCleanupResponse {}
+
+message ImageCleanup {
+  string id = 1;
+  string node_id = 2;
+  // pending | done | failed
+  string status = 3;
+  bool list_only = 4;
+  // Nobody asked for it: it was the daily one, or the disk was almost full.
+  bool automatic = 5;
+  repeated NodeImage images = 6;
+  int64 freed_bytes = 7;
+  string error = 8;
+  string created_at = 9;
+  string finished_at = 10;
+}
+
+// Removes from a node the images that nobody needs (#732). It ends later: see GetNodeImageCleanup.
+message CleanNodeImagesRequest {
+  string node_id = 1;
+  // Only says which ones and how large they are.
+  bool list_only = 2;
+  // The id of a finished list, from the last hour: only its images are removed. Required without list_only.
+  string list_id = 3;
+}
+
+message CleanNodeImagesResponse {
+  ImageCleanup cleanup = 1;
+}
+
+message GetNodeImageCleanupRequest {
+  string id = 1;
+}
+
+message GetNodeImageCleanupResponse {
+  ImageCleanup cleanup = 1;
+}
+
+message SetNodeImageCleanupRequest {
+  string node_id = 1;
+  bool automatic = 2;
+}
+
+message SetNodeImageCleanupResponse {
+  Node node = 1;
+}
+
+message ListNodeImageCleanupsRequest {
+  string node_id = 1;
+}
+
+message ListNodeImageCleanupsResponse {
+  // Newest first, at most 20.
+  repeated ImageCleanup cleanups = 1;
+}
+
+// Long-poll for desired-state changes (#44). Returns when fingerprint differs from
+// known_fingerprint, or after timeout_seconds (default 25). Does not record a heartbeat;
+// keep Heartbeat for liveness / reclaim.
+message WatchDesiredRequest {
+  string node_id = 1;
+  // Opaque fingerprint from the previous WatchDesiredResponse. Empty = return current state now.
+  string known_fingerprint = 2;
+  // Max seconds to wait (default 25, max 30).
+  int32 timeout_seconds = 3;
+}
+
+message WatchDesiredResponse {
+  string node_id = 1;
+  string fingerprint = 2;
+  // true when fingerprint differs from known_fingerprint (or known was empty).
+  bool changed = 3;
+  // true when the wait ended because timeout elapsed with no change.
+  bool timed_out = 4;
+  repeated DesiredWorkload desired_workloads = 5;
+  repeated DesiredBuild desired_builds = 6;
+  DesiredEdgePlan desired_edge = 7;
+  DesiredNetworkPlan desired_network = 8;
+  DesiredWasmPlan desired_wasm = 9;
+  string desired_agent_version = 10;
+  repeated DesiredManagedDatabase desired_managed_databases = 11;
+  repeated DesiredComposeStack desired_compose_stacks = 12;
+  repeated DesiredVolumeOperation desired_volume_operations = 13;
+  DesiredJobRuns desired_job_runs = 14;
+}
+
+// One backup or restore of a volume of an app, or an old backup to delete from the node (#484).
+message DesiredVolumeOperation {
+  string id = 1;
+  string kind = 2; // backup | restore | delete
+  string workload_id = 3;
+  string docker_volume = 4;
+  string file = 5;
+  // The backup goes to S3 in parts: see VolumeUploadPart. Otherwise it stays on the node.
+  bool remote = 6;
+  // For a restore from S3: a URL that is valid for this file only.
+  string download_url = 7;
+  // For a restore: the data goes to the volume only when the file has this checksum.
+  string sha256 = 8;
+  // For a restore: the volume must not exist. Otherwise its content is replaced.
+  bool new_volume = 9;
+}
+
+message VolumeUploadPartRequest {
+  string node_id = 1;
+  string operation_id = 2;
+  int32 part = 3; // from 1
+}
+
+message VolumeUploadPartResponse {
+  string url = 1;
+}
+
+message ReportVolumeOperationRequest {
+  string node_id = 1;
+  string operation_id = 2;
+  string status = 3; // running | done | failed
+  string error = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  // The answer of S3 to each part, in order.
+  repeated string etags = 7;
+}
+
+message ReportVolumeOperationResponse {}
+
+// All the runs that this node has to do or finish (#482). A container of a run that is not here has to go.
+// It is a message so that the agent can tell an empty list from a panel that does not know about jobs.
+message DesiredJobRuns {
+  repeated DesiredJobRun runs = 1;
+}
+
+message DesiredJobRun {
+  string id = 1;
+  int32 attempt = 2;
+  // The agent already said that it started: without its container, it was lost and must not start again.
+  bool started = 3;
+  // App whose limits of internet access count.
+  string workload_id = 4;
+  string project_id = 5;
+  string network_name = 6;
+  string image = 7;
+  string command = 8;
+  map<string, string> env_vars = 9;
+  int64 memory_limit_mb = 10;
+  int32 cpu_shares = 11;
+  int32 timeout_seconds = 12;
+}
+
+message ReportJobRunRequest {
+  string run_id = 1;
+  int32 attempt = 2;
+  string status = 3; // running | succeeded | failed
+  string reason = 4; // see JobRun
+  string error = 5;
+  int32 exit_code = 6;
+  string log = 7;
+}
+
+message ReportJobRunResponse {
+  // False when the panel ended this attempt: the agent must not start it, or has to stop it.
+  bool active = 1;
+}
+
+message RotateNodeTokenRequest {
+  string node_id = 1;
+}
+
+message RotateNodeTokenResponse {
+  Node node = 1;
+  string message = 2;
+}
+
+// Rotate WireGuard identity for one node; bumps org network_generation so peers refresh (#48).
+message RotateNodeWireGuardKeysRequest {
+  string node_id = 1;
+}
+
+message RotateNodeWireGuardKeysResponse {
+  Node node = 1;
+  string message = 2;
+  string wg_public_key = 3;
+  string wg_address = 4;
+}
+
+message RevokeNodeTokenRequest {
+  string node_id = 1;
+}
+
+message RevokeNodeTokenResponse {
+  Node node = 1;
+}
+
+message SetNodeClientCertRequest {
+  string node_id = 1;
+  // SHA-256 hex (64 chars) of the DER client certificate. Empty clears mTLS binding.
+  string certificate_sha256 = 2;
+}
+
+message SetNodeClientCertResponse {
+  Node node = 1;
+}
+
+message UpdateNodeAgentRequest {
+  string node_id = 1;
+  // Release tag or semver (v optional), e.g. v1.0.0-beta.4. Empty = match control-plane version.
+  string version = 2;
+}
+
+message UpdateNodeAgentResponse {
+  Node node = 1;
 }
 
 message ReportObservedRequest {
@@ -340,6 +848,10 @@ message EgressPolicy {
   string workload_id = 2;
   string mode = 3;
   repeated string allowlist = 4;
+  // off | not_running | applying | active | failed | old_agent (#645).
+  string state = 5;
+  // Why it failed, for state=failed.
+  string message = 6;
 }
 
 message ListEgressPoliciesResponse {
@@ -365,15 +877,63 @@ message ConnectStreamResponse {
   string command = 3;
 }
 
+// --- Node web shell (#196 / ADR-006) ---
+
+message GetNodeShellFeaturesRequest {}
+
+message GetNodeShellFeaturesResponse {
+  bool enabled = 1;
+  bool host_shell_enabled = 2;
+  int32 idle_ttl_seconds = 3;
+  int32 max_sessions_per_node = 4;
+}
+
+// mode: "workload" (default, docker exec) | "host" (opt-in NORIX_NODE_HOST_SHELL)
+message OpenNodeShellRequest {
+  string node_id = 1;
+  string workload_id = 2;
+  string mode = 3;
+  string shell = 4; // allowlisted; empty = /bin/sh
+  uint32 cols = 5;
+  uint32 rows = 6;
+}
+
+message OpenNodeShellResponse {
+  string session_id = 1;
+  // Browser attaches via authenticated WebSocket at this path (under /api).
+  string websocket_path = 2;
+  string expires_at = 3;
+  string mode = 4;
+}
+
+message CloseNodeShellRequest {
+  string session_id = 1;
+}
+
+message CloseNodeShellResponse {}
+
 service AgentService {
   rpc CreateJoinToken(CreateJoinTokenRequest) returns (CreateJoinTokenResponse);
   rpc EnrollNode(EnrollNodeRequest) returns (EnrollNodeResponse);
   rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  // Long-poll desired state so agents converge faster than heartbeat interval (#44).
+  rpc WatchDesired(WatchDesiredRequest) returns (WatchDesiredResponse);
   rpc ReportObserved(ReportObservedRequest) returns (ReportObservedResponse);
   rpc ReportBuild(ReportBuildRequest) returns (ReportBuildResponse);
+  rpc GitToken(GitTokenRequest) returns (GitTokenResponse);
   rpc ReportEdge(ReportEdgeRequest) returns (ReportEdgeResponse);
   rpc ReportNetwork(ReportNetworkRequest) returns (ReportNetworkResponse);
   rpc ReportWasm(ReportWasmRequest) returns (ReportWasmResponse);
+  rpc ReportComposeStack(ReportComposeStackRequest) returns (ReportComposeStackResponse);
+  rpc VolumeUploadPart(VolumeUploadPartRequest) returns (VolumeUploadPartResponse);
+  rpc ReportVolumeOperation(ReportVolumeOperationRequest) returns (ReportVolumeOperationResponse);
+  rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
+  rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
+  rpc ReportImageCleanup(ReportImageCleanupRequest) returns (ReportImageCleanupResponse);
+  rpc CleanNodeImages(CleanNodeImagesRequest) returns (CleanNodeImagesResponse);
+  rpc SetNodeImageCleanup(SetNodeImageCleanupRequest) returns (SetNodeImageCleanupResponse);
+  rpc GetNodeImageCleanup(GetNodeImageCleanupRequest) returns (GetNodeImageCleanupResponse);
+  rpc ListNodeImageCleanups(ListNodeImageCleanupsRequest) returns (ListNodeImageCleanupsResponse);
   rpc GetNetworkStatus(GetNetworkStatusRequest) returns (GetNetworkStatusResponse);
   rpc UpsertEgressPolicy(UpsertEgressPolicyRequest) returns (UpsertEgressPolicyResponse);
   rpc ListEgressPolicies(ListEgressPoliciesRequest) returns (ListEgressPoliciesResponse);
@@ -381,5 +941,16 @@ service AgentService {
   rpc CordonNode(CordonNodeRequest) returns (CordonNodeResponse);
   rpc DrainNode(DrainNodeRequest) returns (DrainNodeResponse);
   rpc UpdateNodeSchedule(UpdateNodeScheduleRequest) returns (UpdateNodeScheduleResponse);
+  rpc UpdateNodeAgent(UpdateNodeAgentRequest) returns (UpdateNodeAgentResponse);
+  rpc RotateNodeToken(RotateNodeTokenRequest) returns (RotateNodeTokenResponse);
+  rpc RotateNodeWireGuardKeys(RotateNodeWireGuardKeysRequest) returns (RotateNodeWireGuardKeysResponse);
+  rpc RevokeNodeToken(RevokeNodeTokenRequest) returns (RevokeNodeTokenResponse);
+  // Remove a remote node from the org after drain/stop (#221). Owner/admin only.
+  rpc DeleteNode(DeleteNodeRequest) returns (DeleteNodeResponse);
+  rpc SetNodeClientCert(SetNodeClientCertRequest) returns (SetNodeClientCertResponse);
   rpc ConnectStream(stream ConnectStreamRequest) returns (stream ConnectStreamResponse);
+  // Secure node web shell (#196): unary open/close; I/O over WebSocket hub (browser⇄CP⇄agent).
+  rpc GetNodeShellFeatures(GetNodeShellFeaturesRequest) returns (GetNodeShellFeaturesResponse);
+  rpc OpenNodeShell(OpenNodeShellRequest) returns (OpenNodeShellResponse);
+  rpc CloseNodeShell(CloseNodeShellRequest) returns (CloseNodeShellResponse);
 }

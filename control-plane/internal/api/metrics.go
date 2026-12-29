@@ -3,12 +3,13 @@ package api
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strconv"
 
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
-	"github.com/xiron902224/norix/control-plane/internal/gen/v1/paasv1connect"
 )
 
 type MetricsService struct {
@@ -162,4 +163,21 @@ func (service MetricsService) UpsertAlertRule(ctx context.Context, request *paas
 		Channel:   stored.Channel,
 		Enabled:   stored.Enabled,
 	}}, nil
+}
+
+// MetricsPageHandler gives the last hour of each node, and what failed in the last days.
+func MetricsPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		identity, err := identityFromRequest(request, systemPool)
+		if err != nil {
+			refuse(response, err)
+			return
+		}
+		page, err := db.GetMetricsPage(request.Context(), appPool, identity.OrganizationID)
+		if err != nil {
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(response, page)
+	}
 }

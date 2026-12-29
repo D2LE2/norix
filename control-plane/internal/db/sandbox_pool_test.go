@@ -5,7 +5,7 @@ import "testing"
 func TestWarmPoolTarget(t *testing.T) {
 	t.Setenv("NORIX_SANDBOX_WARM_POOL", "")
 	t.Setenv("NORIX_SANDBOX_WARM_POOL_SIZE", "")
-	if got := WarmPoolTarget(); got != 2 {
+	if got := WarmPoolTarget(); got != 0 {
 		t.Fatalf("default = %d", got)
 	}
 	t.Setenv("NORIX_SANDBOX_WARM_POOL_SIZE", "5")

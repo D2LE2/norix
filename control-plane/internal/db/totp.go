@@ -3,15 +3,16 @@ package db
 import (
 	"context"
 	"encoding/base32"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/secrets"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
-	"github.com/xiron902224/norix/control-plane/internal/secrets"
 )
 
 type TOTPEnrollment struct {
@@ -19,31 +20,55 @@ type TOTPEnrollment struct {
 	OTPAUTHURL string
 }
 
+const totpPeriod = 30
+
 // ValidateTOTPCode checks a 6-digit code against a base32 secret using a ±1 step window.
 func ValidateTOTPCode(secret, code string, at time.Time) bool {
+	_, ok := totpStep(secret, code, at)
+	return ok
+}
+
+// totpStep returns the 30-second step the code belongs to.
+func totpStep(secret, code string, at time.Time) (int64, bool) {
 	code = strings.TrimSpace(code)
 	if len(code) != 6 {
-		return false
+		return 0, false
 	}
-	for _, c := range code {
-		if c < '0' || c > '9' {
-			return false
+	now := at.Unix() / totpPeriod
+	for step := now - 1; step <= now+1; step++ {
+		ok, err := totp.ValidateCustom(code, secret, time.Unix(step*totpPeriod, 0), totp.ValidateOpts{
+			Period:    totpPeriod,
+			Digits:    otp.DigitsSix,
+			Algorithm: otp.AlgorithmSHA1,
+		})
+		if err == nil && ok {
+			return step, true
 		}
 	}
-	ok, err := totp.ValidateCustom(code, secret, at, totp.ValidateOpts{
-		Period:    30,
-		Skew:      1,
-		Digits:    otp.DigitsSix,
-		Algorithm: otp.AlgorithmSHA1,
-	})
-	return err == nil && ok
+	return 0, false
+}
+
+// useTOTPCode accepts each code once (RFC 6238, 5.2). The caller must hold the row lock from
+// loadTOTPSecret and commit.
+func useTOTPCode(ctx context.Context, tx pgx.Tx, organizationID, userID, secret, code string) (bool, error) {
+	step, ok := totpStep(secret, code, time.Now())
+	if !ok {
+		return false, nil
+	}
+	tag, err := tx.Exec(ctx, `
+		UPDATE user_totp_secrets SET last_step = $3
+		WHERE organization_id = $1::uuid AND user_id = $2::uuid AND last_step < $3`, organizationID, userID, step)
+	if err != nil {
+		return false, fmt.Errorf("record totp step: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 func encryptTOTPSecret(plain string) (enc string, nonce []byte, err error) {
 	key, keyErr := secrets.KeyFromEnv()
 	if keyErr != nil {
 		// Dev fallback when NORIX_BUILD_SECRETS_KEY is unset (matches network secrets).
-		return plain, []byte("dev-nonce"), nil
+		return plain, []byte(secrets.DevNonceMarker), nil
 	}
 	ciphertext, nonce, err := secrets.Encrypt(key, []byte(plain))
 	if err != nil {
@@ -53,7 +78,7 @@ func encryptTOTPSecret(plain string) (enc string, nonce []byte, err error) {
 }
 
 func decryptTOTPSecret(enc string, nonce []byte) (string, error) {
-	if string(nonce) == "dev-nonce" {
+	if secrets.IsDevNonce(nonce) {
 		return enc, nil
 	}
 	key, err := secrets.KeyFromEnv()
@@ -71,7 +96,15 @@ func decryptTOTPSecret(enc string, nonce []byte) (string, error) {
 	return string(plain), nil
 }
 
-func EnableTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID, email string) (TOTPEnrollment, error) {
+var (
+	ErrTOTPCodeRequired = errors.New("a code of the current authenticator is required")
+	ErrTOTPInvalidCode  = errors.New("invalid verification code")
+	ErrTOTPNotStarted   = errors.New("totp enrollment was not started")
+)
+
+// EnableTOTP stores a new secret as pending. A secret already in use keeps working until VerifyTOTP
+// accepts the new one, and replacing it needs one of its codes: an open session is not enough (#504).
+func EnableTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID, email, currentCode string) (TOTPEnrollment, error) {
 	key, err := totp.Generate(totp.GenerateOpts{
 		Issuer:      "Norix",
 		AccountName: email,
@@ -96,14 +129,28 @@ func EnableTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID,
 	if err := WithTenant(ctx, tx, organizationID); err != nil {
 		return TOTPEnrollment{}, err
 	}
+	current, enabled, err := loadTOTPSecret(ctx, tx, organizationID, userID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return TOTPEnrollment{}, err
+	}
+	if enabled {
+		if strings.TrimSpace(currentCode) == "" {
+			return TOTPEnrollment{}, ErrTOTPCodeRequired
+		}
+		ok, err := useTOTPCode(ctx, tx, organizationID, userID, current, currentCode)
+		if err != nil {
+			return TOTPEnrollment{}, err
+		}
+		if !ok {
+			return TOTPEnrollment{}, ErrTOTPInvalidCode
+		}
+	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO user_totp_secrets (organization_id, user_id, secret_enc, secret_nonce, enabled)
-		VALUES ($1::uuid, $2::uuid, $3, $4, FALSE)
+		INSERT INTO user_totp_secrets (organization_id, user_id, secret_enc, pending_secret_enc, pending_secret_nonce, enabled)
+		VALUES ($1::uuid, $2::uuid, '', $3, $4, FALSE)
 		ON CONFLICT (user_id) DO UPDATE SET
-			secret_enc = EXCLUDED.secret_enc,
-			secret_nonce = EXCLUDED.secret_nonce,
-			enabled = FALSE,
-			verified_at = NULL`,
+			pending_secret_enc = EXCLUDED.pending_secret_enc,
+			pending_secret_nonce = EXCLUDED.pending_secret_nonce`,
 		organizationID, userID, enc, nonce); err != nil {
 		return TOTPEnrollment{}, fmt.Errorf("store totp secret: %w", err)
 	}
@@ -113,62 +160,76 @@ func EnableTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID,
 	return TOTPEnrollment{Secret: secret, OTPAUTHURL: key.URL()}, nil
 }
 
+// loadTOTPSecret returns the secret in use. It is empty while the user has not verified one.
 func loadTOTPSecret(ctx context.Context, tx pgx.Tx, organizationID, userID string) (secret string, enabled bool, err error) {
 	var enc string
 	var nonce []byte
 	err = tx.QueryRow(ctx, `
 		SELECT secret_enc, secret_nonce, enabled FROM user_totp_secrets
-		WHERE organization_id = $1::uuid AND user_id = $2::uuid`, organizationID, userID).Scan(&enc, &nonce, &enabled)
-	if err != nil {
+		WHERE organization_id = $1::uuid AND user_id = $2::uuid
+		FOR UPDATE`, organizationID, userID).Scan(&enc, &nonce, &enabled)
+	if err != nil || !enabled {
 		return "", false, err
 	}
 	if enc == "" {
-		return "", enabled, fmt.Errorf("totp secret is empty; re-enroll required")
+		return "", true, fmt.Errorf("totp secret is empty; re-enroll required")
 	}
 	secret, err = decryptTOTPSecret(enc, nonce)
-	if err != nil {
-		return "", false, err
-	}
-	return secret, enabled, nil
+	return secret, true, err
 }
 
-func VerifyTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID, code string) (bool, error) {
-	code = strings.TrimSpace(code)
-	if len(code) != 6 {
-		return false, fmt.Errorf("verification code is required")
-	}
+// VerifyTOTP makes the pending secret the one in use, once the user proves they have it.
+func VerifyTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID, code string, actor AuditActor) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return false, fmt.Errorf("begin verify totp: %w", err)
+		return fmt.Errorf("begin verify totp: %w", err)
 	}
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, organizationID); err != nil {
-		return false, err
+		return err
 	}
-	secret, _, err := loadTOTPSecret(ctx, tx, organizationID, userID)
+	var enc *string
+	var nonce []byte
+	var replaced bool
+	err = tx.QueryRow(ctx, `
+		SELECT pending_secret_enc, pending_secret_nonce, enabled FROM user_totp_secrets
+		WHERE organization_id = $1::uuid AND user_id = $2::uuid
+		FOR UPDATE`, organizationID, userID).Scan(&enc, &nonce, &replaced)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && enc == nil {
+		return ErrTOTPNotStarted
+	}
 	if err != nil {
-		if err == pgx.ErrNoRows {
-			return false, fmt.Errorf("totp is not enabled for this user")
-		}
-		return false, fmt.Errorf("load totp secret: %w", err)
+		return fmt.Errorf("load pending totp secret: %w", err)
+	}
+	secret, err := decryptTOTPSecret(*enc, nonce)
+	if err != nil {
+		return err
 	}
 	if !ValidateTOTPCode(secret, code, time.Now()) {
-		return false, fmt.Errorf("invalid verification code")
+		return ErrTOTPInvalidCode
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE user_totp_secrets
-		SET enabled = TRUE, verified_at = $3
-		WHERE organization_id = $1::uuid AND user_id = $2::uuid`,
-		organizationID, userID, time.Now()); err != nil {
-		return false, fmt.Errorf("mark totp verified: %w", err)
+		SET secret_enc = pending_secret_enc, secret_nonce = pending_secret_nonce,
+		    pending_secret_enc = NULL, pending_secret_nonce = NULL,
+		    enabled = TRUE, verified_at = NOW(), last_step = 0
+		WHERE organization_id = $1::uuid AND user_id = $2::uuid`, organizationID, userID); err != nil {
+		return fmt.Errorf("mark totp verified: %w", err)
+	}
+	action := "user.totp_enabled"
+	if replaced {
+		action = "user.totp_replaced"
+	}
+	if err := writeAudit(ctx, tx, organizationID, action, "user", userID, actor, nil); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return false, fmt.Errorf("commit totp verify: %w", err)
+		return fmt.Errorf("commit totp verify: %w", err)
 	}
-	return true, nil
+	return nil
 }
 
-// ValidateUserTOTP verifies a login-time code without changing enrollment state.
+// ValidateUserTOTP verifies a login-time code. The same code is not accepted again.
 func ValidateUserTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, userID, code string) (bool, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -188,7 +249,14 @@ func ValidateUserTOTP(ctx context.Context, pool *pgxpool.Pool, organizationID, u
 	if !enabled {
 		return false, fmt.Errorf("totp is not verified for this user")
 	}
-	return ValidateTOTPCode(secret, code, time.Now()), nil
+	ok, err := useTOTPCode(ctx, tx, organizationID, userID, secret, code)
+	if err != nil || !ok {
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit totp step: %w", err)
+	}
+	return true, nil
 }
 
 func UserTOTPEnabled(ctx context.Context, pool *pgxpool.Pool, organizationID, userID string) (bool, error) {

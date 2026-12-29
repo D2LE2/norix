@@ -32,7 +32,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GO_VERSION: "1.27"
+  GO_VERSION: "1.27.5"
   RUST_TOOLCHAIN: "1.88.0"
 
 jobs:
@@ -77,55 +77,39 @@ jobs:
         include:
           - component: control-plane
             goarch: amd64
-            package: ./cmd/server/main.go
+            package: ./cmd/server
             workdir: control-plane
             binary: norix-control-plane
             embed_web: true
           - component: control-plane
             goarch: arm64
-            package: ./cmd/server/main.go
+            package: ./cmd/server
             workdir: control-plane
             binary: norix-control-plane
             embed_web: true
-          - component: cli
-            goarch: amd64
-            package: .
-            workdir: cli
-            binary: norix-cli
-            embed_web: false
-          - component: cli
-            goarch: arm64
-            package: .
-            workdir: cli
-            binary: norix-cli
-            embed_web: false
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: |
-            control-plane/go.sum
-            cli/go.sum
+          cache-dependency-path: control-plane/go.sum
 
-      - name: Set up Node (embed web)
+      - name: Set up Bun (embed web)
         if: matrix.embed_web
-        uses: actions/setup-node@v4
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          bun-version-file: web/package.json
 
       - name: Build and embed web UI
         if: matrix.embed_web
         run: |
           set -euo pipefail
           cd web
-          npm ci
-          npm run build
+          bun install --frozen-lockfile
+          bun run build
           rm -rf ../control-plane/internal/webui/dist
           mkdir -p ../control-plane/internal/webui/dist
           cp -R dist/. ../control-plane/internal/webui/dist/
@@ -139,12 +123,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "${GITHUB_WORKSPACE}/dist"
-          if [[ "${{ matrix.component }}" == "cli" ]]; then
-            OUT="norix-cli-linux-${{ matrix.goarch }}"
-          else
-            OUT="norix-control-plane-linux-${{ matrix.goarch }}"
-          fi
-          go build -trimpath -ldflags="-s -w" \
+          OUT="norix-control-plane-linux-${{ matrix.goarch }}"
+          VER="${{ needs.meta.outputs.version }}"
+          printf '%s\n' "$VER" > VERSION
+          printf '%s\n' "$VER" > internal/version/VERSION
+          LDFLAGS="-s -w -X github.com/D2LE2/norix/control-plane/internal/version.BuildVersion=${VER}"
+          go build -trimpath -ldflags="${LDFLAGS}" \
             -o "${GITHUB_WORKSPACE}/dist/${OUT}" ${{ matrix.package }}
           chmod +x "${GITHUB_WORKSPACE}/dist/${OUT}"
 
@@ -186,7 +170,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: agent
-          key: release-${{ matrix.target }}
+          key: release-agent-${{ matrix.target }}
 
       - name: Build agent release
         run: |
@@ -204,6 +188,67 @@ jobs:
           path: dist/norix-agent-linux-${{ matrix.goarch }}
           if-no-files-found: error
 
+  build-cli:
+    name: Build CLI and MCP server (${{ matrix.target }})
+    needs: meta
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            goarch: amd64
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            goarch: arm64
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            cli
+            mcp
+          key: release-cli-${{ matrix.target }}
+
+      - name: Build CLI release
+        run: |
+          set -euo pipefail
+          cargo build --release --target "${{ matrix.target }}"
+          mkdir -p "${GITHUB_WORKSPACE}/dist"
+          OUT="norix-cli-linux-${{ matrix.goarch }}"
+          cp "target/${{ matrix.target }}/release/norix" "${GITHUB_WORKSPACE}/dist/${OUT}"
+          chmod +x "${GITHUB_WORKSPACE}/dist/${OUT}"
+
+      - name: Build MCP server release
+        working-directory: mcp
+        run: |
+          set -euo pipefail
+          cargo build --release --target "${{ matrix.target }}"
+          install -m 755 "target/${{ matrix.target }}/release/norix-mcp" \
+            "${GITHUB_WORKSPACE}/dist/norix-mcp-linux-${{ matrix.goarch }}"
+
+      - name: Upload CLI and MCP artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-linux-${{ matrix.goarch }}
+          path: |
+            dist/norix-cli-linux-${{ matrix.goarch }}
+            dist/norix-mcp-linux-${{ matrix.goarch }}
+          if-no-files-found: error
+
   sbom:
     name: Generate SBOM
     needs: meta
@@ -213,12 +258,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: |
-            control-plane/go.sum
-            cli/go.sum
+          cache-dependency-path: control-plane/go.sum
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
@@ -228,8 +271,10 @@ jobs:
       - name: Install syft (CycloneDX SBOM)
         run: |
           set -euo pipefail
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh \
-            | sh -s -- -b /usr/local/bin
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/syft.tar.gz \
+            https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_amd64.tar.gz
+          echo "8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8  /tmp/syft.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/syft.tar.gz -C /usr/local/bin syft
           syft version
 
       - name: Generate SBOM
@@ -250,14 +295,14 @@ jobs:
 
   publish:
     name: Sign, checksum, and publish Release
-    needs: [meta, build-go, build-agent, sbom]
+    needs: [meta, build-go, build-agent, build-cli, sbom]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
@@ -329,36 +374,70 @@ jobs:
             git push origin "refs/tags/${TAG}"
           fi
 
+      # softprops/action-gh-release@v2 races on many concurrent asset metadata updates
+      # (beta.1–beta.3 drafts left incomplete). Upload sequentially with gh CLI instead.
       - name: Create or update GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.meta.outputs.tag }}
-          name: Norix ${{ needs.meta.outputs.version }}
-          generate_release_notes: true
-          body: |
-            ## Artifacts
-            Multi-arch Linux binaries (`amd64`, `arm64`) for control-plane, agent, and CLI.
-
-            ## Verify
-            ```bash
-            # Checksums
-            sha256sum -c SHA256SUMS --ignore-missing
-
-            # Cosign (keyless OIDC; identity matches this repo's Actions)
-            cosign verify-blob \
-              --bundle norix-control-plane-linux-amd64.cosign.bundle \
-              --certificate-identity-regexp 'https://github.com/.*/\.github/workflows/release\.yml@.*' \
-              --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-              norix-control-plane-linux-amd64
-            ```
-
-            SBOM: `norix-sbom.tar.gz` (CycloneDX JSON when syft is available; see `scripts/sbom.sh`).
-
-            Permissions used by this workflow: `contents: write`, `id-token: write`.
-          files: |
-            release/norix-*
-            release/SHA256SUMS
-            release/*.cosign.bundle
-          fail_on_unmatched_files: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          NOTES="$(mktemp)"
+          {
+            # The summary of this version: from its heading in the changelog to the first list of changes.
+            awk -v v="${VERSION}" '/^##+ /{ if (on) exit; on = ($1 == "##" && $2 == v); next } on' CHANGELOG.md \
+              | sed "s#](docs/#](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/#g"
+            echo "[All the changes](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md)"
+            echo
+            cat <<'EOF'
+          ## Artifacts
+          Multi-arch Linux binaries (`amd64`, `arm64`) for control-plane, agent, and CLI.
+
+          ## Verify
+          ```bash
+          # Checksums
+          sha256sum -c SHA256SUMS --ignore-missing
+
+          # Cosign (keyless OIDC; identity matches this repo's Actions)
+          cosign verify-blob \
+            --bundle norix-control-plane-linux-amd64.cosign.bundle \
+            --certificate-identity-regexp '^https://github[.]com/D2LE2/norix/[.]github/workflows/release[.]yml@.*' \
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+            norix-control-plane-linux-amd64
+          ```
+
+          SBOM: `norix-sbom.tar.gz` (CycloneDX JSON when syft is available; see `scripts/sbom.sh`).
+
+          Permissions used by this workflow: `contents: write`, `id-token: write`.
+          EOF
+            echo
+            echo "## What's Changed"
+            gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+              -f tag_name="${TAG}" \
+              -f target_commitish="${GITHUB_SHA}" \
+              --jq .body 2>/dev/null || true
+          } >"${NOTES}"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} exists — syncing assets"
+            gh release edit "${TAG}" --title "Norix ${VERSION}" --notes-file "${NOTES}" --prerelease
+          else
+            gh release create "${TAG}" \
+              --title "Norix ${VERSION}" \
+              --notes-file "${NOTES}" \
+              --prerelease \
+              --draft
+          fi
+
+          mapfile -t assets < <(find release -maxdepth 1 -type f | sort)
+          [[ ${#assets[@]} -gt 0 ]] || { echo "no release assets in release/"; exit 1; }
+          for f in "${assets[@]}"; do
+            echo "Uploading ${f}"
+            gh release upload "${TAG}" "${f}" --clobber
+          done
+
+          gh release edit "${TAG}" --draft=false --prerelease
+          echo "Published ${TAG}"
+          gh release view "${TAG}"
+          rm -f "${NOTES}"

@@ -2,33 +2,20 @@ import { create } from '@bufbuild/protobuf'
 import { wasmClient } from '../../../api/clients'
 import {
   CreateWasmFunctionRequestSchema,
+  DeleteWasmFunctionRequestSchema,
   ListWasmFunctionsRequestSchema,
   type WasmFunction,
 } from '../../../gen/v1/wasm_pb'
 
-export async function listWasmFunctions(projectId = ''): Promise<WasmFunction[]> {
-  const response = await wasmClient.listWasmFunctions(
-    create(ListWasmFunctionsRequestSchema, { projectId }),
-  )
-  return response.functions
+export async function listWasmFunctions(): Promise<WasmFunction[]> {
+  return (await wasmClient.listWasmFunctions(create(ListWasmFunctionsRequestSchema, {}))).functions
 }
 
-export async function createWasmFunction(input: {
-  projectId: string
-  name: string
-  imageRef: string
-  fuelLimit?: bigint
-  memoryLimitMb?: number
-}): Promise<WasmFunction> {
-  const response = await wasmClient.createWasmFunction(
-    create(CreateWasmFunctionRequestSchema, {
-      projectId: input.projectId,
-      name: input.name,
-      imageRef: input.imageRef,
-      fuelLimit: input.fuelLimit ?? 1_000_000_000n,
-      memoryLimitMb: input.memoryLimitMb ?? 64,
-    }),
-  )
-  if (!response.function) throw new Error('Wasm function was not returned')
-  return response.function
+/** Without limits: the panel sets its own. */
+export async function createWasmFunction(input: { projectId: string; name: string; imageRef: string }): Promise<void> {
+  await wasmClient.createWasmFunction(create(CreateWasmFunctionRequestSchema, input))
+}
+
+export async function deleteWasmFunction(id: string): Promise<void> {
+  await wasmClient.deleteWasmFunction(create(DeleteWasmFunctionRequestSchema, { id }))
 }

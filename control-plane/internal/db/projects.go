@@ -14,6 +14,8 @@ type Project struct {
 	ID             string
 	OrganizationID string
 	Name           string
+	// Only in ListProjects.
+	FailedWorkloads int32
 }
 
 func CreateProject(ctx context.Context, pool *pgxpool.Pool, organizationID, name string, actor AuditActor) (Project, error) {
@@ -48,6 +50,9 @@ func CreateProject(ctx context.Context, pool *pgxpool.Pool, organizationID, name
 		RETURNING id::text, organization_id::text, name`, organizationID, name, defaultTeam).Scan(&project.ID, &project.OrganizationID, &project.Name); err != nil {
 		return Project{}, fmt.Errorf("create project: %w", err)
 	}
+	if _, err := EnsureDefaultProductionEnvironment(ctx, tx, organizationID, project.ID); err != nil {
+		return Project{}, err
+	}
 	if err := writeAudit(ctx, tx, organizationID, "project.created", "project", project.ID, actor, map[string]string{"name": project.Name}); err != nil {
 		return Project{}, err
 	}
@@ -67,7 +72,10 @@ func ListProjects(ctx context.Context, pool *pgxpool.Pool, organizationID string
 		return nil, err
 	}
 
-	rows, err := tx.Query(ctx, `SELECT id::text, organization_id::text, name FROM projects ORDER BY created_at, name`)
+	rows, err := tx.Query(ctx, `
+		SELECT p.id::text, p.organization_id::text, p.name,
+		       (SELECT count(*)::int FROM workloads w WHERE w.project_id = p.id AND w.status = 'failed')
+		FROM projects p ORDER BY p.created_at, p.name`)
 	if err != nil {
 		return nil, fmt.Errorf("list projects: %w", err)
 	}
@@ -75,7 +83,7 @@ func ListProjects(ctx context.Context, pool *pgxpool.Pool, organizationID string
 	projects := make([]Project, 0)
 	for rows.Next() {
 		var project Project
-		if err := rows.Scan(&project.ID, &project.OrganizationID, &project.Name); err != nil {
+		if err := rows.Scan(&project.ID, &project.OrganizationID, &project.Name, &project.FailedWorkloads); err != nil {
 			return nil, fmt.Errorf("scan project: %w", err)
 		}
 		projects = append(projects, project)
@@ -83,6 +91,11 @@ func ListProjects(ctx context.Context, pool *pgxpool.Pool, organizationID string
 	return projects, rows.Err()
 }
 
+// ErrProjectNotEmpty blocks the delete of a project that still owns containers.
+var ErrProjectNotEmpty = errors.New("project is not empty")
+
+// DeleteProject removes an empty project. The rows of its applications would go in cascade
+// without anyone stopping their containers, so those must be deleted first (#293).
 func DeleteProject(ctx context.Context, pool *pgxpool.Pool, organizationID, projectID string, actor AuditActor) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -91,6 +104,23 @@ func DeleteProject(ctx context.Context, pool *pgxpool.Pool, organizationID, proj
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, organizationID); err != nil {
 		return err
+	}
+	// Lock first, so nothing can be created in the project between the check and the delete.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM projects WHERE id = $1::uuid FOR UPDATE`, projectID); err != nil {
+		return fmt.Errorf("lock project: %w", err)
+	}
+	var apps, stacks, databases, jobs int
+	if err := tx.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM workloads WHERE project_id = $1::uuid),
+		       (SELECT count(*) FROM compose_stacks WHERE project_id = $1::uuid AND status <> 'removed'),
+		       (SELECT count(*) FROM managed_databases WHERE project_id = $1::uuid),
+		       (SELECT count(*) FROM scheduled_jobs WHERE project_id = $1::uuid)`, projectID,
+	).Scan(&apps, &stacks, &databases, &jobs); err != nil {
+		return fmt.Errorf("count project resources: %w", err)
+	}
+	if apps+stacks+databases+jobs > 0 {
+		return fmt.Errorf("%w: delete its %d application(s), %d stack(s), %d database(s) and %d job(s) first, and wait until they are gone",
+			ErrProjectNotEmpty, apps, stacks, databases, jobs)
 	}
 	command, err := tx.Exec(ctx, `DELETE FROM projects WHERE id = $1::uuid`, projectID)
 	if err != nil {

@@ -1,9 +1,13 @@
 import { sessionStore } from '../../auth/services/session'
+import { changes } from '../../../shared/lib/changes'
 
-const apiBase = (import.meta.env.VITE_NORIX_API_URL as string | undefined)?.replace(/\/$/, '') || '/api'
+export const apiBase = (import.meta.env.VITE_NORIX_API_URL as string | undefined)?.replace(/\/$/, '') || '/api'
 
-async function opsFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function opsFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = sessionStore.getToken()
+  // A backup of the panel answers when it ends, so look for it while it runs.
+  const write = !!init?.method && init.method !== 'GET'
+  const soon = write ? window.setTimeout(changes.emit, 400) : undefined
   const response = await fetch(`${apiBase}${path}`, {
     ...init,
     headers: {
@@ -12,6 +16,8 @@ async function opsFetch<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   })
+  window.clearTimeout(soon)
+  if (write) changes.emit()
   const text = await response.text()
   let body: Record<string, unknown> = {}
   if (text) {
@@ -40,18 +46,26 @@ export interface BackupItem {
   Message: string
   CreatedBy: string
   CreatedAt: string
+  Remote?: boolean
 }
 
-export interface AlertItem {
-  ID: number
-  Kind: string
-  Severity: string
-  Message: string
-  ResourceType: string
-  ResourceID: string
-  Delivered: boolean
-  CreatedAt: string
+/** The place outside of the nodes for all the backups. */
+export type Destination = {
+  /** panel: chosen here; settings: the ones of the server; empty: there is none. */
+  source: 'panel' | 'settings' | ''
+  service: string
+  endpoint: string
+  bucket: string
+  access_key_id: string
+  problem: string
 }
+
+export const getDestination = () => opsFetch<Destination>('/ops/destination')
+
+export const checkDestination = () => opsFetch<{ ok: boolean }>('/ops/destination/check', { method: 'POST' })
+
+export const saveDestination = (value: Pick<Destination, 'service' | 'endpoint' | 'bucket' | 'access_key_id'> & { secret_key: string }) =>
+  opsFetch<Destination>('/ops/destination', { method: 'PUT', body: JSON.stringify(value) })
 
 export async function listBackups() {
   const response = await opsFetch<{ backups: BackupItem[] }>('/ops/backups')
@@ -59,11 +73,11 @@ export async function listBackups() {
 }
 
 export async function createBackup() {
-  return opsFetch<{ backup: BackupItem; error?: string }>('/ops/backups', { method: 'POST' })
+  return opsFetch<{ backup: BackupItem }>('/ops/backups', { method: 'POST' })
 }
 
 export async function restoreBackup(backupId: string) {
-  return opsFetch<{ backup: BackupItem; error?: string }>(`/ops/backups/${backupId}/restore`, { method: 'POST' })
+  return opsFetch<{ backup: BackupItem }>(`/ops/backups/${backupId}/restore`, { method: 'POST' })
 }
 
 /** Authenticated download URL for a completed backup SQL dump (opens with session Bearer via fetch helper). */
@@ -79,7 +93,7 @@ export async function downloadBackup(backup: BackupItem): Promise<void> {
   })
   if (!response.ok) {
     const text = await response.text()
-    throw new Error(text.trim() || 'download failed')
+    throw new Error(text.trim() || 'empty answer')
   }
   const blob = await response.blob()
   const objectUrl = URL.createObjectURL(blob)
@@ -90,9 +104,4 @@ export async function downloadBackup(backup: BackupItem): Promise<void> {
   anchor.click()
   anchor.remove()
   URL.revokeObjectURL(objectUrl)
-}
-
-export async function listAlerts() {
-  const response = await opsFetch<{ alerts: AlertItem[] }>('/ops/alerts')
-  return response.alerts ?? []
 }

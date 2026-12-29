@@ -2,9 +2,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tracing::{info, warn};
+use tracing::{debug, warn};
 
 use crate::client::{DesiredNetworkPlan, ObservedNetwork};
+use crate::fsutil::{private_dir, write_private};
+
+/// The WireGuard configuration that this process started last.
+static APPLIED_WG: tokio::sync::Mutex<String> = tokio::sync::Mutex::const_new(String::new());
 
 pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> ObservedNetwork {
     let mut logs = vec![format!(
@@ -16,25 +20,30 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
         plan.apply
     )];
     let dir = workdir.join("network");
-    if let Err(error) = fs::create_dir_all(&dir) {
+    if let Err(error) = private_dir(&dir) {
         return fail(plan, logs, error.to_string());
     }
     let wg_path = dir.join("wg-norix.conf");
     let nft_path = dir.join("norix.nft");
     let dns_path = dir.join("dns-hosts");
     let cert_dir = dir.join("certs");
-    let _ = fs::create_dir_all(&cert_dir);
+    if let Err(error) = private_dir(&cert_dir) {
+        return fail(plan, logs, error.to_string());
+    }
 
-    if let Err(error) = fs::write(&wg_path, &plan.wg_config) {
+    let prev_wg = fs::read(&wg_path).ok();
+    let prev_nft = fs::read(&nft_path).ok();
+
+    if let Err(error) = write_private(&wg_path, &plan.wg_config) {
         return fail(plan, logs, error.to_string());
     }
     logs.push(format!("wrote {}", wg_path.display()));
-    if let Err(error) = fs::write(&nft_path, &plan.nftables) {
+    if let Err(error) = write_private(&nft_path, &plan.nftables) {
         return fail(plan, logs, error.to_string());
     }
     logs.push(format!("wrote {}", nft_path.display()));
     let hosts = render_hosts(&plan.dns_records);
-    if let Err(error) = fs::write(&dns_path, hosts) {
+    if let Err(error) = write_private(&dns_path, hosts) {
         return fail(plan, logs, error.to_string());
     }
     logs.push(format!(
@@ -44,42 +53,88 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
     ));
     for cert in &plan.certificates {
         let name = sanitize_file(&cert.hostname);
-        if let Err(error) = fs::write(cert_dir.join(format!("{name}.crt")), &cert.cert_pem) {
+        if let Err(error) = write_private(&cert_dir.join(format!("{name}.crt")), &cert.cert_pem) {
             return fail(plan, logs, error.to_string());
         }
-        if let Err(error) = fs::write(cert_dir.join(format!("{name}.key")), &cert.key_pem) {
+        if let Err(error) = write_private(&cert_dir.join(format!("{name}.key")), &cert.key_pem) {
             return fail(plan, logs, error.to_string());
         }
         logs.push(format!("wrote cert {}", cert.hostname));
     }
 
     if !plan.apply {
-        logs.push("dry-run: set NORIX_APPLY_WIREGUARD=1 on control plane to enable apply".into());
+        logs.push(
+            "dry-run: NORIX_APPLY_WIREGUARD=0 on control plane — configs written only".into(),
+        );
         return ObservedNetwork {
             generation: plan.generation,
             status: "ready".into(),
             message: "configs written (apply disabled)".into(),
             log_lines: logs,
+            ..Default::default()
         };
     }
 
-    if let Err(error) = run_wg_quick(&wg_path) {
-        logs.push(format!("wg-quick: {error}"));
+    if !mesh_tools_available() {
+        logs.push(
+            "apply requested but wg-quick and/or nft missing — configs written only (safe skip)"
+                .into(),
+        );
         return ObservedNetwork {
             generation: plan.generation,
-            status: "degraded".into(),
-            message: error,
+            // With no other node there is nothing to connect.
+            status: if plan.peers.is_empty() {
+                "ready"
+            } else {
+                "degraded"
+            }
+            .into(),
+            message: "wg-quick or nft is not installed on this node".into(),
             log_lines: logs,
+            ..Default::default()
         };
     }
-    logs.push("wg-quick applied".into());
-    if let Err(error) = run_nft(&nft_path) {
-        logs.push(format!("nft: {error}"));
+
+    // A new start closes every connection of the network for a moment, so only for a change.
+    let mut applied = APPLIED_WG.lock().await;
+    if *applied == plan.wg_config && wg_is_up(&wg_path) {
+        logs.push("wireguard already up".into());
+    } else if let Err(error) = run_wg_quick(&wg_path) {
+        applied.clear();
+        logs.push(format!("wg-quick: {error}"));
+        if let Some(prev) = prev_wg.as_ref() {
+            let _ = write_private(&wg_path, prev);
+            match run_wg_quick(&wg_path) {
+                Ok(()) => logs.push("wg rolled back to previous conf".into()),
+                Err(rb) => logs.push(format!("wg rollback failed: {rb}")),
+            }
+        }
         return ObservedNetwork {
             generation: plan.generation,
             status: "degraded".into(),
             message: error,
             log_lines: logs,
+            ..Default::default()
+        };
+    } else {
+        applied.clone_from(&plan.wg_config);
+        logs.push("wg-quick applied".into());
+    }
+    if let Err(error) = run_nft(&nft_path) {
+        logs.push(format!("nft: {error}"));
+        if let Some(prev) = prev_nft.as_ref() {
+            let _ = write_private(&nft_path, prev);
+            match run_nft(&nft_path) {
+                Ok(()) => logs.push("nft rolled back to previous ruleset".into()),
+                Err(rb) => logs.push(format!("nft rollback failed: {rb}")),
+            }
+        }
+        return ObservedNetwork {
+            generation: plan.generation,
+            status: "degraded".into(),
+            message: error,
+            log_lines: logs,
+            ..Default::default()
         };
     }
     logs.push("nftables applied".into());
@@ -89,13 +144,27 @@ pub async fn apply_network(plan: &DesiredNetworkPlan, workdir: &Path) -> Observe
             logs.push(format!("dns hosts apply skipped: {error}"));
         }
     }
-    info!(generation = plan.generation, "network mesh applied");
+    debug!(generation = plan.generation, "network mesh applied");
     ObservedNetwork {
         generation: plan.generation,
         status: "ready".into(),
         message: "mesh applied".into(),
         log_lines: logs,
+        ..Default::default()
     }
+}
+
+fn mesh_tools_available() -> bool {
+    which("wg-quick") && which("nft")
+}
+
+fn which(bin: &str) -> bool {
+    Command::new("sh")
+        .arg("-c")
+        .arg(format!("command -v {bin}"))
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
 }
 
 /// Merge Norix DNS A/AAAA records into /etc/hosts between markers when writable.
@@ -146,6 +215,7 @@ fn fail(plan: &DesiredNetworkPlan, mut logs: Vec<String>, message: String) -> Ob
         status: "error".into(),
         message,
         log_lines: logs,
+        ..Default::default()
     }
 }
 
@@ -175,6 +245,15 @@ fn sanitize_file(value: &str) -> String {
     }
 }
 
+/// wg-quick names the interface like the file.
+fn wg_is_up(conf: &Path) -> bool {
+    Command::new("wg")
+        .arg("show")
+        .arg(conf.file_stem().unwrap_or_default())
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
 fn run_wg_quick(conf: &PathBuf) -> Result<(), String> {
     let _ = Command::new("wg-quick").arg("down").arg(conf).output();
     let output = Command::new("wg-quick")
@@ -198,4 +277,56 @@ fn run_nft(path: &PathBuf) -> Result<(), String> {
         return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn render_hosts_maps_workload_fqdn() {
+        let records = vec![crate::client::DesiredNetworkDNSRecord {
+            name: "api.demo.norix.internal".into(),
+            r#type: "A".into(),
+            value: "10.88.0.2".into(),
+            ttl_seconds: 30,
+        }];
+        let hosts = render_hosts(&records);
+        assert!(hosts.contains("10.88.0.2 api.demo.norix.internal"));
+    }
+
+    #[tokio::test]
+    async fn keys_are_private_also_after_an_upgrade() {
+        use crate::fsutil::mode;
+        let workdir = std::env::temp_dir().join(format!("norix-network-{}", std::process::id()));
+        let certs = workdir.join("network/certs");
+        fs::create_dir_all(&certs).unwrap();
+        fs::write(
+            workdir.join("network/wg-norix.conf"),
+            "written by an older version",
+        )
+        .unwrap();
+        let plan: DesiredNetworkPlan = serde_json::from_value(serde_json::json!({
+            "wgConfig": "PrivateKey = x",
+            "certificates": [{"hostname": "a.example.com", "certPem": "c", "keyPem": "k"}],
+        }))
+        .unwrap();
+
+        assert_eq!(apply_network(&plan, &workdir).await.status, "ready");
+
+        for (path, want) in [
+            ("network", 0o700),
+            ("network/certs", 0o700),
+            ("network/wg-norix.conf", 0o600),
+            ("network/certs/a.example.com.key", 0o600),
+        ] {
+            assert_eq!(mode(&workdir.join(path)), want, "{path}");
+        }
+        fs::remove_dir_all(&workdir).unwrap();
+    }
+
+    #[test]
+    fn sanitize_file_keeps_safe_chars() {
+        assert_eq!(sanitize_file("*.example.com"), "wildcard.example.com");
+    }
 }

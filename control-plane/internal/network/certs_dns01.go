@@ -29,7 +29,7 @@ type acmeUser struct {
 	key          crypto.PrivateKey
 }
 
-func (u *acmeUser) GetEmail() string                        { return u.Email }
+func (u *acmeUser) GetEmail() string                       { return u.Email }
 func (u acmeUser) GetRegistration() *registration.Resource { return u.Registration }
 func (u *acmeUser) GetPrivateKey() crypto.PrivateKey       { return u.key }
 

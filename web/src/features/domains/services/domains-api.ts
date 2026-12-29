@@ -22,7 +22,7 @@ export async function assignDomain(input: {
     hostname: input.hostname,
     tlsMode: input.tlsMode ?? '',
   }))
-  if (!response.route) throw new Error('Domain route was not returned')
+  if (!response.route) throw new Error('empty answer')
   return response.route
 }
 

@@ -9,13 +9,15 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/auth"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/auth"
-	"github.com/xiron902224/norix/control-plane/internal/db"
 	"golang.org/x/oauth2"
 )
 
@@ -59,14 +61,31 @@ func randomURLToken(nbytes int) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
+// loginState also has the number that the browser chose, so that only that browser enters at the end (#678).
+func loginState(request *http.Request) (string, error) {
+	state, err := randomURLToken(32)
+	if browser := request.URL.Query().Get("browser"); browserNumber.MatchString(browser) {
+		state += "." + browser
+	}
+	return state, err
+}
+
+var browserNumber = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// signedInURL is the page of the panel that saves the session. After the #, no server or proxy sees the token.
+func signedInURL(token, state string) string {
+	_, browser, _ := strings.Cut(state, ".")
+	return webOrigin() + "/login#" + url.Values{"sso_token": {token}, "browser": {browser}}.Encode()
+}
+
 // OIDCProvidersHandler lists enabled OIDC providers for the login UI (no secrets).
-func OIDCProvidersHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OIDCProvidersHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		items, err := db.ListEnabledOIDCProviders(request.Context(), pool)
+		items, err := db.ListEnabledOIDCProviders(request.Context(), systemPool)
 		if err != nil {
 			http.Error(response, "could not list providers", http.StatusInternalServerError)
 			return
@@ -85,7 +104,7 @@ func OIDCProvidersHandler(pool *pgxpool.Pool) http.HandlerFunc {
 }
 
 // OIDCStartHandler redirects the browser to the IdP authorization endpoint.
-func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OIDCStartHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
@@ -96,7 +115,7 @@ func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "provider_id is required", http.StatusBadRequest)
 			return
 		}
-		provider, err := db.GetSSOProviderByID(request.Context(), pool, providerID)
+		provider, err := db.GetSSOProviderByID(request.Context(), systemPool, providerID)
 		if err != nil || !provider.Enabled || provider.Kind != "oidc" {
 			http.Error(response, "oidc provider not found or disabled", http.StatusNotFound)
 			return
@@ -105,8 +124,7 @@ func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "oidc provider is misconfigured", http.StatusFailedDependency)
 			return
 		}
-		secret := strings.TrimSpace(provider.ClientSecretEnc)
-		if secret == "" || secret == " " {
+		if provider.ClientSecret == "" {
 			http.Error(response, "oidc client secret is not configured", http.StatusFailedDependency)
 			return
 		}
@@ -118,7 +136,7 @@ func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		}
 		_ = verifier
 
-		state, err := randomURLToken(32)
+		state, err := loginState(request)
 		if err != nil {
 			http.Error(response, "could not create state", http.StatusInternalServerError)
 			return
@@ -128,7 +146,7 @@ func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "could not create nonce", http.StatusInternalServerError)
 			return
 		}
-		if err := db.StoreOIDCLoginState(request.Context(), pool, db.OIDCLoginState{
+		if err := db.StoreOIDCLoginState(request.Context(), systemPool, db.OIDCLoginState{
 			State:          state,
 			Nonce:          nonce,
 			ProviderID:     provider.ID,
@@ -145,7 +163,7 @@ func OIDCStartHandler(pool *pgxpool.Pool) http.HandlerFunc {
 }
 
 // OIDCCallbackHandler exchanges the authorization code, creates a session, and redirects to the web UI.
-func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OIDCCallbackHandler(systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
@@ -162,12 +180,12 @@ func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "code and state are required", http.StatusBadRequest)
 			return
 		}
-		loginState, err := db.ConsumeOIDCLoginState(request.Context(), pool, stateToken)
+		loginState, err := db.ConsumeOIDCLoginState(request.Context(), systemPool, stateToken)
 		if err != nil {
 			http.Error(response, "invalid or expired oidc state", http.StatusBadRequest)
 			return
 		}
-		provider, err := db.GetSSOProviderByID(request.Context(), pool, loginState.ProviderID)
+		provider, err := db.GetSSOProviderByID(request.Context(), systemPool, loginState.ProviderID)
 		if err != nil || !provider.Enabled || provider.Kind != "oidc" {
 			http.Error(response, "oidc provider not found or disabled", http.StatusNotFound)
 			return
@@ -178,7 +196,7 @@ func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, "oidc discovery failed: "+err.Error(), http.StatusBadGateway)
 			return
 		}
-		token, err := oauth2Config.Exchange(request.Context(), code)
+		token, err := oauth2Config.Exchange(oidcContext(request.Context()), code)
 		if err != nil {
 			http.Error(response, "oidc token exchange failed", http.StatusBadGateway)
 			return
@@ -200,7 +218,7 @@ func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		var claims struct {
 			Email             string `json:"email"`
-			EmailVerified     bool   `json:"email_verified"`
+			EmailVerified     any    `json:"email_verified"` // some providers send the text "false"
 			Name              string `json:"name"`
 			PreferredUsername string `json:"preferred_username"`
 		}
@@ -209,11 +227,14 @@ func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		email := strings.TrimSpace(strings.ToLower(claims.Email))
-		if email == "" && strings.Contains(claims.PreferredUsername, "@") {
-			email = strings.TrimSpace(strings.ToLower(claims.PreferredUsername))
-		}
+		// The email decides the account, so it must be one that the provider answers for. The person can often
+		// choose preferred_username, so it is never used as an email (#660).
 		if email == "" {
-			http.Error(response, "oidc token did not include an email claim", http.StatusBadRequest)
+			http.Error(response, "Your identity provider did not send your email. Ask its administrator to add the \"email\" claim to the ID token.", http.StatusBadRequest)
+			return
+		}
+		if verified := claims.EmailVerified; verified != nil && !strings.EqualFold(fmt.Sprint(verified), "true") {
+			http.Error(response, "Your identity provider says that your email is not verified. Verify it there, or ask its administrator to mark it as verified, and sign in again.", http.StatusForbidden)
 			return
 		}
 		name := strings.TrimSpace(claims.Name)
@@ -221,7 +242,7 @@ func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			name = claims.PreferredUsername
 		}
 
-		user, err := db.FindOrCreateSSOUser(request.Context(), pool, provider.OrganizationID, email, name)
+		user, err := db.FindOrCreateSSOUser(request.Context(), systemPool, provider.OrganizationID, email, name)
 		if err != nil {
 			http.Error(response, "could not provision user", http.StatusInternalServerError)
 			return
@@ -233,26 +254,30 @@ func OIDCCallbackHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 		expiresAt := time.Now().UTC().Add(12 * time.Hour)
-		if err := db.CreateSession(request.Context(), pool, user.OrganizationID, user.ID, tokenHash, expiresAt); err != nil {
+		if err := db.CreateSession(request.Context(), systemPool, user.OrganizationID, user.ID, tokenHash, expiresAt); err != nil {
 			http.Error(response, "could not create session", http.StatusInternalServerError)
 			return
 		}
 
-		redirect := webOrigin() + "/login?sso_token=" + url.QueryEscape(sessionToken)
-		http.Redirect(response, request, redirect, http.StatusFound)
+		http.Redirect(response, request, signedInURL(sessionToken, stateToken), http.StatusFound)
 	}
+}
+
+// oidcContext keeps the requests to the identity provider away from this machine and from the metadata
+// address of a cloud provider. A provider inside the private network of a company is normal.
+func oidcContext(ctx context.Context) context.Context {
+	return oidc.ClientContext(ctx, gitssrf.PolicyFromEnv().WithPrivateNetworks().HTTPClient(15*time.Second))
 }
 
 func buildOIDCConfig(ctx context.Context, provider db.SSOProvider, redirectURI string) (*oauth2.Config, *oidc.IDTokenVerifier, error) {
 	issuer := strings.TrimRight(strings.TrimSpace(provider.IssuerURL), "/")
-	oidcProvider, err := oidc.NewProvider(ctx, issuer)
+	oidcProvider, err := oidc.NewProvider(oidcContext(ctx), issuer)
 	if err != nil {
 		return nil, nil, err
 	}
-	secret := strings.TrimSpace(provider.ClientSecretEnc)
 	oauth2Config := &oauth2.Config{
 		ClientID:     provider.ClientID,
-		ClientSecret: secret,
+		ClientSecret: provider.ClientSecret,
 		RedirectURL:  redirectURI,
 		Endpoint:     oidcProvider.Endpoint(),
 		Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},

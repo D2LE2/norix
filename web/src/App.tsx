@@ -1,15 +1,22 @@
 import { create } from '@bufbuild/protobuf'
-import { useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { PanelsTopLeft } from 'lucide-react'
-import './App.css'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { authClient } from './api/clients'
 import { GetBootstrapStatusRequestSchema } from './gen/v1/auth_pb'
 import { BootstrapForm } from './features/auth/components/BootstrapForm'
+import { Door } from './features/auth/components/Door'
+import { InvitationForm } from './features/auth/components/InvitationForm'
 import { LoginForm } from './features/auth/components/LoginForm'
 import { sessionStore, type SessionUser } from './features/auth/services/session'
 import { logoutSession } from './features/auth/services/auth-api'
-import { AuthenticatedRoutes } from './app/routes'
+import { LanguageToggle, useLocale } from './shared/i18n'
+import { NorixMark } from './shared/ui/NorixMark'
+import { LoadingRows } from './shared/ui/States'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+
+// The sign-in page does not need the rest of the panel (#380).
+const AuthenticatedRoutes = lazy(() => import('./app/routes').then((m) => ({ default: m.AuthenticatedRoutes })))
 
 function applyStoredTheme() {
   const stored = window.localStorage.getItem('norix-theme')
@@ -19,17 +26,24 @@ function applyStoredTheme() {
   document.documentElement.classList.toggle('dark', dark)
 }
 
-function App() {
+function AuthGate() {
+  const { t, apiError } = useLocale()
   const [configured, setConfigured] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const [user, setUser] = useState<SessionUser | null>(() => sessionStore.getUser())
+  const navigate = useNavigate()
+  // The link of an invitation: the token is after the #, so no server or proxy log has it.
+  const [invitation, setInvitation] = useState(() => (window.location.pathname === '/invitation' ? window.location.hash.slice(1) : ''))
+  const [invited, setInvited] = useState('')
+  // The link that the installer prints has the installation token, also after the #.
+  const [setupToken] = useState(() => /^#setup=([0-9a-f]{32})$/.exec(window.location.hash)?.[1] ?? '')
 
   useEffect(() => {
     applyStoredTheme()
     void authClient.getBootstrapStatus(create(GetBootstrapStatusRequestSchema, {}))
       .then((response) => setConfigured(response.configured))
-      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not reach Norix'))
-  }, [])
+      .catch((cause) => setError(apiError(cause)))
+  }, [apiError, t])
 
   async function signOut() {
     const token = sessionStore.getToken()
@@ -40,49 +54,85 @@ function App() {
     setUser(null)
   }
 
+  if (user && !invitation) {
+    return (
+      <Suspense fallback={<LoadingRows rows={6} className="mx-auto mt-16 max-w-5xl px-4" />}>
+        <AuthenticatedRoutes user={user} onSignOut={() => void signOut()} />
+      </Suspense>
+    )
+  }
+
+  const title = error ? t('auth.noAnswer')
+    : configured === null ? t('auth.checking')
+    : invitation ? t('access.join.title')
+    : configured ? t('auth.signIn') : t('auth.createTitle')
+  const body = error || configured === null || invitation ? ''
+    : invited ? t('access.join.done')
+    : configured ? window.location.host : t('auth.createBody')
+
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route
+        path="*"
+        element={(
+          <Door>
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-xl font-[650] tracking-tight">
+                <NorixMark className="size-8 text-brand-text" />
+                norix
+              </span>
+              <LanguageToggle className="locale-toggle" />
+            </div>
+            <header>
+              <h1 className="nx-title">{title}</h1>
+              {body ? <p className="mt-2 text-sm text-fg-dim [overflow-wrap:anywhere]">{body}</p> : null}
+            </header>
+            {error ? (
+              <div className="flex flex-col gap-4">
+                <p role="alert" className="text-sm text-err">{error}</p>
+                <Button type="button" size="lg" onClick={() => window.location.reload()}>{t('shell.reload')}</Button>
+              </div>
+            ) : configured === null ? (
+              <div className="flex flex-col gap-4" aria-busy="true">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            ) : invitation ? (
+              <InvitationForm
+                token={invitation}
+                onAccepted={(email) => {
+                  // Someone else can be signed in on this computer.
+                  sessionStore.clear()
+                  setUser(null)
+                  setInvited(email)
+                  setInvitation('')
+                  void navigate('/login', { replace: true })
+                }}
+              />
+            ) : configured ? (
+              <LoginForm onAuthenticated={setUser} initialEmail={invited} />
+            ) : (
+              <BootstrapForm
+                token={setupToken}
+                onConfigured={(created) => {
+                  setConfigured(true)
+                  setUser(created)
+                  void navigate('/welcome', { replace: true })
+                }}
+              />
+            )}
+          </Door>
+        )}
+      />
+    </Routes>
+  )
+}
+
+function App() {
   return (
     <BrowserRouter>
-      {user ? (
-        <AuthenticatedRoutes user={user} onSignOut={() => void signOut()} />
-      ) : (
-        <Routes>
-          <Route
-            path="*"
-            element={(
-              <main className="norix-shell">
-                <section className="auth-card">
-                  {configured === null ? (
-                    <div className="loading-row"><span className="spinner" aria-hidden /><span>Checking Norix installation…</span></div>
-                  ) : (
-                    <>
-                      <div className="auth-brand">
-                        <div className="brand-mark" aria-hidden>
-                          <PanelsTopLeft />
-                        </div>
-                        <span className="eyebrow">norix / control plane</span>
-                      </div>
-                      <h1>{configured ? 'Welcome' : 'Create administrator'}</h1>
-                      <p>
-                        {configured
-                          ? 'Sign in to manage applications, workloads, and the platform.'
-                          : 'One-time setup: first organization and owner account.'}
-                      </p>
-                      {error && <div className="error" role="alert">{error}</div>}
-                      {configured
-                        ? <LoginForm onAuthenticated={setUser} />
-                        : <BootstrapForm onConfigured={(createdUser) => {
-                            setConfigured(true)
-                            setUser(createdUser)
-                          }} />}
-                    </>
-                  )}
-                </section>
-              </main>
-            )}
-          />
-          <Route path="/" element={<Navigate to="/login" replace />} />
-        </Routes>
-      )}
+      <AuthGate />
     </BrowserRouter>
   )
 }

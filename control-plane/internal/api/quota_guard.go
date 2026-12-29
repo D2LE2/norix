@@ -5,12 +5,41 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
+	"github.com/D2LE2/norix/control-plane/internal/db"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
 )
+
+// requireNodeInHostedMode refuses what would wait for ever: in hosted mode the server of the panel does
+// not take it (#677).
+func requireNodeInHostedMode(ctx context.Context, pool *pgxpool.Pool, organizationID string) error {
+	if !db.HostedMode() {
+		return nil
+	}
+	if _, err := db.PickOnlineNode(ctx, pool, organizationID); err != nil {
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return mapped
+		}
+		return internalError("look for a node", err)
+	}
+	return nil
+}
 
 func failedPrecondition(message string) error {
 	return connect.NewError(connect.CodeFailedPrecondition, message)
+}
+
+func maxInt32(a, b int32) int32 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func maxInt64(a, b int64) int64 {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func enforceProjectQuota(ctx context.Context, pool *pgxpool.Pool, organizationID, projectID string, delta db.QuotaDelta) error {

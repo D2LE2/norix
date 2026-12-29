@@ -1,8 +1,15 @@
 # Self-host production stack (Docker mode).
 # Used by scripts/get-norix.sh --mode docker — pulls or builds images.
 #
-# Default: postgres + control-plane (UI embed) with host docker.sock
-# so the first VPS is both panel and first worker (localruntime).
+# Default (#10): postgres + control-plane (no docker.sock) + agent (has docker.sock).
+# Workloads run via the agent. The control plane does not get host-root via the socket.
+#
+# Opt-in embedded runtime (legacy one-box CP reconciler — higher blast radius):
+#   docker compose --env-file .env \
+#     -f deploy/norix/docker-compose.prod.yml \
+#     -f deploy/norix/docker-compose.embedded-runtime.yml up -d
+#
+# Opt-in hosted mode: no apps of users on this server (#677): docker-compose.hosted.yml
 #
 # Usage:
 #   docker compose --env-file /data/norix/source/.env -f docker-compose.prod.yml up -d --build
@@ -32,7 +39,7 @@ services:
     build:
       context: ../..
       dockerfile: control-plane/Dockerfile.prod
-    image: ${NORIX_IMAGE_CONTROL_PLANE:-ghcr.io/xiron902224/norix-control-plane:${NORIX_VERSION:-1.0.0-beta.3}}
+    image: ${NORIX_IMAGE_CONTROL_PLANE:-ghcr.io/d2le2/norix-control-plane:${NORIX_VERSION:-1.0.0-rc.1}}
     pull_policy: ${NORIX_PULL_POLICY:-build}
     restart: unless-stopped
     depends_on:
@@ -43,48 +50,172 @@ services:
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL}
       HTTP_ADDR: ":8080"
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-${NORIX_PUBLIC_URL:-}}
       NORIX_PUBLIC_URL: ${NORIX_PUBLIC_URL:-http://127.0.0.1:8000}
       NORIX_WEB_ORIGIN: ${NORIX_WEB_ORIGIN:-http://127.0.0.1:8000}
       NORIX_BACKUP_DIR: /var/lib/norix/backups
       NORIX_BUILD_SECRETS_KEY: ${NORIX_BUILD_SECRETS_KEY:-}
       NORIX_REGISTRY: ${NORIX_REGISTRY:-none}
       NORIX_ALERT_WEBHOOK_URL: ${NORIX_ALERT_WEBHOOK_URL:-}
+      # Notifications by email: docs/user/ops.md
+      NORIX_SMTP_ADDR: ${NORIX_SMTP_ADDR:-}
+      NORIX_SMTP_FROM: ${NORIX_SMTP_FROM:-}
+      NORIX_SMTP_USER: ${NORIX_SMTP_USER:-}
+      NORIX_SMTP_PASSWORD: ${NORIX_SMTP_PASSWORD:-}
+      # Previews of pull requests: docs/user/previews.md
+      NORIX_GITHUB_WEBHOOK_SECRET: ${NORIX_GITHUB_WEBHOOK_SECRET:-}
+      NORIX_PREVIEW_ORG_ID: ${NORIX_PREVIEW_ORG_ID:-}
+      NORIX_PREVIEW_PROJECT_ID: ${NORIX_PREVIEW_PROJECT_ID:-}
+      NORIX_GITHUB_TOKEN: ${NORIX_GITHUB_TOKEN:-}
+      NORIX_PREVIEW_DOMAIN: ${NORIX_PREVIEW_DOMAIN:-}
+      NORIX_PREVIEW_TTL_SECONDS: ${NORIX_PREVIEW_TTL_SECONDS:-}
+      NORIX_PREVIEW_DOCKERFILE: ${NORIX_PREVIEW_DOCKERFILE:-}
+      NORIX_PREVIEW_CONTAINER_PORT: ${NORIX_PREVIEW_CONTAINER_PORT:-}
+      # App domains (#518). Empty CA: Let's Encrypt.
+      NORIX_ACME_CA: ${NORIX_ACME_CA:-}
+      NORIX_FORCE_ACME: ${NORIX_FORCE_ACME:-}
+      NORIX_ALLOW_INSECURE_BOOTSTRAP: ${NORIX_ALLOW_INSECURE_BOOTSTRAP:-}
+      # Same plaintext as agent NORIX_JOIN_TOKEN — seeded after first admin (#10).
+      NORIX_BOOTSTRAP_JOIN_TOKEN: ${NORIX_BOOTSTRAP_JOIN_TOKEN:-${NORIX_JOIN_TOKEN:-}}
+      # Without a value here: they come from the .env file, and do not exist when it does not have them.
+      # scripts/check-compose-env.py fails when a documented one is missing (#650).
+      NORIX_ACME_DNS_PROVIDER:
+      NORIX_ACME_EMAIL:
+      NORIX_AGENT_MTLS_CA:
+      NORIX_APPLY_WIREGUARD:
+      NORIX_AUTOSCALER:
+      NORIX_AUTOSCALER_ALL:
+      NORIX_AUTOSCALER_COOLDOWN_MS:
+      NORIX_AUTOSCALER_CPU_TARGET:
+      NORIX_AUTOSCALER_MAX:
+      NORIX_AUTOSCALER_MEM_TARGET:
+      NORIX_AUTOSCALER_MIN:
+      NORIX_AUTOSCALER_RPS_TARGET:
+      NORIX_AUTO_ROLLBACK:
+      NORIX_BACKUP_S3_ACCESS_KEY_ID:
+      NORIX_BACKUP_S3_BUCKET:
+      NORIX_BACKUP_S3_ENDPOINT:
+      NORIX_BACKUP_S3_PATH_STYLE:
+      NORIX_BACKUP_S3_PREFIX:
+      NORIX_BACKUP_S3_REGION:
+      NORIX_BACKUP_S3_SECRET_ACCESS_KEY:
+      NORIX_BUILDKIT_CPUS:
+      NORIX_BUILDKIT_MEMORY:
+      NORIX_BUILD_CONCURRENCY:
+      NORIX_BUILD_LOG_MAX_LINES:
+      NORIX_BUILD_LOG_RETENTION_BYTES:
+      NORIX_CADDY_ADMIN_LISTEN:
+      NORIX_CORS_ALLOW_WILDCARD:
+      NORIX_EDGE_HTTPS_PORT:
+      NORIX_ENV_STRICT:
+      NORIX_GITHUB_API:
+      NORIX_GITHUB_URL:
+      NORIX_GIT_SSRF_ALLOWLIST:
+      NORIX_LOG_RETENTION_BYTES:
+      NORIX_LOG_RETENTION_DAYS:
+      NORIX_LOG_SEGMENT_MAX_LINES:
+      NORIX_LOG_SEGMENT_RETENTION_BYTES:
+      NORIX_MAX_AUTOSCALER_REPLICAS:
+      NORIX_MAX_NODES_PER_ORG:
+      NORIX_MAX_PROJECTS_PER_ORG:
+      NORIX_MAX_REPLICAS:
+      NORIX_MAX_WORKLOADS_PER_PROJECT:
+      NORIX_NODE_HOST_SHELL:
+      NORIX_NODE_STALE_SECS:
+      NORIX_PG_DOCKER:
+      NORIX_RELEASE_RETENTION:
+      NORIX_BUILD_CACHE_MB:
+      NORIX_DISK_LOW_PERCENT:
+      NORIX_DISK_CRITICAL_PERCENT:
+      NORIX_REQUIRE_AGENT_MTLS:
+      NORIX_SAML_SP_CERT_PEM:
+      NORIX_SAML_SP_KEY_PEM:
+      NORIX_SANDBOX_DISK_MB:
+      NORIX_SANDBOX_EXEC_TIMEOUT:
+      NORIX_SANDBOX_READ_ONLY:
+      NORIX_SANDBOX_WARM_POOL_SIZE:
+      NORIX_TELEMETRY:
+      NORIX_TELEMETRY_URL:
+      NORIX_TLS_CERT:
+      NORIX_TLS_KEY:
+      NORIX_TRUSTED_PROXIES:
+      NORIX_WEB_SHELL:
+      NORIX_WORKLOAD_LOG_MAX_LINES:
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
       - norix_backups:/var/lib/norix/backups
     ports:
       # Panel + API on the host.
       - "${NORIX_HTTP_PORT:-8000}:8080"
     networks: [norix]
 
-  # Optional remote-style agent on the same host (usually unnecessary —
-  # control-plane localruntime already uses docker.sock).
+  # First worker on this host — holds docker.sock (not the control plane).
   agent:
-    profiles: ["agent"]
     build:
       context: ../..
       dockerfile: agent/Dockerfile
-    image: ${NORIX_IMAGE_AGENT:-ghcr.io/xiron902224/norix-agent:${NORIX_VERSION:-1.0.0-beta.3}}
+    image: ${NORIX_IMAGE_AGENT:-ghcr.io/d2le2/norix-agent:${NORIX_VERSION:-1.0.0-rc.1}}
     pull_policy: ${NORIX_PULL_POLICY:-build}
     restart: unless-stopped
     depends_on:
       - control-plane
     environment:
-      NORIX_CONTROL_PLANE_URL: http://control-plane:8080
+      NORIX_CONTROL_PLANE_URL: http://127.0.0.1:${NORIX_HTTP_PORT:-8000}
       NORIX_JOIN_TOKEN: ${NORIX_JOIN_TOKEN:-}
       NORIX_NODE_NAME: ${NORIX_NODE_NAME:-norix-1}
       NORIX_AGENT_WORKDIR: /var/lib/norix-agent
       NORIX_HEARTBEAT_SECS: "10"
+      # The panel shares the proxy with the apps. Without a domain, it is only on its port.
+      NORIX_PANEL_DOMAIN: ${NORIX_PANEL_DOMAIN:-}
+      NORIX_PANEL_UPSTREAM: 127.0.0.1:${NORIX_HTTP_PORT:-8000}
+      NORIX_ACME_EMAIL: ${NORIX_ACME_EMAIL:-}
+      NORIX_ACME_CA: ${NORIX_ACME_CA:-}
+      # As in the panel, from the .env file.
+      NORIX_AGENT_CA_CERT:
+      NORIX_AGENT_CLIENT_CERT:
+      NORIX_AGENT_CLIENT_KEY:
+      NORIX_BUILDKIT_CPUS:
+      NORIX_BUILDKIT_MEMORY:
+      NORIX_BUILD_CONCURRENCY:
+      NORIX_BUILD_TIMEOUT_SECS:
+      NORIX_CADDY_ADMIN_LISTEN:
+      NORIX_COMPOSE_ALLOW_HOST_ACCESS:
+      NORIX_COMPOSE_BIND_ALLOWLIST:
+      NORIX_COMPOSE_UP_TIMEOUT_SECS:
+      NORIX_GIT_SSRF_ALLOWLIST:
+      NORIX_MANAGED_DB_BIND:
+      NORIX_NODE_HOST_SHELL:
+      NORIX_WASM_SERVE:
+      NORIX_WATCH_DESIRED:
+      NORIX_WATCH_TIMEOUT_SECS:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - norix_agent_data:/var/lib/norix-agent
-    networks: [norix]
+    # Apps, probes and the admin API of the proxy are on the loopback of the host, like for an agent
+    # installed without Docker.
+    network_mode: host
+
+  # HTTPS for the apps and the panel (#518). The agent sends the routes to its admin API, which only
+  # listens on localhost (#369). The installer enables the profile when ports 80 and 443 are free.
+  edge:
+    image: caddy:2.8-alpine
+    profiles: [edge]
+    restart: unless-stopped
+    network_mode: host
+    command: ["caddy", "run", "--resume"]
+    environment:
+      # Root certificate of a private NORIX_ACME_CA, inside the container (for example in /data).
+      SSL_CERT_FILE: ${NORIX_EDGE_CA_FILE:-}
+    volumes:
+      # These names keep the certificates of the earlier panel-caddy service.
+      - norix_panel_caddy_data:/data
+      - norix_panel_caddy_config:/config
 
 volumes:
   norix_postgres_data:
   norix_backups:
   norix_agent_data:
+  norix_panel_caddy_data:
+  norix_panel_caddy_config:
 
 networks:
   norix:

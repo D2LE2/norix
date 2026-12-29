@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
 )
 
 type ProjectService struct {
@@ -28,6 +28,9 @@ func (service ProjectService) CreateProject(ctx context.Context, request *paasv1
 	}
 	if strings.TrimSpace(request.GetName()) == "" {
 		return nil, invalidArgument("project name is required")
+	}
+	if err := db.EnsureScaleRoom(ctx, service.pool, identity.OrganizationID, "", "project"); err != nil {
+		return nil, invalidArgument(err.Error())
 	}
 	project, err := db.CreateProject(ctx, service.pool, identity.OrganizationID, request.GetName(), db.AuditActor{
 		UserID: identity.UserID,
@@ -53,7 +56,9 @@ func (service ProjectService) ListProjects(ctx context.Context, _ *paasv1.ListPr
 	}
 	projects := make([]*paasv1.Project, 0, len(stored))
 	for _, project := range stored {
-		projects = append(projects, &paasv1.Project{Id: project.ID, OrganizationId: project.OrganizationID, Name: project.Name})
+		projects = append(projects, &paasv1.Project{
+			Id: project.ID, OrganizationId: project.OrganizationID, Name: project.Name, FailedWorkloads: project.FailedWorkloads,
+		})
 	}
 	return &paasv1.ListProjectsResponse{Projects: projects}, nil
 }
@@ -75,6 +80,9 @@ func (service ProjectService) DeleteProject(ctx context.Context, request *paasv1
 	}); err != nil {
 		if strings.Contains(err.Error(), "project not found") {
 			return nil, connect.NewError(connect.CodeNotFound, "project not found")
+		}
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
 		}
 		return nil, internalError("delete project", err)
 	}

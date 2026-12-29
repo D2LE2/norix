@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { teamClient } from '../../../api/clients'
 import {
   AddTeamMemberRequestSchema,
+  ListTeamMembersRequestSchema,
   CreateTeamRequestSchema,
   GetTeamUsageRequestSchema,
   ListSSOProvidersRequestSchema,
@@ -12,6 +13,13 @@ import {
   EnableTOTPRequestSchema,
   VerifyTOTPRequestSchema,
   SSOProviderSchema,
+  ListOrganizationSharedVariablesRequestSchema,
+  UpsertOrganizationSharedVariableRequestSchema,
+  DeleteOrganizationSharedVariableRequestSchema,
+  ListTeamSharedVariablesRequestSchema,
+  UpsertTeamSharedVariableRequestSchema,
+  DeleteTeamSharedVariableRequestSchema,
+  GetSharedVariableUsageStatsRequestSchema,
 } from '../../../gen/v1/team_pb'
 import { sessionStore } from '../../auth/services/session'
 
@@ -29,6 +37,15 @@ export type TeamQuotaItem = {
   maxDiskGb: bigint
   maxSandboxes: number
   maxPreviews: number
+  maxWorkloads: number
+  maxReplicas: number
+}
+
+export type TeamMemberItem = {
+  userId: string
+  email: string
+  name: string
+  role: string
 }
 
 export type TeamUsageItem = {
@@ -38,6 +55,8 @@ export type TeamUsageItem = {
   diskGbUsed: bigint
   sandboxesUsed: number
   previewsUsed: number
+  workloadsUsed: number
+  replicasUsed: number
 }
 
 export async function listTeams(): Promise<TeamItem[]> {
@@ -60,6 +79,16 @@ export async function addTeamMember(teamId: string, userEmail: string, role: str
   return response.member
 }
 
+export async function listTeamMembers(teamId: string): Promise<TeamMemberItem[]> {
+  const response = await teamClient.listTeamMembers(create(ListTeamMembersRequestSchema, { teamId }))
+  return response.members.map((member) => ({
+    userId: member.userId,
+    email: member.email,
+    name: member.name,
+    role: member.role,
+  }))
+}
+
 export async function setTeamQuota(quota: TeamQuotaItem) {
   const response = await teamClient.setTeamQuota(create(SetTeamQuotaRequestSchema, {
     quota: create(TeamQuotaSchema, {
@@ -69,6 +98,8 @@ export async function setTeamQuota(quota: TeamQuotaItem) {
       maxDiskGb: quota.maxDiskGb,
       maxSandboxes: quota.maxSandboxes,
       maxPreviews: quota.maxPreviews,
+      maxWorkloads: quota.maxWorkloads,
+      maxReplicas: quota.maxReplicas,
     }),
   }))
   return response.quota
@@ -86,6 +117,8 @@ export async function getTeamUsage(teamId: string): Promise<{ usage: TeamUsageIt
       diskGbUsed: usage.diskGbUsed,
       sandboxesUsed: usage.sandboxesUsed,
       previewsUsed: usage.previewsUsed,
+      workloadsUsed: usage.workloadsUsed,
+      replicasUsed: usage.replicasUsed,
     },
     quota: {
       teamId: quota.teamId,
@@ -94,6 +127,8 @@ export async function getTeamUsage(teamId: string): Promise<{ usage: TeamUsageIt
       maxDiskGb: quota.maxDiskGb,
       maxSandboxes: quota.maxSandboxes,
       maxPreviews: quota.maxPreviews,
+      maxWorkloads: quota.maxWorkloads,
+      maxReplicas: quota.maxReplicas,
     },
   }
 }
@@ -103,7 +138,16 @@ export async function listSSOProviders() {
   return response.providers
 }
 
-export async function upsertSSOProvider(input: { id?: string; name: string; kind: string; issuerUrl: string; clientId: string; enabled: boolean; clientSecret?: string }) {
+export async function upsertSSOProvider(input: {
+  id?: string
+  name: string
+  kind: string
+  issuerUrl: string
+  clientId: string
+  enabled: boolean
+  clientSecret?: string
+  metadata?: Record<string, string>
+}) {
   const response = await teamClient.upsertSSOProvider(create(UpsertSSOProviderRequestSchema, {
     provider: create(SSOProviderSchema, {
       id: input.id ?? '',
@@ -112,14 +156,15 @@ export async function upsertSSOProvider(input: { id?: string; name: string; kind
       issuerUrl: input.issuerUrl,
       clientId: input.clientId,
       enabled: input.enabled,
+      metadata: input.metadata ?? {},
     }),
     clientSecret: input.clientSecret ?? '',
   }))
   return response.provider
 }
 
-export async function enableTOTP() {
-  return teamClient.enableTOTP(create(EnableTOTPRequestSchema, {}))
+export async function enableTOTP(currentCode = '') {
+  return teamClient.enableTOTP(create(EnableTOTPRequestSchema, { currentCode }))
 }
 
 export async function verifyTOTP(code: string) {
@@ -137,4 +182,118 @@ export function usageExportUrl(format: 'json' | 'csv' = 'json') {
   const base = import.meta.env.VITE_NORIX_API_URL ?? ''
   const path = `/api/ops/usage/export?format=${format}`
   return { url: `${base}${path}`, token: sessionStore.getToken() }
+}
+
+export type SharedVariableItem = {
+  key: string
+  value: string
+  isSecret: boolean
+}
+
+export async function listOrganizationSharedVariables(): Promise<SharedVariableItem[]> {
+  const response = await teamClient.listOrganizationSharedVariables(
+    create(ListOrganizationSharedVariablesRequestSchema, {}),
+  )
+  return response.entries.map((entry) => ({
+    key: entry.key,
+    value: entry.value,
+    isSecret: entry.isSecret,
+  }))
+}
+
+export async function upsertOrganizationSharedVariable(
+  key: string,
+  value: string,
+  isSecret: boolean,
+) {
+  const response = await teamClient.upsertOrganizationSharedVariable(
+    create(UpsertOrganizationSharedVariableRequestSchema, { key, value, isSecret }),
+  )
+  return response.entry
+}
+
+export async function deleteOrganizationSharedVariable(key: string) {
+  await teamClient.deleteOrganizationSharedVariable(
+    create(DeleteOrganizationSharedVariableRequestSchema, { key }),
+  )
+}
+
+export async function listTeamSharedVariables(teamId: string): Promise<SharedVariableItem[]> {
+  const response = await teamClient.listTeamSharedVariables(
+    create(ListTeamSharedVariablesRequestSchema, { teamId }),
+  )
+  return response.entries.map((entry) => ({
+    key: entry.key,
+    value: entry.value,
+    isSecret: entry.isSecret,
+  }))
+}
+
+export async function upsertTeamSharedVariable(
+  teamId: string,
+  key: string,
+  value: string,
+  isSecret: boolean,
+) {
+  const response = await teamClient.upsertTeamSharedVariable(
+    create(UpsertTeamSharedVariableRequestSchema, { teamId, key, value, isSecret }),
+  )
+  return response.entry
+}
+
+export async function deleteTeamSharedVariable(teamId: string, key: string) {
+  await teamClient.deleteTeamSharedVariable(
+    create(DeleteTeamSharedVariableRequestSchema, { teamId, key }),
+  )
+}
+
+export type SharedVariableUsageStats = {
+  keysByScope: Record<string, number>
+  totalKeys: number
+  totalRefs: number
+  appsWithRefs: number
+  topKeysByRefCount: Array<{
+    storeId: string
+    scopeType: string
+    key: string
+    refCount: number
+    isSecret: boolean
+  }>
+  unusedSharedKeys: Array<{
+    storeId: string
+    scopeType: string
+    scopeId: string
+    key: string
+    isSecret: boolean
+  }>
+}
+
+export async function getSharedVariableUsageStats(): Promise<SharedVariableUsageStats> {
+  const response = await teamClient.getSharedVariableUsageStats(
+    create(GetSharedVariableUsageStatsRequestSchema, {}),
+  )
+  const keysByScope: Record<string, number> = {}
+  for (const [k, v] of Object.entries(response.keysByScope ?? {})) {
+    keysByScope[k] = Number(v)
+  }
+  return {
+    keysByScope,
+    totalKeys: response.totalKeys,
+    totalRefs: response.totalRefs,
+    appsWithRefs: response.appsWithRefs,
+    topKeysByRefCount: (response.topKeysByRefCount ?? []).map((item) => ({
+      storeId: item.storeId,
+      scopeType: item.scopeType,
+      key: item.key,
+      refCount: item.refCount,
+      isSecret: item.isSecret,
+    })),
+    unusedSharedKeys: (response.unusedSharedKeys ?? []).map((item) => ({
+      storeId: item.storeId,
+      scopeType: item.scopeType,
+      scopeId: item.scopeId,
+      key: item.key,
+      isSecret: item.isSecret,
+    })),
+  }
 }

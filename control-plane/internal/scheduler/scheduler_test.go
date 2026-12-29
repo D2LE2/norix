@@ -16,6 +16,19 @@ func TestFeasibleRejectsNoKVMForMicroVM(t *testing.T) {
 	}
 }
 
+func TestFeasibleRequireNodeID(t *testing.T) {
+	pin := Node{ID: "pin", Status: "online", Role: "worker", DockerSocket: true, MemoryFreeMB: 4096}
+	other := Node{ID: "other", Status: "online", Role: "worker", DockerSocket: true, MemoryFreeMB: 4096}
+	ok, reason := Feasible(other, Request{RequireNodeID: "pin", MemoryLimitMB: 512})
+	if ok || reason != "pinned volume node" {
+		t.Fatalf("want pinned reject, got ok=%v reason=%q", ok, reason)
+	}
+	ok, _ = Feasible(pin, Request{RequireNodeID: "pin", MemoryLimitMB: 512})
+	if !ok {
+		t.Fatal("pin node should be feasible")
+	}
+}
+
 func TestSelectNeverPlacesMicroVMOnNonKVM(t *testing.T) {
 	nodes := []Node{
 		{ID: "plain", Name: "plain", Status: "online", Role: "worker", DockerSocket: true, KVMLevel: 0, MemoryFreeMB: 8192},
@@ -86,6 +99,34 @@ func TestCordonedNotSchedulable(t *testing.T) {
 	_, err := Select(nodes, Request{MemoryLimitMB: 256})
 	if err == nil {
 		t.Fatal("expected unschedulable")
+	}
+}
+
+func TestSelectNoContainerRuntimeDistinctError(t *testing.T) {
+	nodes := []Node{
+		{ID: "a", Name: "a", Status: "online", Role: "worker", MemoryFreeMB: 4096},
+		{ID: "b", Name: "b", Status: "online", Role: "worker", MemoryFreeMB: 2048},
+	}
+	_, err := Select(nodes, Request{MemoryLimitMB: 256})
+	if err == nil {
+		t.Fatal("expected unschedulable")
+	}
+	if err.Error() != ErrNoContainerRuntime {
+		t.Fatalf("got %q, want %q", err.Error(), ErrNoContainerRuntime)
+	}
+}
+
+func TestSelectMixedFailuresKeepGenericUnschedulable(t *testing.T) {
+	nodes := []Node{
+		{ID: "a", Name: "a", Status: "online", Role: "worker", MemoryFreeMB: 4096},
+		{ID: "b", Name: "b", Status: "online", Role: "worker", DockerSocket: true, MemoryFreeMB: 64},
+	}
+	_, err := Select(nodes, Request{MemoryLimitMB: 512})
+	if err == nil {
+		t.Fatal("expected unschedulable")
+	}
+	if err.Error() == ErrNoContainerRuntime {
+		t.Fatalf("mixed failures should stay generic, got %q", err.Error())
 	}
 }
 
@@ -170,7 +211,7 @@ func TestExcludeOfflineNodeOnReschedule(t *testing.T) {
 		{ID: "live", Name: "live", Status: "online", Role: "worker", DockerSocket: true, MemoryFreeMB: 4096},
 	}
 	picked, err := Select(nodes, Request{
-		MemoryLimitMB: 256,
+		MemoryLimitMB:  256,
 		ExcludeNodeIDs: map[string]struct{}{"dead": {}},
 	})
 	if err != nil {
@@ -181,24 +222,27 @@ func TestExcludeOfflineNodeOnReschedule(t *testing.T) {
 	}
 }
 
-func TestShouldRescheduleOfflineRunningNone(t *testing.T) {
-	// Regression: running+none on offline node must move (S7 <60s path).
-	if !ShouldReschedule(OrphanReplica{
-		AssignedNodeID: "n1", DesiredAction: "none", Status: "running",
-		NodeStatus: "offline", NodeExists: true,
-	}) {
-		t.Fatal("expected reschedule for offline running replica")
+func TestSelectSaysWhenMemoryIsTheReason(t *testing.T) {
+	nodes := []Node{
+		{ID: "agent", Status: "online", MemoryTotalMB: 1000, MemoryFreeMB: 300, DockerSocket: true},
+		{ID: "cp", Status: "online", IsLocal: true, MemoryFreeMB: 9000},
 	}
-	if ShouldReschedule(OrphanReplica{
-		AssignedNodeID: "n1", DesiredAction: "none", Status: "running",
-		NodeStatus: "online", NodeExists: true, NodeDraining: false,
-	}) {
-		t.Fatal("healthy running replica must stay")
+	if _, err := Select(nodes, Request{MemoryLimitMB: 512}); err == nil || err.Error() != ErrInsufficientMemory {
+		t.Fatalf("err = %v", err)
 	}
-	if !ShouldReschedule(OrphanReplica{
-		AssignedNodeID: "n1", DesiredAction: "none", Status: "running",
-		NodeStatus: "online", NodeExists: true, NodeDraining: true,
-	}) {
-		t.Fatal("draining running replica must evacuate")
+}
+
+func TestSelectChosenNode(t *testing.T) {
+	nodes := []Node{
+		{ID: "a", Name: "a", Status: "online", DockerSocket: true, MemoryFreeMB: 8000},
+		{ID: "b", Name: "b", Status: "online", DockerSocket: true, MemoryFreeMB: 200, AssignedCount: 30},
+	}
+	req := Request{MemoryLimitMB: 128, PreferredNodeID: "b", AvoidNodesWithSame: map[string]struct{}{"b": {}}}
+	if got, err := Select(nodes, req); err != nil || got.ID != "b" {
+		t.Fatalf("got %s, %v; want the chosen node", got.ID, err)
+	}
+	req.MemoryLimitMB = 512 // It does not fit.
+	if got, err := Select(nodes, req); err != nil || got.ID != "a" {
+		t.Fatalf("got %s, %v; want the other node", got.ID, err)
 	}
 }

@@ -1,3 +1,3 @@
-module github.com/xiron902224/norix/examples/hello-go
+module github.com/D2LE2/norix/examples/hello-go
 
 go 1.22

@@ -1,0 +1,36 @@
+/* GitHub-style route progress (#280) — uses Norix --primary */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: 2px;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.nav-progress__bar {
+  height: 100%;
+  width: 0;
+  background-color: var(--primary);
+  box-shadow: 0 0 10px color-mix(in oklch, var(--primary) 55%, transparent);
+  transform-origin: left center;
+  transition: width 220ms ease-out;
+}
+
+.nav-progress--complete .nav-progress__bar {
+  transition: width 160ms ease-out, opacity 180ms ease-out 60ms;
+}
+
+.nav-progress--fading .nav-progress__bar {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress__bar {
+    transition: none;
+  }
+
+  .nav-progress--complete .nav-progress__bar {
+    transition: none;
+  }
+}

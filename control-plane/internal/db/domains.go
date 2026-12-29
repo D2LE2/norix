@@ -2,8 +2,11 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -28,6 +31,7 @@ type DesiredEdgeRoute struct {
 	DomainID       string
 	Hostname       string
 	Upstream       string
+	Upstreams      []string // every ready replica on the node; Upstream is the first one
 	TLSMode        string
 	EdgeGeneration int64
 	Action         string
@@ -41,6 +45,7 @@ type DesiredEdgePlan struct {
 }
 
 type ObservedEdge struct {
+	NodeID        string
 	Generation    int64
 	Status        string
 	Message       string
@@ -74,15 +79,25 @@ func DomainPublicURL(hostname string) string {
 	if hostname == "" {
 		return ""
 	}
-	port := strings.TrimSpace(os.Getenv("NORIX_EDGE_HTTPS_PORT"))
-	if port == "" {
-		port = "8443"
-	}
+	port := EdgeHTTPSPort()
 	if port == "443" {
 		return "https://" + hostname
 	}
 	return fmt.Sprintf("https://%s:%s", hostname, port)
 }
+
+// EdgeHTTPSPort is where the proxy of each node receives the visits.
+func EdgeHTTPSPort() string {
+	if port := strings.TrimSpace(os.Getenv("NORIX_EDGE_HTTPS_PORT")); port != "" {
+		return port
+	}
+	return "443"
+}
+
+// ErrInvalidHostname: the proxy would never receive a visit for this name.
+var ErrInvalidHostname = errors.New("hostname is not valid")
+
+var validHostname = regexp.MustCompile(`^(\*\.)?[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?)*$`)
 
 func NormalizeHostname(hostname string) string {
 	hostname = strings.ToLower(strings.TrimSpace(hostname))
@@ -97,19 +112,32 @@ func ChooseTLSMode(hostname, requested string) string {
 	if requested == "internal" || requested == "acme" {
 		return requested
 	}
-	if strings.HasSuffix(hostname, ".localhost") || hostname == "localhost" || strings.HasSuffix(hostname, ".local") {
+	if IsLocalName(hostname) || os.Getenv("NORIX_FORCE_ACME") == "0" {
 		return "internal"
 	}
-	if ACMECA() != "" || os.Getenv("NORIX_FORCE_ACME") == "1" {
-		return "acme"
+	// A browser rejects the internal certificate, so a public name gets a public one (#518).
+	return "acme"
+}
+
+// IsLocalName reports names that no public authority can certify.
+func IsLocalName(hostname string) bool {
+	if net.ParseIP(hostname) != nil || !strings.Contains(hostname, ".") {
+		return true
 	}
-	return "internal"
+	switch hostname[strings.LastIndex(hostname, ".")+1:] {
+	case "localhost", "local", "internal", "test", "example", "invalid", "lan", "home", "arpa":
+		return true
+	}
+	return false
 }
 
 func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, hostname, tlsMode string, actor AuditActor) (DomainRoute, error) {
 	hostname = NormalizeHostname(hostname)
 	if hostname == "" || workloadID == "" {
 		return DomainRoute{}, fmt.Errorf("workload id and hostname are required")
+	}
+	if len(hostname) > 253 || !validHostname.MatchString(hostname) {
+		return DomainRoute{}, ErrInvalidHostname
 	}
 	tlsMode = ChooseTLSMode(hostname, tlsMode)
 
@@ -122,22 +150,13 @@ func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID,
 		return DomainRoute{}, err
 	}
 
-	var exists bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM workloads WHERE id = $1::uuid)`, workloadID).Scan(&exists); err != nil {
+	if err := lockLiveWorkload(ctx, tx, workloadID); err != nil {
 		return DomainRoute{}, err
 	}
-	if !exists {
-		return DomainRoute{}, fmt.Errorf("workload not found")
-	}
 
-	var generation int64
-	if err := tx.QueryRow(ctx, `
-		INSERT INTO edge_snapshots (organization_id, generation, status, message)
-		VALUES ($1::uuid,
-			COALESCE((SELECT MAX(generation) FROM edge_snapshots WHERE organization_id = $1::uuid), 0) + 1,
-			'pending', 'domain assigned')
-		RETURNING generation`, tenantID).Scan(&generation); err != nil {
-		return DomainRoute{}, fmt.Errorf("bump edge generation: %w", err)
+	generation, err := nextEdgeGeneration(ctx, tx, tenantID, "domain assigned")
+	if err != nil {
+		return DomainRoute{}, err
 	}
 
 	var route DomainRoute
@@ -182,13 +201,8 @@ func UnassignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, domainID 
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	var generation int64
-	if err := tx.QueryRow(ctx, `
-		INSERT INTO edge_snapshots (organization_id, generation, status, message)
-		VALUES ($1::uuid,
-			COALESCE((SELECT MAX(generation) FROM edge_snapshots WHERE organization_id = $1::uuid), 0) + 1,
-			'pending', 'domain unassigned')
-		RETURNING generation`, tenantID).Scan(&generation); err != nil {
+	generation, err := nextEdgeGeneration(ctx, tx, tenantID, "domain unassigned")
+	if err != nil {
 		return err
 	}
 	tag, err := tx.Exec(ctx, `
@@ -200,6 +214,14 @@ func UnassignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, domainID 
 	}
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("domain not found")
+	}
+	// The app keeps the name of another of its domains, or none.
+	if _, err := tx.Exec(ctx, `
+		UPDATE workloads w SET updated_at = NOW(), domain = (
+			SELECT hostname FROM domain_routes WHERE workload_id = w.id AND status <> 'deleting' ORDER BY created_at DESC LIMIT 1)
+		FROM domain_routes d
+		WHERE d.id = $1::uuid AND w.id = d.workload_id AND w.domain = d.hostname`, domainID); err != nil {
+		return err
 	}
 	if err := writeAudit(ctx, tx, tenantID, "domain.unassigned", "domain", domainID, actor, nil); err != nil {
 		return err
@@ -272,9 +294,16 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 
 	rows, err := tx.Query(ctx, `
 		SELECT d.id::text, d.hostname, d.tls_mode, d.edge_generation, d.status,
-		       COALESCE(w.host_port, 0), COALESCE(w.assigned_node_id::text, ''), d.updated_at
+		       COALESCE(w.host_port, 0), COALESCE(e.node::text, ''), d.updated_at,
+		       COALESCE(w.status, ''), COALESCE(wr.ready, TRUE),
+		       -- The replicas on the node of the domain share its traffic (#517).
+		       ARRAY(SELECT r.host_port FROM workload_replicas r
+		             WHERE `+edgeReplicas+` AND r.assigned_node_id = e.node
+		             ORDER BY r.replica_index)
 		FROM domain_routes d
 		JOIN workloads w ON w.id = d.workload_id
+		CROSS JOIN LATERAL (SELECT `+edgeNode+` AS node) e
+		LEFT JOIN workload_replicas wr ON wr.workload_id = w.id AND wr.replica_index = 0
 		WHERE d.status IN ('pending', 'provisioning', 'active', 'deleting', 'failed')
 		ORDER BY d.hostname`)
 	if err != nil {
@@ -290,16 +319,19 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 	}
 	needsApply := force
 	type pendingRow struct {
-		route        DesiredEdgeRoute
-		status       string
-		hostPort     int32
-		assignedNode string
-		updatedAt    time.Time
+		route          DesiredEdgeRoute
+		status         string
+		hostPort       int32
+		assignedNode   string
+		updatedAt      time.Time
+		workloadStatus string
+		ready          bool
+		readyPorts     []int32
 	}
 	pending := make([]pendingRow, 0)
 	for rows.Next() {
 		var item pendingRow
-		if err := rows.Scan(&item.route.DomainID, &item.route.Hostname, &item.route.TLSMode, &item.route.EdgeGeneration, &item.status, &item.hostPort, &item.assignedNode, &item.updatedAt); err != nil {
+		if err := rows.Scan(&item.route.DomainID, &item.route.Hostname, &item.route.TLSMode, &item.route.EdgeGeneration, &item.status, &item.hostPort, &item.assignedNode, &item.updatedAt, &item.workloadStatus, &item.ready, &item.readyPorts); err != nil {
 			return DesiredEdgePlan{}, err
 		}
 		if item.status == "pending" || item.status == "provisioning" || item.status == "deleting" {
@@ -310,10 +342,27 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 		if item.status == "failed" && item.hostPort > 0 && time.Since(item.updatedAt) >= 30*time.Second {
 			needsApply = true
 		}
+		if item.workloadStatus == "unready" || !item.ready {
+			needsApply = true
+		}
 		pending = append(pending, item)
 	}
 	if err := rows.Err(); err != nil {
 		return DesiredEdgePlan{}, err
+	}
+	composeRoutes, composePending, err := ComposeEdgeRoutes(ctx, tx, nodeID)
+	if err != nil {
+		return DesiredEdgePlan{}, err
+	}
+	if composePending {
+		needsApply = true
+	}
+	wasmRoutes, err := WasmEdgeRoutes(ctx, tx)
+	if err != nil {
+		return DesiredEdgePlan{}, err
+	}
+	if len(wasmRoutes) > 0 {
+		needsApply = true
 	}
 	if !needsApply {
 		return DesiredEdgePlan{}, tx.Commit(ctx)
@@ -326,25 +375,36 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 			plan.Routes = append(plan.Routes, route)
 			continue
 		}
-		switch item.status {
-		case "failed":
-			if item.hostPort <= 0 || time.Since(item.updatedAt) < 30*time.Second {
-				continue
-			}
-		case "pending", "provisioning", "active":
-			// include
-		default:
-			continue
-		}
-		if item.hostPort <= 0 {
+		// The proxy replaces its whole configuration, so a failed route has to be in every plan:
+		// without it, a change in another app would take this domain away.
+		if item.hostPort <= 0 && len(item.readyPorts) == 0 {
 			continue
 		}
 		if item.assignedNode != "" && item.assignedNode != nodeID {
 			continue
 		}
+		// Readiness failing (#17): remove from edge instead of serving dead upstream.
+		if len(item.readyPorts) == 0 && (item.workloadStatus == "unready" || !item.ready) {
+			route.Action = "delete"
+			plan.Routes = append(plan.Routes, route)
+			continue
+		}
 		route.Action = "upsert"
-		route.Upstream = fmt.Sprintf("http://%s:%d", EdgeUpstreamHost(), item.hostPort)
+		if len(item.readyPorts) == 0 {
+			item.readyPorts = []int32{item.hostPort} // first deploy: the container is starting
+		}
+		for _, port := range item.readyPorts {
+			route.Upstreams = append(route.Upstreams, fmt.Sprintf("http://%s:%d", EdgeUpstreamHost(), port))
+		}
+		route.Upstream = route.Upstreams[0]
 		plan.Routes = append(plan.Routes, route)
+	}
+	plan.Routes = append(plan.Routes, composeRoutes...)
+	plan.Routes = append(plan.Routes, wasmRoutes...)
+	if composePending {
+		if err := clearComposeEdgePending(ctx, tx, nodeID); err != nil {
+			return DesiredEdgePlan{}, err
+		}
 	}
 	if len(plan.Routes) == 0 {
 		return DesiredEdgePlan{}, tx.Commit(ctx)
@@ -357,6 +417,65 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 		return DesiredEdgePlan{}, err
 	}
 	return plan, nil
+}
+
+// The replicas that can receive the traffic of the domain of w.
+const edgeReplicas = `r.workload_id = w.id AND r.ready AND r.container_id <> '' AND r.host_port > 0
+	AND r.status IN ('running', 'deploying', 'failed')`
+
+// edgeNode is the server whose proxy serves the domain of w: the one of the first replica, unless it
+// has no proxy and another one with a working replica does (#593).
+const edgeNode = `COALESCE((
+	SELECT r.assigned_node_id FROM workload_replicas r
+	JOIN nodes n ON n.id = r.assigned_node_id AND n.status = 'online' AND n.edge_state <> 'missing'
+	WHERE ` + edgeReplicas + `
+	ORDER BY n.edge_state = 'ready' DESC, r.assigned_node_id = w.assigned_node_id DESC, r.replica_index
+	LIMIT 1), w.assigned_node_id)`
+
+// NoProxyError starts the error of a domain whose server has no proxy. The panel explains it.
+const NoProxyError = "no proxy on server "
+
+// failNodeDomains handles a node that could not apply its plan. A domain with a working replica
+// behind another proxy goes there; the others show why they do not work.
+func failNodeDomains(ctx context.Context, tx pgx.Tx, observed ObservedEdge, noProxy bool) error {
+	rows, err := tx.Query(ctx, `
+		SELECT d.id::text FROM domain_routes d JOIN workloads w ON w.id = d.workload_id
+		WHERE `+edgeNode+` = NULLIF($1, '')::uuid`, observed.NodeID)
+	if err != nil {
+		return err
+	}
+	domains, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	message := strings.TrimSpace(observed.Message)
+	if message == "" {
+		message = "edge apply failed"
+	}
+	if noProxy {
+		var name string
+		if err := tx.QueryRow(ctx, `UPDATE nodes SET edge_state = 'missing' WHERE id = $1::uuid RETURNING name`, observed.NodeID).Scan(&name); err != nil {
+			return err
+		}
+		message = NoProxyError + name
+		// Nobody serves these names, so there is no route to wait for.
+		if _, err := tx.Exec(ctx, `DELETE FROM domain_routes WHERE id = ANY($1::uuid[]) AND status = 'deleting'`, domains); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE domain_routes d SET status = 'pending', last_error = '', updated_at = NOW()
+			FROM workloads w
+			WHERE w.id = d.workload_id AND d.id = ANY($1::uuid[]) AND d.status <> 'deleting'
+			  AND `+edgeNode+` <> $2::uuid`, domains, observed.NodeID); err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE domain_routes d SET status = 'failed', last_error = $3, updated_at = NOW()
+		FROM workloads w
+		WHERE w.id = d.workload_id AND d.id = ANY($1::uuid[]) AND d.status <> 'deleting'
+		  AND `+edgeNode+` = $2::uuid`, domains, observed.NodeID, message)
+	return err
 }
 
 func ApplyObservedEdge(ctx context.Context, pool *pgxpool.Pool, organizationID string, observed ObservedEdge, actor AuditActor) error {
@@ -390,35 +509,42 @@ func ApplyObservedEdge(ctx context.Context, pool *pgxpool.Pool, organizationID s
 		return err
 	}
 
+	// Agents say it with this text since the first version.
+	noProxy := observed.NodeID != "" && strings.HasPrefix(observed.Message, "caddy admin unreachable")
+	if noProxy {
+		observed.RouteStatuses = nil
+	}
 	for domainID, routeStatus := range observed.RouteStatuses {
 		routeStatus = strings.TrimSpace(routeStatus)
 		switch routeStatus {
 		case "active":
 			_, _ = tx.Exec(ctx, `
 				UPDATE domain_routes SET status = 'active', last_error = '', updated_at = NOW()
-				WHERE id = $1::uuid`, domainID)
+				WHERE id = $1::uuid AND status <> 'deleting'`, domainID)
 		case "deleted":
-			_, _ = tx.Exec(ctx, `DELETE FROM domain_routes WHERE id = $1::uuid`, domainID)
+			// The proxy also drops the route of an application that is stopped or not ready.
+			// That domain is still wanted: "pending" publishes it again when it is back (#293).
+			_, _ = tx.Exec(ctx, `DELETE FROM domain_routes WHERE id = $1::uuid AND status = 'deleting'`, domainID)
+			_, _ = tx.Exec(ctx, `
+				UPDATE domain_routes SET status = 'pending', updated_at = NOW()
+				WHERE id = $1::uuid AND status <> 'pending'`, domainID)
 		case "failed":
 			_, _ = tx.Exec(ctx, `
 				UPDATE domain_routes SET status = 'failed', last_error = $2, updated_at = NOW()
-				WHERE id = $1::uuid`, domainID, observed.Message)
+				WHERE id = $1::uuid AND status <> 'deleting'`, domainID, observed.Message)
 		}
 	}
 
-	// Safety net: edge apply failed without per-route statuses (older agents /
-	// ping failures) — don't leave domains sticky as "active".
-	if len(observed.RouteStatuses) == 0 && (status == "failed" || status == "rolled_back") {
-		msg := strings.TrimSpace(observed.Message)
-		if msg == "" {
-			msg = "edge apply failed"
+	if observed.NodeID != "" && !noProxy {
+		if _, err := tx.Exec(ctx, `UPDATE nodes SET edge_state = 'ready' WHERE id = $1::uuid AND edge_state <> 'ready'`, observed.NodeID); err != nil {
+			return err
 		}
-		_, _ = tx.Exec(ctx, `
-			UPDATE domain_routes
-			SET status = 'failed', last_error = $2, updated_at = NOW()
-			WHERE organization_id = $1::uuid
-			  AND status IN ('active', 'provisioning', 'pending')`,
-			organizationID, msg)
+	}
+	// The node applied nothing. Only its own domains stop: the others are on other servers (#593).
+	if len(observed.RouteStatuses) == 0 && (status == "failed" || status == "rolled_back") {
+		if err := failNodeDomains(ctx, tx, observed, noProxy); err != nil {
+			return err
+		}
 	}
 
 	if status == "active" || status == "rolled_back" || status == "failed" {
@@ -469,4 +595,19 @@ func SaveEdgeConfigSnapshot(ctx context.Context, pool *pgxpool.Pool, tenantID st
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// nextEdgeGeneration asks the proxies to read their routes again. One at a time: with the same number, one of
+// two transactions fails, and a node that reported lost all of its report (#679).
+func nextEdgeGeneration(ctx context.Context, tx pgx.Tx, tenantID, message string) (generation int64, err error) {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('norix_edge:' || $1))`, tenantID); err != nil {
+		return 0, fmt.Errorf("lock the edge generation: %w", err)
+	}
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO edge_snapshots (organization_id, generation, status, message)
+		SELECT $1::uuid, COALESCE(MAX(generation), 0) + 1, 'pending', $2 FROM edge_snapshots WHERE organization_id = $1::uuid
+		RETURNING generation`, tenantID, message).Scan(&generation); err != nil {
+		return 0, fmt.Errorf("bump edge generation: %w", err)
+	}
+	return generation, nil
 }

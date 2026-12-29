@@ -1,473 +1,289 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import {
-  ChevronRight,
-  ExternalLink,
-  Rocket,
-  ScrollText,
-  TriangleAlert,
-} from 'lucide-react'
-import { Button } from '../../../shared/ui/Button'
-import { FormField } from '../../../shared/ui/FormField'
-import { PageHero } from '../../../shared/ui/PageHero'
-import { MetricStrip } from '../../../shared/ui/MetricStrip'
-import { StatusPill } from '../../../shared/ui/StatusPill'
-import { ActivityBanner } from '../../../shared/ui/ActivityBanner'
-import { shortId, workloadHint } from '../../../shared/lib/format'
-import type { Project, Workload } from '../../../gen/v1/workload_pb'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { DatabaseBackup, FileText, Globe, HardDrive, History, KeyRound, LayoutGrid, Rocket, Settings2, SquareTerminal } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import type { Workload } from '../../../gen/v1/workload_pb'
+import { useLocale } from '../../../shared/i18n'
+import { changes } from '../../../shared/lib/changes'
+import { nodeCanRunContainers } from '../../../shared/lib/format'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
+import { LayerCard } from '../../../shared/ui/LayerCard'
+import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
+import { SplitAction } from '../../../shared/ui/SplitAction'
+import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import type { ResourceChrome } from '../../dashboard/resource-chrome'
+import { NodeShellPanel } from '../../nodes/components/LazyNodeShellPanel'
 import { listNodes } from '../../nodes/services/nodes-api'
-import {
-  deleteWorkload,
-  deployFromGit,
-  deployWorkload,
-  getBuildLogs,
-  getWorkloadLogs,
-  listProjects,
-  listWorkloads,
-  updateWorkload,
-} from '../services/projects-api'
+import { buildApp, deployApp, fromGit, needsBuild, patchApp, type AppPatch } from '../services/app-page-api'
+import { getProjectPage, type ProjectPage } from '../services/project-page-api'
+import { deleteWorkload, listWorkloads, stopWorkload } from '../services/projects-api'
+import { isRemoving } from '../lib/removal'
+import { ApplicationRemovalPanel } from './ApplicationRemovalPanel'
+import { DuplicateApp } from './DuplicateApp'
+import { AppBackups } from './app/AppBackups'
+import { AppDeployments } from './app/AppDeployments'
+import { AppDomains } from './app/AppDomains'
+import { AppLog } from './app/AppLog'
+import { AppSettings } from './app/AppSettings'
+import { AppSummary } from './app/AppSummary'
+import { AppVariables } from './app/AppVariables'
+import { AppVolumes } from './app/AppVolumes'
 
-type DetailTab = 'summary' | 'build' | 'edit'
+const REFRESH_MS = 4000
+const SECTIONS = ['deployments', 'logs', 'environment-variables', 'domains', 'volumes', 'backups', 'terminal', 'configuration']
+/** Addresses that Norix used before, so that a saved link still works. */
+const OLD: Record<string, string> = { general: '', releases: 'deployments', build: 'deployments', env: 'environment-variables', shell: 'terminal', edit: 'configuration' }
 
-function canDeployImage(workload: Workload) {
-  const image = (workload.imageOrSource || '').trim()
-  return !!image && image !== 'pending-build' && workload.status !== 'building'
-}
-
-function needsStart(workload: Workload) {
-  const status = workload.status || 'pending'
-  return status === 'failed' || status === 'stopped' || status === 'pending'
-}
-
-function deployLabel(workload: Workload, busy: boolean) {
-  if (busy) return '…'
-  if (needsStart(workload)) return 'Start'
-  return 'Deploy'
-}
-
+/** An app: one section for each thing that a person wants to do (#300). */
 export function ApplicationDetailPage() {
-  const { projectId = '', workloadId = '' } = useParams()
+  const { projectId = '', workloadId = '', section = '' } = useParams()
+  const base = `/projects/${projectId}/workloads/${workloadId}`
+  if (section && !SECTIONS.includes(section)) {
+    const now = OLD[section.toLowerCase()]
+    return <Navigate to={now ? `${base}/${now}` : base} replace />
+  }
+  return <AppView key={workloadId} projectId={projectId} workloadId={workloadId} base={base} section={section} />
+}
+
+function AppView({ projectId, workloadId, base, section }: { projectId: string; workloadId: string; base: string; section: string }) {
+  const { t, apiError } = useLocale()
   const navigate = useNavigate()
-  const [project, setProject] = useState<Project | null>(null)
-  const [workload, setWorkload] = useState<Workload | null>(null)
-  const [onlineNodes, setOnlineNodes] = useState(0)
-  const [totalNodes, setTotalNodes] = useState(0)
+  const [app, setApp] = useState<Workload | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [owner, setOwner] = useState<ProjectPage | null>(null)
+  const [hasNode, setHasNode] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [gitBusy, setGitBusy] = useState(false)
-  const [savingEdit, setSavingEdit] = useState(false)
-  const [tab, setTab] = useState<DetailTab>('summary')
-  const [runtimeLines, setRuntimeLines] = useState<string[]>([])
-  const [buildLines, setBuildLines] = useState<string[]>([])
-  const [logsLoading, setLogsLoading] = useState(false)
+  const [stopping, setStopping] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  // Changes when a save ends: the forms start again from what the server has.
+  const [saved, setSaved] = useState(0)
+  // The app disappears when its delete is confirmed: that is the end of this page, not an error.
+  const removing = useRef(false)
+  const project = `/projects/${projectId}`
 
-  const [editName, setEditName] = useState('')
-  const [editImage, setEditImage] = useState('')
-  const [editPort, setEditPort] = useState(80)
-  const [editReplicas, setEditReplicas] = useState(1)
-  const [editStrategy, setEditStrategy] = useState('spread')
-  const [editZone, setEditZone] = useState('default')
-  const [editGitUrl, setEditGitUrl] = useState('')
-  const [editGitRef, setEditGitRef] = useState('main')
-  const [editDockerfile, setEditDockerfile] = useState('Dockerfile')
-
-  function fillEdit(item: Workload) {
-    setEditName(item.name)
-    setEditImage(item.imageOrSource || '')
-    setEditPort(item.containerPort || 80)
-    setEditReplicas(item.replicaCount || 1)
-    setEditStrategy(item.scheduleStrategy || 'spread')
-    setEditZone(item.preferredZone || 'default')
-    setEditGitUrl(item.gitUrl || '')
-    setEditGitRef(item.gitRef || 'main')
-    setEditDockerfile(item.dockerfilePath || 'Dockerfile')
-  }
-
-  async function refresh() {
-    if (!projectId || !workloadId) return
-    const [projects, items, nodes] = await Promise.all([
-      listProjects(),
-      listWorkloads(projectId),
-      listNodes(),
-    ])
-    const foundProject = projects.find((item) => item.id === projectId) ?? null
-    const foundWorkload = items.find((item) => item.id === workloadId && item.status !== 'deleting') ?? null
-    setProject(foundProject)
-    setWorkload(foundWorkload)
-    setTotalNodes(nodes.length)
-    setOnlineNodes(nodes.filter((node) => node.status === 'online').length)
-    if (foundWorkload) fillEdit(foundWorkload)
-    if (!foundProject) setError('Project not found')
-    else if (!foundWorkload) setError('Application not found')
-  }
+  const refresh = useCallback(async () => {
+    try {
+      const [items, nodes] = await Promise.all([listWorkloads(projectId), listNodes()])
+      const found = items.find((item) => item.id === workloadId) ?? null
+      setHasNode(nodes.some(nodeCanRunContainers))
+      setError('')
+      if (!found && removing.current) {
+        navigate(`/projects/${projectId}`, { replace: true })
+        return
+      }
+      removing.current = isRemoving(found?.status)
+      setMissing(!found)
+      setApp(found)
+    } catch (cause) {
+      setError(apiError(cause))
+    }
+  }, [projectId, workloadId, navigate, apiError])
 
   useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      setLoading(true)
-      try {
-        await refresh()
-      } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load application')
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
-    const timer = window.setInterval(() => {
-      void refresh().catch(() => { /* keep */ })
-    }, 4000)
+    const look = () => {
+      if (!document.hidden) void refresh()
+    }
+    const first = window.setTimeout(look)
+    const timer = window.setInterval(look, REFRESH_MS)
     return () => {
-      cancelled = true
+      window.clearTimeout(first)
       window.clearInterval(timer)
     }
-  }, [projectId, workloadId])
+  }, [refresh])
 
   useEffect(() => {
-    if (!workload || (tab !== 'summary' && tab !== 'build')) return
-    let cancelled = false
-    const tick = async () => {
-      try {
-        if (tab === 'build') {
-          const buildId = workload.latestBuildId
-          if (!buildId) {
-            if (!cancelled) setBuildLines(['No build yet. Deploy from git to produce build logs.'])
-            return
-          }
-          const result = await getBuildLogs(buildId, 300)
-          if (cancelled) return
-          const header = result.build
-            ? [`build ${result.build.id} · ${result.build.status} · image ${result.build.image || '—'}`, '']
-            : []
-          setBuildLines([
-            ...header,
-            ...(result.lines.length ? result.lines : ['No build log lines yet. Waiting for builder…']),
-          ])
-        } else {
-          const lines = await getWorkloadLogs(workload.id, 80)
-          if (cancelled) return
-          setRuntimeLines(lines.length ? lines : [])
-        }
-      } catch (cause) {
-        if (cancelled) return
-        const message = cause instanceof Error ? cause.message : 'Could not load logs'
-        if (tab === 'build') setBuildLines([message])
-        else setRuntimeLines([message])
-      } finally {
-        if (!cancelled) setLogsLoading(false)
-      }
-    }
-    setLogsLoading(true)
-    void tick()
-    const timer = window.setInterval(() => { void tick() }, 1500)
-    return () => {
-      cancelled = true
-      window.clearInterval(timer)
-    }
-  }, [tab, workload])
+    // For the path above and for Duplicate: the page works without it.
+    getProjectPage(projectId).then(setOwner).catch(() => undefined)
+  }, [projectId])
 
-  const hasOnlineNode = onlineNodes > 0
-  const selectedBusy = !!workload && (
-    workload.status === 'deploying'
-    || workload.status === 'building'
-    || busy
-    || gitBusy
-  )
-
-  async function onDeploy() {
-    if (!workload) return
-    setError('')
-    setNotice('')
-    if (!canDeployImage(workload)) {
-      setError('Image not ready yet. Wait for the build, then Deploy.')
-      return
-    }
-    setBusy(true)
-    try {
-      const result = await deployWorkload(workload.id, workload.containerPort || 80)
-      setNotice(`Deploy queued on node ${shortId(result.assignedNodeId)} → host port ${result.hostPort}.`)
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not deploy')
-    } finally {
-      setBusy(false)
-    }
+  // An error of one form must not follow the person to another section.
+  const [lastSection, setLastSection] = useState(section)
+  if (section !== lastSection) {
+    setLastSection(section)
+    setFormError('')
   }
 
-  async function onRebuildGit() {
-    if (!workload) return
-    setError('')
-    setNotice('')
-    setGitBusy(true)
-    try {
-      const build = await deployFromGit({
-        workloadId: workload.id,
-        gitUrl: workload.gitUrl,
-        gitRef: workload.gitRef || 'main',
-        dockerfilePath: workload.dockerfilePath || 'Dockerfile',
-        containerPort: workload.containerPort || 80,
-      })
-      setNotice(`Rebuild queued (${shortId(build.buildId)}).`)
-      setTab('build')
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not rebuild from git')
-    } finally {
-      setGitBusy(false)
-    }
-  }
-
-  async function onDelete() {
-    if (!workload) return
-    if (!window.confirm(`Delete application “${workload.name}”? This cannot be undone.`)) return
-    setBusy(true)
-    setError('')
-    try {
-      await deleteWorkload(workload.id)
-      navigate(`/projects/${projectId}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not delete')
-      setBusy(false)
-    }
-  }
-
-  async function onSaveEdit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!workload) return
-    setSavingEdit(true)
-    setError('')
-    try {
-      const updated = await updateWorkload({
-        id: workload.id,
-        projectId,
-        name: editName,
-        imageOrSource: editImage,
-        containerPort: editPort,
-        replicaCount: editReplicas,
-        scheduleStrategy: editStrategy,
-        preferredZone: editZone,
-        sourceKind: editGitUrl ? 'git' : (workload.sourceKind || 'image'),
-        gitUrl: editGitUrl,
-        gitRef: editGitRef,
-        dockerfilePath: editDockerfile,
-        memoryLimitMb: Number(workload.memoryLimitMb || 512n),
-        cpuShares: workload.cpuShares || 1024,
-      })
-      setWorkload(updated)
-      fillEdit(updated)
-      setNotice('Details saved.')
-      setTab('summary')
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update')
-    } finally {
-      setSavingEdit(false)
-    }
-  }
-
-  if (!project || !workload) {
+  const failure = error ? <ErrorState what={t('application.kind')} message={error} onRetry={() => void refresh()} /> : null
+  if (!app) {
     return (
-      <section className="compass-page">
-        <div className="loading-row">
-          <span className="spinner" aria-hidden />
-          <span>{loading ? 'Loading application…' : (error || 'Application not found')}</span>
-        </div>
-        <Button variant="secondary" type="button" onClick={() => navigate('/projects')}>Back to projects</Button>
-      </section>
+      <ResourceWorkspace chrome={null}>
+        <h1 className="sr-only">{t('application.kind')}</h1>
+        {failure ?? (missing ? <p role="alert" className="text-sm">{t('appDetail.notFound')}</p> : <LoadingRows rows={4} />)}
+        {failure || missing ? (
+          <Button asChild variant="outline" className="self-start"><Link to={project}>{t('project.back')}</Link></Button>
+        ) : null}
+      </ResourceWorkspace>
+    )
+  }
+  const current = app
+
+  /** Runs one action at a time. */
+  async function run(action: () => Promise<void>, onError: (message: string) => void, onRead?: () => void) {
+    setBusy(true)
+    try {
+      await action()
+    } catch (cause) {
+      onError(apiError(cause))
+    } finally {
+      changes.emit()
+      await refresh()
+      onRead?.()
+      setBusy(false)
+    }
+  }
+
+  const started = () => toast.success(t('app.deploying', { name: current.name }))
+  const deploy = () => run(async () => { await deployApp(current); started() }, toast.error)
+  const rebuild = () => run(async () => {
+    await buildApp(current)
+    started()
+    navigate(`${base}/deployments`)
+  }, toast.error)
+
+  function save(patch: AppPatch, andDeploy: boolean) {
+    setFormError('')
+    let done = false
+    return run(async () => {
+      const next = await patchApp(current, patch)
+      done = true
+      // Its image is still the one of the previous repository.
+      const rebuildIt = fromGit(next) && !needsBuild(next) && (['gitUrl', 'gitRef', 'dockerfilePath'] as const).some((field) => field in patch && patch[field] !== current[field])
+      toast.success(t(rebuildIt && !andDeploy ? 'app.savedRebuild' : 'appDetail.saved'))
+      if (!andDeploy) return
+      if (rebuildIt) await buildApp(next)
+      else await deployApp(next)
+      started()
+      navigate(base)
+    }, setFormError, () => {
+      // Only after the new values arrive: a form that starts before them shows the old ones.
+      if (done) setSaved((count) => count + 1)
+    })
+  }
+
+  const status = app.status || 'pending'
+  const working = busy || status === 'building' || status === 'deploying'
+  const canDeploy = hasNode && !working
+  const stopped = ['failed', 'stopped', 'pending'].includes(status)
+
+  const others = owner?.environments.filter((item) => item.id !== app.environmentId) ?? []
+
+  const chrome: ResourceChrome = {
+    id: app.id,
+    name: app.name,
+    kind: t('application.kind'),
+    status,
+    crumbs: [
+      { label: t('nav.projects'), to: '/projects' },
+      { label: owner?.name || t('ui.project'), to: project },
+      { label: app.name },
+    ],
+    actions: isRemoving(status) ? undefined : (
+      <SplitAction
+        label={t(stopped ? 'appDetail.action.start' : 'appDetail.action.deploy')}
+        icon={<Rocket className="size-3.5" aria-hidden />}
+        onClick={() => void deploy()}
+        busy={busy}
+        disabled={!canDeploy}
+        // The other sections have their own main action.
+        variant={['', 'deployments', 'logs', 'terminal'].includes(section) ? 'default' : 'outline'}
+        items={[
+          ...(fromGit(app) && !needsBuild(app) ? [{ label: t('application.action.rebuild'), onSelect: () => void rebuild(), disabled: !canDeploy }] : []),
+          ...(app.stackId || !owner ? [] : [{
+            label: t('app.duplicate'),
+            onSelect: () => (others.length ? setDuplicating(true) : navigate(`${project}?newEnvironment=1`)),
+          }]),
+          ...(['running', 'unready', 'deploying', 'failed'].includes(status) ? [{ label: t('application.action.stop'), onSelect: () => setStopping(true), disabled: busy, destructive: true as const }] : []),
+          { label: t('application.action.delete'), onSelect: () => setDeleting(true), destructive: true as const },
+        ]}
+      />
+    ),
+    menu: {
+      groups: [
+        {
+          items: [
+            { to: base, label: t('application.menu.general'), icon: LayoutGrid, end: true },
+            { to: `${base}/deployments`, label: t('application.menu.deployments'), icon: History },
+            { to: `${base}/logs`, label: t('ui.logs'), icon: FileText },
+            { to: `${base}/environment-variables`, label: t('application.menu.envVars'), icon: KeyRound },
+            { to: `${base}/domains`, label: t('nav.domains'), icon: Globe },
+            { to: `${base}/volumes`, label: t('appDetail.field.volumes'), icon: HardDrive },
+            { to: `${base}/backups`, label: t('databases.backupsTitle'), icon: DatabaseBackup },
+            { to: `${base}/terminal`, label: t('application.menu.terminal'), icon: SquareTerminal },
+            { to: `${base}/configuration`, label: t('ui.settings'), icon: Settings2 },
+          ],
+        },
+      ],
+    },
+  }
+
+  if (isRemoving(status)) {
+    return (
+      <ResourceWorkspace chrome={chrome}>
+        <ApplicationRemovalPanel workload={app} onRemoved={() => navigate(project)} />
+      </ResourceWorkspace>
     )
   }
 
+  const props = { app, projectId, base, canDeploy, busy, error: formError, save }
+  const changed = () => void refresh()
+  const source = fromGit(app) ? `${app.gitUrl.replace(/^https?:\/\/|\.git$/g, '')} · ${app.gitRef || 'main'}` : app.imageOrSource
+
   return (
-    <section className="compass-page">
-      <PageHero
-        eyebrow={(
-          <span className="breadcrumb" aria-label="Breadcrumb">
-            <Link to="/projects">Projects</Link>
-            <ChevronRight size={14} aria-hidden />
-            <Link to={`/projects/${project.id}`}>{project.name}</Link>
-            <ChevronRight size={14} aria-hidden />
-            <strong>{workload.name}</strong>
-          </span>
-        )}
-        title={workload.name}
-        subtitle={`${workload.sourceKind || 'image'} · ${shortId(workload.id, 12)} · agents ${onlineNodes}/${totalNodes}`}
-        actions={(
-          <>
-            <Button type="button" variant="secondary" onClick={() => navigate(`/projects/${project.id}`)}>
-              Project
-            </Button>
-            {(workload.sourceKind === 'git' || workload.gitUrl) ? (
-              <Button type="button" variant="secondary" disabled={!hasOnlineNode || gitBusy} onClick={() => void onRebuildGit()}>
-                Rebuild
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              disabled={!hasOnlineNode || selectedBusy || !canDeployImage(workload)}
-              onClick={() => void onDeploy()}
-            >
-              <Rocket size={14} /> {deployLabel(workload, busy)}
-            </Button>
-          </>
-        )}
+    <ResourceWorkspace chrome={chrome} summary={<span className="[overflow-wrap:anywhere]">{source}</span>}>
+      {failure}
+      {hasNode ? null : <p role="status" className="text-sm text-err">{t('app.noNode')} <Link to="/nodes" className="underline underline-offset-4">{t('app.seeNodes')}</Link></p>}
+      {section === 'deployments' ? (
+        <AppDeployments app={app} canDeploy={canDeploy} onChanged={changed} />
+      ) : section === 'logs' ? (
+        <AppLog app={app} />
+      ) : section === 'environment-variables' ? (
+        <AppVariables key={saved} {...props} />
+      ) : section === 'domains' ? (
+        <AppDomains app={app} />
+      ) : section === 'volumes' ? (
+        <AppVolumes key={saved} {...props} onChanged={changed} />
+      ) : section === 'backups' ? (
+        <AppBackups app={app} base={base} />
+      ) : section === 'terminal' ? (
+        <LayerCard title={t('appDetail.shellTitle')} description={t('appDetail.shellDesc')}>
+          <NodeShellPanel mode="workload" nodeId={app.assignedNodeId || ''} workloadId={app.id} />
+        </LayerCard>
+      ) : section === 'configuration' ? (
+        <AppSettings key={saved} {...props} onDelete={() => setDeleting(true)} />
+      ) : (
+        <AppSummary {...props} onRetry={() => void (fromGit(app) ? rebuild() : deploy())} onChanged={changed} />
+      )}
+
+      <Dialog open={duplicating} onOpenChange={setDuplicating}>
+        <DialogContent>
+          <DuplicateApp app={app} environments={others} onClose={() => setDuplicating(false)} />
+        </DialogContent>
+      </Dialog>
+      <ConfirmDestructiveDialog
+        open={stopping}
+        onOpenChange={setStopping}
+        title={t('appDetail.stopTitle')}
+        description={t('appDetail.stopBody')}
+        actionLabel={t('application.action.stop')}
+        onConfirm={() => stopWorkload(app.id)}
+        success={t('appDetail.stopping')}
+        onDone={refresh}
       />
-
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      {notice ? <div className="compass-notice" role="status">{notice}</div> : null}
-
-      <div className="compass-detail-status-row">
-        <StatusPill status={workload.status || 'pending'} />
-      </div>
-
-      {selectedBusy ? (
-        <ActivityBanner
-          title={
-            workload.status === 'building'
-              ? 'Build in progress'
-              : workload.status === 'deploying' || busy
-                ? 'Deploy in progress'
-                : 'Action in progress'
-          }
-          detail={workloadHint(workload.status, workload.observedGeneration, workload.desiredGeneration, hasOnlineNode)}
-        />
-      ) : null}
-
-      {workload.lastError ? (
-        <div className="callout callout-warn" role="alert">
-          <TriangleAlert size={16} />
-          <div>
-            <strong>Last error</strong>
-            <p className="mono" style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{workload.lastError}</p>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="compass-tabs" role="tablist" aria-label="Application sections">
-        {([
-          ['summary', 'Summary'],
-          ['build', 'Build logs'],
-          ['edit', 'Edit'],
-        ] as const).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={`compass-tab${tab === id ? ' is-active' : ''}`}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'summary' ? (
-        <div className="compass-tab-panel" role="tabpanel">
-          <MetricStrip
-            items={[
-              { label: 'Replicas', value: workload.replicaCount || 1 },
-              { label: 'Host port', value: workload.hostPort ? `:${workload.hostPort}` : '—' },
-              { label: 'Generation', value: `${String(workload.observedGeneration)}/${String(workload.desiredGeneration)}` },
-              { label: 'Region', value: workload.preferredZone || 'default' },
-            ]}
-          />
-
-          <div className="compass-ov-card compass-app-detail-card">
-            <h2 className="compass-ov-card-title">Application summary</h2>
-            <dl className="compass-detail-grid" style={{ marginTop: 12 }}>
-              <div><dt>Image</dt><dd className="mono">{workload.imageOrSource || '—'}</dd></div>
-              <div><dt>Source</dt><dd>{workload.sourceKind || 'image'}</dd></div>
-              <div><dt>Ports</dt><dd>host {workload.hostPort || '—'} → container {workload.containerPort || 80}</dd></div>
-              <div>
-                <dt>Endpoint</dt>
-                <dd>
-                  {workload.endpoint ? (
-                    <a className="endpoint-link" href={workload.endpoint} target="_blank" rel="noreferrer">
-                      {workload.endpoint} <ExternalLink size={12} />
-                    </a>
-                  ) : '—'}
-                </dd>
-              </div>
-              <div><dt>Assigned node</dt><dd className="mono">{workload.assignedNodeId || '—'}</dd></div>
-              <div><dt>Container</dt><dd className="mono">{shortId(workload.containerId, 16)}</dd></div>
-              <div className="detail-span">
-                <dt>Now</dt>
-                <dd>{workloadHint(workload.status, workload.observedGeneration, workload.desiredGeneration, hasOnlineNode)}</dd>
-              </div>
-            </dl>
-
-            <div className="compass-summary-logs">
-              <div className="compass-summary-logs-head">
-                <strong><ScrollText size={14} /> Recent runtime logs</strong>
-                <button type="button" className="linkish" onClick={() => setTab('build')}>Build logs →</button>
-              </div>
-              {logsLoading && runtimeLines.length === 0 ? (
-                <div className="loading-row"><span className="spinner" aria-hidden /><span>Loading logs…</span></div>
-              ) : (
-                <pre className="log-view log-view-compact">
-                  {runtimeLines.length ? runtimeLines.slice(-40).join('\n') : 'No runtime log lines yet.'}
-                </pre>
-              )}
-            </div>
-
-            <div className="compass-danger-zone">
-              <div>
-                <strong>Delete application</strong>
-                <p className="muted">Stops the container and removes this workload from the project.</p>
-              </div>
-              <Button type="button" variant="danger" disabled={busy} onClick={() => void onDelete()}>
-                Delete
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {tab === 'build' ? (
-        <div className="compass-tab-panel" role="tabpanel">
-          <div className="compass-ov-card">
-            <div className="compass-ov-card-head" style={{ marginBottom: 12 }}>
-              <h2 className="compass-ov-card-title" style={{ margin: 0 }}>Build logs</h2>
-              <span className="muted mono">{workload.latestBuildId ? shortId(workload.latestBuildId, 12) : 'no build'}</span>
-            </div>
-            {logsLoading && buildLines.length === 0 ? (
-              <div className="loading-row"><span className="spinner" aria-hidden /><span>Loading build logs…</span></div>
-            ) : (
-              <pre className="log-view">{buildLines.join('\n')}</pre>
-            )}
-          </div>
-        </div>
-      ) : null}
-
-      {tab === 'edit' ? (
-        <div className="compass-tab-panel" role="tabpanel">
-          <form className="compass-ov-card compass-edit-form" onSubmit={(event) => void onSaveEdit(event)}>
-            <h2 className="compass-ov-card-title">Edit application</h2>
-            <div className="compass-edit-grid">
-              <FormField id="edit-name" label="Name" value={editName} onChange={(e) => setEditName(e.target.value)} required />
-              <FormField id="edit-image" label="Image" value={editImage} onChange={(e) => setEditImage(e.target.value)} />
-              <FormField id="edit-port" label="Port" type="number" value={editPort} onChange={(e) => setEditPort(Number(e.target.value || 80))} />
-              <FormField id="edit-replicas" label="Replicas" type="number" min={1} max={32} value={editReplicas} onChange={(e) => setEditReplicas(Number(e.target.value || 1))} />
-              <label htmlFor="edit-strategy">
-                Strategy
-                <select id="edit-strategy" value={editStrategy} onChange={(e) => setEditStrategy(e.target.value)}>
-                  <option value="spread">spread</option>
-                  <option value="binpack">binpack</option>
-                </select>
-              </label>
-              <FormField id="edit-zone" label="Zone" value={editZone} onChange={(e) => setEditZone(e.target.value)} />
-              <FormField id="edit-git" label="Git URL" value={editGitUrl} onChange={(e) => setEditGitUrl(e.target.value)} />
-              <FormField id="edit-ref" label="Git ref" value={editGitRef} onChange={(e) => setEditGitRef(e.target.value)} />
-              <FormField id="edit-dockerfile" label="Dockerfile" value={editDockerfile} onChange={(e) => setEditDockerfile(e.target.value)} />
-            </div>
-            <div className="page-actions" style={{ marginTop: 16 }}>
-              <Button type="submit" disabled={savingEdit}>{savingEdit ? 'Saving…' : 'Save changes'}</Button>
-              <Button type="button" variant="secondary" onClick={() => { fillEdit(workload); setTab('summary') }}>Cancel</Button>
-            </div>
-          </form>
-        </div>
-      ) : null}
-    </section>
+      <ConfirmDestructiveDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t('appDetail.deleteAppTitle')}
+        description={t('appDetail.deleteAppDesc')}
+        actionLabel={t('common.delete')}
+        onConfirm={() => deleteWorkload(app.id)}
+        success={t('destroy.app', { name: app.name })}
+        onDone={() => navigate(project)}
+      />
+    </ResourceWorkspace>
   )
 }

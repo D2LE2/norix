@@ -11,11 +11,30 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/version"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+func localAgentVersion() string {
+	v := version.Current()
+	if v == "" {
+		return "control-plane-local"
+	}
+	return v + "+local"
+}
+
 const localNodeName = "control-plane"
+
+// EmbeddedRuntimeEnv opts into running containers from the control plane, with docker.sock mounted.
+// Default is off (#10): workloads run via agent.
+const EmbeddedRuntimeEnv = "NORIX_EMBEDDED_RUNTIME"
+
+// EmbeddedRuntimeEnabled reports whether the control plane runs containers itself.
+func EmbeddedRuntimeEnabled() bool { return envOn(EmbeddedRuntimeEnv) && !HostedMode() }
+
+// idleLocalNode is true for the row of the control plane in nodes n when nothing runs containers there.
+const idleLocalNode = `(n.is_local AND NOT n.docker_socket AND NOT n.containerd_socket)`
 
 // ListOrganizationIDs returns every organization (bypass RLS; use bootstrap/admin pool).
 func ListOrganizationIDs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
@@ -64,7 +83,7 @@ func DetectHostCapabilities() NodeCapabilities {
 		ContainerdSocket: containerd,
 		KVMLevel:         detectKVMLevel(),
 		Hostname:         hostname,
-		AgentVersion:     "control-plane-local",
+		AgentVersion:     localAgentVersion(),
 	}
 }
 
@@ -73,8 +92,8 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// SampleHostMetrics returns coarse CPU%, free memory MB, and free root disk MB.
-func SampleHostMetrics() (cpuPercent float64, memoryFreeMB, diskFreeMB int64) {
+// SampleHostMetrics returns coarse CPU%, free memory MB, and the free and total MB of the root disk.
+func SampleHostMetrics() (cpuPercent float64, memoryFreeMB, diskFreeMB, diskTotalMB int64) {
 	if data, err := os.ReadFile("/proc/meminfo"); err == nil {
 		for _, line := range strings.Split(string(data), "\n") {
 			if strings.HasPrefix(line, "MemAvailable:") {
@@ -91,6 +110,7 @@ func SampleHostMetrics() (cpuPercent float64, memoryFreeMB, diskFreeMB int64) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs("/", &st); err == nil && st.Bsize > 0 {
 		diskFreeMB = int64(st.Bavail*uint64(st.Bsize)) / (1024 * 1024)
+		diskTotalMB = int64(st.Blocks*uint64(st.Bsize)) / (1024 * 1024)
 	}
 	if data, err := os.ReadFile("/proc/loadavg"); err == nil {
 		fields := strings.Fields(string(data))
@@ -110,7 +130,7 @@ func SampleHostMetrics() (cpuPercent float64, memoryFreeMB, diskFreeMB int64) {
 			}
 		}
 	}
-	return cpuPercent, memoryFreeMB, diskFreeMB
+	return cpuPercent, memoryFreeMB, diskFreeMB, diskTotalMB
 }
 
 func detectKVMLevel() uint32 {
@@ -135,8 +155,16 @@ func detectKVMLevel() uint32 {
 
 // EnsureLocalNode upserts the per-org embedded control-plane node and marks it online.
 func EnsureLocalNode(ctx context.Context, pool *pgxpool.Pool, organizationID string, caps NodeCapabilities) (Node, error) {
+	if HostedMode() {
+		return Node{}, ErrPanelServerNode
+	}
 	if caps.Hostname == "" {
 		caps = DetectHostCapabilities()
+	}
+	// Docker on this machine is not enough: without the embedded runtime nobody would start what the
+	// scheduler places here, and the application would stay in "deploying" forever.
+	if !EmbeddedRuntimeEnabled() {
+		caps.DockerSocket, caps.ContainerdSocket = false, false
 	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -148,7 +176,7 @@ func EnsureLocalNode(ctx context.Context, pool *pgxpool.Pool, organizationID str
 	}
 
 	now := time.Now().UTC()
-	cpuUsage, memFree, diskFree := SampleHostMetrics()
+	cpuUsage, memFree, diskFree, diskTotal := SampleHostMetrics()
 	var node Node
 	err = tx.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, name, status, last_seen_at,
@@ -188,6 +216,9 @@ func EnsureLocalNode(ctx context.Context, pool *pgxpool.Pool, organizationID str
 		)
 		if err != nil {
 			return Node{}, fmt.Errorf("refresh local node: %w", err)
+		}
+		if err := recordDisk(ctx, tx, organizationID, node.ID, diskFree, diskTotal, nil); err != nil {
+			return Node{}, err
 		}
 		node.Status = "online"
 		node.LastSeenAt = &now

@@ -1,0 +1,8 @@
+{
+  "name": "norix-site",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "scripts": { "build": "bun build.mjs" },
+  "devDependencies": { "marked": "16.4.1" }
+}

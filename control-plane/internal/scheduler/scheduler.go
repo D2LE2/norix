@@ -50,19 +50,30 @@ type Node struct {
 
 // Request describes placement constraints for one replica.
 type Request struct {
-	WorkloadID          string
-	MemoryLimitMB       int64
-	RequireKVM          bool
-	Strategy            string // spread | binpack
-	PreferredZone       string
-	AffinityLabels      map[string]string
-	AntiAffinityLabels  map[string]string
-	ExcludeNodeIDs      map[string]struct{}
-	AvoidNodesWithSame  map[string]struct{} // node IDs already holding sibling replicas (spread)
-	AllowCordoned       bool
-	AllowDraining       bool
-	PreferRemote        bool
+	WorkloadID         string
+	MemoryLimitMB      int64
+	RequireKVM         bool
+	Strategy           string // spread | binpack
+	PreferredZone      string
+	AffinityLabels     map[string]string
+	AntiAffinityLabels map[string]string
+	ExcludeNodeIDs     map[string]struct{}
+	AvoidNodesWithSame map[string]struct{} // node IDs already holding sibling replicas (spread)
+	AllowCordoned      bool
+	AllowDraining      bool
+	PreferRemote       bool
+	// RequireNodeID pins placement (persistent volumes stay on one node) (#16).
+	RequireNodeID string
+	// PreferredNodeID wins over the score while that node is feasible (#574).
+	PreferredNodeID string
 }
+
+// ErrNoContainerRuntime is returned when every otherwise-eligible online node
+// lacks Docker and containerd sockets.
+const ErrNoContainerRuntime = "unschedulable: no online node with Docker or containerd"
+
+// ErrInsufficientMemory is returned when memory is the only reason to reject every eligible node.
+const ErrInsufficientMemory = "unschedulable: no online node has enough free memory for this application; lower its memory limit or free memory on the node"
 
 // Select picks the best feasible node or returns an error explaining unschedulable.
 func Select(nodes []Node, req Request) (Node, error) {
@@ -73,9 +84,12 @@ func Select(nodes []Node, req Request) (Node, error) {
 		}
 	}
 	if len(feasible) == 0 {
-		return Node{}, fmt.Errorf("unschedulable: no feasible node for workload constraints")
+		return Node{}, fmt.Errorf("%s", unschedulableReason(nodes, req))
 	}
 	sort.SliceStable(feasible, func(i, j int) bool {
+		if req.PreferredNodeID != "" && (feasible[i].ID == req.PreferredNodeID) != (feasible[j].ID == req.PreferredNodeID) {
+			return feasible[i].ID == req.PreferredNodeID
+		}
 		si := Score(feasible[i], req)
 		sj := Score(feasible[j], req)
 		if si == sj {
@@ -86,8 +100,45 @@ func Select(nodes []Node, req Request) (Node, error) {
 	return feasible[0], nil
 }
 
+// unschedulableReason returns a distinct message when every eligible online
+// node is rejected solely for missing a container runtime.
+func unschedulableReason(nodes []Node, req Request) string {
+	eligible := 0
+	noRuntime := 0
+	noMemory := 0
+	for _, node := range nodes {
+		ok, reason := Feasible(node, req)
+		if ok {
+			continue
+		}
+		switch reason {
+		case "node offline", "cordoned", "draining", "invalid role", "excluded":
+			continue
+		case "no container runtime":
+			eligible++
+			noRuntime++
+		case "insufficient memory":
+			eligible++
+			noMemory++
+		default:
+			eligible++
+		}
+	}
+	// Nodes without a runtime (the row of the control plane) do not change the reason.
+	if noMemory > 0 && noMemory+noRuntime == eligible {
+		return ErrInsufficientMemory
+	}
+	if eligible > 0 && noRuntime == eligible {
+		return ErrNoContainerRuntime
+	}
+	return "unschedulable: no feasible node for workload constraints"
+}
+
 // Feasible applies hard filters.
 func Feasible(node Node, req Request) (bool, string) {
+	if req.RequireNodeID != "" && node.ID != req.RequireNodeID {
+		return false, "pinned volume node"
+	}
 	if req.ExcludeNodeIDs != nil {
 		if _, skip := req.ExcludeNodeIDs[node.ID]; skip {
 			return false, "excluded"

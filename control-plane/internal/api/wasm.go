@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"errors"
 	"strings"
 
+	"connectrpc.com/connect/v2"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
 )
 
 type WasmService struct {
@@ -26,6 +28,8 @@ func wasmToProto(item db.WasmFunction) *paasv1.WasmFunction {
 		Status:        item.Status,
 		FuelLimit:     item.FuelLimit,
 		MemoryLimitMb: item.MemoryLimitMB,
+		ListenPort:    item.ListenPort,
+		Hostname:      item.Hostname,
 	}
 }
 
@@ -67,4 +71,22 @@ func (service WasmService) CreateWasmFunction(ctx context.Context, request *paas
 		return nil, internalError("create wasm function", err)
 	}
 	return &paasv1.CreateWasmFunctionResponse{Function: wasmToProto(item)}, nil
+}
+
+func (service WasmService) DeleteWasmFunction(ctx context.Context, request *paasv1.DeleteWasmFunctionRequest) (*paasv1.DeleteWasmFunctionResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	err := db.DeleteWasmFunction(ctx, service.pool, identity.OrganizationID, request.GetId(), db.AuditActor{UserID: identity.UserID, Email: identity.Email})
+	if errors.Is(err, db.ErrWasmFunctionNotFound) {
+		return nil, connect.NewError(connect.CodeNotFound, err.Error())
+	}
+	if err != nil {
+		return nil, internalError("delete wasm function", err)
+	}
+	return &paasv1.DeleteWasmFunctionResponse{}, nil
 }

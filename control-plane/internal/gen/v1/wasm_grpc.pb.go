@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	WasmService_ListWasmFunctions_FullMethodName  = "/v1.WasmService/ListWasmFunctions"
 	WasmService_CreateWasmFunction_FullMethodName = "/v1.WasmService/CreateWasmFunction"
+	WasmService_DeleteWasmFunction_FullMethodName = "/v1.WasmService/DeleteWasmFunction"
 )
 
 // WasmServiceClient is the client API for WasmService service.
@@ -29,6 +30,8 @@ const (
 type WasmServiceClient interface {
 	ListWasmFunctions(ctx context.Context, in *ListWasmFunctionsRequest, opts ...grpc.CallOption) (*ListWasmFunctionsResponse, error)
 	CreateWasmFunction(ctx context.Context, in *CreateWasmFunctionRequest, opts ...grpc.CallOption) (*CreateWasmFunctionResponse, error)
+	// The nodes stop it with their next plan (#307).
+	DeleteWasmFunction(ctx context.Context, in *DeleteWasmFunctionRequest, opts ...grpc.CallOption) (*DeleteWasmFunctionResponse, error)
 }
 
 type wasmServiceClient struct {
@@ -59,12 +62,24 @@ func (c *wasmServiceClient) CreateWasmFunction(ctx context.Context, in *CreateWa
 	return out, nil
 }
 
+func (c *wasmServiceClient) DeleteWasmFunction(ctx context.Context, in *DeleteWasmFunctionRequest, opts ...grpc.CallOption) (*DeleteWasmFunctionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteWasmFunctionResponse)
+	err := c.cc.Invoke(ctx, WasmService_DeleteWasmFunction_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WasmServiceServer is the server API for WasmService service.
 // All implementations must embed UnimplementedWasmServiceServer
 // for forward compatibility.
 type WasmServiceServer interface {
 	ListWasmFunctions(context.Context, *ListWasmFunctionsRequest) (*ListWasmFunctionsResponse, error)
 	CreateWasmFunction(context.Context, *CreateWasmFunctionRequest) (*CreateWasmFunctionResponse, error)
+	// The nodes stop it with their next plan (#307).
+	DeleteWasmFunction(context.Context, *DeleteWasmFunctionRequest) (*DeleteWasmFunctionResponse, error)
 	mustEmbedUnimplementedWasmServiceServer()
 }
 
@@ -80,6 +95,9 @@ func (UnimplementedWasmServiceServer) ListWasmFunctions(context.Context, *ListWa
 }
 func (UnimplementedWasmServiceServer) CreateWasmFunction(context.Context, *CreateWasmFunctionRequest) (*CreateWasmFunctionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateWasmFunction not implemented")
+}
+func (UnimplementedWasmServiceServer) DeleteWasmFunction(context.Context, *DeleteWasmFunctionRequest) (*DeleteWasmFunctionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteWasmFunction not implemented")
 }
 func (UnimplementedWasmServiceServer) mustEmbedUnimplementedWasmServiceServer() {}
 func (UnimplementedWasmServiceServer) testEmbeddedByValue()                     {}
@@ -138,6 +156,24 @@ func _WasmService_CreateWasmFunction_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WasmService_DeleteWasmFunction_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteWasmFunctionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WasmServiceServer).DeleteWasmFunction(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WasmService_DeleteWasmFunction_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WasmServiceServer).DeleteWasmFunction(ctx, req.(*DeleteWasmFunctionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WasmService_ServiceDesc is the grpc.ServiceDesc for WasmService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -152,6 +188,10 @@ var WasmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreateWasmFunction",
 			Handler:    _WasmService_CreateWasmFunction_Handler,
+		},
+		{
+			MethodName: "DeleteWasmFunction",
+			Handler:    _WasmService_DeleteWasmFunction_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

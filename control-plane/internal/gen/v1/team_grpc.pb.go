@@ -19,15 +19,23 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TeamService_ListTeams_FullMethodName         = "/v1.TeamService/ListTeams"
-	TeamService_CreateTeam_FullMethodName        = "/v1.TeamService/CreateTeam"
-	TeamService_AddTeamMember_FullMethodName     = "/v1.TeamService/AddTeamMember"
-	TeamService_SetTeamQuota_FullMethodName      = "/v1.TeamService/SetTeamQuota"
-	TeamService_GetTeamUsage_FullMethodName      = "/v1.TeamService/GetTeamUsage"
-	TeamService_ListSSOProviders_FullMethodName  = "/v1.TeamService/ListSSOProviders"
-	TeamService_UpsertSSOProvider_FullMethodName = "/v1.TeamService/UpsertSSOProvider"
-	TeamService_EnableTOTP_FullMethodName        = "/v1.TeamService/EnableTOTP"
-	TeamService_VerifyTOTP_FullMethodName        = "/v1.TeamService/VerifyTOTP"
+	TeamService_ListTeams_FullMethodName                        = "/v1.TeamService/ListTeams"
+	TeamService_CreateTeam_FullMethodName                       = "/v1.TeamService/CreateTeam"
+	TeamService_AddTeamMember_FullMethodName                    = "/v1.TeamService/AddTeamMember"
+	TeamService_ListTeamMembers_FullMethodName                  = "/v1.TeamService/ListTeamMembers"
+	TeamService_SetTeamQuota_FullMethodName                     = "/v1.TeamService/SetTeamQuota"
+	TeamService_GetTeamUsage_FullMethodName                     = "/v1.TeamService/GetTeamUsage"
+	TeamService_ListSSOProviders_FullMethodName                 = "/v1.TeamService/ListSSOProviders"
+	TeamService_UpsertSSOProvider_FullMethodName                = "/v1.TeamService/UpsertSSOProvider"
+	TeamService_EnableTOTP_FullMethodName                       = "/v1.TeamService/EnableTOTP"
+	TeamService_VerifyTOTP_FullMethodName                       = "/v1.TeamService/VerifyTOTP"
+	TeamService_ListOrganizationSharedVariables_FullMethodName  = "/v1.TeamService/ListOrganizationSharedVariables"
+	TeamService_UpsertOrganizationSharedVariable_FullMethodName = "/v1.TeamService/UpsertOrganizationSharedVariable"
+	TeamService_DeleteOrganizationSharedVariable_FullMethodName = "/v1.TeamService/DeleteOrganizationSharedVariable"
+	TeamService_ListTeamSharedVariables_FullMethodName          = "/v1.TeamService/ListTeamSharedVariables"
+	TeamService_UpsertTeamSharedVariable_FullMethodName         = "/v1.TeamService/UpsertTeamSharedVariable"
+	TeamService_DeleteTeamSharedVariable_FullMethodName         = "/v1.TeamService/DeleteTeamSharedVariable"
+	TeamService_GetSharedVariableUsageStats_FullMethodName      = "/v1.TeamService/GetSharedVariableUsageStats"
 )
 
 // TeamServiceClient is the client API for TeamService service.
@@ -37,12 +45,21 @@ type TeamServiceClient interface {
 	ListTeams(ctx context.Context, in *ListTeamsRequest, opts ...grpc.CallOption) (*ListTeamsResponse, error)
 	CreateTeam(ctx context.Context, in *CreateTeamRequest, opts ...grpc.CallOption) (*CreateTeamResponse, error)
 	AddTeamMember(ctx context.Context, in *AddTeamMemberRequest, opts ...grpc.CallOption) (*AddTeamMemberResponse, error)
+	ListTeamMembers(ctx context.Context, in *ListTeamMembersRequest, opts ...grpc.CallOption) (*ListTeamMembersResponse, error)
 	SetTeamQuota(ctx context.Context, in *SetTeamQuotaRequest, opts ...grpc.CallOption) (*SetTeamQuotaResponse, error)
 	GetTeamUsage(ctx context.Context, in *GetTeamUsageRequest, opts ...grpc.CallOption) (*GetTeamUsageResponse, error)
 	ListSSOProviders(ctx context.Context, in *ListSSOProvidersRequest, opts ...grpc.CallOption) (*ListSSOProvidersResponse, error)
 	UpsertSSOProvider(ctx context.Context, in *UpsertSSOProviderRequest, opts ...grpc.CallOption) (*UpsertSSOProviderResponse, error)
 	EnableTOTP(ctx context.Context, in *EnableTOTPRequest, opts ...grpc.CallOption) (*EnableTOTPResponse, error)
 	VerifyTOTP(ctx context.Context, in *VerifyTOTPRequest, opts ...grpc.CallOption) (*VerifyTOTPResponse, error)
+	ListOrganizationSharedVariables(ctx context.Context, in *ListOrganizationSharedVariablesRequest, opts ...grpc.CallOption) (*ListOrganizationSharedVariablesResponse, error)
+	UpsertOrganizationSharedVariable(ctx context.Context, in *UpsertOrganizationSharedVariableRequest, opts ...grpc.CallOption) (*UpsertOrganizationSharedVariableResponse, error)
+	DeleteOrganizationSharedVariable(ctx context.Context, in *DeleteOrganizationSharedVariableRequest, opts ...grpc.CallOption) (*DeleteOrganizationSharedVariableResponse, error)
+	ListTeamSharedVariables(ctx context.Context, in *ListTeamSharedVariablesRequest, opts ...grpc.CallOption) (*ListTeamSharedVariablesResponse, error)
+	UpsertTeamSharedVariable(ctx context.Context, in *UpsertTeamSharedVariableRequest, opts ...grpc.CallOption) (*UpsertTeamSharedVariableResponse, error)
+	DeleteTeamSharedVariable(ctx context.Context, in *DeleteTeamSharedVariableRequest, opts ...grpc.CallOption) (*DeleteTeamSharedVariableResponse, error)
+	// Shared variable usage stats for Overview (#255).
+	GetSharedVariableUsageStats(ctx context.Context, in *GetSharedVariableUsageStatsRequest, opts ...grpc.CallOption) (*GetSharedVariableUsageStatsResponse, error)
 }
 
 type teamServiceClient struct {
@@ -77,6 +94,16 @@ func (c *teamServiceClient) AddTeamMember(ctx context.Context, in *AddTeamMember
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AddTeamMemberResponse)
 	err := c.cc.Invoke(ctx, TeamService_AddTeamMember_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) ListTeamMembers(ctx context.Context, in *ListTeamMembersRequest, opts ...grpc.CallOption) (*ListTeamMembersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTeamMembersResponse)
+	err := c.cc.Invoke(ctx, TeamService_ListTeamMembers_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -143,6 +170,76 @@ func (c *teamServiceClient) VerifyTOTP(ctx context.Context, in *VerifyTOTPReques
 	return out, nil
 }
 
+func (c *teamServiceClient) ListOrganizationSharedVariables(ctx context.Context, in *ListOrganizationSharedVariablesRequest, opts ...grpc.CallOption) (*ListOrganizationSharedVariablesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListOrganizationSharedVariablesResponse)
+	err := c.cc.Invoke(ctx, TeamService_ListOrganizationSharedVariables_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) UpsertOrganizationSharedVariable(ctx context.Context, in *UpsertOrganizationSharedVariableRequest, opts ...grpc.CallOption) (*UpsertOrganizationSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertOrganizationSharedVariableResponse)
+	err := c.cc.Invoke(ctx, TeamService_UpsertOrganizationSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) DeleteOrganizationSharedVariable(ctx context.Context, in *DeleteOrganizationSharedVariableRequest, opts ...grpc.CallOption) (*DeleteOrganizationSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteOrganizationSharedVariableResponse)
+	err := c.cc.Invoke(ctx, TeamService_DeleteOrganizationSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) ListTeamSharedVariables(ctx context.Context, in *ListTeamSharedVariablesRequest, opts ...grpc.CallOption) (*ListTeamSharedVariablesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTeamSharedVariablesResponse)
+	err := c.cc.Invoke(ctx, TeamService_ListTeamSharedVariables_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) UpsertTeamSharedVariable(ctx context.Context, in *UpsertTeamSharedVariableRequest, opts ...grpc.CallOption) (*UpsertTeamSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpsertTeamSharedVariableResponse)
+	err := c.cc.Invoke(ctx, TeamService_UpsertTeamSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) DeleteTeamSharedVariable(ctx context.Context, in *DeleteTeamSharedVariableRequest, opts ...grpc.CallOption) (*DeleteTeamSharedVariableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteTeamSharedVariableResponse)
+	err := c.cc.Invoke(ctx, TeamService_DeleteTeamSharedVariable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) GetSharedVariableUsageStats(ctx context.Context, in *GetSharedVariableUsageStatsRequest, opts ...grpc.CallOption) (*GetSharedVariableUsageStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSharedVariableUsageStatsResponse)
+	err := c.cc.Invoke(ctx, TeamService_GetSharedVariableUsageStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TeamServiceServer is the server API for TeamService service.
 // All implementations must embed UnimplementedTeamServiceServer
 // for forward compatibility.
@@ -150,12 +247,21 @@ type TeamServiceServer interface {
 	ListTeams(context.Context, *ListTeamsRequest) (*ListTeamsResponse, error)
 	CreateTeam(context.Context, *CreateTeamRequest) (*CreateTeamResponse, error)
 	AddTeamMember(context.Context, *AddTeamMemberRequest) (*AddTeamMemberResponse, error)
+	ListTeamMembers(context.Context, *ListTeamMembersRequest) (*ListTeamMembersResponse, error)
 	SetTeamQuota(context.Context, *SetTeamQuotaRequest) (*SetTeamQuotaResponse, error)
 	GetTeamUsage(context.Context, *GetTeamUsageRequest) (*GetTeamUsageResponse, error)
 	ListSSOProviders(context.Context, *ListSSOProvidersRequest) (*ListSSOProvidersResponse, error)
 	UpsertSSOProvider(context.Context, *UpsertSSOProviderRequest) (*UpsertSSOProviderResponse, error)
 	EnableTOTP(context.Context, *EnableTOTPRequest) (*EnableTOTPResponse, error)
 	VerifyTOTP(context.Context, *VerifyTOTPRequest) (*VerifyTOTPResponse, error)
+	ListOrganizationSharedVariables(context.Context, *ListOrganizationSharedVariablesRequest) (*ListOrganizationSharedVariablesResponse, error)
+	UpsertOrganizationSharedVariable(context.Context, *UpsertOrganizationSharedVariableRequest) (*UpsertOrganizationSharedVariableResponse, error)
+	DeleteOrganizationSharedVariable(context.Context, *DeleteOrganizationSharedVariableRequest) (*DeleteOrganizationSharedVariableResponse, error)
+	ListTeamSharedVariables(context.Context, *ListTeamSharedVariablesRequest) (*ListTeamSharedVariablesResponse, error)
+	UpsertTeamSharedVariable(context.Context, *UpsertTeamSharedVariableRequest) (*UpsertTeamSharedVariableResponse, error)
+	DeleteTeamSharedVariable(context.Context, *DeleteTeamSharedVariableRequest) (*DeleteTeamSharedVariableResponse, error)
+	// Shared variable usage stats for Overview (#255).
+	GetSharedVariableUsageStats(context.Context, *GetSharedVariableUsageStatsRequest) (*GetSharedVariableUsageStatsResponse, error)
 	mustEmbedUnimplementedTeamServiceServer()
 }
 
@@ -175,6 +281,9 @@ func (UnimplementedTeamServiceServer) CreateTeam(context.Context, *CreateTeamReq
 func (UnimplementedTeamServiceServer) AddTeamMember(context.Context, *AddTeamMemberRequest) (*AddTeamMemberResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AddTeamMember not implemented")
 }
+func (UnimplementedTeamServiceServer) ListTeamMembers(context.Context, *ListTeamMembersRequest) (*ListTeamMembersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTeamMembers not implemented")
+}
 func (UnimplementedTeamServiceServer) SetTeamQuota(context.Context, *SetTeamQuotaRequest) (*SetTeamQuotaResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetTeamQuota not implemented")
 }
@@ -192,6 +301,27 @@ func (UnimplementedTeamServiceServer) EnableTOTP(context.Context, *EnableTOTPReq
 }
 func (UnimplementedTeamServiceServer) VerifyTOTP(context.Context, *VerifyTOTPRequest) (*VerifyTOTPResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method VerifyTOTP not implemented")
+}
+func (UnimplementedTeamServiceServer) ListOrganizationSharedVariables(context.Context, *ListOrganizationSharedVariablesRequest) (*ListOrganizationSharedVariablesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListOrganizationSharedVariables not implemented")
+}
+func (UnimplementedTeamServiceServer) UpsertOrganizationSharedVariable(context.Context, *UpsertOrganizationSharedVariableRequest) (*UpsertOrganizationSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertOrganizationSharedVariable not implemented")
+}
+func (UnimplementedTeamServiceServer) DeleteOrganizationSharedVariable(context.Context, *DeleteOrganizationSharedVariableRequest) (*DeleteOrganizationSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteOrganizationSharedVariable not implemented")
+}
+func (UnimplementedTeamServiceServer) ListTeamSharedVariables(context.Context, *ListTeamSharedVariablesRequest) (*ListTeamSharedVariablesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTeamSharedVariables not implemented")
+}
+func (UnimplementedTeamServiceServer) UpsertTeamSharedVariable(context.Context, *UpsertTeamSharedVariableRequest) (*UpsertTeamSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpsertTeamSharedVariable not implemented")
+}
+func (UnimplementedTeamServiceServer) DeleteTeamSharedVariable(context.Context, *DeleteTeamSharedVariableRequest) (*DeleteTeamSharedVariableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteTeamSharedVariable not implemented")
+}
+func (UnimplementedTeamServiceServer) GetSharedVariableUsageStats(context.Context, *GetSharedVariableUsageStatsRequest) (*GetSharedVariableUsageStatsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSharedVariableUsageStats not implemented")
 }
 func (UnimplementedTeamServiceServer) mustEmbedUnimplementedTeamServiceServer() {}
 func (UnimplementedTeamServiceServer) testEmbeddedByValue()                     {}
@@ -264,6 +394,24 @@ func _TeamService_AddTeamMember_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(TeamServiceServer).AddTeamMember(ctx, req.(*AddTeamMemberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_ListTeamMembers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTeamMembersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).ListTeamMembers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_ListTeamMembers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).ListTeamMembers(ctx, req.(*ListTeamMembersRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -376,6 +524,132 @@ func _TeamService_VerifyTOTP_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TeamService_ListOrganizationSharedVariables_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOrganizationSharedVariablesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).ListOrganizationSharedVariables(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_ListOrganizationSharedVariables_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).ListOrganizationSharedVariables(ctx, req.(*ListOrganizationSharedVariablesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_UpsertOrganizationSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertOrganizationSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).UpsertOrganizationSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_UpsertOrganizationSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).UpsertOrganizationSharedVariable(ctx, req.(*UpsertOrganizationSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_DeleteOrganizationSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteOrganizationSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).DeleteOrganizationSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_DeleteOrganizationSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).DeleteOrganizationSharedVariable(ctx, req.(*DeleteOrganizationSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_ListTeamSharedVariables_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTeamSharedVariablesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).ListTeamSharedVariables(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_ListTeamSharedVariables_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).ListTeamSharedVariables(ctx, req.(*ListTeamSharedVariablesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_UpsertTeamSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertTeamSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).UpsertTeamSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_UpsertTeamSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).UpsertTeamSharedVariable(ctx, req.(*UpsertTeamSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_DeleteTeamSharedVariable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteTeamSharedVariableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).DeleteTeamSharedVariable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_DeleteTeamSharedVariable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).DeleteTeamSharedVariable(ctx, req.(*DeleteTeamSharedVariableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_GetSharedVariableUsageStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSharedVariableUsageStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).GetSharedVariableUsageStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_GetSharedVariableUsageStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).GetSharedVariableUsageStats(ctx, req.(*GetSharedVariableUsageStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TeamService_ServiceDesc is the grpc.ServiceDesc for TeamService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -394,6 +668,10 @@ var TeamService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AddTeamMember",
 			Handler:    _TeamService_AddTeamMember_Handler,
+		},
+		{
+			MethodName: "ListTeamMembers",
+			Handler:    _TeamService_ListTeamMembers_Handler,
 		},
 		{
 			MethodName: "SetTeamQuota",
@@ -418,6 +696,34 @@ var TeamService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "VerifyTOTP",
 			Handler:    _TeamService_VerifyTOTP_Handler,
+		},
+		{
+			MethodName: "ListOrganizationSharedVariables",
+			Handler:    _TeamService_ListOrganizationSharedVariables_Handler,
+		},
+		{
+			MethodName: "UpsertOrganizationSharedVariable",
+			Handler:    _TeamService_UpsertOrganizationSharedVariable_Handler,
+		},
+		{
+			MethodName: "DeleteOrganizationSharedVariable",
+			Handler:    _TeamService_DeleteOrganizationSharedVariable_Handler,
+		},
+		{
+			MethodName: "ListTeamSharedVariables",
+			Handler:    _TeamService_ListTeamSharedVariables_Handler,
+		},
+		{
+			MethodName: "UpsertTeamSharedVariable",
+			Handler:    _TeamService_UpsertTeamSharedVariable_Handler,
+		},
+		{
+			MethodName: "DeleteTeamSharedVariable",
+			Handler:    _TeamService_DeleteTeamSharedVariable_Handler,
+		},
+		{
+			MethodName: "GetSharedVariableUsageStats",
+			Handler:    _TeamService_GetSharedVariableUsageStats_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

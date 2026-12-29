@@ -5,14 +5,14 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/db"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
 )
 
 func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
-	for {
+	for tick := 0; ; tick++ {
 		orgs, err := db.ListOrganizationIDs(ctx, pool)
 		if err == nil {
 			for _, orgID := range orgs {
@@ -21,6 +21,16 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 					logger.Warn("sandbox gc", "org", orgID, "error", gcErr)
 				} else if count > 0 {
 					logger.Info("expired sandboxes", "org", orgID, "count", count)
+				}
+				if count > 0 || tick%20 == 0 { // Each search starts a process: not every 30 seconds.
+					if _, err := db.RemoveSandboxLeftovers(ctx, pool, orgID); err != nil {
+						logger.Warn("sandbox containers", "org", orgID, "error", err)
+					}
+				}
+				if removed, err := db.RemoveSandboxesOverDisk(ctx, pool, orgID); err != nil {
+					logger.Warn("sandbox disk use", "org", orgID, "error", err)
+				} else if len(removed) > 0 {
+					logger.Warn("removed sandboxes that wrote more than NORIX_SANDBOX_DISK_MB", "org", orgID, "names", removed)
 				}
 				previews, previewErr := db.GCExpiredPRPreviews(ctx, pool, orgID)
 				if previewErr != nil {

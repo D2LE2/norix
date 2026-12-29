@@ -1,207 +1,106 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ExternalLink, Plus } from 'lucide-react'
-import { Button } from '../../../shared/ui/Button'
-import { FormField } from '../../../shared/ui/FormField'
-import { SelectField } from '../../../shared/ui/SelectField'
-import { PageHero } from '../../../shared/ui/PageHero'
-import { MetricStrip } from '../../../shared/ui/MetricStrip'
-import { ResourceTable, type ResourceRow } from '../../../shared/ui/ResourceTable'
-import { CreateModal } from '../../../shared/ui/Modal'
-import type { PRPreview } from '../../../gen/v1/preview_pb'
-import type { Project } from '../../../gen/v1/workload_pb'
-import { listProjects } from '../../projects/services/projects-api'
-import { destroyPreview, listPreviews, upsertPreview } from '../services/previews-api'
+import { useCallback, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ExternalLink, GitPullRequest } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import type { ListPreviewsResponse, PRPreview } from '../../../gen/v1/preview_pb'
+import { useLocale } from '../../../shared/i18n'
+import { useRefresh } from '../../../shared/lib/useRefresh'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
+import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { deletePreview, listPreviews } from '../services/previews-api'
+import { PreviewSetup } from './PreviewSetup'
 
 export function PreviewsPage() {
-  const [projects, setProjects] = useState<Project[]>([])
-  const [items, setItems] = useState<PRPreview[]>([])
-  const [projectId, setProjectId] = useState('')
-  const [selectedId, setSelectedId] = useState('')
+  const { t, apiError } = useLocale()
+  const [data, setData] = useState<ListPreviewsResponse | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [actionBusy, setActionBusy] = useState('')
+  const [deleting, setDeleting] = useState<PRPreview | null>(null)
 
-  async function refresh(selectedProject = projectId) {
-    const [projectItems, previews] = await Promise.all([
-      listProjects(),
-      listPreviews(selectedProject),
-    ])
-    setProjects(projectItems)
-    setItems(previews)
-    if (!selectedProject && projectItems[0]) setProjectId(projectItems[0].id)
-    if (selectedId && !previews.some((item) => item.id === selectedId)) setSelectedId('')
-    setLoading(false)
-  }
-
-  useEffect(() => {
-    void refresh().catch((cause) => {
-      setError(cause instanceof Error ? cause.message : 'Could not load previews')
-      setLoading(false)
-    })
-  }, [])
-
-  useEffect(() => {
-    if (!projectId) return
-    void listPreviews(projectId).then((previews) => {
-      setItems(previews)
-      if (selectedId && !previews.some((item) => item.id === selectedId)) setSelectedId('')
-    }).catch(() => { /* keep */ })
-  }, [projectId])
-
-  const selected = items.find((item) => item.id === selectedId) ?? null
-  const active = items.filter((item) => item.status !== 'destroyed').length
-  const building = items.filter((item) => item.status === 'building' || item.status === 'pending').length
-  const destroyed = items.filter((item) => item.status === 'destroyed').length
-
-  const rows: ResourceRow[] = useMemo(() => items.map((item) => ({
-    id: item.id,
-    name: item.repo,
-    subtitle: `PR #${item.prNumber}`,
-    status: item.status || 'pending',
-    values: [
-      `#${item.prNumber}`,
-      item.previewUrl ? item.previewUrl.replace(/^https?:\/\//, '') : '—',
-    ],
-  })), [items])
-
-  async function onCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    setNotice('')
-    const form = new FormData(event.currentTarget)
+  const refresh = useCallback(async () => {
     try {
-      const created = await upsertPreview({
-        projectId: String(form.get('projectId') ?? projectId),
-        repo: String(form.get('repo') ?? ''),
-        prNumber: Number(form.get('prNumber') ?? 0),
-        previewUrl: String(form.get('previewUrl') ?? ''),
-        status: 'pending',
-      })
-      setNotice('Preview registered')
-      setModalOpen(false)
-      await refresh(projectId)
-      if (created?.id) setSelectedId(created.id)
+      setData(await listPreviews())
+      setError('')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not register preview')
-    } finally {
-      setBusy(false)
+      setError(apiError(cause))
     }
-  }
-
-  async function onDestroy(item: PRPreview) {
-    setActionBusy(item.id)
-    setError('')
-    try {
-      await destroyPreview(item)
-      setNotice('Preview marked as destroyed')
-      await refresh(projectId)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not destroy preview')
-    } finally {
-      setActionBusy('')
-    }
-  }
+  }, [apiError])
+  useRefresh(refresh, 5000)
 
   return (
-    <section className="compass-page">
-      <PageHero
-        title="Previews PR"
-        subtitle="Ephemeral environments per pull request with auto-destroy on merge"
-        actions={(
-          <Button type="button" onClick={() => setModalOpen(true)}>
-            <Plus size={14} /> Register preview
-          </Button>
-        )}
+    <section className="flex flex-col gap-6">
+      <header>
+        <h1 className="nx-title">{t('nav.previews')}</h1>
+        <p className="text-sm text-fg-dim">{t('previews.subtitle')}</p>
+      </header>
+      {error ? <ErrorState what={t('nav.previews')} message={error} onRetry={() => void refresh()} /> : null}
+      {!data ? (
+        error ? null : <LoadingRows rows={3} columns={4} />
+      ) : (
+        <>
+          {data.previews.length ? (
+            <div className="nx-card">
+              <div className="nx-well nx-well--flush">
+                <table className="nx-table nx-table--stack">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('previews.pull')}</th>
+                      <th scope="col">{t('network.app')}</th>
+                      <th scope="col">{t('previews.address')}</th>
+                      <th scope="col">{t('ui.state')}</th>
+                      <th scope="col"><span className="sr-only">{t('common.delete')}</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.previews.map((item) => (
+                      <tr key={item.id}>
+                        <td className="nx-cell-primary">
+                          <a href={item.pullUrl || `https://github.com/${item.repo}/pull/${item.prNumber}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 hover:underline">
+                            <span className="nx-tile" aria-hidden><GitPullRequest /></span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              #{item.prNumber}
+                              <span className="block text-xs font-normal text-fg-faint">{item.repo}</span>
+                            </span>
+                          </a>
+                        </td>
+                        <td data-label={t('network.app')}>
+                          {item.appId ? <Link to={`/projects/${item.projectId}/workloads/${item.appId}`} className="hover:underline">{t('previews.openApp')}</Link> : <span className="text-fg-faint">—</span>}
+                        </td>
+                        <td data-label={t('previews.address')}>
+                          {item.previewUrl ? (
+                            <a href={item.previewUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:underline [overflow-wrap:anywhere]">
+                              {item.previewUrl.replace(/^https?:\/\//, '')}
+                              <ExternalLink className="size-3.5 shrink-0 text-fg-faint" aria-hidden />
+                            </a>
+                          ) : <span className="text-fg-faint">—</span>}
+                        </td>
+                        <td data-label={t('ui.state')}><StatusBadge status={item.status} /></td>
+                        <td className="text-right">
+                          <Button type="button" variant="outline" size="sm" aria-label={t('previews.remove', { pr: item.prNumber, repo: item.repo })} onClick={() => setDeleting(item)}>{t('common.delete')}</Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : data.configured ? (
+            <ResourceEmpty framed icon={<GitPullRequest />} title={t('previews.emptyTitle')} description={t('previews.emptyDesc')} />
+          ) : null}
+          {data.configured ? null : <PreviewSetup organizationId={data.organizationId} />}
+        </>
+      )}
+      <ConfirmDestructiveDialog
+        open={!!deleting}
+        onOpenChange={(open) => { if (!open) setDeleting(null) }}
+        title={t('destroy.previewTitle')}
+        description={deleting ? t('destroy.previewBody', { repo: deleting.repo, pr: deleting.prNumber }) : ''}
+        actionLabel={t('common.delete')}
+        onConfirm={() => deletePreview(deleting!)}
+        success={t('destroy.preview')}
+        onDone={refresh}
       />
-
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      {notice ? <div className="compass-notice" role="status">{notice}</div> : null}
-
-      <MetricStrip
-        items={[
-          { label: 'Total', value: loading ? '—' : items.length },
-          { label: 'Active', value: loading ? '—' : active },
-          { label: 'Building', value: loading ? '—' : building },
-          { label: 'Destroyed', value: loading ? '—' : destroyed },
-        ]}
-      />
-
-      <div className="compass-panel">
-        <div className="compass-toolbar">
-          <SelectField id="pv-project-filter" label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-            <option value="" disabled>Select project</option>
-            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-          </SelectField>
-        </div>
-        <div className="compass-split">
-          <ResourceTable
-            leadingHeader="Repository"
-            headers={['PR', 'URL']}
-            rows={rows}
-            selectedId={selectedId}
-            onSelect={(row) => setSelectedId(row.id)}
-            empty="No previews in this project."
-          />
-          <aside className="compass-side-panel">
-            {!selected ? (
-              <>
-                <h3>Detail</h3>
-                <p className="muted">Select a preview to view URL and actions.</p>
-              </>
-            ) : (
-              <>
-                <h3>{selected.repo}</h3>
-                <p className="muted">PR #{selected.prNumber} · {selected.status}</p>
-                <dl className="compass-detail-grid" style={{ marginTop: 12 }}>
-                  <div><dt>Status</dt><dd>{selected.status || '—'}</dd></div>
-                  <div><dt>PR</dt><dd>#{selected.prNumber}</dd></div>
-                  <div><dt>URL</dt><dd>{selected.previewUrl || '—'}</dd></div>
-                  <div><dt>ID</dt><dd>{selected.id}</dd></div>
-                </dl>
-                <div className="page-actions" style={{ marginTop: 16 }}>
-                  {selected.previewUrl ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => window.open(selected.previewUrl, '_blank', 'noopener,noreferrer')}
-                    >
-                      <ExternalLink size={14} /> Open URL
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="danger"
-                    disabled={actionBusy === selected.id || selected.status === 'destroyed'}
-                    onClick={() => void onDestroy(selected)}
-                  >
-                    {actionBusy === selected.id ? '…' : 'Destroy'}
-                  </Button>
-                </div>
-              </>
-            )}
-          </aside>
-        </div>
-      </div>
-
-      <CreateModal
-        open={modalOpen}
-        title="Register preview"
-        submitLabel="Save preview"
-        busy={busy}
-        onClose={() => setModalOpen(false)}
-        onSubmit={(event) => void onCreate(event)}
-      >
-        <SelectField id="pv-project" name="projectId" label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
-          {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-        </SelectField>
-        <FormField id="pv-repo" name="repo" label="Repository" required placeholder="org/app" />
-        <FormField id="pv-pr" name="prNumber" label="PR #" type="number" required defaultValue="1" />
-        <FormField id="pv-url" name="previewUrl" label="Preview URL" placeholder="https://pr-42.preview.local" />
-      </CreateModal>
     </section>
   )
 }

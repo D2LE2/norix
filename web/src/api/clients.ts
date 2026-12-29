@@ -10,18 +10,38 @@ import { WasmService } from '../gen/v1/wasm_pb'
 import { TeamService } from '../gen/v1/team_pb'
 import { ProjectService, WorkloadService } from '../gen/v1/workload_pb'
 import { sessionStore } from '../features/auth/services/session'
+import { loadingBus } from '../shared/lib/loading'
+import { changes } from '../shared/lib/changes'
 
 const authInterceptor: Interceptor = (next) => async (request) => {
   const token = sessionStore.getToken()
-  if (token) {
+  if (token && !request.header.has('Authorization')) {
     request.header.set('Authorization', `Bearer ${token}`)
   }
   return next(request)
 }
 
-const transport = createConnectTransport({
+const loadingInterceptor: Interceptor = (next) => async (request) => {
+  if (request.stream) return next(request)
+  const done = loadingBus.begin()
+  try {
+    return await next(request)
+  } finally {
+    done()
+  }
+}
+
+const READS = /^(List|Get|Query|Reveal|Analyze|RenewSession|Login|Logout)/
+
+const changesInterceptor: Interceptor = (next) => async (request) => {
+  const response = await next(request)
+  if (!request.stream && !READS.test(request.method.name)) changes.emit()
+  return response
+}
+
+export const transport = createConnectTransport({
   baseUrl: import.meta.env.VITE_NORIX_API_URL ?? '/api',
-  interceptors: [authInterceptor],
+  interceptors: [authInterceptor, loadingInterceptor, changesInterceptor],
 })
 
 export const authClient = createClient(AuthService, transport)

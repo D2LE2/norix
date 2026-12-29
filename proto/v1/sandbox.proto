@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package v1;
 
-option go_package = "github.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1";
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
 
 message Sandbox {
   string id = 1;
@@ -24,6 +24,8 @@ message ListSandboxesRequest {
 
 message ListSandboxesResponse {
   repeated Sandbox sandboxes = 1;
+  // The server of the panel can reach Docker, so sandboxes can start (#307).
+  bool available = 2;
 }
 
 message CreateSandboxRequest {
@@ -49,11 +51,37 @@ message DestroySandboxResponse {}
 message ExecSandboxRequest {
   string id = 1;
   repeated string command = 2;
+  // Soft cap for a single exec (default 60s, max 600s).
+  int32 timeout_seconds = 3;
 }
 
 message ExecSandboxResponse {
   string output = 1;
   int32 exit_code = 2;
+  // Which runtime ran the command. Always container for now (#342).
+  string runtime = 3;
+}
+
+// RunSandbox is the one-shot CLI path: create → exec → destroy.
+message RunSandboxRequest {
+  string project_id = 1;
+  string name = 2;
+  string template = 3;
+  int32 ttl_seconds = 4;
+  int32 cpu = 5;
+  int32 memory_mb = 6;
+  string egress_mode = 7;
+  repeated string command = 8;
+  int32 timeout_seconds = 9;
+  // Accepted but not used yet: commands always run in a container (#342).
+  bool prefer_microvm = 10;
+}
+
+message RunSandboxResponse {
+  Sandbox sandbox = 1;
+  string output = 2;
+  int32 exit_code = 3;
+  string runtime = 4;
 }
 
 service SandboxService {
@@ -61,4 +89,5 @@ service SandboxService {
   rpc CreateSandbox(CreateSandboxRequest) returns (CreateSandboxResponse);
   rpc DestroySandbox(DestroySandboxRequest) returns (DestroySandboxResponse);
   rpc ExecSandbox(ExecSandboxRequest) returns (ExecSandboxResponse);
+  rpc RunSandbox(RunSandboxRequest) returns (RunSandboxResponse);
 }

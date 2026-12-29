@@ -1,6 +1,6 @@
 # Beta — instalar Norix en 3 nodos (servidor real)
 
-Guía operativa para **`v1.0.0-beta.3`**. No es GA: mesh WireGuard, DNS-01 y HA Patroni quedan opt-in.
+Guía operativa para **`v1.0.0-rc.1`**. No es GA: mesh WireGuard, DNS-01 y HA Patroni quedan opt-in.
 
 ## Topología recomendada
 
@@ -41,11 +41,11 @@ Alternativa: CP-only en node-1 (sin agent ahí) y solo node-2/3 como workers —
   - **Público → node-1:** `443` (y/o `80` para ACME HTTP-01). API puede ir en el mismo host vía reverse proxy.
   - **node-2/3 → node-1:** TCP al puerto del CP (443 o 8080)
   - **No** exponer `5432` a Internet
-  - Entre workers: solo hace falta si activas mesh (`NORIX_APPLY_WIREGUARD=1`, UDP WireGuard)
+  - Entre workers: mesh WireGuard aplica por defecto (#48); opt-out `NORIX_APPLY_WIREGUARD=0` (UDP WireGuard)
 
 ### Antes de empezar (beta)
 
-1. Tag/release `v1.0.0-beta.3` publicado **o** build from source desde `develop`.
+1. Tag/release `v1.0.0-rc.1` publicado **o** build from source desde `main`.
 2. Dominio apuntando a node-1, p.ej. `norix.example.com`.
 3. Tres join tokens (uno por agent) — se crean en la UI tras el bootstrap.
 
@@ -64,9 +64,9 @@ sudo chown -R norix:norix /var/lib/norix
 ### 1.2 Postgres (Compose)
 
 ```bash
-git clone https://github.com/xiron902224/norix.git /opt/norix
+git clone https://github.com/D2LE2/norix.git /opt/norix
 cd /opt/norix
-git checkout v1.0.0-beta.3   # o develop hasta que exista el tag
+git checkout v1.0.0-rc.1   # o main hasta que exista el tag
 
 sudo mkdir -p /root/.norix
 # Genera ~/.norix/.env con passwords aleatorios y levanta postgres (+ pebble/caddy de lab)
@@ -88,10 +88,10 @@ Postgres debe escuchar en `127.0.0.1:5432` (el compose del repo ya bindea así).
 **Desde release (preferido cuando exista el tag):**
 
 ```bash
-TAG=v1.0.0-beta.3
+TAG=v1.0.0-rc.1
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-curl -fsSL -O "https://github.com/xiron902224/norix/releases/download/${TAG}/norix-control-plane-linux-${ARCH}"
-curl -fsSL -O "https://github.com/xiron902224/norix/releases/download/${TAG}/SHA256SUMS"
+curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/norix-control-plane-linux-${ARCH}"
+curl -fsSL -O "https://github.com/D2LE2/norix/releases/download/${TAG}/SHA256SUMS"
 sha256sum -c SHA256SUMS --ignore-missing
 sudo install -m 755 "norix-control-plane-linux-${ARCH}" /usr/local/bin/norix-control-plane
 ```
@@ -122,7 +122,7 @@ NORIX_BUILD_SECRETS_KEY=   # openssl rand -hex 32
 NORIX_REGISTRY=none
 # Opcional beta:
 # NORIX_AUTOSCALER=1
-# NORIX_APPLY_WIREGUARD=1
+# NORIX_APPLY_WIREGUARD=0   # opt-out mesh apply (#48; default is on)
 # NORIX_ACME_DNS_PROVIDER=cloudflare
 # NORIX_ACME_EMAIL=ops@example.com
 EOF
@@ -165,7 +165,7 @@ sudo apt-get update && sudo apt-get install -y docker.io
 sudo systemctl enable --now docker
 
 # Binario: release o source
-TAG=v1.0.0-beta.3
+TAG=v1.0.0-rc.1
 # … descargar norix-agent-linux-$ARCH + verificar SHA256SUMS …
 # o: cd /opt/norix && cargo +1.88.0 build --release -C agent && sudo install -m 755 agent/target/release/norix-agent /usr/local/bin/norix-agent
 
@@ -202,6 +202,10 @@ Comprueba en UI **Nodes**: tres nodos `online`. Smoke:
 norix-agent --check
 ```
 
+En un nodo que solo aloja el control plane bare no hace falta Docker. En los
+workers, `online` confirma los heartbeats. Antes de intentar un build Git,
+[verifica el runtime del worker](./BARE_INSTALL.es.md#un-worker-online-no-acepta-builds-git).
+
 ---
 
 ## 3. Validar el cluster (DoD beta multi-nodo)
@@ -212,15 +216,15 @@ norix-agent --check
 4. Drain node-3 → workloads emigran; matar agent en node-3 → reschedule &lt; ~60s hacia nodos sanos (S7).
 5. `curl -sf https://norix.example.com/healthz` y `/status`.
 
-### Mesh (opcional, no requerido para beta básica)
+### Mesh WireGuard (#48)
 
-En el **control plane** (`/etc/norix/control-plane.env`):
+Por defecto el CP marca `DesiredNetworkPlan.apply=true`. Los agents aplican `wg-quick` + `nft` si las herramientas existen; si fallan, revierten a la conf anterior. Para solo escribir configs:
 
 ```bash
-NORIX_APPLY_WIREGUARD=1
+NORIX_APPLY_WIREGUARD=0
 ```
 
-Reinicia CP. Los agents escriben `wg-norix.conf` / `norix.nft` y aplican si el plan lleva `apply`. Abre UDP WireGuard entre nodos y verifica `wg show`. Sin este flag, el scheduler multi-nodo **igual funciona**; el overlay es extra.
+Abre el puerto UDP 51820 entre los nodos y verifica `wg show`. Los nodos se buscan por la IP que ve el panel, no por su nombre. El scheduler multi-nodo funciona igual sin mesh.
 
 ---
 
@@ -235,11 +239,12 @@ Reinicia CP. Los agents escriben `wg-norix.conf` / `norix.nft` y aplican si el p
 
 ---
 
-## 5. Límites honestos de Beta 1
+## 5. Límites honestos de Beta
 
-- Sin tag/release aún → instalar from source (`make build` / `cargo build --release`).
-- `main` no es el tip; usa tag o `develop`.
-- Mesh / micro-VM / DNS-01 / Patroni / autoscaler: código listo, **opt-in** y sin smoke GA.
+- Sin tag/release aún → instalar from source desde `main` (`make build` / `cargo build --release`).
+- Tip de integración: **`main`** (rama `develop` retirada). Preferir el tag `v1.0.0-rc.1`.
+- Workers necesitan **Docker/containerd** para builds Git ([#60](https://github.com/D2LE2/norix/issues/60), [#66](https://github.com/D2LE2/norix/issues/66)).
+- Mesh: apply on by default (#48); opt-out `=0`. micro-VM / DNS-01: opt-in. Patroni: smoke `#52`. Autoscaler: GA detrás de `NORIX_AUTOSCALER=1` (#49).
 - El `local` node embebido del CP puede aparecer en inventory si Docker está en node-1; el scheduler prioriza agents remotos. Puedes cordonar el local en UI si no quieres workloads ahí.
 - No hay installer “one-click” multi-nodo: este runbook + systemd es el camino soportado en beta.
 

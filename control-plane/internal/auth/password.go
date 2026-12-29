@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
+	"runtime/debug"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
@@ -18,6 +19,20 @@ const (
 	argonSaltLen = 16
 )
 
+// Each password takes 64 MiB while it is checked. Without a limit, a few sign-ins at the same time could
+// fill the memory of a small server.
+var hashing = make(chan struct{}, 2)
+
+func deriveKey(password, salt []byte, time, memory uint32, threads uint8, keyLen uint32) []byte {
+	hashing <- struct{}{}
+	defer func() {
+		// Go would keep the 64 MiB for minutes.
+		debug.FreeOSMemory()
+		<-hashing
+	}()
+	return argon2.IDKey(password, salt, time, memory, threads, keyLen)
+}
+
 func HashPassword(password string) (string, error) {
 	if password == "" {
 		return "", fmt.Errorf("password is required")
@@ -28,7 +43,7 @@ func HashPassword(password string) (string, error) {
 		return "", fmt.Errorf("generate password salt: %w", err)
 	}
 
-	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	key := deriveKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version,
 		argonMemory,
@@ -65,6 +80,6 @@ func VerifyPassword(password, encoded string) (bool, error) {
 		return false, fmt.Errorf("decode Argon2 key: %w", err)
 	}
 
-	actual := argon2.IDKey([]byte(password), salt, time, memory, threads, uint32(len(expected)))
+	actual := deriveKey([]byte(password), salt, time, memory, threads, uint32(len(expected)))
 	return subtle.ConstantTimeCompare(actual, expected) == 1, nil
 }

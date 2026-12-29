@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/team.proto.
  */
 export const file_v1_team: GenFile = /*@__PURE__*/
-  fileDesc("Cg12MS90ZWFtLnByb3RvEgJ2MSJCCgRUZWFtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2x1ZxgDIAEoCRISCgppc19kZWZhdWx0GAQgASgIIkgKClRlYW1NZW1iZXISDwoHdXNlcl9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHJvbGUYBCABKAkihgEKCVRlYW1RdW90YRIPCgd0ZWFtX2lkGAEgASgJEg8KB21heF9jcHUYAiABKAUSFQoNbWF4X21lbW9yeV9tYhgDIAEoAxITCgttYXhfZGlza19nYhgEIAEoAxIVCg1tYXhfc2FuZGJveGVzGAUgASgFEhQKDG1heF9wcmV2aWV3cxgGIAEoBSKLAQoJVGVhbVVzYWdlEg8KB3RlYW1faWQYASABKAkSEAoIY3B1X3VzZWQYAiABKAUSFgoObWVtb3J5X21iX3VzZWQYAyABKAMSFAoMZGlza19nYl91c2VkGAQgASgDEhYKDnNhbmRib3hlc191c2VkGAUgASgFEhUKDXByZXZpZXdzX3VzZWQYBiABKAUibQoLU1NPUHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEhIKCmlzc3Vlcl91cmwYBCABKAkSEQoJY2xpZW50X2lkGAUgASgJEg8KB2VuYWJsZWQYBiABKAgiEgoQTGlzdFRlYW1zUmVxdWVzdCIsChFMaXN0VGVhbXNSZXNwb25zZRIXCgV0ZWFtcxgBIAMoCzIILnYxLlRlYW0iLwoRQ3JlYXRlVGVhbVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRzbHVnGAIgASgJIiwKEkNyZWF0ZVRlYW1SZXNwb25zZRIWCgR0ZWFtGAEgASgLMggudjEuVGVhbSJJChRBZGRUZWFtTWVtYmVyUmVxdWVzdBIPCgd0ZWFtX2lkGAEgASgJEhIKCnVzZXJfZW1haWwYAiABKAkSDAoEcm9sZRgDIAEoCSI3ChVBZGRUZWFtTWVtYmVyUmVzcG9uc2USHgoGbWVtYmVyGAEgASgLMg4udjEuVGVhbU1lbWJlciIzChNTZXRUZWFtUXVvdGFSZXF1ZXN0EhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIjQKFFNldFRlYW1RdW90YVJlc3BvbnNlEhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIiYKE0dldFRlYW1Vc2FnZVJlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSJSChRHZXRUZWFtVXNhZ2VSZXNwb25zZRIcCgV1c2FnZRgBIAEoCzINLnYxLlRlYW1Vc2FnZRIcCgVxdW90YRgCIAEoCzINLnYxLlRlYW1RdW90YSIZChdMaXN0U1NPUHJvdmlkZXJzUmVxdWVzdCI+ChhMaXN0U1NPUHJvdmlkZXJzUmVzcG9uc2USIgoJcHJvdmlkZXJzGAEgAygLMg8udjEuU1NPUHJvdmlkZXIiVAoYVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0EiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXISFQoNY2xpZW50X3NlY3JldBgCIAEoCSI+ChlVcHNlcnRTU09Qcm92aWRlclJlc3BvbnNlEiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXIiEwoRRW5hYmxlVE9UUFJlcXVlc3QiOQoSRW5hYmxlVE9UUFJlc3BvbnNlEg4KBnNlY3JldBgBIAEoCRITCgtvdHBhdXRoX3VybBgCIAEoCSIhChFWZXJpZnlUT1RQUmVxdWVzdBIMCgRjb2RlGAEgASgJIiYKElZlcmlmeVRPVFBSZXNwb25zZRIQCgh2ZXJpZmllZBgBIAEoCDLrBAoLVGVhbVNlcnZpY2USOAoJTGlzdFRlYW1zEhQudjEuTGlzdFRlYW1zUmVxdWVzdBoVLnYxLkxpc3RUZWFtc1Jlc3BvbnNlEjsKCkNyZWF0ZVRlYW0SFS52MS5DcmVhdGVUZWFtUmVxdWVzdBoWLnYxLkNyZWF0ZVRlYW1SZXNwb25zZRJECg1BZGRUZWFtTWVtYmVyEhgudjEuQWRkVGVhbU1lbWJlclJlcXVlc3QaGS52MS5BZGRUZWFtTWVtYmVyUmVzcG9uc2USQQoMU2V0VGVhbVF1b3RhEhcudjEuU2V0VGVhbVF1b3RhUmVxdWVzdBoYLnYxLlNldFRlYW1RdW90YVJlc3BvbnNlEkEKDEdldFRlYW1Vc2FnZRIXLnYxLkdldFRlYW1Vc2FnZVJlcXVlc3QaGC52MS5HZXRUZWFtVXNhZ2VSZXNwb25zZRJNChBMaXN0U1NPUHJvdmlkZXJzEhsudjEuTGlzdFNTT1Byb3ZpZGVyc1JlcXVlc3QaHC52MS5MaXN0U1NPUHJvdmlkZXJzUmVzcG9uc2USUAoRVXBzZXJ0U1NPUHJvdmlkZXISHC52MS5VcHNlcnRTU09Qcm92aWRlclJlcXVlc3QaHS52MS5VcHNlcnRTU09Qcm92aWRlclJlc3BvbnNlEjsKCkVuYWJsZVRPVFASFS52MS5FbmFibGVUT1RQUmVxdWVzdBoWLnYxLkVuYWJsZVRPVFBSZXNwb25zZRI7CgpWZXJpZnlUT1RQEhUudjEuVmVyaWZ5VE9UUFJlcXVlc3QaFi52MS5WZXJpZnlUT1RQUmVzcG9uc2VCfgoGY29tLnYxQglUZWFtUHJvdG9QAVpBZ2l0aHViLmNvbS94aXJvbjkwMjIyNC9ub3JpeC9jb250cm9sLXBsYW5lL2ludGVybmFsL2dlbi92MTtwYWFzdjGiAgNWWFiqAgJWMcoCAlYx4gIOVjFcR1BCTWV0YWRhdGHqAgJWMWIGcHJvdG8z");
+  fileDesc("Cg12MS90ZWFtLnByb3RvEgJ2MSJCCgRUZWFtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2x1ZxgDIAEoCRISCgppc19kZWZhdWx0GAQgASgIIkgKClRlYW1NZW1iZXISDwoHdXNlcl9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHJvbGUYBCABKAkiswEKCVRlYW1RdW90YRIPCgd0ZWFtX2lkGAEgASgJEg8KB21heF9jcHUYAiABKAUSFQoNbWF4X21lbW9yeV9tYhgDIAEoAxITCgttYXhfZGlza19nYhgEIAEoAxIVCg1tYXhfc2FuZGJveGVzGAUgASgFEhQKDG1heF9wcmV2aWV3cxgGIAEoBRIVCg1tYXhfd29ya2xvYWRzGAcgASgFEhQKDG1heF9yZXBsaWNhcxgIIAEoBSK6AQoJVGVhbVVzYWdlEg8KB3RlYW1faWQYASABKAkSEAoIY3B1X3VzZWQYAiABKAUSFgoObWVtb3J5X21iX3VzZWQYAyABKAMSFAoMZGlza19nYl91c2VkGAQgASgDEhYKDnNhbmRib3hlc191c2VkGAUgASgFEhUKDXByZXZpZXdzX3VzZWQYBiABKAUSFgoOd29ya2xvYWRzX3VzZWQYByABKAUSFQoNcmVwbGljYXNfdXNlZBgIIAEoBSLPAQoLU1NPUHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEhIKCmlzc3Vlcl91cmwYBCABKAkSEQoJY2xpZW50X2lkGAUgASgJEg8KB2VuYWJsZWQYBiABKAgSLwoIbWV0YWRhdGEYByADKAsyHS52MS5TU09Qcm92aWRlci5NZXRhZGF0YUVudHJ5Gi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASISChBMaXN0VGVhbXNSZXF1ZXN0IiwKEUxpc3RUZWFtc1Jlc3BvbnNlEhcKBXRlYW1zGAEgAygLMggudjEuVGVhbSIvChFDcmVhdGVUZWFtUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBHNsdWcYAiABKAkiLAoSQ3JlYXRlVGVhbVJlc3BvbnNlEhYKBHRlYW0YASABKAsyCC52MS5UZWFtIkkKFEFkZFRlYW1NZW1iZXJSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSEgoKdXNlcl9lbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIjcKFUFkZFRlYW1NZW1iZXJSZXNwb25zZRIeCgZtZW1iZXIYASABKAsyDi52MS5UZWFtTWVtYmVyIikKFkxpc3RUZWFtTWVtYmVyc1JlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSI6ChdMaXN0VGVhbU1lbWJlcnNSZXNwb25zZRIfCgdtZW1iZXJzGAEgAygLMg4udjEuVGVhbU1lbWJlciIzChNTZXRUZWFtUXVvdGFSZXF1ZXN0EhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIjQKFFNldFRlYW1RdW90YVJlc3BvbnNlEhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIiYKE0dldFRlYW1Vc2FnZVJlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSJSChRHZXRUZWFtVXNhZ2VSZXNwb25zZRIcCgV1c2FnZRgBIAEoCzINLnYxLlRlYW1Vc2FnZRIcCgVxdW90YRgCIAEoCzINLnYxLlRlYW1RdW90YSIZChdMaXN0U1NPUHJvdmlkZXJzUmVxdWVzdCI+ChhMaXN0U1NPUHJvdmlkZXJzUmVzcG9uc2USIgoJcHJvdmlkZXJzGAEgAygLMg8udjEuU1NPUHJvdmlkZXIiVAoYVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0EiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXISFQoNY2xpZW50X3NlY3JldBgCIAEoCSI+ChlVcHNlcnRTU09Qcm92aWRlclJlc3BvbnNlEiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXIiKQoRRW5hYmxlVE9UUFJlcXVlc3QSFAoMY3VycmVudF9jb2RlGAEgASgJIjkKEkVuYWJsZVRPVFBSZXNwb25zZRIOCgZzZWNyZXQYASABKAkSEwoLb3RwYXV0aF91cmwYAiABKAkiIQoRVmVyaWZ5VE9UUFJlcXVlc3QSDAoEY29kZRgBIAEoCSImChJWZXJpZnlUT1RQUmVzcG9uc2USEAoIdmVyaWZpZWQYASABKAgiRAoTU2hhcmVkVmFyaWFibGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkSEQoJaXNfc2VjcmV0GAMgASgIIigKJkxpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXF1ZXN0IlMKJ0xpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRIoCgdlbnRyaWVzGAEgAygLMhcudjEuU2hhcmVkVmFyaWFibGVFbnRyeSJYCidVcHNlcnRPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlcXVlc3QSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJEhEKCWlzX3NlY3JldBgDIAEoCCJSCihVcHNlcnRPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlc3BvbnNlEiYKBWVudHJ5GAEgASgLMhcudjEuU2hhcmVkVmFyaWFibGVFbnRyeSI2CidEZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlcXVlc3QSCwoDa2V5GAEgASgJIioKKERlbGV0ZU9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVzcG9uc2UiMQoeTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkiSwofTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRIoCgdlbnRyaWVzGAEgAygLMhcudjEuU2hhcmVkVmFyaWFibGVFbnRyeSJhCh9VcHNlcnRUZWFtU2hhcmVkVmFyaWFibGVSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSCwoDa2V5GAIgASgJEg0KBXZhbHVlGAMgASgJEhEKCWlzX3NlY3JldBgEIAEoCCJKCiBVcHNlcnRUZWFtU2hhcmVkVmFyaWFibGVSZXNwb25zZRImCgVlbnRyeRgBIAEoCzIXLnYxLlNoYXJlZFZhcmlhYmxlRW50cnkiPwofRGVsZXRlVGVhbVNoYXJlZFZhcmlhYmxlUmVxdWVzdBIPCgd0ZWFtX2lkGAEgASgJEgsKA2tleRgCIAEoCSIiCiBEZWxldGVUZWFtU2hhcmVkVmFyaWFibGVSZXNwb25zZSJxChZTaGFyZWRWYXJpYWJsZUtleVVzYWdlEhAKCHN0b3JlX2lkGAEgASgJEhIKCnNjb3BlX3R5cGUYAiABKAkSCwoDa2V5GAMgASgJEhEKCXJlZl9jb3VudBgEIAEoBRIRCglpc19zZWNyZXQYBSABKAgidwodU2hhcmVkVmFyaWFibGVDYXRhbG9nU3RhdEl0ZW0SEAoIc3RvcmVfaWQYASABKAkSEgoKc2NvcGVfdHlwZRgCIAEoCRIQCghzY29wZV9pZBgDIAEoCRILCgNrZXkYBCABKAkSEQoJaXNfc2VjcmV0GAUgASgIIiQKIkdldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0c1JlcXVlc3Qi5AIKI0dldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0c1Jlc3BvbnNlEk8KDWtleXNfYnlfc2NvcGUYASADKAsyOC52MS5HZXRTaGFyZWRWYXJpYWJsZVVzYWdlU3RhdHNSZXNwb25zZS5LZXlzQnlTY29wZUVudHJ5EhIKCnRvdGFsX2tleXMYAiABKAUSEgoKdG90YWxfcmVmcxgDIAEoBRIWCg5hcHBzX3dpdGhfcmVmcxgEIAEoBRI5ChV0b3Bfa2V5c19ieV9yZWZfY291bnQYBSADKAsyGi52MS5TaGFyZWRWYXJpYWJsZUtleVVzYWdlEj0KEnVudXNlZF9zaGFyZWRfa2V5cxgGIAMoCzIhLnYxLlNoYXJlZFZhcmlhYmxlQ2F0YWxvZ1N0YXRJdGVtGjIKEEtleXNCeVNjb3BlRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ATLTCwoLVGVhbVNlcnZpY2USOAoJTGlzdFRlYW1zEhQudjEuTGlzdFRlYW1zUmVxdWVzdBoVLnYxLkxpc3RUZWFtc1Jlc3BvbnNlEjsKCkNyZWF0ZVRlYW0SFS52MS5DcmVhdGVUZWFtUmVxdWVzdBoWLnYxLkNyZWF0ZVRlYW1SZXNwb25zZRJECg1BZGRUZWFtTWVtYmVyEhgudjEuQWRkVGVhbU1lbWJlclJlcXVlc3QaGS52MS5BZGRUZWFtTWVtYmVyUmVzcG9uc2USSgoPTGlzdFRlYW1NZW1iZXJzEhoudjEuTGlzdFRlYW1NZW1iZXJzUmVxdWVzdBobLnYxLkxpc3RUZWFtTWVtYmVyc1Jlc3BvbnNlEkEKDFNldFRlYW1RdW90YRIXLnYxLlNldFRlYW1RdW90YVJlcXVlc3QaGC52MS5TZXRUZWFtUXVvdGFSZXNwb25zZRJBCgxHZXRUZWFtVXNhZ2USFy52MS5HZXRUZWFtVXNhZ2VSZXF1ZXN0GhgudjEuR2V0VGVhbVVzYWdlUmVzcG9uc2USTQoQTGlzdFNTT1Byb3ZpZGVycxIbLnYxLkxpc3RTU09Qcm92aWRlcnNSZXF1ZXN0GhwudjEuTGlzdFNTT1Byb3ZpZGVyc1Jlc3BvbnNlElAKEVVwc2VydFNTT1Byb3ZpZGVyEhwudjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0Gh0udjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXNwb25zZRI7CgpFbmFibGVUT1RQEhUudjEuRW5hYmxlVE9UUFJlcXVlc3QaFi52MS5FbmFibGVUT1RQUmVzcG9uc2USOwoKVmVyaWZ5VE9UUBIVLnYxLlZlcmlmeVRPVFBSZXF1ZXN0GhYudjEuVmVyaWZ5VE9UUFJlc3BvbnNlEnoKH0xpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXMSKi52MS5MaXN0T3JnYW5pemF0aW9uU2hhcmVkVmFyaWFibGVzUmVxdWVzdBorLnYxLkxpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRJ9CiBVcHNlcnRPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZRIrLnYxLlVwc2VydE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVxdWVzdBosLnYxLlVwc2VydE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVzcG9uc2USfQogRGVsZXRlT3JnYW5pemF0aW9uU2hhcmVkVmFyaWFibGUSKy52MS5EZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlcXVlc3QaLC52MS5EZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlc3BvbnNlEmIKF0xpc3RUZWFtU2hhcmVkVmFyaWFibGVzEiIudjEuTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXF1ZXN0GiMudjEuTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRJlChhVcHNlcnRUZWFtU2hhcmVkVmFyaWFibGUSIy52MS5VcHNlcnRUZWFtU2hhcmVkVmFyaWFibGVSZXF1ZXN0GiQudjEuVXBzZXJ0VGVhbVNoYXJlZFZhcmlhYmxlUmVzcG9uc2USZQoYRGVsZXRlVGVhbVNoYXJlZFZhcmlhYmxlEiMudjEuRGVsZXRlVGVhbVNoYXJlZFZhcmlhYmxlUmVxdWVzdBokLnYxLkRlbGV0ZVRlYW1TaGFyZWRWYXJpYWJsZVJlc3BvbnNlEm4KG0dldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0cxImLnYxLkdldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0c1JlcXVlc3QaJy52MS5HZXRTaGFyZWRWYXJpYWJsZVVzYWdlU3RhdHNSZXNwb25zZUJ4CgZjb20udjFCCVRlYW1Qcm90b1ABWjtnaXRodWIuY29tL0QyTEUyL25vcml4L2NvbnRyb2wtcGxhbmUvaW50ZXJuYWwvZ2VuL3YxO3BhYXN2MaICA1ZYWKoCAlYxygICVjHiAg5WMVxHUEJNZXRhZGF0YeoCAlYxYgZwcm90bzM");
 
 /**
  * @generated from message v1.Team
@@ -109,6 +109,18 @@ export type TeamQuota = Message<"v1.TeamQuota"> & {
    * @generated from field: int32 max_previews = 6;
    */
   maxPreviews: number;
+
+  /**
+   * 0 = unlimited. Enforced on CreateWorkload / UpdateWorkload (#56).
+   *
+   * @generated from field: int32 max_workloads = 7;
+   */
+  maxWorkloads: number;
+
+  /**
+   * @generated from field: int32 max_replicas = 8;
+   */
+  maxReplicas: number;
 };
 
 /**
@@ -151,6 +163,16 @@ export type TeamUsage = Message<"v1.TeamUsage"> & {
    * @generated from field: int32 previews_used = 6;
    */
   previewsUsed: number;
+
+  /**
+   * @generated from field: int32 workloads_used = 7;
+   */
+  workloadsUsed: number;
+
+  /**
+   * @generated from field: int32 replicas_used = 8;
+   */
+  replicasUsed: number;
 };
 
 /**
@@ -193,6 +215,14 @@ export type SSOProvider = Message<"v1.SSOProvider"> & {
    * @generated from field: bool enabled = 6;
    */
   enabled: boolean;
+
+  /**
+   * SAML (#55): idp_metadata_xml (paste), idp_metadata_url (optional),
+   * idp_entity_id / idp_sso_url filled after import. OIDC ignores these.
+   *
+   * @generated from field: map<string, string> metadata = 7;
+   */
+  metadata: { [key: string]: string };
 };
 
 /**
@@ -316,6 +346,40 @@ export const AddTeamMemberResponseSchema: GenMessage<AddTeamMemberResponse> = /*
   messageDesc(file_v1_team, 10);
 
 /**
+ * @generated from message v1.ListTeamMembersRequest
+ */
+export type ListTeamMembersRequest = Message<"v1.ListTeamMembersRequest"> & {
+  /**
+   * @generated from field: string team_id = 1;
+   */
+  teamId: string;
+};
+
+/**
+ * Describes the message v1.ListTeamMembersRequest.
+ * Use `create(ListTeamMembersRequestSchema)` to create a new message.
+ */
+export const ListTeamMembersRequestSchema: GenMessage<ListTeamMembersRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 11);
+
+/**
+ * @generated from message v1.ListTeamMembersResponse
+ */
+export type ListTeamMembersResponse = Message<"v1.ListTeamMembersResponse"> & {
+  /**
+   * @generated from field: repeated v1.TeamMember members = 1;
+   */
+  members: TeamMember[];
+};
+
+/**
+ * Describes the message v1.ListTeamMembersResponse.
+ * Use `create(ListTeamMembersResponseSchema)` to create a new message.
+ */
+export const ListTeamMembersResponseSchema: GenMessage<ListTeamMembersResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 12);
+
+/**
  * @generated from message v1.SetTeamQuotaRequest
  */
 export type SetTeamQuotaRequest = Message<"v1.SetTeamQuotaRequest"> & {
@@ -330,7 +394,7 @@ export type SetTeamQuotaRequest = Message<"v1.SetTeamQuotaRequest"> & {
  * Use `create(SetTeamQuotaRequestSchema)` to create a new message.
  */
 export const SetTeamQuotaRequestSchema: GenMessage<SetTeamQuotaRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 11);
+  messageDesc(file_v1_team, 13);
 
 /**
  * @generated from message v1.SetTeamQuotaResponse
@@ -347,7 +411,7 @@ export type SetTeamQuotaResponse = Message<"v1.SetTeamQuotaResponse"> & {
  * Use `create(SetTeamQuotaResponseSchema)` to create a new message.
  */
 export const SetTeamQuotaResponseSchema: GenMessage<SetTeamQuotaResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 12);
+  messageDesc(file_v1_team, 14);
 
 /**
  * @generated from message v1.GetTeamUsageRequest
@@ -364,7 +428,7 @@ export type GetTeamUsageRequest = Message<"v1.GetTeamUsageRequest"> & {
  * Use `create(GetTeamUsageRequestSchema)` to create a new message.
  */
 export const GetTeamUsageRequestSchema: GenMessage<GetTeamUsageRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 13);
+  messageDesc(file_v1_team, 15);
 
 /**
  * @generated from message v1.GetTeamUsageResponse
@@ -386,7 +450,7 @@ export type GetTeamUsageResponse = Message<"v1.GetTeamUsageResponse"> & {
  * Use `create(GetTeamUsageResponseSchema)` to create a new message.
  */
 export const GetTeamUsageResponseSchema: GenMessage<GetTeamUsageResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 14);
+  messageDesc(file_v1_team, 16);
 
 /**
  * @generated from message v1.ListSSOProvidersRequest
@@ -399,7 +463,7 @@ export type ListSSOProvidersRequest = Message<"v1.ListSSOProvidersRequest"> & {
  * Use `create(ListSSOProvidersRequestSchema)` to create a new message.
  */
 export const ListSSOProvidersRequestSchema: GenMessage<ListSSOProvidersRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 15);
+  messageDesc(file_v1_team, 17);
 
 /**
  * @generated from message v1.ListSSOProvidersResponse
@@ -416,7 +480,7 @@ export type ListSSOProvidersResponse = Message<"v1.ListSSOProvidersResponse"> & 
  * Use `create(ListSSOProvidersResponseSchema)` to create a new message.
  */
 export const ListSSOProvidersResponseSchema: GenMessage<ListSSOProvidersResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 16);
+  messageDesc(file_v1_team, 18);
 
 /**
  * @generated from message v1.UpsertSSOProviderRequest
@@ -438,7 +502,7 @@ export type UpsertSSOProviderRequest = Message<"v1.UpsertSSOProviderRequest"> & 
  * Use `create(UpsertSSOProviderRequestSchema)` to create a new message.
  */
 export const UpsertSSOProviderRequestSchema: GenMessage<UpsertSSOProviderRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 17);
+  messageDesc(file_v1_team, 19);
 
 /**
  * @generated from message v1.UpsertSSOProviderResponse
@@ -455,12 +519,18 @@ export type UpsertSSOProviderResponse = Message<"v1.UpsertSSOProviderResponse"> 
  * Use `create(UpsertSSOProviderResponseSchema)` to create a new message.
  */
 export const UpsertSSOProviderResponseSchema: GenMessage<UpsertSSOProviderResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 18);
+  messageDesc(file_v1_team, 20);
 
 /**
  * @generated from message v1.EnableTOTPRequest
  */
 export type EnableTOTPRequest = Message<"v1.EnableTOTPRequest"> & {
+  /**
+   * Required when 2FA is already on: a valid code of the current authenticator.
+   *
+   * @generated from field: string current_code = 1;
+   */
+  currentCode: string;
 };
 
 /**
@@ -468,7 +538,7 @@ export type EnableTOTPRequest = Message<"v1.EnableTOTPRequest"> & {
  * Use `create(EnableTOTPRequestSchema)` to create a new message.
  */
 export const EnableTOTPRequestSchema: GenMessage<EnableTOTPRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 19);
+  messageDesc(file_v1_team, 21);
 
 /**
  * @generated from message v1.EnableTOTPResponse
@@ -490,7 +560,7 @@ export type EnableTOTPResponse = Message<"v1.EnableTOTPResponse"> & {
  * Use `create(EnableTOTPResponseSchema)` to create a new message.
  */
 export const EnableTOTPResponseSchema: GenMessage<EnableTOTPResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 20);
+  messageDesc(file_v1_team, 22);
 
 /**
  * @generated from message v1.VerifyTOTPRequest
@@ -507,7 +577,7 @@ export type VerifyTOTPRequest = Message<"v1.VerifyTOTPRequest"> & {
  * Use `create(VerifyTOTPRequestSchema)` to create a new message.
  */
 export const VerifyTOTPRequestSchema: GenMessage<VerifyTOTPRequest> = /*@__PURE__*/
-  messageDesc(file_v1_team, 21);
+  messageDesc(file_v1_team, 23);
 
 /**
  * @generated from message v1.VerifyTOTPResponse
@@ -524,7 +594,395 @@ export type VerifyTOTPResponse = Message<"v1.VerifyTOTPResponse"> & {
  * Use `create(VerifyTOTPResponseSchema)` to create a new message.
  */
 export const VerifyTOTPResponseSchema: GenMessage<VerifyTOTPResponse> = /*@__PURE__*/
-  messageDesc(file_v1_team, 22);
+  messageDesc(file_v1_team, 24);
+
+/**
+ * Organization-scoped shared variable (#251 / ADR-007).
+ *
+ * @generated from message v1.SharedVariableEntry
+ */
+export type SharedVariableEntry = Message<"v1.SharedVariableEntry"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * Plaintext for non-secrets; "********" when is_secret.
+   *
+   * @generated from field: string value = 2;
+   */
+  value: string;
+
+  /**
+   * @generated from field: bool is_secret = 3;
+   */
+  isSecret: boolean;
+};
+
+/**
+ * Describes the message v1.SharedVariableEntry.
+ * Use `create(SharedVariableEntrySchema)` to create a new message.
+ */
+export const SharedVariableEntrySchema: GenMessage<SharedVariableEntry> = /*@__PURE__*/
+  messageDesc(file_v1_team, 25);
+
+/**
+ * @generated from message v1.ListOrganizationSharedVariablesRequest
+ */
+export type ListOrganizationSharedVariablesRequest = Message<"v1.ListOrganizationSharedVariablesRequest"> & {
+};
+
+/**
+ * Describes the message v1.ListOrganizationSharedVariablesRequest.
+ * Use `create(ListOrganizationSharedVariablesRequestSchema)` to create a new message.
+ */
+export const ListOrganizationSharedVariablesRequestSchema: GenMessage<ListOrganizationSharedVariablesRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 26);
+
+/**
+ * @generated from message v1.ListOrganizationSharedVariablesResponse
+ */
+export type ListOrganizationSharedVariablesResponse = Message<"v1.ListOrganizationSharedVariablesResponse"> & {
+  /**
+   * @generated from field: repeated v1.SharedVariableEntry entries = 1;
+   */
+  entries: SharedVariableEntry[];
+};
+
+/**
+ * Describes the message v1.ListOrganizationSharedVariablesResponse.
+ * Use `create(ListOrganizationSharedVariablesResponseSchema)` to create a new message.
+ */
+export const ListOrganizationSharedVariablesResponseSchema: GenMessage<ListOrganizationSharedVariablesResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 27);
+
+/**
+ * @generated from message v1.UpsertOrganizationSharedVariableRequest
+ */
+export type UpsertOrganizationSharedVariableRequest = Message<"v1.UpsertOrganizationSharedVariableRequest"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * Empty rejects. Masked placeholder keeps the previous secret when editing.
+   *
+   * @generated from field: string value = 2;
+   */
+  value: string;
+
+  /**
+   * @generated from field: bool is_secret = 3;
+   */
+  isSecret: boolean;
+};
+
+/**
+ * Describes the message v1.UpsertOrganizationSharedVariableRequest.
+ * Use `create(UpsertOrganizationSharedVariableRequestSchema)` to create a new message.
+ */
+export const UpsertOrganizationSharedVariableRequestSchema: GenMessage<UpsertOrganizationSharedVariableRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 28);
+
+/**
+ * @generated from message v1.UpsertOrganizationSharedVariableResponse
+ */
+export type UpsertOrganizationSharedVariableResponse = Message<"v1.UpsertOrganizationSharedVariableResponse"> & {
+  /**
+   * @generated from field: v1.SharedVariableEntry entry = 1;
+   */
+  entry?: SharedVariableEntry | undefined;
+};
+
+/**
+ * Describes the message v1.UpsertOrganizationSharedVariableResponse.
+ * Use `create(UpsertOrganizationSharedVariableResponseSchema)` to create a new message.
+ */
+export const UpsertOrganizationSharedVariableResponseSchema: GenMessage<UpsertOrganizationSharedVariableResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 29);
+
+/**
+ * @generated from message v1.DeleteOrganizationSharedVariableRequest
+ */
+export type DeleteOrganizationSharedVariableRequest = Message<"v1.DeleteOrganizationSharedVariableRequest"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+};
+
+/**
+ * Describes the message v1.DeleteOrganizationSharedVariableRequest.
+ * Use `create(DeleteOrganizationSharedVariableRequestSchema)` to create a new message.
+ */
+export const DeleteOrganizationSharedVariableRequestSchema: GenMessage<DeleteOrganizationSharedVariableRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 30);
+
+/**
+ * @generated from message v1.DeleteOrganizationSharedVariableResponse
+ */
+export type DeleteOrganizationSharedVariableResponse = Message<"v1.DeleteOrganizationSharedVariableResponse"> & {
+};
+
+/**
+ * Describes the message v1.DeleteOrganizationSharedVariableResponse.
+ * Use `create(DeleteOrganizationSharedVariableResponseSchema)` to create a new message.
+ */
+export const DeleteOrganizationSharedVariableResponseSchema: GenMessage<DeleteOrganizationSharedVariableResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 31);
+
+/**
+ * Team-scoped shared variable (#252 / ADR-007).
+ *
+ * @generated from message v1.ListTeamSharedVariablesRequest
+ */
+export type ListTeamSharedVariablesRequest = Message<"v1.ListTeamSharedVariablesRequest"> & {
+  /**
+   * @generated from field: string team_id = 1;
+   */
+  teamId: string;
+};
+
+/**
+ * Describes the message v1.ListTeamSharedVariablesRequest.
+ * Use `create(ListTeamSharedVariablesRequestSchema)` to create a new message.
+ */
+export const ListTeamSharedVariablesRequestSchema: GenMessage<ListTeamSharedVariablesRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 32);
+
+/**
+ * @generated from message v1.ListTeamSharedVariablesResponse
+ */
+export type ListTeamSharedVariablesResponse = Message<"v1.ListTeamSharedVariablesResponse"> & {
+  /**
+   * @generated from field: repeated v1.SharedVariableEntry entries = 1;
+   */
+  entries: SharedVariableEntry[];
+};
+
+/**
+ * Describes the message v1.ListTeamSharedVariablesResponse.
+ * Use `create(ListTeamSharedVariablesResponseSchema)` to create a new message.
+ */
+export const ListTeamSharedVariablesResponseSchema: GenMessage<ListTeamSharedVariablesResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 33);
+
+/**
+ * @generated from message v1.UpsertTeamSharedVariableRequest
+ */
+export type UpsertTeamSharedVariableRequest = Message<"v1.UpsertTeamSharedVariableRequest"> & {
+  /**
+   * @generated from field: string team_id = 1;
+   */
+  teamId: string;
+
+  /**
+   * @generated from field: string key = 2;
+   */
+  key: string;
+
+  /**
+   * @generated from field: string value = 3;
+   */
+  value: string;
+
+  /**
+   * @generated from field: bool is_secret = 4;
+   */
+  isSecret: boolean;
+};
+
+/**
+ * Describes the message v1.UpsertTeamSharedVariableRequest.
+ * Use `create(UpsertTeamSharedVariableRequestSchema)` to create a new message.
+ */
+export const UpsertTeamSharedVariableRequestSchema: GenMessage<UpsertTeamSharedVariableRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 34);
+
+/**
+ * @generated from message v1.UpsertTeamSharedVariableResponse
+ */
+export type UpsertTeamSharedVariableResponse = Message<"v1.UpsertTeamSharedVariableResponse"> & {
+  /**
+   * @generated from field: v1.SharedVariableEntry entry = 1;
+   */
+  entry?: SharedVariableEntry | undefined;
+};
+
+/**
+ * Describes the message v1.UpsertTeamSharedVariableResponse.
+ * Use `create(UpsertTeamSharedVariableResponseSchema)` to create a new message.
+ */
+export const UpsertTeamSharedVariableResponseSchema: GenMessage<UpsertTeamSharedVariableResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 35);
+
+/**
+ * @generated from message v1.DeleteTeamSharedVariableRequest
+ */
+export type DeleteTeamSharedVariableRequest = Message<"v1.DeleteTeamSharedVariableRequest"> & {
+  /**
+   * @generated from field: string team_id = 1;
+   */
+  teamId: string;
+
+  /**
+   * @generated from field: string key = 2;
+   */
+  key: string;
+};
+
+/**
+ * Describes the message v1.DeleteTeamSharedVariableRequest.
+ * Use `create(DeleteTeamSharedVariableRequestSchema)` to create a new message.
+ */
+export const DeleteTeamSharedVariableRequestSchema: GenMessage<DeleteTeamSharedVariableRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 36);
+
+/**
+ * @generated from message v1.DeleteTeamSharedVariableResponse
+ */
+export type DeleteTeamSharedVariableResponse = Message<"v1.DeleteTeamSharedVariableResponse"> & {
+};
+
+/**
+ * Describes the message v1.DeleteTeamSharedVariableResponse.
+ * Use `create(DeleteTeamSharedVariableResponseSchema)` to create a new message.
+ */
+export const DeleteTeamSharedVariableResponseSchema: GenMessage<DeleteTeamSharedVariableResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 37);
+
+/**
+ * Shared variable usage stats (#255). No secret values.
+ *
+ * @generated from message v1.SharedVariableKeyUsage
+ */
+export type SharedVariableKeyUsage = Message<"v1.SharedVariableKeyUsage"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+
+  /**
+   * @generated from field: string scope_type = 2;
+   */
+  scopeType: string;
+
+  /**
+   * @generated from field: string key = 3;
+   */
+  key: string;
+
+  /**
+   * @generated from field: int32 ref_count = 4;
+   */
+  refCount: number;
+
+  /**
+   * @generated from field: bool is_secret = 5;
+   */
+  isSecret: boolean;
+};
+
+/**
+ * Describes the message v1.SharedVariableKeyUsage.
+ * Use `create(SharedVariableKeyUsageSchema)` to create a new message.
+ */
+export const SharedVariableKeyUsageSchema: GenMessage<SharedVariableKeyUsage> = /*@__PURE__*/
+  messageDesc(file_v1_team, 38);
+
+/**
+ * @generated from message v1.SharedVariableCatalogStatItem
+ */
+export type SharedVariableCatalogStatItem = Message<"v1.SharedVariableCatalogStatItem"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+
+  /**
+   * @generated from field: string scope_type = 2;
+   */
+  scopeType: string;
+
+  /**
+   * @generated from field: string scope_id = 3;
+   */
+  scopeId: string;
+
+  /**
+   * @generated from field: string key = 4;
+   */
+  key: string;
+
+  /**
+   * @generated from field: bool is_secret = 5;
+   */
+  isSecret: boolean;
+};
+
+/**
+ * Describes the message v1.SharedVariableCatalogStatItem.
+ * Use `create(SharedVariableCatalogStatItemSchema)` to create a new message.
+ */
+export const SharedVariableCatalogStatItemSchema: GenMessage<SharedVariableCatalogStatItem> = /*@__PURE__*/
+  messageDesc(file_v1_team, 39);
+
+/**
+ * @generated from message v1.GetSharedVariableUsageStatsRequest
+ */
+export type GetSharedVariableUsageStatsRequest = Message<"v1.GetSharedVariableUsageStatsRequest"> & {
+};
+
+/**
+ * Describes the message v1.GetSharedVariableUsageStatsRequest.
+ * Use `create(GetSharedVariableUsageStatsRequestSchema)` to create a new message.
+ */
+export const GetSharedVariableUsageStatsRequestSchema: GenMessage<GetSharedVariableUsageStatsRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 40);
+
+/**
+ * @generated from message v1.GetSharedVariableUsageStatsResponse
+ */
+export type GetSharedVariableUsageStatsResponse = Message<"v1.GetSharedVariableUsageStatsResponse"> & {
+  /**
+   * @generated from field: map<string, int32> keys_by_scope = 1;
+   */
+  keysByScope: { [key: string]: number };
+
+  /**
+   * @generated from field: int32 total_keys = 2;
+   */
+  totalKeys: number;
+
+  /**
+   * @generated from field: int32 total_refs = 3;
+   */
+  totalRefs: number;
+
+  /**
+   * @generated from field: int32 apps_with_refs = 4;
+   */
+  appsWithRefs: number;
+
+  /**
+   * @generated from field: repeated v1.SharedVariableKeyUsage top_keys_by_ref_count = 5;
+   */
+  topKeysByRefCount: SharedVariableKeyUsage[];
+
+  /**
+   * @generated from field: repeated v1.SharedVariableCatalogStatItem unused_shared_keys = 6;
+   */
+  unusedSharedKeys: SharedVariableCatalogStatItem[];
+};
+
+/**
+ * Describes the message v1.GetSharedVariableUsageStatsResponse.
+ * Use `create(GetSharedVariableUsageStatsResponseSchema)` to create a new message.
+ */
+export const GetSharedVariableUsageStatsResponseSchema: GenMessage<GetSharedVariableUsageStatsResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 41);
 
 /**
  * @generated from service v1.TeamService
@@ -553,6 +1011,14 @@ export const TeamService: GenService<{
     methodKind: "unary";
     input: typeof AddTeamMemberRequestSchema;
     output: typeof AddTeamMemberResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.ListTeamMembers
+   */
+  listTeamMembers: {
+    methodKind: "unary";
+    input: typeof ListTeamMembersRequestSchema;
+    output: typeof ListTeamMembersResponseSchema;
   },
   /**
    * @generated from rpc v1.TeamService.SetTeamQuota
@@ -601,6 +1067,64 @@ export const TeamService: GenService<{
     methodKind: "unary";
     input: typeof VerifyTOTPRequestSchema;
     output: typeof VerifyTOTPResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.ListOrganizationSharedVariables
+   */
+  listOrganizationSharedVariables: {
+    methodKind: "unary";
+    input: typeof ListOrganizationSharedVariablesRequestSchema;
+    output: typeof ListOrganizationSharedVariablesResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.UpsertOrganizationSharedVariable
+   */
+  upsertOrganizationSharedVariable: {
+    methodKind: "unary";
+    input: typeof UpsertOrganizationSharedVariableRequestSchema;
+    output: typeof UpsertOrganizationSharedVariableResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.DeleteOrganizationSharedVariable
+   */
+  deleteOrganizationSharedVariable: {
+    methodKind: "unary";
+    input: typeof DeleteOrganizationSharedVariableRequestSchema;
+    output: typeof DeleteOrganizationSharedVariableResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.ListTeamSharedVariables
+   */
+  listTeamSharedVariables: {
+    methodKind: "unary";
+    input: typeof ListTeamSharedVariablesRequestSchema;
+    output: typeof ListTeamSharedVariablesResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.UpsertTeamSharedVariable
+   */
+  upsertTeamSharedVariable: {
+    methodKind: "unary";
+    input: typeof UpsertTeamSharedVariableRequestSchema;
+    output: typeof UpsertTeamSharedVariableResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.DeleteTeamSharedVariable
+   */
+  deleteTeamSharedVariable: {
+    methodKind: "unary";
+    input: typeof DeleteTeamSharedVariableRequestSchema;
+    output: typeof DeleteTeamSharedVariableResponseSchema;
+  },
+  /**
+   * Shared variable usage stats for Overview (#255).
+   *
+   * @generated from rpc v1.TeamService.GetSharedVariableUsageStats
+   */
+  getSharedVariableUsageStats: {
+    methodKind: "unary";
+    input: typeof GetSharedVariableUsageStatsRequestSchema;
+    output: typeof GetSharedVariableUsageStatsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_v1_team, 0);

@@ -13,12 +13,12 @@ import (
 )
 
 type MetricSample struct {
-	ID       int64
-	NodeID   string
-	Name     string
-	Labels   map[string]string
-	Value    float64
-	TS       time.Time
+	ID     int64
+	NodeID string
+	Name   string
+	Labels map[string]string
+	Value  float64
+	TS     time.Time
 }
 
 type LogSegment struct {
@@ -207,29 +207,26 @@ func QueryLogSegments(ctx context.Context, pool *pgxpool.Pool, tenantID, project
 }
 
 // QueryLogSegmentsFiltered merges log_segments + workload/build logs and optionally
-// filters by case-insensitive substring (S9 log search).
+// filters by a text, in any case. The database looks for it in every stored line, not only in the last ones.
 func QueryLogSegmentsFiltered(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, workloadID, level, contains string, limit int32) ([]LogSegment, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	fetch := limit
-	if fetch < 500 {
-		fetch = 500
-	}
-	segments, err := queryLogSegmentTable(ctx, pool, tenantID, projectID, workloadID, level, fetch)
+	contains = strings.TrimSpace(contains)
+	segments, err := queryLogSegmentTable(ctx, pool, tenantID, projectID, workloadID, level, contains, limit)
 	if err != nil {
 		return nil, err
 	}
-	workloadLines, err := queryWorkloadLogSegments(ctx, pool, tenantID, projectID, workloadID, fetch)
-	if err != nil {
-		return nil, err
-	}
-	buildLines, err := queryBuildLogSegments(ctx, pool, tenantID, projectID, workloadID, fetch)
-	if err != nil {
-		return nil, err
+	var workloadLines, buildLines []LogSegment
+	if level == "" || level == "info" { // these lines have no level of their own
+		if workloadLines, err = queryWorkloadLogSegments(ctx, pool, tenantID, projectID, workloadID, contains, limit); err != nil {
+			return nil, err
+		}
+		if buildLines, err = queryBuildLogSegments(ctx, pool, tenantID, projectID, workloadID, contains, limit); err != nil {
+			return nil, err
+		}
 	}
 	merged := append(append(segments, workloadLines...), buildLines...)
-	merged = FilterLogSegmentsContains(merged, contains)
 	sort.Slice(merged, func(i, j int) bool {
 		if merged[i].TS.Equal(merged[j].TS) {
 			return merged[i].ID > merged[j].ID
@@ -242,49 +239,14 @@ func QueryLogSegmentsFiltered(ctx context.Context, pool *pgxpool.Pool, tenantID,
 	return merged, nil
 }
 
-// FilterLogSegmentsContains keeps segments whose body matches query (case-insensitive).
-func FilterLogSegmentsContains(segments []LogSegment, contains string) []LogSegment {
-	contains = strings.TrimSpace(contains)
-	if contains == "" {
-		return segments
-	}
-	needle := strings.ToLower(contains)
-	out := make([]LogSegment, 0, len(segments))
-	for _, segment := range segments {
-		if strings.Contains(strings.ToLower(segment.Body), needle) {
-			out = append(out, segment)
-		}
-	}
-	return out
-}
-
-// RetainLogSegments keeps the newest N rows globally (ops retention).
-func RetainLogSegments(ctx context.Context, pool *pgxpool.Pool, keep int) error {
-	if keep < 100 {
-		keep = 100
-	}
-	_, err := pool.Exec(ctx, `
-		DELETE FROM log_segments
-		WHERE id NOT IN (
-			SELECT id FROM log_segments ORDER BY ts DESC, id DESC LIMIT $1
-		)`, keep)
+// RetainMetricSamples deletes the samples that are older than keep. A number of samples would leave
+// less time to each node with every node that joins.
+func RetainMetricSamples(ctx context.Context, pool *pgxpool.Pool, keep time.Duration) error {
+	_, err := pool.Exec(ctx, `DELETE FROM metric_samples WHERE ts < NOW() - make_interval(secs => $1::double precision)`, keep.Seconds())
 	return err
 }
 
-// RetainMetricSamples keeps the newest N metric samples.
-func RetainMetricSamples(ctx context.Context, pool *pgxpool.Pool, keep int) error {
-	if keep < 100 {
-		keep = 100
-	}
-	_, err := pool.Exec(ctx, `
-		DELETE FROM metric_samples
-		WHERE id NOT IN (
-			SELECT id FROM metric_samples ORDER BY ts DESC, id DESC LIMIT $1
-		)`, keep)
-	return err
-}
-
-func queryLogSegmentTable(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, workloadID, level string, limit int32) ([]LogSegment, error) {
+func queryLogSegmentTable(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, workloadID, level, contains string, limit int32) ([]LogSegment, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -312,6 +274,11 @@ func queryLogSegmentTable(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 		args = append(args, level)
 		argN++
 	}
+	if contains != "" {
+		query += fmt.Sprintf(" AND strpos(lower(body), lower($%d)) > 0", argN)
+		args = append(args, contains)
+		argN++
+	}
 	query += fmt.Sprintf(" ORDER BY ts DESC LIMIT $%d", argN)
 	args = append(args, limit)
 	rows, err := tx.Query(ctx, query, args...)
@@ -333,7 +300,7 @@ func queryLogSegmentTable(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 	return out, tx.Commit(ctx)
 }
 
-func queryWorkloadLogSegments(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, workloadID string, limit int32) ([]LogSegment, error) {
+func queryWorkloadLogSegments(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, workloadID, contains string, limit int32) ([]LogSegment, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -343,8 +310,7 @@ func queryWorkloadLogSegments(ctx context.Context, pool *pgxpool.Pool, tenantID,
 		return nil, err
 	}
 	query := `
-		SELECT wl.id, COALESCE(w.project_id::text, ''), wl.workload_id::text, wl.line, 'info',
-		       COALESCE(w.updated_at, NOW())
+		SELECT wl.id, COALESCE(w.project_id::text, ''), wl.workload_id::text, wl.line, 'info', wl.created_at
 		FROM workload_logs wl
 		JOIN workloads w ON w.id = wl.workload_id AND w.organization_id = wl.organization_id
 		WHERE wl.organization_id = $1::uuid`
@@ -358,6 +324,11 @@ func queryWorkloadLogSegments(ctx context.Context, pool *pgxpool.Pool, tenantID,
 	if workloadID != "" {
 		query += fmt.Sprintf(" AND wl.workload_id = $%d::uuid", argN)
 		args = append(args, workloadID)
+		argN++
+	}
+	if contains != "" {
+		query += fmt.Sprintf(" AND strpos(lower(wl.line), lower($%d)) > 0", argN)
+		args = append(args, contains)
 		argN++
 	}
 	query += fmt.Sprintf(" ORDER BY wl.id DESC LIMIT $%d", argN)
@@ -378,7 +349,7 @@ func queryWorkloadLogSegments(ctx context.Context, pool *pgxpool.Pool, tenantID,
 	return out, rows.Err()
 }
 
-func queryBuildLogSegments(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, workloadID string, limit int32) ([]LogSegment, error) {
+func queryBuildLogSegments(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, workloadID, contains string, limit int32) ([]LogSegment, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -403,6 +374,11 @@ func queryBuildLogSegments(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 	if workloadID != "" {
 		query += fmt.Sprintf(" AND w.id = $%d::uuid", argN)
 		args = append(args, workloadID)
+		argN++
+	}
+	if contains != "" {
+		query += fmt.Sprintf(" AND strpos(lower(bl.line), lower($%d)) > 0", argN)
+		args = append(args, contains)
 		argN++
 	}
 	query += fmt.Sprintf(" ORDER BY bl.id DESC LIMIT $%d", argN)
@@ -569,7 +545,7 @@ func UpsertAlertRule(ctx context.Context, pool *pgxpool.Pool, tenantID string, r
 
 // SampleNodeHostMetrics records coarse host metrics for the local node.
 func SampleNodeHostMetrics(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) error {
-	cpu, memFree, diskFree := SampleHostMetrics()
+	cpu, memFree, diskFree, _ := SampleHostMetrics()
 	_ = InsertMetricSample(ctx, pool, tenantID, nodeID, "node_cpu_usage_percent", nil, cpu)
 	_ = InsertMetricSample(ctx, pool, tenantID, nodeID, "node_memory_free_mb", nil, float64(memFree))
 	_ = InsertMetricSample(ctx, pool, tenantID, nodeID, "node_disk_free_mb", nil, float64(diskFree))

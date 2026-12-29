@@ -1,524 +1,260 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, Layers, Plus, TriangleAlert } from 'lucide-react'
-import { Button } from '../../../shared/ui/Button'
-import { FormField } from '../../../shared/ui/FormField'
-import { PageHero } from '../../../shared/ui/PageHero'
-import { MetricStrip } from '../../../shared/ui/MetricStrip'
-import { ResourceTable, type ResourceRow } from '../../../shared/ui/ResourceTable'
-import { CreateModal, Modal } from '../../../shared/ui/Modal'
-import { ActivityBanner } from '../../../shared/ui/ActivityBanner'
-import { shortId } from '../../../shared/lib/format'
-import type { ComposeServiceSpec, Project, Workload } from '../../../gen/v1/workload_pb'
-import { listNodes } from '../../nodes/services/nodes-api'
-import {
-  analyzeComposeFromGit,
-  createWorkload,
-  deployComposeStack,
-  deployFromGit,
-  listProjects,
-  listWorkloads,
-} from '../services/projects-api'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { FolderOpen, KeyRound, LayoutGrid, Plus, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { cn } from 'cn'
+import { useLocale } from '../../../shared/i18n'
+import { changes } from '../../../shared/lib/changes'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
+import { LayerCard } from '../../../shared/ui/LayerCard'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
+import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
+import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import type { ResourceChrome } from '../../dashboard/resource-chrome'
+import { getProjectPage, type ProjectPage } from '../services/project-page-api'
+import { createEnvironment, deleteEnvironment, deleteProject } from '../services/projects-api'
+import { ProjectResources } from './ProjectResources'
+import { ProjectVariables } from './ProjectVariables'
 
-function artifactLabel(workload: Workload) {
-  if (workload.sourceKind === 'git' || workload.gitUrl) {
-    return workload.gitUrl || workload.imageOrSource || 'git'
-  }
-  return workload.imageOrSource || '—'
+const REFRESH_MS = 4000
+const SECTIONS = ['shared', 'danger']
+
+/** A project: its environments, everything that each one has, its shared variables (#299). */
+export function ProjectDetailPage() {
+  const { projectId = '', section = '' } = useParams()
+  if (section && !SECTIONS.includes(section)) return <Navigate to={`/projects/${projectId}`} replace />
+  // Another project starts from nothing: its data must not show under the wrong name.
+  return <ProjectView key={projectId} projectId={projectId} section={section} />
 }
 
-export function ProjectDetailPage() {
-  const { projectId = '' } = useParams()
-  const navigate = useNavigate()
-  const [project, setProject] = useState<Project | null>(null)
-  const [workloads, setWorkloads] = useState<Workload[]>([])
-  const [onlineNodes, setOnlineNodes] = useState(0)
-  const [totalNodes, setTotalNodes] = useState(0)
+function ProjectView({ projectId, section }: { projectId: string; section: string }) {
+  const { t, apiError } = useLocale()
+  const [params] = useSearchParams()
+  const [project, setProject] = useState<ProjectPage | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [creating, setCreating] = useState(false)
-  const [modalMode, setModalMode] = useState<'image' | 'git' | 'compose' | null>(null)
-  const [composeStep, setComposeStep] = useState<'repo' | 'services'>('repo')
-  const [composeServices, setComposeServices] = useState<ComposeServiceSpec[]>([])
-  const [composeFile, setComposeFile] = useState('docker-compose.yml')
-  const [composeGitUrl, setComposeGitUrl] = useState('')
-  const [composeGitRef, setComposeGitRef] = useState('main')
-  const [composeStackName, setComposeStackName] = useState('')
-  const [composeAnalyzing, setComposeAnalyzing] = useState(false)
 
-  function visibleWorkloads(items: Workload[]) {
-    return items.filter((item) => item.status !== 'deleting')
-  }
-
-  async function refresh() {
-    if (!projectId) return
-    setError('')
+  const refresh = useCallback(async () => {
     try {
-      const [items, nodes] = await Promise.all([listWorkloads(projectId), listNodes()])
-      setWorkloads(visibleWorkloads(items))
-      setTotalNodes(nodes.length)
-      setOnlineNodes(nodes.filter((node) => node.status === 'online').length)
+      setProject(await getProjectPage(projectId))
+      setError('')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load workloads')
-    } finally {
-      setLoading(false)
+      setError(apiError(cause))
     }
-  }
+  }, [projectId, apiError])
 
   useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      if (!projectId) return
-      setLoading(true)
-      try {
-        const [projects, items, nodes] = await Promise.all([
-          listProjects(),
-          listWorkloads(projectId),
-          listNodes(),
-        ])
-        if (cancelled) return
-        const found = projects.find((item) => item.id === projectId) ?? null
-        setProject(found)
-        if (!found) {
-          setError('Project not found')
-          setLoading(false)
-          return
-        }
-        setWorkloads(visibleWorkloads(items))
-        setTotalNodes(nodes.length)
-        setOnlineNodes(nodes.filter((node) => node.status === 'online').length)
-      } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load workloads')
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
-    const timer = window.setInterval(() => {
-      if (!projectId) return
-      void Promise.all([listWorkloads(projectId), listNodes()])
-        .then(([items, nodes]) => {
-          if (cancelled) return
-          setWorkloads(visibleWorkloads(items))
-          setTotalNodes(nodes.length)
-          setOnlineNodes(nodes.filter((node) => node.status === 'online').length)
-        })
-        .catch(() => { /* keep */ })
-    }, 4000)
+    const look = () => {
+      if (!document.hidden) void refresh()
+    }
+    const first = window.setTimeout(look)
+    const timer = window.setInterval(look, REFRESH_MS)
+    const unsubscribe = changes.subscribe(look)
     return () => {
-      cancelled = true
+      window.clearTimeout(first)
       window.clearInterval(timer)
+      unsubscribe()
     }
-  }, [projectId])
+  }, [refresh])
 
-  async function onCreateImage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setCreating(true)
-    setError('')
-    setNotice('')
-    const form = new FormData(event.currentTarget)
-    try {
-      const created = await createWorkload({
-        projectId,
-        name: String(form.get('name') ?? ''),
-        imageOrSource: String(form.get('image') ?? ''),
-        containerPort: Number(form.get('port') || 80),
-        replicaCount: Math.max(1, Number(form.get('replicas') || 1)),
-        scheduleStrategy: String(form.get('strategy') || 'spread'),
-        preferredZone: String(form.get('zone') || 'default'),
-        requireKvm: form.get('requireKvm') === 'on',
-      })
-      setModalMode(null)
-      setNotice('Workload created.')
-      await refresh()
-      navigate(`/projects/${projectId}/workloads/${created.id}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create workload')
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  async function onCreateGit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setCreating(true)
-    setError('')
-    setNotice('')
-    const form = new FormData(event.currentTarget)
-    const dockerfilePath = String(form.get('dockerfile') || 'Dockerfile')
-    const containerPort = Number(form.get('port') || 80)
-    try {
-      const workload = await createWorkload({
-        projectId,
-        name: String(form.get('name') ?? ''),
-        sourceKind: 'git',
-        gitUrl: String(form.get('gitUrl') ?? ''),
-        gitRef: String(form.get('gitRef') || 'main'),
-        dockerfilePath,
-        containerPort,
-      })
-      const build = await deployFromGit({
-        workloadId: workload.id,
-        gitUrl: workload.gitUrl,
-        gitRef: workload.gitRef || 'main',
-        dockerfilePath: workload.dockerfilePath || dockerfilePath,
-        containerPort: workload.containerPort || containerPort,
-      })
-      setModalMode(null)
-      setNotice(`Build queued (${shortId(build.buildId)}).`)
-      await refresh()
-      navigate(`/projects/${projectId}/workloads/${workload.id}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not start build')
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  async function onAnalyzeCompose(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setComposeAnalyzing(true)
-    setError('')
-    const form = new FormData(event.currentTarget)
-    const gitUrl = String(form.get('gitUrl') ?? '')
-    const gitRef = String(form.get('gitRef') || 'main')
-    const composePath = String(form.get('composePath') || 'docker-compose.yml')
-    const stackName = String(form.get('stackName') ?? '')
-    try {
-      const result = await analyzeComposeFromGit({ gitUrl, gitRef, composePath })
-      setComposeGitUrl(gitUrl)
-      setComposeGitRef(gitRef)
-      setComposeFile(result.composeFile || composePath)
-      setComposeStackName(stackName)
-      setComposeServices(result.services.map((svc) => ({ ...svc })))
-      setComposeStep('services')
-      setNotice(`Detected ${result.services.length} compose service${result.services.length === 1 ? '' : 's'} in ${result.composeFile || composePath}.`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not analyze compose file')
-    } finally {
-      setComposeAnalyzing(false)
-    }
-  }
-
-  async function onDeployCompose() {
-    setCreating(true)
-    setError('')
-    setNotice('')
-    try {
-      const result = await deployComposeStack({
-        projectId,
-        stackName: composeStackName,
-        gitUrl: composeGitUrl,
-        gitRef: composeGitRef,
-        composePath: composeFile,
-        services: composeServices,
-      })
-      setModalMode(null)
-      setNotice(`Stack ${shortId(result.stackId)} created with ${result.workloads.length} service${result.workloads.length === 1 ? '' : 's'}.`)
-      await refresh()
-      const first = result.workloads[0]
-      if (first?.id) navigate(`/projects/${projectId}/workloads/${first.id}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not deploy compose stack')
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  const running = workloads.filter((item) => item.status === 'running').length
-  const deploying = workloads.filter((item) => item.status === 'deploying').length
-  const building = workloads.filter((item) => item.status === 'building').length
-  const down = workloads.filter((item) => {
-    const status = item.status || 'pending'
-    return status === 'failed' || status === 'stopped' || status === 'pending'
-  }).length
-  const hasOnlineNode = onlineNodes > 0
-
-  const rows: ResourceRow[] = useMemo(() => workloads.map((workload) => ({
-    id: workload.id,
-    name: workload.name,
-    subtitle: workload.composeService
-      ? `compose · ${workload.composeService}${workload.stackId ? ` · stack ${shortId(workload.stackId, 8)}` : ''}`
-      : shortId(artifactLabel(workload), 36),
-    status: workload.status || 'pending',
-    values: [
-      `${String(workload.observedGeneration)}/${String(workload.desiredGeneration)}`,
-      workload.hostPort ? `:${workload.hostPort}` : '—',
-      String(workload.replicaCount || 1),
-    ],
-    action: (
-      <button
-        type="button"
-        className="compass-row-chevron"
-        aria-label={`Open ${workload.name}`}
-        onClick={() => navigate(`/projects/${projectId}/workloads/${workload.id}`)}
-      >
-        <ChevronRight size={16} />
-      </button>
-    ),
-  })), [workloads, navigate, projectId])
-
+  const failure = error ? <ErrorState what={t('ui.project')} message={error} onRetry={() => void refresh()} /> : null
   if (!project) {
     return (
-      <section className="compass-page">
-        <div className="loading-row">
-          <span className="spinner" aria-hidden />
-          <span>{loading ? 'Loading project…' : (error || 'Project not found')}</span>
-        </div>
-        <Button variant="secondary" type="button" onClick={() => navigate('/projects')}>Back</Button>
-      </section>
+      <ResourceWorkspace chrome={null}>
+        <h1 className="sr-only">{t('ui.project')}</h1>
+        {failure ?? <LoadingRows rows={4} />}
+        {failure ? (
+          <Button asChild variant="outline" className="self-start">
+            <Link to="/projects">{t('projects.backProjects')}</Link>
+          </Button>
+        ) : null}
+      </ResourceWorkspace>
     )
   }
 
+  const wanted = params.get('env')
+  const environment = project.environments.find((item) => item.slug === wanted || item.id === wanted) ?? project.environments[0]
+  const add = `/projects/${project.id}/new${environment ? `?env=${environment.slug}` : ''}`
+  const base = `/projects/${project.id}`
+  const chrome: ResourceChrome = {
+    id: project.id,
+    name: project.name,
+    kind: t('projects.kind'),
+    crumbs: [{ label: t('projects.backProjects'), to: '/projects' }, { label: project.name }],
+    actions: (
+      <Button asChild size="sm" variant={section === 'shared' ? 'outline' : 'default'}>
+        <Link to={add}>
+          <Plus data-icon="inline-start" aria-hidden />
+          {t('resources.list.new')}
+        </Link>
+      </Button>
+    ),
+    menu: {
+      groups: [
+        {
+          items: [
+            { to: base, label: t('project.menu.resources'), icon: LayoutGrid, end: true },
+            { to: `${base}/shared`, label: t('projects.menu.shared'), icon: KeyRound },
+            { to: `${base}/danger`, label: t('projects.menu.danger'), icon: Trash2 },
+          ],
+        },
+      ],
+    },
+  }
+  const inEnvironment = (id: string) => project.resources.filter((item) => item.environment_id === id)
+  const resources = environment ? inEnvironment(environment.id) : project.resources
+
   return (
-    <section className="compass-page">
-      <PageHero
-        eyebrow={(
-          <span className="breadcrumb" aria-label="Breadcrumb">
-            <Link to="/projects">Projects</Link>
-            <ChevronRight size={14} aria-hidden />
-            <strong>{project.name}</strong>
-          </span>
-        )}
-        title={project.name}
-        subtitle={`Applications (workloads) · ${shortId(project.id, 12)} · agents ${onlineNodes}/${totalNodes}`}
-        actions={(
-          <>
-            <Button type="button" variant="secondary" onClick={() => {
-              setComposeStep('repo')
-              setComposeServices([])
-              setComposeFile('docker-compose.yml')
-              setComposeGitUrl('')
-              setComposeGitRef('main')
-              setComposeStackName('')
-              setModalMode('compose')
-            }}>
-              <Layers size={14} /> Compose stack
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => setModalMode('git')}>From git</Button>
-            <Button type="button" onClick={() => setModalMode('image')}>
-              <Plus size={14} /> New application
-            </Button>
-          </>
-        )}
-      />
+    <ResourceWorkspace chrome={chrome}>
+      {failure}
+      {section === 'shared' ? (
+        <ProjectVariables project={project} />
+      ) : section === 'danger' ? (
+        <Danger project={project} onChanged={refresh} />
+      ) : (
+        <>
+          <Environments project={project} current={environment?.id ?? ''} count={(id) => inEnvironment(id).length} onCreated={refresh} />
+          {resources.length ? (
+            <ProjectResources projectId={project.id} resources={resources} />
+          ) : (
+            <ResourceEmpty
+              icon={<FolderOpen />}
+              title={t('project.emptyTitle', { name: environment?.name ?? project.name })}
+              description={t('project.empty')}
+              actionLabel={t('resources.list.new')}
+              actionHref={add}
+              framed
+            />
+          )}
+        </>
+      )}
+    </ResourceWorkspace>
+  )
+}
 
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      {notice ? <div className="compass-notice" role="status">{notice}</div> : null}
+function Environments({ project, current, count, onCreated }: { project: ProjectPage; current: string; count: (id: string) => number; onCreated: () => Promise<void> }) {
+  const { t, apiError } = useLocale()
+  const navigate = useNavigate()
+  // "Duplicate" in an app comes here when there is no other environment yet.
+  const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).has('newEnvironment'))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
-      {down > 0 ? (
-        <div className="callout callout-warn" role="status">
-          <TriangleAlert size={18} />
-          <div>
-            <strong>{down} application{down === 1 ? '' : 's'} down</strong>
-            <p>Open an application and use Start to bring the container up.</p>
-          </div>
-        </div>
-      ) : null}
-      {building > 0 ? (
-        <ActivityBanner
-          title={`Building ${building} application${building === 1 ? '' : 's'} from git`}
-          detail="Clone → Dockerfile → tag → automatic deploy."
-        />
-      ) : null}
-      {deploying > 0 ? (
-        <ActivityBanner
-          title={`Deploying ${deploying} application${deploying === 1 ? '' : 's'}`}
-          detail="Desired state queued; the agent reconciles in ~5–10s."
-        />
-      ) : null}
-      {!hasOnlineNode ? (
-        <div className="callout callout-warn" role="status">
-          <TriangleAlert size={18} />
-          <div>
-            <strong>No online agent</strong>
-            <p>
-              {totalNodes === 0
-                ? 'Enroll a node from Nodes (join token → norix-agent + Docker).'
-                : `${totalNodes} node(s) enrolled but offline. Start the agent.`}
-            </p>
-          </div>
-        </div>
-      ) : null}
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const created = await createEnvironment({ projectId: project.id, name: String(new FormData(event.currentTarget).get('name') ?? '').trim() })
+      await onCreated()
+      setOpen(false)
+      navigate(`?env=${created.slug}`)
+    } catch (cause) {
+      setError(apiError(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
 
-      <MetricStrip
-        items={[
-          { label: 'Applications', value: loading ? '—' : workloads.length },
-          { label: 'Active', value: loading ? '—' : running },
-          { label: 'In progress', value: loading ? '—' : deploying + building },
-          { label: 'Agents', value: loading ? '—' : `${onlineNodes}/${totalNodes}` },
-        ]}
-      />
-
-      <div className="compass-resource-section">
-        <div className="compass-toolbar">
-          <strong>{loading ? 'Loading…' : `${workloads.length} result${workloads.length === 1 ? '' : 's'}`}</strong>
-          <span className="muted">Open a row for Summary · Build logs · Edit</span>
-        </div>
-        <ResourceTable
-          headers={['Gen', 'Port', 'Replicas']}
-          rows={rows}
-          onSelect={(row) => navigate(`/projects/${projectId}/workloads/${row.id}`)}
-          empty="No applications yet. Create one from an image or git."
-          leadingHeader="Application"
-        />
-      </div>
-
-      <CreateModal
-        open={modalMode === 'image'}
-        title="New application · image"
-        submitLabel="Create"
-        busy={creating}
-        onClose={() => setModalMode(null)}
-        onSubmit={(event) => void onCreateImage(event)}
+  return (
+    <div className="flex flex-wrap items-center gap-x-1 border-b border-[var(--nx-divider)]">
+      <nav aria-label={t('project.environments')} className="flex min-w-0 flex-wrap gap-x-1">
+        {project.environments.map((item) => (
+          <Link
+            key={item.id}
+            to={`?env=${item.slug}`}
+            aria-current={item.id === current ? 'page' : undefined}
+            className={cn(
+              '-mb-px flex min-h-12 items-center gap-2 border-b-2 px-3 text-sm font-medium [overflow-wrap:anywhere]',
+              item.id === current ? 'border-[var(--nx-brand-text)] text-fg' : 'border-transparent text-fg-dim hover:text-fg',
+            )}
+          >
+            {item.name}
+            <span className="text-xs font-normal text-fg-faint tabular-nums">{count(item.id)}</span>
+          </Link>
+        ))}
+      </nav>
+      <Button type="button" variant="ghost" size="sm" aria-label={t('projectEnvironments.add')} onClick={() => setOpen(true)}>
+        <Plus data-icon="inline-start" aria-hidden />
+        {t('project.environment')}
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          setError('')
+        }}
       >
-        <FormField id="workload-name" name="name" label="Name" required placeholder="web" />
-        <FormField id="workload-image" name="image" label="Image" required placeholder="nginx:alpine" />
-        <FormField id="workload-port" name="port" label="Container port" type="number" placeholder="80" defaultValue={80} />
-        <FormField id="workload-replicas" name="replicas" label="Replicas" type="number" placeholder="1" defaultValue={1} min={1} max={32} />
-        <label htmlFor="workload-strategy">
-          Strategy
-          <select id="workload-strategy" name="strategy" defaultValue="spread">
-            <option value="spread">spread</option>
-            <option value="binpack">binpack</option>
-          </select>
-        </label>
-        <FormField id="workload-zone" name="zone" label="Zone" placeholder="default" defaultValue="default" />
-        <label htmlFor="workload-kvm" className="checkbox-row">
-          <input id="workload-kvm" name="requireKvm" type="checkbox" />
-          Requires KVM
-        </label>
-      </CreateModal>
-
-      <CreateModal
-        open={modalMode === 'git'}
-        title="Build & deploy from git"
-        submitLabel="Build & deploy"
-        busy={creating}
-        onClose={() => setModalMode(null)}
-        onSubmit={(event) => void onCreateGit(event)}
-      >
-        <FormField id="git-name" name="name" label="Name" required placeholder="hello-go" />
-        <FormField id="git-url" name="gitUrl" label="Git URL" required placeholder="https://github.com/org/repo.git" />
-        <FormField id="git-ref" name="gitRef" label="Ref" placeholder="main" defaultValue="main" />
-        <FormField id="git-dockerfile" name="dockerfile" label="Dockerfile / compose" placeholder="Dockerfile or docker-compose.yml" defaultValue="Dockerfile" />
-        <FormField id="git-port" name="port" label="Container port" type="number" placeholder="80" defaultValue={80} />
-        <p className="muted">Single Dockerfile apps. For multi-service compose, use <strong>Compose stack</strong>.</p>
-        {!hasOnlineNode ? <p className="muted">You need an online agent (or local runtime) to build.</p> : null}
-      </CreateModal>
-
-      <Modal
-        open={modalMode === 'compose'}
-        title={composeStep === 'repo' ? 'Compose stack · analyze' : `Compose services · ${composeFile}`}
-        onClose={() => setModalMode(null)}
-        footer={composeStep === 'services' ? (
-          <>
-            <Button type="button" variant="secondary" onClick={() => setComposeStep('repo')}>Back</Button>
-            <Button type="button" disabled={creating || !composeServices.some((s) => s.enabled)} onClick={() => void onDeployCompose()}>
-              {creating ? 'Deploying…' : `Deploy ${composeServices.filter((s) => s.enabled).length} services`}
-            </Button>
-          </>
-        ) : undefined}
-      >
-        {composeStep === 'repo' ? (
-          <form className="compass-edit-form" onSubmit={(event) => void onAnalyzeCompose(event)}>
-            <p className="muted">Like Coolify: parse docker-compose, review each service, ports and dependencies, then deploy as a linked stack.</p>
-            <FormField id="compose-name" name="stackName" label="Stack name" required placeholder="todo" />
-            <FormField id="compose-url" name="gitUrl" label="Git URL" required placeholder="https://github.com/ajeetraina/todo-app-nodejs-docker.git" />
-            <FormField id="compose-ref" name="gitRef" label="Ref" defaultValue="main" />
-            <FormField id="compose-path" name="composePath" label="Compose file" defaultValue="docker-compose.yml" placeholder="docker-compose.yml" />
-            <div className="page-actions">
-              <Button type="submit" disabled={composeAnalyzing}>{composeAnalyzing ? 'Analyzing…' : 'Analyze compose'}</Button>
-            </div>
+        <DialogContent>
+          <form className="flex flex-col gap-6" onSubmit={(event) => void onSubmit(event)}>
+            <DialogHeader>
+              <DialogTitle>{t('projectEnvironments.addTitle')}</DialogTitle>
+              <DialogDescription>{t('projectEnvironments.addDesc')}</DialogDescription>
+            </DialogHeader>
+            <Field>
+              <FieldLabel htmlFor="env-name">{t('projectEnvironments.name')}</FieldLabel>
+              <Input id="env-name" name="name" required autoFocus autoComplete="off" disabled={busy} />
+            </Field>
+            {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
+              <Button type="submit" disabled={busy}>{t('projectEnvironments.create')}</Button>
+            </DialogFooter>
           </form>
-        ) : (
-          <div className="compose-services-editor">
-            <p className="muted">
-              Services talk over docker network <code>norix-stack-*</code> using aliases (service names).
-              Env vars <code>NORIX_SERVICE_&lt;NAME&gt;_URL</code> are injected automatically.
-            </p>
-            <div className="table-scroll">
-              <table className="compass-data-table">
-                <thead>
-                  <tr>
-                    <th>On</th>
-                    <th>Service</th>
-                    <th>Build / image</th>
-                    <th>Depends</th>
-                    <th>Public</th>
-                    <th>Host</th>
-                    <th>Container</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {composeServices.map((svc, index) => (
-                    <tr key={svc.name}>
-                      <td>
-                        <input
-                          type="checkbox"
-                          checked={svc.enabled}
-                          onChange={(event) => {
-                            const next = [...composeServices]
-                            next[index] = { ...svc, enabled: event.target.checked }
-                            setComposeServices(next)
-                          }}
-                        />
-                      </td>
-                      <td>
-                        <strong>{svc.name}</strong>
-                      </td>
-                      <td className="mono muted">
-                        {svc.hasBuild
-                          ? `${svc.buildContext || '.'}/${svc.dockerfile || 'Dockerfile'}`
-                          : (svc.image || '—')}
-                      </td>
-                      <td className="mono muted">{svc.dependsOn?.length ? svc.dependsOn.join(', ') : '—'}</td>
-                      <td>
-                        <input
-                          type="checkbox"
-                          checked={svc.exposePublic}
-                          onChange={(event) => {
-                            const next = [...composeServices]
-                            next[index] = { ...svc, exposePublic: event.target.checked }
-                            setComposeServices(next)
-                          }}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          className="compose-port-input"
-                          type="number"
-                          min={0}
-                          value={svc.hostPort || ''}
-                          disabled={!svc.exposePublic}
-                          onChange={(event) => {
-                            const next = [...composeServices]
-                            next[index] = { ...svc, hostPort: Number(event.target.value || 0) }
-                            setComposeServices(next)
-                          }}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          className="compose-port-input"
-                          type="number"
-                          min={1}
-                          value={svc.containerPort || 80}
-                          onChange={(event) => {
-                            const next = [...composeServices]
-                            next[index] = { ...svc, containerPort: Number(event.target.value || 80) }
-                            setComposeServices(next)
-                          }}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </Modal>
-    </section>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function Danger({ project, onChanged }: { project: ProjectPage; onChanged: () => Promise<void> }) {
+  const { t } = useLocale()
+  const navigate = useNavigate()
+  const [gone, setGone] = useState<ProjectPage['environments'][number] | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const others = project.environments.filter((item) => item.slug !== 'production')
+  return (
+    <>
+      {others.length ? (
+        <LayerCard flush title={t('project.environments')} description={t('project.environmentsDelete')}>
+          <ul className="divide-y divide-[var(--nx-divider)]">
+            {others.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 px-(--nx-pad) py-3 text-sm">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
+                <Button type="button" variant="outline" size="sm" aria-label={t('ui.deleteName', { name: item.name })} onClick={() => setGone(item)}>
+                  {t('common.delete')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </LayerCard>
+      ) : null}
+      <LayerCard title={t('projectDetail.deleteZoneTitle')} description={t('projectDetail.deleteZoneDesc')}>
+        <Button type="button" variant="destructive" onClick={() => setDeleting(true)}>{t('projectDetail.deleteTitle')}</Button>
+      </LayerCard>
+
+      <ConfirmDestructiveDialog
+        open={!!gone}
+        onOpenChange={(open) => { if (!open) setGone(null) }}
+        title={t('projectEnvironments.deleteTitle')}
+        description={t('projectEnvironments.deleteBody', { name: gone?.name ?? '' })}
+        actionLabel={t('projectEnvironments.deleteConfirm')}
+        onConfirm={async () => { if (gone) await deleteEnvironment(gone.id) }}
+        success={t('destroy.environment', { name: gone?.name ?? '' })}
+        onDone={onChanged}
+      />
+      <ConfirmDestructiveDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t('projectDetail.deleteTitle')}
+        description={t('projectDetail.deleteBody', { name: project.name })}
+        actionLabel={t('common.delete')}
+        onConfirm={() => deleteProject(project.id)}
+        success={t('destroy.project', { name: project.name })}
+        onDone={() => navigate('/projects')}
+      />
+    </>
   )
 }

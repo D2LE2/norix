@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package v1;
 
-option go_package = "github.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1";
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
 
 enum Role {
   ROLE_UNSPECIFIED = 0;
@@ -26,8 +26,12 @@ message LoginRequest {
 }
 
 message LoginResponse {
+  // Empty when totp_enrollment_token is set.
   string token = 1;
   User user = 2;
+  // Set when the organization requires 2FA and the user has not enrolled yet. It lasts 10 minutes
+  // and only allows EnableTOTP and VerifyTOTP. Sign in again with a code afterwards.
+  string totp_enrollment_token = 3;
 }
 
 message GetCurrentUserRequest {}
@@ -47,6 +51,8 @@ message CreateInitialAdminRequest {
   string admin_name = 2;
   string admin_email = 3;
   string admin_password = 4;
+  // One-time token from the log of the control plane. get-norix.sh prints it at the end.
+  string bootstrap_token = 5;
 }
 
 message CreateInitialAdminResponse {
@@ -69,6 +75,43 @@ message RenewSessionResponse {
   int64 expires_at_unix = 2;
 }
 
+message PersonalAccessToken {
+  string id = 1;
+  string name = 2;
+  string token_prefix = 3;
+  repeated string scopes = 4;
+  string expires_at = 5;
+  string revoked_at = 6;
+  string last_used_at = 7;
+  string created_at = 8;
+}
+
+message CreatePersonalAccessTokenRequest {
+  string name = 1;
+  // One of them: "read" can only look, "*" can do the same as its user. Empty = "*".
+  repeated string scopes = 2;
+  // RFC3339; empty = no expiry
+  string expires_at = 3;
+}
+
+message CreatePersonalAccessTokenResponse {
+  PersonalAccessToken token = 1;
+  // Plaintext shown once.
+  string plaintext = 2;
+}
+
+message ListPersonalAccessTokensRequest {}
+
+message ListPersonalAccessTokensResponse {
+  repeated PersonalAccessToken tokens = 1;
+}
+
+message RevokePersonalAccessTokenRequest {
+  string id = 1;
+}
+
+message RevokePersonalAccessTokenResponse {}
+
 service AuthService {
   rpc Login(LoginRequest) returns (LoginResponse);
   rpc GetBootstrapStatus(GetBootstrapStatusRequest) returns (GetBootstrapStatusResponse);
@@ -76,4 +119,7 @@ service AuthService {
   rpc Logout(LogoutRequest) returns (LogoutResponse);
   rpc RenewSession(RenewSessionRequest) returns (RenewSessionResponse);
   rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse);
+  rpc CreatePersonalAccessToken(CreatePersonalAccessTokenRequest) returns (CreatePersonalAccessTokenResponse);
+  rpc ListPersonalAccessTokens(ListPersonalAccessTokensRequest) returns (ListPersonalAccessTokensResponse);
+  rpc RevokePersonalAccessToken(RevokePersonalAccessTokenRequest) returns (RevokePersonalAccessTokenResponse);
 }

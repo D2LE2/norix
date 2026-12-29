@@ -1,0 +1,9 @@
+# The proxy of the panel in hosted mode: docker-compose.hosted.yml
+{
+	{$NORIX_CADDY_EMAIL}
+	{$NORIX_CADDY_CA}
+}
+
+{$NORIX_PANEL_DOMAIN} {
+	reverse_proxy {$NORIX_PANEL_UPSTREAM}
+}

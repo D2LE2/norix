@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/db"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
 )
 
 func main() {
@@ -66,7 +66,7 @@ func main() {
 	}
 	deadline := time.Now().Add(60 * time.Second)
 	for {
-		items, err := db.ListWorkloads(ctx, pool, orgID, project.ID)
+		items, err := db.ListWorkloads(ctx, pool, orgID, project.ID, "")
 		if err != nil {
 			log.Fatal(err)
 		}

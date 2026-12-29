@@ -1,0 +1,173 @@
+import type { Page } from '@playwright/test'
+
+/** The same data and the same hour every time, so that nothing changes by itself (#320, #601). */
+export const NOW = new Date('2026-12-20T10:00:00Z')
+const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString()
+const seconds = (minutes: number) => Math.floor(NOW.getTime() / 1000) + minutes * 60
+
+const PROJECTS = [{ id: 'p1', name: 'Shop' }, { id: 'p2', name: 'Internal tools' }]
+const ENVIRONMENTS = [{ id: 'e1', projectId: 'p1', name: 'Production', slug: 'production', isolated: false }, { id: 'e2', projectId: 'p1', name: 'Staging', slug: 'staging', isolated: true }]
+const NODES = [
+  { id: 'n1', name: 'fra-1', status: 'online', lastSeenAt: ago(0), role: 'worker', zone: 'eu', labels: { disk: 'ssd' }, cpuUsagePercent: 20, memoryFreeMb: '2400', diskFreeMb: '2970', diskTotalMb: '81920', diskAlert: 'critical', diskUse: { dataMb: '21400', imagesMb: '16900', removableMb: '17600' }, capabilities: { dockerSocket: true, memoryTotalMb: '4000', cpuCores: 2, hostname: 'fra-1', agentVersion: '1.0.0' } },
+  { id: 'n2', name: 'a-node-with-a-very-long-name-that-has-to-fit', status: 'offline', lastSeenAt: ago(95), role: 'worker', zone: 'eu', cpuUsagePercent: 0, memoryFreeMb: '900', capabilities: { dockerSocket: true, memoryTotalMb: '2000', cpuCores: 2, hostname: 'fra-2', agentVersion: '0.9.0' } },
+]
+const image = (name: string, mb: number, app = '') => ({ name, sizeBytes: String(mb * 1048576), freesBytes: String(mb * 1048576), ...(app ? { appId: app, appName: 'web' } : {}) })
+const CLEANUP = { id: 'c2', nodeId: 'n1', status: 'done', listOnly: true, createdAt: ago(1), finishedAt: ago(1), images: [image('norix/web:3f1c2a90', 6200, 'a1'), image('norix/web:77ab01de', 5900, 'a1'), image('ghcr.io/acme/reports-with-a-long-name:2026-11-02', 3100)] }
+const APP = {
+  id: 'a1', projectId: 'p1', name: 'web', runtime: 'RUNTIME_TYPE_CONTAINER', imageOrSource: 'nginx:1.29', sourceKind: 'image', status: 'running', desiredGeneration: '2', ready: true,
+  endpoint: 'http://203.0.113.4:30001', containerPort: 80, replicaCount: 2, memoryLimitMb: '256', cpuShares: 1024, maxSurge: 1, updateStrategy: 'rolling', scheduleStrategy: 'spread',
+  assignedNodeId: 'n1', environmentId: 'e1', envVars: { TOKEN: '********', GREETING: 'hello' }, probeSpecJson: '{}', volumeMounts: [{ name: 'files', mountPath: '/files' }],
+  volumeBackupsJson: JSON.stringify([{ id: 'b1', name: 'files', status: 'failed', error: 'no space left', created_at: ago(300) }]),
+  placements: [{ index: 0, nodeName: 'fra-1', status: 'running', ready: true }, { index: 1, nodeName: 'fra-1', status: 'running', ready: true }],
+}
+const MAILER = { ...APP, id: 'a2', name: 'mailer', status: 'failed', lastError: 'manifest unknown', volumeMounts: [], volumeBackupsJson: '[]', placements: [] }
+const DATABASE = {
+  id: 'd1', projectId: 'p1', environmentId: 'e1', environmentName: 'Production', engine: 'MANAGED_DATABASE_ENGINE_POSTGRES', name: 'orders', status: 'ready', nodeId: 'n1',
+  connectionUri: 'postgres://norix:***@norix-mdb-d1:5432/orders', hostPort: 20001, backupSchedule: '0 3 * * *', backupKeep: 7, containerId: 'abc', lastBackupAt: String(seconds(-420)), nextBackupAt: String(seconds(1020)),
+}
+const DOMAIN = {
+  id: 'dom1', hostname: 'shop.example.com', status: 'active', last_error: '', tls_mode: 'acme', url: 'https://shop.example.com', app_id: 'a1', app_name: 'web', app_status: 'running', project_id: 'p1',
+  node: 'fra-1', no_proxy: false, address: '203.0.113.4', dns: 'ok', found: ['203.0.113.4'], certificate: 'ok',
+}
+const run = (id: string, status: string, minutes: number, more = {}) => ({ id, jobId: 'j1', status, attempt: 1, nodeName: 'fra-1', scheduledAt: ago(minutes), createdAt: ago(minutes), startedAt: ago(minutes), finishedAt: ago(minutes - 2), ...more })
+const RUNS = [run('r3', 'failed', 420, { reason: 'exit', error: 'it ended with code 3', exitCode: 3, attempt: 2 }), run('r2', 'succeeded', 900, { manual: true, scheduledAt: '' }), run('r1', 'succeeded', 1860)]
+const JOB = {
+  id: 'j1', projectId: 'p1', environmentId: 'e1', name: 'nightly-report', workloadId: 'a1', workloadName: 'web', command: 'bin/report --send', schedule: '0 3 * * *', timeZone: 'Europe/Madrid',
+  concurrencyPolicy: 'forbid', maxRetries: 1, timeoutSeconds: 3600, variableNames: ['REPORT_TO'], nextAt: '2026-12-21T02:00:00Z', lastRun: RUNS[0],
+}
+const STACK = {
+  id: 's1', projectId: 'p1', name: 'todo', gitUrl: 'https://github.com/acme/todo.git', gitRef: 'main', composePath: 'compose.yml', assignedNodeId: 'n1', desiredAction: 'up', status: 'running',
+  publicServices: ['web'], domains: { web: 'todo.example.com' }, services: [{ name: 'web', state: 'running', ports: '80/tcp' }, { name: 'migrate', state: 'exited', exitCode: 0 }],
+}
+const resource = (kind: string, id: string, name: string, more: object) => ({ kind, id, name, environment_id: 'e1', source: '', from_git: false, status: 'running', domain: '', address: '', nodes: 'fra-1', changed_at: ago(60), ...more })
+const deployment = (version: number, status: string, more = {}) => ({ id: `v${version}`, version, status, live: false, source: 'deploy', image: `nginx:1.${version}`, release_id: `r${version}`, at: ago(3000 - version * 60), ...more })
+const point = (i: number) => ({ at: seconds(i - 55), cpu: i === 20 ? 81 : 20 + (i % 5) * 3, memory_free_mb: 2048 - i * 10 })
+const TEAM = { id: 't1', name: 'Default', slug: 'default', isDefault: true }
+
+const REST: Record<string, unknown> = {
+  home: {
+    projects: [{ ...PROJECTS[0], environments: 2, resources: 4, failing: 1, busy: 0, running: 3 }, { ...PROJECTS[1], environments: 1, resources: 0, failing: 0, busy: 0, running: 0 }],
+    attention: [{ kind: 'app', id: 'a2', project_id: 'p1', name: 'mailer', detail: 'manifest unknown', answers: true, since: ago(30) }, { kind: 'node', id: 'n2', project_id: '', name: NODES[1].name, detail: '', answers: false, since: ago(95) }],
+    deployments: [{ id: 'd1', workload_id: 'a2', project_id: 'p1', name: 'mailer', place: 'Shop / Production', status: 'failed', at: ago(30) }],
+  },
+  tasks: { tasks: [] },
+  'projects/p1': {
+    ...PROJECTS[0], environments: ENVIRONMENTS,
+    resources: [
+      resource('app', 'a1', 'web', { source: 'https://github.com/acme/web.git', from_git: true, domain: 'shop.example.com' }), resource('app', 'a2', 'mailer', { source: 'ghcr.io/acme/mailer:2', status: 'failed' }),
+      resource('database', 'd1', 'orders', { source: 'postgres', status: 'ready' }), resource('compose', 's1', 'todo', { source: 'https://github.com/acme/todo.git', changed_at: null }), resource('job', 'j1', 'nightly-report', { source: 'web', status: 'failed', changed_at: ago(420) }),
+    ],
+  },
+  'apps/a1/deployments': { deployments: [deployment(3, 'failed'), deployment(2, 'running', { live: true }), deployment(1, 'running')] },
+  domains: { domains: [DOMAIN, { ...DOMAIN, id: 'dom2', hostname: 'a-long-name-for-a-domain.staging.example.com', dns: 'missing', found: [], certificate: '' }] },
+  'domains/dom1': DOMAIN,
+  'nodes/n1/resources': { resources: [{ kind: 'app', id: 'a1', project_id: 'p1', name: 'web', status: 'running', replicas: 2, memory_mb: 256, stays: true }] },
+  people: {
+    me: 'u1', people: [{ id: 'u1', name: 'Ana', email: 'ana@example.com', role: 'owner', sso: false, two_step: true, created_at: ago(9000) }, { id: 'u2', name: 'Luis', email: 'luis.with.a.long.name@example.com', role: 'member', sso: true, two_step: false, created_at: ago(5000) }],
+    invitations: [{ id: 'i1', email: 'eva@example.com', role: 'member', expires_at: ago(-4000), expired: false }],
+  },
+  metrics: {
+    nodes: [{ id: 'n1', name: 'fra-1', status: 'online', cpu: 23, memory_total_mb: 4096, memory_free_mb: 1536, disk_free_mb: 20480, points: Array.from({ length: 50 }, (_, i) => point(i)) }, { id: 'n2', name: NODES[1].name, status: 'offline', cpu: 0, memory_total_mb: 2048, memory_free_mb: 900, disk_free_mb: 1000, points: [] }],
+    failures: [{ id: 1, kind: 'deploy.failed', resource_type: 'workload', resource_id: 'a2', project_id: 'p1', name: 'mailer', at: ago(30) }],
+  },
+  'ops/backups': { backups: [
+    { ID: 'b1', Filename: 'norix-one.sql', SizeBytes: 2048, Status: 'completed', Message: '', CreatedBy: 'ana@example.com', CreatedAt: ago(1000) },
+    { ID: 'b2', Filename: 'norix-two.sql', SizeBytes: 0, Status: 'failed', Message: 'pg_dump failed: no space left on device', CreatedBy: 'ana@example.com', CreatedAt: ago(2000) },
+  ] },
+  'ops/destination': { source: '', service: '', endpoint: '', bucket: '', access_key_id: '', problem: '' },
+  'git/connections': { connections: [
+    { id: 'g1', provider: 'github', address: 'https://github.com', account: 'acme', ready: true, choose_url: 'https://github.com/apps/norix-ab12/installations/new' },
+    { id: 'g2', provider: 'gitea', address: 'https://git.example.com', account: 'ana', ready: true, choose_url: '' },
+  ] },
+  'git/connections/g1/repositories': { total: 3, repositories: [
+    { id: 1, name: 'acme/web', private: true, default_branch: 'main', clone_url: 'https://github.com/acme/web.git' }, { id: 2, name: 'acme/docs', private: false, default_branch: 'main', clone_url: 'https://github.com/acme/docs.git' },
+    { id: 3, name: 'acme/a-repository-with-a-very-long-name-that-has-to-fit', private: true, default_branch: 'trunk', clone_url: 'https://github.com/acme/a-repository-with-a-very-long-name-that-has-to-fit.git' },
+  ] },
+  'git/connections/g2/repositories': { total: 1, repositories: [{ id: 9, name: 'ana/tools', private: false, default_branch: 'main', clone_url: 'https://git.example.com/ana/tools.git' }] },
+  'git/connections/g1/branches': { branches: ['main', 'dev'] },
+  'apps/a1/git': { link: null },
+  'webhooks/workloads/a1': { webhooks: [] },
+  status: { status: 'ok', version: '1.0.0', public_url: 'https://panel.example.com' },
+}
+const volumeOp = (id: string, minutes: number, more = {}) => ({ id, kind: 'backup', volumeName: 'files', status: 'done', sizeBytes: '7340032', sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', scheduled: true, nodeName: 'fra-1', createdAt: ago(minutes), finishedAt: ago(minutes - 1), ...more })
+const RPC: Record<string, unknown> = {
+  'AuthService/GetBootstrapStatus': { configured: true },
+  'AuthService/ListPersonalAccessTokens': { tokens: [{ id: 'k1', name: 'laptop', tokenPrefix: 'norix_pat_ab12', scopes: ['read'], createdAt: ago(5000), expiresAt: ago(-90_000), lastUsedAt: ago(60) }, { id: 'k2', name: 'Claude Code', tokenPrefix: 'norix_pat_cd34', scopes: ['read', 'assistant'], createdAt: ago(5000), lastUsedAt: ago(60) }] },
+  'ProjectService/ListProjects': { projects: PROJECTS },
+  'ProjectService/ListEnvironments': { environments: ENVIRONMENTS },
+  'ProjectService/ListAppTemplates': { templates: [{ id: 'umami', name: 'Umami', category: 'Analytics', image: 'umami:2', containerPort: 3000 }, { id: 'gitea', name: 'Gitea', category: 'Code', image: 'gitea:1', containerPort: 3000 }] },
+  'ProjectService/ListNotificationChannels': { emailReady: true, channels: [{ id: 'c1', name: 'Guard', kind: 'slack', targetHint: 'https://hooks.slack.com/…', events: ['deploy.failed', 'node.down'], enabled: true }] },
+  'JobService/ListJobs': { jobs: [JOB] },
+  'JobService/GetJob': { job: JOB },
+  'JobService/ListJobRuns': { runs: RUNS },
+  'JobService/GetJobRun': { run: RUNS[0], log: 'Reading orders\nerror: no connection to the mail server\n' },
+  'JobService/GetJobTimes': { times: ['2026-12-21T02:00:00Z', '2026-12-22T02:00:00Z', '2026-12-23T02:00:00Z'] },
+  'WorkloadService/ListWorkloads': { workloads: [APP, MAILER] },
+  'WorkloadService/ListWorkloadVolumeBackups': {
+    operations: [volumeOp('v4', 420, { status: 'failed', error: 'no space left on device', sizeBytes: '0', sha256: '' }), volumeOp('v3', 1000, { scheduled: false, remote: true }), volumeOp('v2', 1860)],
+    plans: [{ volumeName: 'files', schedule: '0 3 * * *', keep: 7, nextAt: '2026-12-21T03:00:00Z' }],
+  },
+  'WorkloadService/ListDomains': { routes: [{ id: 'dom1', workloadId: 'a1', hostname: 'shop.example.com', status: 'active', httpsUrl: 'https://shop.example.com' }] },
+  'WorkloadService/GetWorkloadLogs': { lines: ['GET / 200', 'POST /cart 500'] },
+  'WorkloadService/GetComposeStack': { stack: STACK, logs: [{ service: 'web', line: 'ready', createdAt: ago(5) }] },
+  'WorkloadService/ListComposeStacks': { stacks: [STACK] },
+  'AgentService/ListNodes': { nodes: NODES },
+  'AgentService/CleanNodeImages': { cleanup: CLEANUP },
+  'AgentService/ListNodeImageCleanups': { cleanups: [{ id: 'c1', nodeId: 'n1', status: 'done', freedBytes: '4400000000', createdAt: ago(20000), finishedAt: ago(20000) }] },
+  'AgentService/CreateJoinToken': { token: 'a-key-of-example', expiresAt: ago(-60) },
+  'AgentService/ListEgressPolicies': { policies: [{ workloadId: 'a1', mode: 'allowlist', allowlist: ['203.0.113.10'], state: 'active' }, { workloadId: 'a2', mode: 'deny', state: 'failed', message: 'fra-1: nft is not installed on this node' }] },
+  'AgentService/GetNetworkStatus': { applyEnabled: true, nodes: NODES.map((node, i) => ({ nodeId: node.id, name: node.name, status: node.status, wgAddress: `10.88.0.${i + 1}/32`, networkStatus: i ? 'degraded' : 'ready', lastError: i ? 'wg-quick: no route' : '' })) },
+  'DatabaseService/ListManagedDatabases': { databases: [DATABASE] },
+  'DatabaseService/GetManagedDatabase': { database: DATABASE, operations: [] },
+  'SandboxService/ListSandboxes': { available: true, sandboxes: [{ id: 'sb1', projectId: 'p1', name: 'try-script', template: 'python', status: 'ready', memoryMb: 512, cpu: 1, egressMode: 'restricted', expiresAt: String(seconds(41)) }] },
+  'PreviewService/ListPreviews': { configured: true, previews: [{ id: 'pr1', projectId: 'p1', repo: 'acme/shop', prNumber: 128, status: 'ready', previewUrl: 'https://pr-128.preview.example.com', appId: 'a1', createdAt: String(seconds(-100)), expiresAt: String(seconds(600)) }] },
+  'WasmService/ListWasmFunctions': { functions: [{ id: 'f1', projectId: 'p1', name: 'hash', imageRef: 'ghcr.io/acme/hash:v1', status: 'ready' }] },
+  'TeamService/ListTeams': { teams: [TEAM] },
+  'TeamService/ListTeamMembers': { members: [{ userId: 'u1', name: 'Ana', email: 'ana@example.com', role: 'owner' }] },
+  'TeamService/GetTeamUsage': { usage: { teamId: 't1', cpuUsed: 2, memoryMbUsed: '512', workloadsUsed: 2, replicasUsed: 3 }, quota: { teamId: 't1', maxWorkloads: 10 } },
+}
+
+/** Every page of the panel with something in it. */
+export const PAGES = {
+  home: '/', projects: '/projects', project: '/projects/p1', 'project-variables': '/projects/p1/shared', 'project-danger': '/projects/p1/danger',
+  'new-resource': '/projects/p1/new', 'new-git': '/projects/p1/new/git', 'new-database': '/projects/p1/new/postgres', 'new-compose': '/projects/p1/new/compose', 'new-job': '/projects/p1/new/job', services: '/app-templates',
+  app: '/projects/p1/workloads/a1', 'app-deployments': '/projects/p1/workloads/a1/deployments', 'app-logs': '/projects/p1/workloads/a1/logs', 'app-variables': '/projects/p1/workloads/a1/environment-variables',
+  'app-domains': '/projects/p1/workloads/a1/domains', 'app-volumes': '/projects/p1/workloads/a1/volumes', 'app-backups': '/projects/p1/workloads/a1/backups', 'app-settings': '/projects/p1/workloads/a1/configuration', compose: '/projects/p1/compose/s1',
+  job: '/projects/p1/jobs/j1', 'job-runs': '/projects/p1/jobs/j1/runs', 'job-variables': '/projects/p1/jobs/j1/variables', 'job-settings': '/projects/p1/jobs/j1/settings',
+  databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-settings': '/databases/d1/settings',
+  domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
+  network: '/network', metrics: '/observability', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', team: '/teams/t1',
+  sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', previews: '/previews', functions: '/wasm', assistants: '/assistants',
+}
+
+/** Opens the panel with that data. It needs no control plane. `missing` has the calls without an answer here. */
+export async function openSample(page: Page, { theme = 'light', locale = 'en' } = {}) {
+  const missing = new Set<string>()
+  await page.clock.setFixedTime(NOW)
+  await page.route(/\/(api|auth|v1\.\w+)\/|\/status$/, (route) => {
+    const path = new URL(route.request().url()).pathname
+    const rpc = /\/v1\.(\w+\/\w+)$/.exec(path)?.[1]
+    const json = rpc ? RPC[rpc] : REST[path.replace(/^\/(api\/)?/, '')]
+    if (json === undefined) missing.add(rpc ?? path)
+    return route.fulfill({ json: json ?? {} })
+  })
+  await page.addInitScript(([wantedTheme, wantedLocale]) => {
+    localStorage.setItem('norix_session_token', 'sample')
+    localStorage.setItem('norix_session_user', JSON.stringify({ id: 'u1', email: 'ana@example.com', name: 'Ana', role: 1 }))
+    localStorage.setItem('norix-theme', wantedTheme)
+    localStorage.setItem('norix-locale', wantedLocale)
+  }, [theme, locale])
+  return missing
+}
+
+/** The pages with the image, for who has not signed in yet or has just done it. */
+export const DOORS = { 'sign-in': '/login', 'first-account': '/login?new', welcome: '/welcome' }
+
+export async function openDoor(page: Page, name: keyof typeof DOORS, look: { theme?: string; locale?: string } = {}) {
+  await openSample(page, look)
+  await page.route('**/GetBootstrapStatus', (route) => route.fulfill({ json: { configured: name !== 'first-account' } }))
+  await page.route('**/auth/*/providers', (route) => route.fulfill({ json: route.request().url().includes('oidc') ? [{ id: 'p1', name: 'Company' }] : [] }))
+  if (name !== 'welcome') await page.addInitScript(() => localStorage.removeItem('norix_session_token'))
+  if (name !== 'welcome') await page.addInitScript(() => localStorage.removeItem('norix_session_user'))
+  await page.goto(DOORS[name])
+}

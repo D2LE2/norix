@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/sandbox.proto.
  */
 export const file_v1_sandbox: GenFile = /*@__PURE__*/
-  fileDesc("ChB2MS9zYW5kYm94LnByb3RvEgJ2MSLLAQoHU2FuZGJveBIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIdGVtcGxhdGUYBCABKAkSDgoGc3RhdHVzGAUgASgJEhMKC3R0bF9zZWNvbmRzGAYgASgFEgsKA2NwdRgHIAEoBRIRCgltZW1vcnlfbWIYCCABKAUSEwoLZWdyZXNzX21vZGUYCSABKAkSEgoKZXhwaXJlc19hdBgKIAEoAxISCgpwb29sX3JlYWR5GAsgASgIIioKFExpc3RTYW5kYm94ZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiNwoVTGlzdFNhbmRib3hlc1Jlc3BvbnNlEh4KCXNhbmRib3hlcxgBIAMoCzILLnYxLlNhbmRib3gilAEKFENyZWF0ZVNhbmRib3hSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCgh0ZW1wbGF0ZRgDIAEoCRITCgt0dGxfc2Vjb25kcxgEIAEoBRILCgNjcHUYBSABKAUSEQoJbWVtb3J5X21iGAYgASgFEhMKC2VncmVzc19tb2RlGAcgASgJIjUKFUNyZWF0ZVNhbmRib3hSZXNwb25zZRIcCgdzYW5kYm94GAEgASgLMgsudjEuU2FuZGJveCIjChVEZXN0cm95U2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkiGAoWRGVzdHJveVNhbmRib3hSZXNwb25zZSIxChJFeGVjU2FuZGJveFJlcXVlc3QSCgoCaWQYASABKAkSDwoHY29tbWFuZBgCIAMoCSI4ChNFeGVjU2FuZGJveFJlc3BvbnNlEg4KBm91dHB1dBgBIAEoCRIRCglleGl0X2NvZGUYAiABKAUypQIKDlNhbmRib3hTZXJ2aWNlEkQKDUxpc3RTYW5kYm94ZXMSGC52MS5MaXN0U2FuZGJveGVzUmVxdWVzdBoZLnYxLkxpc3RTYW5kYm94ZXNSZXNwb25zZRJECg1DcmVhdGVTYW5kYm94EhgudjEuQ3JlYXRlU2FuZGJveFJlcXVlc3QaGS52MS5DcmVhdGVTYW5kYm94UmVzcG9uc2USRwoORGVzdHJveVNhbmRib3gSGS52MS5EZXN0cm95U2FuZGJveFJlcXVlc3QaGi52MS5EZXN0cm95U2FuZGJveFJlc3BvbnNlEj4KC0V4ZWNTYW5kYm94EhYudjEuRXhlY1NhbmRib3hSZXF1ZXN0GhcudjEuRXhlY1NhbmRib3hSZXNwb25zZUKBAQoGY29tLnYxQgxTYW5kYm94UHJvdG9QAVpBZ2l0aHViLmNvbS94aXJvbjkwMjIyNC9ub3JpeC9jb250cm9sLXBsYW5lL2ludGVybmFsL2dlbi92MTtwYWFzdjGiAgNWWFiqAgJWMcoCAlYx4gIOVjFcR1BCTWV0YWRhdGHqAgJWMWIGcHJvdG8z");
+  fileDesc("ChB2MS9zYW5kYm94LnByb3RvEgJ2MSLLAQoHU2FuZGJveBIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIdGVtcGxhdGUYBCABKAkSDgoGc3RhdHVzGAUgASgJEhMKC3R0bF9zZWNvbmRzGAYgASgFEgsKA2NwdRgHIAEoBRIRCgltZW1vcnlfbWIYCCABKAUSEwoLZWdyZXNzX21vZGUYCSABKAkSEgoKZXhwaXJlc19hdBgKIAEoAxISCgpwb29sX3JlYWR5GAsgASgIIioKFExpc3RTYW5kYm94ZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiSgoVTGlzdFNhbmRib3hlc1Jlc3BvbnNlEh4KCXNhbmRib3hlcxgBIAMoCzILLnYxLlNhbmRib3gSEQoJYXZhaWxhYmxlGAIgASgIIpQBChRDcmVhdGVTYW5kYm94UmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEAoIdGVtcGxhdGUYAyABKAkSEwoLdHRsX3NlY29uZHMYBCABKAUSCwoDY3B1GAUgASgFEhEKCW1lbW9yeV9tYhgGIAEoBRITCgtlZ3Jlc3NfbW9kZRgHIAEoCSI1ChVDcmVhdGVTYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3giIwoVRGVzdHJveVNhbmRib3hSZXF1ZXN0EgoKAmlkGAEgASgJIhgKFkRlc3Ryb3lTYW5kYm94UmVzcG9uc2UiSgoSRXhlY1NhbmRib3hSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB2NvbW1hbmQYAiADKAkSFwoPdGltZW91dF9zZWNvbmRzGAMgASgFIkkKE0V4ZWNTYW5kYm94UmVzcG9uc2USDgoGb3V0cHV0GAEgASgJEhEKCWV4aXRfY29kZRgCIAEoBRIPCgdydW50aW1lGAMgASgJItMBChFSdW5TYW5kYm94UmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEAoIdGVtcGxhdGUYAyABKAkSEwoLdHRsX3NlY29uZHMYBCABKAUSCwoDY3B1GAUgASgFEhEKCW1lbW9yeV9tYhgGIAEoBRITCgtlZ3Jlc3NfbW9kZRgHIAEoCRIPCgdjb21tYW5kGAggAygJEhcKD3RpbWVvdXRfc2Vjb25kcxgJIAEoBRIWCg5wcmVmZXJfbWljcm92bRgKIAEoCCJmChJSdW5TYW5kYm94UmVzcG9uc2USHAoHc2FuZGJveBgBIAEoCzILLnYxLlNhbmRib3gSDgoGb3V0cHV0GAIgASgJEhEKCWV4aXRfY29kZRgDIAEoBRIPCgdydW50aW1lGAQgASgJMuICCg5TYW5kYm94U2VydmljZRJECg1MaXN0U2FuZGJveGVzEhgudjEuTGlzdFNhbmRib3hlc1JlcXVlc3QaGS52MS5MaXN0U2FuZGJveGVzUmVzcG9uc2USRAoNQ3JlYXRlU2FuZGJveBIYLnYxLkNyZWF0ZVNhbmRib3hSZXF1ZXN0GhkudjEuQ3JlYXRlU2FuZGJveFJlc3BvbnNlEkcKDkRlc3Ryb3lTYW5kYm94EhkudjEuRGVzdHJveVNhbmRib3hSZXF1ZXN0GhoudjEuRGVzdHJveVNhbmRib3hSZXNwb25zZRI+CgtFeGVjU2FuZGJveBIWLnYxLkV4ZWNTYW5kYm94UmVxdWVzdBoXLnYxLkV4ZWNTYW5kYm94UmVzcG9uc2USOwoKUnVuU2FuZGJveBIVLnYxLlJ1blNhbmRib3hSZXF1ZXN0GhYudjEuUnVuU2FuZGJveFJlc3BvbnNlQnsKBmNvbS52MUIMU2FuZGJveFByb3RvUAFaO2dpdGh1Yi5jb20vRDJMRTIvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
 
 /**
  * @generated from message v1.Sandbox
@@ -104,6 +104,13 @@ export type ListSandboxesResponse = Message<"v1.ListSandboxesResponse"> & {
    * @generated from field: repeated v1.Sandbox sandboxes = 1;
    */
   sandboxes: Sandbox[];
+
+  /**
+   * The server of the panel can reach Docker, so sandboxes can start (#307).
+   *
+   * @generated from field: bool available = 2;
+   */
+  available: boolean;
 };
 
 /**
@@ -220,6 +227,13 @@ export type ExecSandboxRequest = Message<"v1.ExecSandboxRequest"> & {
    * @generated from field: repeated string command = 2;
    */
   command: string[];
+
+  /**
+   * Soft cap for a single exec (default 60s, max 600s).
+   *
+   * @generated from field: int32 timeout_seconds = 3;
+   */
+  timeoutSeconds: number;
 };
 
 /**
@@ -242,6 +256,13 @@ export type ExecSandboxResponse = Message<"v1.ExecSandboxResponse"> & {
    * @generated from field: int32 exit_code = 2;
    */
   exitCode: number;
+
+  /**
+   * Which runtime ran the command. Always container for now (#342).
+   *
+   * @generated from field: string runtime = 3;
+   */
+  runtime: string;
 };
 
 /**
@@ -250,6 +271,104 @@ export type ExecSandboxResponse = Message<"v1.ExecSandboxResponse"> & {
  */
 export const ExecSandboxResponseSchema: GenMessage<ExecSandboxResponse> = /*@__PURE__*/
   messageDesc(file_v1_sandbox, 8);
+
+/**
+ * RunSandbox is the one-shot CLI path: create → exec → destroy.
+ *
+ * @generated from message v1.RunSandboxRequest
+ */
+export type RunSandboxRequest = Message<"v1.RunSandboxRequest"> & {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string template = 3;
+   */
+  template: string;
+
+  /**
+   * @generated from field: int32 ttl_seconds = 4;
+   */
+  ttlSeconds: number;
+
+  /**
+   * @generated from field: int32 cpu = 5;
+   */
+  cpu: number;
+
+  /**
+   * @generated from field: int32 memory_mb = 6;
+   */
+  memoryMb: number;
+
+  /**
+   * @generated from field: string egress_mode = 7;
+   */
+  egressMode: string;
+
+  /**
+   * @generated from field: repeated string command = 8;
+   */
+  command: string[];
+
+  /**
+   * @generated from field: int32 timeout_seconds = 9;
+   */
+  timeoutSeconds: number;
+
+  /**
+   * Accepted but not used yet: commands always run in a container (#342).
+   *
+   * @generated from field: bool prefer_microvm = 10;
+   */
+  preferMicrovm: boolean;
+};
+
+/**
+ * Describes the message v1.RunSandboxRequest.
+ * Use `create(RunSandboxRequestSchema)` to create a new message.
+ */
+export const RunSandboxRequestSchema: GenMessage<RunSandboxRequest> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 9);
+
+/**
+ * @generated from message v1.RunSandboxResponse
+ */
+export type RunSandboxResponse = Message<"v1.RunSandboxResponse"> & {
+  /**
+   * @generated from field: v1.Sandbox sandbox = 1;
+   */
+  sandbox?: Sandbox | undefined;
+
+  /**
+   * @generated from field: string output = 2;
+   */
+  output: string;
+
+  /**
+   * @generated from field: int32 exit_code = 3;
+   */
+  exitCode: number;
+
+  /**
+   * @generated from field: string runtime = 4;
+   */
+  runtime: string;
+};
+
+/**
+ * Describes the message v1.RunSandboxResponse.
+ * Use `create(RunSandboxResponseSchema)` to create a new message.
+ */
+export const RunSandboxResponseSchema: GenMessage<RunSandboxResponse> = /*@__PURE__*/
+  messageDesc(file_v1_sandbox, 10);
 
 /**
  * @generated from service v1.SandboxService
@@ -286,6 +405,14 @@ export const SandboxService: GenService<{
     methodKind: "unary";
     input: typeof ExecSandboxRequestSchema;
     output: typeof ExecSandboxResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.SandboxService.RunSandbox
+   */
+  runSandbox: {
+    methodKind: "unary";
+    input: typeof RunSandboxRequestSchema;
+    output: typeof RunSandboxResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_v1_sandbox, 0);

@@ -10,7 +10,7 @@ proto-generate: proto-lint
 	git diff --exit-code proto/
 
 web:
-	cd web && npm ci && npm run build
+	cd web && bun install --frozen-lockfile && bun run build
 
 embed-web: web
 	rm -rf control-plane/internal/webui/dist
@@ -21,7 +21,11 @@ build: embed-web control-plane agent
 
 control-plane:
 	@echo "Compilando Control Plane (Go)..."
-	cd control-plane && go mod download && CGO_ENABLED=0 go build -o bin/norix-control-plane ./cmd/server/main.go
+	cd control-plane && go mod download && \
+	  cp -f ../VERSION internal/version/VERSION && \
+	  VER=$$(tr -d '[:space:]' < ../VERSION) && \
+	  CGO_ENABLED=0 go build -ldflags="-s -w -X github.com/D2LE2/norix/control-plane/internal/version.BuildVersion=$${VER}" \
+	    -o bin/norix-control-plane ./cmd/server
 
 agent:
 	@echo "Compilando agente Rust..."
@@ -29,7 +33,7 @@ agent:
 
 test:
 	cd control-plane && go test ./...
-	cd web && npm run build
+	cd web && bun run build
 	cd agent && cargo test
 
 clean:

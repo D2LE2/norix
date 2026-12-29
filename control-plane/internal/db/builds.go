@@ -2,14 +2,16 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
+	"github.com/D2LE2/norix/control-plane/internal/secrets"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/secrets"
 )
 
 type Build struct {
@@ -36,10 +38,16 @@ type DesiredBuild struct {
 	ImageTag       string
 	BuildArgs      map[string]string
 	Registry       string
+	SSHPrivateKey  string
+	// SSHKnownHost is the identity of a server that the agent does not know.
+	SSHKnownHost string
+	// AsksGitToken: the agent has to ask for a token of GitHub, which works for one hour (#327).
+	AsksGitToken bool
 }
 
 type ObservedBuild struct {
 	ID       string
+	NodeID   string // empty for the runtime of the panel
 	Status   string
 	Image    string
 	Message  string
@@ -73,6 +81,9 @@ func CreateBuild(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, 
 	gitURL = strings.TrimSpace(gitURL)
 	if gitURL == "" {
 		return Build{}, fmt.Errorf("git url is required")
+	}
+	if err := gitssrf.ValidateGitURL(gitURL); err != nil {
+		return Build{}, err
 	}
 	if gitRef == "" {
 		gitRef = "main"
@@ -112,14 +123,17 @@ func CreateBuild(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, 
 			image_or_source = CASE WHEN image_or_source = '' OR image_or_source = 'pending-build' THEN 'pending-build' ELSE image_or_source END,
 			updated_at = NOW()
 		WHERE id = $1::uuid AND organization_id = $6::uuid
-		RETURNING id::text, organization_id::text, project_id::text, name, runtime, image_or_source, env_vars::text,
+		  -- A workload being deleted must not be flipped back to 'building' (#293):
+		  -- PurgeDeletingWorkloads only purges rows still in 'deleting'.
+		  AND status <> 'deleting'
+		RETURNING id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, env_vars::text,
 		          cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		          desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		          COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
 		          source_kind, git_url, git_ref, dockerfile_path, COALESCE(latest_build_id::text, '')`,
 		workloadID, gitURL, gitRef, dockerfilePath, containerPort, tenantID,
 	).Scan(
-		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.Name, &workload.Runtime,
+		&workload.ID, &workload.OrganizationID, &workload.ProjectID, &workload.EnvironmentID, &workload.Name, &workload.Runtime,
 		&workload.ImageOrSource, &environmentText, &workload.CPUShares, &workload.MemoryLimitMB,
 		&workload.Domain, &workload.Status, &workload.DesiredGeneration, &workload.ObservedGeneration,
 		&workload.HostPort, &workload.ContainerPort, &workload.AssignedNodeID, &workload.ContainerID,
@@ -279,8 +293,8 @@ func AppendBuildLogLines(ctx context.Context, pool *pgxpool.Pool, tenantID, buil
 		DELETE FROM build_logs
 		WHERE build_id = $1::uuid
 		  AND id < COALESCE((
-			SELECT id FROM build_logs WHERE build_id = $1::uuid ORDER BY id DESC OFFSET 800 LIMIT 1
-		  ), 0)`, buildID)
+			SELECT id FROM build_logs WHERE build_id = $1::uuid ORDER BY id DESC OFFSET GREATEST($2::int - 1, 0) LIMIT 1
+		  ), 0)`, buildID, BuildLogMaxLines())
 	return tx.Commit(ctx)
 }
 
@@ -325,7 +339,10 @@ func ListDesiredBuildsForNode(ctx context.Context, pool *pgxpool.Pool, organizat
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT b.id::text, b.workload_id::text, b.git_url, b.git_ref, b.dockerfile_path, w.name
+		SELECT b.id::text, b.workload_id::text, b.git_url, b.git_ref, b.dockerfile_path, w.name,
+		       EXISTS (SELECT 1 FROM git_links l JOIN git_repositories r USING (connection_id, repository_id)
+		               JOIN git_connections c ON c.id = l.connection_id
+		               WHERE l.workload_id = b.workload_id AND r.clone_url = b.git_url AND c.provider = 'github')
 		FROM builds b
 		JOIN workloads w ON w.id = b.workload_id
 		WHERE b.assigned_node_id = $1::uuid AND b.status = 'pending'
@@ -341,7 +358,7 @@ func ListDesiredBuildsForNode(ctx context.Context, pool *pgxpool.Pool, organizat
 	for rows.Next() {
 		var item DesiredBuild
 		var workloadName string
-		if err := rows.Scan(&item.ID, &item.WorkloadID, &item.GitURL, &item.GitRef, &item.DockerfilePath, &workloadName); err != nil {
+		if err := rows.Scan(&item.ID, &item.WorkloadID, &item.GitURL, &item.GitRef, &item.DockerfilePath, &workloadName, &item.AsksGitToken); err != nil {
 			return nil, err
 		}
 		item.Registry = registry
@@ -359,6 +376,14 @@ func ListDesiredBuildsForNode(ctx context.Context, pool *pgxpool.Pool, organizat
 			return nil, argErr
 		}
 		result[i].BuildArgs = args
+		if result[i].SSHPrivateKey, err = deployPrivateKey(ctx, tx, AppDeployKey, result[i].WorkloadID, result[i].GitURL); err != nil {
+			return nil, err
+		}
+		if result[i].SSHPrivateKey == "" && !result[i].AsksGitToken {
+			if result[i].SSHPrivateKey, result[i].SSHKnownHost, err = gitRepositoryKey(ctx, tx, result[i].WorkloadID); err != nil {
+				return nil, err
+			}
+		}
 		_, _ = tx.Exec(ctx, `UPDATE builds SET status = 'building', updated_at = NOW() WHERE id = $1::uuid AND status = 'pending'`, result[i].ID)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -420,9 +445,9 @@ func ApplyObservedBuild(ctx context.Context, pool *pgxpool.Pool, organizationID 
 			image = COALESCE(NULLIF($3, ''), image),
 			last_error = COALESCE($4, ''),
 			updated_at = NOW()
-		WHERE id = $1::uuid
+		WHERE id = $1::uuid AND ($5 = '' OR assigned_node_id::text = $5)
 		RETURNING workload_id::text`,
-		observed.ID, status, observed.Image, observed.Message,
+		observed.ID, status, observed.Image, observed.Message, observed.NodeID,
 	).Scan(&workloadID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
@@ -447,8 +472,16 @@ func ApplyObservedBuild(ctx context.Context, pool *pgxpool.Pool, organizationID 
 		DELETE FROM build_logs
 		WHERE build_id = $1::uuid
 		  AND id < COALESCE((
-			SELECT id FROM build_logs WHERE build_id = $1::uuid ORDER BY id DESC OFFSET 800 LIMIT 1
-		  ), 0)`, observed.ID)
+			SELECT id FROM build_logs WHERE build_id = $1::uuid ORDER BY id DESC OFFSET GREATEST($2::int - 1, 0) LIMIT 1
+		  ), 0)`, observed.ID, BuildLogMaxLines())
+
+	// A build that ends during a delete must not touch the application: "deploying" would revive
+	// it, and "failed" would drop the pending stop and purge the row with the container alive.
+	if err := lockLiveWorkload(ctx, tx, workloadID); errors.Is(err, ErrWorkloadDeleting) {
+		return tx.Commit(ctx)
+	} else if err != nil {
+		return err
+	}
 
 	if status == "succeeded" && strings.TrimSpace(observed.Image) != "" {
 		_, err = tx.Exec(ctx, `
@@ -479,28 +512,27 @@ func ApplyObservedBuild(ctx context.Context, pool *pgxpool.Pool, organizationID 
 		if getErr != nil {
 			return getErr
 		}
-		hostPort := workload.HostPort
-		if hostPort <= 0 {
-			hostPort, getErr = AllocateHostPort(ctx, pool, organizationID)
-			if getErr != nil {
-				return getErr
-			}
-		}
-		_, _, deployErr := DeployWorkload(ctx, pool, organizationID, workloadID, node.ID, hostPort, workload.ContainerPort, actor)
+		_, _, deployErr := DeployWorkload(ctx, pool, organizationID, workloadID, node.ID, workload.HostPort, workload.ContainerPort, actor)
 		return deployErr
 	}
 
 	if status == "failed" {
 		_, _ = tx.Exec(ctx, `
-			UPDATE workloads SET status = 'failed', last_error = $2, desired_action = 'none', updated_at = NOW()
-			WHERE id = $1::uuid`, workloadID, observed.Message)
+			UPDATE workloads w SET
+				-- The version that was running still runs: only the build failed.
+				status = COALESCE((SELECT wr.status FROM workload_replicas wr
+					WHERE wr.workload_id = w.id AND wr.replica_index = 0 AND wr.container_id <> ''), 'failed'),
+				desired_action = COALESCE((SELECT wr.desired_action FROM workload_replicas wr
+					WHERE wr.workload_id = w.id AND wr.replica_index = 0 AND wr.container_id <> ''), 'none'),
+				last_error = $2, updated_at = NOW()
+			WHERE id = $1::uuid AND status <> 'deleting'`, workloadID, observed.Message)
 		_, _ = tx.Exec(ctx, `
 			UPDATE workload_replicas SET
 				desired_action = 'none',
 				status = 'failed',
 				last_error = $2,
 				updated_at = NOW()
-			WHERE workload_id = $1::uuid AND desired_action IN ('run', 'stop')`, workloadID, observed.Message)
+			WHERE workload_id = $1::uuid AND desired_action IN ('run', 'stop') AND container_id = ''`, workloadID, observed.Message)
 		_ = writeAudit(ctx, tx, organizationID, "build.failed", "build", observed.ID, actor, map[string]string{
 			"error": observed.Message,
 		})
@@ -518,7 +550,7 @@ func FindWorkloadByGitURL(ctx context.Context, pool *pgxpool.Pool, tenantID, git
 		return Workload{}, err
 	}
 	workload, err := scanWorkload(ctx, tx, `
-		SELECT id::text, organization_id::text, project_id::text, name, runtime, image_or_source, env_vars::text,
+		SELECT id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, env_vars::text,
 		       cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		       desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		       COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
@@ -534,35 +566,6 @@ func FindWorkloadByGitURL(ctx context.Context, pool *pgxpool.Pool, tenantID, git
 		return Workload{}, err
 	}
 	return workload, tx.Commit(ctx)
-}
-
-func FindWebhookToken(ctx context.Context, pool *pgxpool.Pool, tokenHash string) (orgID, workloadID string, err error) {
-	err = pool.QueryRow(ctx, `
-		SELECT organization_id::text, workload_id::text
-		FROM webhook_tokens WHERE token_hash = $1`, tokenHash).Scan(&orgID, &workloadID)
-	if err == pgx.ErrNoRows {
-		return "", "", fmt.Errorf("webhook token not found")
-	}
-	return orgID, workloadID, err
-}
-
-func EnsureWebhookToken(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID, tokenHash string) error {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `
-		INSERT INTO webhook_tokens (organization_id, workload_id, token_hash)
-		VALUES ($1::uuid, $2::uuid, $3)
-		ON CONFLICT (token_hash) DO NOTHING`, tenantID, workloadID, tokenHash)
-	if err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
 }
 
 func sanitizeImageName(name string) string {
@@ -599,7 +602,8 @@ func ReclaimPendingBuilds(ctx context.Context, pool *pgxpool.Pool, organizationI
 		SET assigned_node_id = $1::uuid,
 		    status = 'pending',
 		    updated_at = NOW()
-		WHERE status IN ('pending', 'building')
+		WHERE status IN ('pending', 'building', 'queued')
+		  AND NOT EXISTS (SELECT 1 FROM nodes WHERE id = $1::uuid AND cordoned)
 		  AND (
 			assigned_node_id IS NULL
 			OR assigned_node_id IN (

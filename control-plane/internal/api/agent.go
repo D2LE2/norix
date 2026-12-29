@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -10,21 +11,26 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/D2LE2/norix/control-plane/internal/auth"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/desiredwatch"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
+	"github.com/D2LE2/norix/control-plane/internal/gitprovider"
+	versionpkg "github.com/D2LE2/norix/control-plane/internal/version"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/auth"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
-	"github.com/xiron902224/norix/control-plane/internal/gen/v1/paasv1connect"
 )
 
 var agentLogger = slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 type AgentService struct {
 	pool *pgxpool.Pool
+	// systemPool only finds the join token in EnrollNode: the tenant is not known before that.
+	systemPool *pgxpool.Pool
 }
 
-func NewAgentService(pool *pgxpool.Pool) AgentService {
-	return AgentService{pool: pool}
+func NewAgentService(pool, systemPool *pgxpool.Pool) AgentService {
+	return AgentService{pool: pool, systemPool: systemPool}
 }
 
 func (service AgentService) CreateJoinToken(ctx context.Context, request *paasv1.CreateJoinTokenRequest) (*paasv1.CreateJoinTokenResponse, error) {
@@ -63,9 +69,10 @@ func (service AgentService) EnrollNode(ctx context.Context, request *paasv1.Enro
 	if err != nil {
 		return nil, internalError("create node token", err)
 	}
+	// Node cap is checked inside EnrollNode after the join token resolves the org (#45).
 	node, organizationID, err := db.EnrollNode(
 		ctx,
-		service.pool,
+		service.systemPool,
 		auth.HashSessionToken(joinToken),
 		nodeHash,
 		request.GetNodeName(),
@@ -74,6 +81,12 @@ func (service AgentService) EnrollNode(ctx context.Context, request *paasv1.Enro
 	if err != nil {
 		if strings.Contains(err.Error(), "join token is invalid") {
 			return nil, connect.NewError(connect.CodeUnauthenticated, "join token is invalid or expired")
+		}
+		if errors.Is(err, db.ErrPanelServerNode) {
+			return nil, failedPrecondition(err.Error())
+		}
+		if strings.Contains(err.Error(), "NORIX_MAX_NODES_PER_ORG") {
+			return nil, invalidArgument(err.Error())
 		}
 		return nil, internalError("enroll node", err)
 	}
@@ -100,7 +113,27 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 	var caps *db.NodeCapabilities
 	if request.GetCapabilities() != nil {
 		value := capabilitiesFromProto(request.GetCapabilities())
+		value.Address = nodeAddress(ctx)
 		caps = &value
+	}
+	rotatedToken := ""
+	if node.CredentialRotatePending {
+		plain, hash, err := auth.NewSessionToken()
+		if err != nil {
+			return nil, internalError("rotate node token", err)
+		}
+		okRotate, err := db.CompleteNodeTokenRotationIfRequested(ctx, service.pool, node.OrganizationID, node.ID, hash)
+		if err != nil {
+			return nil, internalError("complete node token rotation", err)
+		}
+		if okRotate {
+			rotatedToken = plain
+		}
+	}
+
+	var diskUse *db.DiskUse
+	if use := request.GetDiskUse(); use != nil {
+		diskUse = &db.DiskUse{DataMB: use.GetDataMb(), ImagesMB: use.GetImagesMb(), RemovableMB: use.GetRemovableMb()}
 	}
 	if err := db.RecordHeartbeat(
 		ctx,
@@ -111,7 +144,9 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		caps,
 		request.GetCpuUsagePercent(),
 		request.GetMemoryFreeMb(),
-		0,
+		request.GetDiskFreeMb(),
+		request.GetDiskTotalMb(),
+		diskUse,
 		request.GetRunningWorkloadIds(),
 	); err != nil {
 		if strings.Contains(err.Error(), "node not found") {
@@ -119,80 +154,243 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		}
 		return nil, internalError("heartbeat", err)
 	}
+	// Adopt what already runs before computing desired state, so a control plane that just
+	// restarted answers from the real view of the node (#315).
+	if inventory := request.GetInventory(); inventory != nil {
+		accepted, err := db.AdoptNodeInventory(ctx, service.pool, node.OrganizationID, node.ID, inventoryFromProto(inventory))
+		if err != nil {
+			return nil, internalError("adopt node inventory", err)
+		}
+		if !accepted {
+			agentLogger.Warn("obsolete node inventory ignored", "node_id", node.ID,
+				"boot_id", inventory.GetBootId(), "sequence", inventory.GetSequence())
+		}
+	}
 	if _, err := db.ReclaimDesiredWorkloads(ctx, service.pool, node.OrganizationID, node.ID); err != nil {
 		return nil, internalError("reclaim desired workloads", err)
 	}
 	if _, err := db.ReclaimPendingBuilds(ctx, service.pool, node.OrganizationID, node.ID); err != nil {
 		return nil, internalError("reclaim pending builds", err)
 	}
-	desired, err := db.ListDesiredWorkloadsForNode(ctx, service.pool, node.OrganizationID, node.ID)
-	if err != nil {
-		return nil, internalError("list desired workloads", err)
-	}
-	items := make([]*paasv1.DesiredWorkload, 0, len(desired))
-	for _, item := range desired {
-		items = append(items, desiredWorkloadToProto(item))
-	}
-	builds, err := db.ListDesiredBuildsForNode(ctx, service.pool, node.OrganizationID, node.ID)
-	if err != nil {
-		return nil, internalError("list desired builds", err)
-	}
-	desiredBuilds := make([]*paasv1.DesiredBuild, 0, len(builds))
-	for _, item := range builds {
-		desiredBuilds = append(desiredBuilds, &paasv1.DesiredBuild{
-			Id: item.ID, WorkloadId: item.WorkloadID, GitUrl: item.GitURL, GitRef: item.GitRef,
-			DockerfilePath: item.DockerfilePath, ImageTag: item.ImageTag, BuildArgs: item.BuildArgs,
-			Registry: item.Registry,
-		})
-	}
-	var desiredEdge *paasv1.DesiredEdgePlan
-	edgePlan, err := db.GetDesiredEdgePlan(ctx, service.pool, node.OrganizationID, node.ID)
-	if err != nil {
-		return nil, internalError("desired edge plan", err)
-	}
-	if edgePlan.Generation > 0 && len(edgePlan.Routes) > 0 {
-		routes := make([]*paasv1.DesiredEdgeRoute, 0, len(edgePlan.Routes))
-		for _, route := range edgePlan.Routes {
-			routes = append(routes, &paasv1.DesiredEdgeRoute{
-				DomainId: route.DomainID, Hostname: route.Hostname, Upstream: route.Upstream,
-				TlsMode: route.TLSMode, EdgeGeneration: route.EdgeGeneration, Action: route.Action,
+	if observedDBs := request.GetObservedManagedDatabases(); len(observedDBs) > 0 {
+		items := make([]db.ObservedManagedDatabase, 0, len(observedDBs))
+		for _, item := range observedDBs {
+			items = append(items, db.ObservedManagedDatabase{
+				ID: item.GetId(), Status: item.GetStatus(), ContainerID: item.GetContainerId(),
+				Message: item.GetMessage(), HostPort: item.GetHostPort(),
+				OperationID: item.GetOperationId(), OperationStatus: item.GetOperationStatus(),
+				OperationError: item.GetOperationError(), OperationSize: item.GetOperationSizeBytes(),
+				DeletedBackupFiles: item.GetDeletedBackupFiles(),
 			})
 		}
-		desiredEdge = &paasv1.DesiredEdgePlan{
-			Generation: edgePlan.Generation, Routes: routes,
-			AcmeCa: edgePlan.ACMECA, CaddyAdminUrl: edgePlan.CaddyAdminURL,
+		if err := db.ApplyObservedManagedDatabases(ctx, service.pool, node.OrganizationID, node.ID, items); err != nil {
+			return nil, internalError("apply managed databases", err)
 		}
 	}
-	var desiredNetwork *paasv1.DesiredNetworkPlan
-	networkPlan, err := db.GetDesiredNetworkPlan(ctx, service.pool, node.OrganizationID, node.ID)
+	desiredAgentVersion := strings.TrimSpace(node.DesiredAgentVersion)
+	// Prefer fresh DB value after heartbeat cleared a match.
+	if refreshed, err := db.GetNode(ctx, service.pool, node.OrganizationID, node.ID); err == nil {
+		desiredAgentVersion = strings.TrimSpace(refreshed.DesiredAgentVersion)
+	}
+	snap, err := loadDesiredSnapshot(ctx, service.pool, node.OrganizationID, node.ID, desiredAgentVersion)
 	if err != nil {
-		return nil, internalError("desired network plan", err)
+		return nil, internalError("load desired snapshot", err)
 	}
-	if networkPlan.Generation > 0 {
-		desiredNetwork = desiredNetworkToProto(networkPlan)
-	}
-	var desiredWasm *paasv1.DesiredWasmPlan
-	wasmFns, err := db.ListWasmFunctions(ctx, service.pool, node.OrganizationID, "")
+	cleanup, err := desiredImageCleanup(ctx, service.pool, node)
 	if err != nil {
-		return nil, internalError("list wasm functions", err)
-	}
-	if len(wasmFns) > 0 {
-		fns := make([]*paasv1.DesiredWasmFunction, 0, len(wasmFns))
-		for _, fn := range wasmFns {
-			fns = append(fns, &paasv1.DesiredWasmFunction{
-				Id: fn.ID, ProjectId: fn.ProjectID, Name: fn.Name, ImageRef: fn.ImageRef,
-				FuelLimit: fn.FuelLimit, MemoryLimitMb: fn.MemoryLimitMB,
-			})
-		}
-		desiredWasm = &paasv1.DesiredWasmPlan{
-			Generation: time.Now().UTC().Unix(),
-			Functions:  fns,
-		}
+		return nil, internalError("load the cleanup of images", err)
 	}
 	return &paasv1.HeartbeatResponse{
-		NodeId: node.ID, DesiredWorkloads: items, DesiredBuilds: desiredBuilds,
-		DesiredEdge: desiredEdge, DesiredNetwork: desiredNetwork, DesiredWasm: desiredWasm,
+		DesiredImageCleanup:     cleanup,
+		NodeId:                  node.ID,
+		DesiredWorkloads:        snap.Workloads,
+		DesiredBuilds:           snap.Builds,
+		DesiredEdge:             snap.Edge,
+		DesiredNetwork:          snap.Network,
+		DesiredWasm:             snap.Wasm,
+		DesiredAgentVersion:     snap.AgentVersion,
+		RotatedNodeToken:        rotatedToken,
+		DesiredManagedDatabases: snap.ManagedDatabases,
+		DesiredComposeStacks:    snap.ComposeStacks,
+		DesiredVolumeOperations: snap.VolumeOperations,
+		DesiredJobRuns:          snap.JobRuns,
 	}, nil
+}
+
+func (service AgentService) WatchDesired(ctx context.Context, request *paasv1.WatchDesiredRequest) (*paasv1.WatchDesiredResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	nodeID := strings.TrimSpace(request.GetNodeId())
+	if nodeID == "" {
+		nodeID = node.ID
+	}
+	if nodeID != node.ID {
+		return nil, connect.NewError(connect.CodePermissionDenied, "node_id does not match credential")
+	}
+	timeoutSecs := request.GetTimeoutSeconds()
+	if timeoutSecs <= 0 {
+		timeoutSecs = 25
+	}
+	if timeoutSecs > 30 {
+		timeoutSecs = 30
+	}
+	known := strings.TrimSpace(request.GetKnownFingerprint())
+	notify, cancel := desiredwatch.Default.Subscribe(nodeID)
+	defer cancel()
+
+	snap, changed, timedOut, err := waitForDesiredChange(
+		ctx,
+		service.pool,
+		node.OrganizationID,
+		nodeID,
+		known,
+		time.Duration(timeoutSecs)*time.Second,
+		notify,
+		2*time.Second, // multi-replica safety net; Prefer NotifyDesiredChanged for latency
+	)
+	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, connect.NewError(connect.CodeCanceled, "watch canceled")
+		}
+		return nil, internalError("watch desired", err)
+	}
+	return &paasv1.WatchDesiredResponse{
+		NodeId:                  node.ID,
+		Fingerprint:             snap.Fingerprint,
+		Changed:                 changed,
+		TimedOut:                timedOut,
+		DesiredWorkloads:        snap.Workloads,
+		DesiredBuilds:           snap.Builds,
+		DesiredEdge:             snap.Edge,
+		DesiredNetwork:          snap.Network,
+		DesiredWasm:             snap.Wasm,
+		DesiredAgentVersion:     snap.AgentVersion,
+		DesiredManagedDatabases: snap.ManagedDatabases,
+		DesiredComposeStacks:    snap.ComposeStacks,
+		DesiredVolumeOperations: snap.VolumeOperations,
+		DesiredJobRuns:          snap.JobRuns,
+	}, nil
+}
+
+// NotifyDesiredChanged wakes WatchDesired waiters after a mutation (#44).
+func NotifyDesiredChanged(nodeID string) {
+	if strings.TrimSpace(nodeID) == "" {
+		desiredwatch.Default.NotifyAll()
+		return
+	}
+	desiredwatch.Default.Notify(nodeID)
+}
+
+func (service AgentService) ReportComposeStack(ctx context.Context, request *paasv1.ReportComposeStackRequest) (*paasv1.ReportComposeStackResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	if nodeID := strings.TrimSpace(request.GetNodeId()); nodeID != "" && nodeID != node.ID {
+		return nil, connect.NewError(connect.CodePermissionDenied, "node_id does not match credential")
+	}
+	observed := request.GetStack()
+	if observed == nil || strings.TrimSpace(observed.GetId()) == "" {
+		return nil, invalidArgument("stack id is required")
+	}
+	services := make([]db.ComposeStackService, 0, len(observed.GetServices()))
+	for _, svc := range observed.GetServices() {
+		services = append(services, db.ComposeStackService{
+			Name: svc.GetName(), State: svc.GetState(), Health: svc.GetHealth(),
+			ExitCode: svc.GetExitCode(), Image: svc.GetImage(), Ports: svc.GetPorts(),
+			ContainerPort: svc.GetContainerPort(),
+		})
+	}
+	volumes := make([]db.ComposeVolume, 0, len(observed.GetVolumes()))
+	for _, volume := range observed.GetVolumes() {
+		volumes = append(volumes, db.ComposeVolume{Name: volume.GetName(), Kind: volume.GetKind(), Source: volume.GetSource()})
+	}
+	logs := make([]db.ComposeStackLog, 0, len(observed.GetLogLines()))
+	for _, line := range observed.GetLogLines() {
+		logs = append(logs, db.ComposeStackLog{Service: line.GetService(), Line: line.GetLine()})
+	}
+	err := db.ApplyObservedComposeStack(ctx, service.pool, node.OrganizationID, node.ID, db.ObservedComposeStack{
+		ID: observed.GetId(), Status: observed.GetStatus(), ObservedGeneration: observed.GetObservedGeneration(),
+		Message: observed.GetMessage(), Services: services, Logs: logs,
+		GeneratedEnv: observed.GetGeneratedEnv(), Volumes: volumes,
+	})
+	if errors.Is(err, db.ErrComposeStackNotFound) {
+		return nil, connect.NewError(connect.CodeNotFound, "compose stack not assigned to this node")
+	}
+	if err != nil {
+		return nil, internalError("apply observed compose stack", err)
+	}
+	return &paasv1.ReportComposeStackResponse{}, nil
+}
+
+// GitToken is for a build of this node, while it makes it (#327).
+func (service AgentService) GitToken(ctx context.Context, request *paasv1.GitTokenRequest) (*paasv1.GitTokenResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	app, repository, err := db.GitHubOfBuild(ctx, service.pool, node.OrganizationID, node.ID, request.GetBuildId())
+	if errors.Is(err, db.ErrGitConnectionNotFound) {
+		return nil, failedPrecondition(err.Error())
+	}
+	if err != nil {
+		return nil, internalError("git token", err)
+	}
+	token, err := app.CloneToken(ctx, repository)
+	var problem *gitprovider.Error
+	if errors.As(err, &problem) {
+		return nil, failedPrecondition(problem.Error())
+	}
+	if err != nil {
+		return nil, internalError("git token", err)
+	}
+	return &paasv1.GitTokenResponse{Token: token}, nil
+}
+
+func (service AgentService) VolumeUploadPart(ctx context.Context, request *paasv1.VolumeUploadPartRequest) (*paasv1.VolumeUploadPartResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	url, err := db.VolumeUploadPart(ctx, service.pool, node.OrganizationID, node.ID, request.GetOperationId(), request.GetPart())
+	if errors.Is(err, db.ErrVolumeOperation) {
+		return nil, failedPrecondition(err.Error())
+	}
+	if err != nil {
+		return nil, internalError("volume upload", err)
+	}
+	return &paasv1.VolumeUploadPartResponse{Url: url}, nil
+}
+
+func (service AgentService) ReportVolumeOperation(ctx context.Context, request *paasv1.ReportVolumeOperationRequest) (*paasv1.ReportVolumeOperationResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	if err := db.ApplyVolumeOperation(ctx, service.pool, node.OrganizationID, node.ID, db.ObservedVolumeOperation{
+		ID: request.GetOperationId(), Status: request.GetStatus(), Error: request.GetError(),
+		SizeBytes: request.GetSizeBytes(), SHA256: request.GetSha256(), ETags: request.GetEtags(),
+	}); err != nil {
+		return nil, internalError("report volume operation", err)
+	}
+	return &paasv1.ReportVolumeOperationResponse{}, nil
+}
+
+func (service AgentService) ReportJobRun(ctx context.Context, request *paasv1.ReportJobRunRequest) (*paasv1.ReportJobRunResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	active, err := db.ApplyJobRun(ctx, service.pool, node.OrganizationID, node.ID, db.ObservedJobRun{
+		ID: request.GetRunId(), Attempt: request.GetAttempt(), Status: request.GetStatus(), Reason: request.GetReason(),
+		Error: request.GetError(), ExitCode: request.GetExitCode(), Log: request.GetLog(),
+	})
+	if err != nil {
+		return nil, internalError("report job run", err)
+	}
+	return &paasv1.ReportJobRunResponse{Active: active}, nil
 }
 
 func (service AgentService) ReportWasm(ctx context.Context, request *paasv1.ReportWasmRequest) (*paasv1.ReportWasmResponse, error) {
@@ -240,6 +438,7 @@ func (service AgentService) ReportEdge(ctx context.Context, request *paasv1.Repo
 		return nil, invalidArgument("edge is required")
 	}
 	if err := db.ApplyObservedEdge(ctx, service.pool, node.OrganizationID, db.ObservedEdge{
+		NodeID:        node.ID,
 		Generation:    edge.GetGeneration(),
 		Status:        edge.GetStatus(),
 		Message:       edge.GetMessage(),
@@ -268,10 +467,11 @@ func (service AgentService) ReportNetwork(ctx context.Context, request *paasv1.R
 		return nil, invalidArgument("network is required")
 	}
 	if err := db.ApplyObservedNetwork(ctx, service.pool, node.OrganizationID, node.ID, db.ObservedNetwork{
-		Generation: network.GetGeneration(),
-		Status:     network.GetStatus(),
-		Message:    network.GetMessage(),
-		LogLines:   network.GetLogLines(),
+		Generation:   network.GetGeneration(),
+		Status:       network.GetStatus(),
+		Message:      network.GetMessage(),
+		LogLines:     network.GetLogLines(),
+		EgressStatus: network.GetEgressStatus(), EgressMessage: network.GetEgressMessage(),
 	}); err != nil {
 		return nil, internalError("report network", err)
 	}
@@ -306,7 +506,7 @@ func (service AgentService) GetNetworkStatus(ctx context.Context, _ *paasv1.GetN
 			Name: item.Name, Type: item.Type, Value: item.Value, TtlSeconds: item.TTL,
 		})
 	}
-	// apply_enabled mirrors NORIX_APPLY_WIREGUARD on the control plane (false => mesh dry-run).
+	// apply_enabled mirrors NORIX_APPLY_WIREGUARD (default on; 0/false/dry-run disables) (#48).
 	return &paasv1.GetNetworkStatusResponse{
 		NodesReady: int32(status.NodesReady), NodesTotal: int32(status.NodesTotal),
 		DnsRecords: int32(status.DNSRecords), Certificates: int32(status.Certificates),
@@ -351,6 +551,7 @@ func (service AgentService) ListEgressPolicies(ctx context.Context, _ *paasv1.Li
 	for _, item := range policies {
 		items = append(items, &paasv1.EgressPolicy{
 			Id: item.ID, WorkloadId: item.WorkloadID, Mode: item.Mode, Allowlist: item.Allowlist,
+			State: item.State, Message: item.Message,
 		})
 	}
 	return &paasv1.ListEgressPoliciesResponse{Policies: items}, nil
@@ -377,8 +578,15 @@ func desiredNetworkToProto(plan db.DesiredNetworkPlan) *paasv1.DesiredNetworkPla
 			NotAfter: item.NotAfter.UTC().Format(time.RFC3339), Issuer: item.Issuer,
 		})
 	}
+	limits := make([]*paasv1.DesiredEgressLimit, 0, len(plan.EgressLimits))
+	for _, item := range plan.EgressLimits {
+		limits = append(limits, &paasv1.DesiredEgressLimit{
+			WorkloadId: item.WorkloadID, NetworkName: item.NetworkName, ProjectId: item.ProjectID, Allowed: item.Allowed,
+		})
+	}
 	return &paasv1.DesiredNetworkPlan{
-		Generation: plan.Generation, Interface: plan.Interface, Address: plan.Address,
+		EgressLimits: limits,
+		Generation:   plan.Generation, Interface: plan.Interface, Address: plan.Address,
 		ListenPort: plan.ListenPort, PrivateKey: plan.PrivateKey, PublicKey: plan.PublicKey,
 		Peers: peers, DnsRecords: dns, Nftables: plan.Nftables, WgConfig: plan.WGConfig,
 		Certificates: certs, Apply: plan.Apply,
@@ -403,6 +611,7 @@ func (service AgentService) ReportBuild(ctx context.Context, request *paasv1.Rep
 	}
 	if err := db.ApplyObservedBuild(ctx, service.pool, node.OrganizationID, db.ObservedBuild{
 		ID:       build.GetId(),
+		NodeID:   node.ID,
 		Status:   build.GetStatus(),
 		Image:    build.GetImage(),
 		Message:  build.GetMessage(),
@@ -438,9 +647,11 @@ func (service AgentService) ReportObserved(ctx context.Context, request *paasv1.
 			Message:            item.GetMessage(),
 			HostPort:           item.GetHostPort(),
 			LogLines:           item.GetLogLines(),
+			Ready:              item.GetReady(),
+			ProbeStatusJSON:    item.GetProbeStatusJson(),
 		})
 	}
-	if err := db.ApplyObservedWorkloads(ctx, service.pool, node.OrganizationID, observed); err != nil {
+	if err := db.ApplyObservedWorkloads(ctx, service.pool, node.OrganizationID, node.ID, observed); err != nil {
 		return nil, internalError("report observed", err)
 	}
 	return &paasv1.ReportObservedResponse{}, nil
@@ -451,7 +662,7 @@ func (service AgentService) ListNodes(ctx context.Context, _ *paasv1.ListNodesRe
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
-	if _, err := db.EnsureLocalNode(ctx, service.pool, identity.OrganizationID, db.DetectHostCapabilities()); err != nil {
+	if _, err := db.EnsureLocalNode(ctx, service.pool, identity.OrganizationID, db.DetectHostCapabilities()); err != nil && !db.HostedMode() {
 		agentLogger.Warn("ensure local node failed", "error", err)
 	}
 	stored, err := db.ListNodes(ctx, service.pool, identity.OrganizationID)
@@ -460,6 +671,9 @@ func (service AgentService) ListNodes(ctx context.Context, _ *paasv1.ListNodesRe
 	}
 	nodes := make([]*paasv1.Node, 0, len(stored))
 	for _, item := range stored {
+		if item.IsLocal && db.HostedMode() {
+			continue
+		}
 		nodes = append(nodes, nodeToProto(item))
 	}
 	return &paasv1.ListNodesResponse{Nodes: nodes}, nil
@@ -499,7 +713,7 @@ func (service AgentService) ConnectStream(ctx context.Context, stream paasv1conn
 			cpuUsage = hb.GetCpuUsagePercent()
 			memoryFree = hb.GetMemoryFreeMb()
 		}
-		if err := db.RecordHeartbeat(ctx, service.pool, node.OrganizationID, node.ID, status, caps, cpuUsage, memoryFree, 0, request.GetRunningWorkloadIds()); err != nil {
+		if err := db.RecordHeartbeat(ctx, service.pool, node.OrganizationID, node.ID, status, caps, cpuUsage, memoryFree, 0, 0, nil, request.GetRunningWorkloadIds()); err != nil {
 			agentLogger.Error("stream heartbeat failed", "error", err, "node_id", node.ID)
 			return internalError("connect stream", err)
 		}
@@ -512,13 +726,24 @@ func (service AgentService) ConnectStream(ctx context.Context, stream paasv1conn
 			items = append(items, desiredWorkloadToProto(item))
 		}
 		if err := stream.Send(&paasv1.ConnectStreamResponse{
-			NodeId:            node.ID,
-			DesiredWorkloads:  items,
-			Command:           "reconcile",
+			NodeId:           node.ID,
+			DesiredWorkloads: items,
+			Command:          "reconcile",
 		}); err != nil {
 			return err
 		}
 	}
+}
+
+func inventoryFromProto(input *paasv1.NodeInventory) db.NodeInventory {
+	out := db.NodeInventory{BootID: strings.TrimSpace(input.GetBootId()), Sequence: input.GetSequence()}
+	for _, item := range input.GetReplicas() {
+		out.Replicas = append(out.Replicas, db.ObservedReplica{
+			ReplicaID: item.GetReplicaId(), State: item.GetState(), ContainerID: item.GetContainerId(),
+			Generation: item.GetGeneration(), RestartCount: item.GetRestartCount(),
+		})
+	}
+	return out
 }
 
 func capabilitiesFromProto(input *paasv1.NodeCapabilities) db.NodeCapabilities {
@@ -553,22 +778,34 @@ func nodeToProto(node db.Node) *paasv1.Node {
 	if zone == "" {
 		zone = "default"
 	}
+	var diskUse *paasv1.DiskUse
+	if use := node.DiskUse; use != nil {
+		diskUse = &paasv1.DiskUse{DataMb: use.DataMB, ImagesMb: use.ImagesMB, RemovableMb: use.RemovableMB}
+	}
 	return &paasv1.Node{
-		Id:             node.ID,
-		OrganizationId: node.OrganizationID,
-		Name:           node.Name,
-		Status:         node.Status,
-		LastSeenAt:     lastSeen,
-		IsLocal:        node.IsLocal,
-		CpuUsagePercent: node.CPUUsagePercent,
-		MemoryFreeMb:    node.MemoryFreeMB,
-		DiskFreeMb:      node.DiskFreeMB,
-		Role:            role,
-		Cordoned:        node.Cordoned,
-		Draining:        node.Draining,
-		Zone:            zone,
-		Labels:          node.Labels,
-		ReportedWorkloadIds: node.ReportedWorkloadIDs,
+		Id:                      node.ID,
+		OrganizationId:          node.OrganizationID,
+		Name:                    node.Name,
+		Status:                  node.Status,
+		LastSeenAt:              lastSeen,
+		IsLocal:                 node.IsLocal,
+		CpuUsagePercent:         node.CPUUsagePercent,
+		MemoryFreeMb:            node.MemoryFreeMB,
+		DiskFreeMb:              node.DiskFreeMB,
+		DiskTotalMb:             node.DiskTotalMB,
+		DiskAlert:               node.DiskAlert,
+		AutomaticImageCleanup:   node.AutomaticImageCleanup,
+		DiskUse:                 diskUse,
+		Role:                    role,
+		Cordoned:                node.Cordoned,
+		Draining:                node.Draining,
+		Zone:                    zone,
+		Labels:                  node.Labels,
+		ReportedWorkloadIds:     node.ReportedWorkloadIDs,
+		DesiredAgentVersion:     node.DesiredAgentVersion,
+		CredentialRotatePending: node.CredentialRotatePending,
+		ClientCertConfigured:    node.ClientCertConfigured,
+		TokenRevoked:            node.TokenRevoked,
 		Capabilities: &paasv1.NodeCapabilities{
 			CpuCores:         node.Capabilities.CPUCores,
 			MemoryTotalMb:    node.Capabilities.MemoryTotalMB,
@@ -579,6 +816,35 @@ func nodeToProto(node db.Node) *paasv1.Node {
 			AgentVersion:     node.Capabilities.AgentVersion,
 		},
 	}
+}
+
+func (service AgentService) UpdateNodeAgent(ctx context.Context, request *paasv1.UpdateNodeAgentRequest) (*paasv1.UpdateNodeAgentResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	nodeID := strings.TrimSpace(request.GetNodeId())
+	if nodeID == "" {
+		return nil, invalidArgument("node_id is required")
+	}
+	version := strings.TrimSpace(request.GetVersion())
+	if version == "" {
+		version = versionpkg.Current()
+	}
+	if version == "" {
+		return nil, invalidArgument("version is required (or set NORIX_VERSION on the control plane)")
+	}
+	node, err := db.SetDesiredAgentVersion(ctx, service.pool, identity.OrganizationID, nodeID, version, db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	if err != nil {
+		return nil, invalidArgument(err.Error())
+	}
+	NotifyDesiredChanged(nodeID)
+	return &paasv1.UpdateNodeAgentResponse{Node: nodeToProto(node)}, nil
 }
 
 func (service AgentService) CordonNode(ctx context.Context, request *paasv1.CordonNodeRequest) (*paasv1.CordonNodeResponse, error) {
@@ -596,6 +862,9 @@ func (service AgentService) CordonNode(ctx context.Context, request *paasv1.Cord
 	node, err := db.SetNodeCordon(ctx, service.pool, identity.OrganizationID, nodeID, request.GetCordoned(), db.AuditActor{
 		UserID: identity.UserID, Email: identity.Email,
 	})
+	if errors.Is(err, db.ErrPanelServerNode) {
+		return nil, failedPrecondition(err.Error())
+	}
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}
@@ -614,13 +883,31 @@ func (service AgentService) DrainNode(ctx context.Context, request *paasv1.Drain
 	if nodeID == "" {
 		return nil, invalidArgument("node_id is required")
 	}
+	warnings := make([]string, 0)
+	if request.GetDraining() {
+		if assigned, err := db.AssignedToNode(ctx, service.pool, identity.OrganizationID, nodeID); err != nil {
+			return nil, internalError("list what the node runs", err)
+		} else if len(assigned) > 0 {
+			warnings = append(warnings, "still on this node: "+strings.Join(assigned, ", "))
+		}
+		names, err := db.ListStatefulNamesOnNode(ctx, service.pool, identity.OrganizationID, nodeID)
+		if err != nil {
+			return nil, internalError("list what stays on the node", err)
+		}
+		for _, name := range names {
+			warnings = append(warnings, fmt.Sprintf("%q keeps its data on this node and is not moved: back it up and delete it before you remove the node", name))
+		}
+	}
 	node, err := db.SetNodeDrain(ctx, service.pool, identity.OrganizationID, nodeID, request.GetDraining(), db.AuditActor{
 		UserID: identity.UserID, Email: identity.Email,
 	})
+	if errors.Is(err, db.ErrPanelServerNode) {
+		return nil, failedPrecondition(err.Error())
+	}
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}
-	return &paasv1.DrainNodeResponse{Node: nodeToProto(node)}, nil
+	return &paasv1.DrainNodeResponse{Node: nodeToProto(node), Warnings: warnings}, nil
 }
 
 func desiredWorkloadToProto(item db.DesiredWorkload) *paasv1.DesiredWorkload {
@@ -634,6 +921,10 @@ func desiredWorkloadToProto(item db.DesiredWorkload) *paasv1.DesiredWorkload {
 		HostPort: item.HostPort, ContainerPort: item.ContainerPort,
 		DesiredGeneration: item.DesiredGeneration, Action: item.Action, Runtime: runtime,
 		NetworkName: item.NetworkName, NetworkAlias: item.NetworkAlias,
+		UpdateStrategy: item.UpdateStrategy, SurgeHostPort: item.SurgeHostPort, ReadinessPath: item.ReadinessPath,
+		ProbeSpecJson:    item.ProbeSpecJSON,
+		VolumeMountsJson: item.VolumeMountsJSON, VolumePendingOpJson: item.VolumePendingOpJSON,
+		WorkloadId: item.WorkloadID, KeepContainer: item.KeepContainer,
 	}
 }
 
@@ -656,4 +947,129 @@ func (service AgentService) UpdateNodeSchedule(ctx context.Context, request *paa
 		return nil, invalidArgument(err.Error())
 	}
 	return &paasv1.UpdateNodeScheduleResponse{Node: nodeToProto(node)}, nil
+}
+
+func (service AgentService) RotateNodeToken(ctx context.Context, request *paasv1.RotateNodeTokenRequest) (*paasv1.RotateNodeTokenResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	nodeID := strings.TrimSpace(request.GetNodeId())
+	if nodeID == "" {
+		return nil, invalidArgument("node_id is required")
+	}
+	node, err := db.RequestNodeTokenRotation(ctx, service.pool, identity.OrganizationID, nodeID, db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	if err != nil {
+		return nil, invalidArgument(err.Error())
+	}
+	return &paasv1.RotateNodeTokenResponse{
+		Node:    nodeToProto(node),
+		Message: "Rotation queued. The next agent heartbeat receives a new token and persists it (15m grace for the old token).",
+	}, nil
+}
+
+func (service AgentService) RotateNodeWireGuardKeys(ctx context.Context, request *paasv1.RotateNodeWireGuardKeysRequest) (*paasv1.RotateNodeWireGuardKeysResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	nodeID := strings.TrimSpace(request.GetNodeId())
+	if nodeID == "" {
+		return nil, invalidArgument("node_id is required")
+	}
+	rotated, err := db.RotateNodeWireGuardKeys(ctx, service.pool, identity.OrganizationID, nodeID, db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	if err != nil {
+		return nil, invalidArgument(err.Error())
+	}
+	return &paasv1.RotateNodeWireGuardKeysResponse{
+		Node:        nodeToProto(rotated.Node),
+		Message:     "WireGuard keys rotated; overlay address kept. Peers refresh on next heartbeat (network_generation bumped).",
+		WgPublicKey: rotated.WGPublicKey,
+		WgAddress:   rotated.WGAddress,
+	}, nil
+}
+
+func (service AgentService) RevokeNodeToken(ctx context.Context, request *paasv1.RevokeNodeTokenRequest) (*paasv1.RevokeNodeTokenResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	nodeID := strings.TrimSpace(request.GetNodeId())
+	if nodeID == "" {
+		return nil, invalidArgument("node_id is required")
+	}
+	node, err := db.RevokeNodeToken(ctx, service.pool, identity.OrganizationID, nodeID, db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	if err != nil {
+		if strings.Contains(err.Error(), "node not found") {
+			return nil, connect.NewError(connect.CodeNotFound, err.Error())
+		}
+		return nil, invalidArgument(err.Error())
+	}
+	return &paasv1.RevokeNodeTokenResponse{Node: nodeToProto(node)}, nil
+}
+
+func (service AgentService) DeleteNode(ctx context.Context, request *paasv1.DeleteNodeRequest) (*paasv1.DeleteNodeResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	nodeID := strings.TrimSpace(request.GetNodeId())
+	if nodeID == "" {
+		return nil, invalidArgument("node_id is required")
+	}
+	err := db.DeleteNode(ctx, service.pool, identity.OrganizationID, nodeID, db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	if err != nil {
+		if errors.Is(err, db.ErrCannotDeleteLocalNode) {
+			return nil, invalidArgument(err.Error())
+		}
+		if errors.Is(err, db.ErrNodeHasActiveWorkloads) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		}
+		if strings.Contains(err.Error(), "node not found") {
+			return nil, connect.NewError(connect.CodeNotFound, "node not found")
+		}
+		return nil, internalError("delete node", err)
+	}
+	return &paasv1.DeleteNodeResponse{}, nil
+}
+
+func (service AgentService) SetNodeClientCert(ctx context.Context, request *paasv1.SetNodeClientCertRequest) (*paasv1.SetNodeClientCertResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	nodeID := strings.TrimSpace(request.GetNodeId())
+	if nodeID == "" {
+		return nil, invalidArgument("node_id is required")
+	}
+	node, err := db.SetNodeClientCertSHA256(ctx, service.pool, identity.OrganizationID, nodeID, request.GetCertificateSha256(), db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	if err != nil {
+		return nil, invalidArgument(err.Error())
+	}
+	return &paasv1.SetNodeClientCertResponse{Node: nodeToProto(node)}, nil
 }

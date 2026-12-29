@@ -1,12 +1,16 @@
 package db
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/limits"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -19,25 +23,34 @@ type NodeCapabilities struct {
 	KVMLevel         uint32
 	Hostname         string
 	AgentVersion     string
+	Address          string // The IP that the panel sees. Empty keeps the previous one.
 }
 
 type Node struct {
-	ID               string
-	OrganizationID   string
-	Name             string
-	Status           string
-	LastSeenAt       *time.Time
-	Capabilities     NodeCapabilities
-	IsLocal          bool
-	CPUUsagePercent  float64
-	MemoryFreeMB     int64
-	DiskFreeMB       int64
-	Role             string
-	Cordoned         bool
-	Draining         bool
-	Zone             string
-	Labels           map[string]string
-	ReportedWorkloadIDs []string
+	ID                      string
+	OrganizationID          string
+	Name                    string
+	Status                  string
+	LastSeenAt              *time.Time
+	Capabilities            NodeCapabilities
+	IsLocal                 bool
+	CPUUsagePercent         float64
+	MemoryFreeMB            int64
+	DiskFreeMB              int64
+	DiskTotalMB             int64
+	DiskAlert               string // low or critical
+	AutomaticImageCleanup   bool
+	DiskUse                 *DiskUse // nil: not measured
+	Role                    string
+	Cordoned                bool
+	Draining                bool
+	Zone                    string
+	Labels                  map[string]string
+	ReportedWorkloadIDs     []string
+	DesiredAgentVersion     string
+	CredentialRotatePending bool
+	ClientCertConfigured    bool
+	TokenRevoked            bool
 }
 
 type JoinToken struct {
@@ -83,6 +96,9 @@ func CreateJoinToken(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 }
 
 func EnrollNode(ctx context.Context, pool *pgxpool.Pool, joinTokenHash, nodeTokenHash []byte, nodeName string, caps NodeCapabilities) (Node, string, error) {
+	if HostedMode() && bytes.Equal(joinTokenHash, installerTokenHash()) {
+		return Node{}, "", ErrPanelServerNode
+	}
 	nodeName = strings.TrimSpace(nodeName)
 	if nodeName == "" {
 		nodeName = "node"
@@ -116,6 +132,15 @@ func EnrollNode(ctx context.Context, pool *pgxpool.Pool, joinTokenHash, nodeToke
 
 	if err := WithTenant(ctx, tx, organizationID); err != nil {
 		return Node{}, "", err
+	}
+
+	scale := limits.FromEnv()
+	var nodeCount int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM nodes WHERE organization_id = $1::uuid`, organizationID).Scan(&nodeCount); err != nil {
+		return Node{}, "", err
+	}
+	if nodeCount >= scale.MaxNodesPerOrg {
+		return Node{}, "", fmt.Errorf("organization already has %d nodes (NORIX_MAX_NODES_PER_ORG=%d)", nodeCount, scale.MaxNodesPerOrg)
 	}
 
 	nodeName, err = uniqueNodeName(ctx, tx, organizationID, nodeName)
@@ -191,25 +216,40 @@ func uniqueNodeName(ctx context.Context, tx pgx.Tx, organizationID, base string)
 func FindNodeByTokenHash(ctx context.Context, pool *pgxpool.Pool, tokenHash []byte) (Node, error) {
 	var node Node
 	var lastSeen *time.Time
+	var rotateAt *time.Time
+	var cert *string
 	err := pool.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, name, status, last_seen_at,
 		       cpu_cores, memory_total_mb, docker_socket, containerd_socket,
-		       kvm_level, hostname, agent_version, is_local
+		       kvm_level, hostname, agent_version, is_local,
+		       COALESCE(desired_agent_version, ''),
+		       credential_rotate_requested_at,
+		       client_cert_sha256
 		FROM nodes
-		WHERE token_hash = $1`, tokenHash).Scan(
+		WHERE token_revoked_at IS NULL
+		  AND (
+		    token_hash = $1
+		    OR (
+		      previous_token_hash = $1
+		      AND previous_token_expires_at IS NOT NULL
+		      AND previous_token_expires_at > NOW()
+		    )
+		  )`, tokenHash).Scan(
 		&node.ID, &node.OrganizationID, &node.Name, &node.Status, &lastSeen,
 		&node.Capabilities.CPUCores, &node.Capabilities.MemoryTotalMB,
 		&node.Capabilities.DockerSocket, &node.Capabilities.ContainerdSocket,
 		&node.Capabilities.KVMLevel, &node.Capabilities.Hostname, &node.Capabilities.AgentVersion,
-		&node.IsLocal,
+		&node.IsLocal, &node.DesiredAgentVersion, &rotateAt, &cert,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return Node{}, fmt.Errorf("node credential not found")
+			return Node{}, fmt.Errorf("node credential not found: %w", err)
 		}
 		return Node{}, fmt.Errorf("lookup node credential: %w", err)
 	}
 	node.LastSeenAt = lastSeen
+	node.CredentialRotatePending = rotateAt != nil
+	node.ClientCertConfigured = cert != nil && strings.TrimSpace(*cert) != ""
 	return node, nil
 }
 
@@ -227,9 +267,13 @@ func ListNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) (
 		SELECT id::text, organization_id::text, name, status, last_seen_at,
 		       cpu_cores, memory_total_mb, docker_socket, containerd_socket,
 		       kvm_level, hostname, agent_version, is_local,
-		       cpu_usage_percent, memory_free_mb, disk_free_mb,
+		       cpu_usage_percent, memory_free_mb, disk_free_mb, disk_total_mb, disk_alert, automatic_image_cleanup, `+diskUseColumn+`,
 		       role, cordoned, draining, zone, labels::text,
-		       COALESCE(reported_workload_ids, '{}')
+		       COALESCE(reported_workload_ids, '{}'),
+		       COALESCE(desired_agent_version, ''),
+		       credential_rotate_requested_at,
+		       client_cert_sha256,
+		       token_revoked_at
 		FROM nodes
 		ORDER BY is_local DESC, COALESCE(last_seen_at, created_at) DESC, name`)
 	if err != nil {
@@ -242,18 +286,24 @@ func ListNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) (
 		var node Node
 		var lastSeen *time.Time
 		var labelsText string
+		var rotateAt *time.Time
+		var cert *string
+		var revokedAt *time.Time
 		if err := rows.Scan(
 			&node.ID, &node.OrganizationID, &node.Name, &node.Status, &lastSeen,
 			&node.Capabilities.CPUCores, &node.Capabilities.MemoryTotalMB,
 			&node.Capabilities.DockerSocket, &node.Capabilities.ContainerdSocket,
 			&node.Capabilities.KVMLevel, &node.Capabilities.Hostname, &node.Capabilities.AgentVersion,
-			&node.IsLocal, &node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB,
+			&node.IsLocal, &node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert, &node.AutomaticImageCleanup, &node.DiskUse,
 			&node.Role, &node.Cordoned, &node.Draining, &node.Zone, &labelsText,
-			&node.ReportedWorkloadIDs,
+			&node.ReportedWorkloadIDs, &node.DesiredAgentVersion, &rotateAt, &cert, &revokedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan node: %w", err)
 		}
 		node.LastSeenAt = lastSeen
+		node.CredentialRotatePending = rotateAt != nil
+		node.ClientCertConfigured = cert != nil && strings.TrimSpace(*cert) != ""
+		node.TokenRevoked = revokedAt != nil
 		node.Labels = decodeLabels([]byte(labelsText))
 		if node.Role == "" {
 			node.Role = "worker"
@@ -291,7 +341,7 @@ func HasEnrolledNode(ctx context.Context, pool *pgxpool.Pool, organizationID str
 	return exists, nil
 }
 
-func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, nodeID, status string, caps *NodeCapabilities, cpuUsage float64, memoryFreeMB, diskFreeMB int64, reportedWorkloadIDs []string) error {
+func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, nodeID, status string, caps *NodeCapabilities, cpuUsage float64, memoryFreeMB, diskFreeMB, diskTotalMB int64, diskUse *DiskUse, reportedWorkloadIDs []string) error {
 	if status == "" {
 		status = "online"
 	}
@@ -307,30 +357,38 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 		return err
 	}
 
-	now := time.Now().UTC()
+	// Use Postgres NOW() for last_seen_at so stale checks (also NOW()-based) are not
+	// skewed by CP process clock vs database clock (#236).
 	var affected int64
 	if caps != nil {
 		commandTag, execErr := tx.Exec(ctx, `
 			UPDATE nodes SET
 				status = $3,
-				last_seen_at = $4,
-				updated_at = $4,
-				cpu_cores = $5,
-				memory_total_mb = $6,
-				docker_socket = $7,
-				containerd_socket = $8,
-				kvm_level = $9,
-				hostname = CASE WHEN $10 = '' THEN hostname ELSE $10 END,
-				agent_version = CASE WHEN $11 = '' THEN agent_version ELSE $11 END,
-				cpu_usage_percent = $12,
-				memory_free_mb = $13,
-				disk_free_mb = $14,
-				reported_workload_ids = $15
+				last_seen_at = NOW(),
+				updated_at = NOW(),
+				cpu_cores = $4,
+				memory_total_mb = $5,
+				docker_socket = $6,
+				containerd_socket = $7,
+				kvm_level = $8,
+				hostname = CASE WHEN $9 = '' THEN hostname ELSE $9 END,
+				agent_version = CASE WHEN $10 = '' THEN agent_version ELSE $10 END,
+				cpu_usage_percent = $11,
+				memory_free_mb = $12,
+				disk_free_mb = $13,
+				reported_workload_ids = $14,
+				desired_agent_version = CASE
+					WHEN $10 <> '' AND desired_agent_version <> ''
+						AND regexp_replace(lower($10), '^v', '') = regexp_replace(lower(desired_agent_version), '^v', '')
+					THEN ''
+					ELSE desired_agent_version
+				END,
+				address = CASE WHEN $15 = '' THEN address ELSE $15 END
 			WHERE id = $1::uuid AND organization_id = $2::uuid`,
-			nodeID, organizationID, status, now,
+			nodeID, organizationID, status,
 			caps.CPUCores, caps.MemoryTotalMB, caps.DockerSocket, caps.ContainerdSocket,
 			int32(caps.KVMLevel), caps.Hostname, caps.AgentVersion,
-			cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs,
+			cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs, caps.Address,
 		)
 		if execErr != nil {
 			return fmt.Errorf("update heartbeat: %w", execErr)
@@ -338,11 +396,11 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 		affected = commandTag.RowsAffected()
 	} else {
 		commandTag, execErr := tx.Exec(ctx, `
-			UPDATE nodes SET status = $3, last_seen_at = $4, updated_at = $4,
-				cpu_usage_percent = $5, memory_free_mb = $6, disk_free_mb = $7,
-				reported_workload_ids = $8
+			UPDATE nodes SET status = $3, last_seen_at = NOW(), updated_at = NOW(),
+				cpu_usage_percent = $4, memory_free_mb = $5, disk_free_mb = $6,
+				reported_workload_ids = $7
 			WHERE id = $1::uuid AND organization_id = $2::uuid`,
-			nodeID, organizationID, status, now, cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs,
+			nodeID, organizationID, status, cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs,
 		)
 		if execErr != nil {
 			return fmt.Errorf("update heartbeat: %w", execErr)
@@ -352,28 +410,93 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 	if affected != 1 {
 		return fmt.Errorf("node not found")
 	}
+	if err := recordDisk(ctx, tx, organizationID, nodeID, diskFreeMB, diskTotalMB, diskUse); err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit heartbeat: %w", err)
+	}
+	// Best-effort time series for Overview / GetClusterMetrics (#200).
+	// Gauges already live on `nodes`; samples feed the dashboard chart.
+	_ = InsertMetricSample(ctx, pool, organizationID, nodeID, "node_cpu_usage_percent", nil, cpuUsage)
+	_ = InsertMetricSample(ctx, pool, organizationID, nodeID, "node_memory_free_mb", nil, float64(memoryFreeMB))
+	if diskFreeMB > 0 {
+		_ = InsertMetricSample(ctx, pool, organizationID, nodeID, "node_disk_free_mb", nil, float64(diskFreeMB))
 	}
 	return nil
 }
 
-func MarkStaleNodesOffline(ctx context.Context, pool *pgxpool.Pool, staleAfter time.Duration) (int64, error) {
-	if staleAfter <= 0 {
-		staleAfter = 30 * time.Second
+const (
+	defaultNodeStale = 45 * time.Second
+	// NodeDownMessage is the text of the alert of a node that went offline.
+	NodeDownMessage = "node went offline (heartbeat timeout)"
+)
+
+// NodeStaleAfter is how long after last_seen_at a node is marked offline.
+// Override with NORIX_NODE_STALE_SECS (default 45).
+func NodeStaleAfter() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("NORIX_NODE_STALE_SECS"))
+	if raw == "" {
+		return defaultNodeStale
 	}
-	seconds := int64(staleAfter.Seconds())
-	if seconds < 1 {
-		seconds = 30
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 5 {
+		return defaultNodeStale
 	}
-	tag, err := pool.Exec(ctx, `
-		UPDATE nodes
-		SET status = 'offline', updated_at = NOW()
-		WHERE status = 'online'
-		  AND NOT is_local
-		  AND (last_seen_at IS NULL OR last_seen_at < NOW() - make_interval(secs => $1))`, seconds)
+	if n > 600 {
+		n = 600
+	}
+	return time.Duration(n) * time.Second
+}
+
+// NodesHadTimeToReport is false while a panel that has just started, or has just taken over, cannot
+// know which nodes are down: their last report is old because nobody was listening (#591). Agents
+// retry every 30 seconds at most, so the wait is never shorter than the default.
+func NodesHadTimeToReport(listening time.Duration) bool {
+	return listening >= max(NodeStaleAfter(), defaultNodeStale)
+}
+
+// MarkStaleNodes sets offline the nodes that stopped reporting, with an alert and a notification for
+// each one. It must be the only code that does: only the update that changes a node sees it (#596).
+func MarkStaleNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) ([]Node, error) {
+	var marked []Node
+	err := withTenantTx(ctx, pool, organizationID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			UPDATE nodes SET status = 'offline', updated_at = NOW()
+			WHERE status = 'online'
+			  AND NOT is_local
+			  AND (last_seen_at IS NULL OR last_seen_at < NOW() - make_interval(secs => $1))
+			RETURNING id::text, name, last_seen_at`, int64(NodeStaleAfter().Seconds()))
+		if err != nil {
+			return err
+		}
+		marked, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Node, error) {
+			node := Node{OrganizationID: organizationID, Status: "offline"}
+			return node, row.Scan(&node.ID, &node.Name, &node.LastSeenAt)
+		})
+		if err != nil {
+			return err
+		}
+		for _, node := range marked {
+			seen := ""
+			if node.LastSeenAt != nil {
+				seen = strconv.FormatInt(node.LastSeenAt.Unix(), 10)
+			}
+			if err := EnqueueNotification(ctx, tx, organizationID, "", "node.down", "node.down:"+node.ID+":"+seen, map[string]string{
+				"event": "node.down", "node_id": node.ID, "node_name": node.Name, "message": NodeDownMessage,
+			}); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO ops_alert_events (organization_id, kind, severity, message, resource_type, resource_id)
+				VALUES ($1::uuid, 'node.down', 'critical', $2, 'node', $3)`, organizationID, NodeDownMessage, node.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
-		return 0, fmt.Errorf("mark stale nodes: %w", err)
+		return nil, fmt.Errorf("mark stale nodes: %w", err)
 	}
-	return tag.RowsAffected(), nil
+	return marked, nil
 }

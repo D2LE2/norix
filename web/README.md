@@ -1,73 +1,55 @@
-# Web frontend
+# Norix web dashboard
 
-The Norix frontend is the user-facing shell for bootstrap, authentication and a basic dashboard experience.
+Vite + React 19 control-plane UI.
 
-## Local run
+## Design system (shadcn/ui)
 
-1. Create the environment file:
+Foundation for epic [#172](https://github.com/D2LE2/norix/issues/172) / [#173](https://github.com/D2LE2/norix/issues/173):
 
-```bash
-cp .env.example .env
-```
+- Tailwind CSS v4 (`@tailwindcss/vite`) + semantic tokens in `src/index.css`
+- `components.json` — style `radix-nova`, icons `lucide`
+- Primitives: see [`src/components/ui/`](./src/components/ui/)
+- `cn` helper: `src/lib/utils.ts`
 
-2. Install dependencies:
+**Rule:** new UI should use `@/components/ui/*`. Legacy `src/shared/ui/*` and `App.css` stay until the remaining pages migrate.
 
-```bash
-npm install
-```
+**App shell (#174):** `DashboardShell` + `AppSidebar` use shadcn `SidebarProvider` (icon collapse, mobile Sheet), breadcrumbs, and user `DropdownMenu`.
 
-3. Start the dev server:
+**Shared patterns (#181):**
+- Status → Badge: `src/shared/ui/status-badge.ts` (`statusBadgeVariant`) — used by Overview, Projects, Nodes
+- Toasts: global `<Toaster />` in `main.tsx` (Sonner)
+- Empty / Skeleton: prefer `@/components/ui/empty` + `skeleton` inside Card content
+- Command palette: `CommandPalette` — **Ctrl/Cmd+K** (or header search) jumps to sidebar routes
 
-```bash
-npm run dev -- --host 0.0.0.0
-```
+**A11y (#182):** skip link to `#main-content`, `prefers-reduced-motion` in `index.css`, dark-mode `select/option` contrast, green `--sidebar-primary`.
 
-4. Open:
+### CLI note
 
-```text
-http://127.0.0.1:5173
-```
-
-## Environment variables
-
-```dotenv
-VITE_NORIX_API_URL=http://127.0.0.1:8080/api
-```
-
-## Build and preview
+Prefer the **local** binary:
 
 ```bash
-npm run build
-npm run preview -- --host 0.0.0.0
+cd web
+./node_modules/.bin/shadcn add dialog
 ```
 
-## Architecture
-
-The frontend follows a lightweight Atomic Design split:
-
-- shared/ui: buttons, inputs and generic UI atoms
-- features/auth/components: bootstrap/login forms
-- features/auth/services: session and API calls
-- App.tsx: state orchestration for bootstrap/login/logout
-
-## Production embed
-
-Production builds are copied into the control plane and served from the Go binary:
+### Dev
 
 ```bash
-# from repo root
-make embed-web
-make control-plane
+bun install
+bun run dev --host 127.0.0.1 --port 5173
 ```
 
-Playwright smoke (requires a running control plane):
+The dev server proxies `/api` (including WebSockets, used by the web shell), `/auth`, `/healthz` and `/status` to `http://127.0.0.1:8080` (see [`vite.config.ts`](./vite.config.ts)).
+
+### Browser tests
+
+`test/smoke/browser.sh` (from the root of the repository) builds Norix, starts it with a disposable database and a real agent, and runs the Playwright tests of `e2e/`: create, deploy, open, assign a domain and delete an application, sign-in, 2FA, and the errors of each delete. CI runs it on every change (#314).
 
 ```bash
-NORIX_E2E=1 npm run test:e2e
+cd web && bun install && npx playwright install chromium && cd ..
+test/smoke/browser.sh                      # everything, about 5 minutes
+test/smoke/browser.sh lifecycle -g UI      # one test; the arguments go to playwright
+npx --prefix web playwright show-trace web/test-results/<test>/trace.zip   # what happened, step by step
 ```
 
-## Notes
-
-- Auth bootstrap/login plus an authenticated projects/workloads dashboard.
-- Deploy remains disabled until a runtime agent is enrolled (S3/S4).
-- Same-origin `/api` is the default API URL for the embedded UI.
+It needs Docker, Go, Rust, `jq`, `curl` and `openssl`, and only removes the containers that it creates.

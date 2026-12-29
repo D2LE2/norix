@@ -2,22 +2,28 @@ package api
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/D2LE2/norix/control-plane/internal/db"
+	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
+	"github.com/D2LE2/norix/control-plane/internal/limits"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
-	paasv1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
 )
 
 type WorkloadService struct{ pool *pgxpool.Pool }
 
 func NewWorkloadService(pool *pgxpool.Pool) WorkloadService { return WorkloadService{pool: pool} }
 
+// runtimeName reads "not set" as a container: the CLI, the MCP server, the Terraform provider and the
+// SDKs do not send a runtime.
 func runtimeName(runtime paasv1.RuntimeType) (string, error) {
 	values := map[paasv1.RuntimeType]string{
+		paasv1.RuntimeType_RUNTIME_TYPE_UNSPECIFIED:    "container",
 		paasv1.RuntimeType_RUNTIME_TYPE_CONTAINER:      "container",
 		paasv1.RuntimeType_RUNTIME_TYPE_DOCKER_COMPOSE: "docker-compose",
 		paasv1.RuntimeType_RUNTIME_TYPE_MICROVM:        "microvm",
@@ -56,28 +62,83 @@ func workloadFromProto(workload *paasv1.Workload) (db.Workload, error) {
 	if replicas <= 0 {
 		replicas = 1
 	}
+	if err := limits.FromEnv().CheckReplicas(replicas); err != nil {
+		return db.Workload{}, err
+	}
+	probes, err := db.DecodeProbeSpec(workload.GetProbeSpecJson())
+	if err != nil {
+		return db.Workload{}, invalidArgument("the health checks are not valid: " + err.Error())
+	}
 	return db.Workload{
-		ID:             workload.GetId(),
-		ProjectID:      workload.GetProjectId(),
-		Name:           strings.TrimSpace(workload.GetName()),
-		Runtime:        runtime,
-		ImageOrSource:  workload.GetImageOrSource(),
-		Environment:    workload.GetEnvVars(),
-		CPUShares:      workload.GetCpuShares(),
-		MemoryLimitMB:  workload.GetMemoryLimitMb(),
-		Domain:         strings.TrimSpace(workload.GetDomain()),
-		ContainerPort:  workload.GetContainerPort(),
-		SourceKind:     sourceKind,
-		GitURL:         gitURL,
-		GitRef:         strings.TrimSpace(workload.GetGitRef()),
-		DockerfilePath: strings.TrimSpace(workload.GetDockerfilePath()),
+		ID:                 workload.GetId(),
+		ProjectID:          workload.GetProjectId(),
+		EnvironmentID:      strings.TrimSpace(workload.GetEnvironmentId()),
+		Name:               strings.TrimSpace(workload.GetName()),
+		Runtime:            runtime,
+		ImageOrSource:      workload.GetImageOrSource(),
+		Environment:        workload.GetEnvVars(),
+		CPUShares:          workload.GetCpuShares(),
+		MemoryLimitMB:      workload.GetMemoryLimitMb(),
+		Domain:             strings.TrimSpace(workload.GetDomain()),
+		ContainerPort:      workload.GetContainerPort(),
+		PreferredHostPort:  workload.GetPreferredHostPort(),
+		SourceKind:         sourceKind,
+		GitURL:             gitURL,
+		GitRef:             strings.TrimSpace(workload.GetGitRef()),
+		DockerfilePath:     strings.TrimSpace(workload.GetDockerfilePath()),
 		ReplicaCount:       replicas,
 		ScheduleStrategy:   strategy,
 		RequireKVM:         workload.GetRequireKvm() || db.RequireKVMForRuntime(runtime),
 		PreferredZone:      strings.TrimSpace(workload.GetPreferredZone()),
 		AffinityLabels:     workload.GetAffinityLabels(),
 		AntiAffinityLabels: workload.GetAntiAffinityLabels(),
+		UpdateStrategy:     workload.GetUpdateStrategy(),
+		MaxSurge:           workload.GetMaxSurge(),
+		MaxUnavailable:     workload.GetMaxUnavailable(),
+		ProbeSpec:          probes,
+		VolumeMounts:       volumeMountsFromProto(workload.GetVolumeMounts()),
+		PreferredNodeID:    workload.PreferredNodeId,
 	}, nil
+}
+
+func volumeMountsFromProto(in []*paasv1.VolumeMount) []db.VolumeMount {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]db.VolumeMount, 0, len(in))
+	for _, m := range in {
+		if m == nil {
+			continue
+		}
+		out = append(out, db.VolumeMount{
+			Name: m.GetName(), MountPath: m.GetMountPath(), ReadOnly: m.GetReadOnly(),
+		})
+	}
+	return out
+}
+
+func volumeMountsToProto(in []db.VolumeMount) []*paasv1.VolumeMount {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]*paasv1.VolumeMount, 0, len(in))
+	for _, m := range in {
+		out = append(out, &paasv1.VolumeMount{
+			Name: m.Name, MountPath: m.MountPath, ReadOnly: m.ReadOnly,
+		})
+	}
+	return out
+}
+
+func replicasToProto(in []db.ReplicaPlace) []*paasv1.WorkloadReplica {
+	out := make([]*paasv1.WorkloadReplica, 0, len(in))
+	for _, r := range in {
+		out = append(out, &paasv1.WorkloadReplica{
+			Index: r.Index, NodeId: r.NodeID, NodeName: r.NodeName, Status: r.Status, Ready: r.Ready,
+			Endpoint: appEndpoint(r.NodeAddress, r.HostPort, ownPrefixes()),
+		})
+	}
+	return out
 }
 
 func workloadToProto(workload db.Workload) *paasv1.Workload {
@@ -93,17 +154,13 @@ func workloadToProto(workload db.Workload) *paasv1.Workload {
 	case "static-site":
 		runtime = paasv1.RuntimeType_RUNTIME_TYPE_STATIC_SITE
 	}
-	endpoint := ""
-	if workload.HostPort > 0 {
-		endpoint = fmt.Sprintf("http://127.0.0.1:%d", workload.HostPort)
-	}
 	return &paasv1.Workload{
-		Id: workload.ID, ProjectId: workload.ProjectID, Name: workload.Name, Runtime: runtime,
-		ImageOrSource: workload.ImageOrSource, EnvVars: workload.Environment, CpuShares: workload.CPUShares,
+		Id: workload.ID, ProjectId: workload.ProjectID, EnvironmentId: workload.EnvironmentID, Name: workload.Name, Runtime: runtime,
+		ImageOrSource: workload.ImageOrSource, EnvVars: db.MaskEnvironment(workload.Environment), CpuShares: workload.CPUShares,
 		MemoryLimitMb: workload.MemoryLimitMB, Domain: workload.Domain, Status: status,
 		DesiredGeneration: workload.DesiredGeneration, ObservedGeneration: workload.ObservedGeneration,
-		HostPort: workload.HostPort, ContainerPort: workload.ContainerPort,
-		AssignedNodeId: workload.AssignedNodeID, Endpoint: endpoint,
+		HostPort: workload.HostPort, PreferredHostPort: workload.PreferredHostPort, ContainerPort: workload.ContainerPort,
+		AssignedNodeId: workload.AssignedNodeID, Endpoint: appEndpoint(workload.NodeAddress, workload.HostPort, ownPrefixes()),
 		LastError: workload.LastError, ContainerId: workload.ContainerID,
 		SourceKind: workload.SourceKind, GitUrl: workload.GitURL, GitRef: workload.GitRef,
 		DockerfilePath: workload.DockerfilePath, LatestBuildId: workload.LatestBuildID,
@@ -111,6 +168,12 @@ func workloadToProto(workload db.Workload) *paasv1.Workload {
 		RequireKvm: workload.RequireKVM, PreferredZone: workload.PreferredZone,
 		AffinityLabels: workload.AffinityLabels, AntiAffinityLabels: workload.AntiAffinityLabels,
 		StackId: workload.StackID, ComposeService: workload.ComposeService, ComposeSpecJson: workload.ComposeSpecJSON,
+		UpdateStrategy: workload.UpdateStrategy, MaxSurge: workload.MaxSurge, MaxUnavailable: workload.MaxUnavailable,
+		ProbeSpecJson: db.ProbeSpecJSON(workload.ProbeSpec), Ready: workload.Ready, ProbeStatusJson: workload.ProbeStatusJSON,
+		PreferredNodeId:     workload.PreferredNodeID,
+		Placements:          replicasToProto(workload.Replicas),
+		VolumeMounts:        volumeMountsToProto(workload.VolumeMounts),
+		VolumePendingOpJson: workload.VolumePendingOpJSON, VolumeBackupsJson: workload.VolumeBackupsJSON,
 	}
 }
 
@@ -124,19 +187,14 @@ func (service WorkloadService) CreateWorkload(ctx context.Context, request *paas
 	}
 	workload, err := workloadFromProto(request.GetWorkload())
 	if err != nil {
-		return nil, err
+		return nil, invalidArgument(err.Error())
 	}
-	cpu := int32(1)
-	if workload.CPUShares > 0 {
-		cpu = int32(workload.CPUShares / 1024)
-		if cpu < 1 {
-			cpu = 1
+	if workload.GitURL != "" {
+		if err := gitssrf.ValidateGitURL(workload.GitURL); err != nil {
+			return nil, invalidArgument(err.Error())
 		}
 	}
-	if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, workload.ProjectID, db.QuotaDelta{
-		AdditionalCPU:      cpu,
-		AdditionalMemoryMB: workload.MemoryLimitMB,
-	}); err != nil {
+	if err := roomForWorkload(ctx, service.pool, identity.OrganizationID, workload); err != nil {
 		return nil, err
 	}
 	created, err := db.CreateWorkload(ctx, service.pool, identity.OrganizationID, workload, db.AuditActor{
@@ -144,12 +202,73 @@ func (service WorkloadService) CreateWorkload(ctx context.Context, request *paas
 		Email:  identity.Email,
 	})
 	if err != nil {
-		if strings.Contains(err.Error(), "required") {
-			return nil, invalidArgument(err.Error())
-		}
-		return nil, internalError("create workload", err)
+		return nil, createWorkloadError("create workload", err)
 	}
+	NotifyDesiredChanged("")
 	return &paasv1.CreateWorkloadResponse{Workload: workloadToProto(created)}, nil
+}
+
+// roomForWorkload checks the limits of the project before it gets a new application.
+func roomForWorkload(ctx context.Context, pool *pgxpool.Pool, organizationID string, workload db.Workload) error {
+	if err := db.EnsureScaleRoom(ctx, pool, organizationID, workload.ProjectID, "workload"); err != nil {
+		return invalidArgument(err.Error())
+	}
+	replicas := workload.ReplicaCount
+	if replicas <= 0 {
+		replicas = 1
+	}
+	cpu := db.ApproxVCPU(workload.CPUShares)
+	if err := enforceProjectQuota(ctx, pool, organizationID, workload.ProjectID, db.QuotaDelta{
+		AdditionalCPU:       cpu * replicas,
+		AdditionalMemoryMB:  workload.MemoryLimitMB * int64(replicas),
+		AdditionalWorkloads: 1,
+		AdditionalReplicas:  replicas,
+	}); err != nil {
+		return err
+	}
+	return nil
+}
+
+func createWorkloadError(operation string, err error) error {
+	switch {
+	case errors.Is(err, db.ErrEnvironmentInvalid):
+		return environmentError(operation, err)
+	case errors.Is(err, db.ErrCannotDuplicate):
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	case strings.Contains(err.Error(), "required"), strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY"), errors.Is(err, db.ErrPreferredNodeNotFound):
+		return invalidArgument(err.Error())
+	}
+	return internalError(operation, err)
+}
+
+// DuplicateWorkload never sends a value of a variable: the server copies them (#617).
+func (service WorkloadService) DuplicateWorkload(ctx context.Context, request *paasv1.DuplicateWorkloadRequest) (*paasv1.DuplicateWorkloadResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	if request.GetEnvironmentId() == "" {
+		return nil, invalidArgument("environment_id is required")
+	}
+	source, err := db.GetWorkload(ctx, service.pool, identity.OrganizationID, request.GetId())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, "workload not found")
+	}
+	if err != nil {
+		return nil, internalError("load workload", err)
+	}
+	if err := roomForWorkload(ctx, service.pool, identity.OrganizationID, source); err != nil {
+		return nil, err
+	}
+	created, err := db.DuplicateWorkload(ctx, service.pool, identity.OrganizationID, source, request.GetEnvironmentId(), request.GetName(),
+		request.GetOmitVariables(), db.AuditActor{UserID: identity.UserID, Email: identity.Email})
+	if err != nil {
+		return nil, createWorkloadError("duplicate workload", err)
+	}
+	return &paasv1.DuplicateWorkloadResponse{Workload: workloadToProto(created)}, nil
 }
 
 func (service WorkloadService) ListWorkloads(ctx context.Context, request *paasv1.ListWorkloadsRequest) (*paasv1.ListWorkloadsResponse, error) {
@@ -160,7 +279,7 @@ func (service WorkloadService) ListWorkloads(ctx context.Context, request *paasv
 	if request.GetProjectId() == "" {
 		return nil, invalidArgument("project id is required")
 	}
-	stored, err := db.ListWorkloads(ctx, service.pool, identity.OrganizationID, request.GetProjectId())
+	stored, err := db.ListWorkloads(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), request.GetEnvironmentId())
 	if err != nil {
 		return nil, internalError("list workloads", err)
 	}
@@ -181,18 +300,63 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 	}
 	workload, err := workloadFromProto(request.GetWorkload())
 	if err != nil {
-		return nil, err
+		return nil, invalidArgument(err.Error())
+	}
+	existing, err := db.GetWorkload(ctx, service.pool, identity.OrganizationID, workload.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, "workload not found")
+	}
+	if err != nil {
+		return nil, internalError("load workload", err)
+	}
+	if request.GetWorkload().GetRuntime() == paasv1.RuntimeType_RUNTIME_TYPE_UNSPECIFIED {
+		workload.Runtime = existing.Runtime
+	}
+	if workload.GitURL != "" && workload.GitURL != existing.GitURL {
+		if err := gitssrf.ValidateGitURL(workload.GitURL); err != nil {
+			return nil, invalidArgument(err.Error())
+		}
+	}
+	workload.Environment = db.MergeEnvironmentUpdate(existing.OwnEnvironment, workload.Environment)
+	oldReplicas := existing.ReplicaCount
+	if oldReplicas <= 0 {
+		oldReplicas = 1
+	}
+	newReplicas := workload.ReplicaCount
+	if newReplicas <= 0 {
+		newReplicas = 1
+	}
+	oldCPU := db.ApproxVCPU(existing.CPUShares)
+	newCPU := db.ApproxVCPU(workload.CPUShares)
+	deltaCPU := newCPU*newReplicas - oldCPU*oldReplicas
+	deltaMem := workload.MemoryLimitMB*int64(newReplicas) - existing.MemoryLimitMB*int64(oldReplicas)
+	deltaReplicas := newReplicas - oldReplicas
+	if deltaCPU > 0 || deltaMem > 0 || deltaReplicas > 0 {
+		if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, existing.ProjectID, db.QuotaDelta{
+			AdditionalCPU:      maxInt32(0, deltaCPU),
+			AdditionalMemoryMB: maxInt64(0, deltaMem),
+			AdditionalReplicas: maxInt32(0, deltaReplicas),
+		}); err != nil {
+			return nil, err
+		}
 	}
 	updated, err := db.UpdateWorkload(ctx, service.pool, identity.OrganizationID, workload, db.AuditActor{
 		UserID: identity.UserID,
 		Email:  identity.Email,
 	})
+	if errors.Is(err, db.ErrEnvironmentInvalid) {
+		return nil, environmentError("update workload", err)
+	}
 	if err != nil {
-		if strings.Contains(err.Error(), "required") {
+		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrPreferredNodeNotFound) {
 			return nil, invalidArgument(err.Error())
+		}
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
 		}
 		return nil, internalError("update workload", err)
 	}
+	NotifyDesiredChanged("")
 	return &paasv1.UpdateWorkloadResponse{Workload: workloadToProto(updated)}, nil
 }
 
@@ -207,16 +371,54 @@ func (service WorkloadService) DeleteWorkload(ctx context.Context, request *paas
 	if request.GetId() == "" {
 		return nil, invalidArgument("workload id is required")
 	}
-	if err := db.DeleteWorkload(ctx, service.pool, identity.OrganizationID, request.GetId(), db.AuditActor{
+	remove := db.DeleteWorkload
+	if request.GetForce() {
+		remove = db.ForceDeleteWorkload
+	}
+	if err := remove(ctx, service.pool, identity.OrganizationID, request.GetId(), db.AuditActor{
 		UserID: identity.UserID,
 		Email:  identity.Email,
 	}); err != nil {
 		if strings.Contains(err.Error(), "workload not found") {
 			return nil, connect.NewError(connect.CodeNotFound, "workload not found")
 		}
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
+		}
 		return nil, internalError("delete workload", err)
 	}
+	NotifyDesiredChanged("")
 	return &paasv1.DeleteWorkloadResponse{}, nil
+}
+
+func (service WorkloadService) StopWorkload(ctx context.Context, request *paasv1.StopWorkloadRequest) (*paasv1.StopWorkloadResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	if request.GetWorkloadId() == "" {
+		return nil, invalidArgument("workload id is required")
+	}
+	if service.pool == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "database is not configured")
+	}
+	if err := db.StopWorkload(ctx, service.pool, identity.OrganizationID, request.GetWorkloadId(), db.AuditActor{
+		UserID: identity.UserID,
+		Email:  identity.Email,
+	}); err != nil {
+		if strings.Contains(err.Error(), "workload not found") {
+			return nil, connect.NewError(connect.CodeNotFound, "workload not found")
+		}
+		if strings.Contains(err.Error(), "cannot be stopped") {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		}
+		return nil, internalError("stop workload", err)
+	}
+	NotifyDesiredChanged("")
+	return &paasv1.StopWorkloadResponse{Status: "stopped"}, nil
 }
 
 func (service WorkloadService) Deploy(ctx context.Context, request *paasv1.DeployRequest) (*paasv1.DeployResponse, error) {
@@ -248,6 +450,18 @@ func (service WorkloadService) Deploy(ctx context.Context, request *paasv1.Deplo
 	if containerPort <= 0 {
 		containerPort = 80
 	}
+	preferred := request.GetHostPort()
+	if preferred <= 0 {
+		preferred = request.GetWorkload().GetPreferredHostPort()
+	}
+	if preferred > 0 {
+		if err := db.SetPreferredHostPort(ctx, service.pool, identity.OrganizationID, workloadID, preferred); err != nil {
+			if strings.Contains(err.Error(), "host port") || strings.Contains(err.Error(), "out of range") {
+				return nil, invalidArgument(err.Error())
+			}
+			return nil, internalError("set preferred host port", err)
+		}
+	}
 	deployment, _, err := db.DeployWorkload(ctx, service.pool, identity.OrganizationID, workloadID, "", 0, containerPort, db.AuditActor{
 		UserID: identity.UserID,
 		Email:  identity.Email,
@@ -256,11 +470,15 @@ func (service WorkloadService) Deploy(ctx context.Context, request *paasv1.Deplo
 		if strings.Contains(err.Error(), "workload not found") {
 			return nil, connect.NewError(connect.CodeNotFound, "workload not found")
 		}
-		if strings.Contains(err.Error(), "unschedulable") || strings.Contains(err.Error(), "no feasible") || strings.Contains(err.Error(), "no online") {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		if strings.Contains(err.Error(), "host port") || strings.Contains(err.Error(), "already allocated") || strings.Contains(err.Error(), "out of range") {
+			return nil, invalidArgument(err.Error())
+		}
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
 		}
 		return nil, internalError("deploy workload", err)
 	}
+	NotifyDesiredChanged(deployment.NodeID)
 	return &paasv1.DeployResponse{
 		DeploymentId:   deployment.ID,
 		Status:         deployment.Status,
@@ -307,6 +525,9 @@ func (service WorkloadService) DeployFromGit(ctx context.Context, request *paasv
 	if gitURL == "" {
 		return nil, invalidArgument("git url is required")
 	}
+	if err := gitssrf.ValidateGitURL(gitURL); err != nil {
+		return nil, invalidArgument(err.Error())
+	}
 	build, err := db.CreateBuild(
 		ctx,
 		service.pool,
@@ -320,17 +541,21 @@ func (service WorkloadService) DeployFromGit(ctx context.Context, request *paasv
 		db.AuditActor{UserID: identity.UserID, Email: identity.Email},
 	)
 	if err != nil {
-		if strings.Contains(err.Error(), "no online agent") || strings.Contains(err.Error(), "no runtime") {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
 		}
 		if strings.Contains(err.Error(), "workload not found") {
 			return nil, connect.NewError(connect.CodeNotFound, "workload not found")
 		}
-		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") {
+		if strings.Contains(err.Error(), "required") ||
+			strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") ||
+			strings.Contains(err.Error(), "not allowed") ||
+			strings.Contains(err.Error(), "git url") {
 			return nil, invalidArgument(err.Error())
 		}
 		return nil, internalError("create build", err)
 	}
+	NotifyDesiredChanged(build.AssignedNodeID)
 	return &paasv1.DeployFromGitResponse{
 		BuildId:    build.ID,
 		WorkloadId: build.WorkloadID,
@@ -407,11 +632,14 @@ func (service WorkloadService) AssignDomain(ctx context.Context, request *paasv1
 		db.AuditActor{UserID: identity.UserID, Email: identity.Email},
 	)
 	if err != nil {
-		if strings.Contains(err.Error(), "required") {
+		if errors.Is(err, db.ErrInvalidHostname) || strings.Contains(err.Error(), "required") {
 			return nil, invalidArgument(err.Error())
 		}
 		if strings.Contains(err.Error(), "workload not found") {
 			return nil, connect.NewError(connect.CodeNotFound, "workload not found")
+		}
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
 		}
 		return nil, internalError("assign domain", err)
 	}
@@ -455,6 +683,99 @@ func (service WorkloadService) UnassignDomain(ctx context.Context, request *paas
 		return nil, internalError("unassign domain", err)
 	}
 	return &paasv1.UnassignDomainResponse{}, nil
+}
+
+func (service WorkloadService) ListWorkloadReleases(ctx context.Context, request *paasv1.ListWorkloadReleasesRequest) (*paasv1.ListWorkloadReleasesResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	workloadID := strings.TrimSpace(request.GetWorkloadId())
+	if workloadID == "" {
+		return nil, invalidArgument("workload_id is required")
+	}
+	items, err := db.ListWorkloadReleases(ctx, service.pool, identity.OrganizationID, workloadID, int(request.GetLimit()))
+	if err != nil {
+		return nil, internalError("list releases", err)
+	}
+	out := make([]*paasv1.WorkloadRelease, 0, len(items))
+	for _, item := range items {
+		out = append(out, releaseToProto(item))
+	}
+	return &paasv1.ListWorkloadReleasesResponse{Releases: out}, nil
+}
+
+func (service WorkloadService) RollbackWorkload(ctx context.Context, request *paasv1.RollbackWorkloadRequest) (*paasv1.RollbackWorkloadResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	workloadID := strings.TrimSpace(request.GetWorkloadId())
+	releaseID := strings.TrimSpace(request.GetReleaseId())
+	if workloadID == "" || releaseID == "" {
+		return nil, invalidArgument("workload_id and release_id are required")
+	}
+	rel, err := db.GetWorkloadRelease(ctx, service.pool, identity.OrganizationID, releaseID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, "release not found")
+	}
+	if rel.WorkloadID != workloadID {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "release does not belong to workload")
+	}
+	dep, _, recorded, err := db.RollbackWorkloadToRelease(ctx, service.pool, identity.OrganizationID, releaseID, db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	}, "rollback")
+	if err != nil {
+		if mapped := placementFailedPrecondition(err); mapped != nil {
+			return nil, mapped
+		}
+		return nil, internalError("rollback workload", err)
+	}
+	NotifyDesiredChanged(dep.NodeID)
+	return &paasv1.RollbackWorkloadResponse{
+		DeploymentId:   dep.ID,
+		Status:         dep.Status,
+		HostPort:       dep.HostPort,
+		AssignedNodeId: dep.NodeID,
+		Release:        releaseToProto(recorded),
+	}, nil
+}
+
+func (service WorkloadService) RevealWorkloadEnv(ctx context.Context, request *paasv1.RevealWorkloadEnvRequest) (*paasv1.RevealWorkloadEnvResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	workloadID := strings.TrimSpace(request.GetWorkloadId())
+	if workloadID == "" {
+		return nil, invalidArgument("workload_id is required")
+	}
+	env, err := db.RevealWorkloadEnvironment(ctx, service.pool, identity.OrganizationID, workloadID, db.AuditActor{
+		UserID: identity.UserID, Email: identity.Email,
+	})
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			return nil, connect.NewError(connect.CodeNotFound, "workload not found")
+		}
+		return nil, internalError("reveal env", err)
+	}
+	return &paasv1.RevealWorkloadEnvResponse{EnvVars: env}, nil
+}
+
+func releaseToProto(rel db.WorkloadRelease) *paasv1.WorkloadRelease {
+	return &paasv1.WorkloadRelease{
+		Id: rel.ID, WorkloadId: rel.WorkloadID, DeploymentId: rel.DeploymentID,
+		Generation: rel.Generation, ImageOrSource: rel.ImageOrSource, ImageDigest: rel.ImageDigest,
+		EnvVars: rel.Environment, ContainerPort: rel.ContainerPort, CpuShares: rel.CPUShares,
+		MemoryLimitMb: rel.MemoryLimitMB, Source: rel.Source,
+		CreatedAt: rel.CreatedAt.UTC().Format(time.RFC3339),
+	}
 }
 
 func domainToProto(route db.DomainRoute) *paasv1.DomainRoute {

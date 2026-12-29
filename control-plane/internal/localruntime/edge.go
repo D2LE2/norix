@@ -6,13 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/xiron902224/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/db"
 )
 
 type edgeState struct {
@@ -45,7 +46,7 @@ func (runtime *Runtime) ApplyEdge(ctx context.Context, plan db.DesiredEdgePlan) 
 		previousConfig = prev.LastConfig
 	}
 
-	configJSON, routeStatuses, buildLogs, err := buildCaddyConfig(plan)
+	configJSON, routeStatuses, buildLogs, err := buildCaddyConfig(plan, adminConfig(previousConfig, os.Getenv("NORIX_CADDY_ADMIN_LISTEN")))
 	logs = append(logs, buildLogs...)
 	if err != nil {
 		return db.ObservedEdge{
@@ -79,32 +80,22 @@ func (runtime *Runtime) ApplyEdge(ctx context.Context, plan db.DesiredEdgePlan) 
 		}
 	}
 
-	// Health-check upserted upstreams; rollback if any fail.
+	var unhealthy []string
 	for _, route := range plan.Routes {
 		if route.Action != "upsert" || route.Upstream == "" {
 			continue
 		}
+		if !agentCanProbeUpstream(route.Upstream) {
+			routeStatuses[route.DomainID] = "active"
+			logs = append(logs, fmt.Sprintf("skip health check for %s → %s (project network)", route.Hostname, route.Upstream))
+			continue
+		}
 		if err := healthCheck(ctx, healthUpstreamURL(route.Upstream)); err != nil {
 			logs = append(logs, fmt.Sprintf("health check failed for %s → %s: %v", route.Hostname, route.Upstream, err))
-			if previousConfig != "" {
-				_ = loadCaddyConfig(ctx, admin, previousConfig)
-				logs = append(logs, "rolled back previous caddy config after health failure")
-				return db.ObservedEdge{
-					Generation:    plan.Generation,
-					Status:        "rolled_back",
-					Message:       err.Error(),
-					LogLines:      logs,
-					RouteStatuses: failAll(plan, err.Error()),
-				}
-			}
+			// Only this domain has a problem. Going back would also undo the changes of the others.
 			routeStatuses[route.DomainID] = "failed"
-			return db.ObservedEdge{
-				Generation:    plan.Generation,
-				Status:        "failed",
-				Message:       err.Error(),
-				LogLines:      logs,
-				RouteStatuses: routeStatuses,
-			}
+			unhealthy = append(unhealthy, route.Hostname+": "+err.Error())
+			continue
 		}
 		routeStatuses[route.DomainID] = "active"
 		logs = append(logs, fmt.Sprintf("healthy %s → %s", route.Hostname, route.Upstream))
@@ -115,12 +106,30 @@ func (runtime *Runtime) ApplyEdge(ctx context.Context, plan db.DesiredEdgePlan) 
 	return db.ObservedEdge{
 		Generation:    plan.Generation,
 		Status:        "active",
+		Message:       strings.Join(unhealthy, "; "),
 		LogLines:      logs,
 		RouteStatuses: routeStatuses,
 	}
 }
 
-func buildCaddyConfig(plan db.DesiredEdgePlan) (string, map[string]string, []string, error) {
+// adminConfig keeps the admin settings Caddy already has: the admin API has no authentication, so
+// Norix never opens it wider than the operator did (#369). nil leaves Caddy its own default:
+// CADDY_ADMIN or localhost:2019.
+func adminConfig(currentConfig, listenOverride string) map[string]any {
+	var current struct {
+		Admin map[string]any `json:"admin"`
+	}
+	_ = json.Unmarshal([]byte(currentConfig), &current)
+	if listen := strings.TrimSpace(listenOverride); listen != "" {
+		if current.Admin == nil {
+			current.Admin = map[string]any{}
+		}
+		current.Admin["listen"] = listen
+	}
+	return current.Admin
+}
+
+func buildCaddyConfig(plan db.DesiredEdgePlan, admin map[string]any) (string, map[string]string, []string, error) {
 	logs := []string{}
 	routeStatuses := map[string]string{}
 	apps := map[string]any{
@@ -148,14 +157,7 @@ func buildCaddyConfig(plan db.DesiredEdgePlan) (string, map[string]string, []str
 			continue
 		}
 		handler := map[string]any{
-			"handle": []any{
-				map[string]any{
-					"handler": "reverse_proxy",
-					"upstreams": []any{
-						map[string]any{"dial": strings.TrimPrefix(strings.TrimPrefix(route.Upstream, "http://"), "https://")},
-					},
-				},
-			},
+			"handle": []any{appProxy(route)},
 			"match": []any{
 				map[string]any{"host": []string{route.Hostname}},
 			},
@@ -214,10 +216,9 @@ func buildCaddyConfig(plan db.DesiredEdgePlan) (string, map[string]string, []str
 	}
 	_ = hasACME
 
-	// Keep admin on all interfaces so host-published :2019 keeps working after /load.
-	payload := map[string]any{
-		"admin": map[string]any{"listen": "0.0.0.0:2019"},
-		"apps":  apps,
+	payload := map[string]any{"apps": apps}
+	if admin != nil {
+		payload["admin"] = admin
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -290,8 +291,51 @@ func loadCaddyConfig(ctx context.Context, admin, configJSON string) error {
 	return nil
 }
 
+// appProxy is the same handler as app_proxy in agent/src/edge.rs.
+func appProxy(route db.DesiredEdgeRoute) map[string]any {
+	upstreams := route.Upstreams
+	if len(upstreams) == 0 {
+		upstreams = []string{route.Upstream}
+	}
+	dials := make([]any, 0, len(upstreams))
+	for _, upstream := range upstreams {
+		dials = append(dials, map[string]any{"dial": strings.TrimPrefix(strings.TrimPrefix(upstream, "http://"), "https://")})
+	}
+	proxy := map[string]any{
+		"handler":   "reverse_proxy",
+		"upstreams": dials,
+		"load_balancing": map[string]any{
+			"selection_policy": map[string]any{"policy": "round_robin"},
+			"try_duration":     "5s",
+		},
+		"stream_close_delay": "5m",
+	}
+	if len(dials) > 1 {
+		proxy["health_checks"] = map[string]any{"passive": map[string]any{"fail_duration": "10s"}}
+	}
+	return proxy
+}
+
 func healthUpstreamURL(upstream string) string {
 	return strings.Replace(upstream, "host.docker.internal", "127.0.0.1", 1)
+}
+
+// agentCanProbeUpstream is false for Docker DNS names on a project network.
+// The agent process is not on that network, so a failed probe must not roll
+// back every other route (#146).
+func agentCanProbeUpstream(upstream string) bool {
+	host := strings.TrimPrefix(strings.TrimPrefix(upstream, "http://"), "https://")
+	if i := strings.Index(host, "/"); i >= 0 {
+		host = host[:i]
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	switch host {
+	case "localhost", "127.0.0.1", "::1", "host.docker.internal":
+		return true
+	}
+	return net.ParseIP(host) != nil
 }
 
 // CaddyMissingHosts reports whether the live Caddy config lacks any of the

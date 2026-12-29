@@ -7,7 +7,7 @@ package paasv1connect
 import (
 	connect "connectrpc.com/connect/v2"
 	context "context"
-	v1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
+	v1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	sync "sync"
 )
 
@@ -29,6 +29,9 @@ const (
 	// WorkloadServiceCreateWorkloadProcedure is the procedure name of the WorkloadService's
 	// CreateWorkload RPC.
 	WorkloadServiceCreateWorkloadProcedure = "/v1.WorkloadService/CreateWorkload"
+	// WorkloadServiceDuplicateWorkloadProcedure is the procedure name of the WorkloadService's
+	// DuplicateWorkload RPC.
+	WorkloadServiceDuplicateWorkloadProcedure = "/v1.WorkloadService/DuplicateWorkload"
 	// WorkloadServiceDeployProcedure is the procedure name of the WorkloadService's Deploy RPC.
 	WorkloadServiceDeployProcedure = "/v1.WorkloadService/Deploy"
 	// WorkloadServiceDeployFromGitProcedure is the procedure name of the WorkloadService's
@@ -40,6 +43,21 @@ const (
 	// WorkloadServiceDeployComposeStackProcedure is the procedure name of the WorkloadService's
 	// DeployComposeStack RPC.
 	WorkloadServiceDeployComposeStackProcedure = "/v1.WorkloadService/DeployComposeStack"
+	// WorkloadServiceCreateComposeStackProcedure is the procedure name of the WorkloadService's
+	// CreateComposeStack RPC.
+	WorkloadServiceCreateComposeStackProcedure = "/v1.WorkloadService/CreateComposeStack"
+	// WorkloadServiceListComposeStacksProcedure is the procedure name of the WorkloadService's
+	// ListComposeStacks RPC.
+	WorkloadServiceListComposeStacksProcedure = "/v1.WorkloadService/ListComposeStacks"
+	// WorkloadServiceGetComposeStackProcedure is the procedure name of the WorkloadService's
+	// GetComposeStack RPC.
+	WorkloadServiceGetComposeStackProcedure = "/v1.WorkloadService/GetComposeStack"
+	// WorkloadServiceUpdateComposeStackProcedure is the procedure name of the WorkloadService's
+	// UpdateComposeStack RPC.
+	WorkloadServiceUpdateComposeStackProcedure = "/v1.WorkloadService/UpdateComposeStack"
+	// WorkloadServiceComposeStackActionProcedure is the procedure name of the WorkloadService's
+	// ComposeStackAction RPC.
+	WorkloadServiceComposeStackActionProcedure = "/v1.WorkloadService/ComposeStackAction"
 	// WorkloadServiceListWorkloadsProcedure is the procedure name of the WorkloadService's
 	// ListWorkloads RPC.
 	WorkloadServiceListWorkloadsProcedure = "/v1.WorkloadService/ListWorkloads"
@@ -49,6 +67,9 @@ const (
 	// WorkloadServiceDeleteWorkloadProcedure is the procedure name of the WorkloadService's
 	// DeleteWorkload RPC.
 	WorkloadServiceDeleteWorkloadProcedure = "/v1.WorkloadService/DeleteWorkload"
+	// WorkloadServiceStopWorkloadProcedure is the procedure name of the WorkloadService's StopWorkload
+	// RPC.
+	WorkloadServiceStopWorkloadProcedure = "/v1.WorkloadService/StopWorkload"
 	// WorkloadServiceGetWorkloadLogsProcedure is the procedure name of the WorkloadService's
 	// GetWorkloadLogs RPC.
 	WorkloadServiceGetWorkloadLogsProcedure = "/v1.WorkloadService/GetWorkloadLogs"
@@ -66,6 +87,54 @@ const (
 	// WorkloadServiceUnassignDomainProcedure is the procedure name of the WorkloadService's
 	// UnassignDomain RPC.
 	WorkloadServiceUnassignDomainProcedure = "/v1.WorkloadService/UnassignDomain"
+	// WorkloadServiceListWorkloadReleasesProcedure is the procedure name of the WorkloadService's
+	// ListWorkloadReleases RPC.
+	WorkloadServiceListWorkloadReleasesProcedure = "/v1.WorkloadService/ListWorkloadReleases"
+	// WorkloadServiceRollbackWorkloadProcedure is the procedure name of the WorkloadService's
+	// RollbackWorkload RPC.
+	WorkloadServiceRollbackWorkloadProcedure = "/v1.WorkloadService/RollbackWorkload"
+	// WorkloadServiceRevealWorkloadEnvProcedure is the procedure name of the WorkloadService's
+	// RevealWorkloadEnv RPC.
+	WorkloadServiceRevealWorkloadEnvProcedure = "/v1.WorkloadService/RevealWorkloadEnv"
+	// WorkloadServiceBackupWorkloadVolumeProcedure is the procedure name of the WorkloadService's
+	// BackupWorkloadVolume RPC.
+	WorkloadServiceBackupWorkloadVolumeProcedure = "/v1.WorkloadService/BackupWorkloadVolume"
+	// WorkloadServiceDeleteWorkloadVolumeProcedure is the procedure name of the WorkloadService's
+	// DeleteWorkloadVolume RPC.
+	WorkloadServiceDeleteWorkloadVolumeProcedure = "/v1.WorkloadService/DeleteWorkloadVolume"
+	// WorkloadServiceListWorkloadVolumeBackupsProcedure is the procedure name of the WorkloadService's
+	// ListWorkloadVolumeBackups RPC.
+	WorkloadServiceListWorkloadVolumeBackupsProcedure = "/v1.WorkloadService/ListWorkloadVolumeBackups"
+	// WorkloadServiceSetWorkloadVolumeBackupsProcedure is the procedure name of the WorkloadService's
+	// SetWorkloadVolumeBackups RPC.
+	WorkloadServiceSetWorkloadVolumeBackupsProcedure = "/v1.WorkloadService/SetWorkloadVolumeBackups"
+	// WorkloadServiceRestoreWorkloadVolumeProcedure is the procedure name of the WorkloadService's
+	// RestoreWorkloadVolume RPC.
+	WorkloadServiceRestoreWorkloadVolumeProcedure = "/v1.WorkloadService/RestoreWorkloadVolume"
+	// WorkloadServiceDeleteWorkloadVolumeBackupProcedure is the procedure name of the WorkloadService's
+	// DeleteWorkloadVolumeBackup RPC.
+	WorkloadServiceDeleteWorkloadVolumeBackupProcedure = "/v1.WorkloadService/DeleteWorkloadVolumeBackup"
+	// WorkloadServiceListApplicationSharedVariablesProcedure is the procedure name of the
+	// WorkloadService's ListApplicationSharedVariables RPC.
+	WorkloadServiceListApplicationSharedVariablesProcedure = "/v1.WorkloadService/ListApplicationSharedVariables"
+	// WorkloadServiceUpsertApplicationSharedVariableProcedure is the procedure name of the
+	// WorkloadService's UpsertApplicationSharedVariable RPC.
+	WorkloadServiceUpsertApplicationSharedVariableProcedure = "/v1.WorkloadService/UpsertApplicationSharedVariable"
+	// WorkloadServiceDeleteApplicationSharedVariableProcedure is the procedure name of the
+	// WorkloadService's DeleteApplicationSharedVariable RPC.
+	WorkloadServiceDeleteApplicationSharedVariableProcedure = "/v1.WorkloadService/DeleteApplicationSharedVariable"
+	// WorkloadServiceListWorkloadVariableRefsProcedure is the procedure name of the WorkloadService's
+	// ListWorkloadVariableRefs RPC.
+	WorkloadServiceListWorkloadVariableRefsProcedure = "/v1.WorkloadService/ListWorkloadVariableRefs"
+	// WorkloadServiceUpsertWorkloadVariableRefProcedure is the procedure name of the WorkloadService's
+	// UpsertWorkloadVariableRef RPC.
+	WorkloadServiceUpsertWorkloadVariableRefProcedure = "/v1.WorkloadService/UpsertWorkloadVariableRef"
+	// WorkloadServiceDeleteWorkloadVariableRefProcedure is the procedure name of the WorkloadService's
+	// DeleteWorkloadVariableRef RPC.
+	WorkloadServiceDeleteWorkloadVariableRefProcedure = "/v1.WorkloadService/DeleteWorkloadVariableRef"
+	// WorkloadServiceListSharedVariableCatalogProcedure is the procedure name of the WorkloadService's
+	// ListSharedVariableCatalog RPC.
+	WorkloadServiceListSharedVariableCatalogProcedure = "/v1.WorkloadService/ListSharedVariableCatalog"
 	// ProjectServiceCreateProjectProcedure is the procedure name of the ProjectService's CreateProject
 	// RPC.
 	ProjectServiceCreateProjectProcedure = "/v1.ProjectService/CreateProject"
@@ -75,6 +144,54 @@ const (
 	// ProjectServiceDeleteProjectProcedure is the procedure name of the ProjectService's DeleteProject
 	// RPC.
 	ProjectServiceDeleteProjectProcedure = "/v1.ProjectService/DeleteProject"
+	// ProjectServiceListNotificationChannelsProcedure is the procedure name of the ProjectService's
+	// ListNotificationChannels RPC.
+	ProjectServiceListNotificationChannelsProcedure = "/v1.ProjectService/ListNotificationChannels"
+	// ProjectServiceUpsertNotificationChannelProcedure is the procedure name of the ProjectService's
+	// UpsertNotificationChannel RPC.
+	ProjectServiceUpsertNotificationChannelProcedure = "/v1.ProjectService/UpsertNotificationChannel"
+	// ProjectServiceDeleteNotificationChannelProcedure is the procedure name of the ProjectService's
+	// DeleteNotificationChannel RPC.
+	ProjectServiceDeleteNotificationChannelProcedure = "/v1.ProjectService/DeleteNotificationChannel"
+	// ProjectServiceTestNotificationChannelProcedure is the procedure name of the ProjectService's
+	// TestNotificationChannel RPC.
+	ProjectServiceTestNotificationChannelProcedure = "/v1.ProjectService/TestNotificationChannel"
+	// ProjectServiceCreateEnvironmentProcedure is the procedure name of the ProjectService's
+	// CreateEnvironment RPC.
+	ProjectServiceCreateEnvironmentProcedure = "/v1.ProjectService/CreateEnvironment"
+	// ProjectServiceListEnvironmentsProcedure is the procedure name of the ProjectService's
+	// ListEnvironments RPC.
+	ProjectServiceListEnvironmentsProcedure = "/v1.ProjectService/ListEnvironments"
+	// ProjectServiceUpdateEnvironmentProcedure is the procedure name of the ProjectService's
+	// UpdateEnvironment RPC.
+	ProjectServiceUpdateEnvironmentProcedure = "/v1.ProjectService/UpdateEnvironment"
+	// ProjectServiceDeleteEnvironmentProcedure is the procedure name of the ProjectService's
+	// DeleteEnvironment RPC.
+	ProjectServiceDeleteEnvironmentProcedure = "/v1.ProjectService/DeleteEnvironment"
+	// ProjectServiceListProjectSharedVariablesProcedure is the procedure name of the ProjectService's
+	// ListProjectSharedVariables RPC.
+	ProjectServiceListProjectSharedVariablesProcedure = "/v1.ProjectService/ListProjectSharedVariables"
+	// ProjectServiceUpsertProjectSharedVariableProcedure is the procedure name of the ProjectService's
+	// UpsertProjectSharedVariable RPC.
+	ProjectServiceUpsertProjectSharedVariableProcedure = "/v1.ProjectService/UpsertProjectSharedVariable"
+	// ProjectServiceDeleteProjectSharedVariableProcedure is the procedure name of the ProjectService's
+	// DeleteProjectSharedVariable RPC.
+	ProjectServiceDeleteProjectSharedVariableProcedure = "/v1.ProjectService/DeleteProjectSharedVariable"
+	// ProjectServiceListEnvironmentSharedVariablesProcedure is the procedure name of the
+	// ProjectService's ListEnvironmentSharedVariables RPC.
+	ProjectServiceListEnvironmentSharedVariablesProcedure = "/v1.ProjectService/ListEnvironmentSharedVariables"
+	// ProjectServiceUpsertEnvironmentSharedVariableProcedure is the procedure name of the
+	// ProjectService's UpsertEnvironmentSharedVariable RPC.
+	ProjectServiceUpsertEnvironmentSharedVariableProcedure = "/v1.ProjectService/UpsertEnvironmentSharedVariable"
+	// ProjectServiceDeleteEnvironmentSharedVariableProcedure is the procedure name of the
+	// ProjectService's DeleteEnvironmentSharedVariable RPC.
+	ProjectServiceDeleteEnvironmentSharedVariableProcedure = "/v1.ProjectService/DeleteEnvironmentSharedVariable"
+	// ProjectServiceListAppTemplatesProcedure is the procedure name of the ProjectService's
+	// ListAppTemplates RPC.
+	ProjectServiceListAppTemplatesProcedure = "/v1.ProjectService/ListAppTemplates"
+	// ProjectServiceDeployAppTemplateProcedure is the procedure name of the ProjectService's
+	// DeployAppTemplate RPC.
+	ProjectServiceDeployAppTemplateProcedure = "/v1.ProjectService/DeployAppTemplate"
 )
 
 var (
@@ -83,6 +200,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("CreateWorkload"),
 			Procedure:  WorkloadServiceCreateWorkloadProcedure,
+		}
+	})
+	workloadServiceDuplicateWorkloadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("DuplicateWorkload"),
+			Procedure:  WorkloadServiceDuplicateWorkloadProcedure,
 		}
 	})
 	workloadServiceDeploySpec = sync.OnceValue(func() connect.Spec {
@@ -113,6 +237,41 @@ var (
 			Procedure:  WorkloadServiceDeployComposeStackProcedure,
 		}
 	})
+	workloadServiceCreateComposeStackSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("CreateComposeStack"),
+			Procedure:  WorkloadServiceCreateComposeStackProcedure,
+		}
+	})
+	workloadServiceListComposeStacksSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("ListComposeStacks"),
+			Procedure:  WorkloadServiceListComposeStacksProcedure,
+		}
+	})
+	workloadServiceGetComposeStackSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("GetComposeStack"),
+			Procedure:  WorkloadServiceGetComposeStackProcedure,
+		}
+	})
+	workloadServiceUpdateComposeStackSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("UpdateComposeStack"),
+			Procedure:  WorkloadServiceUpdateComposeStackProcedure,
+		}
+	})
+	workloadServiceComposeStackActionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("ComposeStackAction"),
+			Procedure:  WorkloadServiceComposeStackActionProcedure,
+		}
+	})
 	workloadServiceListWorkloadsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -132,6 +291,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("DeleteWorkload"),
 			Procedure:  WorkloadServiceDeleteWorkloadProcedure,
+		}
+	})
+	workloadServiceStopWorkloadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("StopWorkload"),
+			Procedure:  WorkloadServiceStopWorkloadProcedure,
 		}
 	})
 	workloadServiceGetWorkloadLogsSpec = sync.OnceValue(func() connect.Spec {
@@ -176,24 +342,160 @@ var (
 			Procedure:  WorkloadServiceUnassignDomainProcedure,
 		}
 	})
+	workloadServiceListWorkloadReleasesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("ListWorkloadReleases"),
+			Procedure:  WorkloadServiceListWorkloadReleasesProcedure,
+		}
+	})
+	workloadServiceRollbackWorkloadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("RollbackWorkload"),
+			Procedure:  WorkloadServiceRollbackWorkloadProcedure,
+		}
+	})
+	workloadServiceRevealWorkloadEnvSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("RevealWorkloadEnv"),
+			Procedure:  WorkloadServiceRevealWorkloadEnvProcedure,
+		}
+	})
+	workloadServiceBackupWorkloadVolumeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("BackupWorkloadVolume"),
+			Procedure:  WorkloadServiceBackupWorkloadVolumeProcedure,
+		}
+	})
+	workloadServiceDeleteWorkloadVolumeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("DeleteWorkloadVolume"),
+			Procedure:  WorkloadServiceDeleteWorkloadVolumeProcedure,
+		}
+	})
+	workloadServiceListWorkloadVolumeBackupsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("ListWorkloadVolumeBackups"),
+			Procedure:  WorkloadServiceListWorkloadVolumeBackupsProcedure,
+		}
+	})
+	workloadServiceSetWorkloadVolumeBackupsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("SetWorkloadVolumeBackups"),
+			Procedure:  WorkloadServiceSetWorkloadVolumeBackupsProcedure,
+		}
+	})
+	workloadServiceRestoreWorkloadVolumeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("RestoreWorkloadVolume"),
+			Procedure:  WorkloadServiceRestoreWorkloadVolumeProcedure,
+		}
+	})
+	workloadServiceDeleteWorkloadVolumeBackupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("DeleteWorkloadVolumeBackup"),
+			Procedure:  WorkloadServiceDeleteWorkloadVolumeBackupProcedure,
+		}
+	})
+	workloadServiceListApplicationSharedVariablesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("ListApplicationSharedVariables"),
+			Procedure:  WorkloadServiceListApplicationSharedVariablesProcedure,
+		}
+	})
+	workloadServiceUpsertApplicationSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("UpsertApplicationSharedVariable"),
+			Procedure:  WorkloadServiceUpsertApplicationSharedVariableProcedure,
+		}
+	})
+	workloadServiceDeleteApplicationSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("DeleteApplicationSharedVariable"),
+			Procedure:  WorkloadServiceDeleteApplicationSharedVariableProcedure,
+		}
+	})
+	workloadServiceListWorkloadVariableRefsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("ListWorkloadVariableRefs"),
+			Procedure:  WorkloadServiceListWorkloadVariableRefsProcedure,
+		}
+	})
+	workloadServiceUpsertWorkloadVariableRefSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("UpsertWorkloadVariableRef"),
+			Procedure:  WorkloadServiceUpsertWorkloadVariableRefProcedure,
+		}
+	})
+	workloadServiceDeleteWorkloadVariableRefSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("DeleteWorkloadVariableRef"),
+			Procedure:  WorkloadServiceDeleteWorkloadVariableRefProcedure,
+		}
+	})
+	workloadServiceListSharedVariableCatalogSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("ListSharedVariableCatalog"),
+			Procedure:  WorkloadServiceListSharedVariableCatalogProcedure,
+		}
+	})
 )
 
 // WorkloadServiceClient is a client for the v1.WorkloadService service.
 type WorkloadServiceClient interface {
 	CreateWorkload(context.Context, *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error)
+	DuplicateWorkload(context.Context, *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error)
 	Deploy(context.Context, *v1.DeployRequest) (*v1.DeployResponse, error)
 	DeployFromGit(context.Context, *v1.DeployFromGitRequest) (*v1.DeployFromGitResponse, error)
 	AnalyzeComposeFromGit(context.Context, *v1.AnalyzeComposeFromGitRequest) (*v1.AnalyzeComposeFromGitResponse, error)
 	DeployComposeStack(context.Context, *v1.DeployComposeStackRequest) (*v1.DeployComposeStackResponse, error)
+	CreateComposeStack(context.Context, *v1.CreateComposeStackRequest) (*v1.CreateComposeStackResponse, error)
+	ListComposeStacks(context.Context, *v1.ListComposeStacksRequest) (*v1.ListComposeStacksResponse, error)
+	GetComposeStack(context.Context, *v1.GetComposeStackRequest) (*v1.GetComposeStackResponse, error)
+	UpdateComposeStack(context.Context, *v1.UpdateComposeStackRequest) (*v1.UpdateComposeStackResponse, error)
+	ComposeStackAction(context.Context, *v1.ComposeStackActionRequest) (*v1.ComposeStackActionResponse, error)
 	ListWorkloads(context.Context, *v1.ListWorkloadsRequest) (*v1.ListWorkloadsResponse, error)
 	UpdateWorkload(context.Context, *v1.UpdateWorkloadRequest) (*v1.UpdateWorkloadResponse, error)
 	DeleteWorkload(context.Context, *v1.DeleteWorkloadRequest) (*v1.DeleteWorkloadResponse, error)
+	StopWorkload(context.Context, *v1.StopWorkloadRequest) (*v1.StopWorkloadResponse, error)
 	GetWorkloadLogs(context.Context, *v1.GetWorkloadLogsRequest) (*v1.GetWorkloadLogsResponse, error)
 	ListBuilds(context.Context, *v1.ListBuildsRequest) (*v1.ListBuildsResponse, error)
 	GetBuildLogs(context.Context, *v1.GetBuildLogsRequest) (*v1.GetBuildLogsResponse, error)
 	AssignDomain(context.Context, *v1.AssignDomainRequest) (*v1.AssignDomainResponse, error)
 	ListDomains(context.Context, *v1.ListDomainsRequest) (*v1.ListDomainsResponse, error)
 	UnassignDomain(context.Context, *v1.UnassignDomainRequest) (*v1.UnassignDomainResponse, error)
+	ListWorkloadReleases(context.Context, *v1.ListWorkloadReleasesRequest) (*v1.ListWorkloadReleasesResponse, error)
+	RollbackWorkload(context.Context, *v1.RollbackWorkloadRequest) (*v1.RollbackWorkloadResponse, error)
+	RevealWorkloadEnv(context.Context, *v1.RevealWorkloadEnvRequest) (*v1.RevealWorkloadEnvResponse, error)
+	BackupWorkloadVolume(context.Context, *v1.BackupWorkloadVolumeRequest) (*v1.BackupWorkloadVolumeResponse, error)
+	DeleteWorkloadVolume(context.Context, *v1.DeleteWorkloadVolumeRequest) (*v1.DeleteWorkloadVolumeResponse, error)
+	ListWorkloadVolumeBackups(context.Context, *v1.ListWorkloadVolumeBackupsRequest) (*v1.ListWorkloadVolumeBackupsResponse, error)
+	SetWorkloadVolumeBackups(context.Context, *v1.SetWorkloadVolumeBackupsRequest) (*v1.SetWorkloadVolumeBackupsResponse, error)
+	RestoreWorkloadVolume(context.Context, *v1.RestoreWorkloadVolumeRequest) (*v1.RestoreWorkloadVolumeResponse, error)
+	DeleteWorkloadVolumeBackup(context.Context, *v1.DeleteWorkloadVolumeBackupRequest) (*v1.DeleteWorkloadVolumeBackupResponse, error)
+	// Application private store + shared refs (#250 / #254).
+	ListApplicationSharedVariables(context.Context, *v1.ListApplicationSharedVariablesRequest) (*v1.ListApplicationSharedVariablesResponse, error)
+	UpsertApplicationSharedVariable(context.Context, *v1.UpsertApplicationSharedVariableRequest) (*v1.UpsertApplicationSharedVariableResponse, error)
+	DeleteApplicationSharedVariable(context.Context, *v1.DeleteApplicationSharedVariableRequest) (*v1.DeleteApplicationSharedVariableResponse, error)
+	ListWorkloadVariableRefs(context.Context, *v1.ListWorkloadVariableRefsRequest) (*v1.ListWorkloadVariableRefsResponse, error)
+	UpsertWorkloadVariableRef(context.Context, *v1.UpsertWorkloadVariableRefRequest) (*v1.UpsertWorkloadVariableRefResponse, error)
+	DeleteWorkloadVariableRef(context.Context, *v1.DeleteWorkloadVariableRefRequest) (*v1.DeleteWorkloadVariableRefResponse, error)
+	ListSharedVariableCatalog(context.Context, *v1.ListSharedVariableCatalogRequest) (*v1.ListSharedVariableCatalogResponse, error)
 }
 
 // NewWorkloadServiceClient constructs a client for the v1.WorkloadService service. Multiple service
@@ -205,19 +507,43 @@ func NewWorkloadServiceClient(client *connect.Client) WorkloadServiceClient {
 // WorkloadServiceHandler is an implementation of the v1.WorkloadService service.
 type WorkloadServiceHandler interface {
 	CreateWorkload(context.Context, *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error)
+	DuplicateWorkload(context.Context, *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error)
 	Deploy(context.Context, *v1.DeployRequest) (*v1.DeployResponse, error)
 	DeployFromGit(context.Context, *v1.DeployFromGitRequest) (*v1.DeployFromGitResponse, error)
 	AnalyzeComposeFromGit(context.Context, *v1.AnalyzeComposeFromGitRequest) (*v1.AnalyzeComposeFromGitResponse, error)
 	DeployComposeStack(context.Context, *v1.DeployComposeStackRequest) (*v1.DeployComposeStackResponse, error)
+	CreateComposeStack(context.Context, *v1.CreateComposeStackRequest) (*v1.CreateComposeStackResponse, error)
+	ListComposeStacks(context.Context, *v1.ListComposeStacksRequest) (*v1.ListComposeStacksResponse, error)
+	GetComposeStack(context.Context, *v1.GetComposeStackRequest) (*v1.GetComposeStackResponse, error)
+	UpdateComposeStack(context.Context, *v1.UpdateComposeStackRequest) (*v1.UpdateComposeStackResponse, error)
+	ComposeStackAction(context.Context, *v1.ComposeStackActionRequest) (*v1.ComposeStackActionResponse, error)
 	ListWorkloads(context.Context, *v1.ListWorkloadsRequest) (*v1.ListWorkloadsResponse, error)
 	UpdateWorkload(context.Context, *v1.UpdateWorkloadRequest) (*v1.UpdateWorkloadResponse, error)
 	DeleteWorkload(context.Context, *v1.DeleteWorkloadRequest) (*v1.DeleteWorkloadResponse, error)
+	StopWorkload(context.Context, *v1.StopWorkloadRequest) (*v1.StopWorkloadResponse, error)
 	GetWorkloadLogs(context.Context, *v1.GetWorkloadLogsRequest) (*v1.GetWorkloadLogsResponse, error)
 	ListBuilds(context.Context, *v1.ListBuildsRequest) (*v1.ListBuildsResponse, error)
 	GetBuildLogs(context.Context, *v1.GetBuildLogsRequest) (*v1.GetBuildLogsResponse, error)
 	AssignDomain(context.Context, *v1.AssignDomainRequest) (*v1.AssignDomainResponse, error)
 	ListDomains(context.Context, *v1.ListDomainsRequest) (*v1.ListDomainsResponse, error)
 	UnassignDomain(context.Context, *v1.UnassignDomainRequest) (*v1.UnassignDomainResponse, error)
+	ListWorkloadReleases(context.Context, *v1.ListWorkloadReleasesRequest) (*v1.ListWorkloadReleasesResponse, error)
+	RollbackWorkload(context.Context, *v1.RollbackWorkloadRequest) (*v1.RollbackWorkloadResponse, error)
+	RevealWorkloadEnv(context.Context, *v1.RevealWorkloadEnvRequest) (*v1.RevealWorkloadEnvResponse, error)
+	BackupWorkloadVolume(context.Context, *v1.BackupWorkloadVolumeRequest) (*v1.BackupWorkloadVolumeResponse, error)
+	DeleteWorkloadVolume(context.Context, *v1.DeleteWorkloadVolumeRequest) (*v1.DeleteWorkloadVolumeResponse, error)
+	ListWorkloadVolumeBackups(context.Context, *v1.ListWorkloadVolumeBackupsRequest) (*v1.ListWorkloadVolumeBackupsResponse, error)
+	SetWorkloadVolumeBackups(context.Context, *v1.SetWorkloadVolumeBackupsRequest) (*v1.SetWorkloadVolumeBackupsResponse, error)
+	RestoreWorkloadVolume(context.Context, *v1.RestoreWorkloadVolumeRequest) (*v1.RestoreWorkloadVolumeResponse, error)
+	DeleteWorkloadVolumeBackup(context.Context, *v1.DeleteWorkloadVolumeBackupRequest) (*v1.DeleteWorkloadVolumeBackupResponse, error)
+	// Application private store + shared refs (#250 / #254).
+	ListApplicationSharedVariables(context.Context, *v1.ListApplicationSharedVariablesRequest) (*v1.ListApplicationSharedVariablesResponse, error)
+	UpsertApplicationSharedVariable(context.Context, *v1.UpsertApplicationSharedVariableRequest) (*v1.UpsertApplicationSharedVariableResponse, error)
+	DeleteApplicationSharedVariable(context.Context, *v1.DeleteApplicationSharedVariableRequest) (*v1.DeleteApplicationSharedVariableResponse, error)
+	ListWorkloadVariableRefs(context.Context, *v1.ListWorkloadVariableRefsRequest) (*v1.ListWorkloadVariableRefsResponse, error)
+	UpsertWorkloadVariableRef(context.Context, *v1.UpsertWorkloadVariableRefRequest) (*v1.UpsertWorkloadVariableRefResponse, error)
+	DeleteWorkloadVariableRef(context.Context, *v1.DeleteWorkloadVariableRefRequest) (*v1.DeleteWorkloadVariableRefResponse, error)
+	ListSharedVariableCatalog(context.Context, *v1.ListSharedVariableCatalogRequest) (*v1.ListSharedVariableCatalogResponse, error)
 }
 
 // RegisterWorkloadServiceHandler registers svc as the v1.WorkloadService implementation on server.
@@ -225,19 +551,42 @@ func RegisterWorkloadServiceHandler(server *connect.Server, svc WorkloadServiceH
 	adapter := workloadServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: workloadServiceCreateWorkloadSpec(), Handler: adapter.createWorkload},
+		connect.Method{Spec: workloadServiceDuplicateWorkloadSpec(), Handler: adapter.duplicateWorkload},
 		connect.Method{Spec: workloadServiceDeploySpec(), Handler: adapter.deploy},
 		connect.Method{Spec: workloadServiceDeployFromGitSpec(), Handler: adapter.deployFromGit},
 		connect.Method{Spec: workloadServiceAnalyzeComposeFromGitSpec(), Handler: adapter.analyzeComposeFromGit},
 		connect.Method{Spec: workloadServiceDeployComposeStackSpec(), Handler: adapter.deployComposeStack},
+		connect.Method{Spec: workloadServiceCreateComposeStackSpec(), Handler: adapter.createComposeStack},
+		connect.Method{Spec: workloadServiceListComposeStacksSpec(), Handler: adapter.listComposeStacks},
+		connect.Method{Spec: workloadServiceGetComposeStackSpec(), Handler: adapter.getComposeStack},
+		connect.Method{Spec: workloadServiceUpdateComposeStackSpec(), Handler: adapter.updateComposeStack},
+		connect.Method{Spec: workloadServiceComposeStackActionSpec(), Handler: adapter.composeStackAction},
 		connect.Method{Spec: workloadServiceListWorkloadsSpec(), Handler: adapter.listWorkloads},
 		connect.Method{Spec: workloadServiceUpdateWorkloadSpec(), Handler: adapter.updateWorkload},
 		connect.Method{Spec: workloadServiceDeleteWorkloadSpec(), Handler: adapter.deleteWorkload},
+		connect.Method{Spec: workloadServiceStopWorkloadSpec(), Handler: adapter.stopWorkload},
 		connect.Method{Spec: workloadServiceGetWorkloadLogsSpec(), Handler: adapter.getWorkloadLogs},
 		connect.Method{Spec: workloadServiceListBuildsSpec(), Handler: adapter.listBuilds},
 		connect.Method{Spec: workloadServiceGetBuildLogsSpec(), Handler: adapter.getBuildLogs},
 		connect.Method{Spec: workloadServiceAssignDomainSpec(), Handler: adapter.assignDomain},
 		connect.Method{Spec: workloadServiceListDomainsSpec(), Handler: adapter.listDomains},
 		connect.Method{Spec: workloadServiceUnassignDomainSpec(), Handler: adapter.unassignDomain},
+		connect.Method{Spec: workloadServiceListWorkloadReleasesSpec(), Handler: adapter.listWorkloadReleases},
+		connect.Method{Spec: workloadServiceRollbackWorkloadSpec(), Handler: adapter.rollbackWorkload},
+		connect.Method{Spec: workloadServiceRevealWorkloadEnvSpec(), Handler: adapter.revealWorkloadEnv},
+		connect.Method{Spec: workloadServiceBackupWorkloadVolumeSpec(), Handler: adapter.backupWorkloadVolume},
+		connect.Method{Spec: workloadServiceDeleteWorkloadVolumeSpec(), Handler: adapter.deleteWorkloadVolume},
+		connect.Method{Spec: workloadServiceListWorkloadVolumeBackupsSpec(), Handler: adapter.listWorkloadVolumeBackups},
+		connect.Method{Spec: workloadServiceSetWorkloadVolumeBackupsSpec(), Handler: adapter.setWorkloadVolumeBackups},
+		connect.Method{Spec: workloadServiceRestoreWorkloadVolumeSpec(), Handler: adapter.restoreWorkloadVolume},
+		connect.Method{Spec: workloadServiceDeleteWorkloadVolumeBackupSpec(), Handler: adapter.deleteWorkloadVolumeBackup},
+		connect.Method{Spec: workloadServiceListApplicationSharedVariablesSpec(), Handler: adapter.listApplicationSharedVariables},
+		connect.Method{Spec: workloadServiceUpsertApplicationSharedVariableSpec(), Handler: adapter.upsertApplicationSharedVariable},
+		connect.Method{Spec: workloadServiceDeleteApplicationSharedVariableSpec(), Handler: adapter.deleteApplicationSharedVariable},
+		connect.Method{Spec: workloadServiceListWorkloadVariableRefsSpec(), Handler: adapter.listWorkloadVariableRefs},
+		connect.Method{Spec: workloadServiceUpsertWorkloadVariableRefSpec(), Handler: adapter.upsertWorkloadVariableRef},
+		connect.Method{Spec: workloadServiceDeleteWorkloadVariableRefSpec(), Handler: adapter.deleteWorkloadVariableRef},
+		connect.Method{Spec: workloadServiceListSharedVariableCatalogSpec(), Handler: adapter.listSharedVariableCatalog},
 	)
 }
 
@@ -246,6 +595,10 @@ type UnimplementedWorkloadServiceHandler struct{}
 
 func (UnimplementedWorkloadServiceHandler) CreateWorkload(context.Context, *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.CreateWorkload is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) DuplicateWorkload(context.Context, *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DuplicateWorkload is not implemented")
 }
 
 func (UnimplementedWorkloadServiceHandler) Deploy(context.Context, *v1.DeployRequest) (*v1.DeployResponse, error) {
@@ -264,6 +617,26 @@ func (UnimplementedWorkloadServiceHandler) DeployComposeStack(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DeployComposeStack is not implemented")
 }
 
+func (UnimplementedWorkloadServiceHandler) CreateComposeStack(context.Context, *v1.CreateComposeStackRequest) (*v1.CreateComposeStackResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.CreateComposeStack is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) ListComposeStacks(context.Context, *v1.ListComposeStacksRequest) (*v1.ListComposeStacksResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.ListComposeStacks is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) GetComposeStack(context.Context, *v1.GetComposeStackRequest) (*v1.GetComposeStackResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.GetComposeStack is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) UpdateComposeStack(context.Context, *v1.UpdateComposeStackRequest) (*v1.UpdateComposeStackResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.UpdateComposeStack is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) ComposeStackAction(context.Context, *v1.ComposeStackActionRequest) (*v1.ComposeStackActionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.ComposeStackAction is not implemented")
+}
+
 func (UnimplementedWorkloadServiceHandler) ListWorkloads(context.Context, *v1.ListWorkloadsRequest) (*v1.ListWorkloadsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.ListWorkloads is not implemented")
 }
@@ -274,6 +647,10 @@ func (UnimplementedWorkloadServiceHandler) UpdateWorkload(context.Context, *v1.U
 
 func (UnimplementedWorkloadServiceHandler) DeleteWorkload(context.Context, *v1.DeleteWorkloadRequest) (*v1.DeleteWorkloadResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DeleteWorkload is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) StopWorkload(context.Context, *v1.StopWorkloadRequest) (*v1.StopWorkloadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.StopWorkload is not implemented")
 }
 
 func (UnimplementedWorkloadServiceHandler) GetWorkloadLogs(context.Context, *v1.GetWorkloadLogsRequest) (*v1.GetWorkloadLogsResponse, error) {
@@ -300,6 +677,70 @@ func (UnimplementedWorkloadServiceHandler) UnassignDomain(context.Context, *v1.U
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.UnassignDomain is not implemented")
 }
 
+func (UnimplementedWorkloadServiceHandler) ListWorkloadReleases(context.Context, *v1.ListWorkloadReleasesRequest) (*v1.ListWorkloadReleasesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.ListWorkloadReleases is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) RollbackWorkload(context.Context, *v1.RollbackWorkloadRequest) (*v1.RollbackWorkloadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.RollbackWorkload is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) RevealWorkloadEnv(context.Context, *v1.RevealWorkloadEnvRequest) (*v1.RevealWorkloadEnvResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.RevealWorkloadEnv is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) BackupWorkloadVolume(context.Context, *v1.BackupWorkloadVolumeRequest) (*v1.BackupWorkloadVolumeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.BackupWorkloadVolume is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) DeleteWorkloadVolume(context.Context, *v1.DeleteWorkloadVolumeRequest) (*v1.DeleteWorkloadVolumeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DeleteWorkloadVolume is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) ListWorkloadVolumeBackups(context.Context, *v1.ListWorkloadVolumeBackupsRequest) (*v1.ListWorkloadVolumeBackupsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.ListWorkloadVolumeBackups is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) SetWorkloadVolumeBackups(context.Context, *v1.SetWorkloadVolumeBackupsRequest) (*v1.SetWorkloadVolumeBackupsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.SetWorkloadVolumeBackups is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) RestoreWorkloadVolume(context.Context, *v1.RestoreWorkloadVolumeRequest) (*v1.RestoreWorkloadVolumeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.RestoreWorkloadVolume is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) DeleteWorkloadVolumeBackup(context.Context, *v1.DeleteWorkloadVolumeBackupRequest) (*v1.DeleteWorkloadVolumeBackupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DeleteWorkloadVolumeBackup is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) ListApplicationSharedVariables(context.Context, *v1.ListApplicationSharedVariablesRequest) (*v1.ListApplicationSharedVariablesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.ListApplicationSharedVariables is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) UpsertApplicationSharedVariable(context.Context, *v1.UpsertApplicationSharedVariableRequest) (*v1.UpsertApplicationSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.UpsertApplicationSharedVariable is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) DeleteApplicationSharedVariable(context.Context, *v1.DeleteApplicationSharedVariableRequest) (*v1.DeleteApplicationSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DeleteApplicationSharedVariable is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) ListWorkloadVariableRefs(context.Context, *v1.ListWorkloadVariableRefsRequest) (*v1.ListWorkloadVariableRefsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.ListWorkloadVariableRefs is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) UpsertWorkloadVariableRef(context.Context, *v1.UpsertWorkloadVariableRefRequest) (*v1.UpsertWorkloadVariableRefResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.UpsertWorkloadVariableRef is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) DeleteWorkloadVariableRef(context.Context, *v1.DeleteWorkloadVariableRefRequest) (*v1.DeleteWorkloadVariableRefResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DeleteWorkloadVariableRef is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) ListSharedVariableCatalog(context.Context, *v1.ListSharedVariableCatalogRequest) (*v1.ListSharedVariableCatalogResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.ListSharedVariableCatalog is not implemented")
+}
+
 type workloadServiceClient struct {
 	client *connect.Client
 }
@@ -307,6 +748,14 @@ type workloadServiceClient struct {
 func (c *workloadServiceClient) CreateWorkload(ctx context.Context, req *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error) {
 	var res v1.CreateWorkloadResponse
 	if err := c.client.CallUnary(ctx, workloadServiceCreateWorkloadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) DuplicateWorkload(ctx context.Context, req *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error) {
+	var res v1.DuplicateWorkloadResponse
+	if err := c.client.CallUnary(ctx, workloadServiceDuplicateWorkloadSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -344,6 +793,46 @@ func (c *workloadServiceClient) DeployComposeStack(ctx context.Context, req *v1.
 	return &res, nil
 }
 
+func (c *workloadServiceClient) CreateComposeStack(ctx context.Context, req *v1.CreateComposeStackRequest) (*v1.CreateComposeStackResponse, error) {
+	var res v1.CreateComposeStackResponse
+	if err := c.client.CallUnary(ctx, workloadServiceCreateComposeStackSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) ListComposeStacks(ctx context.Context, req *v1.ListComposeStacksRequest) (*v1.ListComposeStacksResponse, error) {
+	var res v1.ListComposeStacksResponse
+	if err := c.client.CallUnary(ctx, workloadServiceListComposeStacksSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) GetComposeStack(ctx context.Context, req *v1.GetComposeStackRequest) (*v1.GetComposeStackResponse, error) {
+	var res v1.GetComposeStackResponse
+	if err := c.client.CallUnary(ctx, workloadServiceGetComposeStackSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) UpdateComposeStack(ctx context.Context, req *v1.UpdateComposeStackRequest) (*v1.UpdateComposeStackResponse, error) {
+	var res v1.UpdateComposeStackResponse
+	if err := c.client.CallUnary(ctx, workloadServiceUpdateComposeStackSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) ComposeStackAction(ctx context.Context, req *v1.ComposeStackActionRequest) (*v1.ComposeStackActionResponse, error) {
+	var res v1.ComposeStackActionResponse
+	if err := c.client.CallUnary(ctx, workloadServiceComposeStackActionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *workloadServiceClient) ListWorkloads(ctx context.Context, req *v1.ListWorkloadsRequest) (*v1.ListWorkloadsResponse, error) {
 	var res v1.ListWorkloadsResponse
 	if err := c.client.CallUnary(ctx, workloadServiceListWorkloadsSpec(), req, &res); err != nil {
@@ -363,6 +852,14 @@ func (c *workloadServiceClient) UpdateWorkload(ctx context.Context, req *v1.Upda
 func (c *workloadServiceClient) DeleteWorkload(ctx context.Context, req *v1.DeleteWorkloadRequest) (*v1.DeleteWorkloadResponse, error) {
 	var res v1.DeleteWorkloadResponse
 	if err := c.client.CallUnary(ctx, workloadServiceDeleteWorkloadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) StopWorkload(ctx context.Context, req *v1.StopWorkloadRequest) (*v1.StopWorkloadResponse, error) {
+	var res v1.StopWorkloadResponse
+	if err := c.client.CallUnary(ctx, workloadServiceStopWorkloadSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -416,6 +913,134 @@ func (c *workloadServiceClient) UnassignDomain(ctx context.Context, req *v1.Unas
 	return &res, nil
 }
 
+func (c *workloadServiceClient) ListWorkloadReleases(ctx context.Context, req *v1.ListWorkloadReleasesRequest) (*v1.ListWorkloadReleasesResponse, error) {
+	var res v1.ListWorkloadReleasesResponse
+	if err := c.client.CallUnary(ctx, workloadServiceListWorkloadReleasesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) RollbackWorkload(ctx context.Context, req *v1.RollbackWorkloadRequest) (*v1.RollbackWorkloadResponse, error) {
+	var res v1.RollbackWorkloadResponse
+	if err := c.client.CallUnary(ctx, workloadServiceRollbackWorkloadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) RevealWorkloadEnv(ctx context.Context, req *v1.RevealWorkloadEnvRequest) (*v1.RevealWorkloadEnvResponse, error) {
+	var res v1.RevealWorkloadEnvResponse
+	if err := c.client.CallUnary(ctx, workloadServiceRevealWorkloadEnvSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) BackupWorkloadVolume(ctx context.Context, req *v1.BackupWorkloadVolumeRequest) (*v1.BackupWorkloadVolumeResponse, error) {
+	var res v1.BackupWorkloadVolumeResponse
+	if err := c.client.CallUnary(ctx, workloadServiceBackupWorkloadVolumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) DeleteWorkloadVolume(ctx context.Context, req *v1.DeleteWorkloadVolumeRequest) (*v1.DeleteWorkloadVolumeResponse, error) {
+	var res v1.DeleteWorkloadVolumeResponse
+	if err := c.client.CallUnary(ctx, workloadServiceDeleteWorkloadVolumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) ListWorkloadVolumeBackups(ctx context.Context, req *v1.ListWorkloadVolumeBackupsRequest) (*v1.ListWorkloadVolumeBackupsResponse, error) {
+	var res v1.ListWorkloadVolumeBackupsResponse
+	if err := c.client.CallUnary(ctx, workloadServiceListWorkloadVolumeBackupsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) SetWorkloadVolumeBackups(ctx context.Context, req *v1.SetWorkloadVolumeBackupsRequest) (*v1.SetWorkloadVolumeBackupsResponse, error) {
+	var res v1.SetWorkloadVolumeBackupsResponse
+	if err := c.client.CallUnary(ctx, workloadServiceSetWorkloadVolumeBackupsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) RestoreWorkloadVolume(ctx context.Context, req *v1.RestoreWorkloadVolumeRequest) (*v1.RestoreWorkloadVolumeResponse, error) {
+	var res v1.RestoreWorkloadVolumeResponse
+	if err := c.client.CallUnary(ctx, workloadServiceRestoreWorkloadVolumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) DeleteWorkloadVolumeBackup(ctx context.Context, req *v1.DeleteWorkloadVolumeBackupRequest) (*v1.DeleteWorkloadVolumeBackupResponse, error) {
+	var res v1.DeleteWorkloadVolumeBackupResponse
+	if err := c.client.CallUnary(ctx, workloadServiceDeleteWorkloadVolumeBackupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) ListApplicationSharedVariables(ctx context.Context, req *v1.ListApplicationSharedVariablesRequest) (*v1.ListApplicationSharedVariablesResponse, error) {
+	var res v1.ListApplicationSharedVariablesResponse
+	if err := c.client.CallUnary(ctx, workloadServiceListApplicationSharedVariablesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) UpsertApplicationSharedVariable(ctx context.Context, req *v1.UpsertApplicationSharedVariableRequest) (*v1.UpsertApplicationSharedVariableResponse, error) {
+	var res v1.UpsertApplicationSharedVariableResponse
+	if err := c.client.CallUnary(ctx, workloadServiceUpsertApplicationSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) DeleteApplicationSharedVariable(ctx context.Context, req *v1.DeleteApplicationSharedVariableRequest) (*v1.DeleteApplicationSharedVariableResponse, error) {
+	var res v1.DeleteApplicationSharedVariableResponse
+	if err := c.client.CallUnary(ctx, workloadServiceDeleteApplicationSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) ListWorkloadVariableRefs(ctx context.Context, req *v1.ListWorkloadVariableRefsRequest) (*v1.ListWorkloadVariableRefsResponse, error) {
+	var res v1.ListWorkloadVariableRefsResponse
+	if err := c.client.CallUnary(ctx, workloadServiceListWorkloadVariableRefsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) UpsertWorkloadVariableRef(ctx context.Context, req *v1.UpsertWorkloadVariableRefRequest) (*v1.UpsertWorkloadVariableRefResponse, error) {
+	var res v1.UpsertWorkloadVariableRefResponse
+	if err := c.client.CallUnary(ctx, workloadServiceUpsertWorkloadVariableRefSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) DeleteWorkloadVariableRef(ctx context.Context, req *v1.DeleteWorkloadVariableRefRequest) (*v1.DeleteWorkloadVariableRefResponse, error) {
+	var res v1.DeleteWorkloadVariableRefResponse
+	if err := c.client.CallUnary(ctx, workloadServiceDeleteWorkloadVariableRefSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) ListSharedVariableCatalog(ctx context.Context, req *v1.ListSharedVariableCatalogRequest) (*v1.ListSharedVariableCatalogResponse, error) {
+	var res v1.ListSharedVariableCatalogResponse
+	if err := c.client.CallUnary(ctx, workloadServiceListSharedVariableCatalogSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type workloadServiceHandler struct{ svc WorkloadServiceHandler }
 
 func (h workloadServiceHandler) createWorkload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -424,6 +1049,18 @@ func (h workloadServiceHandler) createWorkload(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.CreateWorkload(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) duplicateWorkload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DuplicateWorkloadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DuplicateWorkload(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -478,6 +1115,66 @@ func (h workloadServiceHandler) deployComposeStack(ctx context.Context, _ connec
 	return stream.Send(res)
 }
 
+func (h workloadServiceHandler) createComposeStack(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateComposeStackRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateComposeStack(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) listComposeStacks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListComposeStacksRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListComposeStacks(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) getComposeStack(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetComposeStackRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetComposeStack(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) updateComposeStack(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateComposeStackRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateComposeStack(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) composeStackAction(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ComposeStackActionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ComposeStackAction(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h workloadServiceHandler) listWorkloads(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.ListWorkloadsRequest
 	if err := stream.Receive(&req); err != nil {
@@ -508,6 +1205,18 @@ func (h workloadServiceHandler) deleteWorkload(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.DeleteWorkload(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) stopWorkload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopWorkloadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopWorkload(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -586,6 +1295,198 @@ func (h workloadServiceHandler) unassignDomain(ctx context.Context, _ connect.Sp
 	return stream.Send(res)
 }
 
+func (h workloadServiceHandler) listWorkloadReleases(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListWorkloadReleasesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListWorkloadReleases(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) rollbackWorkload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RollbackWorkloadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RollbackWorkload(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) revealWorkloadEnv(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RevealWorkloadEnvRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RevealWorkloadEnv(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) backupWorkloadVolume(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BackupWorkloadVolumeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BackupWorkloadVolume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) deleteWorkloadVolume(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteWorkloadVolumeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteWorkloadVolume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) listWorkloadVolumeBackups(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListWorkloadVolumeBackupsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListWorkloadVolumeBackups(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) setWorkloadVolumeBackups(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetWorkloadVolumeBackupsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetWorkloadVolumeBackups(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) restoreWorkloadVolume(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestoreWorkloadVolumeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestoreWorkloadVolume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) deleteWorkloadVolumeBackup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteWorkloadVolumeBackupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteWorkloadVolumeBackup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) listApplicationSharedVariables(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListApplicationSharedVariablesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListApplicationSharedVariables(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) upsertApplicationSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpsertApplicationSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpsertApplicationSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) deleteApplicationSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteApplicationSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteApplicationSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) listWorkloadVariableRefs(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListWorkloadVariableRefsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListWorkloadVariableRefs(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) upsertWorkloadVariableRef(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpsertWorkloadVariableRefRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpsertWorkloadVariableRef(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) deleteWorkloadVariableRef(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteWorkloadVariableRefRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteWorkloadVariableRef(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) listSharedVariableCatalog(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSharedVariableCatalogRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSharedVariableCatalog(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 var (
 	projectServiceCreateProjectSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
@@ -608,6 +1509,118 @@ var (
 			Procedure:  ProjectServiceDeleteProjectProcedure,
 		}
 	})
+	projectServiceListNotificationChannelsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("ListNotificationChannels"),
+			Procedure:  ProjectServiceListNotificationChannelsProcedure,
+		}
+	})
+	projectServiceUpsertNotificationChannelSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("UpsertNotificationChannel"),
+			Procedure:  ProjectServiceUpsertNotificationChannelProcedure,
+		}
+	})
+	projectServiceDeleteNotificationChannelSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("DeleteNotificationChannel"),
+			Procedure:  ProjectServiceDeleteNotificationChannelProcedure,
+		}
+	})
+	projectServiceTestNotificationChannelSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("TestNotificationChannel"),
+			Procedure:  ProjectServiceTestNotificationChannelProcedure,
+		}
+	})
+	projectServiceCreateEnvironmentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("CreateEnvironment"),
+			Procedure:  ProjectServiceCreateEnvironmentProcedure,
+		}
+	})
+	projectServiceListEnvironmentsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("ListEnvironments"),
+			Procedure:  ProjectServiceListEnvironmentsProcedure,
+		}
+	})
+	projectServiceUpdateEnvironmentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("UpdateEnvironment"),
+			Procedure:  ProjectServiceUpdateEnvironmentProcedure,
+		}
+	})
+	projectServiceDeleteEnvironmentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("DeleteEnvironment"),
+			Procedure:  ProjectServiceDeleteEnvironmentProcedure,
+		}
+	})
+	projectServiceListProjectSharedVariablesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("ListProjectSharedVariables"),
+			Procedure:  ProjectServiceListProjectSharedVariablesProcedure,
+		}
+	})
+	projectServiceUpsertProjectSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("UpsertProjectSharedVariable"),
+			Procedure:  ProjectServiceUpsertProjectSharedVariableProcedure,
+		}
+	})
+	projectServiceDeleteProjectSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("DeleteProjectSharedVariable"),
+			Procedure:  ProjectServiceDeleteProjectSharedVariableProcedure,
+		}
+	})
+	projectServiceListEnvironmentSharedVariablesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("ListEnvironmentSharedVariables"),
+			Procedure:  ProjectServiceListEnvironmentSharedVariablesProcedure,
+		}
+	})
+	projectServiceUpsertEnvironmentSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("UpsertEnvironmentSharedVariable"),
+			Procedure:  ProjectServiceUpsertEnvironmentSharedVariableProcedure,
+		}
+	})
+	projectServiceDeleteEnvironmentSharedVariableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("DeleteEnvironmentSharedVariable"),
+			Procedure:  ProjectServiceDeleteEnvironmentSharedVariableProcedure,
+		}
+	})
+	projectServiceListAppTemplatesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("ListAppTemplates"),
+			Procedure:  ProjectServiceListAppTemplatesProcedure,
+		}
+	})
+	projectServiceDeployAppTemplateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("ProjectService").Methods().ByName("DeployAppTemplate"),
+			Procedure:  ProjectServiceDeployAppTemplateProcedure,
+		}
+	})
 )
 
 // ProjectServiceClient is a client for the v1.ProjectService service.
@@ -615,6 +1628,23 @@ type ProjectServiceClient interface {
 	CreateProject(context.Context, *v1.CreateProjectRequest) (*v1.CreateProjectResponse, error)
 	ListProjects(context.Context, *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error)
 	DeleteProject(context.Context, *v1.DeleteProjectRequest) (*v1.DeleteProjectResponse, error)
+	ListNotificationChannels(context.Context, *v1.ListNotificationChannelsRequest) (*v1.ListNotificationChannelsResponse, error)
+	UpsertNotificationChannel(context.Context, *v1.UpsertNotificationChannelRequest) (*v1.UpsertNotificationChannelResponse, error)
+	DeleteNotificationChannel(context.Context, *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error)
+	// Sends a message now. Fails with the reason when it does not arrive.
+	TestNotificationChannel(context.Context, *v1.TestNotificationChannelRequest) (*v1.TestNotificationChannelResponse, error)
+	CreateEnvironment(context.Context, *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error)
+	ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error)
+	UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error)
+	DeleteEnvironment(context.Context, *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error)
+	ListProjectSharedVariables(context.Context, *v1.ListProjectSharedVariablesRequest) (*v1.ListProjectSharedVariablesResponse, error)
+	UpsertProjectSharedVariable(context.Context, *v1.UpsertProjectSharedVariableRequest) (*v1.UpsertProjectSharedVariableResponse, error)
+	DeleteProjectSharedVariable(context.Context, *v1.DeleteProjectSharedVariableRequest) (*v1.DeleteProjectSharedVariableResponse, error)
+	ListEnvironmentSharedVariables(context.Context, *v1.ListEnvironmentSharedVariablesRequest) (*v1.ListEnvironmentSharedVariablesResponse, error)
+	UpsertEnvironmentSharedVariable(context.Context, *v1.UpsertEnvironmentSharedVariableRequest) (*v1.UpsertEnvironmentSharedVariableResponse, error)
+	DeleteEnvironmentSharedVariable(context.Context, *v1.DeleteEnvironmentSharedVariableRequest) (*v1.DeleteEnvironmentSharedVariableResponse, error)
+	ListAppTemplates(context.Context, *v1.ListAppTemplatesRequest) (*v1.ListAppTemplatesResponse, error)
+	DeployAppTemplate(context.Context, *v1.DeployAppTemplateRequest) (*v1.DeployAppTemplateResponse, error)
 }
 
 // NewProjectServiceClient constructs a client for the v1.ProjectService service. Multiple service
@@ -628,6 +1658,23 @@ type ProjectServiceHandler interface {
 	CreateProject(context.Context, *v1.CreateProjectRequest) (*v1.CreateProjectResponse, error)
 	ListProjects(context.Context, *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error)
 	DeleteProject(context.Context, *v1.DeleteProjectRequest) (*v1.DeleteProjectResponse, error)
+	ListNotificationChannels(context.Context, *v1.ListNotificationChannelsRequest) (*v1.ListNotificationChannelsResponse, error)
+	UpsertNotificationChannel(context.Context, *v1.UpsertNotificationChannelRequest) (*v1.UpsertNotificationChannelResponse, error)
+	DeleteNotificationChannel(context.Context, *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error)
+	// Sends a message now. Fails with the reason when it does not arrive.
+	TestNotificationChannel(context.Context, *v1.TestNotificationChannelRequest) (*v1.TestNotificationChannelResponse, error)
+	CreateEnvironment(context.Context, *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error)
+	ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error)
+	UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error)
+	DeleteEnvironment(context.Context, *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error)
+	ListProjectSharedVariables(context.Context, *v1.ListProjectSharedVariablesRequest) (*v1.ListProjectSharedVariablesResponse, error)
+	UpsertProjectSharedVariable(context.Context, *v1.UpsertProjectSharedVariableRequest) (*v1.UpsertProjectSharedVariableResponse, error)
+	DeleteProjectSharedVariable(context.Context, *v1.DeleteProjectSharedVariableRequest) (*v1.DeleteProjectSharedVariableResponse, error)
+	ListEnvironmentSharedVariables(context.Context, *v1.ListEnvironmentSharedVariablesRequest) (*v1.ListEnvironmentSharedVariablesResponse, error)
+	UpsertEnvironmentSharedVariable(context.Context, *v1.UpsertEnvironmentSharedVariableRequest) (*v1.UpsertEnvironmentSharedVariableResponse, error)
+	DeleteEnvironmentSharedVariable(context.Context, *v1.DeleteEnvironmentSharedVariableRequest) (*v1.DeleteEnvironmentSharedVariableResponse, error)
+	ListAppTemplates(context.Context, *v1.ListAppTemplatesRequest) (*v1.ListAppTemplatesResponse, error)
+	DeployAppTemplate(context.Context, *v1.DeployAppTemplateRequest) (*v1.DeployAppTemplateResponse, error)
 }
 
 // RegisterProjectServiceHandler registers svc as the v1.ProjectService implementation on server.
@@ -637,6 +1684,22 @@ func RegisterProjectServiceHandler(server *connect.Server, svc ProjectServiceHan
 		connect.Method{Spec: projectServiceCreateProjectSpec(), Handler: adapter.createProject},
 		connect.Method{Spec: projectServiceListProjectsSpec(), Handler: adapter.listProjects},
 		connect.Method{Spec: projectServiceDeleteProjectSpec(), Handler: adapter.deleteProject},
+		connect.Method{Spec: projectServiceListNotificationChannelsSpec(), Handler: adapter.listNotificationChannels},
+		connect.Method{Spec: projectServiceUpsertNotificationChannelSpec(), Handler: adapter.upsertNotificationChannel},
+		connect.Method{Spec: projectServiceDeleteNotificationChannelSpec(), Handler: adapter.deleteNotificationChannel},
+		connect.Method{Spec: projectServiceTestNotificationChannelSpec(), Handler: adapter.testNotificationChannel},
+		connect.Method{Spec: projectServiceCreateEnvironmentSpec(), Handler: adapter.createEnvironment},
+		connect.Method{Spec: projectServiceListEnvironmentsSpec(), Handler: adapter.listEnvironments},
+		connect.Method{Spec: projectServiceUpdateEnvironmentSpec(), Handler: adapter.updateEnvironment},
+		connect.Method{Spec: projectServiceDeleteEnvironmentSpec(), Handler: adapter.deleteEnvironment},
+		connect.Method{Spec: projectServiceListProjectSharedVariablesSpec(), Handler: adapter.listProjectSharedVariables},
+		connect.Method{Spec: projectServiceUpsertProjectSharedVariableSpec(), Handler: adapter.upsertProjectSharedVariable},
+		connect.Method{Spec: projectServiceDeleteProjectSharedVariableSpec(), Handler: adapter.deleteProjectSharedVariable},
+		connect.Method{Spec: projectServiceListEnvironmentSharedVariablesSpec(), Handler: adapter.listEnvironmentSharedVariables},
+		connect.Method{Spec: projectServiceUpsertEnvironmentSharedVariableSpec(), Handler: adapter.upsertEnvironmentSharedVariable},
+		connect.Method{Spec: projectServiceDeleteEnvironmentSharedVariableSpec(), Handler: adapter.deleteEnvironmentSharedVariable},
+		connect.Method{Spec: projectServiceListAppTemplatesSpec(), Handler: adapter.listAppTemplates},
+		connect.Method{Spec: projectServiceDeployAppTemplateSpec(), Handler: adapter.deployAppTemplate},
 	)
 }
 
@@ -653,6 +1716,70 @@ func (UnimplementedProjectServiceHandler) ListProjects(context.Context, *v1.List
 
 func (UnimplementedProjectServiceHandler) DeleteProject(context.Context, *v1.DeleteProjectRequest) (*v1.DeleteProjectResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteProject is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) ListNotificationChannels(context.Context, *v1.ListNotificationChannelsRequest) (*v1.ListNotificationChannelsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.ListNotificationChannels is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) UpsertNotificationChannel(context.Context, *v1.UpsertNotificationChannelRequest) (*v1.UpsertNotificationChannelResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.UpsertNotificationChannel is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) DeleteNotificationChannel(context.Context, *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteNotificationChannel is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) TestNotificationChannel(context.Context, *v1.TestNotificationChannelRequest) (*v1.TestNotificationChannelResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.TestNotificationChannel is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) CreateEnvironment(context.Context, *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.CreateEnvironment is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) ListEnvironments(context.Context, *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.ListEnvironments is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) UpdateEnvironment(context.Context, *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.UpdateEnvironment is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) DeleteEnvironment(context.Context, *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteEnvironment is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) ListProjectSharedVariables(context.Context, *v1.ListProjectSharedVariablesRequest) (*v1.ListProjectSharedVariablesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.ListProjectSharedVariables is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) UpsertProjectSharedVariable(context.Context, *v1.UpsertProjectSharedVariableRequest) (*v1.UpsertProjectSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.UpsertProjectSharedVariable is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) DeleteProjectSharedVariable(context.Context, *v1.DeleteProjectSharedVariableRequest) (*v1.DeleteProjectSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteProjectSharedVariable is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) ListEnvironmentSharedVariables(context.Context, *v1.ListEnvironmentSharedVariablesRequest) (*v1.ListEnvironmentSharedVariablesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.ListEnvironmentSharedVariables is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) UpsertEnvironmentSharedVariable(context.Context, *v1.UpsertEnvironmentSharedVariableRequest) (*v1.UpsertEnvironmentSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.UpsertEnvironmentSharedVariable is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) DeleteEnvironmentSharedVariable(context.Context, *v1.DeleteEnvironmentSharedVariableRequest) (*v1.DeleteEnvironmentSharedVariableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeleteEnvironmentSharedVariable is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) ListAppTemplates(context.Context, *v1.ListAppTemplatesRequest) (*v1.ListAppTemplatesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.ListAppTemplates is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) DeployAppTemplate(context.Context, *v1.DeployAppTemplateRequest) (*v1.DeployAppTemplateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.ProjectService.DeployAppTemplate is not implemented")
 }
 
 type projectServiceClient struct {
@@ -678,6 +1805,134 @@ func (c *projectServiceClient) ListProjects(ctx context.Context, req *v1.ListPro
 func (c *projectServiceClient) DeleteProject(ctx context.Context, req *v1.DeleteProjectRequest) (*v1.DeleteProjectResponse, error) {
 	var res v1.DeleteProjectResponse
 	if err := c.client.CallUnary(ctx, projectServiceDeleteProjectSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) ListNotificationChannels(ctx context.Context, req *v1.ListNotificationChannelsRequest) (*v1.ListNotificationChannelsResponse, error) {
+	var res v1.ListNotificationChannelsResponse
+	if err := c.client.CallUnary(ctx, projectServiceListNotificationChannelsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) UpsertNotificationChannel(ctx context.Context, req *v1.UpsertNotificationChannelRequest) (*v1.UpsertNotificationChannelResponse, error) {
+	var res v1.UpsertNotificationChannelResponse
+	if err := c.client.CallUnary(ctx, projectServiceUpsertNotificationChannelSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) DeleteNotificationChannel(ctx context.Context, req *v1.DeleteNotificationChannelRequest) (*v1.DeleteNotificationChannelResponse, error) {
+	var res v1.DeleteNotificationChannelResponse
+	if err := c.client.CallUnary(ctx, projectServiceDeleteNotificationChannelSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) TestNotificationChannel(ctx context.Context, req *v1.TestNotificationChannelRequest) (*v1.TestNotificationChannelResponse, error) {
+	var res v1.TestNotificationChannelResponse
+	if err := c.client.CallUnary(ctx, projectServiceTestNotificationChannelSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) CreateEnvironment(ctx context.Context, req *v1.CreateEnvironmentRequest) (*v1.CreateEnvironmentResponse, error) {
+	var res v1.CreateEnvironmentResponse
+	if err := c.client.CallUnary(ctx, projectServiceCreateEnvironmentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) ListEnvironments(ctx context.Context, req *v1.ListEnvironmentsRequest) (*v1.ListEnvironmentsResponse, error) {
+	var res v1.ListEnvironmentsResponse
+	if err := c.client.CallUnary(ctx, projectServiceListEnvironmentsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) UpdateEnvironment(ctx context.Context, req *v1.UpdateEnvironmentRequest) (*v1.UpdateEnvironmentResponse, error) {
+	var res v1.UpdateEnvironmentResponse
+	if err := c.client.CallUnary(ctx, projectServiceUpdateEnvironmentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) DeleteEnvironment(ctx context.Context, req *v1.DeleteEnvironmentRequest) (*v1.DeleteEnvironmentResponse, error) {
+	var res v1.DeleteEnvironmentResponse
+	if err := c.client.CallUnary(ctx, projectServiceDeleteEnvironmentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) ListProjectSharedVariables(ctx context.Context, req *v1.ListProjectSharedVariablesRequest) (*v1.ListProjectSharedVariablesResponse, error) {
+	var res v1.ListProjectSharedVariablesResponse
+	if err := c.client.CallUnary(ctx, projectServiceListProjectSharedVariablesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) UpsertProjectSharedVariable(ctx context.Context, req *v1.UpsertProjectSharedVariableRequest) (*v1.UpsertProjectSharedVariableResponse, error) {
+	var res v1.UpsertProjectSharedVariableResponse
+	if err := c.client.CallUnary(ctx, projectServiceUpsertProjectSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) DeleteProjectSharedVariable(ctx context.Context, req *v1.DeleteProjectSharedVariableRequest) (*v1.DeleteProjectSharedVariableResponse, error) {
+	var res v1.DeleteProjectSharedVariableResponse
+	if err := c.client.CallUnary(ctx, projectServiceDeleteProjectSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) ListEnvironmentSharedVariables(ctx context.Context, req *v1.ListEnvironmentSharedVariablesRequest) (*v1.ListEnvironmentSharedVariablesResponse, error) {
+	var res v1.ListEnvironmentSharedVariablesResponse
+	if err := c.client.CallUnary(ctx, projectServiceListEnvironmentSharedVariablesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) UpsertEnvironmentSharedVariable(ctx context.Context, req *v1.UpsertEnvironmentSharedVariableRequest) (*v1.UpsertEnvironmentSharedVariableResponse, error) {
+	var res v1.UpsertEnvironmentSharedVariableResponse
+	if err := c.client.CallUnary(ctx, projectServiceUpsertEnvironmentSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) DeleteEnvironmentSharedVariable(ctx context.Context, req *v1.DeleteEnvironmentSharedVariableRequest) (*v1.DeleteEnvironmentSharedVariableResponse, error) {
+	var res v1.DeleteEnvironmentSharedVariableResponse
+	if err := c.client.CallUnary(ctx, projectServiceDeleteEnvironmentSharedVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) ListAppTemplates(ctx context.Context, req *v1.ListAppTemplatesRequest) (*v1.ListAppTemplatesResponse, error) {
+	var res v1.ListAppTemplatesResponse
+	if err := c.client.CallUnary(ctx, projectServiceListAppTemplatesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) DeployAppTemplate(ctx context.Context, req *v1.DeployAppTemplateRequest) (*v1.DeployAppTemplateResponse, error) {
+	var res v1.DeployAppTemplateResponse
+	if err := c.client.CallUnary(ctx, projectServiceDeployAppTemplateSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -715,6 +1970,198 @@ func (h projectServiceHandler) deleteProject(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.DeleteProject(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) listNotificationChannels(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListNotificationChannelsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListNotificationChannels(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) upsertNotificationChannel(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpsertNotificationChannelRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpsertNotificationChannel(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) deleteNotificationChannel(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteNotificationChannelRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteNotificationChannel(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) testNotificationChannel(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TestNotificationChannelRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TestNotificationChannel(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) createEnvironment(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateEnvironmentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateEnvironment(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) listEnvironments(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListEnvironmentsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListEnvironments(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) updateEnvironment(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateEnvironmentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateEnvironment(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) deleteEnvironment(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteEnvironmentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteEnvironment(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) listProjectSharedVariables(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListProjectSharedVariablesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListProjectSharedVariables(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) upsertProjectSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpsertProjectSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpsertProjectSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) deleteProjectSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteProjectSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteProjectSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) listEnvironmentSharedVariables(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListEnvironmentSharedVariablesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListEnvironmentSharedVariables(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) upsertEnvironmentSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpsertEnvironmentSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpsertEnvironmentSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) deleteEnvironmentSharedVariable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteEnvironmentSharedVariableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteEnvironmentSharedVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) listAppTemplates(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAppTemplatesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAppTemplates(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) deployAppTemplate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeployAppTemplateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeployAppTemplate(ctx, &req)
 	if err != nil {
 		return err
 	}

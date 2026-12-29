@@ -1,6 +1,6 @@
 [Unit]
 Description=Norix control plane
-Documentation=https://github.com/xiron902224/norix
+Documentation=https://github.com/D2LE2/norix
 After=network-online.target docker.service
 Wants=network-online.target
 

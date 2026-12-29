@@ -3,16 +3,28 @@ package localruntime
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/db"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
 )
 
 // Start runs the embedded control-plane reconciler until ctx is cancelled.
+// Container reconcile requires NORIX_EMBEDDED_RUNTIME=1 (#10); otherwise only
+// inventory touch runs (no docker.sock needed on the control-plane container).
 func Start(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	if logger == nil {
 		logger = slog.Default()
+	}
+	if db.HostedMode() {
+		pausePanelServer(ctx, pool, logger)
+		return
+	}
+	if !EmbeddedRuntimeEnabled() {
+		logger.Info("embedded runtime off; workloads need an agent (set NORIX_EMBEDDED_RUNTIME=1 only with a mounted docker.sock)")
+		go touchLoop(ctx, pool, logger)
+		return
 	}
 	runtime, err := Detect(ctx)
 	if err != nil {
@@ -36,11 +48,35 @@ func Start(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	}
 }
 
+// pausePanelServer takes the server of the panel out of the scheduler (#677). It never deletes what
+// is already there.
+func pausePanelServer(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
+	logger.Info("hosted mode: the panel runs nothing from its users on this server", "env", db.HostedModeEnv)
+	orgs, err := db.ListOrganizationIDs(ctx, pool)
+	if err != nil {
+		logger.Error("hosted mode: list organizations", "error", err)
+		return
+	}
+	for _, orgID := range orgs {
+		inUse, err := db.PauseNodesOnPanelServer(ctx, pool, orgID)
+		if err != nil {
+			logger.Error("hosted mode: pause the server of the panel", "org", orgID, "error", err)
+		}
+		for _, node := range inUse {
+			logger.Warn("hosted mode: this server still has apps, databases or Compose apps of users. They were not deleted: move them to another node",
+				"org", orgID, "node", node.Name, "count", node.Things)
+		}
+	}
+}
+
 func touchLoop(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	for {
 		caps := db.DetectHostCapabilities()
+		// Also for an enabled runtime that does not start: nothing would run what is placed here.
+		caps.DockerSocket = false
+		caps.ContainerdSocket = false
 		orgs, err := db.ListOrganizationIDs(ctx, pool)
 		if err != nil {
 			logger.Error("list organizations for local node", "error", err)
@@ -91,7 +127,7 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, runtime *Runtime, logger *
 			logger.Warn("list desired for local node", "org", orgID, "error", err)
 		} else if len(desired) > 0 {
 			observed := runtime.Reconcile(ctx, desired)
-			if err := db.ApplyObservedWorkloads(ctx, pool, orgID, observed); err != nil {
+			if err := db.ApplyObservedWorkloads(ctx, pool, orgID, node.ID, observed); err != nil {
 				logger.Warn("apply observed local workloads", "org", orgID, "error", err)
 			}
 		}
@@ -122,6 +158,7 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, runtime *Runtime, logger *
 			}
 			if edgePlan.Generation > 0 && len(edgePlan.Routes) > 0 {
 				observedEdge := runtime.ApplyEdge(ctx, edgePlan)
+				observedEdge.NodeID = node.ID
 				_ = db.SaveEdgeConfigSnapshot(ctx, pool, orgID, edgePlan.Generation, "")
 				if err := db.ApplyObservedEdge(ctx, pool, orgID, observedEdge, db.AuditActor{Email: "local-runtime"}); err != nil {
 					logger.Warn("apply observed edge", "org", orgID, "error", err)
@@ -134,6 +171,11 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, runtime *Runtime, logger *
 			logger.Warn("desired network plan", "org", orgID, "error", err)
 		} else if networkPlan.Generation > 0 {
 			observedNetwork := runtime.ApplyNetwork(ctx, networkPlan)
+			observedNetwork.EgressStatus = "active"
+			if len(networkPlan.EgressLimits) > 0 {
+				observedNetwork.EgressStatus = "failed"
+				observedNetwork.EgressMessage = "only the agent can limit the internet access of an app"
+			}
 			if err := db.ApplyObservedNetwork(ctx, pool, orgID, node.ID, observedNetwork); err != nil {
 				logger.Warn("apply observed network", "org", orgID, "error", err)
 			}
@@ -149,21 +191,30 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, runtime *Runtime, logger *
 		} else if len(builds) > 0 {
 			logger.Info("running local builds", "org", orgID, "count", len(builds))
 			buildCtx, cancel := context.WithTimeout(ctx, 20*time.Minute)
-			// Apply each build as it finishes so sibling compose services can
-			// deploy instead of waiting on the slowest image in the batch.
+			// Builds run in parallel, up to NORIX_BUILD_CONCURRENCY (#24). Each build is
+			// applied as soon as it finishes so sibling compose services can deploy early.
+			slots := make(chan struct{}, buildConcurrency())
+			var wg sync.WaitGroup
 			for _, build := range builds {
-				observedBuilds := runtime.RunBuilds(buildCtx, []db.DesiredBuild{build}, func(buildID, line string) {
-					if err := db.AppendBuildLogLines(ctx, pool, orgID, buildID, []string{line}); err != nil {
-						logger.Debug("append build log", "build", buildID, "error", err)
+				slots <- struct{}{}
+				wg.Add(1)
+				go func(build db.DesiredBuild) {
+					defer wg.Done()
+					defer func() { <-slots }()
+					observedBuilds := runtime.RunBuilds(buildCtx, []db.DesiredBuild{build}, func(buildID, line string) {
+						if err := db.AppendBuildLogLines(ctx, pool, orgID, buildID, []string{line}); err != nil {
+							logger.Debug("append build log", "build", buildID, "error", err)
+						}
+					})
+					for _, observedBuild := range observedBuilds {
+						observedBuild.LogLines = nil
+						if err := db.ApplyObservedBuild(ctx, pool, orgID, observedBuild, db.AuditActor{Email: "local-runtime"}); err != nil {
+							logger.Warn("apply observed build", "org", orgID, "build", observedBuild.ID, "error", err)
+						}
 					}
-				})
-				for _, observedBuild := range observedBuilds {
-					observedBuild.LogLines = nil
-					if err := db.ApplyObservedBuild(ctx, pool, orgID, observedBuild, db.AuditActor{Email: "local-runtime"}); err != nil {
-						logger.Warn("apply observed build", "org", orgID, "build", observedBuild.ID, "error", err)
-					}
-				}
+				}(build)
 			}
+			wg.Wait()
 			cancel()
 		}
 	}

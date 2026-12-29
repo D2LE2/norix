@@ -7,7 +7,7 @@ package paasv1connect
 import (
 	connect "connectrpc.com/connect/v2"
 	context "context"
-	v1 "github.com/xiron902224/norix/control-plane/internal/gen/v1"
+	v1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	sync "sync"
 )
 
@@ -30,6 +30,9 @@ const (
 	// WasmServiceCreateWasmFunctionProcedure is the procedure name of the WasmService's
 	// CreateWasmFunction RPC.
 	WasmServiceCreateWasmFunctionProcedure = "/v1.WasmService/CreateWasmFunction"
+	// WasmServiceDeleteWasmFunctionProcedure is the procedure name of the WasmService's
+	// DeleteWasmFunction RPC.
+	WasmServiceDeleteWasmFunctionProcedure = "/v1.WasmService/DeleteWasmFunction"
 )
 
 var (
@@ -47,12 +50,21 @@ var (
 			Procedure:  WasmServiceCreateWasmFunctionProcedure,
 		}
 	})
+	wasmServiceDeleteWasmFunctionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_wasm_proto.Services().ByName("WasmService").Methods().ByName("DeleteWasmFunction"),
+			Procedure:  WasmServiceDeleteWasmFunctionProcedure,
+		}
+	})
 )
 
 // WasmServiceClient is a client for the v1.WasmService service.
 type WasmServiceClient interface {
 	ListWasmFunctions(context.Context, *v1.ListWasmFunctionsRequest) (*v1.ListWasmFunctionsResponse, error)
 	CreateWasmFunction(context.Context, *v1.CreateWasmFunctionRequest) (*v1.CreateWasmFunctionResponse, error)
+	// The nodes stop it with their next plan (#307).
+	DeleteWasmFunction(context.Context, *v1.DeleteWasmFunctionRequest) (*v1.DeleteWasmFunctionResponse, error)
 }
 
 // NewWasmServiceClient constructs a client for the v1.WasmService service. Multiple service clients
@@ -65,6 +77,8 @@ func NewWasmServiceClient(client *connect.Client) WasmServiceClient {
 type WasmServiceHandler interface {
 	ListWasmFunctions(context.Context, *v1.ListWasmFunctionsRequest) (*v1.ListWasmFunctionsResponse, error)
 	CreateWasmFunction(context.Context, *v1.CreateWasmFunctionRequest) (*v1.CreateWasmFunctionResponse, error)
+	// The nodes stop it with their next plan (#307).
+	DeleteWasmFunction(context.Context, *v1.DeleteWasmFunctionRequest) (*v1.DeleteWasmFunctionResponse, error)
 }
 
 // RegisterWasmServiceHandler registers svc as the v1.WasmService implementation on server.
@@ -73,6 +87,7 @@ func RegisterWasmServiceHandler(server *connect.Server, svc WasmServiceHandler) 
 	server.Register(
 		connect.Method{Spec: wasmServiceListWasmFunctionsSpec(), Handler: adapter.listWasmFunctions},
 		connect.Method{Spec: wasmServiceCreateWasmFunctionSpec(), Handler: adapter.createWasmFunction},
+		connect.Method{Spec: wasmServiceDeleteWasmFunctionSpec(), Handler: adapter.deleteWasmFunction},
 	)
 }
 
@@ -85,6 +100,10 @@ func (UnimplementedWasmServiceHandler) ListWasmFunctions(context.Context, *v1.Li
 
 func (UnimplementedWasmServiceHandler) CreateWasmFunction(context.Context, *v1.CreateWasmFunctionRequest) (*v1.CreateWasmFunctionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WasmService.CreateWasmFunction is not implemented")
+}
+
+func (UnimplementedWasmServiceHandler) DeleteWasmFunction(context.Context, *v1.DeleteWasmFunctionRequest) (*v1.DeleteWasmFunctionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WasmService.DeleteWasmFunction is not implemented")
 }
 
 type wasmServiceClient struct {
@@ -102,6 +121,14 @@ func (c *wasmServiceClient) ListWasmFunctions(ctx context.Context, req *v1.ListW
 func (c *wasmServiceClient) CreateWasmFunction(ctx context.Context, req *v1.CreateWasmFunctionRequest) (*v1.CreateWasmFunctionResponse, error) {
 	var res v1.CreateWasmFunctionResponse
 	if err := c.client.CallUnary(ctx, wasmServiceCreateWasmFunctionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wasmServiceClient) DeleteWasmFunction(ctx context.Context, req *v1.DeleteWasmFunctionRequest) (*v1.DeleteWasmFunctionResponse, error) {
+	var res v1.DeleteWasmFunctionResponse
+	if err := c.client.CallUnary(ctx, wasmServiceDeleteWasmFunctionSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -127,6 +154,18 @@ func (h wasmServiceHandler) createWasmFunction(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.CreateWasmFunction(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wasmServiceHandler) deleteWasmFunction(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteWasmFunctionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteWasmFunction(ctx, &req)
 	if err != nil {
 		return err
 	}

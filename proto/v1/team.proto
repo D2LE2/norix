@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package v1;
 
-option go_package = "github.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1";
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
 
 message Team {
   string id = 1;
@@ -25,6 +25,9 @@ message TeamQuota {
   int64 max_disk_gb = 4;
   int32 max_sandboxes = 5;
   int32 max_previews = 6;
+  // 0 = unlimited. Enforced on CreateWorkload / UpdateWorkload (#56).
+  int32 max_workloads = 7;
+  int32 max_replicas = 8;
 }
 
 message TeamUsage {
@@ -34,6 +37,8 @@ message TeamUsage {
   int64 disk_gb_used = 4;
   int32 sandboxes_used = 5;
   int32 previews_used = 6;
+  int32 workloads_used = 7;
+  int32 replicas_used = 8;
 }
 
 message SSOProvider {
@@ -43,6 +48,9 @@ message SSOProvider {
   string issuer_url = 4;
   string client_id = 5;
   bool enabled = 6;
+  // SAML (#55): idp_metadata_xml (paste), idp_metadata_url (optional),
+  // idp_entity_id / idp_sso_url filled after import. OIDC ignores these.
+  map<string, string> metadata = 7;
 }
 
 message ListTeamsRequest {}
@@ -68,6 +76,14 @@ message AddTeamMemberRequest {
 
 message AddTeamMemberResponse {
   TeamMember member = 1;
+}
+
+message ListTeamMembersRequest {
+  string team_id = 1;
+}
+
+message ListTeamMembersResponse {
+  repeated TeamMember members = 1;
 }
 
 message SetTeamQuotaRequest {
@@ -102,7 +118,10 @@ message UpsertSSOProviderResponse {
   SSOProvider provider = 1;
 }
 
-message EnableTOTPRequest {}
+message EnableTOTPRequest {
+  // Required when 2FA is already on: a valid code of the current authenticator.
+  string current_code = 1;
+}
 
 message EnableTOTPResponse {
   string secret = 1;
@@ -117,14 +136,116 @@ message VerifyTOTPResponse {
   bool verified = 1;
 }
 
+// Organization-scoped shared variable (#251 / ADR-007).
+message SharedVariableEntry {
+  string key = 1;
+  // Plaintext for non-secrets; "********" when is_secret.
+  string value = 2;
+  bool is_secret = 3;
+}
+
+message ListOrganizationSharedVariablesRequest {}
+
+message ListOrganizationSharedVariablesResponse {
+  repeated SharedVariableEntry entries = 1;
+}
+
+message UpsertOrganizationSharedVariableRequest {
+  string key = 1;
+  // Empty rejects. Masked placeholder keeps the previous secret when editing.
+  string value = 2;
+  bool is_secret = 3;
+}
+
+message UpsertOrganizationSharedVariableResponse {
+  SharedVariableEntry entry = 1;
+}
+
+message DeleteOrganizationSharedVariableRequest {
+  string key = 1;
+}
+
+message DeleteOrganizationSharedVariableResponse {}
+
+// Team-scoped shared variable (#252 / ADR-007).
+message ListTeamSharedVariablesRequest {
+  string team_id = 1;
+}
+
+message ListTeamSharedVariablesResponse {
+  repeated SharedVariableEntry entries = 1;
+}
+
+message UpsertTeamSharedVariableRequest {
+  string team_id = 1;
+  string key = 2;
+  string value = 3;
+  bool is_secret = 4;
+}
+
+message UpsertTeamSharedVariableResponse {
+  SharedVariableEntry entry = 1;
+}
+
+message DeleteTeamSharedVariableRequest {
+  string team_id = 1;
+  string key = 2;
+}
+
+message DeleteTeamSharedVariableResponse {}
+
+// Shared variable usage stats (#255). No secret values.
+message SharedVariableKeyUsage {
+  string store_id = 1;
+  string scope_type = 2;
+  string key = 3;
+  int32 ref_count = 4;
+  bool is_secret = 5;
+}
+
+message SharedVariableCatalogStatItem {
+  string store_id = 1;
+  string scope_type = 2;
+  string scope_id = 3;
+  string key = 4;
+  bool is_secret = 5;
+}
+
+message GetSharedVariableUsageStatsRequest {}
+
+message GetSharedVariableUsageStatsResponse {
+  map<string, int32> keys_by_scope = 1;
+  int32 total_keys = 2;
+  int32 total_refs = 3;
+  int32 apps_with_refs = 4;
+  repeated SharedVariableKeyUsage top_keys_by_ref_count = 5;
+  repeated SharedVariableCatalogStatItem unused_shared_keys = 6;
+}
+
 service TeamService {
   rpc ListTeams(ListTeamsRequest) returns (ListTeamsResponse);
   rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
   rpc AddTeamMember(AddTeamMemberRequest) returns (AddTeamMemberResponse);
+  rpc ListTeamMembers(ListTeamMembersRequest) returns (ListTeamMembersResponse);
   rpc SetTeamQuota(SetTeamQuotaRequest) returns (SetTeamQuotaResponse);
   rpc GetTeamUsage(GetTeamUsageRequest) returns (GetTeamUsageResponse);
   rpc ListSSOProviders(ListSSOProvidersRequest) returns (ListSSOProvidersResponse);
   rpc UpsertSSOProvider(UpsertSSOProviderRequest) returns (UpsertSSOProviderResponse);
   rpc EnableTOTP(EnableTOTPRequest) returns (EnableTOTPResponse);
   rpc VerifyTOTP(VerifyTOTPRequest) returns (VerifyTOTPResponse);
+  rpc ListOrganizationSharedVariables(ListOrganizationSharedVariablesRequest)
+      returns (ListOrganizationSharedVariablesResponse);
+  rpc UpsertOrganizationSharedVariable(UpsertOrganizationSharedVariableRequest)
+      returns (UpsertOrganizationSharedVariableResponse);
+  rpc DeleteOrganizationSharedVariable(DeleteOrganizationSharedVariableRequest)
+      returns (DeleteOrganizationSharedVariableResponse);
+  rpc ListTeamSharedVariables(ListTeamSharedVariablesRequest)
+      returns (ListTeamSharedVariablesResponse);
+  rpc UpsertTeamSharedVariable(UpsertTeamSharedVariableRequest)
+      returns (UpsertTeamSharedVariableResponse);
+  rpc DeleteTeamSharedVariable(DeleteTeamSharedVariableRequest)
+      returns (DeleteTeamSharedVariableResponse);
+  // Shared variable usage stats for Overview (#255).
+  rpc GetSharedVariableUsageStats(GetSharedVariableUsageStatsRequest)
+      returns (GetSharedVariableUsageStatsResponse);
 }

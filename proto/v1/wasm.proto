@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package v1;
 
-option go_package = "github.com/xiron902224/norix/control-plane/internal/gen/v1;paasv1";
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
 
 message WasmFunction {
   string id = 1;
@@ -12,6 +12,10 @@ message WasmFunction {
   string status = 5;
   int64 fuel_limit = 6;
   int32 memory_limit_mb = 7;
+  // Stable local listen port for wasmtime serve + edge upstream (#47).
+  int32 listen_port = 8;
+  // Hostname published on the edge (default name.project.wasm.norix.internal).
+  string hostname = 9;
 }
 
 message ListWasmFunctionsRequest {
@@ -34,7 +38,15 @@ message CreateWasmFunctionResponse {
   WasmFunction function = 1;
 }
 
+message DeleteWasmFunctionRequest {
+  string id = 1;
+}
+
+message DeleteWasmFunctionResponse {}
+
 service WasmService {
   rpc ListWasmFunctions(ListWasmFunctionsRequest) returns (ListWasmFunctionsResponse);
   rpc CreateWasmFunction(CreateWasmFunctionRequest) returns (CreateWasmFunctionResponse);
+  // The nodes stop it with their next plan (#307).
+  rpc DeleteWasmFunction(DeleteWasmFunctionRequest) returns (DeleteWasmFunctionResponse);
 }

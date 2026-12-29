@@ -4,11 +4,11 @@
 # Until get.norix.dev exists, install from GitHub:
 #
 #   # Docker (default): Postgres + control plane via Compose
-#   curl -fsSL https://raw.githubusercontent.com/xiron902224/norix/v1.0.0-beta.3/scripts/get-norix.sh \
-#     | NORIX_REF=v1.0.0-beta.3 bash
+#   curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
+#     | NORIX_REF=v1.0.0-rc.1 bash
 #
 #   # Bare (VPS with systemd): system Postgres + binary + systemd
-#   curl -fsSL …/get-norix.sh | NORIX_REF=v1.0.0-beta.3 bash -s -- --mode bare
+#   curl -fsSL …/get-norix.sh | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare
 #
 #   # Bare without systemd (labs / containers): same stack, nohup supervisor
 #   curl -fsSL …/get-norix.sh | bash -s -- --mode bare --supervise none
@@ -16,32 +16,47 @@
 # Env:
 #   NORIX_MODE            docker|bare (overridden by --mode)
 #   NORIX_SUPERVISE       auto|systemd|none (overridden by --supervise; bare only)
-#   NORIX_REF             git ref to clone (default: develop)
+#   NORIX_REF             git ref to clone (default: main)
 #   NORIX_REPO            git URL
 #   NORIX_DATA            data root (default: /data/norix)
 #   NORIX_HTTP_PORT       panel port (default: 8000; also --port)
 #   NORIX_PUBLIC_URL      public URL (also --public-url)
+#   NORIX_PANEL_DOMAIN    enable panel Caddy HTTPS (also --panel-domain) (#26)
+#   NORIX_ACME_EMAIL      ACME account email (also --acme-email)
+#   NORIX_ACME_CA         optional ACME directory (Pebble/staging)
+#   NORIX_HOSTED_MODE     if 1, no apps of users on this server (also --hosted) (#677)
 #   NORIX_SKIP_DOCKER     if 1, do not install Docker in docker mode
 #   NORIX_PULL_POLICY     build|missing|always (docker mode)
 #   NORIX_VERSION         release tag for bare binary (default: VERSION file / ref)
 #   NORIX_MIN_RAM_MB      bare preflight soft warning threshold (default: 900)
 #   NORIX_BINARY_FILE     local path to norix-control-plane binary (skip download)
 #   NORIX_SKIP_CHECKSUM   if 1, skip SHA256 when using NORIX_BINARY_FILE only
+#   NORIX_SKIP_COSIGN     if 1, do not check the cosign signature (own builds only)
+#   NORIX_COSIGN_IDENTITY_REGEXP  override certificate identity regexp (keyless)
 
 set -euo pipefail
 
-NORIX_REPO="${NORIX_REPO:-https://github.com/xiron902224/norix.git}"
-NORIX_REF="${NORIX_REF:-develop}"
+NORIX_REPO="${NORIX_REPO:-https://github.com/D2LE2/norix.git}"
+NORIX_REF="${NORIX_REF:-main}"
 NORIX_DATA="${NORIX_DATA:-/data/norix}"
+PORT_GIVEN="${NORIX_HTTP_PORT:+1}"   # a new run without --port keeps the port of the installation
 NORIX_HTTP_PORT="${NORIX_HTTP_PORT:-8000}"
 NORIX_SKIP_DOCKER="${NORIX_SKIP_DOCKER:-0}"
 NORIX_PULL_POLICY="${NORIX_PULL_POLICY:-build}"
 NORIX_MODE="${NORIX_MODE:-docker}"
 NORIX_SUPERVISE="${NORIX_SUPERVISE:-auto}"
-NORIX_GITHUB_RAW="${NORIX_GITHUB_RAW:-https://raw.githubusercontent.com/xiron902224/norix}"
-NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-xiron902224/norix}"
+NORIX_GITHUB_RAW="${NORIX_GITHUB_RAW:-https://raw.githubusercontent.com/D2LE2/norix}"
+NORIX_GITHUB_REPO="${NORIX_GITHUB_REPO:-D2LE2/norix}"
 NORIX_MIN_RAM_MB="${NORIX_MIN_RAM_MB:-900}"
 NORIX_YES="${NORIX_YES:-0}"
+NORIX_PANEL_DOMAIN="${NORIX_PANEL_DOMAIN:-}"
+NORIX_ACME_EMAIL="${NORIX_ACME_EMAIL:-}"
+NORIX_ACME_CA="${NORIX_ACME_CA:-}"
+NORIX_HOSTED_MODE="${NORIX_HOSTED_MODE:-}"
+NORIX_SKIP_COSIGN="${NORIX_SKIP_COSIGN:-0}"
+NORIX_COSIGN_OIDC_ISSUER="${NORIX_COSIGN_OIDC_ISSUER:-https://token.actions.githubusercontent.com}"
+# Keyless Sigstore identity for artifacts signed by this repo's release.yml.
+NORIX_COSIGN_IDENTITY_REGEXP="${NORIX_COSIGN_IDENTITY_REGEXP:-^https://github[.]com/${NORIX_GITHUB_REPO}/[.]github/workflows/release[.]yml@.*}"
 
 SOURCE_DIR="${NORIX_DATA}/source"
 ENV_FILE="${SOURCE_DIR}/.env"
@@ -75,12 +90,17 @@ Options:
                          none → nohup (labs / containers without systemd)
   --port N               HTTP port (default: 8000)
   --public-url URL       Public UI/API URL
+  --panel-domain HOST    Put Caddy in front of the panel with ACME HTTPS (#26)
+  --acme-email EMAIL     ACME account email (required with --panel-domain)
+  --hosted               Run no apps, builds or databases of users on this server (#677).
+                         Connect other servers as nodes. Guide: docs/user/hosted-mode.md
   --yes                  Non-interactive (reserved; always noninteractive today)
   -h, --help             Show this help
 
 Examples:
   curl -fsSL …/get-norix.sh | bash
-  curl -fsSL …/get-norix.sh | NORIX_REF=v1.0.0-beta.3 bash -s -- --mode bare
+  curl -fsSL …/get-norix.sh | bash -s -- --panel-domain norix.example.com --acme-email ops@example.com
+  curl -fsSL …/get-norix.sh | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare
   curl -fsSL …/get-norix.sh | bash -s -- --mode bare --supervise none --port 8000
 EOF
 }
@@ -109,10 +129,12 @@ while [[ $# -gt 0 ]]; do
     --port)
       NORIX_HTTP_PORT="${2:-}"
       [[ -n "$NORIX_HTTP_PORT" ]] || die "--port requires a value"
+      PORT_GIVEN=1
       shift 2
       ;;
     --port=*)
       NORIX_HTTP_PORT="${1#--port=}"
+      PORT_GIVEN=1
       shift
       ;;
     --public-url)
@@ -124,6 +146,28 @@ while [[ $# -gt 0 ]]; do
       NORIX_PUBLIC_URL="${1#--public-url=}"
       shift
       ;;
+    --panel-domain)
+      NORIX_PANEL_DOMAIN="${2:-}"
+      [[ -n "${NORIX_PANEL_DOMAIN}" ]] || die "--panel-domain requires a hostname"
+      shift 2
+      ;;
+    --panel-domain=*)
+      NORIX_PANEL_DOMAIN="${1#--panel-domain=}"
+      shift
+      ;;
+    --acme-email)
+      NORIX_ACME_EMAIL="${2:-}"
+      [[ -n "${NORIX_ACME_EMAIL}" ]] || die "--acme-email requires a value"
+      shift 2
+      ;;
+    --acme-email=*)
+      NORIX_ACME_EMAIL="${1#--acme-email=}"
+      shift
+      ;;
+    --hosted)
+      NORIX_HOSTED_MODE=1
+      shift
+      ;;
     --yes|-y)
       NORIX_YES=1
       shift
@@ -132,6 +176,19 @@ while [[ $# -gt 0 ]]; do
       die "unknown argument: $1 (try --help)"
       ;;
   esac
+done
+
+if [[ -n "${NORIX_PANEL_DOMAIN}" && -z "${NORIX_ACME_EMAIL}" ]]; then
+  die "--panel-domain requires --acme-email (ACME account)"
+fi
+if [[ -n "${NORIX_PANEL_DOMAIN}" && -z "${NORIX_PUBLIC_URL:-}" ]]; then
+  NORIX_PUBLIC_URL="https://${NORIX_PANEL_DOMAIN}"
+fi
+
+[[ "$NORIX_HTTP_PORT" =~ ^[0-9]{1,5}$ ]] || die "invalid port: ${NORIX_HTTP_PORT}"
+# These values go into files that bash and Compose read.
+for value in "${NORIX_PUBLIC_URL:-}" "${NORIX_PANEL_DOMAIN}" "${NORIX_ACME_EMAIL}" "${NORIX_ACME_CA}"; do
+  [[ "$value" =~ ^[]A-Za-z0-9._:/@%+=,~[-]*$ ]] || die "invalid character in: ${value}"
 done
 
 case "$NORIX_MODE" in
@@ -186,15 +243,24 @@ detect_arch() {
   esac
 }
 
+# Prints an IP address as it goes in a URL. An error page of the service is not an address.
+url_ip() {
+  if [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+    printf '%s' "$1"
+  elif [[ "$1" =~ ^[0-9A-Fa-f:]+$ && "$1" == *:*:* ]]; then
+    printf '[%s]' "$1"
+  fi
+}
+
 detect_public_url() {
   if [[ -n "${NORIX_PUBLIC_URL:-}" ]]; then
     printf '%s' "$NORIX_PUBLIC_URL"
     return
   fi
   local ip=""
-  ip="$(curl -fsS --max-time 3 https://ifconfig.me 2>/dev/null || true)"
+  ip="$(url_ip "$(curl -fsS --max-time 3 https://ifconfig.me/ip 2>/dev/null || true)")"
   if [[ -z "$ip" ]]; then
-    ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+    ip="$(url_ip "$(hostname -I 2>/dev/null | awk '{print $1}')")"
   fi
   if [[ -z "$ip" ]]; then
     ip="127.0.0.1"
@@ -239,7 +305,7 @@ has_working_systemd() {
   local comm
   comm="$(cat /proc/1/comm 2>/dev/null || true)"
   [[ "$comm" == "systemd" ]] || return 1
-  systemctl is-system-running >/dev/null 2>&1 || systemctl is-system-running 2>/dev/null | grep -Eq 'running|degraded'
+  systemctl is-system-running >/dev/null 2>&1 || systemctl is-system-running 2>/dev/null | grep -E 'running|degraded' >/dev/null
 }
 
 resolve_supervise() {
@@ -307,7 +373,29 @@ EOF
 
 # ── source sync ────────────────────────────────────────────────────────────
 
+# sync_source replaces $SOURCE_DIR (rsync --delete, tar swap or fresh clone).
+# $ENV_FILE lives inside it and holds generated DB passwords and
+# NORIX_BUILD_SECRETS_KEY, so it is preserved across the sync: losing it would
+# make the existing Postgres volume and encrypted secrets unusable.
 sync_source() {
+  # Fixed path (outside $SOURCE_DIR) so a backup left behind by a sync that
+  # died half-way (e.g. rm -rf + failed clone) is recovered on the next run
+  # instead of a fresh .env with new passwords being generated.
+  local env_backup="${NORIX_DATA}/.env.sync-backup"
+  mkdir -p "$NORIX_DATA"
+  if [[ -f "$ENV_FILE" ]]; then
+    (umask 077 && cp -p "$ENV_FILE" "$env_backup")
+  fi
+  sync_source_files
+  if [[ -f "$env_backup" ]]; then
+    mkdir -p "$(dirname "$ENV_FILE")"
+    cp -p "$env_backup" "$ENV_FILE"
+    chmod 600 "$ENV_FILE"
+    rm -f "$env_backup"
+  fi
+}
+
+sync_source_files() {
   ensure_git
   mkdir -p "$NORIX_DATA"/{backups,agent}
   chmod 700 "$NORIX_DATA"
@@ -319,14 +407,14 @@ sync_source() {
     mkdir -p "$SOURCE_DIR"
     if command -v rsync >/dev/null 2>&1; then
       rsync -a --delete \
-        --exclude '.git' --exclude '**/node_modules' --exclude 'agent/target' \
+        --exclude '/.env' --exclude '.git' --exclude '**/node_modules' --exclude 'agent/target' \
         --exclude 'control-plane/bin' --exclude 'web/dist' \
         "$here/" "$SOURCE_DIR/"
     else
       rm -rf "${SOURCE_DIR}.tmp"
       mkdir -p "${SOURCE_DIR}.tmp"
       tar -C "$here" \
-        --exclude='.git' --exclude='node_modules' --exclude='agent/target' \
+        --exclude='./.env' --exclude='.git' --exclude='node_modules' --exclude='agent/target' \
         --exclude='control-plane/bin' --exclude='web/dist' \
         -cf - . | tar -C "${SOURCE_DIR}.tmp" -xf -
       rm -rf "$SOURCE_DIR"
@@ -358,6 +446,26 @@ sync_source() {
   ok "Source ready"
 }
 
+# Ensure NORIX_BUILD_SECRETS_KEY exists (CP fails closed without it unless
+# NORIX_ALLOW_INSECURE_DEV_SECRETS=1).
+ensure_build_secrets_key() {
+  local env_file="$1"
+  [[ -f "$env_file" ]] || return 0
+  local existing
+  existing="$(grep -E '^NORIX_BUILD_SECRETS_KEY=' "$env_file" 2>/dev/null | head -n1 | cut -d= -f2- || true)"
+  if [[ -n "$existing" ]]; then
+    return 0
+  fi
+  local secrets_key
+  secrets_key="$(openssl rand -hex 32)"
+  if grep -q '^NORIX_BUILD_SECRETS_KEY=' "$env_file" 2>/dev/null; then
+    sed -i "s|^NORIX_BUILD_SECRETS_KEY=.*|NORIX_BUILD_SECRETS_KEY=${secrets_key}|" "$env_file"
+  else
+    echo "NORIX_BUILD_SECRETS_KEY=${secrets_key}" >>"$env_file"
+  fi
+  log "Generated NORIX_BUILD_SECRETS_KEY in $env_file"
+}
+
 # ── docker mode ────────────────────────────────────────────────────────────
 
 install_docker() {
@@ -374,19 +482,112 @@ install_docker() {
   ok "Docker installed"
 }
 
+# hosted_mode FILE: the settings turn hosted mode on (#677).
+hosted_mode() { grep -qiE '^NORIX_HOSTED_MODE=(1|true|yes|on)$' "$1" 2>/dev/null; }
+
+# keep_hosted_mode FILE: saves --hosted. Without it, a new run keeps what the file says.
+keep_hosted_mode() {
+  [[ "${NORIX_HOSTED_MODE,,}" =~ ^(1|true|yes|on)$ ]] || return 0
+  hosted_mode "$1" || { sed -i '/^NORIX_HOSTED_MODE=/d' "$1"; echo NORIX_HOSTED_MODE=1 >>"$1"; }
+}
+
+ensure_join_token_env() {
+  local env_file="$1"
+  local join_token
+  if grep -qE '^NORIX_JOIN_TOKEN=.+' "$env_file" 2>/dev/null; then
+    if ! grep -qE '^NORIX_BOOTSTRAP_JOIN_TOKEN=.+' "$env_file" 2>/dev/null; then
+      join_token="$(grep -E '^NORIX_JOIN_TOKEN=' "$env_file" | head -n1 | cut -d= -f2-)"
+      echo "NORIX_BOOTSTRAP_JOIN_TOKEN=${join_token}" >>"$env_file"
+    fi
+    return 0
+  fi
+  join_token="$(openssl rand -base64 32 | tr -d '=\n/' | head -c 43)"
+  {
+    echo "NORIX_JOIN_TOKEN=${join_token}"
+    echo "NORIX_BOOTSTRAP_JOIN_TOKEN=${join_token}"
+    echo "NORIX_NODE_NAME=${NORIX_NODE_NAME:-norix-1}"
+  } >>"$env_file"
+  ok "Wrote NORIX_JOIN_TOKEN for Compose agent (#10)"
+}
+
+warn_docker_socket_exposure() {
+  cat >&2 <<'EOF'
+WARNING (#10): the Compose agent mounts /var/run/docker.sock (≈ host root on rootful Docker).
+  The control-plane container does NOT get the socket by default.
+  Docs: https://github.com/D2LE2/norix/blob/main/docs/user/docker-socket.md
+        https://github.com/D2LE2/norix/blob/main/docs/user/es/docker-socket.md
+  Opt-in embedded CP runtime (not recommended): docker-compose.embedded-runtime.yml
+EOF
+}
+
+# Replaces the value, or adds it: compose uses the last one, but two lines confuse people.
+set_env_value() {
+  local key="$1" value="$2"
+  sed -i "/^${key}=/d" "$ENV_FILE"
+  printf '%s=%s\n' "$key" "$value" >>"$ENV_FILE"
+}
+
+# Also for an install that already exists, so a domain can be added later (#518).
+write_panel_domain() {
+  [[ -n "${NORIX_PANEL_DOMAIN}" ]] || return 0
+  set_env_value NORIX_PANEL_DOMAIN "${NORIX_PANEL_DOMAIN}"
+  set_env_value NORIX_ACME_EMAIL "${NORIX_ACME_EMAIL}"
+  set_env_value NORIX_ACME_CA "${NORIX_ACME_CA}"
+  set_env_value NORIX_PUBLIC_URL "https://${NORIX_PANEL_DOMAIN}"
+  set_env_value NORIX_WEB_ORIGIN "https://${NORIX_PANEL_DOMAIN}"
+  set_env_value CORS_ALLOWED_ORIGINS "https://${NORIX_PANEL_DOMAIN}"
+  # With HTTPS, the first admin no longer needs plain HTTP.
+  set_env_value NORIX_ALLOW_INSECURE_BOOTSTRAP 0
+}
+
+# The proxy of the apps and the panel needs ports 80 and 443 (#518).
+enable_edge() {
+  # Until 1.0.0-beta.5 the panel had its own Caddy on these ports. Its certificates are kept.
+  docker ps -aq --filter label=com.docker.compose.project=norix \
+    --filter label=com.docker.compose.service=panel-caddy | xargs -r docker rm -f >/dev/null
+  if grep -q '^COMPOSE_PROFILES=' "$ENV_FILE"; then
+    return 0   # chosen before, by this script or by the operator
+  fi
+  # In hosted mode it only serves the domain of the panel.
+  if hosted_mode "$ENV_FILE" && ! grep -q '^NORIX_PANEL_DOMAIN=.\+' "$ENV_FILE"; then return 0; fi
+  local busy
+  busy="$(ss -Hlnt 2>/dev/null | awk '{print $4}' | grep -oE ':(80|443)$' | sort -u | tr -d ':' | paste -sd' ' || true)"
+  if [[ -n "$busy" ]]; then
+    [[ -z "${NORIX_PANEL_DOMAIN}" ]] || die "port ${busy} is already in use, and HTTPS needs 80 and 443. Stop the program that uses it and run this again"
+    warn "port ${busy} is already in use, so Norix does not start its proxy: the domains of your apps will not work.
+  Stop the program that uses it and run this again."
+    return 0
+  fi
+  set_env_value COMPOSE_PROFILES edge
+}
+
+# public_port FILE OLD: the public address follows --port, unless it uses another port (a proxy).
+public_port() {
+  sed -i -E "s#^((NORIX_PUBLIC_URL|NORIX_WEB_ORIGIN)=https?://.*:)$2/?\$#\1${NORIX_HTTP_PORT}#" "$1"
+}
+
 write_env_docker() {
   local public_url app_pw owner_pw secrets_key
   public_url="$(detect_public_url)"
 
   if [[ -f "$ENV_FILE" ]]; then
     log "Keeping existing $ENV_FILE (upgrade-safe)"
-    grep -q '^NORIX_HTTP_PORT=' "$ENV_FILE" || echo "NORIX_HTTP_PORT=$NORIX_HTTP_PORT" >>"$ENV_FILE"
+    if [[ -n "$PORT_GIVEN" ]] || ! grep -q '^NORIX_HTTP_PORT=' "$ENV_FILE"; then
+      public_port "$ENV_FILE" "$(sed -nE 's|^NORIX_HTTP_PORT=([0-9]+)$|\1|p' "$ENV_FILE" | tail -n 1)"
+      set_env_value NORIX_HTTP_PORT "$NORIX_HTTP_PORT"
+    fi
+    ensure_build_secrets_key "$ENV_FILE"
+    ensure_join_token_env "$ENV_FILE"
+    write_panel_domain
+    keep_hosted_mode "$ENV_FILE"
     return
   fi
 
   app_pw="$(openssl rand -hex 24)"
   owner_pw="$(openssl rand -hex 24)"
   secrets_key="$(openssl rand -hex 32)"
+  local join_token
+  join_token="$(openssl rand -base64 32 | tr -d '=\n/' | head -c 43)"
 
   cat >"$ENV_FILE" <<EOF
 POSTGRES_DB=norix
@@ -395,17 +596,26 @@ POSTGRES_PASSWORD=${owner_pw}
 POSTGRES_APP_PASSWORD=${app_pw}
 DATABASE_URL=postgres://norix_app:${app_pw}@postgres:5432/norix?sslmode=disable
 MIGRATION_DATABASE_URL=postgres://norix:${owner_pw}@postgres:5432/norix?sslmode=disable
-NORIX_VERSION=1.0.0-beta.3
+NORIX_VERSION=${NORIX_VERSION:-$(tr -d '[:space:]' <"${SOURCE_DIR}/VERSION" 2>/dev/null || echo "${NORIX_REF#v}")}
 NORIX_HTTP_PORT=${NORIX_HTTP_PORT}
 NORIX_PUBLIC_URL=${public_url}
 NORIX_WEB_ORIGIN=${public_url}
-CORS_ALLOWED_ORIGINS=*
+CORS_ALLOWED_ORIGINS=${public_url}
 NORIX_REGISTRY=none
 NORIX_PULL_POLICY=${NORIX_PULL_POLICY}
 NORIX_BUILD_SECRETS_KEY=${secrets_key}
+NORIX_JOIN_TOKEN=${join_token}
+NORIX_BOOTSTRAP_JOIN_TOKEN=${join_token}
+NORIX_NODE_NAME=norix-1
 LOG_LEVEL=info
 NORIX_INSTALL_MODE=docker
+# Docker published ports rarely look like loopback inside the container — allow
+# first-admin bootstrap over HTTP until you put TLS in front, then remove this.
+# The installation token is still required, but it and the password travel unencrypted.
+NORIX_ALLOW_INSECURE_BOOTSTRAP=1
 EOF
+  write_panel_domain
+  keep_hosted_mode "$ENV_FILE"
   chmod 600 "$ENV_FILE"
   ok "Wrote $ENV_FILE"
 }
@@ -414,14 +624,36 @@ start_stack_docker() {
   [[ -f "$SOURCE_DIR/$COMPOSE_FILE" ]] || die "missing $SOURCE_DIR/$COMPOSE_FILE"
   cd "$SOURCE_DIR"
   log "Building and starting Norix (first run may take several minutes)…"
-  docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d --build
+  enable_edge
+  local compose_args=(-f "$COMPOSE_FILE")
+  if [[ -n "${NORIX_PANEL_DOMAIN}" ]] || grep -q '^NORIX_PANEL_DOMAIN=.\+' "$ENV_FILE" 2>/dev/null; then
+    [[ -f deploy/norix/docker-compose.panel-tls.yml ]] || die "missing panel-tls compose overlay"
+    compose_args+=(-f deploy/norix/docker-compose.panel-tls.yml)
+    log "HTTPS for the panel at ${NORIX_PANEL_DOMAIN:-$(grep NORIX_PANEL_DOMAIN "$ENV_FILE" | cut -d= -f2-)}"
+  fi
+  if hosted_mode "$ENV_FILE"; then
+    # Its apps are not touched: they go on without Norix.
+    docker compose --env-file "$ENV_FILE" "${compose_args[@]}" rm -sf agent
+    compose_args+=(-f deploy/norix/docker-compose.hosted.yml)
+    log "Hosted mode: no agent on this server"
+  fi
+  docker compose --env-file "$ENV_FILE" "${compose_args[@]}" up -d --build
   ok "Compose is up"
 }
 
 # ── bare mode ──────────────────────────────────────────────────────────────
 
+# The port of an installation that exists, unless the caller asks for another one.
+keep_bare_port() {
+  local port
+  [[ -z "$PORT_GIVEN" && -f "$BARE_ENV" ]] || return 0
+  port="$(sed -nE 's|^HTTP_ADDR=.*:([0-9]+)$|\1|p' "$BARE_ENV" | tail -n 1)"
+  NORIX_HTTP_PORT="${port:-$NORIX_HTTP_PORT}"
+}
+
 preflight_bare() {
   step "Preflight"
+  keep_bare_port
   detect_arch >/dev/null
   command -v curl >/dev/null 2>&1 || die "curl is required"
   command -v openssl >/dev/null 2>&1 || die "openssl is required"
@@ -435,9 +667,9 @@ preflight_bare() {
     fi
   fi
 
-  if ss -lnt 2>/dev/null | awk '{print $4}' | grep -Eq "[:.]${NORIX_HTTP_PORT}\$"; then
+  if ss -lnt 2>/dev/null | awk '{print $4}' | grep -E "[:.]${NORIX_HTTP_PORT}\$" >/dev/null; then
     # Allow re-run if our own process already holds the port.
-    if [[ -f "$BARE_PID_FILE" ]] && kill -0 "$(cat "$BARE_PID_FILE")" 2>/dev/null; then
+    if [[ -f "$BARE_PID_FILE" ]] && is_ours "$(cat "$BARE_PID_FILE")" norix-control-plane; then
       ok "Port ${NORIX_HTTP_PORT} already served by existing Norix PID $(cat "$BARE_PID_FILE")"
     elif has_working_systemd && systemctl is-active --quiet norix-control-plane 2>/dev/null; then
       ok "Port ${NORIX_HTTP_PORT} already served by norix-control-plane.service"
@@ -488,8 +720,7 @@ start_postgres_service() {
     done
   fi
 
-  local i
-  for i in $(seq 1 30); do
+  for _ in $(seq 1 30); do
     pg_isready -h 127.0.0.1 >/dev/null 2>&1 && return 0
     sleep 1
   done
@@ -531,10 +762,16 @@ ensure_norix_db_bare() {
 DO \$\$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${db_owner}') THEN
-    CREATE ROLE ${db_owner} LOGIN PASSWORD '${owner_pw}' SUPERUSER;
+    CREATE ROLE ${db_owner} LOGIN PASSWORD '${owner_pw}' NOSUPERUSER BYPASSRLS;
   ELSE
-    ALTER ROLE ${db_owner} WITH LOGIN PASSWORD '${owner_pw}' SUPERUSER;
+    ALTER ROLE ${db_owner} WITH LOGIN PASSWORD '${owner_pw}' NOSUPERUSER BYPASSRLS;
   END IF;
+  -- Requests run as ${db_app} and background work as norix_system (#365). The owner only runs
+  -- migrations and backups: it needs BYPASSRLS for pg_dump, and pg_signal_backend to restore.
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'norix_system') THEN
+    CREATE ROLE norix_system NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+  END IF;
+  GRANT norix_system, pg_signal_backend TO ${db_owner};
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${db_app}') THEN
     CREATE ROLE ${db_app} LOGIN PASSWORD '${app_pw}' NOINHERIT;
   ELSE
@@ -544,36 +781,101 @@ END
 \$\$;
 SQL
 
-  if ! run_as_postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${db_name}'" | grep -q 1; then
+  if ! run_as_postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${db_name}'" | grep 1 >/dev/null; then
     run_as_postgres createdb -O "${db_owner}" "${db_name}"
   fi
 
   # App role needs connect + schema rights for RLS runtime.
   psql_as_postgres -d "$db_name" <<SQL
 GRANT CONNECT ON DATABASE ${db_name} TO ${db_app};
-GRANT USAGE, CREATE ON SCHEMA public TO ${db_app};
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${db_app};
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ${db_app};
+REVOKE CREATE ON SCHEMA public FROM ${db_app};
+GRANT USAGE ON SCHEMA public TO ${db_app};
 SQL
   ok "Database ${db_name} and roles ready"
 }
 
+# is_ours PID NAME: a pid file can be old, and its number can now be another program.
+is_ours() {
+  local argv0=""
+  [[ "$1" =~ ^[0-9]+$ ]] || return 1
+  IFS= read -r -d '' argv0 2>/dev/null <"/proc/$1/cmdline" || true
+  [[ "${argv0##*/}" == "$2" ]]
+}
+
+# Only https, also after a redirect: what this downloads decides if the rest can be trusted.
+download() {
+  curl_retry --proto '=https' --proto-redir '=https' -o "$2" "$1"
+}
+
 curl_retry() {
-  # Retries help flaky GitHub Releases / DNS in labs.
-  curl -fsSL --connect-timeout 15 --max-time 300 --retry 5 --retry-delay 2 --retry-all-errors "$@"
+  # Retries help flaky GitHub Releases / DNS in labs. A slow download goes on, one that stops does not (#563).
+  curl -fsSL --connect-timeout 15 --speed-limit 1024 --speed-time 60 --retry 5 --retry-delay 2 --retry-all-errors "$@"
+}
+
+# Prints the path of cosign: the installed one, or a fixed version whose hash is in this script.
+# Almost no server has cosign, and without it the signature could not be checked (#378).
+COSIGN_VERSION=v3.1.7
+find_cosign() {
+  local dir="$1" arch want
+  if command -v cosign; then return 0; fi
+  arch="$(detect_arch)" || return 1
+  case "$arch" in
+    amd64) want=51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe ;;
+    arm64) want=c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977 ;;
+  esac
+  echo "downloading cosign ${COSIGN_VERSION} to check the signature (about 150 MB, removed at the end)" >&2
+  download "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-${arch}" "$dir/cosign" \
+    || die "could not download cosign. Try again, or install it: https://docs.sigstore.dev/cosign/system_config/installation/"
+  echo "${want}  ${dir}/cosign" | sha256sum -c --status - || die "the cosign that was downloaded is not the expected one: not using it"
+  chmod 700 "$dir/cosign"
+  printf '%s\n' "$dir/cosign"
+}
+
+# Every release is signed, so a signature that cannot be downloaded is an error, not a reason to go on.
+verify_signature() {
+  local file="$1" asset_name="$2" bundle_url="$3" dir cosign
+  # cosign is big, and /tmp can be in memory: Debian 13 gives it half of the RAM (#563).
+  dir="$(mktemp -d /var/tmp/norix.XXXXXX)"
+  if ! download "$bundle_url" "$dir/bundle"; then
+    rm -rf "$dir"
+    die "could not download the signature of ${asset_name}: ${bundle_url}
+  Try again. For your own builds, which have no signature, use NORIX_SKIP_COSIGN=1."
+  fi
+  cosign="$(find_cosign "$dir")" || { rm -rf "$dir"; exit 1; }
+  if ! HOME="$dir" "$cosign" verify-blob \
+    --bundle "$dir/bundle" \
+    --certificate-identity-regexp "${NORIX_COSIGN_IDENTITY_REGEXP}" \
+    --certificate-oidc-issuer "${NORIX_COSIGN_OIDC_ISSUER}" \
+    "$file" >&2; then
+    rm -rf "$dir"
+    die "the signature of ${asset_name} is not valid: refusing to install"
+  fi
+  rm -rf "$dir"
+}
+
+verify_cosign_bundle() {
+  local binary_path="$1" asset_name="$2" bundle_url="$3"
+  if [[ "${NORIX_SKIP_COSIGN}" == "1" ]]; then
+    warn "Skipping cosign verification (NORIX_SKIP_COSIGN=1)"
+    return 0
+  fi
+  log "Verifying the signature of ${asset_name}"
+  verify_signature "$binary_path" "$asset_name" "$bundle_url"
+  ok "Cosign OK (${asset_name})"
 }
 
 install_control_plane_binary_bare() {
   step "Control-plane binary"
-  local arch tag asset url sums_url tmpdir dest expected actual src
+  local arch tag asset url sums_url bundle_url tmpdir dest expected actual src
   arch="$(detect_arch)"
   tag="$(resolve_version_tag)"
   asset="norix-control-plane-linux-${arch}"
   dest="/usr/local/bin/norix-control-plane"
   url="https://github.com/${NORIX_GITHUB_REPO}/releases/download/${tag}/${asset}"
   sums_url="https://github.com/${NORIX_GITHUB_REPO}/releases/download/${tag}/SHA256SUMS"
+  bundle_url="https://github.com/${NORIX_GITHUB_REPO}/releases/download/${tag}/${asset}.cosign.bundle"
 
-  tmpdir="$(mktemp -d)"
+  tmpdir="$(mktemp -d /var/tmp/norix.XXXXXX)"
   # shellcheck disable=SC2064
   trap "rm -rf '$tmpdir'" RETURN
 
@@ -613,6 +915,15 @@ install_control_plane_binary_bare() {
     ok "Checksum OK (${actual:0:12}…)"
   fi
 
+  if [[ "${NORIX_SKIP_CHECKSUM:-0}" == "1" && -n "${NORIX_BINARY_FILE:-}" ]]; then
+    :
+  else
+    verify_cosign_bundle \
+      "${tmpdir}/${asset}" \
+      "$asset" \
+      "$bundle_url"
+  fi
+
   install -m 755 "${tmpdir}/${asset}" "$dest"
   ok "Installed $dest (${tag})"
 }
@@ -632,9 +943,13 @@ write_env_bare() {
       sed -i "s|^NORIX_PUBLIC_URL=.*|NORIX_PUBLIC_URL=${NORIX_PUBLIC_URL}|" "$BARE_ENV" || true
       sed -i "s|^NORIX_WEB_ORIGIN=.*|NORIX_WEB_ORIGIN=${NORIX_PUBLIC_URL}|" "$BARE_ENV" || true
     fi
-    if grep -q '^HTTP_ADDR=' "$BARE_ENV"; then
-      sed -i "s|^HTTP_ADDR=.*|HTTP_ADDR=0.0.0.0:${NORIX_HTTP_PORT}|" "$BARE_ENV" || true
+    # Only the port: the address can be 127.0.0.1, behind a proxy of the operator.
+    if [[ -n "$PORT_GIVEN" ]]; then
+      public_port "$BARE_ENV" "$(sed -nE 's|^HTTP_ADDR=.*:([0-9]+)$|\1|p' "$BARE_ENV" | tail -n 1)"
+      sed -i -E "s|^(HTTP_ADDR=.*:)[0-9]+\$|\1${NORIX_HTTP_PORT}|" "$BARE_ENV"
     fi
+    ensure_build_secrets_key "$BARE_ENV"
+    keep_hosted_mode "$BARE_ENV"
     mkdir -p "$SOURCE_DIR"
     cp -a "$BARE_ENV" "$ENV_FILE" 2>/dev/null || true
     # Ensure DB roles still match passwords in env on resume (no-op if already OK).
@@ -658,7 +973,7 @@ DATABASE_URL=postgres://norix_app:${app_pw}@127.0.0.1:5432/norix?sslmode=disable
 MIGRATION_DATABASE_URL=postgres://norix:${owner_pw}@127.0.0.1:5432/norix?sslmode=disable
 HTTP_ADDR=0.0.0.0:${NORIX_HTTP_PORT}
 LOG_LEVEL=info
-CORS_ALLOWED_ORIGINS=*
+CORS_ALLOWED_ORIGINS=${public_url}
 NORIX_PUBLIC_URL=${public_url}
 NORIX_WEB_ORIGIN=${public_url}
 NORIX_BACKUP_DIR=/var/lib/norix/backups
@@ -666,7 +981,9 @@ NORIX_BUILD_SECRETS_KEY=${secrets_key}
 NORIX_REGISTRY=none
 NORIX_INSTALL_MODE=bare
 NORIX_SUPERVISE=${SUPERVISE_MODE}
+NORIX_VERSION=${NORIX_VERSION:-$(tr -d '[:space:]' <"${SOURCE_DIR}/VERSION" 2>/dev/null || echo "${NORIX_REF#v}")}
 EOF
+  keep_hosted_mode "$BARE_ENV"
   chmod 600 "$BARE_ENV"
   chown norix:norix "$BARE_ENV"
   mkdir -p "$SOURCE_DIR"
@@ -679,7 +996,7 @@ stop_bare_daemon_if_running() {
   if [[ -f "$BARE_PID_FILE" ]]; then
     local old
     old="$(cat "$BARE_PID_FILE" 2>/dev/null || true)"
-    if [[ -n "$old" ]] && kill -0 "$old" 2>/dev/null; then
+    if is_ours "$old" norix-control-plane; then
       log "Stopping previous norix-control-plane PID $old"
       kill "$old" 2>/dev/null || true
       sleep 1
@@ -695,7 +1012,9 @@ start_control_plane_systemd() {
   [[ -f "$unit_src" ]] || die "missing systemd unit under deploy/systemd/"
   cp "$unit_src" /etc/systemd/system/norix-control-plane.service
   systemctl daemon-reload
-  systemctl enable --now norix-control-plane
+  systemctl enable norix-control-plane
+  # restart (not enable --now) so re-runs/upgrades actually load the new binary.
+  systemctl restart norix-control-plane
   ok "systemd unit norix-control-plane enabled"
 }
 
@@ -754,14 +1073,14 @@ start_control_plane_bare() {
 # ── shared ─────────────────────────────────────────────────────────────────
 
 wait_health() {
-  local url i
+  local url
   url="http://127.0.0.1:${NORIX_HTTP_PORT}/healthz"
   if [[ "$NORIX_MODE" == "bare" ]]; then
     step "Health check"
   else
     log "Waiting for control plane at $url …"
   fi
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     if curl -fsS "$url" >/dev/null 2>&1; then
       ok "Healthy (${url})"
       return
@@ -779,6 +1098,30 @@ wait_health() {
     die "not healthy — check: journalctl -u norix-control-plane -e"
   fi
   die "not healthy — check: docker compose -f $SOURCE_DIR/$COMPOSE_FILE logs control-plane"
+}
+
+# The control plane logs this token while there is no administrator (#368). Older versions do not.
+read_bootstrap_token() {
+  {
+    if [[ "$NORIX_MODE" != "bare" ]]; then
+      (cd "$SOURCE_DIR" && docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" logs --no-color control-plane)
+    elif [[ "${SUPERVISE_MODE:-}" == "none" ]]; then
+      cat "$BARE_LOG_FILE"
+    else
+      journalctl -u norix-control-plane --no-pager
+    fi
+  } 2>/dev/null | grep -oE 'bootstrap_token=[0-9a-f]{32}' | tail -n 1 | cut -d= -f2 || true
+}
+
+# private_url URL: prints the address for the nodes of the same network when the IP of URL is not of this
+# server: it is of a router, and a node behind the same router may not reach it (#567).
+private_url() {
+  local host="${1#*://}" ips
+  host="${host%:*}"
+  [[ "$host" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && "$host" != 127.* ]] || return 0
+  ips=" $(hostname -I 2>/dev/null || true) "
+  [[ "$ips" != *" $host "* && -n "${ips// /}" ]] || return 0
+  printf 'http://%s:%s' "$(url_ip "$(awk '{print $1}' <<<"$ips")")" "$NORIX_HTTP_PORT"
 }
 
 print_next() {
@@ -807,22 +1150,63 @@ print_next() {
   To run container workloads on this host later, install Docker and the agent,
   or add worker nodes — see docs/runbooks/BARE_INSTALL.md.${supervise_note}"
   else
-    mode_note="Mode: docker (Compose stack under ${SOURCE_DIR})."
+    mode_note="Mode: docker (Compose stack under ${SOURCE_DIR}).
+  Agent holds docker.sock (control plane does not) — docs/user/docker-socket.md
+  After first admin, the Compose agent enrolls via NORIX_BOOTSTRAP_JOIN_TOKEN."
+  fi
+  local first_node="wait for agent node online"
+  if hosted_mode "$ENV_FILE"; then
+    first_node="connect a node from another server (Nodes)"
+    mode_note="Hosted mode: this server runs no apps, builds or databases of users.
+  Connect other servers as nodes. docs/user/hosted-mode.md${supervise_note}"
+  fi
+
+  local bootstrap_token token_note
+  bootstrap_token="$(read_bootstrap_token)"
+  if [[ -n "$bootstrap_token" ]]; then
+    token_note="Open this link to create the first admin. It works once:
+    ${public_url%/}/#setup=${bootstrap_token}
+  Through an SSH tunnel: http://127.0.0.1:${NORIX_HTTP_PORT}/#setup=${bootstrap_token}
+  Installation token, if the panel asks for it: ${bootstrap_token}"
+  else
+    token_note="If the panel asks for an installation token, look for bootstrap_token in the control plane log."
+  fi
+
+  local private private_note=""
+  private="$(private_url "$public_url")"
+  if [[ -n "$private" ]]; then
+    private_note="
+  Same network: ${private}
+              This server is behind a router or a cloud address. Nodes on the same private
+              network join with this address, not with the one above."
   fi
 
   cat <<EOF
 
 $(printf '\033[32m✔\033[0m') Norix is ready.
 
-  UI / API:   ${public_url}
+  UI / API:   ${public_url}${private_note}
   Health:     http://127.0.0.1:${NORIX_HTTP_PORT}/healthz
   Data:       ${NORIX_DATA}
   ${mode_note}
 
-Next:
-  1. Open the UI and create the first admin (bootstrap).
-  2. Deploy a workload (container deploys need Docker on a node).
-  3. Add workers with scripts/install-agent.sh when you scale out.
+Next (first admin / bootstrap):
+  ${token_note}
+
+  Bootstrap only accepts HTTPS or a loopback client (unless NORIX_ALLOW_INSECURE_BOOTSTRAP=1).
+
+  Preferred — domain + TLS in front of the panel:
+    docs/user/production-tls.md  (EN) · docs/user/es/production-tls.md (ES)
+
+  Or SSH tunnel, then open the local URL:
+    ssh -L ${NORIX_HTTP_PORT}:127.0.0.1:${NORIX_HTTP_PORT} USER@HOST
+    open http://127.0.0.1:${NORIX_HTTP_PORT}
+
+  Docker one-click writes NORIX_ALLOW_INSECURE_BOOTSTRAP=1 for published ports;
+  remove it after the first admin exists and TLS is configured.
+
+  Then: create the first admin → ${first_node} → deploy a workload.
+  Extra workers: scripts/install-agent.sh (warns about docker.sock).
 
 Upgrade / re-run (idempotent):
   curl -fsSL ${NORIX_GITHUB_RAW}/${NORIX_REF}/scripts/get-norix.sh \\
@@ -843,11 +1227,6 @@ run_bare() {
   write_env_bare
   # shellcheck disable=SC1090
   set -a && source "$BARE_ENV" && set +a
-  # Prefer CLI/env port over stale HTTP_ADDR if both differ — write_env already synced.
-  if [[ -n "${HTTP_ADDR:-}" && "$HTTP_ADDR" =~ :([0-9]+)$ ]]; then
-    NORIX_HTTP_PORT="${NORIX_HTTP_PORT:-${BASH_REMATCH[1]}}"
-  fi
-  NORIX_HTTP_PORT="${NORIX_HTTP_PORT:-8000}"
   install_control_plane_binary_bare
   start_control_plane_bare
   wait_health
@@ -867,6 +1246,7 @@ if [[ "$NORIX_MODE" == "docker" ]]; then
   # shellcheck disable=SC1090
   set -a && source "$ENV_FILE" && set +a
   NORIX_HTTP_PORT="${NORIX_HTTP_PORT:-8000}"
+  hosted_mode "$ENV_FILE" || warn_docker_socket_exposure
   start_stack_docker
   wait_health
   write_install_state "compose"

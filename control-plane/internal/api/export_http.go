@@ -9,28 +9,32 @@ import (
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/db"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/db"
 )
 
-func OpsAuditExportHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OpsAuditExportHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		identity, err := sessionFromRequest(request, pool)
+		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
+			return
+		}
+		if requireMutator(identity) != nil {
+			http.Error(response, "owner or admin role required", http.StatusForbidden)
 			return
 		}
 		format := strings.ToLower(strings.TrimSpace(request.URL.Query().Get("format")))
 		if format == "" {
 			format = "json"
 		}
-		events, listErr := db.ListAuditEvents(request.Context(), pool, identity.OrganizationID, 10000)
+		events, listErr := db.ListAuditEvents(request.Context(), appPool, identity.OrganizationID, 10000)
 		if listErr != nil {
-			http.Error(response, listErr.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", listErr).Error(), http.StatusInternalServerError)
 			return
 		}
 		switch format {
@@ -70,24 +74,28 @@ func OpsAuditExportHandler(pool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
-func OpsUsageExportHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func OpsUsageExportHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			http.Error(response, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		identity, err := sessionFromRequest(request, pool)
+		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
+			return
+		}
+		if requireMutator(identity) != nil {
+			http.Error(response, "owner or admin role required", http.StatusForbidden)
 			return
 		}
 		format := strings.ToLower(strings.TrimSpace(request.URL.Query().Get("format")))
 		if format == "" {
 			format = "json"
 		}
-		records, listErr := db.ListUsageRecords(request.Context(), pool, identity.OrganizationID, 10000)
+		records, listErr := db.ListUsageRecords(request.Context(), appPool, identity.OrganizationID, 10000)
 		if listErr != nil {
-			http.Error(response, listErr.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", listErr).Error(), http.StatusInternalServerError)
 			return
 		}
 		switch format {

@@ -3,12 +3,15 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/scheduler"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/scheduler"
 )
 
 type WorkloadReplica struct {
@@ -119,7 +122,7 @@ func ScheduleRequestFromWorkload(workload Workload) scheduler.Request {
 	if strategy == "" {
 		strategy = "spread"
 	}
-	return scheduler.Request{
+	req := scheduler.Request{
 		WorkloadID:         workload.ID,
 		MemoryLimitMB:      workload.MemoryLimitMB,
 		RequireKVM:         requireKVM,
@@ -129,10 +132,19 @@ func ScheduleRequestFromWorkload(workload Workload) scheduler.Request {
 		AntiAffinityLabels: workload.AntiAffinityLabels,
 		PreferRemote:       true,
 	}
+	// Sticky pin once a stateful workload has been placed (#16).
+	if HasVolumeMounts(workload.VolumeMounts) && strings.TrimSpace(workload.AssignedNodeID) != "" {
+		req.RequireNodeID = workload.AssignedNodeID
+	}
+	return req
 }
 
 // PickScheduledNode selects a node via filter+score. Falls back to ensuring local node.
 func PickScheduledNode(ctx context.Context, pool *pgxpool.Pool, tenantID string, req scheduler.Request) (Node, error) {
+	var err error
+	if req.PreferredNodeID, err = preferredNode(ctx, pool, tenantID, req.WorkloadID); err != nil {
+		return Node{}, err
+	}
 	candidates, err := ListSchedulableNodes(ctx, pool, tenantID)
 	if err != nil {
 		return Node{}, err
@@ -148,6 +160,11 @@ func PickScheduledNode(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 		if !hasKVM && len(candidates) > 0 {
 			return Node{}, fmt.Errorf("unschedulable: microvm_required but no node with KVM")
 		}
+	}
+	if HostedMode() && !slices.ContainsFunc(candidates, func(node scheduler.Node) bool {
+		return node.Status == "online" && !node.Cordoned && !node.IsLocal
+	}) {
+		return Node{}, errors.New(ErrHostedNoNode)
 	}
 	if len(candidates) == 0 {
 		local, ensureErr := EnsureLocalNode(ctx, pool, tenantID, DetectHostCapabilities())
@@ -193,25 +210,67 @@ func GetNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (
 	}
 	var node Node
 	var labelsText string
+	var rotateAt *time.Time
+	var cert *string
+	var revokedAt *time.Time
 	err = tx.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, name, status, last_seen_at, is_local,
 		       cpu_cores, memory_total_mb, docker_socket, containerd_socket,
 		       kvm_level, hostname, agent_version,
-		       cpu_usage_percent, memory_free_mb, disk_free_mb,
-		       role, cordoned, draining, zone, labels::text
+		       cpu_usage_percent, memory_free_mb, disk_free_mb, disk_total_mb, disk_alert, automatic_image_cleanup, `+diskUseColumn+`,
+		       role, cordoned, draining, zone, labels::text,
+		       COALESCE(desired_agent_version, ''),
+		       credential_rotate_requested_at,
+		       client_cert_sha256,
+		       token_revoked_at
 		FROM nodes WHERE id = $1::uuid`, nodeID).Scan(
 		&node.ID, &node.OrganizationID, &node.Name, &node.Status, &node.LastSeenAt, &node.IsLocal,
 		&node.Capabilities.CPUCores, &node.Capabilities.MemoryTotalMB,
 		&node.Capabilities.DockerSocket, &node.Capabilities.ContainerdSocket,
 		&node.Capabilities.KVMLevel, &node.Capabilities.Hostname, &node.Capabilities.AgentVersion,
-		&node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB,
+		&node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert, &node.AutomaticImageCleanup, &node.DiskUse,
 		&node.Role, &node.Cordoned, &node.Draining, &node.Zone, &labelsText,
+		&node.DesiredAgentVersion, &rotateAt, &cert, &revokedAt,
 	)
 	if err != nil {
 		return Node{}, fmt.Errorf("get node: %w", err)
 	}
 	node.Labels = decodeLabels([]byte(labelsText))
+	node.CredentialRotatePending = rotateAt != nil
+	node.ClientCertConfigured = cert != nil && strings.TrimSpace(*cert) != ""
+	node.TokenRevoked = revokedAt != nil
 	return node, tx.Commit(ctx)
+}
+
+func SetDesiredAgentVersion(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID, version string, actor AuditActor) (Node, error) {
+	version = strings.TrimSpace(version)
+	version = strings.TrimPrefix(version, "v")
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return Node{}, err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return Node{}, err
+	}
+	tag, err := tx.Exec(ctx, `
+		UPDATE nodes SET desired_agent_version = $2, updated_at = NOW()
+		WHERE id = $1::uuid`, nodeID, version)
+	if err != nil {
+		return Node{}, err
+	}
+	if tag.RowsAffected() != 1 {
+		return Node{}, fmt.Errorf("node not found")
+	}
+	if err := writeAudit(ctx, tx, tenantID, "node.agent_update_requested", "node", nodeID, actor, map[string]string{
+		"desired_agent_version": version,
+	}); err != nil {
+		return Node{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Node{}, err
+	}
+	return GetNode(ctx, pool, tenantID, nodeID)
 }
 
 func SetNodeCordon(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, cordoned bool, actor AuditActor) (Node, error) {
@@ -222,6 +281,11 @@ func SetNodeCordon(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID str
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return Node{}, err
+	}
+	if !cordoned {
+		if err := refusePanelServer(ctx, tx, nodeID); err != nil {
+			return Node{}, err
+		}
 	}
 	tag, err := tx.Exec(ctx, `
 		UPDATE nodes SET cordoned = $2, updated_at = NOW()
@@ -245,6 +309,7 @@ func SetNodeCordon(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID str
 	return GetNode(ctx, pool, tenantID, nodeID)
 }
 
+// SetNodeDrain also cordons the node, and the end of the drain makes it available again (#580).
 func SetNodeDrain(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, draining bool, actor AuditActor) (Node, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -254,8 +319,13 @@ func SetNodeDrain(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID stri
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return Node{}, err
 	}
+	if !draining {
+		if err := refusePanelServer(ctx, tx, nodeID); err != nil {
+			return Node{}, err
+		}
+	}
 	tag, err := tx.Exec(ctx, `
-		UPDATE nodes SET draining = $2, cordoned = CASE WHEN $2 THEN TRUE ELSE cordoned END, updated_at = NOW()
+		UPDATE nodes SET draining = $2, cordoned = $2, updated_at = NOW()
 		WHERE id = $1::uuid`, nodeID, draining)
 	if err != nil {
 		return Node{}, err
@@ -343,6 +413,9 @@ func EnsureWorkloadReplicas(ctx context.Context, tx pgx.Tx, tenantID string, wor
 			return fmt.Errorf("ensure replica %d: %w", i, err)
 		}
 	}
+	if err := rememberScaleDown(ctx, tx, workload.ID, count); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `
 		DELETE FROM workload_replicas
 		WHERE workload_id = $1::uuid AND replica_index >= $2`, workload.ID, count)
@@ -371,21 +444,139 @@ func listReplicaIDsOnNodes(ctx context.Context, tx pgx.Tx, workloadID string) (m
 	return out, rows.Err()
 }
 
-func allocateHostPortTx(ctx context.Context, tx pgx.Tx) (int32, error) {
+// Host publish ports for workloads / managed DBs / compose.
+// Kept above the multinode lab CP publish (18080) and the Wasm listen band (19000–19999).
+const (
+	HostPortMin int32 = 20000
+	HostPortMax int32 = 28999
+)
+
+// HostPortNeedsRealloc is true when the stored publish port is unset or outside
+// the current allocation window (e.g. pre-#239 values like 18080 still in DB).
+func HostPortNeedsRealloc(port int32) bool {
+	return port <= 0 || port < HostPortMin || port > HostPortMax
+}
+
+// lockHostPorts makes the transactions of an organization that assign ports wait for each other, until
+// they end. Save the port in the same transaction: until then, another one would pick it too (#523).
+//
+// Take it before any row lock. A transaction that waits here must not hold a row the owner needs.
+func lockHostPorts(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, `
+		SELECT pg_advisory_xact_lock(hashtextextended('norix.host_ports:' || current_setting('app.current_tenant_id'), 0))`); err != nil {
+		return fmt.Errorf("lock host ports: %w", err)
+	}
+	return nil
+}
+
+// reserveHostPort returns preferred when it is free and in range, or the first free port when it is 0
+// (#244). The caller saves it in tx.
+func reserveHostPort(ctx context.Context, tx pgx.Tx, preferred int32) (int32, error) {
+	if preferred <= 0 {
+		return allocateHostPort(ctx, tx)
+	}
+	if preferred < HostPortMin || preferred > HostPortMax {
+		return 0, fmt.Errorf("host port %d out of range (%d–%d)", preferred, HostPortMin, HostPortMax)
+	}
+	if err := lockHostPorts(ctx, tx); err != nil {
+		return 0, err
+	}
+	var taken bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM workloads WHERE host_port = $1
+			UNION ALL
+			SELECT 1 FROM workload_replicas WHERE host_port = $1 OR surge_host_port = $1
+			   OR (previous_host_port = $1 AND previous_port_until > NOW())
+			UNION ALL
+			SELECT 1 FROM managed_databases WHERE host_port = $1
+			UNION ALL
+			SELECT 1 FROM replica_leftovers WHERE host_port = $1
+		)`, preferred).Scan(&taken); err != nil {
+		return 0, err
+	}
+	if taken {
+		return 0, fmt.Errorf("host port %d is already allocated", preferred)
+	}
+	return preferred, nil
+}
+
+// allocateHostPort returns the first free port. The caller saves it in tx.
+func allocateHostPort(ctx context.Context, tx pgx.Tx) (int32, error) {
+	if err := lockHostPorts(ctx, tx); err != nil {
+		return 0, err
+	}
 	var port int32
 	err := tx.QueryRow(ctx, `
-		SELECT COALESCE(
-			(SELECT MIN(candidate)
-			 FROM generate_series(18080, 18999) candidate
-			 WHERE candidate NOT IN (
-				SELECT host_port FROM workloads WHERE host_port IS NOT NULL
-				UNION
-				SELECT host_port FROM workload_replicas WHERE host_port IS NOT NULL
-			 )), 18080)`).Scan(&port)
+		SELECT COALESCE(MIN(candidate), 0)
+		FROM generate_series($1::int, $2::int) candidate
+		WHERE candidate NOT IN (
+			SELECT host_port FROM workloads WHERE host_port IS NOT NULL
+			UNION
+			SELECT host_port FROM workload_replicas WHERE host_port IS NOT NULL
+			UNION
+			SELECT surge_host_port FROM workload_replicas WHERE surge_host_port IS NOT NULL
+			UNION
+			SELECT previous_host_port FROM workload_replicas WHERE previous_host_port IS NOT NULL AND previous_port_until > NOW()
+			UNION
+			SELECT host_port FROM managed_databases WHERE host_port IS NOT NULL
+			UNION
+			SELECT host_port FROM replica_leftovers
+		)`, HostPortMin, HostPortMax).Scan(&port)
 	if err != nil {
 		return 0, fmt.Errorf("allocate host port: %w", err)
 	}
+	if port == 0 {
+		return 0, fmt.Errorf("no free host port (%d–%d)", HostPortMin, HostPortMax)
+	}
 	return port, nil
+}
+
+// ClaimHostPort gives a workload its port before its first deploy, for services that need the address of
+// another one. It takes preferred if it is free.
+func ClaimHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, preferred int32) (int32, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return 0, err
+	}
+	port, err := reserveHostPort(ctx, tx, preferred)
+	if err != nil && preferred > 0 {
+		port, err = allocateHostPort(ctx, tx)
+	}
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE workload_replicas SET host_port = $2, updated_at = NOW()
+		WHERE workload_id = $1::uuid AND replica_index = 0`, workloadID, port); err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(ctx, `
+		-- Other services have this address in their variables, so updates must not change it.
+		UPDATE workloads SET host_port = $2, preferred_host_port = $2, updated_at = NOW() WHERE id = $1::uuid`, workloadID, port); err != nil {
+		return 0, err
+	}
+	return port, tx.Commit(ctx)
+}
+
+// hostPortShared is true when something else on the node has the port, which versions before #523 could
+// cause. Among replicas of one workload, the first one keeps it.
+func hostPortShared(ctx context.Context, tx pgx.Tx, replica WorkloadReplica, nodeID string, port int32) (shared bool, err error) {
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM workload_replicas
+			WHERE assigned_node_id = $1::uuid AND id <> $2::uuid AND (host_port = $3 OR surge_host_port = $3)
+			  AND (workload_id <> $4::uuid OR replica_index < $5)
+			UNION ALL
+			SELECT 1 FROM managed_databases WHERE node_id = $1::uuid AND host_port = $3
+			UNION ALL
+			SELECT 1 FROM replica_leftovers WHERE node_id = $1::uuid AND host_port = $3 AND replica_id <> $2::uuid
+		)`, nodeID, replica.ID, port, replica.WorkloadID, replica.ReplicaIndex).Scan(&shared)
+	return shared, err
 }
 
 func syncParentFromPrimary(ctx context.Context, tx pgx.Tx, workloadID string) error {
@@ -394,7 +585,7 @@ func syncParentFromPrimary(ctx context.Context, tx pgx.Tx, workloadID string) er
 			assigned_node_id = wr.assigned_node_id,
 			host_port = wr.host_port,
 			container_port = wr.container_port,
-			status = CASE WHEN w.status = 'deleting' THEN 'deleting' ELSE wr.status END,
+			status = CASE WHEN w.status IN ('deleting', 'building') THEN w.status ELSE wr.status END,
 			desired_generation = wr.desired_generation,
 			observed_generation = wr.observed_generation,
 			desired_action = CASE WHEN w.status = 'deleting' THEN 'stop' ELSE wr.desired_action END,
@@ -408,11 +599,21 @@ func syncParentFromPrimary(ctx context.Context, tx pgx.Tx, workloadID string) er
 
 // DeployWorkloadReplicas schedules all replicas for a workload deploy.
 func DeployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, containerPort int32, actor AuditActor) (Deployment, Workload, error) {
+	return deployWorkloadReplicas(ctx, pool, tenantID, workloadID, containerPort, actor, "deploy")
+}
+
+func deployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, containerPort int32, actor AuditActor, releaseSource string) (Deployment, Workload, error) {
+	if releaseSource == "" {
+		releaseSource = "deploy"
+	}
 	if containerPort <= 0 {
 		containerPort = 80
 	}
 	workload, err := GetWorkload(ctx, pool, tenantID, workloadID)
 	if err != nil {
+		return Deployment{}, Workload{}, err
+	}
+	if err := workload.variablesReady(); err != nil {
 		return Deployment{}, Workload{}, err
 	}
 	image := strings.TrimSpace(workload.ImageOrSource)
@@ -443,6 +644,9 @@ func DeployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, w
 		return Deployment{}, Workload{}, err
 	}
 
+	if err := lockLiveWorkload(ctx, tx, workloadID); err != nil {
+		return Deployment{}, Workload{}, err
+	}
 	_, _ = tx.Exec(ctx, `
 		UPDATE workloads SET
 			replica_count = $2,
@@ -488,7 +692,7 @@ func DeployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, w
 		return Deployment{}, Workload{}, err
 	}
 	workload, err = scanWorkload(ctx, tx2, `
-		SELECT id::text, organization_id::text, project_id::text, name, runtime, image_or_source, env_vars::text,
+		SELECT id::text, organization_id::text, project_id::text, environment_id::text, name, runtime, image_or_source, env_vars::text,
 		       cpu_shares, memory_limit_mb, COALESCE(domain, ''), status,
 		       desired_generation, observed_generation, COALESCE(host_port, 0), container_port,
 		       COALESCE(assigned_node_id::text, ''), container_id, last_error, desired_action,
@@ -520,6 +724,11 @@ func DeployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, w
 	if err := tx2.Commit(ctx); err != nil {
 		return Deployment{}, Workload{}, err
 	}
+	// Immutable release snapshot for rollback (#14). Best-effort: deploy already committed.
+	if _, err := RecordWorkloadRelease(ctx, pool, tenantID, workload, deployment.ID, releaseSource); err != nil {
+		// Do not fail the deploy if history write fails.
+		_ = err
+	}
 	return deployment, workload, nil
 }
 
@@ -534,7 +743,7 @@ func markWorkloadUnschedulable(ctx context.Context, pool *pgxpool.Pool, tenantID
 	}
 	_, err = tx.Exec(ctx, `
 		UPDATE workloads SET status = 'failed', last_error = $2, updated_at = NOW()
-		WHERE id = $1::uuid`, workloadID, truncate(message, 500))
+		WHERE id = $1::uuid AND status <> 'deleting'`, workloadID, truncate(message, 500))
 	if err != nil {
 		return err
 	}
@@ -580,24 +789,77 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	req.AvoidNodesWithSame = avoid
 	delete(req.AvoidNodesWithSame, replica.AssignedNodeID) // may re-pick same if only option
 
-	node, err := PickScheduledNode(ctx, pool, tenantID, req)
-	if err != nil {
-		return err
-	}
-	hostPort := replica.HostPort
-	if hostPort <= 0 {
-		hostPort, err = AllocateHostPort(ctx, pool, tenantID)
-		if err != nil {
-			return err
+	// Named volumes are node-local: pin every replica to the first placed node (#16).
+	if HasVolumeMounts(workload.VolumeMounts) {
+		pin := strings.TrimSpace(workload.AssignedNodeID)
+		if pin == "" {
+			for nodeID := range avoid {
+				if nodeID != "" {
+					pin = nodeID
+					break
+				}
+			}
+		}
+		if pin != "" {
+			req.RequireNodeID = pin
+			req.AvoidNodesWithSame = nil
 		}
 	}
 
+	// A stopped replica keeps its container on the node: go back there so Start reuses it (#315).
+	var node Node
+	picked := false
+	if replica.Status == "stopped" && replica.ContainerID != "" && replica.AssignedNodeID != "" && req.RequireNodeID == "" {
+		sticky := req
+		sticky.RequireNodeID = replica.AssignedNodeID
+		if node, err = PickScheduledNode(ctx, pool, tenantID, sticky); err == nil {
+			picked = true
+		}
+	}
+	if !picked {
+		if node, err = PickScheduledNode(ctx, pool, tenantID, req); err != nil {
+			return err
+		}
+	}
 	tx2, err := pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx2.Rollback(ctx)
 	if err := WithTenant(ctx, tx2, tenantID); err != nil {
+		return err
+	}
+	if err := lockHostPorts(ctx, tx2); err != nil {
+		return err
+	}
+	// Again: the delete may have started since the deploy transaction committed.
+	if err := lockLiveWorkload(ctx, tx2, workload.ID); err != nil {
+		return err
+	}
+	// Again too: a rolling update that ended meanwhile changes the port.
+	var hostPort int32
+	if err := tx2.QueryRow(ctx, `
+		SELECT COALESCE(host_port, 0) FROM workload_replicas WHERE id = $1::uuid FOR UPDATE`, replica.ID).Scan(&hostPort); err != nil {
+		return fmt.Errorf("load replica port: %w", err)
+	}
+	// Earlier versions moved a chosen port with every rolling update: go back to it when it is free.
+	if wanted := workload.PreferredHostPort; replica.ReplicaIndex == 0 && wanted > 0 && wanted != hostPort {
+		if port, err := reserveHostPort(ctx, tx2, wanted); err == nil {
+			hostPort = port
+		}
+	}
+	move := HostPortNeedsRealloc(hostPort)
+	if !move {
+		if move, err = hostPortShared(ctx, tx2, replica, node.ID, hostPort); err != nil {
+			return err
+		}
+	}
+	if move {
+		if hostPort, err = reserveHostPort(ctx, tx2, workload.PreferredHostPort); err != nil {
+			return err
+		}
+	}
+	if err := rememberMove(ctx, tx2, replica.ID, node.ID); err != nil {
 		return err
 	}
 	_, err = tx2.Exec(ctx, `
@@ -617,9 +879,13 @@ func scheduleOneReplica(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	return tx2.Commit(ctx)
 }
 
+// settledReplica is true for a replica that has to leave a dead or draining node although nobody asked
+// for a change. Without 'unready', an app that was not ready stayed on the dead node forever (#526).
+const settledReplica = `wr.status IN ('running', 'unready', 'deploying', 'stopped', 'failed', 'pending')`
+
 // RescheduleOrphanReplicas moves replicas off offline/draining nodes.
-// Online draining nodes get an ordered stop first; only after the agent reports
-// stopped (or there is no container) is the replica reassigned elsewhere.
+// The old copy on a draining node keeps running until the new one works: see replica_leftovers (#578).
+// Only a stopped replica is removed first, because nothing else would remove its kept container.
 func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID string) (int64, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -632,15 +898,29 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 	rows, err := tx.Query(ctx, `
 		SELECT wr.id::text, wr.workload_id::text, wr.replica_index, COALESCE(wr.assigned_node_id::text, ''),
 		       COALESCE(wr.host_port, 0), wr.container_port, wr.desired_action, wr.status, wr.container_id,
-		       COALESCE(n.status, ''), COALESCE(n.draining, FALSE)
+		       COALESCE(n.status, ''), COALESCE(n.draining, FALSE),
+		       jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0, wr.desired_generation
 		FROM workload_replicas wr
-		LEFT JOIN nodes n ON n.id = wr.assigned_node_id
-		WHERE (
+		JOIN workloads w ON w.id = wr.workload_id
+		-- Earlier versions could place a replica on the control plane, where nothing starts it: that
+		-- node counts as offline for a replica that still has to run.
+		LEFT JOIN LATERAL (
+			SELECT n.id, n.draining,
+			       CASE WHEN wr.desired_action = 'run' AND `+idleLocalNode+` THEN 'offline' ELSE n.status END AS status
+			FROM nodes n WHERE n.id = wr.assigned_node_id
+		) n ON TRUE
+		-- An application being deleted waits for its own node, it never moves (#293).
+		WHERE w.status NOT IN ('building', 'deleting')
+		  AND w.image_or_source <> 'pending-build'
+		  AND (
 			wr.assigned_node_id IS NULL
 			OR n.id IS NULL
 			OR n.status <> 'online'
 			OR n.draining = TRUE
 		)
+		-- Stopped by the user: do not start it elsewhere because its node died. A drain also
+		-- stops replicas, but those do have to move.
+		AND NOT (wr.status = 'stopped' AND COALESCE(n.status <> 'online' AND NOT n.draining, FALSE))
 		AND (
 			-- Explicit mutate intents.
 			wr.desired_action IN ('run', 'stop')
@@ -648,12 +928,12 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			OR (
 				(wr.assigned_node_id IS NULL OR n.id IS NULL OR n.status <> 'online')
 				AND wr.desired_action = 'none'
-				AND wr.status IN ('running', 'deploying', 'stopped', 'failed', 'pending')
+				AND `+settledReplica+`
 			)
 			-- Drain path: still-online draining node evacuates running replicas first.
 			OR (
 				n.draining = TRUE
-				AND wr.status IN ('running', 'deploying', 'stopped', 'failed', 'pending')
+				AND `+settledReplica+`
 			)
 		)
 		ORDER BY wr.updated_at`)
@@ -661,12 +941,14 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		return 0, err
 	}
 	type orphan struct {
-		ID, WorkloadID, NodeID string
-		Index                  int32
-		HostPort, ContainerPort int32
+		ID, WorkloadID, NodeID             string
+		Index                              int32
+		HostPort, ContainerPort            int32
 		DesiredAction, Status, ContainerID string
-		NodeStatus             string
-		NodeDraining           bool
+		NodeStatus                         string
+		NodeDraining                       bool
+		HasVolumes                         bool
+		Generation                         int64
 	}
 	orphans := make([]orphan, 0)
 	for rows.Next() {
@@ -674,7 +956,7 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		if err := rows.Scan(
 			&item.ID, &item.WorkloadID, &item.Index, &item.NodeID,
 			&item.HostPort, &item.ContainerPort, &item.DesiredAction, &item.Status, &item.ContainerID,
-			&item.NodeStatus, &item.NodeDraining,
+			&item.NodeStatus, &item.NodeDraining, &item.HasVolumes, &item.Generation,
 		); err != nil {
 			rows.Close()
 			return 0, err
@@ -691,13 +973,15 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 
 	var moved int64
 	for _, item := range orphans {
+		// Persistent volumes are node-local — never auto-move data (#16). The application keeps running
+		// there, also during a drain: stopping it would leave it down with nobody to start it (#578).
+		if item.HasVolumes {
+			continue
+		}
 		nodeOnline := item.NodeID != "" && item.NodeStatus == "online"
-		// Ordered drain: ask the still-online agent to stop before reassigning.
-		if nodeOnline && item.NodeDraining {
-			needsStop := item.DesiredAction == "run" ||
-				(item.DesiredAction == "none" && (item.Status == "running" || item.Status == "deploying")) ||
-				(item.DesiredAction != "stop" && item.ContainerID != "" && item.Status != "stopped")
-			if needsStop {
+		if nodeOnline && item.NodeDraining && (item.Status == "stopped" || item.DesiredAction == "stop") {
+			// The kept container of a stopped replica must not stay behind (#315).
+			if item.DesiredAction != "stop" && item.ContainerID != "" {
 				txStop, err := pool.Begin(ctx)
 				if err != nil {
 					continue
@@ -711,7 +995,7 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 						desired_action = 'stop',
 						desired_generation = desired_generation + 1,
 						updated_at = NOW()
-					WHERE id = $1::uuid AND desired_action <> 'stop'`, item.ID)
+					WHERE id = $1::uuid AND desired_action <> 'stop' AND desired_generation = $2`, item.ID, item.Generation)
 				if err != nil {
 					_ = txStop.Rollback(ctx)
 					continue
@@ -720,7 +1004,8 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 				_ = txStop.Commit(ctx)
 				continue
 			}
-			waiting := item.DesiredAction == "stop" && item.Status != "stopped" && item.ContainerID != ""
+			// StopWorkload sets status "stopped" before the agent acts; only the ack clears the id.
+			waiting := item.DesiredAction == "stop" && item.ContainerID != ""
 			if waiting {
 				continue
 			}
@@ -748,15 +1033,33 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 		if err != nil {
 			continue
 		}
-		hostPort, err := AllocateHostPort(ctx, pool, tenantID)
-		if err != nil {
-			continue
-		}
 		tx2, err := pool.Begin(ctx)
 		if err != nil {
 			continue
 		}
 		if err := WithTenant(ctx, tx2, tenantID); err != nil {
+			_ = tx2.Rollback(ctx)
+			continue
+		}
+		hostPort, err := allocateHostPort(ctx, tx2)
+		if err != nil {
+			_ = tx2.Rollback(ctx)
+			continue
+		}
+		if err := lockLiveWorkload(ctx, tx2, item.WorkloadID); err != nil {
+			_ = tx2.Rollback(ctx)
+			continue
+		}
+		// A deploy or a stop since the list was read wins: its port may already be in the hands of the user.
+		var unchanged bool
+		if err := tx2.QueryRow(ctx, `
+			SELECT desired_generation = $2 AND desired_action = $3 AND COALESCE(assigned_node_id::text, '') = $4
+			FROM workload_replicas WHERE id = $1::uuid FOR UPDATE`,
+			item.ID, item.Generation, item.DesiredAction, item.NodeID).Scan(&unchanged); err != nil || !unchanged {
+			_ = tx2.Rollback(ctx)
+			continue
+		}
+		if err := rememberMove(ctx, tx2, item.ID, node.ID); err != nil {
 			_ = tx2.Rollback(ctx)
 			continue
 		}
@@ -781,6 +1084,10 @@ func RescheduleOrphanReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			continue
 		}
 		moved++
+		if item.Index == 0 {
+			// Best-effort, as in a deploy: the application already runs.
+			_ = recordFirstRelease(ctx, pool, tenantID, item.WorkloadID)
+		}
 	}
 	return moved, nil
 }

@@ -9,20 +9,27 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/secrets"
 )
 
 type ManagedDatabase struct {
-	ID             string
-	OrganizationID string
-	ProjectID      string
-	Engine         string
-	Name           string
-	Status         string
-	NodeID         string
-	VolumePath     string
-	BackupSchedule string
-	LastBackupAt   *time.Time
+	ID              string
+	OrganizationID  string
+	ProjectID       string
+	EnvironmentID   string
+	EnvironmentName string
+	Engine          string
+	Name            string
+	Status          string
+	NodeID          string
+	VolumePath      string
+	BackupSchedule  string
+	LastBackupAt    *time.Time
+	BackupKeep      int32
+	NextBackupAt    *time.Time
+	HostPort        int32
+	ContainerID     string
+	ConnectionURI   string
+	LastError       string
 }
 
 func engineFromString(engine string) (string, error) {
@@ -72,8 +79,12 @@ func DefaultBackupPath(volumePath, databaseID string) string {
 	return fmt.Sprintf("%s/backups/%s-%d.dump", base, id, time.Now().UTC().Unix())
 }
 
-func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, engine, name, backupSchedule string) (ManagedDatabase, error) {
+func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, environmentID, engine, name, backupSchedule string) (ManagedDatabase, error) {
 	engine, err := engineFromString(engine)
+	if err != nil {
+		return ManagedDatabase{}, err
+	}
+	backupSchedule, nextBackup, err := backupPlan(backupSchedule)
 	if err != nil {
 		return ManagedDatabase{}, err
 	}
@@ -81,16 +92,17 @@ func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 	if name == "" || projectID == "" {
 		return ManagedDatabase{}, fmt.Errorf("project and name are required")
 	}
+	if engine == "mongodb" {
+		return ManagedDatabase{}, fmt.Errorf("Norix does not create MongoDB databases: this is not implemented; use postgres, mysql or redis")
+	}
 	password := randomPassword(24)
-	connJSON := fmt.Sprintf(`{"password":%q,"user":%q}`, password, "norix_"+name)
-
-	key, keyErr := secrets.KeyFromEnv()
-	var secretEnc, secretNonce []byte
-	if keyErr == nil {
-		secretEnc, secretNonce, err = secrets.Encrypt(key, []byte(connJSON))
-		if err != nil {
-			return ManagedDatabase{}, err
-		}
+	secret, err := buildManagedSecret(engine, name, password)
+	if err != nil {
+		return ManagedDatabase{}, err
+	}
+	secretEnc, secretNonce, err := encryptManagedSecret(secret)
+	if err != nil {
+		return ManagedDatabase{}, fmt.Errorf("encrypt connection secret (set NORIX_BUILD_SECRETS_KEY): %w", err)
 	}
 
 	tx, err := pool.Begin(ctx)
@@ -101,26 +113,32 @@ func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return ManagedDatabase{}, err
 	}
+	environmentID, err = ResolveWorkloadEnvironmentID(ctx, tx, projectID, environmentID, "")
+	if err != nil {
+		return ManagedDatabase{}, err
+	}
 	var item ManagedDatabase
 	var lastBackup *time.Time
 	err = tx.QueryRow(ctx, `
 		INSERT INTO managed_databases (organization_id, project_id, engine, name, status, volume_path,
-		                               connection_secret_enc, connection_secret_nonce, backup_schedule)
-		VALUES ($1::uuid, $2::uuid, $3, $4, 'provisioning', $5, $6, $7, $8)
-		RETURNING id::text, organization_id::text, project_id::text, engine, name, status,
-		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at`,
-		tenantID, projectID, engine, name, fmt.Sprintf("/var/lib/norix/dbs/%s", name),
-		secretEnc, secretNonce, backupSchedule,
+		                               connection_secret_enc, connection_secret_nonce, backup_schedule, backup_next_at, environment_id)
+		VALUES ($1::uuid, $2::uuid, $3, $4, 'provisioning', $5, $6, $7, $8, $9, $10::uuid)
+		RETURNING id::text, organization_id::text, project_id::text, environment_id::text, (SELECT e.name FROM environments e WHERE e.id = environment_id) AS environment_name, engine, name, status,
+		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
+		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at`,
+		tenantID, projectID, engine, name, fmt.Sprintf("docker:%s", ManagedDBVolumeName("pending")),
+		secretEnc, secretNonce, backupSchedule, nextBackup, environmentID,
 	).Scan(
-		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Engine, &item.Name, &item.Status,
+		&item.ID, &item.OrganizationID, &item.ProjectID, &item.EnvironmentID, &item.EnvironmentName, &item.Engine, &item.Name, &item.Status,
 		&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
+		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError, &item.BackupKeep, &item.NextBackupAt,
 	)
 	if err != nil {
 		return ManagedDatabase{}, fmt.Errorf("create managed database: %w", err)
 	}
 	item.LastBackupAt = lastBackup
-	_, _ = tx.Exec(ctx, `UPDATE managed_databases SET status = 'ready', updated_at = NOW() WHERE id = $1::uuid`, item.ID)
-	item.Status = "ready"
+	item.VolumePath = "docker:" + ManagedDBVolumeName(item.ID)
+	_, _ = tx.Exec(ctx, `UPDATE managed_databases SET volume_path = $2 WHERE id = $1::uuid`, item.ID, item.VolumePath)
 	if err := tx.Commit(ctx); err != nil {
 		return ManagedDatabase{}, err
 	}
@@ -137,8 +155,9 @@ func ListManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 		return nil, err
 	}
 	query := `
-		SELECT id::text, organization_id::text, project_id::text, engine, name, status,
-		       COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at
+		SELECT id::text, organization_id::text, project_id::text, environment_id::text, (SELECT e.name FROM environments e WHERE e.id = environment_id) AS environment_name, engine, name, status,
+		       COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
+		       COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at
 		FROM managed_databases WHERE organization_id = $1::uuid`
 	args := []any{tenantID}
 	if projectID != "" {
@@ -156,8 +175,9 @@ func ListManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 		var item ManagedDatabase
 		var lastBackup *time.Time
 		if err := rows.Scan(
-			&item.ID, &item.OrganizationID, &item.ProjectID, &item.Engine, &item.Name, &item.Status,
+			&item.ID, &item.OrganizationID, &item.ProjectID, &item.EnvironmentID, &item.EnvironmentName, &item.Engine, &item.Name, &item.Status,
 			&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
+			&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError, &item.BackupKeep, &item.NextBackupAt,
 		); err != nil {
 			return nil, err
 		}
@@ -170,6 +190,73 @@ func ListManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, pro
 	return out, tx.Commit(ctx)
 }
 
+// DeleteManagedDatabase soft-deletes: marks status=deleting so the agent gets action=stop,
+// then the row is purged when the agent reports stopped (or immediately if never assigned).
+func DeleteManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID string) (ManagedDatabase, error) {
+	item, err := GetManagedDatabase(ctx, pool, tenantID, databaseID)
+	if err != nil {
+		return ManagedDatabase{}, fmt.Errorf("managed database not found")
+	}
+	if item.Status == "deleting" {
+		return item, nil
+	}
+
+	// Never pinned / no container — hard delete now.
+	if strings.TrimSpace(item.NodeID) == "" && strings.TrimSpace(item.ContainerID) == "" {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			return ManagedDatabase{}, err
+		}
+		defer tx.Rollback(ctx)
+		if err := WithTenant(ctx, tx, tenantID); err != nil {
+			return ManagedDatabase{}, err
+		}
+		tag, err := tx.Exec(ctx, `
+			DELETE FROM managed_databases
+			WHERE id = $1::uuid AND organization_id = $2::uuid`, databaseID, tenantID)
+		if err != nil {
+			return ManagedDatabase{}, err
+		}
+		if tag.RowsAffected() == 0 {
+			return ManagedDatabase{}, fmt.Errorf("managed database not found")
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return ManagedDatabase{}, err
+		}
+		return ManagedDatabase{}, nil
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return ManagedDatabase{}, err
+	}
+	defer tx.Rollback(ctx)
+	if err := WithTenant(ctx, tx, tenantID); err != nil {
+		return ManagedDatabase{}, err
+	}
+	var out ManagedDatabase
+	var lastBackup *time.Time
+	err = tx.QueryRow(ctx, `
+		UPDATE managed_databases SET status = 'deleting', last_error = '', updated_at = NOW()
+		WHERE id = $1::uuid AND organization_id = $2::uuid
+		RETURNING id::text, organization_id::text, project_id::text, environment_id::text, (SELECT e.name FROM environments e WHERE e.id = environment_id) AS environment_name, engine, name, status,
+		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
+		          COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at`,
+		databaseID, tenantID,
+	).Scan(
+		&out.ID, &out.OrganizationID, &out.ProjectID, &out.EnvironmentID, &out.EnvironmentName, &out.Engine, &out.Name, &out.Status,
+		&out.NodeID, &out.VolumePath, &out.BackupSchedule, &lastBackup,
+		&out.HostPort, &out.ContainerID, &out.ConnectionURI, &out.LastError, &out.BackupKeep, &out.NextBackupAt,
+	)
+	if err != nil {
+		return ManagedDatabase{}, fmt.Errorf("managed database not found")
+	}
+	out.LastBackupAt = lastBackup
+	return out, tx.Commit(ctx)
+}
+
+// EnsureProvisioningDatabases gives the new databases to a node that can run them. Only one node gets each
+// one: two would start two empty copies.
 func EnsureProvisioningDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (int64, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -180,47 +267,16 @@ func EnsureProvisioningDatabases(ctx context.Context, pool *pgxpool.Pool, tenant
 		return 0, err
 	}
 	tag, err := tx.Exec(ctx, `
-		UPDATE managed_databases SET status = 'ready', node_id = $2::uuid, updated_at = NOW()
+		UPDATE managed_databases SET node_id = $2::uuid, updated_at = NOW()
 		WHERE organization_id = $1::uuid
 		  AND status = 'provisioning'
-		  AND (node_id IS NULL OR node_id = $2::uuid)`,
+		  AND node_id IS NULL
+		  AND EXISTS (SELECT 1 FROM nodes WHERE id = $2::uuid AND (docker_socket OR containerd_socket) AND NOT cordoned AND NOT draining)`,
 		tenantID, nodeID)
 	if err != nil {
 		return 0, err
 	}
 	return tag.RowsAffected(), tx.Commit(ctx)
-}
-
-// finishManagedDatabaseOperation marks a managed DB ready after backup/restore I/O.
-func finishManagedDatabaseOperation(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID string, touchBackup bool) (ManagedDatabase, error) {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return ManagedDatabase{}, err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return ManagedDatabase{}, err
-	}
-	query := `
-		UPDATE managed_databases SET status = 'ready', updated_at = NOW()`
-	if touchBackup {
-		query += `, last_backup_at = NOW()`
-	}
-	query += `
-		WHERE id = $1::uuid AND organization_id = $2::uuid
-		RETURNING id::text, organization_id::text, project_id::text, engine, name, status,
-		          COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at`
-	var item ManagedDatabase
-	var lastBackup *time.Time
-	err = tx.QueryRow(ctx, query, databaseID, tenantID).Scan(
-		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Engine, &item.Name, &item.Status,
-		&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
-	)
-	if err != nil {
-		return ManagedDatabase{}, fmt.Errorf("finish managed database operation: %w", err)
-	}
-	item.LastBackupAt = lastBackup
-	return item, tx.Commit(ctx)
 }
 
 func randomPassword(length int) string {

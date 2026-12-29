@@ -1,259 +1,165 @@
-import { useEffect, useMemo, useState } from 'react'
-import { DatabaseBackup, Download, RefreshCw } from 'lucide-react'
-import { Button } from '../../../shared/ui/Button'
-import { PageHero } from '../../../shared/ui/PageHero'
-import { MetricStrip } from '../../../shared/ui/MetricStrip'
-import { ResourceTable, type ResourceRow } from '../../../shared/ui/ResourceTable'
-import {
-  createBackup,
-  downloadBackup,
-  listAlerts,
-  listBackups,
-  restoreBackup,
-  type AlertItem,
-  type BackupItem,
-} from '../services/ops-api'
+import { useCallback, useEffect, useState } from 'react'
+import { DatabaseBackup, Loader2Icon } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Role } from '../../../gen/v1/auth_pb'
+import { useLocale } from '../../../shared/i18n'
+import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
+import { LayerCard } from '../../../shared/ui/LayerCard'
+import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
+import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { sessionStore } from '../../auth/services/session'
+import { sizeLabel } from '../../databases/lib/database-display'
+import { createBackup, downloadBackup, listBackups, restoreBackup, type BackupItem, type Destination } from '../services/ops-api'
+import { DestinationCard } from './DestinationCard'
 
-function formatBytes(value: number) {
-  if (!value) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let size = value
-  let idx = 0
-  while (size >= 1024 && idx < units.length - 1) {
-    size /= 1024
-    idx += 1
-  }
-  return `${size.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`
-}
+const REFRESH_MS = 4000
+/** How the control plane starts the reason of a copy that did not go outside (keepOutside). */
+const ONLY_HERE = 'it is only on this server: '
 
+/** Backups of the panel itself. Each database and volume has its own ones on its page. */
 export function OpsPage() {
-  const [backups, setBackups] = useState<BackupItem[]>([])
-  const [alerts, setAlerts] = useState<AlertItem[]>([])
-  const [selectedId, setSelectedId] = useState('')
+  const { t, locale, apiError } = useLocale()
+  const [backups, setBackups] = useState<BackupItem[] | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
+  const [toRestore, setToRestore] = useState<BackupItem | null>(null)
+  const [destination, setDestination] = useState<Destination | null>(null)
+  const role = sessionStore.getUser()?.role
+  const canChange = role === Role.OWNER || role === Role.ADMIN
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     try {
-      const [backupItems, alertItems] = await Promise.all([listBackups(), listAlerts()])
-      setBackups(backupItems)
-      setAlerts(alertItems)
-      if (selectedId && !backupItems.some((item) => item.ID === selectedId)) setSelectedId('')
+      setBackups(await listBackups())
       setError('')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load operations')
-    } finally {
-      setLoading(false)
+      setError(apiError(cause))
     }
-  }
+  }, [apiError])
 
   useEffect(() => {
-    void refresh()
-    const timer = window.setInterval(() => { void refresh() }, 8000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  async function onBackup() {
-    setBusy('backup')
-    setNotice('')
-    setError('')
-    try {
-      const result = await createBackup()
-      setNotice(result.error
-        ? `Backup with issues: ${result.error}`
-        : `Backup created: ${result.backup.Filename}`)
-      await refresh()
-      if (result.backup?.ID) setSelectedId(result.backup.ID)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Backup failed')
-    } finally {
-      setBusy('')
+    const look = () => {
+      if (!document.hidden) void refresh()
     }
+    const first = window.setTimeout(look)
+    const timer = window.setInterval(look, REFRESH_MS)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+    }
+  }, [refresh])
+
+  async function run(name: string, action: () => Promise<unknown>, success: string) {
+    setBusy(name)
+    try {
+      await action()
+      toast.success(success)
+    } catch (cause) {
+      toast.error(apiError(cause))
+    }
+    setBusy('')
+    await refresh()
   }
 
-  async function onRestore(backup: BackupItem) {
-    if (!window.confirm(`Restore ${backup.Filename}? SQL will be applied to the current database.`)) return
-    setBusy(backup.ID)
-    setNotice('')
-    setError('')
-    try {
-      const result = await restoreBackup(backup.ID)
-      setNotice(result.error ? `Restore issues: ${result.error}` : `Restored ${backup.Filename}`)
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Restore failed')
-    } finally {
-      setBusy('')
-    }
-  }
-
-  async function onDownload(backup: BackupItem) {
-    setBusy(`dl-${backup.ID}`)
-    setError('')
-    try {
-      await downloadBackup(backup)
-      setNotice(`Downloading ${backup.Filename}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Download failed')
-    } finally {
-      setBusy('')
-    }
-  }
-
-  const completed = backups.filter((item) => item.Status === 'completed' || item.Status === 'restored')
-  const lastBackup = completed[0]
-  const selected = backups.find((item) => item.ID === selectedId) ?? null
-  const canDownloadSelected = selected
-    ? selected.Status === 'completed' || selected.Status === 'restored'
-    : false
-
-  const rows: ResourceRow[] = useMemo(() => backups.map((backup) => {
-    const raw = backup.Status || 'pending'
-    const status = raw === 'completed' || raw === 'restored' ? 'active' : raw === 'failed' ? 'failed' : 'pending'
-    return {
-      id: backup.ID,
-      name: backup.Filename,
-      subtitle: backup.ID,
-      status,
-      values: [
-        formatBytes(backup.SizeBytes),
-        new Date(backup.CreatedAt).toLocaleString(),
-      ],
-    }
-  }), [backups])
+  const when = (item: BackupItem) => new Date(item.CreatedAt).toLocaleString(locale)
+  const create = () => void run('create', createBackup, t('ops.created'))
+  const creating = busy === 'create'
 
   return (
-    <section className="compass-page">
-      <PageHero
-        title="Operations"
-        subtitle="PostgreSQL snapshots, alerts, and restore path"
-        actions={(
-          <>
-            <Button variant="secondary" type="button" onClick={() => void refresh()}>
-              <RefreshCw size={14} /> Refresh
-            </Button>
-            <Button type="button" disabled={busy === 'backup'} onClick={() => void onBackup()}>
-              <DatabaseBackup size={14} /> {busy === 'backup' ? 'Creating…' : 'Create backup'}
-            </Button>
-          </>
-        )}
+    <section className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="max-w-2xl">
+          <h1 className="nx-title">{t('ops.title')}</h1>
+          <p className="text-sm text-fg-dim">{t('ops.subtitle')}</p>
+        </div>
+        {canChange && backups?.length ? (
+          <Button type="button" size="lg" disabled={!!busy} onClick={create}>
+            {creating ? <Loader2Icon data-icon="inline-start" className="animate-spin" aria-hidden /> : <DatabaseBackup data-icon="inline-start" aria-hidden />}
+            {t(creating ? 'ops.creatingBackup' : 'ops.createBackup')}
+          </Button>
+        ) : null}
+      </header>
+      {error ? <ErrorState what={t('ops.title')} message={error} onRetry={() => void refresh()} /> : null}
+      {!backups ? (
+        error ? null : <LoadingRows rows={3} columns={4} />
+      ) : backups.length ? (
+        <LayerCard flush title={t('ops.saved')} description={t(destination?.source ? 'ops.alsoOutside' : 'ops.onlyHere')}>
+          <table className="nx-table nx-table--stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('ui.created')}</th>
+                <th scope="col">{t('ui.state')}</th>
+                <th scope="col">{t('ui.size')}</th>
+                <th scope="col">{t('backups.place')}</th>
+                <th scope="col">{t('ops.by')}</th>
+                <th scope="col"><span className="sr-only">{t('ui.actions')}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {backups.map((item) => {
+                const failed = item.Status === 'failed'
+                const usable = item.Status === 'completed' || item.Status === 'restored'
+                return (
+                  <tr key={item.ID}>
+                    <td className="nx-cell-primary">{when(item)}</td>
+                    <td data-label={t('ui.state')}>
+                      <StatusBadge
+                        status={usable ? 'ok' : failed ? 'failed' : 'pending'}
+                        label={t(item.Status === 'restored' ? 'ops.state.restored' : usable ? 'ops.state.good' : failed ? 'databases.op.failed' : 'databases.op.running')}
+                      />
+                      {failed && item.Message ? <p className="mt-1 text-sm text-err [overflow-wrap:anywhere]">{apiError(item.Message)}</p> : null}
+                    </td>
+                    <td data-label={t('ui.size')}>{usable ? sizeLabel(item.SizeBytes) : '—'}</td>
+                    <td data-label={t('backups.place')}>
+                      {usable ? t(item.Remote ? 'backups.place.panelOutside' : 'backups.place.panel') : '—'}
+                      {usable && !item.Remote && item.Message.startsWith(ONLY_HERE) ? <p className="mt-1 text-sm text-err [overflow-wrap:anywhere]">{apiError(item.Message.slice(ONLY_HERE.length))}</p> : null}
+                    </td>
+                    <td data-label={t('ops.by')} className="[overflow-wrap:anywhere]">{item.CreatedBy || '—'}</td>
+                    <td className="nx-cell-actions">
+                      {canChange && usable ? (
+                        <div className="flex justify-end gap-2">
+                          <Button type="button" size="sm" variant="ghost" disabled={!!busy} onClick={() => void run(item.ID, () => downloadBackup(item), t('ops.downloading', { file: item.Filename }))}>
+                            {t('ops.download')}
+                          </Button>
+                          <Button type="button" size="sm" variant="outline" disabled={!!busy} onClick={() => setToRestore(item)}>
+                            {t('ops.restore')}
+                          </Button>
+                        </div>
+                      ) : null}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </LayerCard>
+      ) : (
+        <ResourceEmpty
+          framed
+          icon={<DatabaseBackup />}
+          title={t('ops.none')}
+          description={t('ops.noneDesc')}
+          actionLabel={canChange ? t(creating ? 'ops.creatingBackup' : 'ops.createBackup') : undefined}
+          onAction={canChange && !busy ? create : undefined}
+        />
+      )}
+
+      <DestinationCard canChange={canChange} onChanged={setDestination} />
+
+      <ConfirmDestructiveDialog
+        open={toRestore !== null}
+        onOpenChange={(open) => !open && setToRestore(null)}
+        title={t('ops.restoreTitle')}
+        description={t('ops.restoreDesc', { date: toRestore ? when(toRestore) : '' })}
+        consequences={[t('ops.restoreLose'), t('ops.restoreKeep'), t('ops.restoreSignIn')]}
+        confirmText={t('ops.restoreWord')}
+        actionLabel={t('ops.restore')}
+        busyLabel={t('ops.restoring')}
+        onConfirm={() => restoreBackup(toRestore?.ID ?? '')}
+        success={t('ops.restored')}
+        onDone={refresh}
       />
-
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      {notice ? <div className="compass-notice" role="status">{notice}</div> : null}
-
-      {busy === 'backup' ? (
-        <div className="callout callout-warn" role="status">
-          <div>
-            <strong>Creating Postgres backup</strong>
-            <p>Running pg_dump in NORIX_BACKUP_DIR.</p>
-          </div>
-        </div>
-      ) : null}
-
-      <MetricStrip
-        items={[
-          { label: 'Backups', value: loading ? '—' : completed.length },
-          { label: 'Last size', value: lastBackup ? formatBytes(lastBackup.SizeBytes) : '—' },
-          { label: 'Open alerts', value: loading ? '—' : alerts.length },
-          { label: 'Total files', value: loading ? '—' : backups.length },
-        ]}
-      />
-
-      <div className="compass-panel">
-        <div className="compass-toolbar">
-          <strong>{loading ? 'Loading…' : `${backups.length} result${backups.length === 1 ? '' : 's'}`}</strong>
-          <span className="muted">Poll every 8s</span>
-        </div>
-        <div className="compass-split">
-          <ResourceTable
-            leadingHeader="File"
-            headers={['Size', 'Created']}
-            rows={rows}
-            selectedId={selectedId}
-            onSelect={(row) => setSelectedId(row.id)}
-            empty="No backups. Create one to verify the restore path."
-          />
-          <aside className="compass-side-panel">
-            {selected ? (
-              <>
-                <h3>{selected.Filename}</h3>
-                <p className="muted">{selected.Status}</p>
-                <dl className="compass-detail-grid" style={{ marginTop: 12 }}>
-                  <div><dt>ID</dt><dd className="mono">{selected.ID}</dd></div>
-                  <div><dt>Size</dt><dd>{formatBytes(selected.SizeBytes)}</dd></div>
-                  <div><dt>Created</dt><dd>{new Date(selected.CreatedAt).toLocaleString()}</dd></div>
-                  <div><dt>Message</dt><dd>{selected.Message || '—'}</dd></div>
-                </dl>
-                <div className="page-actions" style={{ marginTop: 16, flexWrap: 'wrap' }}>
-                  {canDownloadSelected ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={busy === `dl-${selected.ID}`}
-                      onClick={() => void onDownload(selected)}
-                    >
-                      <Download size={14} /> {busy === `dl-${selected.ID}` ? '…' : 'Download'}
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={busy === selected.ID || selected.Status === 'failed'}
-                    onClick={() => void onRestore(selected)}
-                  >
-                    {busy === selected.ID ? 'Restoring…' : 'Restore'}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h3>Alerts</h3>
-                <p className="muted">Node down and failed deploy. Optional: NORIX_ALERT_WEBHOOK_URL.</p>
-                {alerts.length === 0 ? (
-                  <p className="muted" style={{ marginTop: 12 }}>No alerts. For a node.down, stop an agent ~45s.</p>
-                ) : (
-                  <ul className="resource-list" style={{ marginTop: 12 }}>
-                    {alerts.map((alert) => (
-                      <AlertRow key={alert.ID} alert={alert} />
-                    ))}
-                  </ul>
-                )}
-                <p className="muted" style={{ marginTop: 16 }}>Select a backup to download or restore.</p>
-              </>
-            )}
-            {selected && alerts.length > 0 ? (
-              <>
-                <h4 style={{ marginTop: 20 }}>Recent alerts</h4>
-                <ul className="resource-list" style={{ marginTop: 8 }}>
-                  {alerts.slice(0, 5).map((alert) => (
-                    <AlertRow key={alert.ID} alert={alert} />
-                  ))}
-                </ul>
-              </>
-            ) : null}
-          </aside>
-        </div>
-      </div>
     </section>
-  )
-}
-
-function AlertRow({ alert }: { alert: AlertItem }) {
-  return (
-    <li>
-      <div className="resource-link">
-        <strong>{alert.Kind}</strong>
-        <div className="resource-meta">
-          <span className={`status-badge status-${alert.Severity === 'critical' ? 'failed' : 'pending'}`}>
-            {alert.Severity}
-          </span>
-          <span className="chip">{alert.ResourceType || 'system'}</span>
-        </div>
-        <p className="hint-line">{alert.Message} · {new Date(alert.CreatedAt).toLocaleString()}</p>
-      </div>
-    </li>
   )
 }

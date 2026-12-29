@@ -5,21 +5,29 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/D2LE2/norix/control-plane/internal/composeparse"
+	"github.com/D2LE2/norix/control-plane/internal/gitrepo"
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/xiron902224/norix/control-plane/internal/composeparse"
 )
 
 // AnalyzeComposeFromGit shallow-clones the repo and parses the compose file.
-func AnalyzeComposeFromGit(gitURL, gitRef, composePath string) (composeparse.Stack, error) {
+func AnalyzeComposeFromGit(ctx context.Context, gitURL, gitRef, composePath string) (composeparse.Stack, error) {
+	if HostedMode() {
+		return composeparse.Stack{}, ErrHostedClone
+	}
 	gitURL = strings.TrimSpace(gitURL)
 	if gitURL == "" {
 		return composeparse.Stack{}, fmt.Errorf("git url is required")
+	}
+	if err := gitssrf.ValidateGitURL(gitURL); err != nil {
+		return composeparse.Stack{}, err
 	}
 	if gitRef == "" {
 		gitRef = "main"
@@ -33,26 +41,24 @@ func AnalyzeComposeFromGit(gitURL, gitRef, composePath string) (composeparse.Sta
 	}
 	defer os.RemoveAll(workdir)
 	cloneDir := filepath.Join(workdir, "src")
-	cmd := exec.Command("git", "clone", "--depth", "1", "--branch", gitRef, gitURL, cloneDir)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		_ = os.RemoveAll(cloneDir)
-		cmd = exec.Command("git", "clone", "--depth", "1", gitURL, cloneDir)
-		if out2, err2 := cmd.CombinedOutput(); err2 != nil {
-			msg := strings.TrimSpace(string(out) + "\n" + string(out2))
-			if len(msg) > 400 {
-				msg = msg[:400] + "…"
-			}
-			return composeparse.Stack{}, fmt.Errorf("git clone: %w (%s)", err2, msg)
+	if out, err := gitrepo.Checkout(ctx, gitURL, gitRef, cloneDir); err != nil {
+		msg := strings.TrimSpace(out)
+		if len(msg) > 400 {
+			msg = msg[:400] + "…"
 		}
+		return composeparse.Stack{}, fmt.Errorf("git clone: %w (%s)", err, msg)
 	}
-	raw, err := os.ReadFile(filepath.Join(cloneDir, composePath))
+	raw, err := gitrepo.ReadFile(cloneDir, composePath)
+	if errors.Is(err, gitrepo.ErrOutside) {
+		return composeparse.Stack{}, err
+	}
 	if err != nil {
 		// try common alternates
 		for _, alt := range []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"} {
 			if alt == composePath {
 				continue
 			}
-			if data, readErr := os.ReadFile(filepath.Join(cloneDir, alt)); readErr == nil {
+			if data, readErr := gitrepo.ReadFile(cloneDir, alt); readErr == nil {
 				raw = data
 				composePath = alt
 				err = nil
@@ -109,10 +115,11 @@ func NewStackID() string {
 	return fmt.Sprintf("%s-%s-%s-%s-%s", hexed[0:8], hexed[8:12], hexed[12:16], hexed[16:20], hexed[20:32])
 }
 
-// PreferHostPort stores the intended published port on the workload and its replicas.
-func PreferHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, hostPort int32) error {
-	if hostPort <= 0 {
-		return nil
+// SetWorkloadEnvironment replaces the variables of a workload.
+func SetWorkloadEnvironment(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, env map[string]string) error {
+	encoded, err := encodeEnvironmentJSON(env)
+	if err != nil {
+		return err
 	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -122,18 +129,13 @@ func PreferHostPort(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadI
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `
-		UPDATE workloads SET host_port = $3, updated_at = NOW()
-		WHERE organization_id = $1::uuid AND id = $2::uuid`,
-		tenantID, workloadID, hostPort,
-	)
+	tag, err := tx.Exec(ctx, `
+		UPDATE workloads SET env_vars = $2, updated_at = NOW() WHERE id = $1::uuid`, workloadID, encoded)
 	if err != nil {
 		return err
 	}
-	_, _ = tx.Exec(ctx, `
-		UPDATE workload_replicas SET host_port = $3, updated_at = NOW()
-		WHERE organization_id = $1::uuid AND workload_id = $2::uuid`,
-		tenantID, workloadID, hostPort,
-	)
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("workload not found")
+	}
 	return tx.Commit(ctx)
 }
