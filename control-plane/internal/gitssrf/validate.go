@@ -9,11 +9,14 @@
 package gitssrf
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net"
 	"net/url"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -65,6 +68,9 @@ func (p Policy) Validate(raw string) error {
 	if raw == "" {
 		return fmt.Errorf("git url is required")
 	}
+	if err := checkAuthority(raw); err != nil {
+		return err
+	}
 	host, err := extractHost(raw)
 	if err != nil {
 		return err
@@ -100,14 +106,6 @@ func (p Policy) validateResolvedHost(host string) error {
 	if hostAllowlisted(host, p.Allowlist) {
 		return nil
 	}
-
-	resolver := p.Resolver
-	if resolver == nil {
-		resolver = DefaultResolver
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
 	// Literal IP in the URL (https://127.0.0.1/… or https://[::1]/…).
 	if ip := net.ParseIP(host); ip != nil {
 		if err := checkIP(ip, p.Allowlist); err != nil {
@@ -115,20 +113,37 @@ func (p Policy) validateResolvedHost(host string) error {
 		}
 		return nil
 	}
+	_, err := p.addresses(context.Background(), host)
+	return err
+}
+
+// addresses looks up a name and checks every address of it.
+func (p Policy) addresses(ctx context.Context, host string) (found []string, err error) {
+	resolver := p.Resolver
+	if resolver == nil {
+		resolver = DefaultResolver
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 
 	addrs, err := resolver.LookupIPAddr(ctx, host)
 	if err != nil {
-		return fmt.Errorf("dns lookup %q: %w", host, err)
+		return nil, fmt.Errorf("dns lookup %q: %w", host, err)
 	}
 	if len(addrs) == 0 {
-		return fmt.Errorf("dns lookup %q: no addresses", host)
+		return nil, fmt.Errorf("dns lookup %q: no addresses", host)
 	}
 	for _, addr := range addrs {
-		if err := checkIP(addr.IP, p.Allowlist); err != nil {
-			return fmt.Errorf("host %s resolves to blocked address %s: %w", host, addr.IP, err)
+		if err := checkIP(addr.IP, p.Allowlist); err != nil && !hostAllowlisted(host, p.Allowlist) {
+			return nil, fmt.Errorf("host %s resolves to blocked address %s: %w", host, addr.IP, err)
 		}
+		address := addr.IP.String()
+		if addr.IP.To4() == nil {
+			address = "[" + address + "]"
+		}
+		found = append(found, address)
 	}
-	return nil
+	return found, nil
 }
 
 func extractHost(raw string) (string, error) {
@@ -174,28 +189,28 @@ func extractHost(raw string) (string, error) {
 	}
 }
 
+// scpAddress accepts only what git reads in the same way as Norix (#678).
+var scpAddress = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*@([A-Za-z0-9][A-Za-z0-9._-]*|\[[0-9A-Fa-f:.]+\]):`)
+
 func parseSCPHost(raw string) (string, bool) {
-	// Reject paths that look like URLs we already handled.
-	if strings.Contains(raw, "://") {
+	match := scpAddress.FindStringSubmatch(raw)
+	if match == nil {
 		return "", false
 	}
-	at := strings.LastIndex(raw, "@")
-	if at < 0 {
-		return "", false
+	return strings.Trim(match[1], "[]"), true
+}
+
+// checkAuthority refuses an address where two programs could find two different hosts.
+func checkAuthority(raw string) error {
+	_, rest, _ := strings.Cut(raw, "://")
+	authority := rest
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+		authority = rest[:end]
 	}
-	rest := raw[at+1:]
-	colon := strings.Index(rest, ":")
-	if colon <= 0 {
-		return "", false
+	if strings.Count(authority, "@") > 1 || strings.ContainsAny(authority, "\\ \t\r\n") {
+		return fmt.Errorf("git url has a host that is not clear")
 	}
-	host := rest[:colon]
-	if host == "" || strings.Contains(host, "/") {
-		return "", false
-	}
-	// Bracketed IPv6: user@[::1]:repo.git (uncommon but possible)
-	host = strings.TrimPrefix(host, "[")
-	host = strings.TrimSuffix(host, "]")
-	return host, true
+	return nil
 }
 
 func hostAllowlisted(host string, allowlist []string) bool {
@@ -216,11 +231,9 @@ func checkIP(ip net.IP, allowlist []string) error {
 	if v4 := ip.To4(); v4 != nil {
 		ip = v4
 	}
-	if isMetadata(ip) {
-		return fmt.Errorf("cloud metadata addresses are not allowed")
-	}
+	metadata := slices.ContainsFunc(cloudMetadata, ip.Equal)
 	for _, entry := range allowlist {
-		if _, network, err := net.ParseCIDR(entry); err == nil && network.Contains(ip) {
+		if _, network, err := net.ParseCIDR(entry); err == nil && network.Contains(ip) && !metadata {
 			return nil
 		}
 		if parsed := net.ParseIP(entry); parsed != nil && parsed.Equal(ip) {
@@ -233,18 +246,16 @@ func checkIP(ip net.IP, allowlist []string) error {
 	return nil
 }
 
-// isMetadata has the address that gives the credentials of a server in each cloud. Some are inside a range that
-// WithPrivateNetworks or an allowlist opens.
-func isMetadata(ip net.IP) bool {
-	for _, address := range []string{"169.254.169.254", "169.254.170.2", "100.100.100.200", "fd00:ec2::254", "fd20:ce::254"} {
-		if net.ParseIP(address).Equal(ip) {
-			return true
-		}
-	}
-	return false
-}
+// cloudMetadata has the addresses of cloud providers that are inside a private range. A range in the
+// allowlist does not open them, only the address itself.
+var cloudMetadata = []net.IP{net.ParseIP("169.254.169.254"), net.ParseIP("169.254.170.2"),
+	net.ParseIP("100.100.100.200"), net.ParseIP("fd00:ec2::254"), net.ParseIP("fd20:ce::254")}
 
 func isBlockedIP(ip net.IP) (bool, string) {
+	// NAT64 (64:ff9b::/96) takes the packet to the IPv4 address that it has inside.
+	if v6 := ip.To16(); ip.To4() == nil && bytes.HasPrefix(v6, []byte{0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0}) {
+		return isBlockedIP(net.IP(v6[12:]))
+	}
 	if ip.IsLoopback() {
 		return true, "loopback addresses are not allowed"
 	}

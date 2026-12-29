@@ -115,13 +115,12 @@ func BuildServiceProvider(baseURL, providerID string, idp *saml.EntityDescriptor
 		return nil, err
 	}
 	return &saml.ServiceProvider{
-		EntityID:          metaURL.String(),
-		Key:               key,
-		Certificate:       cert,
-		MetadataURL:       *metaURL,
-		AcsURL:            *acsURL,
-		IDPMetadata:       idp,
-		AllowIDPInitiated: true,
+		EntityID:    metaURL.String(),
+		Key:         key,
+		Certificate: cert,
+		MetadataURL: *metaURL,
+		AcsURL:      *acsURL,
+		IDPMetadata: idp,
 	}, nil
 }
 

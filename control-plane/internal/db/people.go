@@ -194,18 +194,12 @@ func ChangeRole(ctx context.Context, pool *pgxpool.Pool, organizationID, userID,
 			return err
 		}
 		if role == "member" {
-			if err := cancelInvitationsOf(ctx, tx, organizationID, email); err != nil {
+			if err := dropInvitationsOf(ctx, tx, organizationID, email); err != nil {
 				return err
 			}
 		}
 		return writeAudit(ctx, tx, organizationID, "user.role_changed", "user", userID, actor, map[string]string{"email": email, "from": old, "to": role})
 	})
-}
-
-// cancelInvitationsOf stops who loses the role from coming back with a link that they made before.
-func cancelInvitationsOf(ctx context.Context, tx pgx.Tx, organizationID, email string) error {
-	_, err := tx.Exec(ctx, `DELETE FROM organization_invitations WHERE organization_id = $1::uuid AND lower(invited_by) = lower($2)`, organizationID, email)
-	return err
 }
 
 // RemovePerson deletes the account with its sessions and tokens: the person is out at once.
@@ -217,11 +211,18 @@ func RemovePerson(ctx context.Context, pool *pgxpool.Pool, organizationID, userI
 		if _, err := tx.Exec(ctx, `DELETE FROM users WHERE organization_id = $1::uuid AND id = $2::uuid`, organizationID, userID); err != nil {
 			return err
 		}
-		if err := cancelInvitationsOf(ctx, tx, organizationID, email); err != nil {
+		if err := dropInvitationsOf(ctx, tx, organizationID, email); err != nil {
 			return err
 		}
 		return writeAudit(ctx, tx, organizationID, "user.removed", "user", userID, actor, map[string]string{"email": email})
 	})
+}
+
+// dropInvitationsOf cancels the links that a person made: with one of them, a person who is no longer an
+// admin could enter again as one (#678).
+func dropInvitationsOf(ctx context.Context, tx pgx.Tx, organizationID, email string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM organization_invitations WHERE organization_id = $1::uuid AND lower(invited_by) = lower($2)`, organizationID, email)
+	return err
 }
 
 func changePerson(ctx context.Context, pool *pgxpool.Pool, organizationID, userID string, actor AuditActor, change func(tx pgx.Tx, email, role string) error) error {

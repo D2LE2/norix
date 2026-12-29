@@ -34,7 +34,8 @@ func DuplicateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 	if source.SourceKind == "git" {
 		copied.ImageOrSource = "" // its image is the one of a build that the new application does not have
 	}
-	for key, value := range source.Environment {
+	// The shared ones are not copied: the new application gets the ones of its own environment (#678).
+	for key, value := range source.OwnEnvironment {
 		copied.Environment[key] = value
 	}
 	for _, key := range omitVariables {

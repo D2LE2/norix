@@ -117,15 +117,22 @@ fn the_network_of_a_limited_app_is_known_before_it_starts() {
 
 #[test]
 fn reads_the_container_list() {
-    let line = "abc|app|replica|norix-p-shop,bridge";
+    let line = "abc|norix-1|app|replica||norix-p-shop,bridge";
     let parsed = Container::parse(line).unwrap();
     assert!(parsed.known);
     assert_eq!(parsed.networks, ["norix-p-shop", "bridge"]);
-    assert!(!Container::parse("abc|app||bridge").unwrap().known);
-    assert!(
-        Container::parse("abc|||bridge").unwrap().known,
-        "not from Norix"
-    );
+    assert!(!Container::parse("abc|x|app|||bridge").unwrap().known);
+    let other = Container::parse("abc|x||||bridge").unwrap();
+    assert!(other.known, "not from Norix");
+}
+
+#[test]
+fn the_labels_of_an_image_do_not_change_whose_job_it_is() {
+    let job = Container::parse("abc|norix-job-1-1|false|label|app|norix-p-shop").unwrap();
+    assert_eq!((job.workload_id.as_str(), job.known), ("app", true));
+    // And another container is not a job because its image says so.
+    let app = Container::parse("abc|norix-1|app|replica|other|norix-p-shop").unwrap();
+    assert_eq!(app.workload_id, "app");
 }
 
 #[test]

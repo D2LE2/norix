@@ -92,7 +92,7 @@ func (runtime *Runtime) buildRailpack(ctx context.Context, cloneDir string, buil
 		".",
 	)
 	cmd.Dir = cloneDir
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(repositoryEnv(),
 		"BUILDKIT_HOST="+host,
 		"DOCKER_BUILDKIT=1",
 	)

@@ -41,19 +41,6 @@ test.describe('The door of the panel (#296)', () => {
     await expect(page.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/nodes/new')
   })
 
-  test('who comes back from the company account is in, and the session is not in the address', async ({ page }) => {
-    await door(page, true)
-    let asked = ''
-    await page.route('**/GetCurrentUser', (route) => {
-      asked = route.request().headers().authorization ?? ''
-      return route.fulfill({ json: { user: USER } })
-    })
-    await page.goto(`/login#sso_token=${TOKEN}`)
-    await expect(page.getByRole('navigation').first()).toBeVisible({ timeout: 15_000 })
-    expect(asked).toBe(`Bearer ${TOKEN}`)
-    expect(page.url()).not.toContain(TOKEN)
-  })
-
   test('a wrong token asks for another one, and keeps what is written', async ({ page }) => {
     await door(page, false)
     await page.route('**/CreateInitialAdmin', (route) => route.fulfill({ status: 403, json: { code: 'permission_denied', message: 'BOOTSTRAP_TOKEN: the installation token is missing or wrong' } }))
@@ -88,5 +75,40 @@ test.describe('The door of the panel (#296)', () => {
     await page.getByLabel('Code of your phone').fill('123456')
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByLabel('Code of your phone')).toHaveCount(0)
+  })
+
+  test('the session of the identity provider only works in the tab that asked for it (#678)', async ({ page }) => {
+    await door(page, true)
+    await page.route('**/v1.AuthService/GetCurrentUser', (route) => route.fulfill({ json: { user: USER } }))
+    await page.route('**/auth/oidc/providers', (route) => route.fulfill({ json: [{ id: 'p1', name: 'Company' }] }))
+    await page.route('**/auth/saml/providers', (route) => route.fulfill({ json: [] }))
+    let browser = ''
+    await page.route('**/auth/*/start?*', (route) => {
+      const asked = new URL(route.request().url())
+      browser = asked.searchParams.get('browser') ?? ''
+      return route.fulfill({ contentType: 'text/html', body: `<h1>${asked.pathname} ${asked.searchParams.get('provider_id')}</h1>` })
+    })
+    const session = () => page.evaluate(() => localStorage.getItem('norix_session_token'))
+
+    // A link that somebody else made, with a session of their account.
+    await page.goto(`/login#sso_token=${TOKEN}&browser=${'0'.repeat(32)}`)
+    await expect(page.getByRole('alert')).toContainText('did not start in this tab')
+    expect(page.url()).not.toContain(TOKEN)
+    expect(await session()).toBeNull()
+
+    await page.getByRole('button', { name: 'Sign in with Company' }).click()
+    await expect(page.getByRole('heading', { name: '/auth/oidc/start p1' })).toBeVisible()
+    expect(browser).toMatch(/^[0-9a-f]{32}$/)
+    await page.goto(`/login#sso_token=${TOKEN}&browser=${browser}`)
+    await expect(page.getByLabel('Password')).toHaveCount(0)
+    expect(await session()).toBe(TOKEN)
+    expect(page.url()).not.toContain(TOKEN)
+  })
+
+  test('a sign-in that starts at the company goes through the panel (#678)', async ({ page }) => {
+    await door(page, true)
+    await page.route('**/auth/saml/start?*', (route) => route.fulfill({ contentType: 'text/html', body: `<h1>${new URL(route.request().url()).searchParams.get('provider_id')}</h1>` }))
+    await page.goto('/login?saml=s1')
+    await expect(page.getByRole('heading', { name: 's1' })).toBeVisible()
   })
 })

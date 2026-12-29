@@ -8,7 +8,8 @@ import { CopyButton } from '../../../shared/ui/CopyButton'
 import { LayerCard } from '../../../shared/ui/LayerCard'
 import { createWebhook, listWebhooks, revokeWebhook, type PushWebhook } from '../services/webhooks-api'
 
-export function WebhooksPanel({ workloadId, branch }: { workloadId: string; branch: string }) {
+/** With `connected`, the app deploys by its connected account: only the webhooks that still work are here, to remove them. */
+export function WebhooksPanel({ workloadId, branch, connected = false }: { workloadId: string; branch: string; connected?: boolean }) {
   const { t, apiError, locale } = useLocale()
   const [items, setItems] = useState<PushWebhook[] | null>(null)
   const [created, setCreated] = useState<{ url: string; secret: string } | null>(null)
@@ -45,11 +46,13 @@ export function WebhooksPanel({ workloadId, branch }: { workloadId: string; bran
 
   const date = (value: string) => new Date(value).toLocaleString(locale)
 
+  if (connected && !items?.length && !error) return null
+
   return (
     <LayerCard
-      title={t('application.webhook.title')}
-      description={t('application.webhook.description', { branch })}
-      actions={<Button type="button" variant="outline" disabled={busy} onClick={() => void onCreate()}>{t('application.webhook.create')}</Button>}
+      title={t(connected ? 'application.webhook.oldTitle' : 'application.webhook.title')}
+      description={t(connected ? 'application.webhook.oldDescription' : 'application.webhook.description', { branch })}
+      actions={connected ? undefined : <Button type="button" variant="outline" disabled={busy} onClick={() => void onCreate()}>{t('application.webhook.create')}</Button>}
     >
       <div className="flex flex-col gap-3">
         {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}

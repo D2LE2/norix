@@ -1,2 +1,2 @@
--- A backup of the panel that comes back from the bucket must be the one that went there (#678).
-ALTER TABLE backups ADD COLUMN sha256 TEXT NOT NULL DEFAULT '';
+-- A backup of the panel that comes back from outside must be the one that Norix wrote (#678).
+ALTER TABLE backups ADD COLUMN IF NOT EXISTS sha256 TEXT NOT NULL DEFAULT '';

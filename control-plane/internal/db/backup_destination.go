@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -268,9 +266,8 @@ func (s *backupStore) upload(ctx context.Context, path, key string) error {
 	return err
 }
 
-// download writes the whole file, or nothing. psql runs what a backup says, so it must be the one that this panel
-// made: others can write in the bucket.
-func (s *backupStore) download(ctx context.Context, key, path, wanted string) error {
+// download writes the whole file, or nothing when it is not the one that has this checksum.
+func (s *backupStore) download(ctx context.Context, key, path, checksum string) error {
 	response, err := s.open(ctx, http.MethodGet, key, nil, nil, 0)
 	if err != nil {
 		return err
@@ -288,8 +285,8 @@ func (s *backupStore) download(ctx context.Context, key, path, wanted string) er
 	if err != nil {
 		return err
 	}
-	if found, err := fileChecksum(partial.Name()); err != nil || found != wanted {
-		return errors.Join(errors.New("the file outside is not the one that this panel saved, so it is not used"), err)
+	if got, err := fileChecksum(partial.Name()); err != nil || got != checksum {
+		return errors.Join(err, errors.New("the file that is outside is not the one that Norix saved: somebody changed it, or it is damaged"))
 	}
 	return os.Rename(partial.Name(), path)
 }
@@ -313,17 +310,6 @@ func keepOutside(ctx context.Context, pool *pgxpool.Pool, tenantID, path string)
 	return true, store.id, ""
 }
 
-func fileChecksum(path string) (string, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-	sum := sha256.New()
-	_, err = io.Copy(sum, file)
-	return hex.EncodeToString(sum.Sum(nil)), err
-}
-
 // BackupFile returns the file of a backup of the panel, and brings it from the destination when this server
 // does not have it.
 func BackupFile(ctx context.Context, pool *pgxpool.Pool, tenantID string, backup Backup) (string, error) {
@@ -332,7 +318,12 @@ func BackupFile(ctx context.Context, pool *pgxpool.Pool, tenantID string, backup
 		return path, err
 	}
 	var store *backupStore
+	var checksum string
 	if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
+		// Restoring runs the file as the owner of the database (#678).
+		if err := tx.QueryRow(ctx, `SELECT sha256 FROM backups WHERE id = $1::uuid`, backup.ID).Scan(&checksum); err != nil {
+			return err
+		}
 		store, err = storeOf(ctx, tx, backup.destination)
 		return err
 	}); err != nil {
@@ -341,5 +332,5 @@ func BackupFile(ctx context.Context, pool *pgxpool.Pool, tenantID string, backup
 	if err := os.MkdirAll(BackupDir(), 0o700); err != nil {
 		return "", err
 	}
-	return path, store.download(ctx, store.panelKey(filepath.Base(backup.Filename)), path, backup.sha256)
+	return path, store.download(ctx, store.panelKey(filepath.Base(backup.Filename)), path, checksum)
 }

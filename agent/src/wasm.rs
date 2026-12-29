@@ -393,15 +393,7 @@ fn try_docker_export_find(image: &str, dest: &Path, logs: &mut Vec<String>) -> R
         return Ok(false);
     };
     let names = String::from_utf8_lossy(&list.stdout);
-    let mut member: Option<String> = None;
-    for line in names.lines() {
-        let trimmed = line.trim().trim_start_matches("./");
-        if trimmed.ends_with(".wasm") && !trimmed.contains("..") {
-            member = Some(trimmed.to_string());
-            break;
-        }
-    }
-    let Some(member) = member else {
+    let Some(member) = wasm_member(&names) else {
         let _ = fs::remove_file(&tmp);
         return Ok(false);
     };
@@ -409,7 +401,9 @@ fn try_docker_export_find(image: &str, dest: &Path, logs: &mut Vec<String>) -> R
         .args(["-xf"])
         .arg(&tmp)
         .arg("-O")
-        .arg(&member)
+        // The name comes from the image: it must not be read as an option.
+        .arg("--")
+        .arg(member)
         .output();
     let _ = fs::remove_file(&tmp);
     let Ok(extract) = extract else {
@@ -706,10 +700,24 @@ pub fn artifact_dir(workdir: &Path) -> PathBuf {
     workdir.join("wasm").join("artifacts")
 }
 
+/// The first module of an image. Its name comes from the image, so it must not look like an option.
+fn wasm_member(names: &str) -> Option<&str> {
+    names
+        .lines()
+        .map(|line| line.trim().trim_start_matches("./"))
+        .find(|name| name.ends_with(".wasm") && !name.contains("..") && !name.starts_with('-'))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn the_name_of_a_module_is_not_an_option() {
+        let names = "etc/\n./--x=y.wasm\n-z.wasm\n../up.wasm\n./app/main.wasm\n";
+        assert_eq!(wasm_member(names), Some("app/main.wasm"));
+    }
 
     #[test]
     fn validate_magic_accepts_empty_module() {

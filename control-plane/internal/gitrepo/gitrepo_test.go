@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -102,7 +104,33 @@ func TestCheckoutGetsWhatWasAsked(t *testing.T) {
 			t.Errorf("%q: got %q, %v: %s", ref, got, err, out)
 		}
 	}
-	if out, err := Checkout(context.Background(), url, "v1", filepath.Join(base, "src")); err == nil || !strings.Contains(out, "not allowed") {
+	if out, err := Checkout(context.Background(), url, "v1", filepath.Join(base, "src")); err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Errorf("another protocol: %v: %s", err, out)
+	}
+	if out, err := checkoutWith(context.Background(), protocols, url, "v1", filepath.Join(base, "src")); err == nil || !strings.Contains(out, "not allowed") {
+		t.Errorf("another protocol, in git: %v: %s", err, out)
+	}
+}
+
+// #678: a server that Norix checked sends git to another one, which is private.
+func TestCheckoutDoesNotFollowToAPrivateAddress(t *testing.T) {
+	reached := 0
+	private := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached++ }))
+	defer private.Close()
+	public := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, private.URL+r.URL.String(), http.StatusFound)
+	}))
+	defer public.Close()
+	t.Setenv("GIT_SSL_NO_VERIFY", "1")
+	t.Setenv("NORIX_GIT_SSRF_ALLOWLIST", "localhost")
+	address := strings.Replace(public.URL, "127.0.0.1", "localhost", 1) + "/a/b.git"
+	// Git alone does follow it.
+	_, _ = checkoutWith(context.Background(), protocols, address, "v1", filepath.Join(t.TempDir(), "src"))
+	if reached == 0 {
+		t.Fatal("this test proves nothing: git did not follow the redirect")
+	}
+	reached = 0
+	if out, err := Checkout(context.Background(), address, "v1", filepath.Join(t.TempDir(), "src")); err == nil || reached != 0 {
+		t.Errorf("reached the private server %d times: %v %s", reached, err, out)
 	}
 }

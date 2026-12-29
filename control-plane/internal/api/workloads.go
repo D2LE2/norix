@@ -11,6 +11,7 @@ import (
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 	"github.com/D2LE2/norix/control-plane/internal/limits"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -253,6 +254,9 @@ func (service WorkloadService) DuplicateWorkload(ctx context.Context, request *p
 		return nil, invalidArgument("environment_id is required")
 	}
 	source, err := db.GetWorkload(ctx, service.pool, identity.OrganizationID, request.GetId())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, "workload not found")
+	}
 	if err != nil {
 		return nil, internalError("load workload", err)
 	}
@@ -299,6 +303,9 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 		return nil, invalidArgument(err.Error())
 	}
 	existing, err := db.GetWorkload(ctx, service.pool, identity.OrganizationID, workload.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, "workload not found")
+	}
 	if err != nil {
 		return nil, internalError("load workload", err)
 	}

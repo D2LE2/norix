@@ -600,6 +600,7 @@ func (service AgentService) ReportBuild(ctx context.Context, request *paasv1.Rep
 	}
 	if err := db.ApplyObservedBuild(ctx, service.pool, node.OrganizationID, db.ObservedBuild{
 		ID:       build.GetId(),
+		NodeID:   node.ID,
 		Status:   build.GetStatus(),
 		Image:    build.GetImage(),
 		Message:  build.GetMessage(),

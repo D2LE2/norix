@@ -22,6 +22,7 @@ func (service WorkloadService) AnalyzeComposeFromGit(ctx context.Context, reques
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
+	// It makes the panel connect to the address: only for who can deploy it.
 	if err := requireMutator(identity); err != nil {
 		return nil, err
 	}
@@ -36,7 +37,7 @@ func (service WorkloadService) AnalyzeComposeFromGit(ctx context.Context, reques
 	default:
 		return nil, connect.NewError(connect.CodeResourceExhausted, "other repositories are being read: try again in a moment")
 	}
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	stack, err := db.AnalyzeComposeFromGit(ctx, gitURL, request.GetGitRef(), request.GetComposePath())
 	if errors.Is(err, db.ErrHostedClone) {

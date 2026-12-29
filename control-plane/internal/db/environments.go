@@ -327,9 +327,20 @@ func DeleteEnvironment(ctx context.Context, pool *pgxpool.Pool, organizationID, 
 // network with the apps that are in use (#327).
 func PreviewEnvironment(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) (id string, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `
-			INSERT INTO environments (organization_id, project_id, name, slug, isolated) VALUES ($1::uuid, $2::uuid, 'Previews', 'previews', TRUE)
-			ON CONFLICT (project_id, slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id::text`, tenantID, projectID).Scan(&id)
+		// An environment from before 1.0.0 shares the network of Production, also with this name (#678).
+		for n := 1; ; n++ {
+			name, slug := "Previews", "previews"
+			if n > 1 {
+				name, slug = fmt.Sprintf("Previews %d", n), fmt.Sprintf("previews-%d", n)
+			}
+			err := tx.QueryRow(ctx, `
+				INSERT INTO environments (organization_id, project_id, name, slug, isolated) VALUES ($1::uuid, $2::uuid, $3, $4, TRUE)
+				ON CONFLICT (project_id, slug) DO UPDATE SET slug = EXCLUDED.slug WHERE environments.isolated RETURNING id::text`,
+				tenantID, projectID, name, slug).Scan(&id)
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
 	})
 	return id, err
 }

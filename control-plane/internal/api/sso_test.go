@@ -35,6 +35,8 @@ func serve(handler http.Handler, method, target string, form url.Values) *httpte
 	return response
 }
 
+const testBrowser = "0123456789abcdef0123456789abcdef"
+
 // signedInAs reads the session that the panel receives after the identity provider.
 func (f *apiFixture) signedInAs(response *httptest.ResponseRecorder) auth.SessionIdentity {
 	f.t.Helper()
@@ -42,7 +44,13 @@ func (f *apiFixture) signedInAs(response *httptest.ResponseRecorder) auth.Sessio
 	if err != nil || response.Code != http.StatusFound {
 		f.t.Fatalf("sign in: %d %s", response.Code, response.Body)
 	}
-	identity, err := findActiveSession(f.ctx, f.system, auth.HashSessionToken(strings.TrimPrefix(target.Fragment, "sso_token=")))
+	// The logs of a proxy have the query, and the panel only accepts the browser that started (#678).
+	after, err := url.ParseQuery(target.Fragment)
+	f.must(err)
+	if target.RawQuery != "" || after.Get("browser") != testBrowser {
+		f.t.Fatalf("address after the sign-in: query %q, browser %q", target.RawQuery, after.Get("browser"))
+	}
+	identity, err := findActiveSession(f.ctx, f.system, auth.HashSessionToken(after.Get("sso_token")))
 	f.must(err)
 	return identity
 }
@@ -124,7 +132,7 @@ func TestSAMLSignIn(t *testing.T) {
 	// answer goes to the identity provider and returns the form that it sends to Norix.
 	answer := func(from *samlCompany) url.Values {
 		t.Helper()
-		start := serve(SAMLStartHandler(f.system), "GET", "/?provider_id="+id, nil)
+		start := serve(SAMLStartHandler(f.system), "GET", "/?browser="+testBrowser+"&provider_id="+id, nil)
 		page := httptest.NewRecorder()
 		from.idp.ServeSSO(page, httptest.NewRequest("GET", start.Header().Get("Location"), nil))
 		form := url.Values{}
@@ -142,6 +150,11 @@ func TestSAMLSignIn(t *testing.T) {
 	first := f.signedInAs(acs(good))
 	if first.OrganizationID != f.org || first.Role != "member" || first.Email != strings.ToLower(company.email) {
 		t.Fatalf("identity = %+v", first)
+	}
+	// A sign-in that starts at the identity provider starts again from the panel.
+	alone := acs(url.Values{"SAMLResponse": good["SAMLResponse"]})
+	if to := alone.Header().Get("Location"); alone.Code != http.StatusSeeOther || !strings.HasSuffix(to, "/login?saml="+id) {
+		t.Errorf("without RelayState: %d %s", alone.Code, to)
 	}
 	if again := acs(good); again.Code != http.StatusBadRequest {
 		t.Errorf("the same answer works twice: %d", again.Code)
@@ -205,7 +218,7 @@ func TestOIDCSignIn(t *testing.T) {
 	// start opens the identity provider and returns the state that comes back with its answer.
 	start := func() (state string) {
 		t.Helper()
-		target, err := serve(OIDCStartHandler(f.system), "GET", "/?provider_id="+id, nil).Result().Location()
+		target, err := serve(OIDCStartHandler(f.system), "GET", "/?browser="+testBrowser+"&provider_id="+id, nil).Result().Location()
 		f.must(err)
 		nonce = target.Query().Get("nonce")
 		return target.Query().Get("state")

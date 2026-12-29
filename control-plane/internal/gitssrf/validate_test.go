@@ -44,6 +44,14 @@ func TestValidate_Table(t *testing.T) {
 		{name: "https public ok", url: "https://github.com/org/repo.git"},
 		{name: "ssh public ok", url: "ssh://git@github.com/org/repo.git"},
 		{name: "scp-like public ok", url: "git@github.com:org/repo.git"},
+		{name: "a user with a key", url: "https://user:key@github.com/org/repo.git"},
+
+		// git and Norix must see the same host (#678).
+		{name: "two hosts, scp-like", url: "git@10.0.0.5:x@github.com:y", wantErr: "10.0.0.5"},
+		{name: "a port in brackets", url: "[git@127.0.0.1:5432]:x@github.com:y", wantErr: "must be"},
+		{name: "two hosts", url: "ssh://git@10.0.0.5:x@github.com/y", wantErr: "not clear"},
+		{name: "a backslash", url: `https://github.com\@10.0.0.5/y`, wantErr: "not clear"},
+		{name: "nat64", url: "https://[64:ff9b::a9fe:a9fe]/y", wantErr: "link-local"},
 
 		{name: "http rejected", url: "http://github.com/org/repo.git", wantErr: "http is not allowed"},
 		{name: "file rejected", url: "file:///tmp/repo", wantErr: "file is not allowed"},
@@ -53,12 +61,12 @@ func TestValidate_Table(t *testing.T) {
 		{name: "literal rfc1918 10", url: "https://10.0.0.1/repo.git", wantErr: "private"},
 		{name: "literal rfc1918 192", url: "https://192.168.0.9/x.git", wantErr: "private"},
 		{name: "literal rfc1918 172", url: "https://172.16.5.5/x.git", wantErr: "private"},
-		{name: "literal metadata", url: "https://169.254.169.254/latest/meta-data", wantErr: "metadata"},
+		{name: "literal metadata", url: "https://169.254.169.254/latest/meta-data", wantErr: "link-local"},
 		{name: "literal ipv6 loopback", url: "https://[::1]/repo.git", wantErr: "loopback"},
 
 		{name: "dns to private", url: "https://evil.internal/repo.git", wantErr: "private"},
 		{name: "dns to loopback", url: "https://loop.example/repo.git", wantErr: "loopback"},
-		{name: "dns to metadata", url: "https://link.example/repo.git", wantErr: "metadata"},
+		{name: "dns to metadata", url: "https://link.example/repo.git", wantErr: "link-local"},
 		{name: "dns to cgnat", url: "https://cgnat.example/repo.git", wantErr: "CGNAT"},
 		{name: "dns to ula", url: "https://ula.example/repo.git", wantErr: "private"},
 		{name: "dns mixed public+private", url: "https://mixed.example/repo.git", wantErr: "private"},

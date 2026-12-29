@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
 // ErrOutside means that a path leaves the repository.
@@ -21,9 +23,13 @@ var ErrOutside = errors.New("path outside repository")
 var protocols = []string{"-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.ssh.allow=always"}
 
 // Checkout leaves in dir, which must not exist, the files of a branch, a tag or a commit, without its
-// history. Validate the URL with gitssrf first. The output is for the log of the build.
+// history. The output is for the log of the build.
 func Checkout(ctx context.Context, url, ref, dir string) (output string, err error) {
-	return checkoutWith(ctx, protocols, url, ref, dir)
+	url, options, err := gitssrf.PolicyFromEnv().GitRemote(ctx, url)
+	if err != nil {
+		return "", err
+	}
+	return checkoutWith(ctx, append(options, protocols...), url, ref, dir)
 }
 
 func checkoutWith(ctx context.Context, config []string, url, ref, dir string) (output string, err error) {
