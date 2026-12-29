@@ -37,10 +37,10 @@ export function ResourceWorkspace({
   }, [location.pathname, items.length])
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-8">
       {chrome ? (
-        <div className={cn('flex flex-col gap-3', !summary && 'xl:sr-only')}>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className={cn('flex flex-col gap-4', !summary && 'xl:sr-only')}>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               {chrome.kind ? <p className="text-xs text-fg-faint xl:hidden">{chrome.kind}</p> : null}
               {/* From xl the top bar carries the identity (Coolify); keep the heading for assistive tech. */}
@@ -68,7 +68,7 @@ export function ResourceWorkspace({
                         to={item.to}
                         end={end}
                         className={cn(
-                          '-mb-px flex h-10 items-center gap-1.5 border-b-2 px-3 text-sm font-medium whitespace-nowrap',
+                          '-mb-px flex h-10 items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap',
                           active ? 'border-[var(--nx-brand-text)] text-fg' : 'border-transparent text-fg-faint hover:text-fg',
                         )}
                       >

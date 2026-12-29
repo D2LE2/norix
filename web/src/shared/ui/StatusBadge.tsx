@@ -118,7 +118,7 @@ export function MaturityTag({ level }: { level: 'beta' | 'experimental' | 'soon'
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center rounded-full px-2 text-xs font-medium ring-1 ring-inset',
+        'inline-flex h-6 items-center rounded-full px-2 text-xs font-medium ring-1 ring-inset',
         level === 'beta' && 'bg-[var(--nx-brand-wash)] text-brand-text ring-[color-mix(in_srgb,var(--nx-brand)_30%,transparent)]',
         level === 'experimental' && 'bg-[color-mix(in_srgb,var(--nx-warn)_12%,transparent)] text-warn ring-[color-mix(in_srgb,var(--nx-warn)_30%,transparent)]',
         level === 'soon' && 'bg-hover text-fg-faint ring-[var(--nx-divider)]',

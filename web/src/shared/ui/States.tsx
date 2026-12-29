@@ -21,15 +21,15 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        'flex flex-col gap-3 rounded-xl bg-err-wash px-5 py-4 sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-4 rounded-2xl bg-err-wash px-6 py-4 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
       <div className="flex min-w-0 items-start gap-3">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-err" aria-hidden />
+        <AlertTriangle className="mt-1 size-4 shrink-0 text-err" aria-hidden />
         <div className="min-w-0">
           <p className="text-sm font-medium text-fg">{t('ui.loadFailed', { what })}</p>
-          {message ? <p className="mt-0.5 text-sm break-words text-fg-dim">{message}</p> : null}
+          {message ? <p className="text-sm break-words text-fg-dim">{message}</p> : null}
         </div>
       </div>
       {onRetry ? (
@@ -48,7 +48,7 @@ export function LoadingRows({ rows = 4, columns = 4, className }: { rows?: numbe
   return (
     <div className={cn('divide-y divide-[var(--nx-divider)]', className)} role="status" aria-label={t('ui.loading')}>
       {Array.from({ length: rows }).map((_, r) => (
-        <div key={r} className="flex h-12 items-center gap-6 px-4">
+        <div key={r} className="flex h-(--nx-row) items-center gap-6 px-6">
           {Array.from({ length: columns }).map((__, c) => (
             <div
               key={c}

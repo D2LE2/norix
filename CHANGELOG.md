@@ -32,6 +32,7 @@
 
 ### Changed
 
+- **A more careful style for the whole panel** (#733): one scale of text, an 8-point grid, larger rows and buttons, and glass on menus, dialogs and notices, which is opaque when the system asks for less transparency. The text of the browser can be at 200 %.
 - The backups of volumes are now in the working directory of the agent, or in S3 when it is set up (#484). The ones in `/var/lib/norix/volume-backups` stay there; Norix does not restore them.
 - **A Compose app belongs to an environment** (#658): it has the network and the names of that environment, and Staging can have one with the same name as Production. The ones that you already have stay in Production, without a restart.
 - **Behaviour change:** push webhooks from before 1.0.0-rc.1 no longer work (#678). They answer `410` and say how to create a new one. The panel marks them. [What to do before you update](docs/UPGRADE.md#to-100).

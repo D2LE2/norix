@@ -48,24 +48,58 @@ is recognisable without the logo. Do not write colours in the pages, use the tok
 
 Type: Atkinson Hyperlegible Next, and its Mono only for logs, code, commits and
 identifiers. Both are inside the panel: it asks no other server for them.
-Sizes: 13 details (`text-xs`) · 15 everything else (`text-sm`) · 18 title of a card
-· 30 title of a page (25 on a phone). Weights: 400 text, 550 buttons and states,
-650 titles. Sentence case always, never capitals for a label.
+Weights: 400 text, 550 buttons and states, 650 titles. Sentence case always, never
+capitals for a label.
 
-Sizes: controls 40px (36 inside a table) · rows 54px · radius 8 controls, 12 cards.
+The sizes of text are these, and no others (#733). Tailwind has no other class here,
+and `e2e/design.spec.ts` looks at every page:
+
+| Class | Size / line | Use |
+|---|---|---|
+| `text-sm` | 14 / 24 | body |
+| `text-xs` | 14 / 20 | details, states, the menu |
+| `text-base` | 16 / 24 | title of a card or a section, text of the main action, a field on a phone |
+| `text-xl` | 20 / 28 | the unit beside a figure, the name of Norix |
+| `text-3xl`, `nx-title` | 32 / 40 | title of a page |
+| `text-5xl` | 48 / 56 | one figure that matters, at most one on a screen |
+
+Measures: multiples of 8 for margins, gaps and heights; of 4 only inside a row. The ones
+with a name are in `index.css`:
+
+| Token | Size | Use |
+|---|---|---|
+| `--nx-control-height` | 40 | buttons, fields, header of a table |
+| `--nx-main-height` | 48 | the main action of the screen (`size="lg"`) |
+| `--nx-row` | 64 | row of a table |
+| `--nx-pad` | 24 (16 on a phone) | inside a card, and at the edges of a table (16 between columns) |
+
+A page has 32 around it, and 16 on a phone; 32 between its sections. Sizes are in `rem`:
+with the text of the browser at 200 % everything grows, and nothing moves sideways.
+Radius: 8 controls, 16 cards and what floats.
+
 Surfaces are flat: one card, one line around it, no box inside a box and no shadow.
-Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
-`prefers-reduced-motion` stops all of it.
+Motion: 150ms of colour, and 1px when you press. `prefers-reduced-motion` stops all of it.
+
+### Glass, light and image (#733)
+
+- **Glass** (`nx-glass`) is only for what floats: menus, dialogs and notices. There is text
+  behind them, so they are 95 % opaque. The top bar (`nx-bar`) has it only while the page
+  moves under it, 90 % opaque: with less, a green button behind it takes the contrast below
+  AA. Without `backdrop-filter`, or with `prefers-reduced-transparency`, they are opaque.
+- **Light** is only on Home and on the page of a node: green when all is well, amber with a
+  warning, orange when it is urgent. A text on the same page always says the same.
+- **Image** is only on sign-in, the first account and the welcome. It is drawn in a `canvas`.
+- Tables, logs, forms and cards are always opaque.
 
 ## 3. Shell
 
 ```
 ┌───────────────┬──────────────────────────────────────────────────────────┐
-│ norix      ⇤  │ Projects / shop / api  ■ Running         [Redeploy ▾]    │  60px
+│ norix      ⇤  │ Projects / shop / api  ■ Running         [Redeploy ▾]    │  56px
 │ [Search  C-K] ├──────────────────────────────────────────────────────────┤
 │ Home          │                                                          │
-│ Projects  1 failing    Page title (30px)              [One main action]  │
-│ Nodes  2 of 3 │  Summary (15px)                                          │
+│ Projects  1 failing    Page title (32px)              [One main action]  │
+│ Nodes  2 of 3 │  Summary (14px)                                          │
 │ Domains       │  ┌ card ───────────────────────────────────────────────┐ │
 │ Databases     │  │ title                                               │ │
 │ Backups       │  │ table or form                                       │ │
@@ -88,7 +122,8 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
 - Account: my account, theme, language, sign out, version.
 - Below 768px: 56px bar with the menu button, the page and the search; the menu is
   a drawer, and the focus goes back to its button when it closes.
-- One main (green) action on each page, next to its title. The top bar adds none.
+- Each page says first what happens, then why it matters, then what to do, with at most
+  one main (green) action. The top bar adds none.
 - Search (`CommandPalette`, `find.ts`): applications, databases, projects, nodes,
   domains, sections of an application and pages. A new page must be added to `PAGES`.
 - Resource pages call `useResourceChrome({...})` to register: title, status,
@@ -98,13 +133,13 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
 ## 4. Components (`src/shared/ui`)
 
 - `PageHeader`: the title says what happens ("1 of 5 needs attention") when the page
-  has something to say; 15px summary, actions right; stacks on mobile.
-- `LayerCard`: one flat card (12px) with its title row. `flush` for tables. Keep one collection per card: toolbar, table, pagination.
+  has something to say; summary, actions right; stacks on mobile.
+- `LayerCard`: one flat card (16px) with its title row. `flush` for tables. Keep one collection per card: toolbar, table, pagination.
 - `StatusBadge`: a 10px square and the word, no pill. The square breathes while busy.
   Colour is never the only signal: the text always says the state.
-- `DataTable` (`nx-table` classes) — 40px header, 54px rows, row action at the
+- `DataTable` (`nx-table` classes) — 40px header, 64px rows, row action at the
   far right; under 640px rows become stacked cards using `data-label`.
-- `ResourceEmpty` — icon tile 44px, 14px title, 13px description (max 28rem),
+- `ResourceEmpty` — icon tile 48px, 16px title, one line of description (max 28rem),
   one primary action. No dashed border inside a card.
 - `ConfirmDestructiveDialog` — consequences listed, type-to-confirm name,
   destructive button disabled until it matches; focus starts on the input.
@@ -117,7 +152,7 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
 
 ## 5. Rules
 
-1. One primary button per area. Other actions neutral, destructive in red text.
+1. At most one primary button on each screen. Other actions neutral, destructive in red text.
 2. Every list has loading (skeleton rows), empty (`ResourceEmpty`), and error
    (`Alert` with what failed and a Retry) states.
 3. All user-visible copy goes through `t()`; keys live in
@@ -127,7 +162,7 @@ Only what floats has a shadow. Motion: 150ms of colour, and 1px when you press.
    A large library (chart, terminal) goes in its own component with `lazy()` and a `Skeleton`; `bun run check:size` measures the start.
 4. Keyboard: every action reachable, visible focus ring (2px brand), dialogs
    trap focus and return it, `aria-live="polite"` on deploy status and logs.
-5. Usable at 375px: no horizontal page scroll; tables stack.
+5. Usable at 375px, and with the text of the browser at 200 %: no horizontal page scroll; tables stack.
 6. Routes are lazy (`React.lazy`) so login never downloads xterm.
 
 ## 6. Words
@@ -194,12 +229,12 @@ Application menu (Norix):
 
 - **Settings section** `SettingsSection` (`shared/ui/Form.tsx`): underlined anchor title,
   actions right, well with `FieldGroup`s (bold 14px title + ⓘ, divider between groups)
-  and `FieldGrid` (2 columns ≥768px). Every field is `FormField` (13px label, ⓘ
-  `InfoHint`, control 32px, 12px help/error). Toggles are `ToggleRow`. Create wizards
+  and `FieldGrid` (2 columns ≥768px). Every field is `FormField` (label, ⓘ
+  `InfoHint`, control 40px, help/error). Toggles are `ToggleRow`. Create wizards
   and edit pages use the SAME sections and the SAME editors (env vars, ports, volumes),
   so configuring and editing a resource look identical.
 - **Collection card**: `LayerCard flush` with title, header actions = search (left) +
-  `Filter` + primary `+ Add` (right), `nx-table nx-table--stack` rows 48px, bare status,
+  `Filter` + primary `+ Add` (right), `nx-table nx-table--stack` rows 64px, bare status,
   short commit hash in mono, relative time, `⋯` row menu at the far right,
   `Pagination` footer (`1–10 of 134 · 10 / page · ‹ ›`).
 - **Empty in card**: `ResourceEmpty` (icon tile, title, one line, optional action).
@@ -210,7 +245,7 @@ Application menu (Norix):
 - **Danger zone** `DangerZone`: red-tinted box, `● Permanent`, resource name bold,
   consequence bullets, red action → `ConfirmDestructiveDialog` (type the name).
 - **Family overview** `StatTile` grid (icon tile, big number, title, description).
-- **Page header** (non-resource pages): 30px title (+ gear link to settings) and 15px
+- **Page header** (non-resource pages): 32px title (+ gear link to settings) and
   summary with the parent in bold; secondary + primary actions on the right.
 - **Deployments list**: Status · Source (Manual/API/Webhook) · Commit (hash + message) ·
   Started (relative, sortable) · Duration · Node; search + Filter; pagination.
