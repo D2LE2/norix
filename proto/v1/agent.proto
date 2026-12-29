@@ -503,11 +503,11 @@ message DesiredImageCleanup {
 }
 
 // The agent asks right before it removes images. Without an answer it removes nothing (#732).
-message GetImagesToKeepRequest {
+message ImagesToKeepRequest {
   string node_id = 1;
 }
 
-message GetImagesToKeepResponse {
+message ImagesToKeepResponse {
   // False: only when a person asks for it.
   bool automatic = 1;
   // Images of the apps, of the versions that can come back, of the jobs and of the builds that are not finished.
@@ -898,7 +898,7 @@ service AgentService {
   rpc VolumeUploadPart(VolumeUploadPartRequest) returns (VolumeUploadPartResponse);
   rpc ReportVolumeOperation(ReportVolumeOperationRequest) returns (ReportVolumeOperationResponse);
   rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
-  rpc GetImagesToKeep(GetImagesToKeepRequest) returns (GetImagesToKeepResponse);
+  rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
   rpc ReportImageCleanup(ReportImageCleanupRequest) returns (ReportImageCleanupResponse);
   rpc CleanNodeImages(CleanNodeImagesRequest) returns (CleanNodeImagesResponse);
   rpc GetNodeImageCleanup(GetNodeImageCleanupRequest) returns (GetNodeImageCleanupResponse);

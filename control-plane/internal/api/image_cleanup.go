@@ -35,7 +35,7 @@ func thisNode(ctx context.Context, nodeID string) (db.Node, error) {
 	return node, nil
 }
 
-func (service AgentService) GetImagesToKeep(ctx context.Context, request *paasv1.GetImagesToKeepRequest) (*paasv1.GetImagesToKeepResponse, error) {
+func (service AgentService) ImagesToKeep(ctx context.Context, request *paasv1.ImagesToKeepRequest) (*paasv1.ImagesToKeepResponse, error) {
 	node, err := thisNode(ctx, request.GetNodeId())
 	if err != nil {
 		return nil, err
@@ -45,7 +45,7 @@ func (service AgentService) GetImagesToKeep(ctx context.Context, request *paasv1
 		return nil, internalError("list the images to keep", err)
 	}
 	low, _ := db.DiskLimits()
-	return &paasv1.GetImagesToKeepResponse{
+	return &paasv1.ImagesToKeepResponse{
 		Automatic: images.Automatic, Keep: images.Keep, Built: images.Built, BuildCacheMb: images.BuildCacheMB, LowPercent: low,
 	}, nil
 }

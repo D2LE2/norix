@@ -4113,27 +4113,27 @@ func (x *DesiredImageCleanup) GetImages() []string {
 }
 
 // The agent asks right before it removes images. Without an answer it removes nothing (#732).
-type GetImagesToKeepRequest struct {
+type ImagesToKeepRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetImagesToKeepRequest) Reset() {
-	*x = GetImagesToKeepRequest{}
+func (x *ImagesToKeepRequest) Reset() {
+	*x = ImagesToKeepRequest{}
 	mi := &file_v1_agent_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetImagesToKeepRequest) String() string {
+func (x *ImagesToKeepRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetImagesToKeepRequest) ProtoMessage() {}
+func (*ImagesToKeepRequest) ProtoMessage() {}
 
-func (x *GetImagesToKeepRequest) ProtoReflect() protoreflect.Message {
+func (x *ImagesToKeepRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_v1_agent_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -4145,19 +4145,19 @@ func (x *GetImagesToKeepRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetImagesToKeepRequest.ProtoReflect.Descriptor instead.
-func (*GetImagesToKeepRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ImagesToKeepRequest.ProtoReflect.Descriptor instead.
+func (*ImagesToKeepRequest) Descriptor() ([]byte, []int) {
 	return file_v1_agent_proto_rawDescGZIP(), []int{49}
 }
 
-func (x *GetImagesToKeepRequest) GetNodeId() string {
+func (x *ImagesToKeepRequest) GetNodeId() string {
 	if x != nil {
 		return x.NodeId
 	}
 	return ""
 }
 
-type GetImagesToKeepResponse struct {
+type ImagesToKeepResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// False: only when a person asks for it.
 	Automatic bool `protobuf:"varint,1,opt,name=automatic,proto3" json:"automatic,omitempty"`
@@ -4173,20 +4173,20 @@ type GetImagesToKeepResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetImagesToKeepResponse) Reset() {
-	*x = GetImagesToKeepResponse{}
+func (x *ImagesToKeepResponse) Reset() {
+	*x = ImagesToKeepResponse{}
 	mi := &file_v1_agent_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetImagesToKeepResponse) String() string {
+func (x *ImagesToKeepResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetImagesToKeepResponse) ProtoMessage() {}
+func (*ImagesToKeepResponse) ProtoMessage() {}
 
-func (x *GetImagesToKeepResponse) ProtoReflect() protoreflect.Message {
+func (x *ImagesToKeepResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_v1_agent_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -4198,40 +4198,40 @@ func (x *GetImagesToKeepResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetImagesToKeepResponse.ProtoReflect.Descriptor instead.
-func (*GetImagesToKeepResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ImagesToKeepResponse.ProtoReflect.Descriptor instead.
+func (*ImagesToKeepResponse) Descriptor() ([]byte, []int) {
 	return file_v1_agent_proto_rawDescGZIP(), []int{50}
 }
 
-func (x *GetImagesToKeepResponse) GetAutomatic() bool {
+func (x *ImagesToKeepResponse) GetAutomatic() bool {
 	if x != nil {
 		return x.Automatic
 	}
 	return false
 }
 
-func (x *GetImagesToKeepResponse) GetKeep() []string {
+func (x *ImagesToKeepResponse) GetKeep() []string {
 	if x != nil {
 		return x.Keep
 	}
 	return nil
 }
 
-func (x *GetImagesToKeepResponse) GetBuilt() []string {
+func (x *ImagesToKeepResponse) GetBuilt() []string {
 	if x != nil {
 		return x.Built
 	}
 	return nil
 }
 
-func (x *GetImagesToKeepResponse) GetBuildCacheMb() int64 {
+func (x *ImagesToKeepResponse) GetBuildCacheMb() int64 {
 	if x != nil {
 		return x.BuildCacheMb
 	}
 	return 0
 }
 
-func (x *GetImagesToKeepResponse) GetLowPercent() int32 {
+func (x *ImagesToKeepResponse) GetLowPercent() int32 {
 	if x != nil {
 		return x.LowPercent
 	}
@@ -8059,10 +8059,10 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x13DesiredImageCleanup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tlist_only\x18\x02 \x01(\bR\blistOnly\x12\x16\n" +
-	"\x06images\x18\x03 \x03(\tR\x06images\"1\n" +
-	"\x16GetImagesToKeepRequest\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"\xa8\x01\n" +
-	"\x17GetImagesToKeepResponse\x12\x1c\n" +
+	"\x06images\x18\x03 \x03(\tR\x06images\".\n" +
+	"\x13ImagesToKeepRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"\xa5\x01\n" +
+	"\x14ImagesToKeepResponse\x12\x1c\n" +
 	"\tautomatic\x18\x01 \x01(\bR\tautomatic\x12\x12\n" +
 	"\x04keep\x18\x02 \x03(\tR\x04keep\x12\x14\n" +
 	"\x05built\x18\x03 \x03(\tR\x05built\x12$\n" +
@@ -8323,7 +8323,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x15CloseNodeShellRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"\x18\n" +
-	"\x16CloseNodeShellResponse2\x86\x15\n" +
+	"\x16CloseNodeShellResponse2\xfd\x14\n" +
 	"\fAgentService\x12J\n" +
 	"\x0fCreateJoinToken\x12\x1a.v1.CreateJoinTokenRequest\x1a\x1b.v1.CreateJoinTokenResponse\x12;\n" +
 	"\n" +
@@ -8341,8 +8341,8 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x12ReportComposeStack\x12\x1d.v1.ReportComposeStackRequest\x1a\x1e.v1.ReportComposeStackResponse\x12M\n" +
 	"\x10VolumeUploadPart\x12\x1b.v1.VolumeUploadPartRequest\x1a\x1c.v1.VolumeUploadPartResponse\x12\\\n" +
 	"\x15ReportVolumeOperation\x12 .v1.ReportVolumeOperationRequest\x1a!.v1.ReportVolumeOperationResponse\x12A\n" +
-	"\fReportJobRun\x12\x17.v1.ReportJobRunRequest\x1a\x18.v1.ReportJobRunResponse\x12J\n" +
-	"\x0fGetImagesToKeep\x12\x1a.v1.GetImagesToKeepRequest\x1a\x1b.v1.GetImagesToKeepResponse\x12S\n" +
+	"\fReportJobRun\x12\x17.v1.ReportJobRunRequest\x1a\x18.v1.ReportJobRunResponse\x12A\n" +
+	"\fImagesToKeep\x12\x17.v1.ImagesToKeepRequest\x1a\x18.v1.ImagesToKeepResponse\x12S\n" +
 	"\x12ReportImageCleanup\x12\x1d.v1.ReportImageCleanupRequest\x1a\x1e.v1.ReportImageCleanupResponse\x12J\n" +
 	"\x0fCleanNodeImages\x12\x1a.v1.CleanNodeImagesRequest\x1a\x1b.v1.CleanNodeImagesResponse\x12V\n" +
 	"\x13GetNodeImageCleanup\x12\x1e.v1.GetNodeImageCleanupRequest\x1a\x1f.v1.GetNodeImageCleanupResponse\x12\\\n" +
@@ -8432,8 +8432,8 @@ var file_v1_agent_proto_goTypes = []any{
 	(*ReportComposeStackResponse)(nil),      // 46: v1.ReportComposeStackResponse
 	(*HeartbeatResponse)(nil),               // 47: v1.HeartbeatResponse
 	(*DesiredImageCleanup)(nil),             // 48: v1.DesiredImageCleanup
-	(*GetImagesToKeepRequest)(nil),          // 49: v1.GetImagesToKeepRequest
-	(*GetImagesToKeepResponse)(nil),         // 50: v1.GetImagesToKeepResponse
+	(*ImagesToKeepRequest)(nil),             // 49: v1.ImagesToKeepRequest
+	(*ImagesToKeepResponse)(nil),            // 50: v1.ImagesToKeepResponse
 	(*NodeImage)(nil),                       // 51: v1.NodeImage
 	(*ReportImageCleanupRequest)(nil),       // 52: v1.ReportImageCleanupRequest
 	(*ReportImageCleanupResponse)(nil),      // 53: v1.ReportImageCleanupResponse
@@ -8589,7 +8589,7 @@ var file_v1_agent_proto_depIdxs = []int32{
 	64,  // 82: v1.AgentService.VolumeUploadPart:input_type -> v1.VolumeUploadPartRequest
 	66,  // 83: v1.AgentService.ReportVolumeOperation:input_type -> v1.ReportVolumeOperationRequest
 	70,  // 84: v1.AgentService.ReportJobRun:input_type -> v1.ReportJobRunRequest
-	49,  // 85: v1.AgentService.GetImagesToKeep:input_type -> v1.GetImagesToKeepRequest
+	49,  // 85: v1.AgentService.ImagesToKeep:input_type -> v1.ImagesToKeepRequest
 	52,  // 86: v1.AgentService.ReportImageCleanup:input_type -> v1.ReportImageCleanupRequest
 	55,  // 87: v1.AgentService.CleanNodeImages:input_type -> v1.CleanNodeImagesRequest
 	57,  // 88: v1.AgentService.GetNodeImageCleanup:input_type -> v1.GetNodeImageCleanupRequest
@@ -8625,7 +8625,7 @@ var file_v1_agent_proto_depIdxs = []int32{
 	65,  // 118: v1.AgentService.VolumeUploadPart:output_type -> v1.VolumeUploadPartResponse
 	67,  // 119: v1.AgentService.ReportVolumeOperation:output_type -> v1.ReportVolumeOperationResponse
 	71,  // 120: v1.AgentService.ReportJobRun:output_type -> v1.ReportJobRunResponse
-	50,  // 121: v1.AgentService.GetImagesToKeep:output_type -> v1.GetImagesToKeepResponse
+	50,  // 121: v1.AgentService.ImagesToKeep:output_type -> v1.ImagesToKeepResponse
 	53,  // 122: v1.AgentService.ReportImageCleanup:output_type -> v1.ReportImageCleanupResponse
 	56,  // 123: v1.AgentService.CleanNodeImages:output_type -> v1.CleanNodeImagesResponse
 	58,  // 124: v1.AgentService.GetNodeImageCleanup:output_type -> v1.GetNodeImageCleanupResponse

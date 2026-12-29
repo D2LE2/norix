@@ -1012,7 +1012,7 @@ impl AgentClient {
 
     /// An error is not an empty answer: without it, no image may be removed.
     pub async fn images_to_keep(&self, state: &NodeState) -> Result<ImagesToKeep> {
-        let path = "/v1.AgentService/GetImagesToKeep";
+        let path = "/v1.AgentService/ImagesToKeep";
         let answer = self
             .post_json(path, Some(&state.node_token), &serde_json::json!({}))
             .await?;

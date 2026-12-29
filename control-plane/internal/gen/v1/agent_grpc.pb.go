@@ -33,7 +33,7 @@ const (
 	AgentService_VolumeUploadPart_FullMethodName        = "/v1.AgentService/VolumeUploadPart"
 	AgentService_ReportVolumeOperation_FullMethodName   = "/v1.AgentService/ReportVolumeOperation"
 	AgentService_ReportJobRun_FullMethodName            = "/v1.AgentService/ReportJobRun"
-	AgentService_GetImagesToKeep_FullMethodName         = "/v1.AgentService/GetImagesToKeep"
+	AgentService_ImagesToKeep_FullMethodName            = "/v1.AgentService/ImagesToKeep"
 	AgentService_ReportImageCleanup_FullMethodName      = "/v1.AgentService/ReportImageCleanup"
 	AgentService_CleanNodeImages_FullMethodName         = "/v1.AgentService/CleanNodeImages"
 	AgentService_GetNodeImageCleanup_FullMethodName     = "/v1.AgentService/GetNodeImageCleanup"
@@ -76,7 +76,7 @@ type AgentServiceClient interface {
 	VolumeUploadPart(ctx context.Context, in *VolumeUploadPartRequest, opts ...grpc.CallOption) (*VolumeUploadPartResponse, error)
 	ReportVolumeOperation(ctx context.Context, in *ReportVolumeOperationRequest, opts ...grpc.CallOption) (*ReportVolumeOperationResponse, error)
 	ReportJobRun(ctx context.Context, in *ReportJobRunRequest, opts ...grpc.CallOption) (*ReportJobRunResponse, error)
-	GetImagesToKeep(ctx context.Context, in *GetImagesToKeepRequest, opts ...grpc.CallOption) (*GetImagesToKeepResponse, error)
+	ImagesToKeep(ctx context.Context, in *ImagesToKeepRequest, opts ...grpc.CallOption) (*ImagesToKeepResponse, error)
 	ReportImageCleanup(ctx context.Context, in *ReportImageCleanupRequest, opts ...grpc.CallOption) (*ReportImageCleanupResponse, error)
 	CleanNodeImages(ctx context.Context, in *CleanNodeImagesRequest, opts ...grpc.CallOption) (*CleanNodeImagesResponse, error)
 	GetNodeImageCleanup(ctx context.Context, in *GetNodeImageCleanupRequest, opts ...grpc.CallOption) (*GetNodeImageCleanupResponse, error)
@@ -250,10 +250,10 @@ func (c *agentServiceClient) ReportJobRun(ctx context.Context, in *ReportJobRunR
 	return out, nil
 }
 
-func (c *agentServiceClient) GetImagesToKeep(ctx context.Context, in *GetImagesToKeepRequest, opts ...grpc.CallOption) (*GetImagesToKeepResponse, error) {
+func (c *agentServiceClient) ImagesToKeep(ctx context.Context, in *ImagesToKeepRequest, opts ...grpc.CallOption) (*ImagesToKeepResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetImagesToKeepResponse)
-	err := c.cc.Invoke(ctx, AgentService_GetImagesToKeep_FullMethodName, in, out, cOpts...)
+	out := new(ImagesToKeepResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImagesToKeep_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -492,7 +492,7 @@ type AgentServiceServer interface {
 	VolumeUploadPart(context.Context, *VolumeUploadPartRequest) (*VolumeUploadPartResponse, error)
 	ReportVolumeOperation(context.Context, *ReportVolumeOperationRequest) (*ReportVolumeOperationResponse, error)
 	ReportJobRun(context.Context, *ReportJobRunRequest) (*ReportJobRunResponse, error)
-	GetImagesToKeep(context.Context, *GetImagesToKeepRequest) (*GetImagesToKeepResponse, error)
+	ImagesToKeep(context.Context, *ImagesToKeepRequest) (*ImagesToKeepResponse, error)
 	ReportImageCleanup(context.Context, *ReportImageCleanupRequest) (*ReportImageCleanupResponse, error)
 	CleanNodeImages(context.Context, *CleanNodeImagesRequest) (*CleanNodeImagesResponse, error)
 	GetNodeImageCleanup(context.Context, *GetNodeImageCleanupRequest) (*GetNodeImageCleanupResponse, error)
@@ -568,8 +568,8 @@ func (UnimplementedAgentServiceServer) ReportVolumeOperation(context.Context, *R
 func (UnimplementedAgentServiceServer) ReportJobRun(context.Context, *ReportJobRunRequest) (*ReportJobRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportJobRun not implemented")
 }
-func (UnimplementedAgentServiceServer) GetImagesToKeep(context.Context, *GetImagesToKeepRequest) (*GetImagesToKeepResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetImagesToKeep not implemented")
+func (UnimplementedAgentServiceServer) ImagesToKeep(context.Context, *ImagesToKeepRequest) (*ImagesToKeepResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImagesToKeep not implemented")
 }
 func (UnimplementedAgentServiceServer) ReportImageCleanup(context.Context, *ReportImageCleanupRequest) (*ReportImageCleanupResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportImageCleanup not implemented")
@@ -907,20 +907,20 @@ func _AgentService_ReportJobRun_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
-func _AgentService_GetImagesToKeep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetImagesToKeepRequest)
+func _AgentService_ImagesToKeep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImagesToKeepRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(AgentServiceServer).GetImagesToKeep(ctx, in)
+		return srv.(AgentServiceServer).ImagesToKeep(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: AgentService_GetImagesToKeep_FullMethodName,
+		FullMethod: AgentService_ImagesToKeep_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(AgentServiceServer).GetImagesToKeep(ctx, req.(*GetImagesToKeepRequest))
+		return srv.(AgentServiceServer).ImagesToKeep(ctx, req.(*ImagesToKeepRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1356,8 +1356,8 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _AgentService_ReportJobRun_Handler,
 		},
 		{
-			MethodName: "GetImagesToKeep",
-			Handler:    _AgentService_GetImagesToKeep_Handler,
+			MethodName: "ImagesToKeep",
+			Handler:    _AgentService_ImagesToKeep_Handler,
 		},
 		{
 			MethodName: "ReportImageCleanup",

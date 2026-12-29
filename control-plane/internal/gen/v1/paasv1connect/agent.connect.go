@@ -57,9 +57,8 @@ const (
 	AgentServiceReportVolumeOperationProcedure = "/v1.AgentService/ReportVolumeOperation"
 	// AgentServiceReportJobRunProcedure is the procedure name of the AgentService's ReportJobRun RPC.
 	AgentServiceReportJobRunProcedure = "/v1.AgentService/ReportJobRun"
-	// AgentServiceGetImagesToKeepProcedure is the procedure name of the AgentService's GetImagesToKeep
-	// RPC.
-	AgentServiceGetImagesToKeepProcedure = "/v1.AgentService/GetImagesToKeep"
+	// AgentServiceImagesToKeepProcedure is the procedure name of the AgentService's ImagesToKeep RPC.
+	AgentServiceImagesToKeepProcedure = "/v1.AgentService/ImagesToKeep"
 	// AgentServiceReportImageCleanupProcedure is the procedure name of the AgentService's
 	// ReportImageCleanup RPC.
 	AgentServiceReportImageCleanupProcedure = "/v1.AgentService/ReportImageCleanup"
@@ -218,11 +217,11 @@ var (
 			Procedure:  AgentServiceReportJobRunProcedure,
 		}
 	})
-	agentServiceGetImagesToKeepSpec = sync.OnceValue(func() connect.Spec {
+	agentServiceImagesToKeepSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("GetImagesToKeep"),
-			Procedure:  AgentServiceGetImagesToKeepProcedure,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ImagesToKeep"),
+			Procedure:  AgentServiceImagesToKeepProcedure,
 		}
 	})
 	agentServiceReportImageCleanupSpec = sync.OnceValue(func() connect.Spec {
@@ -391,7 +390,7 @@ type AgentServiceClient interface {
 	VolumeUploadPart(context.Context, *v1.VolumeUploadPartRequest) (*v1.VolumeUploadPartResponse, error)
 	ReportVolumeOperation(context.Context, *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error)
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
-	GetImagesToKeep(context.Context, *v1.GetImagesToKeepRequest) (*v1.GetImagesToKeepResponse, error)
+	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
 	CleanNodeImages(context.Context, *v1.CleanNodeImagesRequest) (*v1.CleanNodeImagesResponse, error)
 	GetNodeImageCleanup(context.Context, *v1.GetNodeImageCleanupRequest) (*v1.GetNodeImageCleanupResponse, error)
@@ -477,7 +476,7 @@ type AgentServiceHandler interface {
 	VolumeUploadPart(context.Context, *v1.VolumeUploadPartRequest) (*v1.VolumeUploadPartResponse, error)
 	ReportVolumeOperation(context.Context, *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error)
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
-	GetImagesToKeep(context.Context, *v1.GetImagesToKeepRequest) (*v1.GetImagesToKeepResponse, error)
+	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
 	CleanNodeImages(context.Context, *v1.CleanNodeImagesRequest) (*v1.CleanNodeImagesResponse, error)
 	GetNodeImageCleanup(context.Context, *v1.GetNodeImageCleanupRequest) (*v1.GetNodeImageCleanupResponse, error)
@@ -521,7 +520,7 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceVolumeUploadPartSpec(), Handler: adapter.volumeUploadPart},
 		connect.Method{Spec: agentServiceReportVolumeOperationSpec(), Handler: adapter.reportVolumeOperation},
 		connect.Method{Spec: agentServiceReportJobRunSpec(), Handler: adapter.reportJobRun},
-		connect.Method{Spec: agentServiceGetImagesToKeepSpec(), Handler: adapter.getImagesToKeep},
+		connect.Method{Spec: agentServiceImagesToKeepSpec(), Handler: adapter.imagesToKeep},
 		connect.Method{Spec: agentServiceReportImageCleanupSpec(), Handler: adapter.reportImageCleanup},
 		connect.Method{Spec: agentServiceCleanNodeImagesSpec(), Handler: adapter.cleanNodeImages},
 		connect.Method{Spec: agentServiceGetNodeImageCleanupSpec(), Handler: adapter.getNodeImageCleanup},
@@ -630,8 +629,8 @@ func (UnimplementedAgentServiceHandler) ReportJobRun(context.Context, *v1.Report
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.ReportJobRun is not implemented")
 }
 
-func (UnimplementedAgentServiceHandler) GetImagesToKeep(context.Context, *v1.GetImagesToKeepRequest) (*v1.GetImagesToKeepResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.GetImagesToKeep is not implemented")
+func (UnimplementedAgentServiceHandler) ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.ImagesToKeep is not implemented")
 }
 
 func (UnimplementedAgentServiceHandler) ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error) {
@@ -834,9 +833,9 @@ func (c *agentServiceClient) ReportJobRun(ctx context.Context, req *v1.ReportJob
 	return &res, nil
 }
 
-func (c *agentServiceClient) GetImagesToKeep(ctx context.Context, req *v1.GetImagesToKeepRequest) (*v1.GetImagesToKeepResponse, error) {
-	var res v1.GetImagesToKeepResponse
-	if err := c.client.CallUnary(ctx, agentServiceGetImagesToKeepSpec(), req, &res); err != nil {
+func (c *agentServiceClient) ImagesToKeep(ctx context.Context, req *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error) {
+	var res v1.ImagesToKeepResponse
+	if err := c.client.CallUnary(ctx, agentServiceImagesToKeepSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1180,12 +1179,12 @@ func (h agentServiceHandler) reportJobRun(ctx context.Context, _ connect.Spec, s
 	return stream.Send(res)
 }
 
-func (h agentServiceHandler) getImagesToKeep(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.GetImagesToKeepRequest
+func (h agentServiceHandler) imagesToKeep(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ImagesToKeepRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.GetImagesToKeep(ctx, &req)
+	res, err := h.svc.ImagesToKeep(ctx, &req)
 	if err != nil {
 		return err
 	}

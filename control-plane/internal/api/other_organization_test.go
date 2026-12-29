@@ -145,13 +145,13 @@ func TestANodeOnlyReachesItsOwnWork(t *testing.T) {
 	f.must(f.system.QueryRow(f.ctx, `SELECT (SELECT status FROM job_runs WHERE id = $1::uuid), (SELECT status FROM volume_operations WHERE id = $2::uuid),
 		(SELECT status FROM image_cleanups WHERE id = $3::uuid)`, run, operation, cleanup).Scan(&runStatus, &operationStatus, &cleanupStatus))
 	// What a person can do, a node cannot, and the other way round.
-	if status, body := f.call(owner, "AgentService/GetImagesToKeep", `{}`); status != http.StatusUnauthorized {
+	if status, body := f.call(owner, "AgentService/ImagesToKeep", `{}`); status != http.StatusUnauthorized {
 		t.Errorf("a person asks what to keep: %d %s", status, body)
 	}
 	if status, body := f.call(intruder, "AgentService/CleanNodeImages", `{"nodeId":"`+first+`","listOnly":true}`); status != http.StatusUnauthorized {
 		t.Errorf("a node orders a cleanup: %d %s", status, body)
 	}
-	if status, body := f.call(intruder, "AgentService/GetImagesToKeep", `{}`); status != http.StatusOK || !strings.Contains(body, "nginx:1") || !strings.Contains(body, `"automatic":true`) {
+	if status, body := f.call(intruder, "AgentService/ImagesToKeep", `{}`); status != http.StatusOK || !strings.Contains(body, "nginx:1") || !strings.Contains(body, `"automatic":true`) {
 		t.Errorf("what to keep: %d %s", status, body)
 	}
 	if runStatus != "running" || operationStatus != "running" || cleanupStatus != "pending" {
