@@ -23,6 +23,8 @@ use crate::fsutil::write_private;
 const DAY: u64 = 24 * 3600;
 /// An image that was built, downloaded or used a moment ago can belong to a deployment that has not ended.
 const RECENT: u64 = 3600;
+/// Docker reads every volume to know its size.
+const MEASURE_EVERY: Duration = Duration::from_secs(6 * 3600);
 const LOOK_EVERY: Duration = Duration::from_secs(600);
 /// A command of the engine can hang. Removing a large image takes some time.
 const COMMAND_TIME: Duration = Duration::from_secs(300);
@@ -32,6 +34,22 @@ const COMMAND_TIME: Duration = Duration::from_secs(300);
 pub(crate) struct Disk {
     pub free_mb: i64,
     pub total_mb: i64,
+}
+
+/// What fills the disk, more or less: images share parts. The rest is of the server.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DiskUse {
+    data_mb: i64,
+    images_mb: i64,
+    removable_mb: i64,
+}
+
+static USE: Mutex<Option<DiskUse>> = Mutex::const_new(None);
+
+/// The last measure. `None`: there is none yet.
+pub(crate) async fn disk_use() -> Option<DiskUse> {
+    *USE.lock().await
 }
 
 /// The images that Norix built or downloaded on this node, and when it last used each one.
@@ -292,6 +310,127 @@ async fn removable(plan: &ImagesToKeep) -> Result<Vec<NodeImage>> {
     Ok(out)
 }
 
+/// The part of `docker system df -v` that matters here.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct Usage {
+    images: Vec<UsedImage>,
+    volumes: Vec<UsedVolume>,
+    build_cache: Vec<UsedCache>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct UsedImage {
+    #[serde(rename = "ID")]
+    id: String,
+    repository: String,
+    tag: String,
+    shared_size: String,
+    unique_size: String,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct UsedVolume {
+    name: String,
+    labels: String,
+    size: String,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct UsedCache {
+    size: String,
+    shared: String,
+}
+
+/// `1.5GB` as Docker writes it, in thousands.
+fn bytes(size: &str) -> i64 {
+    let number = size.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+    let unit = match &size[number.len()..] {
+        "kB" => 1e3,
+        "MB" => 1e6,
+        "GB" => 1e9,
+        "TB" => 1e12,
+        _ => 1.0,
+    };
+    (number.parse::<f64>().unwrap_or(0.0) * unit) as i64
+}
+
+/// `own`: the images of Norix. It also says how much each image of `going` frees.
+fn parts(
+    usage: &Usage,
+    own: &HashSet<String>,
+    going: &mut [NodeImage],
+    cache_limit: Option<i64>,
+) -> DiskUse {
+    let of_norix = |volume: &&UsedVolume| {
+        ["norix-wv-", "norix-mdb-"]
+            .iter()
+            .any(|start| volume.name.starts_with(start))
+            || volume.labels.contains("com.docker.compose.project=norix-")
+    };
+    let volumes = usage.volumes.iter().filter(of_norix);
+    let data: i64 = volumes.map(|volume| bytes(&volume.size)).sum();
+    // One image can have several names, and is there once.
+    let mut seen = HashSet::new();
+    let (mut kept, mut shared, mut frees) = (0, 0, 0);
+    for image in &usage.images {
+        let name = full_name(&format!("{}:{}", image.repository, image.tag));
+        let going = going
+            .iter_mut()
+            .find(|other| other.name == name || other.name == image.id);
+        if going.is_none() && !own.contains(&name) && !own.contains(&image.id)
+            || !seen.insert(&image.id)
+        {
+            continue;
+        }
+        let size = bytes(&image.unique_size);
+        shared = shared.max(bytes(&image.shared_size));
+        match going {
+            Some(other) => {
+                other.frees_bytes = size;
+                frees += size;
+            }
+            None => kept += size,
+        }
+    }
+    let cache = usage
+        .build_cache
+        .iter()
+        .filter(|part| part.shared != "true");
+    let cache: i64 = cache.map(|part| bytes(&part.size)).sum();
+    if let Some(limit) = cache_limit {
+        frees += (cache - limit).max(0);
+    }
+    DiskUse {
+        data_mb: data >> 20,
+        images_mb: (kept + shared) >> 20,
+        removable_mb: frees >> 20,
+    }
+}
+
+/// Without an answer of Docker, the last measure stays.
+async fn measure_parts(plan: &ImagesToKeep, going: &mut [NodeImage]) {
+    let text = docker(&["system", "df", "-v", "--format", "{{json .}}"]).await;
+    let usage = text.and_then(|text| Ok(serde_json::from_str::<Usage>(&text)?));
+    let (usage, Some(book)) = (usage, BOOK.get()) else {
+        return;
+    };
+    match usage {
+        Ok(usage) => {
+            let book = book.lock().await;
+            let own = plan.keep.iter().chain(&plan.built).map(|i| full_name(i));
+            let own = own.chain(book.images.keys().cloned()).collect();
+            let limit =
+                (book.built && plan.build_cache_mb > 0).then_some(plan.build_cache_mb * 1_000_000);
+            *USE.lock().await = Some(parts(&usage, &own, going, limit));
+        }
+        Err(error) => warn!(%error, "could not measure what fills the disk"),
+    }
+}
+
 async fn forget(name: &str) {
     if let Some(book) = BOOK.get() {
         let mut book = book.lock().await;
@@ -371,6 +510,7 @@ async fn clean(
     };
     if let Some(request) = request {
         if request.list_only {
+            measure_parts(&plan, &mut report.images).await;
             return Ok(Some(report));
         }
         report
@@ -386,6 +526,9 @@ async fn clean(
     tokio::time::sleep(Duration::from_secs(3)).await;
     if let (Some(before), Some(after)) = (before, measure().await) {
         report.freed_bytes = (after.free_mb - before.free_mb).max(0) << 20;
+    }
+    if let Ok(mut left) = removable(&plan).await {
+        measure_parts(&plan, &mut left).await;
     }
     let removed = report.images.iter().filter(|image| image.removed).count();
     info!(
@@ -428,6 +571,24 @@ fn due(now: u64, cleaned_at: u64, disk: Option<Disk>, low_percent: i64) -> bool 
 pub(crate) fn start(workdir: &Path, client: AgentClient, state: Arc<Mutex<NodeState>>) {
     let book = Mutex::new(Book::open(workdir.join("images.json")));
     let _ = BOOK.set(book);
+    let (measures, whose) = (client.clone(), Arc::clone(&state));
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        loop {
+            let state = whose.lock().await.clone();
+            // Without the panel it does not know which images are needed.
+            let next = match measures.images_to_keep(&state).await {
+                Ok(plan) => {
+                    if let Ok(mut going) = removable(&plan).await {
+                        measure_parts(&plan, &mut going).await;
+                    }
+                    MEASURE_EVERY
+                }
+                Err(_) => LOOK_EVERY,
+            };
+            tokio::time::sleep(next).await;
+        }
+    });
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(LOOK_EVERY).await;
@@ -488,6 +649,45 @@ mod tests {
             "localhost:5000/norix/web:latest"
         );
         assert_eq!(full_name("nginx@sha256:ab"), "nginx@sha256:ab");
+    }
+
+    #[test]
+    fn what_fills_the_disk() {
+        let usage: Usage = serde_json::from_str(
+            r#"{"Images":[
+                {"ID":"sha256:1","Repository":"norix/web","Tag":"a","SharedSize":"200MB","UniqueSize":"52.43MB"},
+                {"ID":"sha256:1","Repository":"norix/web","Tag":"same","SharedSize":"200MB","UniqueSize":"52.43MB"},
+                {"ID":"sha256:2","Repository":"norix/web","Tag":"b","SharedSize":"209.8MB","UniqueSize":"104.9MB"},
+                {"ID":"sha256:3","Repository":"<none>","Tag":"<none>","SharedSize":"0B","UniqueSize":"10.49MB"},
+                {"ID":"sha256:4","Repository":"other","Tag":"1","SharedSize":"5GB","UniqueSize":"5GB"}],
+              "Containers":[],
+              "Volumes":[
+                {"Name":"norix-wv-1-files","Labels":"","Size":"1.074GB"},
+                {"Name":"norix-mdb-1-data","Labels":"","Size":"0B"},
+                {"Name":"todo_db","Labels":"a=b,com.docker.compose.project=norix-1","Size":"1.05MB"},
+                {"Name":"foreign","Labels":"","Size":"9GB"}],
+              "BuildCache":[{"Size":"30MB","Shared":"false"},{"Size":"9GB","Shared":"true"}]}"#,
+        )
+        .unwrap();
+        let own = ["norix/web:a", "norix/web:b", "norix/web:same"].map(String::from);
+        let own = HashSet::from(own);
+        let image = |name: &str| NodeImage {
+            name: name.into(),
+            ..Default::default()
+        };
+        let mut going = [image("norix/web:b"), image("sha256:3"), image("gone:1")];
+        let found = parts(&usage, &own, &mut going, Some(9_000_000));
+        let want = DiskUse {
+            data_mb: 1025,
+            images_mb: 250,
+            removable_mb: 130,
+        };
+        assert_eq!(found, want);
+        assert_eq!(
+            going.map(|image| image.frees_bytes),
+            [104_900_000, 10_490_000, 0]
+        );
+        assert_eq!(parts(&usage, &own, &mut [], None).removable_mb, 0);
     }
 
     #[test]
