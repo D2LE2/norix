@@ -785,6 +785,8 @@ impl ComposeStacks {
     ) -> Result<(bool, String)> {
         let mut command = Command::new(self.bin);
         compose_guard::hide_own_settings(&mut command);
+        // With bake, Compose 2.38 forgets which image it built, and the same deploy again restarts it.
+        command.env("COMPOSE_BAKE", "false");
         command.arg("compose").arg("-p").arg(project);
         if let Some(env_file) = env_file {
             command.arg("--env-file").arg(env_file);
@@ -937,6 +939,12 @@ async fn fetch_checkout(
     let remote = if git_dir.join("HEAD").is_file() {
         [&git, "remote", "set-url", "--", "origin", git_url]
     } else {
+        // `git init` does not make the folder of the files, and new versions of git need it.
+        if let Some(parent) = git_dir.parent() {
+            fs::create_dir_all(parent)
+                .await
+                .context("create checkout")?;
+        }
         let (ok, out) = run_git(config, access, &[&git, "init", "--quiet"]).await;
         if !ok {
             bail!("git init failed: {}", last_line(&out));
