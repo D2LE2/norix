@@ -1039,7 +1039,7 @@ jobs:
           NORIX_CP_BIN: ${{ github.workspace }}/control-plane/bin/norix-control-plane
         run: |
           set -o pipefail
-          go run ./internal/loadtest -duration 1m -check -slow 3 | tee -a "$GITHUB_STEP_SUMMARY"
+          go run ./internal/loadtest -duration 3m -check -slow 3 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload benchmark
         if: always()

@@ -19,6 +19,6 @@ Creating past a cap returns an invalid-argument error that names the env var. Re
 - Unit tests for `limits.FromEnv` / `CheckReplicas` / autoscaler clamp.
 - API rejects `replica_count` above the cap on create/update.
 - Norix rejects a new node when the org is at `NORIX_MAX_NODES_PER_ORG`.
-- 32 nodes and 100 apps at the same time, for an hour, with simulated nodes: [results](./footprint.md#100-apps-and-32-nodes) (#679). CI repeats one minute.
+- 32 nodes and 100 apps at the same time, for an hour, with simulated nodes: [results](./footprint.md#100-apps-and-32-nodes) (#679). CI repeats three minutes.
 
 Multi-node soak and higher numbers belong to Stage 2 E2E (#37). Footprint of the binaries: [footprint.md](./footprint.md).
