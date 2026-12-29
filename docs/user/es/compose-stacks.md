@@ -88,12 +88,21 @@ El archivo viene de un repositorio, así que Norix rechaza las opciones que dan 
 | No se permite | Ejemplos |
 |---|---|
 | Acceso al servidor | `privileged`, `devices`, `use_api_socket`, `pid: host`, `ipc: host`, `network_mode: host`, `userns_mode: host`, la red `host`, `security_opt` distinto de `no-new-privileges` |
-| Contenedores, volúmenes y redes de otros | `network_mode: container:…`, `volumes_from: container:…`, volúmenes y redes cuyo nombre empieza por `norix-`, etiquetas que empiezan por `norix.` |
+| Contenedores, volúmenes y redes de otros | `network_mode: container:…`, `volumes_from: container:…`, volúmenes y redes cuyo nombre empieza por `norix-`, etiquetas que empiezan por `norix.`, un `container_name` que empieza por `norix-` |
 | Archivos de fuera del repositorio | `env_file`, `include`, `extends`, `secrets`, `configs`, contextos de build y volúmenes con `driver_opts` que apuntan a una carpeta del servidor |
 | Rutas que solo se conocen después | Variables o direcciones remotas en `include`, `extends` y `env_file` |
 | Permisos extra al construir | `build.privileged`, `build.ssh`, `build.entitlements`, `build.network: host` |
+| Cambiar las carpetas de otro servicio | Un servicio que puede escribir en `./data` mientras otro monta `./data/config`. Añade `read_only: true` (`:ro`) al primero, o usa un volumen con nombre |
 
 `cap_add` acepta las capacidades que Docker da por defecto y `IPC_LOCK`, `NET_ADMIN`, `NET_BROADCAST`, `SYS_NICE`, `SYS_PTRACE` y `SYS_RESOURCE`.
+
+Tres cosas más:
+
+- La imagen de un servicio con `build` se llama como el stack y el servicio. El nombre de `image` solo se usa dentro del archivo.
+- Las variables del agente (`NORIX_…`) no están disponibles en el archivo. Escribe las que necesites en las **Variables** del stack.
+- Mientras Norix lee la versión nueva, los servicios que escriben en la carpeta del repositorio quedan en pausa un momento. Si pueden escribir por encima de un archivo que usa la versión nueva, por ejemplo con `.:/app`, el stack se para hasta que arranca la versión nueva.
+
+Las mismas reglas valen para una app que Norix construye con un archivo de Compose.
 
 Si confías en todos los repositorios que despliegas en un servidor, pon `NORIX_COMPOSE_ALLOW_HOST_ACCESS=1` en el entorno de su agent y reinícialo. Esto desactiva todas las comprobaciones de esta sección en ese servidor. Los bind mounts tienen su propia lista (consulta [Volúmenes y borrado](#volúmenes-y-borrado)).
 
@@ -125,7 +134,7 @@ Todos los stacks de un entorno corren en el **mismo nodo**, así que pueden comp
 
 ## Repositorios privados
 
-Lo mejor es una [clave de despliegue](./deploy-keys.md) del stack. Sin ella, el agente clona como el usuario que ejecuta `norix-agent`, con `GIT_TERMINAL_PROMPT=0`: añade una clave de solo lectura en `~/.ssh` de ese usuario y usa una URL SSH (`git@github.com:org/repo.git`). No pongas tokens en la URL: acaban en `.git/config` del nodo. Norix redacta `user:token@` de la salida de git en los logs.
+Lo mejor es una [clave de despliegue](./deploy-keys.md) del stack. Sin ella, el agente clona como el usuario que ejecuta `norix-agent`, con `GIT_TERMINAL_PROMPT=0`: añade una clave de solo lectura en `~/.ssh` de ese usuario y usa una URL SSH (`git@github.com:org/repo.git`). No pongas tokens en la URL: acaban en los ajustes de git del nodo. Norix redacta `user:token@` de la salida de git en los logs.
 
 ## Legado: dividir en apps
 
