@@ -238,8 +238,8 @@ impl EgressGuard {
                 "--all",
                 "--no-trunc",
                 "--format",
-                // A run of a job has the last two labels, and the limits of the app whose image it uses (#482).
-                "{{.ID}}|{{.Label \"norix.workload_id\"}}{{.Label \"norix.job_workload_id\"}}|{{.Label \"norix.replica_id\"}}{{.Label \"norix.job_run_id\"}}|{{.Networks}}",
+                // A run of a job has the limits of the app whose image it uses (#482).
+                "{{.ID}}|{{.Names}}|{{.Label \"norix.workload_id\"}}|{{.Label \"norix.replica_id\"}}|{{.Label \"norix.job_workload_id\"}}|{{.Networks}}",
             ],
             None,
             false,
@@ -297,8 +297,15 @@ struct Container {
 impl Container {
     fn parse(line: &str) -> Option<Self> {
         let mut parts = line.trim().split('|');
-        let (id, workload_id, replica_id, networks) =
-            (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+        let (id, name) = (parts.next()?, parts.next()?);
+        let (workload_id, replica_id) = (parts.next()?, parts.next()?);
+        let (job_workload_id, networks) = (parts.next()?, parts.next()?);
+        // An image can bring labels of its own, and only the agent chooses this name (#678).
+        let (workload_id, replica_id) = if name.starts_with(crate::jobs::NAME_PREFIX) {
+            (job_workload_id, name)
+        } else {
+            (workload_id, replica_id)
+        };
         Some(Self {
             id: id.into(),
             workload_id: workload_id.into(),

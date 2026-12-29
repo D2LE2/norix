@@ -166,6 +166,7 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 
 ### Security
 
+- **Update every agent**: the security review of 1.0.0 (#678) found that the code of a repository, or the image of an app, could do more on its node than it should. Norix now deploys exactly the Compose file that it checked, keeps the git data out of the reach of the containers, checks every service of a build, and no longer trusts the labels or the file names of an image. Apps and jobs cannot send raw network packets. Deploying the same stack again no longer restarts the services that it builds. A few Compose files need a change: [What a stack cannot ask for](docs/user/compose-stacks.md#what-a-stack-cannot-ask-for).
 - App templates (#546): PostgreSQL and RabbitMQ need a password (PostgreSQL used `changeme` when the field was empty), and Norix makes the internal keys of n8n and Umami. The Redis template is gone: its image ignored `REDIS_PASSWORD`, so it ran without a password. **If you deployed one of these two templates, change the PostgreSQL password, and replace that Redis with a managed one in Databases.** MinIO and Plausible are gone too: their images no longer exist.
 - App templates keep their data in a volume, and Vaultwarden starts (#546). Before, Gitea, n8n, PostgreSQL and Uptime Kuma lost their data with every change.
 - Go 1.27.5, `go-jose/v4` 4.1.6 and `golang.org/x/net` 0.64.0: fixes the 9 vulnerabilities `govulncheck` reported in the control plane. Also `serde_json` 1.0.157 (agent, CLI, MCP) and `vite` 8.3.8.

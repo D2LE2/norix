@@ -34,8 +34,11 @@ fn watched<T>(use_it: impl FnOnce(&mut HashMap<String, Arc<Notify>>) -> T) -> T 
     use_it(watched.get_or_insert_default())
 }
 
+/// Only the agent gives this name, so it says that a container is a run of a job.
+pub(crate) const NAME_PREFIX: &str = "norix-job-";
+
 fn container_name(id: &str, attempt: i32) -> String {
-    format!("norix-job-{id}-{attempt}")
+    format!("{NAME_PREFIX}{id}-{attempt}")
 }
 
 /// `limited`: apps with a limit of internet access.
@@ -354,9 +357,19 @@ fn now() -> u64 {
 }
 
 fn run_args(run: &DesiredJobRun, name: &str, network: &str, limited: bool) -> Vec<String> {
-    let mut args: Vec<String> = ["run", "-d", "--init", "--name", name, "--restart", "no"]
-        .map(String::from)
-        .into();
+    let mut args: Vec<String> = [
+        "run",
+        "-d",
+        "--init",
+        "--name",
+        name,
+        "--restart",
+        "no",
+        "--cap-drop",
+        "NET_RAW",
+    ]
+    .map(String::from)
+    .into();
     let mut option = |name: &str, value: String| args.extend([name.into(), value]);
     option("--label", format!("{RUN_LABEL}={}", run.id));
     option(

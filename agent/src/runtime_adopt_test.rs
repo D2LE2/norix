@@ -411,6 +411,19 @@ async fn legacy_container_is_adopted_after_an_agent_upgrade() {
     assert_eq!(docker.count("run"), 0);
 }
 
+/// The image of a stack can have the labels of an app (#678).
+#[tokio::test]
+async fn a_container_of_a_stack_is_never_the_one_of_an_app() {
+    let docker = deployed().await;
+    assert_eq!(docker.only().labels["norix.stack_id"], "");
+    docker.with(|e| {
+        e.containers[0]
+            .labels
+            .insert("norix.stack_id".into(), "s".into());
+    });
+    assert!(docker.runtime().inventory().await.unwrap().is_empty());
+}
+
 #[tokio::test]
 async fn crash_loop_is_reported_on_ensure() {
     let docker = deployed().await;

@@ -203,10 +203,14 @@ pub(crate) fn build_run_argv(desired: &DesiredWorkload, name: &str) -> Vec<Strin
         format!("norix.spec_hash={}", spec_hash(desired)),
         format!("norix.generation={}", desired.desired_generation),
         format!("norix.project_id={}", desired.project_id),
+        // Its image could have it, and then Norix would not see this container.
+        "norix.stack_id=".into(),
     ] {
         args.push("--label".into());
         args.push(label);
     }
+    // With it, a limited app could send packets as if it were its neighbour.
+    args.extend(["--cap-drop".into(), "NET_RAW".into()]);
     args.extend(build_spec_argv(desired));
     args
 }
@@ -513,7 +517,12 @@ impl<R: CommandRunner> Runtime<R> {
         }
         let parsed: Vec<serde_json::Value> =
             serde_json::from_str(&inspected.stdout).context("parse inspect json")?;
-        Ok(parsed.iter().map(ScannedContainer::from_inspect).collect())
+        // A container of a stack can have these labels from its image.
+        Ok(parsed
+            .iter()
+            .filter(|info| label(info, "norix.stack_id").is_empty())
+            .map(ScannedContainer::from_inspect)
+            .collect())
     }
 
     /// Inventory for the heartbeat: one entry per replica present on the node.
@@ -1044,6 +1053,7 @@ impl<R: CommandRunner> Runtime<R> {
         dir: Option<&std::path::Path>,
     ) -> Result<(bool, String)> {
         let (mut command, stdin) = private_args::command(self.bin(), args);
+        crate::compose_guard::hide_own_settings(&mut command);
         command
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

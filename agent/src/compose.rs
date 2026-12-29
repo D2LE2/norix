@@ -8,7 +8,7 @@
 //! secrets, `model.json` keeps ports and volumes, `generation` is the last applied
 //! generation and `last_error` the last failed apply.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -44,6 +44,15 @@ pub struct ComposeStacks {
     root: PathBuf,
     inflight: Arc<Mutex<HashSet<String>>>,
     log_cursor: Arc<Mutex<HashMap<String, String>>>,
+}
+
+/// What Norix read of a repository while nobody could change it.
+struct Checkout {
+    project_dir: PathBuf,
+    files: Vec<PathBuf>,
+    config: String,
+    secrets: Vec<String>,
+    generated: BTreeMap<String, String>,
 }
 
 impl ComposeStacks {
@@ -217,42 +226,30 @@ impl ComposeStacks {
                 Ok(BTreeMap::new())
             }
             "down" => {
-                let src = dir.join("src");
-                let override_path = dir.join("norix.override.yml");
-                let compose_file = safe_compose_file(&src, &stack.compose_path).ok();
-                let mut files: Vec<&Path> = Vec::new();
-                if let Some(file) = compose_file.as_deref() {
-                    files.push(file);
-                }
-                if override_path.exists() {
-                    files.push(override_path.as_path());
-                }
-                let env_path = dir.join("stack.env");
-                let env: BTreeMap<String, String> = stack.env.clone().into_iter().collect();
-                let secrets = secret_values(&env);
-                let _ = crate::fsutil::private_dir(dir);
-                write_private_file(&env_path, format_env(&env).as_bytes()).await?;
+                // Without its file, which may be one that Norix refused: Compose finds what it has to
+                // remove by the labels of the project (#678).
                 let mut args = vec!["down", "--remove-orphans"];
                 if stack.purge_volumes {
                     args.push("--volumes");
                 }
-                let project_dir = compose_file.as_deref().and_then(Path::parent);
-                let files_opt = (!files.is_empty()).then_some(files.as_slice());
-                let result = self
-                    .compose_with_env(
+                let (ok, out) = self
+                    .compose(
                         &stack.compose_project,
-                        files_opt,
-                        Some(&env_path),
+                        None,
                         &args,
-                        project_dir,
+                        None,
                         OBSERVE_TIMEOUT * 4,
                     )
-                    .await;
-                let _ = fs::remove_file(&env_path).await;
-                let (ok, out) = result?;
-                logs.extend(tail_lines(&redact_secrets(&out, &secrets), MAX_LOG_LINES));
+                    .await?;
+                logs.extend(tail_lines(&out, MAX_LOG_LINES));
                 if !ok {
                     bail!("docker compose down failed");
+                }
+                self.remove_labelled("network", &stack.compose_project)
+                    .await?;
+                if stack.purge_volumes {
+                    self.remove_labelled("volume", &stack.compose_project)
+                        .await?;
                 }
                 // Without purge, named volumes and the checkout (bind data) stay (#147).
                 if stack.purge_volumes {
@@ -278,11 +275,92 @@ impl ComposeStacks {
         gitssrf::validate_git_url(&stack.git_url)?;
         crate::fsutil::private_dir(dir).context("create stack dir")?;
         let src = dir.join("src");
+        let git_dir = dir.join("git");
         let ssh = GitAccess::ssh(&stack.ssh_private_key, "")?;
-        sync_checkout(&stack.git_url, &stack.git_ref, &src, ssh.as_ref(), logs).await?;
+        fetch_checkout(
+            &GIT_PROTOCOLS,
+            &stack.git_url,
+            &stack.git_ref,
+            &git_dir,
+            ssh.as_ref(),
+            logs,
+        )
+        .await?;
         drop(ssh);
-        let compose_file = safe_compose_file(&src, &stack.compose_path)?;
-        let project_dir = compose_file.parent().unwrap_or(&src).to_path_buf();
+        let result = self.deploy(stack, dir, &git_dir, &src, logs).await;
+        let _ = fs::remove_file(dir.join("stack.env")).await;
+        result
+    }
+
+    /// Puts the new files in the checkout and starts what was checked. The containers of the last
+    /// deployment can write in some folders of the checkout, so they wait while Norix reads it (#678).
+    async fn deploy(
+        &self,
+        stack: &DesiredComposeStack,
+        dir: &Path,
+        git_dir: &Path,
+        src: &Path,
+        logs: &mut Vec<String>,
+    ) -> Result<BTreeMap<String, String>> {
+        let writers = self.writers(&stack.compose_project, src).await?;
+        let ids: BTreeSet<&str> = writers.iter().map(|(id, _)| id.as_str()).collect();
+        let engine = async |action: &str| {
+            for id in &ids {
+                self.run_bin(&[action, id], OBSERVE_TIMEOUT).await?;
+            }
+            anyhow::Ok(())
+        };
+        let paused = engine("pause").await;
+        let read = match paused {
+            Ok(()) => self.read_checkout(stack, dir, git_dir, src, logs).await,
+            Err(error) => Err(error),
+        };
+        engine("unpause").await?;
+        let read = read?;
+        let mut paths = compose_guard::mounted_paths(&compose_model::config_json(&read.config)?);
+        paths.extend(read.files.iter().cloned());
+        let above = |(_, source): &(String, PathBuf)| {
+            paths
+                .iter()
+                .any(|path| path != source && path.starts_with(source))
+        };
+        if writers.iter().any(above) {
+            logs.push(
+                "stopping the stack: one of its containers can change the files of the repository"
+                    .into(),
+            );
+            let (ok, out) = self
+                .compose(
+                    &stack.compose_project,
+                    None,
+                    &["stop"],
+                    None,
+                    OBSERVE_TIMEOUT * 4,
+                )
+                .await?;
+            if !ok {
+                bail!("docker compose stop failed: {}", last_line(&out));
+            }
+        }
+        self.start(stack, dir, src, &read, logs).await?;
+        Ok(read.generated)
+    }
+
+    async fn read_checkout(
+        &self,
+        stack: &DesiredComposeStack,
+        dir: &Path,
+        git_dir: &Path,
+        src: &Path,
+        logs: &mut Vec<String>,
+    ) -> Result<Checkout> {
+        reset_checkout(git_dir, src, logs).await?;
+        let compose_file = safe_compose_file(src, &stack.compose_path)?;
+        let project_dir = compose_file.parent().unwrap_or(src).to_path_buf();
+        let files = match compose_guard::host_access_allowed() {
+            true => Vec::new(),
+            false => compose_guard::check_files(src, &compose_file, &project_dir)?,
+        };
 
         // #145: values come from Norix. A secret generated once is reused from disk, so a
         // lost report never rotates a password that already initialised a database.
@@ -319,58 +397,41 @@ impl ComposeStacks {
 
         let env_path = dir.join("stack.env");
         write_private_file(&env_path, format_env(&env).as_bytes()).await?;
-        let result = self
-            .up_with_env(
-                stack,
-                dir,
-                &src,
-                &compose_file,
-                &project_dir,
-                &env_path,
-                &env,
-                logs,
-            )
-            .await;
-        let _ = fs::remove_file(&env_path).await;
-        result?;
-        Ok(generated)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn up_with_env(
-        &self,
-        stack: &DesiredComposeStack,
-        dir: &Path,
-        src: &Path,
-        compose_file: &Path,
-        project_dir: &Path,
-        env_path: &Path,
-        env: &BTreeMap<String, String>,
-        logs: &mut Vec<String>,
-    ) -> Result<()> {
-        let guarded = !compose_guard::host_access_allowed();
-        if guarded {
-            compose_guard::check_files(src, compose_file, project_dir)?;
-        }
-        let secrets = secret_values(env);
-        let (ok, out) = self
+        let secrets = secret_values(&env);
+        let (ok, config) = self
             .compose_with_env(
                 &stack.compose_project,
-                Some(&[compose_file]),
-                Some(env_path),
+                Some(&[compose_file.as_path()]),
+                Some(&env_path),
                 &["config", "--format", "json"],
-                Some(project_dir),
+                Some(&project_dir),
                 OBSERVE_TIMEOUT,
             )
             .await?;
         if !ok {
-            logs.extend(tail_lines(&redact_secrets(&out, &secrets), 40));
-            bail!(
-                "docker compose config failed: {}",
-                last_line(&redact_secrets(&out, &secrets))
-            );
+            let out = redact_secrets(&config, &secrets);
+            logs.extend(tail_lines(&out, 40));
+            bail!("docker compose config failed: {}", last_line(&out));
         }
-        let model = parse_compose_config(&out)?;
+        Ok(Checkout {
+            project_dir,
+            files,
+            config,
+            secrets,
+            generated,
+        })
+    }
+
+    async fn start(
+        &self,
+        stack: &DesiredComposeStack,
+        dir: &Path,
+        src: &Path,
+        read: &Checkout,
+        logs: &mut Vec<String>,
+    ) -> Result<()> {
+        let model = parse_compose_config(&read.config)?;
+        let mut resolved = compose_model::config_json(&read.config)?;
 
         // #147: a bind mount must stay inside the checkout or an explicitly allowed path.
         let allowlist = bind_allowlist_from_env(
@@ -389,9 +450,9 @@ impl ComposeStacks {
             "" => project_network_name(&stack.project_id)?,
             name => name.to_string(),
         };
-        if guarded {
+        if !compose_guard::host_access_allowed() {
             compose_guard::check_model(
-                &compose_model::config_json(&out)?,
+                &resolved,
                 src,
                 &allowlist,
                 &stack.compose_project,
@@ -440,27 +501,87 @@ impl ComposeStacks {
             model.services.len(),
             project_network
         ));
-        let (ok, out) = self
+        // What was checked, and not the file again. It has the values of the variables.
+        compose_guard::own_image_names(&mut resolved, &stack.compose_project);
+        let resolved_path = dir.join("resolved.json");
+        write_private_file(&resolved_path, &serde_json::to_vec(&resolved)?).await?;
+        let result = self
             .compose_with_env(
                 &stack.compose_project,
-                Some(&[compose_file, override_path.as_path()]),
-                Some(env_path),
+                Some(&[resolved_path.as_path(), override_path.as_path()]),
+                Some(&dir.join("stack.env")),
                 &["up", "-d", "--build", "--remove-orphans"],
-                Some(project_dir),
+                Some(&read.project_dir),
                 Duration::from_secs(up_timeout_secs()),
             )
-            .await?;
-        logs.extend(tail_lines(&redact_secrets(&out, &secrets), MAX_LOG_LINES));
+            .await;
+        let _ = fs::remove_file(&resolved_path).await;
+        let (ok, out) = result?;
+        logs.extend(tail_lines(
+            &redact_secrets(&out, &read.secrets),
+            MAX_LOG_LINES,
+        ));
         if !ok {
             bail!(
                 "docker compose up failed: {}",
-                last_line(&redact_secrets(&out, &secrets))
+                last_line(&redact_secrets(&out, &read.secrets))
             );
         }
         if !stack.domains.is_empty() {
             self.connect_edge(&project_network, logs).await;
         }
         Ok(())
+    }
+
+    /// Removes what Compose made for a project, also what its file no longer names.
+    async fn remove_labelled(&self, kind: &str, project: &str) -> Result<()> {
+        let filter = format!("label=com.docker.compose.project={project}");
+        let (ok, out) = self
+            .run_bin(&[kind, "ls", "-q", "--filter", &filter], OBSERVE_TIMEOUT)
+            .await?;
+        if !ok {
+            bail!("list each {kind} of the stack: {}", last_line(&out));
+        }
+        for name in out.lines().map(str::trim).filter(|name| !name.is_empty()) {
+            let (ok, out) = self
+                .run_bin(&[kind, "rm", name], OBSERVE_TIMEOUT * 4)
+                .await?;
+            if !ok {
+                bail!("remove the {kind} {name}: {}", last_line(&out));
+            }
+        }
+        Ok(())
+    }
+
+    /// The running containers that can write in the checkout, each with the folder.
+    async fn writers(&self, project: &str, src: &Path) -> Result<Vec<(String, PathBuf)>> {
+        let filter = format!("label=com.docker.compose.project={project}");
+        let (ok, ids) = self
+            .run_bin(
+                &["ps", "-q", "--no-trunc", "--filter", &filter],
+                OBSERVE_TIMEOUT,
+            )
+            .await?;
+        if !ok {
+            bail!("list the containers of the stack: {}", last_line(&ids));
+        }
+        let ids: Vec<&str> = ids.split_whitespace().collect();
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let format = r#"{{$id := .Id}}{{range .Mounts}}{{if and (eq .Type "bind") .RW}}{{$id}} {{println .Source}}{{end}}{{end}}"#;
+        let mut args = vec!["inspect", "--format", format];
+        args.extend(&ids);
+        // Not all of them: one can be gone since then.
+        let (_, out) = self.run_bin(&args, OBSERVE_TIMEOUT).await?;
+        let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let src = real(src);
+        Ok(out
+            .lines()
+            .filter_map(|line| line.trim().split_once(' '))
+            .map(|(id, source)| (id.to_string(), real(Path::new(source))))
+            .filter(|(_, source)| source.starts_with(&src) || src.starts_with(source))
+            .collect())
     }
 
     /// Creates a Docker network if it is missing. A concurrent create is not an error.
@@ -498,9 +619,11 @@ impl ComposeStacks {
             .run_bin(
                 &[
                     "ps",
-                    "-q",
                     "--filter",
                     "label=com.docker.compose.service=caddy",
+                    // Not a service of a stack that is called the same.
+                    "--format",
+                    "{{if not (.Label \"norix.stack_id\")}}{{.ID}}{{end}}",
                 ],
                 OBSERVE_TIMEOUT,
             )
@@ -661,6 +784,11 @@ impl ComposeStacks {
         timeout: Duration,
     ) -> Result<(bool, String)> {
         let mut command = Command::new(self.bin);
+        compose_guard::hide_own_settings(&mut command);
+        // The same deploy again must not restart anything. With bake, Compose 2.38 forgets which image it
+        // built; and the attestation has the time of the build, so the image would never be the same.
+        command.env("COMPOSE_BAKE", "false");
+        command.env("BUILDX_NO_DEFAULT_ATTESTATIONS", "1");
         command.arg("compose").arg("-p").arg(project);
         if let Some(env_file) = env_file {
             command.arg("--env-file").arg(env_file);
@@ -779,21 +907,25 @@ const GIT_PROTOCOLS: [&str; 6] = [
 
 /// Leaves in `src` the files of a branch, a tag or a commit, without its history. It also updates a
 /// checkout of before, and never deletes it: relative bind mounts keep their data inside (#147).
+/// `git_dir` must be out of the reach of the containers when they can write in `src`: git runs what its
+/// settings and hooks say (#678).
 pub(crate) async fn sync_checkout(
     git_url: &str,
     git_ref: &str,
+    git_dir: &Path,
     src: &Path,
     access: Option<&GitAccess>,
     logs: &mut Vec<String>,
 ) -> Result<()> {
-    sync_checkout_with(&GIT_PROTOCOLS, git_url, git_ref, src, access, logs).await
+    fetch_checkout(&GIT_PROTOCOLS, git_url, git_ref, git_dir, access, logs).await?;
+    reset_checkout(git_dir, src, logs).await
 }
 
-async fn sync_checkout_with(
+async fn fetch_checkout(
     config: &[&str],
     git_url: &str,
     git_ref: &str,
-    src: &Path,
+    git_dir: &Path,
     access: Option<&GitAccess>,
     logs: &mut Vec<String>,
 ) -> Result<()> {
@@ -804,22 +936,38 @@ async fn sync_checkout_with(
     if git_ref.starts_with('-') {
         bail!("invalid git ref {git_ref}");
     }
-    let dir = src.to_string_lossy();
+    let git = format!("--git-dir={}", git_dir.display());
     // `--` keeps a URL from being read as an option.
-    let remote = if src.join(".git").is_dir() {
-        ["-C", &dir, "remote", "set-url", "--", "origin", git_url]
+    let remote = if git_dir.join("HEAD").is_file() {
+        [&git, "remote", "set-url", "--", "origin", git_url]
     } else {
-        let (ok, out) = run_git(config, access, &["init", "--quiet", "--", &dir]).await;
+        // `git init` does not make the folder of the files, and new versions of git need it.
+        if let Some(parent) = git_dir.parent() {
+            fs::create_dir_all(parent)
+                .await
+                .context("create checkout")?;
+        }
+        let (ok, out) = run_git(config, access, &[&git, "init", "--quiet"]).await;
         if !ok {
             bail!("git init failed: {}", last_line(&out));
         }
-        ["-C", &dir, "remote", "add", "--", "origin", git_url]
+        [&git, "remote", "add", "--", "origin", git_url]
     };
     let (ok, out) = run_git(config, access, &remote).await;
     if !ok {
         bail!("git remote failed: {}", last_line(&out));
     }
-    let fetch = |git_ref| ["-C", &dir, "fetch", "--depth", "1", "--", "origin", git_ref];
+    let fetch = |git_ref| {
+        [
+            git.as_str(),
+            "fetch",
+            "--depth",
+            "1",
+            "--",
+            "origin",
+            git_ref,
+        ]
+    };
     let (mut ok, mut out) = run_git(config, access, &fetch(git_ref)).await;
     logs.extend(tail_lines(&out, 20));
     // "main" is what Norix writes when nobody chooses. Any other name is never replaced: the app
@@ -835,12 +983,26 @@ async fn sync_checkout_with(
             last_line(&out)
         );
     }
-    let (ok, out) = run_git(
-        config,
-        access,
-        &["-C", &dir, "reset", "--hard", "FETCH_HEAD"],
-    )
-    .await;
+    Ok(())
+}
+
+async fn reset_checkout(git_dir: &Path, src: &Path, logs: &mut Vec<String>) -> Result<()> {
+    fs::create_dir_all(src).await.context("create checkout")?;
+    let old = src.join(".git");
+    if git_dir != old {
+        // Of an older version, and the containers could write there.
+        if fs::symlink_metadata(&old).await.is_ok_and(|m| m.is_dir()) {
+            fs::remove_dir_all(&old)
+                .await
+                .context("remove the old git data")?;
+        } else {
+            let _ = fs::remove_file(&old).await;
+        }
+    }
+    let git = format!("--git-dir={}", git_dir.display());
+    let tree = format!("--work-tree={}", src.display());
+    let reset = [git.as_str(), &tree, "reset", "--hard", "FETCH_HEAD"];
+    let (ok, out) = run_git(&[], None, &reset).await;
     logs.extend(tail_lines(&out, 10));
     if !ok {
         bail!("git reset failed: {}", last_line(&out));
@@ -1125,6 +1287,141 @@ mod tests {
         }
     }
 
+    /// A version of the repository, as `git fetch` leaves it.
+    fn commit(dir: &Path, files: &[(&str, &str)]) {
+        let work = dir.join("work");
+        let _ = std::fs::remove_dir_all(&work);
+        for (name, text) in files {
+            let path = work.join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let script = r#"export GIT_DIR="$PWD/git"; [ -d git ] || git init -q --bare git
+            export GIT_WORK_TREE="$PWD/work"; git config user.name t; git config user.email t@example.com
+            git add -A; git commit -qm version; git rev-parse HEAD > git/FETCH_HEAD"#;
+        let made = std::process::Command::new("sh")
+            .args(["-ec", script])
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+    }
+
+    /// What a repository and its containers can do between two deployments (#678).
+    #[tokio::test]
+    #[ignore = "needs Docker"]
+    async fn real_containers_do_not_change_what_was_checked() {
+        let id = format!("{:032x}", 0x678_0000_u128 + u128::from(std::process::id()));
+        let project = format!("norix-678-{}", std::process::id());
+        let dir = std::env::temp_dir().join(&project);
+        let _ = std::fs::remove_dir_all(&dir);
+        let (src, git_dir) = (dir.join("src"), dir.join("git"));
+        std::fs::create_dir_all(&src).unwrap();
+        let stacks = ComposeStacks::new("docker", &dir);
+        let docker = |args: &str| {
+            let out = std::process::Command::new("docker")
+                .args(args.split(' '))
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        let mut stack = DesiredComposeStack {
+            id: "s678".into(),
+            project_id: id.clone(),
+            compose_path: "compose.yml".into(),
+            compose_project: project.clone(),
+            env: [("GREETING".to_string(), "a$b".to_string())].into(),
+            ..Default::default()
+        };
+        let deploy = async |stack: &DesiredComposeStack| {
+            let mut logs = Vec::new();
+            let result = stacks.deploy(stack, &dir, &git_dir, &src, &mut logs).await;
+            (
+                result.map_err(|error| format!("{error:#}")),
+                logs.join("\n"),
+            )
+        };
+
+        // Everything that a normal file uses still arrives: a build, `$`, an env file, a secret, a volume.
+        let first = r#"services:
+  web:
+    build: .
+    image: nginx:alpine
+    command: ["sh", "-c", "echo $$HOME '${GREETING}' > /data/seen; exec sleep 600"]
+    env_file: app.env
+    secrets: [key]
+    stop_grace_period: 0s
+    volumes: ["./data:/data", "named:/named"]
+  other:
+    image: nginx:alpine
+    command: sleep 600
+    stop_grace_period: 0s
+secrets: {key: {file: ./key.txt}}
+volumes: {named: {}}
+"#;
+        let dockerfile = "FROM nginx:alpine\nENV BUILT=yes\n";
+        let files = [
+            ("compose.yml", first),
+            ("Dockerfile", dockerfile),
+            ("app.env", "FROM_FILE=c\n"),
+            ("key.txt", "of-the-app"),
+        ];
+        commit(&dir, &files);
+        let before = docker("image inspect -f {{.Id}} nginx:alpine");
+        let done = deploy(&stack).await;
+        assert!(done.0.is_ok(), "{done:?}");
+        let web = format!("{project}-web-1");
+        let seen = docker(&format!(
+            "exec {web} sh -c echo;echo$IFS$BUILT$IFS$FROM_FILE;cat$IFS/run/secrets/key$IFS/data/seen"
+        ));
+        for want in ["yes", "c", "of-the-app", "/root a$b"] {
+            assert!(seen.contains(want), "{want}: {seen}");
+        }
+        let after = docker("image inspect -f {{.Id}} nginx:alpine");
+        assert_eq!(before, after, "the build took the name of a shared image");
+        assert!(!dir.join("resolved.json").exists());
+
+        // The same again: a folder of data does not stop the stack.
+        let started = docker(&format!("inspect -f {{{{.State.StartedAt}}}} {web}"));
+        let done = deploy(&stack).await;
+        assert!(done.0.is_ok() && !done.1.contains("stopping"), "{done:?}");
+        let again = docker(&format!("inspect -f {{{{.State.StartedAt}}}} {web}"));
+        assert_eq!(started, again);
+        assert_eq!(
+            docker(&format!("inspect -f {{{{.State.Paused}}}} {web}")),
+            "false"
+        );
+
+        // The next version mounts a folder of that one, where the container left a link to the server.
+        docker(&format!("exec {web} ln -s /etc /data/inner"));
+        let second = "services:\n  web:\n    image: nginx:alpine\n    command: sleep 600\n    volumes: [\"./data/inner:/inner\"]\n";
+        commit(&dir, &[("compose.yml", second)]);
+        let done = deploy(&stack).await;
+        assert!(done.0.is_err() && done.1.contains("stopping"), "{done:?}");
+        assert_eq!(docker(&format!("ps -q --filter name={web}")), "");
+
+        // Deleting does not need the file, and leaves nothing.
+        std::fs::write(src.join("compose.yml"), "services: {}\ninclude: [/etc/x]").unwrap();
+        stack.action = "down".into();
+        stack.purge_volumes = true;
+        let mut logs = Vec::new();
+        let down = stacks.apply(&stack, &dir, &mut logs).await;
+        let label = format!("--filter label=com.docker.compose.project={project}");
+        let left = [
+            docker(&format!("ps -aq {label}")),
+            docker(&format!("volume ls -q {label}")),
+            docker(&format!("network ls -q {label}")),
+        ];
+        docker(&format!(
+            "network rm {}",
+            project_network_name(&id).unwrap()
+        ));
+        docker(&format!("image rm {project}-web"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(down.is_ok(), "{down:?} {logs:?}");
+        assert_eq!(left, ["", "", ""]);
+    }
+
     /// The same file in two environments: each one only reaches its own services (#658).
     #[tokio::test]
     #[ignore = "needs Docker"]
@@ -1147,22 +1444,19 @@ mod tests {
             let dir = root.join(name);
             let src = dir.join("src");
             fs::create_dir_all(&src).await.unwrap();
-            let file = src.join("compose.yml");
             let text = "services:\n  web:\n    image: nginx:alpine\n    expose: [80]\n";
-            fs::write(&file, text).await.unwrap();
-            fs::write(dir.join("stack.env"), "").await.unwrap();
+            commit(&dir, &[("compose.yml", text)]);
             let stack = DesiredComposeStack {
                 id: name.into(),
+                compose_path: "compose.yml".into(),
                 project_id: id.clone(),
                 network_name: network.into(),
                 compose_project: format!("norix-658-{name}-{}", std::process::id()),
                 ..Default::default()
             };
             let mut logs = Vec::new();
-            let env = BTreeMap::new();
-            let env_path = dir.join("stack.env");
             stacks
-                .up_with_env(&stack, &dir, &src, &file, &src, &env_path, &env, &mut logs)
+                .deploy(&stack, &dir, &dir.join("git"), &src, &mut logs)
                 .await
                 .unwrap_or_else(|error| panic!("{name}: {error:#} {logs:?}"));
             names.push(stack.compose_project);
@@ -1342,11 +1636,22 @@ mod tests {
         assert!(made.status.success(), "{made:?}");
         let commit = String::from_utf8(made.stdout).unwrap().trim().to_string();
         let url = format!("file://{}", repo.display());
-        let src = dir.join("src");
+        let (src, git_dir) = (dir.join("src"), dir.join("git"));
+        // A container that writes in the checkout can leave there what git runs (#678).
+        let planted = src.join(".git/hooks/post-checkout");
+        std::fs::create_dir_all(planted.parent().unwrap()).unwrap();
+        std::fs::write(&planted, "#!/bin/sh\ntouch \"$PWD/ran\"\n").unwrap();
+        std::fs::write(src.join(".git/HEAD"), "ref: refs/heads/x\n").unwrap();
+        std::fs::write(
+            src.join(".git/config"),
+            "[core]\n\tfsmonitor = \"touch ran\"\n",
+        )
+        .unwrap();
         let local = ["-c", "protocol.file.allow=always"];
         let get = async |git_ref: &str| {
             let mut logs = Vec::new();
-            sync_checkout_with(&local, &url, git_ref, &src, None, &mut logs).await?;
+            fetch_checkout(&local, &url, git_ref, &git_dir, None, &mut logs).await?;
+            reset_checkout(&git_dir, &src, &mut logs).await?;
             anyhow::Ok(std::fs::read_to_string(src.join("version")).unwrap())
         };
         // One after the other in the same folder, as Compose does.
@@ -1365,13 +1670,23 @@ mod tests {
             assert!(get(wrong).await.is_err(), "{wrong}");
         }
         assert!(src.join("data").exists() && src.join("version").exists());
+        assert!(!src.join(".git").exists() && !src.join("ran").exists());
 
         let mut logs = Vec::new();
-        let refused = sync_checkout(&url, "v1", &dir.join("other"), None, &mut logs).await;
+        let refused = sync_checkout(
+            &url,
+            "v1",
+            &dir.join("other-git"),
+            &dir.join("other"),
+            None,
+            &mut logs,
+        )
+        .await;
         assert!(refused.unwrap_err().to_string().contains("not allowed"));
         let option = sync_checkout(
             "--upload-pack=x",
             "v1",
+            &dir.join("option-git"),
             &dir.join("option"),
             None,
             &mut logs,
