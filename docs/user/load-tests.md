@@ -96,7 +96,7 @@ go run ./internal/loadtest                       # ten minutes
 go run ./internal/loadtest -duration 1h -check   # an hour; it fails if an objective is not met
 ```
 
-The objectives: the panel and PostgreSQL, with one agent, under 500 MiB; p95 of the pages under 200 ms; no errors; every node back in less than a minute after a restart of the panel, and no app restarted. CI runs one minute on each pull request, and accepts three times the objective in time because its machines are shared.
+The objectives: the panel and PostgreSQL, with one agent, under 500 MiB; p95 of the pages under 200 ms; no errors; every node back in less than a minute after a restart of the panel, and no app restarted. CI runs three minutes on each pull request, and accepts three times the objective in time because its machines are shared.
 
 The nodes are simulated: they start no containers. Results: [Resource footprint](./footprint.md#100-apps-and-32-nodes).
 
