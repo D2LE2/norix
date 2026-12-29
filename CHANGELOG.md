@@ -74,6 +74,7 @@
 
 ### Fixed
 
+- A build could stay in **Building** for ever (#735): the node lost it when two answers of the panel arrived in a row. Update the agents too.
 - **An app that was stopped and started again could be created again a second later** (#484), when its node read the same order twice: a second restart, and the files outside of its volumes were lost. Update the agents too.
 - **The web terminal** of an app and of a node connects (#698). It never did. It is a real terminal: colors, accents, `Ctrl+C` and the size of the window. Several can be open at the same time, and closing the page ends its programs. It is still off by default. Update the panel first, and then the agents. [Guide](docs/user/web-shell.md).
 - `/metrics` repeated the same series, and Prometheus refused all of them (#480).

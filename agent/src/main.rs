@@ -49,6 +49,14 @@ use crate::client::{
 use crate::config::Config;
 use crate::runtime::{is_container_runtime, is_microvm_runtime, Runtime};
 
+/// The newer answer, with the builds of both: the panel sends each build only once.
+fn after(older: WatchDesiredResult, mut newer: WatchDesiredResult) -> WatchDesiredResult {
+    let mut builds = older.desired.desired_builds;
+    builds.append(&mut newer.desired.desired_builds);
+    newer.desired.desired_builds = builds;
+    newer
+}
+
 /// Runs one build. While it waits for a slot it reports `queued`, so the control plane
 /// can show the queue. When it finishes it reports the result (#24).
 async fn run_build_task(
@@ -373,7 +381,7 @@ async fn main() -> Result<()> {
             Some(mut watch) = watch_rx.recv() => {
                 // Each answer has the whole desired state: after a long apply only the last one counts.
                 while let Ok(newer) = watch_rx.try_recv() {
-                    watch = newer;
+                    watch = after(watch, newer);
                 }
                 apply_with_heartbeats(
                     &config,
@@ -968,6 +976,34 @@ mod tests {
     use super::{next_backoff, retry_operation, with_heartbeats};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
+
+    #[test]
+    fn two_answers_in_a_row_keep_the_build_of_the_first() {
+        let answer = |fingerprint: &str, builds: &[&str]| {
+            crate::client::WatchDesiredResult {
+            fingerprint: fingerprint.into(),
+            desired: crate::client::HeartbeatResult {
+                desired_builds: builds
+                    .iter()
+                    .map(|id| serde_json::from_value(serde_json::json!({"id": id, "workloadId": "w", "gitUrl": "", "gitRef": "", "dockerfilePath": "", "imageTag": ""})).unwrap())
+                    .collect(),
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+        };
+        let last = super::after(
+            super::after(answer("1", &["a"]), answer("2", &[])),
+            answer("3", &["b"]),
+        );
+        let ids: Vec<_> = last
+            .desired
+            .desired_builds
+            .iter()
+            .map(|b| b.id.as_str())
+            .collect();
+        assert_eq!((last.fingerprint.as_str(), ids), ("3", vec!["a", "b"]));
+    }
 
     #[test]
     fn a_repeated_plan_is_not_news() {
