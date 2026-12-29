@@ -52,6 +52,8 @@ In every tier: nothing of the server inside (no folders, devices or Docker socke
 
 ### What it does not protect
 
+The details, with the test of each one: [threat model](../threat-model-sandboxes.md).
+
 - gVisor makes an escape much harder, not impossible. For code of people who want to attack you, use nodes only for sandboxes, with nothing else that matters.
 - The time of the processor is shared: a sandbox can measure how busy the server is.
 - What a sandbox can reach, it can also send. If you give it a secret and an address, its code can send the secret there.

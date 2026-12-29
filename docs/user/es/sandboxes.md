@@ -52,6 +52,8 @@ En todos los niveles: nada del servidor dentro (ni carpetas, ni dispositivos, ni
 
 ### Lo que no protege
 
+Los detalles, con la prueba de cada uno: [modelo de amenazas](../../threat-model-sandboxes.es.md).
+
 - gVisor hace una fuga mucho más difícil, no imposible. Para código de personas que quieren atacarte, usa nodos solo para sandboxes, sin nada más que importe.
 - El tiempo del procesador se comparte: un sandbox puede medir si el servidor está ocupado.
 - Lo que un sandbox puede alcanzar, también lo puede enviar. Si le das un secreto y una dirección, su código puede enviar el secreto allí.
