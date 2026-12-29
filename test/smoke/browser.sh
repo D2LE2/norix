@@ -7,7 +7,7 @@
 # Env: NORIX_CP_BIN (with the web inside) and NORIX_AGENT_BIN, built when unset
 set -euo pipefail
 
-PG_PORT="${PG_PORT:-55434}"
+PG_PORT="${PG_PORT:-15434}"
 CP_PORT="${CP_PORT:-18320}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"

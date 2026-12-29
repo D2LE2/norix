@@ -9,7 +9,7 @@
 # Env: NORIX_CP_BIN, NORIX_AGENT_BIN, NORIX_CLI_BIN (built when unset)
 set -euo pipefail
 
-PG_PORT="${PG_PORT:-55436}"
+PG_PORT="${PG_PORT:-15436}"
 CP_PORT="${CP_PORT:-18327}"
 REGISTRY_PORT="${REGISTRY_PORT:-18328}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
