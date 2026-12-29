@@ -83,10 +83,10 @@ export function SandboxesPage() {
             </table>
           </div>
         </div>
-      ) : data.hosted ? (
+      ) : data.hosted && !data.available ? (
         <ResourceEmpty framed icon={<Boxes />} title={t('sandboxes.hostedTitle')} description={t('sandboxes.hostedDesc')} actionLabel={t('sandboxes.offAction')} actionHref="https://github.com/D2LE2/norix/blob/main/docs/user/hosted-mode.md" />
       ) : !data.available ? (
-        <ResourceEmpty framed icon={<Boxes />} title={t('sandboxes.offTitle')} description={t('sandboxes.offDesc')} actionLabel={t('sandboxes.offAction')} actionHref="https://github.com/D2LE2/norix/blob/main/docs/user/docker-socket.md" />
+        <ResourceEmpty framed icon={<Boxes />} title={t('sandboxes.offTitle')} description={t('sandboxes.offDesc')} actionLabel={t('sandboxes.offAction')} actionHref="https://github.com/D2LE2/norix/blob/main/docs/user/sandboxes.md" />
       ) : !canCreate ? (
         <ResourceEmpty framed icon={<Boxes />} title={t('sandboxes.emptyTitle')} description={t('ui.projectFirst')} actionLabel={t('network.emptyAction')} actionHref="/projects" />
       ) : (
