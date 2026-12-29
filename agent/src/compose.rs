@@ -785,8 +785,10 @@ impl ComposeStacks {
     ) -> Result<(bool, String)> {
         let mut command = Command::new(self.bin);
         compose_guard::hide_own_settings(&mut command);
-        // With bake, Compose 2.38 forgets which image it built, and the same deploy again restarts it.
+        // The same deploy again must not restart anything. With bake, Compose 2.38 forgets which image it
+        // built; and the attestation has the time of the build, so the image would never be the same.
         command.env("COMPOSE_BAKE", "false");
+        command.env("BUILDX_NO_DEFAULT_ATTESTATIONS", "1");
         command.arg("compose").arg("-p").arg(project);
         if let Some(env_file) = env_file {
             command.arg("--env-file").arg(env_file);
