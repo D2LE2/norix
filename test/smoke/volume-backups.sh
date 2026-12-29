@@ -142,7 +142,8 @@ docker run --rm -v "$(volume_of old):/v" alpine:3.20 sh -c 'cd /v; rm big; echo 
 snapshot old one >"$WORK/changed"
 
 object="$(docker exec "$S3" find /tmp/norix -name '*.tar.gz')"
-docker exec "$S3" sh -c "cp -p $object /tmp/good && printf x | dd of=$object bs=1 seek=1000 conv=notrunc 2>/dev/null"
+# Several bytes: one alone is sometimes the same that was there.
+docker exec "$S3" sh -c "cp -p $object /tmp/good && printf damaged-by-the-test | dd of=$object bs=1 seek=1000 conv=notrunc 2>/dev/null"
 restore() { norix volume restore --workload-id "${APP[$1]}" --volume data --backup "$BACKUP" --yes | cut -f1; }
 until_is failed operation "$(restore old)"
 diff "$WORK/changed" <(snapshot old one) || fail "a damaged backup changed the volume"
