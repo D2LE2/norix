@@ -152,13 +152,13 @@ function DatabaseView({ databaseId, section }: { databaseId: string; section: st
     <ResourceWorkspace chrome={chrome} summary={nodeName ? t('databases.where', { engine: engineLabel(database.engine), node: nodeName }) : engineLabel(database.engine)}>
       {failure}
       {phase ? (
-        <p role="status" className="flex items-center gap-2 rounded-2xl bg-hover px-6 py-4 text-sm">
+        <p role="status" className="flex items-center gap-2 rounded-2xl bg-hover px-(--nx-pad) py-4 text-sm">
           <Loader2Icon className="size-4 shrink-0 animate-spin" aria-hidden />
           {t(phase)}
         </p>
       ) : null}
       {lastError && status !== 'deleting' ? (
-        <section role="alert" className="rounded-2xl bg-err-wash px-6 py-4 text-sm">
+        <section role="alert" className="rounded-2xl bg-err-wash px-(--nx-pad) py-4 text-sm">
           <h2 className="mb-1 font-[650]">{t('databases.failed')}</h2>
           <p className="text-fg-dim [overflow-wrap:anywhere]">{lastError}</p>
         </section>

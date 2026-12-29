@@ -63,7 +63,7 @@ export function RepositoriesPage() {
         <h1 className="nx-title">{t('nav.repositories')}</h1>
         <p className="text-sm text-fg-dim">{t('repositories.subtitle')}</p>
       </header>
-      {problem ? <p role="alert" className="rounded-xl bg-err-wash px-5 py-4 text-sm [overflow-wrap:anywhere]">{problem}</p> : null}
+      {problem ? <p role="alert" className="rounded-2xl bg-err-wash px-(--nx-pad) py-4 text-sm [overflow-wrap:anywhere]">{problem}</p> : null}
       {error ? <ErrorState what={t('nav.repositories')} message={error} onRetry={() => void load()} /> : null}
       {!list ? (error ? null : <LoadingRows rows={3} />) : (
         <>
@@ -114,13 +114,13 @@ export function RepositoriesPage() {
             </LayerCard>
           ) : list.length ? null : <p className="text-sm text-fg-dim">{t('repositories.askAdmin')}</p>}
           <LayerCard title={t('repositories.can')}>
-            <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+            <ul className="flex list-disc flex-col gap-2 pl-6 text-sm">
               <li>{t('repositories.can.read')}</li>
               <li>{t('repositories.can.changes')}</li>
               <li>{t('repositories.can.comment')}</li>
             </ul>
             <p className="mt-4 text-sm text-fg-dim">{t('repositories.can.github')}</p>
-            <p className="mt-1.5 text-sm text-fg-dim">{t('repositories.can.others')}</p>
+            <p className="mt-2 text-sm text-fg-dim">{t('repositories.can.others')}</p>
           </LayerCard>
         </>
       )}
@@ -216,7 +216,7 @@ function ConnectForm({ provider, onClose, onDone }: { provider: Provider; onClos
             {(field) => <Input {...field} required type="password" autoComplete="new-password" disabled={busy} value={key} onChange={(event) => setKey(event.target.value)} />}
           </FormField>
           {link ? (
-            <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-brand-text underline underline-offset-4">
+            <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 self-start text-sm font-medium text-brand-text underline underline-offset-4">
               {t('repositories.makeKey', { site })}<ExternalLink className="size-3.5" aria-hidden />
             </a>
           ) : null}

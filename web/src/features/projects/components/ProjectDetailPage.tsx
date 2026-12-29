@@ -221,7 +221,7 @@ function Danger({ project, onChanged }: { project: ProjectPage; onChanged: () =>
         <LayerCard flush title={t('project.environments')} description={t('project.environmentsDelete')}>
           <ul className="divide-y divide-[var(--nx-divider)]">
             {others.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 px-6 py-3 text-sm">
+              <li key={item.id} className="flex items-center justify-between gap-3 px-(--nx-pad) py-3 text-sm">
                 <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
                 <Button type="button" variant="outline" size="sm" aria-label={t('ui.deleteName', { name: item.name })} onClick={() => setGone(item)}>
                   {t('common.delete')}

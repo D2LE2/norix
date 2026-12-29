@@ -33,7 +33,7 @@ export function GitLinkPanel({ app, link }: { app: string; link: GitLink }) {
 
   return (
     <LayerCard title={t('repositories.changes')} description={t('repositories.from', { repository: link.repository, account: link.account, site: PROVIDER_NAMES[link.provider] })}>
-      <form className="flex max-w-3xl flex-col gap-5" onSubmit={(event) => void submit(event)}>
+      <form className="flex max-w-3xl flex-col gap-6" onSubmit={(event) => void submit(event)}>
         <WhenFields value={when} onChange={setWhen} disabled={busy || !canChange} />
         {error ? <p role="alert" className="text-sm text-err [overflow-wrap:anywhere]">{error}</p> : null}
         {canChange ? <Button type="submit" className="self-start" disabled={busy}>{t('ui.saveChanges')}</Button> : null}

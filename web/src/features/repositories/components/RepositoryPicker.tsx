@@ -76,7 +76,7 @@ export function RepositoryPicker({ connections, value, onChange, disabled }: { c
             {list.length > 8 ? <Input type="search" className="mb-2" aria-label={t('repositories.search')} placeholder={t('repositories.search')} value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
             <div className="max-h-72 overflow-y-auto rounded-lg border border-[var(--nx-control-border)]">
               {found.slice(0, SHOWN).map((item) => (
-                <label key={item.id} className="flex cursor-pointer items-center gap-3 border-b border-[var(--nx-divider)] px-3 py-2.5 text-sm last:border-b-0 hover:bg-hover has-checked:bg-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-[var(--nx-brand)]">
+                <label key={item.id} className="flex cursor-pointer items-center gap-3 border-b border-[var(--nx-divider)] px-3 py-2 text-sm last:border-b-0 hover:bg-hover has-checked:bg-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-[var(--nx-brand)]">
                   <input type="radio" name="repository" checked={chosen?.id === item.id} onChange={() => choose(item)} className="size-4 shrink-0 accent-[var(--nx-brand)]" />
                   <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.name}</span>
                   {item.private ? <span className="inline-flex shrink-0 items-center gap-1 text-xs text-fg-dim"><Lock className="size-3.5" aria-hidden />{t('repositories.private')}</span> : null}

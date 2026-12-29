@@ -46,7 +46,7 @@ export function LimitForm({ app, limit, onClose, onDone }: { app: Workload; limi
   }
 
   return (
-    <form className="flex min-w-0 flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex min-w-0 flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader>
         <DialogTitle>{t('network.formTitle', { name: app.name })}</DialogTitle>
         <DialogDescription>{t('network.formHint')}</DialogDescription>
@@ -55,7 +55,7 @@ export function LimitForm({ app, limit, onClose, onDone }: { app: Workload; limi
         <legend className="sr-only">{t('network.reach')}</legend>
         {MODES.map((item) => (
           <label key={item.value} className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--nx-control-border)] p-3 hover:bg-hover has-checked:border-[var(--nx-brand)] has-focus-visible:outline-2 has-focus-visible:outline-[var(--nx-brand)]">
-            <input type="radio" name="reach" value={item.value} checked={mode === item.value} onChange={() => setMode(item.value)} className="mt-0.5 size-4 shrink-0 accent-[var(--nx-brand)]" />
+            <input type="radio" name="reach" value={item.value} checked={mode === item.value} onChange={() => setMode(item.value)} className="mt-1 size-4 shrink-0 accent-[var(--nx-brand)]" />
             <span className="text-sm">
               <span className="font-medium text-fg">{t(item.label)}</span>
               <span className="block text-xs text-fg-dim">{t(item.help)}</span>

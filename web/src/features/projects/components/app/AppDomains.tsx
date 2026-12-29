@@ -36,7 +36,7 @@ export function AppDomains({ app }: { app: Workload }) {
           <ul className="divide-y divide-[var(--nx-divider)]">
             {items.map((item) => (
               <li key={item.id}>
-                <Link to={`/domains/${item.id}`} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 text-sm hover:bg-hover">
+                <Link to={`/domains/${item.id}`} className="flex flex-wrap items-center justify-between gap-3 px-(--nx-pad) py-3 text-sm hover:bg-hover">
                   <strong className="min-w-0 [overflow-wrap:anywhere]">{item.hostname}</strong>
                   <StatusBadge tone={domainState(item).tone} label={t(domainState(item).label)} />
                 </Link>

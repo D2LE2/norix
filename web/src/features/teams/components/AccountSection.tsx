@@ -145,7 +145,7 @@ function TwoStepForm({ active, onClose, onDone }: { active: boolean; onClose: ()
   }
 
   return (
-    <form className="flex min-w-0 flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex min-w-0 flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader>
         <DialogTitle>{t(active ? 'access.changePhone' : 'access.twoStep')}</DialogTitle>
         <DialogDescription>{t(key ? 'access.addKey' : active ? 'access.oldCode' : 'access.needApp')}</DialogDescription>
@@ -194,7 +194,7 @@ function TokenForm({ onClose, onDone }: { onClose: () => void; onDone: () => Pro
 
   if (token) {
     return (
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-6">
         <DialogHeader><DialogTitle>{t('access.tokenReady')}</DialogTitle><DialogDescription>{t('teams.patCreatedOnce')}</DialogDescription></DialogHeader>
         <SecretText value={token} testId="new-token" />
         <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{t('access.close')}</Button></DialogFooter>
@@ -202,7 +202,7 @@ function TokenForm({ onClose, onDone }: { onClose: () => void; onDone: () => Pro
     )
   }
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader><DialogTitle>{t('teams.patCreate')}</DialogTitle><DialogDescription>{t('access.tokenPower')}</DialogDescription></DialogHeader>
       <FormField label={t('teams.patName')} help={t('access.tokenName')} error={error}>
         {(field) => <Input {...field} required autoFocus autoComplete="off" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />}

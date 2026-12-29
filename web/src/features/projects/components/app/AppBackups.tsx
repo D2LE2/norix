@@ -141,7 +141,7 @@ export function AppBackups({ app, base }: { app: Workload; base: string }) {
       ) : null}
       <LayerCard flush title={t('databases.backupsTitle')}>
         {operations.length === 0 ? (
-          <p className="px-6 py-6 text-sm text-fg-dim">{t('databases.backupsEmpty')}</p>
+          <p className="p-(--nx-pad) text-sm text-fg-dim">{t('databases.backupsEmpty')}</p>
         ) : (
           <table className="nx-table nx-table--stack">
             <thead>

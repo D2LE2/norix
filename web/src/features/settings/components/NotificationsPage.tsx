@@ -71,7 +71,7 @@ export function NotificationsPage() {
           <p className="text-sm text-fg-dim">{t('notify.subtitle')}</p>
         </div>
         {data?.channels.length ? (
-          <Button type="button" onClick={() => setEditing('new')}>
+          <Button type="button" size="lg" onClick={() => setEditing('new')}>
             <Plus data-icon="inline-start" aria-hidden />
             {t('notify.add')}
           </Button>

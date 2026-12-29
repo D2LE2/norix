@@ -126,7 +126,7 @@ function Failures({ items }: { items: RecentFailure[] }) {
         {items.map((item) => {
           const place = placeOf(item)
           return (
-            <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-4 px-5 py-3 text-sm">
+            <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-4 px-(--nx-pad) py-3 text-sm">
               <span>
                 {t(FAILED[item.kind] ?? 'metrics.failed.other')}
                 {': '}

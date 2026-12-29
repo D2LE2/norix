@@ -35,6 +35,16 @@ test('every text has a size of the scale', async ({ page }) => {
   }
 })
 
+test('each page has at most one main action', async ({ page }) => {
+  test.setTimeout(120_000)
+  await openSample(page)
+  for (const [name, path] of Object.entries(PAGES)) {
+    await open(page, path, name)
+    const main = page.locator('[data-slot=button][data-variant=default]:visible')
+    expect.soft(await main.count(), `${name}: ${(await main.allTextContents()).join(', ')}`).toBeLessThanOrEqual(1)
+  }
+})
+
 test('glass is only on what floats, and only for who wants it', async ({ page }) => {
   await openSample(page)
   await page.setViewportSize({ width: 1440, height: 500 })

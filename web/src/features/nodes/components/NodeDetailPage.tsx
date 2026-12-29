@@ -199,7 +199,7 @@ function NodeView({ nodeId, section }: { nodeId: string; section: string }) {
           ) : null}
           {!online ? null : diskTotal(node) > 0 ? <DiskCard node={node} canChange={canChange} onChanged={refresh} /> : <LayerCard title={t('home.use')}><NodeUse node={node} /></LayerCard>}
           <LayerCard flush title={t('nodes.runs')}>
-            {resources.length ? <Resources items={resources} /> : <p className="p-6 text-sm text-fg-dim">{t('nodes.runsNothing')}</p>}
+            {resources.length ? <Resources items={resources} /> : <p className="p-(--nx-pad) text-sm text-fg-dim">{t('nodes.runsNothing')}</p>}
           </LayerCard>
         </>
       )}
@@ -224,7 +224,7 @@ function NodeView({ nodeId, section }: { nodeId: string; section: string }) {
 
 function Notice({ title, bad, children }: { title: string; bad?: boolean; children: ReactNode }) {
   return (
-    <section role="status" className={`rounded-2xl px-6 py-4 text-sm ${bad ? 'bg-err-wash' : 'bg-hover'}`}>
+    <section role="status" className={`rounded-2xl px-(--nx-pad) py-4 text-sm ${bad ? 'bg-err-wash' : 'bg-hover'}`}>
       <h2 className="mb-1 font-[650] text-fg">{title}</h2>
       <div className="text-fg-dim [overflow-wrap:anywhere]">{children}</div>
     </section>

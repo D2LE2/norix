@@ -17,6 +17,8 @@ type Props = {
   secondaryHref?: string
   /** `framed` renders its own card; default sits inside an existing card well. */
   framed?: boolean
+  /** Something else is the main action of the page. */
+  quiet?: boolean
   size?: 'sm' | 'md' | 'lg'
 }
 
@@ -33,6 +35,7 @@ export function ResourceEmpty({
   onSecondary,
   secondaryHref,
   framed = false,
+  quiet = false,
   size = 'md',
 }: Props) {
   const internal = (href: string) => href.startsWith('/') && !href.startsWith('//') && !href.startsWith('/api')
@@ -55,11 +58,11 @@ export function ResourceEmpty({
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           {actionLabel ? (
             actionHref ? (
-              <Button asChild size="sm">
+              <Button asChild size="sm" variant={quiet ? 'outline' : 'default'}>
                 {internal(actionHref) ? <Link to={actionHref}>{actionLabel}</Link> : <a href={actionHref}>{actionLabel}</a>}
               </Button>
             ) : (
-              <Button type="button" size="sm" onClick={onAction}>
+              <Button type="button" size="sm" variant={quiet ? 'outline' : 'default'} onClick={onAction}>
                 {actionLabel}
               </Button>
             )

@@ -42,7 +42,7 @@ export function WasmPage() {
           <p className="text-sm text-fg-dim">{t('wasm.subtitle')}</p>
         </div>
         {data?.functions.length ? (
-          <Button type="button" onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />{t('wasm.create')}</Button>
+          <Button type="button" size="lg" onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />{t('wasm.create')}</Button>
         ) : null}
       </header>
       {error ? <ErrorState what={t('nav.runtimes')} message={error} onRetry={() => void refresh()} /> : null}

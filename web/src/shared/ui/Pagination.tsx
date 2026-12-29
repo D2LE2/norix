@@ -24,7 +24,7 @@ export function Pagination({
   const to = Math.min(total, (page + 1) * pageSize)
   const last = Math.max(0, Math.ceil(total / pageSize) - 1)
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--nx-divider)] px-6 py-3 text-xs text-fg-faint">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--nx-divider)] px-(--nx-pad) py-3 text-xs text-fg-faint">
       <div className="flex items-center gap-3">
         <span>{t('ui.pageRange', { from, to, total })}</span>
         {onPageSizeChange ? (

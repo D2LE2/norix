@@ -200,7 +200,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             </CommandGroup>
           ))}
         </CommandList>
-        <p role="status" className="px-6 text-sm text-fg-dim not-empty:py-4">
+        <p role="status" className="px-(--nx-pad) text-sm text-fg-dim not-empty:py-4">
           {loading ? t('find.loading') : shown.length === 0 ? t('find.none', { query: query.trim() }) : failed ? t('find.failed') : null}
         </p>
       </Command>

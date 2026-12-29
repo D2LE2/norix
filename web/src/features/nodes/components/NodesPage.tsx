@@ -55,7 +55,7 @@ export function NodesPage() {
           <p className="text-sm text-fg-dim">{t('nodes.subtitle')}{hosted ? ` ${t('nodes.hosted')}` : ''}</p>
         </div>
         {nodes?.length ? (
-          <Button asChild>
+          <Button asChild size="lg">
             <Link to="/nodes/new"><Plus data-icon="inline-start" aria-hidden />{t('home.connectNode')}</Link>
           </Button>
         ) : null}

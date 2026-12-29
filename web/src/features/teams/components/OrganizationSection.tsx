@@ -67,7 +67,7 @@ export function OrganizationSection({ canChange }: { canChange: boolean }) {
             <ul>
               {found.teams.map((team) => (
                 <li key={team.id} className="border-b border-[var(--nx-divider)] last:border-b-0">
-                  <Link to={`/teams/${team.id}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 hover:underline">
+                  <Link to={`/teams/${team.id}`} className="flex flex-wrap items-center justify-between gap-2 px-(--nx-pad) py-4 hover:underline">
                     <span className="font-[600] [overflow-wrap:anywhere]">{team.name}</span>
                     {team.isDefault ? <span className="text-sm text-fg-dim">{t('access.defaultTeam')}</span> : null}
                   </Link>
@@ -85,7 +85,7 @@ export function OrganizationSection({ canChange }: { canChange: boolean }) {
             {found.providers.length ? (
               <ul>
                 {found.providers.map((item) => (
-                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--nx-divider)] px-5 py-4 last:border-b-0">
+                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--nx-divider)] px-(--nx-pad) py-4 last:border-b-0">
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="block font-[600]">{item.name}</span>
                       <span className="block text-sm text-fg-dim">{item.kind.toUpperCase()} · {item.issuerUrl}</span>
@@ -142,7 +142,7 @@ function TeamForm({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader><DialogTitle>{t('teams.new')}</DialogTitle><DialogDescription>{t('access.teamsHint')}</DialogDescription></DialogHeader>
       <FormField label={t('teams.teamName')} error={error}>
         {(field) => <Input {...field} required autoFocus autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />}
@@ -193,7 +193,7 @@ function ProviderForm({ current, onClose, onSaved }: { current: SSOProvider | nu
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader><DialogTitle>{current?.name ?? t('access.addCompany')}</DialogTitle><DialogDescription>{t('access.companyForm')}</DialogDescription></DialogHeader>
       {current ? null : (
         <>

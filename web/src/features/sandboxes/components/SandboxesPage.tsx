@@ -43,7 +43,7 @@ export function SandboxesPage() {
           <p className="text-sm text-fg-dim">{t('sandboxes.subtitle')}</p>
         </div>
         {canCreate && data.sandboxes.length ? (
-          <Button type="button" onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />{t('sandboxes.create')}</Button>
+          <Button type="button" size="lg" onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />{t('sandboxes.create')}</Button>
         ) : null}
       </header>
       {error ? <ErrorState what={t('nav.sandboxes')} message={error} onRetry={() => void refresh()} /> : null}

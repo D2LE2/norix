@@ -399,7 +399,7 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
       {connections.length ? (
         <Button type="button" variant="outline" size="sm" className="mb-6" disabled={busy} onClick={() => setPasting(!pasting)}>{t(pasting ? 'repositories.fromList' : 'repositories.paste')}</Button>
       ) : (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hover px-6 py-4 text-sm">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hover px-(--nx-pad) py-4 text-sm">
           <p className="min-w-0 flex-1 basis-64"><strong className="block font-[650]">{t('repositories.offer')}</strong><span className="text-fg-dim">{t('repositories.offerHint')}</span></p>
           <Button asChild variant="outline"><Link to="/repositories">{t('repositories.offerGo')}</Link></Button>
         </div>

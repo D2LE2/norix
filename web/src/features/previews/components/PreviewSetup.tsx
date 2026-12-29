@@ -47,7 +47,7 @@ function Step({ n, title, help, children }: { n: number; title: string; help: st
   return (
     <li className="flex gap-3">
       <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-hover text-xs font-medium text-fg" aria-hidden>{n}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div>
           <p className="font-medium text-fg">{title}</p>
           <p className="max-w-[70ch] text-fg-dim">{help}</p>
