@@ -184,6 +184,8 @@ type sandboxOperation struct {
 	Columns        uint16            `json:"columns,omitempty"`
 	Rows           uint16            `json:"rows,omitempty"`
 	Port           int32             `json:"port,omitempty"`
+	EgressMode     string            `json:"egressMode,omitempty"`
+	EgressAllow    []string          `json:"egressAllow,omitempty"`
 }
 
 type sandboxOutcome struct {

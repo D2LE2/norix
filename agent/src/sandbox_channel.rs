@@ -61,7 +61,7 @@ impl Wire {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Operation {
-    /// `exec`, `port`, or empty for the new size of a terminal.
+    /// `exec`, `port`, `egress`, or empty for the new size of a terminal.
     op: String,
     sandbox: String,
     command: Vec<String>,
@@ -73,6 +73,8 @@ struct Operation {
     columns: u16,
     rows: u16,
     port: u16,
+    egress_mode: String,
+    egress_allow: Vec<String>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -322,6 +324,16 @@ async fn run_operation(
                 () = write_input(write, keys, output, |_, _| async {}) => Ok(Outcome::default()),
                 _ = closed => Ok(Outcome::default()),
             }
+        }
+        "egress" => {
+            sandboxes
+                .set_egress(
+                    &operation.sandbox,
+                    &operation.egress_mode,
+                    &operation.egress_allow,
+                )
+                .await?;
+            Ok(Outcome::default())
         }
         _ => anyhow::bail!(
             "this agent does not know the operation \"{}\"",

@@ -75,10 +75,10 @@ One WebSocket for each node, **opened by the agent** to the panel (`/api/agent/s
 
 Rules of the channel:
 
-- Each order has an id. The agent answers a repeated one with the first result, so an order that lost its answer can be sent again.
+- Create, start, stop and destroy are not orders: they change the state in PostgreSQL, and the list has it. A lost message is repaired by the next list. A command that lost its connection ends, and the client knows it.
 - After a cut, the panel sends the complete list of what must exist, and the agent says what does exist. Both sides compare; neither one replays old messages.
 - Each stream has its own window. A client that does not read stops its own stream, and not the others.
-- The state is in PostgreSQL, and the reconciler decides. Without the channel, the heartbeat still carries the list, only slower.
+- The state is in PostgreSQL, and the reconciler decides. Without the channel nothing changes on the node, and each sandbox still ends at its time.
 
 ### The proxy ([#462](https://github.com/D2LE2/norix/issues/462))
 

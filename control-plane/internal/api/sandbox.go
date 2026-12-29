@@ -351,7 +351,23 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 	}
 	service.audit(ctx, identity, "egress", item, map[string]string{"egress": egressForAudit(item.EgressMode, item.EgressAllow)})
 	tellSandboxNode(ctx, service.pool, org, item.NodeID)
+	if item.State == db.SandboxRunning {
+		if err := service.applyEgress(ctx, item); err != nil {
+			return nil, sandboxError("change the network of a sandbox", err)
+		}
+	}
 	return &paasv1.SetSandboxEgressResponse{Sandbox: sandboxToProto(item)}, nil
+}
+
+// applyEgress returns when the node has the new rules: who closes the network has to know that it is closed.
+func (service SandboxService) applyEgress(ctx context.Context, item db.Sandbox) error {
+	stream, err := openSandbox(ctx, service.pool, item, sandboxOperation{Op: "egress", EgressMode: item.EgressMode, EgressAllow: item.EgressAllow})
+	if err != nil {
+		return db.SandboxProblemf(db.SandboxNodeOffline, "saved, but the node %s does not answer: it changes when the node is back", item.NodeName)
+	}
+	defer stream.Close()
+	_, err = stream.Outcome(ctx)
+	return err
 }
 
 func (service SandboxService) SnapshotSandbox(context.Context, *paasv1.SnapshotSandboxRequest) (*paasv1.SnapshotSandboxResponse, error) {

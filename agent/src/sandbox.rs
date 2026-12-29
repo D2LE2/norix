@@ -217,6 +217,19 @@ impl Sandboxes {
         network.address(id).await
     }
 
+    /// The list says it too. This one is for a person who has to know that it is done.
+    pub(crate) async fn set_egress(&self, id: &str, mode: &str, allow: &[String]) -> Result<()> {
+        self.wanted(id).await?;
+        // A change that began before could have the old addresses.
+        while self.busy.lock().await.contains(id) {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        if let Some(network) = &self.network {
+            network.allow(id, mode, allow).await?;
+        }
+        Ok(())
+    }
+
     /// The complete list of the panel. Only here a sandbox is removed.
     pub(crate) async fn sync(self: &Arc<Self>, wanted: Vec<Wanted>) -> Result<()> {
         let ids: HashSet<String> = wanted.iter().map(|w| container_name(&w.id)).collect();
