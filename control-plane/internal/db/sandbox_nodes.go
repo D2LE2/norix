@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -265,14 +266,32 @@ func ExtendSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID 
 }
 
 func SetSandboxEgress(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, mode string, allow []string) (Sandbox, error) {
-	return changeSandbox(ctx, pool, tenantID, sandboxID, `egress_mode = $2, egress_allow = $3`, mode, nonNil(allow))
+	return changeSandbox(ctx, pool, tenantID, sandboxID,
+		// The end of an installation must not bring the old addresses back.
+		`egress_mode = $2, egress_allow = $3::jsonb, agent_allow = CASE WHEN agent_allow IS NULL THEN NULL ELSE $3::jsonb END`, mode, nonNil(allow))
 }
 
-func SetSandboxPorts(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string, ports []SandboxPort) (Sandbox, error) {
-	if ports == nil {
-		ports = []SandboxPort{}
-	}
-	return changeSandbox(ctx, pool, tenantID, sandboxID, `ports = $2`, ports)
+// ChangeSandboxPorts changes the list with the row locked: two changes at once do not undo each other.
+func ChangeSandboxPorts(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string, change func([]SandboxPort) ([]SandboxPort, error)) (item Sandbox, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM sandboxes WHERE id::text = $1 FOR UPDATE`, sandboxID); err != nil {
+			return err
+		}
+		if item, err = oneSandbox(ctx, tx, sandboxID); err != nil {
+			return err
+		}
+		ports, err := change(item.Ports)
+		if err != nil {
+			return err
+		}
+		if ports == nil {
+			ports = []SandboxPort{}
+		}
+		item.Ports = ports
+		_, err = tx.Exec(ctx, `UPDATE sandboxes SET ports = $2, updated_at = NOW() WHERE id::text = $1`, sandboxID, ports)
+		return err
+	})
+	return item, err
 }
 
 func changeSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, set string, args ...any) (item Sandbox, err error) {
@@ -394,7 +413,9 @@ func CheckSandboxVariables(maps ...map[string]string) error {
 			if strings.ContainsRune(value, 0) {
 				return fmt.Errorf("%w: the variable %s has a character that cannot be there", ErrInvalidSandbox, name)
 			}
-			size += len(name) + len(value)
+			// As it travels to the node: some characters need six bytes.
+			encoded, _ := json.Marshal(value)
+			size += len(name) + len(encoded)
 		}
 	}
 	if size > 128<<10 {

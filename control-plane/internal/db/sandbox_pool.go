@@ -13,6 +13,11 @@ import (
 
 const warmPoolNamePrefix = "warm-"
 
+// SandboxNameReserved is for the ones that the panel prepares: it removes them when it does not need them.
+func SandboxNameReserved(name string) bool {
+	return strings.HasPrefix(strings.TrimSpace(name), warmPoolNamePrefix)
+}
+
 // WarmPoolTarget is how many started sandboxes to keep per organization. They use memory all the
 // time, so the default is none.
 func WarmPoolTarget() int {
@@ -119,7 +124,7 @@ func countWarmPoolReady(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		SELECT COUNT(*) FROM sandboxes
 		WHERE organization_id = $1::uuid
 		  AND name LIKE $2
-		  AND state = 'running'
+		  AND state = 'running' AND node_id IS NULL
 		  AND pool_ready = TRUE
 		  AND expires_at > NOW()`,
 		tenantID, warmPoolNamePrefix+"%",
@@ -139,7 +144,7 @@ func listWarmPoolSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID str
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return nil, err
 	}
-	return querySandboxes(ctx, tx, `WHERE s.name LIKE $1 AND s.state = 'running'`, warmPoolNamePrefix+"%")
+	return querySandboxes(ctx, tx, `WHERE s.name LIKE $1 AND s.state = 'running' AND s.node_id IS NULL`, warmPoolNamePrefix+"%")
 }
 
 // ClaimWarmPoolSandbox gives a started sandbox to the user. Its container cannot change, so it must

@@ -132,7 +132,7 @@ func TestTheWindow(t *testing.T) {
 	must(t, err)
 	defer other.Close()
 	must(t, other.Send(t.Context(), []byte("x")))
-	a.says(kindWindow, id, "\x00\x00\x00\x01")
+	a.says(kindWindow, id, "\x00\x00\x01\x00")
 	must(t, slow.Send(t.Context(), []byte("y")))
 
 	// This side gives space when somebody reads, and stops a node that does not wait.
@@ -140,7 +140,7 @@ func TestTheWindow(t *testing.T) {
 	a.says(kindData, id, part)
 	_, err = slow.Next(t.Context())
 	must(t, err)
-	if _, more := a.hears(kindWindow); binary.BigEndian.Uint32(more) != Window/4 {
+	if _, more := a.hears(kindWindow); binary.BigEndian.Uint32(more) != Window/4+chunkCost {
 		t.Fatalf("window %v", more)
 	}
 	for range 5 {
@@ -153,6 +153,25 @@ func TestTheWindow(t *testing.T) {
 	var result any
 	if err := slow.Result(limit, &result); err == nil {
 		t.Fatal("it took more than the window")
+	}
+}
+
+// Each message counts more than its bytes: a program that writes one by one does not fill the memory.
+func TestManySmallMessages(t *testing.T) {
+	hub := New()
+	a := connect(t, hub, func([]byte) {})
+	stream, err := hub.Open("n", 1)
+	must(t, err)
+	defer stream.Close()
+	id, _ := a.hears(kindOpen)
+	for range Window/(chunkCost+1) + 1 {
+		a.says(kindData, id, "\x00x")
+	}
+	limit, stop := context.WithTimeout(t.Context(), time.Second)
+	defer stop()
+	must(t, stream.wait(limit, func() bool { return stream.over }))
+	if _, err := hub.Open("n", string(make([]byte, maxOpen))); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("a large operation: %v", err)
 	}
 }
 
