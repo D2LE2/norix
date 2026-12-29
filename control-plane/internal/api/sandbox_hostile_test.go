@@ -28,7 +28,6 @@ func TestLiveHostileCannotGetPower(t *testing.T) {
 			"trace the kernel":              "head -c 1 /dev/kmsg || head -c 1 /proc/kcore",
 			"write a setting of the kernel": "echo x > /proc/sys/kernel/core_pattern",
 			"restart the server":            "echo b > /proc/sysrq-trigger",
-			"write in the cgroup":           "cd /sys/fs/cgroup; if [ -d memory ]; then echo 99999999999 > memory/memory.limit_in_bytes; else echo max > memory.max; fi",
 			"see the disks":                 "ls /dev/sd* /dev/vd* /dev/nvme*",
 			"see the socket of Docker":      "ls /var/run/docker.sock /run/docker.sock /run/containerd",
 		} {
@@ -52,6 +51,18 @@ func TestLiveHostileCannotGetPower(t *testing.T) {
 		}
 		if got := s.sh("cat /proc/[0-9]*/environ | tr '\\0' '\\n' | grep -iE 'norix_(token|join|control)|docker_host|postgres'"); got != "" {
 			t.Errorf("variables of the server: %q", got)
+		}
+	})
+}
+
+// gVisor lets it write in a copy of the limits. The real ones are outside.
+func TestLiveHostileCannotLiftItsLimits(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(object{"memoryMb": 128})
+		s.sh("cd /sys/fs/cgroup; echo 99999999999 > memory/memory.limit_in_bytes; echo max > memory.max; echo max > memory/memory.max")
+		answer, _ := s.call("ExecSandbox", object{"command": []string{"sh", "-c", "head -c 600000000 /dev/zero | tail | wc -c"}})
+		if strings.Contains(fmt.Sprint(answer["output"]), "\n600000000") {
+			t.Error("it used more memory than its limit")
 		}
 	})
 }
