@@ -1,6 +1,8 @@
 package gitssrf
 
 import (
+	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -39,9 +41,37 @@ func TestHTTPClientChecksTheConnection(t *testing.T) {
 	resp.Body.Close()
 
 	internal := Policy{}.WithPrivateNetworks().Allowlist
-	for host, want := range map[string]bool{"10.1.2.3": true, "192.168.1.1": true, "127.0.0.1": false, "169.254.169.254": false} {
+	for host, want := range map[string]bool{"10.1.2.3": true, "192.168.1.1": true, "127.0.0.1": false, "169.254.169.254": false, "100.100.100.200": false, "fd00:ec2::254": false, "fd00::1": true} {
 		if err := (Policy{Allowlist: internal}).validateResolvedHost(host); (err == nil) != want {
 			t.Errorf("%s: %v", host, err)
 		}
+	}
+}
+
+// #678: a repository that moved keeps working, and git stays at the address that Norix checked.
+func TestGitRemote(t *testing.T) {
+	var place string
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/old") {
+			http.Redirect(w, r, place+"/new/repo.git/info/refs?"+r.URL.RawQuery, http.StatusMovedPermanently)
+		}
+	}))
+	defer server.Close()
+	place = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	http.DefaultTransport.(*http.Transport).TLSClientConfig = server.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	http.DefaultTransport.(*http.Transport).TLSClientConfig.InsecureSkipVerify = true
+	defer func() { http.DefaultTransport.(*http.Transport).TLSClientConfig = nil }()
+
+	policy := Policy{Allowlist: []string{"localhost"}, Resolver: mapResolver{"localhost": {net.ParseIP("127.0.0.1")}}}
+	remote, options, err := policy.GitRemote(context.Background(), strings.Replace(place, "://", "://me:key@", 1)+"/old/")
+	port := place[strings.LastIndex(place, ":")+1:]
+	if want := strings.Replace(place, "://", "://me:key@", 1) + "/new/repo.git"; err != nil || remote != want {
+		t.Fatalf("remote = %s, %v", remote, err)
+	}
+	if text := strings.Join(options, " "); !strings.Contains(text, "http.followRedirects=false") || !strings.Contains(text, "http.curloptResolve=localhost:"+port+":127.0.0.1") {
+		t.Errorf("options = %s", text)
+	}
+	if remote, options, err := policy.GitRemote(context.Background(), place+"/new/repo.git"); err != nil || remote != place+"/new/repo.git" || len(options) != 4 {
+		t.Errorf("a repository in its place: %s %v %v", remote, options, err)
 	}
 }

@@ -553,8 +553,10 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 						WHEN $2 = 'stopped' AND desired_action = 'stop' THEN 'none'
 						ELSE desired_action
 					END
-				WHERE id = $1::uuid`,
-				item.ID, status, item.ObservedGeneration, item.ContainerID, item.HostPort, item.Message,
+				-- Only the node that has it: the others also know its id (#678).
+				WHERE id = $1::uuid AND $7 IN (SELECT assigned_node_id::text FROM workload_replicas WHERE workload_id = $1::uuid AND replica_index = 0
+					UNION SELECT assigned_node_id::text FROM workloads WHERE id = $1::uuid)`,
+				item.ID, status, item.ObservedGeneration, item.ContainerID, item.HostPort, item.Message, nodeID,
 			)
 			if err != nil {
 				return fmt.Errorf("apply observed %s: %w", item.ID, err)

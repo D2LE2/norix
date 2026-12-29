@@ -57,8 +57,9 @@ fn refuse(what: impl std::fmt::Display) -> anyhow::Error {
     anyhow::anyhow!("{what} is not allowed in a repository (agent {ALLOW_ENV})")
 }
 
-/// Step 1. Follows `include` and `extends`, and refuses what is outside `root`, the checkout.
-pub fn check_files(root: &Path, compose_file: &Path, project_dir: &Path) -> Result<()> {
+/// Step 1. Follows `include` and `extends`, and refuses what is outside `root`, the checkout. Returns the
+/// files that Compose reads.
+pub fn check_files(root: &Path, compose_file: &Path, project_dir: &Path) -> Result<Vec<PathBuf>> {
     let root = root.canonicalize().context("resolve checkout")?;
     let mut files = vec![inside(&root, compose_file)?.context("compose file not found")?];
     let mut seen = BTreeSet::new();
@@ -129,10 +130,11 @@ pub fn check_files(root: &Path, compose_file: &Path, project_dir: &Path) -> Resu
     }
     // An `include` reads the .env of its folder, which can be a link to another place.
     env_files.push(".env".into());
+    let mut read: Vec<PathBuf> = seen.into_iter().collect();
     for path in env_files {
-        existing(&root, &bases, &path)?;
+        read.extend(existing(&root, &bases, &path)?);
     }
-    Ok(())
+    Ok(read)
 }
 
 fn default_file(dir: &Path) -> PathBuf {
@@ -358,6 +360,10 @@ pub fn check_model(
                 return no(format!("{key} with privileged"));
             }
         }
+        let container = text(service, "container_name");
+        if container.starts_with("norix-") && !container.starts_with(&format!("{own_project}-")) {
+            return no(format!("container_name {container}"));
+        }
         if let Some(labels) = service.get("labels").and_then(Value::as_object) {
             // Norix finds its containers by these labels.
             if let Some(label) = labels.keys().find(|label| label.starts_with("norix.")) {
@@ -369,6 +375,7 @@ pub fn check_model(
                 .map_err(|what| refuse(format!("service {name}: {what}")))?;
         }
     }
+    check_writers(model)?;
     for kind in ["secrets", "configs"] {
         for (name, item) in entries(model, kind) {
             let file = text(item, "file");
@@ -406,6 +413,95 @@ pub fn check_model(
     Ok(())
 }
 
+/// Every path of the server that a container or a build gets.
+pub fn mounted_paths(model: &Value) -> Vec<PathBuf> {
+    let binds = entries(model, "services")
+        .flat_map(|(_, service)| binds(service))
+        .map(|(source, _)| source);
+    let files = ["secrets", "configs"]
+        .into_iter()
+        .flat_map(|kind| entries(model, kind))
+        .map(|(_, item)| text(item, "file"));
+    let contexts = entries(model, "services")
+        .filter_map(|(_, service)| service.get("build"))
+        .map(|build| text(build, "context"));
+    binds
+        .chain(files)
+        .chain(contexts)
+        .filter(|path| path.starts_with('/'))
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// The folders of a service, and if it can write in them.
+fn binds(service: &Value) -> impl Iterator<Item = (&str, bool)> {
+    let items = service.get("volumes").and_then(Value::as_array);
+    items.into_iter().flatten().filter_map(|item| {
+        let writes = item.get("read_only").and_then(Value::as_bool) != Some(true);
+        (text(item, "type") == "bind").then(|| (text(item, "source"), writes))
+    })
+}
+
+/// Docker looks for the path of a mount each time that a container starts. Who can write in a folder above
+/// it could put there a link to any place of the server, after Norix looked (#678).
+fn check_writers(model: &Value) -> Result<()> {
+    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let mounted: Vec<PathBuf> = mounted_paths(model).iter().map(|path| real(path)).collect();
+    for (name, service) in entries(model, "services") {
+        for (source, _) in binds(service).filter(|(_, writes)| *writes) {
+            let source = real(Path::new(source));
+            let inside = |path: &&PathBuf| **path != source && path.starts_with(&source);
+            if let Some(path) = mounted.iter().find(inside) {
+                return Err(refuse(format!(
+                    "service {name}: it can write in {}, and {} is mounted from there. Make the first one \
+                     read_only, or use a volume. Another way",
+                    source.display(),
+                    path.display()
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The image of a build gets the name of its project. With the one of the repository, it could take the
+/// place of an image that the server uses for other things.
+pub fn own_image_names(model: &mut Value, project: &str) {
+    let Some(services) = model.get_mut("services").and_then(Value::as_object_mut) else {
+        return;
+    };
+    let mut renamed = HashMap::new();
+    for (name, service) in services.iter_mut() {
+        if service.get("build").is_none_or(Value::is_null) {
+            continue;
+        }
+        let own = format!("{project}-{name}");
+        let before = text(service, "image").to_string();
+        if !before.is_empty() {
+            renamed.insert(before, own.clone());
+        }
+        service["image"] = Value::String(own);
+        if let Some(build) = service["build"].as_object_mut() {
+            build.remove("tags");
+        }
+    }
+    for service in services.values_mut() {
+        // Another service can use the image that this file builds.
+        if let Some(own) = renamed.get(text(service, "image")) {
+            service["image"] = Value::String(own.clone());
+        }
+    }
+}
+
+/// Compose replaces `${NAME}` with the environment of the agent too, which has its own keys.
+pub fn hide_own_settings(command: &mut tokio::process::Command) {
+    for (name, _) in std::env::vars_os() {
+        if name.to_string_lossy().starts_with("NORIX_") {
+            command.env_remove(name);
+        }
+    }
+}
+
 /// Volumes and networks of Norix belong to other applications, databases or projects.
 fn check_name(kind: &str, key: &str, item: &Value, own_project: &str) -> Result<()> {
     let name = match text(item, "name") {
@@ -420,7 +516,10 @@ fn check_name(kind: &str, key: &str, item: &Value, own_project: &str) -> Result<
     Ok(())
 }
 
-fn check_build(build: &Value, outside: &dyn Fn(&str) -> bool) -> std::result::Result<(), String> {
+pub fn check_build(
+    build: &Value,
+    outside: &dyn Fn(&str) -> bool,
+) -> std::result::Result<(), String> {
     let remote = |path: &str| path.contains("://") || path.starts_with("git@");
     let context = text(build, "context");
     if !context.is_empty() && !remote(context) {
@@ -503,7 +602,7 @@ mod tests {
         fn write(&self, name: &str, text: &str) {
             fs::write(self.0.join("src").join(name), text).unwrap();
         }
-        fn check(&self, text: &str) -> Result<()> {
+        fn check(&self, text: &str) -> Result<Vec<PathBuf>> {
             self.write("compose.yml", text);
             let src = self.0.join("src");
             check_files(&src, &src.join("compose.yml"), &src)
@@ -628,6 +727,7 @@ mod tests {
             json!({"security_opt": ["seccomp=unconfined"]}),
             json!({"volumes_from": ["container:x"]}),
             json!({"labels": {"norix.workload_id": "x"}}),
+            json!({"container_name": "norix-job-1-1"}),
             json!({"post_start": [{"command": ["x"], "privileged": true}]}),
             json!({"build": {"context": "/etc"}}),
             json!({"build": {"context": "/repo", "dockerfile": "../etc/passwd"}}),
@@ -653,5 +753,47 @@ mod tests {
                 "accepted: {value}"
             );
         }
+    }
+
+    #[test]
+    fn nobody_can_write_above_what_another_one_mounts() {
+        let check = |writer: Value, other: Value| {
+            let volumes = |item| json!({"volumes": [item]});
+            check_model(
+                &json!({"services": {"a": volumes(writer), "b": volumes(other)}}),
+                Path::new("/repo"),
+                &[],
+                "norix-abc",
+                "norix-p-own",
+            )
+        };
+        let bind = |source: &str, read_only: bool| json!({"type": "bind", "source": source, "read_only": read_only});
+        assert!(check(bind("/repo/data", false), bind("/repo/data/a", true)).is_err());
+        assert!(check(bind("/repo", false), bind("/repo/a", false)).is_err());
+        check(bind("/repo/data", true), bind("/repo/data/a", false)).unwrap();
+        check(bind("/repo/data", false), bind("/repo/data", false)).unwrap();
+        check(bind("/repo/data", false), bind("/repo/data2", false)).unwrap();
+        check(
+            json!({"type": "volume", "source": "v"}),
+            bind("/repo/a", false),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn a_build_does_not_choose_the_name_of_its_image() {
+        let mut model = json!({"services": {
+            "web": {"image": "nginx:alpine", "build": {"context": "/repo", "tags": ["postgres:17"]}},
+            "worker": {"image": "nginx:alpine"},
+            "db": {"image": "postgres:17"},
+            "job": {"build": {"context": "/repo"}}
+        }});
+        own_image_names(&mut model, "norix-abc");
+        let image = |name: &str| model["services"][name]["image"].as_str().unwrap();
+        assert_eq!(image("web"), "norix-abc-web");
+        assert_eq!(image("worker"), "norix-abc-web");
+        assert_eq!(image("db"), "postgres:17");
+        assert_eq!(image("job"), "norix-abc-job");
+        assert!(model["services"]["web"]["build"].get("tags").is_none());
     }
 }

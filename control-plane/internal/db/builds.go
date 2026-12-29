@@ -47,6 +47,7 @@ type DesiredBuild struct {
 
 type ObservedBuild struct {
 	ID       string
+	NodeID   string // empty for the runtime of the panel
 	Status   string
 	Image    string
 	Message  string
@@ -444,9 +445,9 @@ func ApplyObservedBuild(ctx context.Context, pool *pgxpool.Pool, organizationID 
 			image = COALESCE(NULLIF($3, ''), image),
 			last_error = COALESCE($4, ''),
 			updated_at = NOW()
-		WHERE id = $1::uuid
+		WHERE id = $1::uuid AND ($5 = '' OR assigned_node_id::text = $5)
 		RETURNING workload_id::text`,
-		observed.ID, status, observed.Image, observed.Message,
+		observed.ID, status, observed.Image, observed.Message, observed.NodeID,
 	).Scan(&workloadID)
 	if err != nil {
 		if err == pgx.ErrNoRows {

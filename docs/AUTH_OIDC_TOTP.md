@@ -94,9 +94,11 @@ In Norix Teams SSO form:
 - Client ID: `norix-local`
 - Client secret: `norix-oidc-secret`
 
-Then open the login page → **Sign in with …** → Dex → lands on `/login?sso_token=…` and the session is stored.
+Then open the login page → **Sign in with …** → Dex → lands on `/login#sso_token=…&browser=…` and the session is stored. The token is after the `#`, so no proxy writes it in its log, and it only works in the tab that started: `browser` is a number that the panel chose there (#678).
 
 ## SAML SSO (#55)
+
+A sign-in that starts in the portal of the identity provider also works: the panel asks the provider again, and the person sees nothing.
 
 HTTP endpoints:
 

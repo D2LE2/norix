@@ -32,7 +32,7 @@ Until you choose a place outside, each backup is on the same server as its data.
 - **Check** tries it again. A panel that is configured with [`NORIX_BACKUP_S3_…`](./databases.md#copy-to-s3) keeps working, and the page says so.
 - With the API: `GET` and `PUT /api/ops/destination`, and `POST /api/ops/destination/check`.
 
-A backup of the panel also stays on its server. If it cannot go outside, the backup is still good and the list says why it is only there. In the bucket it is in `norix/managed/panel/`.
+A backup of the panel also stays on its server. If it cannot go outside, the backup is still good and the list says why it is only there. In the bucket it is in `norix/managed/panel/`. Before a restore, Norix checks that the file is the one that it saved. On a new server there is nothing to compare it with, so use only a file that you trust: a backup of the panel can run commands on the server that restores it.
 
 What failed is in **Metrics**.
 

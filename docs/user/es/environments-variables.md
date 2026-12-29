@@ -20,7 +20,7 @@ Cada entorno tiene sus propios nombres, bases de datos y red privada ([#616](htt
 En la app, abre el menú junto a **Desplegar** y pulsa **Duplicar en otro entorno**. Elige el entorno y el nombre.
 
 - Copia la imagen o el repositorio, el puerto, la memoria, las réplicas, la comprobación de salud, el límite de internet y los volúmenes, que quedan vacíos.
-- No copia los dominios, los datos ni las variables compartidas del primer entorno.
+- No copia dominios, datos ni variables compartidas. La copia usa las variables compartidas de su propio entorno.
 - La ventana enseña las variables que se copian con su valor. Desmarca las que deben ser distintas, como `DATABASE_URL`.
 - La copia queda parada hasta que la despliegues, para que antes revises sus variables.
 

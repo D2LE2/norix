@@ -54,6 +54,7 @@ func newAPIFixture(t *testing.T) *apiFixture {
 	paasv1connect.RegisterSandboxServiceHandler(server, NewSandboxService(f.app))
 	paasv1connect.RegisterProjectServiceHandler(server, NewProjectService(f.app))
 	paasv1connect.RegisterJobServiceHandler(server, NewJobService(f.app))
+	paasv1connect.RegisterWasmServiceHandler(server, NewWasmService(f.app))
 	paasv1connect.RegisterAgentServiceHandler(server, NewAgentService(f.app, f.system))
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server)

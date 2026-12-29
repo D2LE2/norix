@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/D2LE2/norix/control-plane/internal/composeparse"
@@ -19,11 +20,17 @@ func (service WorkloadService) AnalyzeComposeFromGit(ctx context.Context, reques
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
+	// It makes the panel connect to the address: only for who can deploy it.
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
 	gitURL := strings.TrimSpace(request.GetGitUrl())
 	if gitURL == "" {
 		return nil, invalidArgument("git url is required")
 	}
-	stack, err := db.AnalyzeComposeFromGit(gitURL, request.GetGitRef(), request.GetComposePath())
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	stack, err := db.AnalyzeComposeFromGit(ctx, gitURL, request.GetGitRef(), request.GetComposePath())
 	if errors.Is(err, db.ErrHostedClone) {
 		return nil, failedPrecondition(err.Error())
 	}

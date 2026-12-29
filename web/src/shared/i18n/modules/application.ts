@@ -10,6 +10,8 @@ export const en = {
   'application.action.delete': 'Delete',
   'application.webhook.title': 'Deploy on push',
   'application.webhook.description': 'GitHub tells Norix after each push to {branch}, and Norix builds and deploys the app.',
+  'application.webhook.oldTitle': 'Webhooks from before',
+  'application.webhook.oldDescription': 'They still work: each push to {branch} deploys the app, also with the option above turned off. Revoke the ones that you do not need.',
   'application.webhook.empty': 'No webhooks yet.',
   'application.webhook.create': 'Create webhook',
   'application.webhook.created': 'Created {date}',
