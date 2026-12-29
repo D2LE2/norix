@@ -457,8 +457,12 @@ impl Sandboxes {
                 let running = parts.next() == Some("true");
                 let no_memory = parts.next() == Some("true");
                 let written: i64 = parts.next().and_then(|n| n.parse().ok()).unwrap_or(0);
-                let problem = if item.expires_at <= now() {
-                    "its time ended"
+                let ended = item.expires_at <= now();
+                if ended && !running {
+                    continue; // The panel sees the same time, and takes it out of the list.
+                }
+                let problem = if ended {
+                    ""
                 } else if item.disk_mb > 0 && written > item.disk_mb << 20 {
                     "it wrote more than its disk"
                 } else if running {
@@ -474,7 +478,9 @@ impl Sandboxes {
                     network.close(&item.id).await;
                 }
                 let _ = docker(&["stop", "-t", "0", name]).await;
-                self.report(item, "failed", problem.into());
+                if !ended {
+                    self.report(item, "failed", problem.into());
+                }
             }
         }
     }

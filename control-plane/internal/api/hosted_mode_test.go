@@ -23,8 +23,8 @@ func TestHostedModeRunsNothingOnThePanel(t *testing.T) {
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 
 	var sandbox string
-	f.must(f.system.QueryRow(f.ctx, `INSERT INTO sandboxes (organization_id, project_id, name, template, status, ttl_seconds, cpu, memory_mb, egress_mode, expires_at)
-		VALUES ($1::uuid, $2::uuid, 'before', 'blank', 'ready', 3600, 1, 64, 'restricted', NOW() + INTERVAL '1 hour') RETURNING id::text`, f.org, project).Scan(&sandbox))
+	f.must(f.system.QueryRow(f.ctx, `INSERT INTO sandboxes (organization_id, project_id, name, template, state, ttl_seconds, cpu, memory_mb, egress_mode, expires_at)
+		VALUES ($1::uuid, $2::uuid, 'before', 'blank', 'running', 3600, 1, 64, 'restricted', NOW() + INTERVAL '1 hour') RETURNING id::text`, f.org, project).Scan(&sandbox))
 	app, err := db.CreateWorkload(f.ctx, f.app, f.org, db.Workload{ProjectID: project, Name: "web", ImageOrSource: "nginx:1",
 		Runtime: "container", MemoryLimitMB: 64, ContainerPort: 80, ReplicaCount: 1}, db.AuditActor{})
 	f.must(err)
