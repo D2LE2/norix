@@ -17,13 +17,59 @@ type Sandbox struct {
 	ProjectID      string
 	Name           string
 	Template       string
-	Status         string
+	State          string
+	StateMessage   string
+	Generation     int64
+	NodeID         string // Empty: on the server of the panel, as in 1.0.0.
+	NodeName       string
+	Isolation      string
+	Tier           string
 	TTLSeconds     int32
 	CPU            int32
 	MemoryMB       int32
 	EgressMode     string
+	EgressAllow    []string
 	ExpiresAt      time.Time
 	PoolReady      bool
+	IdleSeconds    int32
+	LastActiveAt   time.Time
+	CreatedAt      time.Time
+	DiskMB         int32
+	Env            map[string]string
+	SecretNames    []string
+	Ports          []SandboxPort
+
+	secrets string // Encrypted.
+}
+
+// SandboxPort is an address for a port of a sandbox. TokenHash is of the one for access "token".
+type SandboxPort struct {
+	Port      int32  `json:"port"`
+	Access    string `json:"access"`
+	TokenHash string `json:"token_hash,omitempty"`
+}
+
+const sandboxColumns = `s.id::text, s.organization_id::text, s.project_id::text, s.name, s.template, s.state, s.state_message, s.generation,
+	COALESCE(s.node_id::text, ''), COALESCE((SELECT n.name FROM nodes n WHERE n.id = s.node_id), ''), s.isolation, s.tier,
+	s.ttl_seconds, s.cpu, s.memory_mb, s.egress_mode, s.egress_allow, s.expires_at, s.pool_ready, s.idle_timeout_seconds,
+	s.last_active_at, s.created_at, s.disk_mb, s.env_vars, s.ports, s.secrets::text,
+	COALESCE((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(COALESCE(s.secrets->'entries', '{}'::jsonb)) k), '{}')`
+
+func scanSandbox(row pgx.CollectableRow) (item Sandbox, err error) {
+	err = row.Scan(&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.State, &item.StateMessage, &item.Generation,
+		&item.NodeID, &item.NodeName, &item.Isolation, &item.Tier,
+		&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.EgressAllow, &item.ExpiresAt, &item.PoolReady, &item.IdleSeconds,
+		&item.LastActiveAt, &item.CreatedAt, &item.DiskMB, &item.Env, &item.Ports, &item.secrets, &item.SecretNames)
+	return item, err
+}
+
+// querySandboxes ends with the rest of a SELECT over "sandboxes s".
+func querySandboxes(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([]Sandbox, error) {
+	rows, err := tx.Query(ctx, `SELECT `+sandboxColumns+` FROM sandboxes s `+rest, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scanSandbox)
 }
 
 const (
@@ -102,24 +148,15 @@ func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, san
 	}
 	// The name of a finished sandbox is free.
 	if _, err := tx.Exec(ctx, `
-		DELETE FROM sandboxes WHERE project_id = $1::uuid AND name = $2 AND status IN ('destroyed', 'expired')`,
+		DELETE FROM sandboxes WHERE project_id = $1::uuid AND name = $2 AND state IN ('deleted', 'expired')`,
 		sandbox.ProjectID, sandbox.Name); err != nil {
 		return Sandbox{}, err
 	}
-	err = tx.QueryRow(ctx, `
-		INSERT INTO sandboxes (organization_id, project_id, name, template, status, ttl_seconds, cpu, memory_mb, egress_mode, expires_at, pool_ready)
-		VALUES ($1::uuid, $2::uuid, $3, $4, 'pending', $5, $6, $7, $8, $9, FALSE)
-		RETURNING id::text, organization_id::text, project_id::text, name, template, status,
-		          ttl_seconds, cpu, memory_mb, egress_mode, expires_at, pool_ready`,
-		tenantID, sandbox.ProjectID, sandbox.Name, sandbox.Template,
-		sandbox.TTLSeconds, sandbox.CPU, sandbox.MemoryMB, sandbox.EgressMode, expires,
-	).Scan(
-		&sandbox.ID, &sandbox.OrganizationID, &sandbox.ProjectID, &sandbox.Name, &sandbox.Template, &sandbox.Status,
-		&sandbox.TTLSeconds, &sandbox.CPU, &sandbox.MemoryMB, &sandbox.EgressMode, &sandbox.ExpiresAt, &sandbox.PoolReady,
-	)
+	created, err := insertSandbox(ctx, tx, tenantID, sandbox, expires)
 	if err != nil {
-		return Sandbox{}, fmt.Errorf("create sandbox: %w", err)
+		return Sandbox{}, err
 	}
+	sandbox = created
 	if err := tx.Commit(ctx); err != nil {
 		return Sandbox{}, err
 	}
@@ -131,127 +168,112 @@ func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, san
 	if err := MarkSandboxReady(ctx, pool, tenantID, sandbox.ID, true); err != nil {
 		return Sandbox{}, err
 	}
-	sandbox.Status = "ready"
+	sandbox.State, sandbox.Tier = SandboxRunning, SandboxTierContainer
 	sandbox.PoolReady = true
 	return sandbox, nil
 }
 
-func ListSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) ([]Sandbox, error) {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return nil, err
+func insertSandbox(ctx context.Context, tx pgx.Tx, tenantID string, sandbox Sandbox, expires time.Time) (Sandbox, error) {
+	secrets := "{}"
+	if sandbox.secrets != "" {
+		secrets = sandbox.secrets
 	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return nil, err
+	var id string
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO sandboxes (organization_id, project_id, name, template, ttl_seconds, cpu, memory_mb, egress_mode, egress_allow, expires_at,
+			node_id, isolation, tier, idle_timeout_seconds, disk_mb, env_vars, secrets)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, '')::uuid, $12, $13, $14, $15, $16, $17::jsonb)
+		RETURNING id::text`,
+		tenantID, sandbox.ProjectID, sandbox.Name, sandbox.Template, sandbox.TTLSeconds, sandbox.CPU, sandbox.MemoryMB, sandbox.EgressMode,
+		nonNil(sandbox.EgressAllow), expires, sandbox.NodeID, sandbox.Isolation, sandbox.Tier, sandbox.IdleSeconds, sandbox.DiskMB,
+		nonNilMap(sandbox.Env), secrets).Scan(&id); err != nil {
+		return Sandbox{}, fmt.Errorf("create sandbox: %w", err)
 	}
-	query := `
-		SELECT id::text, organization_id::text, project_id::text, name, template, status,
-		       ttl_seconds, cpu, memory_mb, egress_mode, expires_at, pool_ready
-		FROM sandboxes WHERE organization_id = $1::uuid`
-	args := []any{tenantID}
-	if projectID != "" {
-		query += ` AND project_id = $2::uuid`
-		args = append(args, projectID)
-	}
-	query += ` ORDER BY created_at DESC`
-	rows, err := tx.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := make([]Sandbox, 0)
-	for rows.Next() {
-		var item Sandbox
-		if err := rows.Scan(
-			&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.Status,
-			&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.ExpiresAt, &item.PoolReady,
-		); err != nil {
-			return nil, err
-		}
-		out = append(out, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return out, tx.Commit(ctx)
+	return oneSandbox(ctx, tx, id)
 }
 
-func GetSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string) (Sandbox, error) {
-	if strings.TrimSpace(sandboxID) == "" {
-		return Sandbox{}, fmt.Errorf("sandbox id is required")
+func nonNil(items []string) []string {
+	if items == nil {
+		return []string{}
 	}
-	tx, err := pool.Begin(ctx)
+	return items
+}
+
+func nonNilMap(items map[string]string) map[string]string {
+	if items == nil {
+		return map[string]string{}
+	}
+	return items
+}
+
+func oneSandbox(ctx context.Context, tx pgx.Tx, id string) (Sandbox, error) {
+	found, err := querySandboxes(ctx, tx, `WHERE s.id::text = $1`, id)
 	if err != nil {
-		return Sandbox{}, err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return Sandbox{}, err
-	}
-	var item Sandbox
-	err = tx.QueryRow(ctx, `
-		SELECT id::text, organization_id::text, project_id::text, name, template, status,
-		       ttl_seconds, cpu, memory_mb, egress_mode, expires_at, pool_ready
-		FROM sandboxes WHERE id = $1::uuid AND organization_id = $2::uuid`,
-		sandboxID, tenantID,
-	).Scan(
-		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.Status,
-		&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.ExpiresAt, &item.PoolReady,
-	)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Sandbox{}, fmt.Errorf("sandbox not found: %w", err)
-		}
 		return Sandbox{}, fmt.Errorf("get sandbox: %w", err)
 	}
-	return item, tx.Commit(ctx)
+	if len(found) == 0 {
+		return Sandbox{}, ErrSandboxNotFound
+	}
+	return found[0], nil
+}
+
+func ListSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) (items []Sandbox, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		items, err = querySandboxes(ctx, tx, `WHERE $1 = '' OR s.project_id::text = $1 ORDER BY s.created_at DESC`, projectID)
+		return err
+	})
+	return items, err
+}
+
+func GetSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string) (item Sandbox, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		item, err = oneSandbox(ctx, tx, sandboxID)
+		return err
+	})
+	return item, err
 }
 
 // ErrSandboxNotFound is returned when the sandbox does not exist in the tenant.
 var ErrSandboxNotFound = errors.New("sandbox not found")
 
 func DestroySandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string) error {
-	tx, err := pool.Begin(ctx)
+	item, err := MoveSandbox(ctx, pool, tenantID, sandboxID, SandboxDeleted)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return err
-	}
-	tag, err := tx.Exec(ctx, `
-		UPDATE sandboxes SET status = 'destroyed', pool_ready = FALSE, updated_at = NOW()
-		WHERE id = $1::uuid`, sandboxID)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrSandboxNotFound
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return err
+	if item.NodeID != "" {
+		return nil // Its node removes it.
 	}
 	// RemoveSandboxLeftovers tries again if this fails.
 	return removeSandboxContainer(ctx, SandboxContainerName(sandboxID))
 }
 
-func GCExpiredSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string) (int64, error) {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return 0, err
-	}
-	tag, err := tx.Exec(ctx, `
-		UPDATE sandboxes SET status = 'expired', pool_ready = FALSE, updated_at = NOW()
-		WHERE status NOT IN ('destroyed', 'expired') AND expires_at < NOW()`)
-	if err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), tx.Commit(ctx)
+// MoveSandbox changes the state if the change makes sense. If it does not, the sandbox stays as it is, and
+// the caller sees it in the answer: the same order twice is not an error.
+func MoveSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, to string) (item Sandbox, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			UPDATE sandboxes SET state = $2, state_message = '', pool_ready = FALSE, updated_at = NOW(), last_active_at = NOW(),
+				generation = generation + CASE WHEN $2 = 'creating' THEN 1 ELSE 0 END
+			WHERE id::text = $1 AND state = ANY($3)`, sandboxID, to, sandboxesThatMove(to)); err != nil {
+			return err
+		}
+		item, err = oneSandbox(ctx, tx, sandboxID)
+		return err
+	})
+	return item, err
+}
+
+// GCExpiredSandboxes ends the ones that are out of time.
+func GCExpiredSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string) (count int64, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+			UPDATE sandboxes SET state = 'expired', pool_ready = FALSE, updated_at = NOW()
+			WHERE state = ANY($1) AND expires_at < NOW()`, sandboxesThatMove(SandboxExpired))
+		count = tag.RowsAffected()
+		return err
+	})
+	return count, err
 }
 
 // RemoveSandboxesOverDisk removes the sandboxes that wrote more than their limit: container engines
@@ -263,7 +285,7 @@ func RemoveSandboxesOverDisk(ctx context.Context, pool *pgxpool.Pool, tenantID s
 	}
 	var names []string
 	for _, item := range items {
-		if item.Status == "ready" {
+		if item.State == SandboxRunning && item.NodeID == "" {
 			names = append(names, SandboxContainerName(item.ID))
 		}
 	}
@@ -304,7 +326,7 @@ func RemoveSandboxLeftovers(ctx context.Context, pool *pgxpool.Pool, tenantID st
 	rows, err := tx.Query(ctx, `
 		SELECT found.name FROM unnest($1::text[]) AS found(name)
 		JOIN sandboxes s ON starts_with(found.name, 'norix-sandbox-' || left(replace(s.id::text, '-', ''), 12))
-		WHERE s.status IN ('destroyed', 'expired')`, names)
+		WHERE s.state IN ('deleted', 'expired')`, names)
 	if err != nil {
 		return 0, err
 	}

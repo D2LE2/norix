@@ -1,0 +1,361 @@
+// Package sandboxhub is the panel side of the channel of each node (#398, ADR-011): one WebSocket that the
+// agent opens, with the list of its sandboxes and many streams inside. agent/src/sandbox_channel.rs is the
+// other side.
+//
+// Every message is binary: one byte with its kind, four with the stream, and the rest.
+package sandboxhub
+
+import (
+	"context"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"io"
+	"sync"
+)
+
+const (
+	kindControl byte = iota // JSON for the whole channel. The stream is 0.
+	kindOpen                // JSON: what to do.
+	kindData                // One byte with the channel (1: errors of a program), and the bytes.
+	kindEnd                 // This side sends no more data.
+	kindResult              // JSON: how it ended. Only the agent sends it, and it is the last message.
+	kindWindow              // How many more bytes the other side can send.
+	kindReset               // The panel does not want the stream any more.
+)
+
+const (
+	// Window is what one side can send before the other one reads. A client that does not read stops its
+	// own stream, and not the others.
+	Window     = 256 << 10
+	maxPayload = 32 << 10
+	// MaxMessage is the largest message of the channel: the report of many sandboxes.
+	MaxMessage = 4 << 20
+)
+
+var (
+	// ErrOffline: the node has no channel with this panel now.
+	ErrOffline = errors.New("the node of the sandbox does not answer")
+	errClosed  = errors.New("the stream is closed")
+)
+
+// Socket is what the channel needs of a WebSocket. Write can be called from several goroutines.
+type Socket interface {
+	Read(ctx context.Context) ([]byte, error)
+	Write(ctx context.Context, message []byte) error
+}
+
+type Hub struct {
+	mu    sync.Mutex
+	nodes map[string]*Conn
+}
+
+func New() *Hub { return &Hub{nodes: map[string]*Conn{}} }
+
+// Default is the one of this panel.
+var Default = New()
+
+// Conn is the channel of one node.
+type Conn struct {
+	socket Socket
+	ctx    context.Context
+
+	mu      sync.Mutex
+	streams map[uint32]*Stream
+	next    uint32
+}
+
+// Serve keeps the channel of a node until it ends. The newest one is the good one: after a cut, the agent can
+// be back before this side knows it.
+func (h *Hub) Serve(ctx context.Context, nodeID string, socket Socket, control func([]byte)) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	conn := &Conn{socket: socket, ctx: ctx, streams: map[uint32]*Stream{}}
+	h.mu.Lock()
+	h.nodes[nodeID] = conn
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		if h.nodes[nodeID] == conn {
+			delete(h.nodes, nodeID)
+		}
+		h.mu.Unlock()
+		conn.mu.Lock()
+		defer conn.mu.Unlock()
+		for _, stream := range conn.streams {
+			stream.fail(ErrOffline)
+		}
+	}()
+	for {
+		message, err := socket.Read(ctx)
+		if err != nil {
+			return err
+		}
+		if len(message) < 5 {
+			continue
+		}
+		kind, id, body := message[0], binary.BigEndian.Uint32(message[1:5]), message[5:]
+		if kind == kindControl {
+			control(body)
+			continue
+		}
+		conn.mu.Lock()
+		stream := conn.streams[id]
+		if kind == kindResult {
+			delete(conn.streams, id)
+		}
+		conn.mu.Unlock()
+		if stream != nil {
+			stream.receive(kind, body)
+		}
+	}
+}
+
+func (h *Hub) conn(nodeID string) *Conn {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.nodes[nodeID]
+}
+
+func (h *Hub) Connected(nodeID string) bool { return h.conn(nodeID) != nil }
+
+// Nodes are the ones with a channel in this panel.
+func (h *Hub) Nodes() (ids []string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id := range h.nodes {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// Tell sends a message for the whole channel.
+func (h *Hub) Tell(nodeID string, message any) error {
+	conn := h.conn(nodeID)
+	if conn == nil {
+		return ErrOffline
+	}
+	body, err := json.Marshal(message)
+	if err != nil {
+		return err
+	}
+	return conn.send(kindControl, 0, body)
+}
+
+// Open starts an operation on the node. The caller has to call Close.
+func (h *Hub) Open(nodeID string, operation any) (*Stream, error) {
+	conn := h.conn(nodeID)
+	if conn == nil {
+		return nil, ErrOffline
+	}
+	body, err := json.Marshal(operation)
+	if err != nil {
+		return nil, err
+	}
+	conn.mu.Lock()
+	conn.next++
+	stream := &Stream{conn: conn, id: conn.next, credit: Window, changed: make(chan struct{})}
+	conn.streams[stream.id] = stream
+	conn.mu.Unlock()
+	if err := conn.send(kindOpen, stream.id, body); err != nil {
+		stream.Close()
+		return nil, ErrOffline
+	}
+	return stream, nil
+}
+
+func (c *Conn) send(kind byte, id uint32, body []byte) error {
+	message := make([]byte, 5, 5+len(body))
+	message[0] = kind
+	binary.BigEndian.PutUint32(message[1:], id)
+	return c.socket.Write(c.ctx, append(message, body...))
+}
+
+// Stream is one operation: a command, a file or a visit to a port.
+type Stream struct {
+	conn *Conn
+	id   uint32
+
+	mu       sync.Mutex
+	changed  chan struct{} // Closed, and another one made, each time that something below changes.
+	received []Chunk
+	waiting  int // Bytes in received.
+	read     int // Bytes that the caller took and the agent does not know yet.
+	credit   int // Bytes that this side can send.
+	ended    bool
+	result   json.RawMessage
+	err      error
+	over     bool
+}
+
+// Chunk is a part of what a program wrote.
+type Chunk struct {
+	Channel byte
+	Data    []byte
+}
+
+// Stderr is the channel of the errors of a program.
+const Stderr byte = 1
+
+func (s *Stream) signal() {
+	close(s.changed)
+	s.changed = make(chan struct{})
+}
+
+func (s *Stream) fail(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.over {
+		s.over, s.err = true, err
+		s.signal()
+	}
+}
+
+func (s *Stream) receive(kind byte, body []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.over {
+		return
+	}
+	switch kind {
+	case kindData:
+		if len(body) < 2 {
+			return
+		}
+		if s.waiting+len(body)-1 > Window+maxPayload {
+			s.over, s.err = true, errors.New("the node sent more than it can")
+			break
+		}
+		s.received = append(s.received, Chunk{body[0], body[1:]})
+		s.waiting += len(body) - 1
+	case kindEnd:
+		s.ended = true
+	case kindResult:
+		s.over, s.result = true, body
+	case kindWindow:
+		if len(body) == 4 {
+			s.credit += int(binary.BigEndian.Uint32(body))
+		}
+	}
+	s.signal()
+}
+
+// wait runs step with the lock until it says that it is ready.
+func (s *Stream) wait(ctx context.Context, step func() (ready bool)) error {
+	for {
+		s.mu.Lock()
+		ready, changed := step(), s.changed
+		s.mu.Unlock()
+		if ready {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-changed:
+		}
+	}
+}
+
+// Next returns the next part of the output, and io.EOF at the end.
+func (s *Stream) Next(ctx context.Context) (chunk Chunk, err error) {
+	give := 0
+	waitErr := s.wait(ctx, func() bool {
+		switch {
+		case len(s.received) > 0:
+			chunk, s.received = s.received[0], s.received[1:]
+			s.waiting -= len(chunk.Data)
+			s.read += len(chunk.Data)
+			if s.read >= Window/4 {
+				give, s.read = s.read, 0
+			}
+		case s.err != nil:
+			err = s.err
+		case s.ended || s.over:
+			err = io.EOF
+		default:
+			return false
+		}
+		return true
+	})
+	if waitErr != nil {
+		return chunk, waitErr
+	}
+	if give > 0 {
+		_ = s.conn.send(kindWindow, s.id, binary.BigEndian.AppendUint32(nil, uint32(give)))
+	}
+	return chunk, err
+}
+
+// Send waits until the node can take the data.
+func (s *Stream) Send(ctx context.Context, data []byte) error {
+	for len(data) > 0 {
+		var part []byte
+		var over error
+		if err := s.wait(ctx, func() bool {
+			if s.over {
+				over = errClosed
+				return true
+			}
+			size := min(len(data), s.credit, maxPayload)
+			if size <= 0 {
+				return false
+			}
+			part, data = data[:size], data[size:]
+			s.credit -= size
+			return true
+		}); err != nil {
+			return err
+		}
+		if over != nil {
+			return over
+		}
+		if err := s.conn.send(kindData, s.id, append([]byte{0}, part...)); err != nil {
+			return ErrOffline
+		}
+	}
+	return nil
+}
+
+// Tell sends something that is not data, such as the size of a terminal.
+func (s *Stream) Tell(message any) error {
+	body, err := json.Marshal(message)
+	if err != nil {
+		return err
+	}
+	return s.conn.send(kindOpen, s.id, body)
+}
+
+// End says that this side sends no more.
+func (s *Stream) End() error { return s.conn.send(kindEnd, s.id, nil) }
+
+// Result waits for the end of the operation, and reads how it was. What nobody read is lost.
+func (s *Stream) Result(ctx context.Context, into any) error {
+	for {
+		if _, err := s.Next(ctx); err == io.EOF {
+			break
+		} else if err != nil {
+			return err
+		}
+	}
+	var result json.RawMessage
+	if err := s.wait(ctx, func() bool { result = s.result; return s.over }); err != nil {
+		return err
+	}
+	if s.err != nil {
+		return s.err
+	}
+	return json.Unmarshal(result, into)
+}
+
+// Close forgets the stream, and stops it on the node if it has not ended.
+func (s *Stream) Close() {
+	s.conn.mu.Lock()
+	_, open := s.conn.streams[s.id]
+	delete(s.conn.streams, s.id)
+	s.conn.mu.Unlock()
+	if open {
+		_ = s.conn.send(kindReset, s.id, nil)
+	}
+	s.fail(errClosed)
+}

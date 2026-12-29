@@ -119,7 +119,7 @@ func countWarmPoolReady(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		SELECT COUNT(*) FROM sandboxes
 		WHERE organization_id = $1::uuid
 		  AND name LIKE $2
-		  AND status = 'ready'
+		  AND state = 'running'
 		  AND pool_ready = TRUE
 		  AND expires_at > NOW()`,
 		tenantID, warmPoolNamePrefix+"%",
@@ -139,32 +139,7 @@ func listWarmPoolSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID str
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		SELECT id::text, organization_id::text, project_id::text, name, template, status,
-		       ttl_seconds, cpu, memory_mb, egress_mode, expires_at, pool_ready
-		FROM sandboxes
-		WHERE organization_id = $1::uuid AND name LIKE $2 AND status = 'ready'`,
-		tenantID, warmPoolNamePrefix+"%",
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := make([]Sandbox, 0)
-	for rows.Next() {
-		var item Sandbox
-		if err := rows.Scan(
-			&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.Status,
-			&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.ExpiresAt, &item.PoolReady,
-		); err != nil {
-			return nil, err
-		}
-		out = append(out, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return out, tx.Commit(ctx)
+	return querySandboxes(ctx, tx, `WHERE s.name LIKE $1 AND s.state = 'running'`, warmPoolNamePrefix+"%")
 }
 
 // ClaimWarmPoolSandbox gives a started sandbox to the user. Its container cannot change, so it must
@@ -178,54 +153,29 @@ func ClaimWarmPoolSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID stri
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return Sandbox{}, false, err
 	}
-	var item Sandbox
-	err = tx.QueryRow(ctx, `
-		SELECT id::text, organization_id::text, project_id::text, name, template, status,
-		       ttl_seconds, cpu, memory_mb, egress_mode, expires_at, pool_ready
-		FROM sandboxes
-		WHERE organization_id = $1::uuid
-		  AND name LIKE $2
-		  AND status = 'ready'
-		  AND pool_ready = TRUE
-		  AND template = $3 AND cpu = $4 AND memory_mb = $5 AND egress_mode = $6
-		  AND expires_at > NOW() + $7 * INTERVAL '1 second'
-		ORDER BY created_at
-		LIMIT 1
-		FOR UPDATE SKIP LOCKED`,
-		tenantID, warmPoolNamePrefix+"%", want.Template, want.CPU, want.MemoryMB, want.EgressMode, want.TTLSeconds,
-	).Scan(
-		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.Status,
-		&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.ExpiresAt, &item.PoolReady,
-	)
-	if err != nil {
-		_ = tx.Rollback(ctx)
+	var id string
+	if err := tx.QueryRow(ctx, `
+		SELECT id::text FROM sandboxes
+		WHERE name LIKE $1 AND state = 'running' AND pool_ready AND node_id IS NULL
+		  AND template = $2 AND cpu = $3 AND memory_mb = $4 AND egress_mode = $5
+		  AND expires_at > NOW() + $6 * INTERVAL '1 second'
+		ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`,
+		warmPoolNamePrefix+"%", want.Template, want.CPU, want.MemoryMB, want.EgressMode, want.TTLSeconds).Scan(&id); err != nil {
 		return Sandbox{}, false, nil
 	}
 	expires := time.Now().UTC().Add(time.Duration(want.TTLSeconds) * time.Second)
-	err = tx.QueryRow(ctx, `
-		UPDATE sandboxes SET
-			project_id = $2::uuid,
-			name = $3,
-			ttl_seconds = $4,
-			expires_at = $5,
-			status = 'ready',
-			pool_ready = TRUE,
-			updated_at = NOW()
-		WHERE id = $1::uuid
-		RETURNING id::text, organization_id::text, project_id::text, name, template, status,
-		          ttl_seconds, cpu, memory_mb, egress_mode, expires_at, pool_ready`,
-		item.ID, want.ProjectID, want.Name, want.TTLSeconds, expires,
-	).Scan(
-		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.Status,
-		&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.ExpiresAt, &item.PoolReady,
-	)
+	if _, err := tx.Exec(ctx, `UPDATE sandboxes SET project_id = $2::uuid, name = $3, ttl_seconds = $4, expires_at = $5, updated_at = NOW() WHERE id = $1::uuid`,
+		id, want.ProjectID, want.Name, want.TTLSeconds, expires); err != nil {
+		return Sandbox{}, false, err
+	}
+	item, err := oneSandbox(ctx, tx, id)
 	if err != nil {
 		return Sandbox{}, false, err
 	}
 	return item, true, tx.Commit(ctx)
 }
 
-// MarkSandboxReady sets status/pool_ready after the runtime container is up.
+// MarkSandboxReady sets state/pool_ready after the runtime container is up.
 func MarkSandboxReady(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string, poolReady bool) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -236,7 +186,7 @@ func MarkSandboxReady(ctx context.Context, pool *pgxpool.Pool, tenantID, sandbox
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-		UPDATE sandboxes SET status = 'ready', pool_ready = $3, updated_at = NOW()
+		UPDATE sandboxes SET state = 'running', tier = 'container', pool_ready = $3, updated_at = NOW()
 		WHERE id = $1::uuid AND organization_id = $2::uuid`,
 		sandboxID, tenantID, poolReady)
 	if err != nil {

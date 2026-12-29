@@ -136,7 +136,7 @@ func ComputeTeamUsage(ctx context.Context, pool *pgxpool.Pool, organizationID, t
 		FROM sandboxes s
 		JOIN projects p ON p.id = s.project_id AND p.organization_id = s.organization_id
 		WHERE s.organization_id = $1::uuid AND p.team_id = $2::uuid
-		  AND s.status NOT IN ('destroyed', 'expired')`,
+		  AND s.state NOT IN ('deleted', 'expired')`,
 		organizationID, teamID).Scan(&sandboxCPU, &sandboxMem, &sandboxCount); err != nil {
 		return TeamUsageSnapshot{}, fmt.Errorf("sandbox usage: %w", err)
 	}

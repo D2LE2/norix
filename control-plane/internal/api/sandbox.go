@@ -30,7 +30,7 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		ProjectId:  item.ProjectID,
 		Name:       item.Name,
 		Template:   item.Template,
-		Status:     item.Status,
+		Status:     db.SandboxStatus(item.State),
 		TtlSeconds: item.TTLSeconds,
 		Cpu:        item.CPU,
 		MemoryMb:   item.MemoryMB,
@@ -134,19 +134,19 @@ func (service SandboxService) ExecSandbox(ctx context.Context, request *paasv1.E
 	if len(argv) == 0 {
 		argv = []string{"true"}
 	}
-	if item.ExpiresAt.Before(time.Now()) && item.Status != "destroyed" {
-		item.Status = "expired"
+	if item.ExpiresAt.Before(time.Now()) && item.State != db.SandboxDeleted {
+		item.State = db.SandboxExpired
 	}
-	switch item.Status {
-	case "destroyed", "expired":
+	switch item.State {
+	case db.SandboxDeleted, db.SandboxExpired:
 		return &paasv1.ExecSandboxResponse{
-			Output:   fmt.Sprintf("sandbox %s is %s\n", item.Name, item.Status),
+			Output:   fmt.Sprintf("sandbox %s is %s\n", item.Name, db.SandboxStatus(item.State)),
 			ExitCode: 1,
 			Runtime:  "none",
 		}, nil
-	case "pending":
+	case db.SandboxCreating:
 		return &paasv1.ExecSandboxResponse{
-			Output:   fmt.Sprintf("sandbox %s (%s) is not ready yet\n", item.Name, item.Status),
+			Output:   fmt.Sprintf("sandbox %s (%s) is not ready yet\n", item.Name, db.SandboxStatus(item.State)),
 			ExitCode: 1,
 			Runtime:  "none",
 		}, nil
@@ -164,7 +164,7 @@ func (service SandboxService) ExecSandbox(ctx context.Context, request *paasv1.E
 		}, nil
 	}
 	header := fmt.Sprintf("[%s] template=%s status=%s pool_ready=%v runtime=%s\n$ %s\n",
-		item.Name, item.Template, item.Status, item.PoolReady, sandboxRuntime, strings.Join(argv, " "))
+		item.Name, item.Template, db.SandboxStatus(item.State), item.PoolReady, sandboxRuntime, strings.Join(argv, " "))
 	return &paasv1.ExecSandboxResponse{Output: header + output, ExitCode: exitCode, Runtime: sandboxRuntime}, nil
 }
 
@@ -236,7 +236,7 @@ func (service SandboxService) RunSandbox(ctx context.Context, request *paasv1.Ru
 	}
 	output = header + output
 
-	item.Status = "destroyed"
+	item.State = db.SandboxDeleted
 
 	return &paasv1.RunSandboxResponse{
 		Sandbox:  sandboxToProto(item),
