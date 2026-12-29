@@ -15,7 +15,7 @@ set -euo pipefail
 ENGINES="${ENGINES:-postgres mysql redis}"
 S3="${S3:-1}"
 TERRAFORM="${TERRAFORM:-0}"
-PG_PORT="${PG_PORT:-55433}"
+PG_PORT="${PG_PORT:-15433}"
 CP_PORT="${CP_PORT:-18316}"
 S3_PORT="${S3_PORT:-18317}"
 APP_IMAGE="${APP_IMAGE:-postgres:16-alpine}"
