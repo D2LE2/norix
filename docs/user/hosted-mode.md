@@ -47,7 +47,7 @@ To go back, set `NORIX_HOSTED_MODE=0` in the settings file and run the installer
 | Apps, databases, Compose apps, functions | On the nodes. The installer makes this server one of them | Only on other nodes |
 | Builds, and copies of the repositories to build | On the nodes | Only on other nodes |
 | **See its services**, before deploying a Compose file | The panel copies the repository and reads the file | Refused. You can deploy without it |
-| Sandboxes | On the Docker of the panel, if it has access | On a node, with gVisor ([guide](./sandboxes.md#isolation)) |
+| Sandboxes | On a node. Without one, on the Docker of the panel, if it has access | On a node, with gVisor ([guide](./sandboxes.md#isolation)) |
 | `NORIX_EMBEDDED_RUNTIME` | The panel starts containers itself | Ignored |
 | Web terminal | On the node. The panel only passes the text | The same |
 | Push webhooks and previews of pull requests | The panel reads the message and asks a node for the build. It runs no code | The same |
