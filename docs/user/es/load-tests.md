@@ -96,7 +96,7 @@ go run ./internal/loadtest                       # diez minutos
 go run ./internal/loadtest -duration 1h -check   # una hora; falla si no se cumple un objetivo
 ```
 
-Los objetivos: el panel y PostgreSQL, con un agent, por debajo de 500 MiB; p95 de las páginas por debajo de 200 ms; ningún error; todos los nodos de vuelta en menos de un minuto tras reiniciar el panel, y ninguna app reiniciada. CI hace un minuto en cada pull request, y acepta el triple del objetivo en tiempo porque sus máquinas son compartidas.
+Los objetivos: el panel y PostgreSQL, con un agent, por debajo de 500 MiB; p95 de las páginas por debajo de 200 ms; ningún error; todos los nodos de vuelta en menos de un minuto tras reiniciar el panel, y ninguna app reiniciada. CI hace tres minutos en cada pull request, y acepta el triple del objetivo en tiempo porque sus máquinas son compartidas.
 
 Los nodos son simulados: no arrancan contenedores. Resultados: [Huella de recursos](./footprint.md#100-apps-y-32-nodos).
 
