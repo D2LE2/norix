@@ -84,6 +84,7 @@ stateDiagram-v2
 - `ttl_seconds` counts from its creation, also while it is stopped. `ExtendSandbox` gives it more time, at most 7 days from now.
 - `idle_timeout_seconds` stops it when nobody ran a command, moved a file, opened a terminal or visited a port for that time.
 - When the panel or the agent start again, the sandboxes stay. If the node loses the panel, they keep running, and each one still ends at its time.
+- A sandbox cannot move to another node. **When you empty a node**, its sandboxes stay until their time ends, and Norix says which ones. To not wait, `norix nodes drain <node> --destroy-sandboxes` destroys them with their files (`destroy_sandboxes` in the API).
 
 ## Internet
 

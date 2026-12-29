@@ -209,6 +209,14 @@ log "the sandbox is the same after the panel and the agent start again"
 nft delete table inet norix_sandbox
 until_is yes sh -c 'nft list table inet norix_sandbox >/dev/null && echo yes'
 log "the network is closed again"
+# A node that is emptied (#401): its sandbox stays, unless somebody says the opposite.
+env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" nodes drain one 2>&1 | grep -q 'still on this node: sandbox stays' || fail "drain does not say what stays"
+[[ "$(there)" == 1 ]] || fail "drain removed a sandbox"
+env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" nodes drain one --destroy-sandboxes 2>&1 | grep -q 'destroyed with their files: sandbox stays' || fail "drain does not say what it destroyed"
+until_is 0 there
+env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" nodes undrain one >/dev/null
+log "an emptied node keeps its sandboxes until somebody destroys them"
+ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"last\",\"memoryMb\":128}" | jq -r .sandbox.id)"
 # Destroyed while the agent is away.
 kill -9 "$AGENT_PID"; wait "$AGENT_PID" 2>/dev/null || true
 rpc SandboxService/DestroySandbox "{\"id\":\"$ID\"}" >/dev/null

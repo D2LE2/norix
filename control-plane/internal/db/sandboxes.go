@@ -249,6 +249,28 @@ func DestroySandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID
 	return removeSandboxContainer(ctx, SandboxContainerName(sandboxID))
 }
 
+// DestroySandboxesOfNode returns the names of the ones that it destroyed. The node removes them.
+func DestroySandboxesOfNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, actor AuditActor) (names []string, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			UPDATE sandboxes SET state = 'deleted', state_message = '', pool_ready = FALSE, updated_at = NOW()
+			WHERE node_id = $1::uuid AND state = ANY($2) RETURNING id::text, name`, nodeID, sandboxesThatMove(SandboxDeleted))
+		if err != nil {
+			return err
+		}
+		type gone struct{ ID, Name string }
+		all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[gone])
+		for _, it := range all {
+			names = append(names, it.Name)
+			if err == nil {
+				err = writeAudit(ctx, tx, tenantID, "sandbox.destroyed", "sandbox", it.ID, actor, map[string]string{"name": it.Name})
+			}
+		}
+		return err
+	})
+	return names, err
+}
+
 // MoveSandbox changes the state if the change makes sense. If it does not, the sandbox stays as it is, and
 // the caller sees it in the answer: the same order twice is not an error.
 func MoveSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, to string) (item Sandbox, err error) {

@@ -261,6 +261,9 @@ enum NodesCmd {
     Drain {
         /// Name or id of the node
         node: String,
+        /// Its sandboxes cannot move. This destroys them now, with their files, and does not wait for their end
+        #[arg(long)]
+        destroy_sandboxes: bool,
     },
     /// Stop the drain and accept new apps again
     Undrain {
@@ -767,10 +770,13 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
             node,
             json!({"cordoned": false}),
         ),
-        NodesCmd::Drain { node } => (
+        NodesCmd::Drain {
+            node,
+            destroy_sandboxes,
+        } => (
             "/v1.AgentService/DrainNode",
             node,
-            json!({"draining": true}),
+            json!({"draining": true, "destroySandboxes": destroy_sandboxes}),
         ),
         NodesCmd::Undrain { node } => (
             "/v1.AgentService/DrainNode",
