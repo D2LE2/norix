@@ -139,6 +139,8 @@ struct HeartbeatRequest<'a> {
     /// A total of 0: unknown.
     disk_free_mb: i64,
     disk_total_mb: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    disk_use: Option<crate::images::DiskUse>,
     status: &'a str,
     capabilities: &'a Capabilities,
     #[serde(default)]
@@ -619,6 +621,7 @@ pub struct NodeImage {
     pub size_bytes: i64,
     pub removed: bool,
     pub error: String,
+    pub frees_bytes: i64,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -828,6 +831,7 @@ impl AgentClient {
             memory_free_mb,
             disk_free_mb: disk.free_mb,
             disk_total_mb: disk.total_mb,
+            disk_use: crate::images::disk_use().await,
             status: "online",
             capabilities,
             running_workload_ids,

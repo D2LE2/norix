@@ -105,7 +105,9 @@ norix nodes clean <nodo> --automatic on   # desde ahora, por su cuenta; off la a
 
 La automática se hace una vez al día, y hasta una vez por hora mientras el disco esté casi lleno.
 
-El tamaño de la lista es lo máximo que puede liberar, porque las imágenes comparten partes.
+El tamaño de la lista es lo máximo que puede liberar, porque las imágenes comparten partes. La API tiene también `frees_bytes`, lo que solo tiene esa imagen: borrarla libera al menos eso.
+
+**Qué llena el disco.** El agent lo mide al arrancar, cada seis horas y después de cada limpieza: los volúmenes de las apps y bases de datos, las imágenes que se quedan y lo que liberaría una limpieza. Es aproximado, y las imágenes de las apps con Compose cuentan como el resto del servidor.
 
 | Variable del panel | Por defecto | Qué hace |
 |---|---|---|
@@ -113,7 +115,7 @@ El tamaño de la lista es lo máximo que puede liberar, porque las imágenes com
 | `NORIX_DISK_LOW_PERCENT` | `15` | Espacio libre para el aviso, y para limpiar antes del día siguiente |
 | `NORIX_DISK_CRITICAL_PERCENT` | `5` | Espacio libre para el aviso urgente |
 
-Con la API: `AgentService.CleanNodeImages` con `list_only`, después `GetNodeImageCleanup` hasta que esté `done`, y `CleanNodeImages` con el `list_id` de esa lista, que vale una hora. `SetNodeImageCleanup` enciende la automática. `ListNodeImageCleanups` tiene las últimas, también las automáticas. Los nodos de `ListNodes` y `GET /api/metrics` tienen el total, el espacio libre y el aviso.
+Con la API: `AgentService.CleanNodeImages` con `list_only`, después `GetNodeImageCleanup` hasta que esté `done`, y `CleanNodeImages` con el `list_id` de esa lista, que vale una hora. `SetNodeImageCleanup` enciende la automática. `ListNodeImageCleanups` tiene las últimas, también las automáticas. Los nodos de `ListNodes` y `GET /api/metrics` tienen el total, el espacio libre y el aviso; `ListNodes` tiene además `disk_use`, lo que llena el disco. Una limpieza que empezó una persona está en `GET /api/tasks` hasta que termina.
 
 ## Retención de logs
 

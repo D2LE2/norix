@@ -24,6 +24,8 @@ type NodeImage struct {
 	// The app that it is an old version of, when Norix built it.
 	AppID   string `json:"app_id,omitempty"`
 	AppName string `json:"app_name,omitempty"`
+	// What no other image has. 0: unknown.
+	FreesBytes int64 `json:"frees_bytes,omitempty"`
 }
 
 type ImageCleanup struct {

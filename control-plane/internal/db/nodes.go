@@ -40,6 +40,7 @@ type Node struct {
 	DiskTotalMB             int64
 	DiskAlert               string // low or critical
 	AutomaticImageCleanup   bool
+	DiskUse                 *DiskUse // nil: not measured
 	Role                    string
 	Cordoned                bool
 	Draining                bool
@@ -266,7 +267,7 @@ func ListNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) (
 		SELECT id::text, organization_id::text, name, status, last_seen_at,
 		       cpu_cores, memory_total_mb, docker_socket, containerd_socket,
 		       kvm_level, hostname, agent_version, is_local,
-		       cpu_usage_percent, memory_free_mb, disk_free_mb, disk_total_mb, disk_alert, automatic_image_cleanup,
+		       cpu_usage_percent, memory_free_mb, disk_free_mb, disk_total_mb, disk_alert, automatic_image_cleanup, `+diskUseColumn+`,
 		       role, cordoned, draining, zone, labels::text,
 		       COALESCE(reported_workload_ids, '{}'),
 		       COALESCE(desired_agent_version, ''),
@@ -293,7 +294,7 @@ func ListNodes(ctx context.Context, pool *pgxpool.Pool, organizationID string) (
 			&node.Capabilities.CPUCores, &node.Capabilities.MemoryTotalMB,
 			&node.Capabilities.DockerSocket, &node.Capabilities.ContainerdSocket,
 			&node.Capabilities.KVMLevel, &node.Capabilities.Hostname, &node.Capabilities.AgentVersion,
-			&node.IsLocal, &node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert, &node.AutomaticImageCleanup,
+			&node.IsLocal, &node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert, &node.AutomaticImageCleanup, &node.DiskUse,
 			&node.Role, &node.Cordoned, &node.Draining, &node.Zone, &labelsText,
 			&node.ReportedWorkloadIDs, &node.DesiredAgentVersion, &rotateAt, &cert, &revokedAt,
 		); err != nil {
@@ -340,7 +341,7 @@ func HasEnrolledNode(ctx context.Context, pool *pgxpool.Pool, organizationID str
 	return exists, nil
 }
 
-func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, nodeID, status string, caps *NodeCapabilities, cpuUsage float64, memoryFreeMB, diskFreeMB, diskTotalMB int64, reportedWorkloadIDs []string) error {
+func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, nodeID, status string, caps *NodeCapabilities, cpuUsage float64, memoryFreeMB, diskFreeMB, diskTotalMB int64, diskUse *DiskUse, reportedWorkloadIDs []string) error {
 	if status == "" {
 		status = "online"
 	}
@@ -409,7 +410,7 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 	if affected != 1 {
 		return fmt.Errorf("node not found")
 	}
-	if err := recordDisk(ctx, tx, organizationID, nodeID, diskFreeMB, diskTotalMB); err != nil {
+	if err := recordDisk(ctx, tx, organizationID, nodeID, diskFreeMB, diskTotalMB, diskUse); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
