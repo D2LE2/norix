@@ -400,9 +400,6 @@ async fn exec(
     if !operation.cwd.is_empty() {
         create["WorkingDir"] = operation.cwd.into();
     }
-    if operation.terminal {
-        create["ConsoleSize"] = json!([operation.rows.max(1), operation.columns.max(1)]);
-    }
     let created = docker
         .post(format!("http://docker/containers/{name}/exec"))
         .json(&create);
@@ -430,12 +427,21 @@ async fn exec(
             .send()
             .await;
     };
+    if operation.terminal {
+        // gVisor ignores the size of the start.
+        resize(operation.rows, operation.columns).await;
+    }
     let limit = match operation.timeout_seconds {
         0 => Duration::from_secs(365 * 86400),
         seconds => Duration::from_secs(seconds),
     };
+    // They live until the programs ended: to drop them closes the input, and a program would think that it
+    // has all of it.
+    let output_ends = copy_output(read, operation.terminal, output);
+    let stream_ends = write_input(write, keys, output, resize);
+    tokio::pin!(output_ends, stream_ends);
     let timed_out = tokio::select! {
-        done = copy_output(read, operation.terminal, output) => {
+        done = &mut output_ends => {
             done?;
             let state: Value = call(docker.get(format!("http://docker/exec/{id}/json"))).await?.json().await?;
             // It has no code when the sandbox was stopped before the program ended.
@@ -443,7 +449,7 @@ async fn exec(
             return Ok(Outcome { code, ..Outcome::default() });
         }
         () = tokio::time::sleep(limit) => true,
-        () = write_input(write, keys, output, resize) => false,
+        () = &mut stream_ends => false,
         _ = closed => false,
     };
     end_programs(&name, &mark).await;

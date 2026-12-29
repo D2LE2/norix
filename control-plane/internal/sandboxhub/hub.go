@@ -46,11 +46,26 @@ type Socket interface {
 }
 
 type Hub struct {
-	mu    sync.Mutex
-	nodes map[string]*Conn
+	mu      sync.Mutex
+	nodes   map[string]*Conn
+	changed chan struct{} // Closed, and another one made, with each Signal.
 }
 
-func New() *Hub { return &Hub{nodes: map[string]*Conn{}} }
+func New() *Hub { return &Hub{nodes: map[string]*Conn{}, changed: make(chan struct{})} }
+
+// Changed closes with the next Signal: a sandbox has another state.
+func (h *Hub) Changed() <-chan struct{} {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.changed
+}
+
+func (h *Hub) Signal() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	close(h.changed)
+	h.changed = make(chan struct{})
+}
 
 // Default is the one of this panel.
 var Default = New()
@@ -59,6 +74,7 @@ var Default = New()
 type Conn struct {
 	socket Socket
 	ctx    context.Context
+	list   sync.Mutex // One Tell at a time.
 
 	mu      sync.Mutex
 	streams map[uint32]*Stream
@@ -129,11 +145,18 @@ func (h *Hub) Nodes() (ids []string) {
 	return ids
 }
 
-// Tell sends a message for the whole channel.
-func (h *Hub) Tell(nodeID string, message any) error {
+// Tell sends a message for the whole channel. It is made inside, one at a time: a list that was read before
+// never arrives after a newer one.
+func (h *Hub) Tell(nodeID string, make func() (any, error)) error {
 	conn := h.conn(nodeID)
 	if conn == nil {
 		return ErrOffline
+	}
+	conn.list.Lock()
+	defer conn.list.Unlock()
+	message, err := make()
+	if err != nil {
+		return err
 	}
 	body, err := json.Marshal(message)
 	if err != nil {

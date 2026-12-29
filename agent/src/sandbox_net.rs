@@ -350,8 +350,14 @@ impl Network {
     }
 }
 
-/// The servers of this machine, also one on itself.
+/// NORIX_SANDBOX_DNS, or the servers of this machine, also one on itself.
 fn upstream() -> Vec<SocketAddr> {
+    if let Ok(ip) = std::env::var("NORIX_SANDBOX_DNS")
+        .unwrap_or_default()
+        .parse::<IpAddr>()
+    {
+        return vec![SocketAddr::new(ip, 53)];
+    }
     let text = std::fs::read_to_string("/etc/resolv.conf").unwrap_or_default();
     text.lines()
         .filter_map(|line| line.trim().strip_prefix("nameserver"))

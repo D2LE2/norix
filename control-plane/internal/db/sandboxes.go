@@ -114,7 +114,7 @@ func NormalizeSandbox(sandbox Sandbox) (Sandbox, error) {
 	default:
 		return Sandbox{}, fmt.Errorf("%w: egress_mode must be restricted, open or deny", ErrInvalidSandbox)
 	}
-	return sandbox, nil
+	return normalizeOnNode(sandbox)
 }
 
 func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, sandbox Sandbox) (Sandbox, error) {

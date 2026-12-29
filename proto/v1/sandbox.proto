@@ -80,6 +80,8 @@ enum SandboxErrorReason {
   SANDBOX_ERROR_REASON_NOT_RUNNING = 7;
   SANDBOX_ERROR_REASON_FILE = 8;
   SANDBOX_ERROR_REASON_UNSUPPORTED = 9;
+  // The node could not start it. The message says why.
+  SANDBOX_ERROR_REASON_START = 10;
 }
 
 message ListSandboxesRequest {
@@ -190,7 +192,7 @@ message SandboxFile {
   int64 size_bytes = 3;
   int64 modified_at = 4;
   uint32 mode = 5;
-  // Where a symbolic link goes. Empty for the rest.
+  // Where a symbolic link goes. Only in StatSandboxFile.
   string link = 6;
 }
 
@@ -274,7 +276,7 @@ message ExecSandboxRequest {
 message ExecSandboxResponse {
   string output = 1;
   int32 exit_code = 2;
-  // Which runtime ran the command. Always container for now (#342).
+  // Which isolation ran the command: container or gvisor.
   string runtime = 3;
 }
 

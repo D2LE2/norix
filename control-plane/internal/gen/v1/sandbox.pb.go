@@ -105,21 +105,24 @@ const (
 	SandboxErrorReason_SANDBOX_ERROR_REASON_NOT_RUNNING SandboxErrorReason = 7
 	SandboxErrorReason_SANDBOX_ERROR_REASON_FILE        SandboxErrorReason = 8
 	SandboxErrorReason_SANDBOX_ERROR_REASON_UNSUPPORTED SandboxErrorReason = 9
+	// The node could not start it. The message says why.
+	SandboxErrorReason_SANDBOX_ERROR_REASON_START SandboxErrorReason = 10
 )
 
 // Enum value maps for SandboxErrorReason.
 var (
 	SandboxErrorReason_name = map[int32]string{
-		0: "SANDBOX_ERROR_REASON_UNSPECIFIED",
-		1: "SANDBOX_ERROR_REASON_INVALID",
-		2: "SANDBOX_ERROR_REASON_NOT_FOUND",
-		3: "SANDBOX_ERROR_REASON_QUOTA",
-		4: "SANDBOX_ERROR_REASON_NO_NODE",
-		5: "SANDBOX_ERROR_REASON_ISOLATION",
-		6: "SANDBOX_ERROR_REASON_NODE_OFFLINE",
-		7: "SANDBOX_ERROR_REASON_NOT_RUNNING",
-		8: "SANDBOX_ERROR_REASON_FILE",
-		9: "SANDBOX_ERROR_REASON_UNSUPPORTED",
+		0:  "SANDBOX_ERROR_REASON_UNSPECIFIED",
+		1:  "SANDBOX_ERROR_REASON_INVALID",
+		2:  "SANDBOX_ERROR_REASON_NOT_FOUND",
+		3:  "SANDBOX_ERROR_REASON_QUOTA",
+		4:  "SANDBOX_ERROR_REASON_NO_NODE",
+		5:  "SANDBOX_ERROR_REASON_ISOLATION",
+		6:  "SANDBOX_ERROR_REASON_NODE_OFFLINE",
+		7:  "SANDBOX_ERROR_REASON_NOT_RUNNING",
+		8:  "SANDBOX_ERROR_REASON_FILE",
+		9:  "SANDBOX_ERROR_REASON_UNSUPPORTED",
+		10: "SANDBOX_ERROR_REASON_START",
 	}
 	SandboxErrorReason_value = map[string]int32{
 		"SANDBOX_ERROR_REASON_UNSPECIFIED":  0,
@@ -132,6 +135,7 @@ var (
 		"SANDBOX_ERROR_REASON_NOT_RUNNING":  7,
 		"SANDBOX_ERROR_REASON_FILE":         8,
 		"SANDBOX_ERROR_REASON_UNSUPPORTED":  9,
+		"SANDBOX_ERROR_REASON_START":        10,
 	}
 )
 
@@ -1506,7 +1510,7 @@ type SandboxFile struct {
 	SizeBytes  int64                  `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
 	ModifiedAt int64                  `protobuf:"varint,4,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
 	Mode       uint32                 `protobuf:"varint,5,opt,name=mode,proto3" json:"mode,omitempty"`
-	// Where a symbolic link goes. Empty for the rest.
+	// Where a symbolic link goes. Only in StatSandboxFile.
 	Link          string `protobuf:"bytes,6,opt,name=link,proto3" json:"link,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2405,7 +2409,7 @@ type ExecSandboxResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Output   string                 `protobuf:"bytes,1,opt,name=output,proto3" json:"output,omitempty"`
 	ExitCode int32                  `protobuf:"varint,2,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
-	// Which runtime ran the command. Always container for now (#342).
+	// Which isolation ran the command: container or gvisor.
 	Runtime       string `protobuf:"bytes,3,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2852,7 +2856,7 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x15SANDBOX_STATE_STOPPED\x10\x05\x12\x18\n" +
 	"\x14SANDBOX_STATE_FAILED\x10\x06\x12\x19\n" +
 	"\x15SANDBOX_STATE_EXPIRED\x10\a\x12\x19\n" +
-	"\x15SANDBOX_STATE_DELETED\x10\b*\xf8\x02\n" +
+	"\x15SANDBOX_STATE_DELETED\x10\b*\x98\x03\n" +
 	"\x12SandboxErrorReason\x12$\n" +
 	" SANDBOX_ERROR_REASON_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cSANDBOX_ERROR_REASON_INVALID\x10\x01\x12\"\n" +
@@ -2863,7 +2867,9 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"!SANDBOX_ERROR_REASON_NODE_OFFLINE\x10\x06\x12$\n" +
 	" SANDBOX_ERROR_REASON_NOT_RUNNING\x10\a\x12\x1d\n" +
 	"\x19SANDBOX_ERROR_REASON_FILE\x10\b\x12$\n" +
-	" SANDBOX_ERROR_REASON_UNSUPPORTED\x10\t2\xae\n" +
+	" SANDBOX_ERROR_REASON_UNSUPPORTED\x10\t\x12\x1e\n" +
+	"\x1aSANDBOX_ERROR_REASON_START\x10\n" +
+	"2\xae\n" +
 	"\n" +
 	"\x0eSandboxService\x12D\n" +
 	"\rListSandboxes\x12\x18.v1.ListSandboxesRequest\x1a\x19.v1.ListSandboxesResponse\x12D\n" +

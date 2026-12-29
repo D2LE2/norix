@@ -1,0 +1,436 @@
+package db
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// SandboxReason is why a request about a sandbox cannot be done. They have the numbers of SandboxErrorReason
+// in proto/v1/sandbox.proto.
+type SandboxReason int32
+
+const (
+	SandboxInvalid     SandboxReason = 1
+	SandboxNotFound    SandboxReason = 2
+	SandboxQuota       SandboxReason = 3
+	SandboxNoNode      SandboxReason = 4
+	SandboxIsolation   SandboxReason = 5
+	SandboxNodeOffline SandboxReason = 6
+	SandboxNotRunning  SandboxReason = 7
+	SandboxFileError   SandboxReason = 8
+	SandboxUnsupported SandboxReason = 9
+	SandboxStart       SandboxReason = 10
+)
+
+// SandboxProblem says it to a person, and its reason to a program.
+type SandboxProblem struct {
+	Reason  SandboxReason
+	Message string
+}
+
+func (p *SandboxProblem) Error() string { return p.Message }
+
+func SandboxProblemf(reason SandboxReason, format string, args ...any) error {
+	return &SandboxProblem{reason, fmt.Sprintf(format, args...)}
+}
+
+// What a person can ask about the isolation (ADR-010).
+const (
+	SandboxBestAvailable  = "best-available"
+	SandboxRequireGVisor  = "require-gvisor"
+	SandboxRequireMicroVM = "require-microvm"
+	SandboxAllowContainer = "allow-container"
+)
+
+// SandboxTiers are the ones that a sandbox accepts, the best one first. It never gets another one.
+func SandboxTiers(isolation string, hosted bool) []string {
+	switch {
+	case isolation == SandboxRequireMicroVM:
+		return nil // From 1.3.0.
+	case isolation == SandboxRequireGVisor, isolation == SandboxBestAvailable && hosted:
+		return []string{SandboxTierGVisor}
+	}
+	return []string{SandboxTierGVisor, SandboxTierContainer}
+}
+
+// SandboxNode is what the choice of a node needs to know.
+type SandboxNode struct {
+	ID, Name string
+	Tiers    []string
+	Network  bool
+	Usable   bool // Online and not paused.
+	Used     int  // Sandboxes that it has.
+	FreeMB   int64
+}
+
+func (s Sandbox) needsNetwork() bool { return s.EgressMode == "open" || len(s.EgressAllow) > 0 }
+
+// ChooseSandboxNode returns the node and the isolation for a sandbox: first the best isolation, then the node
+// with fewer sandboxes. The error says what is missing.
+func ChooseSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) (SandboxNode, string, error) {
+	tiers := SandboxTiers(sandbox.Isolation, hosted)
+	if len(tiers) == 0 {
+		return SandboxNode{}, "", SandboxProblemf(SandboxIsolation, "no node can run a sandbox in its own micro-VM yet: ask for require-gvisor")
+	}
+	usable := slices.DeleteFunc(slices.Clone(nodes), func(n SandboxNode) bool { return !n.Usable || len(n.Tiers) == 0 })
+	if len(usable) == 0 {
+		return SandboxNode{}, "", SandboxProblemf(SandboxNoNode, "no node can run sandboxes now: connect a server with Docker in Nodes, or resume one that is paused")
+	}
+	isolated := slices.DeleteFunc(slices.Clone(usable), func(n SandboxNode) bool {
+		return !slices.ContainsFunc(tiers, func(tier string) bool { return slices.Contains(n.Tiers, tier) })
+	})
+	if len(isolated) == 0 {
+		return SandboxNode{}, "", SandboxProblemf(SandboxIsolation, "no node has gVisor, and this sandbox needs it: install gVisor on a node, or ask for allow-container if you trust the code")
+	}
+	open := isolated
+	if sandbox.needsNetwork() {
+		if open = slices.DeleteFunc(slices.Clone(isolated), func(n SandboxNode) bool { return !n.Network }); len(open) == 0 {
+			return SandboxNode{}, "", SandboxProblemf(SandboxNoNode, "no node can limit the internet of a sandbox: its agent has to run as a service of the server, with nftables installed")
+		}
+	}
+	free := slices.DeleteFunc(slices.Clone(open), func(n SandboxNode) bool { return n.FreeMB < int64(sandbox.MemoryMB) })
+	if len(free) == 0 {
+		return SandboxNode{}, "", SandboxProblemf(SandboxNoNode, "no node has %d MB of free memory for this sandbox", sandbox.MemoryMB)
+	}
+	for _, tier := range tiers {
+		best := -1
+		for i, node := range free {
+			if slices.Contains(node.Tiers, tier) && (best < 0 || node.Used < free[best].Used || node.Used == free[best].Used && node.FreeMB > free[best].FreeMB) {
+				best = i
+			}
+		}
+		if best >= 0 {
+			return free[best], tier, nil
+		}
+	}
+	panic("a node without any of its tiers")
+}
+
+// CreateSandboxOnNode chooses among the connected nodes and saves the sandbox. The caller has to tell the node.
+func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID string, sandbox Sandbox, secrets map[string]string, connected []string) (item Sandbox, err error) {
+	encrypted, err := encodeEnvironmentJSON(secrets)
+	if err != nil {
+		return Sandbox{}, err
+	}
+	sandbox.secrets = string(encrypted)
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		// One at a time in the organization, or two of them could take the same memory.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('sandbox ' || $1))`, tenantID); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `
+			SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network,
+			       n.id::text = ANY($1) AND n.status = 'online' AND NOT n.cordoned AND NOT n.draining, COUNT(s.id),
+			       LEAST(n.memory_free_mb, n.memory_total_mb - COALESCE(SUM(s.memory_mb) FILTER (WHERE s.state IN ('creating', 'running')), 0))
+			FROM nodes n LEFT JOIN sandboxes s ON s.node_id = n.id AND s.state NOT IN ('expired', 'deleted')
+			GROUP BY n.id ORDER BY n.name`, nonNil(connected))
+		if err != nil {
+			return err
+		}
+		nodes, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (n SandboxNode, err error) {
+			return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Usable, &n.Used, &n.FreeMB)
+		})
+		if err != nil {
+			return err
+		}
+		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
+		if err != nil {
+			return err
+		}
+		sandbox.NodeID, sandbox.Tier = node.ID, tier
+		// The name of a finished sandbox is free.
+		if _, err := tx.Exec(ctx, `DELETE FROM sandboxes WHERE project_id = $1::uuid AND name = $2 AND state IN ('deleted', 'expired')`,
+			sandbox.ProjectID, sandbox.Name); err != nil {
+			return err
+		}
+		item, err = insertSandbox(ctx, tx, tenantID, sandbox, time.Now().UTC().Add(time.Duration(sandbox.TTLSeconds)*time.Second))
+		return err
+	})
+	return item, err
+}
+
+// WantedSandbox is what the agent has to have (agent/src/sandbox.rs).
+type WantedSandbox struct {
+	ID          string            `json:"id"`
+	Generation  int64             `json:"generation"`
+	Fresh       bool              `json:"fresh"`
+	Want        string            `json:"want"`
+	Tier        string            `json:"tier"`
+	Image       string            `json:"image"`
+	CPU         int32             `json:"cpu"`
+	MemoryMB    int32             `json:"memory_mb"`
+	DiskMB      int32             `json:"disk_mb"`
+	Env         map[string]string `json:"env"`
+	Secrets     map[string]string `json:"secrets"`
+	EgressMode  string            `json:"egress_mode"`
+	EgressAllow []string          `json:"egress_allow"`
+	ExpiresAt   int64             `json:"expires_at"`
+}
+
+// WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
+// in the list is removed.
+func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (wanted []WantedSandbox, err error) {
+	wanted = []WantedSandbox{}
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		items, err := querySandboxes(ctx, tx, `WHERE s.node_id = $1::uuid AND s.state NOT IN ('expired', 'deleted') AND s.expires_at > NOW() ORDER BY s.created_at`, nodeID)
+		if err != nil {
+			return err
+		}
+		for _, item := range items {
+			secrets, err := decodeEnvironmentJSON(item.secrets)
+			if err != nil {
+				return fmt.Errorf("secrets of the sandbox %s: %w", item.ID, err)
+			}
+			wanted = append(wanted, WantedSandbox{
+				ID: item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
+				Want: SandboxWanted(item.State), Tier: item.Tier, Image: sandboxImageForTemplate(item.Template),
+				CPU: item.CPU, MemoryMB: item.MemoryMB, DiskMB: item.DiskMB, Env: item.Env, Secrets: secrets,
+				EgressMode: item.EgressMode, EgressAllow: item.EgressAllow, ExpiresAt: item.ExpiresAt.Unix(),
+			})
+		}
+		return nil
+	})
+	return wanted, err
+}
+
+// ReportSandbox saves what a node says of one of its sandboxes. A report of a start before the last one does not
+// count, and one that the state does not expect changes nothing.
+func ReportSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID, sandboxID string, generation int64, state, message string) error {
+	if !slices.Contains([]string{SandboxRunning, SandboxStopped, SandboxFailed}, state) {
+		return nil
+	}
+	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			UPDATE sandboxes SET state = $4, state_message = $5, pool_ready = $4 = 'running', updated_at = NOW(),
+				last_active_at = CASE WHEN $4 = 'running' THEN NOW() ELSE last_active_at END
+			WHERE id::text = $1 AND node_id = $2::uuid AND generation = $3 AND state = ANY($6)`,
+			sandboxID, nodeID, generation, state, truncateText(message, 500), sandboxesThatMove(state))
+		return err
+	})
+}
+
+func truncateText(text string, most int) string {
+	if len(text) <= most {
+		return text
+	}
+	return strings.ToValidUTF8(text[:most], "")
+}
+
+// SetNodeSandboxes saves what a node can run. Its agent says it each time that it connects.
+func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor string, network bool) error {
+	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4 WHERE id = $1::uuid`,
+			nodeID, nonNil(tiers), truncateText(gvisor, 80), network)
+		return err
+	})
+}
+
+// TouchSandbox says that somebody uses it.
+func TouchSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string) error {
+	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE sandboxes SET last_active_at = NOW() WHERE id::text = $1`, sandboxID)
+		return err
+	})
+}
+
+// StopIdleSandboxes stops the ones that nobody used for their time.
+func StopIdleSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string) (count int64, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+			UPDATE sandboxes SET state = 'stopping', state_message = 'nobody used it', pool_ready = FALSE, updated_at = NOW()
+			WHERE state = 'running' AND node_id IS NOT NULL AND idle_timeout_seconds > 0
+			  AND last_active_at < NOW() - idle_timeout_seconds * INTERVAL '1 second'`)
+		count = tag.RowsAffected()
+		return err
+	})
+	return count, err
+}
+
+// ExtendSandbox moves its end to that many seconds from now.
+func ExtendSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string, seconds int32) (item Sandbox, err error) {
+	if seconds < 1 || seconds > maxSandboxTTLSeconds {
+		return Sandbox{}, fmt.Errorf("%w: ttl_seconds must be between 1 and %d", ErrInvalidSandbox, maxSandboxTTLSeconds)
+	}
+	return changeSandbox(ctx, pool, tenantID, sandboxID, `ttl_seconds = $2::int, expires_at = NOW() + $2::int * INTERVAL '1 second'`, seconds)
+}
+
+func SetSandboxEgress(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, mode string, allow []string) (Sandbox, error) {
+	return changeSandbox(ctx, pool, tenantID, sandboxID, `egress_mode = $2, egress_allow = $3`, mode, nonNil(allow))
+}
+
+func SetSandboxPorts(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string, ports []SandboxPort) (Sandbox, error) {
+	if ports == nil {
+		ports = []SandboxPort{}
+	}
+	return changeSandbox(ctx, pool, tenantID, sandboxID, `ports = $2`, ports)
+}
+
+func changeSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, set string, args ...any) (item Sandbox, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE sandboxes SET `+set+`, updated_at = NOW()
+			WHERE id::text = $1 AND state NOT IN ('expired', 'deleted') AND expires_at > NOW()`, append([]any{sandboxID}, args...)...); err != nil {
+			return err
+		}
+		item, err = oneSandbox(ctx, tx, sandboxID)
+		return err
+	})
+	return item, err
+}
+
+var (
+	sandboxDomain   = regexp.MustCompile(`^(\*\.)?([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+	sandboxVariable = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	// The panel, the nodes and the data of the cloud are in one of these, or the agent closes them.
+	sandboxNever   = prefixes("0.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "192.0.0.0/24", "198.18.0.0/15", "224.0.0.0/3")
+	sandboxPrivate = prefixes("10.0.0.0/8", "100.64.0.0/10", "172.16.0.0/12", "192.168.0.0/16")
+)
+
+func prefixes(texts ...string) (out []netip.Prefix) {
+	for _, text := range texts {
+		out = append(out, netip.MustParsePrefix(text))
+	}
+	return out
+}
+
+// NormalizeSandboxEgress checks the addresses that a sandbox can reach, and says which ones are in a private
+// network: only one address with its port can be.
+func NormalizeSandboxEgress(allow []string) (out, private []string, err error) {
+	if len(allow) > 100 {
+		return nil, nil, fmt.Errorf("%w: at most 100 addresses", ErrInvalidSandbox)
+	}
+	for _, text := range allow {
+		text = strings.ToLower(strings.TrimSpace(text))
+		host, port, hasPort := strings.Cut(text, ":")
+		if number, err := strconv.ParseUint(port, 10, 16); hasPort && (err != nil || number == 0) {
+			return nil, nil, fmt.Errorf("%w: %q is not a name, an IPv4 address or a range, with a port after \":\" if you want", ErrInvalidSandbox, text)
+		}
+		if prefix, ok := parseIPv4(host); ok {
+			overlaps := func(p netip.Prefix) bool { return p.Overlaps(prefix) }
+			if prefix.Bits() > 0 && slices.ContainsFunc(sandboxNever, overlaps) {
+				return nil, nil, fmt.Errorf("%w: %s cannot be opened: it belongs to the server or its cloud", ErrInvalidSandbox, text)
+			}
+			if prefix.Bits() > 0 && slices.ContainsFunc(sandboxPrivate, overlaps) {
+				if prefix.Bits() != 32 || !hasPort {
+					return nil, nil, fmt.Errorf("%w: %s is in a private network: open one address with its port, such as 192.168.1.20:11434", ErrInvalidSandbox, text)
+				}
+				private = append(private, text)
+			}
+		} else if len(host) > 253 || !sandboxDomain.MatchString(host) {
+			return nil, nil, fmt.Errorf("%w: %q is not a name, an IPv4 address or a range, with a port after \":\" if you want", ErrInvalidSandbox, text)
+		}
+		if !slices.Contains(out, text) {
+			out = append(out, text)
+		}
+	}
+	return out, private, nil
+}
+
+func parseIPv4(text string) (netip.Prefix, bool) {
+	prefix, err := netip.ParsePrefix(text)
+	if err != nil {
+		address, err := netip.ParseAddr(text)
+		if err != nil {
+			return netip.Prefix{}, false
+		}
+		prefix = netip.PrefixFrom(address, address.BitLen())
+	}
+	return prefix.Masked(), prefix.Addr().Is4()
+}
+
+// normalizeOnNode checks what only a sandbox of a node has.
+func normalizeOnNode(sandbox Sandbox) (Sandbox, error) {
+	switch sandbox.Isolation {
+	case "":
+		sandbox.Isolation = SandboxBestAvailable
+	case SandboxBestAvailable, SandboxRequireGVisor, SandboxRequireMicroVM, SandboxAllowContainer:
+	default:
+		return Sandbox{}, fmt.Errorf("%w: isolation must be best-available, require-gvisor, require-microvm or allow-container", ErrInvalidSandbox)
+	}
+	if sandbox.IdleSeconds != 0 && (sandbox.IdleSeconds < 60 || sandbox.IdleSeconds > maxSandboxTTLSeconds) {
+		return Sandbox{}, fmt.Errorf("%w: idle_timeout_seconds must be 0, or between 60 and %d", ErrInvalidSandbox, maxSandboxTTLSeconds)
+	}
+	most := int32(sandboxDiskBytes() >> 20)
+	if sandbox.DiskMB == 0 {
+		sandbox.DiskMB = most
+	}
+	if sandbox.DiskMB < 16 || sandbox.DiskMB > most {
+		return Sandbox{}, fmt.Errorf("%w: disk_mb must be between 16 and %d", ErrInvalidSandbox, most)
+	}
+	if len(sandbox.EgressAllow) > 0 && sandbox.EgressMode != "restricted" {
+		return Sandbox{}, fmt.Errorf("%w: egress_allow needs the egress_mode restricted", ErrInvalidSandbox)
+	}
+	allow, _, err := NormalizeSandboxEgress(sandbox.EgressAllow)
+	sandbox.EgressAllow = allow
+	return sandbox, err
+}
+
+// CheckSandboxVariables is for the variables and the secrets of a sandbox or a command.
+func CheckSandboxVariables(maps ...map[string]string) error {
+	size := 0
+	for _, variables := range maps {
+		for name, value := range variables {
+			if !sandboxVariable.MatchString(name) {
+				return fmt.Errorf("%w: %q is not a name for a variable", ErrInvalidSandbox, name)
+			}
+			if strings.ContainsRune(value, 0) {
+				return fmt.Errorf("%w: the variable %s has a character that cannot be there", ErrInvalidSandbox, name)
+			}
+			size += len(name) + len(value)
+		}
+	}
+	if size > 128<<10 {
+		return fmt.Errorf("%w: the variables have more than 128 KiB together", ErrInvalidSandbox)
+	}
+	return nil
+}
+
+// HasSandboxNode says if one of the connected nodes can run sandboxes.
+func HasSandboxNode(ctx context.Context, pool *pgxpool.Pool, tenantID string, connected []string) (found bool, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM nodes WHERE id::text = ANY($1) AND sandbox_tiers <> '{}' AND NOT cordoned)`, nonNil(connected)).Scan(&found)
+	})
+	return found, err
+}
+
+// CheckSandboxNetwork fails when the place of a sandbox cannot do what its network needs.
+func CheckSandboxNetwork(ctx context.Context, pool *pgxpool.Pool, tenantID string, item Sandbox) error {
+	if item.NodeID == "" {
+		return SandboxProblemf(SandboxUnsupported, "the network of a sandbox on the server of the panel cannot change: connect a node and create it again")
+	}
+	if !item.needsNetwork() {
+		return nil
+	}
+	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		var network bool
+		if err := tx.QueryRow(ctx, `SELECT sandbox_network FROM nodes WHERE id = $1::uuid`, item.NodeID).Scan(&network); err != nil {
+			return err
+		}
+		if !network {
+			return SandboxProblemf(SandboxUnsupported, "the node %s cannot limit the internet of a sandbox: its agent has to run as a service of the server, with nftables installed", item.NodeName)
+		}
+		return nil
+	})
+}
+
+// SandboxForPort finds a sandbox for a visitor, who has no organization. The id has no hyphens.
+func SandboxForPort(ctx context.Context, systemPool *pgxpool.Pool, id string) (Sandbox, error) {
+	rows, err := systemPool.Query(ctx, `SELECT `+sandboxColumns+` FROM sandboxes s WHERE s.id = $1::uuid AND s.state = 'running' AND s.expires_at > NOW()`, id)
+	if err != nil {
+		return Sandbox{}, err
+	}
+	item, err := pgx.CollectExactlyOneRow(rows, scanSandbox)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrSandboxNotFound
+	}
+	return item, err
+}

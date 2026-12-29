@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Sandboxes on a node (#395, #405): starts a panel and an agent on this host, and does the same things in each
+# isolation that the node has (control-plane/internal/api/sandbox_live_test.go).
+#
+#   sudo -E test/smoke/sandboxes.sh
+#
+# It needs Docker, nftables and root for the rules of the network. It only removes what it created.
+#
+# Env: NORIX_CP_BIN, NORIX_AGENT_BIN (built when unset), NORIX_SANDBOX_TIERS ("container gvisor")
+set -euo pipefail
+
+PG_PORT="${PG_PORT:-55437}"
+CP_PORT="${CP_PORT:-18337}"
+export NORIX_SANDBOX_TIERS="${NORIX_SANDBOX_TIERS:-container gvisor}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
+# shellcheck source=../lib/rpc.sh
+source "$ROOT/test/lib/rpc.sh"
+for tool in docker jq curl openssl nft ip python3 go; do
+  command -v "$tool" >/dev/null || { echo "error: $tool required" >&2; exit 1; }
+done
+
+WORK="$(mktemp -d)"
+LAB="norix-sbx-$$"
+PG="norix-smoke-sandboxes-$$" CP_PID="" AGENT_PID="" LAB_PID="" NODE=""
+log() { printf '[sandboxes] %s\n' "$*"; }
+fail() {
+  echo "error: $*" >&2
+  for name in cp agent; do echo "--- $name log" >&2; tail -30 "$WORK/$name.log" >&2 || true; done
+  exit 1
+}
+cleanup() {
+  for pid in $AGENT_PID $CP_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
+  [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
+  docker rm -fv "$PG" >/dev/null 2>&1 || true
+  nft delete table inet norix_sandbox 2>/dev/null || true
+  docker network rm norix-sandboxes >/dev/null 2>&1 || true
+  ip netns del "$LAB" 2>/dev/null || true
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+if [[ -z "${NORIX_CP_BIN:-}" ]]; then
+  NORIX_CP_BIN="$WORK/norix-control-plane"
+  (cd "$ROOT/control-plane" && go build -o "$NORIX_CP_BIN" ./cmd/server)
+fi
+[[ -n "${NORIX_AGENT_BIN:-}" ]] || NORIX_AGENT_BIN="$(cd "$ROOT/agent" && cargo build --message-format=json-render-diagnostics | jq -r 'select(.executable != null) | .executable' | tail -1)"
+
+docker run -d --name "$PG" -e POSTGRES_DB=norix -e POSTGRES_USER=norix -e POSTGRES_PASSWORD=smoke \
+  -p "127.0.0.1:${PG_PORT}:5432" postgres:16-alpine >/dev/null
+sql() { docker exec "$PG" psql -h 127.0.0.1 -U norix -d norix -Atqc "$1"; }
+until_is() {
+  local want="$1" got=""; shift
+  for _ in $(seq 240); do
+    got="$("$@" 2>/dev/null || true)"
+    [[ "$got" == "$want" ]] && return 0
+    sleep 0.5
+  done
+  fail "expected '$want', got '$got' from: $*"
+}
+until_is 1 sql 'select 1'
+sql "CREATE ROLE norix_app LOGIN PASSWORD 'smoke'" >/dev/null
+
+# The internet of the test: 203.0.113.2 and .3, and 192.168.177.20 as a machine of the private network.
+ip netns add "$LAB"
+ip link add nxlab0 type veth peer name eth0 netns "$LAB"
+ip address add 203.0.113.1/24 dev nxlab0
+ip address add 192.168.177.1/24 dev nxlab0
+ip link set nxlab0 up
+for address in 203.0.113.2/24 203.0.113.3/24 192.168.177.20/24; do ip -n "$LAB" address add "$address" dev eth0; done
+ip -n "$LAB" link set eth0 up
+ip -n "$LAB" link set lo up
+ip -n "$LAB" route add default via 203.0.113.1
+ip netns exec "$LAB" python3 "$ROOT/test/smoke/sandbox_internet.py" >"$WORK/lab.log" 2>&1 &
+LAB_PID=$!
+
+SECRETS_KEY="$(openssl rand -hex 32)"
+export NORIX_SANDBOX_DOMAIN="http://sandbox.localhost:${CP_PORT}"
+start_cp() {
+  # From an empty directory: the control plane reads the .env of the current one.
+  (cd "$WORK" && exec env DATABASE_URL="postgres://norix_app:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
+    MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
+    HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB=256 \
+    NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
+    "$NORIX_CP_BIN" >>"$WORK/cp.log" 2>&1) &
+  CP_PID=$!
+  wait_http_ok "$NORIX_CP_URL/healthz" 60
+}
+start_agent() {
+  env NORIX_CONTROL_PLANE_URL="$NORIX_CP_URL" NORIX_JOIN_TOKEN="$JOIN" NORIX_NODE_NAME=one \
+    NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=2 NORIX_SANDBOX_DNS=203.0.113.2 "$NORIX_AGENT_BIN" >>"$WORK/agent.log" 2>&1 &
+  AGENT_PID=$!
+}
+start_cp
+NORIX_TOKEN="$(norix_rpc_ok v1.AuthService/CreateInitialAdmin \
+  "{\"organizationName\":\"smoke\",\"adminName\":\"Smoke\",\"adminEmail\":\"smoke@norix.test\",\"adminPassword\":\"SandboxSmoke1!\",\"bootstrapToken\":\"$(norix_bootstrap_token "$SECRETS_KEY")\"}" | jq -r .token)"
+rpc() { norix_rpc_ok "v1.$1" "$2" "$NORIX_TOKEN"; }
+JOIN="$(rpc AgentService/CreateJoinToken '{"nodeName":"one","ttlSeconds":3600}' | jq -r .token)"
+start_agent
+until_is "$NORIX_SANDBOX_TIERS t" sql "select array_to_string(sandbox_tiers, ' ') || ' ' || sandbox_network::text::char(1) from nodes where name='one' and status='online'"
+NODE="$(sql "select id from nodes where name='one'")"
+log "the node can run: $NORIX_SANDBOX_TIERS"
+NORIX_SANDBOX_PROJECT="$(rpc ProjectService/CreateProject '{"name":"smoke"}' | jq -r .project.id)"
+export NORIX_TOKEN NORIX_SANDBOX_PROJECT
+
+(cd "$ROOT/control-plane" && NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLiveSandbox}" -count=1 -v ${GO_TEST_ARGS:-}) || fail "the tests failed"
+
+there() { docker ps -aq --filter "label=norix.sandbox_node=$NODE" | wc -l; }
+until_is 0 there
+log "nothing is left on the node"
+
+# The panel and the agent start again, and each one finds what the other has.
+ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"stays\",\"memoryMb\":128}" | jq -r .sandbox.id)"
+run() { rpc SandboxService/ExecSandbox "$(jq -nc --arg id "$ID" --arg c "$1" '{id:$id, command:["sh","-c",$c]}')" | jq -r .output | tail -n +3; }
+run 'echo kept >/root/file' >/dev/null
+kill -9 "$CP_PID" "$AGENT_PID"; wait "$CP_PID" "$AGENT_PID" 2>/dev/null || true
+start_cp
+start_agent
+until_is kept run 'cat /root/file'
+log "the sandbox is the same after the panel and the agent start again"
+# Destroyed while the agent is away.
+kill -9 "$AGENT_PID"; wait "$AGENT_PID" 2>/dev/null || true
+rpc SandboxService/DestroySandbox "{\"id\":\"$ID\"}" >/dev/null
+[[ "$(there)" == 1 ]] || fail "somebody else removed the container"
+start_agent
+until_is 0 there
+log "ok"

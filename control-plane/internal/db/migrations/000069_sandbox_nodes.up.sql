@@ -27,4 +27,6 @@ CREATE INDEX sandboxes_node_idx ON sandboxes (node_id) WHERE state NOT IN ('expi
 -- What each node can run (#387): container, gvisor.
 ALTER TABLE nodes
     ADD COLUMN sandbox_tiers TEXT[] NOT NULL DEFAULT '{}',
-    ADD COLUMN gvisor_version TEXT NOT NULL DEFAULT '';
+    ADD COLUMN gvisor_version TEXT NOT NULL DEFAULT '',
+    -- It can open the network of a sandbox to some addresses only (#405).
+    ADD COLUMN sandbox_network BOOLEAN NOT NULL DEFAULT FALSE;

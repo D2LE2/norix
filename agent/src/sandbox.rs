@@ -31,6 +31,8 @@ pub(crate) const MARK: &str = "NORIX_OPERATION";
 pub(crate) struct Wanted {
     pub id: String,
     pub generation: i64,
+    /// It never ran: only then its container can be made.
+    pub fresh: bool,
     /// `run`, or stopped with its files.
     pub want: String,
     pub tier: String,
@@ -267,6 +269,9 @@ impl Sandboxes {
     }
 
     fn report(&self, item: &Wanted, state: &'static str, message: String) {
+        if state.is_empty() {
+            return;
+        }
         let report = Report {
             id: item.id.clone(),
             generation: item.generation,
@@ -282,6 +287,12 @@ impl Sandboxes {
         let name = container_name(&item.id);
         let format = "{{.State.Running}} {{.HostConfig.Runtime}}";
         let found = docker(&["inspect", "--type", "container", "-f", format, &name]).await;
+        if let Err(error) = &found {
+            // When Docker does not answer, nobody knows how the sandbox is.
+            if !format!("{error:#}").to_lowercase().contains("no such") {
+                return Ok("");
+            }
+        }
         if item.want != "run" || item.expires_at <= now() {
             if found.is_ok_and(|text| text.starts_with("true")) {
                 docker(&["stop", "-t", "3", &name]).await?;
@@ -323,6 +334,10 @@ impl Sandboxes {
             Ok(text) if text.starts_with("true") => {}
             Ok(_) => drop(engine(&["start", &name], START_TIME).await?),
             Err(_) => {
+                ensure!(
+                    item.fresh,
+                    "somebody removed its container from the server, with its files"
+                );
                 let args = self.run_args(item, &name, connected);
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
                 if let Err(error) = engine(&args, START_TIME).await {

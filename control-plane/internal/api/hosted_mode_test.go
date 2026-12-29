@@ -29,8 +29,8 @@ func TestHostedModeRunsNothingOnThePanel(t *testing.T) {
 		Runtime: "container", MemoryLimitMB: 64, ContainerPort: 80, ReplicaCount: 1}, db.AuditActor{})
 	f.must(err)
 	for _, test := range []struct{ procedure, body, want string }{
-		{"SandboxService/CreateSandbox", `{"projectId":"` + project + `","name":"lab"}`, "sandboxes are off"},
-		{"SandboxService/RunSandbox", `{"projectId":"` + project + `","command":["true"]}`, "sandboxes are off"},
+		{"SandboxService/CreateSandbox", `{"projectId":"` + project + `","name":"lab"}`, "no node can run sandboxes"},
+		{"SandboxService/RunSandbox", `{"projectId":"` + project + `","command":["true"]}`, "no node can run sandboxes"},
 		{"SandboxService/ExecSandbox", `{"id":"` + sandbox + `","command":["true"]}`, "sandboxes are off"},
 		{"WorkloadService/AnalyzeComposeFromGit", `{"gitUrl":"https://github.com/D2LE2/norix.git"}`, "does not copy repositories"},
 		{"WorkloadService/DeployFromGit", `{"workloadId":"` + app.ID + `","gitUrl":"https://github.com/D2LE2/norix.git","containerPort":80}`, "connect one in Nodes"},
