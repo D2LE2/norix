@@ -194,6 +194,10 @@ func TestLiveSandboxCommands(t *testing.T) {
 		if out.stdout != "blue sky 7\nlines /tmp typed\n" || out.stderr != "bad\n" || out.code != 5 {
 			t.Errorf("%+v", out)
 		}
+		// Names that would change a program of the server if it got them.
+		if out := s.exec(object{"env": object{"DOCKER_HOST": "tcp://127.0.0.1:1", "PATH": "/bin:/usr/bin", "DOCKER_CONFIG": "/none"}}, "sh", "-c", "echo $DOCKER_HOST"); out.stdout != "tcp://127.0.0.1:1\n" {
+			t.Errorf("a variable of the engine: %+v", out)
+		}
 		if out := s.exec(nil, "/no/such/program"); out.code != 126 && out.code != 127 {
 			t.Errorf("a program that does not exist: %+v", out)
 		}

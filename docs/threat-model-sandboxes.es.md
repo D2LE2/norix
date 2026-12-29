@@ -1,0 +1,50 @@
+# Modelo de amenazas de los sandboxes
+
+Qué puede salir mal cuando Norix ejecuta código en el que nadie confía, qué lo detiene y qué prueba lo comprueba (#419). La guía para las personas es [Sandboxes](./user/es/sandboxes.md); esta página es para quien cambia el código o decide si le basta.
+
+## Quién ataca y qué quiere
+
+| Quién | Tiene | Quiere |
+|---|---|---|
+| El código de un sandbox | Root dentro de su sandbox, y tiempo | El nodo, otros sandboxes, la red privada, el panel, o pararlos |
+| Alguien con la dirección de un puerto | Un navegador | El puerto de otro sandbox, o una sesión del panel |
+| Un miembro u otra organización | Una cuenta del panel | Sandboxes que no son suyos |
+| Un cliente lento o que se va | Una conexión | Dejar programas en marcha, o llenar la memoria del panel |
+
+Confiamos en: los administradores de la organización, que ya pueden ejecutar lo que quieran en sus nodos; el servidor del panel; el agent; Docker, gVisor y el kernel del nodo.
+
+## Qué los detiene
+
+| Ataque | Qué lo detiene | Dónde | Prueba |
+|---|---|---|---|
+| Salir con una llamada al kernel | gVisor responde a las llamadas. En un contenedor, solo seccomp y menos permisos: no basta, y la guía lo dice | `agent/src/sandbox.rs` | `TestLiveSandboxIsolationIsNeverLower`, `TestLiveHostileCannotGetPower` |
+| Recibir menos aislamiento del pedido | El panel elige el nivel y el agent rechaza otro. Un nodo ofrece gVisor solo después de ejecutar un programa en él | `sandbox_nodes.go`, `sandbox.rs` | `TestChooseSandboxNode` |
+| Conseguir poderes dentro | Seis capacidades, `no-new-privileges`, sin dispositivos ni carpetas del servidor | `sandbox.rs` | `TestLiveHostileCannotGetPower` |
+| Llegar al nodo, al panel o a la red privada | nftables en el nodo: todo cerrado, y los rangos privados antes de cualquier permiso. Se rechaza después de que Docker cambie la dirección, así que un puerto publicado no lo abre | `agent/src/sandbox_net.rs` | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet` |
+| Llegar a otro sandbox | El puente no pasa nada entre ellos | `sandbox_net.rs` | `TestLiveSandboxesDoNotSeeEachOther` |
+| Usar la dirección de otro sandbox | Sin `NET_ADMIN` ni `NET_RAW` | `sandbox.rs` | `TestLiveHostileCannotGetPower` |
+| Sacar datos en los nombres del DNS | Un nombre no permitido nunca se pregunta fuera | `sandbox_net.rs` | `a_name_that_is_not_allowed_is_never_asked` |
+| Un nombre público con una dirección privada | Los rangos privados también están cerrados para los nombres | `sandbox_net.rs` | `TestLiveSandboxInternet` (`rebind.test`) |
+| Parar el nodo: memoria, procesadores, procesos, disco | Límites del contenedor, y una mirada al disco cada 15 segundos | `sandbox.rs` | `TestLiveHostileCannotStopTheNode`, `TestLiveSandboxOverItsDisk` |
+| Llenar con salida la memoria del panel o del agent | Cada canal se detiene tras 256 KiB que nadie ha leído | `sandboxhub/hub.go`, `sandbox_channel.rs` | `TestTheWindow` |
+| Mentir en las respuestas: nombres, tamaños, programas falsos | El panel lee números y los comprueba; una ruta es solo texto; un archivo se envía como descarga, nunca como página | `sandbox_files.go` | `TestLiveHostileAnswers` |
+| Cambiar un programa del servidor con una variable | Los comandos arrancan con la API de Docker: una variable como `LD_PRELOAD` nunca llega a un programa del servidor | `sandbox_channel.rs` | `TestLiveSandboxCommands` |
+| Robar la sesión del panel desde un puerto | Otro dominio. Los tokens y la cookie de Norix se quitan antes de que entre la petición, y una cookie no sale de su dirección | `sandbox_ports.go` | `TestLiveSandboxPorts` |
+| Leer secretos | Cifrados en la base de datos, nunca en una respuesta, la imagen, la descripción ni el registro | `sandbox_nodes.go` | `TestLiveSandboxSecrets` |
+| Ver o usar el sandbox de otra organización | La misma comprobación que el resto de la API, y seguridad por filas. La respuesta es la misma que para uno que no existe | `sandbox.go` | `TestAnotherOrganizationLearnsNothing` |
+| Quedarse después del final | El agent lo para a su hora, también sin el panel, y quita lo que no está en la lista del panel | `sandbox.rs` | `test/smoke/sandboxes.sh` |
+
+`test/smoke/sandboxes.sh` ejecuta las pruebas reales dos veces en CI, en un nodo sin gVisor y en uno con él. Un fallo impide unir los cambios y, por tanto, publicar.
+
+## Lo que aceptamos
+
+- **Un agujero nuevo en gVisor o en el kernel.** Es una barrera, no dos. Para código de personas que quieren atacarte, da a los sandboxes nodos propios y actualiza gVisor (`scripts/install-gvisor.sh` tiene la versión).
+- **Canales a través del hardware** (Spectre y otros), y medir lo que hacen los vecinos.
+- **El número de archivos.** Norix limita los bytes y no cuántos archivos hay: muchos vacíos pueden gastar todos los inodos del disco del nodo.
+- **Lo que se permitió.** Un sandbox puede enviar cualquier cosa a una dirección que abriste, y una CDN tiene muchos sitios en una dirección. Está previsto un proxy que añada las credenciales sin dárselas al sandbox (#435).
+- **El agent es root en su nodo** y habla con Docker. Quien controla el panel controla los nodos ([ADR-004](./adr/ADR-004-agent-auth.md)).
+- **Todavía no lo ha revisado nadie de fuera** (#476).
+
+Las micro-VM, que ponen una segunda barrera, son el objetivo de la v1.3.0 ([ADR-010](./adr/ADR-010-sandbox-isolation-tiers.md)). Hasta entonces, nada de esto se ha probado con KVM.
+
+Si encuentras una salida, no la escribas en un issue: [SECURITY.es.md](../SECURITY.es.md).
