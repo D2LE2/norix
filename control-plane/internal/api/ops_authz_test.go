@@ -69,6 +69,8 @@ func TestOpsEndpointsAuthorization(t *testing.T) {
 	mux.HandleFunc("/api/ops/backups/{backupID}/download", OpsBackupDownloadHandler(appPool, systemPool))
 	mux.HandleFunc("/api/ops/backups/{backupID}/restore", OpsRestoreHandler(appPool, systemPool))
 	mux.HandleFunc("/api/ops/logs/ingest", OpsLogsIngestHandler(appPool, systemPool))
+	mux.HandleFunc("/api/ops/audit/export", OpsAuditExportHandler(appPool, systemPool))
+	mux.HandleFunc("/api/ops/usage/export", OpsUsageExportHandler(appPool, systemPool))
 	mux.HandleFunc("/metrics", PrometheusMetricsHandler(appPool, systemPool))
 	do := func(who, method, path string) int {
 		request := httptest.NewRequest(method, path, strings.NewReader("{}"))

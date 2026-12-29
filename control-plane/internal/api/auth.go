@@ -262,6 +262,9 @@ func (service AuthService) CreatePersonalAccessToken(ctx context.Context, reques
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
+	if err := requirePerson(identity); err != nil {
+		return nil, err
+	}
 	name := strings.TrimSpace(request.GetName())
 	if name == "" {
 		return nil, invalidArgument("name is required")

@@ -202,13 +202,13 @@ func ChangeRole(ctx context.Context, pool *pgxpool.Pool, organizationID, userID,
 	})
 }
 
-// RemovePerson deletes the account with its sessions and tokens: the person is out at once.
 // cancelInvitationsOf stops who loses the role from coming back with a link that they made before.
 func cancelInvitationsOf(ctx context.Context, tx pgx.Tx, organizationID, email string) error {
 	_, err := tx.Exec(ctx, `DELETE FROM organization_invitations WHERE organization_id = $1::uuid AND lower(invited_by) = lower($2)`, organizationID, email)
 	return err
 }
 
+// RemovePerson deletes the account with its sessions and tokens: the person is out at once.
 func RemovePerson(ctx context.Context, pool *pgxpool.Pool, organizationID, userID string, actor AuditActor) error {
 	return changePerson(ctx, pool, organizationID, userID, actor, func(tx pgx.Tx, email, _ string) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE organization_id = $1::uuid AND user_id = $2::uuid`, organizationID, userID); err != nil {

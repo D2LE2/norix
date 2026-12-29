@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -38,6 +39,18 @@ func TestBackupDestinationRoles(t *testing.T) {
 		}
 		if status, _ := call("nobody", method, `{}`); status != http.StatusUnauthorized {
 			t.Errorf("%s of nobody = %d", method, status)
+		}
+	}
+	// A stolen access token cannot send the next backups to another place.
+	_, created := f.call(owner, "AuthService/CreatePersonalAccessToken", `{"name":"ci"}`)
+	var token struct{ Plaintext string }
+	f.must(json.Unmarshal([]byte(created), &token))
+	if status, body := call(token.Plaintext, "GET", ""); status != http.StatusOK {
+		t.Errorf("GET with a token = %d %s", status, body)
+	}
+	for _, method := range []string{"PUT", "POST"} {
+		if status, _ := call(token.Plaintext, method, `{}`); status != http.StatusUnauthorized {
+			t.Errorf("%s with a token = %d", method, status)
 		}
 	}
 	if status, body := call(owner, "PUT", `{"service":"other","endpoint":"http://169.254.169.254","bucket":"latest","access_key_id":"a","secret_key":"b"}`); status != http.StatusBadRequest || !strings.Contains(body, "not allowed") {

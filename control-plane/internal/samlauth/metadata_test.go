@@ -73,7 +73,7 @@ func TestEmailAndNameFromAttributes(t *testing.T) {
 
 func TestEmailAndNameFromNameID(t *testing.T) {
 	assertion := &saml.Assertion{
-		Subject: &saml.Subject{NameID: &saml.NameID{Value: "jit@example.com"}},
+		Subject: &saml.Subject{NameID: &saml.NameID{Value: "jit@example.com", Format: string(saml.EmailAddressNameIDFormat)}},
 	}
 	email, _, err := EmailAndName(assertion)
 	if err != nil {
@@ -81,5 +81,12 @@ func TestEmailAndNameFromNameID(t *testing.T) {
 	}
 	if email != "jit@example.com" {
 		t.Fatalf("got %q", email)
+	}
+	// A name that only looks like an email can be the one of another person.
+	for _, format := range []saml.NameIDFormat{"", saml.PersistentNameIDFormat, saml.UnspecifiedNameIDFormat} {
+		assertion.Subject.NameID.Format = string(format)
+		if email, _, err := EmailAndName(assertion); err == nil {
+			t.Fatalf("%q was accepted as the email %s", format, email)
+		}
 	}
 }
