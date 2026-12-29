@@ -14,8 +14,8 @@ import (
 // revoked (#678).
 func TestAnAccessTokenGivesNoOtherAccess(t *testing.T) {
 	f := newAPIFixture(t)
-	_, owner := f.login(f.org, "owner")
-	_, created := f.call(owner, "AuthService/CreatePersonalAccessToken", `{"name":"ci"}`)
+	_, admin := f.login(f.org, "admin")
+	_, created := f.call(admin, "AuthService/CreatePersonalAccessToken", `{"name":"ci"}`)
 	var token struct{ Plaintext string }
 	f.must(json.Unmarshal([]byte(created), &token))
 	if code, _ := f.call(token.Plaintext, "ProjectService/ListProjects", `{}`); code != http.StatusOK {

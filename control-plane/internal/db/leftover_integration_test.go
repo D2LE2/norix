@@ -293,3 +293,23 @@ func TestReportWithADeletedReplicaSavesTheOthers(t *testing.T) {
 		t.Fatalf("status = %s, want failed", got)
 	}
 }
+
+// A node only reports the apps that it has, also with the identifier of the app instead of the one of its replica (#678).
+func TestANodeDoesNotReportTheAppOfAnother(t *testing.T) {
+	f := newAdoptFixture(t)
+	f.deploy()
+	other := f.addNode("other")
+	status := func() (status string) {
+		f.must(f.admin.QueryRow(f.ctx, `SELECT status FROM workloads WHERE id = $1::uuid`, f.workload).Scan(&status))
+		return status
+	}
+	before := status()
+	f.reportFrom(other, f.workload, "failed", "c9", 99)
+	if after := status(); after != before {
+		t.Fatalf("another node changed the app from %s to %s", before, after)
+	}
+	f.reportFrom(f.node, f.workload, "failed", "c9", 99)
+	if after := status(); after == before {
+		t.Fatalf("its own node cannot report it: %s", after)
+	}
+}
