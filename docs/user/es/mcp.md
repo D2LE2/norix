@@ -30,6 +30,10 @@ Hemos probado Claude Code. Los otros dos siguen su documentación.
 | `norix_create` | Crear una app desde una imagen | No |
 | `norix_rollback` | Volver a la versión anterior | No |
 | `norix_scale` | Cambiar las réplicas | No |
+| `norix_sandboxes` | Los [sandboxes](./sandboxes.md) y cómo están | Sí |
+| `norix_sandbox_create`, `norix_sandbox_delete` | Crear un sandbox, sin internet si no permites una dirección, y borrarlo | No |
+| `norix_sandbox_run` | Ejecutar un comando en un sandbox | No |
+| `norix_sandbox_read`, `norix_sandbox_write` | Leer y escribir sus archivos | No |
 
 El asistente usa los nombres que ves en el panel. Si un nombre está en varios sitios, no hace nada y pregunta cuál es.
 
@@ -39,6 +43,7 @@ El asistente usa los nombres que ves en el panel. Si un nombre está en varios s
 - No hay ninguna herramienta que muestre el valor de las variables. Los logs sí llegan al modelo: no escribas secretos en ellos.
 - Los logs pueden llevar texto escrito por otras personas. Con **Mirar y cambiar**, revisa cada acción antes de aceptarla en tu asistente.
 - Cada cambio queda en la auditoría con el nombre del asistente (`assistant.scale`, `assistant.deploy`…), también si falla.
+- Un comando que un asistente ejecuta en un sandbox no alcanza tus apps ni tus servidores, solo lo que permitas. Lo que imprime sí llega al modelo.
 - Usa HTTPS en el panel: sin él, la clave viaja sin cifrar.
 - **Desconectar** corta el acceso al momento. Cada asistente puede hacer 120 peticiones por minuto.
 
