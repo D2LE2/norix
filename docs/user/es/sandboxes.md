@@ -121,6 +121,27 @@ Un archivo aparece completo o no aparece: una copia que se corta deja el de ante
 
 La terminal es un WebSocket, `/api/sandboxes/<id>/terminal`. El primer mensaje es texto con el tamaño, `{"columns":80,"rows":24}`; envíalo otra vez cuando cambie. Las teclas y la salida son mensajes binarios. Al final llega `{"exit":0}`.
 
+## Agentes de programación
+
+Un agente de programación ejecuta comandos sin preguntar. En un sandbox no puede tocar tu servidor, y solo alcanza su modelo y lo que permitas:
+
+```bash
+norix sandbox agents                      # Los que hay, y la clave que necesita cada uno
+export ANTHROPIC_API_KEY=…
+norix sandbox create --project <project-id> --name helper --agent freehand --secret ANTHROPIC_API_KEY --ttl 86400
+norix sandbox shell --id helper           # La primera vez instala el agente; después lo abre
+norix sandbox shell --id helper -- sh     # Una terminal normal, para mirar lo que hizo
+```
+
+- **El agente puede leer su propia clave**, y podría escribirla en lo que envía a su modelo. Usa una clave solo para esto, con un límite de gasto.
+- Mientras se instala, también alcanza los sitios de donde viene (`pypi.org`, `deb.debian.org`…), sin la clave. Después se cierran.
+- Para que pueda clonar un repositorio o instalar paquetes, añade `--allow github.com:443` al crearlo, o usa `norix sandbox egress` después.
+- Sus sesiones se quedan mientras exista el sandbox, también parado. **Destruir el sandbox borra su trabajo, sus sesiones y su clave.** Copia lo que quieras conservar.
+
+Norix no hace estos agentes ni los lleva dentro: cada sandbox instala el suyo desde sus autores. FreeHand está en fase alfa. Hemos comprobado cómo abre Norix un agente con uno de nuestras pruebas; FreeHand y Aider en sí todavía no se han probado aquí.
+
+También puede estar el tuyo: un archivo por agente en una carpeta del panel, y su ruta en `NORIX_SANDBOX_AGENTS_DIR`. [Los de Norix](../../../control-plane/internal/sandboxagents/agents) sirven de ejemplo. Si un archivo está mal, la lista dice cuál y qué campo.
+
 ## Puertos
 
 Un programa del sandbox puede tener una dirección: `https://8080-<id>.<tu dominio>`. Antes, da al panel un dominio solo para esto, con un comodín:
@@ -189,6 +210,7 @@ Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acce
 |---|---|---|
 | Panel | `NORIX_SANDBOX_DISK_MB` | Lo que puede escribir cada sandbox |
 | Panel | `NORIX_SANDBOX_DOMAIN` | El dominio de los puertos |
+| Panel | `NORIX_SANDBOX_AGENTS_DIR` | Una carpeta con tus propios agentes de programación |
 | Agent | `NORIX_SANDBOX_DNS` | El servidor DNS al que pregunta el agent. Sin él, los del nodo |
 
 ## Problemas

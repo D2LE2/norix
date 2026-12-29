@@ -17,7 +17,9 @@ ALTER TABLE sandboxes
     ADD COLUMN env_vars JSONB NOT NULL DEFAULT '{}'::jsonb,
     -- Encrypted, as the variables of the apps.
     ADD COLUMN secrets JSONB NOT NULL DEFAULT '{}'::jsonb,
-    ADD COLUMN ports JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ADD COLUMN ports JSONB NOT NULL DEFAULT '[]'::jsonb,
+    -- What it can reach when its coding agent is installed (#647). NULL: there is nothing to install.
+    ADD COLUMN agent_allow JSONB;
 
 UPDATE sandboxes SET tier = 'container', last_active_at = updated_at, state = CASE status
     WHEN 'pending' THEN 'creating' WHEN 'destroyed' THEN 'deleted' WHEN 'expired' THEN 'expired' ELSE 'running' END;

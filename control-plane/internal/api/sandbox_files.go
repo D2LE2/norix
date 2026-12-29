@@ -11,6 +11,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -433,6 +434,48 @@ func SandboxTerminalHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc 
 	}
 }
 
+// sandboxKeys reads what the person sends from the start, also while there is no program yet: without a reader,
+// the connection looks dead. What is typed before the program is lost.
+type sandboxKeys struct {
+	mu     sync.Mutex
+	size   sandboxTerminalStart
+	stream *sandboxStream
+}
+
+func (k *sandboxKeys) open(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, operation sandboxOperation) (sandboxStream, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	operation.Terminal, operation.Columns, operation.Rows = true, k.size.Columns, k.size.Rows
+	stream, err := openSandbox(ctx, pool, item, operation)
+	if err == nil {
+		k.stream = &stream
+	}
+	return stream, err
+}
+
+func (k *sandboxKeys) read(ctx context.Context, conn *websocket.Conn) {
+	for {
+		kind, data, err := conn.Read(ctx)
+		if err != nil {
+			return
+		}
+		k.mu.Lock()
+		stream := k.stream
+		if kind == websocket.MessageText {
+			if json.Unmarshal(data, &k.size) == nil && stream != nil {
+				err = stream.Tell(sandboxOperation{Columns: k.size.Columns, Rows: k.size.Rows})
+			}
+		}
+		k.mu.Unlock()
+		if kind == websocket.MessageBinary && stream != nil {
+			err = stream.Send(ctx, data)
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
 func sandboxTerminal(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, pool *pgxpool.Pool, item db.Sandbox, opened func()) (outcome sandboxOutcome, err error) {
 	var start sandboxTerminalStart
 	first, stop := context.WithTimeout(ctx, 10*time.Second)
@@ -441,37 +484,25 @@ func sandboxTerminal(ctx context.Context, cancel context.CancelFunc, conn *webso
 	if err != nil || json.Unmarshal(text, &start) != nil {
 		return outcome, db.SandboxProblemf(db.SandboxInvalid, `the first message must be the size: {"columns":80,"rows":24}`)
 	}
+	keys := &sandboxKeys{size: start}
+	go func() {
+		defer cancel()
+		keys.read(ctx, conn)
+	}()
 	operation := sandboxScript(sandboxShell)
 	if len(start.Command) > 0 {
 		operation.Command = start.Command
+	} else if id, ok := strings.CutPrefix(item.Template, db.SandboxAgentPrefix); ok {
+		if operation, item, err = openSandboxAgent(ctx, conn, pool, item, id); err != nil {
+			return outcome, err
+		}
 	}
-	operation.Terminal, operation.Columns, operation.Rows = true, start.Columns, start.Rows
-	stream, err := openSandbox(ctx, pool, item, operation)
+	stream, err := keys.open(ctx, pool, item, operation)
 	if err != nil {
 		return outcome, err
 	}
 	defer stream.Close()
 	opened()
-	go func() {
-		defer cancel()
-		for {
-			kind, data, err := conn.Read(ctx)
-			if err != nil {
-				return
-			}
-			if kind == websocket.MessageText {
-				var size sandboxTerminalStart
-				if json.Unmarshal(data, &size) == nil {
-					err = stream.Tell(sandboxOperation{Columns: size.Columns, Rows: size.Rows})
-				}
-			} else {
-				err = stream.Send(ctx, data)
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
 	for {
 		chunk, err := stream.Next(ctx)
 		if errors.Is(err, io.EOF) {

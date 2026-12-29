@@ -40,6 +40,7 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 | `env` | `map<string, string>` |  |
 | `secrets` | `map<string, string>` | Only for this sandbox: not in its image, its description or its logs. |
 | `disk_mb` | `int32` |  |
+| `agent` | `string` | The id of one of ListSandboxAgents, instead of a template. It needs the key of a model in `secrets`. |
 
 **You get**
 
@@ -292,6 +293,18 @@ Nothing.
 
 Nothing.
 
+### ListSandboxAgents
+
+**You send**
+
+Nothing.
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `agents` | `repeated SandboxAgent` |  |
+
 ### SnapshotSandbox
 
 **You send**
@@ -339,6 +352,8 @@ Planned for 1.3.0: until then it answers "unimplemented".
 | `ports` | `repeated SandboxPort` |  |
 | `disk_mb` | `int32` |  |
 | `secret_names` | `repeated string` | Names of its secrets. The values never come back. |
+| `agent` | `string` | The coding agent that opens in its terminal, or empty. |
+| `agent_pending` | `bool` | It is not installed yet: the first terminal does it. |
 
 ### SandboxState
 
@@ -386,6 +401,28 @@ SandboxError goes with the errors of this service, for a program that has to dec
 | `SANDBOX_ERROR_REASON_FILE` |  |
 | `SANDBOX_ERROR_REASON_UNSUPPORTED` |  |
 | `SANDBOX_ERROR_REASON_START` | The node could not start it. The message says why. |
+
+### SandboxAgent
+
+A program that writes code with a model. It runs commands without asking, and here it can only reach its model.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `name` | `string` |  |
+| `version` | `string` |  |
+| `license` | `string` |  |
+| `website` | `string` |  |
+| `about` | `map<string, string>` | By language: en and es. |
+| `providers` | `repeated SandboxAgentProvider` | The secret with the key of the model: one of them. |
+
+### SandboxAgentProvider
+
+| Field | Type | |
+|---|---|---|
+| `name` | `string` |  |
+| `secret` | `string` |  |
+| `egress_allow` | `repeated string` |  |
 
 ### SandboxExit
 

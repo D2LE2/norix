@@ -12,7 +12,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/D2LE2/norix/control-plane/internal/sandboxagents"
 )
+
+// SandboxAgentPrefix goes before the id of a coding agent in the template of its sandbox.
+const SandboxAgentPrefix = "agent:"
 
 // MaxSandboxOutput is what a command can print. The rest is dropped, or one command could fill the
 // memory of the control plane.
@@ -67,6 +72,10 @@ func SandboxesAvailable(ctx context.Context) bool {
 }
 
 func sandboxImageForTemplate(template string) string {
+	if id, ok := strings.CutPrefix(template, SandboxAgentPrefix); ok {
+		agent, _ := sandboxagents.ByID(id)
+		return agent.Image
+	}
 	switch strings.ToLower(strings.TrimSpace(template)) {
 	case "python", "python3":
 		return "python:3.12-alpine"

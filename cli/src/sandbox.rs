@@ -49,12 +49,17 @@ pub enum SandboxCmd {
         #[arg(long)]
         project: String,
     },
+    /// List the coding agents that can open in a sandbox
+    Agents,
     /// Create a sandbox that stays until its time ends
     Create {
         #[command(flatten)]
         shape: Shape,
         #[arg(long)]
         name: String,
+        /// A coding agent that opens with `norix sandbox shell`: `norix sandbox agents` has them. Needs --secret
+        #[arg(long)]
+        agent: Option<String>,
         /// Seconds that it lives
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
@@ -94,7 +99,7 @@ pub enum SandboxCmd {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         command: Vec<String>,
     },
-    /// Open a terminal in a sandbox
+    /// Open a terminal in a sandbox, or its coding agent
     Shell {
         #[arg(long)]
         id: String,
@@ -224,9 +229,34 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             let body = json!({ "projectId": project });
             print_value(output, &call(client, "ListSandboxes", &body, START)?)
         }
+        SandboxCmd::Agents => {
+            let answer = call(client, "ListSandboxAgents", &json!({}), START)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &answer);
+            }
+            for agent in answer["agents"].as_array().into_iter().flatten() {
+                let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+                let secrets: Vec<String> = agent["providers"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|provider| text(&provider["secret"]))
+                    .collect();
+                println!(
+                    "{}\t{} {}\t{}\t{}",
+                    text(&agent["id"]),
+                    text(&agent["name"]),
+                    text(&agent["version"]),
+                    secrets.join(" or "),
+                    text(&agent["about"]["en"]),
+                );
+            }
+            Ok(())
+        }
         SandboxCmd::Create {
             shape,
             name,
+            agent,
             ttl,
             isolation,
             idle,
@@ -253,6 +283,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             });
             // A panel of 1.0.0 does not know the rest.
             for (key, value) in [
+                ("agent", json!(agent)),
                 ("isolation", json!(isolation)),
                 ("idleTimeoutSeconds", json!(idle)),
                 ("diskMb", json!(disk_mb)),

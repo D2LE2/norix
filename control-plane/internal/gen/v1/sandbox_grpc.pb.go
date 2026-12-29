@@ -36,6 +36,7 @@ const (
 	SandboxService_DeleteSandboxFile_FullMethodName = "/v1.SandboxService/DeleteSandboxFile"
 	SandboxService_ExposeSandboxPort_FullMethodName = "/v1.SandboxService/ExposeSandboxPort"
 	SandboxService_CloseSandboxPort_FullMethodName  = "/v1.SandboxService/CloseSandboxPort"
+	SandboxService_ListSandboxAgents_FullMethodName = "/v1.SandboxService/ListSandboxAgents"
 	SandboxService_SnapshotSandbox_FullMethodName   = "/v1.SandboxService/SnapshotSandbox"
 )
 
@@ -60,6 +61,7 @@ type SandboxServiceClient interface {
 	DeleteSandboxFile(ctx context.Context, in *DeleteSandboxFileRequest, opts ...grpc.CallOption) (*DeleteSandboxFileResponse, error)
 	ExposeSandboxPort(ctx context.Context, in *ExposeSandboxPortRequest, opts ...grpc.CallOption) (*ExposeSandboxPortResponse, error)
 	CloseSandboxPort(ctx context.Context, in *CloseSandboxPortRequest, opts ...grpc.CallOption) (*CloseSandboxPortResponse, error)
+	ListSandboxAgents(ctx context.Context, in *ListSandboxAgentsRequest, opts ...grpc.CallOption) (*ListSandboxAgentsResponse, error)
 	SnapshotSandbox(ctx context.Context, in *SnapshotSandboxRequest, opts ...grpc.CallOption) (*SnapshotSandboxResponse, error)
 }
 
@@ -250,6 +252,16 @@ func (c *sandboxServiceClient) CloseSandboxPort(ctx context.Context, in *CloseSa
 	return out, nil
 }
 
+func (c *sandboxServiceClient) ListSandboxAgents(ctx context.Context, in *ListSandboxAgentsRequest, opts ...grpc.CallOption) (*ListSandboxAgentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSandboxAgentsResponse)
+	err := c.cc.Invoke(ctx, SandboxService_ListSandboxAgents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *sandboxServiceClient) SnapshotSandbox(ctx context.Context, in *SnapshotSandboxRequest, opts ...grpc.CallOption) (*SnapshotSandboxResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SnapshotSandboxResponse)
@@ -281,6 +293,7 @@ type SandboxServiceServer interface {
 	DeleteSandboxFile(context.Context, *DeleteSandboxFileRequest) (*DeleteSandboxFileResponse, error)
 	ExposeSandboxPort(context.Context, *ExposeSandboxPortRequest) (*ExposeSandboxPortResponse, error)
 	CloseSandboxPort(context.Context, *CloseSandboxPortRequest) (*CloseSandboxPortResponse, error)
+	ListSandboxAgents(context.Context, *ListSandboxAgentsRequest) (*ListSandboxAgentsResponse, error)
 	SnapshotSandbox(context.Context, *SnapshotSandboxRequest) (*SnapshotSandboxResponse, error)
 	mustEmbedUnimplementedSandboxServiceServer()
 }
@@ -342,6 +355,9 @@ func (UnimplementedSandboxServiceServer) ExposeSandboxPort(context.Context, *Exp
 }
 func (UnimplementedSandboxServiceServer) CloseSandboxPort(context.Context, *CloseSandboxPortRequest) (*CloseSandboxPortResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CloseSandboxPort not implemented")
+}
+func (UnimplementedSandboxServiceServer) ListSandboxAgents(context.Context, *ListSandboxAgentsRequest) (*ListSandboxAgentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSandboxAgents not implemented")
 }
 func (UnimplementedSandboxServiceServer) SnapshotSandbox(context.Context, *SnapshotSandboxRequest) (*SnapshotSandboxResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SnapshotSandbox not implemented")
@@ -666,6 +682,24 @@ func _SandboxService_CloseSandboxPort_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SandboxService_ListSandboxAgents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSandboxAgentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).ListSandboxAgents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_ListSandboxAgents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).ListSandboxAgents(ctx, req.(*ListSandboxAgentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SandboxService_SnapshotSandbox_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SnapshotSandboxRequest)
 	if err := dec(in); err != nil {
@@ -754,6 +788,10 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CloseSandboxPort",
 			Handler:    _SandboxService_CloseSandboxPort_Handler,
+		},
+		{
+			MethodName: "ListSandboxAgents",
+			Handler:    _SandboxService_ListSandboxAgents_Handler,
 		},
 		{
 			MethodName: "SnapshotSandbox",

@@ -434,3 +434,8 @@ func SandboxForPort(ctx context.Context, systemPool *pgxpool.Pool, id string) (S
 	}
 	return item, err
 }
+
+// SandboxAgentInstalled closes what only the installation needed.
+func SandboxAgentInstalled(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string) (Sandbox, error) {
+	return changeSandbox(ctx, pool, tenantID, sandboxID, `egress_allow = COALESCE(agent_allow, egress_allow), agent_allow = NULL`)
+}
