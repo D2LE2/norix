@@ -249,7 +249,7 @@ impl EgressGuard {
     }
 }
 
-async fn run(bin: &str, args: &[&str], stdin: Option<&str>, partial_ok: bool) -> Result<String> {
+pub(crate) async fn run(bin: &str, args: &[&str], stdin: Option<&str>, partial_ok: bool) -> Result<String> {
     let mut child = Command::new(bin)
         .args(args)
         .stdin(if stdin.is_some() {
