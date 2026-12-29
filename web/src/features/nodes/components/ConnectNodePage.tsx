@@ -65,7 +65,7 @@ export function ConnectNodePage() {
   if (joined) {
     const works = joined.capabilities?.dockerSocket || joined.capabilities?.containerdSocket
     return (
-      <section className="flex max-w-3xl flex-col gap-6">
+      <section className="flex max-w-3xl flex-col gap-8">
         <h1 className="nx-title flex items-center gap-3">
           <CheckCircle2 className="size-6 shrink-0 text-brand-text" aria-hidden />
           {t('nodes.new.joined', { name: joined.name })}
@@ -100,7 +100,7 @@ export function ConnectNodePage() {
   }
 
   return (
-    <section className="flex max-w-3xl flex-col gap-6">
+    <section className="flex max-w-3xl flex-col gap-8">
       <header>
         <h1 className="nx-title">{t('home.connectNode')}</h1>
         <p className="text-sm text-fg-dim">{t('nodes.new.intro')}</p>
@@ -110,7 +110,7 @@ export function ConnectNodePage() {
       {key ? (
         <LayerCard title={t('nodes.new.paste')} description={t('nodes.joinHelp')}>
           {loopback ? (
-            <Field className="mb-5">
+            <Field className="mb-6">
               <FieldLabel htmlFor="node-panel-address">{t('nodes.panelAddress')}</FieldLabel>
               <Input id="node-panel-address" type="url" value={address} onChange={(event) => setAddress(event.target.value)} aria-describedby="node-panel-address-help" />
               <p id="node-panel-address-help" className="text-sm text-err">{t('nodes.panelAddressLoopback')}</p>
@@ -125,7 +125,7 @@ export function ConnectNodePage() {
             </span>
           </div>
           <MoreOptions>
-            <form className="flex max-w-xl flex-col gap-5" onSubmit={onAnother}>
+            <form className="flex max-w-xl flex-col gap-6" onSubmit={onAnother}>
               {loopback ? null : (
                 <Field>
                   <FieldLabel htmlFor="node-panel-address">{t('nodes.panelAddress')}</FieldLabel>

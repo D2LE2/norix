@@ -457,6 +457,11 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/^this backup does not exist, or it is only on another server$/, 'error.backup.elsewhere'],
   [/^its server is no longer in Norix$/, 'error.backup.gone'],
   [/not the one that Norix saved/, 'error.backup.changed'],
+  // internal/db/image_cleanup.go
+  [/cannot be removed now: another one has not ended/, 'error.clean.busy'],
+  [/cannot be removed now: ask for the list again/, 'error.clean.old'],
+  [/cannot be removed now: /, 'disk.notHere'],
+  [/^the node did not answer in time$/, 'error.clean.late'],
   [/^other repositories are being read/, 'error.repositoriesBusy'],
   [/^the data that is there now could not be saved/, 'error.backup.unsaved'],
   [/^the app was started again before its data was saved/, 'error.backup.started'],

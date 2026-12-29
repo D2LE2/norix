@@ -111,6 +111,9 @@
   --nx-log-bg: #e3ece7;
   --nx-menu-shadow: 0 10px 30px rgb(19 35 27 / 16%);
   --nx-glass-edge: rgb(255 255 255 / 80%);
+  --nx-light-ok: rgb(60 170 105 / 26%);
+  --nx-light-warn: rgb(230 176 74 / 28%);
+  --nx-light-urgent: rgb(236 110 60 / 34%);
 
   /* Measures, the same in both themes: multiples of 8, and of 4 only inside a row */
   --nx-control-height: 2.5rem;
@@ -190,6 +193,9 @@
   --nx-log-bg: #101e18;
   --nx-menu-shadow: 0 12px 34px rgb(0 0 0 / 38%);
   --nx-glass-edge: rgb(255 255 255 / 12%);
+  --nx-light-ok: rgb(70 184 119 / 26%);
+  --nx-light-warn: rgb(230 176 74 / 28%);
+  --nx-light-urgent: rgb(240 130 80 / 34%);
   --chart-4: #b48ae6;
 }
 
@@ -458,6 +464,35 @@
         backdrop-filter: blur(20px) saturate(1.5);
       }
     }
+  }
+
+  /* Light: only on Home and on the page of a node, behind everything. It says nothing that a text does not say. */
+  .nx-light {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 560px;
+    pointer-events: none;
+  }
+  .nx-light::before,
+  .nx-light::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: radial-gradient(ellipse 72% 100% at 74% 0, var(--nx-light-ok), transparent 72%);
+    transition: opacity 1.2s;
+  }
+  .nx-light::after {
+    background: radial-gradient(ellipse 72% 100% at 74% 0, var(--nx-light-urgent), transparent 72%);
+  }
+  .nx-light[data-level='warn']::after {
+    background: radial-gradient(ellipse 72% 100% at 74% 0, var(--nx-light-warn), transparent 72%);
+  }
+  .nx-light[data-level='ok']::before,
+  .nx-light[data-level='warn']::after,
+  .nx-light[data-level='urgent']::after {
+    opacity: 1;
   }
 
   /* State: a small square and the word */

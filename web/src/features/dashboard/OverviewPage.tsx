@@ -5,6 +5,11 @@ import { Button } from '@/components/ui/button'
 import type { Node } from '../../gen/v1/agent_pb'
 import { changes } from '../../shared/lib/changes'
 import { relativeAge } from '../../shared/lib/format'
+import { size } from '../../shared/lib/size'
+import { Light } from '../../shared/ui/Light'
+import { Role } from '../../gen/v1/auth_pb'
+import { sessionStore } from '../auth/services/session'
+import { canClean, diskFree, diskLevel, lowDisks } from '../nodes/lib/disk'
 import { useLocale, type MessageKey } from '../../shared/i18n'
 import { ErrorState, LoadingRows } from '../../shared/ui/States'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
@@ -15,6 +20,7 @@ import { ProjectTable } from '../projects/components/ProjectTable'
 import { getHome, type Home } from './home-api'
 
 const REFRESH_MS = 5000
+const LOW_DISK = 'disk'
 
 /** Home: projects and nodes on the left, what needs a person and the last deployments on the right (#297). */
 export function OverviewPage() {
@@ -51,20 +57,25 @@ export function OverviewPage() {
   const servers = ownNodes(nodes)
   const connected = servers.some((node) => node.status === 'online')
   const hasApps = !!home?.projects.some((project) => project.resources > 0)
+  const [lowest, ...otherDisks] = lowDisks(servers)
+  const attention = [...otherDisks.map((node) => ({ kind: LOW_DISK, id: node.id, project_id: '', name: node.name, detail: '', answers: false, since: '' })), ...(home?.attention ?? [])]
+  const level = lowest ? diskLevel(lowest) : attention.length ? 'warn' : 'ok'
+  const fine = hasApps && level === 'ok'
 
   return (
     <div aria-busy={!home && !error}>
-      <h1 className="sr-only">{t('shell.home')}</h1>
+      <Light level={home && connected && (fine || level !== 'ok') ? level : undefined} />
+      {home && connected && lowest ? <LowDisk node={lowest} /> : home && connected && fine ? <h1 className="nx-title mb-8">{t('home.fine')}</h1> : <h1 className="sr-only">{t('shell.home')}</h1>}
       {error ? <ErrorState what={t('shell.home')} message={error} onRetry={() => void refresh()} className="mb-6" /> : null}
       {!home ? (
         error ? null : <LoadingRows rows={6} />
       ) : (
         <>
-          {!connected || !hasApps ? <Start connected={connected} hasApps={hasApps} /> : null}
-          <div className="grid items-start gap-x-7 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(300px,340px)] lg:grid-rows-[auto_1fr]">
-            {home.attention.length ? (
+          {!connected || !hasApps ? <Start connected={connected} hasApps={hasApps} quiet={!!lowest} /> : null}
+          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,21.5rem)] lg:grid-rows-[auto_1fr]">
+            {attention.length ? (
               <div className="min-w-0 lg:col-start-2">
-                <Attention items={home.attention} />
+                <Attention items={attention} more={!!lowest} />
               </div>
             ) : null}
             <div className="flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-span-2 lg:row-start-1">
@@ -78,6 +89,22 @@ export function OverviewPage() {
         </>
       )}
     </div>
+  )
+}
+
+/** The first thing of the page, with the only main button (#732). */
+function LowDisk({ node }: { node: Node }) {
+  const { t, locale } = useLocale()
+  const role = sessionStore.getUser()?.role
+  const nothing = node.diskUse?.removableMb === 0n
+  return (
+    <section className="mt-2 mb-12">
+      <h1 className="nx-title">{t(diskLevel(node) === 'urgent' ? 'home.disk' : 'home.diskLow', { name: node.name })}</h1>
+      <p className="mt-2 max-w-[56ch] text-base text-fg-dim">{t('home.diskBody', { left: size(locale, diskFree(node)) })}{nothing ? ` ${t('disk.nothingToClean')}` : ''}</p>
+      {!nothing && canClean(node) && (role === Role.OWNER || role === Role.ADMIN) ? (
+        <Button asChild size="lg" className="mt-6"><Link to={`/nodes/${node.id}/clean`}>{t('disk.see')}</Link></Button>
+      ) : null}
+    </section>
   )
 }
 
@@ -96,10 +123,11 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
 }
 
 function Nothing({ children }: { children: ReactNode }) {
-  return <p className="px-5 py-6 text-sm text-fg-dim">{children}</p>
+  return <p className="p-6 text-sm text-fg-dim">{children}</p>
 }
 
-function Start({ connected, hasApps }: { connected: boolean; hasApps: boolean }) {
+/** `quiet`: something else is the main action now. */
+function Start({ connected, hasApps, quiet }: { connected: boolean; hasApps: boolean; quiet: boolean }) {
   const { t } = useLocale()
   const steps = [
     { done: connected, title: t('home.start.node'), body: t('home.start.nodeBody'), to: '/nodes/new', action: t('home.connectNode') },
@@ -110,11 +138,11 @@ function Start({ connected, hasApps }: { connected: boolean; hasApps: boolean })
     <section className="nx-card mb-8" aria-labelledby="home-start">
       <div className="nx-well">
         <h2 id="home-start" className="text-base font-[650] text-fg">{t('home.start.title')}</h2>
-        <ol className="mt-3 flex flex-col">
+        <ol className="mt-4 flex flex-col">
           {steps.map((step, index) => (
-            <li key={step.to} className="flex flex-wrap items-center gap-3 border-t border-[var(--nx-divider)] py-3 last:pb-0">
+            <li key={step.to} className="flex flex-wrap items-center gap-4 border-t border-[var(--nx-divider)] py-4 last:pb-0">
               <span
-                className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-[650] ${step.done ? 'bg-[var(--nx-brand)] text-white' : 'border border-[var(--nx-control-border)] text-fg-dim'}`}
+                className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-[650] ${step.done ? 'bg-[var(--nx-brand)] text-white' : 'border border-[var(--nx-control-border)] text-fg-dim'}`}
               >
                 {step.done ? <Check className="size-4" aria-label={t('common.done')} /> : index + 1}
               </span>
@@ -123,7 +151,7 @@ function Start({ connected, hasApps }: { connected: boolean; hasApps: boolean })
                 <span className="text-sm text-fg-dim">{step.body}</span>
               </span>
               {step.done ? null : (
-                <Button asChild variant={index === next ? 'default' : 'outline'}>
+                <Button asChild variant={index === next && !quiet ? 'default' : 'outline'} size={index === next && !quiet ? 'lg' : 'default'}>
                   <Link to={step.to}>{step.action}</Link>
                 </Button>
               )}
@@ -192,28 +220,29 @@ const REASONS: Record<string, MessageKey> = {
   job: 'home.need.job',
   panel_backup: 'home.need.panelBackup',
   node: 'home.need.node',
+  disk: 'home.need.disk',
   panel_server: 'home.need.panelServer',
 }
 
-function Attention({ items }: { items: Home['attention'] }) {
+function Attention({ items, more }: { items: Home['attention']; more: boolean }) {
   const { t, apiError } = useLocale()
   const path = (item: Home['attention'][number]) => {
     if (item.kind === 'app' || item.kind === 'unready') return `/projects/${item.project_id}/workloads/${item.id}`
     if (item.kind === 'compose' || item.kind === 'compose_part') return `/projects/${item.project_id}/compose/${item.id}`
     if (item.kind === 'job') return `/projects/${item.project_id}/jobs/${item.id}`
     if (item.kind === 'domain') return `/domains/${item.id}`
-    if (item.kind === 'node') return `/nodes/${item.id}`
+    if (item.kind === 'node' || item.kind === LOW_DISK) return `/nodes/${item.id}`
     if (item.kind === 'panel_server') return '/nodes'
     return item.kind === 'panel_backup' ? '/ops' : `/databases/${item.id}`
   }
   return (
-    <Section title={t(items.length === 1 ? 'home.needOne' : 'home.need', { n: items.length })}>
+    <Section title={t(more ? (items.length === 1 ? 'home.needOneMore' : 'home.needMore') : items.length === 1 ? 'home.needOne' : 'home.need', { n: items.length })}>
       <ul>
         {items.map((item) => {
           const name = item.name || t('home.panel')
           return (
-            <li key={`${item.kind}:${item.id}`} className="flex items-center gap-3 border-b border-[var(--nx-divider)] py-3 pr-3 pl-4 last:border-b-0">
-              <span className="nx-status shrink-0 self-start pt-1.5" data-tone={item.kind === 'node' ? 'idle' : 'err'} aria-hidden>
+            <li key={`${item.kind}:${item.id}`} className="flex items-center gap-3 border-b border-[var(--nx-divider)] p-4 last:border-b-0">
+              <span className="nx-status shrink-0 self-start" data-tone={item.kind === 'node' ? 'idle' : item.kind === LOW_DISK ? 'warn' : 'err'} aria-hidden>
                 <span className="nx-status-dot" />
               </span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -222,7 +251,7 @@ function Attention({ items }: { items: Home['attention'] }) {
                   {t(REASONS[item.kind] ?? 'home.need.app', { when: relativeAge(t, item.since) })}
                   {item.answers ? ` ${t('home.need.answers')}` : ''}
                 </span>
-                {item.detail ? <span className="mt-0.5 line-clamp-2 text-xs text-fg-dim">{apiError(item.detail)}</span> : null}
+                {item.detail ? <span className="mt-1 line-clamp-2 text-xs text-fg-dim">{apiError(item.detail)}</span> : null}
               </span>
               <Button asChild variant="outline" size="sm">
                 <Link to={path(item)} aria-label={t('home.need.openName', { name })}>
@@ -248,12 +277,12 @@ function Deployments({ items }: { items: Home['deployments'] }) {
         <ul>
           {items.map((item) => (
             <li key={item.id} className="border-b border-[var(--nx-divider)] last:border-b-0">
-              <Link to={`/projects/${item.project_id}/workloads/${item.workload_id}/deployments`} className="group block px-4 py-3 hover:bg-hover">
+              <Link to={`/projects/${item.project_id}/workloads/${item.workload_id}/deployments`} className="group block p-4 hover:bg-hover">
                 <strong className="flex items-center justify-between gap-2 text-sm font-[650] text-fg">
                   <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
                   <ArrowRight className="size-4 shrink-0 text-fg-faint opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />
                 </strong>
-                <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-fg-dim">
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-fg-dim">
                   <StatusBadge status={item.status === 'replaced' ? 'stopped' : item.status} label={labels[item.status] ? t(labels[item.status]) : undefined} />
                   <span className="min-w-0 flex-1 truncate">{item.place}</span>
                   <span className="shrink-0">{relativeAge(t, item.at)}</span>

@@ -39,7 +39,7 @@ export function ProjectTable({ projects }: { projects: Home['projects'] }) {
             <td data-label={t('ui.state')}>
               <ProjectState project={project} />
             </td>
-            <td className="nx-cell-actions max-sm:absolute max-sm:top-2 max-sm:right-3.5 max-sm:!w-auto">
+            <td className="nx-cell-actions max-sm:absolute max-sm:top-2 max-sm:right-4 max-sm:!w-auto">
               <Button asChild variant="outline" size="icon">
                 <Link to={`/projects/${project.id}/new`} aria-label={t('home.addTo', { name: project.name })} title={t('home.addTo', { name: project.name })}>
                   <Plus aria-hidden />
