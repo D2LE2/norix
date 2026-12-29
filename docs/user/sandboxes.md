@@ -21,8 +21,10 @@ norix sandbox run --project <project-id> -- echo hello
 
 # One that stays
 norix sandbox create --project <project-id> --name lab --ttl 1800 --template python
-norix sandbox exec --id <sandbox-id> -- python -c 'print(1+1)'
-norix sandbox destroy --id <sandbox-id>
+norix sandbox exec --id lab -- python -c 'print(1+1)'
+norix sandbox shell --id lab
+norix sandbox cp data.csv lab:/root/
+norix sandbox kill --id lab
 ```
 
 `--template` is what it starts with: `blank` (Alpine), `python`, `node` or `go`.
@@ -106,7 +108,7 @@ If the agent cannot write these rules (it runs in a container, or the node has n
 
 ## Files and terminal
 
-Files go through HTTP, so they can be as large as the disk of the sandbox:
+`norix sandbox cp` and `norix sandbox shell` do it for you. Without the CLI, files go through HTTP, so they can be as large as the disk of the sandbox:
 
 ```bash
 curl -H "Authorization: Bearer $NORIX_TOKEN" -T data.csv "$PANEL/api/sandboxes/<id>/files?path=/root/data.csv"
