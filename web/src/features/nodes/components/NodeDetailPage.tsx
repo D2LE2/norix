@@ -18,9 +18,13 @@ import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { sessionStore } from '../../auth/services/session'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { resourcePath } from '../../projects/services/project-page-api'
+import { Light } from '../../../shared/ui/Light'
+import { diskLevel, diskTotal } from '../lib/disk'
 import { agentUpdate, nodeState } from '../lib/node-state'
 import { cordonNode, drainNode, listNodeResources, listNodes, updateNodeAgent, type NodeResource } from '../services/nodes-api'
 import { NodeShellPanel } from './LazyNodeShellPanel'
+import { FreeSpace } from './FreeSpace'
+import { DiskCard, NodeSpace } from './NodeDisk'
 import { NodeSettings } from './NodeSettings'
 import { NodeUse } from './NodeTable'
 
@@ -29,7 +33,7 @@ const REFRESH_MS = 4000
 /** A node: what it does, what it runs and how to take it out (#301). */
 export function NodeDetailPage() {
   const { nodeId = '', section = '' } = useParams()
-  if (section && !['shell', 'settings'].includes(section)) return <Navigate to={`/nodes/${nodeId}`} replace />
+  if (section && !['shell', 'settings', 'clean'].includes(section)) return <Navigate to={`/nodes/${nodeId}`} replace />
   return <NodeView key={nodeId} nodeId={nodeId} section={section} />
 }
 
@@ -127,9 +131,9 @@ function NodeView({ nodeId, section }: { nodeId: string; section: string }) {
     kind: t('infra.node.kind'),
     status: state,
     statusLabel: state === 'failed' ? t('nodes.schedule.revoked') : undefined,
-    crumbs: [{ label: t('infra.nodes.back'), to: '/nodes' }, { label: node.name }],
+    crumbs: [{ label: t('infra.nodes.back'), to: '/nodes' }, { label: node.name, to: section === 'clean' ? base : undefined }, ...(section === 'clean' ? [{ label: t('disk.clean') }] : [])],
     actions: canChange && !node.tokenRevoked ? (
-      <SplitAction label={t(paused ? 'nodes.card.uncordon' : 'nodes.card.drain')} onClick={() => (paused ? void takeAppsAgain() : setEmptying(true))} busy={busy} disabled={busy} items={items} />
+      <SplitAction label={t(paused ? 'nodes.card.uncordon' : 'nodes.card.drain')} onClick={() => (paused ? void takeAppsAgain() : setEmptying(true))} busy={busy} disabled={busy} items={items} variant={paused ? 'default' : 'outline'} />
     ) : undefined,
     menu: {
       groups: [
@@ -147,22 +151,26 @@ function NodeView({ nodeId, section }: { nodeId: string; section: string }) {
   return (
     <ResourceWorkspace chrome={chrome} summary={online ? t('nodes.free', { memory: String(node.memoryFreeMb) }) : t('home.seen', { when: relativeAge(t, node.lastSeenAt) })}>
       {failure}
-      {section === 'shell' ? (
+      {section === 'clean' ? (
+        <FreeSpace node={node} canChange={canChange} onChanged={refresh} />
+      ) : section === 'shell' ? (
         <LayerCard title={t('infra.node.menu.shell')}><NodeShellPanel nodeId={node.id} mode="host" /></LayerCard>
       ) : section === 'settings' ? (
         <NodeSettings node={node} resources={resources} canChange={canChange} onChanged={refresh} />
       ) : (
         <>
+          <Light level={online && works && !node.tokenRevoked ? (diskLevel(node) === 'ok' && paused ? 'warn' : diskLevel(node)) : undefined} />
+          {online && diskTotal(node) > 0 ? <NodeSpace node={node} canChange={canChange} /> : null}
           {node.tokenRevoked ? (
             <Notice title={t('nodes.revokedHintTitle')} bad>{t('nodes.revokedHintDesc')}</Notice>
           ) : !online ? (
             <Notice title={t('nodes.check')} bad>
-              <ol className="list-decimal space-y-1 pl-5">
+              <ol className="list-decimal space-y-1 pl-6">
                 <li>{t('nodes.check.on')}</li>
                 <li>{t('nodes.check.agent')} <code className="nx-mono">systemctl status norix-agent</code></li>
                 <li>{t('nodes.check.reach')}</li>
               </ol>
-              <p className="mt-3">{t('nodes.check.apps')}</p>
+              <p className="mt-4">{t('nodes.check.apps')}</p>
             </Notice>
           ) : !works ? (
             <Notice title={t('nodes.noDocker')} bad>{t('nodes.noDockerDesc')}</Notice>
@@ -184,14 +192,14 @@ function NodeView({ nodeId, section }: { nodeId: string; section: string }) {
               ) : (
                 <>
                   <p>{t('nodes.newVersionHint', { version: node.capabilities?.agentVersion ?? '' })}</p>
-                  {canChange ? <Button type="button" variant="outline" className="mt-3" disabled={busy} onClick={() => void update()}>{t('nodes.update')}</Button> : null}
+                  {canChange ? <Button type="button" variant="outline" className="mt-4" disabled={busy} onClick={() => void update()}>{t('nodes.update')}</Button> : null}
                 </>
               )}
             </Notice>
           ) : null}
-          {online ? <LayerCard title={t('home.use')}><NodeUse node={node} /></LayerCard> : null}
+          {!online ? null : diskTotal(node) > 0 ? <DiskCard node={node} canChange={canChange} onChanged={refresh} /> : <LayerCard title={t('home.use')}><NodeUse node={node} /></LayerCard>}
           <LayerCard flush title={t('nodes.runs')}>
-            {resources.length ? <Resources items={resources} /> : <p className="px-5 py-6 text-sm text-fg-dim">{t('nodes.runsNothing')}</p>}
+            {resources.length ? <Resources items={resources} /> : <p className="p-6 text-sm text-fg-dim">{t('nodes.runsNothing')}</p>}
           </LayerCard>
         </>
       )}
@@ -216,7 +224,7 @@ function NodeView({ nodeId, section }: { nodeId: string; section: string }) {
 
 function Notice({ title, bad, children }: { title: string; bad?: boolean; children: ReactNode }) {
   return (
-    <section role="status" className={`rounded-xl px-5 py-4 text-sm ${bad ? 'bg-err-wash' : 'bg-hover'}`}>
+    <section role="status" className={`rounded-2xl px-6 py-4 text-sm ${bad ? 'bg-err-wash' : 'bg-hover'}`}>
       <h2 className="mb-1 font-[650] text-fg">{title}</h2>
       <div className="text-fg-dim [overflow-wrap:anywhere]">{children}</div>
     </section>

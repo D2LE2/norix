@@ -56,7 +56,7 @@ export function NodeSettings({ node, resources, canChange, onChanged }: { node: 
   return (
     <>
       <LayerCard title={t('nodes.placement')}>
-        <form className="flex max-w-xl flex-col gap-5" onSubmit={onSchedule}>
+        <form className="flex max-w-xl flex-col gap-6" onSubmit={onSchedule}>
           <Field>
             <FieldLabel htmlFor="node-zone">{t('ui.zone')}</FieldLabel>
             <Input id="node-zone" name="zone" autoComplete="off" disabled={off} defaultValue={node.zone || 'default'} />

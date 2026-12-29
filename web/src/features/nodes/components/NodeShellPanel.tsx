@@ -212,7 +212,7 @@ function ShellTerminal({ nodeId, workloadId, mode }: ShellPanelProps) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <Alert>
         <AlertDescription>
           {mode === 'host' ? t('nodes.shell.hostWarning') : t('nodes.shell.workloadWarning')}

@@ -57,6 +57,14 @@ for (const [theme, selector] of [['light', ':root'], ['dark', '.dark']]) {
         for (const text of texts) check(text, name, 4.5)
       }
     }
+    // The light at its strongest point. The words of the canvas there are these two (#733).
+    const block = css.slice(css.indexOf(`\n${selector} {`))
+    for (const level of ['ok', 'warn', 'urgent']) {
+      const [r, g, b, part] = new RegExp(`--nx-light-${level}: rgb\\((\\d+) (\\d+) (\\d+) / (\\d+)%\\)`).exec(block)!.slice(1).map(Number)
+      const hex = '#' + [r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')
+      color[`light ${level}`] = through(hex, color.canvas, part / 100)
+      for (const text of ['fg', 'fg-dim']) check(text, `light ${level}`, 4.5)
+    }
     check('white', 'brand', 4.5, '#ffffff')
     check('white', 'brand-hover', 3, '#ffffff')
     expect(low).toEqual([])

@@ -91,6 +91,8 @@ Each deployment leaves an image on its node. Every node with Docker says how muc
 
 **The warning.** Below 15 % of free space, Norix sends `node.disk_low` to the [notifications](#project-notifications). Below 5 % it sends an urgent one. Each one comes once, and again only after the disk had 5 points more than the limit.
 
+**In the panel.** Home says first which node has little space. The page of the node shows what fills its disk, turns the automatic cleanup on or off, and **Free up space** shows the exact list before it removes anything.
+
 **The cleanup** is yours to start. Norix removes nothing on its own until you turn it on for that node.
 
 **What goes:** the images that Norix built or downloaded and that no app, saved version, scheduled job, unfinished build or container uses, running or stopped. And the oldest part of the build cache, when it passes 10 GB. The cache belongs to the Docker of the node, so it also has the builds that you make by hand there; Norix only limits it on a node where it builds.
