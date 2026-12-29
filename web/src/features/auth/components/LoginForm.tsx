@@ -129,7 +129,7 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
   // The keys keep the forms apart: without them, the button to go back becomes the one that sends.
   if (asksCode) {
     return (
-      <form key="code" className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+      <form key="code" className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
         {enrollment ? (
           <div className="flex flex-col gap-2 text-sm">
             <p>{t('auth.totpEnroll')}</p>
@@ -143,14 +143,14 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
         <FormField label={t('auth.totp')} help={t('auth.totpHint')} error={error}>
           {(field) => <Input {...field} name="totp" required autoFocus inputMode="numeric" autoComplete="one-time-code" disabled={busy} value={code} onChange={(event) => setCode(event.target.value)} />}
         </FormField>
-        <Button type="submit" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
         <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={goBack}>{t('auth.back')}</Button>
       </form>
     )
   }
 
   return (
-    <form key="password" className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form key="password" className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <FormField label={t('auth.email')}>
         {(field) => <Input {...field} name="email" type="email" required autoComplete="username" disabled={busy} value={email} onChange={(event) => setEmail(event.target.value)} />}
       </FormField>
@@ -158,7 +158,7 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
         {(field) => <PasswordInput {...field} name="password" required autoComplete="current-password" disabled={busy} value={password} onChange={(event) => setPassword(event.target.value)} />}
       </FormField>
       {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
-      <Button type="submit" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
+      <Button type="submit" size="lg" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
       {providers.map((provider) => (
         <Button key={`${provider.kind}-${provider.id}`} type="button" variant="outline" className="w-full" disabled={busy} onClick={() => startSSO(provider.kind, provider.id)}>
           {t('auth.signInWith', { name: provider.name })}

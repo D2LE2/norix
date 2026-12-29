@@ -159,3 +159,15 @@ export async function openSample(page: Page, { theme = 'light', locale = 'en' } 
   }, [theme, locale])
   return missing
 }
+
+/** The pages with the image, for who has not signed in yet or has just done it. */
+export const DOORS = { 'sign-in': '/login', 'first-account': '/login?new', welcome: '/welcome' }
+
+export async function openDoor(page: Page, name: keyof typeof DOORS, look: { theme?: string; locale?: string } = {}) {
+  await openSample(page, look)
+  await page.route('**/GetBootstrapStatus', (route) => route.fulfill({ json: { configured: name !== 'first-account' } }))
+  await page.route('**/auth/*/providers', (route) => route.fulfill({ json: route.request().url().includes('oidc') ? [{ id: 'p1', name: 'Company' }] : [] }))
+  if (name !== 'welcome') await page.addInitScript(() => localStorage.removeItem('norix_session_token'))
+  if (name !== 'welcome') await page.addInitScript(() => localStorage.removeItem('norix_session_user'))
+  await page.goto(DOORS[name])
+}

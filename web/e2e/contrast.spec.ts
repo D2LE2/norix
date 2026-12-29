@@ -40,6 +40,7 @@ const opacity = (name: string) => Number(new RegExp(`${name}[^}]*?var\\(--nx-(?:
 for (const [theme, selector] of [['light', ':root'], ['dark', '.dark']]) {
   test(`contrast of the ${theme} theme`, () => {
     const color = tokens(selector)
+    const block = css.slice(css.indexOf(`\n${selector} {`))
     const low: string[] = []
     const check = (text: string, surface: string, least: number, value = color[text]) => {
       expect(value && color[surface], `${text} on ${surface}`).toBeTruthy()
@@ -57,8 +58,10 @@ for (const [theme, selector] of [['light', ':root'], ['dark', '.dark']]) {
         for (const text of texts) check(text, name, 4.5)
       }
     }
+    // The form of the sign-in over the darkest trees by day, and over the sun by night.
+    color.door = through(color.well, theme === 'light' ? '#204e38' : '#e2efd2', Number(/--nx-door-tint: (\d+)%/.exec(block)![1]) / 100)
+    for (const text of TEXT.well) check(text, 'door', 4.5)
     // The light at its strongest point. The words of the canvas there are these two (#733).
-    const block = css.slice(css.indexOf(`\n${selector} {`))
     for (const level of ['ok', 'warn', 'urgent']) {
       const [r, g, b, part] = new RegExp(`--nx-light-${level}: rgb\\((\\d+) (\\d+) (\\d+) / (\\d+)%\\)`).exec(block)!.slice(1).map(Number)
       const hex = '#' + [r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')

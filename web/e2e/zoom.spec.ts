@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openSample, PAGES } from './sample'
+import { DOORS, openDoor, openSample, PAGES } from './sample'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -19,6 +19,15 @@ for (const width of [390, 1440]) {
       const wide = await page.evaluate(() => (document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')]
         .filter((item) => item.getBoundingClientRect().right > innerWidth + 1 && !item.closest('.overflow-x-auto, thead, .sr-only')).slice(0, 5).map((item) => `${item.tagName.toLowerCase()}.${item.className}`.slice(0, 120))))
       expect.soft(wide, name).toEqual([])
+    }
+  })
+
+  test(`the same for who has not signed in, at ${width} px (#733)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const name of Object.keys(DOORS) as (keyof typeof DOORS)[]) {
+      await openDoor(page, name)
+      await expect(page.getByRole('heading', { level: 1 }), name).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name).toBe(true)
     }
   })
 }

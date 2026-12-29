@@ -88,7 +88,8 @@ Motion: 150ms of colour, and 1px when you press. `prefers-reduced-motion` stops 
   AA. Without `backdrop-filter`, or with `prefers-reduced-transparency`, they are opaque.
 - **Light** is only on Home and on the page of a node: green when all is well, amber with a
   warning, orange when it is urgent. A text on the same page always says the same.
-- **Image** is only on sign-in, the first account and the welcome. It is drawn in a `canvas`.
+- **Image** is only on sign-in, the first account and the welcome (`Door`, `Valley`). It is drawn in a
+  `canvas`, and the form on it is glass: 86 % opaque by day and 92 % by night, when the sun is behind.
 - Tables, logs, forms and cards are always opaque.
 
 ## 3. Shell
