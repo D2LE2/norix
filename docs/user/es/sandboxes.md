@@ -119,7 +119,20 @@ curl -H "Authorization: Bearer $NORIX_TOKEN" -o out.csv "$PANEL/api/sandboxes/<i
 
 Un archivo aparece completo o no aparece: una copia que se corta deja el de antes. `mode=755` fija sus permisos.
 
-La terminal es un WebSocket, `/api/sandboxes/<id>/terminal`. El primer mensaje es texto con el tamaño, `{"columns":80,"rows":24}`; envíalo otra vez cuando cambie. Las teclas y la salida son mensajes binarios. Al final llega `{"exit":0}`.
+La terminal es un WebSocket, `/api/sandboxes/<id>/terminal`. El primer mensaje es texto con el tamaño, `{"columns":80,"rows":24}`; envíalo otra vez cuando cambie. Las teclas y la salida son mensajes binarios. Al final llega `{"exit":0}`, o `{"error":"…","code":"…"}`.
+
+**Si se corta la conexión**, el programa sigue. La CLI se conecta otra vez sola, durante 10 minutos, y enseña lo que te perdiste. Para dejar una terminal abierta y volver, también desde otro ordenador, dale un nombre:
+
+```bash
+norix sandbox shell --id lab --session work
+```
+
+- Sin nadie, su programa sigue una hora más. No cuenta como uso para `idle_timeout_seconds`.
+- Guarda los últimos 128 KiB de lo que escribió el programa. Un sandbox tiene como mucho 8 de estas terminales.
+- Una persona cada vez: se queda con ella quien la abre en último lugar.
+- Se pierde si el sandbox se para, o si el agent del nodo arranca de nuevo, como en una actualización.
+
+En el WebSocket, pon el nombre en el primer mensaje, `{"columns":80,"rows":24,"session":"work"}`. La respuesta es texto, `{"session":"work","at":0}`: dónde empieza la salida que viene, en bytes desde que arrancó el programa. Para volver teniendo ya una parte, añade cuánto tienes, `"seen":5120`; si la terminal ha terminado, es un error y no una nueva. Sin nombre, el programa termina con la conexión.
 
 ## Agentes de programación
 
@@ -195,7 +208,7 @@ Solo los propietarios y administradores crean y usan sandboxes. El resto del equ
 
 - El nodo mira el disco cada 15 segundos y para el sandbox que ha escrito demasiado, así que puede pasarse un momento.
 - `ExecSandbox` termina a los 60 segundos, o a los `timeout_seconds`, como mucho 600. El código de salida es entonces 124. `StreamExecSandbox` no tiene límite si no le das uno.
-- Cuando el cliente se va, su comando termina. Para dejar un programa en marcha, arráncalo en segundo plano (`nohup … &`).
+- Cuando el cliente se va, su comando termina (una [terminal con nombre](#archivos-y-terminal) no). Para dejar un programa en marcha, arráncalo en segundo plano (`nohup … &`).
 - La cuota de un equipo (sandboxes, procesadores, memoria) cuenta también los que están parados.
 
 ## Sin un nodo: en el servidor del panel

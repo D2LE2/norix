@@ -413,6 +413,100 @@ func TestLiveSandboxTerminal(t *testing.T) {
 	})
 }
 
+// A terminal with a name stays when its connection is cut (#392).
+func TestLiveSandboxTerminalAgain(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(nil)
+		type terminal struct {
+			*websocket.Conn
+			seen string
+		}
+		open := func(first string) *terminal {
+			t.Helper()
+			conn, _, err := websocket.Dial(t.Context(), s.url+"/api/sandboxes/"+s.id+"/terminal", &websocket.DialOptions{Subprotocols: []string{"norix-terminal", "bearer." + s.token}})
+			s.must(err)
+			s.must(conn.Write(t.Context(), websocket.MessageText, []byte(first)))
+			return &terminal{Conn: conn}
+		}
+		until := func(conn *terminal, want string) {
+			t.Helper()
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			for !strings.Contains(conn.seen, want) {
+				_, data, err := conn.Read(ctx)
+				if err != nil {
+					t.Fatalf("%v, without %q in %.2000q", err, want, conn.seen)
+				}
+				conn.seen += string(data)
+			}
+		}
+		say := func(conn *terminal, text string) {
+			t.Helper()
+			s.must(conn.Write(t.Context(), websocket.MessageBinary, []byte(text)))
+		}
+
+		first := open(`{"columns":80,"rows":24,"session":"work"}`)
+		until(first, `{"at":0,"session":"work"}`)
+		until(first, "#")
+		say(first, "x=still; (sleep 2; echo while-$((40+2))) & echo r$((1+1))\n")
+		until(first, "r2")
+		first.CloseNow()
+		time.Sleep(3 * time.Second)
+
+		// Somebody with nothing gets what it wrote, also while nobody was there.
+		second := open(`{"columns":90,"rows":30,"session":"work"}`)
+		defer second.CloseNow()
+		until(second, "while-42")
+		if !strings.Contains(second.seen, "r2") {
+			t.Errorf("the beginning is missing: %q", second.seen)
+		}
+		say(second, "echo $x-here; stty size\n")
+		until(second, "still-here")
+		until(second, "30 90")
+
+		// Who has a part gets the rest. The newest connection stays with it.
+		third := open(`{"columns":90,"rows":30,"session":"work","seen":5}`)
+		defer third.CloseNow()
+		until(third, `{"at":5,"session":"work"}`)
+		until(second, "opened in another place")
+		until(third, "still-here")
+
+		// More than it remembers: the note says where the rest begins.
+		say(third, "seq 100000; echo e$((1+1))nd\n")
+		until(third, "e2nd")
+		third.CloseNow()
+		last := open(`{"columns":90,"rows":30,"session":"work"}`)
+		defer last.CloseNow()
+		until(last, "e2nd")
+		if strings.Contains(last.seen, `"at":0,`) || len(last.seen) > 140<<10 {
+			t.Errorf("it remembers too much: %d %.100q", len(last.seen), last.seen)
+		}
+
+		// Another name is another terminal, and the end of the program ends its name.
+		other := open(`{"columns":80,"rows":24,"session":"other","command":["sh","-c","echo [$x]; exit 5"]}`)
+		defer other.CloseNow()
+		until(other, "[]")
+		until(other, `{"exit":5}`)
+		say(last, "exit 3\n")
+		until(last, `{"exit":3}`)
+		gone := open(`{"columns":80,"rows":24,"session":"work","seen":9}`)
+		defer gone.CloseNow()
+		until(gone, "not there any more")
+		wrong := open(`{"columns":80,"rows":24,"session":"a b"}`)
+		defer wrong.CloseNow()
+		until(wrong, "at most 64")
+
+		for i := range 8 {
+			one := open(fmt.Sprintf(`{"columns":80,"rows":24,"session":"n%d"}`, i))
+			defer one.CloseNow()
+			until(one, "#")
+		}
+		most := open(`{"columns":80,"rows":24,"session":"n8"}`)
+		defer most.CloseNow()
+		until(most, "too many terminals")
+	})
+}
+
 func TestLiveSandboxNetwork(t *testing.T) {
 	eachTier(t, func(s *liveSandbox) {
 		s.create(nil)

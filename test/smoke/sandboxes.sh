@@ -22,7 +22,7 @@ done
 
 WORK="$(mktemp -d)"
 LAB="norix-sbx-$$"
-PG="norix-smoke-sandboxes-$$" CP_PID="" AGENT_PID="" LAB_PID="" NODE=""
+PG="norix-smoke-sandboxes-$$" CP_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
 log() { printf '[sandboxes] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
@@ -30,7 +30,7 @@ fail() {
   exit 1
 }
 cleanup() {
-  for pid in $AGENT_PID $CP_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
+  for pid in $AGAIN $AGENT_PID $CP_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
   docker rm -fv "$PG" >/dev/null 2>&1 || true
   nft delete table inet norix_sandbox 2>/dev/null || true
@@ -192,6 +192,14 @@ log "the SDKs do the same"
 ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"stays\",\"memoryMb\":128}" | jq -r .sandbox.id)"
 run() { rpc SandboxService/ExecSandbox "$(jq -nc --arg id "$ID" --arg c "$1" '{id:$id, command:["sh","-c",$c]}')" | jq -r .output | tail -n +3; }
 run 'echo kept >/root/file' >/dev/null
+python3 "$ROOT/test/smoke/terminal_again.py" "$WORK" env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" sandbox shell --id stays >"$WORK/again" 2>&1 &
+AGAIN=$!
+until_is yes sh -c "test -e '$WORK/cut' && echo yes"
+kill -9 "$CP_PID"; wait "$CP_PID" 2>/dev/null || true
+sleep 2
+start_cp
+wait "$AGAIN" || fail "the terminal does not come back: $(cat "$WORK/again")"
+log "a terminal goes on after the panel starts again"
 kill -9 "$CP_PID" "$AGENT_PID"; wait "$CP_PID" "$AGENT_PID" 2>/dev/null || true
 start_cp
 start_agent

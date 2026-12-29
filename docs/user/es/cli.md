@@ -72,7 +72,7 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix sandbox ls --project <id>` | Lista los sandboxes de un proyecto. |
 | `norix sandbox create --project <id> --name <name>` | Crea un sandbox que se queda hasta que se acaba su tiempo. `--isolation`, `--idle`, `--allow`, `--env`, `--secret` y más: `--help`. |
 | `norix sandbox exec --id <sandbox> -- <command…>` | Ejecuta un comando y muestra su salida mientras corre. `<sandbox>` es su id o su nombre; `-i` envía lo que el comando recibe. |
-| `norix sandbox shell --id <sandbox>` | Abre una terminal en él. |
+| `norix sandbox shell --id <sandbox>` | Abre una terminal en él. Si se corta la conexión, se conecta otra vez. `--session <nombre>` le da un nombre, para volver más tarde. |
 | `norix sandbox cp <from> <to>` | Copia un archivo: `cp data.csv lab:/root/`, o `cp lab:/root/out.csv .` |
 | `norix sandbox files\|stop\|start\|extend\|egress\|ports --id <sandbox>` | Sus archivos, su vida, lo que puede alcanzar y las direcciones de sus puertos. |
 | `norix sandbox kill --id <sandbox>` | Destruye un sandbox, con sus archivos. |
