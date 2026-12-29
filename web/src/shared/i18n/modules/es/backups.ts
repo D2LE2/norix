@@ -62,6 +62,7 @@ export const es: Record<keyof typeof en, string> = {
   'error.backup.exists': 'El nodo ya tiene un volumen con este nombre: elige otro.',
   'error.backup.elsewhere': 'Esta copia solo está en otro nodo, o ya no existe.',
   'error.backup.gone': 'Su nodo ya no está en Norix.',
+  'error.backup.changed': 'El archivo del bucket no es el que guardó este panel, así que Norix no lo usa. Mira quién puede escribir ahí y usa otra copia.',
   'error.backup.unsaved': 'No se ha cambiado nada: no se pudieron guardar los datos que hay ahora. Su copia dice el motivo.',
   'error.backup.started': 'No se ha cambiado nada: alguien volvió a iniciar la app.',
   'error.backup.half': 'Los archivos están a medio cambiar. Restaura otra vez antes de iniciar la app.',

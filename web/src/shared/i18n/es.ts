@@ -348,6 +348,7 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'error.network': 'El panel no responde, así que no sabemos si el cambio se hizo. Revisa tu conexión e inténtalo de nuevo.',
   'error.internal': 'Falló el panel. No has escrito nada mal: inténtalo de nuevo y, si sigue pasando, mira el registro del panel.',
   'error.session': 'Tu sesión no es válida. Vuelve a iniciar sesión.',
+  'error.repositoriesBusy': 'Norix está leyendo otros repositorios. Inténtalo de nuevo en un momento.',
   'error.permission': 'Tu rol no permite hacer esto. Pídeselo a un owner o a un admin.',
   'error.notFound': 'Ya no existe. Recarga la página.',
   'error.deleting': 'Esta app se está eliminando y no se puede cambiar.',

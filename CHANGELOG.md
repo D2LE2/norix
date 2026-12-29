@@ -166,6 +166,7 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 
 ### Security
 
+- The security review of 1.0.0 (#678), in the panel. An access token can no longer create other tokens or change SSO, the two-step sign-in or the place of the backups: sign in to do that. A SAML provider must say that the `NameID` is an email. The invitations of a person who is removed, or who stops being an administrator, stop working. Only owners and admins download the audit and the usage, and a change of SSO is in the audit. The panel does not restore a backup from the bucket if somebody changed the file.
 - App templates (#546): PostgreSQL and RabbitMQ need a password (PostgreSQL used `changeme` when the field was empty), and Norix makes the internal keys of n8n and Umami. The Redis template is gone: its image ignored `REDIS_PASSWORD`, so it ran without a password. **If you deployed one of these two templates, change the PostgreSQL password, and replace that Redis with a managed one in Databases.** MinIO and Plausible are gone too: their images no longer exist.
 - App templates keep their data in a volume, and Vaultwarden starts (#546). Before, Gitea, n8n, PostgreSQL and Uptime Kuma lost their data with every change.
 - Go 1.27.5, `go-jose/v4` 4.1.6 and `golang.org/x/net` 0.64.0: fixes the 9 vulnerabilities `govulncheck` reported in the control plane. Also `serde_json` 1.0.157 (agent, CLI, MCP) and `vite` 8.3.8.

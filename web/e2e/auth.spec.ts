@@ -41,6 +41,19 @@ test.describe('The door of the panel (#296)', () => {
     await expect(page.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/nodes/new')
   })
 
+  test('who comes back from the company account is in, and the session is not in the address', async ({ page }) => {
+    await door(page, true)
+    let asked = ''
+    await page.route('**/GetCurrentUser', (route) => {
+      asked = route.request().headers().authorization ?? ''
+      return route.fulfill({ json: { user: USER } })
+    })
+    await page.goto(`/login#sso_token=${TOKEN}`)
+    await expect(page.getByRole('navigation').first()).toBeVisible({ timeout: 15_000 })
+    expect(asked).toBe(`Bearer ${TOKEN}`)
+    expect(page.url()).not.toContain(TOKEN)
+  })
+
   test('a wrong token asks for another one, and keeps what is written', async ({ page }) => {
     await door(page, false)
     await page.route('**/CreateInitialAdmin', (route) => route.fulfill({ status: 403, json: { code: 'permission_denied', message: 'BOOTSTRAP_TOKEN: the installation token is missing or wrong' } }))

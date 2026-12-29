@@ -98,6 +98,8 @@ Después abre la página de inicio → **Entrar con …** → Dex → vuelve a `
 
 ## SSO con SAML (#55)
 
+El proveedor tiene que enviar el correo en un atributo (`email` o `mail`), o un `NameID` con el formato `emailAddress`. Norix no toma otro `NameID` como correo, aunque lo parezca (#678).
+
 Rutas HTTP:
 
 | Método | Ruta | Para qué |

@@ -98,6 +98,8 @@ Then open the login page → **Sign in with …** → Dex → lands on `/login#s
 
 ## SAML SSO (#55)
 
+The provider must send the email in an attribute (`email` or `mail`), or a `NameID` with the format `emailAddress`. Norix does not take another `NameID` as an email, even if it looks like one (#678).
+
 HTTP endpoints:
 
 | Method | Path | Purpose |
