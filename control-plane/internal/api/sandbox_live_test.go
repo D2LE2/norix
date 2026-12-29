@@ -338,6 +338,15 @@ func TestLiveSandboxFiles(t *testing.T) {
 	})
 }
 
+// The panel removes the ones that it prepares, and their names are its own.
+func TestLiveSandboxReservedName(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "warm-cache"}); !strings.Contains(problem, "warm-") {
+			t.Errorf("a reserved name: %q", problem)
+		}
+	})
+}
+
 func TestLiveSandboxStopAndStart(t *testing.T) {
 	eachTier(t, func(s *liveSandbox) {
 		s.create(object{"ttlSeconds": 600})

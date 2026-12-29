@@ -17,7 +17,7 @@ use tracing::{debug, warn};
 
 use crate::egress::run;
 
-const NETWORK: &str = "norix-sandboxes";
+pub(crate) const NETWORK: &str = "norix-sandboxes";
 const BRIDGE: &str = "norix-sbx0";
 /// The first one that no other network of the server uses.
 const SUBNETS: [&str; 4] = [
@@ -28,6 +28,9 @@ const SUBNETS: [&str; 4] = [
 ];
 /// Programs keep the address of a name for longer than its DNS says.
 const SHORTEST: u32 = 300;
+/// Each new address writes the rules of all the sandboxes again.
+const MOST_FOUND: usize = 1024;
+const MOST_QUESTIONS: usize = 16;
 /// Always closed: this server, the networks around it, and the data of the cloud. The only exception is one
 /// address with its port (`is_exception`).
 const PRIVATE: &str =
@@ -84,6 +87,8 @@ struct Member {
     allowed: Vec<Allowed>,
     /// Addresses of the names, with the port, until when.
     found: HashMap<(Ipv4Addr, Option<u16>), Instant>,
+    /// Its questions to the DNS at the same time.
+    questions: Arc<Semaphore>,
 }
 
 impl Member {
@@ -278,6 +283,10 @@ impl Network {
             ip,
             open: mode == "open",
             found: same.map(|old| old.found.clone()).unwrap_or_default(),
+            questions: members.get(id).map_or_else(
+                || Arc::new(Semaphore::new(MOST_QUESTIONS)),
+                |old| Arc::clone(&old.questions),
+            ),
             allowed,
         };
         members.insert(id.into(), member);
@@ -378,8 +387,6 @@ fn upstream() -> Vec<SocketAddr> {
 }
 
 async fn serve_dns(socket: Arc<UdpSocket>, members: Members, gateway: Ipv4Addr) {
-    // A sandbox that asks without end does not stop the others.
-    let slots = Arc::new(Semaphore::new(256));
     let mut buffer = [0u8; 1500];
     loop {
         let (count, from) = match socket.recv_from(&mut buffer).await {
@@ -390,7 +397,14 @@ async fn serve_dns(socket: Arc<UdpSocket>, members: Members, gateway: Ipv4Addr) 
                 continue;
             }
         };
-        let Ok(slot) = Arc::clone(&slots).try_acquire_owned() else {
+        // A sandbox that asks without end does not stop the others.
+        let slot = members
+            .lock()
+            .await
+            .values()
+            .find(|member| IpAddr::V4(member.ip) == from.ip())
+            .and_then(|member| Arc::clone(&member.questions).try_acquire_owned().ok());
+        let Some(slot) = slot else {
             continue;
         };
         let (socket, members, question) = (
@@ -504,6 +518,10 @@ async fn answer(
     let member = members.get_mut(&id)?;
     // The permission can be another one since the question.
     member.ports_of(&name)?;
+    member.found.retain(|_, until| *until > Instant::now());
+    if member.found.len() + found.len() * ports.len() > MOST_FOUND {
+        return Some(refuse(question, end, FAILED));
+    }
     let mut new = false;
     for (ip, ttl) in found {
         let until = Instant::now() + Duration::from_secs(ttl.clamp(SHORTEST, 86400).into());
@@ -514,7 +532,6 @@ async fn answer(
                 .is_none_or(|old| old < Instant::now() + Duration::from_secs(60));
         }
     }
-    member.found.retain(|_, until| *until > Instant::now());
     if new {
         if let Err(error) = write_rules(&members, gateway).await {
             warn!(error = %format!("{error:#}"), %name, "could not open the address of a name");
@@ -608,6 +625,7 @@ mod tests {
             open: false,
             allowed: allowed.collect(),
             found: HashMap::new(),
+            questions: Arc::new(Semaphore::new(1)),
         };
         assert_eq!(member.ports_of("example.com"), Some(vec![None]));
         assert_eq!(member.ports_of("files.pypi.org"), Some(vec![Some(443)]));
@@ -645,6 +663,7 @@ mod tests {
             open: true,
             allowed,
             found: HashMap::new(),
+            questions: Arc::new(Semaphore::new(1)),
         };
         let rules = render(
             &HashMap::from([("a".into(), member)]),
@@ -695,6 +714,7 @@ mod tests {
             open: false,
             allowed: Vec::new(),
             found: HashMap::new(),
+            questions: Arc::new(Semaphore::new(1)),
         };
         let members = Members::default();
         members.lock().await.insert("a".into(), member);
