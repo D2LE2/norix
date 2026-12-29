@@ -12,15 +12,17 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
-use tokio::sync::{mpsc, Mutex, OnceCell};
+use tokio::sync::{mpsc, Mutex};
 use tracing::{info, warn};
 
-use crate::sandbox_net::Network;
+use crate::sandbox_net::{Network, NETWORK};
 
 const COMMAND_TIME: Duration = Duration::from_secs(60);
 /// The first one of an image also downloads it.
 const START_TIME: Duration = Duration::from_secs(600);
 const LOOK_EVERY: Duration = Duration::from_secs(15);
+const DETECT_EVERY: Duration = Duration::from_secs(300);
+const MEASURE_TIME: Duration = Duration::from_secs(20);
 const LABEL: &str = "norix.sandbox_node";
 /// Marks the programs of one operation, to end them with it.
 pub(crate) const MARK: &str = "NORIX_OPERATION";
@@ -60,7 +62,9 @@ pub(crate) struct Report {
 
 pub(crate) struct Sandboxes {
     node_id: String,
-    network: Option<Network>,
+    workdir: std::path::PathBuf,
+    /// Empty while its rules cannot be written: `keep_network` tries again.
+    network: Mutex<Option<Arc<Network>>>,
     list: Mutex<HashMap<String, Wanted>>,
     /// One change at a time for each sandbox.
     busy: Mutex<HashSet<String>>,
@@ -107,40 +111,45 @@ pub(crate) struct Tiers {
 
 const TEST_IMAGE: &str = "alpine:3.20";
 
-static TIERS: OnceCell<Tiers> = OnceCell::const_new();
+static TIERS: std::sync::Mutex<Option<Tiers>> = std::sync::Mutex::new(None);
 
 /// Empty until the test ends.
 fn tiers() -> Tiers {
-    TIERS.get().cloned().unwrap_or_default()
+    TIERS
+        .lock()
+        .ok()
+        .and_then(|found| found.clone())
+        .unwrap_or_default()
 }
 
-pub(crate) async fn detect_tiers() -> Tiers {
-    TIERS
-        .get_or_init(|| async {
-            let mut found = Tiers::default();
-            if docker(&["info"]).await.is_err() {
-                return found;
-            }
-            found.sandbox_tiers.push("container");
-            let runtimes = docker(&["info", "--format", "{{json .Runtimes}}"]).await;
-            if !runtimes.unwrap_or_default().contains("\"runsc\"") {
-                return found;
-            }
-            match test_gvisor().await {
-                Ok(version) => {
-                    info!(%version, "the sandboxes can use gVisor");
-                    found.sandbox_tiers.push("gvisor");
-                    found.gvisor_version = version;
-                }
-                Err(error) => {
-                    warn!(error = %format!("{error:#}"), "gVisor is installed, and the sandboxes cannot use it");
-                    found.gvisor_problem = format!("{error:#}");
-                }
-            }
-            found
-        })
-        .await
-        .clone()
+async fn detect_tiers() {
+    let found = look_for_tiers().await;
+    if let Ok(mut tiers) = TIERS.lock() {
+        *tiers = Some(found);
+    }
+}
+
+async fn look_for_tiers() -> Tiers {
+    let mut found = Tiers::default();
+    let Ok(runtimes) = docker(&["info", "--format", "{{json .Runtimes}}"]).await else {
+        return found;
+    };
+    found.sandbox_tiers.push("container");
+    if !runtimes.contains("\"runsc\"") {
+        return found;
+    }
+    match test_gvisor().await {
+        Ok(version) => {
+            info!(%version, "the sandboxes can use gVisor");
+            found.sandbox_tiers.push("gvisor");
+            found.gvisor_version = version;
+        }
+        Err(error) => {
+            warn!(error = %format!("{error:#}"), "gVisor is installed, and the sandboxes cannot use it");
+            found.gvisor_problem = format!("{error:#}");
+        }
+    }
+    found
 }
 
 /// It has to be another kernel, and the files have to stay after a stop.
@@ -180,26 +189,80 @@ impl Sandboxes {
         workdir: &std::path::Path,
         reports: mpsc::Sender<Report>,
     ) -> Arc<Self> {
-        let network = match Network::start(workdir).await {
-            Ok(network) => Some(network),
-            Err(error) => {
-                warn!(error = %format!("{error:#}"), "the sandboxes of this node have no network");
-                None
-            }
-        };
         let all = Arc::new(Self {
             node_id,
-            network,
+            workdir: workdir.into(),
+            network: Mutex::default(),
             list: Mutex::default(),
             busy: Mutex::default(),
             reports,
         });
+        detect_tiers().await;
+        if let Err(error) = all.start_network().await {
+            warn!(error = %format!("{error:#}"), "the sandboxes of this node have no network");
+        }
         tokio::spawn(Arc::clone(&all).watch());
+        tokio::spawn(Arc::clone(&all).watch_disks());
+        tokio::spawn(Arc::clone(&all).keep_network());
+        tokio::spawn(async {
+            loop {
+                tokio::time::sleep(DETECT_EVERY).await;
+                let now = tiers();
+                if now.sandbox_tiers.is_empty() || !now.gvisor_problem.is_empty() {
+                    detect_tiers().await;
+                }
+            }
+        });
         all
     }
 
-    pub(crate) fn has_network(&self) -> bool {
-        self.network.is_some()
+    async fn start_network(&self) -> Result<()> {
+        let network = Network::start(&self.workdir).await?;
+        *self.network.lock().await = Some(Arc::new(network));
+        Ok(())
+    }
+
+    async fn network(&self) -> Option<Arc<Network>> {
+        self.network.lock().await.clone()
+    }
+
+    /// What the panel has to know to choose this node.
+    pub(crate) async fn hello(&self) -> serde_json::Value {
+        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some()})
+    }
+
+    /// The rules can be impossible for a moment, such as while the server starts.
+    async fn keep_network(self: Arc<Self>) {
+        let (mut failed, mut last) = (0, String::new());
+        loop {
+            tokio::time::sleep(LOOK_EVERY).await;
+            if let Some(network) = self.network().await {
+                network.repair().await;
+                failed = 0;
+                continue;
+            }
+            let Err(error) = self.start_network().await else {
+                info!("the sandboxes of this node have their network again");
+                continue;
+            };
+            let reason = format!("{error:#}");
+            if reason != last {
+                warn!(error = %reason, "the sandboxes of this node have no network");
+                last = reason;
+            }
+            failed += 1;
+            if failed < 4 {
+                continue;
+            }
+            // Nobody knows if their rules are there: better stopped than open. Their files stay.
+            let mine = format!("label={LABEL}={}", self.node_id);
+            let attached = format!("network={NETWORK}");
+            let ids = docker(&["ps", "-q", "--filter", &mine, "--filter", &attached]).await;
+            for id in ids.unwrap_or_default().split_whitespace() {
+                warn!(id, "stopping a sandbox whose network nobody limits");
+                let _ = docker(&["stop", "-t", "3", id]).await;
+            }
+        }
     }
 
     pub(crate) async fn wanted(&self, id: &str) -> Result<Wanted> {
@@ -211,7 +274,7 @@ impl Sandboxes {
 
     pub(crate) async fn address(&self, id: &str) -> Result<std::net::Ipv4Addr> {
         self.wanted(id).await?;
-        let network = self.network.as_ref().context(
+        let network = self.network().await.context(
             "the sandboxes of this node have no network: install the agent as a service of the server, with nftables",
         )?;
         network.address(id).await
@@ -224,8 +287,20 @@ impl Sandboxes {
         while self.busy.lock().await.contains(id) {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        if let Some(network) = &self.network {
-            network.allow(id, mode, allow).await?;
+        match self.network().await {
+            Some(network) => drop(network.allow(id, mode, allow).await?),
+            None => {
+                let mode = [
+                    "inspect",
+                    "-f",
+                    "{{.HostConfig.NetworkMode}}",
+                    &container_name(id),
+                ];
+                ensure!(
+                    docker(&mode).await? == "none",
+                    "saved, but the node cannot write its network rules now: it tries again"
+                );
+            }
         }
         Ok(())
     }
@@ -242,7 +317,7 @@ impl Sandboxes {
             if ids.contains(name) {
                 continue;
             }
-            if let Some(network) = &self.network {
+            if let Some(network) = self.network().await {
                 network.forget(id).await;
             }
             if let Err(error) = docker(&["rm", "-f", "-v", name]).await {
@@ -298,43 +373,63 @@ impl Sandboxes {
     /// Does what one sandbox needs. Doing it twice changes nothing.
     async fn apply(&self, item: &Wanted) -> Result<&'static str> {
         let name = container_name(&item.id);
-        let format = "{{.State.Running}} {{.HostConfig.Runtime}}";
+        let format = "{{.State.Running}} {{.HostConfig.Runtime}} {{.HostConfig.NetworkMode}}";
         let found = docker(&["inspect", "--type", "container", "-f", format, &name]).await;
         if let Err(error) = &found {
             // When Docker does not answer, nobody knows how the sandbox is.
-            if !format!("{error:#}").to_lowercase().contains("no such") {
+            // Not only "no such": without its socket, Docker says "no such file".
+            let text = format!("{error:#}").to_lowercase();
+            if !text.contains("no such container") && !text.contains("no such object") {
                 return Ok("");
             }
         }
         if item.want != "run" || item.expires_at <= now() {
             if found.is_ok_and(|text| text.starts_with("true")) {
-                docker(&["stop", "-t", "3", &name]).await?;
+                if let Err(error) = docker(&["stop", "-t", "3", &name]).await {
+                    warn!(%error, name, "could not stop a sandbox: it tries again");
+                    return Ok("");
+                }
             }
-            if let Some(network) = &self.network {
+            if let Some(network) = self.network().await {
                 network.close(&item.id).await;
             }
             return Ok("stopped");
         }
-        ensure!(
-            tiers().sandbox_tiers.iter().any(|tier| *tier == item.tier),
-            "this node cannot run the isolation \"{}\"",
-            item.tier
-        );
-        let runtime = found
-            .as_ref()
-            .ok()
-            .and_then(|text| text.split_whitespace().nth(1));
+        let text = found.as_deref().unwrap_or_default();
+        let mut parts = text.split_whitespace();
+        let (running, runtime, attached) =
+            (parts.next() == Some("true"), parts.next(), parts.next());
         // Never the same sandbox with less isolation than it had.
         ensure!(
             runtime.is_none_or(|name| (name == "runsc") == (item.tier == "gvisor")),
             "the container of this sandbox has another isolation"
         );
-        let connected = match &self.network {
-            Some(network) => {
-                network
-                    .allow(&item.id, &item.egress_mode, &item.egress_allow)
-                    .await?
+        if !running {
+            let now = tiers();
+            if !now.sandbox_tiers.iter().any(|tier| *tier == item.tier) {
+                // gVisor can work with the next test.
+                if found.is_ok() && !now.gvisor_problem.is_empty() {
+                    return Ok("");
+                }
+                bail!("this node cannot run the isolation \"{}\"", item.tier);
             }
+        }
+        let connected = match self.network().await {
+            Some(network) => {
+                let allowed = network
+                    .allow(&item.id, &item.egress_mode, &item.egress_allow)
+                    .await;
+                match allowed {
+                    // It is not a reason to end what is running. The next list tries again.
+                    Err(error) if found.is_ok() => {
+                        warn!(error = %format!("{error:#}"), name, "could not write the network of a sandbox");
+                        return Ok("");
+                    }
+                    other => other?,
+                }
+            }
+            // Without its rules it would be open.
+            None if attached == Some(NETWORK) => return Ok(""),
             None => {
                 ensure!(
                     item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty(),
@@ -430,17 +525,14 @@ impl Sandboxes {
     async fn watch(self: Arc<Self>) {
         loop {
             tokio::time::sleep(LOOK_EVERY).await;
-            if let Some(network) = &self.network {
-                network.repair().await;
-            }
             let list: Vec<Wanted> = self.list.lock().await.values().cloned().collect();
             let run: Vec<&Wanted> = list.iter().filter(|item| item.want == "run").collect();
             if run.is_empty() {
                 continue;
             }
             let names: Vec<String> = run.iter().map(|item| container_name(&item.id)).collect();
-            let format = "{{.Name}} {{.State.Running}} {{.State.OOMKilled}} {{.SizeRw}}";
-            let mut args = vec!["inspect", "-s", "-f", format];
+            let format = "{{.Name}} {{.State.Running}} {{.State.OOMKilled}}";
+            let mut args = vec!["inspect", "-f", format];
             args.extend(names.iter().map(String::as_str));
             // One that is not there fails the command, and the others are printed.
             let mut command = Command::new("docker");
@@ -459,15 +551,12 @@ impl Sandboxes {
                 let mut parts = line.unwrap_or_default().split_whitespace();
                 let running = parts.next() == Some("true");
                 let no_memory = parts.next() == Some("true");
-                let written: i64 = parts.next().and_then(|n| n.parse().ok()).unwrap_or(0);
                 let ended = item.expires_at <= now();
                 if ended && !running {
                     continue; // The panel sees the same time, and takes it out of the list.
                 }
                 let problem = if ended {
                     ""
-                } else if item.disk_mb > 0 && written > item.disk_mb << 20 {
-                    "it wrote more than its disk"
                 } else if running {
                     continue;
                 } else if no_memory {
@@ -477,12 +566,62 @@ impl Sandboxes {
                     self.start_change(item.clone()).await;
                     continue;
                 };
-                if let Some(network) = &self.network {
-                    network.close(&item.id).await;
-                }
-                let _ = docker(&["stop", "-t", "0", name]).await;
-                if !ended {
-                    self.report(item, "failed", problem.into());
+                self.end(item, name, problem).await;
+            }
+        }
+    }
+
+    /// Without a problem, it is its time, and the panel knows it.
+    async fn end(&self, item: &Wanted, name: &str, problem: &str) {
+        if let Some(network) = self.network().await {
+            network.close(&item.id).await;
+        }
+        let _ = docker(&["stop", "-t", "0", name]).await;
+        if !problem.is_empty() {
+            self.report(item, "failed", problem.into());
+        }
+    }
+
+    /// Apart from `watch`, and one by one: a sandbox with millions of files takes very long to measure, and it
+    /// must not hide the others.
+    async fn watch_disks(self: Arc<Self>) {
+        let mut slow: HashMap<String, u32> = HashMap::new();
+        loop {
+            tokio::time::sleep(LOOK_EVERY).await;
+            let list: Vec<Wanted> = self.list.lock().await.values().cloned().collect();
+            slow.retain(|id, _| list.iter().any(|item| item.id == *id));
+            for item in list
+                .iter()
+                .filter(|item| item.want == "run" && item.disk_mb > 0)
+            {
+                let name = container_name(&item.id);
+                let format = "{{.State.Running}} {{.SizeRw}}";
+                let text = engine(&["inspect", "-s", "-f", format, &name], MEASURE_TIME).await;
+                let text = match text {
+                    Ok(text) => text,
+                    Err(_) => {
+                        // Slow, and not only without an answer: then Docker answers the short question.
+                        let short = ["inspect", "-f", "{{.State.Running}}", &name];
+                        if engine(&short, Duration::from_secs(5))
+                            .await
+                            .is_ok_and(|text| text == "true")
+                        {
+                            let times = slow.entry(item.id.clone()).or_default();
+                            *times += 1;
+                            if *times >= 3 {
+                                self.end(item, &name, "it has too many files to measure its disk")
+                                    .await;
+                            }
+                        }
+                        continue;
+                    }
+                };
+                slow.remove(&item.id);
+                let written = text
+                    .strip_prefix("true ")
+                    .and_then(|bytes| bytes.parse::<i64>().ok());
+                if written.is_some_and(|bytes| bytes > item.disk_mb << 20) {
+                    self.end(item, &name, "it wrote more than its disk").await;
                 }
             }
         }

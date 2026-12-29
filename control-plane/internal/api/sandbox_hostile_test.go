@@ -95,7 +95,6 @@ func TestLiveHostileCannotStopTheNode(t *testing.T) {
 			}
 			<-done
 			victim.do("DestroySandbox", object{})
-			victim.id = ""
 		}
 	})
 }
