@@ -11,7 +11,7 @@
 set -euo pipefail
 
 IMAGE=nginx:alpine
-PG_PORT="${PG_PORT:-55436}"
+PG_PORT="${PG_PORT:-15436}"
 CP_PORT="${CP_PORT:-18321}"
 RTO_SECS="${RTO_SECS:-120}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

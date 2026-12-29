@@ -19,5 +19,6 @@ Si pasas un tope, Norix responde con un error `invalid-argument` que nombra la v
 - Pruebas unitarias de `limits.FromEnv`, `CheckReplicas` y el tope del autoscaler.
 - La API rechaza un `replica_count` por encima del tope al crear y al actualizar.
 - El alta de un nodo se rechaza cuando la organización ya tiene `NORIX_MAX_NODES_PER_ORG`.
+- 32 nodos y 100 apps a la vez, durante una hora, con nodos simulados: [resultados](./footprint.md#100-apps-y-32-nodos) (#679). CI repite un minuto.
 
 La prueba con varios nodos está en CI (#37). Consumo de Norix: [footprint.md](./footprint.md).
