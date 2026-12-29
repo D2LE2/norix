@@ -338,6 +338,17 @@ impl Network {
         }
     }
 
+    /// Whoever loads the firewall of the server again can remove the rules, and without them the sandboxes are
+    /// open.
+    pub(crate) async fn repair(&self) {
+        let table = ["list", "chain", "inet", "norix_sandbox", "input"];
+        if run("nft", &table, None, false).await.is_err() {
+            warn!("somebody removed the network rules of the sandboxes: writing them again");
+            let members = self.members.lock().await;
+            self.write(&members).await;
+        }
+    }
+
     async fn write(&self, members: &HashMap<String, Member>) {
         if let Err(error) = write_rules(members, self.gateway).await {
             warn!(error = %format!("{error:#}"), "could not close the network of a sandbox");

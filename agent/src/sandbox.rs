@@ -349,7 +349,7 @@ impl Sandboxes {
             Err(_) => {
                 ensure!(
                     item.fresh,
-                    "somebody removed its container from the server, with its files"
+                    "its container is not on the node: it could never start, or somebody removed it. Create another sandbox"
                 );
                 let args = self.run_args(item, &name, connected);
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -430,6 +430,9 @@ impl Sandboxes {
     async fn watch(self: Arc<Self>) {
         loop {
             tokio::time::sleep(LOOK_EVERY).await;
+            if let Some(network) = &self.network {
+                network.repair().await;
+            }
             let list: Vec<Wanted> = self.list.lock().await.values().cloned().collect();
             let run: Vec<&Wanted> = list.iter().filter(|item| item.want == "run").collect();
             if run.is_empty() {
