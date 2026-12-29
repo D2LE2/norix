@@ -10,7 +10,7 @@
 set -euo pipefail
 
 IMAGE=nginx:alpine
-PG_PORT="${PG_PORT:-55437}" CP_PORT="${CP_PORT:-18322}" S3_PORT="${S3_PORT:-18323}"
+PG_PORT="${PG_PORT:-15437}" CP_PORT="${CP_PORT:-18322}" S3_PORT="${S3_PORT:-18323}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
 # shellcheck source=../lib/rpc.sh
