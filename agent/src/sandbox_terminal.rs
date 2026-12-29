@@ -222,6 +222,12 @@ impl Terminals {
             self.forget(&name, &terminal);
             return Ok(outcome);
         }
+        self.leave(name, terminal, me);
+        ended.context("nobody looks at the terminal")?
+    }
+
+    /// The program waits for somebody for a while, and then ends.
+    fn leave(self: &Arc<Self>, name: Name, terminal: Arc<Terminal>, me: u64) {
         let alone = terminal.state.send_if_modified(|s| {
             let mine = s.person == me;
             if mine {
@@ -229,19 +235,19 @@ impl Terminals {
             }
             mine
         });
-        if alone {
-            let all = Arc::clone(self);
-            tokio::spawn(async move {
-                tokio::time::sleep(WAITS).await;
-                terminal.state.send_modify(|s| {
-                    if s.people == me {
-                        all.forget(&name, &terminal);
-                        s.stop = None;
-                    }
-                });
-            });
+        if !alone {
+            return;
         }
-        ended.context("nobody looks at the terminal")?
+        let all = Arc::clone(self);
+        tokio::spawn(async move {
+            tokio::time::sleep(WAITS).await;
+            terminal.state.send_modify(|s| {
+                if s.people == me {
+                    all.forget(&name, &terminal);
+                    s.stop = None;
+                }
+            });
+        });
     }
 }
 
@@ -284,5 +290,36 @@ mod tests {
         terminal.state.send_modify(|s| s.sent = 1);
         writer.await.unwrap();
         assert_eq!(terminal.state.borrow().end, KEPT as u64 + 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn after_a_while_without_anybody_it_ends() {
+        let (terminal, _keys) = terminal();
+        let (stop, mut stopped) = oneshot::channel();
+        let all = Arc::new(Terminals::default());
+        let name: Name = ("sandbox".into(), "work".into());
+        all.all().insert(name.clone(), Arc::clone(&terminal));
+        terminal.state.send_modify(|s| {
+            (s.person, s.people, s.stop) = (1, 1, Some(stop));
+        });
+        let open = |stopped: &mut oneshot::Receiver<()>| {
+            stopped.try_recv() == Err(oneshot::error::TryRecvError::Empty)
+        };
+
+        // Somebody comes back in time: the first wait does not count any more.
+        all.leave(name.clone(), Arc::clone(&terminal), 1);
+        tokio::time::sleep(WAITS / 2).await;
+        terminal
+            .state
+            .send_modify(|s| (s.person, s.people) = (2, 2));
+        tokio::time::sleep(WAITS).await;
+        assert!(open(&mut stopped));
+
+        all.leave(name.clone(), Arc::clone(&terminal), 2);
+        tokio::time::sleep(WAITS - Duration::from_secs(1)).await;
+        assert!(open(&mut stopped));
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert!(!open(&mut stopped));
+        assert!(all.all().is_empty());
     }
 }
