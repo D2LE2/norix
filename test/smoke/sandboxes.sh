@@ -9,7 +9,7 @@
 # Env: NORIX_CP_BIN, NORIX_AGENT_BIN (built when unset), NORIX_SANDBOX_TIERS ("container gvisor")
 set -euo pipefail
 
-PG_PORT="${PG_PORT:-55437}"
+PG_PORT="${PG_PORT:-15440}"
 CP_PORT="${CP_PORT:-18337}"
 export NORIX_SANDBOX_TIERS="${NORIX_SANDBOX_TIERS:-container gvisor}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
