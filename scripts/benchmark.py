@@ -30,7 +30,7 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MIB = 1024 * 1024
-PG_PORT, CP_PORT = 55434, 18319
+PG_PORT, CP_PORT = 15434, 18319
 # The goal of the project: control plane, agent and PostgreSQL fit in a small VPS.
 MEMORY_GOAL_MIB = 500
 PG = f"norix-bench-{os.getpid()}"
