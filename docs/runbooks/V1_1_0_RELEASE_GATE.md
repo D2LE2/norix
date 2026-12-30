@@ -24,7 +24,7 @@ What has to be true before the `v1.1.0` tag exists (#740). A row is `ready` only
 | Criterion | Evidence | State |
 |---|---|---|
 | All the issues of the milestone closed, or moved with a reason | [Milestone](https://github.com/D2LE2/norix/milestone/4) | **pending** |
-| Security review of everything that changed since 1.0.0 | The code of the sandboxes in the panel and in the agent was read on 2026-12-30: nothing critical or high, and five smaller defects, fixed with their tests. Still to do: the rest, on the commit of the tag, with the [checklist](./STAGE0_RC1_CHECKLIST.md). Nobody from outside has done one ([#476](https://github.com/D2LE2/norix/issues/476)) | **pending** |
+| Security review of everything that changed since 1.0.0 | The code of the sandboxes in the panel and in the agent was read on 2026-12-30: nothing critical or high, and five smaller defects, fixed with their tests. The CLI, the SDKs, the tools of the assistants, the coding agents and the installer of gVisor were read the same day: one smaller defect, fixed with its test. Still to do: everything again on the commit of the tag, with the [checklist](./STAGE0_RC1_CHECKLIST.md). Nobody from outside has done one ([#476](https://github.com/D2LE2/norix/issues/476)) | **pending** |
 | Load test, not worse than 1.0.0 | [Sandboxes](../user/load-tests.md#sandboxes): measured. The one of an hour, on the commit of the tag | **pending** |
 | Panel, agent and PostgreSQL under 500 MiB | CI job of the footprint, on every change | ready |
 | Update from 1.0.0 with apps and data, and back | CI job *Upgrade smoke*, once `v1.0.0` is published | **pending** |

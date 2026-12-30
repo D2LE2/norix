@@ -14,7 +14,7 @@ use clap_complete::{generate, Shell};
 use serde_json::{json, Value};
 
 use client::ApiClient;
-use output::{for_screen, print_value, OutputFormat};
+use output::{for_errors, for_screen, print_value, OutputFormat};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -308,7 +308,8 @@ enum WorkloadsCmd {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("error: {error:#}");
+        // It can have what a program of a sandbox wrote.
+        eprintln!("error: {}", for_errors(&format!("{error:#}")));
         std::process::exit(1);
     }
 }
@@ -822,7 +823,7 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
     }
     print_value(output, &json!({ "nodes": [body["node"]] }))?;
     for warning in body["warnings"].as_array().into_iter().flatten() {
-        eprintln!("note: {}", for_screen(warning.as_str().unwrap_or_default()));
+        eprintln!("note: {}", for_errors(warning.as_str().unwrap_or_default()));
     }
     Ok(())
 }

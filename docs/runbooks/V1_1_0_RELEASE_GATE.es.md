@@ -24,7 +24,7 @@ Lo que tiene que ser cierto antes de que exista la etiqueta `v1.1.0` (#740). Una
 | Criterio | Evidencia | Estado |
 |---|---|---|
 | Todos los issues del milestone cerrados, o movidos con un motivo | [Milestone](https://github.com/D2LE2/norix/milestone/4) | **pendiente** |
-| Revisión de seguridad de todo lo que cambió desde la 1.0.0 | El código de los sandboxes en el panel y en el agent se leyó el 2026-12-30: nada crítico ni alto, y cinco fallos menores, arreglados con sus pruebas. Falta lo demás, sobre el commit de la etiqueta, con la [lista](./STAGE0_RC1_CHECKLIST.es.md). Nadie de fuera ha hecho una ([#476](https://github.com/D2LE2/norix/issues/476)) | **pendiente** |
+| Revisión de seguridad de todo lo que cambió desde la 1.0.0 | El código de los sandboxes en el panel y en el agent se leyó el 2026-12-30: nada crítico ni alto, y cinco fallos menores, arreglados con sus pruebas. La CLI, los SDK, las herramientas de los asistentes, los agentes de programación y el instalador de gVisor se leyeron el mismo día: un fallo menor, arreglado con su prueba. Falta repetirlo todo sobre el commit de la etiqueta, con la [lista](./STAGE0_RC1_CHECKLIST.es.md). Nadie de fuera ha hecho una ([#476](https://github.com/D2LE2/norix/issues/476)) | **pendiente** |
 | Prueba de carga, no peor que la 1.0.0 | [Sandboxes](../user/es/load-tests.md#sandboxes): medidos. La de una hora, sobre el commit de la etiqueta | **pendiente** |
 | Panel, agent y PostgreSQL por debajo de 500 MiB | El trabajo de CI que mide la memoria, en cada cambio | lista |
 | Actualizar desde la 1.0.0 con apps y datos, y volver | Trabajo de CI *Upgrade smoke*, cuando `v1.0.0` esté publicada | **pendiente** |
