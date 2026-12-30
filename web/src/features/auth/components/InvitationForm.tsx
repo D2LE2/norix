@@ -34,7 +34,7 @@ export function InvitationForm({ token, onAccepted }: { token: string; onAccepte
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
       {invitation ? (
         <>
@@ -42,7 +42,7 @@ export function InvitationForm({ token, onAccepted }: { token: string; onAccepte
           <input type="hidden" name="email" autoComplete="username" value={invitation.email} readOnly />
           <FormField label={t('access.join.name')}>{(field) => <Input {...field} name="name" required autoFocus autoComplete="name" maxLength={100} />}</FormField>
           <FormField label={t('auth.password')} help={t('auth.passwordHelp')}>{(field) => <PasswordInput {...field} name="password" required autoComplete="new-password" />}</FormField>
-          <Button type="submit" className="w-full" disabled={busy}>{t('access.join.go')}</Button>
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>{t('access.join.go')}</Button>
         </>
       ) : error ? <p className="text-sm">{t('access.join.ask')}</p> : null}
     </form>

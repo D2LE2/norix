@@ -25,15 +25,15 @@ export function SaveButtons({ busy, canDeploy, error }: { busy: boolean; canDepl
   return (
     <div className="mt-6">
       {error ? <p role="alert" className="mb-4 text-sm text-err [overflow-wrap:anywhere]">{error}</p> : null}
-      <div className="flex flex-row-reverse flex-wrap justify-end gap-2">
+      <div className="flex flex-row-reverse flex-wrap-reverse justify-end gap-2">
         {/* First in the document: the Enter key saves, and does not deploy. */}
-        <Button type="submit" variant="outline" value="save" disabled={busy}>{t('ui.saveChanges')}</Button>
-        <Button type="submit" value="deploy" disabled={busy || !canDeploy}>
+        <Button type="submit" size="lg" variant="outline" value="save" disabled={busy}>{t('ui.saveChanges')}</Button>
+        <Button type="submit" size="lg" value="deploy" disabled={busy || !canDeploy}>
           {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" aria-hidden /> : null}
           {t('app.saveAndDeploy')}
         </Button>
       </div>
-      <p className="mt-3 text-sm text-fg-faint">{t('app.saveHint')}</p>
+      <p className="mt-4 text-sm text-fg-faint">{t('app.saveHint')}</p>
     </div>
   )
 }
@@ -44,7 +44,7 @@ export const wantsDeploy = (event: Event) => ((event as SubmitEvent).submitter a
 export function Part({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="nx-card-title">{title}</h2>
         {action}
       </div>

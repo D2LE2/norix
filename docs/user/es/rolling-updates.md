@@ -39,6 +39,7 @@ Un dominio reparte su tráfico entre las réplicas listas que están en el mismo
 
 ## Conviene saber
 
+- Con varios servidores, un despliegue puede llevar la app a otro con más sitio, salvo que hayas elegido su servidor en **Ajustes** o tenga un volumen persistente. La copia anterior se para cuando la nueva funciona.
 - Durante una actualización, la app ocupa la memoria de dos contenedores.
 - Cierra las conexiones cuando tu app reciba `SIGTERM`. Docker espera 10 segundos antes de matar el contenedor.
 - Para volver a una versión anterior, consulta [versiones y vuelta atrás](./releases-rollback.md).

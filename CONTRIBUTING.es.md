@@ -16,7 +16,8 @@ Instalación en VPS: [Instalar](README.es.md#instalar). Este archivo es para qui
 | Git | Para clonar de GitHub |
 | Docker | Postgres y, si quieres, todo el stack |
 | Go | La versión de CI (ver `.github/workflows/ci.yml` y `go.mod`) |
-| Node.js 22 + npm | Panel |
+| [Bun](https://bun.sh) 1.4.5 | Panel. La versión está en `web/package.json` |
+| Node.js 22 | Solo para las pruebas de navegador: el soporte de Bun en Playwright es nuevo |
 | Rust 1.88 | Agent y CLI (`agent/`, `cli/`; `rustup toolchain install 1.88.0`). La CLI es Rust: [ADR-005](docs/adr/ADR-005-rust-cli.md) |
 | `buf` (opcional) | Revisa y genera los protos: obligatorio si tocas `proto/` |
 | `curl` | Comprobaciones rápidas |
@@ -81,7 +82,7 @@ cd control-plane && set -a && . ./.env && set +a && go run ./cmd/server
 ### 3. Dashboard (otra terminal)
 
 ```bash
-cd web && npm install && npm run dev -- --host 127.0.0.1 --port 5173
+cd web && bun install && bun run dev --host 127.0.0.1 --port 5173
 # → http://127.0.0.1:5173  (la API va por el proxy de Vite / CORS)
 ```
 
@@ -126,7 +127,7 @@ No subas `.env`, tokens de join ni `NORIX_BUILD_SECRETS_KEY`.
 
 ```bash
 cd control-plane && gofmt -l . && go test ./...
-cd web && npm ci && npm run lint && npm run build
+cd web && bun install --frozen-lockfile && bun run lint && bun run build
 cd agent && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 cd cli && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 cd mcp && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test

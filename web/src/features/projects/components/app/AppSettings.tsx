@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useLocale, type MessageKey } from '../../../../shared/i18n'
 import { FormSelect } from '../../../../shared/ui/FormSelect'
 import { LayerCard } from '../../../../shared/ui/LayerCard'
+import { GitLinkPanel } from '../../../repositories/components/GitLinkPanel'
+import { getGitLink, type GitLink } from '../../../repositories/services/git-api'
 import { MoreOptions } from '../../../resources/ConfigureResourcePage'
 import { applyAutoscaleToEnv, parseAutoscaleForm, type AutoscaleForm } from '../../lib/autoscale-env'
 import { readHealth, writeHealth, type HealthKind } from '../../lib/health-check'
@@ -34,6 +36,13 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
   const [update, setUpdate] = useState(app.updateStrategy || 'rolling')
   const [health, setHealth] = useState<HealthKind>(() => readHealth(app.probeSpecJson).check)
   const [autoscale, setAutoscale] = useState(() => parseAutoscaleForm(app.envVars))
+  // null: it does not come from a connected account.
+  const [link, setLink] = useState<GitLink | null | undefined>()
+  useEffect(() => {
+    let cancelled = false
+    getGitLink(app.id).then((found) => { if (!cancelled) setLink(found) }, () => { if (!cancelled) setLink(null) })
+    return () => { cancelled = true }
+  }, [app.id, app.gitUrl])
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,7 +76,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
     <>
       <LayerCard title={t('ui.settings')}>
         <form className="max-w-3xl" onSubmit={onSubmit}>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="edit-name">{t('ui.name')}</FieldLabel>
               <Input id="edit-name" name="name" required autoComplete="off" defaultValue={app.name} />
@@ -121,7 +130,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
             ) : null}
           </div>
           {health === 'custom' ? (
-            <Field className="mt-5">
+            <Field className="mt-6">
               <FieldLabel htmlFor="edit-probes">{t('appDetail.health.json')}</FieldLabel>
               <textarea id="edit-probes" name="probes" rows={6} spellCheck={false} className="nx-mono w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm" defaultValue={app.probeSpecJson} />
               <p className="text-sm text-fg-faint">{t('appDetail.health.help')}</p>
@@ -129,7 +138,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
           ) : null}
 
           <MoreOptions>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-6 sm:grid-cols-2">
               {git ? (
                 <Field>
                   <FieldLabel htmlFor="edit-dockerfile">Dockerfile</FieldLabel>
@@ -185,7 +194,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
               </label>
               <p className="mt-1 text-sm text-fg-faint">{t('appDetail.autoscaler.help')}</p>
               {autoscale.enabled ? (
-                <div className="mt-4 grid gap-5 sm:grid-cols-2">
+                <div className="mt-4 grid gap-6 sm:grid-cols-2">
                   {LIMITS.map((limit) => (
                     <Field key={limit.id}>
                       <FieldLabel htmlFor={`edit-as-${limit.id}`}>{t(limit.text)}</FieldLabel>
@@ -207,8 +216,9 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
           <SaveButtons busy={busy} canDeploy={canDeploy} error={error} />
         </form>
       </LayerCard>
-      {app.sourceKind === 'git' ? <DeployKeyPanel owner={`apps/${app.id}`} gitUrl={app.gitUrl} onSsh={(gitUrl) => void save({ gitUrl }, false)} /> : null}
-      {app.sourceKind === 'git' ? <WebhooksPanel key={app.id} workloadId={app.id} branch={app.gitRef || 'main'} /> : null}
+      {link ? <GitLinkPanel key={link.connection_id} app={app.id} link={link} /> : null}
+      {app.sourceKind === 'git' && link === null ? <DeployKeyPanel owner={`apps/${app.id}`} gitUrl={app.gitUrl} onSsh={(gitUrl) => void save({ gitUrl }, false)} /> : null}
+      {app.sourceKind === 'git' && link !== undefined ? <WebhooksPanel key={app.id} workloadId={app.id} branch={app.gitRef || 'main'} connected={link !== null} /> : null}
       <LayerCard title={t('appDetail.deleteAppTitle')} description={t('appDetail.deleteAppDesc')}>
         <Button type="button" variant="destructive" onClick={onDelete}>{t('appDetail.deleteAppTitle')}</Button>
       </LayerCard>

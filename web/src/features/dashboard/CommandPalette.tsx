@@ -5,9 +5,11 @@ import {
   Bell,
   Box,
   Boxes,
+  CalendarClock,
   Database,
   DatabaseBackup,
   FileText,
+  FolderGit2,
   FolderKanban,
   GitPullRequest,
   Globe,
@@ -27,6 +29,7 @@ import { Command, CommandDialog, CommandGroup, CommandInput, CommandItem, Comman
 import { Button } from '@/components/ui/button'
 import { useLocale, type MessageKey } from '../../shared/i18n'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { listJobs } from '../jobs/services/jobs-api'
 import { listManagedDatabases } from '../databases/services/databases-api'
 import { ManagedDatabaseEngine } from '../../gen/v1/database_pb'
 import { listDomains } from '../domains/services/domains-api'
@@ -51,6 +54,7 @@ const PAGES: { to: string; label: MessageKey; words: MessageKey; icon: LucideIco
   { to: '/wasm', label: 'nav.runtimes', words: 'find.words.runtimes', icon: Box },
   { to: '/network', label: 'nav.networks', words: 'find.words.network', icon: Network },
   { to: '/observability', label: 'nav.observability', words: 'find.words.observability', icon: LineChart },
+  { to: '/repositories', label: 'nav.repositories', words: 'find.words.repositories', icon: FolderGit2 },
   { to: '/access', label: 'shell.teamAccess', words: 'find.words.access', icon: Users },
   { to: '/settings/notifications', label: 'shell.notifications', words: 'find.words.notifications', icon: Bell },
 ]
@@ -66,6 +70,7 @@ type Found = {
   projects: Awaited<ReturnType<typeof listProjects>>
   apps: Awaited<ReturnType<typeof listWorkloads>>
   databases: Awaited<ReturnType<typeof listManagedDatabases>>
+  jobs: Awaited<ReturnType<typeof listJobs>>
   nodes: Awaited<ReturnType<typeof listNodes>>
   domains: Awaited<ReturnType<typeof listDomains>>
 }
@@ -76,7 +81,7 @@ const ENGINES: Partial<Record<ManagedDatabaseEngine, string>> = {
   [ManagedDatabaseEngine.REDIS]: 'Redis',
 }
 
-const NOTHING: Found = { projects: [], apps: [], databases: [], nodes: [], domains: [] }
+const NOTHING: Found = { projects: [], apps: [], databases: [], jobs: [], nodes: [], domains: [] }
 
 /** Search (Ctrl K): goes to any application, node, domain or page of the panel. */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -86,17 +91,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [data, setData] = useState<Found>(NOTHING)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        onOpenChange(!open)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onOpenChange])
 
   useEffect(() => {
     if (!open) return
@@ -123,6 +117,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       load('projects', projects),
       load('apps', apps),
       load('databases', listManagedDatabases()),
+      load('jobs', listJobs()),
       load('nodes', listNodes()),
       load('domains', listDomains()),
     ]).then(() => {
@@ -143,6 +138,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         places: [
           ...data.apps.map((a) => ({ to: app(a.id, a.projectId), name: a.name, icon: AppWindow, words: `${a.imageOrSource} ${a.gitUrl}`, status: a.status })),
           ...data.databases.map((d) => ({ to: `/databases/${d.id}`, name: d.name, icon: Database, words: ENGINES[d.engine], status: d.status })),
+          ...data.jobs.map((j) => ({ to: `/projects/${j.projectId}/jobs/${j.id}`, name: j.name, icon: CalendarClock, words: `${t('jobs.kind')} ${j.workloadName}` })),
         ],
       },
       { kind: 'find.projects', places: data.projects.map((p) => ({ to: `/projects/${p.id}`, name: p.name, icon: FolderKanban })) },
@@ -183,7 +179,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     >
       {/* `rank` filters and sorts: cmdk only moves the selection. */}
       <Command shouldFilter={false} value={selected} onValueChange={(to) => setSelection({ first, to })} label={t('find.label')} className="h-auto p-0">
-        <div className="flex items-center gap-2 border-b border-[var(--nx-divider)] py-1.5 pr-3 pl-2">
+        <div className="flex items-center gap-2 border-b border-[var(--nx-divider)] p-2">
           <div className="min-w-0 flex-1">
             <CommandInput value={query} onValueChange={setQuery} placeholder={t('find.hint')} />
           </div>
@@ -191,7 +187,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             {t('find.close')}
           </Button>
         </div>
-        <CommandList className="max-h-[min(58vh,480px)] px-1 pb-2" label={t('find.title')}>
+        <CommandList className="max-h-[min(58vh,480px)] px-2 pb-2" label={t('find.title')}>
           {shown.map((group) => (
             <CommandGroup key={group.kind} heading={t(group.kind)}>
               {group.places.map((place) => (
@@ -204,7 +200,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             </CommandGroup>
           ))}
         </CommandList>
-        <p role="status" className="px-5 text-sm text-fg-dim not-empty:py-3">
+        <p role="status" className="px-(--nx-pad) text-sm text-fg-dim not-empty:py-4">
           {loading ? t('find.loading') : shown.length === 0 ? t('find.none', { query: query.trim() }) : failed ? t('find.failed') : null}
         </p>
       </Command>

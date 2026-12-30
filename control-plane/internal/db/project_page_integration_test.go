@@ -12,8 +12,8 @@ func TestProjectPageHasEveryResource(t *testing.T) {
 	project := f.home().Projects[0].ID
 	f.exec(`INSERT INTO managed_databases (organization_id, project_id, environment_id, engine, name, status, node_id, container_id)
 		VALUES ($1::uuid, $2::uuid, (SELECT id FROM environments WHERE project_id = $2::uuid), 'postgres', 'orders', 'ready', $3::uuid, 'c9')`, f.org, project, f.node)
-	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, name, git_url, domains)
-		VALUES ($1::uuid, $2::uuid, 'todo', 'https://example.com/a.git', '{"web":"todo.example.com"}')`, f.org, project)
+	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, environment_id, name, git_url, domains)
+		SELECT $1::uuid, $2::uuid, id, 'todo', 'https://example.com/a.git', '{"web":"todo.example.com"}' FROM environments WHERE project_id = $2::uuid`, f.org, project)
 
 	page, err := db.GetProjectPage(f.ctx, f.app, f.org, project)
 	f.must(err)
@@ -24,7 +24,7 @@ func TestProjectPageHasEveryResource(t *testing.T) {
 	if database.Kind != "database" || database.Source != "postgres" || database.EnvironmentID != page.Environments[0].ID || database.Nodes == "" {
 		t.Fatalf("database: %+v", database)
 	}
-	if compose.Kind != "compose" || compose.Domain != "todo.example.com" || compose.Nodes != "" {
+	if compose.Kind != "compose" || compose.Domain != "todo.example.com" || compose.EnvironmentID != page.Environments[0].ID || compose.Nodes != "" {
 		t.Fatalf("compose: %+v", compose)
 	}
 	if app.Kind != "app" || app.ID != f.workload || app.EnvironmentID != page.Environments[0].ID || app.Nodes != database.Nodes || app.Domain != "" {

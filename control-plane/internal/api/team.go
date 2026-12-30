@@ -244,6 +244,9 @@ func (service TeamService) UpsertSSOProvider(ctx context.Context, request *paasv
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
+	if err := requirePerson(identity); err != nil {
+		return nil, err
+	}
 	if err := requireMutator(identity); err != nil {
 		return nil, err
 	}
@@ -259,7 +262,7 @@ func (service TeamService) UpsertSSOProvider(ctx context.Context, request *paasv
 		ClientID:  p.GetClientId(),
 		Enabled:   p.GetEnabled(),
 		Metadata:  p.GetMetadata(),
-	}, request.GetClientSecret())
+	}, request.GetClientSecret(), db.AuditActor{UserID: identity.UserID, Email: identity.Email})
 	if err != nil {
 		msg := err.Error()
 		if strings.Contains(msg, "required") || strings.Contains(msg, "must be") ||
@@ -277,6 +280,9 @@ func (service TeamService) EnableTOTP(ctx context.Context, request *paasv1.Enabl
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
+	if err := requirePerson(identity); err != nil {
+		return nil, err
+	}
 	if err := service.attempts.startAttempt(identity.UserID); err != nil {
 		return nil, err
 	}
@@ -291,6 +297,9 @@ func (service TeamService) EnableTOTP(ctx context.Context, request *paasv1.Enabl
 func (service TeamService) VerifyTOTP(ctx context.Context, request *paasv1.VerifyTOTPRequest) (*paasv1.VerifyTOTPResponse, error) {
 	identity, ok := SessionFromContext(ctx)
 	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requirePerson(identity); err != nil {
 		return nil, err
 	}
 	actor := db.AuditActor{UserID: identity.UserID, Email: identity.Email}

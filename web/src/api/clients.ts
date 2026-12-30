@@ -39,7 +39,7 @@ const changesInterceptor: Interceptor = (next) => async (request) => {
   return response
 }
 
-const transport = createConnectTransport({
+export const transport = createConnectTransport({
   baseUrl: import.meta.env.VITE_NORIX_API_URL ?? '/api',
   interceptors: [authInterceptor, loadingInterceptor, changesInterceptor],
 })

@@ -3,6 +3,8 @@ package db
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
@@ -23,6 +25,8 @@ type Backup struct {
 	Message        string
 	CreatedBy      string
 	CreatedAt      time.Time
+	Remote         bool // it is also in the destination
+	destination    string
 }
 
 type AlertEvent struct {
@@ -51,9 +55,9 @@ func publicSchemaResetSQL() string {
 // The list of backups is not part of what a restore takes back: without this, the backups made after
 // the dump, and the one in use, disappear from the panel while their files stay on the disk (#306).
 const (
-	keepBackupsSQL  = `CREATE TEMP TABLE kept_backups AS SELECT id, organization_id, filename, size_bytes, status, message, created_by, created_at FROM public.backups`
-	writeBackupsSQL = `INSERT INTO public.backups (id, organization_id, filename, size_bytes, status, message, created_by, created_at)
-		SELECT id, organization_id, filename, size_bytes, status, message, created_by, created_at FROM pg_temp.kept_backups
+	keepBackupsSQL = `CREATE TEMP TABLE kept_backups AS SELECT * FROM public.backups`
+	// With the columns that the table has in the dump: it can be of an older version.
+	writeBackupsSQL = `INSERT INTO public.backups SELECT (jsonb_populate_record(NULL::public.backups, to_jsonb(k))).* FROM pg_temp.kept_backups k
 		WHERE organization_id IN (SELECT id FROM public.organizations) ON CONFLICT (id) DO NOTHING`
 )
 
@@ -203,6 +207,16 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 			size = info.Size()
 		}
 	}
+	remote, destination, checksum := false, "", ""
+	if status == "completed" {
+		if checksum, err = fileChecksum(path); err != nil {
+			return Backup{}, err
+		}
+		var problem string
+		if remote, destination, problem = keepOutside(ctx, pool, tenantID, path); problem != "" {
+			message = problem
+		}
+	}
 
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -214,11 +228,11 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 	}
 	var backup Backup
 	err = tx.QueryRow(ctx, `
-		INSERT INTO backups (organization_id, filename, size_bytes, status, message, created_by)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6)
-		RETURNING id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at`,
-		tenantID, filename, size, status, message, createdBy,
-	).Scan(&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt)
+		INSERT INTO backups (organization_id, filename, size_bytes, status, message, created_by, remote, destination_id, sha256)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, $9)
+		RETURNING id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, '')`,
+		tenantID, filename, size, status, message, createdBy, remote, destination, checksum,
+	).Scan(&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination)
 	if err != nil {
 		return Backup{}, err
 	}
@@ -229,6 +243,19 @@ func CreatePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, cre
 		return backup, fmt.Errorf("%s", message)
 	}
 	return backup, nil
+}
+
+func fileChecksum(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	sum := sha256.New()
+	if _, err := io.Copy(sum, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
 func GetBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (Backup, error) {
@@ -242,9 +269,9 @@ func GetBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID strin
 	}
 	var backup Backup
 	err = tx.QueryRow(ctx, `
-		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at
+		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, '')
 		FROM backups WHERE id = $1::uuid`, backupID).Scan(
-		&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt,
+		&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination,
 	)
 	if err != nil {
 		return Backup{}, fmt.Errorf("backup not found")
@@ -262,7 +289,7 @@ func ListBackups(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Ba
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at
+		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, '')
 		FROM backups ORDER BY created_at DESC LIMIT 50`)
 	if err != nil {
 		return nil, err
@@ -271,12 +298,52 @@ func ListBackups(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Ba
 	result := make([]Backup, 0)
 	for rows.Next() {
 		var item Backup
-		if err := rows.Scan(&item.ID, &item.OrganizationID, &item.Filename, &item.SizeBytes, &item.Status, &item.Message, &item.CreatedBy, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.OrganizationID, &item.Filename, &item.SizeBytes, &item.Status, &item.Message, &item.CreatedBy, &item.CreatedAt, &item.Remote, &item.destination); err != nil {
 			return nil, err
 		}
 		result = append(result, item)
 	}
 	return result, rows.Err()
+}
+
+// RestoreDump puts a dump in the place of the database of the panel. The message is what psql printed.
+func RestoreDump(ctx context.Context, path string) (message string, err error) {
+	// Prefer the migration (superuser) DSN so DROP SCHEMA / restore can succeed.
+	dsn := strings.TrimSpace(os.Getenv("MIGRATION_DATABASE_URL"))
+	if dsn == "" {
+		dsn = strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	}
+	if dsn == "" {
+		return "", fmt.Errorf("MIGRATION_DATABASE_URL or DATABASE_URL required for restore")
+	}
+	path, err = restorableDump(path)
+	if err != nil {
+		return "", fmt.Errorf("prepare the backup: %w", err)
+	}
+	defer os.Remove(path)
+
+	if bin, lookPathErr := pgTool("NORIX_PSQL", "psql"); lookPathErr == nil {
+		output, runErr := exec.CommandContext(ctx, bin, append([]string{dsn}, restoreArgs(path)...)...).CombinedOutput()
+		message, err = strings.TrimSpace(string(output)), runErr
+	} else {
+		container := postgresDockerContainer()
+		// Copy dump into the container then restore.
+		remote := "/tmp/" + filepath.Base(path)
+		if out, copyErr := exec.CommandContext(ctx, "docker", "cp", path, container+":"+remote).CombinedOutput(); copyErr != nil {
+			return "", fmt.Errorf("docker cp to %s failed (set NORIX_PG_DOCKER to your Postgres container, or install psql / NORIX_PSQL): %w (%s); also: %v", container, copyErr, strings.TrimSpace(string(out)), lookPathErr)
+		}
+		output, runErr := exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", container, "psql", "-U", "norix", "-d", "norix"}, restoreArgs(remote)...)...).CombinedOutput()
+		message, err = strings.TrimSpace(string(output)), runErr
+		if err == nil && message == "" {
+			message = fmt.Sprintf("restored via docker container %s", container)
+		}
+	}
+	if err != nil {
+		return message, err
+	}
+	// The dump has no grants and may come from an older version: without this the runtime
+	// roles cannot read the restored tables (#365).
+	return message, Migrate(dsn)
 }
 
 func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, backupID string) (_ Backup, err error) {
@@ -292,9 +359,9 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 	}
 	var backup Backup
 	err = tx.QueryRow(ctx, `
-		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at
+		SELECT id::text, organization_id::text, filename, size_bytes, status, message, created_by, created_at, remote, COALESCE(destination_id::text, '')
 		FROM backups WHERE id = $1::uuid`, backupID).Scan(
-		&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt,
+		&backup.ID, &backup.OrganizationID, &backup.Filename, &backup.SizeBytes, &backup.Status, &backup.Message, &backup.CreatedBy, &backup.CreatedAt, &backup.Remote, &backup.destination,
 	)
 	if err != nil {
 		return Backup{}, fmt.Errorf("backup not found")
@@ -306,59 +373,12 @@ func RestorePostgresBackup(ctx context.Context, pool *pgxpool.Pool, tenantID, ba
 	if backup.Status == "failed" || backup.Filename == "" {
 		return backup, fmt.Errorf("backup file is not available (status=%s)", backup.Status)
 	}
-	path := filepath.Join(BackupDir(), backup.Filename)
-	if _, statErr := os.Stat(path); statErr != nil {
-		return backup, fmt.Errorf("backup file missing on disk at %s (set NORIX_BACKUP_DIR to the directory used when the dump was created): %w", path, statErr)
-	}
-	// Prefer the migration (superuser) DSN so DROP SCHEMA / restore can succeed.
-	dsn := strings.TrimSpace(os.Getenv("MIGRATION_DATABASE_URL"))
-	if dsn == "" {
-		dsn = strings.TrimSpace(os.Getenv("DATABASE_URL"))
-	}
-	if dsn == "" {
-		return backup, fmt.Errorf("MIGRATION_DATABASE_URL or DATABASE_URL required for restore")
-	}
-
-	path, err = restorableDump(path)
+	path, err := BackupFile(ctx, pool, tenantID, backup)
 	if err != nil {
-		return backup, fmt.Errorf("prepare the backup: %w", err)
+		return backup, fmt.Errorf("the file of the backup is not on this server (set NORIX_BACKUP_DIR to the directory used when it was created): %w", err)
 	}
-	defer os.Remove(path)
-
+	message, restoreErr := RestoreDump(ctx, path)
 	status := "restored"
-	message := ""
-	var restoreErr error
-
-	if bin, err := pgTool("NORIX_PSQL", "psql"); err == nil {
-		cmd := exec.CommandContext(ctx, bin, append([]string{dsn}, restoreArgs(path)...)...)
-		output, err := cmd.CombinedOutput()
-		message = strings.TrimSpace(string(output))
-		restoreErr = err
-	} else {
-		lookPathErr := err
-		container := postgresDockerContainer()
-		// Copy dump into the container then restore.
-		remote := "/tmp/" + filepath.Base(path)
-		copyCmd := exec.CommandContext(ctx, "docker", "cp", path, container+":"+remote)
-		if out, copyErr := copyCmd.CombinedOutput(); copyErr != nil {
-			restoreErr = fmt.Errorf("docker cp to %s failed (set NORIX_PG_DOCKER to your Postgres container, or install psql / NORIX_PSQL): %w (%s); also: %v", container, copyErr, strings.TrimSpace(string(out)), lookPathErr)
-			message = restoreErr.Error()
-		} else {
-			cmd := exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", container, "psql", "-U", "norix", "-d", "norix"}, restoreArgs(remote)...)...)
-			output, runErr := cmd.CombinedOutput()
-			message = strings.TrimSpace(string(output))
-			restoreErr = runErr
-			if restoreErr == nil && message == "" {
-				message = fmt.Sprintf("restored via docker container %s", container)
-			}
-		}
-	}
-
-	if restoreErr == nil {
-		// The dump has no grants and may come from an older version: without this the runtime
-		// roles cannot read the restored tables (#365).
-		restoreErr = Migrate(dsn)
-	}
 	// Open connections remember the types of the old tables and fail with "cache lookup failed" (#592).
 	pool.Reset()
 	if restoreErr != nil {

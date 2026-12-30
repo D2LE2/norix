@@ -16,7 +16,7 @@ const maxEnvironmentsPerProject = 32
 
 var ErrEnvironmentInvalid = errors.New("invalid environment")
 var ErrEnvironmentNotFound = errors.New("environment not found")
-var ErrEnvironmentInUse = errors.New("environment has applications or databases")
+var ErrEnvironmentInUse = errors.New("environment has applications, Compose apps or databases")
 
 var environmentSlugPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`)
 
@@ -300,7 +300,9 @@ func DeleteEnvironment(ctx context.Context, pool *pgxpool.Pool, organizationID, 
 	var inUse int
 	if err := tx.QueryRow(ctx, `
 		SELECT (SELECT count(*) FROM workloads WHERE environment_id = $1::uuid)
-		     + (SELECT count(*) FROM managed_databases WHERE environment_id = $1::uuid)`, id).Scan(&inUse); err != nil {
+		     + (SELECT count(*) FROM compose_stacks WHERE environment_id = $1::uuid)
+		     + (SELECT count(*) FROM managed_databases WHERE environment_id = $1::uuid)
+		     + (SELECT count(*) FROM scheduled_jobs WHERE environment_id = $1::uuid)`, id).Scan(&inUse); err != nil {
 		return err
 	}
 	if inUse > 0 {
@@ -319,4 +321,26 @@ func DeleteEnvironment(ctx context.Context, pool *pgxpool.Pool, organizationID, 
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// PreviewEnvironment is where the previews of a project live: the code of a pull request does not share a
+// network with the apps that are in use (#327).
+func PreviewEnvironment(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) (id string, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		// An environment from before 1.0.0 shares the network of Production, also with this name (#678).
+		for n := 1; ; n++ {
+			name, slug := "Previews", "previews"
+			if n > 1 {
+				name, slug = fmt.Sprintf("Previews %d", n), fmt.Sprintf("previews-%d", n)
+			}
+			err := tx.QueryRow(ctx, `
+				INSERT INTO environments (organization_id, project_id, name, slug, isolated) VALUES ($1::uuid, $2::uuid, $3, $4, TRUE)
+				ON CONFLICT (project_id, slug) DO UPDATE SET slug = EXCLUDED.slug WHERE environments.isolated RETURNING id::text`,
+				tenantID, projectID, name, slug).Scan(&id)
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
+	})
+	return id, err
 }

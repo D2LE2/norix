@@ -279,31 +279,28 @@ func EnsureOrgNetwork(ctx context.Context, pool *pgxpool.Pool, tenantID string) 
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `SELECT id::text, name FROM projects ORDER BY created_at`)
+	rows, err := tx.Query(ctx, `SELECT id::text FROM projects ORDER BY created_at`)
 	if err != nil {
 		return err
 	}
-	type project struct{ ID, Name string }
-	projects := make([]project, 0)
-	for rows.Next() {
-		var item project
-		if err := rows.Scan(&item.ID, &item.Name); err != nil {
-			rows.Close()
-			return err
-		}
-		projects = append(projects, item)
+	projects, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
 	}
-	rows.Close()
-	for i, project := range projects {
-		mark := network.ProjectMark(i + 1)
-		_, err = tx.Exec(ctx, `
-			INSERT INTO project_network (organization_id, project_id, isolation_mark, subnet_cidr)
-			VALUES ($1::uuid, $2::uuid, $3, $4)
-			ON CONFLICT (project_id) DO UPDATE SET isolation_mark = EXCLUDED.isolation_mark, updated_at = NOW()`,
-			tenantID, project.ID, mark, network.OverlayCIDR)
-		if err != nil {
-			return err
-		}
+	marks := make([]int32, len(projects))
+	for i := range projects {
+		marks[i] = int32(network.ProjectMark(i + 1))
+	}
+	// Every node asks for this all the time. A row that is right is not written: a write locks it, and
+	// the nodes wait for each other (#679).
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO project_network (organization_id, project_id, isolation_mark, subnet_cidr)
+		SELECT $1::uuid, v.project_id, v.mark, $4 FROM unnest($2::uuid[], $3::int[]) AS v (project_id, mark)
+		WHERE NOT EXISTS (SELECT 1 FROM project_network n WHERE n.project_id = v.project_id AND n.isolation_mark = v.mark)
+		ORDER BY v.project_id
+		ON CONFLICT (project_id) DO UPDATE SET isolation_mark = EXCLUDED.isolation_mark, updated_at = NOW()`,
+		tenantID, projects, marks, network.OverlayCIDR); err != nil {
+		return err
 	}
 	if err := ensurePlatformCertTx(ctx, tx, tenantID); err != nil {
 		return err
@@ -362,7 +359,8 @@ func syncWorkloadDNSTx(ctx context.Context, tx pgx.Tx, tenantID string) error {
 		JOIN environments e ON e.id = w.environment_id
 		JOIN projects p ON p.id = w.project_id
 		LEFT JOIN nodes n ON n.id = w.assigned_node_id
-		WHERE w.status <> 'deleting'`)
+		WHERE w.status <> 'deleting'
+		ORDER BY w.created_at, w.id`)
 	if err != nil {
 		return err
 	}
@@ -384,6 +382,9 @@ func syncWorkloadDNSTx(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	// Two projects can give the same name: the first application keeps it.
+	taken := map[string]bool{}
+	var names, values, projects, workloads []string
 	for _, item := range items {
 		fqdn := network.ServiceFQDN(item.ProjectName, item.WorkloadName)
 		if item.IsolatedSlug != "" {
@@ -393,17 +394,23 @@ func syncWorkloadDNSTx(ctx context.Context, tx pgx.Tx, tenantID string) error {
 		if value == "" {
 			value = "127.0.0.1"
 		}
-		_, err = tx.Exec(ctx, `
-			INSERT INTO network_dns_records (organization_id, project_id, workload_id, name, record_type, value, ttl_seconds)
-			VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'A', $5, 30)
-			ON CONFLICT (organization_id, name, record_type) DO UPDATE SET
-				value = EXCLUDED.value, workload_id = EXCLUDED.workload_id, updated_at = NOW()`,
-			tenantID, item.ProjectID, item.WorkloadID, fqdn, value)
-		if err != nil {
-			return err
+		if taken[fqdn] {
+			continue
 		}
+		taken[fqdn] = true
+		names, values, projects, workloads = append(names, fqdn), append(values, value), append(projects, item.ProjectID), append(workloads, item.WorkloadID)
 	}
-	return nil
+	_, err = tx.Exec(ctx, `
+		INSERT INTO network_dns_records (organization_id, project_id, workload_id, name, record_type, value, ttl_seconds)
+		SELECT $1::uuid, v.project_id, v.workload_id, v.name, 'A', v.value, 30
+		FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[]) AS v (project_id, workload_id, name, value)
+		WHERE NOT EXISTS (SELECT 1 FROM network_dns_records r WHERE r.organization_id = $1::uuid AND r.name = v.name AND r.record_type = 'A'
+			AND r.value = v.value AND r.workload_id = v.workload_id)
+		ORDER BY v.name
+		ON CONFLICT (organization_id, name, record_type) DO UPDATE SET
+			value = EXCLUDED.value, workload_id = EXCLUDED.workload_id, updated_at = NOW()`,
+		tenantID, projects, workloads, names, values)
+	return err
 }
 
 func GetDesiredNetworkPlan(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (DesiredNetworkPlan, error) {
@@ -643,7 +650,10 @@ func egressLimitsForNode(ctx context.Context, tx pgx.Tx, nodeID string) ([]Egres
 		JOIN workloads w ON w.id = e.workload_id
 		CROSS JOIN LATERAL (
 		  SELECT EXISTS (SELECT 1 FROM workload_replicas wr
-		                 WHERE wr.workload_id = w.id AND wr.assigned_node_id = $1::uuid) AS found
+		                 WHERE wr.workload_id = w.id AND wr.assigned_node_id = $1::uuid)
+		      -- A job that uses the image of the app has its limits (#482).
+		      OR EXISTS (SELECT 1 FROM job_runs r JOIN scheduled_jobs j ON j.id = r.job_id
+		                 WHERE j.workload_id = w.id AND r.node_id = $1::uuid AND r.status IN ('pending', 'running')) AS found
 		) here
 		WHERE e.mode <> 'allow'
 		ORDER BY w.id`, nodeID)

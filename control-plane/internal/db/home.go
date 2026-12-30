@@ -21,7 +21,7 @@ type HomeProject struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
 	Environments int    `json:"environments"`
-	Resources    int    `json:"resources"` // applications, Compose files and databases
+	Resources    int    `json:"resources"` // applications, Compose files, databases and jobs
 	Failing      int    `json:"failing"`
 	Busy         int    `json:"busy"`
 	Running      int    `json:"running"`
@@ -29,7 +29,7 @@ type HomeProject struct {
 
 // HomeAttention is something that a person has to look at.
 type HomeAttention struct {
-	Kind      string    `json:"kind"` // app, unready, compose, compose_part, domain, database, backup, panel_backup, node
+	Kind      string    `json:"kind"` // app, unready, compose, compose_part, domain, database, backup, job, panel_backup, node, panel_server
 	ID        string    `json:"id"`
 	ProjectID string    `json:"project_id"`
 	Name      string    `json:"name"`
@@ -48,10 +48,10 @@ type HomeDeployment struct {
 	At         time.Time `json:"at"`
 }
 
-const homeProjects = `
+var homeProjects = `
 	SELECT p.id::text, p.name,
 	       (SELECT COUNT(*)::int FROM environments e WHERE e.project_id = p.id),
-	       w.total + m.total + s.total, w.failing + m.failing + s.failing, w.busy + m.busy + s.busy, w.running + m.running + s.running
+	       w.total + m.total + s.total + jobs.total, w.failing + m.failing + s.failing + jobs.failing, w.busy + m.busy + s.busy, w.running + m.running + s.running + jobs.total - jobs.failing - jobs.paused
 	FROM projects p
 	CROSS JOIN LATERAL (
 		SELECT COUNT(*)::int AS total,
@@ -74,9 +74,13 @@ const homeProjects = `
 		       COUNT(*) FILTER (WHERE status = 'running')::int AS running
 		FROM compose_stacks WHERE project_id = p.id AND status <> 'removing'
 	) s
+	CROSS JOIN LATERAL (
+		SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE state = 'failed')::int AS failing, COUNT(*) FILTER (WHERE state = 'paused')::int AS paused
+		FROM (SELECT ` + jobStateSQL + ` AS state FROM scheduled_jobs j` + jobLastRunSQL + ` WHERE j.project_id = p.id) x
+	) jobs
 	ORDER BY LOWER(p.name), p.id`
 
-const homeAttention = `
+var homeAttention = `
 	SELECT * FROM (
 		SELECT CASE WHEN w.status = 'failed' THEN 'app' ELSE 'unready' END, w.id::text, w.project_id::text, w.name,
 		       CASE WHEN w.status = 'failed' THEN w.last_error ELSE '' END,
@@ -98,6 +102,9 @@ const homeAttention = `
 		FROM managed_databases m
 		JOIN LATERAL (SELECT status, error, COALESCE(finished_at, created_at) AS finished_at FROM managed_database_operations
 		              WHERE database_id = m.id AND kind = 'backup' ORDER BY created_at DESC LIMIT 1) o ON o.status = 'failed'
+		UNION ALL
+		SELECT 'job', j.id::text, j.project_id::text, j.name, l.error, FALSE, l.finished_at, 1
+		FROM scheduled_jobs j` + jobLastRunSQL + ` WHERE ` + jobStateSQL + ` = 'failed'
 		UNION ALL
 		SELECT 'panel_backup', b.id::text, '', '', b.message, FALSE, b.created_at, 3
 		FROM (SELECT * FROM backups ORDER BY created_at DESC LIMIT 1) b WHERE b.status = 'failed'
@@ -149,6 +156,17 @@ func GetHome(ctx context.Context, pool *pgxpool.Pool, tenantID string) (Home, er
 	})
 	if err != nil {
 		return home, fmt.Errorf("home attention: %w", err)
+	}
+	if HostedMode() {
+		nodes, err := panelServerNodes(ctx, tx)
+		if err != nil {
+			return home, err
+		}
+		for _, node := range nodes {
+			if node.Things > 0 {
+				home.Attention = append(home.Attention, HomeAttention{Kind: "panel_server", ID: node.ID, Name: node.Name, Since: time.Now()})
+			}
+		}
 	}
 	rows, err = tx.Query(ctx, homeDeployments)
 	if err != nil {

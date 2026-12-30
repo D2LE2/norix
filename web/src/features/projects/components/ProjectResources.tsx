@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AppWindow, Database, GitBranch, Layers, Search } from 'lucide-react'
+import { AppWindow, CalendarClock, Database, GitBranch, Layers, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { appUrl } from '../../../shared/lib/app-url'
 import { relativeAge } from '../../../shared/lib/format'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { JOB_STATES } from '../../jobs/lib/job-state'
 import { resourcePath, type ProjectResource } from '../services/project-page-api'
 
 /** With fewer resources, the search only takes room. */
@@ -15,16 +16,18 @@ const TYPES: Record<ProjectResource['kind'], MessageKey> = {
   app: 'resources.list.type.application',
   database: 'project.type.database',
   compose: 'project.type.compose',
+  job: 'jobs.kind',
 }
 
 function Icon({ resource }: { resource: ProjectResource }) {
   if (resource.kind === 'database') return <Database aria-hidden />
   if (resource.kind === 'compose') return <Layers aria-hidden />
+  if (resource.kind === 'job') return <CalendarClock aria-hidden />
   return resource.from_git ? <GitBranch aria-hidden /> : <AppWindow aria-hidden />
 }
 
 /** Apps, databases and Compose apps of an environment, in one table (#299, #326). */
-export function ProjectResources({ projectId, resources, several }: { projectId: string; resources: ProjectResource[]; several: boolean }) {
+export function ProjectResources({ projectId, resources }: { projectId: string; resources: ProjectResource[] }) {
   const { t } = useLocale()
   const [query, setQuery] = useState('')
   const wanted = query.trim().toLowerCase()
@@ -34,7 +37,7 @@ export function ProjectResources({ projectId, resources, several }: { projectId:
       {resources.length >= SEARCH_FROM ? (
         <label className="relative mb-4 block max-w-md">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-faint" aria-hidden />
-          <Input className="pl-9" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('resources.list.search')} placeholder={t('resources.list.search')} />
+          <Input className="pl-10" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('resources.list.search')} placeholder={t('resources.list.search')} />
         </label>
       ) : null}
       {shown.length === 0 ? (
@@ -68,13 +71,10 @@ export function ProjectResources({ projectId, resources, several }: { projectId:
                       </Link>
                     </td>
                     <td data-label={t('resources.list.col.type')}>
-                      <span>
-                        {t(TYPES[resource.kind])}
-                        {several && !resource.environment_id ? <span className="block text-xs text-fg-faint">{t('project.everyEnvironment')}</span> : null}
-                      </span>
+                      {t(TYPES[resource.kind])}
                     </td>
                     <td data-label={t('resources.list.col.status')}>
-                      <StatusBadge status={resource.status} />
+                      <ResourceState resource={resource} />
                     </td>
                     <td data-label={t('resources.list.col.endpoint')}>
                       <Address resource={resource} />
@@ -90,6 +90,12 @@ export function ProjectResources({ projectId, resources, several }: { projectId:
       )}
     </div>
   )
+}
+
+function ResourceState({ resource }: { resource: ProjectResource }) {
+  const { t } = useLocale()
+  const state = resource.kind === 'job' ? JOB_STATES[resource.status] : undefined
+  return <StatusBadge status={resource.status} tone={state?.tone} label={state ? t(state.label) : undefined} />
 }
 
 function Address({ resource }: { resource: ProjectResource }) {

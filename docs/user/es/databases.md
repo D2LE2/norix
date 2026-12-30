@@ -62,7 +62,7 @@ Abre la base de datos → **Copias** → **Hacer una copia ahora**. La página m
 
 - El agent hace la copia en el servidor de la base de datos, con la herramienta de cada motor (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
 - El fichero cuenta como copia solo después de comprobarlo. PostgreSQL lo lee entero, Redis comprueba su suma de control y en MySQL Norix busca la línea que `mysqldump` escribe al final.
-- Los ficheros están en `db-backups/`, dentro del directorio de trabajo del agent (`NORIX_AGENT_WORKDIR`), y solo puede leerlos el usuario del agent. **Un fichero en el mismo servidor no te protege si pierdes el servidor**, así que usa también S3.
+- Los ficheros están en `db-backups/`, dentro del directorio de trabajo del agent (`NORIX_AGENT_WORKDIR`), y solo puede leerlos el usuario del agent. **Un fichero en el mismo servidor no te protege si pierdes el servidor**, así que [guárdalas también fuera](./ops.md#dónde-se-guardan).
 
 ### Copias automáticas
 
@@ -82,7 +82,9 @@ Los servidores necesitan la misma versión del agent que el panel. Un agent ante
 
 ### Copia en S3
 
-Define estas variables en el panel. El agent nunca recibe las claves: recibe una URL que vale para un solo fichero.
+Elige el sitio en **Backups** → **Dónde se guardan** ([cómo](./ops.md#dónde-se-guardan)). Es un solo sitio para todas las copias. El agent nunca recibe las claves: recibe una URL que vale para un solo fichero.
+
+También puedes definirlo con estas variables del servidor del panel. El sitio que eliges en el panel manda sobre ellas.
 
 | Variable | Valor |
 |---|---|

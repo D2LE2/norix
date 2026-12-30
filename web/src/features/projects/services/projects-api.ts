@@ -386,6 +386,15 @@ export async function backupWorkloadVolume(workloadId: string, volumeName: strin
   return { opId: response.opId, status: response.status }
 }
 
+export const listVolumeBackups = (workloadId: string) => workloadClient.listWorkloadVolumeBackups({ workloadId })
+
+export const setVolumeBackups = (workloadId: string, volumeName: string, schedule: string, keep: number) =>
+  workloadClient.setWorkloadVolumeBackups({ workloadId, volumeName, schedule, keep })
+
+/** In its place, Norix stops the app and saves what the volume has now before it replaces it. */
+export const restoreVolumeBackup = (workloadId: string, backupId: string, volumeName: string, newVolume: boolean) =>
+  workloadClient.restoreWorkloadVolume({ workloadId, backupId, volumeName, newVolume, stopApp: !newVolume, confirm: true })
+
 export async function deleteWorkloadVolume(workloadId: string, volumeName: string): Promise<{ opId: string; status: string }> {
   const response = await workloadClient.deleteWorkloadVolume(create(DeleteWorkloadVolumeRequestSchema, {
     workloadId,
@@ -445,6 +454,7 @@ export interface ComposeStackSettings {
 
 export async function createComposeStack(input: {
   projectId: string
+  environmentId: string
   name: string
   gitUrl: string
   gitRef?: string
@@ -452,6 +462,7 @@ export async function createComposeStack(input: {
 } & ComposeStackSettings): Promise<ComposeStack | undefined> {
   const response = await workloadClient.createComposeStack(create(CreateComposeStackRequestSchema, {
     projectId: input.projectId,
+    environmentId: input.environmentId,
     name: input.name,
     gitUrl: input.gitUrl,
     gitRef: input.gitRef ?? 'main',
@@ -514,6 +525,7 @@ export async function analyzeComposeFromGit(input: {
 
 export async function deployComposeStack(input: {
   projectId: string
+  environmentId: string
   stackName: string
   gitUrl: string
   gitRef?: string
@@ -522,6 +534,7 @@ export async function deployComposeStack(input: {
 }) {
   return workloadClient.deployComposeStack(create(DeployComposeStackRequestSchema, {
     projectId: input.projectId,
+    environmentId: input.environmentId,
     stackName: input.stackName,
     gitUrl: input.gitUrl,
     gitRef: input.gitRef ?? 'main',

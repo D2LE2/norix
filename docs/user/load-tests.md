@@ -11,7 +11,7 @@ Norix ships Grafana [k6](https://grafana.com/docs/k6/latest/) scripts under [`te
 
 ### Check-in fan-out (simulated agents)
 
-`AgentService/Heartbeat` requires a **node token** after `EnrollNode`. The load script does **not** register hundreds of fake agents (that would pollute inventory and need key to add a node). Instead the `heartbeat_fanout` scenario runs many concurrent:
+`AgentService/Heartbeat` requires a **node token** after `EnrollNode`. The load script does **not** register hundreds of fake agents (that would pollute inventory and need key to add a node). For simulated nodes, see [100 apps and 32 nodes](#100-apps-and-32-nodes). Here, the `heartbeat_fanout` scenario runs many concurrent:
 
 1. `GET /healthz` — same cheap liveness path agents and probes use
 2. Authenticated `ListProjects` — same Connect read path the UI and agents’ panel chatter amplify under many nodes
@@ -85,6 +85,20 @@ GitHub Actions job **k6 health smoke** (see `.github/workflows/ci.yml`):
 3. Runs `k6-smoke.js`
 
 The full `k6-api.js` run is **manual** (needs DB + auth state). Do not enable it on every PR without a dedicated load environment.
+
+## 100 apps and 32 nodes
+
+`internal/loadtest` starts a real panel and PostgreSQL, 32 simulated nodes that send what an agent sends, 100 apps in one project and 8 open tabs of the panel. It measures the pages, and then restarts the panel with every node connected. It needs Docker and Go, and removes only what it created.
+
+```bash
+cd control-plane
+go run ./internal/loadtest                       # ten minutes
+go run ./internal/loadtest -duration 1h -check   # an hour; it fails if an objective is not met
+```
+
+The objectives: the panel and PostgreSQL, with one agent, under 500 MiB; p95 of the pages under 200 ms; no errors; every node back in less than a minute after a restart of the panel, and no app restarted. CI runs three minutes on each pull request, and accepts three times the objective in time because its machines are shared.
+
+The nodes are simulated: they start no containers. Results: [Resource footprint](./footprint.md#100-apps-and-32-nodes).
 
 ## Measured results
 

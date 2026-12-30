@@ -220,7 +220,7 @@ Convención: los archivos `*_test.go` (Go), `*.test.ts` (web) y los módulos `mo
 | Ruta | Qué es | Para qué sirve |
 |---|---|---|
 | `.github/PULL_REQUEST_TEMPLATE.md` | Plantilla de PR | Pide descripción, issue y la sección "Cómo probarlo". |
-| `.github/dependabot.yml` | Dependabot | Actualizaciones de `gomod` (`/control-plane`), `cargo` (`/cli`, `/agent`), `npm` (`/web`) y GitHub Actions. |
+| `.github/dependabot.yml` | Dependabot | Actualizaciones de `gomod` (`/control-plane`), `cargo` (`/cli`, `/agent`), `bun` (`/web`) y GitHub Actions. |
 | `.github/workflows/ci.yml` | Pipeline de CI | Jobs: validación de protos, migraciones y RLS en Postgres, upgrade smoke N-1→N, pruebas de navegador con agent real, build web, build agente/CLI/MCP, auditoría de seguridad, ejemplos Railpack y Compose, E2E multinodo, failover Patroni, smoke de micro-VM, footprint, k6, build del control plane. |
 | `.github/workflows/release.yml` | Pipeline de release | Al hacer push de un tag `v*`: binarios multi-arquitectura (Go, agente, CLI), SBOM, `SHA256SUMS` y firma cosign *keyless*. |
 | `.github/workflows/chaos-nightly.yml` | Chaos nocturno | Ejecuta los escenarios de `test/chaos/` cada noche (cron `17 5 * * *`). |
@@ -268,6 +268,7 @@ Ver también [agent/README.md](../agent/README.md) y [AGENT_PRODUCTION_CHECKLIST
 | `agent/src/egress.rs` | Límites de salida | `EgressGuard`: tabla `inet norix_egress` de nftables, por la red de Docker de cada proyecto; se repasa cada 5 s y guarda los límites en `network/egress.json`. |
 | `agent/src/wasm.rs` | Wasm (Experimental) | `apply_wasm_plan`: descarga `.wasm` (OCI con `oras`, HTTP o local), valida y ejecuta con wasmtime (fuel/memoria, `wasmtime serve`). |
 | `agent/src/microvm.rs` | Micro-VM (Experimental) | `reconcile_one`: exige KVM, convierte OCI → ext4, arranca Cloud Hypervisor o Firecracker con TAP y DNAT. |
+| `agent/src/jobs.rs` | Tareas programadas | Un contenedor por intento; el contenedor guarda el estado, así que un agente que se reinicia continúa. Avisa al panel antes de empezar, para no ejecutar dos veces. |
 | `agent/src/shell.rs` | Web shell | Puente WebSocket con `/api/agent/shell-ws`: `docker exec` permitido o shell del host si `NORIX_NODE_HOST_SHELL` ([ADR-006](./adr/ADR-006-node-web-shell.md)). |
 | `agent/src/update.rs` | Auto-actualización | `apply_desired_version` (versión deseada desde el CP), `norix-agent update` y `uninstall`. |
 
@@ -306,7 +307,7 @@ Ver también [control-plane/README.md](../control-plane/README.md).
 | `control-plane/.env.example` | Plantilla | `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `HTTP_ADDR`, `NORIX_BUILD_SECRETS_KEY`… |
 | `control-plane/.dockerignore` | Exclusiones | Contexto de build Docker. |
 | `control-plane/Dockerfile` | Imagen de desarrollo | Compila la web y el servidor; la usa `deploy/norix/docker-compose.yml`. |
-| `control-plane/Dockerfile.prod` | Imagen de producción | UI embebida + CLI de Docker; la usa `docker-compose.prod.yml`. |
+| `control-plane/Dockerfile.prod` | Imagen de producción | UI embebida, CLI de Docker y cliente de PostgreSQL (backups); la usa `docker-compose.prod.yml`. |
 | `control-plane/README.md` | Documentación | Responsabilidades, ejecución local, subcomandos, notas de seguridad. |
 | `control-plane/cmd/server/main.go` | Binario principal | Lee los DSN, migra con el rol owner, abre `appPool` y `systemPool`, exige la clave de secretos, cifra env heredadas, siembra el join token, arranca la elección de líder y sus bucles, monta rutas (`newHandler`), TLS/mTLS opcional y apagado ordenado. Contiene `runLeaderCleanup`. |
 | `control-plane/cmd/server/lifecycle.go` | Subcomandos | `check`, `update` (descarga y verifica `SHA256SUMS`) y `uninstall` para instalaciones bare. |
@@ -362,6 +363,7 @@ Ver también [control-plane/README.md](../control-plane/README.md).
 | Wasm | `wasm.go` | `WasmService` (Experimental). |
 | Previews | `preview.go` | `PreviewService`. |
 | Observabilidad y ops | `metrics.go`, `prometheus.go`, `logs_ingest.go`, `ops_http.go`, `export_http.go`, `notifications.go` | `MetricsService`, `GET /metrics`, ingesta de logs, backups/restore HTTP, exportación de auditoría y uso, canales de notificación. |
+| Tareas programadas | `jobs.go` (y `internal/db/jobs.go`, `cron.go`) | `JobService`. El líder crea las ejecuciones cada 5 s (`runJobs` en `main.go`); la clave única `(job_id, scheduled_at)` evita duplicados. |
 | Web shell | `shell.go`, `shell_ws.go` | WebSockets `/api/shell/ws` (navegador) y `/api/agent/shell-ws` (agente). |
 
 Los 44 archivos `*_test.go` de `api/` y `db/` incluyen pruebas unitarias y pruebas de integración que usan Postgres real (`NORIX_TEST_DATABASE_URL`, `NORIX_TEST_APP_DATABASE_URL`).
@@ -395,7 +397,7 @@ Ver también [web/README.md](../web/README.md).
 
 | Ruta | Qué es | Para qué sirve |
 |---|---|---|
-| `web/package.json`, `package-lock.json` | Manifiesto npm | Scripts `dev`, `build` (`tsc -b && vite build`), `lint` (oxlint), `test:e2e`; dependencias (React 19, Connect, Radix, Tailwind 4, xterm). |
+| `web/package.json`, `bun.lock` | Dependencias, con Bun | Scripts `dev`, `build` (`tsc -b && vite build`), `lint` (oxlint), `test:e2e`; dependencias (React 19, Connect, Radix, Tailwind 4, xterm). |
 | `web/vite.config.ts` | Vite | Plugins, alias `@`, proxy de desarrollo a `:8080`, salida `dist/`. |
 | `web/tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` | TypeScript | Config de la app y de los archivos de Node (Vite). |
 | `web/.oxlintrc.json` | Linter | Reglas oxlint (React, TS). |
@@ -418,7 +420,7 @@ Ver también [web/README.md](../web/README.md).
 | `src/api/clients.ts` | Clientes Connect | Un cliente por servicio sobre un transporte con Bearer. |
 | `src/auth-client.ts` | Reexportación | Reexporta `authClient` (compatibilidad). |
 | `src/gen/v1/*_pb.ts` | Código generado | Tipos y descriptores de servicio desde `proto/v1`. **No editar.** |
-| `src/shared/i18n/` | Internacionalización | `LocaleContext.tsx`, `index.ts`, `messages.ts` (textos EN/ES) y su test. |
+| `src/shared/i18n/` | Internacionalización | `LocaleContext.tsx`, `index.ts`, `messages.ts` (textos en inglés y carga del otro idioma), `es.ts` (textos en español), `modules/` (los de cada parte) y su test. |
 | `src/shared/lib/` | Utilidades | `edge.ts` (URLs del edge), `format.ts` (formato), `status.ts` (estados). |
 | `src/shared/ui/` | Componentes de dominio compartidos | `FormSelect.tsx`, `LogViewer.tsx`, `ResourceEmpty.tsx`, `status-badge.ts`. |
 | `src/components/ui/` | Primitivas shadcn/ui | `alert`, `alert-dialog`, `avatar`, `badge`, `breadcrumb`, `button`, `card`, `command`, `dialog`, `dropdown-menu`, `empty`, `field`, `input`, `input-group`, `label`, `select`, `separator`, `sheet`, `sidebar`, `skeleton`, `sonner`, `table`, `tabs`, `textarea`, `tooltip`. Sin lógica de negocio. |
@@ -463,6 +465,7 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 |---|---|---|
 | `deploy/norix/docker-compose.yml` | Stack de laboratorio | Postgres, control plane (Dockerfile de desarrollo), registro (zot), Pebble y Caddy. |
 | `deploy/norix/docker-compose.prod.yml` | Stack de producción | Postgres + control plane + agente + proxy (perfil `edge`); lo usa `get-norix.sh --mode docker`. |
+| `deploy/norix/docker-compose.hosted.yml`, `Caddyfile.hosted` | Override opcional | Modo alojado (#677): sin agente en el servidor del panel; el proxy solo sirve el panel. |
 | `deploy/norix/docker-compose.embedded-runtime.yml` | Override opcional | Monta `docker.sock` en el CP y activa `NORIX_EMBEDDED_RUNTIME`. Mayor riesgo. |
 | `deploy/norix/docker-compose.panel-tls.yml` | Override | URL pública y proxies de confianza cuando el panel tiene dominio. |
 | `deploy/norix/docker-compose.patroni.yml` | Stack HA | etcd + 2 Patroni + HAProxy. |
@@ -597,7 +600,7 @@ Objetivos del `Makefile`:
 | `make proto` | `proto-lint` + `proto-generate`. |
 | `make proto-lint` | `buf lint`. |
 | `make proto-generate` | `buf generate` y `git diff --exit-code proto/`. |
-| `make web` | `npm ci && npm run build` en `web/`. |
+| `make web` | `bun install --frozen-lockfile && bun run build` en `web/`. |
 | `make embed-web` | Copia `web/dist` a `control-plane/internal/webui/dist`. |
 | `make control-plane` | Copia `VERSION`, compila `bin/norix-control-plane` con la versión en ldflags. |
 | `make agent` | `cargo build --release` del agente. |
@@ -689,7 +692,7 @@ Se leen en `agent/src/config.rs` salvo que se indique. Tabla completa en [agent/
 | El borrado de workloads | `internal/db/workloads.go` (`DeleteWorkload`, `PurgeDeletingWorkloads`) y `runLeaderCleanup` en `cmd/server/main.go`. |
 | Dominios, Caddy, TLS | `internal/db/domains.go`, `agent/src/edge.rs`, `deploy/norix/Caddyfile.*`, `internal/network/certs.go`. |
 | La malla WireGuard / nftables | `internal/network/`, `internal/db/network.go`, `agent/src/network.rs`. |
-| Una página o un menú del panel | `web/src/app/routes.tsx`, `web/src/features/dashboard/AppSidebar.tsx` y la carpeta de la feature. Textos en `web/src/shared/i18n/messages.ts`. |
+| Una página o un menú del panel | `web/src/app/routes.tsx`, `web/src/features/dashboard/AppSidebar.tsx` y la carpeta de la feature. Textos en `web/src/shared/i18n/messages.ts` (inglés) y `es.ts` (español). |
 | Un componente visual base | `web/src/components/ui/` (shadcn) o `web/src/shared/ui/`. |
 | Un endpoint HTTP que no es Connect | `newHandler` en `control-plane/cmd/server/main.go` y el handler en `internal/api/` (`hooks.go`, `ops_http.go`, `oidc.go`, `saml.go`…). |
 | Un trabajo periódico | `internal/ops/alerts.go`, `internal/autoscaler/loop.go` o `runLeaderCleanup`; todos se lanzan en el callback de `ha.RunElection`. |

@@ -16,6 +16,7 @@ import (
 	"github.com/D2LE2/norix/control-plane/internal/desiredwatch"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
+	"github.com/D2LE2/norix/control-plane/internal/gitprovider"
 	versionpkg "github.com/D2LE2/norix/control-plane/internal/version"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -81,6 +82,9 @@ func (service AgentService) EnrollNode(ctx context.Context, request *paasv1.Enro
 		if strings.Contains(err.Error(), "join token is invalid") {
 			return nil, connect.NewError(connect.CodeUnauthenticated, "join token is invalid or expired")
 		}
+		if errors.Is(err, db.ErrPanelServerNode) {
+			return nil, failedPrecondition(err.Error())
+		}
 		if strings.Contains(err.Error(), "NORIX_MAX_NODES_PER_ORG") {
 			return nil, invalidArgument(err.Error())
 		}
@@ -127,6 +131,10 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		}
 	}
 
+	var diskUse *db.DiskUse
+	if use := request.GetDiskUse(); use != nil {
+		diskUse = &db.DiskUse{DataMB: use.GetDataMb(), ImagesMB: use.GetImagesMb(), RemovableMB: use.GetRemovableMb()}
+	}
 	if err := db.RecordHeartbeat(
 		ctx,
 		service.pool,
@@ -136,7 +144,9 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		caps,
 		request.GetCpuUsagePercent(),
 		request.GetMemoryFreeMb(),
-		0,
+		request.GetDiskFreeMb(),
+		request.GetDiskTotalMb(),
+		diskUse,
 		request.GetRunningWorkloadIds(),
 	); err != nil {
 		if strings.Contains(err.Error(), "node not found") {
@@ -177,7 +187,6 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 			return nil, internalError("apply managed databases", err)
 		}
 	}
-	_, _ = db.EnsureProvisioningDatabases(ctx, service.pool, node.OrganizationID, node.ID)
 	desiredAgentVersion := strings.TrimSpace(node.DesiredAgentVersion)
 	// Prefer fresh DB value after heartbeat cleared a match.
 	if refreshed, err := db.GetNode(ctx, service.pool, node.OrganizationID, node.ID); err == nil {
@@ -187,7 +196,12 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 	if err != nil {
 		return nil, internalError("load desired snapshot", err)
 	}
+	cleanup, err := desiredImageCleanup(ctx, service.pool, node)
+	if err != nil {
+		return nil, internalError("load the cleanup of images", err)
+	}
 	return &paasv1.HeartbeatResponse{
+		DesiredImageCleanup:     cleanup,
 		NodeId:                  node.ID,
 		DesiredWorkloads:        snap.Workloads,
 		DesiredBuilds:           snap.Builds,
@@ -198,6 +212,8 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		RotatedNodeToken:        rotatedToken,
 		DesiredManagedDatabases: snap.ManagedDatabases,
 		DesiredComposeStacks:    snap.ComposeStacks,
+		DesiredVolumeOperations: snap.VolumeOperations,
+		DesiredJobRuns:          snap.JobRuns,
 	}, nil
 }
 
@@ -253,6 +269,8 @@ func (service AgentService) WatchDesired(ctx context.Context, request *paasv1.Wa
 		DesiredAgentVersion:     snap.AgentVersion,
 		DesiredManagedDatabases: snap.ManagedDatabases,
 		DesiredComposeStacks:    snap.ComposeStacks,
+		DesiredVolumeOperations: snap.VolumeOperations,
+		DesiredJobRuns:          snap.JobRuns,
 	}, nil
 }
 
@@ -305,6 +323,74 @@ func (service AgentService) ReportComposeStack(ctx context.Context, request *paa
 		return nil, internalError("apply observed compose stack", err)
 	}
 	return &paasv1.ReportComposeStackResponse{}, nil
+}
+
+// GitToken is for a build of this node, while it makes it (#327).
+func (service AgentService) GitToken(ctx context.Context, request *paasv1.GitTokenRequest) (*paasv1.GitTokenResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	app, repository, err := db.GitHubOfBuild(ctx, service.pool, node.OrganizationID, node.ID, request.GetBuildId())
+	if errors.Is(err, db.ErrGitConnectionNotFound) {
+		return nil, failedPrecondition(err.Error())
+	}
+	if err != nil {
+		return nil, internalError("git token", err)
+	}
+	token, err := app.CloneToken(ctx, repository)
+	var problem *gitprovider.Error
+	if errors.As(err, &problem) {
+		return nil, failedPrecondition(problem.Error())
+	}
+	if err != nil {
+		return nil, internalError("git token", err)
+	}
+	return &paasv1.GitTokenResponse{Token: token}, nil
+}
+
+func (service AgentService) VolumeUploadPart(ctx context.Context, request *paasv1.VolumeUploadPartRequest) (*paasv1.VolumeUploadPartResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	url, err := db.VolumeUploadPart(ctx, service.pool, node.OrganizationID, node.ID, request.GetOperationId(), request.GetPart())
+	if errors.Is(err, db.ErrVolumeOperation) {
+		return nil, failedPrecondition(err.Error())
+	}
+	if err != nil {
+		return nil, internalError("volume upload", err)
+	}
+	return &paasv1.VolumeUploadPartResponse{Url: url}, nil
+}
+
+func (service AgentService) ReportVolumeOperation(ctx context.Context, request *paasv1.ReportVolumeOperationRequest) (*paasv1.ReportVolumeOperationResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	if err := db.ApplyVolumeOperation(ctx, service.pool, node.OrganizationID, node.ID, db.ObservedVolumeOperation{
+		ID: request.GetOperationId(), Status: request.GetStatus(), Error: request.GetError(),
+		SizeBytes: request.GetSizeBytes(), SHA256: request.GetSha256(), ETags: request.GetEtags(),
+	}); err != nil {
+		return nil, internalError("report volume operation", err)
+	}
+	return &paasv1.ReportVolumeOperationResponse{}, nil
+}
+
+func (service AgentService) ReportJobRun(ctx context.Context, request *paasv1.ReportJobRunRequest) (*paasv1.ReportJobRunResponse, error) {
+	node, ok := NodeFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "node credential required")
+	}
+	active, err := db.ApplyJobRun(ctx, service.pool, node.OrganizationID, node.ID, db.ObservedJobRun{
+		ID: request.GetRunId(), Attempt: request.GetAttempt(), Status: request.GetStatus(), Reason: request.GetReason(),
+		Error: request.GetError(), ExitCode: request.GetExitCode(), Log: request.GetLog(),
+	})
+	if err != nil {
+		return nil, internalError("report job run", err)
+	}
+	return &paasv1.ReportJobRunResponse{Active: active}, nil
 }
 
 func (service AgentService) ReportWasm(ctx context.Context, request *paasv1.ReportWasmRequest) (*paasv1.ReportWasmResponse, error) {
@@ -525,6 +611,7 @@ func (service AgentService) ReportBuild(ctx context.Context, request *paasv1.Rep
 	}
 	if err := db.ApplyObservedBuild(ctx, service.pool, node.OrganizationID, db.ObservedBuild{
 		ID:       build.GetId(),
+		NodeID:   node.ID,
 		Status:   build.GetStatus(),
 		Image:    build.GetImage(),
 		Message:  build.GetMessage(),
@@ -575,7 +662,7 @@ func (service AgentService) ListNodes(ctx context.Context, _ *paasv1.ListNodesRe
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
-	if _, err := db.EnsureLocalNode(ctx, service.pool, identity.OrganizationID, db.DetectHostCapabilities()); err != nil {
+	if _, err := db.EnsureLocalNode(ctx, service.pool, identity.OrganizationID, db.DetectHostCapabilities()); err != nil && !db.HostedMode() {
 		agentLogger.Warn("ensure local node failed", "error", err)
 	}
 	stored, err := db.ListNodes(ctx, service.pool, identity.OrganizationID)
@@ -584,6 +671,9 @@ func (service AgentService) ListNodes(ctx context.Context, _ *paasv1.ListNodesRe
 	}
 	nodes := make([]*paasv1.Node, 0, len(stored))
 	for _, item := range stored {
+		if item.IsLocal && db.HostedMode() {
+			continue
+		}
 		nodes = append(nodes, nodeToProto(item))
 	}
 	return &paasv1.ListNodesResponse{Nodes: nodes}, nil
@@ -623,7 +713,7 @@ func (service AgentService) ConnectStream(ctx context.Context, stream paasv1conn
 			cpuUsage = hb.GetCpuUsagePercent()
 			memoryFree = hb.GetMemoryFreeMb()
 		}
-		if err := db.RecordHeartbeat(ctx, service.pool, node.OrganizationID, node.ID, status, caps, cpuUsage, memoryFree, 0, request.GetRunningWorkloadIds()); err != nil {
+		if err := db.RecordHeartbeat(ctx, service.pool, node.OrganizationID, node.ID, status, caps, cpuUsage, memoryFree, 0, 0, nil, request.GetRunningWorkloadIds()); err != nil {
 			agentLogger.Error("stream heartbeat failed", "error", err, "node_id", node.ID)
 			return internalError("connect stream", err)
 		}
@@ -688,6 +778,10 @@ func nodeToProto(node db.Node) *paasv1.Node {
 	if zone == "" {
 		zone = "default"
 	}
+	var diskUse *paasv1.DiskUse
+	if use := node.DiskUse; use != nil {
+		diskUse = &paasv1.DiskUse{DataMb: use.DataMB, ImagesMb: use.ImagesMB, RemovableMb: use.RemovableMB}
+	}
 	return &paasv1.Node{
 		Id:                      node.ID,
 		OrganizationId:          node.OrganizationID,
@@ -698,6 +792,10 @@ func nodeToProto(node db.Node) *paasv1.Node {
 		CpuUsagePercent:         node.CPUUsagePercent,
 		MemoryFreeMb:            node.MemoryFreeMB,
 		DiskFreeMb:              node.DiskFreeMB,
+		DiskTotalMb:             node.DiskTotalMB,
+		DiskAlert:               node.DiskAlert,
+		AutomaticImageCleanup:   node.AutomaticImageCleanup,
+		DiskUse:                 diskUse,
 		Role:                    role,
 		Cordoned:                node.Cordoned,
 		Draining:                node.Draining,
@@ -764,6 +862,9 @@ func (service AgentService) CordonNode(ctx context.Context, request *paasv1.Cord
 	node, err := db.SetNodeCordon(ctx, service.pool, identity.OrganizationID, nodeID, request.GetCordoned(), db.AuditActor{
 		UserID: identity.UserID, Email: identity.Email,
 	})
+	if errors.Is(err, db.ErrPanelServerNode) {
+		return nil, failedPrecondition(err.Error())
+	}
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}
@@ -800,6 +901,9 @@ func (service AgentService) DrainNode(ctx context.Context, request *paasv1.Drain
 	node, err := db.SetNodeDrain(ctx, service.pool, identity.OrganizationID, nodeID, request.GetDraining(), db.AuditActor{
 		UserID: identity.UserID, Email: identity.Email,
 	})
+	if errors.Is(err, db.ErrPanelServerNode) {
+		return nil, failedPrecondition(err.Error())
+	}
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}

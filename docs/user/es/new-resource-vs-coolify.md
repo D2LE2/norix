@@ -17,7 +17,7 @@ En los dos abres un proyecto, creas un recurso, eliges qué es, rellenas un form
 | El formulario | Dos o tres respuestas; el resto está en **Más opciones** | Consulta sus guías |
 | Base de datos | PostgreSQL, MySQL y Redis. Desde el panel, con una copia cada día si no eliges otro horario | [Más motores](https://coolify.io/docs/databases/choose-a-database) |
 | Servicios listos para usar | 7, y la CI arranca cada uno todas las noches | Una [biblioteca mucho mayor](https://coolify.io/docs/services/introduction) |
-| Repositorios privados | Una [clave de despliegue](./deploy-keys.md) por app ([#328](https://github.com/D2LE2/norix/issues/328)) | [Clave de despliegue o GitHub App](https://coolify.io/docs/applications/ci-cd/github/setup-app) |
+| Repositorios privados | Una [cuenta conectada](./git-providers.md) de GitHub, GitLab o Gitea, o una [clave de despliegue](./deploy-keys.md) por app ([#328](https://github.com/D2LE2/norix/issues/328)) | [Clave de despliegue o GitHub App](https://coolify.io/docs/applications/ci-cd/github/setup-app) |
 
 ## Por qué hay pocos servicios
 

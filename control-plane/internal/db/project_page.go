@@ -26,21 +26,19 @@ type ProjectEnvironment struct {
 	Isolated bool `json:"isolated"`
 }
 
-// ProjectResource is an application, a database or a Compose file.
+// ProjectResource is an application, a database, a Compose file or a scheduled job.
 type ProjectResource struct {
-	Kind string `json:"kind"` // app, database, compose
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	// EnvironmentID is empty for a Compose file: it is in the network of the project, and every environment
-	// that is not isolated has it.
+	Kind          string     `json:"kind"` // app, database, compose, job
+	ID            string     `json:"id"`
+	Name          string     `json:"name"`
 	EnvironmentID string     `json:"environment_id"`
-	Source        string     `json:"source"` // image, repository or engine
+	Source        string     `json:"source"` // image, repository, engine or the app of a job
 	FromGit       bool       `json:"from_git"`
 	Status        string     `json:"status"`
 	Domain        string     `json:"domain"`
 	Address       string     `json:"address"` // without a domain, the port of its server
 	Nodes         string     `json:"nodes"`
-	ChangedAt     *time.Time `json:"changed_at"` // last deployment, or when a database was created; a Compose file does not keep it
+	ChangedAt     *time.Time `json:"changed_at"` // last deployment, last run of a job, or when a database was created; a Compose file does not keep it
 
 	NodeAddress string `json:"-"`
 	HostPort    int32  `json:"-"`
@@ -60,9 +58,12 @@ var projectResources = `
 	SELECT 'database', m.id::text, m.name, m.environment_id::text, m.engine, FALSE, m.status, '', COALESCE(n.name, ''), m.created_at, '', 0
 	FROM managed_databases m LEFT JOIN nodes n ON n.id = m.node_id WHERE m.project_id = $1::uuid
 	UNION ALL
-	SELECT 'compose', s.id::text, s.name, '', s.git_url, TRUE, s.status,
+	SELECT 'compose', s.id::text, s.name, s.environment_id::text, s.git_url, TRUE, s.status,
 	       COALESCE((SELECT MIN(value) FROM jsonb_each_text(s.domains)), ''), COALESCE(n.name, ''), NULL, '', 0
-	FROM compose_stacks s LEFT JOIN nodes n ON n.id = s.assigned_node_id WHERE s.project_id = $1::uuid`
+	FROM compose_stacks s LEFT JOIN nodes n ON n.id = s.assigned_node_id WHERE s.project_id = $1::uuid
+	UNION ALL
+	SELECT 'job', j.id::text, j.name, j.environment_id::text, COALESCE(w.name, j.image), FALSE, ` + jobStateSQL + `, '', COALESCE(n.name, ''), l.created_at, '', 0
+	FROM scheduled_jobs j` + jobLastRunSQL + ` LEFT JOIN nodes n ON n.id = l.node_id LEFT JOIN workloads w ON w.id = j.workload_id WHERE j.project_id = $1::uuid`
 
 func GetProjectPage(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) (ProjectPage, error) {
 	page := ProjectPage{ID: projectID}

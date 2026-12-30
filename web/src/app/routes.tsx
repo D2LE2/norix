@@ -1,12 +1,14 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import type { SessionUser } from '../features/auth/services/session'
+import { ErrorBoundary } from '../shared/ui/ErrorBoundary'
 import { DashboardShell } from '../features/dashboard/DashboardShell'
 
 const OverviewPage = lazy(() => import('../features/dashboard/OverviewPage').then((m) => ({ default: m.OverviewPage })))
 const ProjectsPage = lazy(() => import('../features/projects/components/ProjectsPage').then((m) => ({ default: m.ProjectsPage })))
 const ProjectDetailPage = lazy(() => import('../features/projects/components/ProjectDetailPage').then((m) => ({ default: m.ProjectDetailPage })))
 const ComposePage = lazy(() => import('../features/projects/components/ComposePage').then((m) => ({ default: m.ComposePage })))
+const JobPage = lazy(() => import('../features/jobs/components/JobPage').then((m) => ({ default: m.JobPage })))
 const ApplicationDetailPage = lazy(() => import('../features/projects/components/ApplicationDetailPage').then((m) => ({ default: m.ApplicationDetailPage })))
 const NodesPage = lazy(() => import('../features/nodes/components/NodesPage').then((m) => ({ default: m.NodesPage })))
 const ConnectNodePage = lazy(() => import('../features/nodes/components/ConnectNodePage').then((m) => ({ default: m.ConnectNodePage })))
@@ -21,6 +23,7 @@ const DatabasesPage = lazy(() => import('../features/databases/components/Databa
 const DatabaseDetailPage = lazy(() => import('../features/databases/components/DatabaseDetailPage').then((m) => ({ default: m.DatabaseDetailPage })))
 const SandboxesPage = lazy(() => import('../features/sandboxes/components/SandboxesPage').then((m) => ({ default: m.SandboxesPage })))
 const SandboxDetailPage = lazy(() => import('../features/sandboxes/components/SandboxDetailPage').then((m) => ({ default: m.SandboxDetailPage })))
+const RepositoriesPage = lazy(() => import('../features/repositories/components/RepositoriesPage').then((m) => ({ default: m.RepositoriesPage })))
 const PreviewsPage = lazy(() => import('../features/previews/components/PreviewsPage').then((m) => ({ default: m.PreviewsPage })))
 const AssistantsPage = lazy(() => import('../features/assistants/components/AssistantsPage').then((m) => ({ default: m.AssistantsPage })))
 const WasmPage = lazy(() => import('../features/wasm/components/WasmPage').then((m) => ({ default: m.WasmPage })))
@@ -40,9 +43,9 @@ export function AuthenticatedRoutes({
 }) {
   return (
     <Routes>
+      <Route path="welcome" element={<ErrorBoundary><Suspense fallback={null}><WelcomePage /></Suspense></ErrorBoundary>} />
       <Route element={<DashboardShell user={user} onSignOut={onSignOut} />}>
         <Route index element={<Navigate to="/overview" replace />} />
-        <Route path="welcome" element={<WelcomePage />} />
         <Route path="overview" element={<OverviewPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="app-templates" element={<NewResourcePage key="services" show="services" />} />
@@ -50,6 +53,7 @@ export function AuthenticatedRoutes({
         <Route path="projects/:projectId/new" element={<NewResourcePage key="project" />} />
         <Route path="projects/:projectId/new/:kind" element={<ConfigureResourcePage />} />
         <Route path="projects/:projectId/workloads/:workloadId/:section?" element={<ApplicationDetailPage />} />
+        <Route path="projects/:projectId/jobs/:jobId/:section?" element={<JobPage />} />
         <Route path="projects/:projectId/compose/:stackId/:section?" element={<ComposePage />} />
         <Route path="projects/:projectId/:section?" element={<ProjectDetailPage />} />
         <Route path="nodes" element={<NodesPage />} />
@@ -64,6 +68,7 @@ export function AuthenticatedRoutes({
         <Route path="databases/:databaseId/:section?" element={<DatabaseDetailPage />} />
         <Route path="sandboxes" element={<SandboxesPage />} />
         <Route path="sandboxes/:sandboxId" element={<SandboxDetailPage />} />
+        <Route path="repositories" element={<RepositoriesPage />} />
         <Route path="previews" element={<PreviewsPage />} />
         <Route path="previews/:previewId" element={<Navigate to="/previews" replace />} />
         <Route path="assistants" element={<AssistantsPage />} />

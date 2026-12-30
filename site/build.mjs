@@ -1,4 +1,4 @@
-// Builds the project site into site/dist: npm ci && npm run build (in site/).
+// Builds the project site into site/dist: bun install && bun run build (in site/).
 // The documentation comes from docs/user, so the site cannot say something else than the repository.
 import fs from 'node:fs'
 import path from 'node:path'

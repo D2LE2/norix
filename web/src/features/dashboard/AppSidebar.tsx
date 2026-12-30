@@ -9,6 +9,7 @@ import {
   CircleUserRound,
   Database,
   DatabaseBackup,
+  FolderGit2,
   FolderKanban,
   GitPullRequest,
   Globe,
@@ -137,6 +138,7 @@ export function AppSidebar({
       title: 'shell.orgNav',
       items: [
         { to: '/access', labelKey: 'shell.teamAccess', icon: Users },
+        { to: '/repositories', labelKey: 'nav.repositories', icon: FolderGit2 },
         { to: '/settings/notifications', labelKey: 'shell.notifications', icon: Bell },
       ],
     },
@@ -160,17 +162,17 @@ export function AppSidebar({
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" className="border-r-[var(--nx-sidebar-edge)]">
-      <SidebarHeader className="gap-3 px-3 pt-4 pb-3">
-        <div className="flex h-9 items-center justify-between gap-2 pl-2.5 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:pl-0">
-          <NavLink to="/overview" className="flex min-w-0 items-center gap-2.5 rounded-md text-fg" aria-label="Norix">
+      <SidebarHeader className="gap-4 px-4 pt-4 pb-2">
+        <div className="flex h-10 items-center justify-between gap-2 pl-2 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:pl-0">
+          <NavLink to="/overview" className="flex min-w-0 items-center gap-2 rounded-lg text-fg" aria-label="Norix">
             <NorixMark className="size-6 shrink-0 text-brand-text" />
-            <span className="text-lg font-[650] tracking-tight group-data-[collapsible=icon]:hidden">norix</span>
+            <span className="text-xl font-[650] tracking-tight group-data-[collapsible=icon]:hidden">norix</span>
           </NavLink>
           {!isMobile ? (
             <button
               type="button"
               onClick={toggleSidebar}
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-fg-faint hover:bg-accent hover:text-fg"
+              className="flex size-10 shrink-0 items-center justify-center rounded-lg text-fg-faint hover:bg-accent hover:text-fg"
               aria-label={collapsed ? t('shell.expand') : t('shell.collapse')}
               title={`${collapsed ? t('shell.expand') : t('shell.collapse')} (Ctrl/⌘+B)`}
             >
@@ -181,7 +183,7 @@ export function AppSidebar({
         <SearchEntry collapsed={collapsed} onOpen={onOpenSearch} label={t('find.title')} />
       </SidebarHeader>
 
-      <SidebarContent className="gap-0 px-3 pt-0.5 pb-2">
+      <SidebarContent className="gap-0 px-4 pt-1 pb-2">
         {menu && chrome ? (
           <>
             {parent?.to ? (
@@ -189,8 +191,8 @@ export function AppSidebar({
                 <NavRow to={parent.to} end label={parent.label} icon={ChevronLeft} collapsed={collapsed} pathname="" />
               </nav>
             ) : null}
-            <div className="px-3 pt-2 pb-3 group-data-[collapsible=icon]:hidden">
-              <strong className="block text-[17px] leading-snug font-[650] break-words text-fg">{chrome.name}</strong>
+            <div className="px-2 pt-2 pb-4 group-data-[collapsible=icon]:hidden">
+              <strong className="block text-base font-[650] break-words text-fg">{chrome.name}</strong>
               {chrome.status ? <StatusBadge status={chrome.status} label={chrome.statusLabel} /> : null}
             </div>
             <nav aria-label={t('shell.resourceNav', { name: chrome.name })}>
@@ -199,11 +201,11 @@ export function AppSidebar({
           </>
         ) : (
           <>
-            <nav aria-label={t('shell.mainNav')} className="flex flex-col gap-2.5 [@media(max-height:780px)]:gap-1">
+            <nav aria-label={t('shell.mainNav')} className="flex flex-col gap-2 [@media(max-height:780px)]:gap-0">
               {sections.map(({ title, items }, index) => (
                 <div key={title ?? index}>
                   {title ? (
-                    <h2 className="px-1.5 pb-0.5 text-xs font-normal text-fg-faint group-data-[collapsible=icon]:sr-only">{t(title)}</h2>
+                    <h2 className="px-2 text-xs font-normal text-fg-faint group-data-[collapsible=icon]:sr-only">{t(title)}</h2>
                   ) : null}
                   <ul className="flex flex-col">
                     {items.map((item) => (
@@ -219,7 +221,7 @@ export function AppSidebar({
         )}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-[var(--nx-sidebar-edge)] px-3 py-2.5">
+      <SidebarFooter className="border-t border-[var(--nx-sidebar-edge)] px-4 py-2">
         <Account user={user} onSignOut={onSignOut} cpVersion={cpVersion} dark={dark} onThemeChange={onThemeChange} />
       </SidebarFooter>
     </Sidebar>
@@ -249,13 +251,13 @@ function Account({
         <button
           type="button"
           aria-label={t('shell.account', { name })}
-          className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-left hover:bg-accent data-[state=open]:bg-accent group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          className="flex h-12 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left hover:bg-accent data-[state=open]:bg-accent group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-[650] text-brand-text">
             {initials(user)}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="truncate text-sm font-[600] text-fg">{name}</span>
+          <span className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-xs font-[600] text-fg">{name}</span>
             <span className="truncate text-xs text-fg-faint">{t(roleKey(user.role))}</span>
           </span>
         </button>
@@ -310,7 +312,7 @@ function SearchEntry({ collapsed, onOpen, label }: { collapsed: boolean; onOpen:
       type="button"
       onClick={onOpen}
       aria-keyshortcuts="Control+K Meta+K"
-      className="flex h-10 w-full shrink-0 items-center gap-2.5 rounded-lg border border-[var(--nx-control-border)] bg-background px-3 text-sm text-fg-faint transition-colors hover:text-fg"
+      className="flex h-10 w-full shrink-0 items-center gap-2 rounded-lg border border-[var(--nx-control-border)] bg-background px-3 text-sm text-fg-faint transition-colors hover:text-fg"
     >
       <Search className="size-[18px]" aria-hidden />
       <span className="flex-1 text-left">{label}</span>
@@ -321,7 +323,7 @@ function SearchEntry({ collapsed, onOpen, label }: { collapsed: boolean; onOpen:
   )
 }
 
-const NAV_ROW = 'nx-nav-item flex min-h-9 [@media(max-height:780px)]:min-h-[31px] items-center gap-2 rounded-lg pr-3 pl-1.5 text-left text-sm'
+const NAV_ROW = 'nx-nav-item flex min-h-10 items-center gap-2 rounded-lg pr-2 text-left text-xs md:min-h-8 md:[@media(max-height:780px)]:min-h-7'
 
 function isActive(pathname: string, to: string, end?: boolean) {
   const base = to.split('?')[0]
@@ -362,7 +364,7 @@ function NavRow({
       <span className="nx-tile">
         <Icon />
       </span>
-      <span className={cn('min-w-0 flex-1 py-1 leading-tight', collapsed && 'sr-only')}>{label}</span>
+      <span className={cn('min-w-0 flex-1 py-1', collapsed && 'sr-only')}>{label}</span>
       {badge && !collapsed ? (
         <span className={cn('shrink-0 text-xs font-normal', bad ? 'font-[650] text-err' : 'text-fg-faint')}>
           {badge}
@@ -399,11 +401,11 @@ function ResourceGroups({
           className={cn(index > 0 && 'mt-4 border-t border-[var(--nx-divider)] pt-4')}
         >
           {group.label ? (
-            <div className="px-3 pb-1.5 text-xs font-[600] text-fg-faint group-data-[collapsible=icon]:sr-only">
+            <div className="px-2 pb-1 text-xs font-[600] text-fg-faint group-data-[collapsible=icon]:sr-only">
               {group.label}
             </div>
           ) : null}
-          <ul className="flex flex-col gap-0.5">
+          <ul className="flex flex-col">
             {group.items.map((item, itemIndex) => (
               <li key={item.to}>
                 <NavRow
@@ -416,7 +418,7 @@ function ResourceGroups({
                   pathname={pathname}
                 />
                 {item.children?.length && !collapsed && isActive(pathname, item.to, item.end ?? (index === 0 && itemIndex === 0)) ? (
-                  <ul className="mt-0.5 mb-1 ml-[19px] flex flex-col border-l border-[var(--nx-divider)] pl-3">
+                  <ul className="mb-1 ml-4 flex flex-col border-l border-[var(--nx-divider)] pl-3">
                     {item.children.map((child) => (
                       <li key={child.to}>
                         <a

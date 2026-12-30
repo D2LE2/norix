@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from 'cn'
 
-/** 30px title + 15px summary, actions on the right; stacks on narrow screens (NORIX_UI.md §4). */
+/** Title and summary, actions on the right; stacks on narrow screens (NORIX_UI.md §4). */
 export function PageHeader({
   title,
   description,
@@ -17,7 +17,7 @@ export function PageHeader({
   className?: string
 }) {
   return (
-    <header className={cn('mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}>
+    <header className={cn('mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div className="min-w-0">
         <h1 className="nx-title text-fg">{title}</h1>
         {description ? <p className="mt-1 max-w-[70ch] text-sm text-fg-dim">{description}</p> : null}

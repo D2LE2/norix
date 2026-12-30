@@ -31,7 +31,7 @@ pub(crate) fn hide_values(args: &[String]) -> PrivateArgs {
             break;
         }
         out.args.push(arg.clone());
-        if !arg.starts_with('-') || arg == "-d" {
+        if !arg.starts_with('-') || arg == "-d" || arg == "--init" {
             continue;
         }
         let Some(value) = rest.next() else { break };

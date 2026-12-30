@@ -99,7 +99,7 @@ export function ConfirmDestructiveDialog({
         </AlertDialogHeader>
         {consequences && consequences.length > 0 ? (
           <div className="text-sm text-fg-dim">
-            <p className="mb-1.5 font-medium text-fg">{t('ui.confirm.consequences')}</p>
+            <p className="mb-1 font-medium text-fg">{t('ui.confirm.consequences')}</p>
             <ul className="list-disc space-y-1 pl-5">
               {consequences.map((line) => (
                 <li key={line}>{line}</li>
@@ -110,7 +110,7 @@ export function ConfirmDestructiveDialog({
         {children}
         {confirmText ? (
           <form
-            className="flex flex-col gap-1.5"
+            className="flex flex-col gap-2"
             onSubmit={(event) => {
               event.preventDefault()
               void run()
@@ -122,7 +122,7 @@ export function ConfirmDestructiveDialog({
                 return (
                   <>
                     {before}
-                    <code className="nx-mono rounded bg-hover px-1.5 py-0.5 text-fg">{confirmText}</code>
+                    <code className="nx-mono rounded bg-hover px-1 py-1 text-fg">{confirmText}</code>
                     {after}
                   </>
                 )
@@ -140,7 +140,7 @@ export function ConfirmDestructiveDialog({
           </form>
         ) : null}
         {error ? (
-          <p role="alert" className="rounded-md bg-[color-mix(in_srgb,var(--nx-err)_10%,transparent)] px-3 py-2 text-sm text-err">
+          <p role="alert" className="rounded-lg bg-[color-mix(in_srgb,var(--nx-err)_10%,transparent)] px-3 py-2 text-sm text-err">
             {error}
           </p>
         ) : null}

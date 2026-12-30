@@ -11,20 +11,25 @@ Este documento dice **en qué orden** resolver los issues. El estado vivo está 
 3. **Las pruebas antes que los cambios grandes.**
 4. **En serie si tocan los mismos ficheros.** Por ejemplo, #371 y #342 tocan `agent/src/microvm.rs`.
 
-## Ahora: `v1.0.0`
+## Ahora: `v1.0.0`, estable y segura
 
-| Orden | Issue | Qué falta |
+| Orden | Issues | Notas |
 |---|---|---|
-| 1 | [#595](https://github.com/D2LE2/norix/issues/595) | Probar en servidores reales el commit que se va a etiquetar |
-| 2 | [#470](https://github.com/D2LE2/norix/issues/470) | La [checklist de la versión](./runbooks/V1_0_0_RELEASE_GATE.es.md), el tag y la prueba posterior |
+| 1 | [#327](https://github.com/D2LE2/norix/issues/327) | Probar con cuentas reales de GitHub y GitLab. El código está en `main` |
+| 2 | [#595](https://github.com/D2LE2/norix/issues/595) | Probar en servidores reales el commit que se va a etiquetar |
+| 3 | [#470](https://github.com/D2LE2/norix/issues/470) | La [checklist de la versión](./runbooks/V1_0_0_RELEASE_GATE.es.md), el tag y la prueba posterior |
 
 ## Más adelante
 
 | Milestone | Tema | Epic |
 |---|---|---|
-| [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) | Sandboxes útiles y aislados, funciones serverless ([#355](https://github.com/D2LE2/norix/issues/355)), Terraform estable ([#333](https://github.com/D2LE2/norix/issues/333)) | [#383](https://github.com/D2LE2/norix/issues/383) |
-| [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5) | Sandboxes rápidos y persistentes | [#422](https://github.com/D2LE2/norix/issues/422) |
-| `v1.3.0` | Plataforma para ejecutar agentes | [#478](https://github.com/D2LE2/norix/issues/478) |
+| [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4) | Sandboxes para agentes de IA en los nodos, aislados con gVisor (beta) | |
+| [`v1.2.0`](https://github.com/D2LE2/norix/milestone/5) | Equipos, integraciones y Terraform | [#333](https://github.com/D2LE2/norix/issues/333) |
+| [`v1.3.0`](https://github.com/D2LE2/norix/milestone/6) | Micro-VMs | [#383](https://github.com/D2LE2/norix/issues/383) |
+| [`v1.4.0`](https://github.com/D2LE2/norix/milestone/7) | Sandboxes rápidos y a escala | [#422](https://github.com/D2LE2/norix/issues/422) |
+| [`v1.5.0`](https://github.com/D2LE2/norix/milestone/8) | Agentes en producción | [#478](https://github.com/D2LE2/norix/issues/478) |
+| [`v1.6.0`](https://github.com/D2LE2/norix/milestone/9) | Funciones serverless | [#355](https://github.com/D2LE2/norix/issues/355) |
+| [`Later`](https://github.com/D2LE2/norix/milestone/10) | Sin versión prevista | |
 
 ## Cómo cerrar un issue
 

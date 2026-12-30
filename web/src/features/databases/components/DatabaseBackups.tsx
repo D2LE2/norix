@@ -1,30 +1,22 @@
-import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import type { ManagedDatabase, ManagedDatabaseOperation } from '../../../gen/v1/database_pb'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
-import { FormField } from '../../../shared/ui/Form'
-import { FormSelect } from '../../../shared/ui/FormSelect'
 import { LayerCard } from '../../../shared/ui/LayerCard'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
-import { localTime, parseSchedule, toSchedule, weekday, type BackupPlan } from '../lib/backup-schedule'
+import { BackupsHere, useDestination } from '../../ops/components/BackupsHere'
+import { parseSchedule } from '../lib/backup-schedule'
 import { dbStatus, sizeLabel, timeLabel } from '../lib/database-display'
+import { planSentence } from '../lib/plan-sentence'
 import {
   backupManagedDatabase,
   deleteManagedDatabaseBackup,
   restoreManagedDatabase,
   setManagedDatabaseBackups,
 } from '../services/databases-api'
+import { BackupPlanForm } from './BackupPlanForm'
 
 const OPERATION_STATUS: Record<string, MessageKey> = {
   pending: 'databases.op.pending',
@@ -52,6 +44,7 @@ type Props = {
 /** Backups of a database: the schedule, the history and what a person can do with each one (#522). */
 export function DatabaseBackups({ database, operations, nodeName, canMutate, busy, run, refresh }: Props) {
   const { t, locale } = useLocale()
+  const destination = useDestination()
   const [planOpen, setPlanOpen] = useState(false)
   const [restoreFrom, setRestoreFrom] = useState<ManagedDatabaseOperation | null>(null)
   const [toDelete, setToDelete] = useState<ManagedDatabaseOperation | null>(null)
@@ -69,6 +62,7 @@ export function DatabaseBackups({ database, operations, nodeName, canMutate, bus
 
   return (
     <>
+      <BackupsHere destination={destination} canChange={canMutate} />
       <LayerCard
         title={t('databases.plan.heading')}
         description={
@@ -100,9 +94,9 @@ export function DatabaseBackups({ database, operations, nodeName, canMutate, bus
           </div>
         ) : null}
       </LayerCard>
-      <LayerCard flush title={t('databases.backupsTitle')} description={good.length > 0 && !good.some((op) => op.remote) ? t('databases.backupsOnlyHere', { node: nodeName }) : undefined}>
+      <LayerCard flush title={t('databases.backupsTitle')} description={destination?.source && good.length > 0 && !good.some((op) => op.remote) ? t('databases.backupsOnlyHere', { node: nodeName }) : undefined}>
         {operations.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-fg-dim">{t('databases.backupsEmpty')}</p>
+          <p className="p-(--nx-pad) text-sm text-fg-dim">{t('databases.backupsEmpty')}</p>
         ) : (
           <table className="nx-table nx-table--stack">
             <thead>
@@ -145,8 +139,11 @@ export function DatabaseBackups({ database, operations, nodeName, canMutate, bus
       <Dialog open={planOpen} onOpenChange={setPlanOpen}>
         <DialogContent>
           {planOpen ? (
-            <PlanForm
-              database={database}
+            <BackupPlanForm
+              name={database.name}
+              schedule={database.backupSchedule}
+              keep={database.backupKeep}
+              save={(schedule, keep) => setManagedDatabaseBackups(database.id, schedule, keep)}
               onClose={() => setPlanOpen(false)}
               onSaved={async () => {
                 setPlanOpen(false)
@@ -188,128 +185,5 @@ export function DatabaseBackups({ database, operations, nodeName, canMutate, bus
         onDone={refresh}
       />
     </>
-  )
-}
-
-type Translate = ReturnType<typeof useLocale>['t']
-
-function planSentence(plan: BackupPlan, t: Translate, locale: string): string {
-  switch (plan.every) {
-    case 'off':
-      return t('databases.plan.offText')
-    case 'hour':
-      return t('databases.plan.hourText')
-    case 'day':
-      return t('databases.plan.dayText', { time: plan.time })
-    case 'week':
-      return t('databases.plan.weekText', { day: weekday(plan.day, locale), time: plan.time })
-    case 'custom':
-      return t('databases.plan.customText', { cron: plan.cron })
-  }
-}
-
-function PlanForm({
-  database,
-  onClose,
-  onSaved,
-}: {
-  database: ManagedDatabase
-  onClose: () => void
-  onSaved: () => Promise<void>
-}) {
-  const { t, locale, apiError } = useLocale()
-  const saved = parseSchedule(database.backupSchedule)
-  const [plan, setPlan] = useState<BackupPlan>(saved)
-  const [keep, setKeep] = useState(String(database.backupKeep || 7))
-  const [errors, setErrors] = useState<{ time?: string; keep?: string; save?: string }>({})
-  const [saving, setSaving] = useState(false)
-  const timed = plan.every === 'day' || plan.every === 'week'
-  const on = plan.every !== 'off'
-
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    const count = Number(keep)
-    const found = {
-      time: timed && !plan.time ? t('databases.plan.timeError') : undefined,
-      keep: on && !(Number.isInteger(count) && count >= 1 && count <= 100) ? t('databases.plan.keepError') : undefined,
-    }
-    setErrors(found)
-    if (found.time || found.keep) return
-    setSaving(true)
-    try {
-      await setManagedDatabaseBackups(database.id, toSchedule(plan), on ? count : 0)
-    } catch (cause) {
-      setErrors({ save: apiError(cause) })
-      setSaving(false)
-      return
-    }
-    toast.success(t(on ? 'databases.plan.saved' : 'databases.plan.removed'))
-    await onSaved().catch((cause) => toast.error(apiError(cause)))
-  }
-
-  return (
-    <form className="flex flex-col gap-4" noValidate onSubmit={(event) => void save(event)}>
-      <DialogHeader>
-        <DialogTitle>{t('databases.plan.title', { name: database.name })}</DialogTitle>
-        <DialogDescription>{t('databases.plan.body')}</DialogDescription>
-      </DialogHeader>
-      <FormField label={t('databases.plan.when')}>
-        {(field) => (
-          <FormSelect
-            id={field.id}
-            className="w-full"
-            value={plan.every}
-            onValueChange={(every) => setPlan({ ...plan, every: every as BackupPlan['every'] })}
-            options={[
-              { value: 'off', label: t('databases.plan.off') },
-              { value: 'hour', label: t('databases.plan.hour') },
-              { value: 'day', label: t('databases.plan.day') },
-              { value: 'week', label: t('databases.plan.week') },
-              ...(saved.every === 'custom' ? [{ value: 'custom', label: t('databases.plan.custom', { cron: saved.cron }) }] : []),
-            ]}
-          />
-        )}
-      </FormField>
-      {plan.every === 'week' ? (
-        <FormField label={t('databases.plan.weekday')}>
-          {(field) => (
-            <FormSelect
-              id={field.id}
-              className="w-full"
-              value={plan.day}
-              onValueChange={(day) => setPlan({ ...plan, day })}
-              options={['1', '2', '3', '4', '5', '6', '0'].map((day) => ({ value: day, label: weekday(day, locale) }))}
-            />
-          )}
-        </FormField>
-      ) : null}
-      {timed ? (
-        <FormField
-          label={t('databases.plan.time')}
-          error={errors.time}
-          help={plan.time ? t('databases.plan.localTime', { time: localTime(plan.time, locale) }) : undefined}
-        >
-          {(field) => <Input {...field} type="time" className="dark:[color-scheme:dark]" value={plan.time} onChange={(event) => setPlan({ ...plan, time: event.target.value })} />}
-        </FormField>
-      ) : null}
-      {on ? (
-        <FormField label={t('databases.plan.keep')} error={errors.keep} help={t('databases.plan.keepHelp')}>
-          {(field) => <Input {...field} inputMode="numeric" value={keep} onChange={(event) => setKeep(event.target.value)} />}
-        </FormField>
-      ) : null}
-      {errors.save ? (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.save}
-        </p>
-      ) : null}
-      <DialogFooter>
-        <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-          {t('ui.cancel')}
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {t('databases.plan.save')}
-        </Button>
-      </DialogFooter>
-    </form>
   )
 }

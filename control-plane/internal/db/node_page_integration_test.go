@@ -20,8 +20,8 @@ func TestWhatANodeRuns(t *testing.T) {
 	}
 
 	f.exec(`UPDATE workloads SET volume_mounts = '[{"name":"data","mount_path":"/data"}]' WHERE id = $1::uuid`, f.workload)
-	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, name, git_url, assigned_node_id, status, desired_action)
-		SELECT organization_id, project_id, 'shop', 'https://example.com/a.git', $2::uuid, 'running', 'up' FROM workloads WHERE id = $1::uuid`, f.workload, f.node)
+	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, environment_id, name, git_url, assigned_node_id, status, desired_action)
+		SELECT organization_id, project_id, environment_id, 'shop', 'https://example.com/a.git', $2::uuid, 'running', 'up' FROM workloads WHERE id = $1::uuid`, f.workload, f.node)
 	got = list(f.org)
 	if len(got) != 2 || got[0].Name != "shop" || got[0].Kind != "compose" || !got[0].Stays || !got[1].Stays {
 		t.Fatalf("with data: %+v", got)

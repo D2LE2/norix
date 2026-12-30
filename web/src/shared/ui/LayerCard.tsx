@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from 'cn'
 
 /**
- * Card anatomy: outer box (12px) → title row → well (8px). Use `flush` for tables
+ * Card anatomy: one box (16px) → title row → content. Use `flush` for tables
  * and lists that touch the edge. One collection per card (NORIX_UI.md §4).
  */
 export function LayerCard({
@@ -59,7 +59,7 @@ export function CardToolbar({ children, className }: { children: ReactNode; clas
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-2 border-b border-[var(--nx-divider)] px-3 py-2.5 sm:px-4',
+        'flex flex-wrap items-center gap-2 border-b border-[var(--nx-divider)] px-(--nx-pad) py-3',
         className,
       )}
     >

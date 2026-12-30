@@ -281,6 +281,24 @@ async fn stop_keeps_the_container_and_start_reuses_it() {
     assert_eq!(docker.only().id, before);
 }
 
+/// The files outside of the volumes are in the container (#484).
+#[tokio::test]
+async fn the_start_that_arrives_twice_does_not_replace_the_container() {
+    let docker = deployed().await;
+    let before = docker.only().id;
+    docker.with(|e| e.containers[0].running = false);
+    let runtime = docker.runtime();
+    for _ in 0..2 {
+        let observed = runtime.reconcile(&[desired("run", 3)]).await;
+        assert_eq!(observed[0].container_id, before);
+    }
+    assert_eq!((docker.count("start"), docker.count("run")), (1, 0));
+
+    // A restart is another order, and it does.
+    runtime.reconcile(&[desired("run", 4)]).await;
+    assert_ne!(docker.only().id, before);
+}
+
 #[tokio::test]
 async fn failed_start_keeps_the_container() {
     let docker = deployed().await;
@@ -391,6 +409,19 @@ async fn legacy_container_is_adopted_after_an_agent_upgrade() {
         assert_eq!(observed[0].container_id, before);
     }
     assert_eq!(docker.count("run"), 0);
+}
+
+/// The image of a stack can have the labels of an app (#678).
+#[tokio::test]
+async fn a_container_of_a_stack_is_never_the_one_of_an_app() {
+    let docker = deployed().await;
+    assert_eq!(docker.only().labels["norix.stack_id"], "");
+    docker.with(|e| {
+        e.containers[0]
+            .labels
+            .insert("norix.stack_id".into(), "s".into());
+    });
+    assert!(docker.runtime().inventory().await.unwrap().is_empty());
 }
 
 #[tokio::test]

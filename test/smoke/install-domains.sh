@@ -129,4 +129,48 @@ eventually 60 removed
 serves curl -fsSk --resolve "$LOCAL:443:127.0.0.1" "https://$LOCAL/" || fail "the other domain of the app closed too"
 https "$PANEL" /healthz >/dev/null || fail "removing a domain closed the panel"
 log "after removing a domain: only that one is closed"
+
+# The panel makes its backups and has no access to Docker (#677).
+docker inspect norix-control-plane-1 --format '{{json .Mounts}}' | grep -q docker.sock && fail "the panel has the Docker socket"
+backup() {
+  curl -fsS -X POST -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/ops/backups" >"$WORK/backup.json" || return 1
+  jq -e '[.. | objects | .Status? // empty] | index("completed")' "$WORK/backup.json"
+}
+backup >/dev/null || fail "backup of the panel: $(cat "$WORK/backup.json")"
+log "backup of the panel: OK, without Docker"
+
+# The server of the panel is lost, and only a downloaded backup and the settings file are left:
+# docs/runbooks/DISASTER_RECOVERY.md with Docker (#480).
+container="$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")"
+curl -fsS -H "Authorization: Bearer $TOKEN" -o "$WORK/panel.sql" \
+  "$NORIX_CP_URL/api/ops/backups/$(jq -r '[.. | objects | select(.Status? == "completed") | .ID][0]' "$WORK/backup.json")/download"
+cp "$ENV_FILE" "$WORK/saved.env"
+docker rm -fv norix-control-plane-1 norix-postgres-1 >/dev/null
+docker volume rm norix_norix_postgres_data >/dev/null
+rm -rf /data/norix/source
+install -D -m 600 "$WORK/saved.env" "$ENV_FILE"
+NORIX_REPO="$WORK/source" NORIX_REF=smoke "$ROOT/scripts/get-norix.sh"
+docker stop norix-control-plane-1 >/dev/null
+(cd /data/norix/source && docker compose --env-file .env -f deploy/norix/docker-compose.prod.yml \
+  run --rm -v "$WORK/panel.sql:/restore/panel.sql:ro" control-plane restore /restore/panel.sql)
+docker start norix-control-plane-1 >/dev/null
+eventually 60 https "$PANEL" /healthz
+eventually 60 online
+eventually 60 settled
+[[ "$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")" == "$container" ]] || fail "the recovery started the app again"
+log "new panel from a backup: the node is connected and the app was not restarted"
+
+# Hosted mode on a server that already has an app: the panel says it, and does not delete it (#677).
+container="$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")"
+NORIX_REPO="$WORK/source" NORIX_REF=smoke "$ROOT/scripts/get-norix.sh" --hosted
+[[ -z "$(docker ps -aq --filter name=norix-agent-1)" ]] || fail "hosted mode has an agent on the server of the panel"
+eventually 60 https "$PANEL" /healthz
+[[ "$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")" == "$container" ]] || fail "hosted mode touched an app"
+warned() { docker logs norix-control-plane-1 2>&1 | grep -q "this server still has apps"; }
+eventually 30 warned
+refused() { ! rpc "$1" "$2" >"$WORK/refused" 2>&1 || fail "$1 was accepted in hosted mode"; }
+refused SandboxService/CreateSandbox "{\"projectId\":\"$PROJECT\",\"name\":\"lab\"}"
+refused WorkloadService/Deploy "{\"workload\":{\"id\":\"$WORKLOAD\"},\"containerPort\":80}"
+backup >/dev/null || fail "backup in hosted mode: $(cat "$WORK/backup.json")"
+log "hosted mode: no agent, HTTPS for the panel, the old app is still there and nothing new starts"
 log OK

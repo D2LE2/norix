@@ -103,6 +103,9 @@ func (service DatabaseService) CreateManagedDatabase(ctx context.Context, reques
 	}); err != nil {
 		return nil, err
 	}
+	if err := requireNodeInHostedMode(ctx, service.pool, identity.OrganizationID); err != nil {
+		return nil, err
+	}
 	item, err := db.CreateManagedDatabase(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), request.GetEnvironmentId(), engine, request.GetName(), request.GetBackupSchedule())
 	if err != nil {
 		if errors.Is(err, db.ErrEnvironmentInvalid) {

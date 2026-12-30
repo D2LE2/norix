@@ -94,9 +94,13 @@ En el formulario de SSO de Norix:
 - Client ID: `norix-local`
 - Client secret: `norix-oidc-secret`
 
-Después abre la página de inicio → **Entrar con …** → Dex → vuelve a `/login?sso_token=…` y la sesión queda guardada.
+Después abre la página de inicio → **Entrar con …** → Dex → vuelve a `/login#sso_token=…&browser=…` y la sesión queda guardada. El token va después de `#`, así que ningún proxy lo escribe en su registro, y solo sirve en la pestaña que empezó: `browser` es un número que el panel eligió allí (#678).
 
 ## SSO con SAML (#55)
+
+También se puede empezar desde el portal del proveedor de identidad: el panel le pregunta otra vez, y la persona no nota nada.
+
+El proveedor tiene que enviar el correo en un atributo (`email` o `mail`), o un `NameID` con el formato `emailAddress`. Norix no toma otro `NameID` como correo, aunque lo parezca (#678).
 
 Rutas HTTP:
 

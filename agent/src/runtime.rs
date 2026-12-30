@@ -203,10 +203,14 @@ pub(crate) fn build_run_argv(desired: &DesiredWorkload, name: &str) -> Vec<Strin
         format!("norix.spec_hash={}", spec_hash(desired)),
         format!("norix.generation={}", desired.desired_generation),
         format!("norix.project_id={}", desired.project_id),
+        // Its image could have it, and then Norix would not see this container.
+        "norix.stack_id=".into(),
     ] {
         args.push("--label".into());
         args.push(label);
     }
+    // With it, a limited app could send packets as if it were its neighbour.
+    args.extend(["--cap-drop".into(), "NET_RAW".into()]);
     args.extend(build_spec_argv(desired));
     args
 }
@@ -329,6 +333,9 @@ pub struct Runtime<R = CliRunner> {
     replaced: Arc<Mutex<HashMap<String, Instant>>>,
     /// Liveness of the running containers, by id (#373).
     liveness: Arc<Mutex<HashMap<String, crate::probes::Liveness>>>,
+    /// For each replica, the stopped container that was started again and for which generation: its label
+    /// has an older one, and the same order can arrive twice before the panel knows (#484).
+    started: Arc<Mutex<HashMap<String, (String, i64)>>>,
 }
 
 impl<R: CommandRunner> ContainerCommandBuilder for Runtime<R> {
@@ -378,6 +385,7 @@ impl Runtime {
                     },
                     replaced: Arc::default(),
                     liveness: Arc::default(),
+                    started: Arc::default(),
                 })
             }
             Some(Engine::Nerdctl) => {
@@ -388,6 +396,7 @@ impl Runtime {
                     },
                     replaced: Arc::default(),
                     liveness: Arc::default(),
+                    started: Arc::default(),
                 })
             }
             None => {
@@ -404,6 +413,7 @@ impl<R: CommandRunner> Runtime<R> {
             runner,
             replaced: Arc::default(),
             liveness: Arc::default(),
+            started: Arc::default(),
         }
     }
 
@@ -507,7 +517,12 @@ impl<R: CommandRunner> Runtime<R> {
         }
         let parsed: Vec<serde_json::Value> =
             serde_json::from_str(&inspected.stdout).context("parse inspect json")?;
-        Ok(parsed.iter().map(ScannedContainer::from_inspect).collect())
+        // A container of a stack can have these labels from its image.
+        Ok(parsed
+            .iter()
+            .filter(|info| label(info, "norix.stack_id").is_empty())
+            .map(ScannedContainer::from_inspect)
+            .collect())
     }
 
     /// Inventory for the heartbeat: one entry per replica present on the node.
@@ -593,7 +608,15 @@ impl<R: CommandRunner> Runtime<R> {
         containers: &ReplicaContainers,
     ) -> Result<ObservedWorkload> {
         let primary = containers.primary();
-        let decision = decide_reconcile(desired, primary.map(|c| &c.observed));
+        let mut observed = primary.map(|c| c.observed.clone());
+        if let (Some(observed), Some(current)) = (&mut observed, primary) {
+            if let Some((id, generation)) = self.started.lock().unwrap().get(&desired.id) {
+                if *id == current.id {
+                    observed.generation = *generation;
+                }
+            }
+        }
+        let decision = decide_reconcile(desired, observed.as_ref());
         match (decision, primary) {
             (ReconcileDecision::Stop, _) => self.stop_replica(desired, name, containers).await,
             (ReconcileDecision::Remove, _) => self.remove_replica(desired, name, containers).await,
@@ -612,6 +635,10 @@ impl<R: CommandRunner> Runtime<R> {
                     failed.log_lines = self.logs(&existing.id, 40).await.unwrap_or_default();
                     return Ok(failed);
                 }
+                self.started.lock().unwrap().insert(
+                    desired.id.clone(),
+                    (existing.id.clone(), desired.desired_generation),
+                );
                 let effective = existing.with_published_port(desired);
                 self.settle(&effective, &existing.id, &existing.id).await
             }
@@ -1026,6 +1053,7 @@ impl<R: CommandRunner> Runtime<R> {
         dir: Option<&std::path::Path>,
     ) -> Result<(bool, String)> {
         let (mut command, stdin) = private_args::command(self.bin(), args);
+        crate::compose_guard::hide_own_settings(&mut command);
         command
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -1052,12 +1080,18 @@ impl<R: CommandRunner> Runtime<R> {
     /// Asks the registry for the image, because a tag such as `latest` changes (#373). When that is
     /// not possible and the node has the image, uses it and returns a note for the logs.
     pub(crate) async fn pull(&self, image: &str) -> Result<Option<String>> {
+        crate::images::uses(image).await;
         let here = self.image_exists(image).await;
         if here && never_changes(image) {
             return Ok(None);
         }
+        let before = crate::images::id_if_own(image).await;
         let output = self.runner.exec(&build_pull_argv(image)).await?;
         if output.success {
+            if !here {
+                crate::images::own(image, false).await;
+            }
+            crate::images::lost_its_name(before, image).await;
             return Ok(None);
         }
         // The last line is the reason. The panel shows it, so it has to be short.
@@ -1074,6 +1108,7 @@ impl<R: CommandRunner> Runtime<R> {
 
     /// Any copy of the image is enough.
     pub(crate) async fn ensure_image(&self, image: &str) -> Result<()> {
+        crate::images::uses(image).await;
         if !self.image_exists(image).await {
             self.pull(image).await?;
         }
@@ -1120,12 +1155,16 @@ impl<R: CommandRunner> Runtime<R> {
         Ok(())
     }
 
+    pub(crate) async fn run_args(&self, args: &[String]) -> Result<CommandOutput> {
+        self.runner.exec(args).await
+    }
+
     pub(crate) async fn exec_args(&self, args: &[&str]) -> Result<CommandOutput> {
         let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
         self.runner.exec(&args).await
     }
 
-    /// Runs pending backup/delete; returns norix-volume-op:… message for the control plane.
+    /// Deletes a volume; returns norix-volume-op:… message for the control plane.
     async fn apply_volume_op(&self, desired: &DesiredWorkload) -> Option<String> {
         let raw = desired.volume_pending_op_json.trim();
         if raw.is_empty() || raw == "null" {
@@ -1141,10 +1180,6 @@ impl<R: CommandRunner> Runtime<R> {
         let workload_id = parent_workload_id(desired);
         let docker_name = docker_volume_name(workload_id, name);
         match kind.as_str() {
-            "backup" => match self.backup_named_volume(&docker_name, id).await {
-                Ok(path) => Some(format!("norix-volume-op:{id}:done:{path}")),
-                Err(err) => Some(format!("norix-volume-op:{id}:failed:{err}")),
-            },
             "delete" => {
                 // Best-effort remove containers using the volume, then rm volume.
                 let inventory = self.scan_containers().await.unwrap_or_default();
@@ -1164,46 +1199,8 @@ impl<R: CommandRunner> Runtime<R> {
                     Err(err) => Some(format!("norix-volume-op:{id}:failed:{err}")),
                 }
             }
-            _ => None,
+            _ => Some(format!("norix-volume-op:{id}:failed:unknown operation")),
         }
-    }
-
-    async fn backup_named_volume(&self, docker_name: &str, op_id: &str) -> Result<String> {
-        let dir = std::path::PathBuf::from("/var/lib/norix/volume-backups");
-        tokio::fs::create_dir_all(&dir)
-            .await
-            .context("create volume backup dir")?;
-        let host_path = dir.join(format!("{docker_name}-{op_id}.tar.gz"));
-        let host_path_str = host_path.to_string_lossy().to_string();
-        let mount_vol = format!("{docker_name}:/source:ro");
-        let mount_out = format!("{}:/backup", dir.display());
-        let archive = format!("/backup/{docker_name}-{op_id}.tar.gz");
-        let output = Command::new(self.bin())
-            .args([
-                "run",
-                "--rm",
-                "-v",
-                &mount_vol,
-                "-v",
-                &mount_out,
-                "alpine:3.20",
-                "tar",
-                "czf",
-                &archive,
-                "-C",
-                "/source",
-                ".",
-            ])
-            .output()
-            .await
-            .context("volume backup docker run")?;
-        if !output.status.success() {
-            bail!(
-                "backup failed: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            );
-        }
-        Ok(host_path_str)
     }
 
     pub(crate) async fn ensure_network(&self, name: &str) -> Result<()> {
@@ -1239,7 +1236,7 @@ impl<R: CommandRunner> Runtime<R> {
         Ok(())
     }
 
-    async fn inspect_any(&self, name: &str) -> Result<Option<serde_json::Value>> {
+    pub(crate) async fn inspect_any(&self, name: &str) -> Result<Option<serde_json::Value>> {
         let output = self.exec_args(&["inspect", name]).await?;
         if !output.success {
             if is_not_found(&output.stderr) {
@@ -1524,11 +1521,6 @@ fn container_name(workload_id: &str) -> String {
         .filter(|ch| ch.is_ascii_hexdigit())
         .collect();
     format!("norix-{}", &compact[..compact.len().min(12)])
-}
-
-/// Public name used by the web-shell bridge (#196).
-pub fn container_name_for_shell(workload_id: &str) -> String {
-    container_name(workload_id)
 }
 
 fn label<'a>(info: &'a serde_json::Value, key: &str) -> &'a str {

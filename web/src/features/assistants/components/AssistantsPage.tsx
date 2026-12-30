@@ -39,7 +39,7 @@ export function AssistantsPage() {
           <h1 className="nx-title">{t('nav.assistants')}</h1>
           <p className="text-sm text-fg-dim">{t('assistants.subtitle')}</p>
         </div>
-        {items?.length ? <Button type="button" onClick={() => setConnecting(true)}><Plus data-icon="inline-start" aria-hidden />{t('assistants.connect')}</Button> : null}
+        {items?.length ? <Button type="button" size="lg" onClick={() => setConnecting(true)}><Plus data-icon="inline-start" aria-hidden />{t('assistants.connect')}</Button> : null}
       </header>
       {error ? <ErrorState what={t('nav.assistants')} message={error} onRetry={() => void refresh()} /> : null}
       {!items ? (
@@ -120,7 +120,7 @@ function ConnectForm({ onClose, onDone }: { onClose: () => void; onDone: () => P
     const url = `${window.location.origin}/mcp`
     const headers = { Authorization: `Bearer ${token}` }
     return (
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-6">
         <DialogHeader>
           <DialogTitle>{t('assistants.paste')}</DialogTitle>
           <DialogDescription>{t(client === 'claude' ? 'assistants.pasteTerminal' : 'assistants.pasteFile')} {t('assistants.once')}</DialogDescription>
@@ -136,7 +136,7 @@ function ConnectForm({ onClose, onDone }: { onClose: () => void; onDone: () => P
     )
   }
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader><DialogTitle>{t('assistants.connect')}</DialogTitle><DialogDescription>{t('assistants.connectHint')}</DialogDescription></DialogHeader>
       <FormField label={t('assistants.assistant')}>
         {(field) => <FormSelect id={field.id} value={client} onValueChange={setClient} options={clients} />}

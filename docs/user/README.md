@@ -23,14 +23,17 @@ Official documentation for **people who run apps on Norix** — after the panel 
 3e. [New resource: Norix and Coolify](./new-resource-vs-coolify.md) — what is alike, what is different and what is missing
 4. [Deploying](./deploying.md) — image, Git, Compose
 4f. [Private Git repositories](./deploy-keys.md) — a deploy key for each app (#328)
+4g. [Repositories of GitHub, GitLab and Gitea](./git-providers.md) — a connected account (#327)
 4a. [Compose stacks](./compose-stacks.md) — whole compose file as one unit via `docker compose`
 4b. [Release history & going back to a version](./releases-rollback.md) — immutable snapshots, one-click restore
 4c. [Rolling updates](./rolling-updates.md) — start-before-stop, maxSurge / maxUnavailable
 4d. [Probes](./probes.md) — liveness / readiness HTTP·TCP·exec
+4g. [Scheduled jobs](./cron-jobs.md) — run a command at a time, with history and retries
 4e. [Persistent volumes](./volumes.md) — named Docker mounts, sticky node, backup/delete
 5. [Nodes & agents](./nodes-agents.md) — workers, key to add a node, updates
 5a. [Faster reconcile](./faster-reconcile.md) — WatchDesired long-poll vs check-in (#44)
 5b. [Docker socket](./docker-socket.md) — who mounts `docker.sock`, proxy/rootless
+5b2. [Hosted mode](./hosted-mode.md) — the panel runs nothing on its own server (#677)
 5c. [Agent authentication](./agent-auth.md) — rotate/revoke node token, optional mTLS
 5d. [CLI (`norix`)](./cli.md) — Rust CLI: deploy, logs, nodes, going back to a version
 5e. [AI assistants](./mcp.md) — connect Claude Code or another MCP client from the panel (#603)
@@ -47,7 +50,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 10b3. [Wasm runtime](./wasm.md) — OCI → Wasmtime + edge (Experimental)
 10c. [Resource footprint](./footprint.md) — binary size / RSS (#43)
 10d. [Chaos tests](./chaos.md) — agent crash, CP/DB restart, partition (#41)
-10e. [Sandboxes](./sandboxes.md) — ephemeral isolated environments for one-off commands
+10e. [Sandboxes](./sandboxes.md) — temporary containers for one-off commands (Experimental)
 10f. [Micro-VM isolation](./microvm-isolation.md) — Cloud Hypervisor runtime (Experimental)
 11. [Access & teams](./access.md)
 12. [Troubleshooting](./troubleshooting.md)

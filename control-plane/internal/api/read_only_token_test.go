@@ -28,14 +28,21 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 	slices.Sort(allowed)
 	want := strings.Fields(`
 		AgentService/GetNetworkStatus
+		AgentService/GetNodeImageCleanup
 		AgentService/GetNodeShellFeatures
 		AgentService/ListEgressPolicies
+		AgentService/ListNodeImageCleanups
 		AgentService/ListNodes
 		AuthService/GetBootstrapStatus
 		AuthService/GetCurrentUser
 		AuthService/ListPersonalAccessTokens
 		DatabaseService/GetManagedDatabase
 		DatabaseService/ListManagedDatabases
+		JobService/GetJob
+		JobService/GetJobRun
+		JobService/GetJobTimes
+		JobService/ListJobRuns
+		JobService/ListJobs
 		MetricsService/GetClusterMetrics
 		MetricsService/ListAlerts
 		MetricsService/QueryLogs
@@ -66,6 +73,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		WorkloadService/ListSharedVariableCatalog
 		WorkloadService/ListWorkloadReleases
 		WorkloadService/ListWorkloadVariableRefs
+		WorkloadService/ListWorkloadVolumeBackups
 		WorkloadService/ListWorkloads
 	`)
 	if !slices.Equal(allowed, want) {

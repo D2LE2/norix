@@ -63,7 +63,10 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix nodes` | Lista los nodos y dice cuáles están en pausa (`cordoned`) o vaciándose (`draining`). |
 | `norix nodes cordon <nodo>` / `uncordon <nodo>` | Pone el nodo en pausa: no recibe apps nuevas. O vuelve a usarlo. `<nodo>` es su nombre o su id. |
 | `norix nodes drain <nodo>` / `undrain <nodo>` | Vacía el nodo: sus apps pasan a otros nodos. O deja de hacerlo. Dice qué se queda porque tiene datos ahí. |
+| `norix nodes clean <nodo>` | Enseña las [imágenes que nadie necesita](./ops.md#el-disco-de-cada-nodo) en el nodo. Con `--yes` las borra (owner/admin). |
 | `norix nodes delete <nodo> --yes` | Quita un nodo vacío (owner/admin). Mientras el nodo tenga algo, se niega y dice qué es. |
+| `norix cron ls\|run\|history\|logs` | Lista las tareas programadas, ejecuta una ahora, y enseña cómo acabaron sus ejecuciones y lo que escribieron. Mira [Tareas programadas](./cron-jobs.md). |
+| `norix volume ls\|backup\|restore\|schedule\|delete-backup --workload-id <id>` | Hace copias de los volúmenes de una app, también automáticas, y las restaura. Mira [Volúmenes](./volumes.md#copias). |
 | `norix releases --workload-id <id> [--limit 20]` | Lista el historial de releases de una app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Vuelve a una release concreta o a la n-ésima release anterior (`--previous` vale `1` por defecto). |
 | `norix sandbox list --project <id>` | Lista los sandboxes de un proyecto. |
@@ -88,7 +91,7 @@ La CLI cubre el trabajo diario y la automatización. Para lo demás, usa el pane
 
 | Área | CLI | Solo en el panel |
 |---|---|---|
-| Apps | crear desde una imagen, desplegar, parar, logs, versiones, volver atrás | cambiar los ajustes, borrar, desplegar desde Git, Compose, plantillas |
+| Apps | crear desde una imagen, desplegar, parar, logs, versiones, volver atrás, copias de volúmenes | cambiar los ajustes, borrar, desplegar desde Git, Compose, plantillas |
 | Variables | leer las de una app | cambiarlas, variables compartidas |
 | Dominios | listar | añadir, quitar |
 | Nodos | listar, pausar, vaciar, quitar | añadir, cambiar o revocar la credencial, actualizar el agente, terminal |

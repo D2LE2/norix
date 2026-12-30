@@ -29,8 +29,8 @@ Está en la [checklist de la v1.0.0](./runbooks/V1_0_0_RELEASE_GATE.es.md) (#470
 
 ### Qué queda para después
 
-- Micro-VM, Wasm y sandboxes siguen siendo **experimentales** ([#338](https://github.com/D2LE2/norix/issues/338)).
-- Funciones serverless ([#355](https://github.com/D2LE2/norix/issues/355)), apps de GitHub, GitLab y Gitea ([#327](https://github.com/D2LE2/norix/issues/327)) y Terraform estable ([#333](https://github.com/D2LE2/norix/issues/333)): v1.1.0.
+- Sandboxes para agentes de IA, aislados con gVisor: v1.1.0. En la 1.0.0 siguen siendo **experimentales**, como Wasm y las micro-VM.
+- Terraform estable ([#333](https://github.com/D2LE2/norix/issues/333)): v1.2.0. Micro-VM ([#383](https://github.com/D2LE2/norix/issues/383)): v1.3.0. Funciones serverless ([#355](https://github.com/D2LE2/norix/issues/355)): v1.6.0.
 
 ## 2. Madurez de funcionalidades
 

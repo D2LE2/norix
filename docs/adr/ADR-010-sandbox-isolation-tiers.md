@@ -4,6 +4,8 @@
 
 **Proposed** (2026-11-27) · Deciders: maintainers · Related [ADR-009](./ADR-009-sandboxes-scope-and-releases.md), [ADR-011](./ADR-011-sandbox-control-plane-guest-snapshots.md), epic [#338](https://github.com/D2LE2/norix/issues/338), [#340](https://github.com/D2LE2/norix/issues/340), [#342](https://github.com/D2LE2/norix/issues/342)
 
+> **Versions (2026-12-27):** v1.1.0 and v1.2.0 below follow the old distribution. The current one is in [ADR-009](./ADR-009-sandboxes-scope-and-releases.md#update-of-2026-12-27-new-distribution-of-the-versions).
+
 ## Context
 
 Sandboxed code is **hostile by assumption** (agent-generated or user-supplied). Assets to protect: the host, other tenants' sandboxes, control-plane credentials, the cloud metadata service, and the internal network.

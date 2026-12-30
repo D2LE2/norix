@@ -267,7 +267,7 @@ func TestVolumeOpDoesNotWakeStoppedReplica(t *testing.T) {
 	f := newAdoptFixture(t)
 	f.must(db.StopWorkload(f.ctx, f.app, f.org, f.workload, db.AuditActor{}))
 	f.ack("stopped", "c1")
-	_, err := f.admin.Exec(f.ctx, `UPDATE workloads SET volume_pending_op = '{"id":"1","op":"backup","name":"data"}' WHERE id = $1::uuid`, f.workload)
+	_, err := f.admin.Exec(f.ctx, `UPDATE workloads SET volume_pending_op = '{"id":"1","op":"delete","name":"data"}' WHERE id = $1::uuid`, f.workload)
 	f.must(err)
 	if got := f.desired(); got.Action != "stop" || !got.KeepContainer {
 		t.Fatalf("volume op on a stopped replica: %+v", got)

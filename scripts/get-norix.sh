@@ -24,6 +24,7 @@
 #   NORIX_PANEL_DOMAIN    enable panel Caddy HTTPS (also --panel-domain) (#26)
 #   NORIX_ACME_EMAIL      ACME account email (also --acme-email)
 #   NORIX_ACME_CA         optional ACME directory (Pebble/staging)
+#   NORIX_HOSTED_MODE     if 1, no apps of users on this server (also --hosted) (#677)
 #   NORIX_SKIP_DOCKER     if 1, do not install Docker in docker mode
 #   NORIX_PULL_POLICY     build|missing|always (docker mode)
 #   NORIX_VERSION         release tag for bare binary (default: VERSION file / ref)
@@ -51,6 +52,7 @@ NORIX_YES="${NORIX_YES:-0}"
 NORIX_PANEL_DOMAIN="${NORIX_PANEL_DOMAIN:-}"
 NORIX_ACME_EMAIL="${NORIX_ACME_EMAIL:-}"
 NORIX_ACME_CA="${NORIX_ACME_CA:-}"
+NORIX_HOSTED_MODE="${NORIX_HOSTED_MODE:-}"
 NORIX_SKIP_COSIGN="${NORIX_SKIP_COSIGN:-0}"
 NORIX_COSIGN_OIDC_ISSUER="${NORIX_COSIGN_OIDC_ISSUER:-https://token.actions.githubusercontent.com}"
 # Keyless Sigstore identity for artifacts signed by this repo's release.yml.
@@ -90,6 +92,8 @@ Options:
   --public-url URL       Public UI/API URL
   --panel-domain HOST    Put Caddy in front of the panel with ACME HTTPS (#26)
   --acme-email EMAIL     ACME account email (required with --panel-domain)
+  --hosted               Run no apps, builds or databases of users on this server (#677).
+                         Connect other servers as nodes. Guide: docs/user/hosted-mode.md
   --yes                  Non-interactive (reserved; always noninteractive today)
   -h, --help             Show this help
 
@@ -158,6 +162,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --acme-email=*)
       NORIX_ACME_EMAIL="${1#--acme-email=}"
+      shift
+      ;;
+    --hosted)
+      NORIX_HOSTED_MODE=1
       shift
       ;;
     --yes|-y)
@@ -474,6 +482,15 @@ install_docker() {
   ok "Docker installed"
 }
 
+# hosted_mode FILE: the settings turn hosted mode on (#677).
+hosted_mode() { grep -qiE '^NORIX_HOSTED_MODE=(1|true|yes|on)$' "$1" 2>/dev/null; }
+
+# keep_hosted_mode FILE: saves --hosted. Without it, a new run keeps what the file says.
+keep_hosted_mode() {
+  [[ "${NORIX_HOSTED_MODE,,}" =~ ^(1|true|yes|on)$ ]] || return 0
+  hosted_mode "$1" || { sed -i '/^NORIX_HOSTED_MODE=/d' "$1"; echo NORIX_HOSTED_MODE=1 >>"$1"; }
+}
+
 ensure_join_token_env() {
   local env_file="$1"
   local join_token
@@ -531,6 +548,8 @@ enable_edge() {
   if grep -q '^COMPOSE_PROFILES=' "$ENV_FILE"; then
     return 0   # chosen before, by this script or by the operator
   fi
+  # In hosted mode it only serves the domain of the panel.
+  if hosted_mode "$ENV_FILE" && ! grep -q '^NORIX_PANEL_DOMAIN=.\+' "$ENV_FILE"; then return 0; fi
   local busy
   busy="$(ss -Hlnt 2>/dev/null | awk '{print $4}' | grep -oE ':(80|443)$' | sort -u | tr -d ':' | paste -sd' ' || true)"
   if [[ -n "$busy" ]]; then
@@ -560,6 +579,7 @@ write_env_docker() {
     ensure_build_secrets_key "$ENV_FILE"
     ensure_join_token_env "$ENV_FILE"
     write_panel_domain
+    keep_hosted_mode "$ENV_FILE"
     return
   fi
 
@@ -595,6 +615,7 @@ NORIX_INSTALL_MODE=docker
 NORIX_ALLOW_INSECURE_BOOTSTRAP=1
 EOF
   write_panel_domain
+  keep_hosted_mode "$ENV_FILE"
   chmod 600 "$ENV_FILE"
   ok "Wrote $ENV_FILE"
 }
@@ -609,6 +630,12 @@ start_stack_docker() {
     [[ -f deploy/norix/docker-compose.panel-tls.yml ]] || die "missing panel-tls compose overlay"
     compose_args+=(-f deploy/norix/docker-compose.panel-tls.yml)
     log "HTTPS for the panel at ${NORIX_PANEL_DOMAIN:-$(grep NORIX_PANEL_DOMAIN "$ENV_FILE" | cut -d= -f2-)}"
+  fi
+  if hosted_mode "$ENV_FILE"; then
+    # Its apps are not touched: they go on without Norix.
+    docker compose --env-file "$ENV_FILE" "${compose_args[@]}" rm -sf agent
+    compose_args+=(-f deploy/norix/docker-compose.hosted.yml)
+    log "Hosted mode: no agent on this server"
   fi
   docker compose --env-file "$ENV_FILE" "${compose_args[@]}" up -d --build
   ok "Compose is up"
@@ -922,6 +949,7 @@ write_env_bare() {
       sed -i -E "s|^(HTTP_ADDR=.*:)[0-9]+\$|\1${NORIX_HTTP_PORT}|" "$BARE_ENV"
     fi
     ensure_build_secrets_key "$BARE_ENV"
+    keep_hosted_mode "$BARE_ENV"
     mkdir -p "$SOURCE_DIR"
     cp -a "$BARE_ENV" "$ENV_FILE" 2>/dev/null || true
     # Ensure DB roles still match passwords in env on resume (no-op if already OK).
@@ -955,6 +983,7 @@ NORIX_INSTALL_MODE=bare
 NORIX_SUPERVISE=${SUPERVISE_MODE}
 NORIX_VERSION=${NORIX_VERSION:-$(tr -d '[:space:]' <"${SOURCE_DIR}/VERSION" 2>/dev/null || echo "${NORIX_REF#v}")}
 EOF
+  keep_hosted_mode "$BARE_ENV"
   chmod 600 "$BARE_ENV"
   chown norix:norix "$BARE_ENV"
   mkdir -p "$SOURCE_DIR"
@@ -1125,6 +1154,12 @@ print_next() {
   Agent holds docker.sock (control plane does not) — docs/user/docker-socket.md
   After first admin, the Compose agent enrolls via NORIX_BOOTSTRAP_JOIN_TOKEN."
   fi
+  local first_node="wait for agent node online"
+  if hosted_mode "$ENV_FILE"; then
+    first_node="connect a node from another server (Nodes)"
+    mode_note="Hosted mode: this server runs no apps, builds or databases of users.
+  Connect other servers as nodes. docs/user/hosted-mode.md${supervise_note}"
+  fi
 
   local bootstrap_token token_note
   bootstrap_token="$(read_bootstrap_token)"
@@ -1170,7 +1205,7 @@ Next (first admin / bootstrap):
   Docker one-click writes NORIX_ALLOW_INSECURE_BOOTSTRAP=1 for published ports;
   remove it after the first admin exists and TLS is configured.
 
-  Then: create the first admin → wait for agent node online → deploy a workload.
+  Then: create the first admin → ${first_node} → deploy a workload.
   Extra workers: scripts/install-agent.sh (warns about docker.sock).
 
 Upgrade / re-run (idempotent):
@@ -1211,7 +1246,7 @@ if [[ "$NORIX_MODE" == "docker" ]]; then
   # shellcheck disable=SC1090
   set -a && source "$ENV_FILE" && set +a
   NORIX_HTTP_PORT="${NORIX_HTTP_PORT:-8000}"
-  warn_docker_socket_exposure
+  hosted_mode "$ENV_FILE" || warn_docker_socket_exposure
   start_stack_docker
   wait_health
   write_install_state "compose"

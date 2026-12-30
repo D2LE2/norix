@@ -45,7 +45,7 @@ func TestManagedDatabaseOperations(t *testing.T) {
 	org := one(`INSERT INTO organizations (name, slug) VALUES ('managed-ops', 'managed-ops-' || md5(random()::text)) RETURNING id::text`)
 	defer admin.Exec(ctx, `DELETE FROM organizations WHERE id = $1::uuid`, org)
 	project := one(`INSERT INTO projects (organization_id, name) VALUES ($1::uuid, 'p') RETURNING id::text`, org)
-	node := one(`INSERT INTO nodes (organization_id, name, token_hash, status) VALUES ($1::uuid, 'n1', '\x01', 'online') RETURNING id::text`, org)
+	node := one(`INSERT INTO nodes (organization_id, name, token_hash, status, docker_socket) VALUES ($1::uuid, 'n1', '\x01', 'online', TRUE) RETURNING id::text`, org)
 	other := one(`INSERT INTO nodes (organization_id, name, token_hash, status) VALUES ($1::uuid, 'n2', '\x02', 'online') RETURNING id::text`, org)
 
 	if _, err := admin.Exec(ctx, `INSERT INTO environments (organization_id, project_id, name, slug) VALUES ($1::uuid, $2::uuid, 'Production', 'production')`, org, project); err != nil {

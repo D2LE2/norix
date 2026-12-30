@@ -34,7 +34,8 @@ func DuplicateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 	if source.SourceKind == "git" {
 		copied.ImageOrSource = "" // its image is the one of a build that the new application does not have
 	}
-	for key, value := range source.Environment {
+	// The shared ones are not copied: the new application gets the ones of its own environment (#678).
+	for key, value := range source.OwnEnvironment {
 		copied.Environment[key] = value
 	}
 	for _, key := range omitVariables {
@@ -54,6 +55,9 @@ func DuplicateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 			 SELECT organization_id, $2::uuid, mode, allowlist FROM workload_egress_policies WHERE workload_id = $1::uuid`,
 			`INSERT INTO build_secrets (organization_id, workload_id, name, ciphertext, nonce)
 			 SELECT organization_id, $2::uuid, name, ciphertext, nonce FROM build_secrets WHERE workload_id = $1::uuid`,
+			// It can read the same repository. Nothing deploys it alone until a person says so.
+			`INSERT INTO git_links (workload_id, organization_id, connection_id, repository_id)
+			 SELECT $2::uuid, organization_id, connection_id, repository_id FROM git_links WHERE workload_id = $1::uuid`,
 			// A shared variable of the first environment does not belong to the new one.
 			`INSERT INTO workload_variable_refs (organization_id, workload_id, store_id, entry_key, alias)
 			 SELECT r.organization_id, $2::uuid, r.store_id, r.entry_key, r.alias

@@ -4,6 +4,8 @@ PR previews deploy a unique URL for each pull request (#21).
 
 > **Beta.** Several repositories can use the same panel. All their previews go to the same project.
 
+With a [connected account](./git-providers.md) of GitHub, GitLab or Gitea you do not need any of this: choose **Create a preview** in the app. This page is for the webhook without an account.
+
 ## How it works
 
 1. Open **Previews** in the panel. It gives you the three lines to add to the panel, and the address for GitHub.

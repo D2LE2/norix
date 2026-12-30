@@ -57,7 +57,7 @@ export function FieldGroup({
   return (
     <div className={cn('flex flex-col gap-4 [&+&]:border-t [&+&]:border-[var(--nx-divider)] [&+&]:pt-6', className)}>
       {title ? (
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-fg">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-fg">
           {title}
           {hint ? <InfoHint text={hint} /> : null}
         </h3>
@@ -123,8 +123,8 @@ export function FormField({
   const id = useId()
   const helpId = help || error ? `${id}-help` : undefined
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1.5', span && 'md:col-span-full', className)}>
-      <div className="flex items-center gap-1.5">
+    <div className={cn('flex min-w-0 flex-col gap-2', span && 'md:col-span-full', className)}>
+      <div className="flex items-center gap-2">
         <label htmlFor={id} className="text-sm font-medium text-fg-dim">
           {label}
           {required ? (
@@ -165,8 +165,8 @@ export function ToggleRow({
 }) {
   const id = useId()
   return (
-    <div className="flex min-h-9 items-center justify-between gap-4 rounded-md px-2.5 hover:bg-hover">
-      <span className="flex items-center gap-1.5">
+    <div className="flex min-h-10 items-center justify-between gap-4 rounded-lg px-2 hover:bg-hover">
+      <span className="flex items-center gap-2">
         <label htmlFor={id} className="text-sm text-fg-dim">
           {label}
         </label>
@@ -204,16 +204,16 @@ export function DangerZone({
   action: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-[color-mix(in_srgb,var(--nx-err)_35%,transparent)] bg-[color-mix(in_srgb,var(--nx-err)_6%,transparent)] p-5 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-4 rounded-2xl border border-[color-mix(in_srgb,var(--nx-err)_35%,transparent)] bg-[color-mix(in_srgb,var(--nx-err)_6%,transparent)] p-6 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-semibold text-fg">{title}</h3>
-          <span className="nx-status h-6 rounded-full bg-hover px-2.5 text-xs" data-tone="err">
+          <span className="nx-status h-6 rounded-full bg-hover px-2 text-xs" data-tone="err">
             <span className="nx-status-dot" aria-hidden />
             {permanentLabel}
           </span>
         </div>
-        <p className="mt-2 max-w-[70ch] text-sm leading-5 text-fg-dim">{description}</p>
+        <p className="mt-2 max-w-[70ch] text-sm text-fg-dim">{description}</p>
         {consequences?.length ? (
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-faint">
             {consequences.map((line) => (
@@ -247,15 +247,15 @@ export function StatTile({
         <span className="nx-tile" aria-hidden>
           {icon}
         </span>
-        <span className="text-2xl font-semibold tabular-nums text-fg">{value}</span>
+        <span className="text-xl font-[650] tabular-nums text-fg">{value}</span>
       </div>
       <div className="mt-4">
         <p className="text-sm font-semibold text-fg">{title}</p>
-        {description ? <p className="mt-0.5 text-xs text-fg-faint">{description}</p> : null}
+        {description ? <p className="text-xs text-fg-faint">{description}</p> : null}
       </div>
     </>
   )
-  const cls = 'block rounded-xl border border-[var(--nx-card-border)] bg-well p-3.5 transition-colors'
+  const cls = 'block rounded-2xl border border-[var(--nx-card-border)] bg-well p-4 transition-colors'
   return href ? (
     <a href={href} className={cn(cls, 'hover:border-[var(--nx-control-border)]')}>
       {body}

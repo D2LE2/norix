@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Check, ChevronsUpDown, Menu, Search } from 'lucide-react'
 import {
@@ -23,10 +23,12 @@ import { ErrorBoundary } from '../../shared/ui/ErrorBoundary'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { LoadingRows } from '../../shared/ui/States'
 import { AppSidebar, type MenuCounts } from './AppSidebar'
-import { CommandPalette } from './CommandPalette'
 import { NavProgress } from './NavProgress'
 import { TaskIndicator } from './TaskIndicator'
 import { useActiveResourceChrome, type Crumb } from './resource-chrome'
+
+// Most visits do not search: its code arrives the first time that it opens.
+const CommandPalette = lazy(() => import('./CommandPalette').then((m) => ({ default: m.CommandPalette })))
 
 interface DashboardShellProps {
   user: SessionUser
@@ -60,6 +62,7 @@ const CRUMB_KEYS: Record<string, MessageKey> = {
   sandboxes: 'nav.sandboxes',
   assistants: 'nav.assistants',
   previews: 'nav.previews',
+  repositories: 'nav.repositories',
   wasm: 'nav.runtimes',
   observability: 'nav.observability',
   teams: 'shell.teamAccess',
@@ -77,8 +80,21 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
   const [counts, setCounts] = useState<MenuCounts>({ nodesOnline: 0, nodesTotal: 0, failingApps: 0, failingDomains: 0 })
   const [cpVersion, setCpVersion] = useState('')
   const [commandOpen, setCommandOpen] = useState(false)
+  const [searched, setSearched] = useState(false)
+  if (commandOpen && !searched) setSearched(true)
   const location = useLocation()
   const { t } = useLocale()
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setCommandOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -164,9 +180,9 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
         onThemeChange={setDark}
         onOpenSearch={() => setCommandOpen(true)}
       />
-      <SidebarInset className="min-h-svh min-w-0 bg-background">
+      <SidebarInset className="isolate min-h-svh min-w-0 bg-background">
         <TopBar onOpenSearch={() => setCommandOpen(true)} />
-        <main id="main-content" tabIndex={-1} className="flex-1 px-4 pt-5 pb-10 outline-none sm:px-6 lg:px-8 lg:pt-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 pt-6 pb-24 outline-none md:px-8 md:pt-8">
           <div className="mx-auto w-full max-w-[1400px]">
             <ErrorBoundary page={location.pathname}>
               <Suspense fallback={<LoadingRows rows={6} />}>
@@ -176,7 +192,7 @@ export function DashboardShell({ user, onSignOut }: DashboardShellProps) {
           </div>
         </main>
       </SidebarInset>
-      <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
+      {searched ? <Suspense fallback={null}><CommandPalette open={commandOpen} onOpenChange={setCommandOpen} /></Suspense> : null}
     </SidebarProvider>
   )
 }
@@ -216,11 +232,8 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
   return (
     <header
-      className={`sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 transition-[background-color,box-shadow,border-color] md:h-15 md:px-6 lg:px-8 ${
-        scrolled
-          ? 'border-b border-[var(--nx-divider)] bg-background/85 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md'
-          : 'border-b border-transparent bg-background'
-      }`}
+      data-over={scrolled}
+      className="nx-bar sticky top-0 z-30 flex min-h-14 shrink-0 items-center gap-2 px-4 py-2 md:px-8"
     >
       {/* Mobile: menu, current page and search */}
       <div className="flex min-w-0 items-center gap-2 md:hidden">
@@ -232,11 +245,11 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
       {/* Desktop: breadcrumb */}
       <nav aria-label={t('shell.breadcrumb')} className="hidden min-w-0 md:block">
-        <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+        <ol className="flex min-w-0 items-center gap-2 text-sm">
           {crumbs.map((crumb, index) => {
             const last = index === crumbs.length - 1
             return (
-              <li key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
+              <li key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-2">
                 {index > 0 ? (
                   <span className="text-fg-faint" aria-hidden>
                     /
@@ -264,7 +277,7 @@ function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
         </div>
       ) : null}
 
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <TaskIndicator />
         {chrome?.actions ? <div className="hidden items-center gap-2 xl:flex">{chrome.actions}</div> : null}
         <Button type="button" variant="outline" size="icon" onClick={onOpenSearch} aria-label={t('find.title')} className="md:hidden">
@@ -283,7 +296,7 @@ function CrumbSwitcher({ label, items }: { label: string; items: NonNullable<Cru
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="-ml-0.5 flex size-6 items-center justify-center rounded text-fg-faint hover:bg-hover hover:text-fg"
+          className="-ml-1 flex size-6 items-center justify-center rounded text-fg-faint hover:bg-hover hover:text-fg"
           aria-label={t('shell.switchFrom', { name: label })}
         >
           <ChevronsUpDown className="size-3.5" aria-hidden />

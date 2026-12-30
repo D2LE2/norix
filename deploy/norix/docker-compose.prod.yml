@@ -9,6 +9,8 @@
 #     -f deploy/norix/docker-compose.prod.yml \
 #     -f deploy/norix/docker-compose.embedded-runtime.yml up -d
 #
+# Opt-in hosted mode: no apps of users on this server (#677): docker-compose.hosted.yml
+#
 # Usage:
 #   docker compose --env-file /data/norix/source/.env -f docker-compose.prod.yml up -d --build
 
@@ -107,6 +109,7 @@ services:
       NORIX_EDGE_HTTPS_PORT:
       NORIX_ENV_STRICT:
       NORIX_GITHUB_API:
+      NORIX_GITHUB_URL:
       NORIX_GIT_SSRF_ALLOWLIST:
       NORIX_LOG_RETENTION_BYTES:
       NORIX_LOG_RETENTION_DAYS:
@@ -121,10 +124,15 @@ services:
       NORIX_NODE_STALE_SECS:
       NORIX_PG_DOCKER:
       NORIX_RELEASE_RETENTION:
+      NORIX_BUILD_CACHE_MB:
+      NORIX_DISK_LOW_PERCENT:
+      NORIX_DISK_CRITICAL_PERCENT:
       NORIX_REQUIRE_AGENT_MTLS:
       NORIX_SAML_SP_CERT_PEM:
       NORIX_SAML_SP_KEY_PEM:
+      NORIX_SANDBOX_DISK_MB:
       NORIX_SANDBOX_EXEC_TIMEOUT:
+      NORIX_SANDBOX_READ_ONLY:
       NORIX_SANDBOX_WARM_POOL_SIZE:
       NORIX_TELEMETRY:
       NORIX_TELEMETRY_URL:

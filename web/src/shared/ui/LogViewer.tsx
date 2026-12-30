@@ -47,19 +47,20 @@ export function LogViewer({
 
   return (
     <div className={cn('overflow-hidden rounded-lg border bg-card', className)} aria-label={label}>
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b bg-muted/40 px-2 py-1.5">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b bg-muted/40 p-2">
         <Search className="size-3.5 text-muted-foreground" aria-hidden />
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('logs.filterHint')}
-          className="h-9 max-w-xs flex-1 font-mono text-xs"
+          className="max-w-xs flex-1 font-mono text-xs"
           aria-label={t('logs.filter')}
         />
         <Button
           type="button"
           size="sm"
-          variant={follow ? 'default' : 'secondary'}
+          variant="outline"
+          aria-pressed={follow}
           onClick={() => setFollow((v) => !v)}
           title={t('logs.followHelp')}
         >
@@ -70,7 +71,7 @@ export function LogViewer({
       <pre
         ref={preRef}
         className={cn(
-          'overflow-auto bg-muted/20 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words',
+          'overflow-auto bg-muted/20 p-4 font-mono text-xs whitespace-pre-wrap break-words',
           maxHeightClass,
         )}
         onScroll={(e) => {

@@ -11,6 +11,7 @@ const PAGES: [path: string, step: RegExp][] = [
   ['/network', /app|project|new/i],
   ['/observability', /node/i],
   ['/settings/notifications', /destination/i],
+  ['/repositories', /connect github/i],
   ['/sandboxes', /project|sandbox/i],
   ['/wasm', /project|function/i],
   ['/assistants', /assistant/i],
@@ -18,9 +19,9 @@ const PAGES: [path: string, step: RegExp][] = [
 
 /** The answers of an organization that has nothing. The session stays real. */
 async function answerAll(page: Page, status: number) {
-  await page.route(/\/api\/(v1\.(?!AuthService)|v1\.AuthService\/ListPersonalAccessTokens|home|projects|nodes|domains|people|tasks|metrics|ops\/)/, (route) =>
+  await page.route(/\/api\/(v1\.(?!AuthService)|v1\.AuthService\/ListPersonalAccessTokens|home|projects|nodes|domains|people|tasks|metrics|git|ops\/)/, (route) =>
     status === 200
-      ? route.fulfill({ json: { projects: [], nodes: [], failures: [], domains: [], backups: [], tasks: [], people: [], invitations: [], deployments: [], channels: [], emailReady: true, available: true } })
+      ? route.fulfill({ json: { projects: [], nodes: [], failures: [], domains: [], backups: [], tasks: [], people: [], invitations: [], connections: [], deployments: [], channels: [], emailReady: true, available: true } })
       : route.fulfill({ status, json: { code: 'internal', message: 'internal error' } }))
 }
 

@@ -50,7 +50,7 @@ export function LogSearch() {
       </form>
       {error ? <ErrorState what={t('metrics.logs')} message={error} onRetry={() => void search()} /> : null}
       {!error && lines ? (
-        <div role="status" className="flex flex-col gap-3">
+        <div role="status" className="flex flex-col gap-4">
           <p className="text-sm text-fg-dim">
             {lines.length === 0 ? t('metrics.searchNone') : lines.length === 1 ? t('metrics.searchOne') : t('metrics.searchCount', { n: lines.length })}
           </p>
@@ -59,7 +59,7 @@ export function LogSearch() {
               {lines.map((line, index) => {
                 const name = names.get(line.workloadId)
                 return (
-                  <li key={`${line.id}-${index}`} className="flex flex-col gap-0.5 py-2">
+                  <li key={`${line.id}-${index}`} className="flex flex-col gap-1 py-2">
                     <span className="text-xs text-fg-dim">
                       {name ? <Link className="font-medium text-brand-text hover:underline" to={`/projects/${line.projectId}/workloads/${line.workloadId}/logs`}>{name}</Link> : null}
                       {name ? ' · ' : null}

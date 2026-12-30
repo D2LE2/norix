@@ -244,7 +244,7 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 		       COALESCE(stack_id::text, ''), COALESCE(compose_service, ''), COALESCE(compose_spec::text, '{}'),
 		       COALESCE(NULLIF(update_strategy, ''), 'rolling'), COALESCE(max_surge, 1), COALESCE(max_unavailable, 0),
 		       COALESCE(probe_spec::text, '{}'),
-		       COALESCE(volume_mounts::text, '[]'), COALESCE(volume_pending_op::text, ''), COALESCE(volume_backups::text, '[]'),
+		       COALESCE(volume_mounts::text, '[]'), ` + volumePendingSQL("w") + `, ` + volumeBackupsSQL("w") + `,
 		       COALESCE(preferred_host_port, 0),
 		       COALESCE((SELECT n.address FROM nodes n WHERE n.id = w.assigned_node_id), ''),
 		       COALESCE(w.preferred_node_id::text, ''),
@@ -318,16 +318,12 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 // container stay. Start brings the same container back if its spec did not change (#315).
 // This is not a delete and not a Docker pause.
 func StopWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string, actor AuditActor) error {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	if err := WithTenant(ctx, tx, tenantID); err != nil {
-		return err
-	}
+	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error { return stopWorkload(ctx, tx, tenantID, workloadID, actor) })
+}
+
+func stopWorkload(ctx context.Context, tx pgx.Tx, tenantID, workloadID string, actor AuditActor) error {
 	var status string
-	err = tx.QueryRow(ctx, `SELECT status FROM workloads WHERE id = $1::uuid FOR UPDATE`, workloadID).Scan(&status)
+	err := tx.QueryRow(ctx, `SELECT status FROM workloads WHERE id = $1::uuid FOR UPDATE`, workloadID).Scan(&status)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return fmt.Errorf("workload not found")
@@ -369,7 +365,7 @@ func StopWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID 
 	if err := writeAudit(ctx, tx, tenantID, "workload.stop", "workload", workloadID, actor, nil); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, workload Workload, actor AuditActor) (Workload, error) {

@@ -102,6 +102,18 @@ const (
 	// WorkloadServiceDeleteWorkloadVolumeProcedure is the procedure name of the WorkloadService's
 	// DeleteWorkloadVolume RPC.
 	WorkloadServiceDeleteWorkloadVolumeProcedure = "/v1.WorkloadService/DeleteWorkloadVolume"
+	// WorkloadServiceListWorkloadVolumeBackupsProcedure is the procedure name of the WorkloadService's
+	// ListWorkloadVolumeBackups RPC.
+	WorkloadServiceListWorkloadVolumeBackupsProcedure = "/v1.WorkloadService/ListWorkloadVolumeBackups"
+	// WorkloadServiceSetWorkloadVolumeBackupsProcedure is the procedure name of the WorkloadService's
+	// SetWorkloadVolumeBackups RPC.
+	WorkloadServiceSetWorkloadVolumeBackupsProcedure = "/v1.WorkloadService/SetWorkloadVolumeBackups"
+	// WorkloadServiceRestoreWorkloadVolumeProcedure is the procedure name of the WorkloadService's
+	// RestoreWorkloadVolume RPC.
+	WorkloadServiceRestoreWorkloadVolumeProcedure = "/v1.WorkloadService/RestoreWorkloadVolume"
+	// WorkloadServiceDeleteWorkloadVolumeBackupProcedure is the procedure name of the WorkloadService's
+	// DeleteWorkloadVolumeBackup RPC.
+	WorkloadServiceDeleteWorkloadVolumeBackupProcedure = "/v1.WorkloadService/DeleteWorkloadVolumeBackup"
 	// WorkloadServiceListApplicationSharedVariablesProcedure is the procedure name of the
 	// WorkloadService's ListApplicationSharedVariables RPC.
 	WorkloadServiceListApplicationSharedVariablesProcedure = "/v1.WorkloadService/ListApplicationSharedVariables"
@@ -365,6 +377,34 @@ var (
 			Procedure:  WorkloadServiceDeleteWorkloadVolumeProcedure,
 		}
 	})
+	workloadServiceListWorkloadVolumeBackupsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("ListWorkloadVolumeBackups"),
+			Procedure:  WorkloadServiceListWorkloadVolumeBackupsProcedure,
+		}
+	})
+	workloadServiceSetWorkloadVolumeBackupsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("SetWorkloadVolumeBackups"),
+			Procedure:  WorkloadServiceSetWorkloadVolumeBackupsProcedure,
+		}
+	})
+	workloadServiceRestoreWorkloadVolumeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("RestoreWorkloadVolume"),
+			Procedure:  WorkloadServiceRestoreWorkloadVolumeProcedure,
+		}
+	})
+	workloadServiceDeleteWorkloadVolumeBackupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("DeleteWorkloadVolumeBackup"),
+			Procedure:  WorkloadServiceDeleteWorkloadVolumeBackupProcedure,
+		}
+	})
 	workloadServiceListApplicationSharedVariablesSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -444,6 +484,10 @@ type WorkloadServiceClient interface {
 	RevealWorkloadEnv(context.Context, *v1.RevealWorkloadEnvRequest) (*v1.RevealWorkloadEnvResponse, error)
 	BackupWorkloadVolume(context.Context, *v1.BackupWorkloadVolumeRequest) (*v1.BackupWorkloadVolumeResponse, error)
 	DeleteWorkloadVolume(context.Context, *v1.DeleteWorkloadVolumeRequest) (*v1.DeleteWorkloadVolumeResponse, error)
+	ListWorkloadVolumeBackups(context.Context, *v1.ListWorkloadVolumeBackupsRequest) (*v1.ListWorkloadVolumeBackupsResponse, error)
+	SetWorkloadVolumeBackups(context.Context, *v1.SetWorkloadVolumeBackupsRequest) (*v1.SetWorkloadVolumeBackupsResponse, error)
+	RestoreWorkloadVolume(context.Context, *v1.RestoreWorkloadVolumeRequest) (*v1.RestoreWorkloadVolumeResponse, error)
+	DeleteWorkloadVolumeBackup(context.Context, *v1.DeleteWorkloadVolumeBackupRequest) (*v1.DeleteWorkloadVolumeBackupResponse, error)
 	// Application private store + shared refs (#250 / #254).
 	ListApplicationSharedVariables(context.Context, *v1.ListApplicationSharedVariablesRequest) (*v1.ListApplicationSharedVariablesResponse, error)
 	UpsertApplicationSharedVariable(context.Context, *v1.UpsertApplicationSharedVariableRequest) (*v1.UpsertApplicationSharedVariableResponse, error)
@@ -488,6 +532,10 @@ type WorkloadServiceHandler interface {
 	RevealWorkloadEnv(context.Context, *v1.RevealWorkloadEnvRequest) (*v1.RevealWorkloadEnvResponse, error)
 	BackupWorkloadVolume(context.Context, *v1.BackupWorkloadVolumeRequest) (*v1.BackupWorkloadVolumeResponse, error)
 	DeleteWorkloadVolume(context.Context, *v1.DeleteWorkloadVolumeRequest) (*v1.DeleteWorkloadVolumeResponse, error)
+	ListWorkloadVolumeBackups(context.Context, *v1.ListWorkloadVolumeBackupsRequest) (*v1.ListWorkloadVolumeBackupsResponse, error)
+	SetWorkloadVolumeBackups(context.Context, *v1.SetWorkloadVolumeBackupsRequest) (*v1.SetWorkloadVolumeBackupsResponse, error)
+	RestoreWorkloadVolume(context.Context, *v1.RestoreWorkloadVolumeRequest) (*v1.RestoreWorkloadVolumeResponse, error)
+	DeleteWorkloadVolumeBackup(context.Context, *v1.DeleteWorkloadVolumeBackupRequest) (*v1.DeleteWorkloadVolumeBackupResponse, error)
 	// Application private store + shared refs (#250 / #254).
 	ListApplicationSharedVariables(context.Context, *v1.ListApplicationSharedVariablesRequest) (*v1.ListApplicationSharedVariablesResponse, error)
 	UpsertApplicationSharedVariable(context.Context, *v1.UpsertApplicationSharedVariableRequest) (*v1.UpsertApplicationSharedVariableResponse, error)
@@ -528,6 +576,10 @@ func RegisterWorkloadServiceHandler(server *connect.Server, svc WorkloadServiceH
 		connect.Method{Spec: workloadServiceRevealWorkloadEnvSpec(), Handler: adapter.revealWorkloadEnv},
 		connect.Method{Spec: workloadServiceBackupWorkloadVolumeSpec(), Handler: adapter.backupWorkloadVolume},
 		connect.Method{Spec: workloadServiceDeleteWorkloadVolumeSpec(), Handler: adapter.deleteWorkloadVolume},
+		connect.Method{Spec: workloadServiceListWorkloadVolumeBackupsSpec(), Handler: adapter.listWorkloadVolumeBackups},
+		connect.Method{Spec: workloadServiceSetWorkloadVolumeBackupsSpec(), Handler: adapter.setWorkloadVolumeBackups},
+		connect.Method{Spec: workloadServiceRestoreWorkloadVolumeSpec(), Handler: adapter.restoreWorkloadVolume},
+		connect.Method{Spec: workloadServiceDeleteWorkloadVolumeBackupSpec(), Handler: adapter.deleteWorkloadVolumeBackup},
 		connect.Method{Spec: workloadServiceListApplicationSharedVariablesSpec(), Handler: adapter.listApplicationSharedVariables},
 		connect.Method{Spec: workloadServiceUpsertApplicationSharedVariableSpec(), Handler: adapter.upsertApplicationSharedVariable},
 		connect.Method{Spec: workloadServiceDeleteApplicationSharedVariableSpec(), Handler: adapter.deleteApplicationSharedVariable},
@@ -643,6 +695,22 @@ func (UnimplementedWorkloadServiceHandler) BackupWorkloadVolume(context.Context,
 
 func (UnimplementedWorkloadServiceHandler) DeleteWorkloadVolume(context.Context, *v1.DeleteWorkloadVolumeRequest) (*v1.DeleteWorkloadVolumeResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DeleteWorkloadVolume is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) ListWorkloadVolumeBackups(context.Context, *v1.ListWorkloadVolumeBackupsRequest) (*v1.ListWorkloadVolumeBackupsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.ListWorkloadVolumeBackups is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) SetWorkloadVolumeBackups(context.Context, *v1.SetWorkloadVolumeBackupsRequest) (*v1.SetWorkloadVolumeBackupsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.SetWorkloadVolumeBackups is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) RestoreWorkloadVolume(context.Context, *v1.RestoreWorkloadVolumeRequest) (*v1.RestoreWorkloadVolumeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.RestoreWorkloadVolume is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) DeleteWorkloadVolumeBackup(context.Context, *v1.DeleteWorkloadVolumeBackupRequest) (*v1.DeleteWorkloadVolumeBackupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.DeleteWorkloadVolumeBackup is not implemented")
 }
 
 func (UnimplementedWorkloadServiceHandler) ListApplicationSharedVariables(context.Context, *v1.ListApplicationSharedVariablesRequest) (*v1.ListApplicationSharedVariablesResponse, error) {
@@ -880,6 +948,38 @@ func (c *workloadServiceClient) BackupWorkloadVolume(ctx context.Context, req *v
 func (c *workloadServiceClient) DeleteWorkloadVolume(ctx context.Context, req *v1.DeleteWorkloadVolumeRequest) (*v1.DeleteWorkloadVolumeResponse, error) {
 	var res v1.DeleteWorkloadVolumeResponse
 	if err := c.client.CallUnary(ctx, workloadServiceDeleteWorkloadVolumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) ListWorkloadVolumeBackups(ctx context.Context, req *v1.ListWorkloadVolumeBackupsRequest) (*v1.ListWorkloadVolumeBackupsResponse, error) {
+	var res v1.ListWorkloadVolumeBackupsResponse
+	if err := c.client.CallUnary(ctx, workloadServiceListWorkloadVolumeBackupsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) SetWorkloadVolumeBackups(ctx context.Context, req *v1.SetWorkloadVolumeBackupsRequest) (*v1.SetWorkloadVolumeBackupsResponse, error) {
+	var res v1.SetWorkloadVolumeBackupsResponse
+	if err := c.client.CallUnary(ctx, workloadServiceSetWorkloadVolumeBackupsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) RestoreWorkloadVolume(ctx context.Context, req *v1.RestoreWorkloadVolumeRequest) (*v1.RestoreWorkloadVolumeResponse, error) {
+	var res v1.RestoreWorkloadVolumeResponse
+	if err := c.client.CallUnary(ctx, workloadServiceRestoreWorkloadVolumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) DeleteWorkloadVolumeBackup(ctx context.Context, req *v1.DeleteWorkloadVolumeBackupRequest) (*v1.DeleteWorkloadVolumeBackupResponse, error) {
+	var res v1.DeleteWorkloadVolumeBackupResponse
+	if err := c.client.CallUnary(ctx, workloadServiceDeleteWorkloadVolumeBackupSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1249,6 +1349,54 @@ func (h workloadServiceHandler) deleteWorkloadVolume(ctx context.Context, _ conn
 		return err
 	}
 	res, err := h.svc.DeleteWorkloadVolume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) listWorkloadVolumeBackups(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListWorkloadVolumeBackupsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListWorkloadVolumeBackups(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) setWorkloadVolumeBackups(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetWorkloadVolumeBackupsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetWorkloadVolumeBackups(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) restoreWorkloadVolume(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestoreWorkloadVolumeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestoreWorkloadVolume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) deleteWorkloadVolumeBackup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteWorkloadVolumeBackupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteWorkloadVolumeBackup(ctx, &req)
 	if err != nil {
 		return err
 	}

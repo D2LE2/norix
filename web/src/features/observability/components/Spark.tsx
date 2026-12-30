@@ -29,7 +29,7 @@ export function Spark({ label, value, points, max, now, format, color }: {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-sm text-fg-dim">{label}</span>
         <span className="text-sm font-medium tabular-nums" aria-live={shown ? 'polite' : undefined}>
@@ -42,7 +42,7 @@ export function Spark({ label, value, points, max, now, format, color }: {
             role="img"
             tabIndex={0}
             aria-label={t('metrics.chart', { label, value, highest })}
-            className="relative h-14 touch-pan-y rounded-sm border-b border-[var(--nx-divider)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative h-16 touch-pan-y rounded-sm border-b border-[var(--nx-divider)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onPointerMove={(event) => {
               const box = event.currentTarget.getBoundingClientRect()
               const near = nearestPoint(placed, ((event.clientX - box.left) / box.width) * 100)

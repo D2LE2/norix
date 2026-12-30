@@ -15,6 +15,14 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
 
 ### Added
 
+- **The images that nobody needs, and a warning before the disk is full** (#732). `norix nodes clean` shows the images that Norix built or downloaded on a node and that no app, version or job needs, and `--yes` removes them. `--automatic on` lets the node do it once a day; it is off by default. It never touches volumes, images of others or the versions that you can go back to. A new notification, `node.disk_low`, comes when less than 15 % is free. In the panel, Home says first which node has no space, its page shows what fills the disk, and **Free up space** shows the exact list. Update the agents. [Guide](docs/user/ops.md#the-disk-of-each-node).
+- **Repositories** (#327): connect GitHub, GitLab or Gitea once, also your own server, and choose the repositories from a list, private ones too. An app can deploy alone on each push, and make a preview for each pull request, never for one from a fork. In GitHub, Norix has no permission to change the code. Not tried yet with real accounts of GitHub and GitLab. Update the agents too. [Guide](docs/user/git-providers.md), [ADR-012](docs/adr/ADR-012-git-providers.md).
+- **Scheduled jobs** (#482): a command that runs at a time and ends, with the image and the variables of an app or with another image. Time zones, retries, a maximum time, and what to do when the previous one has not ended. Each time runs once, also when the panel in charge dies at that moment. From **New resource**, with its history and what each run wrote; also with the API and `norix cron`. Update the agents too. [Guide](docs/user/cron-jobs.md).
+- **Backups of the volumes of the apps** (#484): **Backups** in the menu of an app, with the schedule, how many stay, where each one is, and restore. In its place, Norix stops the app, saves what is there now and starts it again; or in a new volume, to look first. Also with `norix volume` and the API, and in another app when the server is lost. [Guide](docs/user/volumes.md#backups).
+- **One place outside for all the backups** (#484), chosen in **Backups** and checked before it is saved: Cloudflare R2, Amazon S3, Backblaze B2 or another one that works like S3. It is for the databases, the volumes and, new, the panel itself. `NORIX_BACKUP_S3_…` still works. [Guide](docs/user/ops.md#where-they-are-saved).
+- **Recover the panel on a new server** (#480): `norix-control-plane restore FILE` puts a backup in an empty database, and the nodes connect again on their own. [The steps](docs/runbooks/DISASTER_RECOVERY.md) run in CI: the panel and its database are destroyed, and the apps never stop.
+- Service objectives with alerts for Prometheus, and what to do when each one fires (#480): [SLO.md](docs/runbooks/SLO.md) and [INCIDENT_RESPONSE.md](docs/runbooks/INCIDENT_RESPONSE.md). `/metrics` also has the requests of the API, the deployments, the nodes and the age of the last backup.
+- **Hosted mode** (#677): the panel runs nothing from its users on its own server, only on the nodes that you connect. Install or update with `--hosted`, or set `NORIX_HOSTED_MODE=1`. It is off by default, and it never deletes what the server already has. [Guide](docs/user/hosted-mode.md).
 - **AI assistants** (#603): connect Claude Code or another MCP client from the panel, with nothing to install. It finds apps by their name, and can only look unless you choose more. The panel serves MCP at `/mcp`; `norix-mcp` stays for clients that need a local program.
 - **Duplicate in another environment** (#617), in the menu of an app: the same settings, without data or domains. You choose which variables are copied, and it stays stopped until you deploy it.
 - Notifications by **Telegram**, and for **every project at once**, also the ones that come later (#310). Before, each new project was silent until somebody added a channel to it.
@@ -35,6 +43,12 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
 
 ### Changed
 
+- **A more careful style for the whole panel** (#733): one scale of text, an 8-point grid, larger rows and buttons, and glass on menus, dialogs and notices, which is opaque when the system asks for less transparency. A soft light on Home and on the page of a node says if all is well, always with a text. The sign-in, the first account and the welcome have an image that the browser draws, so nothing is downloaded. The text of the browser can be at 200 %.
+- The backups of volumes are now in the working directory of the agent, or in S3 when it is set up (#484). The ones in `/var/lib/norix/volume-backups` stay there; Norix does not restore them.
+- **A Compose app belongs to an environment** (#658): it has the network and the names of that environment, and Staging can have one with the same name as Production. The ones that you already have stay in Production, without a restart.
+- **Behaviour change:** push webhooks from before 1.0.0-rc.1 no longer work (#678). They answer `410` and say how to create a new one. The panel marks them. [What to do before you update](docs/UPGRADE.md#to-100).
+- **Sandboxes** have more limits (#388): the disk (5 GB, or `NORIX_SANDBOX_DISK_MB`), no core files, and always the seccomp filter of Docker. `NORIX_SANDBOX_READ_ONLY=1` makes their system read-only. They are still **not safe for code you do not trust**.
+- For contributors: the panel and the website use [Bun](https://bun.sh) 1.4.5 instead of npm (#676). Run `bun install` in `web/`. Node is only needed for the browser tests. The panel that you use is the same.
 - **Projects**, **Nodes**, **Domains** and **Databases** have pages and a search when they are long (#316).
 - **Each environment is separate** (#616): it has its own app names, databases and private network. `web` of Staging cannot open the database of Production. The environments that you already have keep sharing the network, so nothing stops working, and your databases are now in Production. Update the agents too.
 - The first account of the panel needs three answers (#296): your name, your email and a password. The installer prints a link that already has the installation token. Then a page shows the three steps to your first app.
@@ -72,6 +86,18 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
 
 ### Fixed
 
+- With many nodes, the report of a node could be lost when several apps with a domain changed at the same time, and the nodes waited for each other to write the same names of the private network (#679). With 32 nodes and 100 apps, the panel and PostgreSQL use about half of the processor that they used.
+- A build could stay in **Building** for ever (#735): the node lost it when two answers of the panel arrived in a row. Update the agents too.
+- **An app that was stopped and started again could be created again a second later** (#484), when its node read the same order twice: a second restart, and the files outside of its volumes were lost. Update the agents too.
+- **The web terminal** of an app and of a node connects (#698). It never did. It is a real terminal: colors, accents, `Ctrl+C` and the size of the window. Several can be open at the same time, and closing the page ends its programs. It is still off by default. Update the panel first, and then the agents. [Guide](docs/user/web-shell.md).
+- `/metrics` repeated the same series, and Prometheus refused all of them (#480).
+- A new database goes to one node only (#677). With several nodes, two could start an empty copy each. It never goes to a paused node, nor to one without Docker.
+- Wasm functions (experimental, #341) work with current versions of Wasmtime: the agent used options that no longer exist, so none answered and the panel said **Running**. A function that stops starts again, and the panel says when it does not answer.
+- **Security:** updated dependencies of the panel, the agent and the CLI (#678). The driver of PostgreSQL fixes three vulnerabilities. If your `DATABASE_URL` has `sslmode=verify-ca` and no `sslrootcert`, the name of the server must now match its certificate.
+- Micro-VMs (experimental, #371): one that ends no longer looks as running for ever, and starts again. The agent never stops the program that has its old PID. A new version stops the guest before its disk changes.
+- **Security:** an app without internet could have it for some seconds if it started with the address that an open app of its project had just left (#648). The permission now also needs the network card of its container, and it ends as soon as the container stops. **Update the agents.**
+- `NORIX_MAX_NODES_PER_ORG` counts the nodes of one organization (#677). It counted the ones of all of them.
+- With Docker, the panel can make and restore its own backups (#677). Its image had no PostgreSQL client, so it asked Docker, which it cannot use by default, and the backup failed.
 - **Security:** signing in with OIDC refuses an email that the provider says is not verified, and no longer uses `preferred_username` as an email (#660). Before, with a provider where people choose their own email, a person could enter the account of another. If your provider sends no `email`, add that claim to the ID token.
 - Adding someone without an account to a team says that you have to invite them first, and a negative limit is rejected with its reason (#344). Both were an internal error.
 - After removing a domain, the API and the CLI still gave it as the domain of the app (#346).
@@ -155,6 +181,17 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 
 ### Security
 
+- **Update every agent**: the security review of 1.0.0 (#678) found that the code of a repository, or the image of an app, could do more on its node than it should. Norix now deploys exactly the Compose file that it checked, keeps the git data out of the reach of the containers, checks every service of a build, and no longer trusts the labels or the file names of an image. Apps and jobs cannot send raw network packets. Deploying the same stack again no longer restarts the services that it builds. A few Compose files need a change: [What a stack cannot ask for](docs/user/compose-stacks.md#what-a-stack-cannot-ask-for).
+- **Security review of the panel, the CLI and the web** (#678):
+  - The address of a Git repository has to be clear, and Norix checks where its server sends it before Git goes there. Only the owner and admins can read a Compose file from a repository.
+  - After signing in with SSO, the session no longer goes in a part of the address that a proxy can save, and it only works in the tab that started.
+  - A node can only say how its own apps and builds are.
+  - With `NORIX_EMBEDDED_RUNTIME=1`, a Compose file or the scripts of `npm` cannot read the settings of the panel.
+  - `norix --help` no longer shows your token, and what an app writes cannot give orders to your terminal.
+  - An access token can no longer create other tokens, or change SSO, the two-step sign-in or the place of the backups: sign in to do that.
+  - A SAML provider must say that the `NameID` is an email.
+  - Only owners and admins download the audit and the usage, and a change of SSO is in the audit.
+  - The addresses that give the keys of a cloud server are never allowed because of a range.
 - App templates (#546): PostgreSQL and RabbitMQ need a password (PostgreSQL used `changeme` when the field was empty), and Norix makes the internal keys of n8n and Umami. The Redis template is gone: its image ignored `REDIS_PASSWORD`, so it ran without a password. **If you deployed one of these two templates, change the PostgreSQL password, and replace that Redis with a managed one in Databases.** MinIO and Plausible are gone too: their images no longer exist.
 - App templates keep their data in a volume, and Vaultwarden starts (#546). Before, Gitea, n8n, PostgreSQL and Uptime Kuma lost their data with every change.
 - Go 1.27.5, `go-jose/v4` 4.1.6 and `golang.org/x/net` 0.64.0: fixes the 9 vulnerabilities `govulncheck` reported in the control plane. Also `serde_json` 1.0.157 (agent, CLI, MCP) and `vite` 8.3.8.
@@ -185,7 +222,7 @@ The first version we recommend trying on your own servers. There was no beta.6: 
 - Git only uses HTTPS and SSH, also after a redirect, and never reads a repository address as an option (#374).
 - **Behaviour change:** the installers stop when they cannot download the signature of a release (#378). Before, they went on with only the checksum. Checksums are only accepted over HTTPS.
 - Installing again in bare mode keeps the address and port of the panel (#378). Before, a panel that listened only on `127.0.0.1` was opened to all the interfaces.
-- A push webhook has its own secret, which is not in its address (#367). Before, anyone who saw the address could start builds. The secrets are encrypted, and the panel can list, create and revoke webhooks. Webhooks from earlier versions still work, with a warning, until v1.1.0: **create new ones**.
+- A push webhook has its own secret, which is not in its address (#367). Before, anyone who saw the address could start builds. The secrets are encrypted, and the panel can list, create and revoke webhooks. Webhooks from earlier versions still work in this version, with a warning: **create new ones**. They stop working in 1.0.0.
 - The agent log no longer shows the content of an app that it cannot read, because it can have passwords (#375).
 
 ### Added

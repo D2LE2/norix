@@ -109,7 +109,9 @@ func GitHubPreviewWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 
 		switch payload.Action {
 		case "closed":
-			if err := destroyPreview(ctx, pool, orgID, projectID, payload); err != nil {
+			if err := destroyPreview(ctx, pool, orgID, projectID, payload.Repo.FullName, payload.Number, func(ctx context.Context, id int64, text string) (int64, error) {
+				return notify.PostOrUpdatePRComment(ctx, payload.Repo.FullName, payload.Number, id, text)
+			}); err != nil {
 				slog.Error("preview destroy", "repo", payload.Repo.FullName, "pr", payload.Number, "error", err)
 				http.Error(response, previewFailed, http.StatusInternalServerError)
 				return
@@ -121,7 +123,14 @@ func GitHubPreviewWebhook(pool *pgxpool.Pool) http.HandlerFunc {
 				result["skipped"] = "the pull request comes from another repository"
 				break
 			}
-			out, err := deployPreview(ctx, pool, orgID, projectID, payload)
+			out, err := deployPreview(ctx, pool, orgID, previewRequest{
+				projectID: projectID, repo: payload.Repo.FullName, number: payload.Number,
+				gitURL: firstNonEmpty(payload.Repo.CloneURL, payload.Repo.SSHURL), ref: firstNonEmpty(payload.PullRequest.Head.SHA, payload.PullRequest.Head.Ref, "main"),
+				dockerfile: previewDockerfile(), port: previewContainerPort(),
+				comment: func(ctx context.Context, id int64, text string) (int64, error) {
+					return notify.PostOrUpdatePRComment(ctx, payload.Repo.FullName, payload.Number, id, text)
+				},
+			})
 			if errors.Is(err, errPreviewOverQuota) {
 				http.Error(response, err.Error(), http.StatusUnprocessableEntity)
 				return
@@ -159,30 +168,42 @@ const (
 
 var errPreviewOverQuota = errors.New("the preview does not fit in the limits of the team")
 
-func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID string, payload githubPREvent) (previewDeployResult, error) {
-	gitURL := strings.TrimSpace(payload.Repo.CloneURL)
-	if gitURL == "" {
-		gitURL = strings.TrimSpace(payload.Repo.SSHURL)
+// commentWriter writes in the pull request, or changes the comment with this id. It returns the id.
+type commentWriter func(ctx context.Context, id int64, text string) (int64, error)
+
+// previewRequest is a pull request that gets a preview, from the webhook of the settings or from a connected account.
+type previewRequest struct {
+	projectID, environmentID string
+	repo, url                string
+	number                   int32
+	gitURL, ref, dockerfile  string
+	port                     int32
+	comment                  commentWriter
+	// link gives a new app the access to its repository.
+	link func(ctx context.Context, workloadID string) error
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value = strings.TrimSpace(value); value != "" {
+			return value
+		}
 	}
+	return ""
+}
+
+func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID string, in previewRequest) (previewDeployResult, error) {
+	projectID, gitURL, ref, port, dockerfile := in.projectID, in.gitURL, in.ref, in.port, in.dockerfile
 	if gitURL == "" {
 		return previewDeployResult{}, fmt.Errorf("repository clone url missing")
 	}
 	if err := gitssrf.ValidateGitURL(gitURL); err != nil {
 		return previewDeployResult{}, err
 	}
-	ref := strings.TrimSpace(payload.PullRequest.Head.SHA)
-	if ref == "" {
-		ref = strings.TrimSpace(payload.PullRequest.Head.Ref)
-	}
-	if ref == "" {
-		ref = "main"
-	}
-	host := db.PreviewHostname(payload.Repo.FullName, payload.Number)
+	host := db.PreviewHostname(in.repo, in.number)
 	previewURL := db.PreviewPublicURL(host)
-	port := previewContainerPort()
-	dockerfile := previewDockerfile()
 
-	workload, found, err := db.FindPreviewWorkload(ctx, pool, orgID, projectID, payload.Repo.FullName, payload.Number)
+	workload, found, err := db.FindPreviewWorkload(ctx, pool, orgID, projectID, in.repo, in.number)
 	if err != nil {
 		return previewDeployResult{}, err
 	}
@@ -198,7 +219,8 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 		}
 		workload, err = db.CreateWorkload(ctx, pool, orgID, db.Workload{
 			ProjectID:      projectID,
-			Name:           db.PreviewWorkloadName(payload.Repo.FullName, payload.Number),
+			EnvironmentID:  in.environmentID,
+			Name:           db.PreviewWorkloadName(in.repo, in.number),
 			Runtime:        "container",
 			SourceKind:     "git",
 			GitURL:         gitURL,
@@ -226,6 +248,11 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 		}
 	}
 
+	if in.link != nil {
+		if err := in.link(ctx, workload.ID); err != nil {
+			return previewDeployResult{}, err
+		}
+	}
 	if _, err := db.AssignDomain(ctx, pool, orgID, workload.ID, host, "", db.AuditActor{Email: "github-preview-webhook"}); err != nil {
 		return previewDeployResult{}, err
 	}
@@ -241,8 +268,9 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 	ttl := previewTTLSeconds()
 	stored, err := db.UpsertPRPreview(ctx, pool, orgID, db.PRPreview{
 		ProjectID:  projectID,
-		Repo:       payload.Repo.FullName,
-		PRNumber:   payload.Number,
+		Repo:       in.repo,
+		PRNumber:   in.number,
+		PullURL:    in.url,
 		Status:     "building",
 		PreviewURL: previewURL,
 		TTLSeconds: ttl,
@@ -255,8 +283,8 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 		"## Norix preview\n\nPreview URL: %s\n\nIt opens when the build of `%s` ends.\n\nUpdated: %s",
 		previewURL, ref, time.Now().UTC().Format(time.RFC3339),
 	)
-	if commentID, commentErr := notify.PostOrUpdatePRComment(ctx, payload.Repo.FullName, payload.Number, stored.GithubCommentID, commentBody); commentErr != nil {
-		slog.Warn("preview github comment", "error", commentErr)
+	if commentID, commentErr := in.comment(ctx, stored.GithubCommentID, commentBody); commentErr != nil {
+		slog.Warn("preview comment", "error", commentErr)
 	} else if commentID > 0 && commentID != stored.GithubCommentID {
 		stored.GithubCommentID = commentID
 		_, _ = db.UpsertPRPreview(ctx, pool, orgID, stored)
@@ -270,8 +298,8 @@ func deployPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID str
 	}, nil
 }
 
-func destroyPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID string, payload githubPREvent) error {
-	stored, err := db.DestroyPRPreview(ctx, pool, orgID, projectID, payload.Repo.FullName, payload.Number,
+func destroyPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID, repo string, number int32, comment commentWriter) error {
+	stored, err := db.DestroyPRPreview(ctx, pool, orgID, projectID, repo, number,
 		db.AuditActor{Email: "github-preview-webhook"})
 	if errors.Is(err, db.ErrPreviewNotFound) {
 		return nil
@@ -281,7 +309,7 @@ func destroyPreview(ctx context.Context, pool *pgxpool.Pool, orgID, projectID st
 	}
 	if stored.GithubCommentID > 0 {
 		body := fmt.Sprintf("## Norix preview\n\nPreview destroyed (PR closed or TTL).\n\nUpdated: %s", time.Now().UTC().Format(time.RFC3339))
-		_, _ = notify.PostOrUpdatePRComment(ctx, payload.Repo.FullName, payload.Number, stored.GithubCommentID, body)
+		_, _ = comment(ctx, stored.GithubCommentID, body)
 	}
 	return nil
 }

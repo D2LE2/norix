@@ -35,7 +35,7 @@ export function SandboxForm({ projects, onClose }: { projects: Project[]; onClos
   }
 
   return (
-    <form className="flex min-w-0 flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex min-w-0 flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <DialogHeader>
         <DialogTitle>{t('sandboxes.create')}</DialogTitle>
         <DialogDescription>{t('sandboxes.formHint')}</DialogDescription>

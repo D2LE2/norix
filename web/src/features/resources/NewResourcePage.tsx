@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Box, Boxes, Database, GitBranch, LayoutTemplate, Loader2Icon, Search, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Box, Boxes, CalendarClock, Database, GitBranch, LayoutTemplate, Loader2Icon, Search, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -14,7 +14,7 @@ import { CODE, DATABASES, detect, SERVICE_PREFIX, SERVICE_TEXT } from './catalog
 import { Steps } from './Steps'
 
 const LAST_PROJECT = 'norix-last-project'
-const ICONS: Record<string, LucideIcon> = { git: GitBranch, image: Box, compose: Boxes }
+const ICONS: Record<string, LucideIcon> = { git: GitBranch, image: Box, compose: Boxes, job: CalendarClock }
 type Show = 'databases' | 'services' | null
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -187,12 +187,12 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
             placeholder={t(show ? 'create.search' : 'create.paste')}
             autoComplete="off"
             spellCheck={false}
-            className="h-14 pl-12 text-base"
+            className="h-(--nx-main-height) pl-12 text-base"
           />
         </label>
         <div aria-live="polite">
           {found ? (
-            <div className="nx-card mt-3">
+            <div className="nx-card mt-4">
               <div className="nx-well flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <strong className="block font-[650] text-fg">{t(found.id === 'git' ? 'create.seenGit' : 'create.seenImage')}</strong>
@@ -212,8 +212,8 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
       <div className="flex flex-col gap-8">
         {(found ? [] : groups).map((group) => (
           <section key={group.id} aria-labelledby={`create-${group.id}`}>
-            <h2 id={`create-${group.id}`} className="mb-3 text-base font-[650] text-fg">{group.title}</h2>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <h2 id={`create-${group.id}`} className="mb-4 text-base font-[650] text-fg">{group.title}</h2>
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {group.items.map(({ kind, title: name, desc, icon: Icon }) => (
                 <li key={kind}>
                   <Pick to={projectId ? address(projectId, kind) : ''} disabled={busy || !projects} onPick={() => void open(kind)}>
@@ -222,7 +222,7 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
                     </span>
                     <span className="min-w-0 flex-1">
                       <strong className="block font-[650] text-fg">{name}</strong>
-                      <span className="mt-0.5 block text-sm text-fg-dim">{desc}</span>
+                      <span className="mt-1 block text-sm text-fg-dim">{desc}</span>
                     </span>
                     <ArrowRight className="size-4 shrink-0 self-center text-fg-faint" aria-hidden />
                   </Pick>

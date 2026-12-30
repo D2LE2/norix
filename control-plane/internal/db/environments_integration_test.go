@@ -2,11 +2,91 @@ package db_test
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/D2LE2/norix/control-plane/internal/db"
 )
+
+// A Compose app is in one environment, with the network of its apps (#658).
+func TestComposeAppsBelongToAnEnvironment(t *testing.T) {
+	f := newAdoptFixture(t)
+	t.Setenv("NORIX_BUILD_SECRETS_KEY", strings.Repeat("ab", 32))
+	project := f.home().Projects[0].ID
+	other := newAdoptFixture(t)
+	create := func(environment string) (db.ComposeStack, error) {
+		return db.CreateComposeStack(f.ctx, f.app, f.org, db.CreateComposeStackInput{
+			ProjectID: project, EnvironmentID: environment, Name: "todo", GitURL: "https://example.com/a.git", GitRef: "main", ComposePath: "compose.yml",
+		}, db.AuditActor{})
+	}
+	staging, err := db.CreateEnvironment(f.ctx, f.app, f.org, project, "Staging", "", db.AuditActor{})
+	f.must(err)
+	production, err := create("")
+	f.must(err)
+	inStaging, err := create(staging.ID)
+	f.must(err)
+	if production.EnvironmentID == staging.ID || inStaging.EnvironmentID != staging.ID {
+		t.Fatalf("environments: %q %q", production.EnvironmentID, inStaging.EnvironmentID)
+	}
+	if _, err := create(staging.ID); err == nil || !strings.Contains(err.Error(), "already exists in this environment") {
+		t.Fatalf("the same name twice: %v", err)
+	}
+	foreign := other.home().Projects[0].ID
+	environments, err := db.ListEnvironments(other.ctx, other.app, other.org, foreign)
+	f.must(err)
+	if _, err := create(environments[0].ID); !errors.Is(err, db.ErrEnvironmentInvalid) {
+		t.Fatalf("an environment of somebody else: %v", err)
+	}
+
+	_, err = db.ClaimComposeStacksForNode(f.ctx, f.app, f.org, f.node)
+	f.must(err)
+	plan, err := db.ListDesiredComposeStacksForNode(f.ctx, f.app, f.org, f.node)
+	f.must(err)
+	networks := map[string]string{}
+	for _, stack := range plan {
+		networks[stack.ID] = stack.NetworkName
+	}
+	want := "norix-p-" + strings.ReplaceAll(project, "-", "") + "-" + strings.ReplaceAll(staging.ID, "-", "")[:12]
+	if len(plan) != 2 || networks[production.ID] != "" || networks[inStaging.ID] != want {
+		t.Fatalf("networks: %v, want %q for Staging", networks, want)
+	}
+	if err := db.DeleteEnvironment(f.ctx, f.app, f.org, staging.ID, db.AuditActor{}); !errors.Is(err, db.ErrEnvironmentInUse) {
+		t.Fatalf("deleted with a Compose app: %v", err)
+	}
+}
+
+// Before migration 61 a Compose app had no environment. It goes to Production, whose network it has (#658).
+func TestOldComposeAppsGoToProduction(t *testing.T) {
+	f := newAdoptFixture(t)
+	project := f.home().Projects[0].ID
+	_, err := db.CreateEnvironment(f.ctx, f.app, f.org, project, "Staging", "", db.AuditActor{})
+	f.must(err)
+	tx, err := f.admin.Begin(f.ctx)
+	f.must(err)
+	defer func() { _ = tx.Rollback(f.ctx) }()
+	run := func(name string) {
+		t.Helper()
+		sql, err := os.ReadFile("migrations/000061_compose_environment." + name + ".sql")
+		f.must(err)
+		_, err = tx.Exec(f.ctx, string(sql))
+		f.must(err)
+	}
+	_, err = tx.Exec(f.ctx, `DELETE FROM compose_stacks`) // another test can have the same name in two environments
+	f.must(err)
+	run("down")
+	_, err = tx.Exec(f.ctx, `INSERT INTO compose_stacks (organization_id, project_id, name, git_url)
+		VALUES ($1::uuid, $2::uuid, 'old', 'https://example.com/a.git')`, f.org, project)
+	f.must(err)
+	run("up")
+	var slug string
+	var isolated bool
+	f.must(tx.QueryRow(f.ctx, `SELECT e.slug, e.isolated FROM compose_stacks s JOIN environments e ON e.id = s.environment_id
+		WHERE s.name = 'old' AND s.project_id = $1::uuid`, project).Scan(&slug, &isolated))
+	if slug != "production" || isolated {
+		t.Fatalf("it is in %q, isolated %v", slug, isolated)
+	}
+}
 
 // Each environment has its own names, databases and network (#616).
 func TestEnvironmentsAreSeparate(t *testing.T) {

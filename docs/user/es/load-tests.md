@@ -11,7 +11,7 @@ Norix incluye scripts de Grafana [k6](https://grafana.com/docs/k6/latest/) en [`
 
 ### Agents simulados
 
-`AgentService/Heartbeat` necesita el **token de un nodo** dado de alta con `EnrollNode`. El script **no** da de alta cientos de agents falsos, porque llenarían el inventario y necesitarían tokens. En su lugar, el escenario `heartbeat_fanout` lanza muchas peticiones a la vez:
+`AgentService/Heartbeat` necesita el **token de un nodo** dado de alta con `EnrollNode`. El script **no** da de alta cientos de agents falsos, porque llenarían el inventario y necesitarían tokens. Para nodos simulados, mira [100 apps y 32 nodos](#100-apps-y-32-nodos). Aquí, el escenario `heartbeat_fanout` lanza muchas peticiones a la vez:
 
 1. `GET /healthz`: la misma comprobación ligera que usan los agents y las sondas.
 2. `ListProjects` con sesión: la misma lectura que hace el panel.
@@ -85,6 +85,20 @@ El trabajo **k6 health smoke** de GitHub Actions (`.github/workflows/ci.yml`):
 3. Ejecuta `k6-smoke.js`.
 
 La prueba completa `k6-api.js` es **manual**, porque necesita base de datos y sesión. No la actives en cada pull request sin un entorno propio para ella.
+
+## 100 apps y 32 nodos
+
+`internal/loadtest` arranca un panel y un PostgreSQL reales, 32 nodos simulados que envían lo mismo que un agent, 100 apps en un proyecto y 8 pestañas del panel abiertas. Mide las páginas y después reinicia el panel con todos los nodos conectados. Necesita Docker y Go, y borra solo lo que creó.
+
+```bash
+cd control-plane
+go run ./internal/loadtest                       # diez minutos
+go run ./internal/loadtest -duration 1h -check   # una hora; falla si no se cumple un objetivo
+```
+
+Los objetivos: el panel y PostgreSQL, con un agent, por debajo de 500 MiB; p95 de las páginas por debajo de 200 ms; ningún error; todos los nodos de vuelta en menos de un minuto tras reiniciar el panel, y ninguna app reiniciada. CI hace tres minutos en cada pull request, y acepta el triple del objetivo en tiempo porque sus máquinas son compartidas.
+
+Los nodos son simulados: no arrancan contenedores. Resultados: [Huella de recursos](./footprint.md#100-apps-y-32-nodos).
 
 ## Resultados medidos
 

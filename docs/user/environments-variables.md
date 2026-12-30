@@ -11,7 +11,7 @@ Each environment has its own names, databases and private network ([#616](https:
 - `web` can be in Production and in Staging at the same time.
 - An app reaches only the databases of its environment by their name. Internal names are `<app>.<project>.norix.internal` in Production and `<app>.<environment>.<project>.norix.internal` in the others.
 - A port that an app publishes on its server is still open to everything that reaches that server. To limit where an app connects, see [Networks](./network.md).
-- [Compose apps](./compose-stacks.md) are in the network of Production.
+- [Compose apps](./compose-stacks.md) belong to one environment too. The ones from before 1.0.0 are in Production. Update the agents: an old one puts a new Compose app in the network of Production.
 
 **Environments created before this version** keep sharing the network of Production, so nothing stops working when you update. Their databases are now in Production. Two environments that share a network cannot have an app with the same name. To separate one, create a new environment and move its apps there. The agent of each node must also be updated.
 
@@ -20,7 +20,7 @@ Each environment has its own names, databases and private network ([#616](https:
 In the app, open the menu next to **Deploy** and select **Duplicate in another environment**. Choose the environment and the name.
 
 - It copies the image or repository, the port, the memory, the replicas, the health check, the internet limit and the volumes, which are empty.
-- It does not copy domains, data or the shared variables of the first environment.
+- It does not copy domains, data or shared variables. The copy uses the shared variables of its own environment.
 - The window lists the variables that are copied with their value. Uncheck the ones that must be different, such as `DATABASE_URL`.
 - The copy stays stopped until you deploy it, so you can review its variables first.
 

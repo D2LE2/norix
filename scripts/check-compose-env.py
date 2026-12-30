@@ -27,9 +27,11 @@ EXCEPT = {
         "NORIX_AUTOSCALE_RPS_TARGET": OF_AN_APP,
         "NORIX_SKIP_COSIGN": CLI,
         "NORIX_ALLOW_INSECURE_DEV_SECRETS": "only for development: secrets without encryption",
+        "NORIX_HOSTED_MODE": "docker-compose.hosted.yml sets it, without the agent",
         "NORIX_EMBEDDED_RUNTIME": "docker-compose.embedded-runtime.yml sets it, with the Docker socket",
     },
     "agent": {
+        "NORIX_TEST_WASM": "only for a test",
         "NORIX_SKIP_COSIGN": CLI,
         "NORIX_CLOUD_HYPERVISOR": MICROVM,
         "NORIX_FIRECRACKER_JAILER": MICROVM,

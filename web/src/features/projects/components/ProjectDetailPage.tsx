@@ -84,7 +84,7 @@ function ProjectView({ projectId, section }: { projectId: string; section: strin
     kind: t('projects.kind'),
     crumbs: [{ label: t('projects.backProjects'), to: '/projects' }, { label: project.name }],
     actions: (
-      <Button asChild size="sm">
+      <Button asChild size="sm" variant={section === 'shared' ? 'outline' : 'default'}>
         <Link to={add}>
           <Plus data-icon="inline-start" aria-hidden />
           {t('resources.list.new')}
@@ -103,9 +103,7 @@ function ProjectView({ projectId, section }: { projectId: string; section: strin
       ],
     },
   }
-  // A Compose app is in the network of the project, and an isolated environment is not.
-  const isolated = new Set(project.environments.filter((item) => item.isolated).map((item) => item.id))
-  const inEnvironment = (id: string) => project.resources.filter((item) => (item.environment_id ? item.environment_id === id : !isolated.has(id)))
+  const inEnvironment = (id: string) => project.resources.filter((item) => item.environment_id === id)
   const resources = environment ? inEnvironment(environment.id) : project.resources
 
   return (
@@ -119,7 +117,7 @@ function ProjectView({ projectId, section }: { projectId: string; section: strin
         <>
           <Environments project={project} current={environment?.id ?? ''} count={(id) => inEnvironment(id).length} onCreated={refresh} />
           {resources.length ? (
-            <ProjectResources projectId={project.id} resources={resources} several={project.environments.length - isolated.size > 1} />
+            <ProjectResources projectId={project.id} resources={resources} />
           ) : (
             <ResourceEmpty
               icon={<FolderOpen />}
@@ -169,7 +167,7 @@ function Environments({ project, current, count, onCreated }: { project: Project
             to={`?env=${item.slug}`}
             aria-current={item.id === current ? 'page' : undefined}
             className={cn(
-              '-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium [overflow-wrap:anywhere]',
+              '-mb-px flex min-h-12 items-center gap-2 border-b-2 px-3 text-sm font-medium [overflow-wrap:anywhere]',
               item.id === current ? 'border-[var(--nx-brand-text)] text-fg' : 'border-transparent text-fg-dim hover:text-fg',
             )}
           >
@@ -190,7 +188,7 @@ function Environments({ project, current, count, onCreated }: { project: Project
         }}
       >
         <DialogContent>
-          <form className="flex flex-col gap-5" onSubmit={(event) => void onSubmit(event)}>
+          <form className="flex flex-col gap-6" onSubmit={(event) => void onSubmit(event)}>
             <DialogHeader>
               <DialogTitle>{t('projectEnvironments.addTitle')}</DialogTitle>
               <DialogDescription>{t('projectEnvironments.addDesc')}</DialogDescription>
@@ -223,7 +221,7 @@ function Danger({ project, onChanged }: { project: ProjectPage; onChanged: () =>
         <LayerCard flush title={t('project.environments')} description={t('project.environmentsDelete')}>
           <ul className="divide-y divide-[var(--nx-divider)]">
             {others.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+              <li key={item.id} className="flex items-center justify-between gap-3 px-(--nx-pad) py-3 text-sm">
                 <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
                 <Button type="button" variant="outline" size="sm" aria-label={t('ui.deleteName', { name: item.name })} onClick={() => setGone(item)}>
                   {t('common.delete')}

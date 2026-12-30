@@ -237,6 +237,8 @@ message DeployComposeStackRequest {
   string git_ref = 4;
   string compose_path = 5;
   repeated ComposeServiceSpec services = 6;
+  // Empty: Production.
+  string environment_id = 7;
 }
 
 message DeployComposeStackResponse {
@@ -288,6 +290,7 @@ message ComposeStack {
   repeated string variable_names = 19;
   repeated ComposeVolume volumes = 20;
   bool purge_volumes = 21;
+  string environment_id = 22;
 }
 
 message CreateComposeStackRequest {
@@ -300,6 +303,8 @@ message CreateComposeStackRequest {
   map<string, string> domains = 7;
   // Plaintext on the wire once; stored encrypted. Never logged.
   map<string, string> variables = 8;
+  // Empty: Production.
+  string environment_id = 9;
 }
 
 message UpdateComposeStackRequest {
@@ -565,6 +570,10 @@ service WorkloadService {
   rpc RevealWorkloadEnv(RevealWorkloadEnvRequest) returns (RevealWorkloadEnvResponse);
   rpc BackupWorkloadVolume(BackupWorkloadVolumeRequest) returns (BackupWorkloadVolumeResponse);
   rpc DeleteWorkloadVolume(DeleteWorkloadVolumeRequest) returns (DeleteWorkloadVolumeResponse);
+  rpc ListWorkloadVolumeBackups(ListWorkloadVolumeBackupsRequest) returns (ListWorkloadVolumeBackupsResponse);
+  rpc SetWorkloadVolumeBackups(SetWorkloadVolumeBackupsRequest) returns (SetWorkloadVolumeBackupsResponse);
+  rpc RestoreWorkloadVolume(RestoreWorkloadVolumeRequest) returns (RestoreWorkloadVolumeResponse);
+  rpc DeleteWorkloadVolumeBackup(DeleteWorkloadVolumeBackupRequest) returns (DeleteWorkloadVolumeBackupResponse);
   // Application private store + shared refs (#250 / #254).
   rpc ListApplicationSharedVariables(ListApplicationSharedVariablesRequest) returns (ListApplicationSharedVariablesResponse);
   rpc UpsertApplicationSharedVariable(UpsertApplicationSharedVariableRequest) returns (UpsertApplicationSharedVariableResponse);
@@ -584,6 +593,76 @@ message BackupWorkloadVolumeResponse {
   string op_id = 1;
   string status = 2; // pending
 }
+
+message VolumeOperation {
+  string id = 1;
+  string kind = 2; // backup | restore
+  string volume_name = 3;
+  string status = 4; // waiting | pending | running | done | failed | deleting
+  string backup_id = 5; // for a restore, the backup that it reads
+  string error = 6;
+  int64 size_bytes = 7;
+  string sha256 = 8;
+  bool remote = 9; // in S3; otherwise only on the node
+  bool scheduled = 10;
+  string node_name = 11;
+  string created_at = 12;
+  string finished_at = 13;
+  // For a restore with stop_app, the backup of the data that was there.
+  string safety_id = 14;
+}
+
+message VolumeBackupPlan {
+  string volume_name = 1;
+  string schedule = 2; // five fields, as in crontab, in UTC
+  int32 keep = 3;
+  string next_at = 4;
+}
+
+message ListWorkloadVolumeBackupsRequest {
+  string workload_id = 1;
+}
+
+message ListWorkloadVolumeBackupsResponse {
+  repeated VolumeOperation operations = 1; // newest first
+  repeated VolumeBackupPlan plans = 2;
+}
+
+message SetWorkloadVolumeBackupsRequest {
+  string workload_id = 1;
+  string volume_name = 2;
+  string schedule = 3; // empty: no automatic backups
+  int32 keep = 4;      // 1 to 100; 0 does not change it
+}
+
+message SetWorkloadVolumeBackupsResponse {
+  VolumeBackupPlan plan = 1;
+}
+
+message RestoreWorkloadVolumeRequest {
+  string workload_id = 1;
+  // The volume that receives the data. The app must be stopped.
+  string volume_name = 2;
+  // A backup of any app of the organization, so that a new app can have the data of a lost one.
+  string backup_id = 3;
+  // Write to a volume with this name that does not exist yet, and leave the current ones alone.
+  bool new_volume = 4;
+  bool confirm = 5;
+  // Without a new volume: Norix stops the app, backs up what the volume has now, replaces it, and starts the app.
+  bool stop_app = 6;
+}
+
+message RestoreWorkloadVolumeResponse {
+  string op_id = 1;
+  string status = 2;
+}
+
+message DeleteWorkloadVolumeBackupRequest {
+  string workload_id = 1;
+  string backup_id = 2;
+}
+
+message DeleteWorkloadVolumeBackupResponse {}
 
 message DeleteWorkloadVolumeRequest {
   string workload_id = 1;

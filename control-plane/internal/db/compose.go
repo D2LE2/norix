@@ -18,7 +18,10 @@ import (
 )
 
 // AnalyzeComposeFromGit shallow-clones the repo and parses the compose file.
-func AnalyzeComposeFromGit(gitURL, gitRef, composePath string) (composeparse.Stack, error) {
+func AnalyzeComposeFromGit(ctx context.Context, gitURL, gitRef, composePath string) (composeparse.Stack, error) {
+	if HostedMode() {
+		return composeparse.Stack{}, ErrHostedClone
+	}
 	gitURL = strings.TrimSpace(gitURL)
 	if gitURL == "" {
 		return composeparse.Stack{}, fmt.Errorf("git url is required")
@@ -38,7 +41,7 @@ func AnalyzeComposeFromGit(gitURL, gitRef, composePath string) (composeparse.Sta
 	}
 	defer os.RemoveAll(workdir)
 	cloneDir := filepath.Join(workdir, "src")
-	if out, err := gitrepo.Checkout(context.Background(), gitURL, gitRef, cloneDir); err != nil {
+	if out, err := gitrepo.Checkout(ctx, gitURL, gitRef, cloneDir); err != nil {
 		msg := strings.TrimSpace(out)
 		if len(msg) > 400 {
 			msg = msg[:400] + "…"

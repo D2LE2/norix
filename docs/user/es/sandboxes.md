@@ -1,6 +1,8 @@
 # Sandboxes
 
-Entornos efímeros aislados para comandos puntuales (`#50`). Aplican cuotas y TTL; el panel destruye sandboxes caducados en segundo plano.
+> **Experimental.** Un sandbox es un contenedor en el servidor del panel. No lo uses para código en el que no confías: [por qué](#aislamiento-contenedor-vs-micro-vm).
+
+Contenedores temporales para comandos puntuales (`#50`). Aplican cuotas y TTL; el panel destruye sandboxes caducados en segundo plano.
 
 ## CLI (`norix sandbox`)
 
@@ -61,7 +63,16 @@ Un sandbox se ejecuta en el Docker del **servidor del panel**, nunca en otro nod
 | El panel tiene el socket de Docker, que los sandboxes necesitan | Quien controle el panel controla también ese servidor. Por eso el instalador no se lo da: consulta [socket de Docker](./docker-socket.md) |
 | Un sandbox usa toda su CPU y su memoria | Sus límites lo paran, pero comparte el servidor con el panel |
 
-Lo que reduce el riesgo: sin más permisos de root que los habituales para ficheros y usuarios, sin red si no la pides, límites de memoria y de procesos, y un final para cada uno. Da el rol de administrador, que es el que los crea, solo a personas de confianza.
+Lo que reduce el riesgo, en todos los sandboxes. La CI comprueba cada punto desde dentro del contenedor:
+
+- Nada del servidor dentro: ni carpetas, ni dispositivos, ni el socket de Docker.
+- Sin más permisos de root que los habituales para ficheros y usuarios, y sin forma de conseguir más.
+- El filtro de Docker para las llamadas peligrosas al kernel (seccomp), aunque lo hayas apagado para otros contenedores.
+- Sin red, si no la pides.
+- Límites de memoria, procesadores, procesos y disco, y un final para cada uno. El panel mira el disco cada 30 segundos y borra el sandbox que ha escrito demasiado, así que puede pasarse del límite un momento.
+- Con `NORIX_SANDBOX_READ_ONLY=1`, el sandbox solo puede escribir en `/tmp` y `/root`, en memoria. Entonces no puede instalar paquetes del sistema.
+
+Da el rol de administrador, que es el que los crea, solo a personas de confianza.
 
 Si los usas en un servidor importante: deja el panel en una máquina propia sin apps, no los actives si varios clientes comparten el panel, y mira lo que queda con `docker ps -a --filter label=norix.sandbox=1`.
 
@@ -76,6 +87,7 @@ Los sandboxes todavía no usan **KVM** (`/dev/kvm`). Es solo para [apps en una m
 | TTL | 1 hora | 7 días |
 | Salida de un comando | | 1 MiB; el resto se descarta |
 | Procesos | | 512 |
+| Disco | 5 GB para todo lo que escribe, y para un archivo | `NORIX_SANDBOX_DISK_MB` |
 
 - Los sandboxes se ejecutan en el servidor del panel y necesitan Docker allí. Si el panel no tiene acceso a Docker, crear un sandbox falla. Consulta [socket de Docker](./docker-socket.md).
 - El contenedor se elimina al destruir el sandbox, y termina solo cuando acaba el TTL.

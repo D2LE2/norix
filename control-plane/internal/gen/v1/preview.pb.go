@@ -32,8 +32,10 @@ type PRPreview struct {
 	GithubCommentId int64                  `protobuf:"varint,7,opt,name=github_comment_id,json=githubCommentId,proto3" json:"github_comment_id,omitempty"`
 	CreatedAt       int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Output only. The app of the preview, empty when it does not exist (#307).
-	AppId         string `protobuf:"bytes,9,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
-	ExpiresAt     int64  `protobuf:"varint,10,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	AppId     string `protobuf:"bytes,9,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	ExpiresAt int64  `protobuf:"varint,10,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Output only. Empty: it is in github.com.
+	PullUrl       string `protobuf:"bytes,11,opt,name=pull_url,json=pullUrl,proto3" json:"pull_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -136,6 +138,13 @@ func (x *PRPreview) GetExpiresAt() int64 {
 		return x.ExpiresAt
 	}
 	return 0
+}
+
+func (x *PRPreview) GetPullUrl() string {
+	if x != nil {
+		return x.PullUrl
+	}
+	return ""
 }
 
 type ListPreviewsRequest struct {
@@ -335,7 +344,7 @@ var File_v1_preview_proto protoreflect.FileDescriptor
 
 const file_v1_preview_proto_rawDesc = "" +
 	"\n" +
-	"\x10v1/preview.proto\x12\x02v1\"\xa5\x02\n" +
+	"\x10v1/preview.proto\x12\x02v1\"\xc0\x02\n" +
 	"\tPRPreview\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -351,7 +360,8 @@ const file_v1_preview_proto_rawDesc = "" +
 	"\x06app_id\x18\t \x01(\tR\x05appId\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\n" +
-	" \x01(\x03R\texpiresAt\"4\n" +
+	" \x01(\x03R\texpiresAt\x12\x19\n" +
+	"\bpull_url\x18\v \x01(\tR\apullUrl\"4\n" +
 	"\x13ListPreviewsRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"\x8a\x01\n" +

@@ -49,7 +49,7 @@ export function DomainsPage() {
           <p className="text-sm text-fg-dim">{t('domains.subtitle')}</p>
         </div>
         {domains?.length ? (
-          <Button asChild>
+          <Button asChild size="lg">
             <Link to="/domains/new"><Plus data-icon="inline-start" aria-hidden />{t('app.domains.add')}</Link>
           </Button>
         ) : null}

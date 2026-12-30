@@ -69,6 +69,8 @@ func TestOpsEndpointsAuthorization(t *testing.T) {
 	mux.HandleFunc("/api/ops/backups/{backupID}/download", OpsBackupDownloadHandler(appPool, systemPool))
 	mux.HandleFunc("/api/ops/backups/{backupID}/restore", OpsRestoreHandler(appPool, systemPool))
 	mux.HandleFunc("/api/ops/logs/ingest", OpsLogsIngestHandler(appPool, systemPool))
+	mux.HandleFunc("/api/ops/audit/export", OpsAuditExportHandler(appPool, systemPool))
+	mux.HandleFunc("/api/ops/usage/export", OpsUsageExportHandler(appPool, systemPool))
 	mux.HandleFunc("/metrics", PrometheusMetricsHandler(appPool, systemPool))
 	do := func(who, method, path string) int {
 		request := httptest.NewRequest(method, path, strings.NewReader("{}"))
@@ -90,6 +92,10 @@ func TestOpsEndpointsAuthorization(t *testing.T) {
 		{"member", "POST", backup + "/restore", 403},
 		{"member", "POST", "/api/ops/logs/ingest", 403},
 		{"member", "GET", "/api/ops/backups", 200},
+		{"member", "GET", "/api/ops/audit/export", 403},
+		{"member", "GET", "/api/ops/usage/export", 403},
+		{"admin", "GET", "/api/ops/audit/export", 200},
+		{"admin", "GET", "/api/ops/usage/export", 200},
 		{"admin", "GET", backup + "/download", 404},
 		{"owner", "GET", backup + "/download", 404},
 		{"owner", "POST", backup + "/restore", 400},

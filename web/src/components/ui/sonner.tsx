@@ -49,7 +49,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: 'cn-toast',
+          toast: 'nx-glass',
         },
       }}
       {...props}

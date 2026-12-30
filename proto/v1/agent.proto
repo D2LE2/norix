@@ -50,6 +50,25 @@ message Node {
   bool client_cert_configured = 19;
   // True after RevokeNodeToken until the node row is removed (#221).
   bool token_revoked = 20;
+  // Of the disk where Docker keeps its data (#732). 0: the agent is older and does not say it.
+  int64 disk_total_mb = 21;
+  // Empty, "low" or "critical".
+  string disk_alert = 22;
+  // This node removes the images that nobody needs on its own. Off until somebody turns it on (#732).
+  bool automatic_image_cleanup = 23;
+  // Unset: the agent has not measured it.
+  DiskUse disk_use = 24;
+}
+
+// What fills the disk of a node, measured from time to time and approximate: images share parts (#732).
+// The rest is of the server.
+message DiskUse {
+  // Volumes of the apps and of the databases.
+  int64 data_mb = 1;
+  // Images of the apps, with the versions that can come back.
+  int64 images_mb = 2;
+  // What a cleanup would free.
+  int64 removable_mb = 3;
 }
 
 message DeleteNodeRequest {
@@ -246,6 +265,10 @@ message HeartbeatRequest {
   repeated ObservedManagedDatabase observed_managed_databases = 7;
   // Unset = unknown (older agent, or the scan failed). It never means "no containers".
   NodeInventory inventory = 8;
+  // The disk where Docker keeps its data (#732). A total of 0 means unknown, and not a full disk.
+  int64 disk_free_mb = 9;
+  int64 disk_total_mb = 10;
+  DiskUse disk_use = 11;
 }
 
 // Desired managed DB engine container for a node (#20).
@@ -300,6 +323,20 @@ message DesiredBuild {
   string registry = 8;
   // Private deploy key (OpenSSH) for an SSH repository. Only for the assigned node; never log it (#328).
   string ssh_private_key = 9;
+  // Identity of the SSH server, as a line of known_hosts, for one that the agent does not know (#327).
+  string ssh_known_host = 10;
+  // The repository is of a connected GitHub account: ask for its token with GitToken.
+  bool asks_git_token = 11;
+}
+
+message GitTokenRequest {
+  // A build that this node is making.
+  string build_id = 1;
+}
+
+message GitTokenResponse {
+  // Reads one repository, for one hour. Never log it, and never write it to a file.
+  string token = 1;
 }
 
 message ObservedBuild {
@@ -415,6 +452,8 @@ message DesiredComposeStack {
   bool purge_volumes = 13;
   // The same as DesiredBuild.ssh_private_key.
   string ssh_private_key = 14;
+  // The network of its environment (#658). Empty: the one of the project.
+  string network_name = 15;
 }
 
 message ObservedComposeService {
@@ -465,6 +504,116 @@ message HeartbeatResponse {
   string rotated_node_token = 8;
   repeated DesiredManagedDatabase desired_managed_databases = 9;
   repeated DesiredComposeStack desired_compose_stacks = 10;
+  repeated DesiredVolumeOperation desired_volume_operations = 11;
+  DesiredJobRuns desired_job_runs = 12;
+  // Set while a person waits for it. WatchDesired does not have it.
+  DesiredImageCleanup desired_image_cleanup = 13;
+}
+
+// What a person asked for in CleanNodeImages (#732).
+message DesiredImageCleanup {
+  string id = 1;
+  bool list_only = 2;
+  // Without list_only: only these, which are the ones that the person saw.
+  repeated string images = 3;
+}
+
+// The agent asks right before it removes images. Without an answer it removes nothing (#732).
+message ImagesToKeepRequest {
+  string node_id = 1;
+}
+
+message ImagesToKeepResponse {
+  // False: only when a person asks for it.
+  bool automatic = 1;
+  // Images of the apps, of the versions that can come back, of the jobs and of the builds that are not finished.
+  repeated string keep = 2;
+  // Images that Norix built, also before the agent wrote down which ones are its own.
+  repeated string built = 3;
+  // Limit of the build cache. 0: no limit.
+  int64 build_cache_mb = 4;
+  // Below this free space, the agent does not wait for the next day.
+  int32 low_percent = 5;
+}
+
+message NodeImage {
+  string name = 1;
+  // Images share parts, so removing it can free less.
+  int64 size_bytes = 2;
+  bool removed = 3;
+  // Why it is still there.
+  string error = 4;
+  // The app that it is an old version of, when Norix built it. The agent does not send them.
+  string app_id = 5;
+  string app_name = 6;
+  // What no other image has: removing it frees at least this. 0: unknown.
+  int64 frees_bytes = 7;
+}
+
+message ReportImageCleanupRequest {
+  string node_id = 1;
+  // Empty: the agent did it on its own.
+  string id = 2;
+  repeated NodeImage images = 3;
+  // Measured on the disk, with the build cache.
+  int64 freed_bytes = 4;
+  string error = 5;
+}
+
+message ReportImageCleanupResponse {}
+
+message ImageCleanup {
+  string id = 1;
+  string node_id = 2;
+  // pending | done | failed
+  string status = 3;
+  bool list_only = 4;
+  // Nobody asked for it: it was the daily one, or the disk was almost full.
+  bool automatic = 5;
+  repeated NodeImage images = 6;
+  int64 freed_bytes = 7;
+  string error = 8;
+  string created_at = 9;
+  string finished_at = 10;
+}
+
+// Removes from a node the images that nobody needs (#732). It ends later: see GetNodeImageCleanup.
+message CleanNodeImagesRequest {
+  string node_id = 1;
+  // Only says which ones and how large they are.
+  bool list_only = 2;
+  // The id of a finished list, from the last hour: only its images are removed. Required without list_only.
+  string list_id = 3;
+}
+
+message CleanNodeImagesResponse {
+  ImageCleanup cleanup = 1;
+}
+
+message GetNodeImageCleanupRequest {
+  string id = 1;
+}
+
+message GetNodeImageCleanupResponse {
+  ImageCleanup cleanup = 1;
+}
+
+message SetNodeImageCleanupRequest {
+  string node_id = 1;
+  bool automatic = 2;
+}
+
+message SetNodeImageCleanupResponse {
+  Node node = 1;
+}
+
+message ListNodeImageCleanupsRequest {
+  string node_id = 1;
+}
+
+message ListNodeImageCleanupsResponse {
+  // Newest first, at most 20.
+  repeated ImageCleanup cleanups = 1;
 }
 
 // Long-poll for desired-state changes (#44). Returns when fingerprint differs from
@@ -493,6 +642,86 @@ message WatchDesiredResponse {
   string desired_agent_version = 10;
   repeated DesiredManagedDatabase desired_managed_databases = 11;
   repeated DesiredComposeStack desired_compose_stacks = 12;
+  repeated DesiredVolumeOperation desired_volume_operations = 13;
+  DesiredJobRuns desired_job_runs = 14;
+}
+
+// One backup or restore of a volume of an app, or an old backup to delete from the node (#484).
+message DesiredVolumeOperation {
+  string id = 1;
+  string kind = 2; // backup | restore | delete
+  string workload_id = 3;
+  string docker_volume = 4;
+  string file = 5;
+  // The backup goes to S3 in parts: see VolumeUploadPart. Otherwise it stays on the node.
+  bool remote = 6;
+  // For a restore from S3: a URL that is valid for this file only.
+  string download_url = 7;
+  // For a restore: the data goes to the volume only when the file has this checksum.
+  string sha256 = 8;
+  // For a restore: the volume must not exist. Otherwise its content is replaced.
+  bool new_volume = 9;
+}
+
+message VolumeUploadPartRequest {
+  string node_id = 1;
+  string operation_id = 2;
+  int32 part = 3; // from 1
+}
+
+message VolumeUploadPartResponse {
+  string url = 1;
+}
+
+message ReportVolumeOperationRequest {
+  string node_id = 1;
+  string operation_id = 2;
+  string status = 3; // running | done | failed
+  string error = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  // The answer of S3 to each part, in order.
+  repeated string etags = 7;
+}
+
+message ReportVolumeOperationResponse {}
+
+// All the runs that this node has to do or finish (#482). A container of a run that is not here has to go.
+// It is a message so that the agent can tell an empty list from a panel that does not know about jobs.
+message DesiredJobRuns {
+  repeated DesiredJobRun runs = 1;
+}
+
+message DesiredJobRun {
+  string id = 1;
+  int32 attempt = 2;
+  // The agent already said that it started: without its container, it was lost and must not start again.
+  bool started = 3;
+  // App whose limits of internet access count.
+  string workload_id = 4;
+  string project_id = 5;
+  string network_name = 6;
+  string image = 7;
+  string command = 8;
+  map<string, string> env_vars = 9;
+  int64 memory_limit_mb = 10;
+  int32 cpu_shares = 11;
+  int32 timeout_seconds = 12;
+}
+
+message ReportJobRunRequest {
+  string run_id = 1;
+  int32 attempt = 2;
+  string status = 3; // running | succeeded | failed
+  string reason = 4; // see JobRun
+  string error = 5;
+  int32 exit_code = 6;
+  string log = 7;
+}
+
+message ReportJobRunResponse {
+  // False when the panel ended this attempt: the agent must not start it, or has to stop it.
+  bool active = 1;
 }
 
 message RotateNodeTokenRequest {
@@ -691,10 +920,20 @@ service AgentService {
   rpc WatchDesired(WatchDesiredRequest) returns (WatchDesiredResponse);
   rpc ReportObserved(ReportObservedRequest) returns (ReportObservedResponse);
   rpc ReportBuild(ReportBuildRequest) returns (ReportBuildResponse);
+  rpc GitToken(GitTokenRequest) returns (GitTokenResponse);
   rpc ReportEdge(ReportEdgeRequest) returns (ReportEdgeResponse);
   rpc ReportNetwork(ReportNetworkRequest) returns (ReportNetworkResponse);
   rpc ReportWasm(ReportWasmRequest) returns (ReportWasmResponse);
   rpc ReportComposeStack(ReportComposeStackRequest) returns (ReportComposeStackResponse);
+  rpc VolumeUploadPart(VolumeUploadPartRequest) returns (VolumeUploadPartResponse);
+  rpc ReportVolumeOperation(ReportVolumeOperationRequest) returns (ReportVolumeOperationResponse);
+  rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
+  rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
+  rpc ReportImageCleanup(ReportImageCleanupRequest) returns (ReportImageCleanupResponse);
+  rpc CleanNodeImages(CleanNodeImagesRequest) returns (CleanNodeImagesResponse);
+  rpc SetNodeImageCleanup(SetNodeImageCleanupRequest) returns (SetNodeImageCleanupResponse);
+  rpc GetNodeImageCleanup(GetNodeImageCleanupRequest) returns (GetNodeImageCleanupResponse);
+  rpc ListNodeImageCleanups(ListNodeImageCleanupsRequest) returns (ListNodeImageCleanupsResponse);
   rpc GetNetworkStatus(GetNetworkStatusRequest) returns (GetNetworkStatusResponse);
   rpc UpsertEgressPolicy(UpsertEgressPolicyRequest) returns (UpsertEgressPolicyResponse);
   rpc ListEgressPolicies(ListEgressPoliciesRequest) returns (ListEgressPoliciesResponse);

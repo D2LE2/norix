@@ -44,7 +44,7 @@ export function DomainForm({ appId, children, cancel }: { appId: string; childre
   }
 
   return (
-    <form className="flex max-w-xl flex-col gap-5" onSubmit={(event) => void onSubmit(event)}>
+    <form className="flex max-w-xl flex-col gap-6" onSubmit={(event) => void onSubmit(event)}>
       {children}
       <Field>
         <FieldLabel htmlFor="hostname">{t('infra.domain.kind')}</FieldLabel>
@@ -53,7 +53,7 @@ export function DomainForm({ appId, children, cancel }: { appId: string; childre
       </Field>
       {wrong ? <p id="hostname-wrong" role="alert" className="text-sm text-err">{wrong}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy || !appId}>{t('app.domains.add')}</Button>
+        <Button type="submit" size="lg" disabled={busy || !appId}>{t('app.domains.add')}</Button>
         {cancel}
       </div>
       <MoreOptions>

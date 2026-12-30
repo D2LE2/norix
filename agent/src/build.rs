@@ -13,10 +13,11 @@ use tracing::info;
 
 use crate::client::{DesiredBuild, ObservedBuild};
 use crate::compose::sync_checkout;
+use crate::compose_guard;
 use crate::fsutil::confine_to;
 use crate::gitssrf;
 use crate::runtime::Runtime;
-use crate::ssh_key::SshFiles;
+use crate::ssh_key::GitAccess;
 
 /// Default number of builds that run at the same time on one node (#24).
 pub const DEFAULT_BUILD_CONCURRENCY: usize = 2;
@@ -129,16 +130,21 @@ impl Runtime {
         gitssrf::validate_git_url(&build.git_url)?;
         let workdir = BuildDir::new(&std::env::temp_dir())?;
         let clone_dir = workdir.0.join("src");
-        let ssh = SshFiles::new(&build.ssh_private_key)?;
+        let access = match GitAccess::token(&build.git_url, &build.git_token) {
+            Some(token) => Some(token),
+            None => GitAccess::ssh(&build.ssh_private_key, &build.ssh_known_host)?,
+        };
         sync_checkout(
             &build.git_url,
             &build.git_ref,
+            // A Dockerfile can use it, and no container writes in this folder.
+            &clone_dir.join(".git"),
             &clone_dir,
-            ssh.as_ref(),
+            access.as_ref(),
             &mut logs,
         )
         .await?;
-        drop(ssh); // The build runs code of the repository.
+        drop(access); // The build runs code of the repository.
 
         let (kind, path, discover_logs) =
             resolve_build_source(&clone_dir, &build.dockerfile_path).await?;
@@ -147,6 +153,8 @@ impl Runtime {
             // Also the detected files: they can be symbolic links.
             confine_to(&clone_dir, &path)?;
         }
+        // Before it exists: the cleanup must never see it as one that nobody uses (#732).
+        crate::images::own(&build.image_tag, true).await;
         match kind.as_str() {
             "dockerfile" => {
                 logs.push(format!("using Dockerfile {path}"));
@@ -176,6 +184,7 @@ impl Runtime {
             }
         }
 
+        crate::images::own(&build.image_tag, true).await;
         logs.push("build succeeded".into());
         Ok(ObservedBuild {
             id: build.id.clone(),
@@ -266,6 +275,8 @@ impl Runtime {
         logs: &mut Vec<String>,
     ) -> Result<()> {
         let project = format!("norix{}", sanitize_project(&build.id));
+        // Before Compose reads it: it can load other files.
+        compose_guard::check_files(clone_dir, &clone_dir.join(compose_file), clone_dir)?;
         let services_args = vec![
             "compose".into(),
             "-p".into(),
@@ -306,7 +317,14 @@ impl Runtime {
         if !ok {
             bail!("compose config failed");
         }
-        check_compose_build(clone_dir, &config, &service)?;
+        let mut model = compose_config(&config)?;
+        check_compose_build(clone_dir, &model)?;
+        // From here on, only what was checked.
+        compose_guard::own_image_names(&mut model, &project);
+        let resolved = clone_dir.with_file_name("compose.json");
+        crate::fsutil::write_private(&resolved, serde_json::to_vec(&model)?)
+            .context("write the compose model")?;
+        let compose_file = resolved.to_string_lossy();
 
         let build_args = vec![
             "compose".into(),
@@ -335,6 +353,7 @@ impl Runtime {
         }
 
         let local_image = format!("{project}-{service}");
+        crate::images::own(&local_image, true).await;
         let (ok, out) = self
             .engine_capture(
                 &["tag".into(), local_image.clone(), build.image_tag.clone()],
@@ -510,14 +529,33 @@ fn sanitize_project(id: &str) -> String {
 
 /// A compose file can name any folder of the server as the source of an image, or any file as a
 /// build secret. Only those of the repository are allowed (#374).
-fn check_compose_build(clone_dir: &Path, config: &str, service: &str) -> Result<()> {
+fn check_compose_build(clone_dir: &Path, config: &Value) -> Result<()> {
+    for (name, service) in config["services"].as_object().into_iter().flatten() {
+        // A build can need the one of another service, and Compose makes both.
+        check_service_build(clone_dir, config, name, &service["build"])?;
+        if service["provider"].is_object() {
+            bail!("service {name}: a provider is not allowed in a repository");
+        }
+    }
+    Ok(())
+}
+
+fn compose_config(text: &str) -> Result<Value> {
     // Warnings can follow the JSON.
-    let json = &config[config.find('{').unwrap_or(0)..];
-    let config: Value = serde_json::Deserializer::from_str(json)
+    let json = &text[text.find('{').unwrap_or(0)..];
+    serde_json::Deserializer::from_str(json)
         .into_iter()
         .next()
         .context("compose config is empty")?
-        .context("read compose config")?;
+        .context("read compose config")
+}
+
+fn check_service_build(
+    clone_dir: &Path,
+    config: &Value,
+    service: &str,
+    build: &Value,
+) -> Result<()> {
     let root = clone_dir.canonicalize().context("resolve checkout")?;
     let inside = |path: &str| {
         let path = root.join(path);
@@ -529,7 +567,10 @@ fn check_compose_build(clone_dir: &Path, config: &str, service: &str) -> Result<
         Ok(())
     };
     let remote = |source: &str| source.contains("://") || source.starts_with("service:");
-    let build = &config["services"][service]["build"];
+    let outside = |path: &str| inside(path).is_err();
+    compose_guard::check_build(build, &outside).map_err(|what| {
+        anyhow::anyhow!("service {service}: {what} is not allowed in a repository")
+    })?;
     let contexts = build["additional_contexts"].as_object();
     for source in contexts
         .into_iter()
@@ -802,7 +843,8 @@ mod source_tests {
                 "services": {"web": {"build": build}},
                 "secrets": {"key": {"file": "/etc/shadow"}, "env": {"environment": "TOKEN"}}
             });
-            check_compose_build(&dir, &format!("{config}\nWARN[0000] a warning"), "web")
+            let config = compose_config(&format!("{config}\nWARN[0000] a warning")).unwrap();
+            check_compose_build(&dir, &config)
         };
         let context = root.to_string_lossy();
         check(json!({"context": context, "dockerfile": "Dockerfile"})).unwrap();
@@ -818,6 +860,43 @@ mod source_tests {
         ] {
             assert!(check(build.clone()).is_err(), "{build}");
         }
+        // Compose also builds what the chosen service needs (#678).
+        for other in [
+            json!({"build": {"context": "/"}}),
+            json!({"provider": {"type": "sh"}}),
+        ] {
+            let build = json!({"context": context, "additional_contexts": {"o": "service:other"}});
+            let config = json!({"services": {"web": {"build": build}, "other": other}});
+            assert!(check_compose_build(&dir, &config).is_err(), "{other}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "needs Docker"]
+    async fn real_containers_build_from_a_compose_file() {
+        let dir = parent("compose-real");
+        let clone = dir.join("src");
+        std::fs::create_dir_all(clone.join("app")).unwrap();
+        let compose = "services:\n  web:\n    build: ./app\n    image: nginx:alpine\n";
+        std::fs::write(clone.join("compose.yml"), compose).unwrap();
+        std::fs::write(clone.join("app/Dockerfile"), "FROM scratch\nLABEL a=b\n").unwrap();
+        let build = DesiredBuild {
+            id: format!("b{}", std::process::id()),
+            image_tag: format!("norix-build-test:{}", std::process::id()),
+            ..Default::default()
+        };
+        let runtime = Runtime::detect().await.unwrap();
+        let mut logs = Vec::new();
+        let done = runtime
+            .build_compose(&clone, "compose.yml", &build, &mut logs)
+            .await;
+        let format = "{{.Config.Labels.a}}";
+        let (_, label) = run_capture("docker", &["inspect", "-f", format, &build.image_tag]).await;
+        let own = format!("norix{}-web", build.id);
+        run_capture("docker", &["image", "rm", &build.image_tag, &own]).await;
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(done.is_ok(), "{done:?} {logs:?}");
+        assert_eq!(label.trim(), "b", "{logs:?}");
     }
 }

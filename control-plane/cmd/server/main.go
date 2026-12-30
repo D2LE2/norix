@@ -55,6 +55,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		paasv1connect.RegisterPreviewServiceHandler(server, api.NewPreviewService(appPool))
 		paasv1connect.RegisterWasmServiceHandler(server, api.NewWasmService(appPool))
 		paasv1connect.RegisterTeamServiceHandler(server, api.NewTeamService(appPool))
+		paasv1connect.RegisterJobServiceHandler(server, api.NewJobService(appPool))
 	}
 	connecthttp.Mount(apiMux, server)
 	mux.Handle("/api/", http.StripPrefix("/api", apiMux))
@@ -77,6 +78,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /api/apps/{workloadID}/deployments", api.AppDeploymentsHandler(appPool, systemPool))
 		mux.HandleFunc("/api/apps/{id}/deploy-key", api.DeployKeyHandler(appPool, systemPool, norixdb.AppDeployKey))
 		mux.HandleFunc("/api/compose/{id}/deploy-key", api.DeployKeyHandler(appPool, systemPool, norixdb.ComposeDeployKey))
+		api.GitConnections{AppPool: appPool, SystemPool: systemPool}.Register(mux)
 		mux.HandleFunc("GET /api/nodes/{nodeID}/resources", api.NodeResourcesHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/domains", api.DomainsHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/domains/{domainID}", api.DomainsHandler(appPool, systemPool))
@@ -93,6 +95,10 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("POST /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/ops/backups/{backupID}/download", api.OpsBackupDownloadHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/ops/backups/{backupID}/restore", api.OpsRestoreHandler(appPool, systemPool))
+		destination := api.BackupDestinationHandler(appPool, systemPool)
+		mux.HandleFunc("GET /api/ops/destination", destination)
+		mux.HandleFunc("PUT /api/ops/destination", destination)
+		mux.HandleFunc("POST /api/ops/destination/check", destination)
 		mux.HandleFunc("GET /api/ops/alerts", api.OpsAlertsHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/ops/logs/ingest", api.OpsLogsIngestHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/webhooks/github", api.GitHubPreviewWebhook(appPool))
@@ -239,6 +245,7 @@ func main() {
 			go localruntime.Start(leaderCtx, systemPool, logger)
 			go ops.Start(leaderCtx, systemPool, logger)
 			go runLeaderCleanup(leaderCtx, systemPool, logger)
+			go runJobs(leaderCtx, systemPool, logger)
 			if autoscaler.Enabled() {
 				logger.Info("autoscaler enabled", "env", "NORIX_AUTOSCALER")
 				go autoscaler.Start(leaderCtx, systemPool, logger)
@@ -246,7 +253,7 @@ func main() {
 		})
 	}
 
-	handler := api.WithClientCertFingerprint(api.WithCORS(newHandler(authService)))
+	handler := api.WithRequestMetrics(api.WithClientCertFingerprint(api.WithCORS(newHandler(authService))))
 	server := &http.Server{
 		Addr:              httpAddress(),
 		Handler:           handler,
@@ -297,6 +304,34 @@ func haHolderID() string {
 		hostname = "unknown"
 	}
 	return fmt.Sprintf("%s-%d", hostname, os.Getpid())
+}
+
+// runJobs starts the scheduled jobs (#482) and moves the restores of volumes (#484). An old leader that has not noticed it yet does no harm: the
+// database gives each time once.
+func runJobs(ctx context.Context, systemPool *pgxpool.Pool, logger *slog.Logger) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		nodes, err := norixdb.RunDueJobs(ctx, systemPool)
+		if err != nil && ctx.Err() == nil {
+			logger.Error("scheduled jobs", "error", err)
+		}
+		for _, node := range nodes {
+			api.NotifyDesiredChanged(node)
+		}
+		moved, err := norixdb.AdvanceVolumeRestores(ctx, systemPool)
+		if err != nil && ctx.Err() == nil {
+			logger.Error("restore volumes", "error", err)
+		}
+		if moved {
+			api.NotifyDesiredChanged("")
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 // runLeaderCleanup owns session expiry, stale nodes, orphan reschedule, and purge.

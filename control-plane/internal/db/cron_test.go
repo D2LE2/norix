@@ -44,3 +44,36 @@ func TestCronNext(t *testing.T) {
 		t.Errorf("31 February: %v", got)
 	}
 }
+
+func TestCronNextWhenTheClockChanges(t *testing.T) {
+	for _, c := range []struct{ text, place, after, want string }{
+		{"0 9 * * *", "Europe/Madrid", "2026-12-25T10:00:00Z", "2026-12-26T08:00:00Z"},
+		{"0 9 * * *", "Asia/Kolkata", "2026-12-25T10:00:00Z", "2026-12-26T03:30:00Z"},
+		// Madrid, 29 March 2026: from 2:00 to 3:00. 2:30 does not exist.
+		{"30 2 * * *", "Europe/Madrid", "2026-03-28T12:00:00Z", "2026-03-29T01:30:00Z"},
+		{"30 2 * * *", "Europe/Madrid", "2026-03-29T01:30:00Z", "2026-03-30T00:30:00Z"},
+		{"0 * * * *", "Europe/Madrid", "2026-03-29T00:30:00Z", "2026-03-29T01:00:00Z"},
+		// Madrid, 25 October 2026: 2:30 comes twice, at 0:30 and at 1:30 UTC.
+		{"30 2 * * *", "Europe/Madrid", "2026-10-24T12:00:00Z", "2026-10-25T00:30:00Z"},
+		{"30 2 * * *", "Europe/Madrid", "2026-10-25T00:30:00Z", "2026-10-26T01:30:00Z"},
+		{"30 2 * * *", "Europe/Madrid", "2026-10-25T01:10:00Z", "2026-10-26T01:30:00Z"},
+		{"30 * * * *", "Europe/Madrid", "2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z"},
+		// New York changes on another day, and Lord Howe by half an hour.
+		{"30 1 * * *", "America/New_York", "2026-11-01T05:30:00Z", "2026-11-02T06:30:00Z"},
+		{"15 2 * * *", "Australia/Lord_Howe", "2026-10-03T00:00:00Z", "2026-10-03T15:45:00Z"},
+	} {
+		schedule, err := parseCron(c.text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		place, err := time.LoadLocation(c.place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		after, _ := time.Parse(time.RFC3339, c.after)
+		got, ok := schedule.nextIn(after, place)
+		if !ok || got.UTC().Format(time.RFC3339) != c.want {
+			t.Errorf("%s in %s after %s: %v, want %s", c.text, c.place, c.after, got.UTC(), c.want)
+		}
+	}
+}

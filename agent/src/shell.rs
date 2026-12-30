@@ -1,65 +1,72 @@
 //! Agent-side web shell bridge (#196 / ADR-006).
-//! WebSocket to CP `/api/agent/shell-ws` → allowlisted `docker exec` or host shell.
+//! WebSocket to the panel, `/api/agent/shell-ws`. Each session is a shell with its own terminal: in the
+//! container of an app (`docker exec`), or on the node when that is allowed.
 
 use std::collections::HashMap;
-use std::process::Stdio;
 use std::sync::Arc;
+use std::time::Duration;
 
-use anyhow::{Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use futures_util::stream::SplitSink;
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::process::{ChildStdin, Command};
-use tokio::sync::Mutex;
-use tokio_tungstenite::tungstenite::http::Request;
+use tokio::process::Command;
+use tokio::sync::{mpsc, oneshot, Mutex};
+use tokio::time::timeout;
+use tokio_tungstenite::tungstenite::handshake::{client::generate_key, derive_accept_key};
+use tokio_tungstenite::tungstenite::protocol::Role;
 use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
-use tracing::{info, warn};
+use tokio_tungstenite::WebSocketStream;
+use tracing::{debug, info, warn};
 
-use crate::client::NodeState;
-use crate::runtime;
+use crate::client::{AgentClient, NodeState};
 
-type WsStream = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
+type Socket = WebSocketStream<reqwest::Upgraded>;
+type Sink = Arc<Mutex<SplitSink<Socket, Message>>>;
 
-#[derive(Debug, Deserialize)]
+/// The panel sends a ping every 30 seconds: with no news in this time, the connection is lost.
+const SILENCE: Duration = Duration::from_secs(90);
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 struct InFrame {
     #[serde(rename = "type")]
     kind: String,
-    #[serde(default)]
     data: String,
-    #[serde(default)]
     session_id: String,
-    #[serde(default)]
     mode: String,
-    #[serde(default)]
     workload_id: String,
-    #[serde(default)]
     shell: String,
+    cols: u16,
+    rows: u16,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 struct OutFrame<'a> {
     #[serde(rename = "type")]
     kind: &'a str,
+    session_id: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     data: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    message: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    session_id: Option<&'a str>,
+    message: Option<String>,
 }
 
-fn ws_url(control_plane_url: &str) -> String {
-    let base = control_plane_url.trim_end_matches('/');
-    if let Some(rest) = base.strip_prefix("https://") {
-        format!("wss://{rest}/api/agent/shell-ws")
-    } else if let Some(rest) = base.strip_prefix("http://") {
-        format!("ws://{rest}/api/agent/shell-ws")
-    } else {
-        format!("{base}/api/agent/shell-ws")
-    }
+enum Input {
+    Data(Vec<u8>),
+    Size(pty_process::Size),
 }
+
+/// What the bridge keeps of an open session. Dropping it closes the session.
+struct Session {
+    input: mpsc::Sender<Input>,
+    _open: oneshot::Sender<()>,
+}
+
+/// Variable with the id of the session, to find its programs inside the container.
+const MARK: &str = "NORIX_TERMINAL";
 
 fn allowlisted_shell(requested: &str) -> Option<String> {
     let s = requested.trim();
@@ -84,244 +91,334 @@ fn host_shell_enabled() -> bool {
 }
 
 /// Reconnect loop — spawn from `main`.
-pub async fn run_bridge(
-    control_plane_url: String,
-    state: Arc<Mutex<NodeState>>,
-    engine: &'static str,
-) {
-    let mut backoff = std::time::Duration::from_secs(2);
-    let max_backoff = std::time::Duration::from_secs(60);
+pub async fn run_bridge(client: AgentClient, state: Arc<Mutex<NodeState>>, engine: &'static str) {
+    let mut wait = Duration::from_secs(2);
+    let mut last = String::new();
     loop {
-        let token = { state.lock().await.node_token.clone() };
-        match bridge_once(&control_plane_url, &token, engine).await {
-            Ok(()) => backoff = std::time::Duration::from_secs(2),
-            Err(err) => {
-                let msg = format!("{err:#}");
-                // Feature off / not routed: stay quiet (operator enables NORIX_WEB_SHELL=1).
-                let quiet = msg.contains("412")
-                    || msg.contains("Precondition")
-                    || msg.contains("disabled")
-                    || msg.contains("404")
-                    || msg.contains("403")
-                    || msg.contains("connect shell ws");
-                if quiet {
-                    tracing::debug!(%err, "shell bridge unavailable; backing off");
-                    backoff = std::time::Duration::from_secs(30);
-                } else {
-                    warn!(%err, "shell bridge disconnected");
+        let token = state.lock().await.node_token.clone();
+        match connect(&client, &token).await {
+            Ok(Some(socket)) => {
+                info!("web terminal connected to the panel");
+                last.clear();
+                wait = Duration::from_secs(2);
+                if let Err(error) = serve(socket, engine).await {
+                    warn!(error = %format!("{error:#}"), "web terminal disconnected");
+                }
+            }
+            Ok(None) => {
+                debug!("the web terminal is off in the panel");
+                wait = Duration::from_secs(30);
+            }
+            // The same reason only once: it tries again for as long as the agent runs.
+            Err(error) => {
+                let reason = format!("{error:#}");
+                if reason != last {
+                    warn!(error = %reason, "the web terminal cannot connect to the panel");
+                    last = reason;
                 }
             }
         }
-        tokio::time::sleep(backoff).await;
-        backoff = (backoff * 2).min(max_backoff);
+        tokio::time::sleep(wait).await;
+        wait = (wait * 2).min(Duration::from_secs(60));
     }
 }
 
-async fn bridge_once(control_plane_url: &str, token: &str, engine: &'static str) -> Result<()> {
-    let url = ws_url(control_plane_url);
-    let req = Request::builder()
-        .uri(&url)
-        .header("Authorization", format!("Bearer {token}"))
-        .body(())
-        .context("build shell ws request")?;
-    let (ws, _) = connect_async(req).await.context("connect shell ws")?;
-    info!("shell bridge connected");
-    let (write_half, mut read_half) = ws.split();
-    let write = Arc::new(Mutex::new(write_half));
-    let stdins: Arc<Mutex<HashMap<String, ChildStdin>>> = Arc::new(Mutex::new(HashMap::new()));
+/// `None` when the panel has the web terminal off.
+async fn connect(client: &AgentClient, token: &str) -> Result<Option<Socket>> {
+    let key = generate_key();
+    let response = client.open_shell(token, &key).await?;
+    match response.status().as_u16() {
+        101 => {}
+        412 => return Ok(None),
+        status => {
+            let body = response.text().await.unwrap_or_default();
+            bail!(
+                "the panel answered {status}: {}",
+                body.lines().next().unwrap_or_default()
+            );
+        }
+    }
+    let accept = response.headers().get("sec-websocket-accept");
+    ensure!(
+        accept
+            .is_some_and(|value| value.as_bytes() == derive_accept_key(key.as_bytes()).as_bytes()),
+        "the answer is not from a WebSocket: is there a proxy that does not let them through?"
+    );
+    let stream = response.upgrade().await.context("open the WebSocket")?;
+    Ok(Some(
+        WebSocketStream::from_raw_socket(stream, Role::Client, None).await,
+    ))
+}
 
-    while let Some(msg) = read_half.next().await {
-        let msg = msg.context("read shell ws")?;
-        let text = match msg {
-            Message::Text(t) => t.to_string(),
-            Message::Binary(b) => String::from_utf8_lossy(&b).to_string(),
-            Message::Ping(p) => {
-                let mut w = write.lock().await;
-                let _ = w.send(Message::Pong(p)).await;
+/// Returns when the connection ends. Its sessions end with it.
+async fn serve(socket: Socket, engine: &'static str) -> Result<()> {
+    let (sink, mut incoming) = socket.split();
+    let sink = Arc::new(Mutex::new(sink));
+    let mut sessions: HashMap<String, Session> = HashMap::new();
+    while let Some(message) = timeout(SILENCE, incoming.next())
+        .await
+        .context("the panel does not answer")?
+    {
+        let text = match message.context("read")? {
+            Message::Text(text) => text,
+            Message::Close(_) => break,
+            Message::Ping(_) => {
+                // The library has the answer ready, and sends it with the next write.
+                sink.lock().await.flush().await.context("write")?;
                 continue;
             }
-            Message::Close(_) => break,
             _ => continue,
         };
-        let frame: InFrame = match serde_json::from_str(&text) {
-            Ok(f) => f,
-            Err(_) => continue,
+        let Ok(frame) = serde_json::from_str::<InFrame>(&text) else {
+            continue;
         };
         match frame.kind.as_str() {
             "session" => {
-                let write_c = Arc::clone(&write);
-                let stdins_c = Arc::clone(&stdins);
+                sessions.retain(|_, session| !session.input.is_closed());
+                let (input, keys) = mpsc::channel(1024);
+                let (_open, closed) = oneshot::channel();
+                sessions.insert(frame.session_id.clone(), Session { input, _open });
+                let sink = Arc::clone(&sink);
                 tokio::spawn(async move {
-                    if let Err(err) = run_session(write_c, stdins_c, frame, engine).await {
-                        warn!(%err, "shell session failed");
-                    }
+                    let (kind, message) =
+                        match run_session(&sink, &frame, keys, closed, engine).await {
+                            Ok(code) => ("exit", format!("exit {code}")),
+                            Err(error) => ("error", format!("{error:#}")),
+                        };
+                    send(&sink, kind, &frame.session_id, None, Some(message)).await;
                 });
             }
-            "stdin" => {
-                if let Ok(bytes) = B64.decode(frame.data.as_bytes()) {
-                    let mut map = stdins.lock().await;
-                    let stdin = if !frame.session_id.is_empty() {
-                        map.get_mut(&frame.session_id)
-                    } else {
-                        map.values_mut().next()
-                    };
-                    if let Some(stdin) = stdin {
-                        let _ = stdin.write_all(&bytes).await;
-                        let _ = stdin.flush().await;
-                    }
+            "close" => drop(sessions.remove(&frame.session_id)),
+            "stdin" | "resize" => {
+                let input = if frame.kind == "resize" {
+                    Input::Size(size(&frame))
+                } else {
+                    Input::Data(B64.decode(&frame.data).unwrap_or_default())
+                };
+                if let Some(session) = sessions.get(&frame.session_id) {
+                    // Full: the program does not read. To wait would stop the other sessions.
+                    let _ = session.input.try_send(input);
                 }
             }
-            "resize" | "pong" => {}
             _ => {}
         }
     }
     Ok(())
 }
 
-async fn send_out(
-    write: &Arc<Mutex<futures_util::stream::SplitSink<WsStream, Message>>>,
-    frame: OutFrame<'_>,
-) {
-    if let Ok(payload) = serde_json::to_string(&frame) {
-        let mut w = write.lock().await;
-        let _ = w.send(Message::Text(payload.into())).await;
+fn size(frame: &InFrame) -> pty_process::Size {
+    pty_process::Size::new(frame.rows.max(1), frame.cols.max(1))
+}
+
+async fn send(sink: &Sink, kind: &str, id: &str, data: Option<&[u8]>, message: Option<String>) {
+    let frame = OutFrame {
+        kind,
+        session_id: id,
+        data: data.map(|bytes| B64.encode(bytes)),
+        message,
+    };
+    if let Ok(text) = serde_json::to_string(&frame) {
+        let _ = sink.lock().await.send(Message::Text(text.into())).await;
     }
 }
 
+/// The newest container of the app that is running here. Its name has the id of the replica.
+async fn running_container(engine: &str, workload_id: &str) -> Result<String> {
+    let label = format!("label=norix.workload_id={workload_id}");
+    let output = Command::new(engine)
+        // Not one of a stack: its image could have the label of another app.
+        .args(["ps", "--filter", &label, "--filter", "status=running"])
+        .args([
+            "--format",
+            "{{if not (.Label \"norix.stack_id\")}}{{.ID}}{{end}}",
+        ])
+        .output()
+        .await
+        .context("look for the container of the app")?;
+    let ids = String::from_utf8_lossy(&output.stdout);
+    let newest = ids.split_whitespace().next();
+    Ok(newest
+        .context("the app is not running on this node")?
+        .into())
+}
+
+/// Runs the shell until it ends, or until the panel closes the session. Returns its exit code.
 async fn run_session(
-    write: Arc<Mutex<futures_util::stream::SplitSink<WsStream, Message>>>,
-    stdins: Arc<Mutex<HashMap<String, ChildStdin>>>,
-    frame: InFrame,
+    sink: &Sink,
+    frame: &InFrame,
+    mut keys: mpsc::Receiver<Input>,
+    closed: oneshot::Receiver<()>,
     engine: &'static str,
-) -> Result<()> {
-    let session_id = frame.session_id.clone();
-    let shell = allowlisted_shell(&frame.shell).context("shell not allowlisted")?;
-    let mode = if frame.mode.is_empty() {
-        "workload"
+) -> Result<i32> {
+    let id = &frame.session_id;
+    let shell = allowlisted_shell(&frame.shell).context("this shell is not allowed")?;
+    let container = if frame.mode == "host" {
+        ensure!(
+            host_shell_enabled(),
+            "the terminal of the node is off: set NORIX_NODE_HOST_SHELL=1 on the node"
+        );
+        None
     } else {
-        frame.mode.as_str()
+        ensure!(!frame.workload_id.is_empty(), "the app is missing");
+        Some(running_container(engine, &frame.workload_id).await?)
+    };
+    // Without a language, bash does not take accents.
+    let start = format!("LANG=${{LANG:-C.UTF-8}} exec {shell} -i");
+    let command = match &container {
+        Some(container) => pty_process::Command::new(engine)
+            .args(["exec", "-it", "-e", "TERM=xterm-256color", "-e"])
+            .arg(format!("{MARK}={id}"))
+            .args([container.as_str(), &shell, "-c", &start]),
+        None => pty_process::Command::new(&shell)
+            .env("TERM", "xterm-256color")
+            .args(["-c", &start]),
     };
 
-    let mut cmd = if mode == "host" {
-        if !host_shell_enabled() {
-            anyhow::bail!("host shell disabled on agent (NORIX_NODE_HOST_SHELL)");
-        }
-        let mut c = Command::new(&shell);
-        c.arg("-i");
-        c
-    } else {
-        let wl = frame.workload_id.trim();
-        if wl.is_empty() {
-            anyhow::bail!("workload_id required");
-        }
-        let cname = runtime::container_name_for_shell(wl);
-        let mut c = Command::new(engine);
-        c.args(["exec", "-i", &cname, &shell, "-i"]);
-        c
-    };
-    cmd.stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+    let (pty, pts) = pty_process::open().context("open a terminal")?;
+    pty.resize(size(frame)).context("size of the terminal")?;
+    let mut child = command
+        .kill_on_drop(true)
+        .spawn(pts)
+        .context("start the shell")?;
+    let (mut output, mut input) = pty.into_split();
+    send(sink, "ready", id, None, None).await;
 
-    let mut child = match cmd.spawn() {
-        Ok(c) => c,
-        Err(err) => {
-            send_out(
-                &write,
-                OutFrame {
-                    kind: "error",
-                    data: None,
-                    message: Some(&format!("spawn: {err}")),
-                    session_id: Some(&session_id),
-                },
-            )
-            .await;
-            return Err(err.into());
+    let write = async {
+        while let Some(event) = keys.recv().await {
+            let _ = match event {
+                Input::Data(bytes) => input.write_all(&bytes).await,
+                Input::Size(size) => input.resize(size).map_err(std::io::Error::other),
+            };
+        }
+        // The session was closed.
+    };
+    let read = async {
+        let mut buffer = [0u8; 8192];
+        while let Ok(count @ 1..) = output.read(&mut buffer).await {
+            send(sink, "stdout", id, Some(&buffer[..count]), None).await;
         }
     };
+    let ended = async {
+        tokio::pin!(read);
+        tokio::select! {
+            () = &mut read => {}
+            // Something in the background can keep the terminal open.
+            _ = child.wait() => { let _ = timeout(Duration::from_secs(1), &mut read).await; }
+        }
+        child.wait().await
+    };
+    tokio::select! {
+        status = ended => return Ok(status.context("wait for the shell")?.code().unwrap_or(-1)),
+        () = write => {}
+        _ = closed => {}
+    }
 
-    let stdin = child.stdin.take().context("stdin")?;
-    let mut stdout = child.stdout.take().context("stdout")?;
-    let mut stderr = child.stderr.take().context("stderr")?;
-    stdins.lock().await.insert(session_id.clone(), stdin);
+    // Docker does not end what it started with `exec` when its client goes away.
+    if let Some(container) = &container {
+        let hang_up = format!(
+            "for p in /proc/[0-9]*; do grep -qs {MARK}={id} $p/environ && kill -HUP ${{p#/proc/}}; done"
+        );
+        let mut kill = Command::new(engine);
+        kill.args(["exec", container, "/bin/sh", "-c", &hang_up])
+            .kill_on_drop(true);
+        let _ = timeout(Duration::from_secs(10), kill.output()).await;
+    }
+    // This hangs up a shell of the node.
+    drop((output, input));
+    let _ = timeout(Duration::from_secs(2), child.wait()).await;
+    Ok(-1)
+}
 
-    send_out(
-        &write,
-        OutFrame {
-            kind: "ready",
-            data: None,
-            message: None,
-            session_id: Some(&session_id),
-        },
-    )
-    .await;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::net::TcpListener;
+    use tokio_tungstenite::accept_hdr_async;
+    use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
 
-    let w_out = Arc::clone(&write);
-    let sid = session_id.clone();
-    let out_task = tokio::spawn(async move {
-        let mut buf = [0u8; 4096];
-        loop {
-            match stdout.read(&mut buf).await {
-                Ok(0) => break,
-                Ok(n) => {
-                    send_out(
-                        &w_out,
-                        OutFrame {
-                            kind: "stdout",
-                            data: Some(B64.encode(&buf[..n])),
-                            message: None,
-                            session_id: Some(&sid),
-                        },
-                    )
-                    .await;
+    async fn listen() -> (TcpListener, AgentClient) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/api", listener.local_addr().unwrap());
+        (listener, AgentClient::new(url).unwrap())
+    }
+
+    /// #698: a panel that is only a WebSocket server opens two shells of the node.
+    #[tokio::test]
+    async fn two_shells_with_their_own_terminal() {
+        std::env::set_var("NORIX_NODE_HOST_SHELL", "1");
+        let (listener, client) = listen().await;
+        let panel = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            #[allow(clippy::result_large_err)]
+            let check = |request: &Request, response: Response| {
+                assert_eq!(request.uri().path(), "/api/agent/shell-ws");
+                assert_eq!(request.headers()["authorization"], "Bearer secret");
+                Ok(response)
+            };
+            let mut socket = accept_hdr_async(stream, check).await.unwrap();
+            let say = |value: serde_json::Value| Message::Text(value.to_string().into());
+            for (id, rows) in [("a", 30), ("b", 40)] {
+                let start = serde_json::json!({"type": "session", "session_id": id, "mode": "host", "cols": 90, "rows": rows});
+                socket.send(say(start)).await.unwrap();
+            }
+            let keys = B64.encode("printf '<áé%s>' \"$(stty size)\"; sleep 4343\r");
+            for id in ["a", "b"] {
+                let input = serde_json::json!({"type": "stdin", "session_id": id, "data": keys});
+                socket.send(say(input)).await.unwrap();
+            }
+            let mut seen: HashMap<String, Vec<u8>> = HashMap::new();
+            let mut ended = Vec::new();
+            while ended.len() < 2 {
+                let Message::Text(text) = socket.next().await.unwrap().unwrap() else {
+                    continue;
+                };
+                let frame: InFrame = serde_json::from_str(&text).unwrap();
+                match frame.kind.as_str() {
+                    "stdout" => {
+                        let output = seen.entry(frame.session_id.clone()).or_default();
+                        output.extend(B64.decode(&frame.data).unwrap());
+                        let rows = if frame.session_id == "a" { 30 } else { 40 };
+                        if String::from_utf8_lossy(output).contains(&format!("<áé{rows} 90>")) {
+                            // It ends although the program is still running.
+                            let end = serde_json::json!({"type": "close", "session_id": frame.session_id});
+                            socket.send(say(end)).await.unwrap();
+                        }
+                    }
+                    "exit" => ended.push(frame.session_id),
+                    kind => assert_eq!(kind, "ready"),
                 }
-                Err(_) => break,
+            }
+        });
+        let socket = connect(&client, "secret").await.unwrap().unwrap();
+        let bridge = tokio::spawn(serve(socket, "docker"));
+        timeout(Duration::from_secs(20), panel)
+            .await
+            .unwrap()
+            .unwrap();
+        let _ = timeout(Duration::from_secs(5), bridge).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn says_why_it_cannot_connect() {
+        for (answer, reason) in [
+            ("412 Precondition Failed", None),
+            (
+                "401 Unauthorized",
+                Some("the panel answered 401: bad token"),
+            ),
+        ] {
+            let (listener, client) = listen().await;
+            tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let answer = format!("HTTP/1.1 {answer}\r\nContent-Length: 9\r\n\r\nbad token");
+                stream.write_all(answer.as_bytes()).await.unwrap();
+            });
+            match (connect(&client, "secret").await, reason) {
+                (Ok(None), None) => {}
+                (Err(error), Some(reason)) => assert_eq!(format!("{error:#}"), reason),
+                (other, _) => panic!("{answer}: {:?}", other.map(|socket| socket.is_some())),
             }
         }
-    });
-    let w_err = Arc::clone(&write);
-    let sid_e = session_id.clone();
-    let err_task = tokio::spawn(async move {
-        let mut buf = [0u8; 4096];
-        loop {
-            match stderr.read(&mut buf).await {
-                Ok(0) => break,
-                Ok(n) => {
-                    send_out(
-                        &w_err,
-                        OutFrame {
-                            kind: "stderr",
-                            data: Some(B64.encode(&buf[..n])),
-                            message: None,
-                            session_id: Some(&sid_e),
-                        },
-                    )
-                    .await;
-                }
-                Err(_) => break,
-            }
-        }
-    });
-
-    let status = child.wait().await;
-    out_task.abort();
-    err_task.abort();
-    stdins.lock().await.remove(&session_id);
-
-    let msg = match status {
-        Ok(s) => format!("exit {}", s.code().unwrap_or(-1)),
-        Err(e) => format!("wait: {e}"),
-    };
-    send_out(
-        &write,
-        OutFrame {
-            kind: "exit",
-            data: None,
-            message: Some(&msg),
-            session_id: Some(&session_id),
-        },
-    )
-    .await;
-    Ok(())
+    }
 }

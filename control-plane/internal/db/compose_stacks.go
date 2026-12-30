@@ -34,6 +34,8 @@ type ComposeStack struct {
 	ID                 string
 	OrganizationID     string
 	ProjectID          string
+	EnvironmentID      string
+	NetworkName        string // empty: the one of the project
 	Name               string
 	GitURL             string
 	GitRef             string
@@ -80,6 +82,7 @@ type ComposeStackLog struct {
 // CreateComposeStackInput is what the API accepts to create a stack.
 type CreateComposeStackInput struct {
 	ProjectID      string
+	EnvironmentID  string // empty: Production
 	Name           string
 	GitURL         string
 	GitRef         string
@@ -105,7 +108,8 @@ const composeStackColumns = `
 	id::text, organization_id::text, project_id::text, name, git_url, git_ref, compose_path,
 	COALESCE(assigned_node_id::text, ''), desired_action, desired_generation, observed_generation,
 	status, message, services::text, created_at, updated_at,
-	public_services::text, domains::text, volumes::text, purge_volumes`
+	public_services::text, domains::text, volumes::text, purge_volumes, environment_id::text,
+	(SELECT ` + environmentNetworkSQL + ` FROM environments e WHERE e.id = environment_id)`
 
 func scanComposeStack(row pgx.Row) (ComposeStack, error) {
 	var item ComposeStack
@@ -114,7 +118,7 @@ func scanComposeStack(row pgx.Row) (ComposeStack, error) {
 		&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.GitURL, &item.GitRef, &item.ComposePath,
 		&item.AssignedNodeID, &item.DesiredAction, &item.DesiredGeneration, &item.ObservedGeneration,
 		&item.Status, &item.Message, &services, &item.CreatedAt, &item.UpdatedAt,
-		&publicJSON, &domainsJSON, &volumesJSON, &item.PurgeVolumes,
+		&publicJSON, &domainsJSON, &volumesJSON, &item.PurgeVolumes, &item.EnvironmentID, &item.NetworkName,
 	)
 	if err != nil {
 		return ComposeStack{}, err
@@ -159,22 +163,26 @@ func withTenantTx(ctx context.Context, pool *pgxpool.Pool, tenantID string, fn f
 func CreateComposeStack(ctx context.Context, pool *pgxpool.Pool, tenantID string, in CreateComposeStackInput, actor AuditActor) (ComposeStack, error) {
 	var out ComposeStack
 	err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		environmentID, err := ResolveWorkloadEnvironmentID(ctx, tx, in.ProjectID, in.EnvironmentID, "")
+		if err != nil {
+			return err
+		}
 		// The FK alone would accept another tenant's project id, so select it under RLS.
 		row := tx.QueryRow(ctx, `
-			INSERT INTO compose_stacks (organization_id, project_id, name, git_url, git_ref, compose_path)
-			SELECT $1::uuid, p.id, $3, $4, $5, $6
+			INSERT INTO compose_stacks (organization_id, project_id, name, git_url, git_ref, compose_path, environment_id)
+			SELECT $1::uuid, p.id, $3, $4, $5, $6, $7::uuid
 			FROM projects p
 			WHERE p.id = $2::uuid AND p.organization_id = $1::uuid
 			RETURNING `+composeStackColumns,
-			tenantID, in.ProjectID, in.Name, in.GitURL, in.GitRef, in.ComposePath,
+			tenantID, in.ProjectID, in.Name, in.GitURL, in.GitRef, in.ComposePath, environmentID,
 		)
 		item, err := scanComposeStack(row)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("project not found")
 		}
 		if err != nil {
-			if strings.Contains(err.Error(), "compose_stacks_project_id_name_key") {
-				return fmt.Errorf("a stack named %q already exists in this project", in.Name)
+			if strings.Contains(err.Error(), "compose_stacks_environment_id_name_key") {
+				return fmt.Errorf("a stack named %q already exists in this environment", in.Name)
 			}
 			return err
 		}
@@ -352,7 +360,7 @@ func SetComposeStackAction(ctx context.Context, pool *pgxpool.Pool, tenantID, st
 }
 
 // ClaimComposeStacksForNode assigns unplaced stacks to a Docker-capable node.
-// Stacks of a project stay on one node so they can share networks (#144).
+// Stacks that share a network stay on one node (#144).
 func ClaimComposeStacksForNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (int64, error) {
 	var claimed int64
 	err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
@@ -369,7 +377,10 @@ func ClaimComposeStacksForNode(ctx context.Context, pool *pgxpool.Pool, tenantID
 			  )
 			  AND NOT EXISTS (
 				SELECT 1 FROM compose_stacks other
+				JOIN environments oe ON oe.id = other.environment_id
+				JOIN environments e ON e.id = s.environment_id
 				WHERE other.project_id = s.project_id
+				  AND (oe.id = e.id OR NOT oe.isolated AND NOT e.isolated)
 				  AND other.assigned_node_id IS NOT NULL
 				  AND other.assigned_node_id <> $2::uuid
 			  )`, tenantID, nodeID)

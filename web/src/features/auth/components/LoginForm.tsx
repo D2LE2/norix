@@ -32,6 +32,15 @@ async function listProviders(kind: Provider['kind']): Promise<Provider[]> {
   return (Array.isArray(items) ? items : []).map((item) => ({ ...item, kind }))
 }
 
+const SSO_BROWSER = 'norix.sso'
+
+/** The number comes back with the session: a link that somebody else made does not have it (#678). */
+function startSSO(kind: Provider['kind'], id: string) {
+  const browser = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  sessionStorage.setItem(SSO_BROWSER, browser)
+  window.location.assign(`${apiOrigin()}/auth/${kind}/start?provider_id=${encodeURIComponent(id)}&browser=${browser}`)
+}
+
 /** Email and password first. The code of the phone is a second step, and only when the account has it. */
 export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthenticated: (user: SessionUser) => void; initialEmail?: string }) {
   const { t, apiError } = useLocale()
@@ -46,9 +55,21 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
   const [enrollment, setEnrollment] = useState<{ token: string; secret: string; url: string } | null>(null)
 
   useEffect(() => {
-    const ssoToken = new URLSearchParams(window.location.search).get('sso_token')
+    const answer = new URLSearchParams(window.location.hash.slice(1))
+    const ssoToken = answer.get('sso_token')
     if (ssoToken) {
-      void completeSSO(ssoToken)
+      const browser = sessionStorage.getItem(SSO_BROWSER)
+      sessionStorage.removeItem(SSO_BROWSER)
+      window.history.replaceState({}, '', '/login')
+      if (browser && browser === answer.get('browser')) {
+        void completeSSO(ssoToken)
+        return
+      }
+      setError(t('auth.ssoOtherBrowser'))
+    }
+    const saml = new URLSearchParams(window.location.search).get('saml')
+    if (saml) {
+      startSSO('saml', saml)
       return
     }
     void Promise.all([listProviders('oidc'), listProviders('saml')])
@@ -62,7 +83,6 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
       sessionStore.save(token, toSessionUser())
       const user = toSessionUser((await authClient.getCurrentUser(create(GetCurrentUserRequestSchema, {}))).user)
       sessionStore.save(token, user)
-      window.history.replaceState({}, '', '/login')
       onAuthenticated(user)
     } catch (cause) {
       sessionStore.clear()
@@ -109,7 +129,7 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
   // The keys keep the forms apart: without them, the button to go back becomes the one that sends.
   if (asksCode) {
     return (
-      <form key="code" className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+      <form key="code" className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
         {enrollment ? (
           <div className="flex flex-col gap-2 text-sm">
             <p>{t('auth.totpEnroll')}</p>
@@ -123,14 +143,14 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
         <FormField label={t('auth.totp')} help={t('auth.totpHint')} error={error}>
           {(field) => <Input {...field} name="totp" required autoFocus inputMode="numeric" autoComplete="one-time-code" disabled={busy} value={code} onChange={(event) => setCode(event.target.value)} />}
         </FormField>
-        <Button type="submit" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
         <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={goBack}>{t('auth.back')}</Button>
       </form>
     )
   }
 
   return (
-    <form key="password" className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form key="password" className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       <FormField label={t('auth.email')}>
         {(field) => <Input {...field} name="email" type="email" required autoComplete="username" disabled={busy} value={email} onChange={(event) => setEmail(event.target.value)} />}
       </FormField>
@@ -138,11 +158,9 @@ export function LoginForm({ onAuthenticated, initialEmail = '' }: { onAuthentica
         {(field) => <PasswordInput {...field} name="password" required autoComplete="current-password" disabled={busy} value={password} onChange={(event) => setPassword(event.target.value)} />}
       </FormField>
       {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
-      <Button type="submit" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
+      <Button type="submit" size="lg" className="w-full" disabled={busy}>{t(busy ? 'auth.signingIn' : 'auth.signIn')}</Button>
       {providers.map((provider) => (
-        <Button key={`${provider.kind}-${provider.id}`} type="button" variant="outline" className="w-full" disabled={busy} onClick={() => {
-          window.location.href = `${apiOrigin()}/auth/${provider.kind}/start?provider_id=${encodeURIComponent(provider.id)}`
-        }}>
+        <Button key={`${provider.kind}-${provider.id}`} type="button" variant="outline" className="w-full" disabled={busy} onClick={() => startSSO(provider.kind, provider.id)}>
           {t('auth.signInWith', { name: provider.name })}
         </Button>
       ))}

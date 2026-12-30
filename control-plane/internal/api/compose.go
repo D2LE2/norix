@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/D2LE2/norix/control-plane/internal/composeparse"
@@ -13,16 +15,34 @@ import (
 	"github.com/D2LE2/norix/control-plane/internal/gitssrf"
 )
 
+var composeClones = make(chan struct{}, 3)
+
 func (service WorkloadService) AnalyzeComposeFromGit(ctx context.Context, request *paasv1.AnalyzeComposeFromGitRequest) (*paasv1.AnalyzeComposeFromGitResponse, error) {
 	identity, ok := SessionFromContext(ctx)
 	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	// It makes the panel connect to the address: only for who can deploy it.
+	if err := requireMutator(identity); err != nil {
 		return nil, err
 	}
 	gitURL := strings.TrimSpace(request.GetGitUrl())
 	if gitURL == "" {
 		return nil, invalidArgument("git url is required")
 	}
-	stack, err := db.AnalyzeComposeFromGit(gitURL, request.GetGitRef(), request.GetComposePath())
+	// They use the disk of the panel.
+	select {
+	case composeClones <- struct{}{}:
+		defer func() { <-composeClones }()
+	default:
+		return nil, connect.NewError(connect.CodeResourceExhausted, "other repositories are being read: try again in a moment")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	stack, err := db.AnalyzeComposeFromGit(ctx, gitURL, request.GetGitRef(), request.GetComposePath())
+	if errors.Is(err, db.ErrHostedClone) {
+		return nil, failedPrecondition(err.Error())
+	}
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}
@@ -101,6 +121,7 @@ func (service WorkloadService) DeployComposeStack(ctx context.Context, request *
 		name := fmt.Sprintf("%s-%s", stackName, svc.Name)
 		wl := db.Workload{
 			ProjectID:      projectID,
+			EnvironmentID:  request.GetEnvironmentId(),
 			Name:           name,
 			Runtime:        "docker-compose",
 			Environment:    svc.Environment,

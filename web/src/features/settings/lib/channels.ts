@@ -11,11 +11,13 @@ export const KINDS = [
 export const EVENTS = [
   { value: 'deploy.failed', label: 'notify.event.deployFail' },
   { value: 'node.down', label: 'notify.event.nodeDown' },
+  { value: 'node.disk_low', label: 'notify.event.diskLow' },
   { value: 'backup.failed', label: 'notify.event.backupFail' },
+  { value: 'job.failed', label: 'notify.event.jobFail' },
   { value: 'deploy.succeeded', label: 'notify.event.deployOk' },
 ] as const satisfies ReadonlyArray<{ value: string; label: MessageKey }>
 
-export const FAILURES = ['deploy.failed', 'node.down', 'backup.failed']
+export const FAILURES = ['deploy.failed', 'node.down', 'backup.failed', 'job.failed', 'node.disk_low']
 export const EVERYTHING = [...FAILURES, 'deploy.succeeded']
 
 export type When = 'failures' | 'everything' | 'some'

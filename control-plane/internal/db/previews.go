@@ -25,6 +25,8 @@ type PRPreview struct {
 	CreatedAt       time.Time
 	// AppID is set only by ListPRPreviews.
 	AppID string
+	// PullURL is empty for the ones of the webhook of NORIX_GITHUB_WEBHOOK_SECRET: they are in github.com.
+	PullURL string
 }
 
 func ListPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) ([]PRPreview, error) {
@@ -38,7 +40,7 @@ func ListPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID
 	}
 	query := `
 		SELECT id::text, organization_id::text, project_id::text, repo, pr_number, status,
-		       preview_url, github_comment_id, ttl_seconds, expires_at, created_at
+		       preview_url, github_comment_id, ttl_seconds, expires_at, created_at, pull_url
 		FROM pr_previews WHERE organization_id = $1::uuid`
 	args := []any{tenantID}
 	if projectID != "" {
@@ -56,7 +58,7 @@ func ListPRPreviews(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID
 		var item PRPreview
 		if err := rows.Scan(
 			&item.ID, &item.OrganizationID, &item.ProjectID, &item.Repo, &item.PRNumber, &item.Status,
-			&item.PreviewURL, &item.GithubCommentID, &item.TTLSeconds, &item.ExpiresAt, &item.CreatedAt,
+			&item.PreviewURL, &item.GithubCommentID, &item.TTLSeconds, &item.ExpiresAt, &item.CreatedAt, &item.PullURL,
 		); err != nil {
 			return nil, err
 		}
@@ -124,14 +126,15 @@ func UpsertPRPreview(ctx context.Context, pool *pgxpool.Pool, tenantID string, p
 		return PRPreview{}, err
 	}
 	err = tx.QueryRow(ctx, `
-		INSERT INTO pr_previews (organization_id, project_id, repo, pr_number, status, preview_url, github_comment_id, ttl_seconds, expires_at)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO pr_previews (organization_id, project_id, repo, pr_number, status, preview_url, github_comment_id, ttl_seconds, expires_at, pull_url)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (organization_id, repo, pr_number) DO UPDATE SET
 			status = EXCLUDED.status,
 			preview_url = EXCLUDED.preview_url,
 			-- 0 is "not known here": the next message changes the same comment (#350).
 			github_comment_id = COALESCE(NULLIF(EXCLUDED.github_comment_id, 0), pr_previews.github_comment_id),
 			ttl_seconds = EXCLUDED.ttl_seconds,
+			pull_url = EXCLUDED.pull_url,
 			expires_at = CASE
 				WHEN pr_previews.status IN ('destroyed', 'failed') THEN EXCLUDED.expires_at
 				WHEN EXCLUDED.status IN ('pending', 'building') THEN EXCLUDED.expires_at
@@ -139,12 +142,12 @@ func UpsertPRPreview(ctx context.Context, pool *pgxpool.Pool, tenantID string, p
 			END,
 			updated_at = NOW()
 		RETURNING id::text, organization_id::text, project_id::text, repo, pr_number, status,
-		          preview_url, github_comment_id, ttl_seconds, expires_at, created_at`,
+		          preview_url, github_comment_id, ttl_seconds, expires_at, created_at, pull_url`,
 		tenantID, preview.ProjectID, preview.Repo, preview.PRNumber, preview.Status, preview.PreviewURL, preview.GithubCommentID,
-		preview.TTLSeconds, expiresAt,
+		preview.TTLSeconds, expiresAt, preview.PullURL,
 	).Scan(
 		&preview.ID, &preview.OrganizationID, &preview.ProjectID, &preview.Repo, &preview.PRNumber, &preview.Status,
-		&preview.PreviewURL, &preview.GithubCommentID, &preview.TTLSeconds, &preview.ExpiresAt, &preview.CreatedAt,
+		&preview.PreviewURL, &preview.GithubCommentID, &preview.TTLSeconds, &preview.ExpiresAt, &preview.CreatedAt, &preview.PullURL,
 	)
 	if err != nil {
 		return PRPreview{}, fmt.Errorf("upsert preview: %w", err)
@@ -175,11 +178,11 @@ func DestroyPRPreview(ctx context.Context, pool *pgxpool.Pool, tenantID, project
 		UPDATE pr_previews SET status = 'destroyed', preview_url = '', updated_at = NOW()
 		WHERE organization_id = $1::uuid AND project_id = $2::uuid AND repo = $3 AND pr_number = $4
 		RETURNING id::text, organization_id::text, project_id::text, repo, pr_number, status,
-		          preview_url, github_comment_id, ttl_seconds, expires_at, created_at`,
+		          preview_url, github_comment_id, ttl_seconds, expires_at, created_at, pull_url`,
 		tenantID, projectID, repo, prNumber,
 	).Scan(
 		&preview.ID, &preview.OrganizationID, &preview.ProjectID, &preview.Repo, &preview.PRNumber, &preview.Status,
-		&preview.PreviewURL, &preview.GithubCommentID, &preview.TTLSeconds, &preview.ExpiresAt, &preview.CreatedAt,
+		&preview.PreviewURL, &preview.GithubCommentID, &preview.TTLSeconds, &preview.ExpiresAt, &preview.CreatedAt, &preview.PullURL,
 	)
 	found := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {

@@ -15,7 +15,7 @@ export function DeployProgressSteps({ status, fromGit }: { status: string; fromG
   const steps = STEPS.filter((step) => fromGit || !step.git)
   const current = steps.findIndex((step) => step.id === status)
   return (
-    <ol className="nx-card flex flex-col gap-3 px-5 py-4 sm:flex-row sm:gap-8" aria-label={t('deploy.progress')}>
+    <ol className="nx-card flex flex-col gap-4 px-(--nx-pad) py-4 sm:flex-row sm:gap-8" aria-label={t('deploy.progress')}>
       {steps.map((step, index) => (
         <li key={step.id} aria-current={index === current ? 'step' : undefined} className={cn('flex items-center gap-2 text-sm', index > current ? 'text-fg-faint' : 'font-medium text-fg')}>
           {index < current ? (

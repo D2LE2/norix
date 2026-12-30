@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Runs the Playwright tests against a real control plane, with its web, and a real agent (#314).
-# Needs docker, jq, curl, openssl, npm packages of web/ and "npx playwright install chromium".
+# Needs docker, jq, curl, openssl, the packages of web/ (bun install) and "npx playwright install chromium".
 #
 #   test/smoke/browser.sh [arguments of playwright test]
 #
 # Env: NORIX_CP_BIN (with the web inside) and NORIX_AGENT_BIN, built when unset
 set -euo pipefail
 
-PG_PORT="${PG_PORT:-55434}"
+PG_PORT="${PG_PORT:-15434}"
 CP_PORT="${CP_PORT:-18320}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
 # shellcheck source=../lib/rpc.sh
 source "$ROOT/test/lib/rpc.sh"
-for tool in docker jq curl openssl npx; do
+for tool in docker jq curl openssl bun npx; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 
@@ -56,7 +56,7 @@ trap cleanup EXIT
 
 if [[ -z "${NORIX_CP_BIN:-}" ]]; then
   NORIX_CP_BIN="$WORK/norix-control-plane"
-  (cd "$ROOT/web" && npm run build >/dev/null)
+  (cd "$ROOT/web" && bun run build >/dev/null)
   # The copy in the repository is not changed.
   mkdir "$WORK/src"
   cp -r "$ROOT/control-plane" "$WORK/src/"
@@ -80,6 +80,7 @@ SECRETS_KEY="$(openssl rand -hex 32)"
   MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
   HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none \
   NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
+  NORIX_WEB_SHELL=1 NORIX_NODE_HOST_SHELL=1 \
   "$NORIX_CP_BIN" >"$WORK/cp.log" 2>&1) &
 CP_PID=$!
 wait_http_ok "$NORIX_CP_URL/healthz" 60
@@ -87,7 +88,7 @@ TOKEN="$(norix_rpc_ok v1.AuthService/CreateInitialAdmin \
   "{\"organizationName\":\"browser\",\"adminName\":\"Browser\",\"adminEmail\":\"$EMAIL\",\"adminPassword\":\"$PASSWORD\",\"bootstrapToken\":\"$(norix_bootstrap_token "$SECRETS_KEY")\"}" | jq -r .token)"
 JOIN="$(norix_rpc_ok v1.AgentService/CreateJoinToken '{"nodeName":"browser","ttlSeconds":3600}' "$TOKEN" | jq -r .token)"
 NORIX_CONTROL_PLANE_URL="$NORIX_CP_URL" NORIX_JOIN_TOKEN="$JOIN" NORIX_NODE_NAME=browser \
-  NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=1 "$NORIX_AGENT_BIN" >"$WORK/agent.log" 2>&1 &
+  NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=1 NORIX_NODE_HOST_SHELL=1 "$NORIX_AGENT_BIN" >"$WORK/agent.log" 2>&1 &
 AGENT_PID=$!
 for _ in $(seq 120); do
   [[ "$(sql "select count(*) from nodes where status='online' and docker_socket")" == 1 ]] && break

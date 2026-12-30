@@ -39,7 +39,7 @@ The full user reference, with examples, is [docs/user/cli.md](../docs/user/cli.m
 | `nodes` | List nodes |
 | `releases --workload-id …` | Release history |
 | `rollback --workload-id … [--release-id … \| --previous N]` | Rollback (default: previous release) |
-| `sandbox list\|create\|exec\|destroy\|run` | Ephemeral sandboxes (#50) |
+| `sandbox list\|create\|exec\|destroy\|run` | Experimental: temporary containers, not for code you do not trust (#50) |
 | `doctor [--ports …] [--domain …] [--disk-path …]` | Read-only host prerequisite check (#34) |
 | `completions bash\|zsh\|fish\|…` | Shell completions |
 

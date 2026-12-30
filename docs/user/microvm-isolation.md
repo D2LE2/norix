@@ -1,5 +1,7 @@
 # Micro-VM isolation model (#46)
 
+> **Experimental.** The guest starts, but it does not run the command of your image yet ([#342](https://github.com/D2LE2/norix/issues/342)), so it is not useful for a real app. It is planned for [v1.3.0](https://github.com/D2LE2/norix/milestone/6).
+
 Norix can place apps in a **Cloud Hypervisor** guest when the agent has KVM and boot assets. Containers remain the default runtime; micro-VM is opt-in via app `runtime=microvm` / isolation mode.
 
 ## Threat model (short)
@@ -11,7 +13,7 @@ Norix can place apps in a **Cloud Hypervisor** guest when the agent has KVM and 
 | Needs hardware | cgroup/namespace | **KVM** (`/dev/kvm`) |
 | Cold start | Seconds (pull) | Hundreds of ms–seconds (boot + rootfs) |
 
-Use micro-VM when tenants run untrusted code, need stronger isolation than cgroups, or you want a clear “VM grade” story. Prefer containers for dense trusted apps.
+That is the goal for code that you do not trust. Today, use containers, and only for code that you trust.
 
 ## Boot assets
 
@@ -33,17 +35,24 @@ Requires docker/nerdctl + e2fsprogs + loop-mount (root/sudo). The script injects
 
 At runtime, if `NORIX_MICROVM_ROOTFS` is unset, the agent runs the same conversion for the app’s OCI image into `workdir/microvm/<id>/rootfs.ext4`.
 
+## Life of a guest (#371)
+
+- **Running** means that the hypervisor of that guest is alive. If it ends, the app shows that it does not answer, and the agent starts it again in the next cycle, with the same disk.
+- A new image or a new deployment restarts the guest: the agent stops it, prepares the new disk next to the old one, and changes them when it is complete. The disk of a live guest is never written. What the guest wrote in the old disk is lost, as in a container.
+- If the image cannot be prepared, the deployment fails and the guest stays stopped.
+- The agent only stops the hypervisor of that guest. If its PID belongs to another program now, for example after a restart of the server, that program gets no signal.
+
 ## Networking & logs
 
 - **TAP**: agent creates `nx…` tap and passes it to Cloud Hypervisor when `ip tuntap` succeeds (`CAP_NET_ADMIN`).
 - **host_port**: best-effort `iptables` DNAT to `NORIX_MICROVM_GUEST_IP`:`NORIX_MICROVM_GUEST_PORT` (defaults `192.168.249.2:80`). You must bridge the tap into that subnet (or change the env).
-- **Logs**: `ch.log` under the app micro-VM dir is tailed into observed `log_lines` / UI logs.
+- **Logs**: `hv.log` under the app micro-VM dir is tailed into observed `log_lines` / UI logs.
 
 Without TAP privileges the guest still boots; the agent records that `host_port` was not published.
 
 ## Scheduler
 
-`isolation_mode=microvm_required` / `require_kvm` rejects nodes without KVM (see Sprint 11). Soft preference can fall back to containers at the platform layer; sandboxes use “prefer micro-VM when available” (`#50`).
+`isolation_mode=microvm_required` / `require_kvm` rejects nodes without KVM (see Sprint 11). Soft preference can fall back to containers at the platform layer. Sandboxes always run in a container.
 
 ## Smoke / CI
 

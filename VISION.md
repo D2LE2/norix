@@ -37,7 +37,7 @@ Most self-hosted PaaS tools are Compose-centric: one server (or SSH to several),
 5. **One typed API for everything.** The dashboard, agent, CLI and SDKs speak the same protobuf contracts, so integrations and automation are first-class, not an afterthought.
 6. **Built-in HA and mesh primitives.** Control-plane leases, WireGuard mesh planning, and a Patroni deployment recipe for Postgres.
 
-**Who it's for:** teams and platform builders who need to run many apps (or other people's apps) across several machines they control, with real isolation and placement control — internal developer platforms, hosting providers, sandbox / code-execution services, agencies running client workloads.
+**Who it's for:** teams and platform builders who need to run many apps (or other people's apps) across several machines they control, with tenants separated by the database and control over where each app runs — internal developer platforms, hosting providers, agencies running client workloads. Running code that you do not trust is a goal, not something that works today.
 
 **Who it's not for (yet):** someone who wants one-click WordPress on a single VPS today. Coolify and Dokploy are excellent at that.
 
@@ -60,15 +60,17 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Upgrade from the previous version | Stable | N-1 → N with data and running apps, in CI (#313) |
 | Sign-in protection, first admin, signed releases | Stable | Limits on password guessing (#366), installation token (#368), and `cosign` signatures checked by the installers and by `update` (#378, #540) |
 | Multi-tenancy (RLS), RBAC, audit log | Stable | Every request runs as a restricted database role (#365); isolation test in CI |
-| Backup and restore of the control plane | Beta | Manual or to S3. CI restores a backup and checks the data (#349), also after a failure in the middle (#592) |
+| Backup and restore of the control plane | Beta | By hand, on the server of the panel and in the place outside, if you chose one (#484). CI restores a backup and checks the data (#349), also after a failure in the middle (#592) and on a new server, with the nodes and apps as before (#480) |
 | Deploy from Git (Dockerfile, Containerfile, Railpack) | Beta | Railpack examples in CI; private repositories with a deploy key for each app (#328) |
 | Compose stacks | Beta | Run as one unit by the agent. Cannot ask for access to the server (#540) |
 | Rolling updates | Beta | The old container answers until the new one is ready (#517). Apps with a volume or a fixed port stop first |
 | Releases and rollback | Beta | Immutable releases, one click |
 | Domains, proxy and HTTPS | Beta | Docker installs start one Caddy for the panel and the apps, with Let's Encrypt (#518); in CI with a test authority. Other servers need their proxy started by hand |
+| Accounts of GitHub, GitLab and Gitea | Beta | Repositories from a list, deploy on push and previews (#327). In CI with a real Gitea; GitHub and GitLab only simulated |
 | Push webhooks | Beta | Own secret, HMAC, only the branch of the app (#367) |
 | Managed databases | Beta | PostgreSQL, MySQL and Redis, private network (#512), checked backup and restore (#511), scheduled backups (#522), and the whole cycle until deletion in CI (#347). MongoDB is not planned: run it as an application or in a Compose stack |
-| Persistent volumes | Beta | Named volumes; the app stays on its server (#16) |
+| Scheduled jobs | Beta | From the panel, the API and the CLI, with history and retries (#482). In CI, the control plane in charge dies at the time of a run, and each time runs once |
+| Persistent volumes | Beta | Named volumes; the app stays on its server (#16). Backups outside or on the node, automatic ones and restore, from the panel and the terminal; in CI, a lost server and another one with its data (#484) |
 | Variables (organization, team, project, environment, app) | Beta | Secrets encrypted with AES-GCM (#353) |
 | OIDC, SAML, TOTP | Beta | The whole sign-in is tested in CI with a simulated provider: wrong key, repeated answer (#344). Not tested in CI with a real one |
 | Teams, invitations, quotas, usage | Stable | The limits are tested through the API with a real database (#344) |
@@ -83,9 +85,9 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
 | High availability | Beta | Leases between control planes; the Patroni failover recipe is tested in CI (#52) |
-| Sandboxes | Experimental | Containers with limits. **Not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)) |
-| Wasm (Wasmtime) | Experimental | `wasmtime serve` is not supervised yet (#341) |
-| Micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest does not run the command of the image yet (#342); lifecycle bugs (#371) |
+| Sandboxes | Experimental | Containers with limits. **Not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)). What they will be: [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) |
+| Wasm (Wasmtime) | Experimental | A process that stops starts again, tested in CI with a real Wasmtime (#341). A function can reach the network of its server |
+| Micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest does not run the command of the image yet (#342) |
 | SDKs (TypeScript, Python, Go) | Experimental | Minimal clients in `sdk/` |
 | Serverless functions | Planned | [#355](https://github.com/D2LE2/norix/issues/355) |
 

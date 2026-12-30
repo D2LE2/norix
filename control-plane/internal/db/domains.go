@@ -154,14 +154,9 @@ func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID,
 		return DomainRoute{}, err
 	}
 
-	var generation int64
-	if err := tx.QueryRow(ctx, `
-		INSERT INTO edge_snapshots (organization_id, generation, status, message)
-		VALUES ($1::uuid,
-			COALESCE((SELECT MAX(generation) FROM edge_snapshots WHERE organization_id = $1::uuid), 0) + 1,
-			'pending', 'domain assigned')
-		RETURNING generation`, tenantID).Scan(&generation); err != nil {
-		return DomainRoute{}, fmt.Errorf("bump edge generation: %w", err)
+	generation, err := nextEdgeGeneration(ctx, tx, tenantID, "domain assigned")
+	if err != nil {
+		return DomainRoute{}, err
 	}
 
 	var route DomainRoute
@@ -206,13 +201,8 @@ func UnassignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, domainID 
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	var generation int64
-	if err := tx.QueryRow(ctx, `
-		INSERT INTO edge_snapshots (organization_id, generation, status, message)
-		VALUES ($1::uuid,
-			COALESCE((SELECT MAX(generation) FROM edge_snapshots WHERE organization_id = $1::uuid), 0) + 1,
-			'pending', 'domain unassigned')
-		RETURNING generation`, tenantID).Scan(&generation); err != nil {
+	generation, err := nextEdgeGeneration(ctx, tx, tenantID, "domain unassigned")
+	if err != nil {
 		return err
 	}
 	tag, err := tx.Exec(ctx, `
@@ -605,4 +595,19 @@ func SaveEdgeConfigSnapshot(ctx context.Context, pool *pgxpool.Pool, tenantID st
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// nextEdgeGeneration asks the proxies to read their routes again. One at a time: with the same number, one of
+// two transactions fails, and a node that reported lost all of its report (#679).
+func nextEdgeGeneration(ctx context.Context, tx pgx.Tx, tenantID, message string) (generation int64, err error) {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('norix_edge:' || $1))`, tenantID); err != nil {
+		return 0, fmt.Errorf("lock the edge generation: %w", err)
+	}
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO edge_snapshots (organization_id, generation, status, message)
+		SELECT $1::uuid, COALESCE(MAX(generation), 0) + 1, 'pending', $2 FROM edge_snapshots WHERE organization_id = $1::uuid
+		RETURNING generation`, tenantID, message).Scan(&generation); err != nil {
+		return 0, fmt.Errorf("bump edge generation: %w", err)
+	}
+	return generation, nil
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,6 +25,7 @@ func printCLIUsage() {
 Commands:
   check                 Verify version, DB (if configured), and local /healthz if listening
   update [--version TAG] Download release binary, verify SHA256SUMS and signature, replace self, restart
+  restore FILE [--force] Put a backup of the panel in an empty database, for a new server. Stop the panel first
   uninstall [--purge] [--purge-db]  Remove bare/docker install (delegates to uninstall-norix.sh)
 
 Env:
@@ -41,6 +43,8 @@ func runCLI(args []string) int {
 		return runCheck()
 	case "update":
 		return runUpdate(args[1:])
+	case "restore":
+		return runRestore(args[1:])
 	case "uninstall":
 		return runUninstall(args[1:])
 	case "help":
@@ -120,6 +124,60 @@ func runCheck() int {
 	}
 
 	fmt.Println("check=passed")
+	return 0
+}
+
+// runRestore is for a new server: there, the panel has no list of backups to restore from (#480).
+func runRestore(args []string) int {
+	file, force := "", false
+	for _, arg := range args {
+		if arg == "--force" {
+			force = true
+		} else {
+			file = arg
+		}
+	}
+	fail := func(err error) int {
+		fmt.Fprintf(os.Stderr, "restore: %v\n", err)
+		return 1
+	}
+	if file == "" {
+		return fail(errors.New("write the file: norix-control-plane restore FILE"))
+	}
+	if _, err := os.Stat(file); err != nil {
+		return fail(err)
+	}
+	// Without the key of the lost server, its secrets cannot be read.
+	if err := secrets.RequireConfigured(); err != nil {
+		return fail(err)
+	}
+	dsn := os.Getenv("MIGRATION_DATABASE_URL")
+	if dsn == "" {
+		dsn = os.Getenv("DATABASE_URL")
+	}
+	if dsn == "" {
+		return fail(errors.New("MIGRATION_DATABASE_URL is empty"))
+	}
+	ctx := context.Background()
+	if err := norixdb.Migrate(dsn); err != nil {
+		return fail(err)
+	}
+	pool, err := norixdb.OpenSystem(ctx, dsn)
+	if err != nil {
+		return fail(err)
+	}
+	organizations, err := norixdb.ListOrganizationIDs(ctx, pool)
+	pool.Close()
+	if err != nil {
+		return fail(err)
+	}
+	if len(organizations) > 0 && !force {
+		return fail(errors.New("this database already has a panel with data. To replace it, stop the panel and add --force"))
+	}
+	if message, err := norixdb.RestoreDump(ctx, file); err != nil {
+		return fail(fmt.Errorf("%w (%s)", err, message))
+	}
+	fmt.Println("restored. Start the panel: the nodes connect again on their own")
 	return 0
 }
 

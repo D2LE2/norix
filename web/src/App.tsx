@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-route
 import { authClient } from './api/clients'
 import { GetBootstrapStatusRequestSchema } from './gen/v1/auth_pb'
 import { BootstrapForm } from './features/auth/components/BootstrapForm'
+import { Door } from './features/auth/components/Door'
 import { InvitationForm } from './features/auth/components/InvitationForm'
 import { LoginForm } from './features/auth/components/LoginForm'
 import { sessionStore, type SessionUser } from './features/auth/services/session'
@@ -75,55 +76,53 @@ function AuthGate() {
       <Route
         path="*"
         element={(
-          <main className="flex min-h-svh flex-col items-center bg-background px-4 py-10 sm:justify-center">
-            <div className="flex w-full max-w-sm flex-col gap-8">
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-                  <NorixMark className="size-7 text-brand-text" />
-                  norix
-                </span>
-                <LanguageToggle className="locale-toggle" />
-              </div>
-              <header>
-                <h1 className="nx-title">{title}</h1>
-                {body ? <p className="mt-1 text-sm text-fg-dim [overflow-wrap:anywhere]">{body}</p> : null}
-              </header>
-              {error ? (
-                <div className="flex flex-col gap-4">
-                  <p role="alert" className="text-sm text-err">{error}</p>
-                  <Button type="button" onClick={() => window.location.reload()}>{t('shell.reload')}</Button>
-                </div>
-              ) : configured === null ? (
-                <div className="flex flex-col gap-3" aria-busy="true">
-                  <Skeleton className="h-9 w-full" />
-                  <Skeleton className="h-9 w-full" />
-                </div>
-              ) : invitation ? (
-                <InvitationForm
-                  token={invitation}
-                  onAccepted={(email) => {
-                    // Someone else can be signed in on this computer.
-                    sessionStore.clear()
-                    setUser(null)
-                    setInvited(email)
-                    setInvitation('')
-                    void navigate('/login', { replace: true })
-                  }}
-                />
-              ) : configured ? (
-                <LoginForm onAuthenticated={setUser} initialEmail={invited} />
-              ) : (
-                <BootstrapForm
-                  token={setupToken}
-                  onConfigured={(created) => {
-                    setConfigured(true)
-                    setUser(created)
-                    void navigate('/welcome', { replace: true })
-                  }}
-                />
-              )}
+          <Door>
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-xl font-[650] tracking-tight">
+                <NorixMark className="size-8 text-brand-text" />
+                norix
+              </span>
+              <LanguageToggle className="locale-toggle" />
             </div>
-          </main>
+            <header>
+              <h1 className="nx-title">{title}</h1>
+              {body ? <p className="mt-2 text-sm text-fg-dim [overflow-wrap:anywhere]">{body}</p> : null}
+            </header>
+            {error ? (
+              <div className="flex flex-col gap-4">
+                <p role="alert" className="text-sm text-err">{error}</p>
+                <Button type="button" size="lg" onClick={() => window.location.reload()}>{t('shell.reload')}</Button>
+              </div>
+            ) : configured === null ? (
+              <div className="flex flex-col gap-4" aria-busy="true">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            ) : invitation ? (
+              <InvitationForm
+                token={invitation}
+                onAccepted={(email) => {
+                  // Someone else can be signed in on this computer.
+                  sessionStore.clear()
+                  setUser(null)
+                  setInvited(email)
+                  setInvitation('')
+                  void navigate('/login', { replace: true })
+                }}
+              />
+            ) : configured ? (
+              <LoginForm onAuthenticated={setUser} initialEmail={invited} />
+            ) : (
+              <BootstrapForm
+                token={setupToken}
+                onConfigured={(created) => {
+                  setConfigured(true)
+                  setUser(created)
+                  void navigate('/welcome', { replace: true })
+                }}
+              />
+            )}
+          </Door>
         )}
       />
     </Routes>

@@ -6,6 +6,8 @@ export type ControlPlaneStatus = {
   features?: {
     web_shell?: boolean
     host_shell?: boolean
+    /** The panel runs nothing on its own server (#677). */
+    hosted?: boolean
   }
 }
 

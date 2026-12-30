@@ -10,12 +10,15 @@ mod edge;
 mod egress;
 mod fsutil;
 mod gitssrf;
+mod images;
+mod jobs;
 mod managed_db;
 mod managed_db_ops;
 mod microvm;
 mod network;
 mod private_args;
 mod probes;
+mod process;
 mod proto_num;
 mod runtime;
 #[cfg(test)]
@@ -23,6 +26,7 @@ mod runtime_adopt_test;
 mod shell;
 mod ssh_key;
 mod update;
+mod volume_ops;
 mod wasm;
 
 use std::collections::BTreeMap;
@@ -44,6 +48,14 @@ use crate::client::{
 };
 use crate::config::Config;
 use crate::runtime::{is_container_runtime, is_microvm_runtime, Runtime};
+
+/// The newer answer, with the builds of both: the panel sends each build only once.
+fn after(older: WatchDesiredResult, mut newer: WatchDesiredResult) -> WatchDesiredResult {
+    let mut builds = older.desired.desired_builds;
+    builds.append(&mut newer.desired.desired_builds);
+    newer.desired.desired_builds = builds;
+    newer
+}
 
 /// Runs one build. While it waits for a slot it reports `queued`, so the control plane
 /// can show the queue. When it finishes it reports the result (#24).
@@ -72,9 +84,31 @@ async fn run_build_task(
             slots.acquire().await
         }
     };
-    let observed = runtime.run_build_with_timeout(build).await;
+    // Only now: it works for one hour, and the wait can be long.
+    let observed = match build_access(client, state, build).await {
+        Ok(build) => runtime.run_build_with_timeout(&build).await,
+        Err(error) => ObservedBuild {
+            id: build.id.clone(),
+            status: "failed".into(),
+            image: String::new(),
+            message: format!("{error:#}"),
+            log_lines: vec![format!("{error:#}")],
+        },
+    };
     drop(permit);
     report_build_result(client, state, &observed).await;
+}
+
+async fn build_access(
+    client: &AgentClient,
+    state: &NodeState,
+    build: &DesiredBuild,
+) -> Result<DesiredBuild> {
+    let mut build = build.clone();
+    if build.asks_git_token {
+        build.git_token = client.git_token(state, &build.id).await?;
+    }
+    Ok(build)
 }
 
 async fn report_build_result(client: &AgentClient, state: &NodeState, observed: &ObservedBuild) {
@@ -216,12 +250,17 @@ async fn main() -> Result<()> {
 
     // Web shell bridge (#196) — reconnects when NORIX_WEB_SHELL is enabled on CP.
     {
-        let cp = config.control_plane_url.clone();
+        let client = client.clone();
         let state_shell = Arc::clone(&state);
         let engine = runtime.as_ref().map_or("docker", Runtime::bin);
         tokio::spawn(async move {
-            shell::run_bridge(cp, state_shell, engine).await;
+            shell::run_bridge(client, state_shell, engine).await;
         });
+    }
+
+    // Only with Docker: nerdctl does not say as clearly which images a container has.
+    if runtime.as_ref().is_some_and(|rt| rt.bin() == "docker") {
+        images::start(&config.workdir, client.clone(), Arc::clone(&state));
     }
 
     let mut backoff = Duration::from_secs(1);
@@ -342,7 +381,7 @@ async fn main() -> Result<()> {
             Some(mut watch) = watch_rx.recv() => {
                 // Each answer has the whole desired state: after a long apply only the last one counts.
                 while let Ok(newer) = watch_rx.try_recv() {
-                    watch = newer;
+                    watch = after(watch, newer);
                 }
                 apply_with_heartbeats(
                     &config,
@@ -601,7 +640,32 @@ async fn apply_desired(
             stacks.reconcile(client, state, &desired.desired_compose_stacks);
         }
     }
+    if let Some(request) = &desired.desired_image_cleanup {
+        images::asked(client, state, request);
+    }
     if let Some(runtime) = runtime {
+        // Each one has its own task: a large volume must not stop the rest.
+        volume_ops::reconcile(
+            runtime.bin(),
+            &config.workdir,
+            client,
+            state,
+            &desired.desired_volume_operations,
+        );
+        // The network plan of the same answer has the limits of the apps.
+        let limited: Vec<String> = desired
+            .desired_network
+            .iter()
+            .flat_map(|plan| &plan.egress_limits)
+            .map(|limit| limit.workload_id.clone())
+            .collect();
+        jobs::reconcile(
+            runtime,
+            client,
+            state,
+            desired.desired_job_runs.as_ref(),
+            &limited,
+        );
         if !desired.desired_builds.is_empty() {
             // A git build can take many minutes. Running it inside the
             // heartbeat loop marked the node offline and froze every
@@ -912,6 +976,34 @@ mod tests {
     use super::{next_backoff, retry_operation, with_heartbeats};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
+
+    #[test]
+    fn two_answers_in_a_row_keep_the_build_of_the_first() {
+        let answer = |fingerprint: &str, builds: &[&str]| {
+            crate::client::WatchDesiredResult {
+            fingerprint: fingerprint.into(),
+            desired: crate::client::HeartbeatResult {
+                desired_builds: builds
+                    .iter()
+                    .map(|id| serde_json::from_value(serde_json::json!({"id": id, "workloadId": "w", "gitUrl": "", "gitRef": "", "dockerfilePath": "", "imageTag": ""})).unwrap())
+                    .collect(),
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+        };
+        let last = super::after(
+            super::after(answer("1", &["a"]), answer("2", &[])),
+            answer("3", &["b"]),
+        );
+        let ids: Vec<_> = last
+            .desired
+            .desired_builds
+            .iter()
+            .map(|b| b.id.as_str())
+            .collect();
+        assert_eq!((last.fingerprint.as_str(), ids), ("3", vec!["a", "b"]));
+    }
 
     #[test]
     fn a_repeated_plan_is_not_news() {

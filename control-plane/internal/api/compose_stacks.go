@@ -158,13 +158,16 @@ func (service WorkloadService) CreateComposeStack(ctx context.Context, request *
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}
+	if err := requireNodeInHostedMode(ctx, service.pool, identity.OrganizationID); err != nil {
+		return nil, err
+	}
 	stack, err := db.CreateComposeStack(ctx, service.pool, identity.OrganizationID, db.CreateComposeStackInput{
-		ProjectID: projectID, Name: name, GitURL: gitURL, GitRef: gitRef, ComposePath: composePath,
+		ProjectID: projectID, EnvironmentID: request.GetEnvironmentId(), Name: name, GitURL: gitURL, GitRef: gitRef, ComposePath: composePath,
 		PublicServices: public, Domains: domains, Variables: variables,
 	}, db.AuditActor{UserID: identity.UserID, Email: identity.Email})
 	if err != nil {
 		msg := err.Error()
-		if strings.Contains(msg, "already exists") || strings.Contains(msg, "project not found") {
+		if errors.Is(err, db.ErrEnvironmentInvalid) || strings.Contains(msg, "already exists") || strings.Contains(msg, "project not found") {
 			return nil, invalidArgument(msg)
 		}
 		return nil, internalError("create compose stack", err)
@@ -286,7 +289,7 @@ func composeStackToProto(stack db.ComposeStack) *paasv1.ComposeStack {
 		volumes = append(volumes, &paasv1.ComposeVolume{Name: volume.Name, Kind: volume.Kind, Source: volume.Source})
 	}
 	out := &paasv1.ComposeStack{
-		Id: stack.ID, ProjectId: stack.ProjectID, Name: stack.Name, GitUrl: stack.GitURL, GitRef: stack.GitRef,
+		Id: stack.ID, ProjectId: stack.ProjectID, EnvironmentId: stack.EnvironmentID, Name: stack.Name, GitUrl: stack.GitURL, GitRef: stack.GitRef,
 		ComposePath: stack.ComposePath, AssignedNodeId: stack.AssignedNodeID, DesiredAction: stack.DesiredAction,
 		DesiredGeneration: stack.DesiredGeneration, ObservedGeneration: stack.ObservedGeneration,
 		Status: stack.Status, Message: stack.Message, Services: services,

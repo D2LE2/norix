@@ -32,10 +32,14 @@ import {
   listProjects,
 } from '../projects/services/projects-api'
 import { baseName, CODE, DATABASES, portOf, SERVICE_PREFIX, SERVICE_TEXT } from './catalog'
+import { RepositoryPicker, type Picked } from '../repositories/components/RepositoryPicker'
+import { WhenFields } from '../repositories/components/WhenFields'
+import { listConnections, saveGitLink, type Connection } from '../repositories/services/git-api'
+import { JobForm } from '../jobs/components/JobForm'
 import { ComposeForm } from './ComposeForm'
 import { Steps } from './Steps'
 
-type Target = { projectId: string; projectName: string; environmentId: string; environmentName: string; hasNode: boolean }
+export type Target = { projectId: string; projectName: string; environmentId: string; environmentName: string; hasNode: boolean }
 
 /** Step 2: a few fields, the rest under "More options", and one button that deploys (#331). */
 export function ConfigureResourcePage() {
@@ -104,7 +108,7 @@ export function ConfigureResourcePage() {
           <div className="nx-card min-w-0">
             <div className="nx-well">
               {!target.hasNode ? (
-                <Alert className="mb-5">
+                <Alert className="mb-6">
                   <AlertDescription>
                     {t('create.noNode')}{' '}
                     <Link to="/nodes/new" className="font-medium text-brand-text underline underline-offset-4">
@@ -116,15 +120,15 @@ export function ConfigureResourcePage() {
               {database ? <DatabaseForm target={target} engine={database.id} back={back} /> : null}
               {kind === 'git' ? <GitForm target={target} back={back} source={params.get('source') ?? ''} /> : null}
               {kind === 'image' ? <ImageForm target={target} back={back} source={params.get('source') ?? ''} /> : null}
-              {kind === 'compose' ? <ComposeForm projectId={projectId} back={back} /> : null}
+              {kind === 'compose' ? <ComposeForm target={target} back={back} /> : null}
+              {kind === 'job' ? <JobForm target={target} back={back} /> : null}
               {template ? <ServiceForm key={template.id} target={target} template={template} back={back} /> : null}
             </div>
           </div>
           <Summary
             rows={[
               [t('ui.project'), target.projectName],
-              // A Compose file is in the network of the project, with Production.
-              ...(kind === 'compose' ? [] : [[t('appTemplates.environment'), target.environmentName] as [string, string]]),
+              [t('appTemplates.environment'), target.environmentName],
               ...(database
                 ? ([[t('create.does.password'), t('create.does.passwordText')], [t('create.does.access'), t('create.does.accessText')]] as [string, string][])
                 : []),
@@ -146,7 +150,7 @@ function Summary({ rows, notes }: { rows: [string, string][]; notes: string }) {
     <aside className="nx-card" aria-labelledby="create-summary">
       <div className="nx-well">
         <h2 id="create-summary" className="text-base font-[650] text-fg">{t('create.does')}</h2>
-        <dl className="mt-3 flex flex-col gap-3 text-sm">
+        <dl className="mt-4 flex flex-col gap-4 text-sm">
           {rows.map(([name, value]) => (
             <div key={name}>
               <dt className="text-fg-dim">{name}</dt>
@@ -166,7 +170,7 @@ export function MoreOptions({ children }: { children: ReactNode }) {
   return (
     <details className="mt-6 border-t border-[var(--nx-divider)] pt-4" onInvalidCapture={(event) => { event.currentTarget.open = true }}>
       <summary className="cursor-pointer py-1 font-[650] text-fg">{t('create.more')}</summary>
-      <div className="mt-4 flex flex-col gap-5">{children}</div>
+      <div className="mt-4 flex flex-col gap-6">{children}</div>
     </details>
   )
 }
@@ -181,11 +185,11 @@ export function FormEnd({ busy, error, back, label, disabled }: { busy: boolean;
         </Alert>
       ) : null}
       <div className="mt-6 flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy || disabled}>
+        <Button type="submit" size="lg" disabled={busy || disabled}>
           {busy ? <Loader2Icon className="animate-spin" data-icon="inline-start" /> : null}
           {label}
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild size="lg" variant="outline">
           <Link to={back}>{t('common.back')}</Link>
         </Button>
       </div>
@@ -265,7 +269,7 @@ function ImageForm({ target, back, source }: FormProps & { source: string }) {
           <Input id="workload-image" required placeholder="nginx:alpine" value={image} onChange={(event) => setImage(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} />
           <p className="text-sm text-fg-dim">{t('create.imageHint')}</p>
         </Field>
-        <div className="grid gap-5 sm:grid-cols-[1fr_180px]">
+        <div className="grid gap-6 sm:grid-cols-[1fr_180px]">
           <Field>
             <FieldLabel htmlFor="workload-name">{t('ui.name')}</FieldLabel>
             <Input id="workload-name" required value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" disabled={busy} />
@@ -281,7 +285,7 @@ function ImageForm({ target, back, source }: FormProps & { source: string }) {
         <VolumeMountsEditor idPrefix="create-vol" rows={volumeRows} onChange={setVolumeRows} disabled={busy} />
         <MemoryField id="workload-memory" disabled={busy} />
         <NodeField id="workload-node" value={nodeId} onChange={setNodeId} disabled={busy} />
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-6 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="workload-replicas">{t('ui.replicas')}</FieldLabel>
             <Input id="workload-replicas" name="replicas" type="number" defaultValue={1} min={1} max={32} disabled={busy} />
@@ -309,8 +313,14 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
   const { t, apiError } = useLocale()
   const navigate = useNavigate()
   const { busy, error, run } = useCreate()
+  // Not known yet, or the accounts that a person can choose from.
+  const [connections, setConnections] = useState<Connection[] | null>(null)
+  const [pasting, setPasting] = useState(!!source)
+  const [picked, setPicked] = useState<Picked | null>(null)
+  const [when, setWhen] = useState({ push: true, pull: false })
   const [url, setUrl] = useState(source)
-  const [name, setName] = useName(url)
+  const fromList = !pasting && !!connections?.length
+  const [name, setName] = useName(fromList ? (picked?.repository.name ?? '') : url)
   const [nodeId, setNodeId] = useState('')
   const [envRows, setEnvRows] = useState<EnvRow[]>([])
   const [access, setAccess] = useState<'public' | 'private' | null>(null)
@@ -319,6 +329,13 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
   // An SSH link needs a key, also for a public repository.
   const isPrivate = access ? access === 'private' : usesSsh(url)
   const page = (app: Workload) => `/projects/${target.projectId}/workloads/${app.id}`
+
+  useEffect(() => {
+    let cancelled = false
+    // Without the list, a person can still paste a link.
+    listConnections().then((all) => { if (!cancelled) setConnections(all.filter((item) => item.ready)) }, () => { if (!cancelled) setConnections([]) })
+    return () => { cancelled = true }
+  }, [])
 
   async function build(app: Workload) {
     try {
@@ -333,11 +350,12 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const gitRef = String(form.get('gitRef') || 'main')
+    const gitRef = fromList ? (picked?.branch ?? '') : String(form.get('gitRef') || 'main')
     const dockerfilePath = String(form.get('dockerfile') || 'Dockerfile')
     const containerPort = Number(form.get('port') || 80)
     void run(async () => {
-      const gitUrl = isPrivate ? toSsh(url) : url.trim()
+      if (fromList && !picked) throw new Error(t('repositories.pickOne'))
+      const gitUrl = fromList ? (picked?.repository.clone_url ?? '') : isPrivate ? toSsh(url) : url.trim()
       if (!gitUrl) throw new Error(t('deployKey.needSsh'))
       const app = await createWorkload({
         projectId: target.projectId,
@@ -354,6 +372,16 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
         envVars: envRowsToMap(envRows),
       })
       const made = { ...app, gitUrl: app.gitUrl || gitUrl, gitRef, dockerfilePath, containerPort }
+      if (fromList && picked) {
+        try {
+          await saveGitLink(app.id, { connection_id: picked.connection.id, repository_id: picked.repository.id, on_push: when.push, on_pull_request: when.pull })
+        } catch (cause) {
+          toast.error(apiError(cause), { duration: 15_000 })
+          navigate(`${page(app)}/configuration`)
+          return
+        }
+        return build(made)
+      }
       if (!isPrivate) return build(made)
       try {
         setWaiting({ app: made, key: await createDeployKey(`apps/${app.id}`) })
@@ -365,10 +393,20 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
     })
   }
 
+  if (!connections) return <LoadingRows rows={4} />
   return (
     <>
+      {connections.length ? (
+        <Button type="button" variant="outline" size="sm" className="mb-6" disabled={busy} onClick={() => setPasting(!pasting)}>{t(pasting ? 'repositories.fromList' : 'repositories.paste')}</Button>
+      ) : (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hover px-(--nx-pad) py-4 text-sm">
+          <p className="min-w-0 flex-1 basis-64"><strong className="block font-[650]">{t('repositories.offer')}</strong><span className="text-fg-dim">{t('repositories.offerHint')}</span></p>
+          <Button asChild variant="outline"><Link to="/repositories">{t('repositories.offerGo')}</Link></Button>
+        </div>
+      )}
       <form onSubmit={onSubmit}>
         <FieldGroup>
+          {fromList ? <RepositoryPicker connections={connections} value={picked} onChange={setPicked} disabled={busy} /> : <>
           <Field>
             <FieldLabel htmlFor="git-url">{t('create.repository')}</FieldLabel>
             <Input id="git-url" required placeholder="https://github.com/org/repo.git" value={url} onChange={(event) => setUrl(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} />
@@ -378,15 +416,19 @@ function GitForm({ target, back, source }: FormProps & { source: string }) {
             <FormSelect id="git-access" value={isPrivate ? 'private' : 'public'} onValueChange={(value) => setAccess(value as 'public' | 'private')} disabled={busy} options={[{ value: 'public', label: t('create.access.public') }, { value: 'private', label: t('create.access.private') }]} />
             <p className="text-sm text-fg-dim">{t('create.accessHint')}</p>
           </Field>
+          </>}
           <Field>
             <FieldLabel htmlFor="git-name">{t('ui.name')}</FieldLabel>
             <Input id="git-name" required value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" disabled={busy} />
           </Field>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>
-              <Input id="git-ref" name="gitRef" defaultValue="main" disabled={busy} />
-            </Field>
+          {fromList ? <WhenFields value={when} onChange={setWhen} disabled={busy} /> : null}
+          <div className="grid gap-6 sm:grid-cols-2">
+            {fromList ? null : (
+              <Field>
+                <FieldLabel htmlFor="git-ref">{t('ui.gitRef')}</FieldLabel>
+                <Input id="git-ref" name="gitRef" defaultValue="main" disabled={busy} />
+              </Field>
+            )}
             <Field>
               <FieldLabel htmlFor="git-port">{t('ui.containerPort')}</FieldLabel>
               <Input id="git-port" name="port" type="number" min={1} max={65535} required defaultValue={80} disabled={busy} />

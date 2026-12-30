@@ -13,7 +13,7 @@ use clap_complete::{generate, Shell};
 use serde_json::{json, Value};
 
 use client::ApiClient;
-use output::{print_value, OutputFormat};
+use output::{for_screen, print_value, OutputFormat};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -32,7 +32,7 @@ struct Cli {
     api: String,
 
     /// Session bearer token (falls back to ~/.norix/token)
-    #[arg(long, global = true, env = "NORIX_TOKEN")]
+    #[arg(long, global = true, env = "NORIX_TOKEN", hide_env_values = true)]
     token: Option<String>,
 
     #[arg(long, global = true, value_enum, default_value_t = OutputFormat::Text)]
@@ -109,6 +109,16 @@ enum Commands {
         #[command(subcommand)]
         command: Option<NodesCmd>,
     },
+    /// Back up the volumes of an app, automatically too, and restore them
+    Volume {
+        #[command(subcommand)]
+        command: VolumeCmd,
+    },
+    /// See and run the scheduled jobs
+    Cron {
+        #[command(subcommand)]
+        command: CronCmd,
+    },
     /// Roll back a workload to a release
     Rollback {
         #[arg(long)]
@@ -126,7 +136,7 @@ enum Commands {
         #[arg(long, default_value_t = 20)]
         limit: i32,
     },
-    /// Ephemeral sandboxes: create / exec / destroy / one-shot run (#50)
+    /// Experimental: temporary containers for commands. Not safe for code you do not trust (#50)
     Sandbox {
         #[command(subcommand)]
         command: SandboxCmd,
@@ -215,6 +225,88 @@ enum SandboxCmd {
 }
 
 #[derive(Debug, Subcommand)]
+enum VolumeCmd {
+    /// List the backups and restores of an app, and its schedules
+    Ls {
+        #[arg(long)]
+        workload_id: String,
+    },
+    /// Back up a volume now
+    Backup {
+        #[arg(long)]
+        workload_id: String,
+        #[arg(long)]
+        volume: String,
+    },
+    /// Put a backup in a volume of an app, or in a new volume
+    Restore {
+        #[arg(long)]
+        workload_id: String,
+        /// The volume that receives the data
+        #[arg(long)]
+        volume: String,
+        /// Id of the backup, also of another app: see `norix volume ls`
+        #[arg(long)]
+        backup: String,
+        /// Create a volume with this name, and do not touch the current ones
+        #[arg(long)]
+        new: bool,
+        /// Norix stops the app, backs up what the volume has now, and starts the app at the end
+        #[arg(long, conflicts_with = "new")]
+        stop_app: bool,
+        /// Confirm it: the current data of the volume is replaced
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Back up a volume automatically
+    Schedule {
+        #[arg(long)]
+        workload_id: String,
+        #[arg(long)]
+        volume: String,
+        /// Five fields as in crontab, in UTC: "0 3 * * *" is every day at 3:00
+        #[arg(long, required_unless_present = "off")]
+        cron: Option<String>,
+        /// How many automatic backups stay, 1 to 100 [default: 7, or the current number]
+        #[arg(long, default_value_t = 0, hide_default_value = true)]
+        keep: i32,
+        /// Stop the automatic backups. It deletes nothing
+        #[arg(long, conflicts_with = "cron")]
+        off: bool,
+    },
+    /// Delete a backup from the node or from S3
+    DeleteBackup {
+        #[arg(long)]
+        workload_id: String,
+        #[arg(long)]
+        backup: String,
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum CronCmd {
+    /// List the jobs: when each one runs, and how the last run ended
+    Ls {
+        #[arg(long)]
+        project_id: Option<String>,
+    },
+    /// Run a job now
+    Run {
+        /// Id of the job: see `norix cron ls`
+        job: String,
+    },
+    /// List the last runs of a job
+    History { job: String },
+    /// Print what a run wrote
+    Logs {
+        /// Id of the run: see `norix cron history`
+        run: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
 enum NodesCmd {
     /// List the nodes (same as `norix nodes`)
     List,
@@ -237,6 +329,19 @@ enum NodesCmd {
     Undrain {
         /// Name or id of the node
         node: String,
+    },
+    /// Remove the images that nobody needs. Without --yes it only shows them
+    Clean {
+        /// Name or id
+        node: String,
+        /// Only show the list
+        #[arg(long, conflicts_with = "yes")]
+        dry_run: bool,
+        #[arg(long)]
+        yes: bool,
+        /// Let the node do it on its own once a day, or stop it. It removes nothing now
+        #[arg(long, value_parser = ["on", "off"], conflicts_with_all = ["yes", "dry_run"])]
+        automatic: Option<String>,
     },
     /// Remove an empty node from Norix
     Delete {
@@ -417,7 +522,7 @@ fn run() -> Result<()> {
                     .filter_map(|line| line.as_str().map(str::to_owned))
                     .collect();
                 for text in &window[new_log_lines_start(&printed, &window)..] {
-                    println!("{text}");
+                    println!("{}", for_screen(text));
                 }
                 printed = window;
                 let _ = io::stdout().flush();
@@ -446,6 +551,14 @@ fn run() -> Result<()> {
         Commands::Nodes { command } => {
             client.require_token()?;
             run_nodes(&client, cli.output, command.unwrap_or(NodesCmd::List))?;
+        }
+        Commands::Volume { command } => {
+            client.require_token()?;
+            run_volume(&client, cli.output, command)?;
+        }
+        Commands::Cron { command } => {
+            client.require_token()?;
+            run_cron(&client, cli.output, command)?;
         }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;
@@ -539,7 +652,7 @@ fn run() -> Result<()> {
                 if cli.output == OutputFormat::Json {
                     print_value(cli.output, &body)?;
                 } else {
-                    print!("{output}");
+                    print!("{}", for_screen(output));
                     let _ = io::stdout().flush();
                 }
                 if exit_code != 0 {
@@ -590,7 +703,7 @@ fn run() -> Result<()> {
                 if cli.output == OutputFormat::Json {
                     print_value(cli.output, &body)?;
                 } else {
-                    print!("{output}");
+                    print!("{}", for_screen(output));
                     let _ = io::stdout().flush();
                     if let Some(runtime) = body.get("runtime").and_then(Value::as_str) {
                         eprintln!("norix: sandbox runtime={runtime} exit={exit_code}");
@@ -619,6 +732,203 @@ fn new_log_lines_start(previous: &[String], window: &[String]) -> usize {
         .unwrap_or(0)
 }
 
+fn run_volume(client: &ApiClient, output: OutputFormat, command: VolumeCmd) -> Result<()> {
+    let (procedure, request) = match command {
+        VolumeCmd::Ls { workload_id } => {
+            let body = client.connect_json(
+                "/v1.WorkloadService/ListWorkloadVolumeBackups",
+                &json!({ "workloadId": workload_id }),
+            )?;
+            if output == OutputFormat::Json {
+                return print_value(output, &body);
+            }
+            for line in volume_lines(&body) {
+                println!("{}", for_screen(&line));
+            }
+            return Ok(());
+        }
+        VolumeCmd::Backup {
+            workload_id,
+            volume,
+        } => (
+            "/v1.WorkloadService/BackupWorkloadVolume",
+            json!({ "workloadId": workload_id, "volumeName": volume }),
+        ),
+        VolumeCmd::Restore {
+            workload_id,
+            volume,
+            backup,
+            new,
+            stop_app,
+            yes,
+        } => {
+            anyhow::ensure!(
+                yes || new,
+                "this replaces the data that {volume} has now: add --yes, or --new to use another volume"
+            );
+            (
+                "/v1.WorkloadService/RestoreWorkloadVolume",
+                json!({ "workloadId": workload_id, "volumeName": volume, "backupId": backup, "newVolume": new, "stopApp": stop_app, "confirm": yes }),
+            )
+        }
+        VolumeCmd::Schedule {
+            workload_id,
+            volume,
+            cron,
+            keep,
+            ..
+        } => (
+            "/v1.WorkloadService/SetWorkloadVolumeBackups",
+            json!({ "workloadId": workload_id, "volumeName": volume, "schedule": cron.unwrap_or_default(), "keep": keep }),
+        ),
+        VolumeCmd::DeleteBackup {
+            workload_id,
+            backup,
+            yes,
+        } => {
+            anyhow::ensure!(yes, "this deletes the backup {backup}: add --yes");
+            (
+                "/v1.WorkloadService/DeleteWorkloadVolumeBackup",
+                json!({ "workloadId": workload_id, "backupId": backup }),
+            )
+        }
+    };
+    let body = client.connect_json(procedure, &request)?;
+    if output == OutputFormat::Json {
+        return print_value(output, &body);
+    }
+    match (body.get("plan"), body["opId"].as_str()) {
+        (Some(plan), _) => println!("{}", for_screen(&plan_line(plan))),
+        (_, Some(id)) => println!("{id}\tpending\tsee `norix volume ls`"),
+        _ => println!("deleting"),
+    }
+    Ok(())
+}
+
+fn run_cron(client: &ApiClient, output: OutputFormat, command: CronCmd) -> Result<()> {
+    let (procedure, request) = match &command {
+        CronCmd::Ls { project_id } => (
+            "/v1.JobService/ListJobs",
+            json!({ "projectId": project_id.clone().unwrap_or_default() }),
+        ),
+        CronCmd::Run { job } => ("/v1.JobService/RunJob", json!({ "id": job })),
+        CronCmd::History { job } => ("/v1.JobService/ListJobRuns", json!({ "jobId": job })),
+        CronCmd::Logs { run } => ("/v1.JobService/GetJobRun", json!({ "id": run })),
+    };
+    let body = client.connect_json(procedure, &request)?;
+    if output == OutputFormat::Json {
+        return print_value(output, &body);
+    }
+    let lines = |name: &str, line: fn(&Value) -> String| {
+        for item in body[name].as_array().into_iter().flatten() {
+            println!("{}", for_screen(&line(item)));
+        }
+    };
+    match command {
+        CronCmd::Ls { .. } => lines("jobs", job_line),
+        CronCmd::History { .. } => lines("runs", run_line),
+        CronCmd::Run { .. } => println!("{}", for_screen(&run_line(&body["run"]))),
+        CronCmd::Logs { .. } => print!("{}", for_screen(body["log"].as_str().unwrap_or_default())),
+    }
+    Ok(())
+}
+
+fn joined(fields: &[String]) -> String {
+    let fields: Vec<&str> = fields
+        .iter()
+        .map(String::as_str)
+        .filter(|field| !field.is_empty())
+        .collect();
+    fields.join("\t")
+}
+
+fn job_line(job: &Value) -> String {
+    let text = |name: &str| job[name].as_str().unwrap_or_default().to_string();
+    let next = match (job["paused"] == true, text("nextAt")) {
+        (true, _) => "paused".into(),
+        (_, next) if next.is_empty() => "never".into(),
+        (_, next) => format!("next: {next}"),
+    };
+    let last = job["lastRun"]["status"].as_str();
+    joined(&[
+        text("id"),
+        text("name"),
+        format!("{} ({})", text("schedule"), text("timeZone")),
+        next,
+        last.map_or("no runs yet".into(), |status| format!("last: {status}")),
+    ])
+}
+
+fn run_line(run: &Value) -> String {
+    let text = |name: &str| run[name].as_str().unwrap_or_default().to_string();
+    let attempt = run["attempt"].as_i64().unwrap_or(1);
+    joined(&[
+        text("id"),
+        text("status"),
+        if run["manual"] == true {
+            "by hand"
+        } else {
+            "schedule"
+        }
+        .into(),
+        text("createdAt"),
+        text("finishedAt"),
+        if attempt > 1 {
+            format!("attempt {attempt}")
+        } else {
+            String::new()
+        },
+        text("error"),
+    ])
+}
+
+fn volume_lines(body: &Value) -> Vec<String> {
+    let items = |name: &str| body[name].as_array().cloned().unwrap_or_default();
+    let mut lines: Vec<String> = items("plans").iter().map(plan_line).collect();
+    for op in items("operations") {
+        let text = |name: &str| op[name].as_str().unwrap_or_default().to_string();
+        let place = match (text("kind") == "backup", op["remote"] == true) {
+            (false, _) => format!("from {}", text("backupId")),
+            (true, true) => "S3".into(),
+            (true, false) => format!("only on {}", text("nodeName")),
+        };
+        // The API writes 64-bit numbers as text.
+        let size = format!("{} bytes", text("sizeBytes"));
+        let fields = [
+            text("id"),
+            text("kind"),
+            text("volumeName"),
+            text("status"),
+            text("createdAt"),
+            place,
+            if text("sizeBytes").is_empty() {
+                String::new()
+            } else {
+                size
+            },
+            text("error"),
+        ];
+        let fields: Vec<String> = fields
+            .into_iter()
+            .filter(|field| !field.is_empty())
+            .collect();
+        lines.push(fields.join("\t"));
+    }
+    lines
+}
+
+fn plan_line(plan: &Value) -> String {
+    let volume = plan["volumeName"].as_str().unwrap_or_default();
+    match plan["schedule"].as_str().unwrap_or_default() {
+        "" => format!("{volume}\tno automatic backups"),
+        schedule => format!(
+            "{volume}\tautomatic: {schedule}\tkeeps {}\tnext: {}",
+            plan["keep"],
+            plan["nextAt"].as_str().unwrap_or("never")
+        ),
+    }
+}
+
 fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Result<()> {
     let (procedure, node, flag) = match command {
         NodesCmd::List => {
@@ -645,6 +955,20 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
             node,
             json!({"draining": false}),
         ),
+        NodesCmd::Clean {
+            node,
+            automatic: Some(value),
+            ..
+        } => (
+            "/v1.AgentService/SetNodeImageCleanup",
+            node,
+            json!({"automatic": value == "on"}),
+        ),
+        NodesCmd::Clean {
+            node, dry_run, yes, ..
+        } => {
+            return clean_node(client, output, &node, dry_run, yes);
+        }
         NodesCmd::Delete { node, yes } => {
             let (id, name) = find_node(client, &node)?;
             anyhow::ensure!(yes, "this removes {name} ({id}) from Norix: add --yes");
@@ -666,9 +990,87 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
     }
     print_value(output, &json!({ "nodes": [body["node"]] }))?;
     for warning in body["warnings"].as_array().into_iter().flatten() {
-        eprintln!("note: {}", warning.as_str().unwrap_or_default());
+        eprintln!("note: {}", for_screen(warning.as_str().unwrap_or_default()));
     }
     Ok(())
+}
+
+/// Shows the images that nobody needs, and with `yes` removes exactly those (#732).
+fn clean_node(
+    client: &ApiClient,
+    output: OutputFormat,
+    node: &str,
+    dry_run: bool,
+    yes: bool,
+) -> Result<()> {
+    let (id, name) = find_node(client, node)?;
+    let list = wait_cleanup(client, json!({ "nodeId": id, "listOnly": true }))?;
+    let images = list["images"].as_array().map_or(0, Vec::len);
+    if dry_run || !yes || images == 0 {
+        if output == OutputFormat::Json {
+            return print_value(output, &json!({ "cleanup": list }));
+        }
+        for line in image_lines(&list) {
+            println!("{}", for_screen(&line));
+        }
+        if images > 0 && !dry_run {
+            eprintln!("note: nothing was removed from {name}: add --yes");
+        }
+        return Ok(());
+    }
+    let done = wait_cleanup(client, json!({ "nodeId": id, "listId": list["id"] }))?;
+    if output == OutputFormat::Json {
+        return print_value(output, &json!({ "cleanup": done }));
+    }
+    for line in image_lines(&done) {
+        println!("{}", for_screen(&line));
+    }
+    Ok(())
+}
+
+/// Starts it and waits for the node, which answers with its next check-in.
+fn wait_cleanup(client: &ApiClient, request: Value) -> Result<Value> {
+    let body = client.connect_json("/v1.AgentService/CleanNodeImages", &request)?;
+    let mut item = body["cleanup"].clone();
+    while item["status"] == "pending" {
+        thread::sleep(Duration::from_secs(1));
+        let body = client.connect_json(
+            "/v1.AgentService/GetNodeImageCleanup",
+            &json!({ "id": item["id"] }),
+        )?;
+        item = body["cleanup"].clone();
+    }
+    match item["error"].as_str() {
+        Some(error) if !error.is_empty() => bail!("the node could not do it: {error}"),
+        _ => Ok(item),
+    }
+}
+
+fn image_lines(cleanup: &Value) -> Vec<String> {
+    // The JSON of an int64 is a text, and a zero has no field.
+    let number = |value: &Value| value.as_str().and_then(|v| v.parse::<f64>().ok());
+    let size = |value: &Value| format!("{:.1} MB", number(value).unwrap_or(0.0) / 1e6);
+    let list_only = cleanup["listOnly"] == true;
+    let images = cleanup["images"].as_array().cloned().unwrap_or_default();
+    let mut lines: Vec<String> = images
+        .iter()
+        .map(|image| {
+            let state = match image["error"].as_str().unwrap_or_default() {
+                _ if image["removed"] == true => "removed".to_string(),
+                "" => "can be removed".to_string(),
+                error => format!("stays: {error}"),
+            };
+            let name = image["name"].as_str().unwrap_or_default();
+            joined(&[name.into(), size(&image["sizeBytes"]), state])
+        })
+        .collect();
+    let total: f64 = images.iter().filter_map(|i| number(&i["sizeBytes"])).sum();
+    lines.push(match (images.len(), list_only) {
+        (0, _) => "Every image is needed: there is nothing to remove".into(),
+        (count, true) => format!("{count} images, at most {:.1} MB", total / 1e6),
+        _ => format!("Freed {}", size(&cleanup["freedBytes"])),
+    });
+    lines
 }
 
 /// The id and the name of the node that the user means. A name can be repeated, an id cannot.

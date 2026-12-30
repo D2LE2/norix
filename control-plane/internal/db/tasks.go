@@ -19,7 +19,7 @@ import (
 type Task struct {
 	// ID is the same while the task lasts, and changes when it is done again.
 	ID   string `json:"id"`
-	Kind string `json:"kind"`   // deploy, move, delete, volume, database, backup, restore, compose, compose_delete, drain, domain, panel_backup, panel_restore
+	Kind string `json:"kind"`   // deploy, move, delete, volume, volume_restore, database, backup, restore, compose, compose_delete, job, drain, cleanup, domain, panel_backup, panel_restore
 	Step string `json:"step"`   // what it does now, or why it failed
 	Fail bool   `json:"failed"` // failed in the last day
 	Name string `json:"name"`
@@ -104,10 +104,21 @@ const databaseTasks = `
 	WHERE o.status IN ('pending', 'running') OR (o.status = 'failed' AND o.finished_at > NOW() - INTERVAL '1 day')`
 
 const volumeTasks = `
-	SELECT 'volume:' || (w.volume_pending_op->>'id'), 'volume', w.volume_pending_op->>'op', FALSE,
-	       w.name, w.id::text, w.project_id::text, p.name || ' / ' || e.name, '', '', 0, 0, w.volume_pending_op->>'name', w.updated_at
-	FROM workloads w JOIN projects p ON p.id = w.project_id JOIN environments e ON e.id = w.environment_id
-	WHERE w.volume_pending_op->>'id' <> ''`
+	SELECT 'volume_restore:' || o.id, 'volume_restore', CASE WHEN o.status = 'failed' THEN 'failed' WHEN o.status <> 'waiting' THEN 'restoring' WHEN o.safety_id IS NULL THEN 'stopping' ELSE 'saving' END,
+	       o.status = 'failed', w.name, w.id::text, w.project_id::text, p.name || ' / ' || e.name, '', '', 0, 0, CASE WHEN o.status = 'failed' THEN o.error ELSE o.volume END, o.created_at
+	FROM (SELECT DISTINCT ON (workload_id) * FROM volume_operations WHERE kind = 'restore' ORDER BY workload_id, created_at DESC) o
+	JOIN workloads w ON w.id = o.workload_id JOIN projects p ON p.id = w.project_id JOIN environments e ON e.id = w.environment_id
+	WHERE o.status IN ('waiting', 'pending', 'running') OR (o.status = 'failed' AND o.finished_at > NOW() - INTERVAL '1 day')
+	UNION ALL
+	SELECT 'volume:' || v.id, 'volume', v.op, FALSE,
+	       w.name, w.id::text, w.project_id::text, p.name || ' / ' || e.name, '', '', 0, 0, v.name, v.at
+	FROM (
+		SELECT id AS workload_id, volume_pending_op->>'id' AS id, volume_pending_op->>'op' AS op, volume_pending_op->>'name' AS name, updated_at AS at
+		FROM workloads WHERE volume_pending_op->>'id' <> ''
+		UNION ALL
+		SELECT workload_id, id::text, kind, volume, created_at FROM volume_operations WHERE kind = 'backup' AND status IN ('pending', 'running')
+	) v
+	JOIN workloads w ON w.id = v.workload_id JOIN projects p ON p.id = w.project_id JOIN environments e ON e.id = w.environment_id`
 
 // A Compose file starts and stops as a whole. Its generation changes with each deployment.
 const composeTasks = `
@@ -118,6 +129,14 @@ const composeTasks = `
 	       CASE WHEN s.status = 'failed' THEN s.message ELSE '' END, s.updated_at
 	FROM compose_stacks s JOIN projects p ON p.id = s.project_id LEFT JOIN nodes n ON n.id = s.assigned_node_id
 	WHERE s.status IN ('pending', 'deploying', 'removing') OR (s.status = 'failed' AND s.updated_at > NOW() - INTERVAL '1 day')`
+
+// Only the runs that a person asked for (#482): the ones of the schedule come and go by themselves.
+const jobTasks = `
+	SELECT 'job:' || r.id, 'job', CASE WHEN r.status = 'failed' THEN 'failed' WHEN r.node_id IS NULL OR r.not_before > NOW() THEN 'waiting' WHEN r.status = 'pending' THEN 'starting' ELSE 'running' END,
+	       r.status = 'failed', j.name, j.id::text, j.project_id::text, p.name || ' / ' || e.name, '', '', 0, 0, r.error, r.created_at
+	FROM (SELECT DISTINCT ON (job_id) * FROM job_runs WHERE scheduled_at IS NULL ORDER BY job_id, created_at DESC) r
+	JOIN scheduled_jobs j ON j.id = r.job_id JOIN projects p ON p.id = j.project_id JOIN environments e ON e.id = j.environment_id
+	WHERE r.status IN ('pending', 'running') OR (r.status = 'failed' AND r.reason <> 'replaced' AND r.finished_at > NOW() - INTERVAL '1 day')`
 
 // Only new domains: a deployment publishes the others again, and that is not news.
 const domainTasks = `
@@ -151,6 +170,14 @@ const drainTasks = `
 	) x
 	WHERE n.draining AND (x.leaving > 0 OR x.stay <> '')`
 
+// A cleanup of images that a person asked for. The list alone is not news (#732).
+const cleanupTasks = `
+	SELECT 'cleanup:' || c.id, 'cleanup', CASE WHEN c.status = 'failed' THEN 'failed' WHEN n.status <> 'online' THEN 'node_offline' ELSE 'cleaning' END,
+	       c.status = 'failed', n.name, n.id::text, '', '', '', '', 0, 0, c.error, c.created_at
+	FROM (SELECT DISTINCT ON (node_id) * FROM image_cleanups WHERE NOT list_only AND NOT automatic ORDER BY node_id, created_at DESC) c
+	JOIN nodes n ON n.id = c.node_id
+	WHERE c.status = 'pending' OR (c.status = 'failed' AND c.finished_at > NOW() - INTERVAL '1 day')`
+
 // ListTasks returns what is running now and what failed in the last day, newest first.
 func ListTasks(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Task, error) {
 	tasks := panelTasks.list(tenantID)
@@ -163,7 +190,7 @@ func ListTasks(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Task
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, volumeTasks, composeTasks, domainTasks, drainTasks}, "\nUNION ALL\n")+`
+		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, volumeTasks, composeTasks, jobTasks, domainTasks, drainTasks, cleanupTasks}, "\nUNION ALL\n")+`
 		) t(`+taskColumns+`) ORDER BY started_at DESC, id LIMIT 100`)
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)

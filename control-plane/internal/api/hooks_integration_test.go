@@ -146,13 +146,21 @@ func TestPushWebhook(t *testing.T) {
 		t.Errorf("revoked: %d", code)
 	}
 
-	// Webhooks of earlier versions still work, and the panel can point at them.
+	// Webhooks from before rc.1 start nothing, and the panel can point at them (#678).
 	sum := sha256.Sum256([]byte("old" + stamp))
 	_, err = systemPool.Exec(ctx, `INSERT INTO webhook_tokens (organization_id, workload_id, token_hash) VALUES ($1::uuid, $2::uuid, $3)`,
 		org, app.ID, hex.EncodeToString(sum[:]))
 	must(err)
-	if code, body := push("old"+stamp, "old"+stamp, "main"); code != 200 {
+	builds := func() (n int) {
+		must(systemPool.QueryRow(ctx, `SELECT COUNT(*) FROM builds WHERE workload_id = $1::uuid`, app.ID).Scan(&n))
+		return n
+	}
+	before := builds()
+	if code, body := push("old"+stamp, "old"+stamp, "main"); code != 410 || !strings.Contains(body, "create a new one") {
 		t.Errorf("legacy push: %d %s", code, body)
+	}
+	if after := builds(); after != before {
+		t.Errorf("a legacy push started %d builds", after-before)
 	}
 	if items := list(); len(items) != 1 || !items[0].Legacy {
 		t.Errorf("legacy: %+v", items)

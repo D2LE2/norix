@@ -30,12 +30,15 @@ const TITLES: Record<string, MessageKey> = {
   move: 'tasks.move',
   delete: 'tasks.delete',
   volume: 'tasks.volume',
+  volume_restore: 'tasks.volumeRestore',
   database: 'tasks.database',
   backup: 'tasks.backup',
   restore: 'tasks.restore',
   compose: 'tasks.deploy',
   compose_delete: 'tasks.delete',
+  job: 'tasks.job',
   drain: 'tasks.drain',
+  cleanup: 'tasks.cleanup',
   domain: 'tasks.domain',
   panel_backup: 'tasks.panelBackup',
   panel_restore: 'tasks.panelRestore',
@@ -48,6 +51,10 @@ const STEPS: Record<string, MessageKey> = {
   starting: 'tasks.step.starting',
   checking: 'tasks.step.checking',
   no_node: 'tasks.step.noNode',
+  stopping: 'tasks.step.stopping',
+  saving: 'tasks.step.saving',
+  cleaning: 'tasks.step.cleaning',
+  restoring: 'tasks.step.restoring',
 }
 
 export function taskTitle(t: Translate, task: Task) {
@@ -63,10 +70,10 @@ export function taskPlace(t: Translate, task: Task) {
 }
 
 /** What it does now, or why it failed. */
-export function taskStep(t: Translate, task: Task) {
+export function taskStep(t: Translate, task: Task, apiError: (cause: unknown) => string) {
   if (task.step === 'stays') return t('tasks.step.stays', { names: task.detail })
   if (task.step === 'moving') return t(task.total === 1 ? 'tasks.step.leftOne' : 'tasks.step.left', { n: task.total })
-  if (task.failed && task.detail) return task.detail
+  if (task.failed && task.detail) return ['job', 'volume_restore'].includes(task.kind) ? apiError(task.detail) : task.detail
   if (task.failed && task.step === 'failed') return t('tasks.step.failed')
   if (task.kind === 'domain') return t('tasks.step.domain')
   if (task.step === 'starting' && task.total > 1) return t('tasks.step.replicas', { done: task.done, total: task.total })
@@ -79,16 +86,21 @@ export function taskPath(task: Task) {
     case 'move':
       return `/projects/${task.project_id}/workloads/${task.target_id}/deployments`
     case 'volume':
+    case 'volume_restore':
+      return `/projects/${task.project_id}/workloads/${task.target_id}/backups`
     case 'delete':
       return `/projects/${task.project_id}/workloads/${task.target_id}`
     case 'compose':
     case 'compose_delete':
       return `/projects/${task.project_id}/compose/${task.target_id}`
+    case 'job':
+      return `/projects/${task.project_id}/jobs/${task.target_id}`
     case 'database':
     case 'backup':
     case 'restore':
       return `/databases/${task.target_id}`
     case 'drain':
+    case 'cleanup':
       return `/nodes/${task.target_id}`
     case 'domain':
       return `/domains/${task.target_id}`

@@ -78,7 +78,7 @@ func ssoProviderMetadata(ctx context.Context, pool *pgxpool.Pool, organizationID
 	return metadata, nil
 }
 
-func UpsertSSOProvider(ctx context.Context, pool *pgxpool.Pool, organizationID string, provider SSOProvider, clientSecret string) (SSOProvider, error) {
+func UpsertSSOProvider(ctx context.Context, pool *pgxpool.Pool, organizationID string, provider SSOProvider, clientSecret string, actor AuditActor) (SSOProvider, error) {
 	name := strings.TrimSpace(provider.Name)
 	kind := strings.TrimSpace(strings.ToLower(provider.Kind))
 	if name == "" {
@@ -156,6 +156,11 @@ func UpsertSSOProvider(ctx context.Context, pool *pgxpool.Pool, organizationID s
 	_ = json.Unmarshal(meta, &stored.Metadata)
 	// Never return full IdP XML on list/upsert responses (size + cert material).
 	delete(stored.Metadata, samlauth.MetaIDPMetadataXML)
+	if err := writeAudit(ctx, tx, organizationID, "sso_provider.changed", "sso_provider", stored.ID, actor, map[string]string{
+		"name": stored.Name, "kind": stored.Kind, "issuer": stored.IssuerURL, "enabled": fmt.Sprint(stored.Enabled),
+	}); err != nil {
+		return SSOProvider{}, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return SSOProvider{}, fmt.Errorf("commit sso: %w", err)
 	}

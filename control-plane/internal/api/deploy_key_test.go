@@ -30,8 +30,8 @@ func TestDeployKey(t *testing.T) {
 	f.must(err)
 	var stack string
 	f.must(f.system.QueryRow(f.ctx, `
-		INSERT INTO compose_stacks (organization_id, project_id, name, git_url, git_ref, compose_path, desired_action, assigned_node_id)
-		VALUES ($1::uuid, $2::uuid, 'todo', $3, 'main', 'compose.yml', 'up', $4::uuid) RETURNING id::text`, f.org, project, private, node).Scan(&stack))
+		INSERT INTO compose_stacks (organization_id, project_id, environment_id, name, git_url, git_ref, compose_path, desired_action, assigned_node_id)
+		SELECT $1::uuid, $2::uuid, id, 'todo', $3, 'main', 'compose.yml', 'up', $4::uuid FROM environments WHERE project_id = $2::uuid RETURNING id::text`, f.org, project, private, node).Scan(&stack))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/apps/{id}/deploy-key", DeployKeyHandler(f.app, f.system, db.AppDeployKey))

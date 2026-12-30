@@ -16,6 +16,8 @@ message PRPreview {
   // Output only. The app of the preview, empty when it does not exist (#307).
   string app_id = 9;
   int64 expires_at = 10;
+  // Output only. Empty: it is in github.com.
+  string pull_url = 11;
 }
 
 message ListPreviewsRequest {

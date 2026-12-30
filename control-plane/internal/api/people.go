@@ -47,7 +47,7 @@ func PeopleHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		people, err := db.ListPeople(request.Context(), appPool, identity.OrganizationID)
@@ -72,7 +72,7 @@ func manage(systemPool *pgxpool.Pool, handler func(http.ResponseWriter, *http.Re
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
 			return
 		}
 		if requireMutator(identity) != nil {

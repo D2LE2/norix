@@ -66,8 +66,8 @@ func TestHomeCountsAndSaysWhatNeedsAttention(t *testing.T) {
 	f.attention("node", "app", "domain")
 
 	// A Compose file is a resource of its project.
-	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, name, git_url, assigned_node_id, status, message)
-		SELECT organization_id, project_id, 'todo', 'https://example.com/a.git', $2::uuid, 'degraded', 'db stopped' FROM workloads WHERE id = $1::uuid`, f.workload, f.node)
+	f.exec(`INSERT INTO compose_stacks (organization_id, project_id, environment_id, name, git_url, assigned_node_id, status, message)
+		SELECT organization_id, project_id, environment_id, 'todo', 'https://example.com/a.git', $2::uuid, 'degraded', 'db stopped' FROM workloads WHERE id = $1::uuid`, f.workload, f.node)
 	if p := f.home().Projects[0]; p.Resources != 2 || p.Failing != 2 {
 		t.Fatalf("with a Compose file: %+v", p)
 	}

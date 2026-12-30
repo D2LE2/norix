@@ -1,9 +1,11 @@
-//! The deploy key of a private repository, only while git uses it (#328).
+//! What git needs for a private repository, only while it uses it: a deploy key (#328), or a token of a
+//! connected GitHub account (#327).
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use anyhow::{Context, Result};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
 
 use crate::fsutil::write_private;
@@ -12,6 +14,12 @@ use crate::fsutil::write_private;
 #[derive(Clone, Default, Deserialize)]
 #[serde(transparent)]
 pub(crate) struct PrivateKey(String);
+
+impl From<String> for PrivateKey {
+    fn from(text: String) -> Self {
+        Self(text)
+    }
+}
 
 impl std::fmt::Debug for PrivateKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -31,16 +39,60 @@ pub(crate) struct SshFiles {
     command: String,
 }
 
-impl SshFiles {
-    /// `None` without a key: git then uses the access that the node already has.
-    pub(crate) fn new(key: &PrivateKey) -> Result<Option<Self>> {
-        Self::with_hosts(
-            key,
-            MORE_HOSTS.get().map_or(Path::new(""), PathBuf::as_path),
-        )
+/// How git reads a private repository. Without it, git uses the access that the node already has.
+pub(crate) enum GitAccess {
+    Ssh(SshFiles),
+    /// Only for the server of this address, and in no argument: other programs can see them.
+    Token {
+        origin: String,
+        header: String,
+    },
+}
+
+impl GitAccess {
+    /// `None` without a key. `known_host` is what the panel saw: it adds a server, and never another identity
+    /// of one that the agent knows.
+    pub(crate) fn ssh(key: &PrivateKey, known_host: &str) -> Result<Option<Self>> {
+        let more = MORE_HOSTS.get().map_or(Path::new(""), PathBuf::as_path);
+        Ok(SshFiles::with_hosts(key, more, known_host)?.map(Self::Ssh))
     }
 
-    fn with_hosts(key: &PrivateKey, more_hosts: &Path) -> Result<Option<Self>> {
+    pub(crate) fn token(git_url: &str, token: &PrivateKey) -> Option<Self> {
+        let host = git_url.strip_prefix("https://")?.split('/').next()?;
+        let user = STANDARD.encode(format!("x-access-token:{}", token.0));
+        (!token.0.is_empty()).then(|| Self::Token {
+            origin: format!("https://{host}/"),
+            header: format!("Authorization: Basic {user}"),
+        })
+    }
+
+    /// The value of the header `Authorization`, for the server of the address.
+    pub(crate) fn authorization(&self) -> Option<&str> {
+        match self {
+            Self::Ssh(_) => None,
+            Self::Token { header, .. } => header.strip_prefix("Authorization: "),
+        }
+    }
+
+    pub(crate) fn set(&self, command: &mut tokio::process::Command) {
+        match self {
+            Self::Ssh(files) => command.env("GIT_SSH_COMMAND", &files.command),
+            Self::Token { origin, header } => command
+                .env("GIT_CONFIG_COUNT", "1")
+                .env("GIT_CONFIG_KEY_0", format!("http.{origin}.extraHeader"))
+                .env("GIT_CONFIG_VALUE_0", header),
+        };
+    }
+}
+
+/// Does a file of known_hosts have the server of this line?
+fn knows(hosts: &str, line: &str) -> bool {
+    let host = line.split(' ').next();
+    hosts.lines().any(|known| known.split(' ').next() == host)
+}
+
+impl SshFiles {
+    fn with_hosts(key: &PrivateKey, more_hosts: &Path, known_host: &str) -> Result<Option<Self>> {
         if key.0.is_empty() {
             return Ok(None);
         }
@@ -60,7 +112,11 @@ impl SshFiles {
         let (key_file, hosts) = (files.dir.join("key"), files.dir.join("known_hosts"));
         write_private(&key_file, &key.0).context("write the deploy key")?;
         let more = std::fs::read_to_string(more_hosts).unwrap_or_default();
-        write_private(&hosts, format!("{KNOWN_HOSTS}\n{more}")).context("write known_hosts")?;
+        let mut known = format!("{KNOWN_HOSTS}\n{more}");
+        if !knows(&known, known_host) {
+            known = format!("{known}\n{known_host}\n");
+        }
+        write_private(&hosts, known).context("write known_hosts")?;
         // Nothing from the machine: neither its keys nor its settings. An unknown server is refused.
         files.command = format!(
             "ssh -F /dev/null -i '{}' -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \
@@ -70,11 +126,6 @@ impl SshFiles {
             hosts.display(),
         );
         Ok(Some(files))
-    }
-
-    /// For GIT_SSH_COMMAND.
-    pub(crate) fn command(&self) -> &str {
-        &self.command
     }
 }
 
@@ -97,8 +148,12 @@ mod tests {
     fn the_key_is_private_and_goes_away() {
         let key = PrivateKey("-----BEGIN OPENSSH PRIVATE KEY-----".into());
         assert_eq!(format!("{key:?}"), "***");
-        assert!(SshFiles::new(&PrivateKey::default()).unwrap().is_none());
-        let files = SshFiles::new(&key).unwrap().unwrap();
+        assert!(GitAccess::ssh(&PrivateKey::default(), "")
+            .unwrap()
+            .is_none());
+        let files = SshFiles::with_hosts(&key, Path::new(""), "")
+            .unwrap()
+            .unwrap();
         let dir = files.dir.clone();
         assert_eq!(
             (
@@ -108,9 +163,43 @@ mod tests {
             ),
             (0o700, 0o600, 0o600)
         );
-        assert!(!files.command().contains("BEGIN"));
+        assert!(!files.command.contains("BEGIN"));
         drop(files);
         assert!(!dir.exists());
+    }
+
+    #[test]
+    fn the_panel_cannot_change_the_identity_of_a_known_server() {
+        assert!(knows(KNOWN_HOSTS, "github.com ssh-ed25519 AAAA"));
+        assert!(knows(
+            "[git.example.com]:2222 a b",
+            "[git.example.com]:2222 c d"
+        ));
+        assert!(!knows(KNOWN_HOSTS, "[github.com]:2222 ssh-ed25519 AAAA"));
+    }
+
+    #[tokio::test]
+    async fn the_token_goes_only_to_its_server_and_to_no_argument() {
+        let token = PrivateKey::from("ghs_secret".to_string());
+        assert!(GitAccess::token("https://github.com/a/b.git", &PrivateKey::default()).is_none());
+        assert!(GitAccess::token("git@github.com:a/b.git", &token).is_none());
+        let access = GitAccess::token("https://github.com/a/b.git", &token).unwrap();
+        for (url, sent) in [
+            ("https://github.com/a/b.git", true),
+            ("https://github.com.evil.example/a/b.git", false),
+            ("https://example.com/a/b.git", false),
+        ] {
+            let mut git = tokio::process::Command::new("git");
+            access.set(&mut git);
+            git.args(["config", "--get-urlmatch", "http.extraHeader", url]);
+            assert!(!format!("{:?}", git.as_std().get_args()).contains("Basic"));
+            let out = git.output().await.unwrap();
+            assert_eq!(
+                String::from_utf8_lossy(&out.stdout).contains("Authorization: Basic"),
+                sent,
+                "{url}"
+            );
+        }
     }
 
     /// Needs sshd and ssh. CI runs it with "--ignored real_ssh".
@@ -159,16 +248,31 @@ mod tests {
             dir.display()
         );
         let mut results = Vec::new();
-        for (name, key, hosts) in [
-            ("good", "good", "hosts"),
-            ("other", "other", "hosts"),
-            ("unknown", "good", "nothing"),
+        let line = std::fs::read_to_string(dir.join("hosts")).unwrap();
+        let false_line = line.replace("AAAAC3NzaC1lZDI1NTE5AAAAI", "AAAAC3NzaC1lZDI1NTE5AAAAJ");
+        for (name, key, hosts, known) in [
+            ("good", "good", "hosts", ""),
+            ("other", "other", "hosts", ""),
+            ("unknown", "good", "nothing", ""),
+            // The panel saw this server when an app started to use it (#327).
+            ("seen", "good", "nothing", line.as_str()),
+            ("changed", "good", "nothing", false_line.as_str()),
         ] {
             let key = PrivateKey(std::fs::read_to_string(dir.join(key)).unwrap());
-            let files = SshFiles::with_hosts(&key, &dir.join(hosts)).unwrap();
+            let files = SshFiles::with_hosts(&key, &dir.join(hosts), known)
+                .unwrap()
+                .map(GitAccess::Ssh);
             let src = dir.join(format!("src-{name}"));
             let mut logs = Vec::new();
-            let done = sync_checkout(&url, "main", &src, files.as_ref(), &mut logs).await;
+            let done = sync_checkout(
+                &url,
+                "main",
+                &src.join(".git"),
+                &src,
+                files.as_ref(),
+                &mut logs,
+            )
+            .await;
             let text = format!("{logs:?} {:?}", done.as_ref().err().map(|e| e.to_string()));
             results.push((done.is_ok(), src.join("file").exists(), text));
         }
@@ -184,6 +288,8 @@ mod tests {
             !results[2].0 && results[2].2.contains("Host key verification failed"),
             "{results:?}"
         );
+        assert!(results[3].0, "{results:?}");
+        assert!(!results[4].0, "{results:?}");
         assert!(
             results.iter().all(|r| !r.2.contains("PRIVATE KEY")),
             "{results:?}"

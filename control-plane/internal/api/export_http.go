@@ -21,7 +21,11 @@ func OpsAuditExportHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
+			return
+		}
+		if requireMutator(identity) != nil {
+			http.Error(response, "owner or admin role required", http.StatusForbidden)
 			return
 		}
 		format := strings.ToLower(strings.TrimSpace(request.URL.Query().Get("format")))
@@ -30,7 +34,7 @@ func OpsAuditExportHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		events, listErr := db.ListAuditEvents(request.Context(), appPool, identity.OrganizationID, 10000)
 		if listErr != nil {
-			http.Error(response, listErr.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", listErr).Error(), http.StatusInternalServerError)
 			return
 		}
 		switch format {
@@ -78,7 +82,11 @@ func OpsUsageExportHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		identity, err := sessionFromRequest(request, systemPool)
 		if err != nil {
-			http.Error(response, err.Error(), http.StatusUnauthorized)
+			refuse(response, err)
+			return
+		}
+		if requireMutator(identity) != nil {
+			http.Error(response, "owner or admin role required", http.StatusForbidden)
 			return
 		}
 		format := strings.ToLower(strings.TrimSpace(request.URL.Query().Get("format")))
@@ -87,7 +95,7 @@ func OpsUsageExportHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		records, listErr := db.ListUsageRecords(request.Context(), appPool, identity.OrganizationID, 10000)
 		if listErr != nil {
-			http.Error(response, listErr.Error(), http.StatusInternalServerError)
+			http.Error(response, internalError("read for a page", listErr).Error(), http.StatusInternalServerError)
 			return
 		}
 		switch format {

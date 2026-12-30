@@ -17,7 +17,7 @@ pub struct NodeState {
     pub organization_id: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesiredWorkload {
     pub id: String,
@@ -136,6 +136,11 @@ struct HeartbeatRequest<'a> {
     node_id: &'a str,
     cpu_usage_percent: f64,
     memory_free_mb: i64,
+    /// A total of 0: unknown.
+    disk_free_mb: i64,
+    disk_total_mb: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    disk_use: Option<crate::images::DiskUse>,
     status: &'a str,
     capabilities: &'a Capabilities,
     #[serde(default)]
@@ -212,7 +217,7 @@ pub struct ObservedManagedDatabase {
     pub deleted_backup_files: Vec<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesiredBuild {
     pub id: String,
@@ -233,6 +238,14 @@ pub struct DesiredBuild {
     pub registry: String,
     #[serde(default)]
     pub ssh_private_key: PrivateKey,
+    /// A line of known_hosts, for a server that this agent does not know.
+    #[serde(default)]
+    pub ssh_known_host: String,
+    #[serde(default)]
+    pub asks_git_token: bool,
+    /// The answer to `asks_git_token` (#327).
+    #[serde(skip)]
+    pub git_token: PrivateKey,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -462,6 +475,9 @@ pub struct DesiredComposeStack {
     pub id: String,
     #[serde(default)]
     pub project_id: String,
+    /// The network of its environment (#658). Empty: the one of the project.
+    #[serde(default)]
+    pub network_name: String,
     #[allow(dead_code)]
     #[serde(default)]
     pub name: String,
@@ -534,6 +550,31 @@ pub struct ObservedComposeStack {
     pub volumes: Vec<ComposeVolume>,
 }
 
+/// A backup or a restore of a volume, or an old backup to delete (#484).
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredVolumeOperation {
+    pub id: String,
+    pub kind: String,
+    pub docker_volume: String,
+    pub file: String,
+    pub remote: bool,
+    pub download_url: String,
+    pub sha256: String,
+    pub new_volume: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedVolumeOperation {
+    pub operation_id: String,
+    pub status: String,
+    pub error: String,
+    pub size_bytes: i64,
+    pub sha256: String,
+    pub etags: Vec<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct HeartbeatResult {
     pub desired_workloads: Vec<DesiredWorkload>,
@@ -546,6 +587,87 @@ pub struct HeartbeatResult {
     pub rotated_node_token: Option<String>,
     pub desired_managed_databases: Vec<DesiredManagedDatabase>,
     pub desired_compose_stacks: Vec<DesiredComposeStack>,
+    pub desired_volume_operations: Vec<DesiredVolumeOperation>,
+    /// `None`: a panel older than the scheduled jobs, or a list that this agent cannot read.
+    pub desired_job_runs: Option<DesiredJobRuns>,
+    pub desired_image_cleanup: Option<DesiredImageCleanup>,
+}
+
+/// What a person asked for (#732).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredImageCleanup {
+    pub id: String,
+    pub list_only: bool,
+    pub images: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ImagesToKeep {
+    pub automatic: bool,
+    pub keep: Vec<String>,
+    pub built: Vec<String>,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub build_cache_mb: i64,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub low_percent: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NodeImage {
+    pub name: String,
+    pub size_bytes: i64,
+    pub removed: bool,
+    pub error: String,
+    pub frees_bytes: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedImageCleanup {
+    pub id: String,
+    pub images: Vec<NodeImage>,
+    pub freed_bytes: i64,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredJobRuns {
+    pub runs: Vec<DesiredJobRun>,
+}
+
+/// One attempt of a scheduled job (#482).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredJobRun {
+    pub id: String,
+    pub attempt: i32,
+    pub started: bool,
+    pub workload_id: String,
+    pub project_id: String,
+    pub network_name: String,
+    pub image: String,
+    pub command: String,
+    pub env_vars: std::collections::BTreeMap<String, String>,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub memory_limit_mb: i64,
+    pub cpu_shares: i32,
+    pub timeout_seconds: u32,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedJobRun {
+    pub run_id: String,
+    pub attempt: i32,
+    pub status: &'static str,
+    pub reason: &'static str,
+    pub error: String,
+    pub exit_code: i32,
+    pub log: String,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -571,6 +693,9 @@ fn decode_desired(response: &Value) -> HeartbeatResult {
         rotated_node_token: text(response, "rotatedNodeToken"),
         desired_managed_databases: items(response, "desiredManagedDatabases"),
         desired_compose_stacks: items(response, "desiredComposeStacks"),
+        desired_volume_operations: items(response, "desiredVolumeOperations"),
+        desired_job_runs: part(response, "desiredJobRuns"),
+        desired_image_cleanup: part(response, "desiredImageCleanup"),
     }
 }
 
@@ -644,6 +769,20 @@ impl AgentClient {
         Ok(Self { http, api_base })
     }
 
+    /// Asks the panel for the WebSocket of the web terminal (#196), with the certificates of the others.
+    pub async fn open_shell(&self, token: &str, key: &str) -> Result<reqwest::Response> {
+        self.http
+            .get(format!("{}/agent/shell-ws", self.api_base))
+            .bearer_auth(token)
+            .header("Connection", "Upgrade")
+            .header("Upgrade", "websocket")
+            .header("Sec-WebSocket-Version", "13")
+            .header("Sec-WebSocket-Key", key)
+            .send()
+            .await
+            .context("connect")
+    }
+
     pub async fn enroll(
         &self,
         join_token: &str,
@@ -685,10 +824,14 @@ impl AgentClient {
                     .collect()
             })
             .unwrap_or_default();
+        let disk = crate::images::disk().await.unwrap_or_default();
         let body = HeartbeatRequest {
             node_id: &state.node_id,
             cpu_usage_percent,
             memory_free_mb,
+            disk_free_mb: disk.free_mb,
+            disk_total_mb: disk.total_mb,
+            disk_use: crate::images::disk_use().await,
             status: "online",
             capabilities,
             running_workload_ids,
@@ -842,6 +985,88 @@ impl AgentClient {
         )
         .await?;
         Ok(())
+    }
+
+    pub async fn report_volume_operation(
+        &self,
+        state: &NodeState,
+        operation: &ObservedVolumeOperation,
+    ) -> Result<()> {
+        self.post_json(
+            "/v1.AgentService/ReportVolumeOperation",
+            Some(&state.node_token),
+            operation,
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// False when the panel ended this attempt: it must not start, or it has to stop.
+    pub async fn report_job_run(&self, state: &NodeState, run: &ObservedJobRun) -> Result<bool> {
+        let answer = self
+            .post_json(
+                "/v1.AgentService/ReportJobRun",
+                Some(&state.node_token),
+                run,
+            )
+            .await?;
+        // The JSON of a false value has no field.
+        Ok(answer["active"] == true)
+    }
+
+    /// An error is not an empty answer: without it, no image may be removed.
+    pub async fn images_to_keep(&self, state: &NodeState) -> Result<ImagesToKeep> {
+        let path = "/v1.AgentService/ImagesToKeep";
+        let answer = self
+            .post_json(path, Some(&state.node_token), &serde_json::json!({}))
+            .await?;
+        let plan: ImagesToKeep = serde_json::from_value(answer).context("read the images")?;
+        // The panel always names some, at least the ones of its databases.
+        anyhow::ensure!(!plan.keep.is_empty(), "the panel did not say what to keep");
+        Ok(plan)
+    }
+
+    pub async fn report_image_cleanup(
+        &self,
+        state: &NodeState,
+        report: &ObservedImageCleanup,
+    ) -> Result<()> {
+        let path = "/v1.AgentService/ReportImageCleanup";
+        self.post_json(path, Some(&state.node_token), report)
+            .await?;
+        Ok(())
+    }
+
+    /// The URL for one part of a backup, from 1.
+    pub async fn volume_upload_part(
+        &self,
+        state: &NodeState,
+        operation_id: &str,
+        part: usize,
+    ) -> Result<String> {
+        let body = serde_json::json!({ "operationId": operation_id, "part": part });
+        let answer = self
+            .post_json(
+                "/v1.AgentService/VolumeUploadPart",
+                Some(&state.node_token),
+                &body,
+            )
+            .await?;
+        text(&answer, "url").context("the panel gave no address for the upload")
+    }
+
+    /// A token of GitHub that reads the repository of a build, for one hour (#327).
+    pub async fn git_token(&self, state: &NodeState, build_id: &str) -> Result<PrivateKey> {
+        let answer = self
+            .post_json(
+                "/v1.AgentService/GitToken",
+                Some(&state.node_token),
+                &serde_json::json!({ "buildId": build_id }),
+            )
+            .await?;
+        text(&answer, "token")
+            .map(PrivateKey::from)
+            .context("the panel gave no token for the repository")
     }
 
     pub async fn report_build(&self, state: &NodeState, build: &ObservedBuild) -> Result<()> {

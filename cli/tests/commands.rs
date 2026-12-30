@@ -59,11 +59,11 @@ fn answers(server: &MockServer, procedure: &str, request: Value, answer: Value) 
                 .json_body(request);
             then.status(200).json_body(answer);
         })
-        .id
+        .id()
 }
 
 fn hits(server: &MockServer, id: usize) -> usize {
-    httpmock::Mock::new(id, server).hits()
+    httpmock::Mock::new(id, server).calls()
 }
 
 fn stdout(out: &Output) -> String {
@@ -304,6 +304,147 @@ fn nodes_can_be_cordoned_drained_and_removed() {
     assert_eq!(hits(&server, delete), 1);
 }
 
+#[test]
+fn a_node_shows_its_images_before_it_removes_them() {
+    let server = MockServer::start();
+    two_nodes(&server);
+    let home = Home::signed_in(&server);
+    let image = |more: Value| {
+        let mut image = json!({"name": "norix/web:0123abcd", "sizeBytes": "120000000"});
+        image
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        image
+    };
+    let list = answers(
+        &server,
+        "AgentService/CleanNodeImages",
+        json!({"nodeId": "n2", "listOnly": true}),
+        json!({"cleanup": {"id": "l1", "status": "pending", "listOnly": true}}),
+    );
+    answers(
+        &server,
+        "AgentService/GetNodeImageCleanup",
+        json!({"id": "l1"}),
+        json!({"cleanup": {"id": "l1", "status": "done", "listOnly": true, "images": [image(json!({}))]}}),
+    );
+    let clean = answers(
+        &server,
+        "AgentService/CleanNodeImages",
+        json!({"nodeId": "n2", "listId": "l1"}),
+        json!({"cleanup": {"id": "c1", "status": "done", "freedBytes": "90000000", "images": [
+            image(json!({"removed": true})), image(json!({"error": "a container has it"})),
+        ]}}),
+    );
+    let listed = "norix/web:0123abcd\t120.0 MB\tcan be removed\n1 images, at most 120.0 MB\n";
+    let out = home.norix(&server, &["nodes", "clean", "beta", "--dry-run"]);
+    assert_eq!((stdout(&out).as_str(), stderr(&out).as_str()), (listed, ""));
+    let out = home.norix(&server, &["nodes", "clean", "beta"]);
+    assert_eq!(stdout(&out), listed);
+    assert!(stderr(&out).contains("--yes"));
+    assert_eq!((hits(&server, list), hits(&server, clean)), (2, 0));
+
+    let out = home.norix(&server, &["nodes", "clean", "beta", "--yes"]);
+    assert_eq!(
+        stdout(&out),
+        "norix/web:0123abcd\t120.0 MB\tremoved\nnorix/web:0123abcd\t120.0 MB\tstays: a container has it\nFreed 90.0 MB\n"
+    );
+    assert_eq!(hits(&server, clean), 1);
+    let automatic = answers(
+        &server,
+        "AgentService/SetNodeImageCleanup",
+        json!({"nodeId": "n2", "automatic": true}),
+        json!({"node": {"id": "n2", "name": "beta", "status": "online"}}),
+    );
+    let out = home.norix(&server, &["nodes", "clean", "beta", "--automatic", "on"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!((hits(&server, automatic), hits(&server, clean)), (1, 1));
+    let out = home.norix(&server, &["nodes", "clean", "twin", "--yes"]);
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
+fn volumes_are_backed_up_and_restored() {
+    let server = MockServer::start();
+    let home = Home::signed_in(&server);
+    let volume = |args: &[&str]| {
+        let mut all = vec!["volume", args[0], "--workload-id", "w1"];
+        all.extend(&args[1..]);
+        home.norix(&server, &all)
+    };
+    answers(
+        &server,
+        "WorkloadService/ListWorkloadVolumeBackups",
+        json!({"workloadId": "w1"}),
+        json!({
+            "plans": [{"volumeName": "data", "schedule": "0 3 * * *", "keep": 7, "nextAt": "2027-01-01T03:00:00Z"}],
+            "operations": [
+                {"id": "r1", "kind": "restore", "volumeName": "copy", "status": "failed", "backupId": "b1", "createdAt": "T2", "error": "damaged"},
+                {"id": "b1", "kind": "backup", "volumeName": "data", "status": "done", "remote": true, "createdAt": "T1", "sizeBytes": "120"},
+            ],
+        }),
+    );
+    let out = volume(&["ls"]);
+    assert_eq!(
+        stdout(&out),
+        "data\tautomatic: 0 3 * * *\tkeeps 7\tnext: 2027-01-01T03:00:00Z\n\
+         r1\trestore\tcopy\tfailed\tT2\tfrom b1\tdamaged\n\
+         b1\tbackup\tdata\tdone\tT1\tS3\t120 bytes\n",
+        "{}",
+        stderr(&out)
+    );
+    answers(
+        &server,
+        "WorkloadService/BackupWorkloadVolume",
+        json!({"workloadId": "w1", "volumeName": "data"}),
+        json!({"opId": "b2", "status": "pending"}),
+    );
+    assert!(stdout(&volume(&["backup", "--volume", "data"])).starts_with("b2\tpending"));
+    for (new, stop, confirm, flags) in [
+        (false, false, true, &["--yes"][..]),
+        (true, false, false, &["--new"]),
+        (false, true, true, &["--stop-app", "--yes"]),
+    ] {
+        let call = answers(
+            &server,
+            "WorkloadService/RestoreWorkloadVolume",
+            json!({"workloadId": "w1", "volumeName": "data", "backupId": "b1", "newVolume": new, "stopApp": stop, "confirm": confirm}),
+            json!({"opId": "r2", "status": "pending"}),
+        );
+        let args = ["restore", "--volume", "data", "--backup", "b1"];
+        let out = volume(&args);
+        assert_eq!((out.status.code(), hits(&server, call)), (Some(1), 0));
+        assert!(stderr(&out).contains("--yes"));
+        volume(&[&args[..], flags].concat());
+        assert_eq!(hits(&server, call), 1, "{flags:?}");
+    }
+    answers(
+        &server,
+        "WorkloadService/SetWorkloadVolumeBackups",
+        json!({"workloadId": "w1", "volumeName": "data", "schedule": "", "keep": 0}),
+        json!({"plan": {"volumeName": "data", "keep": 7}}),
+    );
+    let out = volume(&["schedule", "--volume", "data", "--off"]);
+    assert_eq!(stdout(&out), "data\tno automatic backups\n");
+    assert_eq!(
+        volume(&["schedule", "--volume", "data"]).status.code(),
+        Some(2)
+    );
+    let delete = answers(
+        &server,
+        "WorkloadService/DeleteWorkloadVolumeBackup",
+        json!({"workloadId": "w1", "backupId": "b1"}),
+        json!({}),
+    );
+    volume(&["delete-backup", "--backup", "b1"]);
+    assert_eq!(hits(&server, delete), 0);
+    assert_eq!(
+        stdout(&volume(&["delete-backup", "--backup", "b1", "--yes"])),
+        "deleting\n"
+    );
+}
+
 /// The other tests use a fake control plane, so a wrong name would pass in them.
 #[test]
 fn every_procedure_exists_in_the_api() {
@@ -324,4 +465,53 @@ fn every_procedure_exists_in_the_api() {
         assert!(protos.contains(&format!("service {service} ")), "{call}");
         assert!(protos.contains(&format!("rpc {method}(")), "{call}");
     }
+}
+
+#[test]
+fn scheduled_jobs_are_listed_and_run() {
+    let server = MockServer::start();
+    let home = Home::signed_in(&server);
+    answers(
+        &server,
+        "JobService/ListJobs",
+        json!({"projectId": ""}),
+        json!({"jobs": [
+            {"id": "j1", "name": "night", "schedule": "0 3 * * *", "timeZone": "Europe/Madrid", "nextAt": "T1", "lastRun": {"status": "failed"}},
+            {"id": "j2", "name": "off", "schedule": "0 * * * *", "timeZone": "UTC", "paused": true},
+        ]}),
+    );
+    assert_eq!(
+        stdout(&home.norix(&server, &["cron", "ls"])),
+        "j1\tnight\t0 3 * * * (Europe/Madrid)\tnext: T1\tlast: failed\nj2\toff\t0 * * * * (UTC)\tpaused\tno runs yet\n"
+    );
+    answers(
+        &server,
+        "JobService/RunJob",
+        json!({"id": "j1"}),
+        json!({"run": {"id": "r2", "status": "pending", "manual": true, "attempt": 1, "createdAt": "T2"}}),
+    );
+    assert_eq!(
+        stdout(&home.norix(&server, &["cron", "run", "j1"])),
+        "r2\tpending\tby hand\tT2\n"
+    );
+    answers(
+        &server,
+        "JobService/ListJobRuns",
+        json!({"jobId": "j1"}),
+        json!({"runs": [{"id": "r1", "status": "failed", "attempt": 2, "createdAt": "T0", "finishedAt": "T1", "error": "it ended with code 3"}]}),
+    );
+    assert_eq!(
+        stdout(&home.norix(&server, &["cron", "history", "j1"])),
+        "r1\tfailed\tschedule\tT0\tT1\tattempt 2\tit ended with code 3\n"
+    );
+    answers(
+        &server,
+        "JobService/GetJobRun",
+        json!({"id": "r1"}),
+        json!({"run": {"id": "r1"}, "log": "one\ntwo\n"}),
+    );
+    assert_eq!(
+        stdout(&home.norix(&server, &["cron", "logs", "r1"])),
+        "one\ntwo\n"
+    );
 }

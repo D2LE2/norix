@@ -62,7 +62,7 @@ Open the database → **Backups** → **Back up now**. The page shows when it en
 
 - The agent makes the backup on the server of the database, with the tool of each engine (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
 - The file counts as a backup only after a check. PostgreSQL reads all of it, Redis checks its checksum, and for MySQL Norix looks for the line that `mysqldump` writes at the end.
-- The files are in `db-backups/` inside the working directory of the agent (`NORIX_AGENT_WORKDIR`), and only the user of the agent can read them. **A file on the same server does not protect you if you lose the server**, so use S3 too.
+- The files are in `db-backups/` inside the working directory of the agent (`NORIX_AGENT_WORKDIR`), and only the user of the agent can read them. **A file on the same server does not protect you if you lose the server**, so [save them outside too](./ops.md#where-they-are-saved).
 
 ### Automatic backups
 
@@ -82,7 +82,9 @@ The servers need the same version of the agent as the panel. An older agent make
 
 ### Copy to S3
 
-Set these variables in the panel. The agent never gets the keys: it gets a URL that is valid for one file.
+Choose the place in **Backups** → **Where they are saved** ([how](./ops.md#where-they-are-saved)). It is one place for all the backups. The agent never gets the keys: it gets a URL that is valid for one file.
+
+You can also set it with these variables of the server of the panel. The place that you choose in the panel wins over them.
 
 | Variable | Value |
 |---|---|

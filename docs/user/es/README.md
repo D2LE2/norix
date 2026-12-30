@@ -22,14 +22,17 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 3e. [Nuevo recurso: Norix y Coolify](./new-resource-vs-coolify.md)
 4. [Desplegar](./deploying.md)
 4f. [Repositorios Git privados](./deploy-keys.md)
+4g. [Repositorios de GitHub, GitLab y Gitea](./git-providers.md)
 4a. [Stacks Compose](./compose-stacks.md) — el compose entero como una unidad con `docker compose`
 4b. [Historial de releases y volver a una versión](./releases-rollback.md) — snapshots inmutables, restore en un clic
 4c. [Actualizaciones sin corte](./rolling-updates.md) — start-before-stop, maxSurge / maxUnavailable
 4d. [Probes](./probes.md) — liveness / readiness HTTP·TCP·exec
+4g. [Tareas programadas](./cron-jobs.md) — ejecutar una orden a una hora, con historial y reintentos
 4e. [Volúmenes persistentes](./volumes.md) — montajes Docker, nodo sticky, copia/delete
 5. [Nodos y agents](./nodes-agents.md)
 5a. [Cambios más rápidos](./faster-reconcile.md) — long-poll WatchDesired vs aviso (#44)
 5b. [Socket Docker](./docker-socket.md) — quién monta `docker.sock`, proxy/rootless
+5b2. [Modo alojado](./hosted-mode.md) — el panel no ejecuta nada en su propio servidor (#677)
 5c. [Autenticación del agent](./agent-auth.md) — rotar/revocar token, mTLS opcional
 5d. [CLI (`norix`)](./cli.md) — CLI en Rust: desplegar, logs, nodes, volver a una versión
 5e. [Asistentes de IA](./mcp.md) — conectar Claude Code u otro cliente MCP desde el panel (#603)
@@ -46,7 +49,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 10b3. [Runtime Wasm](./wasm.md) — OCI → Wasmtime + edge (experimental)
 10c. [Huella de recursos](./footprint.md) — tamaño / RSS (#43)
 10d. [Pruebas de caos](./chaos.md) — crash agent, restart CP/DB, partición (#41)
-10e. [Sandboxes](./sandboxes.md) — entornos aislados y efímeros para comandos puntuales
+10e. [Sandboxes](./sandboxes.md) — contenedores temporales para comandos puntuales (experimental)
 10f. [Aislamiento con micro-VM](./microvm-isolation.md) — runtime Cloud Hypervisor (experimental)
 11. [Acceso y equipos](./access.md)
 12. [Solución de problemas](./troubleshooting.md)

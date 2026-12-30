@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
@@ -15,13 +15,24 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { closeNodeShell, getNodeShellFeatures, openNodeShell } from '../services/nodes-api'
+import { getNodeShellFeatures, openNodeShell } from '../services/nodes-api'
 import { sessionStore } from '../../auth/services/session'
 import { useLocale } from '../../../shared/i18n'
 
-function wsBase(): string {
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${proto}//${window.location.host}`
+type ShellPanelProps = { nodeId: string; workloadId?: string; mode: 'host' | 'workload' }
+
+/** What the panel says when the node is not there; the rest comes from the node. */
+const REASONS: Record<string, 'nodes.shell.noAgent' | 'nodes.shell.agentGone'> = {
+  no_agent: 'nodes.shell.noAgent',
+  agent_gone: 'nodes.shell.agentGone',
+}
+
+function encode(text: string): string {
+  return btoa(Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join(''))
+}
+
+function decode(data: string): Uint8Array {
+  return Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
 }
 
 /**
@@ -29,27 +40,10 @@ function wsBase(): string {
  * - mode=host → Nodes detail (opt-in NORIX_NODE_HOST_SHELL + confirm)
  * - mode=workload → Application detail (docker exec; node from assignment)
  */
-export function NodeShellPanel({
-  nodeId,
-  workloadId = '',
-  mode,
-}: {
-  nodeId: string
-  workloadId?: string
-  mode: 'host' | 'workload'
-}) {
-  const { t, apiError } = useLocale()
-  const termRef = useRef<HTMLDivElement | null>(null)
-  const term = useRef<Terminal | null>(null)
-  const fit = useRef<FitAddon | null>(null)
-  const socket = useRef<WebSocket | null>(null)
-  const sessionId = useRef('')
+export function NodeShellPanel({ nodeId, workloadId = '', mode }: ShellPanelProps) {
+  const { t } = useLocale()
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [hostEnabled, setHostEnabled] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [connected, setConnected] = useState(false)
-  const [hostConfirmOpen, setHostConfirmOpen] = useState(false)
 
   useEffect(() => {
     void getNodeShellFeatures()
@@ -59,114 +53,6 @@ export function NodeShellPanel({
       })
       .catch(() => setEnabled(false))
   }, [])
-
-  useEffect(() => {
-    if (!termRef.current || term.current) return
-    const terminal = new Terminal({
-      cursorBlink: true,
-      fontSize: 13,
-      theme: { background: '#0b1220', foreground: '#e2e8f0' },
-    })
-    const fitAddon = new FitAddon()
-    terminal.loadAddon(fitAddon)
-    terminal.open(termRef.current)
-    fitAddon.fit()
-    term.current = terminal
-    fit.current = fitAddon
-    const onResize = () => fitAddon.fit()
-    window.addEventListener('resize', onResize)
-    return () => {
-      window.removeEventListener('resize', onResize)
-      terminal.dispose()
-      term.current = null
-    }
-  }, [])
-
-  async function connectSession() {
-    setError('')
-    setBusy(true)
-    try {
-      const opened = await openNodeShell({
-        nodeId,
-        workloadId: mode === 'workload' ? workloadId : '',
-        mode,
-        cols: term.current?.cols ?? 80,
-        rows: term.current?.rows ?? 24,
-      })
-      sessionId.current = opened.sessionId
-      const token = sessionStore.getToken()
-      if (!token) throw new Error(t('nodes.signIn'))
-      const url = `${wsBase()}${opened.websocketPath}&access_token=${encodeURIComponent(token)}`
-      const ws = new WebSocket(url)
-      socket.current = ws
-      ws.onopen = () => {
-        setConnected(true)
-        term.current?.writeln('\r\n\x1b[32mconnected\x1b[0m — waiting for agent…')
-        term.current?.onData((data) => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({
-              type: 'stdin',
-              session_id: sessionId.current,
-              data: btoa(unescape(encodeURIComponent(data))),
-            }))
-          }
-        })
-      }
-      ws.onmessage = (ev) => {
-        try {
-          const frame = JSON.parse(String(ev.data)) as {
-            type: string
-            data?: string
-            message?: string
-          }
-          if (frame.type === 'stdout' || frame.type === 'stderr') {
-            if (frame.data) {
-              term.current?.write(atob(frame.data))
-            }
-          } else if (frame.type === 'ready') {
-            term.current?.writeln('\r\n\x1b[36mready\x1b[0m')
-          } else if (frame.type === 'error' || frame.type === 'exit') {
-            term.current?.writeln(`\r\n\x1b[31m${frame.message || frame.type}\x1b[0m`)
-            setConnected(false)
-          }
-        } catch {
-          /* ignore */
-        }
-      }
-      ws.onclose = () => {
-        setConnected(false)
-        term.current?.writeln('\r\n\x1b[33mdisconnected\x1b[0m')
-      }
-      ws.onerror = () => setError(t('nodes.shell.wsError'))
-    } catch (cause) {
-      setError(apiError(cause))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function onConnectClick() {
-    if (mode === 'host') {
-      setHostConfirmOpen(true)
-      return
-    }
-    void connectSession()
-  }
-
-  async function onDisconnect() {
-    const sid = sessionId.current
-    socket.current?.close()
-    socket.current = null
-    setConnected(false)
-    if (sid) {
-      try {
-        await closeNodeShell(sid)
-      } catch {
-        /* ignore */
-      }
-    }
-    sessionId.current = ''
-  }
 
   if (enabled === null) {
     return (
@@ -217,10 +103,116 @@ export function NodeShellPanel({
     )
   }
 
-  const canConnect = !busy && (mode === 'host' ? hostEnabled : !!nodeId && !!workloadId)
+  return <ShellTerminal nodeId={nodeId} workloadId={workloadId} mode={mode} />
+}
+
+function ShellTerminal({ nodeId, workloadId, mode }: ShellPanelProps) {
+  const { t, apiError } = useLocale()
+  const box = useRef<HTMLDivElement | null>(null)
+  const term = useRef<Terminal | null>(null)
+  const socket = useRef<WebSocket | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [connected, setConnected] = useState(false)
+  const [hostConfirmOpen, setHostConfirmOpen] = useState(false)
+
+  function send(frame: Record<string, unknown>) {
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(frame))
+  }
+  const onInput = useEffectEvent((data: string) => send({ type: 'stdin', data: encode(data) }))
+  const onSize = useEffectEvent((size: { cols: number; rows: number }) => send({ type: 'resize', ...size }))
+
+  useEffect(() => {
+    const terminal = new Terminal({
+      cursorBlink: true,
+      fontSize: 14,
+      theme: { background: '#0b1220', foreground: '#e2e8f0' },
+    })
+    const fit = new FitAddon()
+    terminal.loadAddon(fit)
+    terminal.open(box.current!)
+    terminal.onData((data) => onInput(data))
+    terminal.onResize((size) => onSize(size))
+    const observer = new ResizeObserver(() => fit.fit())
+    observer.observe(box.current!)
+    term.current = terminal
+    return () => {
+      observer.disconnect()
+      // Leaving the page closes the shell in the node.
+      const ws = socket.current
+      socket.current = null
+      ws?.close()
+      terminal.dispose()
+    }
+  }, [])
+
+  useEffect(() => {
+    term.current?.textarea?.setAttribute('aria-label', t('application.menu.terminal'))
+  }, [t])
+
+  async function connectSession() {
+    const terminal = term.current!
+    const say = (text: string) => terminal.writeln(`\r\n\x1b[36m${text}\x1b[0m`)
+    setError('')
+    setBusy(true)
+    try {
+      const opened = await openNodeShell({ nodeId, workloadId, mode, cols: terminal.cols, rows: terminal.rows })
+      if (term.current !== terminal || !box.current) return
+      const token = sessionStore.getToken()
+      if (!token) throw new Error(t('nodes.signIn'))
+      const url = new URL(opened.websocketPath, window.location.href)
+      url.protocol = url.protocol.replace('http', 'ws')
+      const ws = new WebSocket(url, ['norix-shell', `bearer.${token}`])
+      socket.current = ws
+      let ended = false
+      ws.onopen = () => {
+        setConnected(true)
+        say(t('nodes.shell.waiting'))
+      }
+      ws.onmessage = (event) => {
+        if (socket.current !== ws) return
+        const frame = JSON.parse(String(event.data)) as { type: string; data?: string; message?: string }
+        if (frame.type === 'stdout') terminal.write(decode(frame.data ?? ''))
+        else if (frame.type === 'ready') {
+          terminal.reset()
+          terminal.focus()
+          // The size can have changed since the session was opened.
+          send({ type: 'resize', cols: terminal.cols, rows: terminal.rows })
+        } else {
+          ended = true
+          const message = frame.message ?? ''
+          if (frame.type === 'exit') say(t('nodes.shell.ended'))
+          else setError(REASONS[message] ? t(REASONS[message]) : t('nodes.shell.failed', { reason: message }))
+        }
+      }
+      ws.onclose = () => {
+        if (socket.current !== ws) return
+        socket.current = null
+        setConnected(false)
+        if (!ended) setError(t('nodes.shell.lost'))
+      }
+    } catch (cause) {
+      setError(apiError(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function onConnectClick() {
+    if (mode === 'host') setHostConfirmOpen(true)
+    else void connectSession()
+  }
+
+  function onDisconnect() {
+    const ws = socket.current
+    socket.current = null
+    ws?.close()
+    setConnected(false)
+    term.current?.writeln(`\r\n\x1b[36m${t('nodes.shell.ended')}\x1b[0m`)
+  }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <Alert>
         <AlertDescription>
           {mode === 'host' ? t('nodes.shell.hostWarning') : t('nodes.shell.workloadWarning')}
@@ -233,24 +225,31 @@ export function NodeShellPanel({
       ) : null}
       <div className="flex flex-wrap gap-2">
         {!connected ? (
-          <Button type="button" size="sm" disabled={!canConnect} onClick={onConnectClick}>
+          <Button type="button" size="sm" disabled={busy} onClick={onConnectClick}>
             {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
             {t('nodes.shell.connect')}
           </Button>
         ) : (
-          <Button type="button" size="sm" variant="outline" onClick={() => void onDisconnect()}>
+          <Button type="button" size="sm" variant="outline" onClick={onDisconnect}>
             {t('nodes.shell.disconnect')}
           </Button>
         )}
       </div>
       <div
-        ref={termRef}
-        className="min-h-[280px] overflow-hidden rounded-lg border bg-[#0b1220] p-2"
+        ref={box}
+        className="h-[min(60vh,480px)] min-h-[280px] overflow-hidden rounded-lg border bg-[#0b1220] p-2"
         data-testid={mode === 'host' ? 'node-shell-terminal' : 'workload-shell-terminal'}
       />
 
       <AlertDialog open={hostConfirmOpen} onOpenChange={setHostConfirmOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            if (!busy && !connected) return
+            // Not the button: it says “Disconnect” now, and the next key would press it.
+            event.preventDefault()
+            term.current?.focus()
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('nodes.shell.hostConfirmTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('nodes.shell.hostConfirmDesc')}</AlertDialogDescription>

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/D2LE2/norix/control-plane/internal/scheduler"
@@ -156,8 +158,8 @@ func scanWorkload(ctx context.Context, tx pgx.Tx, query string, args ...any) (Wo
 		       COALESCE(max_surge, 1), COALESCE(max_unavailable, 0),
 		       COALESCE(probe_spec::text, '{}'),
 		       COALESCE(volume_mounts::text, '[]'),
-		       COALESCE(volume_pending_op::text, ''),
-		       COALESCE(volume_backups::text, '[]')
+		       `+volumePendingSQL("workloads")+`,
+		       `+volumeBackupsSQL("workloads")+`
 		FROM workloads WHERE id = $1::uuid`, workload.ID).Scan(
 		&workload.UpdateStrategy, &workload.MaxSurge, &workload.MaxUnavailable, &probeRaw,
 		&mountsRaw, &pendingRaw, &backupsRaw,
@@ -261,7 +263,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 			-- Self-heal: keep ensuring containers that should already be up
 			-- (covers host restarts / accidental docker rm while action=none).
 			OR (wr.desired_action = 'none' AND wr.status IN ('running', 'deploying', 'unready'))
-			-- Volume backup/delete ops must reach the agent even when settled.
+			-- The delete of a volume must reach the agent even when settled.
 			OR w.volume_pending_op IS NOT NULL
 		  )
 		  AND (
@@ -272,6 +274,12 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 				AND w.image_or_source <> 'pending-build'
 				AND w.status NOT IN ('building', 'pending')
 			)
+		  )
+		  -- An app that starts while its data is being replaced would see half of it (#484).
+		  AND NOT EXISTS (
+			SELECT 1 FROM volume_operations o WHERE o.workload_id = w.id AND o.kind = 'restore' AND NOT o.new_volume
+			  -- Until it saves the data that is there, the app still has to stop.
+			  AND (o.status IN ('pending', 'running') OR o.status = 'waiting' AND o.safety_id IS NOT NULL)
 		  )
 		ORDER BY wr.updated_at`, nodeID)
 	if err != nil {
@@ -449,9 +457,8 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 	}
 	failedWorkloadIDs := make([]string, 0)
 	edgeRefreshWorkloadIDs := make(map[string]struct{})
-	volumeOpResults := make([]struct {
-		workloadID, opID, status, detail string
-	}, 0)
+	type volumeDelete struct{ workloadID, opID, status string }
+	var volumeDeletes []volumeDelete
 	for _, item := range observed {
 		if leftover, err := reportOfLeftover(ctx, tx, nodeID, item); err != nil {
 			return err
@@ -546,8 +553,10 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 						WHEN $2 = 'stopped' AND desired_action = 'stop' THEN 'none'
 						ELSE desired_action
 					END
-				WHERE id = $1::uuid`,
-				item.ID, status, item.ObservedGeneration, item.ContainerID, item.HostPort, item.Message,
+				-- Only the node that has it: the others also know its id (#678).
+				WHERE id = $1::uuid AND $7 IN (SELECT assigned_node_id::text FROM workload_replicas WHERE workload_id = $1::uuid AND replica_index = 0
+					UNION SELECT assigned_node_id::text FROM workloads WHERE id = $1::uuid)`,
+				item.ID, status, item.ObservedGeneration, item.ContainerID, item.HostPort, item.Message, nodeID,
 			)
 			if err != nil {
 				return fmt.Errorf("apply observed %s: %w", item.ID, err)
@@ -594,52 +603,51 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 		if status == "failed" && workloadID != "" {
 			failedWorkloadIDs = append(failedWorkloadIDs, workloadID)
 		}
+		var lines []string
 		for _, line := range item.LogLines {
-			line = strings.TrimSpace(line)
-			if line == "" {
-				continue
-			}
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO workload_logs (organization_id, workload_id, line)
-				VALUES ($1::uuid, $2::uuid, $3)`, organizationID, workloadID, truncate(line, 4000)); err != nil {
-				return fmt.Errorf("insert log: %w", err)
+			if line = strings.TrimSpace(line); line != "" {
+				lines = append(lines, truncate(line, 4000))
 			}
 		}
-		_, _ = tx.Exec(ctx, `
-			DELETE FROM workload_logs
-			WHERE workload_id = $1::uuid
-			  AND id < COALESCE((
-				SELECT id FROM workload_logs WHERE workload_id = $1::uuid ORDER BY id DESC OFFSET GREATEST($2::int - 1, 0) LIMIT 1
-			  ), 0)`, workloadID, WorkloadLogMaxLines())
+		if len(lines) > 0 {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO workload_logs (organization_id, workload_id, line)
+				SELECT $1::uuid, $2::uuid, line FROM unnest($3::text[]) WITH ORDINALITY AS l (line, place) ORDER BY place`,
+				organizationID, workloadID, lines); err != nil {
+				return fmt.Errorf("insert log: %w", err)
+			}
+			_, _ = tx.Exec(ctx, `
+				DELETE FROM workload_logs
+				WHERE workload_id = $1::uuid
+				  AND id < COALESCE((
+					SELECT id FROM workload_logs WHERE workload_id = $1::uuid ORDER BY id DESC OFFSET GREATEST($2::int - 1, 0) LIMIT 1
+				  ), 0)`, workloadID, WorkloadLogMaxLines())
+		}
 		if workloadID != "" {
-			if opID, status, detail, ok := parseVolumeOpMessage(item.Message); ok {
-				volumeOpResults = append(volumeOpResults, struct {
-					workloadID, opID, status, detail string
-				}{workloadID, opID, status, detail})
+			if opID, status, _, ok := parseVolumeOpMessage(item.Message); ok {
+				volumeDeletes = append(volumeDeletes, volumeDelete{workloadID, opID, status})
 			}
 		}
 	}
-	for workloadID := range edgeRefreshWorkloadIDs {
-		_, _ = tx.Exec(ctx, `
+	if len(edgeRefreshWorkloadIDs) > 0 {
+		tag, err := tx.Exec(ctx, `
 			UPDATE domain_routes SET status = 'provisioning', updated_at = NOW()
-			WHERE workload_id = $1::uuid AND status IN ('active', 'failed', 'pending', 'provisioning')`, workloadID)
-		_, _ = tx.Exec(ctx, `
-			INSERT INTO edge_snapshots (organization_id, generation, status, message)
-			SELECT $1::uuid,
-			       COALESCE((SELECT MAX(generation) FROM edge_snapshots WHERE organization_id = $1::uuid), 0) + 1,
-			       'pending', 'the replicas behind a domain changed'`, organizationID)
+			WHERE workload_id = ANY($1::uuid[]) AND status IN ('active', 'failed', 'pending', 'provisioning')`,
+			slices.Collect(maps.Keys(edgeRefreshWorkloadIDs)))
+		if err != nil {
+			return fmt.Errorf("refresh the domains: %w", err)
+		}
+		if tag.RowsAffected() > 0 {
+			if _, err := nextEdgeGeneration(ctx, tx, organizationID, "the replicas behind a domain changed"); err != nil {
+				return err
+			}
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	for _, res := range volumeOpResults {
-		hostPath, errMsg := "", ""
-		if res.status == "done" {
-			hostPath = res.detail
-		} else {
-			errMsg = res.detail
-		}
-		_ = ApplyVolumeOpResult(ctx, pool, organizationID, res.workloadID, res.opID, res.status, hostPath, errMsg)
+	for _, item := range volumeDeletes {
+		_ = applyVolumeDelete(ctx, pool, organizationID, item.workloadID, item.opID, item.status)
 	}
 	_, _ = PurgeDeletingWorkloads(ctx, pool, organizationID)
 	if AutoRollbackEnabled() {

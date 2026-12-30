@@ -48,7 +48,7 @@ export function BootstrapForm({ token: linkToken, onConfigured }: { token: strin
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-6" onSubmit={(event) => void submit(event)}>
       {asksToken ? (
         <FormField label={t('auth.bootstrapToken')} help={t('auth.bootstrapTokenHelp')} error={badToken ? t('auth.bootstrapTokenWrong') : ''}>
           {(field) => <Input {...field} name="token" required autoComplete="off" spellCheck={false} className="font-mono" disabled={busy} />}
@@ -65,12 +65,12 @@ export function BootstrapForm({ token: linkToken, onConfigured }: { token: strin
       </FormField>
       <details>
         <summary className="cursor-pointer text-sm text-fg-dim">{t('auth.orgName')}</summary>
-        <FormField className="mt-3" label={t('auth.org')} help={t('auth.orgHelp')}>
+        <FormField className="mt-4" label={t('auth.org')} help={t('auth.orgHelp')}>
           {(field) => <Input {...field} name="organization" autoComplete="organization" maxLength={100} disabled={busy} />}
         </FormField>
       </details>
       {error ? <p role="alert" className="text-sm text-err">{error}</p> : null}
-      <Button type="submit" className="w-full" disabled={busy}>{t(busy ? 'auth.creating' : 'auth.createAccount')}</Button>
+      <Button type="submit" size="lg" className="w-full" disabled={busy}>{t(busy ? 'auth.creating' : 'auth.createAccount')}</Button>
     </form>
   )
 }

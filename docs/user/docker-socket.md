@@ -20,6 +20,10 @@ Trade-off: the agent (and anything that compromises it) can still reach the Dock
 
 The installer writes `NORIX_JOIN_TOKEN` / `NORIX_BOOTSTRAP_JOIN_TOKEN` into `.env`. After you create the first admin, the panel seeds that key to add a node so the Compose agent can register (retries with `restart: unless-stopped`).
 
+## No apps on this server at all
+
+With [hosted mode](./hosted-mode.md), this server has no agent either: nothing of the users runs next to the panel, and no container of Norix has the socket.
+
 ## Opt-in: embedded runtime (panel holds the socket)
 
 Legacy one-box path: mount the socket into the panel and set `NORIX_EMBEDDED_RUNTIME=1`.
@@ -55,4 +59,5 @@ Run the Engine in [rootless mode](https://docs.docker.com/engine/security/rootle
 
 - Threat model: [`docs/threat-model-s19.md`](../threat-model-s19.md)
 - Nodes & agents: [`nodes-agents.md`](./nodes-agents.md)
+- [Hosted mode](./hosted-mode.md)
 - Issue [#10](https://github.com/D2LE2/norix/issues/10)

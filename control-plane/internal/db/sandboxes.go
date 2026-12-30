@@ -76,6 +76,9 @@ func CreateSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID string, san
 	if err != nil {
 		return Sandbox{}, err
 	}
+	if HostedMode() {
+		return Sandbox{}, ErrHostedSandbox
+	}
 	if !SandboxesAvailable(ctx) {
 		return Sandbox{}, ErrNoContainerEngine
 	}
@@ -249,6 +252,37 @@ func GCExpiredSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		return 0, err
 	}
 	return tag.RowsAffected(), tx.Commit(ctx)
+}
+
+// RemoveSandboxesOverDisk removes the sandboxes that wrote more than their limit: container engines
+// cannot limit it on most file systems (#388).
+func RemoveSandboxesOverDisk(ctx context.Context, pool *pgxpool.Pool, tenantID string) (removed []string, err error) {
+	items, err := ListSandboxes(ctx, pool, tenantID, "")
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, item := range items {
+		if item.Status == "ready" {
+			names = append(names, SandboxContainerName(item.ID))
+		}
+	}
+	if len(names) == 0 {
+		return nil, nil
+	}
+	written, err := writtenBySandboxes(ctx, names)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		if written[SandboxContainerName(item.ID)] > sandboxDiskBytes() {
+			if err := DestroySandbox(ctx, pool, tenantID, item.ID); err != nil {
+				return removed, err
+			}
+			removed = append(removed, item.Name)
+		}
+	}
+	return removed, nil
 }
 
 // RemoveSandboxLeftovers removes the containers of finished sandboxes: after an error, after a stopped

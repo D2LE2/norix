@@ -23,7 +23,9 @@ type desiredSnapshot struct {
 	Wasm             *paasv1.DesiredWasmPlan
 	AgentVersion     string
 	ManagedDatabases []*paasv1.DesiredManagedDatabase
+	VolumeOperations []*paasv1.DesiredVolumeOperation
 	ComposeStacks    []*paasv1.DesiredComposeStack
+	JobRuns          *paasv1.DesiredJobRuns
 	Fingerprint      string
 }
 
@@ -46,7 +48,7 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 		out.Builds = append(out.Builds, &paasv1.DesiredBuild{
 			Id: item.ID, WorkloadId: item.WorkloadID, GitUrl: item.GitURL, GitRef: item.GitRef,
 			DockerfilePath: item.DockerfilePath, ImageTag: item.ImageTag, BuildArgs: item.BuildArgs,
-			Registry: item.Registry, SshPrivateKey: item.SSHPrivateKey,
+			Registry: item.Registry, SshPrivateKey: item.SSHPrivateKey, SshKnownHost: item.SSHKnownHost, AsksGitToken: item.AsksGitToken,
 		})
 	}
 	edgePlan, err := db.GetDesiredEdgePlan(ctx, pool, organizationID, nodeID)
@@ -123,7 +125,29 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 			ComposePath: stack.ComposePath, ComposeProject: stack.ComposeProject(),
 			Action: stack.DesiredAction, Generation: stack.DesiredGeneration,
 			PublicServices: stack.PublicServices, Env: stack.Env, Domains: stack.Domains,
-			PurgeVolumes: stack.PurgeVolumes, SshPrivateKey: stack.SSHPrivateKey,
+			PurgeVolumes: stack.PurgeVolumes, SshPrivateKey: stack.SSHPrivateKey, NetworkName: stack.NetworkName,
+		})
+	}
+	operations, err := db.ListDesiredVolumeOperations(ctx, pool, organizationID, nodeID)
+	if err != nil {
+		return out, fmt.Errorf("list desired volume operations: %w", err)
+	}
+	for _, op := range operations {
+		out.VolumeOperations = append(out.VolumeOperations, &paasv1.DesiredVolumeOperation{
+			Id: op.ID, Kind: op.Kind, WorkloadId: op.WorkloadID, DockerVolume: db.DockerVolumeName(op.WorkloadID, op.Volume),
+			File: op.File, Remote: op.Remote, DownloadUrl: op.DownloadURL, Sha256: op.SHA256, NewVolume: op.NewVolume,
+		})
+	}
+	runs, err := db.ListDesiredJobRuns(ctx, pool, organizationID, nodeID)
+	if err != nil {
+		return out, fmt.Errorf("list desired job runs: %w", err)
+	}
+	out.JobRuns = &paasv1.DesiredJobRuns{}
+	for _, run := range runs {
+		out.JobRuns.Runs = append(out.JobRuns.Runs, &paasv1.DesiredJobRun{
+			Id: run.ID, Attempt: run.Attempt, Started: run.Started, WorkloadId: run.WorkloadID, ProjectId: run.ProjectID,
+			NetworkName: run.NetworkName, Image: run.Image, Command: run.Command, EnvVars: run.Environment,
+			MemoryLimitMb: run.MemoryLimitMB, CpuShares: run.CPUShares, TimeoutSeconds: run.TimeoutSeconds,
 		})
 	}
 	out.Fingerprint = fingerprintDesired(out)
@@ -198,6 +222,13 @@ func fingerprintDesired(snap desiredSnapshot) string {
 	sort.Strings(stacks)
 	for _, s := range stacks {
 		fmt.Fprintf(h, "compose:%s\n", s)
+	}
+	// In the order of the query.
+	for _, op := range snap.VolumeOperations {
+		fmt.Fprintf(h, "volume:%s:%s\n", op.GetId(), op.GetKind())
+	}
+	for _, run := range snap.JobRuns.GetRuns() {
+		fmt.Fprintf(h, "job:%s:%d\n", run.GetId(), run.GetAttempt())
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

@@ -16,6 +16,19 @@ test.describe('Sandboxes, previews and functions (#307)', () => {
   const project = { 'ProjectService/ListProjects': { projects: [{ id: 'p1', name: 'shop' }] } }
   const sandbox = { id: 'abc', projectId: 'p1', name: 'try-script', template: 'python', status: 'ready', memoryMb: 512, egressMode: 'restricted', expiresAt: inMinutes(41) }
 
+  test('a panel that runs nothing on its own server says so (#677)', async ({ page }) => {
+    await page.route('**/status', (route) => route.fulfill({ json: { status: 'ok', version: '1.0.0', features: { hosted: true } } }))
+    await page.route('**/api/home', (route) => route.fulfill({ json: { projects: [], deployments: [], attention: [{ kind: 'panel_server', id: 'n1', project_id: '', name: 'norix-1', detail: '', answers: false, since: new Date().toISOString() }] } }))
+    await fake(page, { ...project, 'SandboxService/ListSandboxes': { sandboxes: [], available: false } })
+    await expect(page.getByText('Norix did not delete them.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'See norix-1' })).toHaveAttribute('href', '/nodes')
+    await page.goto('/sandboxes')
+    await expect(page.getByRole('heading', { name: 'Sandboxes are off' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Create a sandbox' })).toHaveCount(0)
+    await page.goto('/nodes')
+    await expect(page.getByText('This panel runs nothing on its own server.')).toBeVisible()
+  })
+
   test('a sandbox is created with three answers, and its page says how to use it', async ({ page }) => {
     const answers = { ...project, 'SandboxService/ListSandboxes': { sandboxes: [] as object[], available: true } }
     await fake(page, answers)
@@ -107,9 +120,10 @@ test.describe('Sandboxes, previews and functions (#307)', () => {
   })
 
   test('a file that no program can run does not look healthy', async ({ page }) => {
-    await fake(page, { ...project, 'WasmService/ListWasmFunctions': { functions: [{ id: 'f', projectId: 'p1', name: 'hash', imageRef: 'ghcr.io/acme/hash:v1', status: 'ready' }] } })
+    await fake(page, { ...project, 'WasmService/ListWasmFunctions': { functions: [{ id: 'f', projectId: 'p1', name: 'hash', imageRef: 'ghcr.io/acme/hash:v1', status: 'ready' }, { id: 'g', projectId: 'p1', name: 'crash', imageRef: 'ghcr.io/acme/crash:v1', status: 'degraded' }] } })
     await page.goto('/wasm')
     await expect(page.getByRole('row', { name: /hash/ })).toContainText('Does not answer')
     await expect(page.getByText(/install wasmtime there/)).toBeVisible()
+    await expect(page.getByRole('row', { name: /crash/ })).toContainText('Norix starts it again')
   })
 })

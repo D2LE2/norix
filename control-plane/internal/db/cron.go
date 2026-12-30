@@ -8,10 +8,10 @@ import (
 )
 
 // cronSchedule is a schedule in the format of crontab: minute, hour, day of the month, month and day
-// of the week, in UTC. Each field has one bit for each value.
+// of the week. Each field has one bit for each value.
 type cronSchedule struct {
 	minute, hour, day, month, weekday uint64
-	anyDay, anyWeekday                bool
+	anyHour, anyDay, anyWeekday       bool
 }
 
 func parseCron(text string) (cronSchedule, error) {
@@ -36,7 +36,7 @@ func parseCron(text string) (cronSchedule, error) {
 	}
 	return cronSchedule{
 		minute: bits[0], hour: bits[1], day: bits[2], month: bits[3], weekday: bits[4],
-		anyDay: strings.HasPrefix(fields[2], "*"), anyWeekday: strings.HasPrefix(fields[4], "*"),
+		anyHour: strings.HasPrefix(fields[1], "*"), anyDay: strings.HasPrefix(fields[2], "*"), anyWeekday: strings.HasPrefix(fields[4], "*"),
 	}, nil
 }
 
@@ -82,17 +82,17 @@ func (s cronSchedule) onDay(t time.Time) bool {
 	return day || weekday
 }
 
-// next returns the first time after t, and false when there is none, such as on 31 February.
+// next returns the first time after t in the time zone of t, and false when there is none, such as on 31 February.
 func (s cronSchedule) next(t time.Time) (time.Time, bool) {
-	t = t.UTC().Truncate(time.Minute).Add(time.Minute)
+	t = t.Truncate(time.Minute).Add(time.Minute)
 	// 29 February can be 8 years away.
 	for limit := t.AddDate(9, 0, 0); t.Before(limit); {
 		if s.month&(1<<int(t.Month())) == 0 || !s.onDay(t) {
-			t = time.Date(t.Year(), t.Month(), t.Day()+1, 0, 0, 0, 0, time.UTC)
+			t = time.Date(t.Year(), t.Month(), t.Day()+1, 0, 0, 0, 0, t.Location())
 			continue
 		}
 		if s.hour&(1<<t.Hour()) == 0 {
-			t = t.Truncate(time.Hour).Add(time.Hour)
+			t = t.Add(time.Duration(60-t.Minute()) * time.Minute)
 			continue
 		}
 		if s.minute&(1<<t.Minute()) == 0 {
@@ -102,4 +102,39 @@ func (s cronSchedule) next(t time.Time) (time.Time, bool) {
 		return t, true
 	}
 	return time.Time{}, false
+}
+
+// nextIn is next in a place where the clock changes. "Every hour" follows real time. A fixed hour runs once
+// in its day: when the clock jumps over 2:30 it runs at 3:30, and when 2:30 comes twice, the first time.
+func (s cronSchedule) nextIn(t time.Time, place *time.Location) (time.Time, bool) {
+	if s.anyHour {
+		return s.next(t.In(place))
+	}
+	local := t.In(place)
+	wall := time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), 0, 0, time.UTC)
+	for {
+		var ok bool
+		if wall, ok = s.next(wall); !ok {
+			return wall, false
+		}
+		if at := atWall(wall, place); at.After(t) {
+			return at, true
+		}
+	}
+}
+
+// atWall returns the first moment when the clocks of a place show this time.
+func atWall(wall time.Time, place *time.Location) time.Time {
+	offset := func(t time.Time) time.Duration {
+		_, seconds := t.In(place).Zone()
+		return time.Duration(seconds) * time.Second
+	}
+	before := wall.Add(-offset(wall.Add(-24 * time.Hour)))
+	after := wall.Add(-offset(wall.Add(24 * time.Hour)))
+	for _, at := range []time.Time{before, after} {
+		if at.Add(offset(at)).Equal(wall) {
+			return at.In(place)
+		}
+	}
+	return before.In(place)
 }

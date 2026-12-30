@@ -1,6 +1,8 @@
 # Sandboxes
 
-Ephemeral isolated environments for one-off commands (`#50`). Quotas and TTLs apply; the panel destroys expired sandboxes in the background.
+> **Experimental.** A sandbox is a container on the server of the panel. Do not use it for code that you do not trust: [why](#isolation-container-vs-micro-vm).
+
+Temporary containers for one-off commands (`#50`). Quotas and TTLs apply; the panel destroys expired sandboxes in the background.
 
 ## CLI (`norix sandbox`)
 
@@ -61,7 +63,16 @@ A sandbox runs in the Docker of the **server of the panel**, never on another no
 | The panel has the Docker socket, which sandboxes need | Whoever takes control of the panel controls that server too. That is why the installer does not give it: see [Docker socket](./docker-socket.md) |
 | A sandbox uses all of its CPU and memory | Its limits stop it, but it shares the server with the panel |
 
-What reduces the risk: no root powers beyond the usual ones for files and users, no network unless you ask for it, limits of memory and processes, and an end for each one. Give the role of administrator, which creates them, only to people you trust.
+What reduces the risk, in every sandbox. CI checks each one from inside the container:
+
+- Nothing of the server inside: no folders, no devices and no Docker socket.
+- No root powers beyond the usual ones for files and users, and no way to get more.
+- The filter of Docker for dangerous calls to the kernel (seccomp), also if you turned it off for other containers.
+- No network unless you ask for it.
+- Limits of memory, processors, processes and disk, and an end for each one. The panel looks at the disk every 30 seconds and removes the sandbox that wrote too much, so it can go over the limit for a moment.
+- With `NORIX_SANDBOX_READ_ONLY=1`, the sandbox can only write in `/tmp` and `/root`, in memory. Then it cannot install packages of the system.
+
+Give the role of administrator, which creates them, only to people you trust.
 
 If you use them on a server that matters: keep the panel on a machine of its own without apps, do not enable them when several clients share the panel, and check what is left with `docker ps -a --filter label=norix.sandbox=1`.
 
@@ -76,6 +87,7 @@ If you use them on a server that matters: keep the panel on a machine of its own
 | TTL | 1 hour | 7 days |
 | Output of a command | | 1 MiB; the rest is dropped |
 | Processes | | 512 |
+| Disk | 5 GB for everything that it writes, and for one file | `NORIX_SANDBOX_DISK_MB` |
 
 - Sandboxes run on the server of the panel and need Docker there. If the panel has no access to Docker, creating a sandbox fails. See [Docker socket](./docker-socket.md).
 - The container is removed when the sandbox is destroyed, and ends on its own when the TTL is over.
