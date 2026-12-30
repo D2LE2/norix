@@ -102,7 +102,7 @@ With several panels ([HA](../runbooks/POSTGRES_HA_FAILOVER.md)), a node is conne
 |---|---|
 | Protocol of the channel, and proxies in front of the panel | Answered above, [#398](https://github.com/D2LE2/norix/issues/398) |
 | Format of the snapshots, and how to not save the same twice | [#427](https://github.com/D2LE2/norix/issues/427) (v1.4.0) |
-| How many terminals and commands at once on each node | [#392](https://github.com/D2LE2/norix/issues/392) and [#410](https://github.com/D2LE2/norix/issues/410) (v1.1.0) |
+| How many terminals and commands at once on each node | 8 terminals with a name in each sandbox and 128 in each node, with 128 KiB of output each ([#392](https://github.com/D2LE2/norix/issues/392)). For the rest, [#410](https://github.com/D2LE2/norix/issues/410) (v1.1.0) |
 | Where the code of `norix-guest` is | [#391](https://github.com/D2LE2/norix/issues/391) (v1.3.0) |
 
 ## References

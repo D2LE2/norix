@@ -62,7 +62,7 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix domains --project <id>` | Lista los dominios de un proyecto. |
 | `norix nodes` | Lista los nodos y dice cuáles están en pausa (`cordoned`) o vaciándose (`draining`). |
 | `norix nodes cordon <nodo>` / `uncordon <nodo>` | Pone el nodo en pausa: no recibe apps nuevas. O vuelve a usarlo. `<nodo>` es su nombre o su id. |
-| `norix nodes drain <nodo>` / `undrain <nodo>` | Vacía el nodo: sus apps pasan a otros nodos. O deja de hacerlo. Dice qué se queda porque tiene datos ahí. |
+| `norix nodes drain <nodo>` / `undrain <nodo>` | Vacía el nodo: sus apps pasan a otros nodos. O deja de hacerlo. Dice qué se queda porque tiene datos ahí. Los sandboxes se quedan hasta que acaba su tiempo; `--destroy-sandboxes` los destruye ya, con sus archivos. |
 | `norix nodes clean <nodo>` | Enseña las [imágenes que nadie necesita](./ops.md#el-disco-de-cada-nodo) en el nodo. Con `--yes` las borra (owner/admin). |
 | `norix nodes delete <nodo> --yes` | Quita un nodo vacío (owner/admin). Mientras el nodo tenga algo, se niega y dice qué es. |
 | `norix cron ls\|run\|history\|logs` | Lista las tareas programadas, ejecuta una ahora, y enseña cómo acabaron sus ejecuciones y lo que escribieron. Mira [Tareas programadas](./cron-jobs.md). |
@@ -72,7 +72,7 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix sandbox ls --project <id>` | Lista los sandboxes de un proyecto. |
 | `norix sandbox create --project <id> --name <name>` | Crea un sandbox que se queda hasta que se acaba su tiempo. `--isolation`, `--idle`, `--allow`, `--env`, `--secret` y más: `--help`. |
 | `norix sandbox exec --id <sandbox> -- <command…>` | Ejecuta un comando y muestra su salida mientras corre. `<sandbox>` es su id o su nombre; `-i` envía lo que el comando recibe. |
-| `norix sandbox shell --id <sandbox>` | Abre una terminal en él. |
+| `norix sandbox shell --id <sandbox>` | Abre una terminal en él. Si se corta la conexión, se conecta otra vez. `--session <nombre>` le da un nombre, para volver más tarde. |
 | `norix sandbox cp <from> <to>` | Copia un archivo: `cp data.csv lab:/root/`, o `cp lab:/root/out.csv .` |
 | `norix sandbox files\|stop\|start\|extend\|egress\|ports --id <sandbox>` | Sus archivos, su vida, lo que puede alcanzar y las direcciones de sus puertos. |
 | `norix sandbox kill --id <sandbox>` | Destruye un sandbox, con sus archivos. |

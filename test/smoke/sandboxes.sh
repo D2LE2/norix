@@ -22,7 +22,7 @@ done
 
 WORK="$(mktemp -d)"
 LAB="norix-sbx-$$"
-PG="norix-smoke-sandboxes-$$" CP_PID="" AGENT_PID="" LAB_PID="" NODE=""
+PG="norix-smoke-sandboxes-$$" CP_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
 log() { printf '[sandboxes] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
@@ -30,7 +30,7 @@ fail() {
   exit 1
 }
 cleanup() {
-  for pid in $AGENT_PID $CP_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
+  for pid in $AGAIN $AGENT_PID $CP_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
   docker rm -fv "$PG" >/dev/null 2>&1 || true
   nft delete table inet norix_sandbox 2>/dev/null || true
@@ -192,6 +192,14 @@ log "the SDKs do the same"
 ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"stays\",\"memoryMb\":128}" | jq -r .sandbox.id)"
 run() { rpc SandboxService/ExecSandbox "$(jq -nc --arg id "$ID" --arg c "$1" '{id:$id, command:["sh","-c",$c]}')" | jq -r .output | tail -n +3; }
 run 'echo kept >/root/file' >/dev/null
+python3 "$ROOT/test/smoke/terminal_again.py" "$WORK" env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" sandbox shell --id stays >"$WORK/again" 2>&1 &
+AGAIN=$!
+until_is yes sh -c "test -e '$WORK/cut' && echo yes"
+kill -9 "$CP_PID"; wait "$CP_PID" 2>/dev/null || true
+sleep 2
+start_cp
+wait "$AGAIN" || fail "the terminal does not come back: $(cat "$WORK/again")"
+log "a terminal goes on after the panel starts again"
 kill -9 "$CP_PID" "$AGENT_PID"; wait "$CP_PID" "$AGENT_PID" 2>/dev/null || true
 start_cp
 start_agent
@@ -201,6 +209,14 @@ log "the sandbox is the same after the panel and the agent start again"
 nft delete table inet norix_sandbox
 until_is yes sh -c 'nft list table inet norix_sandbox >/dev/null && echo yes'
 log "the network is closed again"
+# A node that is emptied (#401): its sandbox stays, unless somebody says the opposite.
+env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" nodes drain one 2>&1 | grep -q 'still on this node: sandbox stays' || fail "drain does not say what stays"
+[[ "$(there)" == 1 ]] || fail "drain removed a sandbox"
+env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" nodes drain one --destroy-sandboxes 2>&1 | grep -q 'destroyed with their files: sandbox stays' || fail "drain does not say what it destroyed"
+until_is 0 there
+env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" nodes undrain one >/dev/null
+log "an emptied node keeps its sandboxes until somebody destroys them"
+ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"last\",\"memoryMb\":128}" | jq -r .sandbox.id)"
 # Destroyed while the agent is away.
 kill -9 "$AGENT_PID"; wait "$AGENT_PID" 2>/dev/null || true
 rpc SandboxService/DestroySandbox "{\"id\":\"$ID\"}" >/dev/null

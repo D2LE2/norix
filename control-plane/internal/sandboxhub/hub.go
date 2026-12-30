@@ -227,8 +227,10 @@ type Chunk struct {
 	Data    []byte
 }
 
-// Stderr is the channel of the errors of a program.
-const Stderr byte = 1
+const (
+	Stderr byte = 1 // The errors of a program.
+	Note   byte = 2 // JSON of the agent for the person, about a terminal with a name.
+)
 
 func (s *Stream) signal() {
 	close(s.changed)

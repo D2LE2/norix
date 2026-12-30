@@ -103,6 +103,10 @@ pub enum SandboxCmd {
     Shell {
         #[arg(long)]
         id: String,
+        /// A name for the terminal, to come back to it from here or from another computer. Its program runs
+        /// for one hour more without anybody
+        #[arg(long)]
+        session: Option<String>,
         /// Instead of the shell
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         command: Vec<String>,
@@ -347,12 +351,16 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             )?);
             Ok(())
         }
-        SandboxCmd::Shell { id, command } => {
+        SandboxCmd::Shell {
+            id,
+            session,
+            command,
+        } => {
             let id = find(client, &id)?;
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?;
-            let code = runtime.block_on(terminal(client, &id, &command));
+            let code = runtime.block_on(terminal(client, &id, session, &command));
             // A thread of it is still waiting for a key.
             runtime.shutdown_background();
             let code = code?;
@@ -624,7 +632,92 @@ impl Drop for RawTerminal {
     }
 }
 
-async fn terminal(client: &ApiClient, id: &str, command: &[String]) -> Result<i64> {
+/// The panel sends a ping every 30 seconds.
+const SILENCE: Duration = Duration::from_secs(75);
+/// How long it tries to come back.
+const BACK: Duration = Duration::from_secs(600);
+
+enum Visit {
+    Exit(i64),
+    /// The connection ended and the program did not.
+    Cut,
+}
+
+fn terminal_size() -> (u16, u16) {
+    crossterm::terminal::size().unwrap_or((80, 24))
+}
+
+async fn terminal(
+    client: &ApiClient,
+    id: &str,
+    session: Option<String>,
+    command: &[String],
+) -> Result<i64> {
+    let session = session.unwrap_or_else(|| {
+        let random = generate_key();
+        random.chars().filter(char::is_ascii_alphanumeric).collect()
+    });
+    let mut socket = open_terminal(client, id).await?;
+    let raw = crossterm::terminal::enable_raw_mode()
+        .ok()
+        .map(|()| RawTerminal);
+    let mut input = tokio::io::stdin();
+    let mut open = true;
+    // How much of the output is here, when the panel says it.
+    let mut seen = None;
+    loop {
+        let size = terminal_size();
+        let first = json!({"columns": size.0, "rows": size.1, "command": command, "session": session, "seen": seen});
+        let visit = visit(
+            socket,
+            first,
+            size,
+            &mut seen,
+            &mut input,
+            &mut open,
+            raw.is_some(),
+        );
+        if let Visit::Exit(code) = visit.await? {
+            return Ok(code);
+        }
+        ensure!(seen.is_some(), "the panel closed the terminal");
+        eprint!("\r\n[norix] The connection was lost. Trying again; Ctrl+C to leave.\r\n");
+        let back = tokio::select! {
+            back = tokio::time::timeout(BACK, come_back(client, id)) => back.ok().transpose()?,
+            () = asked_to_leave(&mut input), if raw.is_some() && open => None,
+        };
+        socket = back.with_context(|| {
+            format!("the program is still running for one hour: norix sandbox shell --id {id} --session {session}")
+        })?;
+        eprint!("[norix] Connected again.\r\n");
+    }
+}
+
+async fn asked_to_leave(input: &mut tokio::io::Stdin) {
+    let mut buffer = [0; 256];
+    loop {
+        match input.read(&mut buffer).await {
+            Ok(count @ 1..) if !buffer[..count].contains(&3) => {}
+            _ => return,
+        }
+    }
+}
+
+type Socket = WebSocketStream<reqwest::Upgraded>;
+
+async fn come_back(client: &ApiClient, id: &str) -> Result<Socket> {
+    loop {
+        match open_terminal(client, id).await {
+            // No answer, or the panel or the node are starting.
+            Err(error) if error.is::<reqwest::Error>() || error.is::<io::Error>() => {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+            }
+            other => return other,
+        }
+    }
+}
+
+async fn open_terminal(client: &ApiClient, id: &str) -> Result<Socket> {
     let answer = reqwest::Client::new()
         .get(client.url(&format!("/api/sandboxes/{id}/terminal")))
         .bearer_auth(client.require_token()?)
@@ -635,62 +728,89 @@ async fn terminal(client: &ApiClient, id: &str, command: &[String]) -> Result<i6
         .send()
         .await
         .context("connect with the panel")?;
-    if answer.status().as_u16() != 101 {
-        let status = answer.status();
+    let status = answer.status();
+    if status.as_u16() != 101 {
         let body: Value = answer.json().await.unwrap_or_default();
-        bail!(
-            "{} ({status})",
-            body["message"]
-                .as_str()
-                .unwrap_or("the panel did not open the terminal")
-        );
+        let message = body["message"]
+            .as_str()
+            .unwrap_or("the panel did not open the terminal");
+        let message = format!("{message} ({status})");
+        if matches!(status.as_u16(), 502..=504) {
+            return Err(io::Error::other(message).into());
+        }
+        bail!(message);
     }
     let stream = answer.upgrade().await?;
-    let (mut keys, mut screen) = WebSocketStream::from_raw_socket(stream, Role::Client, None)
-        .await
-        .split();
-    let size = || crossterm::terminal::size().unwrap_or((80, 24));
-    let mut last = size();
-    let first = json!({"columns": last.0, "rows": last.1, "command": command});
-    keys.send(Message::Text(first.to_string().into())).await?;
+    Ok(WebSocketStream::from_raw_socket(stream, Role::Client, None).await)
+}
 
-    let raw = crossterm::terminal::enable_raw_mode()
-        .ok()
-        .map(|()| RawTerminal);
-    let mut input = tokio::io::stdin();
-    let (mut buffer, mut open) = ([0; 4096], true);
+async fn visit(
+    socket: Socket,
+    first: Value,
+    mut last: (u16, u16),
+    seen: &mut Option<u64>,
+    input: &mut tokio::io::Stdin,
+    open: &mut bool,
+    raw: bool,
+) -> Result<Visit> {
+    let (mut keys, mut screen) = socket.split();
+    let mut buffer = [0; 4096];
     let mut look = tokio::time::interval(Duration::from_millis(300));
+    let mut send = Some(Message::Text(first.to_string().into()));
+    let silence = tokio::time::sleep(SILENCE);
+    tokio::pin!(silence);
     loop {
+        if let Some(message) = send.take() {
+            if keys.send(message).await.is_err() {
+                return Ok(Visit::Cut);
+            }
+        }
         tokio::select! {
-            count = input.read(&mut buffer), if open => match count? {
-                0 if raw.is_some() => open = false,
-                // The end of a file is Ctrl+D for the shell.
-                0 => { open = false; keys.send(Message::Binary(vec![4].into())).await? }
-                count => keys.send(Message::Binary(buffer[..count].to_vec().into())).await?,
+            count = input.read(&mut buffer), if *open => match count? {
+                0 => {
+                    *open = false;
+                    // The end of a file is Ctrl+D for the shell.
+                    send = (!raw).then(|| Message::Binary(vec![4].into()));
+                }
+                count => send = Some(Message::Binary(buffer[..count].to_vec().into())),
             },
-            _ = look.tick() => if size() != last {
-                last = size();
+            _ = look.tick() => if terminal_size() != last {
+                last = terminal_size();
                 let text = json!({"columns": last.0, "rows": last.1}).to_string();
-                keys.send(Message::Text(text.into())).await?;
+                send = Some(Message::Text(text.into()));
             },
-            message = screen.next() => match message.context("the panel closed the terminal")?? {
-                Message::Binary(data) => {
-                    let mut out = io::stdout();
-                    out.write_all(&data)?;
-                    out.flush()?;
-                }
-                Message::Text(text) => {
-                    let end: Value = serde_json::from_str(&text)?;
-                    drop(raw);
-                    if let Some(problem) = end["error"].as_str() {
-                        bail!("{problem}");
+            () = &mut silence => return Ok(Visit::Cut),
+            message = screen.next() => {
+                silence.as_mut().reset(tokio::time::Instant::now() + SILENCE);
+                match message {
+                    Some(Ok(Message::Binary(data))) => {
+                        let mut out = io::stdout();
+                        out.write_all(&data)?;
+                        out.flush()?;
+                        if let Some(seen) = seen {
+                            *seen += data.len() as u64;
+                        }
                     }
-                    return Ok(end["exit"].as_i64().unwrap_or(0));
+                    Some(Ok(Message::Text(text))) => {
+                        let said: Value = serde_json::from_str(&text)?;
+                        if let Some(at) = said["at"].as_u64() {
+                            *seen = Some(at);
+                        } else if let Some(problem) = said["error"].as_str() {
+                            if said["code"] == "unavailable" && seen.is_some() {
+                                return Ok(Visit::Cut);
+                            }
+                            bail!("{problem}");
+                        } else {
+                            return Ok(Visit::Exit(said["exit"].as_i64().unwrap_or(0)));
+                        }
+                    }
+                    Some(Ok(Message::Ping(_))) => if keys.flush().await.is_err() {
+                        return Ok(Visit::Cut);
+                    },
+                    Some(Ok(Message::Close(_)) | Err(_)) | None => return Ok(Visit::Cut),
+                    Some(Ok(_)) => {}
                 }
-                Message::Ping(_) => keys.flush().await?,
-                Message::Close(_) => bail!("the panel closed the terminal"),
-                _ => {}
-            },
+            }
         }
     }
 }

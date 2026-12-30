@@ -92,6 +92,9 @@ message CordonNodeResponse {
 message DrainNodeRequest {
   string node_id = 1;
   bool draining = 2;
+  // A sandbox cannot move. Without this, the ones of the node stay until their time ends; with it, they are
+  // destroyed now, with their files (#401).
+  bool destroy_sandboxes = 3;
 }
 
 message DrainNodeResponse {
