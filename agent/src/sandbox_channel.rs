@@ -192,7 +192,7 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
     };
     let node_id = state.lock().await.node_id.clone();
     let (reports, mut news) = mpsc::channel(256);
-    let sandboxes = Sandboxes::new(node_id, workdir, reports).await;
+    let sandboxes = Sandboxes::new(node_id, workdir, client.api_base(), reports).await;
     let terminals = Arc::new(Terminals::default());
     let (lists, mut newest) = watch::channel(Vec::<Wanted>::new());
     let all = Arc::clone(&sandboxes);

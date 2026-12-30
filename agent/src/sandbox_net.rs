@@ -80,6 +80,23 @@ fn is_exception(to: Ipv4Addr, prefix: u8, port: Option<u16>) -> bool {
     prefix == 32 && port.is_some() && (to.is_private() || a == 100 && (64..128).contains(&b))
 }
 
+/// Whether an exception is the panel, in the same private network as this node.
+async fn is_panel(item: &Allowed, panel: &str) -> Result<bool> {
+    let Allowed::Range(to, prefix, port @ Some(number)) = item else {
+        return Ok(false);
+    };
+    if !is_exception(*to, *prefix, *port) {
+        return Ok(false);
+    }
+    let url = reqwest::Url::parse(panel).context("the address of the panel")?;
+    let host = url.host_str().context("the address of the panel")?;
+    let port = url.port_or_known_default().unwrap_or(443);
+    let mut found = tokio::net::lookup_host((host.trim_matches(['[', ']']), port))
+        .await
+        .context("look for the address of the panel")?;
+    Ok(found.any(|address| address == SocketAddr::from((*to, *number))))
+}
+
 #[derive(Debug, Clone)]
 struct Member {
     ip: Ipv4Addr,
@@ -123,6 +140,8 @@ pub(crate) struct Network {
     gateway: Ipv4Addr,
     prefix: u8,
     resolv: PathBuf,
+    /// The address of the panel. It is never an exception.
+    panel: String,
     members: Members,
 }
 
@@ -201,7 +220,7 @@ async fn docker(args: &[&str]) -> Result<String> {
 }
 
 impl Network {
-    pub(crate) async fn start(workdir: &Path) -> Result<Self> {
+    pub(crate) async fn start(workdir: &Path, panel: &str) -> Result<Self> {
         // Without the rights for this, there is no network at all.
         run("nft", &["list", "tables"], None, false).await?;
         let format = "{{range .IPAM.Config}}{{.Subnet}} {{.Gateway}}{{end}}";
@@ -242,6 +261,7 @@ impl Network {
             gateway: gateway.parse().context("the gateway of the sandboxes")?,
             prefix: prefix.context("the size of the network of the sandboxes")?,
             resolv: workdir.join("sandbox-resolv.conf"),
+            panel: panel.into(),
             members: Members::default(),
         };
         // Closed for the ones that are running since before this agent.
@@ -268,9 +288,13 @@ impl Network {
         let mut allowed = Vec::new();
         if mode == "restricted" {
             for text in allow {
-                allowed.push(
-                    parse_allowed(text).with_context(|| format!("\"{text}\" is not an address"))?,
-                );
+                let item =
+                    parse_allowed(text).with_context(|| format!("\"{text}\" is not an address"))?;
+                if is_panel(&item, &self.panel).await? {
+                    warn!(id, address = %text, "a sandbox cannot reach the panel: this address stays closed");
+                    continue;
+                }
+                allowed.push(item);
             }
         }
         let mut members = self.members.lock().await;
@@ -507,7 +531,7 @@ async fn answer(
     if kind == 28 {
         return Some(refuse(question, end, 0));
     }
-    let Some(reply) = ask(question).await else {
+    let Some(reply) = ask(question, end, upstream()).await else {
         return Some(refuse(question, end, FAILED));
     };
     if ports.is_empty() {
@@ -542,8 +566,11 @@ async fn answer(
 }
 
 /// Each server has two seconds.
-async fn ask(question: &[u8]) -> Option<Vec<u8>> {
-    for server in upstream() {
+async fn ask(question: &[u8], end: usize, servers: Vec<SocketAddr>) -> Option<Vec<u8>> {
+    // Another number than the one that the sandbox chose: who knows it can send a false answer first.
+    let mut sent = question.to_vec();
+    sent[..2].copy_from_slice(&crate::compose_model::random_bytes(2).ok()?);
+    for server in servers {
         let asked = async {
             let local: SocketAddr = if server.is_ipv4() {
                 ([0, 0, 0, 0], 0).into()
@@ -552,12 +579,16 @@ async fn ask(question: &[u8]) -> Option<Vec<u8>> {
             };
             let socket = UdpSocket::bind(local).await?;
             socket.connect(server).await?;
-            socket.send(question).await?;
+            socket.send(&sent).await?;
             let mut buffer = vec![0u8; 4096];
             loop {
                 let count = socket.recv(&mut buffer).await?;
-                if count > 12 && buffer[..2] == question[..2] {
+                if count >= end
+                    && buffer[..2] == sent[..2]
+                    && buffer[12..end].eq_ignore_ascii_case(&sent[12..end])
+                {
                     buffer.truncate(count);
+                    buffer[..2].copy_from_slice(&question[..2]);
                     return Ok::<_, std::io::Error>(buffer);
                 }
             }
@@ -704,6 +735,53 @@ mod tests {
         }
         let no = refuse(&asked, end, NO_NAME);
         assert_eq!((no[3] & 15, no.len()), (NO_NAME, end));
+    }
+
+    #[tokio::test]
+    async fn the_sandbox_does_not_choose_the_number_of_a_question() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let address = server.local_addr().unwrap();
+        let asked = question("example.com", 1);
+        let end = asked.len();
+        let numbers = tokio::spawn(async move {
+            let (mut numbers, mut buffer) = (Vec::new(), [0u8; 512]);
+            for _ in 0..4 {
+                let (count, from) = server.recv_from(&mut buffer).await.unwrap();
+                numbers.push([buffer[0], buffer[1]]);
+                let mut reply = buffer[..count].to_vec();
+                reply[0] ^= 1; // The number of another question.
+                server.send_to(&reply, from).await.unwrap();
+                reply[0] ^= 1;
+                reply[13] = b'x'; // Another name.
+                server.send_to(&reply, from).await.unwrap();
+                reply[13] = b'e';
+                reply[3] = 9; // The good one.
+                server.send_to(&reply, from).await.unwrap();
+            }
+            numbers
+        });
+        for _ in 0..4 {
+            let reply = ask(&asked, end, vec![address]).await.unwrap();
+            assert_eq!((&reply[..2], reply[3]), (&asked[..2], 9));
+            assert_eq!(reply[12..], asked[12..]);
+        }
+        let numbers = numbers.await.unwrap();
+        assert!(numbers.iter().any(|number| number != &asked[..2]));
+        assert!(numbers.iter().any(|number| *number != numbers[0]));
+    }
+
+    #[tokio::test]
+    async fn the_panel_is_never_an_exception() {
+        let panel = "http://192.168.1.5:8080/api";
+        for (text, expected) in [
+            ("192.168.1.5:8080", true),
+            ("192.168.1.5:11434", false),
+            ("192.168.1.6:8080", false),
+            ("example.com:8080", false),
+        ] {
+            let item = parse_allowed(text).unwrap();
+            assert_eq!(is_panel(&item, panel).await.unwrap(), expected, "{text}");
+        }
     }
 
     #[tokio::test]

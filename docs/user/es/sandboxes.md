@@ -101,7 +101,7 @@ En `egress_allow`: `example.com`, `*.example.com` (los nombres por debajo, no é
 - Las reglas están en el nodo, fuera del sandbox: sus programas no pueden cambiarlas, hagan lo que hagan dentro.
 - Su único DNS es el de Norix, que no responde a los nombres no permitidos. Así tampoco se pueden sacar datos escondidos en nombres.
 - Un nombre abre las direcciones que tiene. Donde muchos sitios comparten una dirección (una CDN), los demás de esa dirección también quedan abiertos.
-- **Las redes privadas están siempre cerradas**, también con `open`, y también cuando un nombre público apunta a ellas. La única excepción es una dirección con su puerto, como un modelo en tu oficina: `192.168.1.20:11434`. No se pueden abrir las direcciones del nodo ni los datos de la nube (`169.254.169.254`).
+- **Las redes privadas están siempre cerradas**, también con `open`, y también cuando un nombre público apunta a ellas. La única excepción es una dirección con su puerto, como un modelo en tu oficina: `192.168.1.20:11434`. No se pueden abrir las direcciones del nodo ni los datos de la nube (`169.254.169.254`). Si añades la dirección y el puerto del panel, sigue cerrado.
 
 Si el agent no puede escribir estas reglas (se ejecuta en un contenedor, o el nodo no tiene `nftables`), sus sandboxes no tienen ninguna red, y Norix lo dice cuando pides una.
 
@@ -172,7 +172,7 @@ No uses un nombre por debajo del dominio del panel si puedes elegir: lo que resp
 | `public` | Cualquiera con la dirección |
 | `private` | Un administrador, con un token de acceso del panel en `X-Norix-Token` |
 
-La dirección se cierra con el sandbox. El programa tiene que escuchar en todas sus direcciones (`0.0.0.0`), no solo en `127.0.0.1`.
+La dirección se cierra con el sandbox. Al cerrar un puerto, o al abrirlo otra vez con otro acceso u otro token, las visitas que hay terminan en unos segundos. El programa tiene que escuchar en todas sus direcciones (`0.0.0.0`), no solo en `127.0.0.1`.
 
 ## API
 
