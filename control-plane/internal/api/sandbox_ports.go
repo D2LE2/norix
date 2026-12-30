@@ -177,8 +177,9 @@ func serveSandboxPort(w http.ResponseWriter, r *http.Request, appPool, systemPoo
 			http.Redirect(w, r, (&url.URL{Path: "/" + strings.TrimLeft(r.URL.Path, "/"), RawQuery: query.Encode()}).String(), http.StatusFound)
 			return
 		}
-		cookie, _ := r.Cookie(sandboxTokenName)
-		if !sameSandboxToken(port, r.Header.Get(sandboxTokenHead)) && (cookie == nil || !sameSandboxToken(port, cookie.Value)) {
+		// All of them: a page of another sandbox can leave one with this name for the whole domain.
+		good := func(cookie *http.Cookie) bool { return sameSandboxToken(port, cookie.Value) }
+		if !sameSandboxToken(port, r.Header.Get(sandboxTokenHead)) && !slices.ContainsFunc(r.CookiesNamed(sandboxTokenName), good) {
 			http.Error(w, "this address needs its token", http.StatusUnauthorized)
 			return
 		}
@@ -189,6 +190,10 @@ func serveSandboxPort(w http.ResponseWriter, r *http.Request, appPool, systemPoo
 			return
 		}
 	}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go keepSandboxVisit(ctx, cancel, systemPool, id, item.Ports[at], r.Header.Get(sandboxTokenHead))
+	r = r.WithContext(ctx)
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(out *httputil.ProxyRequest) {
 			out.Out.URL.Scheme, out.Out.URL.Host = "http", "sandbox"
@@ -213,6 +218,29 @@ func serveSandboxPort(w http.ResponseWriter, r *http.Request, appPool, systemPoo
 		},
 	}
 	proxy.ServeHTTP(w, r)
+}
+
+// keepSandboxVisit ends a long visit, such as a WebSocket, when its port is closed or who can enter changes.
+func keepSandboxVisit(ctx context.Context, cancel context.CancelFunc, systemPool *pgxpool.Pool, id string, port db.SandboxPort, token string) {
+	defer cancel()
+	tick := time.NewTicker(10 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		item, err := db.SandboxForPort(ctx, systemPool, id)
+		if errors.Is(err, db.ErrSandboxNotFound) || err == nil && !slices.Contains(item.Ports, port) {
+			return
+		}
+		if port.Access == sandboxPrivate {
+			if _, status, _ := shellPerson(ctx, systemPool, token); status != 0 && status != http.StatusServiceUnavailable {
+				return
+			}
+		}
+	}
 }
 
 func sameSandboxToken(port db.SandboxPort, token string) bool {

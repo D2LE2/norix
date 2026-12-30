@@ -63,6 +63,7 @@ pub(crate) struct Report {
 pub(crate) struct Sandboxes {
     node_id: String,
     workdir: std::path::PathBuf,
+    panel: String,
     /// Empty while its rules cannot be written: `keep_network` tries again.
     network: Mutex<Option<Arc<Network>>>,
     list: Mutex<HashMap<String, Wanted>>,
@@ -187,11 +188,13 @@ impl Sandboxes {
     pub(crate) async fn new(
         node_id: String,
         workdir: &std::path::Path,
+        panel: &str,
         reports: mpsc::Sender<Report>,
     ) -> Arc<Self> {
         let all = Arc::new(Self {
             node_id,
             workdir: workdir.into(),
+            panel: panel.into(),
             network: Mutex::default(),
             list: Mutex::default(),
             busy: Mutex::default(),
@@ -217,7 +220,7 @@ impl Sandboxes {
     }
 
     async fn start_network(&self) -> Result<()> {
-        let network = Network::start(&self.workdir).await?;
+        let network = Network::start(&self.workdir, &self.panel).await?;
         *self.network.lock().await = Some(Arc::new(network));
         Ok(())
     }
@@ -595,7 +598,7 @@ impl Sandboxes {
                 .filter(|item| item.want == "run" && item.disk_mb > 0)
             {
                 let name = container_name(&item.id);
-                let format = "{{.State.Running}} {{.SizeRw}}";
+                let format = "{{.State.Running}} {{.SizeRw}} {{.HostsPath}} {{.HostnamePath}}";
                 let text = engine(&["inspect", "-s", "-f", format, &name], MEASURE_TIME).await;
                 let text = match text {
                     Ok(text) => text,
@@ -617,15 +620,24 @@ impl Sandboxes {
                     }
                 };
                 slow.remove(&item.id);
-                let written = text
-                    .strip_prefix("true ")
-                    .and_then(|bytes| bytes.parse::<i64>().ok());
-                if written.is_some_and(|bytes| bytes > item.disk_mb << 20) {
+                if written(&text).is_some_and(|bytes| bytes > item.disk_mb << 20) {
                     self.end(item, &name, "it wrote more than its disk").await;
                 }
             }
         }
     }
+}
+
+/// Bytes of a running sandbox. Docker keeps its /etc/hosts and /etc/hostname apart from its other files, and
+/// does not count them.
+fn written(text: &str) -> Option<i64> {
+    let mut parts = text.strip_prefix("true ")?.split_whitespace();
+    let files = parts.next()?.parse::<i64>().ok()?;
+    let apart: u64 = parts
+        .filter_map(|path| std::fs::metadata(path).ok())
+        .map(|file| file.len())
+        .sum();
+    Some(files + apart as i64)
 }
 
 /// Ends the programs of an operation. Docker does not do it when the one who asked goes away.

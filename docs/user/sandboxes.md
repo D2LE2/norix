@@ -101,7 +101,7 @@ In `egress_allow`: `example.com`, `*.example.com` (the names below it, not itsel
 - The rules are in the node, outside the sandbox: its programs cannot change them, whatever they do inside.
 - Its only DNS is the one of Norix, which does not answer names that are not allowed. This also stops sending data hidden in names.
 - A name opens the addresses that it has. Where many sites share an address (a CDN), the others that are in the same address are open too.
-- **Private networks are always closed**, also with `open`, and also when a public name points to them. The only exception is one address with its port, such as a model in your office: `192.168.1.20:11434`. The addresses of the node and the data of the cloud (`169.254.169.254`) cannot be opened.
+- **Private networks are always closed**, also with `open`, and also when a public name points to them. The only exception is one address with its port, such as a model in your office: `192.168.1.20:11434`. The addresses of the node and the data of the cloud (`169.254.169.254`) cannot be opened. If you add the address and port of the panel, it stays closed.
 
 If the agent cannot write these rules (it runs in a container, or the node has no `nftables`), its sandboxes have no network at all, and Norix says so when you ask for one.
 
@@ -172,7 +172,7 @@ Do not use a name below the domain of the panel if you can choose: what answers 
 | `public` | Everybody with the address |
 | `private` | An administrator, with an access token of the panel in `X-Norix-Token` |
 
-The address closes with the sandbox. The program has to listen on all of its addresses (`0.0.0.0`), not only on `127.0.0.1`.
+The address closes with the sandbox. When you close a port, or open it again with another access or token, the visits that are there end in a few seconds. The program has to listen on all of its addresses (`0.0.0.0`), not only on `127.0.0.1`.
 
 ## API
 

@@ -4,7 +4,7 @@
 
 What has to be true before the `v1.1.0` tag exists (#740). A row is `ready` only with something that anyone can open or run. The tag needs every row `ready`, or a written reason to leave it for later. Only a maintainer tags and publishes, and only after 1.0.0.
 
-**Last review:** 2026-12-29, on `develop`.
+**Last review:** 2026-12-30, on `develop`.
 
 ## The sandboxes
 
@@ -14,7 +14,7 @@ What has to be true before the `v1.1.0` tag exists (#740). A row is `ready` only
 | The same from the panel | The screens need a yes: [#415](https://github.com/D2LE2/norix/issues/415), [#647](https://github.com/D2LE2/norix/issues/647) | **pending** |
 | Never less isolation than was asked | `TestChooseSandboxNode`, `TestLiveSandboxIsolationIsNeverLower` | ready |
 | Without permission: no internet, panel, nodes or other sandboxes | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet`, `TestLiveSandboxesDoNotSeeEachOther` | ready |
-| Hostile code, in CI, with gVisor | `TestLiveHostile…`, [threat model](../threat-model-sandboxes.md). What needs KVM is for 1.3.0 | ready |
+| Hostile code, in CI, with gVisor | `TestLiveHostile…`, since 2026-12-30: before, a filter of the script left them out, [threat model](../threat-model-sandboxes.md). What needs KVM is for 1.3.0 | ready |
 | They end and leave nothing, also if the agent starts again | [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
 | The guides say what is not protected | [Sandboxes](../user/sandboxes.md#what-it-does-not-protect) | ready |
 | It is announced as **beta** | It says *Experimental* until the rows above are ready | **pending** |
@@ -24,7 +24,7 @@ What has to be true before the `v1.1.0` tag exists (#740). A row is `ready` only
 | Criterion | Evidence | State |
 |---|---|---|
 | All the issues of the milestone closed, or moved with a reason | [Milestone](https://github.com/D2LE2/norix/milestone/4) | **pending** |
-| Security review of everything that changed since 1.0.0 | On the commit of the tag, with the [checklist](./STAGE0_RC1_CHECKLIST.md). Nobody from outside has done one ([#476](https://github.com/D2LE2/norix/issues/476)) | **pending** |
+| Security review of everything that changed since 1.0.0 | The code of the sandboxes in the panel and in the agent was read on 2026-12-30: nothing critical or high, and five smaller defects, fixed with their tests. Still to do: the rest, on the commit of the tag, with the [checklist](./STAGE0_RC1_CHECKLIST.md). Nobody from outside has done one ([#476](https://github.com/D2LE2/norix/issues/476)) | **pending** |
 | Load test, not worse than 1.0.0 | [Sandboxes](../user/load-tests.md#sandboxes): measured. The one of an hour, on the commit of the tag | **pending** |
 | Panel, agent and PostgreSQL under 500 MiB | CI job of the footprint, on every change | ready |
 | Update from 1.0.0 with apps and data, and back | CI job *Upgrade smoke*, once `v1.0.0` is published | **pending** |

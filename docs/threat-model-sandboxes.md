@@ -24,12 +24,14 @@ We trust: the administrators of the organization, who can run what they want on 
 | Reach another sandbox | The bridge does not forward between them | `sandbox_net.rs` | `TestLiveSandboxesDoNotSeeEachOther` |
 | Use the address of another sandbox | No `NET_ADMIN` and no `NET_RAW` | `sandbox.rs` | `TestLiveHostileCannotGetPower` |
 | Send data in the names of the DNS | A name that is not allowed is never asked outside | `sandbox_net.rs` | `a_name_that_is_not_allowed_is_never_asked` |
+| Send a false answer of the DNS, to open another address | The question goes out with a number that the sandbox does not know, and the answer must have the same name | `sandbox_net.rs` | `the_sandbox_does_not_choose_the_number_of_a_question` |
 | A public name with a private address | The private ranges are closed for names too | `sandbox_net.rs` | `TestLiveSandboxInternet` (`rebind.test`) |
 | Stop the node: memory, processors, processes, disk | Limits of the container, and a look at the disk every 15 seconds | `sandbox.rs` | `TestLiveHostileCannotStopTheNode`, `TestLiveSandboxOverItsDisk` |
 | Fill the memory of the panel or the agent with output | Each stream stops after 256 KiB that nobody read | `sandboxhub/hub.go`, `sandbox_channel.rs` | `TestTheWindow` |
 | Lie in the answers: names, sizes, false programs | The panel reads numbers and checks them; a path is only text; a file is sent as a download, never as a page | `sandbox_files.go` | `TestLiveHostileAnswers` |
 | Change a program of the server with a variable | The commands start with the API of Docker: a variable such as `LD_PRELOAD` never reaches a program of the server | `sandbox_channel.rs` | `TestLiveSandboxCommands` |
-| Steal the session of the panel from a port | Another domain. The tokens and the cookie of Norix are taken out before the request goes in, and a cookie never leaves its address | `sandbox_ports.go` | `TestLiveSandboxPorts` |
+| Steal the session of the panel from a port | Another domain. The tokens and the cookie of Norix are taken out before the request goes in, and a cookie of an answer stays in its address | `sandbox_ports.go` | `TestLiveSandboxPorts` |
+| Stay in a port after it is closed, or after its token changes | The panel looks again every 10 seconds and ends the visit | `sandbox_ports.go` | `TestLiveSandboxClosedPortEndsItsVisits` |
 | Read secrets | Encrypted in the database, never in an answer, the image, the description or the log | `sandbox_nodes.go` | `TestLiveSandboxSecrets` |
 | See or use the sandbox of another organization | The same check as the rest of the API, and row level security. The answer is the same as for one that does not exist | `sandbox.go` | `TestAnotherOrganizationLearnsNothing` |
 | Stay after the end | The agent stops it at its time, also without the panel, and removes what is not in the list of the panel | `sandbox.rs` | `test/smoke/sandboxes.sh` |
@@ -41,6 +43,7 @@ We trust: the administrators of the organization, who can run what they want on 
 - **A new hole in gVisor or in the kernel.** It is one barrier, not two. For code of people who want to attack you, give the sandboxes nodes of their own, and update gVisor (`scripts/install-gvisor.sh` has the version).
 - **Channels through the hardware** (Spectre and others), and to measure what the neighbours do.
 - **The number of files.** Norix limits the bytes and not how many files there are: many empty ones can use all the inodes of the disk of the node.
+- **Cookies between sandboxes.** A page can leave a cookie for the whole domain of the ports with its own code, and the browser sends it to the other sandboxes. It does not see the cookies of the others and does not stop the access of Norix, but the app of another sandbox must not trust a cookie only for being there.
 - **What was allowed.** A sandbox can send anything to an address that you opened, and a CDN has many sites in one address. A proxy that adds the credentials without giving them to the sandbox is planned (#435).
 - **The agent is root on its node** and talks with Docker. Who controls the panel controls the nodes ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **No review by somebody from outside yet** (#476).

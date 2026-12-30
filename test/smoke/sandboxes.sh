@@ -136,7 +136,7 @@ log "the node can run: $NORIX_SANDBOX_TIERS"
 NORIX_SANDBOX_PROJECT="$(rpc ProjectService/CreateProject '{"name":"smoke"}' | jq -r .project.id)"
 export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 
-(cd "$ROOT/control-plane" && NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLiveSandbox}" -count=1 -v ${GO_TEST_ARGS:-}) || fail "the tests failed"
+(cd "$ROOT/control-plane" && NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v ${GO_TEST_ARGS:-}) || fail "the tests failed"
 
 there() { docker ps -aq --filter "label=norix.sandbox_node=$NODE" | wc -l; }
 until_is 0 there

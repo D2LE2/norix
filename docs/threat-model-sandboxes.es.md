@@ -24,12 +24,14 @@ Confiamos en: los administradores de la organización, que ya pueden ejecutar lo
 | Llegar a otro sandbox | El puente no pasa nada entre ellos | `sandbox_net.rs` | `TestLiveSandboxesDoNotSeeEachOther` |
 | Usar la dirección de otro sandbox | Sin `NET_ADMIN` ni `NET_RAW` | `sandbox.rs` | `TestLiveHostileCannotGetPower` |
 | Sacar datos en los nombres del DNS | Un nombre no permitido nunca se pregunta fuera | `sandbox_net.rs` | `a_name_that_is_not_allowed_is_never_asked` |
+| Enviar una respuesta falsa del DNS, para abrir otra dirección | La pregunta sale con un número que el sandbox no conoce, y la respuesta tiene que tener el mismo nombre | `sandbox_net.rs` | `the_sandbox_does_not_choose_the_number_of_a_question` |
 | Un nombre público con una dirección privada | Los rangos privados también están cerrados para los nombres | `sandbox_net.rs` | `TestLiveSandboxInternet` (`rebind.test`) |
 | Parar el nodo: memoria, procesadores, procesos, disco | Límites del contenedor, y una mirada al disco cada 15 segundos | `sandbox.rs` | `TestLiveHostileCannotStopTheNode`, `TestLiveSandboxOverItsDisk` |
 | Llenar con salida la memoria del panel o del agent | Cada canal se detiene tras 256 KiB que nadie ha leído | `sandboxhub/hub.go`, `sandbox_channel.rs` | `TestTheWindow` |
 | Mentir en las respuestas: nombres, tamaños, programas falsos | El panel lee números y los comprueba; una ruta es solo texto; un archivo se envía como descarga, nunca como página | `sandbox_files.go` | `TestLiveHostileAnswers` |
 | Cambiar un programa del servidor con una variable | Los comandos arrancan con la API de Docker: una variable como `LD_PRELOAD` nunca llega a un programa del servidor | `sandbox_channel.rs` | `TestLiveSandboxCommands` |
-| Robar la sesión del panel desde un puerto | Otro dominio. Los tokens y la cookie de Norix se quitan antes de que entre la petición, y una cookie no sale de su dirección | `sandbox_ports.go` | `TestLiveSandboxPorts` |
+| Robar la sesión del panel desde un puerto | Otro dominio. Los tokens y la cookie de Norix se quitan antes de que entre la petición, y la cookie de una respuesta se queda en su dirección | `sandbox_ports.go` | `TestLiveSandboxPorts` |
+| Seguir en un puerto después de cerrarlo, o de cambiar su token | El panel lo mira otra vez cada 10 segundos y termina la visita | `sandbox_ports.go` | `TestLiveSandboxClosedPortEndsItsVisits` |
 | Leer secretos | Cifrados en la base de datos, nunca en una respuesta, la imagen, la descripción ni el registro | `sandbox_nodes.go` | `TestLiveSandboxSecrets` |
 | Ver o usar el sandbox de otra organización | La misma comprobación que el resto de la API, y seguridad por filas. La respuesta es la misma que para uno que no existe | `sandbox.go` | `TestAnotherOrganizationLearnsNothing` |
 | Quedarse después del final | El agent lo para a su hora, también sin el panel, y quita lo que no está en la lista del panel | `sandbox.rs` | `test/smoke/sandboxes.sh` |
@@ -41,6 +43,7 @@ Confiamos en: los administradores de la organización, que ya pueden ejecutar lo
 - **Un agujero nuevo en gVisor o en el kernel.** Es una barrera, no dos. Para código de personas que quieren atacarte, da a los sandboxes nodos propios y actualiza gVisor (`scripts/install-gvisor.sh` tiene la versión).
 - **Canales a través del hardware** (Spectre y otros), y medir lo que hacen los vecinos.
 - **El número de archivos.** Norix limita los bytes y no cuántos archivos hay: muchos vacíos pueden gastar todos los inodos del disco del nodo.
+- **Las cookies entre sandboxes.** Una página puede dejar con su propio código una cookie para todo el dominio de los puertos, y el navegador la envía a los demás sandboxes. No ve las cookies de los otros ni impide el acceso de Norix, pero la app de otro sandbox no debe fiarse de una cookie solo porque esté.
 - **Lo que se permitió.** Un sandbox puede enviar cualquier cosa a una dirección que abriste, y una CDN tiene muchos sitios en una dirección. Está previsto un proxy que añada las credenciales sin dárselas al sandbox (#435).
 - **El agent es root en su nodo** y habla con Docker. Quien controla el panel controla los nodos ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **Todavía no lo ha revisado nadie de fuera** (#476).
