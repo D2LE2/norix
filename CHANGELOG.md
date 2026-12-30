@@ -78,6 +78,7 @@
 
 ### Fixed
 
+- What a program writes cannot give orders to your terminal through the errors of `norix` either (#740). `norix sandbox exec` with its output in a file still sent the errors of the program to the terminal as they were.
 - With many nodes, the report of a node could be lost when several apps with a domain changed at the same time, and the nodes waited for each other to write the same names of the private network (#679). With 32 nodes and 100 apps, the panel and PostgreSQL use about half of the processor that they used.
 - A build could stay in **Building** for ever (#735): the node lost it when two answers of the panel arrived in a row. Update the agents too.
 - **An app that was stopped and started again could be created again a second later** (#484), when its node read the same order twice: a second restart, and the files outside of its volumes were lost. Update the agents too.
