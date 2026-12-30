@@ -17,7 +17,7 @@ Dónde leer y escribir documentación en este repositorio. Para colaborar, empie
 | **Seguridad** | [`SECURITY.es.md`](../SECURITY.es.md) · [Modelo de amenazas](./threat-model-s19.md) |
 | **Actualizar y desinstalar** | [`UPDATE_AND_UNINSTALL.es.md`](./UPDATE_AND_UNINSTALL.es.md) · [`UPGRADE.es.md`](./UPGRADE.es.md) |
 | **Cada componente** (en inglés) | [`agent/`](../agent/README.md) · [`cli/`](../cli/README.md) · [`control-plane/`](../control-plane/README.md) · [`web/`](../web/README.md) · [`mcp/`](../mcp/README.md) · [`terraform-provider-norix/`](../terraform-provider-norix/README.md) · [`sdk/`](../sdk/typescript/README.md) |
-| **Decisiones técnicas** | [`adr/`](./adr/): cada una está en un solo idioma, el de quien la escribió |
+| **Decisiones técnicas** | [Índice con su estado](./adr/README.md): cada una está en un solo idioma, el de quien la escribió |
 | **Archivo** | [`archive/`](./archive/README.md): notas antiguas, solo como historia |
 
 ## Idioma
