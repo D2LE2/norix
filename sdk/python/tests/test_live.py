@@ -1,0 +1,58 @@
+"""Against a real panel: test/smoke/sandboxes.sh runs it."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from norix import NorixClient, NorixError, Output, Result
+
+
+@unittest.skipUnless(os.environ.get("NORIX_SANDBOX_PROJECT"), "NORIX_SANDBOX_PROJECT required")
+class Live(unittest.TestCase):
+    def test_a_sandbox_from_start_to_end(self) -> None:
+        client, project = NorixClient(), os.environ["NORIX_SANDBOX_PROJECT"]
+        with client.sandbox(project, memory_mb=128, env={"COLOR": "blue"}, secrets={"KEY": "hidden"}) as box:
+            self.assertEqual((box.state, box.data["secretNames"]), ("running", ["KEY"]))
+            done = box.run('echo "$COLOR $KEY"; cat; echo bad >&2; exit 3', stdin=b"typed")
+            self.assertEqual((done.exit_code, done.stdout, done.stderr), (3, b"blue hidden\ntyped", b"bad\n"))
+            self.assertTrue(box.run(["sleep", "100"], timeout=1).timed_out)
+            parts = list(box.stream("echo one; sleep 1; echo two"))
+            self.assertEqual(parts[:-1], [Output(b"one\n"), Output(b"two\n")])
+            self.assertIsInstance(parts[-1], Result)
+
+            with tempfile.TemporaryDirectory() as folder:
+                big = Path(folder, "big")
+                big.write_bytes(os.urandom(5_000_000))
+                box.upload(big, "/root/a b/big")
+                box.download("/root/a b/big", Path(folder, "back"))
+                self.assertEqual(big.read_bytes(), Path(folder, "back").read_bytes())
+            box.write("/root/run.sh", "echo hi", mode="755")
+            self.assertEqual(box.read("/root/run.sh"), b"echo hi")
+            self.assertEqual([(f.path, f.size, f.mode) for f in box.files() if not f.directory], [("/root/run.sh", 7, 0o755)])
+            box.make_dir("/root/new")
+            box.remove("/root/a b", recursive=True)
+
+            self.assertEqual(box.stop().state, "stopped")
+            with self.assertRaises(NorixError) as stopped:
+                box.run("true")
+            self.assertEqual(stopped.exception.reason, "NOT_RUNNING")
+            self.assertEqual(box.start().state, "running")
+            self.assertEqual(box.run("ls /root").text, "new\nrun.sh\n")
+            box.extend(600)
+            box.set_egress(["example.com:443"])
+            port = box.expose(8000)
+            self.assertTrue(port.url and port.token)
+            box.close_port(8000)
+            self.assertIn(box.id, [other.id for other in client.sandboxes(project)])
+            for missing in (lambda: box.read("/no"), lambda: box.files("/no")):
+                with self.assertRaisesRegex(NorixError, "does not exist"):
+                    missing()
+        self.assertEqual(client.get_sandbox(box.id).state, "deleted")
+        with self.assertRaises(NorixError) as refused:
+            client.sandbox(project, isolation="require-microvm")
+        self.assertEqual((refused.exception.code, refused.exception.reason), ("failed_precondition", "ISOLATION"))
+
+
+if __name__ == "__main__":
+    unittest.main()

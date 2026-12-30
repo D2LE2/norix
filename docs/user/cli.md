@@ -69,10 +69,13 @@ Global options: `--api` (env `NORIX_API`, default `http://127.0.0.1:8080`), `--t
 | `norix volume ls\|backup\|restore\|schedule\|delete-backup --workload-id <id>` | Backs up the volumes of an app, automatically too, and restores them. See [Volumes](./volumes.md#backups). |
 | `norix releases --workload-id <id> [--limit 20]` | Lists the release history of an app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Rolls back to a specific release, or to the n-th previous release (`--previous` defaults to `1`). |
-| `norix sandbox list --project <id>` | Lists the sandboxes of a project. |
-| `norix sandbox create --project <id> --name <name>` | Creates a long-lived sandbox (TTL and quotas apply). |
-| `norix sandbox exec --id <id> -- <command…>` | Runs a command inside an existing sandbox. |
-| `norix sandbox destroy --id <id>` | Destroys a sandbox. |
+| `norix sandbox ls --project <id>` | Lists the sandboxes of a project. |
+| `norix sandbox create --project <id> --name <name>` | Creates a sandbox that stays until its time ends. `--isolation`, `--idle`, `--allow`, `--env`, `--secret` and more: `--help`. |
+| `norix sandbox exec --id <sandbox> -- <command…>` | Runs a command and shows its output while it runs. `<sandbox>` is its id or its name; `-i` sends what the command receives. |
+| `norix sandbox shell --id <sandbox>` | Opens a terminal in it. |
+| `norix sandbox cp <from> <to>` | Copies a file: `cp data.csv lab:/root/`, or `cp lab:/root/out.csv .` |
+| `norix sandbox files\|stop\|start\|extend\|egress\|ports --id <sandbox>` | Its files, its life, what it can reach, and the addresses of its ports. |
+| `norix sandbox kill --id <sandbox>` | Destroys a sandbox, with its files. |
 | `norix sandbox run --project <id> -- <command…>` | Creates a sandbox, runs the command, destroys it, and exits with the remote exit code. See [Sandboxes](./sandboxes.md). |
 | `norix doctor [--ports 80,443,8080] [--domain <host>] [--disk-path /]` | Read-only check of this host's prerequisites; needs no token or panel. |
 | `norix completions <shell>` | Prints shell completions. |

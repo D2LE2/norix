@@ -21,8 +21,10 @@ norix sandbox run --project <project-id> -- echo hello
 
 # Uno que se queda
 norix sandbox create --project <project-id> --name lab --ttl 1800 --template python
-norix sandbox exec --id <sandbox-id> -- python -c 'print(1+1)'
-norix sandbox destroy --id <sandbox-id>
+norix sandbox exec --id lab -- python -c 'print(1+1)'
+norix sandbox shell --id lab
+norix sandbox cp data.csv lab:/root/
+norix sandbox kill --id lab
 ```
 
 `--template` es con qué empieza: `blank` (Alpine), `python`, `node` o `go`.
@@ -106,7 +108,7 @@ Si el agent no puede escribir estas reglas (se ejecuta en un contenedor, o el no
 
 ## Archivos y terminal
 
-Los archivos van por HTTP, así que pueden ser tan grandes como el disco del sandbox:
+`norix sandbox cp` y `norix sandbox shell` lo hacen por ti. Sin la CLI, los archivos van por HTTP, así que pueden ser tan grandes como el disco del sandbox:
 
 ```bash
 curl -H "Authorization: Bearer $NORIX_TOKEN" -T data.csv "$PANEL/api/sandboxes/<id>/files?path=/root/data.csv"

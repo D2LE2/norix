@@ -69,10 +69,13 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix volume ls\|backup\|restore\|schedule\|delete-backup --workload-id <id>` | Hace copias de los volúmenes de una app, también automáticas, y las restaura. Mira [Volúmenes](./volumes.md#copias). |
 | `norix releases --workload-id <id> [--limit 20]` | Lista el historial de releases de una app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Vuelve a una release concreta o a la n-ésima release anterior (`--previous` vale `1` por defecto). |
-| `norix sandbox list --project <id>` | Lista los sandboxes de un proyecto. |
-| `norix sandbox create --project <id> --name <nombre>` | Crea un sandbox de larga duración (se aplican TTL y cuotas). |
-| `norix sandbox exec --id <id> -- <comando…>` | Ejecuta un comando dentro de un sandbox existente. |
-| `norix sandbox destroy --id <id>` | Destruye un sandbox. |
+| `norix sandbox ls --project <id>` | Lista los sandboxes de un proyecto. |
+| `norix sandbox create --project <id> --name <name>` | Crea un sandbox que se queda hasta que se acaba su tiempo. `--isolation`, `--idle`, `--allow`, `--env`, `--secret` y más: `--help`. |
+| `norix sandbox exec --id <sandbox> -- <command…>` | Ejecuta un comando y muestra su salida mientras corre. `<sandbox>` es su id o su nombre; `-i` envía lo que el comando recibe. |
+| `norix sandbox shell --id <sandbox>` | Abre una terminal en él. |
+| `norix sandbox cp <from> <to>` | Copia un archivo: `cp data.csv lab:/root/`, o `cp lab:/root/out.csv .` |
+| `norix sandbox files\|stop\|start\|extend\|egress\|ports --id <sandbox>` | Sus archivos, su vida, lo que puede alcanzar y las direcciones de sus puertos. |
+| `norix sandbox kill --id <sandbox>` | Destruye un sandbox, con sus archivos. |
 | `norix sandbox run --project <id> -- <comando…>` | Crea un sandbox, ejecuta el comando, lo destruye y termina con el código de salida remoto. Ver [Sandboxes](./sandboxes.md). |
 | `norix doctor [--ports 80,443,8080] [--domain <host>] [--disk-path /]` | Comprobación de solo lectura de los requisitos de este host; no necesita token ni panel. |
 | `norix completions <shell>` | Imprime los completions de la shell. |
