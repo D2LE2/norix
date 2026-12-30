@@ -49,6 +49,23 @@ test.describe('On a phone and without a mouse (#320)', () => {
     await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 })
   })
 
+  test('the section that is open stays in the middle when the font arrives late (#764)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.route('**/*.woff2', async (route) => {
+      await new Promise((done) => setTimeout(done, 500))
+      await route.continue()
+    })
+    await openSample(page, { locale: 'es' })
+    await page.goto(PAGES['project-variables'])
+    const open = page.getByRole('navigation', { name: 'Secciones' }).locator('[aria-current]')
+    await expect(open).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await expect.poll(() => open.evaluate((item) => {
+      const { left, right } = item.getBoundingClientRect()
+      return Math.abs((left + right) / 2 - innerWidth / 2)
+    })).toBeLessThan(2)
+  })
+
   for (const [name, path, button] of [['create', PAGES.projects, 'New project'], ['delete', PAGES['app-settings'], 'Delete app']]) {
     test(`the keyboard stays in the dialog to ${name}, and comes back to its button`, async ({ page }) => {
       await openSample(page)

@@ -86,6 +86,7 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
 
 ### Fixed
 
+- On a phone, the section that is open is in the middle of its strip also when the font arrives late (#764).
 - With many nodes, the report of a node could be lost when several apps with a domain changed at the same time, and the nodes waited for each other to write the same names of the private network (#679). With 32 nodes and 100 apps, the panel and PostgreSQL use about half of the processor that they used.
 - A build could stay in **Building** for ever (#735): the node lost it when two answers of the panel arrived in a row. Update the agents too.
 - **An app that was stopped and started again could be created again a second later** (#484), when its node read the same order twice: a second restart, and the files outside of its volumes were lost. Update the agents too.
