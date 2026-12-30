@@ -118,6 +118,9 @@ func (c *Client) UpdateWorkload(ctx context.Context, w Workload) (Workload, erro
 	if w.SourceKind != "git" { // The image of a Git workload is the one of its last build.
 		body["imageOrSource"] = w.ImageOrSource
 	}
+	if w.EnvVars != nil {
+		body["envVars"] = w.EnvVars
+	}
 	var resp struct {
 		Workload Workload `json:"workload"`
 	}

@@ -558,6 +558,24 @@ jobs:
           go test ./internal/... -count=1
           go build -o /dev/null .
 
+      # TF_ACC runs in "Managed databases smoke", which has a panel and a node.
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: The generated docs are up to date (#336)
+        run: |
+          make docs
+          git add -N docs
+          git diff --exit-code docs
+
+      - name: The files for the Registry carry their version (#336)
+        run: |
+          make release VERSION=9.8.7
+          (cd dist && sha256sum -c terraform-provider-norix_9.8.7_SHA256SUMS)
+          grep -qa '9\.8\.7' dist/bin/linux_amd64/terraform-provider-norix_v9.8.7
+
   security-audit:
     name: Security vulnerability scans
     runs-on: ubuntu-latest

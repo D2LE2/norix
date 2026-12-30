@@ -79,7 +79,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | CLI | Beta | Deploy, logs, variables, domains, nodes, rollback, update (#351) |
 | Personal access tokens | Stable | For the CLI, MCP and Terraform. A token can only look, or do the same as its user (#352). Shown once, revoked and expired in CI (#344) |
 | MCP server for AI clients | Beta | In the panel, at `/mcp`: apps by name, status, logs, deploy, rollback, scale (#352, #603) |
-| Terraform provider | Beta | Creates and deploys apps (#334); `norix_workload` has no variables yet (#336) |
+| Terraform provider | Beta | Creates, imports, changes and destroys projects, apps with their variables and domains, in CI (#335, #336). Not in the Registry yet |
 | App catalog | Beta | 7 templates, started every night in CI |
 | Notifications | Beta | Webhook, Slack, Discord, email |
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |

@@ -29,7 +29,7 @@ provider "norix" {
 | Type | Notes |
 |---|---|
 | `norix_project` | Create / delete; rename = replace |
-| `norix_workload` | Image or Git. Create and update also deploy, and wait until the app runs (30 minutes at most) |
+| `norix_workload` | Image or Git, with its [variables](#variables). Create and update also deploy, and wait until the app runs (30 minutes at most) |
 | `norix_domain` | Assign hostname; needs `project_id` for Read |
 | `norix_join_token` | Key to add a node (sensitive) |
 | `norix_node` | Schedule (`role`/`zone`) + revoke on destroy; import added id |
@@ -40,19 +40,55 @@ If a deploy fails, `terraform apply` shows the error of the app or of the build.
 
 Creating an app needs a connected node.
 
-## Known limits
+Every setting is in the [reference](../../terraform-provider-norix/docs/index.md), which is written from the code.
 
-- The provider cannot set variables, volumes, health checks or the update strategy. Set them in the dashboard: an update from Terraform keeps them.
+## Variables
 
-## Acceptance tests
+```hcl
+resource "norix_workload" "web" {
+  project_id      = norix_project.shop.id
+  name            = "web"
+  image_or_source = "nginx:1.29-alpine"
 
-```bash
-TF_ACC=1 NORIX_API=http://127.0.0.1:8080 NORIX_TOKEN=norix_pat_… \
-  go test ./internal/provider -run TestAcc -count=1 -timeout 20m -v
+  env_vars = {
+    LOG_LEVEL  = "info"
+    STRIPE_KEY = var.stripe_key
+  }
+}
 ```
 
-(from `terraform-provider-norix/`)
+- `env_vars` is the complete list. One that is not there is removed, also if somebody added it in the panel.
+- Without `env_vars`, Terraform does not touch the ones of the panel. If you delete `env_vars` from your file, they stay as they are.
+- The plan and the logs say `(sensitive value)`. **The state keeps the values in clear text**: save it in a place that encrypts it and that few people can read, and never in Git.
+- Norix keeps them encrypted and does not return them, so Terraform does not see that somebody changed a value in the panel.
+- After you import an app, the first `apply` sends all its variables again.
+
+## Import what you already have
+
+```bash
+terraform import norix_project.shop PROJECT_ID
+terraform import norix_workload.web PROJECT_ID/WORKLOAD_ID
+terraform import norix_domain.shop  PROJECT_ID/DOMAIN_ID
+terraform import norix_node.madrid  NODE_ID
+```
+
+A `norix_join_token` cannot be imported: Norix shows it only once.
+
+## Known limits
+
+- The provider cannot set volumes, health checks or the update strategy. Set them in the panel: an update from Terraform keeps them.
+
+## Tests
+
+From `terraform-provider-norix/`:
+
+| Command | Needs a panel |
+|---|---|
+| `make test` | No |
+| `make testacc` | Yes, with a node, `NORIX_API` and `NORIX_TOKEN`. It creates a project, an app and a domain, imports and changes them, and deletes them |
+
+Both run in CI on every change.
 
 ## Registry
 
-Publishing to the HashiCorp Registry needs a dedicated `terraform-provider-norix` GitHub repo, tagged releases, and GPG signing. Until then use `make install` / `dev_overrides`.
+The provider is not in the Terraform Registry yet. `make release VERSION=1.0.0` leaves in `dist/` the files that it needs, without a signature. The [README of the provider](../../terraform-provider-norix/README.md#registry) has the steps. Until then, use `make install`.
