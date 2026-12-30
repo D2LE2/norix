@@ -255,7 +255,7 @@ func SandboxFileHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		file, err := sandboxPath(r.URL.Query().Get("path"))
 		if err == nil && r.Method == http.MethodPut {
-			err = writeSandboxFile(r, appPool, item, file)
+			err = writeSandboxFile(r.Context(), appPool, item, file, r.URL.Query().Get("mode"), r.ContentLength, r.Body)
 			if err == nil {
 				w.WriteHeader(http.StatusNoContent)
 			}
@@ -320,10 +320,10 @@ func readSandboxFile(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool,
 	return err
 }
 
-func writeSandboxFile(r *http.Request, pool *pgxpool.Pool, item db.Sandbox, file string) error {
-	ctx, cancel := context.WithCancel(r.Context())
+// writeSandboxFile writes a complete file or nothing. The size is -1 when the client did not say it.
+func writeSandboxFile(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, file, mode string, length int64, content io.Reader) error {
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	mode := r.URL.Query().Get("mode")
 	if number, err := strconv.ParseUint(mode, 8, 32); mode != "" && (err != nil || number > 0o777) {
 		return db.SandboxProblemf(db.SandboxInvalid, "mode must be like 644")
 	}
@@ -332,8 +332,8 @@ func writeSandboxFile(r *http.Request, pool *pgxpool.Pool, item db.Sandbox, file
 	}
 	size, mark := "", rand.Text()+rand.Text()
 	mark = mark[:32]
-	if r.ContentLength >= 0 {
-		size = strconv.FormatInt(r.ContentLength, 10)
+	if length >= 0 {
+		size = strconv.FormatInt(length, 10)
 	}
 	part := fmt.Sprintf("%s.norix-%d", file, time.Now().UnixNano())
 	stream, err := openSandbox(ctx, pool, item, sandboxScript(sandboxWriteScript, file, part, mode, size, mark))
@@ -345,7 +345,7 @@ func writeSandboxFile(r *http.Request, pool *pgxpool.Pool, item db.Sandbox, file
 	go func() {
 		buffer := make([]byte, 32<<10)
 		for {
-			count, err := r.Body.Read(buffer)
+			count, err := content.Read(buffer)
 			if sendErr := stream.Send(ctx, buffer[:count]); sendErr != nil {
 				sent <- nil // The program ended, and it says why.
 				return

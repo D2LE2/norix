@@ -30,6 +30,10 @@ We tested Claude Code. The other two follow their documentation.
 | `norix_create` | Create an app from an image | No |
 | `norix_rollback` | Put back the previous version | No |
 | `norix_scale` | Change the replicas | No |
+| `norix_sandboxes` | The [sandboxes](./sandboxes.md) and how they are | Yes |
+| `norix_sandbox_create`, `norix_sandbox_delete` | Create a sandbox, without internet unless you allow an address, and delete it | No |
+| `norix_sandbox_run` | Run a command in a sandbox | No |
+| `norix_sandbox_read`, `norix_sandbox_write` | Read and write its files | No |
 
 The assistant uses the names that you see in the panel. If a name is in several places, it does nothing and asks which one.
 
@@ -39,6 +43,7 @@ The assistant uses the names that you see in the panel. If a name is in several 
 - No tool shows the value of a variable. Logs do reach the model: do not write secrets in them.
 - Logs can have text that other people wrote. With **Look and change**, review each action before you accept it in your assistant.
 - Each change is in the audit with the name of the assistant (`assistant.scale`, `assistant.deploy`…), also if it fails.
+- A command that an assistant runs in a sandbox cannot reach your apps or your servers, only what you allow. What it prints does reach the model.
 - Use HTTPS for the panel: without it, the key travels without encryption.
 - **Disconnect** ends the access at once. Each assistant can make 120 requests in a minute.
 

@@ -194,6 +194,10 @@ func TestLiveSandboxCommands(t *testing.T) {
 		if out.stdout != "blue sky 7\nlines /tmp typed\n" || out.stderr != "bad\n" || out.code != 5 {
 			t.Errorf("%+v", out)
 		}
+		// Names that would change a program of the server if it got them.
+		if out := s.exec(object{"env": object{"DOCKER_HOST": "tcp://127.0.0.1:1", "PATH": "/bin:/usr/bin", "DOCKER_CONFIG": "/none"}}, "sh", "-c", "echo $DOCKER_HOST"); out.stdout != "tcp://127.0.0.1:1\n" {
+			t.Errorf("a variable of the engine: %+v", out)
+		}
 		if out := s.exec(nil, "/no/such/program"); out.code != 126 && out.code != 127 {
 			t.Errorf("a program that does not exist: %+v", out)
 		}
@@ -601,6 +605,78 @@ func TestLiveSandboxIsolationIsNeverLower(t *testing.T) {
 		s.create(nil)
 		if version := s.sh("cat /proc/version"); !strings.Contains(strings.ToLower(version), "gvisor") {
 			t.Errorf("the kernel of the sandbox is %q", version)
+		}
+	})
+}
+
+// An assistant of the panel does it through /mcp (#441).
+func TestLiveSandboxAssistant(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		post := func(path, token string, body, into any) {
+			t.Helper()
+			data, _ := json.Marshal(body)
+			request, _ := http.NewRequest("POST", s.url+path, bytes.NewReader(data))
+			request.Header.Set("Authorization", "Bearer "+token)
+			request.Header.Set("Content-Type", "application/json")
+			response, err := http.DefaultClient.Do(request)
+			s.must(err)
+			defer response.Body.Close()
+			s.must(json.NewDecoder(response.Body).Decode(into))
+		}
+		token := func(scope string) string {
+			var made struct{ Plaintext string }
+			post("/api/v1.AuthService/CreatePersonalAccessToken", s.token, object{"name": "robot " + scope, "scopes": []string{scope, "assistant"}}, &made)
+			return made.Plaintext
+		}
+		worker, looks := token("*"), token("read")
+		use := func(token, tool string, arguments object) (answer object, problem string) {
+			t.Helper()
+			var out struct {
+				Result struct {
+					Content []struct{ Text string }
+					IsError bool
+				}
+			}
+			post("/mcp", token, object{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": object{"name": tool, "arguments": arguments}}, &out)
+			if len(out.Result.Content) != 1 {
+				t.Fatalf("%s: %+v", tool, out)
+			}
+			if out.Result.IsError {
+				return nil, out.Result.Content[0].Text
+			}
+			s.must(json.Unmarshal([]byte(out.Result.Content[0].Text), &answer))
+			return answer, ""
+		}
+		if answer, problem := use(worker, "norix_sandbox_create", object{"name": "robot", "minutes": 5}); answer["state"] != "running" {
+			t.Fatalf("create: %v %s", answer, problem)
+		}
+		defer use(worker, "norix_sandbox_delete", object{"sandbox": "robot"})
+		use(worker, "norix_sandbox_write", object{"sandbox": "Robot", "path": "/root/a.sh", "content": "echo \"ñ $1\"; echo bad >&2; exit 4"})
+		answer, problem := use(worker, "norix_sandbox_run", object{"sandbox": "robot", "command": "sh /root/a.sh ok"})
+		if answer["output"] != "ñ ok\n" || answer["errors"] != "bad\n" || answer["exitCode"] != 4.0 {
+			t.Errorf("run: %v %s", answer, problem)
+		}
+		if answer, _ := use(worker, "norix_sandbox_run", object{"sandbox": "robot", "command": "head -c 1000000 /dev/zero | tr '\\0' x"}); answer["cut"] != true || len(answer["output"].(string)) != maxAssistantOutput {
+			t.Errorf("a long output: %v", answer["cut"])
+		}
+		if answer, problem := use(worker, "norix_sandbox_read", object{"sandbox": "robot", "path": "/root/a.sh"}); !strings.HasPrefix(fmt.Sprint(answer["content"]), "echo") {
+			t.Errorf("read: %v %s", answer, problem)
+		}
+		for _, bad := range []struct {
+			token, tool string
+			arguments   object
+			want        string
+		}{
+			{worker, "norix_sandbox_read", object{"sandbox": "robot", "path": "/none"}, "does not exist"},
+			{worker, "norix_sandbox_run", object{"sandbox": "other", "command": "true"}, "there are 0 sandboxes"},
+			{looks, "norix_sandbox_run", object{"sandbox": "robot", "command": "true"}, "can only look"},
+		} {
+			if _, problem := use(bad.token, bad.tool, bad.arguments); !strings.Contains(problem, bad.want) {
+				t.Errorf("%s %v: %q", bad.tool, bad.arguments, problem)
+			}
+		}
+		if answer, _ := use(looks, "norix_sandboxes", object{}); !strings.Contains(fmt.Sprint(answer), "robot") {
+			t.Errorf("list: %v", answer)
 		}
 	})
 }

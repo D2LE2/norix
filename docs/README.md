@@ -14,7 +14,7 @@ Where to read / write docs in this repo. Collaborators: start at [`CONTRIBUTING.
 | **Agent in production** | [`AGENT_PRODUCTION_CHECKLIST.md`](./AGENT_PRODUCTION_CHECKLIST.md) |
 | **Architecture** | [`ARQUITECTURA_Y_BUENAS_PRACTICAS.md`](./ARQUITECTURA_Y_BUENAS_PRACTICAS.md) — where code lives and how web, control plane and agent connect |
 | **Auth (TOTP / OIDC)** | [`AUTH_OIDC_TOTP.md`](./AUTH_OIDC_TOTP.md) / [ES](./AUTH_OIDC_TOTP.es.md) |
-| **Security** | [`SECURITY.md`](../SECURITY.md) / [ES](../SECURITY.es.md) · [`threat-model-s19.md`](./threat-model-s19.md) |
+| **Security** | [`SECURITY.md`](../SECURITY.md) / [ES](../SECURITY.es.md) · [`threat-model-s19.md`](./threat-model-s19.md) · [Sandboxes](./threat-model-sandboxes.md) |
 | **Upgrade / uninstall** | [`UPDATE_AND_UNINSTALL.md`](./UPDATE_AND_UNINSTALL.md) · [ES](./UPDATE_AND_UNINSTALL.es.md) · [`UPGRADE.md`](./UPGRADE.md) · [ES](./UPGRADE.es.md) |
 | **Component READMEs** | [`agent/`](../agent/README.md) · [`cli/`](../cli/README.md) (Rust) · [`control-plane/`](../control-plane/README.md) · [`web/`](../web/README.md) · [`mcp/`](../mcp/README.md) · [`terraform-provider-norix/`](../terraform-provider-norix/README.md) · SDKs: [`sdk/go`](../sdk/go/README.md), [`sdk/python`](../sdk/python/README.md), [`sdk/typescript`](../sdk/typescript/README.md) |
 | **Archive** | [`archive/`](./archive/README.md) — sprint closure notes and the original S0–S22 plan (historical; prefer VISION / ESTADO) |
