@@ -18,7 +18,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 
 use crate::client::ApiClient;
-use crate::output::{for_screen, print_value, OutputFormat};
+use crate::output::{for_screen, print_value, ready_for, OutputFormat};
 
 /// What a sandbox can live. A command can take as long.
 const LONGEST: Duration = Duration::from_secs(7 * 86400);
@@ -346,8 +346,8 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             leave_with(stream(
                 client,
                 &body,
-                &mut Screen(io::stdout(), Vec::new()),
-                &mut Screen(io::stderr(), Vec::new()),
+                &mut Screen::new(io::stdout()),
+                &mut Screen::new(io::stderr()),
             )?);
             Ok(())
         }
@@ -473,28 +473,43 @@ fn leave_with(code: i64) {
 
 /// The output of a program, without orders for this terminal. A file gets it as it is.
 /// It keeps the first bytes of a letter whose other ones have not come.
-struct Screen<W>(W, Vec<u8>);
+struct Screen<W> {
+    to: W,
+    terminal: bool,
+    rest: Vec<u8>,
+}
+
+impl<W: Write + IsTerminal> Screen<W> {
+    fn new(to: W) -> Self {
+        let terminal = to.is_terminal();
+        Self {
+            to,
+            terminal,
+            rest: Vec::new(),
+        }
+    }
+}
 
 impl<W: Write> Write for Screen<W> {
     fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-        if io::stdout().is_terminal() {
-            self.1.extend(data);
-            let whole = match std::str::from_utf8(&self.1) {
+        if self.terminal {
+            self.rest.extend(data);
+            let whole = match std::str::from_utf8(&self.rest) {
                 Err(error) if error.error_len().is_none() => error.valid_up_to(),
-                _ => self.1.len(),
+                _ => self.rest.len(),
             };
-            let rest = self.1.split_off(whole);
-            let text = String::from_utf8_lossy(&self.1);
-            self.0.write_all(for_screen(&text).as_bytes())?;
-            self.1 = rest;
+            let rest = self.rest.split_off(whole);
+            let text = String::from_utf8_lossy(&self.rest);
+            self.to.write_all(ready_for(true, &text).as_bytes())?;
+            self.rest = rest;
         } else {
-            self.0.write_all(data)?;
+            self.to.write_all(data)?;
         }
         Ok(data.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.0.flush()
+        self.to.flush()
     }
 }
 
@@ -890,6 +905,22 @@ mod tests {
                 stream(&client, &json!({}), &mut io::sink(), &mut io::sink()).unwrap_err();
             assert!(problem.to_string().contains(want), "{problem}");
             mock.delete();
+        }
+    }
+
+    #[test]
+    fn each_output_is_filtered_for_its_own_terminal() {
+        let text = "\x1b]52;c;eA==\x07ñ".as_bytes();
+        let (first, last) = text.split_at(text.len() - 1);
+        for (terminal, want) in [(true, "]52;c;eA==ñ".as_bytes()), (false, text)] {
+            let mut screen = Screen {
+                to: Vec::new(),
+                terminal,
+                rest: Vec::new(),
+            };
+            screen.write_all(first).unwrap();
+            screen.write_all(last).unwrap();
+            assert_eq!(screen.to, want);
         }
     }
 
