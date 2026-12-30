@@ -161,6 +161,15 @@ web/scripts/screens.sh --update   # you wanted that change: save the new images 
 
 Look at each new image before you commit it. A new page goes in `PAGES`, in `web/e2e/sample.ts`.
 
+**Website.** Its text is in `site/build.mjs` and `site/screens.json`, and its guides come from `docs/user`. The captures come from the built panel, with the same sample data:
+
+```bash
+cd web && bun run build && node scripts/site-shots.mjs   # or only some: site-shots.mjs home nodes
+cd ../site && bun install && bun run build               # the site, in site/dist
+```
+
+Look at each capture before you commit it.
+
 Quick smoke after services are up:
 
 ```bash
@@ -174,15 +183,30 @@ Do not merge before these jobs of [`.github/workflows/ci.yml`](.github/workflows
 
 | Required check |
 |---|
-| Validate Protobuf Contracts |
-| PostgreSQL migrations and RLS |
-| Build Web Dashboard |
+| Alerts of the service objectives (#480) |
+| Browser E2E (#314) |
+| Build Control Plane (Go) |
 | Build Rust Agent |
 | Build Rust CLI |
+| Build Rust MCP server |
+| Build Terraform provider |
+| Build Web Dashboard |
+| Compose example (#35) |
+| Footprint and benchmark (#43) |
+| Install and app domains smoke (#518) |
+| k6 health smoke (#40) |
+| Managed databases smoke (#511, |
+| Micro-VM rootfs + smoke (#46) |
+| Multi-node E2E (#37) |
+| Patroni failover (#52) |
+| PostgreSQL migrations and RLS |
+| Railpack example builds (#18) |
+| Screenshots of every page (#601) |
 | Security vulnerability scans |
-| Build Control Plane (Go) |
+| Upgrade smoke (N-1 → N) |
+| Validate Protobuf Contracts |
 
-The other jobs of a PR must pass too. If you rename a job, update this list.
+They run in every pull request. If you add or rename a job, update this list.
 
 ## Pull requests
 

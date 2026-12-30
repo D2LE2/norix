@@ -147,6 +147,15 @@ web/scripts/screens.sh --update   # el cambio es el que querías: guarda las im�
 
 Mira cada imagen nueva antes del commit. Una página nueva se añade a `PAGES`, en `web/e2e/sample.ts`.
 
+**Web.** Sus textos están en `site/build.mjs` y `site/screens.json`, y sus guías vienen de `docs/user`. Las capturas salen del panel construido, con los mismos datos de ejemplo:
+
+```bash
+cd web && bun run build && node scripts/site-shots.mjs   # o solo algunas: site-shots.mjs home nodes
+cd ../site && bun install && bun run build               # la web, en site/dist
+```
+
+Mira cada captura antes del commit.
+
 Comprobación rápida con los servicios en marcha:
 
 ```bash
@@ -160,15 +169,30 @@ No mezcles un PR antes de que pasen estos trabajos de [`.github/workflows/ci.yml
 
 | Comprobación |
 |---|
-| Validate Protobuf Contracts |
-| PostgreSQL migrations and RLS |
-| Build Web Dashboard |
+| Alerts of the service objectives (#480) |
+| Browser E2E (#314) |
+| Build Control Plane (Go) |
 | Build Rust Agent |
 | Build Rust CLI |
+| Build Rust MCP server |
+| Build Terraform provider |
+| Build Web Dashboard |
+| Compose example (#35) |
+| Footprint and benchmark (#43) |
+| Install and app domains smoke (#518) |
+| k6 health smoke (#40) |
+| Managed databases smoke (#511, |
+| Micro-VM rootfs + smoke (#46) |
+| Multi-node E2E (#37) |
+| Patroni failover (#52) |
+| PostgreSQL migrations and RLS |
+| Railpack example builds (#18) |
+| Screenshots of every page (#601) |
 | Security vulnerability scans |
-| Build Control Plane (Go) |
+| Upgrade smoke (N-1 → N) |
+| Validate Protobuf Contracts |
 
-Los demás trabajos del PR también deben pasar. Si cambias el nombre de uno, actualiza esta lista.
+Se ejecutan en cada pull request. Si añades uno o cambias su nombre, actualiza esta lista.
 
 ## Pull requests
 

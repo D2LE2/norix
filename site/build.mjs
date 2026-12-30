@@ -1,5 +1,6 @@
 // Builds the project site into site/dist: bun install && bun run build (in site/).
 // The documentation comes from docs/user, so the site cannot say something else than the repository.
+// The captures: screens.json has the list, and web/scripts/site-shots.mjs takes them.
 import fs from 'node:fs'
 import path from 'node:path'
 import { Marked } from 'marked'
@@ -19,28 +20,28 @@ const text = {
     nav: { home: 'Norix', screens: 'Screens', docs: 'Docs', blog: 'Blog', code: 'GitHub', other: 'Español' },
     h1: 'Run your apps on your own servers',
     lead: 'Norix builds your repository, picks a server and starts the app. When a server needs work, its apps move to the others.',
-    see: 'See every screen', guide: 'Install it',
-    rack: { title: 'Try it: drain a server', note: 'A small model of the real thing. Press Drain and watch where the apps go.', drain: 'Drain', back: 'Bring back',
+    see: 'See the screens', guide: 'Install it',
+    rack: { title: 'Try it: empty a server', note: 'A small model of the real thing. Press Empty and watch where the apps go.', drain: 'Empty', back: 'Bring back',
       empty: 'Empty. Safe to restart.', full: 'All three servers are in use.', last: 'This is the last server in use. Bring another one back first.', moved: '{server} is empty. Its {n} apps now run on the other servers.', returned: '{server} is back and takes apps again.' },
     flow: { h: 'What happens when you deploy', p: 'You follow each step on one page. If one fails, that page has the log.',
       again: 'Show the steps again', steps: [['Queued', 'Norix takes the change.'], ['Building', 'A server clones the repository and builds the image.'], ['Scheduled', 'Norix picks servers with room.'], ['Running', 'The new containers start and answer.'], ['Routed', 'The app has its address. If it has a domain, the proxy points to it.']] },
     rows: [
       ['app-deployments', 'A bad release has a way back', 'Each deploy keeps its image, its variables and its limits. Choose an earlier one and Norix deploys it again.'],
-      ['nodes', 'Restart a server without planning a night', 'Cordon stops new apps from landing on a server. Drain moves the ones it has. Apps that keep files on a volume stay next to their data.'],
-      ['database', 'A database that only your app can reach', 'PostgreSQL, MySQL or Redis on the private network of the project, with a password of its own. Norix checks a backup before it replaces your data.'],
+      ['nodes', 'Restart a server without planning a night', 'Pause a server and it takes no new apps. Empty it and the ones it has move to the others. Apps that keep files on a volume stay next to their data.'],
+      ['database', 'A database that only your app can reach', 'PostgreSQL, MySQL or Redis on the private network of its environment, with a password of its own. Norix makes backups on a schedule, and checks one before it replaces your data.'],
     ],
     size: { h: 'Small, so the server is for your apps', p: 'Norix with its database and 10 apps running, on a computer from 2016 with 2 cores.',
       items: [['memory', '97 MiB', 'of memory for all of Norix: panel, agent and PostgreSQL. Our limit is 500.'], ['deploy', '3.6 s', 'from deploy to the first answer of the app'], ['requests', '0 of 927', 'requests lost while we killed Norix 6 times']], link: 'How we measure it' },
     state: { h: 'What is ready and what is not', p: '1.0.0 keeps its API stable until 2.0. Parts of it are still beta or experimental. Nobody outside the project has reviewed its security yet.',
       cols: [
-        ['Checked on every change', ['Deploy an image', 'Several servers and copies of an app', 'Drain a server', 'Go back to an earlier release', 'Update an app without downtime', 'Update Norix without stopping your apps', 'Roles, two-factor and sign-in limits']],
-        ['Works with limits', ['Deploy from Git: private repositories need their own access on the server', 'Domains with HTTPS: ready after a Docker install; on other servers you start the proxy', 'Databases: backups are manual, and the app must be on the same server', 'Private network between servers: works, without an automatic test yet', 'Apps with a volume stop for a moment when you update them', 'Terraform: apps cannot have variables yet']],
+        ['Checked on every change', ['Deploy an image', 'Several servers and copies of an app', 'Empty a server', 'Go back to an earlier release', 'Update an app without downtime', 'Update Norix without stopping your apps', 'Recover Norix on a new server from a backup', 'Roles, two-factor and sign-in limits']],
+        ['Works with limits', ['Deploy from Git: private repositories with a key for each app, or by connecting an account. GitHub and GitLab are not tried yet with real accounts', 'Domains with HTTPS: ready after a Docker install; on other servers you start the proxy', 'Databases: the app must be on the same server. The backups are automatic, and they stay on that server until you choose a place outside', 'Private network between servers: checked on every change with three agents on one machine, not yet on real servers', 'Apps with a volume stay on one server, and stop for a moment when you update them', 'Terraform: apps cannot have variables yet']],
         ['Experimental', ['Sandboxes: not safe yet for code you do not trust', 'Wasm functions', 'Micro-VM isolation', 'TypeScript, Python and Go clients']],
       ], link: 'Open work' },
     end: { h: 'Built in the open', p: 'Go for the control plane, Rust for the program on each server, React for the panel. Apache 2.0 license.', issues: 'Issues', changes: 'Changelog', security: 'Report a vulnerability' },
-    gallery: { title: 'Every screen of Norix', p: 'Real captures of the panel with sample data.', dark: 'Dark', light: 'Light', theme: 'Theme of the captures', close: 'Close', prev: 'Previous', next: 'Next', open: 'Open' },
+    gallery: { title: 'The screens of Norix', p: 'Real captures of the panel with sample data.', dark: 'Dark', light: 'Light', theme: 'Theme of the captures', close: 'Close', prev: 'Previous', next: 'Next', open: 'Open' },
     docs: { title: 'Documentation', menu: 'All pages', source: 'Edit this page on GitHub',
-      beta: 'Beta. It works, and it can still change before 1.0.',
+      beta: 'Beta. It works, with some gaps or few tests.',
       limited: 'Beta with known limits. Read them on this page before you depend on it.',
       experimental: 'Experimental. Do not use it for anything you depend on.' },
     blog: { title: 'Blog', p: 'What we build, what broke and how we fixed it.', all: 'All articles' },
@@ -52,28 +53,28 @@ const text = {
     nav: { home: 'Norix', screens: 'Pantallas', docs: 'Documentación', blog: 'Blog', code: 'GitHub', other: 'English' },
     h1: 'Tus apps, en tus propios servidores',
     lead: 'Norix construye tu repositorio, elige un servidor y arranca la app. Cuando un servidor necesita mantenimiento, sus apps pasan a los demás.',
-    see: 'Ver todas las pantallas', guide: 'Instalarlo',
+    see: 'Ver las pantallas', guide: 'Instalarlo',
     rack: { title: 'Pruébalo: vacía un servidor', note: 'Un modelo pequeño de lo que hace Norix. Pulsa Vaciar y mira adónde van las apps.', drain: 'Vaciar', back: 'Recuperar',
       empty: 'Vacío. Ya puedes reiniciarlo.', full: 'Los tres servidores están en uso.', last: 'Es el último servidor en uso. Recupera otro antes.', moved: '{server} está vacío. Sus {n} apps están ahora en los otros servidores.', returned: '{server} ha vuelto y admite apps de nuevo.' },
     flow: { h: 'Qué pasa cuando despliegas', p: 'Sigues cada paso en una sola página. Si uno falla, ahí está el log.',
       again: 'Ver los pasos otra vez', steps: [['En cola', 'Norix recibe el cambio.'], ['Construyendo', 'Un servidor clona el repositorio y crea la imagen.'], ['Asignado', 'Norix elige servidores con espacio.'], ['En marcha', 'Los contenedores nuevos arrancan y responden.'], ['Con dirección', 'La app tiene su dirección. Si tiene dominio, el proxy apunta a ella.']] },
     rows: [
       ['app-deployments', 'Una mala versión tiene vuelta atrás', 'Cada despliegue guarda su imagen, sus variables y sus límites. Elige uno anterior y Norix lo despliega de nuevo.'],
-      ['nodes', 'Reinicia un servidor sin reservar una noche', 'Aislar impide que lleguen apps nuevas a un servidor. Vaciar mueve las que tiene. Las apps que guardan ficheros en un volumen se quedan junto a sus datos.'],
-      ['database', 'Una base de datos a la que solo llega tu app', 'PostgreSQL, MySQL o Redis en la red privada del proyecto, con su propia contraseña. Norix comprueba la copia antes de cambiar tus datos.'],
+      ['nodes', 'Reinicia un servidor sin reservar una noche', 'Si pones un servidor en pausa, no recibe apps nuevas. Si lo vacías, las que tiene pasan a los demás. Las apps que guardan ficheros en un volumen se quedan junto a sus datos.'],
+      ['database', 'Una base de datos a la que solo llega tu app', 'PostgreSQL, MySQL o Redis en la red privada de su entorno, con su propia contraseña. Norix hace copias con un horario, y comprueba la copia antes de cambiar tus datos.'],
     ],
     size: { h: 'Pequeño, para que el servidor sea de tus apps', p: 'Norix con su base de datos y 10 apps en marcha, en un ordenador de 2016 con 2 núcleos.',
       items: [['memory', '97 MiB', 'de memoria para todo Norix: panel, agent y PostgreSQL. Nuestro límite es 500.'], ['deploy', '3,6 s', 'desde el despliegue hasta la primera respuesta de la app'], ['requests', '0 de 927', 'peticiones perdidas mientras matábamos Norix 6 veces']], link: 'Cómo lo medimos' },
     state: { h: 'Qué está listo y qué no', p: 'La 1.0.0 mantiene su API estable hasta la 2.0. Algunas partes siguen en beta o son experimentales. Nadie de fuera del proyecto ha revisado todavía su seguridad.',
       cols: [
-        ['Comprobado en cada cambio', ['Desplegar una imagen', 'Varios servidores y copias de una app', 'Vaciar un servidor', 'Volver a una versión anterior', 'Actualizar una app sin corte', 'Actualizar Norix sin parar tus apps', 'Roles, segundo factor y límite de intentos']],
-        ['Funciona con límites', ['Desplegar desde Git: los repositorios privados necesitan su propio acceso en el servidor', 'Dominios con HTTPS: listos al instalar con Docker; en otros servidores arrancas tú el proxy', 'Bases de datos: los backups son manuales y la app debe estar en el mismo servidor', 'Red privada entre servidores: funciona, todavía sin prueba automática', 'Las apps con un volumen paran un momento al actualizarlas', 'Terraform: las apps todavía no pueden tener variables']],
+        ['Comprobado en cada cambio', ['Desplegar una imagen', 'Varios servidores y copias de una app', 'Vaciar un servidor', 'Volver a una versión anterior', 'Actualizar una app sin corte', 'Actualizar Norix sin parar tus apps', 'Recuperar Norix en un servidor nuevo desde una copia', 'Roles, segundo factor y límite de intentos']],
+        ['Funciona con límites', ['Desplegar desde Git: los repositorios privados, con una clave para cada app o conectando una cuenta. GitHub y GitLab todavía no se han probado con cuentas reales', 'Dominios con HTTPS: listos al instalar con Docker; en otros servidores arrancas tú el proxy', 'Bases de datos: la app debe estar en el mismo servidor. Las copias son automáticas, y se quedan en ese servidor hasta que eliges un lugar fuera', 'Red privada entre servidores: comprobada en cada cambio con tres agents en una máquina, todavía no en servidores reales', 'Las apps con un volumen se quedan en un servidor, y paran un momento al actualizarlas', 'Terraform: las apps todavía no pueden tener variables']],
         ['Experimental', ['Sandboxes: todavía no son seguros para código en el que no confías', 'Funciones Wasm', 'Aislamiento con micro-VM', 'Clientes de TypeScript, Python y Go']],
       ], link: 'Trabajo pendiente' },
     end: { h: 'Hecho en abierto', p: 'Go en el control plane, Rust en el programa de cada servidor y React en el panel. Licencia Apache 2.0.', issues: 'Issues', changes: 'Cambios', security: 'Avisar de una vulnerabilidad' },
-    gallery: { title: 'Todas las pantallas de Norix', p: 'Capturas reales del panel con datos de ejemplo. El panel también está en español.', dark: 'Oscuro', light: 'Claro', theme: 'Tema de las capturas', close: 'Cerrar', prev: 'Anterior', next: 'Siguiente', open: 'Abrir' },
+    gallery: { title: 'Las pantallas de Norix', p: 'Capturas reales del panel con datos de ejemplo. El panel también está en español.', dark: 'Oscuro', light: 'Claro', theme: 'Tema de las capturas', close: 'Cerrar', prev: 'Anterior', next: 'Siguiente', open: 'Abrir' },
     docs: { title: 'Documentación', menu: 'Todas las páginas', source: 'Editar esta página en GitHub',
-      beta: 'Beta. Funciona, y todavía puede cambiar antes de la 1.0.',
+      beta: 'Beta. Funciona, con algunos huecos o pocas pruebas.',
       limited: 'Beta con límites conocidos. Léelos en esta página antes de depender de ella.',
       experimental: 'Experimental. No lo uses para nada de lo que dependas.' },
     blog: { title: 'Blog', p: 'Qué construimos, qué falló y cómo lo arreglamos.', all: 'Todos los artículos' },
@@ -102,7 +103,7 @@ function page(lang, name, title, body, description = text[lang].description) {
 <meta name="description" content="${esc(description)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:image" content="https://d2le2.github.io/norix/assets/shots/light/overview.webp">
+<meta property="og:image" content="https://d2le2.github.io/norix/assets/shots/light/home.webp">
 <meta name="theme-color" content="#14492c">
 <link rel="icon" href="${base}assets/mark.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="${lang === 'en' ? 'es' : 'en'}" href="${other}">
@@ -149,7 +150,7 @@ function home(lang) {
 </div></div></section>
 <section class="wrap flow"><div class="flow-text"><h2>${t.flow.h}</h2><p>${t.flow.p}</p><ol>${t.flow.steps.map(([a, b]) => `<li><strong>${a}</strong><span>${b}</span></li>`).join('')}</ol><button type="button" class="again" hidden>${t.flow.again}</button></div><figure>${shot(lang, 'app', 'loading="lazy" class="at-app"')}</figure></section>
 <section class="rows">${t.rows.map(([id, h, p]) => `<article class="wrap"><div><h2>${h}</h2><p>${p}</p></div><figure>${shot(lang, id, `loading="lazy" class="at-${id}"`)}</figure></article>`).join('')}</section>
-<section class="state"><div class="wrap"><div class="state-head"><h2>${t.state.h}</h2><p>${t.state.p}</p><p><a href="${repo}/milestone/3">${t.state.link}</a></p></div><div class="state-cols">${t.state.cols.map(([h, items]) => `<div><h3>${h}</h3><ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul></div>`).join('')}</div></div></section>`)
+<section class="state"><div class="wrap"><div class="state-head"><h2>${t.state.h}</h2><p>${t.state.p}</p><p><a href="${repo}/milestones">${t.state.link}</a></p></div><div class="state-cols">${t.state.cols.map(([h, items]) => `<div><h3>${h}</h3><ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul></div>`).join('')}</div></div></section>`)
 }
 
 function gallery(lang) {

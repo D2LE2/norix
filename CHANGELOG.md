@@ -8,10 +8,12 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
 
 - A new panel, in plain words, in English and Spanish, on a phone and with the keyboard. One flow creates anything: choose, configure, deploy.
 - Each environment has its own names, databases and private network.
-- Private Git repositories, automatic backups of databases, invitations and AI assistants, all from the panel.
+- Private Git repositories, scheduled jobs, automatic backups of databases and volumes, invitations and AI assistants, all from the panel.
+- Accounts of GitHub, GitLab and Gitea. The ones of GitHub and GitLab are not tried yet with real accounts.
+- Norix warns before the disk of a node is full, and shows which images can be removed.
 - **Security:** single sign-on only accepts an email that the provider answers for, the internet limits of an app and the limits of an access token now work, and the secret of an SSO provider is encrypted.
 
-**Before you update:** make a backup, read [the upgrade guide](docs/UPGRADE.md), and update the agents too. If you use OIDC, your provider has to send the `email` claim. An access token with a scope other than `*` can now only look.
+**Before you update:** make a backup, read [the upgrade guide](docs/UPGRADE.md), and update the agents too. If you use OIDC, your provider has to send the `email` claim. An access token with a scope other than `*` can now only look. **Push webhooks from before 1.0.0-rc.1 stop working**: the guide says how to find and replace them.
 
 ### Added
 

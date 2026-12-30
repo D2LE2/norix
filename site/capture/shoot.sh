@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Takes the captures of the website from a real Norix with sample data.
+# The old way, from a real Norix with a database. The captures of the website now come from web/scripts/site-shots.mjs,
+# and the names of the files here are the ones of 1.0.0-rc.1.
 # Needs Docker, Go, jq and web/node_modules (with the Chromium of Playwright): site/capture/shoot.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."

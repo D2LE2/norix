@@ -81,7 +81,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | MCP server for AI clients | Beta | In the panel, at `/mcp`: apps by name, status, logs, deploy, rollback, scale (#352, #603) |
 | Terraform provider | Beta | Creates and deploys apps (#334); `norix_workload` has no variables yet (#336) |
 | App catalog | Beta | 7 templates, started every night in CI |
-| Notifications | Beta | Webhook, Slack, Discord, email |
+| Notifications | Beta | Webhook, Slack, Discord, Telegram, email |
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
 | High availability | Beta | Leases between control planes; the Patroni failover recipe is tested in CI (#52) |
