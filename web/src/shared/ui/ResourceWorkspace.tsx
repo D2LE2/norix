@@ -32,8 +32,13 @@ export function ResourceWorkspace({
 
   // On a phone the strip is longer than the screen: it starts at the section that is open (#320).
   useEffect(() => {
-    const open = strip.current?.querySelector<HTMLElement>('[aria-current]')
-    if (strip.current && open) strip.current.scrollLeft = open.offsetLeft - (strip.current.clientWidth - open.offsetWidth) / 2
+    const center = () => {
+      const open = strip.current?.querySelector<HTMLElement>('[aria-current]')
+      if (strip.current && open) strip.current.scrollLeft = open.offsetLeft - (strip.current.clientWidth - open.offsetWidth) / 2
+    }
+    center()
+    // With the font of the panel the sections have another width.
+    void document.fonts.ready.then(center)
   }, [location.pathname, items.length])
 
   return (
