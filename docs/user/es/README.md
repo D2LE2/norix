@@ -49,7 +49,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 10b3. [Runtime Wasm](./wasm.md) — OCI → Wasmtime + edge (experimental)
 10c. [Huella de recursos](./footprint.md) — tamaño / RSS (#43)
 10d. [Pruebas de caos](./chaos.md) — crash agent, restart CP/DB, partición (#41)
-10e. [Sandboxes](./sandboxes.md) — contenedores temporales para comandos puntuales (experimental)
+10e. [Sandboxes](./sandboxes.md) — ejecuta código separado del resto, durante un rato (Experimental)
 10f. [Aislamiento con micro-VM](./microvm-isolation.md) — runtime Cloud Hypervisor (experimental)
 11. [Acceso y equipos](./access.md)
 12. [Solución de problemas](./troubleshooting.md)
