@@ -666,10 +666,57 @@ func TestLiveSandboxPorts(t *testing.T) {
 	})
 }
 
+// Who opened a port and closes it, or changes who can enter, also ends the visits that are there.
+func TestLiveSandboxClosedPortEndsItsVisits(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(nil)
+		s.sh("(while true; do { printf 'HTTP/1.0 200 OK\\r\\n\\r\\n'; while echo tick; do sleep 1; done; } | nc -l -p 8080; done) >/dev/null 2>&1 &")
+		port := s.do("ExposeSandboxPort", object{"port": 8080})["port"].(object)
+		address, err := url.Parse(port["url"].(string))
+		s.must(err)
+		ctx, cancel := context.WithTimeout(s.Context(), 25*time.Second)
+		defer cancel()
+		var response *http.Response
+		for range 10 {
+			request, _ := http.NewRequestWithContext(ctx, "GET", s.url+"/", nil)
+			request.Host = address.Host
+			// A page of another sandbox can leave its own cookie with this name for the whole domain.
+			request.Header.Set("Cookie", "norix_token=of-another; norix_token="+port["token"].(string))
+			response, err = http.DefaultClient.Do(request)
+			s.must(err)
+			defer response.Body.Close()
+			if response.StatusCode != 502 {
+				break
+			}
+			time.Sleep(300 * time.Millisecond)
+		}
+		if response.StatusCode != 200 {
+			s.Fatalf("with two cookies: %d", response.StatusCode)
+		}
+		_, err = io.ReadFull(response.Body, make([]byte, 10))
+		s.must(err)
+		s.do("ExposeSandboxPort", object{"port": 8080}) // Another token.
+		_, _ = io.Copy(io.Discard, response.Body)
+		if ctx.Err() != nil {
+			t.Error("the visit with the old token goes on")
+		}
+	})
+}
+
 func TestLiveSandboxOverItsDisk(t *testing.T) {
+	for name, script := range map[string]string{
+		"files": "for i in 1 2 3; do head -c 20000000 /dev/zero > /root/$i; done",
+		// Docker keeps these two apart from the other files.
+		"of Docker": "for i in hosts hostname; do head -c 20000000 /dev/zero > /etc/$i; done",
+	} {
+		t.Run(name, func(t *testing.T) { overItsDisk(t, script) })
+	}
+}
+
+func overItsDisk(t *testing.T, script string) {
 	eachTier(t, func(s *liveSandbox) {
 		s.create(object{"diskMb": 32})
-		s.sh("for i in 1 2 3; do head -c 20000000 /dev/zero > /root/$i; done")
+		s.sh(script)
 		for range 40 {
 			sandbox := s.do("GetSandbox", object{})["sandbox"].(object)
 			if sandbox["state"] == "SANDBOX_STATE_FAILED" {

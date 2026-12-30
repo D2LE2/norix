@@ -739,6 +739,10 @@ pub struct AgentClient {
 }
 
 impl AgentClient {
+    pub(crate) fn api_base(&self) -> &str {
+        &self.api_base
+    }
+
     pub fn new(api_base: String) -> Result<Self> {
         let mut builder = Client::builder()
             .user_agent(format!("norix-agent/{}", env!("CARGO_PKG_VERSION")))
