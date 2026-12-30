@@ -32,7 +32,9 @@ provider "norix" {
 | `norix_workload` | Image or Git, with its [variables](#variables). Create and update also deploy, and wait until the app runs (30 minutes at most) |
 | `norix_domain` | Assign hostname; needs `project_id` for Read |
 | `norix_join_token` | Key to add a node (sensitive) |
-| `norix_node` | Schedule (`role`/`zone`) + revoke on destroy; import added id |
+| `norix_node` | Role, zone, labels and pause (`cordoned`) of a node that is connected. What you do not write stays as it is. Destroying it removes the node from Norix |
+| `norix_database` | PostgreSQL, MySQL or Redis, with its backups. Waits until it accepts connections. See [Databases](#databases) |
+| `norix_shared_variable` | A variable for several apps: of the organization, a team, a project or an environment |
 
 Data: `data.norix_nodes`.
 
@@ -63,6 +65,27 @@ resource "norix_workload" "web" {
 - Norix keeps them encrypted and does not return them, so Terraform does not see that somebody changed a value in the panel.
 - After you import an app, the first `apply` sends all its variables again.
 
+## Databases
+
+```hcl
+resource "norix_database" "main" {
+  project_id      = norix_project.shop.id
+  name            = "main"
+  engine          = "postgres"
+  backup_schedule = "0 3 * * *"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+```
+
+- `connection_uri` is the address with its password. Use it in `env_vars` of an app of the same environment.
+- **A new name, engine, project or environment makes another database, empty.** With `prevent_destroy`, Terraform stops instead.
+- Without `backup_schedule` there are no automatic backups.
+- When you destroy it, its volume and its backups stay on the node.
+- The app has to be on the same node. With several nodes, use **Connect to an app** in the panel, which moves it there.
+
 ## Import what you already have
 
 ```bash
@@ -70,6 +93,8 @@ terraform import norix_project.shop PROJECT_ID
 terraform import norix_workload.web PROJECT_ID/WORKLOAD_ID
 terraform import norix_domain.shop  PROJECT_ID/DOMAIN_ID
 terraform import norix_node.madrid  NODE_ID
+terraform import norix_database.main PROJECT_ID/DATABASE_ID
+terraform import norix_shared_variable.sentry project/PROJECT_ID/SENTRY_DSN
 ```
 
 A `norix_join_token` cannot be imported: Norix shows it only once.
@@ -77,6 +102,7 @@ A `norix_join_token` cannot be imported: Norix shows it only once.
 ## Known limits
 
 - The provider cannot set volumes, health checks or the update strategy. Set them in the panel: an update from Terraform keeps them.
+- The catalog of services has no resource. Use `norix_workload` with the image of the service.
 
 ## Tests
 
@@ -85,7 +111,7 @@ From `terraform-provider-norix/`:
 | Command | Needs a panel |
 |---|---|
 | `make test` | No |
-| `make testacc` | Yes, with a node, `NORIX_API` and `NORIX_TOKEN`. It creates a project, an app and a domain, imports and changes them, and deletes them |
+| `make testacc` | Yes, with a node, `NORIX_API` and `NORIX_TOKEN`. It creates one of each resource, imports and changes them, and deletes them |
 
 Both run in CI on every change.
 

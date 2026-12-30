@@ -12,7 +12,9 @@ Talks Connect JSON + PAT (`norix_pat_…`), same contract as the Rust CLI and MC
 | `norix_workload` | Create / Update / Deploy / DeployFromGit / Delete / ListWorkloads |
 | `norix_domain` | AssignDomain / UnassignDomain / ListDomains |
 | `norix_join_token` | CreateJoinToken (agent enroll) |
-| `norix_node` | UpdateNodeSchedule / RevokeNodeToken (import enrolled node) |
+| `norix_node` | UpdateNodeSchedule / CordonNode / DeleteNode (a node that is already connected) |
+| `norix_database` | Create / List / Delete, SetManagedDatabaseBackups, RevealManagedDatabaseUri |
+| `norix_shared_variable` | List / Upsert / Delete of the variables of the organization, a team, a project or an environment |
 
 Data source: `data.norix_nodes` → ListNodes.
 
@@ -66,7 +68,8 @@ The settings of each one are in [`docs/`](docs/index.md), written from the code:
 ## Known limits
 
 - The provider cannot set volumes, health checks or the update strategy. An update keeps the ones set in the panel.
-- The state has the values of `env_vars` in clear text. Encrypt it, and never save it in Git.
+- It has no resource for the catalog of services: a `norix_workload` with the image of the service does the same.
+- The state has the values of `env_vars` and of the variables, and the addresses of the databases, in clear text. Encrypt it, and never save it in Git.
 
 ## Tests
 

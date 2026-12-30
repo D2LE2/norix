@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"testing"
 
 	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
@@ -107,6 +108,88 @@ data "norix_nodes" "all" {}
 				ImportStateIdFunc:       inProject("norix_domain.local"),
 				ImportStateVerifyIgnore: []string{"status"}, // It changes while the certificate arrives.
 			},
+		},
+	})
+}
+
+// A database, a variable of the project and the labels of a node (#337).
+func TestAccNorixDatabaseVariableNode(t *testing.T) {
+	testAccPreCheck(t)
+	endpoint := os.Getenv("NORIX_API")
+	if endpoint == "" {
+		endpoint = "http://127.0.0.1:8080"
+	}
+	name := fmt.Sprintf("tf-acc-more-%d", os.Getpid())
+	config := func(keep int, value, node string) string {
+		return fmt.Sprintf(`
+provider "norix" {
+  endpoint = %q
+  token    = %q
+}
+
+data "norix_nodes" "all" {}
+
+resource "norix_project" "demo" {
+  name = %q
+}
+
+resource "norix_database" "cache" {
+  project_id      = norix_project.demo.id
+  name            = "cache"
+  engine          = "redis"
+  backup_schedule = "0 3 * * *"
+  backup_keep     = %d
+}
+
+resource "norix_shared_variable" "color" {
+  project_id = norix_project.demo.id
+  key        = "COLOR"
+  value      = %q
+}
+
+%s`, endpoint, os.Getenv("NORIX_TOKEN"), name, keep, value, node)
+	}
+	node := func(zone string, cordoned bool) string {
+		return fmt.Sprintf(`
+resource "norix_node" "first" {
+  id       = [for n in data.norix_nodes.all.nodes : n.id if n.name != "control-plane"][0]
+  zone     = %q
+  cordoned = %t
+  labels   = { disk = "ssd" }
+}`, zone, cordoned)
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(3, "blue", node("tf-test", false)),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("norix_database.cache", "status", "ready"),
+					resource.TestCheckResourceAttr("norix_database.cache", "backup_keep", "3"),
+					resource.TestMatchResourceAttr("norix_database.cache", "connection_uri", regexp.MustCompile("^redis://default:.+@")),
+					resource.TestCheckResourceAttr("norix_node.first", "labels.disk", "ssd"),
+				),
+			},
+			{ResourceName: "norix_database.cache", ImportState: true, ImportStateVerify: true, ImportStateIdFunc: inProject("norix_database.cache")},
+			{ResourceName: "norix_shared_variable.color", ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"value"}},
+			{ResourceName: "norix_node.first", ImportState: true, ImportStateVerify: true},
+			{
+				Config: config(5, "red", node("tf-test", true)),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("norix_database.cache", "backup_keep", "5"),
+					resource.TestCheckResourceAttr("norix_shared_variable.color", "value", "red"),
+					resource.TestCheckResourceAttr("norix_node.first", "cordoned", "true"),
+				),
+			},
+			{Config: config(5, "red", node("default", false))},
+			// Destroying the node would take it out of the panel, so Terraform only forgets it.
+			{Config: config(5, "red", `
+removed {
+  from = norix_node.first
+  lifecycle {
+    destroy = false
+  }
+}`)},
 		},
 	})
 }

@@ -327,6 +327,14 @@ func (c *Client) UpdateNodeSchedule(ctx context.Context, nodeID, role, zone stri
 	return resp.Node, nil
 }
 
+func (c *Client) CordonNode(ctx context.Context, nodeID string, cordoned bool) (Node, error) {
+	var resp struct {
+		Node Node `json:"node"`
+	}
+	err := c.Call(ctx, "v1.AgentService/CordonNode", map[string]any{"nodeId": nodeID, "cordoned": cordoned}, &resp)
+	return resp.Node, err
+}
+
 func (c *Client) RevokeNodeToken(ctx context.Context, nodeID string) error {
 	return c.Call(ctx, "v1.AgentService/RevokeNodeToken", map[string]any{"nodeId": nodeID}, nil)
 }

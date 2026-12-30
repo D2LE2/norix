@@ -3,12 +3,12 @@
 page_title: "norix_node Resource - Norix"
 subcategory: ""
 description: |-
-  Manage schedule fields (role, zone) on an enrolled Norix node. Import with node id; create join tokens with norix_join_token.
+  What the scheduler knows about a node that is already connected. What you do not write here stays as it is. Destroying it removes the node from Norix; to only forget it in Terraform, use a removed block. Connect a server with norix_join_token.
 ---
 
 # norix_node (Resource)
 
-Manage schedule fields (`role`, `zone`) on an enrolled Norix node. Import with node id; create join tokens with `norix_join_token`.
+What the scheduler knows about a node that is already connected. What you do not write here stays as it is. **Destroying it removes the node from Norix**; to only forget it in Terraform, use a `removed` block. Connect a server with `norix_join_token`.
 
 ## Example Usage
 
@@ -16,6 +16,10 @@ Manage schedule fields (`role`, `zone`) on an enrolled Norix node. Import with n
 resource "norix_node" "madrid" {
   id   = "NODE_ID" # from data.norix_nodes
   zone = "madrid"
+
+  labels = {
+    disk = "ssd"
+  }
 }
 ```
 
@@ -28,7 +32,9 @@ resource "norix_node" "madrid" {
 
 ### Optional
 
-- `role` (String)
+- `cordoned` (Boolean) It takes no new apps. The ones that it has stay.
+- `labels` (Map of String) All its labels: one that is not here is removed.
+- `role` (String) `worker` or `edge`.
 - `zone` (String)
 
 ### Read-Only
