@@ -21,6 +21,8 @@ export type SandboxOptions = {
   name?: string;
   /** blank, python, node or go. */
   template?: string;
+  /** A coding agent for the terminal. It needs the key of a model in secrets. */
+  agent?: string;
   ttlSeconds?: number;
   idleTimeoutSeconds?: number;
   cpu?: number;

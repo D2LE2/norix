@@ -71,6 +71,9 @@ const (
 	// SandboxServiceCloseSandboxPortProcedure is the procedure name of the SandboxService's
 	// CloseSandboxPort RPC.
 	SandboxServiceCloseSandboxPortProcedure = "/v1.SandboxService/CloseSandboxPort"
+	// SandboxServiceListSandboxAgentsProcedure is the procedure name of the SandboxService's
+	// ListSandboxAgents RPC.
+	SandboxServiceListSandboxAgentsProcedure = "/v1.SandboxService/ListSandboxAgents"
 	// SandboxServiceSnapshotSandboxProcedure is the procedure name of the SandboxService's
 	// SnapshotSandbox RPC.
 	SandboxServiceSnapshotSandboxProcedure = "/v1.SandboxService/SnapshotSandbox"
@@ -196,6 +199,13 @@ var (
 			Procedure:  SandboxServiceCloseSandboxPortProcedure,
 		}
 	})
+	sandboxServiceListSandboxAgentsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxAgents"),
+			Procedure:  SandboxServiceListSandboxAgentsProcedure,
+		}
+	})
 	sandboxServiceSnapshotSandboxSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -224,6 +234,7 @@ type SandboxServiceClient interface {
 	DeleteSandboxFile(context.Context, *v1.DeleteSandboxFileRequest) (*v1.DeleteSandboxFileResponse, error)
 	ExposeSandboxPort(context.Context, *v1.ExposeSandboxPortRequest) (*v1.ExposeSandboxPortResponse, error)
 	CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error)
+	ListSandboxAgents(context.Context, *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error)
 	SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error)
 }
 
@@ -273,6 +284,7 @@ type SandboxServiceHandler interface {
 	DeleteSandboxFile(context.Context, *v1.DeleteSandboxFileRequest) (*v1.DeleteSandboxFileResponse, error)
 	ExposeSandboxPort(context.Context, *v1.ExposeSandboxPortRequest) (*v1.ExposeSandboxPortResponse, error)
 	CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error)
+	ListSandboxAgents(context.Context, *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error)
 	SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error)
 }
 
@@ -297,6 +309,7 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceDeleteSandboxFileSpec(), Handler: adapter.deleteSandboxFile},
 		connect.Method{Spec: sandboxServiceExposeSandboxPortSpec(), Handler: adapter.exposeSandboxPort},
 		connect.Method{Spec: sandboxServiceCloseSandboxPortSpec(), Handler: adapter.closeSandboxPort},
+		connect.Method{Spec: sandboxServiceListSandboxAgentsSpec(), Handler: adapter.listSandboxAgents},
 		connect.Method{Spec: sandboxServiceSnapshotSandboxSpec(), Handler: adapter.snapshotSandbox},
 	)
 }
@@ -386,6 +399,10 @@ func (UnimplementedSandboxServiceHandler) ExposeSandboxPort(context.Context, *v1
 
 func (UnimplementedSandboxServiceHandler) CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.CloseSandboxPort is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxAgents(context.Context, *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxAgents is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error) {
@@ -527,6 +544,14 @@ func (c *sandboxServiceClient) ExposeSandboxPort(ctx context.Context, req *v1.Ex
 func (c *sandboxServiceClient) CloseSandboxPort(ctx context.Context, req *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error) {
 	var res v1.CloseSandboxPortResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceCloseSandboxPortSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxAgents(ctx context.Context, req *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error) {
+	var res v1.ListSandboxAgentsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxAgentsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -736,6 +761,18 @@ func (h sandboxServiceHandler) closeSandboxPort(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.CloseSandboxPort(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxAgents(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxAgentsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxAgents(ctx, &req)
 	if err != nil {
 		return err
 	}

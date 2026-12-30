@@ -153,15 +153,14 @@ func (s *liveSandbox) create(more object) {
 	maps.Copy(body, more)
 	sandbox := s.do("CreateSandbox", body)["sandbox"].(object)
 	s.id = sandbox["id"].(string)
+	id := s.id
 	s.Cleanup(func() {
-		if s.id != "" {
-			data, _ := json.Marshal(object{"id": s.id})
-			request, _ := http.NewRequest("POST", s.url+"/api/v1.SandboxService/DestroySandbox", bytes.NewReader(data))
-			request.Header.Set("Authorization", "Bearer "+s.token)
-			request.Header.Set("Content-Type", "application/json")
-			if response, err := http.DefaultClient.Do(request); err == nil {
-				response.Body.Close()
-			}
+		data, _ := json.Marshal(object{"id": id})
+		request, _ := http.NewRequest("POST", s.url+"/api/v1.SandboxService/DestroySandbox", bytes.NewReader(data))
+		request.Header.Set("Authorization", "Bearer "+s.token)
+		request.Header.Set("Content-Type", "application/json")
+		if response, err := http.DefaultClient.Do(request); err == nil {
+			response.Body.Close()
 		}
 	})
 	if sandbox["state"] != "SANDBOX_STATE_RUNNING" || s.tier != "container" && sandbox["tier"] != s.tier {
@@ -677,6 +676,69 @@ func TestLiveSandboxAssistant(t *testing.T) {
 		}
 		if answer, _ := use(looks, "norix_sandboxes", object{}); !strings.Contains(fmt.Sprint(answer), "robot") {
 			t.Errorf("list: %v", answer)
+		}
+	})
+}
+
+// A coding agent, from the file that test/smoke/sandboxes.sh puts in NORIX_SANDBOX_AGENTS_DIR (#647).
+func TestLiveSandboxAgent(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		if answer := fmt.Sprint(s.do("ListSandboxAgents", object{})); !strings.Contains(answer, "freehand") || !strings.Contains(answer, "ROBOT_KEY") {
+			t.Fatalf("agents: %s", answer)
+		}
+		project := os.Getenv("NORIX_SANDBOX_PROJECT")
+		if _, problem := s.call("CreateSandbox", object{"projectId": project, "name": "x", "agent": "robot"}); !strings.Contains(problem, "ROBOT_KEY") {
+			t.Errorf("without a key: %q", problem)
+		}
+		if _, problem := s.call("CreateSandbox", object{"projectId": project, "name": "x", "agent": "robot", "secrets": object{"ROBOT_KEY": "k"}, "egressMode": "open"}); !strings.Contains(problem, "only reaches") {
+			t.Errorf("with the whole internet: %q", problem)
+		}
+		key := "key-" + fmt.Sprint(time.Now().UnixNano())
+		s.create(object{"agent": "robot", "secrets": object{"ROBOT_KEY": key}})
+		terminal := func(until string) string {
+			t.Helper()
+			conn, _, err := websocket.Dial(t.Context(), s.url+"/api/sandboxes/"+s.id+"/terminal", &websocket.DialOptions{Subprotocols: []string{"norix-terminal", "bearer." + s.token}})
+			s.must(err)
+			defer conn.CloseNow()
+			s.must(conn.Write(t.Context(), websocket.MessageText, []byte(`{"columns":80,"rows":24}`)))
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+			seen := ""
+			for !strings.Contains(seen, until) {
+				_, data, err := conn.Read(ctx)
+				if err != nil {
+					t.Fatalf("%v in %q", err, seen)
+				}
+				seen += string(data)
+			}
+			return seen
+		}
+		// The internet of the test is there, so it installs; the first time something is missing.
+		if seen := terminal("Open the terminal again"); !strings.Contains(seen, "Installing Robot 1") {
+			t.Errorf("a failed installation: %q", seen)
+		}
+		sandbox := func() object { return s.do("GetSandbox", object{})["sandbox"].(object) }
+		if sandbox()["agentPending"] != true {
+			t.Error("it says that it is installed")
+		}
+		s.sh("touch /root/fixed")
+		if seen := terminal(`{"exit":0}`); !strings.Contains(seen, "robot sees the model: the internet, and not the shop") || !strings.Contains(seen, "installed without the key") {
+			t.Errorf("the first time: %q", seen)
+		}
+		if seen := terminal(`{"exit":0}`); strings.Contains(seen, "Installing") || !strings.Contains(seen, "and it remembers") {
+			t.Errorf("the second time: %q", seen)
+		}
+		if now := sandbox(); now["agentPending"] == true || now["agent"] != "robot" || fmt.Sprint(now["egressAllow"]) != "[allowed.test:80]" || strings.Contains(fmt.Sprint(now), key) {
+			t.Errorf("after the installation: %v", now)
+		}
+
+		// Who changes the network before the end of the installation keeps the change.
+		s.create(object{"agent": "robot", "secrets": object{"ROBOT_KEY": key}})
+		s.do("SetSandboxEgress", object{"egressAllow": []string{"other.test:80"}})
+		s.sh("touch /root/fixed")
+		terminal(`{"exit":0}`)
+		if now := sandbox(); now["agentPending"] == true || fmt.Sprint(now["egressAllow"]) != "[other.test:80]" {
+			t.Errorf("a change before the end: %v", now)
 		}
 	})
 }

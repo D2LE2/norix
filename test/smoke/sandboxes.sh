@@ -76,6 +76,37 @@ ip -n "$LAB" route add default via 203.0.113.1
 ip netns exec "$LAB" python3 "$ROOT/test/smoke/sandbox_internet.py" >"$WORK/lab.log" 2>&1 &
 LAB_PID=$!
 
+# A coding agent of the administrator (#647). It is installed from other.test and its model is in allowed.test.
+mkdir "$WORK/agents"
+cat >"$WORK/agents/robot.yaml" <<'YAML'
+id: robot
+name: Robot
+version: "1"
+license: MIT
+website: https://example.com
+about: {en: For the test, es: Para la prueba}
+image: alpine:3.20
+memory_mb: 128
+folder: /root/work
+install: |
+  test -e /root/fixed
+  wget -T 5 -q -O /usr/bin/robot http://other.test
+  [ -n "$ROBOT_KEY" ] || echo "installed without the key"
+  cat >/usr/bin/robot <<'SCRIPT'
+  #!/bin/sh
+  if [ -n "$ROBOT_KEY" ] && [ "$(wget -T 5 -q -O - http://allowed.test)" = "the internet" ] && ! wget -T 3 -q -O - http://other.test; then
+    echo "robot sees the model: the internet, and not the shop"
+  fi
+  if [ -e memory ]; then echo "and it remembers"; fi
+  touch memory
+  SCRIPT
+  sed -i 's/^  //' /usr/bin/robot
+  chmod +x /usr/bin/robot
+install_allow: ["other.test:80"]
+providers: [{name: Test, key: ROBOT_KEY, allow: ["allowed.test:80"], start: robot}]
+YAML
+export NORIX_SANDBOX_AGENTS_DIR="$WORK/agents"
+
 SECRETS_KEY="$(openssl rand -hex 32)"
 export NORIX_SANDBOX_DOMAIN="http://sandbox.localhost:${CP_PORT}"
 start_cp() {
@@ -141,6 +172,7 @@ while True:
 print(seen.decode(errors="replace"))
 sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" sandbox shell --id cli >"$WORK/shell" && code=0 || code=$?
 [[ "$code" == 4 ]] && grep -q '41 91' "$WORK/shell" || fail "shell: $code $(cat "$WORK/shell")"
+[[ "$(cli agents)" == *"freehand"*"OPENAI_API_KEY or ANTHROPIC_API_KEY"* ]] || fail "agents: $(cli agents)"
 cli stop --id cli >/dev/null
 cli start --id cli >/dev/null
 cli egress --id cli --allow example.com:443 >/dev/null

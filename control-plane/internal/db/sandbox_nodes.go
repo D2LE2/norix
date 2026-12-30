@@ -266,7 +266,9 @@ func ExtendSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID 
 }
 
 func SetSandboxEgress(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, mode string, allow []string) (Sandbox, error) {
-	return changeSandbox(ctx, pool, tenantID, sandboxID, `egress_mode = $2, egress_allow = $3`, mode, nonNil(allow))
+	return changeSandbox(ctx, pool, tenantID, sandboxID,
+		// The end of an installation must not bring the old addresses back.
+		`egress_mode = $2, egress_allow = $3::jsonb, agent_allow = CASE WHEN agent_allow IS NULL THEN NULL ELSE $3::jsonb END`, mode, nonNil(allow))
 }
 
 // ChangeSandboxPorts changes the list with the row locked: two changes at once do not undo each other.
@@ -461,4 +463,9 @@ func SandboxForPort(ctx context.Context, systemPool *pgxpool.Pool, id string) (S
 		err = ErrSandboxNotFound
 	}
 	return item, err
+}
+
+// SandboxAgentInstalled closes what only the installation needed.
+func SandboxAgentInstalled(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string) (Sandbox, error) {
+	return changeSandbox(ctx, pool, tenantID, sandboxID, `egress_allow = COALESCE(agent_allow, egress_allow), agent_allow = NULL`)
 }
