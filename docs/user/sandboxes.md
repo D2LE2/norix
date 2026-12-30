@@ -1,6 +1,6 @@
 # Sandboxes
 
-> **Experimental.** A sandbox runs commands apart from the rest. How far apart depends on the node: [what each isolation protects](#isolation).
+> **Beta.** A sandbox runs commands apart from the rest. How far apart depends on the node: [what each isolation protects](#isolation).
 
 A sandbox is a small computer that lives for a while: you create it, run commands, read and write files, open a terminal or a port, and it ends by itself. It is for the code of an assistant, a test, or something that you do not want on your server.
 

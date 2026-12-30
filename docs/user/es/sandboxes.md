@@ -1,6 +1,6 @@
 # Sandboxes
 
-> **Experimental.** Un sandbox ejecuta comandos separados del resto. Cuánto los separa depende del nodo: [qué protege cada aislamiento](#aislamiento).
+> **Beta.** Un sandbox ejecuta comandos separados del resto. Cuánto los separa depende del nodo: [qué protege cada aislamiento](#aislamiento).
 
 Un sandbox es un ordenador pequeño que vive un rato: lo creas, ejecutas comandos, lees y escribes archivos, abres una terminal o un puerto, y termina solo. Sirve para el código de un asistente, una prueba o algo que no quieres en tu servidor.
 

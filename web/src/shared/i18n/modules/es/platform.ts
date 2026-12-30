@@ -1,7 +1,7 @@
 import type { en } from '../platform'
 
 export const es: Record<keyof typeof en, string> = {
-  'sandboxes.subtitle': 'Sitios temporales para ejecutar código. Experimental: no los uses con código que no conoces.',
+  'sandboxes.subtitle': 'Sitios temporales para ejecutar código. Beta: para código que no conoces, usa un servidor con gVisor.',
   'sandboxes.create': 'Crear un sandbox',
   'sandboxes.creating': 'Creándolo…',
   'sandboxes.formHint': 'Está separado de tus apps, y sin internet.',

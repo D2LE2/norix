@@ -1,6 +1,6 @@
 /** i18n keys for the "platform" area (EN + ES). Keys must be prefixed: see web/design/NORIX_UI.md §5. */
 export const en = {
-  'sandboxes.subtitle': 'Temporary places to run code. Experimental: do not use them with code that you do not know.',
+  'sandboxes.subtitle': 'Temporary places to run code. Beta: for code that you do not know, use a server with gVisor.',
   'sandboxes.create': 'Create a sandbox',
   'sandboxes.creating': 'Creating it…',
   'sandboxes.formHint': 'It is separate from your apps, and without internet.',

@@ -101,7 +101,7 @@ The CLI covers daily work and automation. For the rest, use the panel. The API h
 | Projects and environments | list projects | create, change, delete |
 | Databases and backups | no | everything |
 | Teams, access, metrics, alerts | no | everything |
-| Sandboxes (experimental) | everything | |
+| Sandboxes (beta) | everything | |
 
 ## Security notes
 

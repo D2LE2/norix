@@ -2,9 +2,11 @@
 
 🇪🇸 [Español](./V1_1_0_RELEASE_GATE.es.md)
 
-What has to be true before the `v1.1.0` tag exists (#740). A row is `ready` only with something that anyone can open or run. The tag needs every row `ready`, or a written reason to leave it for later. Only a maintainer tags and publishes, and only after 1.0.0.
+What has to be true before the `v1.1.0` tag exists (#740). A row is `ready` only with something that anyone can open or run. The tag needs every row `ready`, or a written reason to leave it for later. Only a maintainer tags and publishes.
 
-**Last review:** 2026-12-30, on `develop`.
+> **Since 2026-12-30 this is part of 1.0.0**, not a version of its own. Where this page says `v1.1.0`, read `v1.0.0` (#470).
+
+**Last review:** 2026-12-30, on `develop`, before it reached `main`.
 
 ## The sandboxes
 
@@ -17,7 +19,7 @@ What has to be true before the `v1.1.0` tag exists (#740). A row is `ready` only
 | Hostile code, in CI, with gVisor | `TestLiveHostile…`, since 2026-12-30: before, a filter of the script left them out, [threat model](../threat-model-sandboxes.md). What needs KVM is for 1.3.0 | ready |
 | They end and leave nothing, also if the agent starts again | [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
 | The guides say what is not protected | [Sandboxes](../user/sandboxes.md#what-it-does-not-protect) | ready |
-| It is announced as **beta** | It says *Experimental* until the rows above are ready | **pending** |
+| It is announced as **beta** | [Guide](../user/sandboxes.md), [maturity table](../../VISION.md#3-honest-status-feature-maturity), panel and CLI | ready |
 
 ## The same in every version
 
@@ -38,9 +40,8 @@ They are in one comment of [#740](https://github.com/D2LE2/norix/issues/740).
 
 ## Steps
 
-1. Publish 1.0.0 first. `develop` reaches `main` only after its tag.
-2. Decide the screens and finish them, or write why they wait.
-3. Do every `pending` row on the commit that will be released.
-4. In the release PR: `VERSION`, the date in `CHANGELOG.md`, and this page complete. Wait until all of CI is green.
-5. Merge it and tag the merge commit, as in 1.0.0.
-6. The SDKs are not published by this. To do it, choose the names and the accounts in PyPI and npm first.
+1. Decide the screens and finish them, or write why they wait.
+2. Do every `pending` row on the commit that will be released.
+3. In the release PR: `VERSION`, the date in `CHANGELOG.md`, and this page complete. Wait until all of CI is green.
+4. Merge it and tag the merge commit, as in 1.0.0.
+5. The SDKs are not published by this. To do it, choose the names and the accounts in PyPI and npm first.

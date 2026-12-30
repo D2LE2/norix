@@ -36,9 +36,9 @@
  {"en":"Automate","es":"Automatizar","items":[
   ["cli","beta","Command line","Línea de comandos"],
   ["terraform","beta","Terraform","Terraform"],
-  ["mcp","beta","MCP server","Servidor MCP"]]},
+  ["mcp","beta","MCP server","Servidor MCP"],
+  ["sandboxes","limited","Sandboxes","Sandboxes"]]},
  {"en":"Experimental","es":"Experimental","items":[
-  ["sandboxes","experimental","Sandboxes","Sandboxes"],
   ["wasm","experimental","Wasm functions","Funciones Wasm"],
   ["microvm-isolation","experimental","Micro-VM","Micro-VM"]]}
 ]

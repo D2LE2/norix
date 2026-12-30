@@ -101,7 +101,7 @@ La CLI cubre el trabajo diario y la automatización. Para lo demás, usa el pane
 | Proyectos y entornos | listar proyectos | crear, cambiar, borrar |
 | Bases de datos y copias | no | todo |
 | Equipos, accesos, métricas, alertas | no | todo |
-| Sandboxes (experimental) | todo | |
+| Sandboxes (beta) | todo | |
 
 ## Seguridad
 

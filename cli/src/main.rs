@@ -137,7 +137,7 @@ enum Commands {
         #[arg(long, default_value_t = 20)]
         limit: i32,
     },
-    /// Experimental: run code apart from the rest, for a while
+    /// Beta: run code apart from the rest, for a while
     Sandbox {
         #[command(subcommand)]
         command: sandbox::SandboxCmd,
