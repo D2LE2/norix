@@ -449,7 +449,11 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 	if err == nil {
 		// With the rules of a new one.
 		item.EgressMode, item.EgressAllow = request.GetEgressMode(), request.GetEgressAllow()
+		// Its credentials do not change, and here they come without their values.
+		credentials := item.Credentials
+		item.Credentials = nil
 		item, err = db.NormalizeSandbox(item)
+		item.Credentials = credentials
 	}
 	if err == nil {
 		err = service.checkPolicy(ctx, identity, item)

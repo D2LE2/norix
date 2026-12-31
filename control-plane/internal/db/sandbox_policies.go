@@ -132,6 +132,14 @@ func (p SandboxPolicy) refuses(ask SandboxAsk) (why []string) {
 			}
 		}
 	}
+	if p.EgressMode == "restricted" && len(p.EgressAllow) == 0 {
+		for _, address := range ask.EgressAllow {
+			host, _, _ := strings.Cut(address, ":")
+			if prefix, ok := parseIPv4(host); ok && prefix.Bits() < 8 {
+				why = append(why, address+" is most of the internet, and it can be restricted at most")
+			}
+		}
+	}
 	return why
 }
 

@@ -242,7 +242,7 @@ func DeleteSandboxTemplate(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 // cleanTemplates ends the builds that lost their panel, and the copies that lost their template.
 func cleanTemplates(ctx context.Context, tx pgx.Tx) error {
 	_, err1 := tx.Exec(ctx, `UPDATE sandbox_templates SET state = 'failed', message = 'the panel stopped during the build: build it again' WHERE state = 'building' AND created_at < NOW() - make_interval(secs => $1)`,
-		(TemplateTime + 5*time.Minute).Seconds())
+		(TemplateTime + SandboxTransferTime + 5*time.Minute).Seconds())
 	_, err2 := tx.Exec(ctx, `DELETE FROM sandbox_snapshots c WHERE c.for_template AND NOT EXISTS (SELECT 1 FROM sandbox_templates t WHERE t.snapshot_id = c.id)
 		AND NOT EXISTS (SELECT 1 FROM sandboxes s WHERE s.snapshot_id = c.id AND s.state = 'creating')`)
 	return errors.Join(err1, err2)

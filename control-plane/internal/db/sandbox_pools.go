@@ -100,7 +100,26 @@ func FillSandboxPools(ctx context.Context, pool *pgxpool.Pool, tenantID string, 
 	return slices.Compact(nodes), err
 }
 
+func countPrepared(ctx context.Context, tx pgx.Tx, id string, count *int32) error {
+	return tx.QueryRow(ctx, `SELECT COUNT(*) FROM sandboxes WHERE prepared_for = $1::uuid AND state IN ('creating', 'running')`, id).Scan(count)
+}
+
 func fillPool(ctx context.Context, pool *pgxpool.Pool, tenantID string, it SandboxPool, connected []string) (nodes []string, err error) {
+	// Before the lock, and never with a connection in the hand: the quota needs others, and there are few.
+	var there, fit int32
+	if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		return countPrepared(ctx, tx, it.ID, &there)
+	}); err != nil {
+		return nil, err
+	}
+	var full error
+	for there+fit < it.Size && full == nil {
+		if full = CheckProjectQuota(ctx, pool, tenantID, it.ProjectID, QuotaDelta{
+			AdditionalCPU: it.CPU * (fit + 1), AdditionalMemoryMB: int64(it.MemoryMB) * int64(fit+1), AdditionalSandboxes: fit + 1,
+		}); full == nil {
+			fit++
+		}
+	}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('sandbox ' || $1))`, tenantID); err != nil {
 			return err
@@ -131,15 +150,15 @@ func fillPool(ctx context.Context, pool *pgxpool.Pool, tenantID string, it Sandb
 			if nodes, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 				return err
 			}
-			var there int32
-			if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM sandboxes WHERE prepared_for = $1::uuid AND state IN ('creating', 'running')`, it.ID).Scan(&there); err != nil {
+			if err := countPrepared(ctx, tx, it.ID, &there); err != nil {
 				return err
 			}
 			for added := int32(1); there+added <= it.Size; added++ {
-				if err := CheckProjectQuota(ctx, pool, tenantID, it.ProjectID, QuotaDelta{
-					AdditionalCPU: it.CPU * added, AdditionalMemoryMB: int64(it.MemoryMB) * int64(added), AdditionalSandboxes: added,
-				}); err != nil {
-					return SandboxProblemf(SandboxQuota, "%v", err)
+				if added > fit {
+					if full != nil {
+						return SandboxProblemf(SandboxQuota, "%v", full)
+					}
+					return nil // Somebody took one in the meantime: the next time.
 				}
 				if all, err = sandboxNodes(ctx, tx, connected); err != nil {
 					return err

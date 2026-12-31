@@ -185,6 +185,10 @@ func WithSandboxPorts(appPool, systemPool *pgxpool.Pool, panel http.Handler) htt
 		return panel
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == SandboxRelayPath { // Of the other panels, whatever name they use for this one.
+			panel.ServeHTTP(w, r)
+			return
+		}
 		id, number, ours, err := sandboxOfHost(r.Context(), systemPool, r.Host)
 		scheme, _ := sandboxPortBase()
 		switch {
@@ -320,6 +324,7 @@ func sameSandboxToken(port db.SandboxPort, token string) bool {
 // hideSandboxToken takes the tokens out: the code of the sandbox must not see them.
 func hideSandboxToken(r *http.Request) {
 	r.Header.Del(sandboxTokenHead)
+	r.Header.Del(peerHeader)
 	cookies := r.Cookies()
 	r.Header.Del("Cookie")
 	for _, cookie := range cookies {

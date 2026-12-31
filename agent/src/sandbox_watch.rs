@@ -140,9 +140,9 @@ fn render(limits: &Limits) -> String {
   set fast {{ {one} timeout 1m; }}
   set speed {{ {one} timeout 1m; }}
   set open {{ type ipv4_addr; size 8192; flags dynamic; }}
-  set all {{ type ipv4_addr; size 8192; flags dynamic; }}
+  set everything {{ type ipv4_addr; size 8192; flags dynamic; }}
   chain most {{
-    ct state new add @all {{ ip saddr ct count over {MOST_CONNECTIONS} }} drop
+    ct state new add @everything {{ ip saddr ct count over {MOST_CONNECTIONS} }} drop
   }}
   chain here {{
     type filter hook input priority -11; policy accept;

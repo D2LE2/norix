@@ -53,6 +53,11 @@ func TestLiveSandboxCredentials(t *testing.T) {
 		if got := ask("http://allowed.test.norix:4180/v2", "--post-data=x"); !strings.HasPrefix(got, "good") {
 			t.Errorf("without its rules: %q", got)
 		}
+		// The rest of the internet changes, and the key stays.
+		s.do("SetSandboxEgress", object{"egressMode": "deny"})
+		if got := ask("http://allowed.test.norix:4180/v2", "--post-data=x"); !strings.HasPrefix(got, "good") {
+			t.Errorf("after the internet closed: %q", got)
+		}
 		s.do("StopSandbox", object{})
 		s.do("StartSandbox", object{})
 		if got := ask("http://allowed.test.norix:4180/v2", "--post-data=x"); !strings.HasPrefix(got, "good") {

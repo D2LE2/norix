@@ -80,15 +80,24 @@ func (up *SandboxUpload) End(ctx context.Context, pool *pgxpool.Pool, tenantID, 
 	if err != nil {
 		return err
 	}
-	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+	gone := false
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE sandbox_snapshots SET stored_key = $2, stored_in = NULLIF($3, '')::uuid, stored_bytes = $4, stored_secret = $5, stored_nonce = $6 WHERE id::text = $1`,
 			snapshotID, up.file, up.store.id, bytes, secret, nonce)
 		if err == nil && tag.RowsAffected() == 0 { // Somebody deleted the copy in the meantime.
 			_, err = tx.Exec(ctx, `INSERT INTO sandbox_stored_gone (organization_id, stored_key, stored_in) VALUES ($1::uuid, $2, NULLIF($3, '')::uuid)`, tenantID, up.file, up.store.id)
+			gone = true
 		}
 		return err
 	})
+	if err == nil && gone {
+		err = SandboxProblemf(SandboxNotFound, "somebody deleted the copy while it was sent")
+	}
+	return err
 }
+
+// SandboxTransferTime is the most for one copy that goes outside, or comes.
+const SandboxTransferTime = 2 * time.Hour
 
 // SandboxFetch is what a node needs to get a copy.
 type SandboxFetch struct {

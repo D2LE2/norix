@@ -14,7 +14,7 @@ import (
 )
 
 // sandboxTransferTime is what a node has to send or to get a copy.
-const sandboxTransferTime = 2 * time.Hour
+const sandboxTransferTime = db.SandboxTransferTime
 
 // How many sandboxes from a copy started where it was, and how many had to wait until a node got it (#428).
 var sandboxCopyThere, sandboxCopyBrought atomic.Int64
