@@ -41,9 +41,9 @@ You ask for it when you create the sandbox (`isolation`):
 
 | Value | You get |
 |---|---|
-| `best-available` (default) | gVisor if a node has it, and if not, a container. On a panel [for other people](./hosted-mode.md), only gVisor |
+| `best-available` (default) | gVisor if a node has it, and if not, a container. If the nodes with gVisor are full, you get an error, not a container. On a panel [for other people](./hosted-mode.md), only gVisor |
 | `require-gvisor` | gVisor, or an error that says what is missing |
-| `allow-container` | The same as `best-available`, also on a panel for other people |
+| `allow-container` | gVisor if there is room, and if not, a container. Also on a panel for other people |
 | `require-microvm` | An error, until v1.3.0 |
 
 Norix never lowers it in silence. The sandbox says which one it has in `tier`, and a sandbox that began with one never starts again with another.

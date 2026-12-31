@@ -41,9 +41,9 @@ Lo pides al crear el sandbox (`isolation`):
 
 | Valor | Recibes |
 |---|---|
-| `best-available` (por defecto) | gVisor si un nodo lo tiene y, si no, un contenedor. En un panel [para otras personas](./hosted-mode.md), solo gVisor |
+| `best-available` (por defecto) | gVisor si un nodo lo tiene y, si no, un contenedor. Si los nodos con gVisor están llenos recibes un error, y no un contenedor. En un panel [para otras personas](./hosted-mode.md), solo gVisor |
 | `require-gvisor` | gVisor, o un error que dice qué falta |
-| `allow-container` | Lo mismo que `best-available`, también en un panel para otras personas |
+| `allow-container` | gVisor si hay sitio y, si no, un contenedor. También en un panel para otras personas |
 | `require-microvm` | Un error, hasta la v1.3.0 |
 
 Norix nunca lo baja sin decirlo. El sandbox indica cuál tiene en `tier`, y uno que empezó con un nivel nunca vuelve a arrancar con otro.
