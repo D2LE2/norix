@@ -3,7 +3,7 @@ export const en = {
   'data.database.kind': 'Database',
   'databases.volume': 'Volume',
   'databases.container': 'Container',
-  'databases.pageDesc': 'PostgreSQL, MySQL and Redis for your apps, with their backups.',
+  'databases.pageDesc': 'PostgreSQL, MySQL, MariaDB and Redis for your apps, with their backups.',
   'databases.create': 'New database',
   'databases.engine': 'Engine',
   'ops.restored': 'The panel is restored',

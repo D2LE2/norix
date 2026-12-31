@@ -33,6 +33,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		AgentService/ListEgressPolicies
 		AgentService/ListNodeImageCleanups
 		AgentService/ListNodes
+		AuditService/ListAuditSinks
 		AuthService/GetBootstrapStatus
 		AuthService/GetCurrentUser
 		AuthService/ListPersonalAccessTokens
@@ -45,6 +46,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		JobService/ListJobs
 		MetricsService/GetClusterMetrics
 		MetricsService/ListAlerts
+		MetricsService/ListLogDrains
 		MetricsService/QueryLogs
 		MetricsService/StreamLogs
 		PreviewService/ListPreviews
@@ -54,17 +56,22 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		ProjectService/ListNotificationChannels
 		ProjectService/ListProjectSharedVariables
 		ProjectService/ListProjects
+		SandboxService/GetSandbox
+		SandboxService/ListSandboxAgents
+		SandboxService/ListSandboxFiles
 		SandboxService/ListSandboxes
 		TeamService/GetSharedVariableUsageStats
 		TeamService/GetTeamUsage
 		TeamService/ListOrganizationSharedVariables
 		TeamService/ListSSOProviders
+		TeamService/ListSecretStores
 		TeamService/ListTeamMembers
 		TeamService/ListTeamSharedVariables
 		TeamService/ListTeams
 		WasmService/ListWasmFunctions
 		WorkloadService/GetBuildLogs
 		WorkloadService/GetComposeStack
+		WorkloadService/GetWorkloadIdentity
 		WorkloadService/GetWorkloadLogs
 		WorkloadService/ListApplicationSharedVariables
 		WorkloadService/ListBuilds

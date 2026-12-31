@@ -12,7 +12,7 @@
 #      NORIX_CP_BIN, NORIX_AGENT_BIN (built when unset)
 set -euo pipefail
 
-ENGINES="${ENGINES:-postgres mysql redis}"
+ENGINES="${ENGINES:-postgres mysql mariadb redis}"
 S3="${S3:-1}"
 TERRAFORM="${TERRAFORM:-0}"
 PG_PORT="${PG_PORT:-15433}"
@@ -149,6 +149,7 @@ query() {
   case "$engine" in
     postgres) docker exec "$name" psql -U norix -d smoke_postgres -Atqc "$2" ;;
     mysql) docker exec "$name" sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u norix -N smoke_mysql -e "$1"' _ "$2" ;;
+    mariadb) docker exec "$name" sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mariadb -u norix -N smoke_mariadb -e "$1"' _ "$2" ;;
     redis) docker exec "$name" sh -c 'redis-cli '"$2" ;;
   esac
 }
@@ -191,6 +192,27 @@ for engine in $ENGINES; do
   log "$engine: backup and restore OK; a damaged file is refused: $(last_operation "$id" | cut -c1-160)"
   query "$engine" "$([[ $engine == redis ]] && echo "SET note before" || echo "DELETE FROM notes WHERE text='later'")" >/dev/null
 done
+
+# A backup while an app writes (#739): what one transaction wrote in two tables is there in both, or in none.
+if [[ -n "${DB[mariadb]:-}" ]]; then
+  id="${DB[mariadb]}"
+  query mariadb "CREATE TABLE a_first (n INT) ENGINE=InnoDB; CREATE TABLE m_large (t TEXT) ENGINE=InnoDB; CREATE TABLE z_last (n INT) ENGINE=InnoDB;
+    INSERT INTO m_large SELECT REPEAT('x', 500) FROM seq_1_to_200000"
+  # shellcheck disable=SC2016
+  docker exec -d "$(container "$id")" sh -c 'i=0; while [ ! -e /tmp/stop ]; do i=$((i+1)); echo "BEGIN; INSERT INTO a_first VALUES ($i); INSERT INTO z_last VALUES ($i); COMMIT;"; done | MYSQL_PWD="$MYSQL_PASSWORD" mariadb -u norix smoke_mariadb'
+  until_is 1 query mariadb "SELECT COUNT(*) > 100 FROM z_last"
+  rpc DatabaseService/BackupManagedDatabase "{\"id\":\"$id\"}" >/dev/null
+  until_is "done " last_operation "$id"
+  docker exec "$(container "$id")" touch /tmp/stop
+  sleep 2
+  total="$(query mariadb "SELECT COUNT(*) FROM z_last")"
+  rpc DatabaseService/RestoreManagedDatabase "{\"id\":\"$id\"}" >/dev/null
+  until_is "done " last_operation "$id"
+  read -r first last <<<"$(query mariadb "SELECT (SELECT COUNT(*) FROM a_first), (SELECT COUNT(*) FROM z_last)")"
+  ((first == last && last > 100 && last < total)) || fail "mariadb: $first and $last rows of $total: the backup has half of a transaction"
+  query mariadb "DROP TABLE a_first, m_large, z_last"
+  log "mariadb: a backup while an app writes has whole transactions ($last of $total)"
+fi
 
 # A failure is a failure, and there is no file that looks like a backup.
 engine="${ENGINES%% *}" id="${DB[${ENGINES%% *}]}"
@@ -243,13 +265,16 @@ for engine in $ENGINES; do
   case "$engine" in
     postgres) client=(docker exec APP sh -c 'PGCONNECT_TIMEOUT=5 psql "$DATABASE_URL" -Atqc "SELECT text FROM notes"') ;;
     redis) client=(docker run --rm --network container:APP redis:7-alpine redis-cli --no-auth-warning -u "${URI[redis]}" GET note) ;;
-    mysql) client=(docker run --rm --network container:APP mysql:8.4 mysqlsh --version) ;;
+    mysql | mariadb)
+      image=mysql:8.4 rest="${URI[$engine]#mysql://norix:}"
+      [[ "$engine" == mysql ]] || image=mariadb:11.8
+      client=(docker run --rm --network container:APP -e "MYSQL_PWD=${rest%%@*}" "$image"
+        "$engine" -h "$(sed -E 's/.*@([^:]+):.*/\1/' <<<"$rest")" -u norix -N "smoke_$engine" -e "SELECT text FROM notes")
+      # Without the password, nobody enters.
+      nobody=("${client[@]/MYSQL_PWD=*/MYSQL_PWD=}")
+      if out="$("${nobody[@]/APP/$(app_container "$MINE")}" 2>&1)"; then fail "$engine without a password: $out"; fi
+      ;;
   esac
-  if [[ "$engine" == mysql ]]; then
-    rest="${URI[mysql]#mysql://norix:}"
-    client=(docker run --rm --network container:APP -e "MYSQL_PWD=${rest%%@*}" mysql:8.4
-      mysql -h "$(sed -E 's/.*@([^:]+):.*/\1/' <<<"$rest")" -u norix -N smoke_mysql -e "SELECT text FROM notes")
-  fi
   until_is before "${client[@]/APP/$(app_container "$MINE")}"
   if out="$("${client[@]/APP/$(app_container "$THEIRS")}" 2>&1)"; then fail "another project reached $engine: $out"; fi
   if out="$("${client[@]/APP/$(app_container "$TEST_APP")}" 2>&1)"; then fail "Staging reached the $engine of Production: $out"; fi
@@ -267,6 +292,18 @@ if [[ "$engine" == postgres ]]; then
   until_is 1 connects "$TEST_APP"
   if connects "$MINE" >/dev/null 2>&1; then fail "Production reached the database of Staging"; fi
   log "Staging: its app reaches its own database, and Production does not"
+fi
+
+# A service of the catalog with its database, in one call (#329).
+if [[ -n "${DB[mariadb]:-}" ]]; then
+  BLOG="$(rpc ProjectService/DeployAppTemplate "{\"projectId\":\"$PROJECT\",\"templateId\":\"wordpress\",\"workloadName\":\"blog\"}" | jq -r .workload.id)"
+  until_is ready sql "select status from managed_databases where name='blog-db'"
+  installs() { docker exec "$(app_container "$BLOG")" curl -sL http://127.0.0.1/ | grep -c 'wp-core-ui' ; }
+  until_is 1 installs
+  [[ "$(sql "select backup_schedule from managed_databases where name='blog-db'")" == "0 3 * * *" ]] || fail "the database of WordPress has no backups"
+  answer="$(norix_rpc v1.ProjectService/DeployAppTemplate "{\"projectId\":\"$PROJECT\",\"templateId\":\"wordpress\",\"workloadName\":\"blog\"}" "$TOKEN" 2>/dev/null)"
+  [[ "$(jq -r .code <<<"$answer")" == invalid_argument && "$answer" == *blog-db* ]] || fail "a second blog: $answer"
+  log "WordPress: one call makes the app and its database, and its page asks for the name of the site"
 fi
 
 # The Terraform provider creates, deploys, changes and deletes an app on the same server (#334).

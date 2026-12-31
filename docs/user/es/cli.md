@@ -62,17 +62,25 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix domains --project <id>` | Lista los dominios de un proyecto. |
 | `norix nodes` | Lista los nodos y dice cuáles están en pausa (`cordoned`) o vaciándose (`draining`). |
 | `norix nodes cordon <nodo>` / `uncordon <nodo>` | Pone el nodo en pausa: no recibe apps nuevas. O vuelve a usarlo. `<nodo>` es su nombre o su id. |
-| `norix nodes drain <nodo>` / `undrain <nodo>` | Vacía el nodo: sus apps pasan a otros nodos. O deja de hacerlo. Dice qué se queda porque tiene datos ahí. |
+| `norix nodes drain <nodo>` / `undrain <nodo>` | Vacía el nodo: sus apps pasan a otros nodos. O deja de hacerlo. Dice qué se queda porque tiene datos ahí. Los sandboxes se quedan hasta que acaba su tiempo; `--destroy-sandboxes` los destruye ya, con sus archivos. |
 | `norix nodes clean <nodo>` | Enseña las [imágenes que nadie necesita](./ops.md#el-disco-de-cada-nodo) en el nodo. Con `--yes` las borra (owner/admin). |
 | `norix nodes delete <nodo> --yes` | Quita un nodo vacío (owner/admin). Mientras el nodo tenga algo, se niega y dice qué es. |
 | `norix cron ls\|run\|history\|logs` | Lista las tareas programadas, ejecuta una ahora, y enseña cómo acabaron sus ejecuciones y lo que escribieron. Mira [Tareas programadas](./cron-jobs.md). |
+| `norix drains ls\|add\|on\|off\|delete` | Envía los logs, las métricas y las trazas de las apps a otro sitio, y dice qué ha llegado. Mira [Logs fuera de Norix](./log-drains.md). |
+| `norix databases ls\|show`, `norix databases replica add\|rm\|promote` | Las bases de datos, y una copia viva de una PostgreSQL en otro servidor. Mira [Una réplica viva](./databases.md#una-réplica-viva-en-otro-servidor). |
+| `norix secrets ls\|vault\|aws\|check\|redeploy\|delete` | Conecta Vault, OpenBao o AWS Secrets Manager, para que una variable diga dónde está un secreto. Mira [Secretos de Vault o AWS](./external-secrets.md). |
+| `norix audit ls\|add\|on\|off\|delete` | Envía la auditoría a un SIEM o un bucket según se escribe, y dice qué espera. Mira [Enviar la auditoría a otro sistema](./audit-export.md). |
+| `norix identity show\|on\|off\|rotate` | Da a una app un token para entrar en AWS, Google Cloud o Vault sin una clave guardada. Mira [Entrar en una nube sin claves guardadas](./workload-identity.md). |
 | `norix volume ls\|backup\|restore\|schedule\|delete-backup --workload-id <id>` | Hace copias de los volúmenes de una app, también automáticas, y las restaura. Mira [Volúmenes](./volumes.md#copias). |
 | `norix releases --workload-id <id> [--limit 20]` | Lista el historial de releases de una app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Vuelve a una release concreta o a la n-ésima release anterior (`--previous` vale `1` por defecto). |
-| `norix sandbox list --project <id>` | Lista los sandboxes de un proyecto. |
-| `norix sandbox create --project <id> --name <nombre>` | Crea un sandbox de larga duración (se aplican TTL y cuotas). |
-| `norix sandbox exec --id <id> -- <comando…>` | Ejecuta un comando dentro de un sandbox existente. |
-| `norix sandbox destroy --id <id>` | Destruye un sandbox. |
+| `norix sandbox ls --project <id>` | Lista los sandboxes de un proyecto. |
+| `norix sandbox create --project <id> --name <name>` | Crea un sandbox que se queda hasta que se acaba su tiempo. `--isolation`, `--idle`, `--allow`, `--env`, `--secret` y más: `--help`. |
+| `norix sandbox exec --id <sandbox> -- <command…>` | Ejecuta un comando y muestra su salida mientras corre. `<sandbox>` es su id o su nombre; `-i` envía lo que el comando recibe. |
+| `norix sandbox shell --id <sandbox>` | Abre una terminal en él. Si se corta la conexión, se conecta otra vez. `--session <nombre>` le da un nombre, para volver más tarde. |
+| `norix sandbox cp <from> <to>` | Copia un archivo: `cp data.csv lab:/root/`, o `cp lab:/root/out.csv .` |
+| `norix sandbox files\|stop\|start\|extend\|egress\|ports --id <sandbox>` | Sus archivos, su vida, lo que puede alcanzar y las direcciones de sus puertos. |
+| `norix sandbox kill --id <sandbox>` | Destruye un sandbox, con sus archivos. |
 | `norix sandbox run --project <id> -- <comando…>` | Crea un sandbox, ejecuta el comando, lo destruye y termina con el código de salida remoto. Ver [Sandboxes](./sandboxes.md). |
 | `norix doctor [--ports 80,443,8080] [--domain <host>] [--disk-path /]` | Comprobación de solo lectura de los requisitos de este host; no necesita token ni panel. |
 | `norix completions <shell>` | Imprime los completions de la shell. |
@@ -98,7 +106,7 @@ La CLI cubre el trabajo diario y la automatización. Para lo demás, usa el pane
 | Proyectos y entornos | listar proyectos | crear, cambiar, borrar |
 | Bases de datos y copias | no | todo |
 | Equipos, accesos, métricas, alertas | no | todo |
-| Sandboxes (experimental) | todo | |
+| Sandboxes (beta) | todo | |
 
 ## Seguridad
 

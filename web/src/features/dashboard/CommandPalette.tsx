@@ -78,6 +78,7 @@ type Found = {
 const ENGINES: Partial<Record<ManagedDatabaseEngine, string>> = {
   [ManagedDatabaseEngine.POSTGRES]: 'PostgreSQL',
   [ManagedDatabaseEngine.MYSQL]: 'MySQL',
+  [ManagedDatabaseEngine.MARIADB]: 'MariaDB',
   [ManagedDatabaseEngine.REDIS]: 'Redis',
 }
 

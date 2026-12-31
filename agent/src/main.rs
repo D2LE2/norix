@@ -10,10 +10,14 @@ mod edge;
 mod egress;
 mod fsutil;
 mod gitssrf;
+mod identity;
 mod images;
 mod jobs;
+mod log_drain_send;
+mod log_drains;
 mod managed_db;
 mod managed_db_ops;
+mod managed_replica;
 mod microvm;
 mod network;
 mod private_args;
@@ -23,6 +27,10 @@ mod proto_num;
 mod runtime;
 #[cfg(test)]
 mod runtime_adopt_test;
+mod sandbox;
+mod sandbox_channel;
+mod sandbox_net;
+mod sandbox_terminal;
 mod shell;
 mod ssh_key;
 mod update;
@@ -261,6 +269,11 @@ async fn main() -> Result<()> {
     // Only with Docker: nerdctl does not say as clearly which images a container has.
     if runtime.as_ref().is_some_and(|rt| rt.bin() == "docker") {
         images::start(&config.workdir, client.clone(), Arc::clone(&state));
+        identity::start(&config.workdir, client.clone(), Arc::clone(&state)).await;
+        let (client, state, workdir) = (client.clone(), Arc::clone(&state), config.workdir.clone());
+        let (client_l, state_l, workdir_l) = (client.clone(), Arc::clone(&state), workdir.clone());
+        tokio::spawn(async move { log_drains::run(client_l, state_l, &workdir_l).await });
+        tokio::spawn(async move { sandbox_channel::run(client, state, &workdir).await });
     }
 
     let mut backoff = Duration::from_secs(1);
@@ -484,6 +497,7 @@ async fn send_heartbeat(
             observed_dbs,
         )
         .await
+        .inspect(|desired| log_drains::wanted(desired.log_drains))
 }
 
 /// Runs `work` and calls `beat` every `every` until it ends. It has its own task, so work that blocks

@@ -72,8 +72,8 @@ test.describe('Sandboxes, previews and functions (#307)', () => {
   test('a server without Docker says so before anyone fills a form', async ({ page }) => {
     await fake(page, { ...project, 'SandboxService/ListSandboxes': {} })
     await page.goto('/sandboxes')
-    await expect(page.getByText('This server cannot create them yet')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Open the guide' })).toHaveAttribute('href', /docker-socket\.md$/)
+    await expect(page.getByText('No server can create them yet')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open the guide' })).toHaveAttribute('href', /sandboxes\.md$/)
     await expect(page.getByRole('button', { name: 'Create a sandbox' })).toHaveCount(0)
   })
 

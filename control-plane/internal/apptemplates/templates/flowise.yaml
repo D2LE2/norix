@@ -1,0 +1,30 @@
+id: flowise
+name: Flowise
+category: ai
+description: Makes assistants and flows with AI models by joining boxes.
+image: flowiseai/flowise:3.1.4
+container_port: 3000
+memory_limit_mb: 1536
+database: postgres
+env:
+  - key: DATABASE_TYPE
+    value: "postgres"
+  - key: DATABASE_HOST
+    value: "{db.host}"
+  - key: DATABASE_PORT
+    value: "{db.port}"
+  - key: DATABASE_NAME
+    value: "{db.name}"
+  - key: DATABASE_USER
+    value: "{db.user}"
+  - key: DATABASE_PASSWORD
+    value: "{db.password}"
+    secret: true
+  - key: FLOWISE_SECRETKEY_OVERWRITE
+    secret: true
+    generate: true
+    description: Encrypts the keys that you save.
+volumes:
+  - name: data
+    path: /root/.flowise
+notes: Create your account on the first visit.

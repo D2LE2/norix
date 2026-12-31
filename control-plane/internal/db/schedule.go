@@ -217,7 +217,7 @@ func GetNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (
 		SELECT id::text, organization_id::text, name, status, last_seen_at, is_local,
 		       cpu_cores, memory_total_mb, docker_socket, containerd_socket,
 		       kvm_level, hostname, agent_version,
-		       cpu_usage_percent, memory_free_mb, disk_free_mb, disk_total_mb, disk_alert, automatic_image_cleanup, `+diskUseColumn+`,
+		       cpu_usage_percent, memory_free_mb, disk_free_mb, disk_total_mb, disk_alert, automatic_image_cleanup, sandbox_tiers, gvisor_version, `+diskUseColumn+`,
 		       role, cordoned, draining, zone, labels::text,
 		       COALESCE(desired_agent_version, ''),
 		       credential_rotate_requested_at,
@@ -228,7 +228,7 @@ func GetNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (
 		&node.Capabilities.CPUCores, &node.Capabilities.MemoryTotalMB,
 		&node.Capabilities.DockerSocket, &node.Capabilities.ContainerdSocket,
 		&node.Capabilities.KVMLevel, &node.Capabilities.Hostname, &node.Capabilities.AgentVersion,
-		&node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert, &node.AutomaticImageCleanup, &node.DiskUse,
+		&node.CPUUsagePercent, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert, &node.AutomaticImageCleanup, &node.SandboxTiers, &node.GVisorVersion, &node.DiskUse,
 		&node.Role, &node.Cordoned, &node.Draining, &node.Zone, &labelsText,
 		&node.DesiredAgentVersion, &rotateAt, &cert, &revokedAt,
 	)
@@ -491,6 +491,8 @@ func reserveHostPort(ctx context.Context, tx pgx.Tx, preferred int32) (int32, er
 			UNION ALL
 			SELECT 1 FROM managed_databases WHERE host_port = $1
 			UNION ALL
+			SELECT 1 FROM managed_database_replicas WHERE port = $1
+			UNION ALL
 			SELECT 1 FROM replica_leftovers WHERE host_port = $1
 		)`, preferred).Scan(&taken); err != nil {
 		return 0, err
@@ -520,6 +522,8 @@ func allocateHostPort(ctx context.Context, tx pgx.Tx) (int32, error) {
 			SELECT previous_host_port FROM workload_replicas WHERE previous_host_port IS NOT NULL AND previous_port_until > NOW()
 			UNION
 			SELECT host_port FROM managed_databases WHERE host_port IS NOT NULL
+			UNION
+			SELECT port FROM managed_database_replicas
 			UNION
 			SELECT host_port FROM replica_leftovers
 		)`, HostPortMin, HostPortMax).Scan(&port)
@@ -614,6 +618,19 @@ func deployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, w
 		return Deployment{}, Workload{}, err
 	}
 	if err := workload.variablesReady(); err != nil {
+		return Deployment{}, Workload{}, err
+	}
+	if _, err := ReadExternalSecrets(ctx, pool, tenantID, workload.ProjectID, workload.Environment); err != nil {
+		var problem *VariablesError
+		if errors.As(err, &problem) {
+			// After a build nobody is there to see the error.
+			if saveErr := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, `UPDATE workloads SET last_error = $2, updated_at = NOW() WHERE id = $1::uuid`, workloadID, problem.Error())
+				return err
+			}); saveErr != nil {
+				return Deployment{}, Workload{}, saveErr
+			}
+		}
 		return Deployment{}, Workload{}, err
 	}
 	image := strings.TrimSpace(workload.ImageOrSource)

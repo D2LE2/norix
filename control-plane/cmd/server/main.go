@@ -17,6 +17,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/D2LE2/norix/control-plane/internal/api"
+	"github.com/D2LE2/norix/control-plane/internal/auditstream"
 	"github.com/D2LE2/norix/control-plane/internal/autoscaler"
 	norixdb "github.com/D2LE2/norix/control-plane/internal/db"
 	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
@@ -50,6 +51,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		paasv1connect.RegisterWorkloadServiceHandler(server, api.NewWorkloadService(appPool))
 		paasv1connect.RegisterAgentServiceHandler(server, api.NewAgentService(appPool, systemPool))
 		paasv1connect.RegisterMetricsServiceHandler(server, api.NewMetricsService(appPool))
+		paasv1connect.RegisterAuditServiceHandler(server, api.NewAuditService(appPool))
 		paasv1connect.RegisterDatabaseServiceHandler(server, api.NewDatabaseService(appPool))
 		paasv1connect.RegisterSandboxServiceHandler(server, api.NewSandboxService(appPool))
 		paasv1connect.RegisterPreviewServiceHandler(server, api.NewPreviewService(appPool))
@@ -107,7 +109,13 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /api/ops/usage/export", api.OpsUsageExportHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/shell/ws", api.ShellBrowserWSHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/agent/shell-ws", api.ShellAgentWSHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/agent/sandbox-ws", api.SandboxAgentHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
+		mux.HandleFunc("PUT /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/terminal", api.SandboxTerminalHandler(appPool, systemPool))
 		mux.Handle("/mcp", api.NewAssistantHandler(appPool, systemPool, apiMux))
+		mux.HandleFunc("GET /oidc/{organizationID}/.well-known/openid-configuration", api.IdentityDiscoveryHandler(systemPool))
+		mux.HandleFunc("GET /oidc/{organizationID}/jwks", api.IdentityKeysHandler(systemPool))
 		mux.HandleFunc("GET /auth/oidc/providers", api.OIDCProvidersHandler(systemPool))
 		mux.HandleFunc("GET /auth/oidc/start", api.OIDCStartHandler(systemPool))
 		mux.HandleFunc("GET /auth/oidc/callback", api.OIDCCallbackHandler(systemPool))
@@ -246,6 +254,7 @@ func main() {
 			go ops.Start(leaderCtx, systemPool, logger)
 			go runLeaderCleanup(leaderCtx, systemPool, logger)
 			go runJobs(leaderCtx, systemPool, logger)
+			go auditstream.Run(leaderCtx, systemPool, logger)
 			if autoscaler.Enabled() {
 				logger.Info("autoscaler enabled", "env", "NORIX_AUTOSCALER")
 				go autoscaler.Start(leaderCtx, systemPool, logger)
@@ -253,7 +262,8 @@ func main() {
 		})
 	}
 
-	handler := api.WithRequestMetrics(api.WithClientCertFingerprint(api.WithCORS(newHandler(authService))))
+	handler := api.WithSandboxPorts(authService.AppPool(), authService.SystemPool(),
+		api.WithRequestMetrics(api.WithClientCertFingerprint(api.WithCORS(newHandler(authService)))))
 	server := &http.Server{
 		Addr:              httpAddress(),
 		Handler:           handler,

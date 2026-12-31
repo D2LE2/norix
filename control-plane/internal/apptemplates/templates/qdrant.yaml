@@ -1,0 +1,16 @@
+id: qdrant
+name: Qdrant
+category: ai
+description: Search by meaning for apps with artificial intelligence.
+image: qdrant/qdrant:v1.21.0
+container_port: 6333
+memory_limit_mb: 1024
+env:
+  - key: QDRANT__SERVICE__API_KEY
+    secret: true
+    generate: true
+    description: The key that your apps need.
+volumes:
+  - name: data
+    path: /qdrant/storage
+notes: Its page is at /dashboard. Your apps need the key QDRANT__SERVICE__API_KEY, which is in the variables of this app.

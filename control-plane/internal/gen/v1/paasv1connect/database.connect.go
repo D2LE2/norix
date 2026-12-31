@@ -51,6 +51,15 @@ const (
 	// DatabaseServiceRevealManagedDatabaseUriProcedure is the procedure name of the DatabaseService's
 	// RevealManagedDatabaseUri RPC.
 	DatabaseServiceRevealManagedDatabaseUriProcedure = "/v1.DatabaseService/RevealManagedDatabaseUri"
+	// DatabaseServiceAddManagedDatabaseReplicaProcedure is the procedure name of the DatabaseService's
+	// AddManagedDatabaseReplica RPC.
+	DatabaseServiceAddManagedDatabaseReplicaProcedure = "/v1.DatabaseService/AddManagedDatabaseReplica"
+	// DatabaseServiceRemoveManagedDatabaseReplicaProcedure is the procedure name of the
+	// DatabaseService's RemoveManagedDatabaseReplica RPC.
+	DatabaseServiceRemoveManagedDatabaseReplicaProcedure = "/v1.DatabaseService/RemoveManagedDatabaseReplica"
+	// DatabaseServicePromoteManagedDatabaseReplicaProcedure is the procedure name of the
+	// DatabaseService's PromoteManagedDatabaseReplica RPC.
+	DatabaseServicePromoteManagedDatabaseReplicaProcedure = "/v1.DatabaseService/PromoteManagedDatabaseReplica"
 )
 
 var (
@@ -117,6 +126,27 @@ var (
 			Procedure:  DatabaseServiceRevealManagedDatabaseUriProcedure,
 		}
 	})
+	databaseServiceAddManagedDatabaseReplicaSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_database_proto.Services().ByName("DatabaseService").Methods().ByName("AddManagedDatabaseReplica"),
+			Procedure:  DatabaseServiceAddManagedDatabaseReplicaProcedure,
+		}
+	})
+	databaseServiceRemoveManagedDatabaseReplicaSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_database_proto.Services().ByName("DatabaseService").Methods().ByName("RemoveManagedDatabaseReplica"),
+			Procedure:  DatabaseServiceRemoveManagedDatabaseReplicaProcedure,
+		}
+	})
+	databaseServicePromoteManagedDatabaseReplicaSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_database_proto.Services().ByName("DatabaseService").Methods().ByName("PromoteManagedDatabaseReplica"),
+			Procedure:  DatabaseServicePromoteManagedDatabaseReplicaProcedure,
+		}
+	})
 )
 
 // DatabaseServiceClient is a client for the v1.DatabaseService service.
@@ -130,6 +160,9 @@ type DatabaseServiceClient interface {
 	SetManagedDatabaseBackups(context.Context, *v1.SetManagedDatabaseBackupsRequest) (*v1.SetManagedDatabaseBackupsResponse, error)
 	DeleteManagedDatabaseBackup(context.Context, *v1.DeleteManagedDatabaseBackupRequest) (*v1.DeleteManagedDatabaseBackupResponse, error)
 	RevealManagedDatabaseUri(context.Context, *v1.RevealManagedDatabaseUriRequest) (*v1.RevealManagedDatabaseUriResponse, error)
+	AddManagedDatabaseReplica(context.Context, *v1.AddManagedDatabaseReplicaRequest) (*v1.AddManagedDatabaseReplicaResponse, error)
+	RemoveManagedDatabaseReplica(context.Context, *v1.RemoveManagedDatabaseReplicaRequest) (*v1.RemoveManagedDatabaseReplicaResponse, error)
+	PromoteManagedDatabaseReplica(context.Context, *v1.PromoteManagedDatabaseReplicaRequest) (*v1.PromoteManagedDatabaseReplicaResponse, error)
 }
 
 // NewDatabaseServiceClient constructs a client for the v1.DatabaseService service. Multiple service
@@ -149,6 +182,9 @@ type DatabaseServiceHandler interface {
 	SetManagedDatabaseBackups(context.Context, *v1.SetManagedDatabaseBackupsRequest) (*v1.SetManagedDatabaseBackupsResponse, error)
 	DeleteManagedDatabaseBackup(context.Context, *v1.DeleteManagedDatabaseBackupRequest) (*v1.DeleteManagedDatabaseBackupResponse, error)
 	RevealManagedDatabaseUri(context.Context, *v1.RevealManagedDatabaseUriRequest) (*v1.RevealManagedDatabaseUriResponse, error)
+	AddManagedDatabaseReplica(context.Context, *v1.AddManagedDatabaseReplicaRequest) (*v1.AddManagedDatabaseReplicaResponse, error)
+	RemoveManagedDatabaseReplica(context.Context, *v1.RemoveManagedDatabaseReplicaRequest) (*v1.RemoveManagedDatabaseReplicaResponse, error)
+	PromoteManagedDatabaseReplica(context.Context, *v1.PromoteManagedDatabaseReplicaRequest) (*v1.PromoteManagedDatabaseReplicaResponse, error)
 }
 
 // RegisterDatabaseServiceHandler registers svc as the v1.DatabaseService implementation on server.
@@ -164,6 +200,9 @@ func RegisterDatabaseServiceHandler(server *connect.Server, svc DatabaseServiceH
 		connect.Method{Spec: databaseServiceSetManagedDatabaseBackupsSpec(), Handler: adapter.setManagedDatabaseBackups},
 		connect.Method{Spec: databaseServiceDeleteManagedDatabaseBackupSpec(), Handler: adapter.deleteManagedDatabaseBackup},
 		connect.Method{Spec: databaseServiceRevealManagedDatabaseUriSpec(), Handler: adapter.revealManagedDatabaseUri},
+		connect.Method{Spec: databaseServiceAddManagedDatabaseReplicaSpec(), Handler: adapter.addManagedDatabaseReplica},
+		connect.Method{Spec: databaseServiceRemoveManagedDatabaseReplicaSpec(), Handler: adapter.removeManagedDatabaseReplica},
+		connect.Method{Spec: databaseServicePromoteManagedDatabaseReplicaSpec(), Handler: adapter.promoteManagedDatabaseReplica},
 	)
 }
 
@@ -204,6 +243,18 @@ func (UnimplementedDatabaseServiceHandler) DeleteManagedDatabaseBackup(context.C
 
 func (UnimplementedDatabaseServiceHandler) RevealManagedDatabaseUri(context.Context, *v1.RevealManagedDatabaseUriRequest) (*v1.RevealManagedDatabaseUriResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.DatabaseService.RevealManagedDatabaseUri is not implemented")
+}
+
+func (UnimplementedDatabaseServiceHandler) AddManagedDatabaseReplica(context.Context, *v1.AddManagedDatabaseReplicaRequest) (*v1.AddManagedDatabaseReplicaResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.DatabaseService.AddManagedDatabaseReplica is not implemented")
+}
+
+func (UnimplementedDatabaseServiceHandler) RemoveManagedDatabaseReplica(context.Context, *v1.RemoveManagedDatabaseReplicaRequest) (*v1.RemoveManagedDatabaseReplicaResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.DatabaseService.RemoveManagedDatabaseReplica is not implemented")
+}
+
+func (UnimplementedDatabaseServiceHandler) PromoteManagedDatabaseReplica(context.Context, *v1.PromoteManagedDatabaseReplicaRequest) (*v1.PromoteManagedDatabaseReplicaResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.DatabaseService.PromoteManagedDatabaseReplica is not implemented")
 }
 
 type databaseServiceClient struct {
@@ -277,6 +328,30 @@ func (c *databaseServiceClient) DeleteManagedDatabaseBackup(ctx context.Context,
 func (c *databaseServiceClient) RevealManagedDatabaseUri(ctx context.Context, req *v1.RevealManagedDatabaseUriRequest) (*v1.RevealManagedDatabaseUriResponse, error) {
 	var res v1.RevealManagedDatabaseUriResponse
 	if err := c.client.CallUnary(ctx, databaseServiceRevealManagedDatabaseUriSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *databaseServiceClient) AddManagedDatabaseReplica(ctx context.Context, req *v1.AddManagedDatabaseReplicaRequest) (*v1.AddManagedDatabaseReplicaResponse, error) {
+	var res v1.AddManagedDatabaseReplicaResponse
+	if err := c.client.CallUnary(ctx, databaseServiceAddManagedDatabaseReplicaSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *databaseServiceClient) RemoveManagedDatabaseReplica(ctx context.Context, req *v1.RemoveManagedDatabaseReplicaRequest) (*v1.RemoveManagedDatabaseReplicaResponse, error) {
+	var res v1.RemoveManagedDatabaseReplicaResponse
+	if err := c.client.CallUnary(ctx, databaseServiceRemoveManagedDatabaseReplicaSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *databaseServiceClient) PromoteManagedDatabaseReplica(ctx context.Context, req *v1.PromoteManagedDatabaseReplicaRequest) (*v1.PromoteManagedDatabaseReplicaResponse, error) {
+	var res v1.PromoteManagedDatabaseReplicaResponse
+	if err := c.client.CallUnary(ctx, databaseServicePromoteManagedDatabaseReplicaSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -386,6 +461,42 @@ func (h databaseServiceHandler) revealManagedDatabaseUri(ctx context.Context, _ 
 		return err
 	}
 	res, err := h.svc.RevealManagedDatabaseUri(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h databaseServiceHandler) addManagedDatabaseReplica(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AddManagedDatabaseReplicaRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddManagedDatabaseReplica(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h databaseServiceHandler) removeManagedDatabaseReplica(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemoveManagedDatabaseReplicaRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveManagedDatabaseReplica(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h databaseServiceHandler) promoteManagedDatabaseReplica(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PromoteManagedDatabaseReplicaRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PromoteManagedDatabaseReplica(ctx, &req)
 	if err != nil {
 		return err
 	}

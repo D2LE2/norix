@@ -1,0 +1,16 @@
+id: grafana
+name: Grafana
+category: observability
+description: Dashboards for the metrics of your servers and apps.
+image: grafana/grafana:13.4.1
+container_port: 3000
+memory_limit_mb: 512
+env:
+  - key: GF_SECURITY_ADMIN_PASSWORD
+    secret: true
+    required: true
+    description: Password of the user admin.
+volumes:
+  - name: data
+    path: /var/lib/grafana
+notes: The user is admin.

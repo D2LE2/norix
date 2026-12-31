@@ -4,7 +4,7 @@ export const es: Record<keyof typeof en, string> = {
   'data.database.kind': 'Base de datos',
   'databases.volume': 'Volumen',
   'databases.container': 'Contenedor',
-  'databases.pageDesc': 'PostgreSQL, MySQL y Redis para tus apps, con sus copias.',
+  'databases.pageDesc': 'PostgreSQL, MySQL, MariaDB y Redis para tus apps, con sus copias.',
   'databases.create': 'Nueva base de datos',
   'databases.engine': 'Motor',
   'ops.restored': 'El panel está restaurado',

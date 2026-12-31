@@ -1,0 +1,16 @@
+id: nocodb
+name: NocoDB
+category: data
+description: A database that looks like a spreadsheet, for the whole team.
+image: nocodb/nocodb:2026.12.2
+container_port: 8080
+memory_limit_mb: 1536
+env:
+  - key: NC_AUTH_JWT_SECRET
+    secret: true
+    generate: true
+    description: Signs the sessions.
+volumes:
+  - name: data
+    path: /usr/app/data
+notes: The first account that signs up is the administrator. Create it as soon as it runs.

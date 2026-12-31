@@ -11,6 +11,7 @@ export const CODE = [
 export const DATABASES = [
   { id: 'postgres', name: 'PostgreSQL', desc: 'create.postgresDesc' },
   { id: 'mysql', name: 'MySQL', desc: 'create.mysqlDesc' },
+  { id: 'mariadb', name: 'MariaDB', desc: 'create.mariadbDesc' },
   { id: 'redis', name: 'Redis', desc: 'create.redisDesc' },
 ] as const satisfies readonly { id: string; name: string; desc: MessageKey }[]
 
@@ -18,6 +19,24 @@ export const SERVICE_PREFIX = 'service-'
 
 /** The catalog of the API is in English. A template that is not here shows its own text. */
 export const SERVICE_TEXT: Record<string, { desc: MessageKey; notes?: MessageKey }> = {
+  wordpress: { desc: 'create.svc.wordpress', notes: 'create.svc.wordpressNotes' },
+  ghost: { desc: 'create.svc.ghost', notes: 'create.svc.ghostNotes' },
+  nextcloud: { desc: 'create.svc.nextcloud', notes: 'create.svc.nextcloudNotes' },
+  nocodb: { desc: 'create.svc.nocodb', notes: 'create.svc.nocodbNotes' },
+  metabase: { desc: 'create.svc.metabase', notes: 'create.svc.metabaseNotes' },
+  directus: { desc: 'create.svc.directus', notes: 'create.svc.directusNotes' },
+  grafana: { desc: 'create.svc.grafana', notes: 'create.svc.grafanaNotes' },
+  meilisearch: { desc: 'create.svc.meilisearch', notes: 'create.svc.meilisearchNotes' },
+  changedetection: { desc: 'create.svc.changedetection', notes: 'create.svc.changedetectionNotes' },
+  memos: { desc: 'create.svc.memos', notes: 'create.svc.memosNotes' },
+  'actual-budget': { desc: 'create.svc.actualBudget', notes: 'create.svc.actualBudgetNotes' },
+  'stirling-pdf': { desc: 'create.svc.stirlingPdf', notes: 'create.svc.stirlingPdfNotes' },
+  freshrss: { desc: 'create.svc.freshrss', notes: 'create.svc.freshrssNotes' },
+  linkding: { desc: 'create.svc.linkding', notes: 'create.svc.linkdingNotes' },
+  mealie: { desc: 'create.svc.mealie', notes: 'create.svc.mealieNotes' },
+  jellyfin: { desc: 'create.svc.jellyfin', notes: 'create.svc.jellyfinNotes' },
+  qdrant: { desc: 'create.svc.qdrant', notes: 'create.svc.qdrantNotes' },
+  flowise: { desc: 'create.svc.flowise', notes: 'create.svc.flowiseNotes' },
   gitea: { desc: 'create.svc.gitea', notes: 'create.svc.giteaNotes' },
   n8n: { desc: 'create.svc.n8n', notes: 'create.svc.n8nNotes' },
   rabbitmq: { desc: 'create.svc.rabbitmq', notes: 'create.svc.rabbitmqNotes' },

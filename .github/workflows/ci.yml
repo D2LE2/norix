@@ -23,7 +23,9 @@ jobs:
           test/smoke/installers.sh
 
       - name: Documentation (links, English and Spanish, #318)
-        run: python3 scripts/check-docs.py
+        run: |
+          python3 scripts/check-docs.py
+          python3 scripts/sandbox-api-doc.py --check
 
       - name: Documented settings reach the containers (#650)
         run: python3 scripts/check-compose-env.py
@@ -127,8 +129,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 68 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=68 dirty=false';
+            IF NOT (SELECT version = 75 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=75 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -331,7 +333,7 @@ jobs:
           PGPASSWORD=ci-postgres-password psql -h 127.0.0.1 -U norix -d norix -c 'CREATE DATABASE norix_empty'
           # The pg_dump of the runner is newer than the server: its backups have to restore too (#607).
           # Both packages use the same database: one at a time.
-          NORIX_BUILD_SECRETS_KEY=$(openssl rand -hex 32) go test -p 1 ./internal/db ./internal/api -count=1
+          NORIX_BUILD_SECRETS_KEY=$(openssl rand -hex 32) go test -p 1 ./internal/db ./internal/api ./internal/auditstream -count=1
 
   upgrade-smoke:
     name: Upgrade smoke (N-1 → N)
@@ -454,6 +456,27 @@ jobs:
           export NORIX_TEST_WASM="$PWD/../examples/hello-wasm/target/wasm32-wasip2/release/hello_wasm.wasm"
           PATH="/tmp/wasmtime:$PATH" cargo test real_wasmtime -- --ignored
 
+  sdks:
+    name: SDKs of the sandboxes (#416)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+      - name: Python
+        working-directory: sdk/python
+        run: |
+          pip install .
+          python3 -m unittest discover tests
+      - name: TypeScript, and its package in Node
+        working-directory: sdk/typescript
+        run: |
+          bun install --frozen-lockfile
+          bun run check
+          bun run build
+          node --input-type=module -e 'import { NorixClient } from "@norix/sdk"; if (!new NorixClient({ baseUrl: "x" }).createSandbox) process.exit(1)'
+
   build-cli:
     name: Build Rust CLI
     runs-on: ubuntu-latest
@@ -534,6 +557,24 @@ jobs:
           go vet ./...
           go test ./internal/... -count=1
           go build -o /dev/null .
+
+      # TF_ACC runs in "Managed databases smoke", which has a panel and a node.
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: The generated docs are up to date (#336)
+        run: |
+          make docs
+          git add -N docs
+          git diff --exit-code docs
+
+      - name: The files for the Registry carry their version (#336)
+        run: |
+          make release VERSION=9.8.7
+          (cd dist && sha256sum -c terraform-provider-norix_9.8.7_SHA256SUMS)
+          grep -qa '9\.8\.7' dist/bin/linux_amd64/terraform-provider-norix_v9.8.7
 
   security-audit:
     name: Security vulnerability scans
@@ -735,6 +776,83 @@ jobs:
           docker run --rm -v "$PWD/deploy/prometheus:/rules:ro" -w /rules --entrypoint promtool \
             prom/prometheus:v3.7.3 test rules slo-rules.test.yml
 
+  integrations:
+    name: Logs, secrets, audit, identity and replica with real programs (#481, #483, #485, #491, #738)
+    runs-on: ubuntu-latest
+    needs: validate-protos
+    timeout-minutes: 45
+    env:
+      NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+      NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+      NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: control-plane/go.sum
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            agent
+            cli
+
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: Build binaries
+        run: |
+          set -euo pipefail
+          mkdir -p control-plane/internal/webui/dist test/multinode/bin
+          echo '<!doctype html><title>multinode-ci</title>' > control-plane/internal/webui/dist/index.html
+          (cd control-plane && CGO_ENABLED=0 go build -o ../test/multinode/bin/norix-control-plane ./cmd/server)
+          (cd agent && cargo build -q)
+          (cd cli && cargo build -q)
+          cp agent/target/debug/norix-agent test/multinode/bin/norix-agent
+          cp cli/target/debug/norix test/multinode/bin/norix
+          chmod +x test/multinode/bin/*
+
+      - name: Logs and metrics in an OpenTelemetry Collector, and with the destination down
+        run: ./test/smoke/log-drains.sh
+
+      - name: Secrets of Vault, and of a server like AWS
+        if: always()
+        run: ./test/smoke/external-secrets.sh
+
+      - name: The audit log in another system, with the panel killed
+        if: always()
+        run: ./test/smoke/audit-export.sh
+
+      - name: Apps that enter Vault without a saved key
+        if: always()
+        run: ./test/smoke/identity.sh
+
+      - name: A replica of PostgreSQL on another server, with the first one killed
+        if: always()
+        run: ./test/smoke/postgres-replica.sh
+
+      # All of them start each night. Here, only the ones that this change touches.
+      - name: Services of the catalog that changed (#329)
+        if: always() && github.event_name == 'pull_request'
+        working-directory: control-plane
+        env:
+          NORIX_TEST_TEMPLATES: "1"
+        run: |
+          set -euo pipefail
+          git fetch -q --depth=1 origin "$GITHUB_BASE_REF"
+          changed="$(git diff --name-only --diff-filter=d FETCH_HEAD -- internal/apptemplates/templates | xargs -r -n1 basename -s .yaml | paste -sd'|')"
+          [[ -z "$changed" ]] || go test ./internal/apptemplates -run "TestEveryTemplateStarts/^(${changed})\$" -v -timeout 40m
+
   multinode-e2e:
     name: Multi-node E2E (#37)
     runs-on: ubuntu-latest
@@ -744,6 +862,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -812,6 +935,23 @@ jobs:
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/image-cleanup.sh
+
+      - name: Sandboxes in containers, on a node without gVisor (#395)
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
+          NORIX_SANDBOX_TIERS: container
+        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" ./test/smoke/sandboxes.sh
+
+      - name: Sandboxes in gVisor (#389)
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
+        run: |
+          sudo ./scripts/install-gvisor.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" ./test/smoke/sandboxes.sh
 
       - name: A connected account, with a real Gitea (#327)
         env:
@@ -1064,7 +1204,7 @@ jobs:
   build-control-plane:
     name: Build Control Plane (Go)
     runs-on: ubuntu-latest
-    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke, install-domains, managed-databases, upgrade-smoke, slo-rules, multinode-e2e, browser-e2e]
+    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke, install-domains, managed-databases, upgrade-smoke, slo-rules, multinode-e2e, integrations, browser-e2e]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

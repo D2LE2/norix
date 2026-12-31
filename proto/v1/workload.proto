@@ -543,7 +543,43 @@ message ListSharedVariableCatalogResponse {
   repeated SharedVariableCatalogItem items = 1;
 }
 
+// Who an app is, for a cloud or another system (#491).
+message WorkloadIdentity {
+  // The address that the cloud has to trust. It reads the keys there.
+  string issuer = 1;
+  // The app, in the policies of the cloud.
+  string subject = 2;
+  // For whom the token is, such as sts.amazonaws.com. Empty: the app has no token.
+  string audience = 3;
+}
+
+message GetWorkloadIdentityRequest {
+  string workload_id = 1;
+}
+
+message GetWorkloadIdentityResponse {
+  WorkloadIdentity identity = 1;
+}
+
+// The app has the change in its next deploy.
+message SetWorkloadIdentityRequest {
+  string workload_id = 1;
+  string audience = 2;
+}
+
+message SetWorkloadIdentityResponse {
+  WorkloadIdentity identity = 1;
+}
+
+// Makes new keys and deletes the ones before, for when somebody took one.
+message RotateIdentityKeysRequest {}
+
+message RotateIdentityKeysResponse {}
+
 service WorkloadService {
+  rpc GetWorkloadIdentity(GetWorkloadIdentityRequest) returns (GetWorkloadIdentityResponse);
+  rpc SetWorkloadIdentity(SetWorkloadIdentityRequest) returns (SetWorkloadIdentityResponse);
+  rpc RotateIdentityKeys(RotateIdentityKeysRequest) returns (RotateIdentityKeysResponse);
   rpc CreateWorkload(CreateWorkloadRequest) returns (CreateWorkloadResponse);
   rpc DuplicateWorkload(DuplicateWorkloadRequest) returns (DuplicateWorkloadResponse);
   rpc Deploy(DeployRequest) returns (DeployResponse);
@@ -874,6 +910,8 @@ message AppTemplateEnvVar {
   string description = 4;
   // The application is not deployed without a value.
   bool required = 5;
+  // Norix takes it from the database that it creates, unless the person writes another one.
+  bool from_database = 6;
 }
 
 message AppTemplate {
@@ -888,6 +926,8 @@ message AppTemplate {
   string default_workload_name = 9;
   repeated AppTemplateEnvVar env = 10;
   string notes = 11;
+  // postgres | mysql | mariadb. Empty: it does not need one.
+  string database = 12;
 }
 
 message ListAppTemplatesRequest {}

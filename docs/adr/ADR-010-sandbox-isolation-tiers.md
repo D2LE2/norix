@@ -57,10 +57,21 @@ Define explicit tiers, selected by an `isolation` policy, **never silently downg
 - Cost: conformance testing across backends and a hostile-workload suite in CI on a **KVM runner** (tracked under epic [#338](https://github.com/D2LE2/norix/issues/338)).
 - Aligns with the honesty rule in [ADR-009](./ADR-009-sandboxes-scope-and-releases.md): no advertising `prefer-microvm` until the guest runs user argv.
 
+## Update of 2026-12-29: what v1.1.0 does
+
+Proposed, like the rest of this ADR, until the owner confirms it.
+
+- **Tiers in v1.1.0:** T1 (`container`) and T2 (`gvisor`). T3 comes with v1.3.0. Until then `require-microvm` is refused with its reason, and never runs in another tier.
+- **`best-available` means gVisor when some node has it, and a container when none has it.** The answer always says which tier the sandbox has. In [hosted mode](../user/hosted-mode.md), where people who do not know each other share the nodes, `best-available` works as `require-gvisor`: there, a container is not enough.
+- **What an agent announces ([#387](https://github.com/D2LE2/norix/issues/387)):** the names of its tiers (`container`, `gvisor`) and the version of `runsc`. A tier is announced only after it has run a container of test, because an installed program is not a program that works.
+- **The network of gVisor ([#389](https://github.com/D2LE2/norix/issues/389)):** its own network stack (`netstack`, the default). `--network=host` would give the sandbox the network stack of the kernel, which is what gVisor is there to hide. It is slower for many small packages; [#420](https://github.com/D2LE2/norix/issues/420) has the numbers.
+
 ## Open questions
 
-- gVisor networking mode and performance impact for package-install-heavy workloads.
-- Exact capability protobuf fields for agent advertisement (version strings vs feature flags).
+| Question | Where it is decided |
+|---|---|
+| Network mode of gVisor and its cost | Answered above, [#389](https://github.com/D2LE2/norix/issues/389) |
+| Fields that an agent announces | Answered above, [#387](https://github.com/D2LE2/norix/issues/387) |
 
 ## References
 

@@ -216,15 +216,16 @@ fn logs_and_nodes_print_one_line_each() {
 
 #[test]
 fn a_sandbox_ends_with_the_exit_code_of_its_command() {
+    let id = "11111111-2222-3333-4444-555555555555";
     let server = MockServer::start();
     answers(
         &server,
         "SandboxService/ExecSandbox",
-        json!({"id": "s1", "command": ["sh", "-c", "exit 7"], "timeoutSeconds": 60}),
+        json!({"id": id, "command": ["sh", "-c", "exit 7"], "timeoutSeconds": 60}),
         json!({"output": "bye\n", "exitCode": 7}),
     );
     let home = Home::signed_in(&server);
-    let args = ["sandbox", "exec", "--id", "s1", "--", "sh", "-c", "exit 7"];
+    let args = ["sandbox", "exec", "--id", id, "--", "sh", "-c", "exit 7"];
     let out = home.norix(&server, &args);
     assert_eq!(
         (out.status.code(), stdout(&out).as_str()),
@@ -280,6 +281,15 @@ fn nodes_can_be_cordoned_drained_and_removed() {
     let out = home.norix(&server, &["nodes", "drain", "beta"]);
     assert_eq!(stdout(&out), "n2\tbeta\tonline\tdraining\n");
     assert_eq!(stderr(&out), "note: still on this node: web\n");
+
+    let destroy = answers(
+        &server,
+        "AgentService/DrainNode",
+        json!({"nodeId": "n2", "draining": true, "destroySandboxes": true}),
+        json!({"node": {"id": "n2", "name": "beta", "status": "online", "draining": true}}),
+    );
+    home.norix(&server, &["nodes", "drain", "beta", "--destroy-sandboxes"]);
+    assert_eq!(hits(&server, destroy), 1);
 
     let delete = answers(
         &server,
@@ -454,12 +464,22 @@ fn every_procedure_exists_in_the_api() {
         .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap())
         .collect();
     let source = include_str!("../src/main.rs");
-    let calls: Vec<&str> = source
+    let mut calls: Vec<String> = source
         .split("\"/v1.")
         .skip(1)
         .filter_map(|rest| rest.split('"').next())
+        .map(String::from)
         .collect();
     assert!(calls.len() > 15);
+    let sandboxes = include_str!("../src/sandbox.rs");
+    for before in ["call(client, \"", "simple(\"", "simple(\n            \""] {
+        let methods = sandboxes
+            .split(before)
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next());
+        calls.extend(methods.map(|method| format!("SandboxService/{method}")));
+    }
+    assert!(calls.contains(&"SandboxService/SetSandboxEgress".into()));
     for call in calls {
         let (service, method) = call.split_once('/').unwrap();
         assert!(protos.contains(&format!("service {service} ")), "{call}");

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/database.proto.
  */
 export const file_v1_database: GenFile = /*@__PURE__*/
-  fileDesc("ChF2MS9kYXRhYmFzZS5wcm90bxICdjEihQMKD01hbmFnZWREYXRhYmFzZRIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEikKBmVuZ2luZRgDIAEoDjIZLnYxLk1hbmFnZWREYXRhYmFzZUVuZ2luZRIMCgRuYW1lGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIPCgdub2RlX2lkGAYgASgJEhMKC3ZvbHVtZV9wYXRoGAcgASgJEhcKD2JhY2t1cF9zY2hlZHVsZRgIIAEoCRIWCg5sYXN0X2JhY2t1cF9hdBgJIAEoAxIWCg5jb25uZWN0aW9uX3VyaRgKIAEoCRIRCglob3N0X3BvcnQYCyABKAUSFAoMY29udGFpbmVyX2lkGAwgASgJEhIKCmxhc3RfZXJyb3IYDSABKAkSEwoLYmFja3VwX2tlZXAYDiABKAUSFgoObmV4dF9iYWNrdXBfYXQYDyABKAMSFgoOZW52aXJvbm1lbnRfaWQYECABKAkSGAoQZW52aXJvbm1lbnRfbmFtZRgRIAEoCSIxChtMaXN0TWFuYWdlZERhdGFiYXNlc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSJGChxMaXN0TWFuYWdlZERhdGFiYXNlc1Jlc3BvbnNlEiYKCWRhdGFiYXNlcxgBIAMoCzITLnYxLk1hbmFnZWREYXRhYmFzZSInChlHZXRNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJInUKGkdldE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlEjAKCm9wZXJhdGlvbnMYAiADKAsyHC52MS5NYW5hZ2VkRGF0YWJhc2VPcGVyYXRpb24i1AEKGE1hbmFnZWREYXRhYmFzZU9wZXJhdGlvbhIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIRCgliYWNrdXBfaWQYBCABKAkSDAoEZmlsZRgFIAEoCRINCgVlcnJvchgGIAEoCRIOCgZyZW1vdGUYByABKAgSEgoKc2l6ZV9ieXRlcxgIIAEoAxISCgpjcmVhdGVkX2F0GAkgASgDEhMKC2ZpbmlzaGVkX2F0GAogASgDEhEKCXNjaGVkdWxlZBgLIAEoCCItCh9SZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmlSZXF1ZXN0EgoKAmlkGAEgASgJIjoKIFJldmVhbE1hbmFnZWREYXRhYmFzZVVyaVJlc3BvbnNlEhYKDmNvbm5lY3Rpb25fdXJpGAEgASgJIpwBChxDcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSKQoGZW5naW5lGAIgASgOMhkudjEuTWFuYWdlZERhdGFiYXNlRW5naW5lEgwKBG5hbWUYAyABKAkSFwoPYmFja3VwX3NjaGVkdWxlGAQgASgJEhYKDmVudmlyb25tZW50X2lkGAUgASgJIkYKHUNyZWF0ZU1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlIioKHERlbGV0ZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QSCgoCaWQYASABKAkiRgodRGVsZXRlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USJQoIZGF0YWJhc2UYASABKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2UiKgocQmFja3VwTWFuYWdlZERhdGFiYXNlUmVxdWVzdBIKCgJpZBgBIAEoCSJGCh1CYWNrdXBNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSJOCiBTZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghzY2hlZHVsZRgCIAEoCRIMCgRrZWVwGAMgASgFIkoKIVNldE1hbmFnZWREYXRhYmFzZUJhY2t1cHNSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSJDCiJEZWxldGVNYW5hZ2VkRGF0YWJhc2VCYWNrdXBSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCWJhY2t1cF9pZBgCIAEoCSIlCiNEZWxldGVNYW5hZ2VkRGF0YWJhc2VCYWNrdXBSZXNwb25zZSI+Ch1SZXN0b3JlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgliYWNrdXBfaWQYAiABKAkiRwoeUmVzdG9yZU1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlKtEBChVNYW5hZ2VkRGF0YWJhc2VFbmdpbmUSJwojTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfVU5TUEVDSUZJRUQQABIkCiBNQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9QT1NUR1JFUxABEiEKHU1BTkFHRURfREFUQUJBU0VfRU5HSU5FX01ZU1FMEAISIQodTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfUkVESVMQAxIjCh9NQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9NT05HT0RCEAQy/QYKD0RhdGFiYXNlU2VydmljZRJZChRMaXN0TWFuYWdlZERhdGFiYXNlcxIfLnYxLkxpc3RNYW5hZ2VkRGF0YWJhc2VzUmVxdWVzdBogLnYxLkxpc3RNYW5hZ2VkRGF0YWJhc2VzUmVzcG9uc2USUwoSR2V0TWFuYWdlZERhdGFiYXNlEh0udjEuR2V0TWFuYWdlZERhdGFiYXNlUmVxdWVzdBoeLnYxLkdldE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlElwKFUNyZWF0ZU1hbmFnZWREYXRhYmFzZRIgLnYxLkNyZWF0ZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QaIS52MS5DcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJcChVEZWxldGVNYW5hZ2VkRGF0YWJhc2USIC52MS5EZWxldGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0GiEudjEuRGVsZXRlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USXAoVQmFja3VwTWFuYWdlZERhdGFiYXNlEiAudjEuQmFja3VwTWFuYWdlZERhdGFiYXNlUmVxdWVzdBohLnYxLkJhY2t1cE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEl8KFlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2USIS52MS5SZXN0b3JlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBoiLnYxLlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJoChlTZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzEiQudjEuU2V0TWFuYWdlZERhdGFiYXNlQmFja3Vwc1JlcXVlc3QaJS52MS5TZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzUmVzcG9uc2USbgobRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwEiYudjEuRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwUmVxdWVzdBonLnYxLkRlbGV0ZU1hbmFnZWREYXRhYmFzZUJhY2t1cFJlc3BvbnNlEmUKGFJldmVhbE1hbmFnZWREYXRhYmFzZVVyaRIjLnYxLlJldmVhbE1hbmFnZWREYXRhYmFzZVVyaVJlcXVlc3QaJC52MS5SZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmlSZXNwb25zZUJ8CgZjb20udjFCDURhdGFiYXNlUHJvdG9QAVo7Z2l0aHViLmNvbS9EMkxFMi9ub3JpeC9jb250cm9sLXBsYW5lL2ludGVybmFsL2dlbi92MTtwYWFzdjGiAgNWWFiqAgJWMcoCAlYx4gIOVjFcR1BCTWV0YWRhdGHqAgJWMWIGcHJvdG8z");
+  fileDesc("ChF2MS9kYXRhYmFzZS5wcm90bxICdjEihQMKD01hbmFnZWREYXRhYmFzZRIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEikKBmVuZ2luZRgDIAEoDjIZLnYxLk1hbmFnZWREYXRhYmFzZUVuZ2luZRIMCgRuYW1lGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIPCgdub2RlX2lkGAYgASgJEhMKC3ZvbHVtZV9wYXRoGAcgASgJEhcKD2JhY2t1cF9zY2hlZHVsZRgIIAEoCRIWCg5sYXN0X2JhY2t1cF9hdBgJIAEoAxIWCg5jb25uZWN0aW9uX3VyaRgKIAEoCRIRCglob3N0X3BvcnQYCyABKAUSFAoMY29udGFpbmVyX2lkGAwgASgJEhIKCmxhc3RfZXJyb3IYDSABKAkSEwoLYmFja3VwX2tlZXAYDiABKAUSFgoObmV4dF9iYWNrdXBfYXQYDyABKAMSFgoOZW52aXJvbm1lbnRfaWQYECABKAkSGAoQZW52aXJvbm1lbnRfbmFtZRgRIAEoCSIxChtMaXN0TWFuYWdlZERhdGFiYXNlc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSJGChxMaXN0TWFuYWdlZERhdGFiYXNlc1Jlc3BvbnNlEiYKCWRhdGFiYXNlcxgBIAMoCzITLnYxLk1hbmFnZWREYXRhYmFzZSInChlHZXRNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJIqMBChpHZXRNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZRIwCgpvcGVyYXRpb25zGAIgAygLMhwudjEuTWFuYWdlZERhdGFiYXNlT3BlcmF0aW9uEiwKCHJlcGxpY2FzGAMgAygLMhoudjEuTWFuYWdlZERhdGFiYXNlUmVwbGljYSLjAQoWTWFuYWdlZERhdGFiYXNlUmVwbGljYRIKCgJpZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhEKCW5vZGVfbmFtZRgDIAEoCRIOCgZzdGF0dXMYBCABKAkSEgoKbGFzdF9lcnJvchgFIAEoCRIRCgljb25uZWN0ZWQYBiABKAgSFAoMYmVoaW5kX2J5dGVzGAcgASgDEhIKCnNhZmVfdW50aWwYCCABKAMSEwoLdm9sdW1lX25hbWUYCSABKAkSEgoKY3JlYXRlZF9hdBgKIAEoAxIPCgdzdG9wcGVkGAsgASgIItQBChhNYW5hZ2VkRGF0YWJhc2VPcGVyYXRpb24SCgoCaWQYASABKAkSDAoEa2luZBgCIAEoCRIOCgZzdGF0dXMYAyABKAkSEQoJYmFja3VwX2lkGAQgASgJEgwKBGZpbGUYBSABKAkSDQoFZXJyb3IYBiABKAkSDgoGcmVtb3RlGAcgASgIEhIKCnNpemVfYnl0ZXMYCCABKAMSEgoKY3JlYXRlZF9hdBgJIAEoAxITCgtmaW5pc2hlZF9hdBgKIAEoAxIRCglzY2hlZHVsZWQYCyABKAgiLQofUmV2ZWFsTWFuYWdlZERhdGFiYXNlVXJpUmVxdWVzdBIKCgJpZBgBIAEoCSI6CiBSZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmlSZXNwb25zZRIWCg5jb25uZWN0aW9uX3VyaRgBIAEoCSKcAQocQ3JlYXRlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEikKBmVuZ2luZRgCIAEoDjIZLnYxLk1hbmFnZWREYXRhYmFzZUVuZ2luZRIMCgRuYW1lGAMgASgJEhcKD2JhY2t1cF9zY2hlZHVsZRgEIAEoCRIWCg5lbnZpcm9ubWVudF9pZBgFIAEoCSJGCh1DcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSIqChxEZWxldGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJIkYKHURlbGV0ZU1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlIioKHEJhY2t1cE1hbmFnZWREYXRhYmFzZVJlcXVlc3QSCgoCaWQYASABKAkiRgodQmFja3VwTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USJQoIZGF0YWJhc2UYASABKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2UiTgogU2V0TWFuYWdlZERhdGFiYXNlQmFja3Vwc1JlcXVlc3QSCgoCaWQYASABKAkSEAoIc2NoZWR1bGUYAiABKAkSDAoEa2VlcBgDIAEoBSJKCiFTZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzUmVzcG9uc2USJQoIZGF0YWJhc2UYASABKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2UiQwoiRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgliYWNrdXBfaWQYAiABKAkiJQojRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwUmVzcG9uc2UiPgodUmVzdG9yZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QSCgoCaWQYASABKAkSEQoJYmFja3VwX2lkGAIgASgJIkcKHlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSI/CiBBZGRNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJIlAKIUFkZE1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXNwb25zZRIrCgdyZXBsaWNhGAEgASgLMhoudjEuTWFuYWdlZERhdGFiYXNlUmVwbGljYSJFCiNSZW1vdmVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVxdWVzdBIKCgJpZBgBIAEoCRISCgpyZXBsaWNhX2lkGAIgASgJIiYKJFJlbW92ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXNwb25zZSJLCiRQcm9tb3RlTWFuYWdlZERhdGFiYXNlUmVwbGljYVJlcXVlc3QSCgoCaWQYASABKAkSFwoPcHJpbWFyeV9pc19sb3N0GAIgASgIIlQKJVByb21vdGVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVzcG9uc2USKwoHcmVwbGljYRgBIAEoCzIaLnYxLk1hbmFnZWREYXRhYmFzZVJlcGxpY2Eq9gEKFU1hbmFnZWREYXRhYmFzZUVuZ2luZRInCiNNQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9VTlNQRUNJRklFRBAAEiQKIE1BTkFHRURfREFUQUJBU0VfRU5HSU5FX1BPU1RHUkVTEAESIQodTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfTVlTUUwQAhIhCh1NQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9SRURJUxADEiMKH01BTkFHRURfREFUQUJBU0VfRU5HSU5FX01PTkdPREIQBBIjCh9NQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9NQVJJQURCEAUy0AkKD0RhdGFiYXNlU2VydmljZRJZChRMaXN0TWFuYWdlZERhdGFiYXNlcxIfLnYxLkxpc3RNYW5hZ2VkRGF0YWJhc2VzUmVxdWVzdBogLnYxLkxpc3RNYW5hZ2VkRGF0YWJhc2VzUmVzcG9uc2USUwoSR2V0TWFuYWdlZERhdGFiYXNlEh0udjEuR2V0TWFuYWdlZERhdGFiYXNlUmVxdWVzdBoeLnYxLkdldE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlElwKFUNyZWF0ZU1hbmFnZWREYXRhYmFzZRIgLnYxLkNyZWF0ZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QaIS52MS5DcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJcChVEZWxldGVNYW5hZ2VkRGF0YWJhc2USIC52MS5EZWxldGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0GiEudjEuRGVsZXRlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USXAoVQmFja3VwTWFuYWdlZERhdGFiYXNlEiAudjEuQmFja3VwTWFuYWdlZERhdGFiYXNlUmVxdWVzdBohLnYxLkJhY2t1cE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEl8KFlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2USIS52MS5SZXN0b3JlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBoiLnYxLlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJoChlTZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzEiQudjEuU2V0TWFuYWdlZERhdGFiYXNlQmFja3Vwc1JlcXVlc3QaJS52MS5TZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzUmVzcG9uc2USbgobRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwEiYudjEuRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwUmVxdWVzdBonLnYxLkRlbGV0ZU1hbmFnZWREYXRhYmFzZUJhY2t1cFJlc3BvbnNlEmUKGFJldmVhbE1hbmFnZWREYXRhYmFzZVVyaRIjLnYxLlJldmVhbE1hbmFnZWREYXRhYmFzZVVyaVJlcXVlc3QaJC52MS5SZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmlSZXNwb25zZRJoChlBZGRNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhEiQudjEuQWRkTWFuYWdlZERhdGFiYXNlUmVwbGljYVJlcXVlc3QaJS52MS5BZGRNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVzcG9uc2UScQocUmVtb3ZlTWFuYWdlZERhdGFiYXNlUmVwbGljYRInLnYxLlJlbW92ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXF1ZXN0GigudjEuUmVtb3ZlTWFuYWdlZERhdGFiYXNlUmVwbGljYVJlc3BvbnNlEnQKHVByb21vdGVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhEigudjEuUHJvbW90ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXF1ZXN0GikudjEuUHJvbW90ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXNwb25zZUJ8CgZjb20udjFCDURhdGFiYXNlUHJvdG9QAVo7Z2l0aHViLmNvbS9EMkxFMi9ub3JpeC9jb250cm9sLXBsYW5lL2ludGVybmFsL2dlbi92MTtwYWFzdjGiAgNWWFiqAgJWMcoCAlYx4gIOVjFcR1BCTWV0YWRhdGHqAgJWMWIGcHJvdG8z");
 
 /**
  * @generated from message v1.ManagedDatabase
@@ -183,6 +183,11 @@ export type GetManagedDatabaseResponse = Message<"v1.GetManagedDatabaseResponse"
    * @generated from field: repeated v1.ManagedDatabaseOperation operations = 2;
    */
   operations: ManagedDatabaseOperation[];
+
+  /**
+   * @generated from field: repeated v1.ManagedDatabaseReplica replicas = 3;
+   */
+  replicas: ManagedDatabaseReplica[];
 };
 
 /**
@@ -191,6 +196,86 @@ export type GetManagedDatabaseResponse = Message<"v1.GetManagedDatabaseResponse"
  */
 export const GetManagedDatabaseResponseSchema: GenMessage<GetManagedDatabaseResponse> = /*@__PURE__*/
   messageDesc(file_v1_database, 4);
+
+/**
+ * A live copy of a PostgreSQL database on another node (#738).
+ *
+ * @generated from message v1.ManagedDatabaseReplica
+ */
+export type ManagedDatabaseReplica = Message<"v1.ManagedDatabaseReplica"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string node_name = 3;
+   */
+  nodeName: string;
+
+  /**
+   * creating | ready | failed | stopping_primary | promoting | removing.
+   * old_primary: it was the main one until its replica took its place. It is stopped.
+   *
+   * @generated from field: string status = 4;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string last_error = 5;
+   */
+  lastError: string;
+
+  /**
+   * @generated from field: bool connected = 6;
+   */
+  connected: boolean;
+
+  /**
+   * What the main one wrote and the replica had not confirmed, the last time that Norix saw both.
+   *
+   * @generated from field: int64 behind_bytes = 7;
+   */
+  behindBytes: bigint;
+
+  /**
+   * What was written until this moment is in the replica. 0: it has no data yet.
+   *
+   * @generated from field: int64 safe_until = 8;
+   */
+  safeUntil: bigint;
+
+  /**
+   * The volume of Docker on its node.
+   *
+   * @generated from field: string volume_name = 9;
+   */
+  volumeName: string;
+
+  /**
+   * @generated from field: int64 created_at = 10;
+   */
+  createdAt: bigint;
+
+  /**
+   * The node of an old_primary confirmed that it does not run.
+   *
+   * @generated from field: bool stopped = 11;
+   */
+  stopped: boolean;
+};
+
+/**
+ * Describes the message v1.ManagedDatabaseReplica.
+ * Use `create(ManagedDatabaseReplicaSchema)` to create a new message.
+ */
+export const ManagedDatabaseReplicaSchema: GenMessage<ManagedDatabaseReplica> = /*@__PURE__*/
+  messageDesc(file_v1_database, 5);
 
 /**
  * A backup or a restore. The agent on the server of the database runs it.
@@ -271,7 +356,7 @@ export type ManagedDatabaseOperation = Message<"v1.ManagedDatabaseOperation"> & 
  * Use `create(ManagedDatabaseOperationSchema)` to create a new message.
  */
 export const ManagedDatabaseOperationSchema: GenMessage<ManagedDatabaseOperation> = /*@__PURE__*/
-  messageDesc(file_v1_database, 5);
+  messageDesc(file_v1_database, 6);
 
 /**
  * @generated from message v1.RevealManagedDatabaseUriRequest
@@ -288,7 +373,7 @@ export type RevealManagedDatabaseUriRequest = Message<"v1.RevealManagedDatabaseU
  * Use `create(RevealManagedDatabaseUriRequestSchema)` to create a new message.
  */
 export const RevealManagedDatabaseUriRequestSchema: GenMessage<RevealManagedDatabaseUriRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 6);
+  messageDesc(file_v1_database, 7);
 
 /**
  * @generated from message v1.RevealManagedDatabaseUriResponse
@@ -307,7 +392,7 @@ export type RevealManagedDatabaseUriResponse = Message<"v1.RevealManagedDatabase
  * Use `create(RevealManagedDatabaseUriResponseSchema)` to create a new message.
  */
 export const RevealManagedDatabaseUriResponseSchema: GenMessage<RevealManagedDatabaseUriResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 7);
+  messageDesc(file_v1_database, 8);
 
 /**
  * @generated from message v1.CreateManagedDatabaseRequest
@@ -348,7 +433,7 @@ export type CreateManagedDatabaseRequest = Message<"v1.CreateManagedDatabaseRequ
  * Use `create(CreateManagedDatabaseRequestSchema)` to create a new message.
  */
 export const CreateManagedDatabaseRequestSchema: GenMessage<CreateManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 8);
+  messageDesc(file_v1_database, 9);
 
 /**
  * @generated from message v1.CreateManagedDatabaseResponse
@@ -365,7 +450,7 @@ export type CreateManagedDatabaseResponse = Message<"v1.CreateManagedDatabaseRes
  * Use `create(CreateManagedDatabaseResponseSchema)` to create a new message.
  */
 export const CreateManagedDatabaseResponseSchema: GenMessage<CreateManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 9);
+  messageDesc(file_v1_database, 10);
 
 /**
  * @generated from message v1.DeleteManagedDatabaseRequest
@@ -382,7 +467,7 @@ export type DeleteManagedDatabaseRequest = Message<"v1.DeleteManagedDatabaseRequ
  * Use `create(DeleteManagedDatabaseRequestSchema)` to create a new message.
  */
 export const DeleteManagedDatabaseRequestSchema: GenMessage<DeleteManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 10);
+  messageDesc(file_v1_database, 11);
 
 /**
  * @generated from message v1.DeleteManagedDatabaseResponse
@@ -399,7 +484,7 @@ export type DeleteManagedDatabaseResponse = Message<"v1.DeleteManagedDatabaseRes
  * Use `create(DeleteManagedDatabaseResponseSchema)` to create a new message.
  */
 export const DeleteManagedDatabaseResponseSchema: GenMessage<DeleteManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 11);
+  messageDesc(file_v1_database, 12);
 
 /**
  * @generated from message v1.BackupManagedDatabaseRequest
@@ -416,7 +501,7 @@ export type BackupManagedDatabaseRequest = Message<"v1.BackupManagedDatabaseRequ
  * Use `create(BackupManagedDatabaseRequestSchema)` to create a new message.
  */
 export const BackupManagedDatabaseRequestSchema: GenMessage<BackupManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 12);
+  messageDesc(file_v1_database, 13);
 
 /**
  * @generated from message v1.BackupManagedDatabaseResponse
@@ -433,7 +518,7 @@ export type BackupManagedDatabaseResponse = Message<"v1.BackupManagedDatabaseRes
  * Use `create(BackupManagedDatabaseResponseSchema)` to create a new message.
  */
 export const BackupManagedDatabaseResponseSchema: GenMessage<BackupManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 13);
+  messageDesc(file_v1_database, 14);
 
 /**
  * @generated from message v1.SetManagedDatabaseBackupsRequest
@@ -464,7 +549,7 @@ export type SetManagedDatabaseBackupsRequest = Message<"v1.SetManagedDatabaseBac
  * Use `create(SetManagedDatabaseBackupsRequestSchema)` to create a new message.
  */
 export const SetManagedDatabaseBackupsRequestSchema: GenMessage<SetManagedDatabaseBackupsRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 14);
+  messageDesc(file_v1_database, 15);
 
 /**
  * @generated from message v1.SetManagedDatabaseBackupsResponse
@@ -481,7 +566,7 @@ export type SetManagedDatabaseBackupsResponse = Message<"v1.SetManagedDatabaseBa
  * Use `create(SetManagedDatabaseBackupsResponseSchema)` to create a new message.
  */
 export const SetManagedDatabaseBackupsResponseSchema: GenMessage<SetManagedDatabaseBackupsResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 15);
+  messageDesc(file_v1_database, 16);
 
 /**
  * @generated from message v1.DeleteManagedDatabaseBackupRequest
@@ -503,7 +588,7 @@ export type DeleteManagedDatabaseBackupRequest = Message<"v1.DeleteManagedDataba
  * Use `create(DeleteManagedDatabaseBackupRequestSchema)` to create a new message.
  */
 export const DeleteManagedDatabaseBackupRequestSchema: GenMessage<DeleteManagedDatabaseBackupRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 16);
+  messageDesc(file_v1_database, 17);
 
 /**
  * @generated from message v1.DeleteManagedDatabaseBackupResponse
@@ -516,7 +601,7 @@ export type DeleteManagedDatabaseBackupResponse = Message<"v1.DeleteManagedDatab
  * Use `create(DeleteManagedDatabaseBackupResponseSchema)` to create a new message.
  */
 export const DeleteManagedDatabaseBackupResponseSchema: GenMessage<DeleteManagedDatabaseBackupResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 17);
+  messageDesc(file_v1_database, 18);
 
 /**
  * @generated from message v1.RestoreManagedDatabaseRequest
@@ -540,7 +625,7 @@ export type RestoreManagedDatabaseRequest = Message<"v1.RestoreManagedDatabaseRe
  * Use `create(RestoreManagedDatabaseRequestSchema)` to create a new message.
  */
 export const RestoreManagedDatabaseRequestSchema: GenMessage<RestoreManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 18);
+  messageDesc(file_v1_database, 19);
 
 /**
  * @generated from message v1.RestoreManagedDatabaseResponse
@@ -557,7 +642,125 @@ export type RestoreManagedDatabaseResponse = Message<"v1.RestoreManagedDatabaseR
  * Use `create(RestoreManagedDatabaseResponseSchema)` to create a new message.
  */
 export const RestoreManagedDatabaseResponseSchema: GenMessage<RestoreManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 19);
+  messageDesc(file_v1_database, 20);
+
+/**
+ * @generated from message v1.AddManagedDatabaseReplicaRequest
+ */
+export type AddManagedDatabaseReplicaRequest = Message<"v1.AddManagedDatabaseReplicaRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Empty: Norix chooses one that is not the node of the database.
+   *
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+};
+
+/**
+ * Describes the message v1.AddManagedDatabaseReplicaRequest.
+ * Use `create(AddManagedDatabaseReplicaRequestSchema)` to create a new message.
+ */
+export const AddManagedDatabaseReplicaRequestSchema: GenMessage<AddManagedDatabaseReplicaRequest> = /*@__PURE__*/
+  messageDesc(file_v1_database, 21);
+
+/**
+ * @generated from message v1.AddManagedDatabaseReplicaResponse
+ */
+export type AddManagedDatabaseReplicaResponse = Message<"v1.AddManagedDatabaseReplicaResponse"> & {
+  /**
+   * @generated from field: v1.ManagedDatabaseReplica replica = 1;
+   */
+  replica?: ManagedDatabaseReplica | undefined;
+};
+
+/**
+ * Describes the message v1.AddManagedDatabaseReplicaResponse.
+ * Use `create(AddManagedDatabaseReplicaResponseSchema)` to create a new message.
+ */
+export const AddManagedDatabaseReplicaResponseSchema: GenMessage<AddManagedDatabaseReplicaResponse> = /*@__PURE__*/
+  messageDesc(file_v1_database, 22);
+
+/**
+ * @generated from message v1.RemoveManagedDatabaseReplicaRequest
+ */
+export type RemoveManagedDatabaseReplicaRequest = Message<"v1.RemoveManagedDatabaseReplicaRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string replica_id = 2;
+   */
+  replicaId: string;
+};
+
+/**
+ * Describes the message v1.RemoveManagedDatabaseReplicaRequest.
+ * Use `create(RemoveManagedDatabaseReplicaRequestSchema)` to create a new message.
+ */
+export const RemoveManagedDatabaseReplicaRequestSchema: GenMessage<RemoveManagedDatabaseReplicaRequest> = /*@__PURE__*/
+  messageDesc(file_v1_database, 23);
+
+/**
+ * @generated from message v1.RemoveManagedDatabaseReplicaResponse
+ */
+export type RemoveManagedDatabaseReplicaResponse = Message<"v1.RemoveManagedDatabaseReplicaResponse"> & {
+};
+
+/**
+ * Describes the message v1.RemoveManagedDatabaseReplicaResponse.
+ * Use `create(RemoveManagedDatabaseReplicaResponseSchema)` to create a new message.
+ */
+export const RemoveManagedDatabaseReplicaResponseSchema: GenMessage<RemoveManagedDatabaseReplicaResponse> = /*@__PURE__*/
+  messageDesc(file_v1_database, 24);
+
+/**
+ * @generated from message v1.PromoteManagedDatabaseReplicaRequest
+ */
+export type PromoteManagedDatabaseReplicaRequest = Message<"v1.PromoteManagedDatabaseReplicaRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The server of the main database is off or lost, and will not write again. What it wrote and did
+   * not reach the replica is lost.
+   *
+   * @generated from field: bool primary_is_lost = 2;
+   */
+  primaryIsLost: boolean;
+};
+
+/**
+ * Describes the message v1.PromoteManagedDatabaseReplicaRequest.
+ * Use `create(PromoteManagedDatabaseReplicaRequestSchema)` to create a new message.
+ */
+export const PromoteManagedDatabaseReplicaRequestSchema: GenMessage<PromoteManagedDatabaseReplicaRequest> = /*@__PURE__*/
+  messageDesc(file_v1_database, 25);
+
+/**
+ * @generated from message v1.PromoteManagedDatabaseReplicaResponse
+ */
+export type PromoteManagedDatabaseReplicaResponse = Message<"v1.PromoteManagedDatabaseReplicaResponse"> & {
+  /**
+   * @generated from field: v1.ManagedDatabaseReplica replica = 1;
+   */
+  replica?: ManagedDatabaseReplica | undefined;
+};
+
+/**
+ * Describes the message v1.PromoteManagedDatabaseReplicaResponse.
+ * Use `create(PromoteManagedDatabaseReplicaResponseSchema)` to create a new message.
+ */
+export const PromoteManagedDatabaseReplicaResponseSchema: GenMessage<PromoteManagedDatabaseReplicaResponse> = /*@__PURE__*/
+  messageDesc(file_v1_database, 26);
 
 /**
  * @generated from enum v1.ManagedDatabaseEngine
@@ -587,6 +790,11 @@ export enum ManagedDatabaseEngine {
    * @generated from enum value: MANAGED_DATABASE_ENGINE_MONGODB = 4;
    */
   MONGODB = 4,
+
+  /**
+   * @generated from enum value: MANAGED_DATABASE_ENGINE_MARIADB = 5;
+   */
+  MARIADB = 5,
 }
 
 /**
@@ -670,6 +878,30 @@ export const DatabaseService: GenService<{
     methodKind: "unary";
     input: typeof RevealManagedDatabaseUriRequestSchema;
     output: typeof RevealManagedDatabaseUriResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.DatabaseService.AddManagedDatabaseReplica
+   */
+  addManagedDatabaseReplica: {
+    methodKind: "unary";
+    input: typeof AddManagedDatabaseReplicaRequestSchema;
+    output: typeof AddManagedDatabaseReplicaResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.DatabaseService.RemoveManagedDatabaseReplica
+   */
+  removeManagedDatabaseReplica: {
+    methodKind: "unary";
+    input: typeof RemoveManagedDatabaseReplicaRequestSchema;
+    output: typeof RemoveManagedDatabaseReplicaResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.DatabaseService.PromoteManagedDatabaseReplica
+   */
+  promoteManagedDatabaseReplica: {
+    methodKind: "unary";
+    input: typeof PromoteManagedDatabaseReplicaRequestSchema;
+    output: typeof PromoteManagedDatabaseReplicaResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_v1_database, 0);

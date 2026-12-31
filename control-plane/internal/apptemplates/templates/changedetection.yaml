@@ -1,0 +1,11 @@
+id: changedetection
+name: changedetection.io
+category: observability
+description: Tells you when a web page changes, for example a price.
+image: ghcr.io/dgtlmoon/changedetection.io:0.71.5
+container_port: 5000
+memory_limit_mb: 512
+volumes:
+  - name: data
+    path: /datastore
+notes: It has no password at the start. Set one in Settings as soon as you open it.

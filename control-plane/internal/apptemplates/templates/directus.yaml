@@ -1,0 +1,29 @@
+id: directus
+name: Directus
+category: data
+description: A page and an API to manage the content of any app.
+image: directus/directus:12.8.0
+container_port: 8055
+memory_limit_mb: 768
+database: postgres
+env:
+  - key: DB_CLIENT
+    value: pg
+  - key: DB_CONNECTION_STRING
+    value: "{db.url}"
+    secret: true
+  - key: SECRET
+    secret: true
+    generate: true
+    description: Signs the sessions.
+  - key: ADMIN_EMAIL
+    value: admin@example.com
+    description: The first user.
+  - key: ADMIN_PASSWORD
+    secret: true
+    required: true
+    description: Password of the first user.
+volumes:
+  - name: uploads
+    path: /directus/uploads
+notes: Enter with admin@example.com and your password, and change the email in your profile.

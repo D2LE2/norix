@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -22,6 +23,10 @@ type assistantTool struct {
 type assistantArgs struct {
 	App, Project, Environment, Name, Image string
 	Lines, Port, Replicas                  int32
+
+	Sandbox, Template, Command, Path, Content string
+	Minutes, Seconds                          int32
+	Allow                                     []string
 }
 
 func text(about string) map[string]any { return map[string]any{"type": "string", "description": about} }
@@ -87,6 +92,7 @@ func init() { // not a literal: the tools call functions that use the map
 			run: assistantCall.scale,
 		},
 	}
+	maps.Copy(assistantTools, sandboxTools())
 }
 
 func (call assistantCall) mayChange() bool { return requireMutator(call.identity) == nil }
@@ -127,7 +133,7 @@ func (call assistantCall) run(tool assistantTool, name string, raw json.RawMessa
 	answer, err := tool.run(call, args)
 	if tool.changes {
 		// The API records what changed. This records that an assistant asked for it, also if it failed.
-		about := map[string]string{"assistant": call.name, "app": args.App + args.Name, "ok": fmt.Sprint(err == nil)}
+		about := map[string]string{"assistant": call.name, "app": args.App + args.Name + args.Sandbox, "ok": fmt.Sprint(err == nil)}
 		actor := db.AuditActor{UserID: call.identity.UserID, Email: call.identity.Email}
 		if failed := db.RecordAudit(call.ctx, call.appPool, call.identity.OrganizationID, "assistant."+strings.TrimPrefix(name, "norix_"), "assistant", call.name, actor, about); failed != nil {
 			slog.Error("record the change of an assistant", "error", failed)
@@ -273,23 +279,29 @@ func (call assistantCall) start(workload map[string]any) error {
 	}, nil)
 }
 
-func (call assistantCall) create(args assistantArgs) (any, error) {
-	type named struct{ ID, Name string }
-	pick := func(what, wanted string, from []named) (string, error) {
-		names := make([]string, len(from))
-		for i, item := range from {
-			if strings.EqualFold(item.Name, wanted) || wanted == "" && len(from) == 1 {
-				return item.ID, nil
-			}
-			names[i] = item.Name
+type named struct{ ID, Name string }
+
+func pick(what, wanted string, from []named) (string, error) {
+	names := make([]string, len(from))
+	for i, item := range from {
+		if strings.EqualFold(item.Name, wanted) || wanted == "" && len(from) == 1 {
+			return item.ID, nil
 		}
-		return "", fmt.Errorf("ask the person for the %s: %s", what, strings.Join(names, ", "))
+		names[i] = item.Name
 	}
+	return "", fmt.Errorf("ask the person for the %s: %s", what, strings.Join(names, ", "))
+}
+
+func (call assistantCall) project(wanted string) (string, error) {
 	var projects struct{ Projects []named }
 	if err := call.rpc("ProjectService/ListProjects", map[string]any{}, &projects); err != nil {
-		return nil, err
+		return "", err
 	}
-	project, err := pick("project", args.Project, projects.Projects)
+	return pick("project", wanted, projects.Projects)
+}
+
+func (call assistantCall) create(args assistantArgs) (any, error) {
+	project, err := call.project(args.Project)
 	if err != nil {
 		return nil, err
 	}

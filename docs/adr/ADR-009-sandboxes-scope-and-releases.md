@@ -8,6 +8,10 @@ Companion ADRs: [ADR-010](./ADR-010-sandbox-isolation-tiers.md) (isolation) · [
 
 > **Numbering note:** [ADR-008](https://github.com/D2LE2/norix/issues/356) is reserved for Serverless Functions (issue #356 / plan Fase 10). Sandbox ADRs start at **009**.
 
+## Update of 2026-12-30: the gVisor part ships in v1.0.0
+
+Everything that the table below gives to **v1.1.0**, and all of v1.2.0 (teams, integrations and Terraform), is now part of **v1.0.0**. Read `v1.0.0` where this page and ADR-010 and ADR-011 say v1.1.0 for that work. It is still beta, and gVisor is still its isolation. v1.3.0 and later do not change.
+
 ## Update of 2026-12-27: new distribution of the versions
 
 The sandboxes are now spread over more, smaller versions. **Where the text below names v1.1.0 or v1.2.0, this table is the valid one**, and the milestone of each issue decides. The rest of the decision does not change.
@@ -106,10 +110,13 @@ AI agents need a place to run generated code: install packages, run tests, start
 
 ## Open questions
 
-- Minimum supported Cloud Hypervisor version and its snapshot/restore limits.
-- Whether the data-plane proxy lives in the control plane or a separate edge service at scale.
-- Which agent frameworks to adapt first.
-- Concrete GitHub issues under [#338](https://github.com/D2LE2/norix/issues/338) (replace any draft `SBX-*` IDs when filed).
+| Question | Where it is decided |
+|---|---|
+| Oldest supported Cloud Hypervisor, and the limits of its snapshots | [#461](https://github.com/D2LE2/norix/issues/461) (v1.3.0) |
+| The proxy of the data: in the control plane or in a separate service | Answered in [ADR-011](./ADR-011-sandbox-control-plane-guest-snapshots.md#update-of-2026-12-29-the-channel-and-the-proxy-in-v110), [#462](https://github.com/D2LE2/norix/issues/462) |
+| Which agent frameworks first | [#442](https://github.com/D2LE2/norix/issues/442) (v1.5.0) |
+
+Issues that came after this ADR: the gate of v1.0.0 ([#470](https://github.com/D2LE2/norix/issues/470)), the KVM runner of the CI ([#471](https://github.com/D2LE2/norix/issues/471)), the compatibility of the guest protocol ([#472](https://github.com/D2LE2/norix/issues/472)) and the external security review ([#476](https://github.com/D2LE2/norix/issues/476)).
 
 ## References
 

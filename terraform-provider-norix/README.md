@@ -12,7 +12,9 @@ Talks Connect JSON + PAT (`norix_pat_…`), same contract as the Rust CLI and MC
 | `norix_workload` | Create / Update / Deploy / DeployFromGit / Delete / ListWorkloads |
 | `norix_domain` | AssignDomain / UnassignDomain / ListDomains |
 | `norix_join_token` | CreateJoinToken (agent enroll) |
-| `norix_node` | UpdateNodeSchedule / RevokeNodeToken (import enrolled node) |
+| `norix_node` | UpdateNodeSchedule / CordonNode / DeleteNode (a node that is already connected) |
+| `norix_database` | Create / List / Delete, SetManagedDatabaseBackups, RevealManagedDatabaseUri |
+| `norix_shared_variable` | List / Upsert / Delete of the variables of the organization, a team, a project or an environment |
 
 Data source: `data.norix_nodes` → ListNodes.
 
@@ -61,18 +63,31 @@ resource "norix_domain" "local" {
 }
 ```
 
+The settings of each one are in [`docs/`](docs/index.md), written from the code: after a change of a schema or of `examples/`, run `make docs` (it needs `terraform`). CI fails when they are old.
+
 ## Known limits
 
-- The provider cannot set variables, volumes, health checks or the update strategy. An update keeps the ones set in the dashboard.
+- The provider cannot set volumes, health checks or the update strategy. An update keeps the ones set in the panel.
+- It has no resource for the catalog of services: a `norix_workload` with the image of the service does the same.
+- The state has the values of `env_vars` and of the variables, and the addresses of the databases, in clear text. Encrypt it, and never save it in Git.
 
 ## Tests
 
 ```bash
 make test          # httptest unit tests
-# with CP + PAT:
-TF_ACC=1 NORIX_API=http://127.0.0.1:8080 NORIX_TOKEN=norix_pat_… make testacc
+# With a panel that has a node:
+NORIX_API=http://127.0.0.1:8080 NORIX_TOKEN=norix_pat_… make testacc
 ```
 
-## Registry publication
+In CI, the job *Managed databases smoke* starts a panel with a node and runs `make testacc` against it.
 
-HashiCorp Terraform Registry typically expects a **dedicated** public repo `terraform-provider-norix`, signed releases `vX.Y.Z`, and a GPG key. This monorepo ships the source + `make install` / `dev_overrides` path; publish from a split repo when ready (same pattern as typed SDKs leaving Norix core).
+## Registry
+
+Not published yet. What is ready: the docs, the manifest, and the files of a version, which `make release VERSION=1.0.0` leaves in `dist/` (Linux, macOS and Windows, with their checksums and the version inside).
+
+What a maintainer has to do, once ([how the Registry works](https://developer.hashicorp.com/terraform/registry/providers/publishing)):
+
+1. Create the public repository `terraform-provider-norix` with the content of this directory. The Registry reads nothing else.
+2. Create a GPG key (RSA or DSA), and add its public part to the Registry.
+3. For each version: `make release VERSION=X.Y.Z`, sign the checksums with `gpg --detach-sign terraform-provider-norix_X.Y.Z_SHA256SUMS`, and upload the zips, the manifest, the checksums and the `.sig` to a GitHub release with the tag `vX.Y.Z`.
+4. Sign in to the Registry with GitHub and publish the provider. After that, it reads each new release alone.

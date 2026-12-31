@@ -1,22 +1,36 @@
 # @norix/sdk (TypeScript SDK)
 
-Minimal client for the Norix control plane, built on `fetch` with no runtime dependencies.
+Run code apart from the rest, in a [sandbox](../../docs/user/sandboxes.md) of your Norix. It uses `fetch` and nothing else: Node 22, Bun, Deno or a browser.
 
-> These SDKs (Go, Python, TypeScript) are minimal, experimental clients. Their API may change without notice.
+> Experimental: its functions may change without notice. It is not on npm: build it from a copy of the repository.
 
-The package is private (not published to npm). Import it from a checkout, for example through a workspace or a relative path to `sdk/typescript/src/index.ts`.
-
-```ts
-import { NorixClient } from "@norix/sdk";
-
-const client = new NorixClient({ baseUrl: "http://127.0.0.1:8080", token: process.env.NORIX_TOKEN });
-console.log(await client.health());
-console.log(await client.status());
-console.log(await client.listProjects());
-console.log(await client.listWorkloads("<project-id>"));
-console.log(await client.listSandboxes("<project-id>"));
-await client.createSandbox({ projectId: "<project-id>", name: "lab", template: "python", ttlSeconds: 1800 });
-console.log(await client.queryLogs("", 100));
+```bash
+cd sdk/typescript && bun install && bun run build
 ```
 
-`token` is a personal access token (`norix_pat_…`), sent as `Authorization: Bearer`. API calls use Connect JSON under `/api/`.
+```ts
+import { NorixClient, NorixError } from "@norix/sdk";
+
+const client = new NorixClient({ baseUrl: "https://panel.example.com", token: process.env.NORIX_TOKEN });
+const box = await client.createSandbox({ projectId: "<project-id>", template: "node", egressAllow: ["registry.npmjs.org:443"] });
+try {
+  await box.write("/root/main.js", "console.log(6 * 7)");
+  const { stdout, exitCode } = await box.run("node /root/main.js");
+
+  // The output while it runs. The last one is how it ended.
+  for await (const part of box.stream("npm install left-pad", { timeoutSeconds: 300 })) console.log(part);
+
+  const out = await (await box.read("/root/out.csv")).text();
+  console.log(await box.expose(8000)); // Its address and its token.
+} finally {
+  await box.destroy();
+}
+```
+
+`run` gives a text to the shell; with a list, `box.run(["ls", "-l"])`, there is no shell. A command that ends badly is not an exception: look at `exitCode`. When Norix cannot do something, it throws a `NorixError` with a `reason` that does not change, such as `ISOLATION` or `NOT_RUNNING`.
+
+Also `stop`, `start`, `extend`, `setEgress`, `files`, `makeDir`, `remove`, `closePort`, `terminal`, and `client.listSandboxes()` and `client.getSandbox(id)`.
+
+Do not put an access token in a page that other people open: it can do in the panel the same as you.
+
+Tests: `bun run check`.

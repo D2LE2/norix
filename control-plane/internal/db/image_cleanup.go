@@ -66,7 +66,7 @@ func ListImagesToKeep(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID 
 	if value, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("NORIX_BUILD_CACHE_MB")), 10, 64); err == nil && value >= 0 {
 		out.BuildCacheMB = value
 	}
-	for _, engine := range []string{"postgres", "mysql", "redis", "mongodb"} {
+	for _, engine := range []string{"postgres", "mysql", "mariadb", "redis", "mongodb"} {
 		if image, err := CatalogImageForEngine(engine); err == nil {
 			out.Keep = append(out.Keep, image)
 		}

@@ -16,7 +16,7 @@ var ErrNodeHasActiveWorkloads = errors.New("node still has assigned workloads")
 // ErrCannotDeleteLocalNode is returned when attempting to remove the embedded local node.
 var ErrCannotDeleteLocalNode = errors.New("cannot delete the local control-plane node")
 
-// assignedToNode returns the names of what still needs the node: applications, stacks and databases (#221, #345).
+// assignedToNode returns the names of what still needs the node: applications, stacks, databases and sandboxes (#221, #345, #401).
 // An old copy of a drain counts until the new one works (#578). What is being deleted counts only while the
 // node can still confirm it.
 func assignedToNode(ctx context.Context, tx pgx.Tx, nodeID string) ([]string, error) {
@@ -35,8 +35,14 @@ func assignedToNode(ctx context.Context, tx pgx.Tx, nodeID string) ([]string, er
 		SELECT d.name FROM managed_databases d JOIN nodes n ON n.id = d.node_id
 		WHERE d.node_id = $1::uuid AND (d.status <> 'deleting' OR n.status = 'online')
 		UNION
+		SELECT d.name || ' (replica)' FROM managed_database_replicas r JOIN managed_databases d ON d.id = r.database_id JOIN nodes n ON n.id = r.node_id
+		WHERE r.node_id = $1::uuid AND NOT r.stopped AND (r.status NOT IN ('removing', 'old_primary') OR n.status = 'online')
+		UNION
 		SELECT w.name FROM replica_leftovers l JOIN workloads w ON w.id = l.workload_id JOIN nodes n ON n.id = l.node_id
 		WHERE l.node_id = $1::uuid AND n.status = 'online'
+		UNION
+		SELECT 'sandbox ' || name FROM sandboxes
+		WHERE node_id = $1::uuid AND state NOT IN ('expired', 'deleted') AND expires_at > NOW()
 		ORDER BY 1`, nodeID)
 	if err != nil {
 		return nil, fmt.Errorf("list what the node runs: %w", err)

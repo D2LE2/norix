@@ -5,6 +5,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -45,6 +46,9 @@ type Template struct {
 	DefaultWorkloadName string   `yaml:"default_workload_name"`
 	Env                 []EnvVar `yaml:"env"`
 	Volumes             []Volume `yaml:"volumes"`
+	// Database is the engine that the app needs: postgres, mysql or mariadb. Norix creates it, and the
+	// variables read it as {db.url}, {db.host}, {db.port}, {db.user}, {db.password} and {db.name}.
+	Database string `yaml:"database"`
 	// Readiness is how Norix checks that the application answers: "http" (the default) or "tcp".
 	Readiness string `yaml:"readiness"`
 	Notes     string `yaml:"notes"`
@@ -121,6 +125,21 @@ func validateTemplate(tpl *Template) error {
 	default:
 		return fmt.Errorf("readiness must be http or tcp")
 	}
+	switch tpl.Database {
+	case "", "postgres", "mysql", "mariadb":
+	default:
+		return fmt.Errorf("database must be postgres, mysql or mariadb")
+	}
+	usesDatabase := false
+	for _, e := range tpl.Env {
+		usesDatabase = usesDatabase || e.FromDatabase()
+	}
+	if usesDatabase != (tpl.Database != "") {
+		return fmt.Errorf("database and the variables that read it go together")
+	}
+	if name := tpl.Image[strings.LastIndex(tpl.Image, "/")+1:]; !strings.Contains(name, ":") || strings.HasSuffix(name, ":latest") {
+		return fmt.Errorf("image %q needs a version", tpl.Image)
+	}
 	if tpl.ContainerPort <= 0 {
 		tpl.ContainerPort = 80
 	}
@@ -136,12 +155,42 @@ func validateTemplate(tpl *Template) error {
 	return nil
 }
 
+// FromDatabase is true for a variable that reads the database of the app.
+func (e EnvVar) FromDatabase() bool { return strings.Contains(e.Value, "{db.") }
+
+// NeedsDatabase is false when the person already wrote the address of theirs.
+func (t Template) NeedsDatabase(overrides map[string]string) bool {
+	for _, e := range t.Env {
+		if e.FromDatabase() && strings.TrimSpace(overrides[e.Key]) == "" {
+			return true
+		}
+	}
+	return false
+}
+
+// DatabaseValues are the parts of the address of a database, with the names that the templates use.
+func DatabaseValues(address string) (map[string]string, error) {
+	parsed, err := url.Parse(address)
+	if err != nil {
+		return nil, fmt.Errorf("the address of the database is not valid") // never with it: it has the password
+	}
+	password, _ := parsed.User.Password()
+	return map[string]string{
+		"{db.url}": address, "{db.host}": parsed.Hostname(), "{db.port}": parsed.Port(), "{db.user}": parsed.User.Username(),
+		"{db.password}": password, "{db.name}": strings.TrimPrefix(parsed.Path, "/"),
+	}, nil
+}
+
 // EnvMap builds the variables of the application: defaults, then overrides, then generated secrets.
-func (t Template) EnvMap(overrides map[string]string) (map[string]string, error) {
+// database has the values of DatabaseValues, or is nil.
+func (t Template) EnvMap(overrides, database map[string]string) (map[string]string, error) {
 	out := make(map[string]string)
 	for _, e := range t.Env {
 		if k := strings.TrimSpace(e.Key); k != "" {
 			out[k] = e.Value
+			for name, value := range database {
+				out[k] = strings.ReplaceAll(out[k], name, value)
+			}
 		}
 	}
 	for k, v := range overrides {

@@ -1,0 +1,1 @@
+terraform import norix_database.main PROJECT_ID/DATABASE_ID

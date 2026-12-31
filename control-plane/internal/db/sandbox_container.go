@@ -12,11 +12,16 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/D2LE2/norix/control-plane/internal/sandboxagents"
 )
 
-// maxSandboxOutput is what a command can print. The rest is dropped, or one command could fill the
+// SandboxAgentPrefix goes before the id of a coding agent in the template of its sandbox.
+const SandboxAgentPrefix = "agent:"
+
+// MaxSandboxOutput is what a command can print. The rest is dropped, or one command could fill the
 // memory of the control plane.
-const maxSandboxOutput = 1 << 20
+const MaxSandboxOutput = 1 << 20
 
 // ErrNoContainerEngine means that this server cannot run sandboxes.
 var ErrNoContainerEngine = errors.New("sandboxes need Docker on the server of the control plane")
@@ -67,6 +72,10 @@ func SandboxesAvailable(ctx context.Context) bool {
 }
 
 func sandboxImageForTemplate(template string) string {
+	if id, ok := strings.CutPrefix(template, SandboxAgentPrefix); ok {
+		agent, _ := sandboxagents.ByID(id)
+		return agent.Image
+	}
 	switch strings.ToLower(strings.TrimSpace(template)) {
 	case "python", "python3":
 		return "python:3.12-alpine"
@@ -229,14 +238,14 @@ func writtenBySandboxes(ctx context.Context, names []string) (map[string]int64, 
 type limitedOutput struct{ buf bytes.Buffer }
 
 func (o *limitedOutput) Write(p []byte) (int, error) {
-	if free := maxSandboxOutput - o.buf.Len(); free > 0 {
+	if free := MaxSandboxOutput - o.buf.Len(); free > 0 {
 		o.buf.Write(p[:min(free, len(p))])
 	}
 	return len(p), nil
 }
 
 func (o *limitedOutput) String() string {
-	if o.buf.Len() >= maxSandboxOutput {
+	if o.buf.Len() >= MaxSandboxOutput {
 		return o.buf.String() + "\n(output cut at 1 MiB)\n"
 	}
 	return o.buf.String()

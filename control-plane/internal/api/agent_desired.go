@@ -101,8 +101,16 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 	}
 	out.ManagedDatabases = make([]*paasv1.DesiredManagedDatabase, 0, len(desiredDBs))
 	for _, item := range desiredDBs {
+		var replication *paasv1.DesiredReplication
+		if r := item.Replication; r != nil {
+			replication = &paasv1.DesiredReplication{
+				Role: r.Role, Generation: r.Generation, Host: r.Host, Port: r.Port, Password: r.Password,
+				Certificate: r.Certificate, PrivateKey: r.PrivateKey, Slot: r.Slot, Image: r.Image, RequiredLsn: r.RequiredLSN,
+			}
+		}
 		out.ManagedDatabases = append(out.ManagedDatabases, &paasv1.DesiredManagedDatabase{
-			Id: item.ID, ProjectId: item.ProjectID, Name: item.Name, Engine: item.Engine,
+			Replication: replication,
+			Id:          item.ID, ProjectId: item.ProjectID, Name: item.Name, Engine: item.Engine,
 			Image: item.Image, EnvVars: item.EnvVars, Command: item.Command,
 			HostPort: item.HostPort, ContainerPort: item.ContainerPort,
 			VolumeName: item.VolumeName, VolumeMountPath: item.VolumeMountPath, Action: item.Action,
@@ -209,7 +217,8 @@ func fingerprintDesired(snap desiredSnapshot) string {
 	}
 	mdb := make([]string, 0, len(snap.ManagedDatabases))
 	for _, d := range snap.ManagedDatabases {
-		mdb = append(mdb, fmt.Sprintf("%s:%s:%s:%s:%v", d.GetId(), d.GetAction(), d.GetImage(), d.GetOperationId(), d.GetDeleteBackupFiles()))
+		mdb = append(mdb, fmt.Sprintf("%s:%s:%s:%s:%v:%s:%d", d.GetId(), d.GetAction(), d.GetImage(), d.GetOperationId(), d.GetDeleteBackupFiles(),
+			d.GetReplication().GetRole(), d.GetReplication().GetGeneration()))
 	}
 	sort.Strings(mdb)
 	for _, d := range mdb {

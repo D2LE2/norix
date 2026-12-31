@@ -1,0 +1,17 @@
+id: freshrss
+name: FreshRSS
+category: reading
+description: Reads the news of all your websites in one place.
+image: freshrss/freshrss:1.31.1-alpine
+container_port: 80
+memory_limit_mb: 256
+volumes:
+  - name: data
+    path: /var/www/FreshRSS/data
+  - name: extensions
+    path: /var/www/FreshRSS/extensions
+env:
+  - key: CRON_MIN
+    value: "3,33"
+    description: Minutes of each hour when it looks for news.
+notes: Finish the installation on the first visit. Choose SQLite, that needs nothing else.

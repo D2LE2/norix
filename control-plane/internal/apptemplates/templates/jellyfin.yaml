@@ -1,0 +1,16 @@
+id: jellyfin
+name: Jellyfin
+category: media
+description: Your films, series and music on any screen.
+image: jellyfin/jellyfin:12.4
+container_port: 8096
+memory_limit_mb: 2048
+cpu_shares: 1024
+volumes:
+  - name: config
+    path: /config
+  - name: cache
+    path: /cache
+  - name: media
+    path: /media
+notes: Finish the installation on the first visit. Your films go in /media, which is a volume.

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/team.proto.
  */
 export const file_v1_team: GenFile = /*@__PURE__*/
-  fileDesc("Cg12MS90ZWFtLnByb3RvEgJ2MSJCCgRUZWFtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2x1ZxgDIAEoCRISCgppc19kZWZhdWx0GAQgASgIIkgKClRlYW1NZW1iZXISDwoHdXNlcl9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHJvbGUYBCABKAkiswEKCVRlYW1RdW90YRIPCgd0ZWFtX2lkGAEgASgJEg8KB21heF9jcHUYAiABKAUSFQoNbWF4X21lbW9yeV9tYhgDIAEoAxITCgttYXhfZGlza19nYhgEIAEoAxIVCg1tYXhfc2FuZGJveGVzGAUgASgFEhQKDG1heF9wcmV2aWV3cxgGIAEoBRIVCg1tYXhfd29ya2xvYWRzGAcgASgFEhQKDG1heF9yZXBsaWNhcxgIIAEoBSK6AQoJVGVhbVVzYWdlEg8KB3RlYW1faWQYASABKAkSEAoIY3B1X3VzZWQYAiABKAUSFgoObWVtb3J5X21iX3VzZWQYAyABKAMSFAoMZGlza19nYl91c2VkGAQgASgDEhYKDnNhbmRib3hlc191c2VkGAUgASgFEhUKDXByZXZpZXdzX3VzZWQYBiABKAUSFgoOd29ya2xvYWRzX3VzZWQYByABKAUSFQoNcmVwbGljYXNfdXNlZBgIIAEoBSLPAQoLU1NPUHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEhIKCmlzc3Vlcl91cmwYBCABKAkSEQoJY2xpZW50X2lkGAUgASgJEg8KB2VuYWJsZWQYBiABKAgSLwoIbWV0YWRhdGEYByADKAsyHS52MS5TU09Qcm92aWRlci5NZXRhZGF0YUVudHJ5Gi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASISChBMaXN0VGVhbXNSZXF1ZXN0IiwKEUxpc3RUZWFtc1Jlc3BvbnNlEhcKBXRlYW1zGAEgAygLMggudjEuVGVhbSIvChFDcmVhdGVUZWFtUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBHNsdWcYAiABKAkiLAoSQ3JlYXRlVGVhbVJlc3BvbnNlEhYKBHRlYW0YASABKAsyCC52MS5UZWFtIkkKFEFkZFRlYW1NZW1iZXJSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSEgoKdXNlcl9lbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIjcKFUFkZFRlYW1NZW1iZXJSZXNwb25zZRIeCgZtZW1iZXIYASABKAsyDi52MS5UZWFtTWVtYmVyIikKFkxpc3RUZWFtTWVtYmVyc1JlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSI6ChdMaXN0VGVhbU1lbWJlcnNSZXNwb25zZRIfCgdtZW1iZXJzGAEgAygLMg4udjEuVGVhbU1lbWJlciIzChNTZXRUZWFtUXVvdGFSZXF1ZXN0EhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIjQKFFNldFRlYW1RdW90YVJlc3BvbnNlEhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIiYKE0dldFRlYW1Vc2FnZVJlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSJSChRHZXRUZWFtVXNhZ2VSZXNwb25zZRIcCgV1c2FnZRgBIAEoCzINLnYxLlRlYW1Vc2FnZRIcCgVxdW90YRgCIAEoCzINLnYxLlRlYW1RdW90YSIZChdMaXN0U1NPUHJvdmlkZXJzUmVxdWVzdCI+ChhMaXN0U1NPUHJvdmlkZXJzUmVzcG9uc2USIgoJcHJvdmlkZXJzGAEgAygLMg8udjEuU1NPUHJvdmlkZXIiVAoYVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0EiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXISFQoNY2xpZW50X3NlY3JldBgCIAEoCSI+ChlVcHNlcnRTU09Qcm92aWRlclJlc3BvbnNlEiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXIiKQoRRW5hYmxlVE9UUFJlcXVlc3QSFAoMY3VycmVudF9jb2RlGAEgASgJIjkKEkVuYWJsZVRPVFBSZXNwb25zZRIOCgZzZWNyZXQYASABKAkSEwoLb3RwYXV0aF91cmwYAiABKAkiIQoRVmVyaWZ5VE9UUFJlcXVlc3QSDAoEY29kZRgBIAEoCSImChJWZXJpZnlUT1RQUmVzcG9uc2USEAoIdmVyaWZpZWQYASABKAgiRAoTU2hhcmVkVmFyaWFibGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkSEQoJaXNfc2VjcmV0GAMgASgIIigKJkxpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXF1ZXN0IlMKJ0xpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRIoCgdlbnRyaWVzGAEgAygLMhcudjEuU2hhcmVkVmFyaWFibGVFbnRyeSJYCidVcHNlcnRPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlcXVlc3QSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJEhEKCWlzX3NlY3JldBgDIAEoCCJSCihVcHNlcnRPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlc3BvbnNlEiYKBWVudHJ5GAEgASgLMhcudjEuU2hhcmVkVmFyaWFibGVFbnRyeSI2CidEZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlcXVlc3QSCwoDa2V5GAEgASgJIioKKERlbGV0ZU9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVzcG9uc2UiMQoeTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkiSwofTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRIoCgdlbnRyaWVzGAEgAygLMhcudjEuU2hhcmVkVmFyaWFibGVFbnRyeSJhCh9VcHNlcnRUZWFtU2hhcmVkVmFyaWFibGVSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSCwoDa2V5GAIgASgJEg0KBXZhbHVlGAMgASgJEhEKCWlzX3NlY3JldBgEIAEoCCJKCiBVcHNlcnRUZWFtU2hhcmVkVmFyaWFibGVSZXNwb25zZRImCgVlbnRyeRgBIAEoCzIXLnYxLlNoYXJlZFZhcmlhYmxlRW50cnkiPwofRGVsZXRlVGVhbVNoYXJlZFZhcmlhYmxlUmVxdWVzdBIPCgd0ZWFtX2lkGAEgASgJEgsKA2tleRgCIAEoCSIiCiBEZWxldGVUZWFtU2hhcmVkVmFyaWFibGVSZXNwb25zZSJxChZTaGFyZWRWYXJpYWJsZUtleVVzYWdlEhAKCHN0b3JlX2lkGAEgASgJEhIKCnNjb3BlX3R5cGUYAiABKAkSCwoDa2V5GAMgASgJEhEKCXJlZl9jb3VudBgEIAEoBRIRCglpc19zZWNyZXQYBSABKAgidwodU2hhcmVkVmFyaWFibGVDYXRhbG9nU3RhdEl0ZW0SEAoIc3RvcmVfaWQYASABKAkSEgoKc2NvcGVfdHlwZRgCIAEoCRIQCghzY29wZV9pZBgDIAEoCRILCgNrZXkYBCABKAkSEQoJaXNfc2VjcmV0GAUgASgIIiQKIkdldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0c1JlcXVlc3Qi5AIKI0dldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0c1Jlc3BvbnNlEk8KDWtleXNfYnlfc2NvcGUYASADKAsyOC52MS5HZXRTaGFyZWRWYXJpYWJsZVVzYWdlU3RhdHNSZXNwb25zZS5LZXlzQnlTY29wZUVudHJ5EhIKCnRvdGFsX2tleXMYAiABKAUSEgoKdG90YWxfcmVmcxgDIAEoBRIWCg5hcHBzX3dpdGhfcmVmcxgEIAEoBRI5ChV0b3Bfa2V5c19ieV9yZWZfY291bnQYBSADKAsyGi52MS5TaGFyZWRWYXJpYWJsZUtleVVzYWdlEj0KEnVudXNlZF9zaGFyZWRfa2V5cxgGIAMoCzIhLnYxLlNoYXJlZFZhcmlhYmxlQ2F0YWxvZ1N0YXRJdGVtGjIKEEtleXNCeVNjb3BlRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ATLTCwoLVGVhbVNlcnZpY2USOAoJTGlzdFRlYW1zEhQudjEuTGlzdFRlYW1zUmVxdWVzdBoVLnYxLkxpc3RUZWFtc1Jlc3BvbnNlEjsKCkNyZWF0ZVRlYW0SFS52MS5DcmVhdGVUZWFtUmVxdWVzdBoWLnYxLkNyZWF0ZVRlYW1SZXNwb25zZRJECg1BZGRUZWFtTWVtYmVyEhgudjEuQWRkVGVhbU1lbWJlclJlcXVlc3QaGS52MS5BZGRUZWFtTWVtYmVyUmVzcG9uc2USSgoPTGlzdFRlYW1NZW1iZXJzEhoudjEuTGlzdFRlYW1NZW1iZXJzUmVxdWVzdBobLnYxLkxpc3RUZWFtTWVtYmVyc1Jlc3BvbnNlEkEKDFNldFRlYW1RdW90YRIXLnYxLlNldFRlYW1RdW90YVJlcXVlc3QaGC52MS5TZXRUZWFtUXVvdGFSZXNwb25zZRJBCgxHZXRUZWFtVXNhZ2USFy52MS5HZXRUZWFtVXNhZ2VSZXF1ZXN0GhgudjEuR2V0VGVhbVVzYWdlUmVzcG9uc2USTQoQTGlzdFNTT1Byb3ZpZGVycxIbLnYxLkxpc3RTU09Qcm92aWRlcnNSZXF1ZXN0GhwudjEuTGlzdFNTT1Byb3ZpZGVyc1Jlc3BvbnNlElAKEVVwc2VydFNTT1Byb3ZpZGVyEhwudjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0Gh0udjEuVXBzZXJ0U1NPUHJvdmlkZXJSZXNwb25zZRI7CgpFbmFibGVUT1RQEhUudjEuRW5hYmxlVE9UUFJlcXVlc3QaFi52MS5FbmFibGVUT1RQUmVzcG9uc2USOwoKVmVyaWZ5VE9UUBIVLnYxLlZlcmlmeVRPVFBSZXF1ZXN0GhYudjEuVmVyaWZ5VE9UUFJlc3BvbnNlEnoKH0xpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXMSKi52MS5MaXN0T3JnYW5pemF0aW9uU2hhcmVkVmFyaWFibGVzUmVxdWVzdBorLnYxLkxpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRJ9CiBVcHNlcnRPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZRIrLnYxLlVwc2VydE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVxdWVzdBosLnYxLlVwc2VydE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVzcG9uc2USfQogRGVsZXRlT3JnYW5pemF0aW9uU2hhcmVkVmFyaWFibGUSKy52MS5EZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlcXVlc3QaLC52MS5EZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlc3BvbnNlEmIKF0xpc3RUZWFtU2hhcmVkVmFyaWFibGVzEiIudjEuTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXF1ZXN0GiMudjEuTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRJlChhVcHNlcnRUZWFtU2hhcmVkVmFyaWFibGUSIy52MS5VcHNlcnRUZWFtU2hhcmVkVmFyaWFibGVSZXF1ZXN0GiQudjEuVXBzZXJ0VGVhbVNoYXJlZFZhcmlhYmxlUmVzcG9uc2USZQoYRGVsZXRlVGVhbVNoYXJlZFZhcmlhYmxlEiMudjEuRGVsZXRlVGVhbVNoYXJlZFZhcmlhYmxlUmVxdWVzdBokLnYxLkRlbGV0ZVRlYW1TaGFyZWRWYXJpYWJsZVJlc3BvbnNlEm4KG0dldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0cxImLnYxLkdldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0c1JlcXVlc3QaJy52MS5HZXRTaGFyZWRWYXJpYWJsZVVzYWdlU3RhdHNSZXNwb25zZUJ4CgZjb20udjFCCVRlYW1Qcm90b1ABWjtnaXRodWIuY29tL0QyTEUyL25vcml4L2NvbnRyb2wtcGxhbmUvaW50ZXJuYWwvZ2VuL3YxO3BhYXN2MaICA1ZYWKoCAlYxygICVjHiAg5WMVxHUEJNZXRhZGF0YeoCAlYxYgZwcm90bzM");
+  fileDesc("Cg12MS90ZWFtLnByb3RvEgJ2MSJCCgRUZWFtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2x1ZxgDIAEoCRISCgppc19kZWZhdWx0GAQgASgIIkgKClRlYW1NZW1iZXISDwoHdXNlcl9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHJvbGUYBCABKAkiswEKCVRlYW1RdW90YRIPCgd0ZWFtX2lkGAEgASgJEg8KB21heF9jcHUYAiABKAUSFQoNbWF4X21lbW9yeV9tYhgDIAEoAxITCgttYXhfZGlza19nYhgEIAEoAxIVCg1tYXhfc2FuZGJveGVzGAUgASgFEhQKDG1heF9wcmV2aWV3cxgGIAEoBRIVCg1tYXhfd29ya2xvYWRzGAcgASgFEhQKDG1heF9yZXBsaWNhcxgIIAEoBSK6AQoJVGVhbVVzYWdlEg8KB3RlYW1faWQYASABKAkSEAoIY3B1X3VzZWQYAiABKAUSFgoObWVtb3J5X21iX3VzZWQYAyABKAMSFAoMZGlza19nYl91c2VkGAQgASgDEhYKDnNhbmRib3hlc191c2VkGAUgASgFEhUKDXByZXZpZXdzX3VzZWQYBiABKAUSFgoOd29ya2xvYWRzX3VzZWQYByABKAUSFQoNcmVwbGljYXNfdXNlZBgIIAEoBSLPAQoLU1NPUHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEhIKCmlzc3Vlcl91cmwYBCABKAkSEQoJY2xpZW50X2lkGAUgASgJEg8KB2VuYWJsZWQYBiABKAgSLwoIbWV0YWRhdGEYByADKAsyHS52MS5TU09Qcm92aWRlci5NZXRhZGF0YUVudHJ5Gi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASISChBMaXN0VGVhbXNSZXF1ZXN0IiwKEUxpc3RUZWFtc1Jlc3BvbnNlEhcKBXRlYW1zGAEgAygLMggudjEuVGVhbSIvChFDcmVhdGVUZWFtUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBHNsdWcYAiABKAkiLAoSQ3JlYXRlVGVhbVJlc3BvbnNlEhYKBHRlYW0YASABKAsyCC52MS5UZWFtIkkKFEFkZFRlYW1NZW1iZXJSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSEgoKdXNlcl9lbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIjcKFUFkZFRlYW1NZW1iZXJSZXNwb25zZRIeCgZtZW1iZXIYASABKAsyDi52MS5UZWFtTWVtYmVyIikKFkxpc3RUZWFtTWVtYmVyc1JlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSI6ChdMaXN0VGVhbU1lbWJlcnNSZXNwb25zZRIfCgdtZW1iZXJzGAEgAygLMg4udjEuVGVhbU1lbWJlciIzChNTZXRUZWFtUXVvdGFSZXF1ZXN0EhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIjQKFFNldFRlYW1RdW90YVJlc3BvbnNlEhwKBXF1b3RhGAEgASgLMg0udjEuVGVhbVF1b3RhIiYKE0dldFRlYW1Vc2FnZVJlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCSJSChRHZXRUZWFtVXNhZ2VSZXNwb25zZRIcCgV1c2FnZRgBIAEoCzINLnYxLlRlYW1Vc2FnZRIcCgVxdW90YRgCIAEoCzINLnYxLlRlYW1RdW90YSIZChdMaXN0U1NPUHJvdmlkZXJzUmVxdWVzdCI+ChhMaXN0U1NPUHJvdmlkZXJzUmVzcG9uc2USIgoJcHJvdmlkZXJzGAEgAygLMg8udjEuU1NPUHJvdmlkZXIiVAoYVXBzZXJ0U1NPUHJvdmlkZXJSZXF1ZXN0EiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXISFQoNY2xpZW50X3NlY3JldBgCIAEoCSI+ChlVcHNlcnRTU09Qcm92aWRlclJlc3BvbnNlEiEKCHByb3ZpZGVyGAEgASgLMg8udjEuU1NPUHJvdmlkZXIiKQoRRW5hYmxlVE9UUFJlcXVlc3QSFAoMY3VycmVudF9jb2RlGAEgASgJIjkKEkVuYWJsZVRPVFBSZXNwb25zZRIOCgZzZWNyZXQYASABKAkSEwoLb3RwYXV0aF91cmwYAiABKAkiIQoRVmVyaWZ5VE9UUFJlcXVlc3QSDAoEY29kZRgBIAEoCSImChJWZXJpZnlUT1RQUmVzcG9uc2USEAoIdmVyaWZpZWQYASABKAgiRAoTU2hhcmVkVmFyaWFibGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkSEQoJaXNfc2VjcmV0GAMgASgIIigKJkxpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXF1ZXN0IlMKJ0xpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRIoCgdlbnRyaWVzGAEgAygLMhcudjEuU2hhcmVkVmFyaWFibGVFbnRyeSJYCidVcHNlcnRPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlcXVlc3QSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJEhEKCWlzX3NlY3JldBgDIAEoCCJSCihVcHNlcnRPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlc3BvbnNlEiYKBWVudHJ5GAEgASgLMhcudjEuU2hhcmVkVmFyaWFibGVFbnRyeSI2CidEZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZVJlcXVlc3QSCwoDa2V5GAEgASgJIioKKERlbGV0ZU9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVzcG9uc2UiMQoeTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkiSwofTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXNSZXNwb25zZRIoCgdlbnRyaWVzGAEgAygLMhcudjEuU2hhcmVkVmFyaWFibGVFbnRyeSJhCh9VcHNlcnRUZWFtU2hhcmVkVmFyaWFibGVSZXF1ZXN0Eg8KB3RlYW1faWQYASABKAkSCwoDa2V5GAIgASgJEg0KBXZhbHVlGAMgASgJEhEKCWlzX3NlY3JldBgEIAEoCCJKCiBVcHNlcnRUZWFtU2hhcmVkVmFyaWFibGVSZXNwb25zZRImCgVlbnRyeRgBIAEoCzIXLnYxLlNoYXJlZFZhcmlhYmxlRW50cnkiPwofRGVsZXRlVGVhbVNoYXJlZFZhcmlhYmxlUmVxdWVzdBIPCgd0ZWFtX2lkGAEgASgJEgsKA2tleRgCIAEoCSIiCiBEZWxldGVUZWFtU2hhcmVkVmFyaWFibGVSZXNwb25zZSJxChZTaGFyZWRWYXJpYWJsZUtleVVzYWdlEhAKCHN0b3JlX2lkGAEgASgJEhIKCnNjb3BlX3R5cGUYAiABKAkSCwoDa2V5GAMgASgJEhEKCXJlZl9jb3VudBgEIAEoBRIRCglpc19zZWNyZXQYBSABKAgidwodU2hhcmVkVmFyaWFibGVDYXRhbG9nU3RhdEl0ZW0SEAoIc3RvcmVfaWQYASABKAkSEgoKc2NvcGVfdHlwZRgCIAEoCRIQCghzY29wZV9pZBgDIAEoCRILCgNrZXkYBCABKAkSEQoJaXNfc2VjcmV0GAUgASgIIiQKIkdldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0c1JlcXVlc3Qi5AIKI0dldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0c1Jlc3BvbnNlEk8KDWtleXNfYnlfc2NvcGUYASADKAsyOC52MS5HZXRTaGFyZWRWYXJpYWJsZVVzYWdlU3RhdHNSZXNwb25zZS5LZXlzQnlTY29wZUVudHJ5EhIKCnRvdGFsX2tleXMYAiABKAUSEgoKdG90YWxfcmVmcxgDIAEoBRIWCg5hcHBzX3dpdGhfcmVmcxgEIAEoBRI5ChV0b3Bfa2V5c19ieV9yZWZfY291bnQYBSADKAsyGi52MS5TaGFyZWRWYXJpYWJsZUtleVVzYWdlEj0KEnVudXNlZF9zaGFyZWRfa2V5cxgGIAMoCzIhLnYxLlNoYXJlZFZhcmlhYmxlQ2F0YWxvZ1N0YXRJdGVtGjIKEEtleXNCeVNjb3BlRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ASJZCgtTZWNyZXRTdG9yZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnByb2plY3RfaWQYAyABKAkSDAoEa2luZBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkiGQoXTGlzdFNlY3JldFN0b3Jlc1JlcXVlc3QiOwoYTGlzdFNlY3JldFN0b3Jlc1Jlc3BvbnNlEh8KBnN0b3JlcxgBIAMoCzIPLnYxLlNlY3JldFN0b3JlIuoBChZTYXZlU2VjcmV0U3RvcmVSZXF1ZXN0Eh4KBXN0b3JlGAEgASgLMg8udjEuU2VjcmV0U3RvcmUSDwoHYWRkcmVzcxgCIAEoCRIRCgluYW1lc3BhY2UYAyABKAkSDwoHcm9sZV9pZBgEIAEoCRIRCglzZWNyZXRfaWQYBSABKAkSDgoGcmVnaW9uGAYgASgJEhUKDWFjY2Vzc19rZXlfaWQYByABKAkSGQoRc2VjcmV0X2FjY2Vzc19rZXkYCCABKAkSEAoIand0X3JvbGUYCSABKAkSFAoMand0X2F1ZGllbmNlGAogASgJIjkKF1NhdmVTZWNyZXRTdG9yZVJlc3BvbnNlEh4KBXN0b3JlGAEgASgLMg8udjEuU2VjcmV0U3RvcmUiNwoYRGVsZXRlU2VjcmV0U3RvcmVSZXF1ZXN0EgwKBG5hbWUYASABKAkSDQoFZm9yY2UYAiABKAgiGwoZRGVsZXRlU2VjcmV0U3RvcmVSZXNwb25zZSJCChdDaGVja1NlY3JldFN0b3JlUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBHBhdGgYAiABKAkSCwoDa2V5GAMgASgJIhoKGENoZWNrU2VjcmV0U3RvcmVSZXNwb25zZSIuCh5SZWRlcGxveVNlY3JldFN0b3JlQXBwc1JlcXVlc3QSDAoEbmFtZRgBIAEoCSJDCh9SZWRlcGxveVNlY3JldFN0b3JlQXBwc1Jlc3BvbnNlEhAKCGRlcGxveWVkGAEgAygJEg4KBmZhaWxlZBgCIAMoCTLzDgoLVGVhbVNlcnZpY2USTQoQTGlzdFNlY3JldFN0b3JlcxIbLnYxLkxpc3RTZWNyZXRTdG9yZXNSZXF1ZXN0GhwudjEuTGlzdFNlY3JldFN0b3Jlc1Jlc3BvbnNlEkoKD1NhdmVTZWNyZXRTdG9yZRIaLnYxLlNhdmVTZWNyZXRTdG9yZVJlcXVlc3QaGy52MS5TYXZlU2VjcmV0U3RvcmVSZXNwb25zZRJQChFEZWxldGVTZWNyZXRTdG9yZRIcLnYxLkRlbGV0ZVNlY3JldFN0b3JlUmVxdWVzdBodLnYxLkRlbGV0ZVNlY3JldFN0b3JlUmVzcG9uc2USTQoQQ2hlY2tTZWNyZXRTdG9yZRIbLnYxLkNoZWNrU2VjcmV0U3RvcmVSZXF1ZXN0GhwudjEuQ2hlY2tTZWNyZXRTdG9yZVJlc3BvbnNlEmIKF1JlZGVwbG95U2VjcmV0U3RvcmVBcHBzEiIudjEuUmVkZXBsb3lTZWNyZXRTdG9yZUFwcHNSZXF1ZXN0GiMudjEuUmVkZXBsb3lTZWNyZXRTdG9yZUFwcHNSZXNwb25zZRI4CglMaXN0VGVhbXMSFC52MS5MaXN0VGVhbXNSZXF1ZXN0GhUudjEuTGlzdFRlYW1zUmVzcG9uc2USOwoKQ3JlYXRlVGVhbRIVLnYxLkNyZWF0ZVRlYW1SZXF1ZXN0GhYudjEuQ3JlYXRlVGVhbVJlc3BvbnNlEkQKDUFkZFRlYW1NZW1iZXISGC52MS5BZGRUZWFtTWVtYmVyUmVxdWVzdBoZLnYxLkFkZFRlYW1NZW1iZXJSZXNwb25zZRJKCg9MaXN0VGVhbU1lbWJlcnMSGi52MS5MaXN0VGVhbU1lbWJlcnNSZXF1ZXN0GhsudjEuTGlzdFRlYW1NZW1iZXJzUmVzcG9uc2USQQoMU2V0VGVhbVF1b3RhEhcudjEuU2V0VGVhbVF1b3RhUmVxdWVzdBoYLnYxLlNldFRlYW1RdW90YVJlc3BvbnNlEkEKDEdldFRlYW1Vc2FnZRIXLnYxLkdldFRlYW1Vc2FnZVJlcXVlc3QaGC52MS5HZXRUZWFtVXNhZ2VSZXNwb25zZRJNChBMaXN0U1NPUHJvdmlkZXJzEhsudjEuTGlzdFNTT1Byb3ZpZGVyc1JlcXVlc3QaHC52MS5MaXN0U1NPUHJvdmlkZXJzUmVzcG9uc2USUAoRVXBzZXJ0U1NPUHJvdmlkZXISHC52MS5VcHNlcnRTU09Qcm92aWRlclJlcXVlc3QaHS52MS5VcHNlcnRTU09Qcm92aWRlclJlc3BvbnNlEjsKCkVuYWJsZVRPVFASFS52MS5FbmFibGVUT1RQUmVxdWVzdBoWLnYxLkVuYWJsZVRPVFBSZXNwb25zZRI7CgpWZXJpZnlUT1RQEhUudjEuVmVyaWZ5VE9UUFJlcXVlc3QaFi52MS5WZXJpZnlUT1RQUmVzcG9uc2USegofTGlzdE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlcxIqLnYxLkxpc3RPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZXNSZXF1ZXN0GisudjEuTGlzdE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlc1Jlc3BvbnNlEn0KIFVwc2VydE9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlEisudjEuVXBzZXJ0T3JnYW5pemF0aW9uU2hhcmVkVmFyaWFibGVSZXF1ZXN0GiwudjEuVXBzZXJ0T3JnYW5pemF0aW9uU2hhcmVkVmFyaWFibGVSZXNwb25zZRJ9CiBEZWxldGVPcmdhbml6YXRpb25TaGFyZWRWYXJpYWJsZRIrLnYxLkRlbGV0ZU9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVxdWVzdBosLnYxLkRlbGV0ZU9yZ2FuaXphdGlvblNoYXJlZFZhcmlhYmxlUmVzcG9uc2USYgoXTGlzdFRlYW1TaGFyZWRWYXJpYWJsZXMSIi52MS5MaXN0VGVhbVNoYXJlZFZhcmlhYmxlc1JlcXVlc3QaIy52MS5MaXN0VGVhbVNoYXJlZFZhcmlhYmxlc1Jlc3BvbnNlEmUKGFVwc2VydFRlYW1TaGFyZWRWYXJpYWJsZRIjLnYxLlVwc2VydFRlYW1TaGFyZWRWYXJpYWJsZVJlcXVlc3QaJC52MS5VcHNlcnRUZWFtU2hhcmVkVmFyaWFibGVSZXNwb25zZRJlChhEZWxldGVUZWFtU2hhcmVkVmFyaWFibGUSIy52MS5EZWxldGVUZWFtU2hhcmVkVmFyaWFibGVSZXF1ZXN0GiQudjEuRGVsZXRlVGVhbVNoYXJlZFZhcmlhYmxlUmVzcG9uc2USbgobR2V0U2hhcmVkVmFyaWFibGVVc2FnZVN0YXRzEiYudjEuR2V0U2hhcmVkVmFyaWFibGVVc2FnZVN0YXRzUmVxdWVzdBonLnYxLkdldFNoYXJlZFZhcmlhYmxlVXNhZ2VTdGF0c1Jlc3BvbnNlQngKBmNvbS52MUIJVGVhbVByb3RvUAFaO2dpdGh1Yi5jb20vRDJMRTIvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
 
 /**
  * @generated from message v1.Team
@@ -985,9 +985,339 @@ export const GetSharedVariableUsageStatsResponseSchema: GenMessage<GetSharedVari
   messageDesc(file_v1_team, 41);
 
 /**
+ * A manager of secrets outside of Norix (#483). A variable with ${secret:NAME:PATH#KEY} gets its value when
+ * the app is deployed, and Norix does not save it.
+ *
+ * @generated from message v1.SecretStore
+ */
+export type SecretStore = Message<"v1.SecretStore"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Small letters, numbers and hyphens. It is part of the references.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * Empty: all the projects.
+   *
+   * @generated from field: string project_id = 3;
+   */
+  projectId: string;
+
+  /**
+   * vault | aws
+   *
+   * @generated from field: string kind = 4;
+   */
+  kind: string;
+
+  /**
+   * What a person can see of its address.
+   *
+   * @generated from field: string target = 5;
+   */
+  target: string;
+};
+
+/**
+ * Describes the message v1.SecretStore.
+ * Use `create(SecretStoreSchema)` to create a new message.
+ */
+export const SecretStoreSchema: GenMessage<SecretStore> = /*@__PURE__*/
+  messageDesc(file_v1_team, 42);
+
+/**
+ * @generated from message v1.ListSecretStoresRequest
+ */
+export type ListSecretStoresRequest = Message<"v1.ListSecretStoresRequest"> & {
+};
+
+/**
+ * Describes the message v1.ListSecretStoresRequest.
+ * Use `create(ListSecretStoresRequestSchema)` to create a new message.
+ */
+export const ListSecretStoresRequestSchema: GenMessage<ListSecretStoresRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 43);
+
+/**
+ * @generated from message v1.ListSecretStoresResponse
+ */
+export type ListSecretStoresResponse = Message<"v1.ListSecretStoresResponse"> & {
+  /**
+   * @generated from field: repeated v1.SecretStore stores = 1;
+   */
+  stores: SecretStore[];
+};
+
+/**
+ * Describes the message v1.ListSecretStoresResponse.
+ * Use `create(ListSecretStoresResponseSchema)` to create a new message.
+ */
+export const ListSecretStoresResponseSchema: GenMessage<ListSecretStoresResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 44);
+
+/**
+ * @generated from message v1.SaveSecretStoreRequest
+ */
+export type SaveSecretStoreRequest = Message<"v1.SaveSecretStoreRequest"> & {
+  /**
+   * With the name of one that exists, it changes that one. target does not count.
+   *
+   * @generated from field: v1.SecretStore store = 1;
+   */
+  store?: SecretStore | undefined;
+
+  /**
+   * Vault: its address. AWS: empty.
+   *
+   * @generated from field: string address = 2;
+   */
+  address: string;
+
+  /**
+   * Vault, with AppRole. secret_id empty: the same as before, if nothing else of the credentials changes.
+   *
+   * @generated from field: string namespace = 3;
+   */
+  namespace: string;
+
+  /**
+   * @generated from field: string role_id = 4;
+   */
+  roleId: string;
+
+  /**
+   * @generated from field: string secret_id = 5;
+   */
+  secretId: string;
+
+  /**
+   * AWS. secret_access_key empty: as secret_id.
+   *
+   * @generated from field: string region = 6;
+   */
+  region: string;
+
+  /**
+   * @generated from field: string access_key_id = 7;
+   */
+  accessKeyId: string;
+
+  /**
+   * @generated from field: string secret_access_key = 8;
+   */
+  secretAccessKey: string;
+
+  /**
+   * Vault, with the identity of Norix instead of an AppRole (#491): the role of its JWT method, and for whom the
+   * token is. Norix signs it, so there is no key to save.
+   *
+   * @generated from field: string jwt_role = 9;
+   */
+  jwtRole: string;
+
+  /**
+   * @generated from field: string jwt_audience = 10;
+   */
+  jwtAudience: string;
+};
+
+/**
+ * Describes the message v1.SaveSecretStoreRequest.
+ * Use `create(SaveSecretStoreRequestSchema)` to create a new message.
+ */
+export const SaveSecretStoreRequestSchema: GenMessage<SaveSecretStoreRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 45);
+
+/**
+ * @generated from message v1.SaveSecretStoreResponse
+ */
+export type SaveSecretStoreResponse = Message<"v1.SaveSecretStoreResponse"> & {
+  /**
+   * @generated from field: v1.SecretStore store = 1;
+   */
+  store?: SecretStore | undefined;
+};
+
+/**
+ * Describes the message v1.SaveSecretStoreResponse.
+ * Use `create(SaveSecretStoreResponseSchema)` to create a new message.
+ */
+export const SaveSecretStoreResponseSchema: GenMessage<SaveSecretStoreResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 46);
+
+/**
+ * @generated from message v1.DeleteSecretStoreRequest
+ */
+export type DeleteSecretStoreRequest = Message<"v1.DeleteSecretStoreRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Also when there are apps that use it: their next deploy will fail.
+   *
+   * @generated from field: bool force = 2;
+   */
+  force: boolean;
+};
+
+/**
+ * Describes the message v1.DeleteSecretStoreRequest.
+ * Use `create(DeleteSecretStoreRequestSchema)` to create a new message.
+ */
+export const DeleteSecretStoreRequestSchema: GenMessage<DeleteSecretStoreRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 47);
+
+/**
+ * @generated from message v1.DeleteSecretStoreResponse
+ */
+export type DeleteSecretStoreResponse = Message<"v1.DeleteSecretStoreResponse"> & {
+};
+
+/**
+ * Describes the message v1.DeleteSecretStoreResponse.
+ * Use `create(DeleteSecretStoreResponseSchema)` to create a new message.
+ */
+export const DeleteSecretStoreResponseSchema: GenMessage<DeleteSecretStoreResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 48);
+
+/**
+ * Reads one secret to see if the store works. The answer does not have the value.
+ *
+ * @generated from message v1.CheckSecretStoreRequest
+ */
+export type CheckSecretStoreRequest = Message<"v1.CheckSecretStoreRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * @generated from field: string key = 3;
+   */
+  key: string;
+};
+
+/**
+ * Describes the message v1.CheckSecretStoreRequest.
+ * Use `create(CheckSecretStoreRequestSchema)` to create a new message.
+ */
+export const CheckSecretStoreRequestSchema: GenMessage<CheckSecretStoreRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 49);
+
+/**
+ * @generated from message v1.CheckSecretStoreResponse
+ */
+export type CheckSecretStoreResponse = Message<"v1.CheckSecretStoreResponse"> & {
+};
+
+/**
+ * Describes the message v1.CheckSecretStoreResponse.
+ * Use `create(CheckSecretStoreResponseSchema)` to create a new message.
+ */
+export const CheckSecretStoreResponseSchema: GenMessage<CheckSecretStoreResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 50);
+
+/**
+ * Deploys again the apps that use a store, so they get the new values.
+ *
+ * @generated from message v1.RedeploySecretStoreAppsRequest
+ */
+export type RedeploySecretStoreAppsRequest = Message<"v1.RedeploySecretStoreAppsRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message v1.RedeploySecretStoreAppsRequest.
+ * Use `create(RedeploySecretStoreAppsRequestSchema)` to create a new message.
+ */
+export const RedeploySecretStoreAppsRequestSchema: GenMessage<RedeploySecretStoreAppsRequest> = /*@__PURE__*/
+  messageDesc(file_v1_team, 51);
+
+/**
+ * @generated from message v1.RedeploySecretStoreAppsResponse
+ */
+export type RedeploySecretStoreAppsResponse = Message<"v1.RedeploySecretStoreAppsResponse"> & {
+  /**
+   * @generated from field: repeated string deployed = 1;
+   */
+  deployed: string[];
+
+  /**
+   * "app: why"
+   *
+   * @generated from field: repeated string failed = 2;
+   */
+  failed: string[];
+};
+
+/**
+ * Describes the message v1.RedeploySecretStoreAppsResponse.
+ * Use `create(RedeploySecretStoreAppsResponseSchema)` to create a new message.
+ */
+export const RedeploySecretStoreAppsResponseSchema: GenMessage<RedeploySecretStoreAppsResponse> = /*@__PURE__*/
+  messageDesc(file_v1_team, 52);
+
+/**
  * @generated from service v1.TeamService
  */
 export const TeamService: GenService<{
+  /**
+   * @generated from rpc v1.TeamService.ListSecretStores
+   */
+  listSecretStores: {
+    methodKind: "unary";
+    input: typeof ListSecretStoresRequestSchema;
+    output: typeof ListSecretStoresResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.SaveSecretStore
+   */
+  saveSecretStore: {
+    methodKind: "unary";
+    input: typeof SaveSecretStoreRequestSchema;
+    output: typeof SaveSecretStoreResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.DeleteSecretStore
+   */
+  deleteSecretStore: {
+    methodKind: "unary";
+    input: typeof DeleteSecretStoreRequestSchema;
+    output: typeof DeleteSecretStoreResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.CheckSecretStore
+   */
+  checkSecretStore: {
+    methodKind: "unary";
+    input: typeof CheckSecretStoreRequestSchema;
+    output: typeof CheckSecretStoreResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.TeamService.RedeploySecretStoreApps
+   */
+  redeploySecretStoreApps: {
+    methodKind: "unary";
+    input: typeof RedeploySecretStoreAppsRequestSchema;
+    output: typeof RedeploySecretStoreAppsResponseSchema;
+  },
   /**
    * @generated from rpc v1.TeamService.ListTeams
    */

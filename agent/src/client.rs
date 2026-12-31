@@ -69,6 +69,9 @@ pub struct DesiredWorkload {
     /// With action=stop: keep the stopped container. Absent (older control plane) = remove (#315).
     #[serde(default)]
     pub keep_container: bool,
+    /// It has a token of its own (#491).
+    #[serde(default)]
+    pub identity: bool,
 }
 
 /// One replica found on the node by label scan (#315).
@@ -200,6 +203,47 @@ pub struct DesiredManagedDatabase {
     /// Files of old backups (#522).
     #[serde(default)]
     pub delete_backup_files: Vec<String>,
+    /// Only for a database that has, had or is a replica (#738).
+    #[serde(default)]
+    pub replication: Option<DesiredReplication>,
+}
+
+/// It has the key of the replica: never write it to the log.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredReplication {
+    /// primary | stop_primary | replica | promote | remove. Empty: it has no replica now.
+    pub role: String,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub generation: i64,
+    pub host: String,
+    pub port: i32,
+    pub password: String,
+    pub certificate: String,
+    pub private_key: String,
+    pub slot: String,
+    pub image: String,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub required_lsn: i64,
+}
+
+impl std::fmt::Debug for DesiredReplication {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}@{}", self.role, self.generation)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedReplication {
+    pub generation: i64,
+    pub state: String,
+    pub lsn: i64,
+    pub confirmed_lsn: i64,
+    pub connected: bool,
+    pub too_late: bool,
+    pub error: String,
+    pub taken_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -215,6 +259,8 @@ pub struct ObservedManagedDatabase {
     pub operation_error: String,
     pub operation_size_bytes: i64,
     pub deleted_backup_files: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replication: Option<ObservedReplication>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -591,6 +637,55 @@ pub struct HeartbeatResult {
     /// `None`: a panel older than the scheduled jobs, or a list that this agent cannot read.
     pub desired_job_runs: Option<DesiredJobRuns>,
     pub desired_image_cleanup: Option<DesiredImageCleanup>,
+    /// Somebody wants the logs of the apps outside of Norix (#481).
+    pub log_drains: bool,
+}
+
+/// It has the keys of the destinations: never write it to the log.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LogDrainPlan {
+    pub drains: Vec<DesiredLogDrain>,
+    pub apps: Vec<LogDrainApp>,
+    pub allow: Vec<String>,
+    pub organization_id: String,
+    pub node_name: String,
+}
+
+#[derive(Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredLogDrain {
+    pub id: String,
+    pub kind: String,
+    pub address: String,
+    pub headers: std::collections::BTreeMap<String, String>,
+    pub signing_secret: String,
+    pub project_id: String,
+    pub workload_id: String,
+    pub logs: bool,
+    pub metrics: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LogDrainApp {
+    pub id: String,
+    pub name: String,
+    pub project_id: String,
+    pub project_name: String,
+    pub environment_name: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedLogDrain {
+    pub id: String,
+    pub sent: i64,
+    pub dropped: i64,
+    pub failed: i64,
+    pub waiting_bytes: i64,
+    pub last_error: String,
+    pub last_sent_at: i64,
 }
 
 /// What a person asked for (#732).
@@ -696,6 +791,7 @@ fn decode_desired(response: &Value) -> HeartbeatResult {
         desired_volume_operations: items(response, "desiredVolumeOperations"),
         desired_job_runs: part(response, "desiredJobRuns"),
         desired_image_cleanup: part(response, "desiredImageCleanup"),
+        log_drains: response["logDrains"] == true,
     }
 }
 
@@ -739,6 +835,10 @@ pub struct AgentClient {
 }
 
 impl AgentClient {
+    pub(crate) fn api_base(&self) -> &str {
+        &self.api_base
+    }
+
     pub fn new(api_base: String) -> Result<Self> {
         let mut builder = Client::builder()
             .user_agent(format!("norix-agent/{}", env!("CARGO_PKG_VERSION")))
@@ -770,9 +870,14 @@ impl AgentClient {
     }
 
     /// Asks the panel for the WebSocket of the web terminal (#196), with the certificates of the others.
-    pub async fn open_shell(&self, token: &str, key: &str) -> Result<reqwest::Response> {
+    pub async fn open_socket(
+        &self,
+        path: &str,
+        token: &str,
+        key: &str,
+    ) -> Result<reqwest::Response> {
         self.http
-            .get(format!("{}/agent/shell-ws", self.api_base))
+            .get(format!("{}/agent/{path}", self.api_base))
             .bearer_auth(token)
             .header("Connection", "Upgrade")
             .header("Upgrade", "websocket")
@@ -1034,6 +1139,40 @@ impl AgentClient {
         let path = "/v1.AgentService/ReportImageCleanup";
         self.post_json(path, Some(&state.node_token), report)
             .await?;
+        Ok(())
+    }
+
+    /// The id and the token of each one that has an identity.
+    pub async fn identity_tokens(
+        &self,
+        state: &NodeState,
+        ids: &[String],
+    ) -> Result<Vec<(String, String)>> {
+        let path = "/v1.AgentService/IdentityTokens";
+        let body = serde_json::json!({ "ids": ids });
+        let answer = self.post_json(path, Some(&state.node_token), &body).await?;
+        let list = answer["tokens"].as_array().into_iter().flatten();
+        Ok(list
+            .filter_map(|item| Some((text(item, "id")?, text(item, "token")?)))
+            .collect())
+    }
+
+    pub async fn log_drain_plan(&self, state: &NodeState) -> Result<LogDrainPlan> {
+        let path = "/v1.AgentService/LogDrainPlan";
+        let answer = self
+            .post_json(path, Some(&state.node_token), &serde_json::json!({}))
+            .await?;
+        serde_json::from_value(answer).context("read the log drains")
+    }
+
+    pub async fn report_log_drains(
+        &self,
+        state: &NodeState,
+        drains: &[ObservedLogDrain],
+    ) -> Result<()> {
+        let path = "/v1.AgentService/ReportLogDrains";
+        let body = serde_json::json!({ "drains": drains });
+        self.post_json(path, Some(&state.node_token), &body).await?;
         Ok(())
     }
 

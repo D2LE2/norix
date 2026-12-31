@@ -1,7 +1,13 @@
+mod audit;
 mod client;
 mod config;
+mod databases;
 mod doctor;
+mod drains;
+mod identity;
 mod output;
+mod sandbox;
+mod secrets;
 
 use std::io::{self, Write};
 use std::thread;
@@ -13,7 +19,7 @@ use clap_complete::{generate, Shell};
 use serde_json::{json, Value};
 
 use client::ApiClient;
-use output::{for_screen, print_value, OutputFormat};
+use output::{for_errors, for_screen, print_value, OutputFormat};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -119,6 +125,31 @@ enum Commands {
         #[command(subcommand)]
         command: CronCmd,
     },
+    /// The databases, and the live replica of a PostgreSQL one
+    Databases {
+        #[command(subcommand)]
+        command: databases::DatabasesCmd,
+    },
+    /// Send the logs, the metrics and the traces of the apps to another place
+    Drains {
+        #[command(subcommand)]
+        command: drains::DrainsCmd,
+    },
+    /// Use the secrets of Vault, OpenBao or AWS Secrets Manager in the variables
+    Secrets {
+        #[command(subcommand)]
+        command: secrets::SecretsCmd,
+    },
+    /// Send the audit log to another system
+    Audit {
+        #[command(subcommand)]
+        command: audit::AuditCmd,
+    },
+    /// A token for an app, so it enters a cloud without a saved key
+    Identity {
+        #[command(subcommand)]
+        command: identity::IdentityCmd,
+    },
     /// Roll back a workload to a release
     Rollback {
         #[arg(long)]
@@ -136,10 +167,10 @@ enum Commands {
         #[arg(long, default_value_t = 20)]
         limit: i32,
     },
-    /// Experimental: temporary containers for commands. Not safe for code you do not trust (#50)
+    /// Beta: run code apart from the rest, for a while
     Sandbox {
         #[command(subcommand)]
-        command: SandboxCmd,
+        command: sandbox::SandboxCmd,
     },
     /// Check this host for Norix prerequisites (read-only; #34)
     Doctor {
@@ -157,70 +188,6 @@ enum Commands {
     Completions {
         #[arg(value_enum)]
         shell: Shell,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-enum SandboxCmd {
-    /// List sandboxes for a project
-    List {
-        #[arg(long)]
-        project: String,
-    },
-    /// Create a sandbox (TTL + quotas apply)
-    Create {
-        #[arg(long)]
-        project: String,
-        #[arg(long)]
-        name: String,
-        #[arg(long, default_value = "blank")]
-        template: String,
-        #[arg(long, default_value_t = 3600)]
-        ttl: i32,
-        #[arg(long, default_value_t = 1)]
-        cpu: i32,
-        #[arg(long, default_value_t = 512)]
-        memory_mb: i32,
-        #[arg(long, default_value = "restricted")]
-        egress: String,
-    },
-    /// Run a command inside an existing sandbox
-    Exec {
-        #[arg(long)]
-        id: String,
-        #[arg(long, default_value_t = 60)]
-        timeout: i32,
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
-        command: Vec<String>,
-    },
-    /// Destroy a sandbox
-    Destroy {
-        #[arg(long)]
-        id: String,
-    },
-    /// Create → run command → destroy (prints output; exits with remote exit code)
-    Run {
-        #[arg(long)]
-        project: String,
-        #[arg(long)]
-        name: Option<String>,
-        #[arg(long, default_value = "blank")]
-        template: String,
-        #[arg(long, default_value_t = 600)]
-        ttl: i32,
-        #[arg(long, default_value_t = 1)]
-        cpu: i32,
-        #[arg(long, default_value_t = 512)]
-        memory_mb: i32,
-        #[arg(long, default_value = "restricted")]
-        egress: String,
-        #[arg(long, default_value_t = 60)]
-        timeout: i32,
-        /// Not available yet: commands always run in a container (#342)
-        #[arg(long, hide = true)]
-        prefer_microvm: bool,
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
-        command: Vec<String>,
     },
 }
 
@@ -324,6 +291,9 @@ enum NodesCmd {
     Drain {
         /// Name or id of the node
         node: String,
+        /// Its sandboxes cannot move. This destroys them now, with their files, and does not wait for their end
+        #[arg(long)]
+        destroy_sandboxes: bool,
     },
     /// Stop the drain and accept new apps again
     Undrain {
@@ -368,7 +338,8 @@ enum WorkloadsCmd {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("error: {error:#}");
+        // It can have what a program of a sandbox wrote.
+        eprintln!("error: {}", for_errors(&format!("{error:#}")));
         std::process::exit(1);
     }
 }
@@ -560,6 +531,26 @@ fn run() -> Result<()> {
             client.require_token()?;
             run_cron(&client, cli.output, command)?;
         }
+        Commands::Databases { command } => {
+            client.require_token()?;
+            databases::run(&client, cli.output, command)?;
+        }
+        Commands::Drains { command } => {
+            client.require_token()?;
+            drains::run(&client, cli.output, command)?;
+        }
+        Commands::Secrets { command } => {
+            client.require_token()?;
+            secrets::run(&client, cli.output, command)?;
+        }
+        Commands::Audit { command } => {
+            client.require_token()?;
+            audit::run(&client, cli.output, command)?;
+        }
+        Commands::Identity { command } => {
+            client.require_token()?;
+            identity::run(&client, cli.output, command)?;
+        }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;
             let body = client.connect_json(
@@ -598,122 +589,7 @@ fn run() -> Result<()> {
             )?;
             print_value(cli.output, &body)?;
         }
-        Commands::Sandbox { command } => match command {
-            SandboxCmd::List { project } => {
-                client.require_token()?;
-                let body = client.connect_json(
-                    "/v1.SandboxService/ListSandboxes",
-                    &json!({ "projectId": project }),
-                )?;
-                print_value(cli.output, &body)?;
-            }
-            SandboxCmd::Create {
-                project,
-                name,
-                template,
-                ttl,
-                cpu,
-                memory_mb,
-                egress,
-            } => {
-                client.require_token()?;
-                let body = client.connect_json(
-                    "/v1.SandboxService/CreateSandbox",
-                    &json!({
-                        "projectId": project,
-                        "name": name,
-                        "template": template,
-                        "ttlSeconds": ttl,
-                        "cpu": cpu,
-                        "memoryMb": memory_mb,
-                        "egressMode": egress,
-                    }),
-                )?;
-                print_value(cli.output, &body)?;
-            }
-            SandboxCmd::Exec {
-                id,
-                timeout,
-                command,
-            } => {
-                client.require_token()?;
-                let http_timeout = Duration::from_secs((timeout.max(1) as u64) + 30);
-                let body = client.connect_json_timeout(
-                    "/v1.SandboxService/ExecSandbox",
-                    &json!({
-                        "id": id,
-                        "command": command,
-                        "timeoutSeconds": timeout,
-                    }),
-                    Some(http_timeout),
-                )?;
-                let output = body.get("output").and_then(Value::as_str).unwrap_or("");
-                let exit_code = body.get("exitCode").and_then(Value::as_i64).unwrap_or(0) as i32;
-                if cli.output == OutputFormat::Json {
-                    print_value(cli.output, &body)?;
-                } else {
-                    print!("{}", for_screen(output));
-                    let _ = io::stdout().flush();
-                }
-                if exit_code != 0 {
-                    std::process::exit(exit_code.clamp(1, 255));
-                }
-            }
-            SandboxCmd::Destroy { id } => {
-                client.require_token()?;
-                let body = client
-                    .connect_json("/v1.SandboxService/DestroySandbox", &json!({ "id": id }))?;
-                print_value(cli.output, &body)?;
-            }
-            SandboxCmd::Run {
-                project,
-                name,
-                template,
-                ttl,
-                cpu,
-                memory_mb,
-                egress,
-                timeout,
-                prefer_microvm,
-                command,
-            } => {
-                client.require_token()?;
-                let http_timeout = Duration::from_secs((timeout.max(1) as u64) + 60);
-                let mut payload = json!({
-                    "projectId": project,
-                    "template": template,
-                    "ttlSeconds": ttl,
-                    "cpu": cpu,
-                    "memoryMb": memory_mb,
-                    "egressMode": egress,
-                    "command": command,
-                    "timeoutSeconds": timeout,
-                    "preferMicrovm": prefer_microvm,
-                });
-                if let Some(name) = name {
-                    payload["name"] = json!(name);
-                }
-                let body = client.connect_json_timeout(
-                    "/v1.SandboxService/RunSandbox",
-                    &payload,
-                    Some(http_timeout),
-                )?;
-                let output = body.get("output").and_then(Value::as_str).unwrap_or("");
-                let exit_code = body.get("exitCode").and_then(Value::as_i64).unwrap_or(0) as i32;
-                if cli.output == OutputFormat::Json {
-                    print_value(cli.output, &body)?;
-                } else {
-                    print!("{}", for_screen(output));
-                    let _ = io::stdout().flush();
-                    if let Some(runtime) = body.get("runtime").and_then(Value::as_str) {
-                        eprintln!("norix: sandbox runtime={runtime} exit={exit_code}");
-                    }
-                }
-                if exit_code != 0 {
-                    std::process::exit(exit_code.clamp(1, 255));
-                }
-            }
-        },
+        Commands::Sandbox { command } => sandbox::run(&client, cli.output, command)?,
         Commands::Completions { .. } | Commands::Doctor { .. } => unreachable!(),
     }
     Ok(())
@@ -945,10 +821,17 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
             node,
             json!({"cordoned": false}),
         ),
-        NodesCmd::Drain { node } => (
+        NodesCmd::Drain {
+            node,
+            destroy_sandboxes,
+        } => (
             "/v1.AgentService/DrainNode",
             node,
-            json!({"draining": true}),
+            if destroy_sandboxes {
+                json!({"draining": true, "destroySandboxes": true})
+            } else {
+                json!({"draining": true})
+            },
         ),
         NodesCmd::Undrain { node } => (
             "/v1.AgentService/DrainNode",
@@ -990,7 +873,7 @@ fn run_nodes(client: &ApiClient, output: OutputFormat, command: NodesCmd) -> Res
     }
     print_value(output, &json!({ "nodes": [body["node"]] }))?;
     for warning in body["warnings"].as_array().into_iter().flatten() {
-        eprintln!("note: {}", for_screen(warning.as_str().unwrap_or_default()));
+        eprintln!("note: {}", for_errors(warning.as_str().unwrap_or_default()));
     }
     Ok(())
 }

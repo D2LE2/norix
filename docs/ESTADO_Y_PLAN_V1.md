@@ -1,6 +1,6 @@
 # Norix: estado de la v1.0.0
 
-**Fecha:** 2026-12-27 · **Versión:** `v1.0.0` · **Siguiente:** [`v1.1.0`](https://github.com/D2LE2/norix/milestone/4)
+**Fecha:** 2026-12-31 · **Versión:** `v1.0.0` · **Siguiente:** [`v1.3.0`](https://github.com/D2LE2/norix/milestone/6)
 
 | Documento | Para qué |
 |---|---|
@@ -23,14 +23,15 @@ La v1.0.0 es la primera versión estable: el camino normal funciona y está prob
 | Pruebas en CI | Tres nodos (#312), actualización N-1 → N (#313), navegador real (#314), bases de datos (#511), instalación con dominios (#518), memoria y rendimiento (#542) |
 | Consumo | Control plane, agent y PostgreSQL con 10 aplicaciones: 97 MiB ([medición](./user/es/footprint.md)) |
 
-### Qué falta para publicarla
+### Qué falta para la v1.0.0
 
-Está en la [checklist de la v1.0.0](./runbooks/V1_0_0_RELEASE_GATE.es.md) (#470).
+Desde el 2026-12-30, la 1.0.0 incluye también lo previsto para la 1.1.0 (sandboxes) y la 1.2.0 (equipos, integraciones y Terraform). El código está en `main`. Falta:
 
-### Qué queda para después
+- Que se aprueben las pantallas de las funciones nuevas, que por ahora se usan con la CLI y la API.
+- Probarla en servidores reales ([#595](https://github.com/D2LE2/norix/issues/595)) y con cuentas reales de GitHub y GitLab ([#327](https://github.com/D2LE2/norix/issues/327)).
+- Completar la [checklist de la versión](./runbooks/V1_0_0_RELEASE_GATE.es.md) ([#470](https://github.com/D2LE2/norix/issues/470)).
 
-- Sandboxes para agentes de IA, aislados con gVisor: v1.1.0. En la 1.0.0 siguen siendo **experimentales**, como Wasm y las micro-VM.
-- Terraform estable ([#333](https://github.com/D2LE2/norix/issues/333)): v1.2.0. Micro-VM ([#383](https://github.com/D2LE2/norix/issues/383)): v1.3.0. Funciones serverless ([#355](https://github.com/D2LE2/norix/issues/355)): v1.6.0.
+El detalle, en [`PLAN_DE_TRABAJO_ISSUES.md`](./PLAN_DE_TRABAJO_ISSUES.md).
 
 ## 2. Madurez de funcionalidades
 

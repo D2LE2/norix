@@ -118,6 +118,9 @@ func (c *Client) UpdateWorkload(ctx context.Context, w Workload) (Workload, erro
 	if w.SourceKind != "git" { // The image of a Git workload is the one of its last build.
 		body["imageOrSource"] = w.ImageOrSource
 	}
+	if w.EnvVars != nil {
+		body["envVars"] = w.EnvVars
+	}
 	var resp struct {
 		Workload Workload `json:"workload"`
 	}
@@ -322,6 +325,14 @@ func (c *Client) UpdateNodeSchedule(ctx context.Context, nodeID, role, zone stri
 		return Node{}, err
 	}
 	return resp.Node, nil
+}
+
+func (c *Client) CordonNode(ctx context.Context, nodeID string, cordoned bool) (Node, error) {
+	var resp struct {
+		Node Node `json:"node"`
+	}
+	err := c.Call(ctx, "v1.AgentService/CordonNode", map[string]any{"nodeId": nodeID, "cordoned": cordoned}, &resp)
+	return resp.Node, err
 }
 
 func (c *Client) RevokeNodeToken(ctx context.Context, nodeID string) error {

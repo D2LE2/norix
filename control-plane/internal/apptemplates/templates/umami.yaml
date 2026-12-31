@@ -1,21 +1,21 @@
 id: umami
 name: Umami
 category: analytics
-description: Simple, privacy-focused analytics (needs a Postgres DATABASE_URL).
-image: ghcr.io/umami-software/umami:postgresql-v2.15.1
+description: Simple, privacy-focused analytics.
+image: ghcr.io/umami-software/umami:3.5.1
 container_port: 3000
 cpu_shares: 512
 memory_limit_mb: 512
 default_workload_name: umami
+database: postgres
 env:
   - key: DATABASE_URL
-    value: ""
+    value: "{db.url}"
     secret: true
-    required: true
-    description: Postgres connection string (create via Norix Databases first).
+    description: Address of its PostgreSQL. Norix creates one if you leave it empty.
   - key: APP_SECRET
     value: ""
     secret: true
     generate: true
     description: Secret for sessions. Norix makes a random one if you leave it empty.
-notes: Deploy managed Postgres, then paste DATABASE_URL here. Default login after first boot is typically admin / umami — change it immediately.
+notes: The first user is admin with the password umami. Change it as soon as you enter.
