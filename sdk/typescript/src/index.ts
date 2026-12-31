@@ -1,5 +1,9 @@
 import { Sandbox, type SandboxData, type SandboxOptions } from "./sandbox.ts";
 
+export type Volume = { id: string; name: string; state: string; sizeMb: number; tier: string; nodeName: string; usedBy?: string };
+export type Snapshot = { id: string; name: string; state: string; memory?: boolean; outside?: boolean; sizeBytes?: string; nodeNames?: string[] };
+export type Template = { id: string; name: string; version: number; state: string; message?: string; log?: string; base: string; tier?: string };
+
 export * from "./sandbox.ts";
 
 export type NorixClientOptions = {
@@ -7,7 +11,7 @@ export type NorixClientOptions = {
   token?: string;
 };
 
-export const REASONS = ["", "INVALID", "NOT_FOUND", "QUOTA", "NO_NODE", "ISOLATION", "NODE_OFFLINE", "NOT_RUNNING", "FILE", "UNSUPPORTED", "START"];
+export const REASONS = ["", "INVALID", "NOT_FOUND", "QUOTA", "NO_NODE", "ISOLATION", "NODE_OFFLINE", "NOT_RUNNING", "FILE", "UNSUPPORTED", "START", "POLICY"];
 
 /** What the panel answered. `code` is of Connect, such as "not_found"; `reason` is only of the sandboxes. */
 export class NorixError extends Error {
@@ -64,6 +68,62 @@ export class NorixClient {
     const { sandboxes = [] } = await this.connect<{ sandboxes?: SandboxData[] }>("v1.SandboxService/ListSandboxes", { projectId });
     return sandboxes.map((data) => new Sandbox(this, data));
   }
+
+  /** Any method of docs/reference/sandbox-api.md: client.sandboxApi("ListSandboxUsage", { projectId }). */
+  sandboxApi<T>(method: string, body: object = {}): Promise<T> {
+    return this.connect<T>(`v1.SandboxService/${method}`, body);
+  }
+
+  async listSnapshots(projectId = ""): Promise<Snapshot[]> {
+    return (await this.sandboxApi<{ snapshots?: Snapshot[] }>("ListSandboxSnapshots", { projectId })).snapshots ?? [];
+  }
+
+  deleteSnapshot = async (id: string) => void (await this.sandboxApi("DeleteSandboxSnapshot", { id }));
+
+  /** Files that stay when a sandbox ends. With `from`, the files of another volume. */
+  async createVolume(options: { projectId: string; name: string; sizeMb?: number; isolation?: string; from?: string }): Promise<Volume> {
+    return (await this.sandboxApi<{ volume: Volume }>("CreateSandboxVolume", options)).volume;
+  }
+
+  async listVolumes(projectId = ""): Promise<Volume[]> {
+    return (await this.sandboxApi<{ volumes?: Volume[] }>("ListSandboxVolumes", { projectId })).volumes ?? [];
+  }
+
+  /** Its files too, for ever. */
+  deleteVolume = async (id: string) => void (await this.sandboxApi("DeleteSandboxVolume", { id }));
+
+  /** Builds a new version and waits until it is ready. */
+  async buildTemplate(options: {
+    projectId: string;
+    name: string;
+    /** blank, python, node, go, another template, or "image:debian:12-slim". */
+    base?: string;
+    steps?: string[];
+    startCommand?: string;
+    readyCommand?: string;
+    isolation?: string;
+    cpu?: number;
+    memoryMb?: number;
+    diskMb?: number;
+    env?: Record<string, string>;
+    egressAllow?: string[];
+    outside?: boolean;
+  }): Promise<Template> {
+    let { template } = await this.sandboxApi<{ template: Template }>("BuildSandboxTemplate", options);
+    while (template.state === "building") {
+      await new Promise((done) => setTimeout(done, 1000));
+      ({ template } = await this.sandboxApi<{ template: Template }>("GetSandboxTemplate", { id: template.id }));
+    }
+    if (template.state !== "ready") throw new NorixError(`the template was not built: ${template.message}\n${template.log ?? ""}`, "failed_precondition", "START");
+    return template;
+  }
+
+  async listTemplates(projectId = ""): Promise<Template[]> {
+    return (await this.sandboxApi<{ templates?: Template[] }>("ListSandboxTemplates", { projectId })).templates ?? [];
+  }
+
+  /** One version, or all of them. */
+  deleteTemplate = async (projectId: string, name: string, version = 0) => void (await this.sandboxApi("DeleteSandboxTemplate", { projectId, name, version }));
 
   /** @internal */
   async request(method: string, path: string, body?: BodyInit, type?: string, signal?: AbortSignal): Promise<Response> {

@@ -101,16 +101,17 @@ func sandboxError(operation string, err error) error {
 }
 
 var sandboxCodes = map[db.SandboxReason]connect.Code{
-	db.SandboxInvalid:     connect.CodeInvalidArgument,
-	db.SandboxNotFound:    connect.CodeNotFound,
-	db.SandboxQuota:       connect.CodeFailedPrecondition, // The one of 1.0.0.
-	db.SandboxNoNode:      connect.CodeFailedPrecondition,
-	db.SandboxIsolation:   connect.CodeFailedPrecondition,
-	db.SandboxNodeOffline: connect.CodeUnavailable,
-	db.SandboxNotRunning:  connect.CodeFailedPrecondition,
-	db.SandboxFileError:   connect.CodeFailedPrecondition,
-	db.SandboxUnsupported: connect.CodeUnimplemented,
-	db.SandboxStart:       connect.CodeFailedPrecondition,
+	db.SandboxInvalid:       connect.CodeInvalidArgument,
+	db.SandboxNotFound:      connect.CodeNotFound,
+	db.SandboxQuota:         connect.CodeFailedPrecondition, // The one of 1.0.0.
+	db.SandboxNoNode:        connect.CodeFailedPrecondition,
+	db.SandboxIsolation:     connect.CodeFailedPrecondition,
+	db.SandboxNodeOffline:   connect.CodeUnavailable,
+	db.SandboxNotRunning:    connect.CodeFailedPrecondition,
+	db.SandboxFileError:     connect.CodeFailedPrecondition,
+	db.SandboxUnsupported:   connect.CodeUnimplemented,
+	db.SandboxStart:         connect.CodeFailedPrecondition,
+	db.SandboxPolicyRefuses: connect.CodePermissionDenied,
 }
 
 func withSandboxReason(err *connect.Error, reason db.SandboxReason) error {
@@ -258,6 +259,9 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 // runs on the server of the panel, if the person did not ask for more.
 func (service SandboxService) create(ctx context.Context, identity auth.SessionIdentity, asked db.Sandbox, secrets map[string]string) (db.Sandbox, error) {
 	asked, wanted, err := service.complete(ctx, identity.OrganizationID, asked)
+	if err == nil && asked.PreparedFor == "" { // The one of a template was looked at before.
+		err = service.checkPolicy(ctx, identity, wanted)
+	}
 	if err == nil && db.SandboxNameReserved(wanted.Name) {
 		err = db.SandboxProblemf(db.SandboxInvalid, "a name cannot start with warm-")
 	}
@@ -446,6 +450,9 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 		// With the rules of a new one.
 		item.EgressMode, item.EgressAllow = request.GetEgressMode(), request.GetEgressAllow()
 		item, err = db.NormalizeSandbox(item)
+	}
+	if err == nil {
+		err = service.checkPolicy(ctx, identity, item)
 	}
 	if err == nil {
 		err = db.CheckSandboxNetwork(ctx, service.pool, org, item)

@@ -23,7 +23,7 @@ done
 
 WORK="$(mktemp -d)"
 LAB="norix-sbx-$$"
-PG="norix-smoke-sandboxes-$$" S3="norix-smoke-sandboxes-s3-$$" CP_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
+PG="norix-smoke-sandboxes-$$" S3="norix-smoke-sandboxes-s3-$$" CP_PID="" CP2_PID="" DOOR_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
 log() { printf '[sandboxes] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
@@ -34,7 +34,7 @@ fail() {
 # The micro-VMs of this agent: one folder for each one.
 vms() { find "$WORK/agent/vm" -mindepth 1 -maxdepth 1 -type d ! -name images ! -name snapshots -printf '%f\n' 2>/dev/null || true; }
 cleanup() {
-  for pid in $AGAIN $AGENT_PID $CP_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
+  for pid in $AGAIN $AGENT_PID $CP_PID $CP2_PID $DOOR_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
   for id in $(vms); do systemctl stop "norix-vm-$id" 2>/dev/null; ip link delete "nxv$(tr -d - <<<"$id" | cut -c1-12)" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker images -q --filter "label=norix.snapshot_node=$NODE" | xargs -r docker rmi -f >/dev/null 2>&1 || true
@@ -124,17 +124,18 @@ export NORIX_SANDBOX_DOMAIN="http://sandbox.localhost:${CP_PORT}"
 # What each one can read and write of the disk in a second.
 export NORIX_SANDBOX_DISK_MBPS=50
 start_cp() {
+  local port="${1:-$CP_PORT}"
   # From an empty directory: the control plane reads the .env of the current one.
   (cd "$WORK" && exec env DATABASE_URL="postgres://norix_app:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
-    HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB=256 \
+    HTTP_ADDR="127.0.0.1:${port}" NORIX_PANEL_ADDRESS="http://127.0.0.1:${port}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB=256 \
     NORIX_PUBLIC_URL=https://panel.example.test \
     NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
     NORIX_BACKUP_S3_BUCKET=norix NORIX_BACKUP_S3_ENDPOINT="http://127.0.0.1:${S3_PORT}" \
     NORIX_BACKUP_S3_ACCESS_KEY_ID=smoke NORIX_BACKUP_S3_SECRET_ACCESS_KEY=smoke-secret \
     "$NORIX_CP_BIN" >>"$WORK/cp.log" 2>&1) &
-  CP_PID=$!
-  wait_http_ok "$NORIX_CP_URL/healthz" 60
+  if [[ "$port" == "$CP_PORT" ]]; then CP_PID=$!; else CP2_PID=$!; fi
+  wait_http_ok "http://127.0.0.1:${port}/healthz" 60
 }
 start_agent() {
   env NORIX_CONTROL_PLANE_URL="$NORIX_CP_URL" NORIX_JOIN_TOKEN="$JOIN" NORIX_NODE_NAME=one \
@@ -259,6 +260,7 @@ log "the CLI does the same"
 # The SDKs (#416).
 (cd "$ROOT/sdk/python" && NORIX_API="$NORIX_CP_URL" PYTHONPATH=src python3 -m unittest discover tests) >"$WORK/python.log" 2>&1 || fail "Python: $(cat "$WORK/python.log")"
 (cd "$ROOT/sdk/typescript" && NORIX_API="$NORIX_CP_URL" bun test) >"$WORK/typescript.log" 2>&1 || fail "TypeScript: $(cat "$WORK/typescript.log")"
+(cd "$ROOT/sdk/go" && NORIX_API="$NORIX_CP_URL" go test -count=1 ./...) >"$WORK/go.log" 2>&1 || fail "Go: $(cat "$WORK/go.log")"
 until_is 0 there
 log "the SDKs do the same"
 
@@ -309,4 +311,42 @@ rpc SandboxService/DestroySandbox "{\"id\":\"$ID\"}" >/dev/null
 [[ "$(there)" == 1 ]] || fail "somebody else removed the container"
 start_agent
 until_is 0 there
+# Two panels (#446). The node is connected to the first one, and the second one reaches its sandboxes through it.
+SECOND_PORT=$((CP_PORT + 1))
+start_cp "$SECOND_PORT"
+on_second() { env NORIX_API="http://127.0.0.1:$SECOND_PORT" "$NORIX_CLI_BIN" sandbox "$@"; }
+created() { on_second create --project "$NORIX_SANDBOX_PROJECT" --name both --memory-mb 128 >/dev/null 2>&1 && echo yes; }
+until_is yes created
+on_second exec --id both -- sh -c 'echo kept >/root/file; sync'
+on_second cp "$WORK/big" both:/root/big || fail "send a file through the second panel"
+on_second cp both:/root/big "$WORK/back2"
+cmp "$WORK/big" "$WORK/back2" || fail "the file came back different through the second panel"
+[[ "$(cli exec --id both -- cat /root/file)" == kept ]] || fail "through the first panel"
+process="$(on_second exec --id both --background -- sh -c 'while [ ! -e /root/go ]; do sleep 0.2; done; echo after; exit 6')"
+log "the second panel reaches the sandboxes of the first one"
+# The first one is lost, and what is in front of them sends the node to the second one.
+kill -9 "$CP_PID"; wait "$CP_PID" 2>/dev/null || true
+python3 - "$CP_PORT" "$SECOND_PORT" <<'DOOR' &
+import socket, sys, threading
+door = socket.create_server(("127.0.0.1", int(sys.argv[1])), backlog=64)
+def pass_on(one, other):
+    try:
+        while data := one.recv(65536): other.sendall(data)
+    except OSError: pass
+    for end in (one, other):
+        try: end.shutdown(socket.SHUT_RDWR)
+        except OSError: pass
+while True:
+    client = door.accept()[0]
+    server = socket.create_connection(("127.0.0.1", int(sys.argv[2])))
+    for pair in ((client, server), (server, client)): threading.Thread(target=pass_on, args=pair, daemon=True).start()
+DOOR
+DOOR_PID=$!
+until_is kept on_second exec --id both -- cat /root/file
+on_second exec --id both -- touch /root/go
+code=0; seen="$(on_second logs --id both --process "$process" -f)" || code=$?
+[[ "$code" == 6 && "$seen" == after ]] || fail "a program after its panel was lost: $code $seen"
+on_second kill --id both >/dev/null
+until_is 0 there
+log "without the first panel: nothing is lost"
 log "ok"

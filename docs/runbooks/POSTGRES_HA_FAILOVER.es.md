@@ -70,6 +70,22 @@ Para perder menos, activa la réplica síncrona en Patroni, a cambio de más lat
 
 El script compila el control plane, migra a través de HAProxy, para el primario y comprueba la fila y la reconexión.
 
+## Varios paneles
+
+Dos o más paneles pueden usar la misma base de datos, detrás de un proxy que envía cada petición a uno que responde. Todos necesitan el mismo `NORIX_BUILD_SECRETS_KEY`. Uno hace el trabajo periódico, y otro lo toma cuando ese se para.
+
+Cada nodo está conectado a un panel. Para los sandboxes, pon además en cada uno cómo llegan a él los otros, por una red privada:
+
+```
+NORIX_PANEL_ADDRESS=http://10.0.0.2:8080
+```
+
+- Un comando, un archivo, una terminal o un puerto que llega a otro panel pasa por el que tiene el nodo. Los paneles demuestran quiénes son con la clave de la instalación, y solo durante un minuto. Sin HTTPS en esta dirección, lo que pasa entre ellos se puede leer en esa red.
+- Cuando se pierde un panel, sus nodos se conectan de nuevo en unos segundos a los que quedan. Los sandboxes y sus programas siguen, y mientras tanto no responden. Los comandos que estaban en marcha en ese momento se cortan; las terminales de la CLI vuelven solas.
+- Los nodos no vuelven todos a la vez.
+
+La CI para uno de dos paneles con un sandbox trabajando (`test/smoke/sandboxes.sh`). Nadie lo ha probado todavía en servidores propios.
+
 ## En producción
 
 - Usa un Postgres gestionado con alta disponibilidad, salvo que sepas operar Patroni y etcd.

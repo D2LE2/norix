@@ -840,13 +840,6 @@ func TestLiveSandboxPorts(t *testing.T) {
 		if _, problem := other.call("ExposeSandboxPort", object{"port": 80, "domain": name}); !strings.Contains(problem, "another sandbox") {
 			t.Errorf("the same name in two: %q", problem)
 		}
-		s.do("DestroySandbox", object{})
-		if code := asked(); code != 404 {
-			t.Errorf("a certificate after its sandbox: %d", code)
-		}
-		if _, problem := other.call("ExposeSandboxPort", object{"port": 80, "domain": name}); problem != "" {
-			t.Errorf("a name that is free: %q", problem)
-		}
 		port = s.do("ExposeSandboxPort", object{"port": 9999, "access": "public"})["port"].(object)
 		if code, body, _ := visit(port, ""); code != 502 || !strings.Contains(body, "nothing answers on port 9999") {
 			t.Errorf("nobody listens: %d %s", code, body)
@@ -854,6 +847,12 @@ func TestLiveSandboxPorts(t *testing.T) {
 		s.do("DestroySandbox", object{})
 		if code, _, _ := visit(port, ""); code != 404 {
 			t.Errorf("a destroyed sandbox: %d", code)
+		}
+		if code := asked(); code != 404 {
+			t.Errorf("a certificate after its sandbox: %d", code)
+		}
+		if _, problem := other.call("ExposeSandboxPort", object{"port": 80, "domain": name}); problem != "" {
+			t.Errorf("a name that is free: %q", problem)
 		}
 	})
 }

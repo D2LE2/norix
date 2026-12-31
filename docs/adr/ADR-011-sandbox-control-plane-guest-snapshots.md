@@ -94,7 +94,7 @@ Rules of the channel:
 
 The cost is that the traffic of all the sandboxes passes through one server. [Measured](../user/load-tests.md#sandboxes): 139 commands in a second and 257 MiB/s on one machine, with 10 MiB more of memory for 100 open commands. If it stops being enough, the proxy can move: the clients only know the address of the panel, and the node only knows who it connects to. No measure asks for it today, so there is no prototype of the other option.
 
-With several panels ([HA](../runbooks/POSTGRES_HA_FAILOVER.md)), a node is connected to one of them. In v1.1.0 only that one can reach its sandboxes; [#446](https://github.com/D2LE2/norix/issues/446) (v1.4.0) solves it.
+With several panels ([HA](../runbooks/POSTGRES_HA_FAILOVER.md)), a node is connected to one of them. In v1.1.0 only that one can reach its sandboxes; with [#446](https://github.com/D2LE2/norix/issues/446), the others reach it through that one: a link between two panels speaks the same messages as a node, and the panel in the middle only changes the numbers of the streams. Where each node is, is a row in PostgreSQL that is good for a minute.
 
 ## Update of 2026-12-31: the version of Cloud Hypervisor
 

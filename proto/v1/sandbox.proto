@@ -31,7 +31,8 @@ message Sandbox {
   int64 last_active_at = 19;
   int64 created_at = 20;
   // Addresses that the sandbox can reach with egress_mode "restricted": example.com, *.example.com,
-  // 203.0.113.0/24, and with a port after ":".
+  // 203.0.113.0/24, and with a port after ":". In a request, also a list of Norix: @python, @node, @go, @rust,
+  // @alpine, @debian, @ubuntu or @github.
   repeated string egress_allow = 21;
   repeated SandboxPort ports = 22;
   int32 disk_mb = 23;
@@ -165,6 +166,8 @@ enum SandboxErrorReason {
   SANDBOX_ERROR_REASON_UNSUPPORTED = 9;
   // The node could not start it. The message says why.
   SANDBOX_ERROR_REASON_START = 10;
+  // The rules of the organization do not permit it. The message says if an owner can accept it.
+  SANDBOX_ERROR_REASON_POLICY = 11;
 }
 
 message ListSandboxesRequest {
@@ -854,7 +857,71 @@ message RunSandboxResponse {
   string runtime = 4;
 }
 
+// What the sandboxes of all the projects can be, or the ones of one project. Both count. It is looked at when somebody
+// asks for something: what is running stays as it is.
+message SandboxPolicy {
+  // Empty: for all the projects.
+  string project_id = 1;
+  // The least: empty, require-gvisor or require-microvm. It is also what a sandbox gets when it does not say one.
+  string isolation = 2;
+  // blank, python, a template of yours, image:ghcr.io/acme/*, agent:*. Empty: any.
+  repeated string templates = 3;
+  // The most: open (when it is empty), restricted or deny.
+  string egress_mode = 4;
+  // With "restricted": the only ones that a sandbox can open, also with a credential. Empty: any.
+  repeated string egress_allow = 5;
+  // What is not permitted can be asked to an owner.
+  bool approvals = 6;
+}
+
+message ListSandboxPoliciesRequest {}
+
+message ListSandboxPoliciesResponse {
+  repeated SandboxPolicy policies = 1;
+}
+
+// Only an owner. One that permits everything is deleted.
+message SetSandboxPolicyRequest {
+  SandboxPolicy policy = 1;
+}
+
+message SetSandboxPolicyResponse {
+  SandboxPolicy policy = 1;
+}
+
+// Something that the rules did not permit, and a person asked for.
+message SandboxApproval {
+  string id = 1;
+  string project_id = 2;
+  string email = 3;
+  string wants = 4;
+  // pending, approved or refused.
+  string state = 5;
+  string answered_by = 6;
+  int64 created_at = 7;
+  // It is forgotten then. A yes is for a day.
+  int64 until = 8;
+}
+
+message ListSandboxApprovalsRequest {}
+
+message ListSandboxApprovalsResponse {
+  repeated SandboxApproval approvals = 1;
+}
+
+// Only an owner. After a yes, the same person can ask for the same thing again.
+message AnswerSandboxApprovalRequest {
+  string id = 1;
+  bool approve = 2;
+}
+
+message AnswerSandboxApprovalResponse {}
+
 service SandboxService {
+  rpc ListSandboxPolicies(ListSandboxPoliciesRequest) returns (ListSandboxPoliciesResponse);
+  rpc SetSandboxPolicy(SetSandboxPolicyRequest) returns (SetSandboxPolicyResponse);
+  rpc ListSandboxApprovals(ListSandboxApprovalsRequest) returns (ListSandboxApprovalsResponse);
+  rpc AnswerSandboxApproval(AnswerSandboxApprovalRequest) returns (AnswerSandboxApprovalResponse);
   rpc ListSandboxes(ListSandboxesRequest) returns (ListSandboxesResponse);
   rpc CreateSandbox(CreateSandboxRequest) returns (CreateSandboxResponse);
   rpc DestroySandbox(DestroySandboxRequest) returns (DestroySandboxResponse);

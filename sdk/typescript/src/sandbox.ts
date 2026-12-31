@@ -14,12 +14,19 @@ export type SandboxData = {
   egressAllow?: string[];
   secretNames?: string[];
   ports?: Port[];
+  snapshotId?: string;
+  volumes?: Mount[];
 };
+
+/** A volume, by its name or its id, in a folder. */
+export type Mount = { volume: string; path: string };
+/** A key that the node adds to the calls to http://<host>.norix:4180. The sandbox never has it. */
+export type Credential = { host: string; header?: string; value?: string; allow?: string[] };
 
 export type SandboxOptions = {
   projectId: string;
   name?: string;
-  /** blank, python, node or go. */
+  /** blank, python, node, go, or a template of yours: its name, or name@version. */
   template?: string;
   /** A coding agent for the terminal. It needs the key of a model in secrets. */
   agent?: string;
@@ -36,6 +43,12 @@ export type SandboxOptions = {
   secrets?: Record<string, string>;
   /** Gives it a token to enter a cloud: "sts.amazonaws.com" for AWS. */
   identityAudience?: string;
+  /** Start from this copy. The size and the isolation are the ones that it had, unless they are here. */
+  snapshotId?: string;
+  volumes?: Mount[];
+  credentials?: Credential[];
+  /** What happens after idleTimeoutSeconds: "pause" keeps the programs, and it is only for a micro-VM. */
+  idleAction?: "stop" | "pause";
 };
 
 export type RunOptions = {
@@ -52,7 +65,7 @@ export type Output = { data: Uint8Array; error: boolean };
 export type Exit = { exitCode: number; timedOut: boolean };
 export type Result = Exit & { stdout: string; stderr: string };
 export type File = { path: string; size: number; directory: boolean; modifiedAt: number; mode: number };
-export type Port = { port: number; access: string; url?: string; token?: string };
+export type Port = { port: number; access: string; url?: string; token?: string; domain?: string };
 
 const encode = (data: Uint8Array | string) => {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
@@ -91,6 +104,33 @@ export class Sandbox {
   /** Its files stay, and its programs end. */
   stop = () => this.change("StopSandbox");
   start = () => this.change("StartSandbox");
+  /** Its programs stop where they are, and use no memory. Only in a micro-VM. */
+  pause = () => this.change("PauseSandbox");
+  resume = () => this.change("StartSandbox");
+  /** The keys that the node adds to its calls. All of them: the others go away. */
+  setCredentials = (credentials: Credential[]) => this.change("SetSandboxCredentials", { credentials });
+
+  /** Others like this one, that go on from here. All of them, or none. */
+  async fork(count = 1, options: { name?: string; filesOnly?: boolean; ttlSeconds?: number } = {}): Promise<Sandbox[]> {
+    const { sandboxes } = await this.call<{ sandboxes: SandboxData[] }>("ForkSandbox", { count, ...options });
+    return sandboxes.map((data) => new Sandbox(this.client, data));
+  }
+
+  /** A copy to start others from: createSandbox({ snapshotId: copy.id, … }). */
+  async snapshot(name: string, options: { memory?: boolean; outside?: boolean; ttlSeconds?: number } = {}): Promise<{ id: string; name: string }> {
+    return (await this.call<{ snapshot: { id: string; name: string } }>("SnapshotSandbox", { name, ...options })).snapshot;
+  }
+
+  /** A program in the background. It goes on when nobody looks. */
+  async startProcess(command: string | string[], options: Pick<RunOptions, "env" | "cwd"> = {}): Promise<Process> {
+    const { process } = await this.call<{ process: ProcessData }>("StartSandboxProcess", { command: argv(command), ...options });
+    return new Process(this, process);
+  }
+
+  async processes(): Promise<Process[]> {
+    const { processes = [] } = await this.call<{ processes?: ProcessData[] }>("ListSandboxProcesses");
+    return processes.map((data) => new Process(this, data));
+  }
   /** It ends that many seconds from now. */
   extend = (ttlSeconds: number) => this.change("ExtendSandbox", { ttlSeconds });
   setEgress = (egressAllow: string[], egressMode = "restricted") => this.change("SetSandboxEgress", { egressMode, egressAllow });
@@ -98,22 +138,15 @@ export class Sandbox {
 
   /** The output while the command runs. The last one is how it ended. */
   async *stream(command: string | string[], options: RunOptions = {}): AsyncGenerator<Output | Exit> {
-    const body = new TextEncoder().encode(
-      JSON.stringify({
-        id: this.id,
-        command: typeof command === "string" ? ["/bin/sh", "-c", command] : command,
-        env: options.env,
-        cwd: options.cwd,
-        stdin: options.stdin && encode(options.stdin),
-        timeoutSeconds: options.timeoutSeconds,
-      }),
-    );
-    const frame = new Uint8Array(5 + body.length);
-    new DataView(frame.buffer).setUint32(1, body.length);
-    frame.set(body, 5);
-    const response = await this.client.request("POST", "/api/v1.SandboxService/StreamExecSandbox", frame, "application/connect+json", options.signal);
+    const body = {
+      command: argv(command),
+      env: options.env,
+      cwd: options.cwd,
+      stdin: options.stdin && encode(options.stdin),
+      timeoutSeconds: options.timeoutSeconds,
+    };
     let exit: Exit | undefined;
-    for await (const { last, message } of frames(response.body!)) {
+    for await (const { last, message } of await this.events("StreamExecSandbox", body, options.signal)) {
       if (last) {
         if (message.error) throw this.client.error(message.error);
         if (!exit) break;
@@ -125,6 +158,20 @@ export class Sandbox {
     }
     throw new Error("the panel closed the connection before the command ended");
   }
+
+  /** @internal */
+  async events(method: string, more: object, signal?: AbortSignal) {
+    const body = new TextEncoder().encode(JSON.stringify({ id: this.id, ...more }));
+    const frame = new Uint8Array(5 + body.length);
+    new DataView(frame.buffer).setUint32(1, body.length);
+    frame.set(body, 5);
+    return frames((await this.client.request("POST", `/api/v1.SandboxService/${method}`, frame, "application/connect+json", signal)).body!);
+  }
+
+  /** @internal */
+  fail = (error: { code?: string; message?: string }) => this.client.error(error);
+  /** @internal */
+  ask = <T>(method: string, body: object) => this.call<T>(method, body);
 
   /** Runs a command and waits. A text goes to the shell, and a list is the program with its arguments. */
   async run(command: string | string[], options: RunOptions = {}): Promise<Result> {
@@ -166,8 +213,8 @@ export class Sandbox {
   remove = async (path: string, recursive = false) => void (await this.call("DeleteSandboxFile", { path, recursive }));
 
   /** An address for a port: for who has its token, for everybody or for administrators. */
-  async expose(port: number, access: "token" | "public" | "private" = "token"): Promise<Port> {
-    return (await this.call<{ port: Port }>("ExposeSandboxPort", { port, access })).port;
+  async expose(port: number, access: "token" | "public" | "private" = "token", domain = ""): Promise<Port> {
+    return (await this.call<{ port: Port }>("ExposeSandboxPort", { port, access, domain })).port;
   }
 
   closePort = async (port: number) => void (await this.call("CloseSandboxPort", { port }));
@@ -176,7 +223,33 @@ export class Sandbox {
   terminal = (): WebSocket => this.client.socket(`/api/sandboxes/${this.id}/terminal`, "norix-terminal");
 }
 
+export type ProcessData = { id: string; command?: string[]; running?: boolean; exitCode?: number; startedAt?: string; outputBytes?: string };
+
+/** A program in the background of a sandbox. */
+export class Process {
+  constructor(private readonly sandbox: Sandbox, readonly data: ProcessData) {}
+
+  get id() {
+    return this.data.id;
+  }
+
+  /** What it wrote, from that byte, and then what it writes. The last one is its exit code, if it ended. */
+  async *follow(options: { from?: number; wait?: boolean; signal?: AbortSignal } = {}): AsyncGenerator<Uint8Array | number> {
+    const body = { processId: this.id, from: options.from ?? 0, noWait: options.wait === false };
+    for await (const { last, message } of await this.sandbox.events("FollowSandboxProcess", body, options.signal)) {
+      if (last && message.error) throw this.sandbox.fail(message.error);
+      if (message.output) yield decode(message.output);
+      else if (message.exit) yield message.exit.code ?? 0;
+    }
+  }
+
+  signal = async (name = "TERM") => void (await this.sandbox.ask("SignalSandboxProcess", { processId: this.id, signal: name }));
+}
+
+const argv = (command: string | string[]) => (typeof command === "string" ? ["/bin/sh", "-c", command] : command);
+
 type Event = {
+  output?: string;
   stdout?: string;
   stderr?: string;
   exit?: { code?: number; timedOut?: boolean };

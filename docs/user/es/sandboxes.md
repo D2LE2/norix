@@ -132,6 +132,9 @@ Un sandbox nuevo no alcanza **nada**: ni internet, ni tus redes, ni el nodo, ni 
 
 En `egress_allow`: `example.com`, `*.example.com` (los nombres por debajo, no él mismo), `203.0.113.7` o `203.0.113.0/24`, y cualquiera de ellos con un puerto, `example.com:443`.
 
+Algunas direcciones van juntas y tienen un nombre: `--allow @python` abre las de PyPI. Hay `@python`, `@node`, `@go`, `@rust`, `@alpine`, `@debian`, `@ubuntu` y `@github`.
+
+- `norix sandbox egress --id lab --allow example.com:443` lo cambia al momento, sin parar nada. Una conexión que ya no se permite termina.
 - Las reglas están en el nodo, fuera del sandbox: sus programas no pueden cambiarlas, hagan lo que hagan dentro.
 - Su único DNS es el de Norix, que no responde a los nombres no permitidos. Así tampoco se pueden sacar datos escondidos en nombres.
 - Un nombre abre las direcciones que tiene. Donde muchos sitios comparten una dirección (una CDN), los demás de esa dirección también quedan abiertos.
@@ -340,6 +343,25 @@ Un sandbox que ataca a otros desde tu servidor es un problema tuyo. Norix avisa 
 
 `norix sandbox limits` los muestra, y un administrador los cambia para toda la organización: `norix sandbox limits --mode limit --connections 200 --mbit 50`. El modo `watch`, el de por defecto, solo avisa; `limit` además rechaza lo que se pasa; `stop` además para el sandbox. Una señal no es una prueba: un rastreador web se parece a un escaneo.
 
+## Reglas de la organización
+
+Un propietario puede decir cómo pueden ser los sandboxes, para todos los proyectos o, además, para uno. Valen para todas las personas, también para los propietarios:
+
+```bash
+norix sandbox policy set --isolation require-gvisor --egress restricted \
+  --allow @python --allow "*.example.com" --template python --template "image:ghcr.io/acme/*" --approvals
+norix sandbox policy ls
+norix sandbox policy requests
+norix sandbox policy approve <petición>
+```
+
+- Cada opción es un límite: el aislamiento mínimo, las plantillas (`python`, una tuya, `image:…*`, `agent:*`), el máximo de internet (`open`, `restricted` o `deny`) y las únicas direcciones que se pueden abrir, también con una [credencial](#claves-que-el-sandbox-nunca-tiene). `policy set` las escribe todas de nuevo; sin opciones no hay reglas.
+- Uno que no dice su aislamiento recibe el de las reglas. Uno que pide menos recibe un error que dice qué regla.
+- `--project` añade reglas para un proyecto. Las de la organización siguen valiendo ahí.
+- Con `--approvals`, lo que no se permite se convierte en una petición para los propietarios. Un sí es para esa persona y esa misma cosa, durante un día; después la persona pide el sandbox otra vez. Si una de las reglas no tiene `--approvals`, nadie puede pedirlo.
+- Se miran cuando alguien crea un sandbox, una plantilla o una reserva, o cambia el internet. Lo que está en marcha se queda como está.
+- Cada cambio, petición y respuesta está en la [auditoría](./audit-export.md).
+
 ## Agentes de programación
 
 Un agente de programación ejecuta comandos sin preguntar. En un sandbox no puede tocar tu servidor, y solo alcanza su modelo y lo que permitas:
@@ -403,6 +425,7 @@ Los errores tienen el código y el mensaje habituales de Connect, y un detalle `
 | `NOT_RUNNING` | Arráncalo, o crea otro |
 | `START` | El nodo no pudo arrancarlo: el mensaje dice por qué |
 | `FILE` | El archivo no existe, o no se puede leer o escribir |
+| `POLICY` | Las [reglas de la organización](#reglas-de-la-organización) no lo permiten |
 | `UNSUPPORTED` | No está en esta versión, o no en este nodo |
 
 Solo los propietarios y administradores crean y usan sandboxes. El resto del equipo ve la lista.

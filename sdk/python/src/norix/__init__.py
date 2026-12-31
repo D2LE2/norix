@@ -5,14 +5,16 @@ from __future__ import annotations
 import base64
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Mapping, Optional, Sequence
 
-from .sandbox import File, Output, Port, Result, Sandbox
+from .sandbox import File, Output, Port, Process, Result, Sandbox
 
 REASONS = (
     "", "INVALID", "NOT_FOUND", "QUOTA", "NO_NODE", "ISOLATION", "NODE_OFFLINE", "NOT_RUNNING", "FILE", "UNSUPPORTED", "START",
+    "POLICY",
 )
 
 
@@ -60,18 +62,23 @@ class NorixClient:
         template: str = "blank",
         agent: str = "",
         ttl_seconds: int = 3600,
-        cpu: int = 1,
-        memory_mb: int = 512,
+        cpu: int = 0,
+        memory_mb: int = 0,
         disk_mb: int = 0,
-        isolation: str = "best-available",
+        isolation: str = "",
         idle_timeout_seconds: int = 0,
+        idle_action: str = "",
+        snapshot_id: str = "",
+        volumes: Optional[Mapping[str, str]] = None,
+        credentials: Sequence[Mapping[str, Any]] = (),
         egress: str = "restricted",
         allow: Sequence[str] = (),
         env: Optional[Mapping[str, str]] = None,
         secrets: Optional[Mapping[str, str]] = None,
         identity_audience: str = "",
     ) -> Sandbox:
-        """Creates a sandbox and waits until it runs."""
+        """Creates a sandbox and waits until it runs. ``template`` can be one of yours, and ``volumes`` is like
+        ``{"data": "/data"}``. Without a size or an isolation: the ones of its template or its copy."""
         body = {
             "projectId": project_id,
             "name": name or f"sdk-{os.urandom(5).hex()}",
@@ -88,7 +95,13 @@ class NorixClient:
             "env": dict(env or {}),
             "secrets": dict(secrets or {}),
             "identityAudience": identity_audience,
+            "snapshotId": snapshot_id,
+            "idleAction": idle_action,
+            "volumes": [{"volume": volume, "path": path} for volume, path in (volumes or {}).items()],
+            "credentials": [dict(one) for one in credentials],
         }
+        # A panel of 1.0.0 does not know all of them.
+        body = {name: value for name, value in body.items() if value}
         # The first one of an image has to download it.
         return Sandbox(self, self._connect("v1.SandboxService/CreateSandbox", body, 150)["sandbox"])
 
@@ -98,6 +111,46 @@ class NorixClient:
     def sandboxes(self, project_id: str = "") -> list[Sandbox]:
         found = self._connect("v1.SandboxService/ListSandboxes", {"projectId": project_id})
         return [Sandbox(self, item) for item in found.get("sandboxes", [])]
+
+    def sandbox_api(self, method: str, timeout: Optional[float] = None, **body: Any) -> Any:
+        """Any method of docs/reference/sandbox-api.md: ``client.sandbox_api("ListSandboxUsage", projectId=…)``."""
+        return self._connect(f"v1.SandboxService/{method}", body, timeout)
+
+    def snapshots(self, project_id: str = "") -> list[dict[str, Any]]:
+        return self.sandbox_api("ListSandboxSnapshots", projectId=project_id).get("snapshots", [])
+
+    def delete_snapshot(self, snapshot_id: str) -> None:
+        self.sandbox_api("DeleteSandboxSnapshot", id=snapshot_id)
+
+    def create_volume(self, project_id: str, name: str, *, size_mb: int = 0, isolation: str = "", source: str = "") -> dict[str, Any]:
+        """Files that stay when a sandbox ends. ``source`` is another volume, to copy it."""
+        body = {"projectId": project_id, "name": name, "sizeMb": size_mb, "isolation": isolation, "from": source}
+        return self.sandbox_api("CreateSandboxVolume", 16 * 60, **body)["volume"]
+
+    def volumes(self, project_id: str = "") -> list[dict[str, Any]]:
+        return self.sandbox_api("ListSandboxVolumes", projectId=project_id).get("volumes", [])
+
+    def delete_volume(self, volume_id: str) -> None:
+        """Its files too, for ever."""
+        self.sandbox_api("DeleteSandboxVolume", id=volume_id)
+
+    def build_template(self, project_id: str, name: str, *, base: str = "blank", steps: Sequence[str] = (), **more: Any) -> dict[str, Any]:
+        """Builds a new version and waits. ``more`` is as in BuildSandboxTemplate: ``startCommand``, ``isolation``…"""
+        body = {"projectId": project_id, "name": name, "base": base, "steps": list(steps), **more}
+        built = self.sandbox_api("BuildSandboxTemplate", 150, **body)["template"]
+        while built["state"] == "building":
+            time.sleep(1)
+            built = self.sandbox_api("GetSandboxTemplate", id=built["id"])["template"]
+        if built["state"] != "ready":
+            raise NorixError(f"the template was not built: {built.get('message', '')}\n{built.get('log', '')}", "failed_precondition", "START")
+        return built
+
+    def templates(self, project_id: str = "") -> list[dict[str, Any]]:
+        return self.sandbox_api("ListSandboxTemplates", projectId=project_id).get("templates", [])
+
+    def delete_template(self, project_id: str, name: str, version: int = 0) -> None:
+        """One version, or all of them with 0."""
+        self.sandbox_api("DeleteSandboxTemplate", projectId=project_id, name=name, version=version)
 
     def _open(self, method: str, path: str, data: Any, content_type: Optional[str], timeout: Optional[float]) -> Any:
         headers = {"Connect-Protocol-Version": "1"}
@@ -135,4 +188,4 @@ class NorixClient:
             return json.load(answer)
 
 
-__all__ = ["File", "NorixClient", "NorixError", "Output", "Port", "Result", "Sandbox"]
+__all__ = ["File", "NorixClient", "NorixError", "Output", "Port", "Process", "Result", "Sandbox"]

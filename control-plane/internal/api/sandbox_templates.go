@@ -42,6 +42,11 @@ func (service SandboxService) complete(ctx context.Context, org string, asked db
 	if asked, err = service.sizeOfSnapshot(ctx, org, asked); err != nil {
 		return asked, wanted, err
 	}
+	if asked.Isolation == "" {
+		if asked.Isolation, err = db.LeastSandboxIsolation(ctx, service.pool, org, asked.ProjectID); err != nil {
+			return asked, wanted, err
+		}
+	}
 	wanted, err = db.NormalizeSandbox(asked)
 	return asked, wanted, err
 }
@@ -69,7 +74,11 @@ func (service SandboxService) BuildSandboxTemplate(ctx context.Context, request 
 		}
 	}
 	// What is wrong in the request is an answer, and not a build that failed.
-	if _, _, err = service.complete(ctx, org, asked); err == nil {
+	_, wanted, err := service.complete(ctx, org, asked)
+	if err == nil {
+		err = service.checkPolicy(ctx, identity, wanted)
+	}
+	if err == nil {
 		err = db.CheckSandboxVariables(asked.Env)
 	}
 	var made db.SandboxTemplate
@@ -283,6 +292,9 @@ func (service SandboxService) SetSandboxPool(ctx context.Context, request *paasv
 		return nil, err
 	}
 	_, wanted, err := service.complete(ctx, org, like)
+	if err == nil && asked.GetSize() > 0 {
+		err = service.checkPolicy(ctx, identity, wanted)
+	}
 	if err == nil {
 		err = db.SetSandboxPool(ctx, service.pool, org, wanted, template, asked.GetSize())
 	}

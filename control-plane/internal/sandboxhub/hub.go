@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"sync"
 )
 
@@ -55,10 +56,14 @@ type Socket interface {
 type Hub struct {
 	mu      sync.Mutex
 	nodes   map[string]*Conn
+	links   map[string]*Conn // To the nodes that are connected to another panel (peers.go).
+	peers   Peers
 	changed chan struct{} // Closed, and another one made, with each Signal.
 }
 
-func New() *Hub { return &Hub{nodes: map[string]*Conn{}, changed: make(chan struct{})} }
+func New() *Hub {
+	return &Hub{nodes: map[string]*Conn{}, links: map[string]*Conn{}, changed: make(chan struct{})}
+}
 
 // Changed closes with the next Signal: a sandbox has another state.
 func (h *Hub) Changed() <-chan struct{} {
@@ -85,7 +90,12 @@ type Conn struct {
 
 	mu      sync.Mutex
 	streams map[uint32]*Stream
+	relays  map[uint32]func(kind byte, body []byte) // The streams of another panel.
 	next    uint32
+}
+
+func newConn(ctx context.Context, socket Socket) *Conn {
+	return &Conn{socket: socket, ctx: ctx, streams: map[uint32]*Stream{}, relays: map[uint32]func(byte, []byte){}}
 }
 
 // Serve keeps the channel of a node until it ends. The newest one is the good one: after a cut, the agent can
@@ -93,7 +103,7 @@ type Conn struct {
 func (h *Hub) Serve(ctx context.Context, nodeID string, socket Socket, control func([]byte)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	conn := &Conn{socket: socket, ctx: ctx, streams: map[uint32]*Stream{}}
+	conn := newConn(ctx, socket)
 	h.mu.Lock()
 	h.nodes[nodeID] = conn
 	h.mu.Unlock()
@@ -103,14 +113,29 @@ func (h *Hub) Serve(ctx context.Context, nodeID string, socket Socket, control f
 			delete(h.nodes, nodeID)
 		}
 		h.mu.Unlock()
-		conn.mu.Lock()
-		defer conn.mu.Unlock()
-		for _, stream := range conn.streams {
-			stream.fail(ErrOffline)
-		}
+		conn.lost()
 	}()
+	return conn.read(control)
+}
+
+// lost ends what was open.
+func (c *Conn) lost() {
+	c.mu.Lock()
+	for _, stream := range c.streams {
+		stream.fail(ErrOffline)
+	}
+	relays := c.relays
+	c.relays = map[uint32]func(byte, []byte){}
+	c.mu.Unlock()
+	offline, _ := json.Marshal(map[string]string{"error": ErrOffline.Error()})
+	for _, relay := range relays {
+		relay(kindResult, offline)
+	}
+}
+
+func (c *Conn) read(control func([]byte)) error {
 	for {
-		message, err := socket.Read(ctx)
+		message, err := c.socket.Read(c.ctx)
 		if err != nil {
 			return err
 		}
@@ -122,12 +147,16 @@ func (h *Hub) Serve(ctx context.Context, nodeID string, socket Socket, control f
 			control(body)
 			continue
 		}
-		conn.mu.Lock()
-		stream := conn.streams[id]
+		c.mu.Lock()
+		stream, relay := c.streams[id], c.relays[id]
 		if kind == kindResult {
-			delete(conn.streams, id)
+			delete(c.streams, id)
+			delete(c.relays, id)
 		}
-		conn.mu.Unlock()
+		c.mu.Unlock()
+		if relay != nil {
+			relay(kind, body)
+		}
 		if stream != nil {
 			stream.receive(kind, body)
 		}
@@ -140,14 +169,25 @@ func (h *Hub) conn(nodeID string) *Conn {
 	return h.nodes[nodeID]
 }
 
-func (h *Hub) Connected(nodeID string) bool { return h.conn(nodeID) != nil }
+// Here says if the node is connected to this panel, and not to another one.
+func (h *Hub) Here(nodeID string) bool { return h.conn(nodeID) != nil }
 
-// Nodes are the ones with a channel in this panel.
+func (h *Hub) Connected(nodeID string) bool { return slices.Contains(h.Nodes(), nodeID) }
+
+// Nodes are the ones with a channel in this panel, or in another one that this one knows.
 func (h *Hub) Nodes() (ids []string) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	peers := h.peers
 	for id := range h.nodes {
 		ids = append(ids, id)
+	}
+	h.mu.Unlock()
+	if peers != nil {
+		for _, id := range peers.Nodes() {
+			if !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
 	}
 	return ids
 }
@@ -157,7 +197,7 @@ func (h *Hub) Nodes() (ids []string) {
 func (h *Hub) Tell(nodeID string, make func() (any, error)) error {
 	conn := h.conn(nodeID)
 	if conn == nil {
-		return ErrOffline
+		return h.askToTell(nodeID)
 	}
 	conn.list.Lock()
 	defer conn.list.Unlock()
@@ -176,7 +216,9 @@ func (h *Hub) Tell(nodeID string, make func() (any, error)) error {
 func (h *Hub) Open(nodeID string, operation any) (*Stream, error) {
 	conn := h.conn(nodeID)
 	if conn == nil {
-		return nil, ErrOffline
+		if conn = h.link(nodeID); conn == nil {
+			return nil, ErrOffline
+		}
 	}
 	body, err := json.Marshal(operation)
 	if err != nil {

@@ -22,16 +22,17 @@ import (
 type SandboxReason int32
 
 const (
-	SandboxInvalid     SandboxReason = 1
-	SandboxNotFound    SandboxReason = 2
-	SandboxQuota       SandboxReason = 3
-	SandboxNoNode      SandboxReason = 4
-	SandboxIsolation   SandboxReason = 5
-	SandboxNodeOffline SandboxReason = 6
-	SandboxNotRunning  SandboxReason = 7
-	SandboxFileError   SandboxReason = 8
-	SandboxUnsupported SandboxReason = 9
-	SandboxStart       SandboxReason = 10
+	SandboxInvalid       SandboxReason = 1
+	SandboxNotFound      SandboxReason = 2
+	SandboxQuota         SandboxReason = 3
+	SandboxNoNode        SandboxReason = 4
+	SandboxIsolation     SandboxReason = 5
+	SandboxNodeOffline   SandboxReason = 6
+	SandboxNotRunning    SandboxReason = 7
+	SandboxFileError     SandboxReason = 8
+	SandboxUnsupported   SandboxReason = 9
+	SandboxStart         SandboxReason = 10
+	SandboxPolicyRefuses SandboxReason = 11
 )
 
 // SandboxProblem says it to a person, and its reason to a program.
@@ -479,6 +480,9 @@ func prefixes(texts ...string) (out []netip.Prefix) {
 // NormalizeSandboxEgress checks the addresses that a sandbox can reach, and says which ones are in a private
 // network: only one address with its port can be.
 func NormalizeSandboxEgress(allow []string) (out, private []string, err error) {
+	if allow, err = openPresets(allow); err != nil {
+		return nil, nil, err
+	}
 	if len(allow) > 100 {
 		return nil, nil, fmt.Errorf("%w: at most 100 addresses", ErrInvalidSandbox)
 	}
