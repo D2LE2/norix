@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -241,6 +242,121 @@ func TestLiveSandboxStopsWhenTheClientLeaves(t *testing.T) {
 			time.Sleep(500 * time.Millisecond)
 		}
 		t.Error("the command is still running")
+	})
+}
+
+// follow returns the output of a program in the background and its exit code, or -1 while it runs.
+func (s *liveSandbox) follow(process string, more object) (output string, at string, code int) {
+	s.Helper()
+	body := object{"id": s.id, "processId": process}
+	maps.Copy(body, more)
+	data, _ := json.Marshal(body)
+	request, _ := http.NewRequestWithContext(s.Context(), "POST", s.url+"/api/v1.SandboxService/FollowSandboxProcess",
+		bytes.NewReader(append(binary.BigEndian.AppendUint32([]byte{0}, uint32(len(data))), data...)))
+	request.Header.Set("Authorization", "Bearer "+s.token)
+	request.Header.Set("Content-Type", "application/connect+json")
+	response, err := http.DefaultClient.Do(request)
+	s.must(err)
+	defer response.Body.Close()
+	code = -1
+	for {
+		var head [5]byte
+		_, err := io.ReadFull(response.Body, head[:])
+		s.must(err)
+		message := make([]byte, binary.BigEndian.Uint32(head[1:]))
+		_, err = io.ReadFull(response.Body, message)
+		s.must(err)
+		var event struct {
+			At     string
+			Output []byte
+			Exit   *struct{ Code int }
+			Error  *struct{ Message string }
+		}
+		s.must(json.Unmarshal(message, &event))
+		if event.Error != nil {
+			s.Fatalf("follow: %s", event.Error.Message)
+		}
+		if head[0]&2 != 0 {
+			return output, at, code
+		}
+		output += string(event.Output)
+		if event.At != "" {
+			at = event.At
+		}
+		if event.Exit != nil {
+			code = event.Exit.Code
+		}
+	}
+}
+
+func TestLiveSandboxProcesses(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(nil)
+		start := func(script string) string {
+			t.Helper()
+			process := s.do("StartSandboxProcess", object{"command": []string{"sh", "-c", script}, "env": object{"COLOR": "blue"}, "cwd": "/tmp"})["process"].(object)
+			if process["running"] != true || process["id"] == "" {
+				t.Errorf("started: %v", process)
+			}
+			return process["id"].(string)
+		}
+		list := func() map[string]object {
+			all := map[string]object{}
+			processes, _ := s.do("ListSandboxProcesses", object{})["processes"].([]any)
+			for _, it := range processes {
+				all[it.(object)["id"].(string)] = it.(object)
+			}
+			return all
+		}
+		server := start(`trap 'echo bye; exit 3' TERM; echo "$COLOR in $(pwd)" >&2; while :; do sleep 0.1; done`)
+		short := start("sleep 1; echo done; exit 7")
+		if len(list()) != 2 {
+			t.Errorf("processes: %v", list())
+		}
+		// Nobody was looking.
+		for range 50 {
+			if list()[short]["running"] != true {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if output, _, code := s.follow(short, nil); output != "done\n" || code != 7 {
+			t.Errorf("a result: %q %d", output, code)
+		}
+		if output, _, code := s.follow(short, object{"from": 5}); output != "" || code != 7 {
+			t.Errorf("again, from its end: %q %d", output, code)
+		}
+		if output, _, code := s.follow(server, object{"noWait": true}); output != "blue in /tmp\n" || code != -1 {
+			t.Errorf("without waiting: %q %d", output, code)
+		}
+		s.do("SignalSandboxProcess", object{"processId": server})
+		if output, _, code := s.follow(server, object{"from": 13}); output != "bye\n" || code != 3 {
+			t.Errorf("after a signal: %q %d", output, code)
+		}
+		if got := s.sh("ps | grep -c '[s]leep 0.1'"); got != "0" {
+			t.Errorf("%s programs of it are left", got)
+		}
+		// Only the last part stays, and it says where it starts.
+		long := start("yes 1234567 | head -c 1000000; exec sleep 60")
+		for range 50 {
+			if fmt.Sprint(list()[long]["outputBytes"]) == "1000000" {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		output, at, _ := s.follow(long, object{"noWait": true})
+		if from, _ := strconv.Atoi(at); from == 0 || from+len(output) != 1000000 {
+			t.Errorf("a long output: %d bytes at %s", len(output), at)
+		}
+		s.do("SignalSandboxProcess", object{"processId": long, "signal": "KILL"})
+		if _, _, code := s.follow(long, nil); code != 137 {
+			t.Errorf("killed: %d", code)
+		}
+		for name, bad := range map[string]object{"signal": {"processId": long, "signal": "STOP"}, "process": {"processId": "none"}} {
+			if _, problem := s.call("SignalSandboxProcess", bad); problem == "" {
+				t.Errorf("a wrong %s works", name)
+			}
+		}
 	})
 }
 

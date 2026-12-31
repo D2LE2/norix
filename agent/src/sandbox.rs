@@ -262,6 +262,15 @@ impl Sandboxes {
         &self.vms
     }
 
+    /// To all the programs of one that runs in the background.
+    pub(crate) async fn signal(&self, id: &str, mark: &str, signal: i32) -> Result<()> {
+        if self.wanted(id).await?.tier == MICROVM {
+            return self.vms.signal(id, mark, signal).await;
+        }
+        end_programs(&container_name(id), mark, signal).await;
+        Ok(())
+    }
+
     async fn network(&self) -> Option<Arc<Network>> {
         self.network.lock().await.clone()
     }
@@ -856,9 +865,9 @@ fn deleted_bytes(pids: &[String]) -> u64 {
 }
 
 /// Ends the programs of an operation. Docker does not do it when the one who asked goes away.
-pub(crate) async fn end_programs(name: &str, operation: &str) {
+pub(crate) async fn end_programs(name: &str, operation: &str, signal: i32) {
     let script = format!(
-        "for p in /proc/[0-9]*; do grep -qs {MARK}={operation} $p/environ && kill -KILL ${{p#/proc/}}; done"
+        "for p in /proc/[0-9]*; do grep -qsF '{MARK}={operation}' $p/environ && kill -{signal} ${{p#/proc/}}; done"
     );
     // One without memory can be frozen, and somebody waits for the end.
     let _ = engine(

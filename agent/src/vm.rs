@@ -13,12 +13,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, bail, ensure, Context, Result};
-use norix_guest::{frame, head, Answer, Identity, Program, Request, Size, DATA, END, ERRORS, JSON};
+use norix_guest::{
+    frame, head, Answer, Identity, Program, Request, Size, Status, DATA, END, ERRORS, JSON,
+};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::unix::OwnedReadHalf;
 use tokio::net::UnixStream;
-use tokio::sync::{mpsc, oneshot, Mutex};
+use tokio::sync::{mpsc, Mutex};
 use tokio::time::timeout;
 use tracing::{info, warn};
 
@@ -522,7 +524,7 @@ impl Vms {
             "--vsock",
             "cid=3,socket=/vm/vsock",
             "--disk",
-            "path=/image,readonly=on,image_type=raw",
+            "path=/image,readonly=on,image_type=raw,sparse=off",
             "path=/vm/disk,image_type=raw,sparse=on",
         ]
         .map(String::from)
@@ -740,67 +742,127 @@ impl Vms {
         Ok(())
     }
 
-    /// Runs a program until it ends, or until nobody wants it. The other side of `exec` in the channel.
+    /// The ones that go on without this agent.
+    pub(crate) async fn programs(&self, id: &str) -> Result<Vec<Status>> {
+        let list = ask(&self.folder(id), &Request::List, Duration::from_secs(10)).await?;
+        Ok(list.programs)
+    }
+
+    pub(crate) async fn signal(&self, id: &str, program: &str, signal: i32) -> Result<()> {
+        let request = Request::Signal {
+            id: program.into(),
+            signal,
+        };
+        ask(&self.folder(id), &request, Duration::from_secs(10)).await?;
+        Ok(())
+    }
+
+    /// Runs a program until it ends, or until nobody wants it. The other side of `exec` in the channel. With
+    /// `again` it is running already. `stop` says that it passed its time, or that nobody waits for it.
     pub(crate) async fn exec(
         &self,
         id: &str,
         mut program: Program,
-        limit: Duration,
+        again: bool,
         mut keys: mpsc::UnboundedReceiver<Input>,
-        closed: oneshot::Receiver<()>,
+        stop: impl std::future::Future<Output = bool>,
         output: &Sink<'_>,
     ) -> Result<Outcome> {
-        self.program(id, &mut program)?;
-        let terminal = program.terminal;
-        let call = Call::start(&self.folder(id), &Request::Run(program)).await?;
-        let (mut read, mut write) = (call.read, call.write);
-        let show = async {
+        let (mark, keep, terminal) = (program.id.clone(), program.keep, program.terminal);
+        let mut request = if again {
+            Request::Attach {
+                id: mark.clone(),
+                seen: 0,
+            }
+        } else {
+            self.program(id, &mut program)?;
+            Request::Run(program)
+        };
+        let folder = self.folder(id);
+        let work = async {
+            let mut seen = 0;
             loop {
-                match receive(&mut read).await {
-                    Ok((DATA, part)) => output.data(STDOUT, &part).await?,
-                    Ok((ERRORS, part)) => output.data(STDERR, &part).await?,
-                    Ok((JSON, body)) => return Ok(Some(answer(&body)?.code)),
-                    Ok(_) => bail!("the micro-VM answers something else"),
-                    // It was stopped before the program ended.
-                    Err(_) => return Ok(None),
-                }
-            }
-        };
-        let listen = async {
-            while let Some(event) = keys.recv().await {
-                let done = match event {
-                    Input::Data(bytes) => {
-                        let done = send(&mut write, DATA, &bytes).await;
-                        output.took(bytes.len() + COST).await;
-                        done
+                let call = Call::start(&folder, &request).await?;
+                let (mut read, mut write) = (call.read, call.write);
+                let show = async {
+                    loop {
+                        match receive(&mut read).await {
+                            Ok((kind @ (DATA | ERRORS), part)) => {
+                                let to = if kind == DATA { STDOUT } else { STDERR };
+                                output.data(to, &part).await?;
+                                seen += part.len() as u64;
+                            }
+                            Ok((JSON, body)) => return Ok(Some(answer(&body)?.code)),
+                            Ok(_) => bail!("the micro-VM answers something else"),
+                            Err(_) => return Ok(None),
+                        }
                     }
-                    Input::End => send(&mut write, END, b"").await,
-                    Input::Size(rows, columns) if terminal => {
-                        let size = Size { rows, columns };
-                        send(&mut write, JSON, &serde_json::to_vec(&size)?).await
-                    }
-                    Input::Size(..) => Ok(()),
                 };
-                if done.is_err() {
-                    break; // `show` sees the end too, and it knows the result.
+                let listen = async {
+                    while let Some(event) = keys.recv().await {
+                        let done = match event {
+                            Input::Data(bytes) => {
+                                let done = send(&mut write, DATA, &bytes).await;
+                                output.took(bytes.len() + COST).await;
+                                done
+                            }
+                            Input::End => send(&mut write, END, b"").await,
+                            Input::Size(rows, columns) if terminal => {
+                                let size = Size { rows, columns };
+                                send(&mut write, JSON, &serde_json::to_vec(&size)?).await
+                            }
+                            Input::Size(..) => Ok(()),
+                        };
+                        if done.is_err() {
+                            // `show` sees the end too, and it knows the result.
+                            std::future::pending::<()>().await;
+                        }
+                    }
+                    anyhow::Ok(())
+                };
+                let code = tokio::select! {
+                    done = show => done?,
+                    done = listen => {
+                        done?;
+                        return Ok(Outcome::cut(false)); // Nobody wants it any more.
+                    }
+                };
+                if let Some(code) = code {
+                    return Ok(Outcome::code(code.into()));
                 }
+                // The connection was cut. One that stays goes on inside, if the micro-VM is still there.
+                if !keep || !self.wait_until_back(id).await {
+                    return Ok(Outcome::code(137));
+                }
+                request = Request::Attach {
+                    id: mark.clone(),
+                    seen,
+                };
             }
-            // Until the stream is closed: the answer comes later.
-            while keys.recv().await.is_some() {}
-            anyhow::Ok(())
         };
-        tokio::pin!(show, listen);
-        let timed_out = tokio::select! {
-            done = &mut show => {
-                let code = done?.unwrap_or(137);
-                return Ok(Outcome::code(code.into()));
+        let cut = tokio::select! {
+            done = work => return done,
+            timed_out = stop => timed_out,
+        };
+        // The guest ends the others when their connection closes.
+        if keep {
+            let _ = self.signal(id, &mark, 9).await;
+        }
+        Ok(Outcome::cut(cut))
+    }
+
+    /// Whether a micro-VM whose connections ended still answers.
+    async fn wait_until_back(&self, id: &str) -> bool {
+        loop {
+            if !self.running(id).await.unwrap_or(true) {
+                return false;
             }
-            () = tokio::time::sleep(limit) => true,
-            _ = &mut listen => false,
-            _ = closed => false,
-        };
-        // The guest ends its programs when the connection closes.
-        Ok(Outcome::cut(timed_out))
+            let hello = ask(&self.folder(id), &Request::Hello, Duration::from_secs(5)).await;
+            if hello.is_ok() {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
     }
 }
 

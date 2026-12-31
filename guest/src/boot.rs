@@ -94,7 +94,8 @@ pub fn start() -> io::Result<Listener> {
     wait_for("/dev/vda")?;
     wait_for("/dev/vdb")?;
     mount("/dev/vda", "/image", "ext4", libc::MS_RDONLY, "")?;
-    mount("/dev/vdb", "/disk", "ext4", libc::MS_NOATIME, "")?;
+    // `discard`: what it deletes is free again on the server.
+    mount("/dev/vdb", "/disk", "ext4", libc::MS_NOATIME, "discard")?;
     for dir in ["/disk/changes", "/disk/work"] {
         fs::create_dir_all(dir)?;
     }
@@ -157,7 +158,8 @@ pub fn start() -> io::Result<Listener> {
     ] {
         symlink(to, format!("/new/dev/{name}"))?;
     }
-    for name in ["kcore", "keys", "timer_list"] {
+    // Not `kcore`: it asks for a power that no program has, and that is a clear answer.
+    for name in ["keys", "timer_list"] {
         let path = format!("/new/proc/{name}");
         if Path::new(&path).exists() {
             mount("/dev/null", &path, "", libc::MS_BIND, "")?;
