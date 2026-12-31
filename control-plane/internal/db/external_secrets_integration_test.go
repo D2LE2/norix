@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -205,5 +206,52 @@ func TestExternalSecrets(t *testing.T) {
 	}
 	if got, err := db.SandboxExternalSecrets(ctx, pools.app, org, project, nil, map[string]string{"X": "${secret:vault:kv/app#PASSWORD}"}); err != nil || got["X"] != "second-value" {
 		t.Fatalf("%v, %v", got, err)
+	}
+}
+
+// Whoever has the store chooses what it answers, and the memory of the panel is of everybody.
+func TestExternalSecretsHaveLimits(t *testing.T) {
+	ctx, pools := openRuntimePools(t)
+	t.Setenv("NORIX_GIT_SSRF_ALLOWLIST", "127.0.0.1")
+	vault := &fakeVault{}
+	server := httptest.NewServer(vault)
+	defer server.Close()
+	stamp := time.Now().Format("150405.000000") + "@example.com"
+	org, _ := seedTenant(t, ctx, pools.admin, "Secrets L", "secrets-l"+stamp)
+	actor := db.AuditActor{Email: "secrets@example.com"}
+	save := func() {
+		t.Helper()
+		store := db.SecretStore{Name: "vault", Kind: "vault", Config: externalsecrets.Config{Address: server.URL, RoleID: "r", SecretID: "s"}}
+		if _, err := db.SaveSecretStore(ctx, pools.app, org, store, actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(text string) error {
+		_, err := db.ReadExternalSecrets(ctx, pools.app, org, "", map[string]string{"A": text})
+		return err
+	}
+	const ref = "${secret:vault:kv/app#PASSWORD}"
+	vault.value.Store(strings.Repeat("x", 65<<10))
+	save()
+	if err := read(ref); err == nil || !strings.Contains(err.Error(), "SECRET_TOO_LARGE") {
+		t.Fatalf("a value of 65 KB: %v", err)
+	}
+	vault.value.Store(strings.Repeat("x", 60<<10))
+	save()
+	if err := read(strings.Repeat(ref, 3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(strings.Repeat(ref, 1000)); err == nil || !strings.Contains(err.Error(), "larger than 1 MB") {
+		t.Fatalf("60 MB in a variable: %v", err)
+	}
+	many := ""
+	for i := range 101 {
+		many += fmt.Sprintf("${secret:vault:kv/app%d#PASSWORD}", i)
+	}
+	if err := read(many); err == nil || !strings.Contains(err.Error(), "more than 100") {
+		t.Fatalf("101 secrets: %v", err)
+	}
+	if err := db.CheckSecretStore(ctx, pools.app, org, "vault", "kv/1#k}"+ref+"${secret:vault:kv/2", "k"); err == nil || !strings.Contains(err.Error(), "character") {
+		t.Fatalf("two references as one: %v", err)
 	}
 }
