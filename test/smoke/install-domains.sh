@@ -130,6 +130,23 @@ serves curl -fsSk --resolve "$LOCAL:443:127.0.0.1" "https://$LOCAL/" || fail "th
 https "$PANEL" /healthz >/dev/null || fail "removing a domain closed the panel"
 log "after removing a domain: only that one is closed"
 
+# A name of a person for a port of a sandbox (#437): the proxy asks the panel, and gets its certificate in the
+# first visit. The sandbox itself is in test/smoke/sandboxes.sh.
+SANDBOX=demo.norix-smoke.dev
+docker exec -i norix-postgres-1 sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
+WITH s AS (INSERT INTO sandboxes (organization_id, project_id, name, template, state, ttl_seconds, cpu, memory_mb, egress_mode, expires_at, node_id, tier, ports)
+  SELECT p.organization_id, p.id, 'demo', 'blank', 'running', 3600, 1, 64, 'restricted', NOW() + INTERVAL '1 hour', (SELECT id FROM nodes ORDER BY created_at LIMIT 1), 'container',
+    '[{"port": 8080, "access": "token", "token_hash": "00", "domain": "$SANDBOX"}]'
+  FROM projects p WHERE p.id = '$PROJECT' RETURNING id, organization_id)
+INSERT INTO sandbox_domains (hostname, organization_id, sandbox_id, port) SELECT '$SANDBOX', organization_id, id, 8080 FROM s;
+SQL
+answers() { [[ "$(curl -sS --max-time 20 --cacert "$WORK/root.pem" --resolve "$SANDBOX:443:127.0.0.1" -o /dev/null -w '%{http_code}' "https://$SANDBOX/")" == 401 ]]; }
+eventually 60 answers
+[[ "$(curl -sS --resolve "$SANDBOX:80:127.0.0.1" -o /dev/null -w '%{redirect_url}' "http://$SANDBOX/x")" == "https://$SANDBOX/x" ]] || fail "plain HTTP of a sandbox"
+[[ "$(curl -sS --resolve "nobody.norix-smoke.dev:80:127.0.0.1" http://nobody.norix-smoke.dev/)" == "norix edge" ]] || fail "a name of nobody shows something else"
+! curl -sS --max-time 10 --cacert "$WORK/root.pem" --resolve nobody.norix-smoke.dev:443:127.0.0.1 https://nobody.norix-smoke.dev/ >/dev/null 2>&1 || fail "a certificate for a name of nobody"
+log "a name of a person for a sandbox: HTTPS"
+
 # The panel makes its backups and has no access to Docker (#677).
 docker inspect norix-control-plane-1 --format '{{json .Mounts}}' | grep -q docker.sock && fail "the panel has the Docker socket"
 backup() {

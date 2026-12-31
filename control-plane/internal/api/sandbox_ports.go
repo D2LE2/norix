@@ -48,6 +48,11 @@ func sandboxPortBase() (scheme, domain string) {
 
 func sandboxPortURL(item db.Sandbox, port int32) string {
 	scheme, domain := sandboxPortBase()
+	for _, it := range item.Ports {
+		if it.Port == port && it.Domain != "" {
+			return scheme + "://" + it.Domain
+		}
+	}
 	if domain == "" {
 		return ""
 	}
@@ -59,7 +64,7 @@ func (service SandboxService) ExposeSandboxPort(ctx context.Context, request *pa
 	if err != nil {
 		return nil, err
 	}
-	port := db.SandboxPort{Port: request.GetPort(), Access: request.GetAccess()}
+	port := db.SandboxPort{Port: request.GetPort(), Access: request.GetAccess(), Domain: db.NormalizeHostname(request.GetDomain())}
 	if port.Access == "" {
 		port.Access = sandboxToken
 	}
@@ -91,8 +96,8 @@ func (service SandboxService) ExposeSandboxPort(ctx context.Context, request *pa
 	if err != nil {
 		return nil, sandboxError("open a port", err)
 	}
-	service.audit(ctx, identity, "port_opened", item, map[string]string{"port": strconv.Itoa(int(port.Port)), "access": port.Access})
-	return &paasv1.ExposeSandboxPortResponse{Port: &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Url: sandboxPortURL(item, port.Port), Token: plain}}, nil
+	service.audit(ctx, identity, "port_opened", item, map[string]string{"port": strconv.Itoa(int(port.Port)), "access": port.Access, "domain": port.Domain})
+	return &paasv1.ExposeSandboxPortResponse{Port: &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Domain: port.Domain, Url: sandboxPortURL(item, port.Port), Token: plain}}, nil
 }
 
 func withoutPort(ports []db.SandboxPort, port int32) []db.SandboxPort {
@@ -100,8 +105,16 @@ func withoutPort(ports []db.SandboxPort, port int32) []db.SandboxPort {
 }
 
 func checkSandboxPort(port db.SandboxPort) error {
-	if _, domain := sandboxPortBase(); domain == "" {
-		return db.SandboxProblemf(db.SandboxUnsupported, "the ports of the sandboxes need a domain of their own: set NORIX_SANDBOX_DOMAIN in the panel")
+	_, domain := sandboxPortBase()
+	if port.Domain != "" {
+		if domain != "" && strings.HasSuffix(port.Domain, "."+domain) {
+			return db.SandboxProblemf(db.SandboxInvalid, "the names below %s are of Norix: use another one", domain)
+		}
+		if err := db.CheckSandboxDomain(port.Domain, domain); err != nil {
+			return err
+		}
+	} else if domain == "" {
+		return db.SandboxProblemf(db.SandboxUnsupported, "the ports of the sandboxes need a domain: give one of yours, or set NORIX_SANDBOX_DOMAIN in the panel")
 	}
 	if port.Port < 1 || port.Port > 65535 {
 		return db.SandboxProblemf(db.SandboxInvalid, "port must be between 1 and 65535")
@@ -127,31 +140,85 @@ func (service SandboxService) CloseSandboxPort(ctx context.Context, request *paa
 	return &paasv1.CloseSandboxPortResponse{}, nil
 }
 
+// sandboxEdge is what the proxy of Norix adds to a visit for a name that is not of an app nor of the panel. It has
+// an answer only when it is of a sandbox: the panel is only in its own address.
+const sandboxEdge = "X-Norix-Edge"
+
+// SandboxAskPath tells the proxy if a name can have a certificate (#437).
+const SandboxAskPath = "/api/sandbox-domains/ask"
+
+// sandboxOfHost finds which sandbox and port an address is of.
+func sandboxOfHost(ctx context.Context, systemPool *pgxpool.Pool, host string) (id string, number int32, ours bool, err error) {
+	_, domain := sandboxPortBase()
+	host = strings.ToLower(host)
+	if name, _, err := net.SplitHostPort(host); err == nil && !strings.Contains(domain, ":") { // It has one to test.
+		host = name
+	}
+	if domain != "" {
+		if name, below := strings.CutSuffix(host, "."+domain); below {
+			match := sandboxPortHost.FindStringSubmatch(name)
+			if match == nil {
+				return "", 0, true, db.ErrSandboxNotFound
+			}
+			port, _ := strconv.Atoi(match[1])
+			return match[2], int32(port), true, nil
+		}
+	}
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	if net.ParseIP(host) != nil || db.CheckSandboxDomain(host) != nil {
+		return "", 0, false, nil
+	}
+	id, number, err = db.SandboxOfDomain(ctx, systemPool, host)
+	if errors.Is(err, db.ErrSandboxNotFound) {
+		return "", 0, false, nil
+	}
+	// Without the database, the panel says it in its own way.
+	return id, number, err == nil, err
+}
+
 // WithSandboxPorts answers for the addresses of the ports, and gives the rest to the panel. It has to be the
 // first one: nothing of the panel can be in those addresses.
 func WithSandboxPorts(appPool, systemPool *pgxpool.Pool, panel http.Handler) http.Handler {
-	_, domain := sandboxPortBase()
-	if domain == "" || systemPool == nil {
+	if systemPool == nil {
 		return panel
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host := strings.ToLower(r.Host)
-		if name, _, err := net.SplitHostPort(host); err == nil && !strings.Contains(domain, ":") { // It has one to test.
-			host = name
-		}
-		name, ours := strings.CutSuffix(host, "."+domain)
-		if !ours {
-			panel.ServeHTTP(w, r)
-			return
-		}
-		match := sandboxPortHost.FindStringSubmatch(name)
-		if match == nil {
+		id, number, ours, err := sandboxOfHost(r.Context(), systemPool, r.Host)
+		scheme, _ := sandboxPortBase()
+		switch {
+		case err != nil && !errors.Is(err, db.ErrSandboxNotFound) && (ours || r.Header.Get(sandboxEdge) != ""):
+			http.Error(w, "try again", http.StatusServiceUnavailable)
+		case err != nil && ours:
 			http.Error(w, "there is nothing here", http.StatusNotFound)
+		case ours && r.Header.Get(sandboxEdge) != "" && r.Header.Get("X-Forwarded-Proto") == "http" && scheme == "https":
+			http.Redirect(w, r, "https://"+r.Host+r.URL.RequestURI(), http.StatusPermanentRedirect)
+		case ours:
+			r.Header.Del(sandboxEdge)
+			serveSandboxPort(w, r, appPool, systemPool, id, number)
+		case r.Header.Get(sandboxEdge) != "":
+			_, _ = w.Write([]byte("norix edge")) // As the proxy says without the panel.
+		case r.URL.Path == SandboxAskPath:
+			askSandboxDomain(w, r, systemPool)
+		default:
+			panel.ServeHTTP(w, r)
+		}
+	})
+}
+
+// askSandboxDomain says yes only for a port that is open now, so nobody makes Norix ask for certificates without end.
+func askSandboxDomain(w http.ResponseWriter, r *http.Request, systemPool *pgxpool.Pool) {
+	id, number, ours, err := sandboxOfHost(r.Context(), systemPool, r.URL.Query().Get("domain"))
+	if err == nil && ours {
+		var item db.Sandbox
+		item, err = db.SandboxForPort(r.Context(), systemPool, id)
+		if err == nil && slices.ContainsFunc(item.Ports, func(port db.SandboxPort) bool { return port.Port == number }) {
+			w.WriteHeader(http.StatusOK)
 			return
 		}
-		number, _ := strconv.Atoi(match[1])
-		serveSandboxPort(w, r, appPool, systemPool, match[2], int32(number))
-	})
+	}
+	http.Error(w, "no", http.StatusNotFound)
 }
 
 func serveSandboxPort(w http.ResponseWriter, r *http.Request, appPool, systemPool *pgxpool.Pool, id string, number int32) {

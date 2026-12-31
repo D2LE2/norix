@@ -86,7 +86,9 @@ type SandboxChoice struct {
 	Reason string
 }
 
-func (s Sandbox) needsNetwork() bool { return s.EgressMode == "open" || len(s.EgressAllow) > 0 }
+func (s Sandbox) needsNetwork() bool {
+	return s.EgressMode == "open" || len(s.EgressAllow) > 0 || len(s.Credentials) > 0
+}
 
 func (n SandboxNode) best(tiers []string) string {
 	for _, tier := range tiers {
@@ -227,6 +229,9 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		return Sandbox{}, err
 	}
 	sandbox.secrets = string(encrypted)
+	if sandbox.credentialValues, err = credentialValues(sandbox.Credentials); err != nil {
+		return Sandbox{}, err
+	}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		// One at a time in the organization, or two of them could take the same memory.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('sandbox ' || $1))`, tenantID); err != nil {
@@ -305,6 +310,7 @@ type WantedSandbox struct {
 	Identity    bool              `json:"identity"`
 	Snapshot    string            `json:"snapshot,omitempty"`
 	Volumes     []SandboxMount    `json:"volumes,omitempty"`
+	Credentials []NodeCredential  `json:"credentials,omitempty"`
 }
 
 // WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
@@ -331,8 +337,13 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 			if snapshot != "" && item.Tier != SandboxTierMicroVM {
 				image, snapshot = "norix-snapshot:"+snapshot, "" // agent/src/sandbox.rs makes it.
 			}
+			credentials, err := openCredentials(item)
+			if err != nil {
+				return err
+			}
 			wanted = append(wanted, WantedSandbox{
-				Snapshot: snapshot, Volumes: item.Volumes,
+				Credentials: ForNode(credentials),
+				Snapshot:    snapshot, Volumes: item.Volumes,
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
 				Want: SandboxWanted(item.State), Tier: item.Tier, Image: image,
@@ -427,6 +438,9 @@ func ChangeSandboxPorts(ctx context.Context, pool *pgxpool.Pool, tenantID, sandb
 		}
 		if ports == nil {
 			ports = []SandboxPort{}
+		}
+		if err := setSandboxDomains(ctx, tx, item, ports); err != nil {
+			return err
 		}
 		item.Ports = ports
 		_, err = tx.Exec(ctx, `UPDATE sandboxes SET ports = $2, updated_at = NOW() WHERE id::text = $1`, sandboxID, ports)
@@ -556,6 +570,11 @@ func normalizeOnNode(sandbox Sandbox) (Sandbox, error) {
 		return Sandbox{}, err
 	}
 	sandbox.Volumes = mounts
+	if len(sandbox.Credentials) > 0 {
+		if sandbox.Credentials, err = normalizeCredentials(sandbox.Credentials, nil); err != nil {
+			return Sandbox{}, err
+		}
+	}
 	allow, _, err := NormalizeSandboxEgress(sandbox.EgressAllow)
 	sandbox.EgressAllow = allow
 	return sandbox, err

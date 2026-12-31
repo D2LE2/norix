@@ -61,6 +61,7 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		IdentitySubject:    db.SandboxSubject(item),
 		SnapshotId:         item.SnapshotID,
 		Volumes:            mountsToProto(item.Volumes),
+		Credentials:        credentialsToProto(item.Credentials),
 		IdleAction:         item.IdleAction,
 	}
 	out.Agent, _ = strings.CutPrefix(item.Template, db.SandboxAgentPrefix)
@@ -68,7 +69,7 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		out.Agent = ""
 	}
 	for _, port := range item.Ports {
-		out.Ports = append(out.Ports, &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Url: sandboxPortURL(item, port.Port)})
+		out.Ports = append(out.Ports, &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Domain: port.Domain, Url: sandboxPortURL(item, port.Port)})
 	}
 	return out
 }
@@ -240,6 +241,7 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 		IdentityAudience: request.GetIdentityAudience(),
 		SnapshotID:       request.GetSnapshotId(),
 		Volumes:          mountsFromProto(request.GetVolumes()),
+		Credentials:      credentialsFromProto(request.GetCredentials()),
 		IdleAction:       request.GetIdleAction(),
 	}, request.GetSecrets())
 	if err != nil {
@@ -268,6 +270,9 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 			// They are read once, now, and saved encrypted until the sandbox ends (#483).
 			secrets, err = db.SandboxExternalSecrets(ctx, service.pool, identity.OrganizationID, wanted.ProjectID, wanted.Env, secrets)
 		}
+		if err == nil && len(wanted.Credentials) > 0 {
+			err = service.externalCredentials(ctx, identity.OrganizationID, wanted.ProjectID, wanted.Credentials)
+		}
 	}
 	if err != nil {
 		return wanted, sandboxError("create sandbox", err)
@@ -289,7 +294,7 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 			err = bringErr
 		}
 	}
-	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes) > 0
+	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes)+len(asked.Credentials) > 0
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && !onlyNode && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		item, err = db.CreateSandbox(ctx, service.pool, org, wanted)
 	}
@@ -307,8 +312,9 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 		return item, nil
 	}
 	tellSandboxNode(ctx, service.pool, org, item.NodeID)
-	if item.State == db.SandboxRunning && (item.EgressMode != "restricted" || len(item.EgressAllow) > 0) {
-		err = applySandboxEgress(ctx, service.pool, item) // It was ready, and with nothing open.
+	if item.State == db.SandboxRunning && (item.EgressMode != "restricted" || len(item.EgressAllow)+len(item.Credentials) > 0) {
+		item.Credentials = wanted.Credentials
+		err = applySandboxEgress(ctx, service.pool, item, true) // It was ready, and with nothing open.
 	}
 	if err == nil {
 		item, err = waitSandbox(ctx, service.pool, org, item.ID, db.SandboxCreating, sandboxStart)
@@ -453,7 +459,7 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 	service.audit(ctx, identity, "egress", item, map[string]string{"egress": egressForAudit(item.EgressMode, item.EgressAllow)})
 	tellSandboxNode(ctx, service.pool, org, item.NodeID)
 	if item.State == db.SandboxRunning {
-		if err := applySandboxEgress(ctx, service.pool, item); err != nil {
+		if err := applySandboxEgress(ctx, service.pool, item, false); err != nil {
 			return nil, sandboxError("change the network of a sandbox", err)
 		}
 	}
@@ -461,8 +467,14 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 }
 
 // applySandboxEgress returns when the node has the new rules: who closes the network has to know that it is closed.
-func applySandboxEgress(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox) error {
-	stream, err := openSandbox(ctx, pool, item, sandboxOperation{Op: "egress", EgressMode: item.EgressMode, EgressAllow: item.EgressAllow})
+// Without `credentials`, it keeps the ones that it has.
+func applySandboxEgress(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, credentials bool) error {
+	operation := sandboxOperation{Op: "egress", EgressMode: item.EgressMode, EgressAllow: item.EgressAllow}
+	if credentials {
+		all := db.ForNode(item.Credentials)
+		operation.Credentials = &all
+	}
+	stream, err := openSandbox(ctx, pool, item, operation)
 	if err != nil {
 		return db.SandboxProblemf(db.SandboxNodeOffline, "saved, but the node %s does not answer: it changes when the node is back", item.NodeName)
 	}

@@ -47,7 +47,7 @@ Confiamos en: los administradores de la organización, que ya pueden ejecutar lo
 - **Canales a través del hardware** (Spectre y otros), y medir lo que hacen los vecinos.
 - **El número de archivos.** Norix limita los bytes y no cuántos archivos hay: muchos vacíos pueden gastar todos los inodos del disco del nodo.
 - **Las cookies entre sandboxes.** Una página puede dejar con su propio código una cookie para todo el dominio de los puertos, y el navegador la envía a los demás sandboxes. No ve las cookies de los otros ni impide el acceso de Norix, pero la app de otro sandbox no debe fiarse de una cookie solo porque esté.
-- **Lo que se permitió.** Un sandbox puede enviar cualquier cosa a una dirección que abriste, y una CDN tiene muchos sitios en una dirección. Está previsto un proxy que añada las credenciales sin dárselas al sandbox (#435).
+- **Lo que se permitió.** Un sandbox puede enviar cualquier cosa a una dirección que abriste, y una CDN tiene muchos sitios en una dirección. La clave de una API no tiene que estar dentro: puede ponerla el nodo (#435). Lo que hay dentro sigue pudiendo usarla, para los métodos y rutas que permitiste.
 - **El agent es root en su nodo** y habla con Docker. Quien controla el panel controla los nodos ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **Todavía no lo ha revisado nadie de fuera** (#476).
 

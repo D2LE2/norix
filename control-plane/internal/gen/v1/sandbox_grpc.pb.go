@@ -30,6 +30,7 @@ const (
 	SandboxService_StopSandbox_FullMethodName             = "/v1.SandboxService/StopSandbox"
 	SandboxService_ExtendSandbox_FullMethodName           = "/v1.SandboxService/ExtendSandbox"
 	SandboxService_SetSandboxEgress_FullMethodName        = "/v1.SandboxService/SetSandboxEgress"
+	SandboxService_SetSandboxCredentials_FullMethodName   = "/v1.SandboxService/SetSandboxCredentials"
 	SandboxService_StreamExecSandbox_FullMethodName       = "/v1.SandboxService/StreamExecSandbox"
 	SandboxService_StartSandboxProcess_FullMethodName     = "/v1.SandboxService/StartSandboxProcess"
 	SandboxService_ListSandboxProcesses_FullMethodName    = "/v1.SandboxService/ListSandboxProcesses"
@@ -79,6 +80,7 @@ type SandboxServiceClient interface {
 	StopSandbox(ctx context.Context, in *StopSandboxRequest, opts ...grpc.CallOption) (*StopSandboxResponse, error)
 	ExtendSandbox(ctx context.Context, in *ExtendSandboxRequest, opts ...grpc.CallOption) (*ExtendSandboxResponse, error)
 	SetSandboxEgress(ctx context.Context, in *SetSandboxEgressRequest, opts ...grpc.CallOption) (*SetSandboxEgressResponse, error)
+	SetSandboxCredentials(ctx context.Context, in *SetSandboxCredentialsRequest, opts ...grpc.CallOption) (*SetSandboxCredentialsResponse, error)
 	StreamExecSandbox(ctx context.Context, in *StreamExecSandboxRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[StreamExecSandboxResponse], error)
 	StartSandboxProcess(ctx context.Context, in *StartSandboxProcessRequest, opts ...grpc.CallOption) (*StartSandboxProcessResponse, error)
 	ListSandboxProcesses(ctx context.Context, in *ListSandboxProcessesRequest, opts ...grpc.CallOption) (*ListSandboxProcessesResponse, error)
@@ -225,6 +227,16 @@ func (c *sandboxServiceClient) SetSandboxEgress(ctx context.Context, in *SetSand
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetSandboxEgressResponse)
 	err := c.cc.Invoke(ctx, SandboxService_SetSandboxEgress_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) SetSandboxCredentials(ctx context.Context, in *SetSandboxCredentialsRequest, opts ...grpc.CallOption) (*SetSandboxCredentialsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetSandboxCredentialsResponse)
+	err := c.cc.Invoke(ctx, SandboxService_SetSandboxCredentials_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -584,6 +596,7 @@ type SandboxServiceServer interface {
 	StopSandbox(context.Context, *StopSandboxRequest) (*StopSandboxResponse, error)
 	ExtendSandbox(context.Context, *ExtendSandboxRequest) (*ExtendSandboxResponse, error)
 	SetSandboxEgress(context.Context, *SetSandboxEgressRequest) (*SetSandboxEgressResponse, error)
+	SetSandboxCredentials(context.Context, *SetSandboxCredentialsRequest) (*SetSandboxCredentialsResponse, error)
 	StreamExecSandbox(*StreamExecSandboxRequest, grpc.ServerStreamingServer[StreamExecSandboxResponse]) error
 	StartSandboxProcess(context.Context, *StartSandboxProcessRequest) (*StartSandboxProcessResponse, error)
 	ListSandboxProcesses(context.Context, *ListSandboxProcessesRequest) (*ListSandboxProcessesResponse, error)
@@ -658,6 +671,9 @@ func (UnimplementedSandboxServiceServer) ExtendSandbox(context.Context, *ExtendS
 }
 func (UnimplementedSandboxServiceServer) SetSandboxEgress(context.Context, *SetSandboxEgressRequest) (*SetSandboxEgressResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetSandboxEgress not implemented")
+}
+func (UnimplementedSandboxServiceServer) SetSandboxCredentials(context.Context, *SetSandboxCredentialsRequest) (*SetSandboxCredentialsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetSandboxCredentials not implemented")
 }
 func (UnimplementedSandboxServiceServer) StreamExecSandbox(*StreamExecSandboxRequest, grpc.ServerStreamingServer[StreamExecSandboxResponse]) error {
 	return status.Error(codes.Unimplemented, "method StreamExecSandbox not implemented")
@@ -970,6 +986,24 @@ func _SandboxService_SetSandboxEgress_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SandboxServiceServer).SetSandboxEgress(ctx, req.(*SetSandboxEgressRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_SetSandboxCredentials_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetSandboxCredentialsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).SetSandboxCredentials(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_SetSandboxCredentials_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).SetSandboxCredentials(ctx, req.(*SetSandboxCredentialsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1586,6 +1620,10 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetSandboxEgress",
 			Handler:    _SandboxService_SetSandboxEgress_Handler,
+		},
+		{
+			MethodName: "SetSandboxCredentials",
+			Handler:    _SandboxService_SetSandboxCredentials_Handler,
 		},
 		{
 			MethodName: "StartSandboxProcess",

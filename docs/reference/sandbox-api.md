@@ -45,6 +45,7 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 | `snapshot_id` | `string` | Start from this copy, and not from a template. The size is the one of the copy when it is not here. |
 | `idle_action` | `string` | stop (when it is empty), or pause: with its programs, and only in a micro-VM. |
 | `volumes` | `repeated SandboxMount` | They have to be in the same node, without another sandbox that has them. |
+| `credentials` | `repeated SandboxCredential` |  |
 
 **You get**
 
@@ -212,6 +213,23 @@ Its files stay, and its programs end.
 |---|---|---|
 | `sandbox` | `Sandbox` |  |
 
+### SetSandboxCredentials
+
+**You send**
+
+All of them: the ones that are not here go away. It works at once, also for the programs that are running.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `credentials` | `repeated SandboxCredential` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `sandbox` | `Sandbox` |  |
+
 ### StreamExecSandbox
 
 **You send**
@@ -370,6 +388,7 @@ Nothing.
 | `id` | `string` |  |
 | `port` | `int32` |  |
 | `access` | `string` |  |
+| `domain` | `string` | A name of yours, such as demo.example.com. Its DNS has to point to the server of the panel. |
 
 **You get**
 
@@ -759,6 +778,18 @@ More sandboxes like this one, that start where it is. It goes on.
 | `snapshot_id` | `string` | The copy that it started from, or empty. |
 | `idle_action` | `string` | What happens after idle_timeout_seconds: stop, or pause. |
 | `volumes` | `repeated SandboxMount` |  |
+| `credentials` | `repeated SandboxCredential` | Without their values. |
+
+### SandboxCredential
+
+A key for an API that the sandbox never has. Its programs ask http://<host>.norix:4180, without a key, and the node adds it and asks the API with HTTPS.
+
+| Field | Type | |
+|---|---|---|
+| `host` | `string` | api.example.com. With "http://" the node asks without encryption. |
+| `header` | `string` | Empty: Authorization. |
+| `value` | `string` | All of the header, such as "Bearer …". It never comes back. In SetSandboxCredentials, empty: the one that it has. |
+| `allow` | `repeated string` | What it is for: "POST /v1/chat/*", "* /v1/*". Empty: everything. |
 
 ### SandboxMount
 
@@ -832,6 +863,7 @@ A copy of a sandbox. It is in the node where the sandbox was.
 | `access` | `string` | public: everybody with the address. token: also needs its token. private: a session of the panel. |
 | `url` | `string` |  |
 | `token` | `string` | Only in the answer of ExposeSandboxPort, for "token". |
+| `domain` | `string` | A name of yours that also opens it, or empty. Then `url` has it. |
 
 ### SandboxError
 

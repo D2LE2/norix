@@ -111,6 +111,8 @@ pub(crate) struct Operation {
     pub(crate) port: u16,
     pub(crate) egress_mode: String,
     pub(crate) egress_allow: Vec<String>,
+    /// Without it, the ones that the sandbox has.
+    pub(crate) credentials: Option<Vec<crate::sandbox_broker::Credential>>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -541,6 +543,7 @@ async fn run_operation(
                     &operation.sandbox,
                     &operation.egress_mode,
                     &operation.egress_allow,
+                    operation.credentials,
                 )
                 .await?;
             Ok(Outcome::default())

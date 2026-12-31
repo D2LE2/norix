@@ -807,6 +807,46 @@ func TestLiveSandboxPorts(t *testing.T) {
 		if code, _, _ := visit(port, s.token); code != 404 {
 			t.Errorf("a closed port: %d", code)
 		}
+
+		// A name of a person (#437), with the same access.
+		name := fmt.Sprint("demo-", time.Now().UnixNano(), ".example.com")
+		asked := func() int {
+			response, err := http.Get(s.url + SandboxAskPath + "?domain=" + name)
+			s.must(err)
+			response.Body.Close()
+			return response.StatusCode
+		}
+		if code := asked(); code != 404 {
+			t.Errorf("a certificate for a name of nobody: %d", code)
+		}
+		named := s.do("ExposeSandboxPort", object{"port": 8080, "domain": name})["port"].(object)
+		if !strings.HasSuffix(named["url"].(string), "://"+name) || asked() != 200 {
+			t.Errorf("with a name: %v, and for a certificate %d", named, asked())
+		}
+		if code, _, _ := visit(named, ""); code != 401 {
+			t.Errorf("a name without the token: %d", code)
+		}
+		time.Sleep(200 * time.Millisecond)
+		if code, body, _ := visit(named, named["token"].(string)); code != 200 || body != "from the sandbox" {
+			t.Errorf("a name with the token: %d %s", code, body)
+		}
+		for _, bad := range []string{"panel.example.test", "localhost", "a b.com", "x.sandbox.localhost:18337"} {
+			if _, problem := s.call("ExposeSandboxPort", object{"port": 8081, "domain": bad}); !strings.Contains(problem, "invalid_argument") {
+				t.Errorf("the name %q: %q", bad, problem)
+			}
+		}
+		other := &liveSandbox{T: s.T, url: s.url, token: s.token, tier: s.tier}
+		other.create(nil)
+		if _, problem := other.call("ExposeSandboxPort", object{"port": 80, "domain": name}); !strings.Contains(problem, "another sandbox") {
+			t.Errorf("the same name in two: %q", problem)
+		}
+		s.do("DestroySandbox", object{})
+		if code := asked(); code != 404 {
+			t.Errorf("a certificate after its sandbox: %d", code)
+		}
+		if _, problem := other.call("ExposeSandboxPort", object{"port": 80, "domain": name}); problem != "" {
+			t.Errorf("a name that is free: %q", problem)
+		}
 		port = s.do("ExposeSandboxPort", object{"port": 9999, "access": "public"})["port"].(object)
 		if code, body, _ := visit(port, ""); code != 502 || !strings.Contains(body, "nothing answers on port 9999") {
 			t.Errorf("nobody listens: %d %s", code, body)

@@ -232,6 +232,7 @@ export const en = {
   'audit.did.sandbox.template_deleted': 'Deleted the template {name} of the sandboxes',
   'audit.did.sandbox.pool': 'Set how many sandboxes of {name} are kept ready: {size}',
   'audit.did.sandbox.limits': 'Changed the limits of the sandboxes',
+  'audit.did.sandbox.credentials': 'Changed the keys that the node adds for the sandbox {name}: {hosts}',
   'audit.did.sandbox.egress': 'Changed the internet of the sandbox {name}',
   'audit.did.sandbox.moved': 'The sandbox {name} started again on {to}, without its files: {from} does not answer',
   'audit.did.sandbox.destroyed': 'Deleted the sandbox {name}',

@@ -68,6 +68,7 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/StopSandbox", `{"id":"ID"}`, sandbox},
 		{"SandboxService/ExtendSandbox", `{"id":"ID","ttlSeconds":60}`, sandbox},
 		{"SandboxService/SetSandboxEgress", `{"id":"ID","egressMode":"open"}`, sandbox},
+		{"SandboxService/SetSandboxCredentials", `{"id":"ID","credentials":[{"host":"a.example.com","value":"x"}]}`, sandbox},
 		{"SandboxService/StatSandboxFile", `{"id":"ID","path":"/etc"}`, sandbox},
 		{"SandboxService/MakeSandboxDir", `{"id":"ID","path":"/x"}`, sandbox},
 		{"SandboxService/DeleteSandboxFile", `{"id":"ID","path":"/x"}`, sandbox},

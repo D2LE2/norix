@@ -145,6 +145,27 @@ If the agent cannot write these rules (it runs in a container, or the node has n
 
 A secret can also come [from Vault or AWS](./external-secrets.md). And to enter a cloud without any key, give the sandbox [a token of its own](./workload-identity.md) with `--identity`.
 
+### Keys that the sandbox never has
+
+A secret is inside the sandbox, so what runs there can read it and send it away. For the key of an API, let the node add it:
+
+```bash
+export OPENAI_API_KEY=…        # in your terminal
+norix sandbox create --project <project-id> --name lab \
+  --credential api.openai.com=OPENAI_API_KEY \
+  --credential-allow "api.openai.com POST /v1/chat/*"
+norix sandbox exec --id lab -- wget -q -O - http://api.openai.com.norix:4180/v1/models
+```
+
+- Inside, the address of the API is `http://<host>.norix:4180`, without a key. Most programs have a variable for it, such as `OPENAI_BASE_URL=http://api.openai.com.norix:4180/v1`. The node adds the key and asks the real API with HTTPS. The step without encryption does not leave the server.
+- `api.example.com=VARIABLE` sends `Authorization: Bearer …`. For another header: `api.example.com=x-api-key:VARIABLE`.
+- `--credential-allow` says for which methods and paths; without it, for everything. A path with `..` or two bars together is refused when there are rules.
+- **The key is nowhere inside**: not in the variables, the files or the memory, so a [copy with its memory](#copies) of this sandbox is possible, and it does not have the key. Give it to the new one. Other sandboxes cannot use it.
+- What is inside can still **use** it while it runs: the rules and the limits of the key in the API are what stops an abuse. If an API repeats in its answer the headers that it gets, the key comes back: do not use it with one like that.
+- `norix sandbox credentials --id lab` with the same options changes them at once, without a stop. The ones that are not there go away.
+- It works with any rule for the internet, also `deny`, and the calls are in its [destinations](#what-happened-and-what-it-uses). Only for a public name; with `http://` before the host, the node asks without encryption.
+- Norix does not open the HTTPS of your programs, so there is no certificate to trust. The price is the other address.
+
 ## Files and terminal
 
 `norix sandbox cp` and `norix sandbox shell` do it for you. Without the CLI, files go through HTTP, so they can be as large as the disk of the sandbox:
@@ -347,8 +368,13 @@ Yours can be there too: a file for each one in a folder of the panel, and its pa
 A program of the sandbox can have an address: `https://8080-<id>.<your domain>`. First, give the panel a domain only for this, with a wildcard:
 
 1. In your DNS, `*.sandbox.example.com` to the server of the panel.
-2. In the proxy of the panel, a certificate for `*.sandbox.example.com`, and all of it to the panel with its `Host`.
-3. `NORIX_SANDBOX_DOMAIN=sandbox.example.com` in the panel, and start it again.
+2. `NORIX_SANDBOX_DOMAIN=sandbox.example.com` in the panel, and start it again.
+
+The proxy that Norix installs gets a certificate for each address in its first visit, so that one takes some seconds. The public authority gives 50 new ones in a week for each domain: with more, use a proxy of yours with a certificate for `*.sandbox.example.com`.
+
+**With a name of yours**: point the DNS of `demo.example.com` to the server of the panel, and `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. It does not need the domain with the wildcard, and it has the same access as the other address. The name is free again when the port closes or the sandbox ends.
+
+If the proxy is yours, send all of those names to the panel with their `Host`. With Caddy, `on_demand_tls` can ask `http://<panel>/api/sandbox-domains/ask` before it makes a certificate: the panel says yes only for a port that is open.
 
 Do not use a name below the domain of the panel if you can choose: what answers there is code that nobody checked.
 

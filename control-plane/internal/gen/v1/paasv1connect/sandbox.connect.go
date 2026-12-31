@@ -53,6 +53,9 @@ const (
 	// SandboxServiceSetSandboxEgressProcedure is the procedure name of the SandboxService's
 	// SetSandboxEgress RPC.
 	SandboxServiceSetSandboxEgressProcedure = "/v1.SandboxService/SetSandboxEgress"
+	// SandboxServiceSetSandboxCredentialsProcedure is the procedure name of the SandboxService's
+	// SetSandboxCredentials RPC.
+	SandboxServiceSetSandboxCredentialsProcedure = "/v1.SandboxService/SetSandboxCredentials"
 	// SandboxServiceStreamExecSandboxProcedure is the procedure name of the SandboxService's
 	// StreamExecSandbox RPC.
 	SandboxServiceStreamExecSandboxProcedure = "/v1.SandboxService/StreamExecSandbox"
@@ -226,6 +229,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("SetSandboxEgress"),
 			Procedure:  SandboxServiceSetSandboxEgressProcedure,
+		}
+	})
+	sandboxServiceSetSandboxCredentialsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("SetSandboxCredentials"),
+			Procedure:  SandboxServiceSetSandboxCredentialsProcedure,
 		}
 	})
 	sandboxServiceStreamExecSandboxSpec = sync.OnceValue(func() connect.Spec {
@@ -467,6 +477,7 @@ type SandboxServiceClient interface {
 	StopSandbox(context.Context, *v1.StopSandboxRequest) (*v1.StopSandboxResponse, error)
 	ExtendSandbox(context.Context, *v1.ExtendSandboxRequest) (*v1.ExtendSandboxResponse, error)
 	SetSandboxEgress(context.Context, *v1.SetSandboxEgressRequest) (*v1.SetSandboxEgressResponse, error)
+	SetSandboxCredentials(context.Context, *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error)
 	StreamExecSandbox(context.Context, *v1.StreamExecSandboxRequest) (SandboxServiceStreamExecSandboxClientStream, error)
 	StartSandboxProcess(context.Context, *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error)
 	ListSandboxProcesses(context.Context, *v1.ListSandboxProcessesRequest) (*v1.ListSandboxProcessesResponse, error)
@@ -562,6 +573,7 @@ type SandboxServiceHandler interface {
 	StopSandbox(context.Context, *v1.StopSandboxRequest) (*v1.StopSandboxResponse, error)
 	ExtendSandbox(context.Context, *v1.ExtendSandboxRequest) (*v1.ExtendSandboxResponse, error)
 	SetSandboxEgress(context.Context, *v1.SetSandboxEgressRequest) (*v1.SetSandboxEgressResponse, error)
+	SetSandboxCredentials(context.Context, *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error)
 	StreamExecSandbox(context.Context, *v1.StreamExecSandboxRequest, SandboxServiceStreamExecSandboxServerStream) error
 	StartSandboxProcess(context.Context, *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error)
 	ListSandboxProcesses(context.Context, *v1.ListSandboxProcessesRequest) (*v1.ListSandboxProcessesResponse, error)
@@ -611,6 +623,7 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceStopSandboxSpec(), Handler: adapter.stopSandbox},
 		connect.Method{Spec: sandboxServiceExtendSandboxSpec(), Handler: adapter.extendSandbox},
 		connect.Method{Spec: sandboxServiceSetSandboxEgressSpec(), Handler: adapter.setSandboxEgress},
+		connect.Method{Spec: sandboxServiceSetSandboxCredentialsSpec(), Handler: adapter.setSandboxCredentials},
 		connect.Method{Spec: sandboxServiceStreamExecSandboxSpec(), Handler: adapter.streamExecSandbox},
 		connect.Method{Spec: sandboxServiceStartSandboxProcessSpec(), Handler: adapter.startSandboxProcess},
 		connect.Method{Spec: sandboxServiceListSandboxProcessesSpec(), Handler: adapter.listSandboxProcesses},
@@ -723,6 +736,10 @@ func (UnimplementedSandboxServiceHandler) ExtendSandbox(context.Context, *v1.Ext
 
 func (UnimplementedSandboxServiceHandler) SetSandboxEgress(context.Context, *v1.SetSandboxEgressRequest) (*v1.SetSandboxEgressResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SetSandboxEgress is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) SetSandboxCredentials(context.Context, *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SetSandboxCredentials is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) StreamExecSandbox(context.Context, *v1.StreamExecSandboxRequest, SandboxServiceStreamExecSandboxServerStream) error {
@@ -940,6 +957,14 @@ func (c *sandboxServiceClient) ExtendSandbox(ctx context.Context, req *v1.Extend
 func (c *sandboxServiceClient) SetSandboxEgress(ctx context.Context, req *v1.SetSandboxEgressRequest) (*v1.SetSandboxEgressResponse, error) {
 	var res v1.SetSandboxEgressResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceSetSandboxEgressSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) SetSandboxCredentials(ctx context.Context, req *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error) {
+	var res v1.SetSandboxCredentialsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceSetSandboxCredentialsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1329,6 +1354,18 @@ func (h sandboxServiceHandler) setSandboxEgress(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.SetSandboxEgress(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) setSandboxCredentials(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSandboxCredentialsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSandboxCredentials(ctx, &req)
 	if err != nil {
 		return err
 	}

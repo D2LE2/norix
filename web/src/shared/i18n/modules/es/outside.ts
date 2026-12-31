@@ -233,6 +233,7 @@ export const es: Record<keyof typeof en, string> = {
   'audit.did.sandbox.template_deleted': 'Eliminó la plantilla {name} de los sandboxes',
   'audit.did.sandbox.pool': 'Eligió cuántos sandboxes de {name} están ya listos: {size}',
   'audit.did.sandbox.limits': 'Cambió los límites de los sandboxes',
+  'audit.did.sandbox.credentials': 'Cambió las claves que el nodo pone por el sandbox {name}: {hosts}',
   'audit.did.sandbox.egress': 'Cambió el internet del sandbox {name}',
   'audit.did.sandbox.moved': 'El sandbox {name} empezó de nuevo en {to}, sin sus archivos: {from} no responde',
   'audit.did.sandbox.destroyed': 'Eliminó el sandbox {name}',
