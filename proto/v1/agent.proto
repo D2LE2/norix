@@ -171,6 +171,8 @@ message DesiredWorkload {
   // one; false = stop and remove it (delete, drain). Older control planes never set it, so
   // the default keeps their meaning of stop (#315).
   bool keep_container = 22;
+  // The container has a token of its own (#491): ask for it with IdentityTokens.
+  bool identity = 23;
 }
 
 message DesiredWasmFunction {
@@ -516,6 +518,22 @@ message HeartbeatResponse {
   DesiredImageCleanup desired_image_cleanup = 13;
   // Somebody wants the logs outside: ask for LogDrainPlan (#481). WatchDesired does not have it.
   bool log_drains = 14;
+}
+
+// The tokens of some apps or sandboxes that this node runs.
+message IdentityTokensRequest {
+  repeated string ids = 1;
+}
+
+message IdentityTokensResponse {
+  // An id without an answer has no identity any more: its token has to go.
+  repeated IdentityToken tokens = 1;
+}
+
+message IdentityToken {
+  string id = 1;
+  string token = 2;
+  int64 expires_at = 3;
 }
 
 message LogDrainPlanRequest {}
@@ -987,6 +1005,7 @@ service AgentService {
   rpc ReportVolumeOperation(ReportVolumeOperationRequest) returns (ReportVolumeOperationResponse);
   rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
   rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
+  rpc IdentityTokens(IdentityTokensRequest) returns (IdentityTokensResponse);
   rpc LogDrainPlan(LogDrainPlanRequest) returns (LogDrainPlanResponse);
   rpc ReportLogDrains(ReportLogDrainsRequest) returns (ReportLogDrainsResponse);
   rpc ReportImageCleanup(ReportImageCleanupRequest) returns (ReportImageCleanupResponse);

@@ -12,7 +12,7 @@ El valor va al contenedor y a ningún otro sitio: no está en la base de datos d
 
 | Almacén | Referencia | Cómo entra Norix |
 |---|---|---|
-| HashiCorp Vault, u OpenBao | `${secret:vault:MOTOR/RUTA#CLAVE}` | Con un AppRole. El motor es KV versión 2 |
+| HashiCorp Vault, u OpenBao | `${secret:vault:MOTOR/RUTA#CLAVE}` | Con un AppRole, o [con la identidad de Norix](./workload-identity.md#vault), para no guardar ninguna clave. El motor es KV versión 2 |
 | AWS Secrets Manager | `${secret:aws:NOMBRE#CLAVE}`, o sin `#CLAVE` para todo su texto | Con una clave de acceso |
 
 `vault` y `aws` son los nombres de los almacenes: puedes tener varios, con otros nombres.

@@ -69,6 +69,9 @@ pub struct DesiredWorkload {
     /// With action=stop: keep the stopped container. Absent (older control plane) = remove (#315).
     #[serde(default)]
     pub keep_container: bool,
+    /// It has a token of its own (#491).
+    #[serde(default)]
+    pub identity: bool,
 }
 
 /// One replica found on the node by label scan (#315).
@@ -1094,6 +1097,21 @@ impl AgentClient {
         self.post_json(path, Some(&state.node_token), report)
             .await?;
         Ok(())
+    }
+
+    /// The id and the token of each one that has an identity.
+    pub async fn identity_tokens(
+        &self,
+        state: &NodeState,
+        ids: &[String],
+    ) -> Result<Vec<(String, String)>> {
+        let path = "/v1.AgentService/IdentityTokens";
+        let body = serde_json::json!({ "ids": ids });
+        let answer = self.post_json(path, Some(&state.node_token), &body).await?;
+        let list = answer["tokens"].as_array().into_iter().flatten();
+        Ok(list
+            .filter_map(|item| Some((text(item, "id")?, text(item, "token")?)))
+            .collect())
     }
 
     pub async fn log_drain_plan(&self, state: &NodeState) -> Result<LogDrainPlan> {

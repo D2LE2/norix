@@ -255,6 +255,9 @@ fn build_spec_argv(desired: &DesiredWorkload) -> Vec<String> {
         args.push("-v".into());
         args.push(spec);
     }
+    if desired.identity {
+        args.extend(crate::identity::mount(workload_id));
+    }
     args.push(desired.image.clone());
     args
 }
@@ -1132,6 +1135,9 @@ impl<R: CommandRunner> Runtime<R> {
             let docker_name = docker_volume_name(workload_id, &mount.name);
             let _ = self.exec_args(&["volume", "create", &docker_name]).await;
         }
+        if desired.identity {
+            (crate::identity::prepare(workload_id).await).context("the identity of the app")?;
+        }
         let args = build_run_argv(desired, name);
 
         let output = self.runner.exec(&args).await?;
@@ -1774,6 +1780,7 @@ mod tests {
             volume_pending_op_json: String::new(),
             workload_id: String::new(),
             keep_container: false,
+            identity: false,
         }
     }
 

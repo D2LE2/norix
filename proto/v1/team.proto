@@ -254,6 +254,10 @@ message SaveSecretStoreRequest {
   string region = 6;
   string access_key_id = 7;
   string secret_access_key = 8;
+  // Vault, with the identity of Norix instead of an AppRole (#491): the role of its JWT method, and for whom the
+  // token is. Norix signs it, so there is no key to save.
+  string jwt_role = 9;
+  string jwt_audience = 10;
 }
 
 message SaveSecretStoreResponse {

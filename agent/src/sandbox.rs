@@ -50,6 +50,9 @@ pub(crate) struct Wanted {
     pub egress_allow: Vec<String>,
     /// Seconds since 1970. It ends then, also without the panel.
     pub expires_at: u64,
+    /// It has a token of its own (#491).
+    #[serde(default)]
+    pub identity: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -449,6 +452,9 @@ impl Sandboxes {
                     item.fresh,
                     "its container is not on the node: it could never start, or somebody removed it. Create another sandbox"
                 );
+                if item.identity {
+                    (crate::identity::prepare(&item.id).await).context("its identity")?;
+                }
                 let args = self.run_args(item, &name, connected);
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
                 if let Err(error) = engine(&args, START_TIME).await {
@@ -519,6 +525,9 @@ impl Sandboxes {
             args.extend(["--network".into(), "none".into()]);
         }
         args.extend(network);
+        if item.identity {
+            args.extend(crate::identity::mount(&item.id));
+        }
         // Its programs come with `exec`. This one only keeps it open, whatever the image starts.
         args.extend(["--entrypoint", "sleep", item.image.as_str(), "2147483647"].map(String::from));
         args

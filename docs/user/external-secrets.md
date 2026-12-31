@@ -12,7 +12,7 @@ The value goes to the container and to nowhere else: it is not in the database o
 
 | Store | Reference | How Norix enters |
 |---|---|---|
-| HashiCorp Vault, or OpenBao | `${secret:vault:ENGINE/PATH#KEY}` | With an AppRole. The engine is KV version 2 |
+| HashiCorp Vault, or OpenBao | `${secret:vault:ENGINE/PATH#KEY}` | With an AppRole, or [with the identity of Norix](./workload-identity.md#vault), so there is no key to save. The engine is KV version 2 |
 | AWS Secrets Manager | `${secret:aws:NAME#KEY}`, or without `#KEY` for all its text | With an access key |
 
 `vault` and `aws` are the names of the stores: you can have several, with other names.

@@ -63,7 +63,7 @@ func TestVault(t *testing.T) {
 	}))
 	defer server.Close()
 	config := Config{Kind: "vault", Address: server.URL, Namespace: "team", RoleID: "r", SecretID: "good"}
-	provider := New(config, local)
+	provider := New(config, local, nil)
 	for _, test := range []struct {
 		path, key, want string
 		err             error
@@ -87,15 +87,15 @@ func TestVault(t *testing.T) {
 		t.Errorf("after the token ended: %q, %v", got, err)
 	}
 	config.SecretID = "bad"
-	if _, err := New(config, local).Get(t.Context(), "kv/x", "A"); !errors.Is(err, ErrDenied) {
+	if _, err := New(config, local, nil).Get(t.Context(), "kv/x", "A"); !errors.Is(err, ErrDenied) {
 		t.Errorf("wrong credentials: %v", err)
 	}
 	// The address is checked again in each connection.
-	if _, err := New(config, gitssrf.Policy{}).Get(t.Context(), "kv/x", "A"); !errors.Is(err, ErrDown) {
+	if _, err := New(config, gitssrf.Policy{}, nil).Get(t.Context(), "kv/x", "A"); !errors.Is(err, ErrDown) {
 		t.Errorf("a private address: %v", err)
 	}
 	server.Close()
-	if _, err := New(config, local).Get(t.Context(), "kv/x", "A"); !errors.Is(err, ErrDown) {
+	if _, err := New(config, local, nil).Get(t.Context(), "kv/x", "A"); !errors.Is(err, ErrDown) {
 		t.Errorf("without a server: %v", err)
 	}
 }
@@ -118,7 +118,7 @@ func TestAWS(t *testing.T) {
 	}))
 	defer server.Close()
 	config := Config{Kind: "aws", Address: server.URL, Region: "eu-west-1", AccessKeyID: "AKIA1", SecretAccessKey: "s"}
-	provider := New(config, local)
+	provider := New(config, local, nil)
 	for _, test := range []struct {
 		path, key, want string
 		err             error
@@ -134,7 +134,7 @@ func TestAWS(t *testing.T) {
 		}
 	}
 	config.AccessKeyID = "other"
-	if _, err := New(config, local).Get(t.Context(), "prod/db", ""); !errors.Is(err, ErrDenied) {
+	if _, err := New(config, local, nil).Get(t.Context(), "prod/db", ""); !errors.Is(err, ErrDenied) {
 		t.Errorf("wrong credentials: %v", err)
 	}
 }
@@ -154,6 +154,9 @@ func TestCheck(t *testing.T) {
 		"private":          {vault, func(c *Config) { c.Address = "https://10.0.0.4" }, false},
 		"metadata":         {vault, func(c *Config) { c.Address = "https://169.254.169.254" }, false},
 		"no secret id":     {vault, func(c *Config) { c.SecretID = "" }, false},
+		"identity":         {vault, func(c *Config) { c.RoleID, c.SecretID, c.JWTRole, c.JWTAudience = "", "", "norix", "vault" }, true},
+		"identity and key": {vault, func(c *Config) { c.JWTRole, c.JWTAudience = "norix", "vault" }, false},
+		"no audience":      {vault, func(c *Config) { c.RoleID, c.SecretID, c.JWTRole = "", "", "norix" }, false},
 		"region as a host": {aws, func(c *Config) { c.Region = "x.evil.com/" }, false},
 		"another kind":     {aws, func(c *Config) { c.Kind = "file" }, false},
 	} {
