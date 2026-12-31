@@ -499,7 +499,6 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 | `test/smoke/installers.sh` | Smoke | Comprueba los instaladores sin red: checksums, firmas, `agent.env` y actualización. |
 | `scripts/microvm/fetch.sh` | Micro-VM | Descarga y comprueba Cloud Hypervisor y su kernel, en versiones fijas (#461). |
 | `test/microvm/measure.py` | Micro-VM | Mide versiones del hipervisor: arranque, copias de la memoria y compatibilidad (#461). |
-| `scripts/microvm/fetch-firecracker-kernel.sh` | Micro-VM | Descarga `vmlinux` para Firecracker. |
 | `scripts/microvm/oci-to-rootfs.sh` | Micro-VM | Convierte una imagen OCI en rootfs ext4. |
 
 ### 3.11 `test/` (pruebas de sistema)
