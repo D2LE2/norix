@@ -13,12 +13,11 @@ Este documento dice **en qué orden** resolver los issues. El estado vivo está 
 
 ## Ahora: `v1.0.0`
 
-Desde el 2026-12-30, todo lo que estaba previsto para la 1.1.0 y la 1.2.0 es parte de la 1.0.0. Lo que queda abierto en el milestone es de tres clases:
+Desde el 2026-12-30, todo lo que estaba previsto para la 1.1.0 y la 1.2.0 es parte de la 1.0.0. Lo que queda abierto en el milestone es de dos clases:
 
 | Qué falta | Issues |
 |---|---|
-| **Que el dueño del proyecto apruebe pantallas.** El servidor, la API y la CLI están hechos | [#415](https://github.com/D2LE2/norix/issues/415) · [#647](https://github.com/D2LE2/norix/issues/647) · [#481](https://github.com/D2LE2/norix/issues/481) · [#483](https://github.com/D2LE2/norix/issues/483) · [#485](https://github.com/D2LE2/norix/issues/485) · [#491](https://github.com/D2LE2/norix/issues/491) · [#738](https://github.com/D2LE2/norix/issues/738) |
-| **Pruebas que necesitan servidores, cuentas o personas de verdad** | [#595](https://github.com/D2LE2/norix/issues/595) · [#327](https://github.com/D2LE2/norix/issues/327) · [#420](https://github.com/D2LE2/norix/issues/420) · [#441](https://github.com/D2LE2/norix/issues/441) |
+| **Pruebas que necesitan servidores, cuentas o personas de verdad.** Las pantallas ya están en el panel | [#595](https://github.com/D2LE2/norix/issues/595) · [#327](https://github.com/D2LE2/norix/issues/327) · [#420](https://github.com/D2LE2/norix/issues/420) · [#441](https://github.com/D2LE2/norix/issues/441) · [#481](https://github.com/D2LE2/norix/issues/481) · [#483](https://github.com/D2LE2/norix/issues/483) · [#485](https://github.com/D2LE2/norix/issues/485) · [#491](https://github.com/D2LE2/norix/issues/491) · [#647](https://github.com/D2LE2/norix/issues/647) · [#738](https://github.com/D2LE2/norix/issues/738) |
 | **Decisiones y cierre** | [#475](https://github.com/D2LE2/norix/issues/475) · [#416](https://github.com/D2LE2/norix/issues/416) · [#740](https://github.com/D2LE2/norix/issues/740) · [#741](https://github.com/D2LE2/norix/issues/741) → [#470](https://github.com/D2LE2/norix/issues/470) |
 
 ## Más adelante

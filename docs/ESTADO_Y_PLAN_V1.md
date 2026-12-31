@@ -25,9 +25,8 @@ Norix está en **versión candidata**: el camino normal funciona y está probado
 
 ### Qué falta para la v1.0.0
 
-Desde el 2026-12-30, la 1.0.0 incluye también lo previsto para la 1.1.0 (sandboxes) y la 1.2.0 (equipos, integraciones y Terraform). El código está en `main`. Falta:
+Desde el 2026-12-30, la 1.0.0 incluye también lo previsto para la 1.1.0 (sandboxes) y la 1.2.0 (equipos, integraciones y Terraform). El código está en `main`, y todo se usa desde el panel, la CLI y la API. Falta:
 
-- Que se aprueben las pantallas de las funciones nuevas, que por ahora se usan con la CLI y la API.
 - Probarla en servidores reales ([#595](https://github.com/D2LE2/norix/issues/595)) y con cuentas reales de GitHub y GitLab ([#327](https://github.com/D2LE2/norix/issues/327)).
 - Completar la checklist de la versión ([#470](https://github.com/D2LE2/norix/issues/470)).
 
