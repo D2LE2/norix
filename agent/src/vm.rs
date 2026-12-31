@@ -91,7 +91,7 @@ fn kernel() -> PathBuf {
     asset("NORIX_MICROVM_KERNEL", "vmlinux")
 }
 
-fn unit(id: &str) -> String {
+pub(crate) fn unit(id: &str) -> String {
     format!("norix-vm-{id}.service")
 }
 
@@ -718,6 +718,11 @@ impl Vms {
         self.halt(id).await;
         ensure!(!self.running(id).await?, "the micro-VM does not stop");
         Ok(())
+    }
+
+    /// What its files take in the node.
+    pub(crate) fn disk(&self, id: &str) -> u64 {
+        std::fs::metadata(self.folder(id).join("disk")).map_or(0, |file| file.blocks() * 512)
     }
 
     /// At once.

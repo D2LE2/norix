@@ -176,7 +176,7 @@ func (service SandboxService) GetSandboxPlace(ctx context.Context, request *paas
 	if err != nil {
 		return nil, err
 	}
-	asked := db.Sandbox{ProjectID: "any", Name: "any", MemoryMB: request.GetMemoryMb()}
+	asked := db.Sandbox{ProjectID: "any", Name: "any", MemoryMB: request.GetMemoryMb(), CPU: request.GetCpu(), Isolation: request.GetIsolation()}
 	if id := request.GetAgent(); id != "" {
 		agent, err := sandboxagents.ByID(id)
 		if err != nil {
@@ -192,16 +192,28 @@ func (service SandboxService) GetSandboxPlace(ctx context.Context, request *paas
 	if asked, err = db.NormalizeSandbox(asked); err != nil {
 		return nil, sandboxError("find a place", err)
 	}
-	node, tier, err := db.SandboxPlace(ctx, service.pool, identity.OrganizationID, asked, sandboxhub.Default.Nodes())
+	choices, err := db.SandboxPlace(ctx, service.pool, identity.OrganizationID, asked, sandboxhub.Default.Nodes())
+	out := &paasv1.GetSandboxPlaceResponse{}
+	for _, it := range choices {
+		if it.Chosen {
+			out.NodeName, out.Tier = it.Name, it.Tier
+		}
+		out.Nodes = append(out.Nodes, &paasv1.SandboxNodeChoice{
+			NodeName: it.Name, Chosen: it.Chosen, Reason: it.Reason, Tier: it.Tier, Sandboxes: int32(it.Used), FreeMemoryMb: max(it.FreeMB, 0), FreeCpu: max(it.FreeCPU, 0),
+		})
+	}
 	var problem *db.SandboxProblem
 	// As in create: without a node, a simple one starts on the server of the panel.
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && asked.EgressMode != "open" && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		return &paasv1.GetSandboxPlaceResponse{Tier: db.SandboxTierContainer}, nil
 	}
+	if problem != nil && request.GetExplain() {
+		out.Problem, err = problem.Message, nil
+	}
 	if err != nil {
 		return nil, sandboxError("find a place", err)
 	}
-	return &paasv1.GetSandboxPlaceResponse{NodeName: node, Tier: tier}, nil
+	return out, nil
 }
 
 func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1.CreateSandboxRequest) (*paasv1.CreateSandboxResponse, error) {
@@ -520,6 +532,9 @@ func (service SandboxService) run(ctx context.Context, item db.Sandbox, argv []s
 		output = append(output, chunk.Data[:min(len(chunk.Data), free)]...)
 	}
 	outcome, err := stream.Outcome(ctx)
+	if err == nil {
+		service.saveCommand(ctx, item, argv, outcome)
+	}
 	text := strings.ToValidUTF8(string(output), "\uFFFD")
 	if cut {
 		text += "\n(output cut at 1 MiB)\n"
@@ -587,6 +602,7 @@ func (service SandboxService) StreamExecSandbox(ctx context.Context, request *pa
 	if err != nil {
 		return sandboxError("run a command", err)
 	}
+	service.saveCommand(ctx, item, request.GetCommand(), outcome)
 	return out.Send(&paasv1.StreamExecSandboxResponse{Event: &paasv1.StreamExecSandboxResponse_Exit{Exit: &paasv1.SandboxExit{Code: outcome.Code, TimedOut: outcome.TimedOut}}})
 }
 
