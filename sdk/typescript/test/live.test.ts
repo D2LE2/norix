@@ -64,7 +64,7 @@ test.skipIf(!project)(
     }
     expect((await client.getSandbox(box.id)).state).toBe("deleted");
     // A node with micro-VMs has what this one asks for.
-    if ((await client.getSandbox(box.id)).tier !== "microvm") expect(client.createSandbox({ projectId: project, isolation: "require-microvm" })).rejects.toMatchObject({ code: "failed_precondition", reason: "ISOLATION" });
+    if (box.data.tier !== "microvm") expect(client.createSandbox({ projectId: project, isolation: "require-microvm" })).rejects.toMatchObject({ code: "failed_precondition", reason: "ISOLATION" });
   },
   90_000,
 );

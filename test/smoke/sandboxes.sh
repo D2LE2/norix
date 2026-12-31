@@ -42,6 +42,7 @@ cleanup() {
   nft delete table bridge norix_sandbox 2>/dev/null || true
   docker network rm norix-sandboxes >/dev/null 2>&1 || true
   ip netns del "$LAB" 2>/dev/null || true
+  umount "$WORK"/agent/sandbox-volumes/*/files 2>/dev/null || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT

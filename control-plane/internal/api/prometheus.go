@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -35,9 +36,15 @@ func PrometheusMetricsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFun
 			http.Error(response, "metrics error", http.StatusInternalServerError)
 			return
 		}
+		sandboxes, err := db.SandboxesNow(request.Context(), appPool, orgID, "")
+		if err != nil {
+			http.Error(response, "metrics error", http.StatusInternalServerError)
+			return
+		}
 		var builder strings.Builder
 		writeSamples(&builder, samples)
 		writeSLOMetrics(&builder, slo)
+		writeSandboxMetrics(&builder, sandboxes)
 		// These are of the whole panel, not of one organization.
 		if requireMutator(identity) == nil {
 			requests.write(&builder)
@@ -80,6 +87,36 @@ func writeSLOMetrics(out *strings.Builder, slo db.SLOMetrics) {
 	}
 	if slo.PanelBackupAge >= 0 {
 		fmt.Fprintf(out, "# TYPE norix_panel_backup_age_seconds gauge\nnorix_panel_backup_age_seconds %.0f\n", slo.PanelBackupAge)
+	}
+}
+
+// writeSandboxMetrics has the series of a sandbox while it runs: they go away with it.
+func writeSandboxMetrics(out *strings.Builder, sandboxes []db.SandboxNow) {
+	counts := map[[2]string]int{}
+	for _, it := range sandboxes {
+		counts[[2]string{it.State, it.Tier}]++
+	}
+	keys := slices.SortedFunc(maps.Keys(counts), func(a, b [2]string) int { return strings.Compare(a[0]+a[1], b[0]+b[1]) })
+	out.WriteString("# TYPE norix_sandboxes gauge\n")
+	for _, key := range keys {
+		fmt.Fprintf(out, "norix_sandboxes{state=\"%s\",tier=\"%s\"} %d\n", key[0], key[1], counts[key])
+	}
+	for _, metric := range []struct {
+		name, kind string
+		value      func(db.SandboxNow) float64
+	}{
+		{"norix_sandbox_cpu_seconds_total", "counter", func(s db.SandboxNow) float64 { return float64(s.CPUUs) / 1e6 }},
+		{"norix_sandbox_memory_bytes", "gauge", func(s db.SandboxNow) float64 { return float64(s.Memory) }},
+		{"norix_sandbox_disk_bytes", "gauge", func(s db.SandboxNow) float64 { return float64(s.Disk) }},
+		{"norix_sandbox_sent_bytes_total", "counter", func(s db.SandboxNow) float64 { return float64(s.SentBytes) }},
+		{"norix_sandbox_received_bytes_total", "counter", func(s db.SandboxNow) float64 { return float64(s.ReceivedBytes) }},
+	} {
+		fmt.Fprintf(out, "# TYPE %s %s\n", metric.name, metric.kind)
+		for _, it := range sandboxes {
+			if it.State == db.SandboxRunning && it.Memory > 0 {
+				fmt.Fprintf(out, "%s{sandbox_id=\"%s\",project_id=\"%s\",tier=\"%s\"} %g\n", metric.name, it.ID, it.ProjectID, it.Tier, metric.value(it))
+			}
+		}
 	}
 }
 

@@ -36,6 +36,11 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 				for _, item := range moved {
 					logger.Warn("a sandbox starts again in another node, without its files", "sandbox", item.Name, "node", item.NodeName)
 				}
+				if tick%120 == 0 { // Each hour.
+					if err := db.ForgetOldSandboxActivity(ctx, pool, orgID); err != nil {
+						logger.Warn("old activity of sandboxes", "org", orgID, "error", err)
+					}
+				}
 				if count > 0 || tick%20 == 0 { // Each search starts a process: not every 30 seconds.
 					if _, err := db.RemoveSandboxLeftovers(ctx, pool, orgID); err != nil {
 						logger.Warn("sandbox containers", "org", orgID, "error", err)

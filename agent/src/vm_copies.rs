@@ -36,6 +36,7 @@ impl Vms {
         item: &Wanted,
         saved: &Saved,
         network: Option<&Network>,
+        volumes: &[PathBuf],
     ) -> Result<()> {
         let folder = self.folder(&item.id);
         let user = Self::user(saved);
@@ -55,14 +56,16 @@ impl Vms {
         std::fs::write(&path, serde_json::to_vec(&config)?)?;
         let state = memory.join("state.json");
         // Not the memory: it can be the same file for others, and everybody can read it here.
-        for path in [&folder, &folder.join("disk"), &memory, &path, &state] {
+        let own = [&folder, &folder.join("disk"), &memory, &path, &state];
+        for path in own.into_iter().chain(volumes) {
             chown(path, Some(user), Some(user))?;
         }
         let from =
             format!("source_url=file:///vm/{MEMORY},memory_restore_mode=copyonwrite,resume=true");
         let options = ["--api-socket", "/vm/api", "--restore", &from].map(String::from);
-        self.spawn(item, &saved.image, user, &options).await?;
-        self.meet(&item.id, saved, network).await
+        self.spawn(item, &saved.image, user, &options, volumes)
+            .await?;
+        self.meet(item, saved, network).await
     }
 
     /// Asks the hypervisor. Its answer has nothing for the agent.

@@ -2,10 +2,12 @@ package api
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"connectrpc.com/connect/v2"
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -49,6 +51,9 @@ func enforceProjectQuota(ctx context.Context, pool *pgxpool.Pool, organizationID
 	if err := db.CheckProjectQuota(ctx, pool, organizationID, projectID, delta); err != nil {
 		if strings.Contains(err.Error(), "exceeded") {
 			return failedPrecondition(err.Error())
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			return connect.NewError(connect.CodeNotFound, "project not found")
 		}
 		return internalError("quota check", err)
 	}

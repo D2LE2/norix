@@ -23,8 +23,9 @@ use tokio_tungstenite::tungstenite::Message;
 use tracing::{debug, info, warn};
 
 use crate::client::{AgentClient, NodeState};
-use crate::sandbox::{container_name, end_programs, Report, Sandboxes, Wanted, MARK, MICROVM};
+use crate::sandbox::{container_name, end_programs, News, Sandboxes, Wanted, MARK, MICROVM};
 use crate::sandbox_terminal::{Terminal, Terminals};
+use crate::sandbox_watch::Limits;
 use crate::shell::{connect, Socket, SILENCE};
 
 const CONTROL: u8 = 0;
@@ -95,6 +96,12 @@ pub(crate) struct Operation {
     /// The name of a new copy, and if it has the memory too.
     pub(crate) snapshot: String,
     pub(crate) memory: bool,
+    /// `create` or `delete` this volume. A new one can have the files of another.
+    pub(crate) volume: String,
+    pub(crate) action: String,
+    pub(crate) size_mb: u64,
+    pub(crate) container: bool,
+    pub(crate) from: String,
     /// The person comes back, and has this much of its output.
     pub(crate) seen: Option<u64>,
     pub(crate) port: u16,
@@ -275,7 +282,7 @@ async fn serve(
     terminals: &Arc<Terminals>,
     docker: &reqwest::Client,
     lists: &watch::Sender<Lists>,
-    news: &mut mpsc::Receiver<Report>,
+    news: &mut mpsc::Receiver<News>,
 ) -> Result<()> {
     let (sink, mut incoming) = socket.split();
     let wire = Wire(Arc::new(Mutex::new(sink)));
@@ -284,8 +291,12 @@ async fn serve(
     let mut streams: HashMap<u32, Stream> = HashMap::new();
     loop {
         let message = tokio::select! {
-            Some(report) = news.recv() => {
-                wire.control(&json!({"type": "report", "report": report})).await?;
+            Some(news) = news.recv() => {
+                let message = match news {
+                    News::Report(report) => json!({"type": "report", "report": report}),
+                    News::Use(used) => json!({"type": "use", "use": used}),
+                };
+                wire.control(&message).await?;
                 continue;
             }
             message = timeout(SILENCE, incoming.next()) => message.context("the panel does not answer")?,
@@ -312,9 +323,13 @@ async fn serve(
                     sandboxes: Vec<Wanted>,
                     /// The copies that stay. A panel that does not send them has none, and does not know.
                     snapshots: Option<Vec<String>>,
+                    limits: Option<Limits>,
                 }
                 match serde_json::from_slice::<List>(body) {
                     Ok(list) => {
+                        if let Some(limits) = list.limits {
+                            sandboxes.set_limits(limits).await;
+                        }
                         terminals.retain(|id| list.sandboxes.iter().any(|it| it.id == id));
                         drop(lists.send((list.sandboxes, list.snapshots)));
                         // What failed when the agent started can work now.
@@ -468,6 +483,19 @@ async fn run_operation(
                 () = write_input(write, keys, &sink, |_, _| async {}) => Ok(Outcome::default()),
                 _ = closed => Ok(Outcome::default()),
             }
+        }
+        "volume" => {
+            let volumes = sandboxes.volumes();
+            let id = &operation.volume;
+            match operation.action.as_str() {
+                "create" => {
+                    let (mb, from) = (operation.size_mb, &operation.from);
+                    volumes.create(id, mb, operation.container, from).await?
+                }
+                "delete" => volumes.delete(id).await?,
+                other => anyhow::bail!("this agent does not know how to \"{other}\" a volume"),
+            }
+            Ok(Outcome::default())
         }
         "copy" => {
             let (id, name) = (&operation.sandbox, &operation.snapshot);

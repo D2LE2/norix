@@ -93,6 +93,7 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 			State      string `json:"state"`
 			Message    string `json:"message"`
 		} `json:"report"`
+		Use db.SandboxUse `json:"use"`
 	}
 	if json.Unmarshal(message, &said) != nil {
 		return
@@ -102,10 +103,19 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 	case "hello":
 		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Network)
 		go tellSandboxNode(ctx, pool, node.OrganizationID, node.ID)
+	case "use":
+		var stopped []string
+		stopped, err = db.SaveSandboxUse(ctx, pool, node.OrganizationID, node.ID, said.Use)
+		if len(stopped) > 0 {
+			shellWSLog.Warn("sandboxes over the limits of the organization", "node", node.Name, "names", stopped)
+			go tellSandboxNode(ctx, pool, node.OrganizationID, node.ID)
+		}
 	case "report":
 		err = db.ReportSandbox(ctx, pool, node.OrganizationID, node.ID, said.Report.ID, said.Report.Generation, said.Report.State, said.Report.Message)
 	}
-	sandboxhub.Default.Signal()
+	if said.Type != "use" {
+		sandboxhub.Default.Signal()
+	}
 	if err != nil && ctx.Err() == nil {
 		// The next list asks for it again.
 		shellWSLog.Error("what a node said of its sandboxes", "node", node.Name, "error", err)
@@ -124,7 +134,11 @@ func tellSandboxNode(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 			return nil, err
 		}
 		snapshots, err := db.WantedSnapshots(ctx, pool, organizationID, nodeID)
-		return map[string]any{"sandboxes": wanted, "snapshots": snapshots}, err
+		if err != nil {
+			return nil, err
+		}
+		limits, err := db.GetSandboxLimits(ctx, pool, organizationID)
+		return map[string]any{"sandboxes": wanted, "snapshots": snapshots, "limits": limits}, err
 	})
 	if err != nil && !errors.Is(err, sandboxhub.ErrOffline) && ctx.Err() == nil {
 		shellWSLog.Error("send the sandboxes of a node", "node_id", nodeID, "error", err)
@@ -195,6 +209,11 @@ type sandboxOperation struct {
 	Signal         int32             `json:"signal,omitempty"`
 	Snapshot       string            `json:"snapshot,omitempty"`
 	Memory         bool              `json:"memory,omitempty"`
+	Volume         string            `json:"volume,omitempty"`
+	Action         string            `json:"action,omitempty"`
+	SizeMB         int32             `json:"sizeMb,omitempty"`
+	Container      bool              `json:"container,omitempty"`
+	From           string            `json:"from,omitempty"`
 	Port           int32             `json:"port,omitempty"`
 	EgressMode     string            `json:"egressMode,omitempty"`
 	EgressAllow    []string          `json:"egressAllow,omitempty"`

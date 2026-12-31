@@ -98,6 +98,8 @@ func CheckSandboxCopy(item Sandbox, memory bool) error {
 		return SandboxProblemf(SandboxUnsupported, "only a sandbox in a micro-VM can be copied with its memory: copy its files")
 	case item.State != SandboxRunning:
 		return SandboxProblemf(SandboxNotRunning, "only a sandbox that is running can be copied with its memory")
+	case len(item.Volumes) > 0:
+		return SandboxProblemf(SandboxInvalid, "this sandbox has volumes, and its memory cannot go on without them: copy only its files")
 	case len(item.SecretNames) > 0 || item.IdentityAudience != "":
 		return SandboxProblemf(SandboxInvalid, "this sandbox has secrets, and its memory can have them too: copy only its files, and give the new one its own")
 	}

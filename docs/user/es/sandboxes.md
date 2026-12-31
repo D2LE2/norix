@@ -118,7 +118,7 @@ stateDiagram-v2
 | El servidor del nodo arranca de nuevo | Sus sandboxes arrancan otra vez con sus archivos. Sus programas, no |
 | El panel arranca de nuevo | En los sandboxes no cambia nada |
 | El nodo no responde | El sandbox lo dice, y puede seguir vivo allí. Cuando el nodo vuelve, sigue |
-| El nodo no vuelve | Sus sandboxes terminan a su hora. Si prefieres que empiecen de nuevo en otro nodo, **sin sus archivos**, pon `NORIX_SANDBOX_NODE_LOSS_MINUTES` en el panel. Solo se mueven a un nodo con el mismo aislamiento, y el nodo viejo elimina su copia cuando vuelve |
+| El nodo no vuelve | Sus sandboxes terminan a su hora. Si prefieres que empiecen de nuevo en otro nodo, **sin sus archivos**, pon `NORIX_SANDBOX_NODE_LOSS_MINUTES` en el panel. Solo se mueven a un nodo con el mismo aislamiento, los que tienen volúmenes esperan a su nodo, y el nodo viejo elimina su copia cuando vuelve |
 
 ## Internet
 
@@ -219,6 +219,54 @@ norix sandbox snapshot rm ready
 
 `norix sandbox fork --id lab --count 3` hace tres sandboxes como este, con sus programas donde están, para probar varios caminos a la vez. Como mucho 10. Si uno no puede arrancar, no queda ninguno. Uno con secretos, o en otro aislamiento, necesita `--files-only`.
 
+## Volúmenes
+
+Un volumen tiene archivos que se quedan cuando un sandbox termina:
+
+```bash
+norix sandbox volume create --project <project-id> --name data --size-mb 2048
+norix sandbox create --project <project-id> --name lab --volume data:/data
+norix sandbox volume ls
+norix sandbox volume rm data
+```
+
+- **Lo tiene un sandbox cada vez**, hasta que alguien elimina ese sandbox o acaba su tiempo, también mientras está parado o en pausa. Dos a la vez estropearían los archivos.
+- Solo `volume rm` lo elimina, con sus archivos y para siempre. Eliminar el sandbox no lo hace.
+- Está en un nodo, y sus sandboxes arrancan ahí. Es para micro-VM, o para contenedores y gVisor, y nunca para los dos: el nodo no abre un disco que ha escrito una micro-VM. `--isolation` lo elige, con las mismas palabras que en un sandbox; sin él, es para el mejor que haya.
+- **Copia de seguridad**: `norix sandbox volume create --project <project-id> --name data-lunes --from data` hace otro volumen con sus archivos, en el mismo nodo, cuando ningún sandbox lo tiene. Para guardar los archivos fuera del nodo, arranca un sandbox con el volumen y sácalos con `norix sandbox cp`.
+- Tiene su tamaño desde el principio (1024 MB, o `--size-mb`), y cuenta entero en el disco de la cuota del equipo. En el nodo ocupa lo que ocupan sus archivos. Una organización tiene como mucho 100.
+- Un nodo con volúmenes no se puede eliminar mientras responde: elimínalos antes. Si pierdes el servidor, pierdes sus volúmenes. La copia de un sandbox no tiene lo que hay en sus volúmenes, y uno con volúmenes no se puede copiar con su memoria.
+- No están cifrados en el disco del nodo.
+
+## Qué ha pasado y cuánto usa
+
+```bash
+norix sandbox events --id lab              # sus estados, sus comandos y lo que fue raro
+norix sandbox destinations --id lab        # a dónde fue en internet; --denied: a dónde no pudo ir
+norix sandbox stats --id lab               # procesador, memoria, disco y red, ahora
+norix sandbox usage --days 30 --by project # horas, procesador, memoria, disco y red; también por sandbox o por día
+norix sandbox place --isolation require-microvm --memory-mb 2048   # dónde arrancaría, y por qué no en los otros
+```
+
+- El nodo cuenta desde fuera, cada 15 segundos, así que nada dentro de un sandbox puede cambiarlo. Ve nombres, direcciones, puertos y tamaños. **No ve lo que dicen**, y los eventos tienen el nombre de cada programa, nunca sus argumentos: puede haber un secreto ahí.
+- Un destino es un nombre cuando el sandbox lo preguntó al DNS de Norix, y una dirección cuando no. Como mucho 2000 por sandbox; muchos a la vez son una línea.
+- Los eventos y los destinos se quedan 30 días (`NORIX_SANDBOX_HISTORY_DAYS`), también después del sandbox. El uso se queda 400 días.
+- `/metrics` tiene los sandboxes por estado y aislamiento, y lo que usa cada uno de los que están en marcha, con su id y sin su nombre.
+- Para saber lo que usa un sandbox, el nodo necesita cgroup v2, como tiene cualquier Linux actual. Sin él, solo se cuentan los destinos.
+
+### Límites de la red
+
+Un sandbox que ataca a otros desde tu servidor es un problema tuyo. Norix avisa cuando uno lo parece, en sus eventos:
+
+| Señal | Cuándo |
+|---|---|
+| `connections` | Más de 1000 conexiones a la vez |
+| `scan` | Más de 300 destinos distintos en un minuto |
+| `mining` | Una conexión a un puerto que usa la minería de monedas, con los procesadores llenos durante 10 minutos |
+| `bandwidth` | Más megabits de los que elijas. Si no eliges, no hay límite |
+
+`norix sandbox limits` los muestra, y un administrador los cambia para toda la organización: `norix sandbox limits --mode limit --connections 200 --mbit 50`. El modo `watch`, el de por defecto, solo avisa; `limit` además rechaza lo que se pasa; `stop` además para el sandbox. Una señal no es una prueba: un rastreador web se parece a un escaneo.
+
 ## Agentes de programación
 
 Un agente de programación ejecuta comandos sin preguntar. En un sandbox no puede tocar tu servidor, y solo alcanza su modelo y lo que permitas:
@@ -297,6 +345,7 @@ Solo los propietarios y administradores crean y usan sandboxes. El resto del equ
 - El nodo mira el disco cada 15 segundos y para el sandbox que ha escrito demasiado, así que puede pasarse un momento.
 - `ExecSandbox` termina a los 60 segundos, o a los `timeout_seconds`, como mucho 600. El código de salida es entonces 124. `StreamExecSandbox` no tiene límite si no le das uno.
 - Cuando el cliente se va, su comando termina (una [terminal con nombre](#archivos-y-terminal) no). Para dejar un programa en marcha, arráncalo [en segundo plano](#programas-en-segundo-plano).
+- **Dónde arranca**: en el nodo con el aislamiento más fuerte de los que acepta, y después en el que tiene menos sandboxes. La memoria nunca se promete dos veces. Los procesadores se comparten: un nodo acepta 16 procesadores de sandboxes por cada uno que tiene (`NORIX_SANDBOX_CPU_FACTOR`).
 - La cuota de un equipo (sandboxes, procesadores, memoria) cuenta también los que están parados.
 
 ## Sin un nodo: en el servidor del panel
@@ -312,6 +361,8 @@ Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acce
 | Panel | `NORIX_SANDBOX_DISK_MB` | Lo que puede escribir cada sandbox |
 | Panel | `NORIX_SANDBOX_SNAPSHOT_GB` | Lo que pueden ocupar juntas las copias de una organización (50) |
 | Panel | `NORIX_SANDBOX_NODE_LOSS_MINUTES` | Cuánto tarda un sandbox de un nodo perdido en empezar de nuevo en otro, sin sus archivos. 0, por defecto: nunca |
+| Panel | `NORIX_SANDBOX_CPU_FACTOR` | Procesadores de sandboxes por cada procesador de un nodo (16) |
+| Panel | `NORIX_SANDBOX_HISTORY_DAYS` | Cuánto se quedan los eventos y los destinos (30) |
 | Panel | `NORIX_SANDBOX_DOMAIN` | El dominio de los puertos |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | Una carpeta con tus propios agentes de programación |
 | Agent | `NORIX_SANDBOX_DNS` | El servidor DNS al que pregunta el agent. Sin él, los del nodo |
