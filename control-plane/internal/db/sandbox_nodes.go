@@ -99,6 +99,16 @@ func ChooseSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) (Sandb
 			return SandboxNode{}, "", SandboxProblemf(SandboxNoNode, "no node can limit the internet of a sandbox: its agent has to run as a service of the server, with nftables installed")
 		}
 	}
+	// A node that is full is not a reason to give less isolation in silence.
+	if sandbox.Isolation != SandboxAllowContainer {
+		for _, tier := range tiers {
+			with := slices.DeleteFunc(slices.Clone(open), func(n SandboxNode) bool { return !slices.Contains(n.Tiers, tier) })
+			if len(with) > 0 {
+				open, tiers = with, []string{tier}
+				break
+			}
+		}
+	}
 	free := slices.DeleteFunc(slices.Clone(open), func(n SandboxNode) bool { return n.FreeMB < int64(sandbox.MemoryMB) })
 	if len(free) == 0 {
 		return SandboxNode{}, "", SandboxProblemf(SandboxNoNode, "no node has %d MB of free memory for this sandbox", sandbox.MemoryMB)
