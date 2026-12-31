@@ -75,6 +75,9 @@ pub(crate) struct Saved {
     /// It was made from a copy of another one, and it still has to forget who that one was (#426).
     #[serde(default)]
     pub(crate) copy: bool,
+    /// In a copy: what its memory needs to go on (`sandbox_store::platform`).
+    #[serde(default)]
+    pub(crate) platform: String,
 }
 
 fn asset(variable: &str, name: &str) -> PathBuf {
@@ -89,6 +92,17 @@ fn hypervisor() -> PathBuf {
 
 fn kernel() -> PathBuf {
     asset("NORIX_MICROVM_KERNEL", "vmlinux")
+}
+
+/// NORIX_SANDBOX_DISK_MBPS, in bytes in a second: what each sandbox can read, and write, of the disk of the node.
+/// 0: no limit.
+pub(crate) fn disk_speed() -> u64 {
+    let megabytes = std::env::var("NORIX_SANDBOX_DISK_MBPS");
+    let megabytes: u64 = megabytes
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(0);
+    megabytes.min(1 << 20) << 20
 }
 
 pub(crate) fn unit(id: &str) -> String {
@@ -261,8 +275,7 @@ impl Vms {
             kernel().exists(),
             "the kernel of the guests is missing: run scripts/microvm/fetch.sh"
         );
-        let text = run(&hypervisor().to_string_lossy(), &["--version"], None, false).await?;
-        let version = text.trim().to_string();
+        let version = self.version().await?;
         ensure!(
             version_of(&version).is_some_and(|major| major >= OLDEST_HYPERVISOR),
             "Norix needs Cloud Hypervisor v{OLDEST_HYPERVISOR} or newer, and this one is \"{version}\": run scripts/microvm/fetch.sh"
@@ -325,6 +338,11 @@ impl Vms {
             std::fs::rename(new, path)?;
         }
         Ok(())
+    }
+
+    pub(crate) async fn version(&self) -> Result<String> {
+        let text = run(&hypervisor().to_string_lossy(), &["--version"], None, false).await?;
+        Ok(text.trim().to_string())
     }
 
     /// The disk of an image, only to read, that all of its micro-VMs share. It has the name of its contents, so
@@ -481,6 +499,7 @@ impl Vms {
             address,
             config,
             copy: false,
+            platform: String::new(),
         };
         std::fs::write(folder.join("vm.json"), serde_json::to_vec(&saved)?)?;
         Ok(saved)
@@ -521,6 +540,11 @@ impl Vms {
         for path in [&folder, &folder.join("disk")].into_iter().chain(volumes) {
             std::os::unix::fs::chown(path, Some(user), Some(user))?;
         }
+        // The time to fill has to be longer than 100 ms, or it gets less than it should.
+        let slow = match disk_speed() {
+            0 => String::new(),
+            speed => format!(",bw_size={speed},bw_refill_time=1000"),
+        };
         let mut options: Vec<String> = [
             "--api-socket",
             "/vm/api",
@@ -554,13 +578,13 @@ impl Vms {
             "--vsock",
             "cid=3,socket=/vm/vsock",
             "--disk",
-            "path=/image,readonly=on,image_type=raw,sparse=off",
-            "path=/vm/disk,image_type=raw,sparse=on",
+            &format!("path=/image,readonly=on,image_type=raw,sparse=off{slow}"),
+            &format!("path=/vm/disk,image_type=raw,sparse=on{slow}"),
         ]
         .map(String::from)
         .into();
         for n in 0..volumes.len() {
-            options.push(format!("path=/volume{n},image_type=raw,sparse=on"));
+            options.push(format!("path=/volume{n},image_type=raw,sparse=on{slow}"));
         }
         if let (Some((network, _)), Some(address)) = (network, saved.address) {
             let card = tap(&item.id);

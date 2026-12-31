@@ -205,7 +205,18 @@ norix sandbox snapshot rm ready
 - Cada sandbox que sale de una copia es otro ordenador: otro nombre, dirección, tarjeta, reloj y números aleatorios, también cuando salen de la misma memoria. En una micro-VM recibe además otro `machine-id`, y pierde las claves de su servidor SSH. Un programa que guarda números aleatorios en su propia memoria sigue teniendo los mismos: arráncalo después de la copia.
 - Arranca en el nodo donde está la copia, con el mismo aislamiento y el mismo disco, y con `--memory` también con el mismo tamaño.
 - Una copia se elimina a los 30 días, o en `--days`, como mucho 365. Los sandboxes que salieron de ella no cambian. Una organización tiene como mucho 100 copias y 50 GB (`NORIX_SANDBOX_SNAPSHOT_GB`); también cuentan en el disco de la cuota del equipo.
-- **No están cifradas** en el disco del nodo, como tampoco lo están los archivos de los sandboxes.
+- **No están cifradas** en el disco del nodo, como tampoco lo están los archivos de los sandboxes. Lo que sale del nodo sí lo está.
+- **Para guardar una fuera de su nodo, o arrancar desde ella en otro**, añade `--outside`: [abajo](#fuera-del-nodo).
+
+### Fuera del nodo
+
+`--outside`, en `snapshot create` y en `template build`, envía además la copia al sitio que elegiste en **Copias de seguridad** (Cloudflare R2, Amazon S3 u otro que funcione como S3). Entonces:
+
+- Cuando su nodo se pierde, está lleno o en pausa, otro nodo con el mismo aislamiento recibe la copia y arranca el sandbox. La primera vez tarda lo que tarde la descarga. Un nodo que ya la tiene va siempre primero.
+- Una versión nueva de una plantilla que alguien usó en la última semana, o que tiene [sandboxes ya listos](#sandboxes-ya-listos), va a todos los nodos que pueden arrancarla, antes de que alguien lo pida.
+- **Se cifra en el nodo, con una clave que es solo para esa copia** (AES-256-GCM). El panel guarda la clave, cifrada con la suya. Un archivo que alguien cambió o cortó se rechaza. Si pierdes la base de datos del panel o su clave, estas copias no se pueden abrir.
+- Con `--memory`, y en una plantilla de micro-VM, el otro nodo necesita la misma versión del hipervisor y el mismo modelo de procesador, porque la memoria tiene lo que ellos tenían. Norix lo mira y lo dice. Una copia solo de archivos va a cualquier nodo con el aislamiento.
+- Tiene también la imagen del sandbox, así que puede ser grande. Al eliminar la copia se elimina también el archivo.
 
 ### Pausar
 
@@ -236,7 +247,7 @@ norix sandbox template rm --project <project-id> tools
 - **Una versión nunca cambia.** Preparar `tools` otra vez hace la siguiente. `--template tools` es la última que está lista, y `--template tools@2` es siempre esa. Norix guarda las 3 últimas; los sandboxes que salieron de una más vieja no cambian.
 - **En una micro-VM** sus sandboxes siguen desde su memoria. `--start "node server.js" --ready "wget -q -O - localhost:3000"` deja el programa en marcha, y la preparación espera a que el segundo comando termine bien. Un programa que guarda números aleatorios en su memoria tiene los mismos en todos.
 - **No pongas un secreto en una plantilla**: cualquiera que empiece desde ella puede leerlo. Dáselo al sandbox con `--secret`.
-- Tiene el tamaño y el aislamiento de su preparación (`--memory-mb`, `--disk-mb`, `--isolation`). Está en el nodo que la preparó, y sus sandboxes arrancan ahí. Una preparación termina a los 55 minutos.
+- Tiene el tamaño y el aislamiento de su preparación (`--memory-mb`, `--disk-mb`, `--isolation`). Está en el nodo que la preparó, y sus sandboxes arrancan ahí; con [`--outside`](#fuera-del-nodo), también en otros. Una preparación termina a los 55 minutos.
 
 ### Sandboxes ya listos
 
@@ -251,7 +262,14 @@ norix sandbox template rm --project <project-id> tools
 
 Desde la petición hasta la respuesta del primer comando, medido por la CI en un servidor compartido con 4 procesadores y el programa del agent sin optimizar. Un servidor tuyo puede ser más rápido:
 
-LATENCY-ES
+| Aislamiento | Cómo arranca | La mitad de las veces, en menos de | 95 de cada 100, en menos de |
+|---|---|---|---|
+| Micro-VM | Desde cero | 308 ms | 358 ms |
+| Micro-VM | Desde una plantilla | 178 ms | 201 ms |
+| Micro-VM | Uno que ya estaba listo | 44 ms | 81 ms |
+| Micro-VM | 10 a la vez, desde una plantilla | 947 ms | 1103 ms |
+
+La CI lo mide en cada cambio, 15 veces cada uno, y falla si es mucho más lento. La tabla de cada ejecución está en el resumen del trabajo *Sandboxes in micro-VMs*.
 
 ## Volúmenes
 
@@ -380,6 +398,7 @@ Solo los propietarios y administradores crean y usan sandboxes. El resto del equ
 - `ExecSandbox` termina a los 60 segundos, o a los `timeout_seconds`, como mucho 600. El código de salida es entonces 124. `StreamExecSandbox` no tiene límite si no le das uno.
 - Cuando el cliente se va, su comando termina (una [terminal con nombre](#archivos-y-terminal) no). Para dejar un programa en marcha, arráncalo [en segundo plano](#programas-en-segundo-plano).
 - **Dónde arranca**: en el nodo con el aislamiento más fuerte de los que acepta, y después en el que tiene menos sandboxes. La memoria nunca se promete dos veces. Los procesadores se comparten: un nodo acepta 16 procesadores de sandboxes por cada uno que tiene (`NORIX_SANDBOX_CPU_FACTOR`).
+- **Uno que coge todo lo que puede no para a los demás.** Los procesadores y la memoria tienen su límite en el nodo, y la memoria que deja un programa vuelve al servidor, también desde una micro-VM. La velocidad del disco no tiene límite hasta que pones `NORIX_SANDBOX_DISK_MBPS` en el agent; vale para los sandboxes que arrancan después. En contenedores y gVisor, Docker tiene que estar en un disco o una partición (no en btrfs ni ZFS).
 - La cuota de un equipo (sandboxes, procesadores, memoria) cuenta también los que están parados.
 
 ## Sin un nodo: en el servidor del panel
@@ -399,6 +418,7 @@ Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acce
 | Panel | `NORIX_SANDBOX_HISTORY_DAYS` | Cuánto se quedan los eventos y los destinos (30) |
 | Panel | `NORIX_SANDBOX_DOMAIN` | El dominio de los puertos |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | Una carpeta con tus propios agentes de programación |
+| Agent | `NORIX_SANDBOX_DISK_MBPS` | Megabytes por segundo que cada sandbox puede leer, y escribir, en el disco del nodo. 0, por defecto: sin límite |
 | Agent | `NORIX_SANDBOX_DNS` | El servidor DNS al que pregunta el agent. Sin él, los del nodo |
 
 ## Problemas

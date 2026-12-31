@@ -205,7 +205,18 @@ norix sandbox snapshot rm ready
 - Every sandbox from a copy is another computer: another name, address, card, clock and random numbers, also when they come from the same memory. In a micro-VM it also gets another `machine-id`, and loses the keys of its SSH server. A program that keeps random numbers in its own memory still has the same ones: start it after the copy.
 - It starts in the node where the copy is, with the same isolation and disk, and with `--memory` also with the same size.
 - A copy is deleted after 30 days, or `--days`, at most 365. The sandboxes that started from it do not change. An organization has at most 100 copies, and 50 GB (`NORIX_SANDBOX_SNAPSHOT_GB`); they also count in the disk of the quota of the team.
-- **They are not encrypted** in the disk of the node, as the files of the sandboxes are not.
+- **They are not encrypted** in the disk of the node, as the files of the sandboxes are not. What leaves the node is.
+- **To keep one outside of its node, or to start from it in another one**, add `--outside`: [below](#outside-of-the-node).
+
+### Outside of the node
+
+`--outside`, in `snapshot create` and in `template build`, also sends the copy to the place that you chose in **Backups** (Cloudflare R2, Amazon S3 or another one that works like S3). Then:
+
+- When its node is lost, full or paused, another node with the same isolation gets the copy and starts the sandbox. The first time it takes as long as the download. A node that has it already always comes first.
+- A new version of a template that somebody used in the last week, or that has [sandboxes that are ready](#sandboxes-that-are-ready), goes to all the nodes that can start it, before somebody asks.
+- **It is encrypted in the node, with a key that is only for that copy** (AES-256-GCM). The panel keeps the key, encrypted with its own. A file that somebody changed or cut is refused. If you lose the database of the panel or its key, these copies cannot be opened.
+- With `--memory`, and in a template of a micro-VM, the other node needs the same version of the hypervisor and the same model of processor, because the memory has what they had. Norix looks at it and says so. A copy of only files goes to any node with the isolation.
+- It has the image of the sandbox too, so it can be large. Deleting the copy also deletes the file.
 
 ### Pause
 
@@ -236,7 +247,7 @@ norix sandbox template rm --project <project-id> tools
 - **A version never changes.** Another build of `tools` makes the next one. `--template tools` is the last one that is ready, and `--template tools@2` is always that one. Norix keeps the last 3; the sandboxes that started from an older one do not change.
 - **In a micro-VM** its sandboxes go on from its memory. `--start "node server.js" --ready "wget -q -O - localhost:3000"` leaves the program running, and the build waits until the second command ends well. A program that keeps random numbers in its memory has the same ones in all of them.
 - **Do not put a secret in a template**: everybody who starts from it can read it. Give it to the sandbox with `--secret`.
-- It takes the size and the isolation of its build (`--memory-mb`, `--disk-mb`, `--isolation`). It is in the node that built it, and its sandboxes start there. A build ends after 55 minutes.
+- It takes the size and the isolation of its build (`--memory-mb`, `--disk-mb`, `--isolation`). It is in the node that built it, and its sandboxes start there; with [`--outside`](#outside-of-the-node), also in others. A build ends after 55 minutes.
 
 ### Sandboxes that are ready
 
@@ -251,7 +262,14 @@ norix sandbox template rm --project <project-id> tools
 
 From the request until the first command answered, measured by CI in a shared server with 4 processors and the program of the agent without optimizations. A server of yours can be faster:
 
-LATENCY-EN
+| Isolation | How it starts | Half of the times, in less than | 95 of 100, in less than |
+|---|---|---|---|
+| Micro-VM | From zero | 308 ms | 358 ms |
+| Micro-VM | From a template | 178 ms | 201 ms |
+| Micro-VM | One that was ready | 44 ms | 81 ms |
+| Micro-VM | 10 at once, from a template | 947 ms | 1103 ms |
+
+CI measures it in each change, 15 times each one, and fails when it is much slower. The table of each run is in the summary of the job *Sandboxes in micro-VMs*.
 
 ## Volumes
 
@@ -380,6 +398,7 @@ Only owners and administrators create and use sandboxes. The rest of the team se
 - `ExecSandbox` ends after 60 seconds, or `timeout_seconds`, at most 600. The exit code is then 124. `StreamExecSandbox` has no limit unless you give one.
 - When the client goes away, its command ends (a [terminal with a name](#files-and-terminal) does not). To leave a program running, start it [in the background](#programs-in-the-background).
 - **Where it starts**: in the node with the strongest isolation of the ones that it accepts, then the one with fewer sandboxes. Memory is never promised twice. The processors are shared: a node takes 16 processors of sandboxes for each one that it has (`NORIX_SANDBOX_CPU_FACTOR`).
+- **One that takes all that it can does not stop the others.** Processors and memory have their limit in the node, and the memory that a program leaves goes back to the server, also from a micro-VM. The speed of the disk has no limit until you set `NORIX_SANDBOX_DISK_MBPS` in the agent; it is for the sandboxes that start later. For containers and gVisor, Docker has to be on a disk or a partition (not on btrfs or ZFS).
 - The quota of a team (sandboxes, processors, memory) counts the ones that are stopped too.
 
 ## Without a node: on the server of the panel
@@ -399,6 +418,7 @@ As in 1.0.0, when no node can take a sandbox and the panel has access to [Docker
 | Panel | `NORIX_SANDBOX_HISTORY_DAYS` | How long the events and the destinations stay (30) |
 | Panel | `NORIX_SANDBOX_DOMAIN` | The domain of the ports |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | A folder with your own coding agents |
+| Agent | `NORIX_SANDBOX_DISK_MBPS` | Megabytes in a second that each sandbox can read, and write, of the disk of the node. 0, the default: no limit |
 | Agent | `NORIX_SANDBOX_DNS` | The DNS server that the agent asks. Without it, the ones of the node |
 
 ## Problems

@@ -98,6 +98,10 @@ message SandboxSnapshot {
   // It is deleted then.
   int64 expires_at = 14;
   int64 created_at = 15;
+  // The nodes that have it.
+  repeated string node_names = 16;
+  // Also in the place outside of the nodes that Backups has, encrypted. Any node with the same isolation can get it.
+  bool outside = 17;
 }
 
 enum SandboxState {
@@ -482,6 +486,8 @@ message SnapshotSandboxRequest {
   bool memory = 3;
   // When it is deleted. 0: in 30 days. At most 365 days.
   int32 ttl_seconds = 4;
+  // Also send it, encrypted, to the place outside of the nodes that Backups has.
+  bool outside = 5;
 }
 
 message SnapshotSandboxResponse {
@@ -564,6 +570,7 @@ message SandboxTemplate {
   int64 created_at = 17;
   // The end of the output of its build. Only in GetSandboxTemplate.
   string log = 18;
+  bool outside = 19;
 }
 
 // It answers at once, and GetSandboxTemplate says how it goes.
@@ -586,6 +593,8 @@ message BuildSandboxTemplateRequest {
   // Only for the build. Empty: open, to download packages.
   string egress_mode = 12;
   repeated string egress_allow = 13;
+  // Also send it, encrypted, to the place outside of the nodes that Backups has. Other nodes can start from it.
+  bool outside = 14;
 }
 
 message BuildSandboxTemplateResponse {

@@ -385,6 +385,9 @@ pub enum TemplateCmd {
         /// An address that the build can reach. Without it, the whole internet
         #[arg(long)]
         allow: Vec<String>,
+        /// Also encrypted in the place outside of the nodes that Backups has. Other nodes can start from it
+        #[arg(long)]
+        outside: bool,
     },
     #[command(visible_alias = "ls")]
     List {
@@ -470,6 +473,9 @@ pub enum SnapshotCmd {
         /// When it is deleted
         #[arg(long, default_value_t = 30)]
         days: i32,
+        /// Also encrypted in the place outside of the nodes that Backups has. Other nodes can start from it
+        #[arg(long)]
+        outside: bool,
     },
     #[command(visible_alias = "ls")]
     List {
@@ -855,10 +861,11 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             disk_mb,
             env,
             allow,
+            outside,
         }) => {
             let body = json!({
                 "projectId": project, "name": name, "base": from, "steps": steps, "startCommand": start, "readyCommand": ready,
-                "isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "diskMb": disk_mb, "env": variables(&env)?, "egressAllow": allow,
+                "isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "diskMb": disk_mb, "env": variables(&env)?, "egressAllow": allow, "outside": outside,
             });
             let answer = call(client, "BuildSandboxTemplate", &body, START)?;
             let id = json!({ "id": answer["template"]["id"] });
@@ -961,10 +968,11 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             name,
             memory,
             days,
+            outside,
         }) => {
             let seconds = days.saturating_mul(86400);
-            let body = json!({"id": find(client, &id)?, "name": name, "memory": memory, "ttlSeconds": seconds});
-            let limit = Duration::from_secs(16 * 60);
+            let body = json!({"id": find(client, &id)?, "name": name, "memory": memory, "ttlSeconds": seconds, "outside": outside});
+            let limit = Duration::from_secs(if outside { 135 } else { 16 } * 60);
             print_value(output, &call(client, "SnapshotSandbox", &body, limit)?)
         }
         SandboxCmd::Snapshot(SnapshotCmd::List { project }) => {
@@ -982,11 +990,16 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                     "files"
                 };
                 println!(
-                    "{}\t{}\t{}\t{what}\t{size} MB\t{}",
+                    "{}\t{}\t{}\t{what}\t{size} MB\t{}{}",
                     text("id"),
                     for_screen(&text("name")),
                     text("state"),
-                    text("nodeName")
+                    text("nodeName"),
+                    if it["outside"] == true {
+                        " and outside"
+                    } else {
+                        ""
+                    },
                 );
             }
             Ok(())

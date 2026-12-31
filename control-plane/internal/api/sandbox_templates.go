@@ -27,7 +27,7 @@ func sandboxTemplateToProto(t db.SandboxTemplate) *paasv1.SandboxTemplate {
 	return &paasv1.SandboxTemplate{
 		Id: t.ID, ProjectId: t.ProjectID, Name: t.Name, Version: t.Version, State: t.State, Message: t.Message, Base: t.Base, Steps: t.Steps,
 		StartCommand: t.Start, ReadyCommand: t.Ready, Tier: t.Tier, Cpu: t.CPU, MemoryMb: t.MemoryMB, DiskMb: t.DiskMB, SizeBytes: t.SizeBytes,
-		NodeName: t.NodeName, CreatedAt: t.CreatedAt.Unix(),
+		NodeName: t.NodeName, CreatedAt: t.CreatedAt.Unix(), Outside: t.Outside,
 	}
 }
 
@@ -63,6 +63,11 @@ func (service SandboxService) BuildSandboxTemplate(ctx context.Context, request 
 	if err := enforceProjectQuota(ctx, service.pool, org, asked.ProjectID, db.QuotaDelta{AdditionalDiskGB: 1}); err != nil {
 		return nil, err
 	}
+	if request.GetOutside() {
+		if err := db.CheckSandboxStore(ctx, service.pool, org); err != nil {
+			return nil, sandboxError("build a template", err)
+		}
+	}
 	// What is wrong in the request is an answer, and not a build that failed.
 	if _, _, err = service.complete(ctx, org, asked); err == nil {
 		err = db.CheckSandboxVariables(asked.Env)
@@ -70,7 +75,7 @@ func (service SandboxService) BuildSandboxTemplate(ctx context.Context, request 
 	var made db.SandboxTemplate
 	if err == nil {
 		made, err = db.AddSandboxTemplate(ctx, service.pool, org, db.SandboxTemplate{
-			ProjectID: asked.ProjectID, Name: request.GetName(), Base: request.GetBase(), Steps: request.GetSteps(), Start: request.GetStartCommand(), Ready: request.GetReadyCommand(),
+			ProjectID: asked.ProjectID, Name: request.GetName(), Base: request.GetBase(), Steps: request.GetSteps(), Start: request.GetStartCommand(), Ready: request.GetReadyCommand(), Outside: request.GetOutside(),
 		})
 	}
 	if err != nil {
@@ -93,6 +98,7 @@ func (service SandboxService) BuildSandboxTemplate(ctx context.Context, request 
 			slog.Warn("the end of a template", "template", made.Label(), "error", err) // cleanTemplates.
 		}
 		service.fillPools(context.WithoutCancel(ctx), org)
+		service.spreadTemplate(context.WithoutCancel(ctx), org, made.ID)
 	}()
 	return &paasv1.BuildSandboxTemplateResponse{Template: sandboxTemplateToProto(made)}, nil
 }
@@ -200,6 +206,12 @@ func (service SandboxService) buildTemplate(ctx context.Context, identity auth.S
 		}
 	}
 	made, err := service.copySandbox(ctx, org, item, "template "+t.Label(), item.Tier == db.SandboxTierMicroVM, true, 0)
+	if err == nil && t.Outside {
+		log.add([]byte("sending it outside of the node\n"))
+		if err = service.storeSnapshot(ctx, org, made); err != nil {
+			err = db.SandboxProblemf(db.SandboxStart, "it could not be sent outside of the node: %v", err)
+		}
+	}
 	return made.ID, err
 }
 

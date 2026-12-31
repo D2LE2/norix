@@ -655,8 +655,12 @@ type SandboxSnapshot struct {
 	MemoryMb int32  `protobuf:"varint,12,opt,name=memory_mb,json=memoryMb,proto3" json:"memory_mb,omitempty"`
 	DiskMb   int32  `protobuf:"varint,13,opt,name=disk_mb,json=diskMb,proto3" json:"disk_mb,omitempty"`
 	// It is deleted then.
-	ExpiresAt     int64 `protobuf:"varint,14,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	CreatedAt     int64 `protobuf:"varint,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ExpiresAt int64 `protobuf:"varint,14,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	CreatedAt int64 `protobuf:"varint,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The nodes that have it.
+	NodeNames []string `protobuf:"bytes,16,rep,name=node_names,json=nodeNames,proto3" json:"node_names,omitempty"`
+	// Also in the place outside of the nodes that Backups has, encrypted. Any node with the same isolation can get it.
+	Outside       bool `protobuf:"varint,17,opt,name=outside,proto3" json:"outside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -794,6 +798,20 @@ func (x *SandboxSnapshot) GetCreatedAt() int64 {
 		return x.CreatedAt
 	}
 	return 0
+}
+
+func (x *SandboxSnapshot) GetNodeNames() []string {
+	if x != nil {
+		return x.NodeNames
+	}
+	return nil
+}
+
+func (x *SandboxSnapshot) GetOutside() bool {
+	if x != nil {
+		return x.Outside
+	}
+	return false
 }
 
 type SandboxPort struct {
@@ -3884,7 +3902,9 @@ type SnapshotSandboxRequest struct {
 	// With its programs where they are. Only in a micro-VM without secrets.
 	Memory bool `protobuf:"varint,3,opt,name=memory,proto3" json:"memory,omitempty"`
 	// When it is deleted. 0: in 30 days. At most 365 days.
-	TtlSeconds    int32 `protobuf:"varint,4,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	TtlSeconds int32 `protobuf:"varint,4,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	// Also send it, encrypted, to the place outside of the nodes that Backups has.
+	Outside       bool `protobuf:"varint,5,opt,name=outside,proto3" json:"outside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3945,6 +3965,13 @@ func (x *SnapshotSandboxRequest) GetTtlSeconds() int32 {
 		return x.TtlSeconds
 	}
 	return 0
+}
+
+func (x *SnapshotSandboxRequest) GetOutside() bool {
+	if x != nil {
+		return x.Outside
+	}
+	return false
 }
 
 type SnapshotSandboxResponse struct {
@@ -4491,6 +4518,7 @@ type SandboxTemplate struct {
 	CreatedAt int64  `protobuf:"varint,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// The end of the output of its build. Only in GetSandboxTemplate.
 	Log           string `protobuf:"bytes,18,opt,name=log,proto3" json:"log,omitempty"`
+	Outside       bool   `protobuf:"varint,19,opt,name=outside,proto3" json:"outside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4651,6 +4679,13 @@ func (x *SandboxTemplate) GetLog() string {
 	return ""
 }
 
+func (x *SandboxTemplate) GetOutside() bool {
+	if x != nil {
+		return x.Outside
+	}
+	return false
+}
+
 // It answers at once, and GetSandboxTemplate says how it goes.
 type BuildSandboxTemplateRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -4670,8 +4705,10 @@ type BuildSandboxTemplateRequest struct {
 	DiskMb    int32             `protobuf:"varint,10,opt,name=disk_mb,json=diskMb,proto3" json:"disk_mb,omitempty"`
 	Env       map[string]string `protobuf:"bytes,11,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Only for the build. Empty: open, to download packages.
-	EgressMode    string   `protobuf:"bytes,12,opt,name=egress_mode,json=egressMode,proto3" json:"egress_mode,omitempty"`
-	EgressAllow   []string `protobuf:"bytes,13,rep,name=egress_allow,json=egressAllow,proto3" json:"egress_allow,omitempty"`
+	EgressMode  string   `protobuf:"bytes,12,opt,name=egress_mode,json=egressMode,proto3" json:"egress_mode,omitempty"`
+	EgressAllow []string `protobuf:"bytes,13,rep,name=egress_allow,json=egressAllow,proto3" json:"egress_allow,omitempty"`
+	// Also send it, encrypted, to the place outside of the nodes that Backups has. Other nodes can start from it.
+	Outside       bool `protobuf:"varint,14,opt,name=outside,proto3" json:"outside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4795,6 +4832,13 @@ func (x *BuildSandboxTemplateRequest) GetEgressAllow() []string {
 		return x.EgressAllow
 	}
 	return nil
+}
+
+func (x *BuildSandboxTemplateRequest) GetOutside() bool {
+	if x != nil {
+		return x.Outside
+	}
+	return false
 }
 
 type BuildSandboxTemplateResponse struct {
@@ -6873,7 +6917,7 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x05state\x18\a \x01(\tR\x05state\x12\x17\n" +
 	"\aused_by\x18\b \x01(\tR\x06usedBy\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\t \x01(\x03R\tcreatedAt\"\x91\x03\n" +
+	"created_at\x18\t \x01(\x03R\tcreatedAt\"\xca\x03\n" +
 	"\x0fSandboxSnapshot\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -6895,7 +6939,10 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x0e \x01(\x03R\texpiresAt\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x0f \x01(\x03R\tcreatedAt\"a\n" +
+	"created_at\x18\x0f \x01(\x03R\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"node_names\x18\x10 \x03(\tR\tnodeNames\x12\x18\n" +
+	"\aoutside\x18\x11 \x01(\bR\aoutside\"a\n" +
 	"\vSandboxPort\x12\x12\n" +
 	"\x04port\x18\x01 \x01(\x05R\x04port\x12\x16\n" +
 	"\x06access\x18\x02 \x01(\tR\x06access\x12\x10\n" +
@@ -7116,13 +7163,14 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x17CloseSandboxPortRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\x05R\x04port\"\x1a\n" +
-	"\x18CloseSandboxPortResponse\"u\n" +
+	"\x18CloseSandboxPortResponse\"\x8f\x01\n" +
 	"\x16SnapshotSandboxRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06memory\x18\x03 \x01(\bR\x06memory\x12\x1f\n" +
 	"\vttl_seconds\x18\x04 \x01(\x05R\n" +
-	"ttlSeconds\"k\n" +
+	"ttlSeconds\x12\x18\n" +
+	"\aoutside\x18\x05 \x01(\bR\aoutside\"k\n" +
 	"\x17SnapshotSandboxResponse\x12\x1f\n" +
 	"\vsnapshot_id\x18\x01 \x01(\tR\n" +
 	"snapshotId\x12/\n" +
@@ -7151,7 +7199,7 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\avolumes\x18\x01 \x03(\v2\x11.v1.SandboxVolumeR\avolumes\",\n" +
 	"\x1aDeleteSandboxVolumeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1d\n" +
-	"\x1bDeleteSandboxVolumeResponse\"\xdb\x03\n" +
+	"\x1bDeleteSandboxVolumeResponse\"\xf5\x03\n" +
 	"\x0fSandboxTemplate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -7174,7 +7222,8 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\tnode_name\x18\x10 \x01(\tR\bnodeName\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\x11 \x01(\x03R\tcreatedAt\x12\x10\n" +
-	"\x03log\x18\x12 \x01(\tR\x03log\"\xe2\x03\n" +
+	"\x03log\x18\x12 \x01(\tR\x03log\x12\x18\n" +
+	"\aoutside\x18\x13 \x01(\bR\aoutside\"\xfc\x03\n" +
 	"\x1bBuildSandboxTemplateRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
@@ -7191,7 +7240,8 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x03env\x18\v \x03(\v2(.v1.BuildSandboxTemplateRequest.EnvEntryR\x03env\x12\x1f\n" +
 	"\vegress_mode\x18\f \x01(\tR\n" +
 	"egressMode\x12!\n" +
-	"\fegress_allow\x18\r \x03(\tR\vegressAllow\x1a6\n" +
+	"\fegress_allow\x18\r \x03(\tR\vegressAllow\x12\x18\n" +
+	"\aoutside\x18\x0e \x01(\bR\aoutside\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"O\n" +

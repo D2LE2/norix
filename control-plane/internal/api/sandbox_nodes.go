@@ -214,6 +214,8 @@ type sandboxOperation struct {
 	SizeMB         int32             `json:"sizeMb,omitempty"`
 	Container      bool              `json:"container,omitempty"`
 	From           string            `json:"from,omitempty"`
+	Key            string            `json:"key,omitempty"`
+	URL            string            `json:"url,omitempty"`
 	Port           int32             `json:"port,omitempty"`
 	EgressMode     string            `json:"egressMode,omitempty"`
 	EgressAllow    []string          `json:"egressAllow,omitempty"`
