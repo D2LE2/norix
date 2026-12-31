@@ -1,0 +1,11 @@
+id: memos
+name: Memos
+category: notes
+description: Short notes, private or shared, in one page.
+image: neosmemo/memos:26.11.3
+container_port: 5230
+memory_limit_mb: 256
+volumes:
+  - name: data
+    path: /var/opt/memos
+notes: The first account that signs up is the administrator. Create it as soon as it runs.

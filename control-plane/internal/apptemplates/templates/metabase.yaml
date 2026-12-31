@@ -1,0 +1,27 @@
+id: metabase
+name: Metabase
+category: data
+description: Questions and charts about the data of your databases.
+image: metabase/metabase:v0.66.4.3
+container_port: 3000
+memory_limit_mb: 1536
+database: postgres
+env:
+  - key: MB_DB_TYPE
+    value: postgres
+  - key: MB_DB_HOST
+    value: "{db.host}"
+  - key: MB_DB_PORT
+    value: "{db.port}"
+  - key: MB_DB_DBNAME
+    value: "{db.name}"
+  - key: MB_DB_USER
+    value: "{db.user}"
+  - key: MB_DB_PASS
+    value: "{db.password}"
+    secret: true
+  - key: MB_ENCRYPTION_SECRET_KEY
+    secret: true
+    generate: true
+    description: Encrypts the passwords of the databases that you connect.
+notes: It needs one or two minutes to start the first time. Create your account on the first visit.

@@ -294,6 +294,18 @@ if [[ "$engine" == postgres ]]; then
   log "Staging: its app reaches its own database, and Production does not"
 fi
 
+# A service of the catalog with its database, in one call (#329).
+if [[ -n "${DB[mariadb]:-}" ]]; then
+  BLOG="$(rpc ProjectService/DeployAppTemplate "{\"projectId\":\"$PROJECT\",\"templateId\":\"wordpress\",\"workloadName\":\"blog\"}" | jq -r .workload.id)"
+  until_is ready sql "select status from managed_databases where name='blog-db'"
+  installs() { docker exec "$(app_container "$BLOG")" curl -sL http://127.0.0.1/ | grep -c 'wp-core-ui' ; }
+  until_is 1 installs
+  [[ "$(sql "select backup_schedule from managed_databases where name='blog-db'")" == "0 3 * * *" ]] || fail "the database of WordPress has no backups"
+  answer="$(norix_rpc v1.ProjectService/DeployAppTemplate "{\"projectId\":\"$PROJECT\",\"templateId\":\"wordpress\",\"workloadName\":\"blog\"}" "$TOKEN" 2>/dev/null)"
+  [[ "$(jq -r .code <<<"$answer")" == invalid_argument && "$answer" == *blog-db* ]] || fail "a second blog: $answer"
+  log "WordPress: one call makes the app and its database, and its page asks for the name of the site"
+fi
+
 # The Terraform provider creates, deploys, changes and deletes an app on the same server (#334).
 if [[ "$TERRAFORM" == 1 ]]; then
   # The test library would download Terraform with a signing key that has expired.

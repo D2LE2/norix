@@ -8165,7 +8165,9 @@ type AppTemplateEnvVar struct {
 	Secret      bool                   `protobuf:"varint,3,opt,name=secret,proto3" json:"secret,omitempty"`
 	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	// The application is not deployed without a value.
-	Required      bool `protobuf:"varint,5,opt,name=required,proto3" json:"required,omitempty"`
+	Required bool `protobuf:"varint,5,opt,name=required,proto3" json:"required,omitempty"`
+	// Norix takes it from the database that it creates, unless the person writes another one.
+	FromDatabase  bool `protobuf:"varint,6,opt,name=from_database,json=fromDatabase,proto3" json:"from_database,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8235,6 +8237,13 @@ func (x *AppTemplateEnvVar) GetRequired() bool {
 	return false
 }
 
+func (x *AppTemplateEnvVar) GetFromDatabase() bool {
+	if x != nil {
+		return x.FromDatabase
+	}
+	return false
+}
+
 type AppTemplate struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -8248,8 +8257,10 @@ type AppTemplate struct {
 	DefaultWorkloadName string                 `protobuf:"bytes,9,opt,name=default_workload_name,json=defaultWorkloadName,proto3" json:"default_workload_name,omitempty"`
 	Env                 []*AppTemplateEnvVar   `protobuf:"bytes,10,rep,name=env,proto3" json:"env,omitempty"`
 	Notes               string                 `protobuf:"bytes,11,opt,name=notes,proto3" json:"notes,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// postgres | mysql | mariadb. Empty: it does not need one.
+	Database      string `protobuf:"bytes,12,opt,name=database,proto3" json:"database,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AppTemplate) Reset() {
@@ -8355,6 +8366,13 @@ func (x *AppTemplate) GetEnv() []*AppTemplateEnvVar {
 func (x *AppTemplate) GetNotes() string {
 	if x != nil {
 		return x.Notes
+	}
+	return ""
+}
+
+func (x *AppTemplate) GetDatabase() string {
+	if x != nil {
+		return x.Database
 	}
 	return ""
 }
@@ -9259,13 +9277,14 @@ const file_v1_workload_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12%\n" +
 	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12\x10\n" +
 	"\x03key\x18\x03 \x01(\tR\x03key\")\n" +
-	"'DeleteEnvironmentSharedVariableResponse\"\x91\x01\n" +
+	"'DeleteEnvironmentSharedVariableResponse\"\xb6\x01\n" +
 	"\x11AppTemplateEnvVar\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12\x16\n" +
 	"\x06secret\x18\x03 \x01(\bR\x06secret\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1a\n" +
-	"\brequired\x18\x05 \x01(\bR\brequired\"\xe6\x02\n" +
+	"\brequired\x18\x05 \x01(\bR\brequired\x12#\n" +
+	"\rfrom_database\x18\x06 \x01(\bR\ffromDatabase\"\x82\x03\n" +
 	"\vAppTemplate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -9279,7 +9298,8 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\x15default_workload_name\x18\t \x01(\tR\x13defaultWorkloadName\x12'\n" +
 	"\x03env\x18\n" +
 	" \x03(\v2\x15.v1.AppTemplateEnvVarR\x03env\x12\x14\n" +
-	"\x05notes\x18\v \x01(\tR\x05notes\"\x19\n" +
+	"\x05notes\x18\v \x01(\tR\x05notes\x12\x1a\n" +
+	"\bdatabase\x18\f \x01(\tR\bdatabase\"\x19\n" +
 	"\x17ListAppTemplatesRequest\"I\n" +
 	"\x18ListAppTemplatesResponse\x12-\n" +
 	"\ttemplates\x18\x01 \x03(\v2\x0f.v1.AppTemplateR\ttemplates\"\xbc\x02\n" +

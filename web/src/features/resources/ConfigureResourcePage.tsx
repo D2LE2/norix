@@ -133,6 +133,9 @@ export function ConfigureResourcePage() {
                 ? ([[t('create.does.password'), t('create.does.passwordText')], [t('create.does.access'), t('create.does.accessText')]] as [string, string][])
                 : []),
               ...(template ? ([[t('ui.image'), template.image]] as [string, string][]) : []),
+              ...(template?.database
+                ? ([[t('create.does.database'), t('create.does.databaseText', { name: DATABASES.find((item) => item.id === template.database)?.name ?? template.database })]] as [string, string][])
+                : []),
               ...(kind === 'git' ? ([[t('create.does.build'), t('create.does.buildText')]] as [string, string][]) : []),
               ...(kind === 'git' || kind === 'image' ? ([[t('create.does.update'), t('create.does.updateText')]] as [string, string][]) : []),
             ]}
@@ -517,7 +520,8 @@ function ServiceForm({ target, back, template }: FormProps & { template: AppTemp
   const { busy, error, run } = useCreate()
   const [name, setName] = useState(template.defaultWorkloadName || template.id)
   const form = useRef<HTMLFormElement>(null)
-  const secrets = template.env.filter((entry) => entry.secret)
+  // The parts of the address of its database are for Norix, except when it is only one.
+  const secrets = template.env.filter((entry) => entry.secret && (!entry.fromDatabase || entry.key === 'DATABASE_URL'))
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()

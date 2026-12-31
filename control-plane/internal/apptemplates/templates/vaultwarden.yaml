@@ -2,7 +2,7 @@ id: vaultwarden
 name: Vaultwarden
 category: security
 description: Unofficial Bitwarden-compatible password manager server (lightweight).
-image: vaultwarden/server:1.32.5
+image: vaultwarden/server:1.38.0
 container_port: 80
 cpu_shares: 512
 memory_limit_mb: 512

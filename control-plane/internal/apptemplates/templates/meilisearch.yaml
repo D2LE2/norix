@@ -1,0 +1,20 @@
+id: meilisearch
+name: Meilisearch
+category: search
+description: Fast search for your apps, that forgives typing mistakes.
+image: getmeili/meilisearch:v1.60.2
+container_port: 7700
+memory_limit_mb: 1024
+env:
+  - key: MEILI_ENV
+    value: production
+  - key: MEILI_NO_ANALYTICS
+    value: "true"
+  - key: MEILI_MASTER_KEY
+    secret: true
+    generate: true
+    description: The key of the administrator, that your apps need.
+volumes:
+  - name: data
+    path: /meili_data
+notes: Your apps need the key MEILI_MASTER_KEY, which is in the variables of this app.
