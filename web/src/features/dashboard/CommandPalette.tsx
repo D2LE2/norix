@@ -60,6 +60,7 @@ const PAGES: { to: string; label: MessageKey; words: MessageKey; icon: LucideIco
   { to: '/audit', label: 'nav.audit', words: 'find.words.audit', icon: ScrollText },
   { to: '/repositories', label: 'nav.repositories', words: 'find.words.repositories', icon: FolderGit2 },
   { to: '/access', label: 'shell.teamAccess', words: 'find.words.access', icon: Users },
+  { to: '/access/secrets', label: 'find.secrets', words: 'find.words.secrets', icon: KeyRound },
   { to: '/settings/notifications', label: 'shell.notifications', words: 'find.words.notifications', icon: Bell },
 ]
 

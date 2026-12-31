@@ -1,8 +1,12 @@
 import { useLocale } from '../../../shared/i18n'
-import { useRef } from 'react'
-import { Eye, Plus, Trash2, Upload } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Eye, KeyRound, Plus, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import type { SecretStore } from '../../../gen/v1/team_pb'
+import { VariableForm } from '../../secrets/components/VariableForm'
+import { parseReference, showReference } from '../../secrets/lib/reference'
 import { parseDotEnv } from '../lib/parse-dotenv'
 
 /** Must match control-plane `db.EnvVarMaskedPlaceholder` (#8). */
@@ -35,11 +39,15 @@ type Props = {
   revealBusy?: boolean
   /** The values can be read on the screen. */
   shown?: boolean
+  /** The stores of outside that these variables can use (#483). */
+  stores?: SecretStore[]
 }
 
-export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, revealBusy, shown }: Props) {
+export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, revealBusy, shown, stores = [] }: Props) {
   const { t } = useLocale()
   const fileRef = useRef<HTMLInputElement>(null)
+  /** The row of the window: a number, or a new one. */
+  const [editing, setEditing] = useState<number | 'new' | null>(null)
 
   function updateRow(index: number, patch: Partial<EnvRow>) {
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)))
@@ -50,6 +58,7 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
   }
 
   function addRow() {
+    if (stores.length) return setEditing('new')
     onChange([...rows, { key: '', value: '' }])
   }
 
@@ -97,7 +106,19 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
         </p>
       ) : (
         <ul className="space-y-2">
-          {rows.map((row, index) => (
+          {rows.map((row, index) => {
+            const reference = parseReference(row.value)
+            if (reference) return (
+              <li key={`${idPrefix}-${index}`} className="flex flex-wrap items-center gap-x-2 rounded-lg border border-[var(--nx-divider)] py-1 pr-1 pl-3">
+                <span className="nx-mono flex min-w-[min(10rem,100%)] flex-1 flex-col gap-x-2 text-sm [overflow-wrap:anywhere] sm:flex-row">
+                  <span className="min-w-0 sm:flex-1">{row.key}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-fg-dim sm:flex-1"><KeyRound className="size-4 shrink-0" aria-hidden />{showReference(reference)}</span>
+                </span>
+                <Button type="button" variant="ghost" size="sm" aria-label={t('secrets.var.change', { name: row.key })} onClick={() => setEditing(index)}>{t('network.change')}</Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={t('envVars.remove', { name: row.key })} onClick={() => removeRow(index)}><Trash2 /></Button>
+              </li>
+            )
+            return (
             <li key={`${idPrefix}-${index}`} className="flex items-center gap-2">
               <label className="sr-only" htmlFor={`${idPrefix}-key-${index}`}>
                 {t('envVars.name')}
@@ -135,9 +156,27 @@ export function EnvVarsEditor({ idPrefix, rows, onChange, hint, onReveal, reveal
                 <Trash2 />
               </Button>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
+      <Dialog open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null) }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          {editing === null ? null : (
+            <VariableForm
+              stores={stores}
+              row={editing === 'new' ? undefined : rows[editing]}
+              onClose={() => setEditing(null)}
+              onDone={(row) => {
+                // A name that is already there gets the new value.
+                const index = editing === 'new' ? rows.findIndex((item) => item.key === row.key) : editing
+                onChange(index < 0 ? [...rows, row] : rows.map((item, i) => (i === index ? row : item)))
+                setEditing(null)
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

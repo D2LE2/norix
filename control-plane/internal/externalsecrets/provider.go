@@ -135,6 +135,8 @@ func (c *Config) Check(policy gitssrf.Policy) (hint string, err error) {
 // Provider reads secrets from one store.
 type Provider interface {
 	Get(ctx context.Context, path, key string) (string, error)
+	// Enter says if the store answers and accepts the credentials, without reading anything.
+	Enter(ctx context.Context) error
 }
 
 // New opens a store. `sign` gives the token of Norix for an audience.

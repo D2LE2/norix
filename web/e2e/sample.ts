@@ -16,7 +16,7 @@ const CLEANUP = { id: 'c2', nodeId: 'n1', status: 'done', listOnly: true, create
 const APP = {
   id: 'a1', projectId: 'p1', name: 'web', runtime: 'RUNTIME_TYPE_CONTAINER', imageOrSource: 'nginx:1.29', sourceKind: 'image', status: 'running', desiredGeneration: '2', ready: true,
   endpoint: 'http://203.0.113.4:30001', containerPort: 80, replicaCount: 2, memoryLimitMb: '256', cpuShares: 1024, maxSurge: 1, updateStrategy: 'rolling', scheduleStrategy: 'spread',
-  assignedNodeId: 'n1', environmentId: 'e1', envVars: { TOKEN: '********', GREETING: 'hello' }, probeSpecJson: '{}', volumeMounts: [{ name: 'files', mountPath: '/files' }],
+  assignedNodeId: 'n1', environmentId: 'e1', envVars: { TOKEN: '********', GREETING: 'hello', DB_PASSWORD: '${secret:vault:kv/web#DB_PASSWORD}' }, probeSpecJson: '{}', volumeMounts: [{ name: 'files', mountPath: '/files' }],
   volumeBackupsJson: JSON.stringify([{ id: 'b1', name: 'files', status: 'failed', error: 'no space left', created_at: ago(300) }]),
   placements: [{ index: 0, nodeName: 'fra-1', status: 'running', ready: true }, { index: 1, nodeName: 'fra-1', status: 'running', ready: true }],
 }
@@ -137,6 +137,11 @@ const RPC: Record<string, unknown> = {
   'SandboxService/ListSandboxes': { available: true, sandboxes: [{ id: 'sb1', projectId: 'p1', name: 'try-script', template: 'python', status: 'ready', memoryMb: 512, cpu: 1, egressMode: 'restricted', expiresAt: String(seconds(41)) }] },
   'PreviewService/ListPreviews': { configured: true, previews: [{ id: 'pr1', projectId: 'p1', repo: 'acme/shop', prNumber: 128, status: 'ready', previewUrl: 'https://pr-128.preview.example.com', appId: 'a1', createdAt: String(seconds(-100)), expiresAt: String(seconds(600)) }] },
   'WasmService/ListWasmFunctions': { functions: [{ id: 'f1', projectId: 'p1', name: 'hash', imageRef: 'ghcr.io/acme/hash:v1', status: 'ready' }] },
+  'TeamService/ListSecretStores': { stores: [
+    { id: 'ss1', name: 'vault', kind: 'vault', target: 'https://vault.example.com:8200', apps: [{ id: 'a1', name: 'web', projectId: 'p1', secrets: ['kv/web#DB_PASSWORD', 'kv/web#API_KEY'] }, { id: 'a2', name: 'mailer', projectId: 'p1', secrets: ['kv/mail#PASSWORD'] }] },
+    { id: 'ss2', name: 'aws-prod', kind: 'aws', target: 'aws eu-west-1', projectId: 'p2' },
+  ] },
+  'TeamService/CheckSecretStore': {},
   'TeamService/ListTeams': { teams: [TEAM] },
   'TeamService/ListTeamMembers': { members: [{ userId: 'u1', name: 'Ana', email: 'ana@example.com', role: 'owner' }] },
   'TeamService/GetTeamUsage': { usage: { teamId: 't1', cpuUsed: 2, memoryMbUsed: '512', workloadsUsed: 2, replicasUsed: 3 }, quota: { teamId: 't1', maxWorkloads: 10 } },
@@ -151,7 +156,7 @@ export const PAGES = {
   job: '/projects/p1/jobs/j1', 'job-runs': '/projects/p1/jobs/j1/runs', 'job-variables': '/projects/p1/jobs/j1/variables', 'job-settings': '/projects/p1/jobs/j1/settings',
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
-  network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', team: '/teams/t1',
+  network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', 'outside-secrets': '/access/secrets', 'outside-secret': '/access/secrets/vault', team: '/teams/t1',
   sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 

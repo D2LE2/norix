@@ -1,6 +1,6 @@
 # Secrets from Vault or AWS
 
-> **Beta.** With the CLI and the API. The page of the panel is not made yet ([#483](https://github.com/D2LE2/norix/issues/483)).
+> **Beta.** In the panel, the CLI and the API.
 
 Norix can keep the secrets of your apps, encrypted. If your team already has them in another place, a variable can say **where the secret is**, and Norix reads it when it deploys the app:
 
@@ -29,18 +29,18 @@ The value goes to the container and to nowhere else: it is not in the database o
    vault write -f -field=secret_id auth/approle/role/norix/secret-id > secret-id.txt
    ```
 
-2. In Norix, as an owner or an admin:
+2. In Norix, as an owner or an admin, open **Team & access → Outside secrets → Connect a store**. It is saved only if Vault answers. With the CLI:
 
    ```bash
    norix secrets vault --address https://vault.example.com:8200 --role-id ROLE_ID --secret-id @secret-id.txt
    norix secrets check vault kv/app/web --key DB_PASSWORD
    ```
 
-3. Write the reference in a variable of the app, or in a shared one, and deploy it.
+3. In the **Variables** of the app, select **Add**, choose **From an outside secret**, and write the path and the key. Save and deploy. You can also write the reference yourself, in a variable of the app or in a shared one: inside a longer text, for example.
 
 ## Connect AWS Secrets Manager
 
-Make an access key that can only do `secretsmanager:GetSecretValue` on the secrets of your apps:
+Make an access key that can only do `secretsmanager:GetSecretValue` on the secrets of your apps. Then connect it in **Outside secrets**, or with the CLI:
 
 ```bash
 norix secrets aws --region eu-west-1 --access-key-id AKIA… --secret-access-key @aws-key.txt
@@ -49,7 +49,7 @@ norix secrets check aws prod/db --key password
 
 ## When a secret changes
 
-An app gets its secrets **when it is deployed**. After you change one, deploy it again, or all the apps that use a store:
+An app gets its secrets **when it is deployed**. After you change one, deploy it again, or all the apps that use a store: **Deploy them again**, in the page of the store, or
 
 ```bash
 norix secrets redeploy vault
@@ -57,6 +57,7 @@ norix secrets redeploy vault
 
 ## If the store does not answer
 
+- The page of the store says so, and **Try** asks it again. Norix sends no notification: it only looks when you open the page, or when it deploys.
 - The deploy of an app that needs it **fails and says why**. It never starts with an empty variable or with the text of the reference.
 - What is running goes on, and the apps that do not use the store do not notice.
 - Norix keeps the values only in the memory of the panel. If the panel starts again and the store is down, an app that has to start on another node waits until the store returns.

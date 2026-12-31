@@ -85,7 +85,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Notifications | Beta | Webhook, Slack, Discord, Telegram, email |
 | Workload identity (OIDC) | Beta | A signed token for each app and sandbox, checked in CI by a real Vault (#491). Not tried yet with a real account of AWS or Google Cloud. No page in the panel yet |
 | Audit export | Beta | Signed webhook, syslog with TLS and S3, at least once and in order, in CI (#485). Not tried with a paid SIEM |
-| External secrets | Beta | Vault and OpenBao with AppRole, and AWS Secrets Manager with an access key. In CI with a real Vault and a server that works like AWS (#483). No page in the panel yet |
+| External secrets | Beta | Vault and OpenBao with AppRole, and AWS Secrets Manager with an access key. In CI with a real Vault and a server that works like AWS (#483). Not tried with a real account of AWS |
 | Log drains | Beta | JSON lines, syslog with TLS and OTLP, in CI with an OpenTelemetry Collector (#481). Not tried with a paid service |
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |

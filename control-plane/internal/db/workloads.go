@@ -295,7 +295,7 @@ func ListWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID,
 			}
 			env = map[string]string{}
 		}
-		workload.Environment = env
+		workload.Environment, workload.OwnEnvironment = env, env
 		workload.AffinityLabels = decodeLabels([]byte(affinityText))
 		workload.AntiAffinityLabels = decodeLabels([]byte(antiText))
 		workload.UpdateStrategy, workload.MaxSurge, workload.MaxUnavailable =
