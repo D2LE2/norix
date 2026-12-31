@@ -21,7 +21,7 @@ La v1.0.0 es la primera versión estable: el camino normal funciona y está prob
 | Ciclo de vida de las aplicaciones | Reiniciar Norix no toca los contenedores (#315). Los borrados terminan cuando el servidor lo confirma (#293). Un servidor que vuelve borra las copias viejas (#501) |
 | Seguridad (etapa 0) | Checklist completo (#319): RLS en todas las peticiones (#365), límites de inicio de sesión (#366), token de instalación (#368), releases firmados (#378, #540). **No hay auditoría externa** |
 | Pruebas en CI | Tres nodos (#312), actualización N-1 → N (#313), navegador real (#314), bases de datos (#511), instalación con dominios (#518), memoria y rendimiento (#542) |
-| Consumo | Control plane, agent y PostgreSQL con 10 aplicaciones: 97 MiB ([medición](./user/es/footprint.md)) |
+| Consumo | Control plane, agent y PostgreSQL con 10 aplicaciones: 118 MiB ([medición](./user/es/footprint.md)) |
 
 ### Qué falta para la v1.0.0
 

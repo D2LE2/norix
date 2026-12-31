@@ -141,6 +141,8 @@ deploy "$READER"
 until_is from-vault inside "$READER" printenv VALUE
 log "Norix reads a secret of Vault without a saved key"
 
+# A deploy keeps the old container until the new one is ready: wait for only one of each app.
+for item in $WEB $STRANGER; do until_is 1 bash -c "docker ps -q --filter label=norix.workload_id=$item | wc -l"; done
 # It gets old, and changes without a deploy.
 before="$(token "$WEB")" container="$(docker ps -q --filter "label=norix.workload_id=$WEB")"
 touch -d '-20 min' "$WORK/agent/identity/$WEB/token"
