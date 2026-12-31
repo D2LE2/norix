@@ -203,14 +203,6 @@ func DeleteManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 		return item, nil
 	}
 
-	replicas, err := ListManagedReplicas(ctx, pool, tenantID, databaseID)
-	if err != nil {
-		return ManagedDatabase{}, err
-	}
-	if len(replicas) > 0 {
-		return ManagedDatabase{}, managedOperationError("this database also has data on %s: remove that copy first", replicas[0].NodeName)
-	}
-
 	// Never pinned / no container — hard delete now.
 	if strings.TrimSpace(item.NodeID) == "" && strings.TrimSpace(item.ContainerID) == "" {
 		tx, err := pool.Begin(ctx)
@@ -243,6 +235,16 @@ func DeleteManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 	defer tx.Rollback(ctx)
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return ManagedDatabase{}, err
+	}
+	if _, _, _, _, err := lockDatabase(ctx, tx, databaseID); err != nil {
+		return ManagedDatabase{}, err
+	}
+	replicas, err := managedReplicas(ctx, tx, databaseID)
+	if err != nil {
+		return ManagedDatabase{}, err
+	}
+	if len(replicas) > 0 {
+		return ManagedDatabase{}, managedOperationError("this database also has data on %s: remove that copy first", replicas[0].NodeName)
 	}
 	var out ManagedDatabase
 	var lastBackup *time.Time

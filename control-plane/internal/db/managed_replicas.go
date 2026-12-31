@@ -31,6 +31,7 @@ type ManagedReplica struct {
 	BehindBytes                                         int64
 	SafeUntil                                           *time.Time
 	CreatedAt                                           time.Time
+	holdsPrimary                                        bool
 }
 
 // DesiredReplication is what a node has to be for a database with a replica.
@@ -82,10 +83,10 @@ func newReplicaSecret() (secret replicaSecret, err error) {
 	}, nil
 }
 
-const replicaColumns = `r.id::text, r.node_id::text, n.name, r.status, r.last_error, r.volume_name, r.connected, r.stopped, r.behind_bytes, r.safe_until, r.created_at`
+const replicaColumns = `r.id::text, r.node_id::text, n.name, r.status, r.last_error, r.volume_name, r.connected, r.stopped, r.behind_bytes, r.safe_until, r.created_at, r.holds_primary`
 
 func scanReplica(row pgx.CollectableRow) (r ManagedReplica, err error) {
-	return r, row.Scan(&r.ID, &r.NodeID, &r.NodeName, &r.Status, &r.LastError, &r.VolumeName, &r.Connected, &r.Stopped, &r.BehindBytes, &r.SafeUntil, &r.CreatedAt)
+	return r, row.Scan(&r.ID, &r.NodeID, &r.NodeName, &r.Status, &r.LastError, &r.VolumeName, &r.Connected, &r.Stopped, &r.BehindBytes, &r.SafeUntil, &r.CreatedAt, &r.holdsPrimary)
 }
 
 func managedReplicas(ctx context.Context, tx pgx.Tx, databaseID string) ([]ManagedReplica, error) {
@@ -156,7 +157,7 @@ func AddManagedReplica(ctx context.Context, pool *pgxpool.Pool, tenantID, databa
 			return err
 		}
 		for _, r := range existing {
-			if r.Status != "removing" && r.Status != "old_primary" {
+			if r.Status != "removing" && r.Status != "old_primary" || r.holdsPrimary {
 				return managedOperationError("this database already has a replica, on %s", r.NodeName)
 			}
 		}
@@ -249,7 +250,8 @@ func nodeForReplica(ctx context.Context, tx pgx.Tx, primary, chosen string) (str
 	return picked, nil
 }
 
-// RemoveManagedReplica also gives up a change of primary that did not end: the main database starts again.
+// RemoveManagedReplica also gives up a change of primary that did not end: the main database starts again. If
+// the replica already had the order to take its place, only after its node says that it stopped.
 // Of an old main one, it only forgets it: its data stays on its node.
 func RemoveManagedReplica(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID, replicaID string, actor AuditActor) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
@@ -273,7 +275,8 @@ func RemoveManagedReplica(ctx context.Context, pool *pgxpool.Pool, tenantID, dat
 				return err
 			}
 			if _, err := tx.Exec(ctx, `
-				UPDATE managed_database_replicas SET status = 'removing', port = 0, secret_ciphertext = NULL, secret_nonce = NULL, connected = FALSE, last_error = ''
+				UPDATE managed_database_replicas SET status = 'removing', port = 0, secret_ciphertext = NULL, secret_nonce = NULL, connected = FALSE, last_error = '',
+				       holds_primary = (status = 'promoting') OR holds_primary
 				WHERE id = $1::uuid`, r.ID); err != nil {
 				return err
 			}
@@ -359,12 +362,18 @@ func attachReplication(ctx context.Context, tx pgx.Tx, item *DesiredManagedDatab
 	var port int32
 	var generation int64
 	var ciphertext, nonce []byte
+	var held bool
 	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(r.id::text, ''), COALESCE(r.status, ''), COALESCE(n.wg_address, ''), COALESCE(r.port, 0), d.role_generation, r.secret_ciphertext, r.secret_nonce
+		SELECT COALESCE(r.id::text, ''), COALESCE(r.status, ''), COALESCE(n.wg_address, ''), COALESCE(r.port, 0), d.role_generation, r.secret_ciphertext, r.secret_nonce,
+		       EXISTS (SELECT 1 FROM managed_database_replicas h WHERE h.database_id = d.id AND h.holds_primary)
 		FROM managed_databases d LEFT JOIN nodes n ON n.id = d.node_id
 		LEFT JOIN managed_database_replicas r ON r.database_id = d.id AND r.status NOT IN ('removing', 'old_primary')
-		WHERE d.id = $1::uuid`, item.ID).Scan(&id, &status, &host, &port, &generation, &ciphertext, &nonce); err != nil {
+		WHERE d.id = $1::uuid`, item.ID).Scan(&id, &status, &host, &port, &generation, &ciphertext, &nonce, &held); err != nil {
 		return err
+	}
+	if held {
+		item.Replication = &DesiredReplication{Role: "stop_primary", Generation: generation}
+		return nil
 	}
 	if id == "" {
 		if generation > 0 { // it had one: the generation says which order is the last one
@@ -467,7 +476,7 @@ func applyReplication(ctx context.Context, tx pgx.Tx, tenantID, databaseID, node
 	err = tx.QueryRow(ctx, `
 		SELECT r.id::text, r.status, r.node_id::text, d.role_generation, r.taken_at, r.forced
 		FROM managed_database_replicas r JOIN managed_databases d ON d.id = r.database_id
-		WHERE r.database_id = $1::uuid AND (r.node_id = $2::uuid OR d.node_id = $2::uuid AND r.status NOT IN ('removing', 'old_primary'))
+		WHERE r.database_id = $1::uuid AND (r.node_id = $2::uuid OR d.node_id = $2::uuid AND (r.holds_primary OR r.status NOT IN ('removing', 'old_primary')))
 		FOR UPDATE`, databaseID, nodeID).
 		Scan(&id, &status, &replicaNode, &generation, &takenAt, &forced)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -481,13 +490,14 @@ func applyReplication(ctx context.Context, tx pgx.Tx, tenantID, databaseID, node
 		return err
 	}
 	if status == "old_primary" {
-		if item.Status == "stopped" {
+		// The report of the clean stop, before the change, also says "stopped", and its container is still there.
+		if item.Status == "stopped" && item.Replication == nil {
 			err = update(`stopped = TRUE`)
 		}
 		return true, err
 	}
 	onReplica := nodeID == replicaNode
-	switching := status == "stopping_primary" || status == "promoting"
+	switching := status == "stopping_primary" || status == "promoting" || status == "removing" && !onReplica
 	observed := item.Replication
 	if observed == nil || observed.Generation != generation {
 		return onReplica || switching, nil // from before the last change, or from an older agent
@@ -500,8 +510,16 @@ func applyReplication(ctx context.Context, tx pgx.Tx, tenantID, databaseID, node
 		return changeRoles(ctx, tx, databaseID)
 	}
 	switch {
+	case status == "removing" && !onReplica: // the primary waits, stopped
 	case onReplica && observed.State == "removed" && status == "removing":
-		_, err = tx.Exec(ctx, `DELETE FROM managed_database_replicas WHERE id = $1::uuid`, id)
+		if problem != "" { // it was a primary, so its data stays, and somebody has to know where
+			err = update(`status = 'old_primary', stopped = TRUE, holds_primary = FALSE, last_error = $2`, problem)
+		} else {
+			_, err = tx.Exec(ctx, `DELETE FROM managed_database_replicas WHERE id = $1::uuid`, id)
+		}
+		if err == nil {
+			err = changeRoles(ctx, tx, databaseID)
+		}
 	case onReplica && observed.State == "promoted" && status == "promoting":
 		err = swapPrimary(ctx, tx, tenantID, databaseID, id)
 	case onReplica && observed.State == "incomplete" && status == "promoting":

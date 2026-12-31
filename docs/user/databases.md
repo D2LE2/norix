@@ -147,6 +147,15 @@ Norix stops its old database, and it does not accept data again. Its data stays 
 
 If you delete that server from Norix before it returns, Norix cannot tell it anything: turn it off for good.
 
+### After restoring the panel
+
+If you [restore the panel](./ops.md#restore) from a copy made **before** a change of the main database, that copy says that the old one is still the main one. The servers remember the last change and do not go back: they leave the database as it is, and its page says so.
+
+1. Look at which server has the good data: `docker ps --filter label=norix.managed_database_id` says where it runs.
+2. Make a copy of it with `pg_dump`.
+3. On the server that the panel shows for the database, delete `database-orders.json` in the working directory of the agent, and restart the agent. The database starts there with its old data.
+4. Restore your copy in it, and stop the container of the other server.
+
 ### What to know
 
 - If the replica stops, the main one keeps up to **2 GB** of changes for it. After that the replica cannot continue: remove it and add it again.
@@ -154,7 +163,7 @@ If you delete that server from Norix before it returns, Norix cannot tell it any
 - While it has a replica, Docker does not start the main database by itself after a restart of the server: the agent does it, when it reaches the panel. So an old main one can never come back alone.
 - The copy is always encrypted, with a user that can only copy, and the port only exists in the private network. If the server of the main one has a firewall, let that network in: `ufw allow in on wg-norix`.
 - Backups that are only on the old server stay there. [Save them outside](./ops.md#where-they-are-saved).
-- To delete the database, remove its replica first: `norix databases replica rm shop --yes`. It also gives up a change that is half done.
+- To delete the database, remove its replica first: `norix databases replica rm shop --yes`. It also gives up a change that is half done; the main one starts again when the server of the replica confirms that it stopped. If that server is lost, delete it in **Nodes**.
 - Update the agents of both servers first.
 
 ## Ops tips

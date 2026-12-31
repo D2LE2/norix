@@ -29,6 +29,9 @@ CREATE TABLE managed_database_replicas (
     -- The person said that the primary is lost: do not wait for its last data.
     forced BOOLEAN NOT NULL DEFAULT FALSE,
     required_lsn BIGINT NOT NULL DEFAULT 0,
+    -- Removed while it took the place of the primary: it may already accept data. Until its node says that it
+    -- stopped, the primary does not start.
+    holds_primary BOOLEAN NOT NULL DEFAULT FALSE,
     stopped BOOLEAN NOT NULL DEFAULT FALSE,
     apps_pending BOOLEAN NOT NULL DEFAULT FALSE,
     alerted_at TIMESTAMPTZ,

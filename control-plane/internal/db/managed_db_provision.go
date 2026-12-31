@@ -212,6 +212,7 @@ func DecryptManagedSecret(enc, nonce []byte) (ManagedConnSecret, error) {
 }
 
 type managedDBRow struct {
+	Generation                                               int64
 	ID, ProjectID, Engine, Name, Status, NetworkName, Volume string
 	HostPort                                                 int32
 	Enc, Nonce                                               []byte
@@ -234,7 +235,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, project_id::text, engine, name, status, COALESCE(host_port, 0),
 		       connection_secret_enc, connection_secret_nonce,
-		       (SELECT `+environmentNetworkSQL+` FROM environments e WHERE e.id = environment_id), volume_name
+		       (SELECT `+environmentNetworkSQL+` FROM environments e WHERE e.id = environment_id), volume_name, role_generation
 		FROM managed_databases
 		WHERE organization_id = $1::uuid
 		  -- One without a node runs nowhere yet, so any node can confirm that it is deleted.
@@ -248,7 +249,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	var pending []managedDBRow
 	for rows.Next() {
 		var row managedDBRow
-		if err := rows.Scan(&row.ID, &row.ProjectID, &row.Engine, &row.Name, &row.Status, &row.HostPort, &row.Enc, &row.Nonce, &row.NetworkName, &row.Volume); err != nil {
+		if err := rows.Scan(&row.ID, &row.ProjectID, &row.Engine, &row.Name, &row.Status, &row.HostPort, &row.Enc, &row.Nonce, &row.NetworkName, &row.Volume, &row.Generation); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -269,10 +270,14 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	out := make([]DesiredManagedDatabase, 0, len(pending)+len(replicas))
 	for _, row := range pending {
 		if row.Status == "deleting" {
-			out = append(out, DesiredManagedDatabase{
+			item := DesiredManagedDatabase{
 				ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, Engine: row.Engine,
 				HostPort: row.HostPort, Action: "stop",
-			})
+			}
+			if row.Generation > 0 { // it had a replica: without this, the order looks like an old one
+				item.Replication = &DesiredReplication{Generation: row.Generation}
+			}
+			out = append(out, item)
 			continue
 		}
 		secret, err := DecryptManagedSecret(row.Enc, row.Nonce)
