@@ -1,0 +1,199 @@
+package db_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/D2LE2/norix/control-plane/internal/db"
+)
+
+// The roles of the two nodes, step by step, with what each one would report (#738).
+func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
+	f := newAdoptFixture(t)
+	f.exec(`UPDATE nodes SET cordoned = TRUE WHERE id = $1::uuid`, f.node)
+	one := func(query string, args ...any) (value string) {
+		t.Helper()
+		f.must(f.admin.QueryRow(f.ctx, query, args...).Scan(&value))
+		return value
+	}
+	t.Setenv("NORIX_BUILD_SECRETS_KEY", strings.Repeat("ab", 32))
+	actor := db.AuditActor{Email: "a@b.c"}
+	created, err := db.CreateProject(f.ctx, f.app, f.org, "replica", actor)
+	f.must(err)
+	project := created.ID
+	node := func(org, name string) string {
+		return one(`INSERT INTO nodes (organization_id, name, address, status, docker_socket, network_status, wg_address, last_seen_at, token_hash)
+			VALUES ($1::uuid, $2, '10.0.0.1', 'online', TRUE, 'ready', '10.88.0.' || (1 + floor(random() * 200))::int, NOW(), decode(md5(random()::text), 'hex')) RETURNING id::text`, org, name)
+	}
+	first := node(f.org, "first")
+	database, err := db.CreateManagedDatabase(f.ctx, f.app, f.org, project, "", "postgres", "shop", "")
+	f.must(err)
+	plan := func(node string) *db.DesiredManagedDatabase {
+		t.Helper()
+		items, err := db.ListDesiredManagedDatabasesForNode(f.ctx, f.app, f.org, node)
+		f.must(err)
+		for _, item := range items {
+			if item.ID == database.ID {
+				return &item
+			}
+		}
+		return nil
+	}
+	report := func(node, status string, r *db.ObservedReplication) {
+		t.Helper()
+		f.must(db.ApplyObservedManagedDatabases(f.ctx, f.app, f.org, node, []db.ObservedManagedDatabase{{ID: database.ID, Status: status, Replication: r}}))
+	}
+	replica := func() db.ManagedReplica {
+		t.Helper()
+		items, err := db.ListManagedReplicas(f.ctx, f.app, f.org, database.ID)
+		f.must(err)
+		if len(items) != 1 {
+			t.Fatalf("replicas: %+v", items)
+		}
+		return items[0]
+	}
+	refused := func(err error, want string) {
+		t.Helper()
+		if !errors.Is(err, db.ErrManagedOperation) || !strings.Contains(err.Error(), want) {
+			t.Fatalf("got %v, want %q", err, want)
+		}
+	}
+	if item := plan(first); item.Replication != nil || item.Action != "run" {
+		t.Fatalf("a database without a replica changed: %+v", item.Replication)
+	}
+	report(first, "ready", nil)
+	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, "", actor)
+	refused(err, "another server")
+	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, first, actor)
+	refused(err, "on another server")
+
+	// Another organization sees nothing, and its server is not good for this one.
+	other := one(`INSERT INTO organizations (name, slug) VALUES ('other', 'other-' || md5(random()::text)) RETURNING id::text`)
+	t.Cleanup(func() { _, _ = f.admin.Exec(f.ctx, `DELETE FROM organizations WHERE id = $1::uuid`, other) })
+	foreign := node(other, "foreign")
+	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, foreign, actor)
+	refused(err, "does not exist")
+
+	second := node(f.org, "second")
+	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, "", actor)
+	f.must(err)
+	if _, err := db.PromoteManagedReplica(f.ctx, f.app, other, database.ID, true, actor); err == nil {
+		t.Fatal("another organization promoted it")
+	}
+	if items, err := db.ListManagedReplicas(f.ctx, f.app, other, database.ID); err != nil || len(items) != 0 {
+		t.Fatalf("another organization sees %v, %v", items, err)
+	}
+	primary, copied := plan(first).Replication, plan(second)
+	if primary.Role != "primary" || copied.Replication.Role != "replica" || primary.Generation != copied.Replication.Generation {
+		t.Fatalf("roles %q and %q", primary.Role, copied.Replication.Role)
+	}
+	if primary.PrivateKey == "" || copied.Replication.PrivateKey != "" || primary.Password != copied.Replication.Password {
+		t.Fatal("the key of the certificate belongs only to the primary")
+	}
+	if copied.Image != "" || copied.Replication.Image == "" {
+		t.Fatal("an older agent could start an empty database")
+	}
+	if plain := one(`SELECT encode(secret_ciphertext, 'escape') FROM managed_database_replicas WHERE database_id = $1::uuid`, database.ID); strings.Contains(plain, primary.Password) {
+		t.Fatal("the password is not encrypted")
+	}
+	gen := primary.Generation
+	_, err = db.PromoteManagedReplica(f.ctx, f.app, f.org, database.ID, false, actor)
+	refused(err, "does not have the data yet")
+
+	// While it makes its first copy, nothing is safe.
+	report(first, "ready", &db.ObservedReplication{Generation: gen, State: "primary", LSN: 100, ConfirmedLSN: 100, Connected: true, TakenAt: 1})
+	report(first, "ready", &db.ObservedReplication{Generation: gen, State: "primary", LSN: 100, ConfirmedLSN: 100, Connected: true, TakenAt: 2})
+	if r := replica(); r.Status != "creating" || r.SafeUntil != nil {
+		t.Fatalf("%+v", r)
+	}
+	report(second, "ready", &db.ObservedReplication{Generation: gen, State: "following", LSN: 100, Connected: true})
+	// It has all of the measure before this one, not all of this one.
+	before := time.Now()
+	report(first, "ready", &db.ObservedReplication{Generation: gen, State: "primary", LSN: 200, ConfirmedLSN: 150, Connected: true, TakenAt: 3})
+	r := replica()
+	if r.Status != "ready" || r.SafeUntil == nil || r.SafeUntil.After(before) || r.BehindBytes != 50 {
+		t.Fatalf("%+v", r)
+	}
+	// The same measure again says nothing new.
+	report(first, "ready", &db.ObservedReplication{Generation: gen, State: "primary", LSN: 200, ConfirmedLSN: 150, Connected: true, TakenAt: 3})
+	if again := replica(); !again.SafeUntil.Equal(*r.SafeUntil) {
+		t.Fatal("a repeated measure moved the safe moment")
+	}
+
+	// Its node does not answer: only a person can say that it is lost.
+	f.exec(`UPDATE nodes SET status = 'offline' WHERE id = $1::uuid`, first)
+	_, err = db.PromoteManagedReplica(f.ctx, f.app, f.org, database.ID, false, actor)
+	refused(err, "can be lost")
+	f.exec(`UPDATE nodes SET status = 'online' WHERE id = $1::uuid`, first)
+
+	// The replica lacks data: the main one starts again.
+	_, err = db.PromoteManagedReplica(f.ctx, f.app, f.org, database.ID, false, actor)
+	f.must(err)
+	stop := plan(first)
+	if stop.Replication.Role != "stop_primary" || plan(second).Replication.Role != "replica" {
+		t.Fatalf("%+v", stop.Replication)
+	}
+	report(first, "ready", nil) // from before the order
+	report(first, "stopped", &db.ObservedReplication{Generation: gen, State: "primary_stopped", LSN: 1})
+	if r := replica(); r.Status != "stopping_primary" {
+		t.Fatalf("an old report moved it: %+v", r)
+	}
+	report(first, "stopped", &db.ObservedReplication{Generation: stop.Replication.Generation, State: "primary_stopped", LSN: 300})
+	promote := plan(second).Replication
+	if promote.Role != "promote" || promote.RequiredLSN != 300 || plan(first).Replication.Role != "stop_primary" {
+		t.Fatalf("%+v", promote)
+	}
+	report(second, "ready", &db.ObservedReplication{Generation: promote.Generation, State: "incomplete", Error: "50 bytes are missing"})
+	if r := replica(); r.Status != "ready" || !strings.Contains(r.LastError, "50 bytes") || plan(first).Replication.Role != "primary" {
+		t.Fatalf("%+v", r)
+	}
+
+	// Now it is lost for good.
+	f.exec(`UPDATE nodes SET status = 'offline' WHERE id = $1::uuid`, first)
+	_, err = db.PromoteManagedReplica(f.ctx, f.app, f.org, database.ID, true, actor)
+	f.must(err)
+	old := plan(first)
+	promote = plan(second).Replication
+	if promote.Role != "promote" || promote.RequiredLSN != 0 || old.Replication.Role != "stop_primary" {
+		t.Fatalf("%+v", promote)
+	}
+	report(second, "ready", &db.ObservedReplication{Generation: promote.Generation, State: "promoted"})
+	if item := plan(second); item.Action != "run" || item.VolumeName != copied.VolumeName || item.Replication.Generation <= promote.Generation {
+		t.Fatalf("the new primary: %+v %+v", item, item.Replication)
+	}
+	if item := plan(first); item.Action != "stop" || item.EnvVars != nil {
+		t.Fatalf("the old primary has to stop: %+v", item)
+	}
+	// A plan that the old node had in its hands does not bring it back.
+	report(first, "ready", nil)
+	if item, err := db.GetManagedDatabase(f.ctx, f.app, f.org, database.ID); err != nil || item.NodeID != second {
+		t.Fatalf("%+v %v", item, err)
+	}
+	refused(db.RemoveManagedReplica(f.ctx, f.app, f.org, database.ID, replica().ID, actor), "has not confirmed")
+	_, err = db.DeleteManagedDatabase(f.ctx, f.app, f.org, database.ID)
+	refused(err, "also has data on first")
+	report(first, "stopped", nil)
+	if r := replica(); !r.Stopped || r.VolumeName != db.ManagedDBVolumeName(database.ID) || plan(first) != nil {
+		t.Fatalf("%+v", r)
+	}
+	if got := one(`SELECT string_agg(action, ' ' ORDER BY position) FROM audit_events WHERE resource_id = $1`, database.ID); got != "database.replica_added database.replica_promoting database.replica_promoting database.replica_promoted" {
+		t.Fatalf("audit: %s", got)
+	}
+
+	// The replica is late: one notice, and only one.
+	f.exec(`UPDATE nodes SET status = 'online' WHERE id = $1::uuid`, first)
+	report(second, "ready", nil)
+	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, first, actor)
+	f.must(err)
+	f.exec(`UPDATE managed_database_replicas SET status = 'ready', safe_until = NOW() - INTERVAL '6 minutes' WHERE database_id = $1::uuid`, database.ID)
+	f.must(db.AlertLateReplicas(f.ctx, f.app, f.org))
+	f.must(db.AlertLateReplicas(f.ctx, f.app, f.org))
+	if got := one(`SELECT count(*)::text FROM ops_alert_events WHERE kind = 'replica.late' AND resource_id = $1`, database.ID); got != "1" {
+		t.Fatalf("%s notices", got)
+	}
+	if names, err := db.AssignedToNode(f.ctx, f.app, f.org, first); err != nil || len(names) != 1 || names[0] != "shop (replica)" {
+		t.Fatalf("%v %v", names, err)
+	}
+}

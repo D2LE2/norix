@@ -16,3 +16,4 @@ Each one is in one language, the one of who wrote it. **Proposed** means that th
 | [ADR-010](./ADR-010-sandbox-isolation-tiers.md) | Isolation of the sandboxes, without lowering it in silence | Proposed |
 | [ADR-011](./ADR-011-sandbox-control-plane-guest-snapshots.md) | Channel, proxy, guest, snapshots and network of the sandboxes | Proposed |
 | [ADR-012](./ADR-012-git-providers.md) | Accounts of GitHub, GitLab and Gitea | Accepted |
+| [ADR-013](./ADR-013-postgres-replica.md) | A live replica of PostgreSQL on another node | Proposed |

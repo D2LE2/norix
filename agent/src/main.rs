@@ -17,6 +17,7 @@ mod log_drain_send;
 mod log_drains;
 mod managed_db;
 mod managed_db_ops;
+mod managed_replica;
 mod microvm;
 mod network;
 mod private_args;

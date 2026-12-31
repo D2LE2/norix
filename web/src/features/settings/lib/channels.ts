@@ -14,11 +14,12 @@ export const EVENTS = [
   { value: 'node.disk_low', label: 'notify.event.diskLow' },
   { value: 'backup.failed', label: 'notify.event.backupFail' },
   { value: 'export.late', label: 'notify.event.exportLate' },
+  { value: 'replica.late', label: 'notify.event.replicaLate' },
   { value: 'job.failed', label: 'notify.event.jobFail' },
   { value: 'deploy.succeeded', label: 'notify.event.deployOk' },
 ] as const satisfies ReadonlyArray<{ value: string; label: MessageKey }>
 
-export const FAILURES = ['deploy.failed', 'node.down', 'backup.failed', 'job.failed', 'node.disk_low', 'export.late']
+export const FAILURES = ['deploy.failed', 'node.down', 'backup.failed', 'job.failed', 'node.disk_low', 'export.late', 'replica.late']
 export const EVERYTHING = [...FAILURES, 'deploy.succeeded']
 
 export type When = 'failures' | 'everything' | 'some'

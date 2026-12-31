@@ -279,6 +279,9 @@ func ListStatefulNamesOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID, 
 		UNION
 		SELECT name FROM managed_databases WHERE node_id = $1::uuid AND status <> 'deleting'
 		UNION
+		SELECT d.name || ' (replica)' FROM managed_database_replicas r JOIN managed_databases d ON d.id = r.database_id
+		WHERE r.node_id = $1::uuid AND r.status NOT IN ('removing', 'old_primary')
+		UNION
 		SELECT s.name FROM compose_stacks s WHERE s.assigned_node_id = $1::uuid AND s.status <> 'removed' AND s.desired_action IN ('up', 'stop')
 		ORDER BY 1`, nodeID)
 	if err != nil {

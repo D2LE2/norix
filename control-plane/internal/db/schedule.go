@@ -491,6 +491,8 @@ func reserveHostPort(ctx context.Context, tx pgx.Tx, preferred int32) (int32, er
 			UNION ALL
 			SELECT 1 FROM managed_databases WHERE host_port = $1
 			UNION ALL
+			SELECT 1 FROM managed_database_replicas WHERE port = $1
+			UNION ALL
 			SELECT 1 FROM replica_leftovers WHERE host_port = $1
 		)`, preferred).Scan(&taken); err != nil {
 		return 0, err
@@ -520,6 +522,8 @@ func allocateHostPort(ctx context.Context, tx pgx.Tx) (int32, error) {
 			SELECT previous_host_port FROM workload_replicas WHERE previous_host_port IS NOT NULL AND previous_port_until > NOW()
 			UNION
 			SELECT host_port FROM managed_databases WHERE host_port IS NOT NULL
+			UNION
+			SELECT port FROM managed_database_replicas
 			UNION
 			SELECT host_port FROM replica_leftovers
 		)`, HostPortMin, HostPortMax).Scan(&port)

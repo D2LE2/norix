@@ -75,6 +75,12 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 		if err := db.DeleteRemoteBackups(ctx, pool, orgID); err != nil {
 			logger.Warn("delete old backups", "org", orgID, "error", err)
 		}
+		if err := db.FollowPromotedDatabases(ctx, pool, orgID); err != nil {
+			logger.Warn("apps of a promoted database", "org", orgID, "error", err)
+		}
+		if err := db.AlertLateReplicas(ctx, pool, orgID); err != nil {
+			logger.Warn("late replicas", "org", orgID, "error", err)
+		}
 		if err := db.RunVolumeBackups(ctx, pool, orgID); err != nil {
 			logger.Warn("volume backups", "org", orgID, "error", err)
 		}
