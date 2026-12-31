@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::process::Stdio;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -80,6 +80,8 @@ pub(crate) struct Sandboxes {
     list: Mutex<HashMap<String, Wanted>>,
     /// One change at a time for each sandbox.
     busy: Mutex<HashSet<String>>,
+    /// Copies that came a moment ago. A list that was made before can arrive after them, and it does not have them.
+    fresh_copies: Mutex<HashMap<String, Instant>>,
     reports: mpsc::Sender<Report>,
 }
 
@@ -106,7 +108,10 @@ pub(crate) async fn engine(args: &[&str], limit: Duration) -> Result<String> {
         .with_context(|| format!("docker {} does not end", args[0]))??;
     if !output.status.success() {
         let text = String::from_utf8_lossy(&output.stderr);
-        let line = text.trim().lines().last().unwrap_or("docker failed");
+        // `docker run` ends with a line about its help.
+        let mut lines = text.trim().lines().rev();
+        let line = lines.find(|line| !line.is_empty() && !line.contains("--help'"));
+        let line = line.unwrap_or("docker failed");
         bail!("{}", line.trim_start_matches("docker: "));
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -128,6 +133,7 @@ pub(crate) struct Tiers {
     pub microvm_problem: String,
 }
 
+const FRESH_COPY: Duration = Duration::from_secs(120);
 const TEST_IMAGE: &str = "alpine:3.20";
 
 static TIERS: std::sync::Mutex<Option<Tiers>> = std::sync::Mutex::new(None);
@@ -232,6 +238,7 @@ impl Sandboxes {
             network: Mutex::default(),
             list: Mutex::default(),
             busy: Mutex::default(),
+            fresh_copies: Mutex::default(),
             reports,
         });
         detect_tiers(&all.vms).await;
@@ -334,6 +341,7 @@ impl Sandboxes {
         name: &str,
         memory: bool,
     ) -> Result<Copied> {
+        self.new_copy(name).await;
         let item = self.list.lock().await.get(id).cloned();
         let item = item.context("this sandbox is not on this node")?;
         // A start, a stop and a copy, one after the other.
@@ -368,7 +376,20 @@ impl Sandboxes {
         })
     }
 
+    pub(crate) async fn new_copy(&self, name: &str) {
+        let mut fresh = self.fresh_copies.lock().await;
+        fresh.insert(name.into(), Instant::now());
+    }
+
     pub(crate) async fn keep_copies(&self, wanted: &[String]) -> Result<()> {
+        let mut wanted = wanted.to_vec();
+        {
+            let mut fresh = self.fresh_copies.lock().await;
+            // A list that has it is newer: from then on, the lists say everything.
+            fresh.retain(|name, since| !wanted.contains(name) && since.elapsed() < FRESH_COPY);
+            wanted.extend(fresh.keys().cloned());
+        }
+        let wanted = &wanted;
         self.vms.keep_copies(wanted);
         let mine = format!("label={COPY_LABEL}={}", self.node_id);
         let format = "{{.Repository}}:{{.Tag}}";
