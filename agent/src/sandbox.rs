@@ -90,6 +90,9 @@ pub(crate) struct Sandboxes {
     busy: Mutex<HashSet<String>>,
     /// Copies that came a moment ago. A list that was made before can arrive after them, and it does not have them.
     fresh_copies: Mutex<HashMap<String, Instant>>,
+    /// Copies that come from outside now.
+    fetching: Mutex<HashSet<String>>,
+    recovered: tokio::sync::OnceCell<()>,
     reports: mpsc::Sender<News>,
     limits: Mutex<Limits>,
     /// Bytes that each container wrote, from the last time that somebody measured them.
@@ -282,6 +285,8 @@ impl Sandboxes {
             list: Mutex::default(),
             busy: Mutex::default(),
             fresh_copies: Mutex::default(),
+            fetching: Mutex::default(),
+            recovered: tokio::sync::OnceCell::new(),
             reports,
             limits: Mutex::default(),
             disks: Mutex::default(),
@@ -323,6 +328,10 @@ impl Sandboxes {
         }
         *self.network.lock().await = Some(Arc::new(network));
         Ok(())
+    }
+
+    pub(crate) fn has_vm(&self, id: &str) -> bool {
+        self.vms.exists(id)
     }
 
     pub(crate) fn volumes(&self) -> &Volumes {
@@ -383,7 +392,10 @@ impl Sandboxes {
                 let _ = docker(&["stop", "-t", "3", id]).await;
             }
             for (id, _) in self.vms.addresses() {
-                let _ = self.vms.stop(&id).await;
+                // Not one that is paused: it would lose its memory.
+                if self.vms.running(&id).await.unwrap_or(false) {
+                    let _ = self.vms.stop(&id).await;
+                }
             }
         }
     }
@@ -439,7 +451,7 @@ impl Sandboxes {
         crate::sandbox_store::pack("docker save \"$1\" | gzip -1", &[image.as_ref()], false)
     }
 
-    /// Brings a copy that another node made.
+    /// Brings a copy that another node made. Two that ask for the same one wait for the same work.
     pub(crate) async fn fetch(
         &self,
         name: &str,
@@ -447,6 +459,15 @@ impl Sandboxes {
         url: &str,
         key: &str,
     ) -> Result<()> {
+        while !self.fetching.lock().await.insert(name.into()) {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        let done = self.fetch_one(name, container, url, key).await;
+        self.fetching.lock().await.remove(name);
+        done
+    }
+
+    async fn fetch_one(&self, name: &str, container: bool, url: &str, key: &str) -> Result<()> {
         self.new_copy(name).await;
         if !container {
             return self.vms.fetch(name, url, key).await;
@@ -556,6 +577,18 @@ impl Sandboxes {
 
     /// The complete list of the panel. Only here a sandbox is removed.
     pub(crate) async fn sync(self: &Arc<Self>, wanted: Vec<Wanted>) -> Result<()> {
+        self.recovered.get_or_init(|| self.vms.recover()).await;
+        // They are names of files and options of programs.
+        let good = |id: &str| id.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+        for item in &wanted {
+            ensure!(
+                item.id.len() == 36
+                    && good(&item.id)
+                    && good(&item.snapshot)
+                    && !item.image.starts_with('-'),
+                "the panel sent a sandbox with a wrong name"
+            );
+        }
         let ids: HashSet<String> = wanted.iter().map(|w| container_name(&w.id)).collect();
         *self.list.lock().await = wanted.iter().map(|w| (w.id.clone(), w.clone())).collect();
         let filter = format!("label={LABEL}={}", self.node_id);
@@ -581,9 +614,16 @@ impl Sandboxes {
             if let Some(network) = self.network().await {
                 network.forget(&id).await;
             }
-            if let Err(error) = self.vms.remove(&id).await {
-                warn!(%error, id, "could not remove a micro-VM: it tries again with the next list");
+            if !self.busy.lock().await.insert(id.clone()) {
+                continue; // The next list tries again.
             }
+            let all = Arc::clone(self);
+            tokio::spawn(async move {
+                if let Err(error) = all.vms.remove(&id).await {
+                    warn!(%error, id, "could not remove a micro-VM: it tries again with the next list");
+                }
+                all.busy.lock().await.remove(&id);
+            });
         }
         for item in wanted {
             self.start_change(item).await;
@@ -807,7 +847,7 @@ impl Sandboxes {
             };
             let mut disks = Vec::new();
             for volume in &item.volumes {
-                let alive = |other: &str| !other.is_empty() && self.vms.exists(other);
+                let alive = |other: &str| self.vms.exists(other);
                 disks.push(self.volumes.disk(&volume.id, &item.id, alive).await?);
             }
             self.vms.start(item, place, &disks).await?;
@@ -1176,11 +1216,12 @@ pub(crate) async fn end_programs(name: &str, operation: &str, signal: i32) {
         "for p in /proc/[0-9]*; do grep -qsF '{MARK}={operation}' $p/environ && kill -{signal} ${{p#/proc/}}; done"
     );
     // One without memory can be frozen, and somebody waits for the end.
-    let _ = engine(
-        &["exec", name, "/bin/sh", "-c", &script],
-        Duration::from_secs(10),
-    )
-    .await;
+    // The shell can be another program of the sandbox: nobody reads what it writes.
+    let mut command = Command::new("docker");
+    let command = command.args(["exec", name, "/bin/sh", "-c", &script]);
+    let nothing = command.stdin(Stdio::null()).stdout(Stdio::null());
+    let work = nothing.stderr(Stdio::null()).kill_on_drop(true).status();
+    let _ = tokio::time::timeout(Duration::from_secs(10), work).await;
 }
 
 #[cfg(test)]

@@ -475,6 +475,9 @@ pub fn freeze(on: bool) -> io::Result<()> {
     const FITHAW: u32 = 0xc004_5878;
     let disk = DISK.get().ok_or(io::ErrorKind::NotFound)?.as_raw_fd();
     let what = if on { FIFREEZE } else { FITHAW };
+    if on {
+        unsafe { libc::sync() }; // Also the volumes, which do not freeze.
+    }
     match unsafe { check(libc::ioctl(disk, what as _, 0)) } {
         // It was like that already.
         Err(error) if matches!(error.raw_os_error(), Some(libc::EBUSY | libc::EINVAL)) => Ok(()),

@@ -103,6 +103,9 @@ pub(crate) struct Watch {
     traffic: HashMap<String, [u64; 2]>,
 }
 
+/// Always, whatever the limits say: the server has one table for the connections of everybody, also its apps.
+const MOST_CONNECTIONS: u32 = 4096;
+
 fn render(limits: &Limits) -> String {
     let refuse = if limits.enforce {
         " reject with icmpx type admin-prohibited"
@@ -137,10 +140,19 @@ fn render(limits: &Limits) -> String {
   set fast {{ {one} timeout 1m; }}
   set speed {{ {one} timeout 1m; }}
   set open {{ type ipv4_addr; size 8192; flags dynamic; }}
+  set all {{ type ipv4_addr; size 8192; flags dynamic; }}
+  chain most {{
+    ct state new add @all {{ ip saddr ct count over {MOST_CONNECTIONS} }} drop
+  }}
+  chain here {{
+    type filter hook input priority -11; policy accept;
+    iifname {BRIDGE} jump most
+  }}
   chain before {{
     type filter hook forward priority -11; policy accept;
     oifname {BRIDGE} update @received {{ ip daddr }}
     iifname != {BRIDGE} accept
+    jump most
     ct state new meta l4proto {{ tcp, udp }} update @tried {{ ip saddr . ip daddr . th dport }}
 {rules}  }}
   chain after {{

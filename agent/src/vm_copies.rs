@@ -1,7 +1,8 @@
 //! Copies of a micro-VM: its files, and its memory with the programs where they were (#423, #429, #430). A
 //! sandbox that is made from a copy gets its own identity before anybody can use it (#426).
 
-use std::os::unix::fs::{chown, MetadataExt, PermissionsExt};
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{chown, fchown, lchown, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -13,7 +14,7 @@ use tracing::warn;
 
 use crate::sandbox::Wanted;
 use crate::sandbox_net::Network;
-use crate::vm::{ask, command, disk_speed, mac, tap, Saved, Vms};
+use crate::vm::{ask, command, disk_speed, mac, read_saved, tap, Saved, Vms, RUN};
 
 /// In the folder of a micro-VM: its memory, that the next start takes.
 pub(crate) const MEMORY: &str = "memory";
@@ -46,7 +47,7 @@ impl Vms {
         volumes: &[PathBuf],
     ) -> Result<()> {
         let folder = self.folder(&item.id);
-        let user = Self::user(saved);
+        let user = Self::user(&item.id, saved);
         let memory = folder.join(MEMORY);
         let path = memory.join("config.json");
         let mut config: Value = serde_json::from_slice(&std::fs::read(&path)?)?;
@@ -66,14 +67,11 @@ impl Vms {
             disk["rate_limiter_config"] = slow.clone();
         }
         std::fs::write(&path, serde_json::to_vec(&config)?)?;
-        let state = memory.join("state.json");
-        // Not the memory: it can be the same file for others, and everybody can read it here.
-        let own = [&folder, &folder.join("disk"), &memory, &path, &state];
-        for path in own.into_iter().chain(volumes) {
+        for path in [&folder.join("disk")].into_iter().chain(volumes) {
             chown(path, Some(user), Some(user))?;
         }
         let from =
-            format!("source_url=file:///vm/{MEMORY},memory_restore_mode=copyonwrite,resume=true");
+            "source_url=file:///memory,memory_restore_mode=copyonwrite,resume=true".to_string();
         let options = ["--api-socket", "/vm/api", "--restore", &from].map(String::from);
         self.spawn(item, &saved.image, user, &options, volumes)
             .await?;
@@ -83,7 +81,7 @@ impl Vms {
     /// Asks the hypervisor. Its answer has nothing for the agent.
     async fn order(&self, id: &str, what: &str, body: Option<Value>) -> Result<()> {
         let client = reqwest::Client::builder()
-            .unix_socket(self.folder(id).join("api"))
+            .unix_socket(self.folder(id).join(RUN).join("api"))
             .timeout(Duration::from_secs(300))
             .build()?;
         let mut request = client.put(format!("http://vm/api/v1/vm.{what}"));
@@ -115,19 +113,24 @@ impl Vms {
     /// asks decides what comes next: `thaw`, or the end.
     async fn save_memory(&self, id: &str) -> Result<PathBuf> {
         let folder = self.folder(id);
-        let to = folder.join("saving");
-        let _ = std::fs::remove_dir_all(&to);
-        std::fs::create_dir(&to)?;
-        let user = Self::user(&self.saved(id)?);
-        chown(&to, Some(user), Some(user))?;
+        let from = folder.join(RUN).join("saving");
+        let _ = std::fs::remove_dir_all(&from);
+        std::fs::create_dir(&from)?;
+        let user = Self::user(id, &self.saved(id)?);
+        lchown(&from, Some(user), Some(user))?;
         ask(&folder, &Request::Freeze, Duration::from_secs(30)).await?;
         self.order(id, "pause", None).await?;
         let place = json!({"destination_url": "file:///vm/saving"});
         self.order(id, "snapshot", Some(place)).await?;
-        let memory = to.join("memory-ranges");
-        std::fs::set_permissions(&memory, std::fs::Permissions::from_mode(0o444))?;
-        chown(&memory, Some(0), Some(0))?;
+        let to = folder.join("saved");
+        let _ = std::fs::remove_dir_all(&to);
+        std::fs::create_dir(&to)?;
+        std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o755))?;
+        for name in ["config.json", "state.json", "memory-ranges"] {
+            take(&from, name, &to).with_context(|| format!("the memory: {name}"))?;
+        }
         // The pages that nobody used take no place.
+        let memory = to.join("memory-ranges");
         let holes = ["--dig-holes", &memory.to_string_lossy()];
         if let Err(error) = command("fallocate", &holes, LONG).await {
             warn!(%error, "the copy of a memory takes all of its size");
@@ -135,7 +138,7 @@ impl Vms {
         Ok(to)
     }
 
-    async fn thaw(&self, id: &str) -> Result<()> {
+    pub(crate) async fn thaw(&self, id: &str) -> Result<()> {
         let running = self.order(id, "resume", None).await;
         ask(&self.folder(id), &Request::Thaw, SHORT).await?;
         running
@@ -148,18 +151,20 @@ impl Vms {
             return Ok(());
         }
         let folder = self.folder(id);
-        match self.save_memory(id).await {
-            Ok(saved) => {
-                let memory = folder.join(MEMORY);
-                let _ = std::fs::remove_dir_all(&memory);
-                // First: who waits for a program has to see that it is paused, and not that it ended.
-                std::fs::rename(saved, memory)?;
+        let saved = self.save_memory(id).await.and_then(|saved| {
+            let memory = folder.join(MEMORY);
+            let _ = std::fs::remove_dir_all(&memory);
+            Ok(std::fs::rename(saved, memory)?)
+        });
+        match saved {
+            // Its memory is there first: who waits for a program has to see that it is paused, and not that it ended.
+            Ok(()) => {
                 self.halt(id).await;
                 Ok(())
             }
             Err(error) => {
                 let _ = self.thaw(id).await;
-                let _ = std::fs::remove_dir_all(folder.join("saving"));
+                let _ = std::fs::remove_dir_all(folder.join("saved"));
                 Err(error)
             }
         }
@@ -207,7 +212,7 @@ impl Vms {
         } else {
             Ok(())
         };
-        let _ = std::fs::remove_dir_all(folder.join("saving"));
+        let _ = std::fs::remove_dir_all(folder.join("saved"));
         if let Err(error) = work.and(back) {
             let _ = std::fs::remove_dir_all(&new);
             return Err(error);
@@ -222,9 +227,8 @@ impl Vms {
     /// With the disk of its image: another node would make one with other blocks, and a memory has the ones of this.
     pub(crate) fn pack(&self, name: &str) -> Result<tokio::process::Child> {
         let from = self.dir.join(SNAPSHOTS).join(name);
-        let text = std::fs::read(from.join("vm.json")).context("the copy is not on this node")?;
-        let saved: Saved = serde_json::from_slice(&text)?;
-        let script = "tar -cSz -C \"$1\" . -C \"$2\" \"$3\"";
+        let saved = read_saved(&from).context("the copy is not on this node")?;
+        let script = "tar -cSz -C \"$1\" . -C \"$2\" -- \"./$3\"";
         let images = self.dir.join("images");
         crate::sandbox_store::pack(script, &[&from, &images, saved.image.as_ref()], false)
     }
@@ -241,17 +245,12 @@ impl Vms {
         let work = async {
             let into = crate::sandbox_store::pack("tar -xSz -C \"$1\"", &[&new], true)?;
             crate::sandbox_store::receive(url, key, into).await?;
-            let text = std::fs::read(new.join("vm.json")).context("the copy has nothing")?;
-            let mut saved: Saved = serde_json::from_slice(&text)?;
+            let mut saved = read_saved(&new).context("the copy has nothing")?;
             ensure!(
                 !new.join(MEMORY).exists() || saved.platform == self.platform().await?,
                 "the memory of this copy needs the same hypervisor and the same processor as the node that made it"
             );
             let image = std::mem::take(&mut saved.image);
-            ensure!(
-                !image.is_empty() && !image.contains('/') && image.ends_with(".ext4"),
-                "the copy has a wrong image"
-            );
             // Never in the place of the one that this node made: they are not the same blocks.
             let stem = image.trim_end_matches(".ext4");
             saved.image = match stem.split_once('-') {
@@ -277,8 +276,7 @@ impl Vms {
     /// The folder of a new sandbox, from a copy.
     pub(crate) async fn make_from(&self, folder: &Path, name: &str) -> Result<Saved> {
         let from = self.dir.join(SNAPSHOTS).join(name);
-        let text = std::fs::read(from.join("vm.json"));
-        let saved: Saved = serde_json::from_slice(&text.context("the copy is not on this node")?)?;
+        let saved = read_saved(&from).context("the copy is not on this node")?;
         ensure!(
             self.dir.join("images").join(&saved.image).exists(),
             "the image of the copy is not on this node"
@@ -321,6 +319,33 @@ async fn copy_file(from: &Path, to: &Path) -> Result<()> {
     let args = ["--reflink=auto", "--sparse=always", &from, &to];
     command("cp", &args, LONG).await?;
     Ok(())
+}
+
+/// Moves a file that the hypervisor made to a folder of root. Somebody who controls it can leave a link there, to a
+/// file of the server: nothing here follows one.
+fn take(from: &Path, name: &str, to: &Path) -> Result<()> {
+    let open = |path: &Path, flags| {
+        let mut how = std::fs::OpenOptions::new();
+        how.read(true)
+            .custom_flags(flags | libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(path)
+    };
+    let folder = open(from, libc::O_DIRECTORY)?;
+    let source = PathBuf::from(format!("/proc/self/fd/{}/{name}", folder.as_raw_fd()));
+    let file = open(&source, 0)?;
+    let about = file.metadata()?;
+    ensure!(
+        about.is_file() && about.nlink() == 1,
+        "it is not a normal file"
+    );
+    let done = to.join(name);
+    std::fs::rename(&source, &done)?;
+    ensure!(
+        std::fs::symlink_metadata(&done)?.ino() == about.ino(),
+        "somebody changed it"
+    );
+    fchown(&file, Some(0), Some(0))?;
+    Ok(file.set_permissions(std::fs::Permissions::from_mode(0o444))?)
 }
 
 /// What it takes of the disk.
