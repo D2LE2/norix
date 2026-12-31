@@ -85,7 +85,8 @@ pub(crate) struct Sandboxes {
     list: Mutex<HashMap<String, Wanted>>,
     /// One change at a time for each sandbox.
     busy: Mutex<HashSet<String>>,
-<<<<<<< HEAD
+    /// Copies that came a moment ago. A list that was made before can arrive after them, and it does not have them.
+    fresh_copies: Mutex<HashMap<String, Instant>>,
     reports: mpsc::Sender<News>,
     limits: Mutex<Limits>,
     /// Bytes that each container wrote, from the last time that somebody measured them.
@@ -97,11 +98,6 @@ pub(crate) enum News {
     Report(Report),
     /// What the sandboxes used and reached since the last one.
     Use(serde_json::Value),
-=======
-    /// Copies that came a moment ago. A list that was made before can arrive after them, and it does not have them.
-    fresh_copies: Mutex<HashMap<String, Instant>>,
-    reports: mpsc::Sender<Report>,
->>>>>>> feat/403-sandbox-snapshots
 }
 
 fn now() -> u64 {
