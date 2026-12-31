@@ -134,6 +134,14 @@ impl Member {
     }
 }
 
+/// The card of a micro-VM. Its kernel belongs to the sandbox, so it could take any address.
+#[derive(Debug, Clone, PartialEq)]
+struct Card {
+    name: String,
+    mac: String,
+    ip: Ipv4Addr,
+}
+
 type Members = Arc<Mutex<HashMap<String, Member>>>;
 
 pub(crate) struct Network {
@@ -143,6 +151,33 @@ pub(crate) struct Network {
     /// The address of the panel. It is never an exception.
     panel: String,
     members: Members,
+    vms: crate::vm::Shared,
+    /// By sandbox.
+    cards: Mutex<HashMap<String, Card>>,
+}
+
+/// Before the rules of `render`: in a bridge, one card reaches the others without passing through the server.
+fn render_cards<'a>(cards: impl Iterator<Item = &'a Card>) -> String {
+    let mut rules = String::new();
+    for Card { name, mac, ip } in cards {
+        rules.push_str(&format!(
+            "    iifname {name} ether saddr != {mac} drop
+    iifname {name} ether type arp arp saddr ip != {ip} drop
+    iifname {name} ether type ip ip saddr != {ip} drop
+    iifname {name} ether type != {{ ip, arp }} drop\n"
+        ));
+    }
+    format!(
+        "table bridge norix_sandbox\ndelete table bridge norix_sandbox\ntable bridge norix_sandbox {{
+  chain prerouting {{
+    type filter hook prerouting priority -300; policy accept;
+{rules}  }}
+  chain forward {{
+    type filter hook forward priority -10; policy accept;
+    meta ibrname {BRIDGE} drop
+  }}
+}}\n"
+    )
 }
 
 fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
@@ -220,7 +255,7 @@ async fn docker(args: &[&str]) -> Result<String> {
 }
 
 impl Network {
-    pub(crate) async fn start(workdir: &Path, panel: &str) -> Result<Self> {
+    pub(crate) async fn start(workdir: &Path, panel: &str, vms: crate::vm::Shared) -> Result<Self> {
         // Without the rights for this, there is no network at all.
         run("nft", &["list", "tables"], None, false).await?;
         let format = "{{range .IPAM.Config}}{{.Subnet}} {{.Gateway}}{{end}}";
@@ -263,6 +298,8 @@ impl Network {
             resolv: workdir.join("sandbox-resolv.conf"),
             panel: panel.into(),
             members: Members::default(),
+            cards: Mutex::default(),
+            vms,
         };
         // Closed for the ones that are running since before this agent.
         write_rules(&HashMap::new(), network.gateway).await?;
@@ -336,6 +373,12 @@ impl Network {
         let format = "{{index .Config.Labels \"norix.sandbox_id\"}} {{range .NetworkSettings.Networks}}{{with .IPAMConfig}}{{.IPv4Address}}{{end}}{{end}}";
         let ids = docker(&["ps", "-aq", "--filter", "label=norix.sandbox_id"]).await?;
         let mut used: Vec<Ipv4Addr> = members.values().map(|member| member.ip).collect();
+        for (owner, ip) in self.vms.addresses() {
+            if owner == id {
+                return Ok(ip);
+            }
+            used.push(ip);
+        }
         if !ids.is_empty() {
             let mut args = vec!["inspect", "-f", format];
             args.extend(ids.split_whitespace());
@@ -357,6 +400,53 @@ impl Network {
             .context("the network of the sandboxes is full")
     }
 
+    /// The gateway and the size of the network, for a micro-VM that has no Docker to tell it.
+    pub(crate) fn way_out(&self) -> (String, u8) {
+        (self.gateway.to_string(), self.prefix)
+    }
+
+    /// Makes the card of a micro-VM. Only that user can open it, and only that address can leave it.
+    pub(crate) async fn plug(&self, name: &str, mac: &str, ip: Ipv4Addr, user: u32) -> Result<()> {
+        self.guard(name, mac, ip).await?;
+        let _ = run("ip", &["link", "delete", name], None, true).await;
+        let user = user.to_string();
+        let add = [
+            "tuntap", "add", "dev", name, "mode", "tap", "user", &user, "vnet_hdr",
+        ];
+        run("ip", &add, None, false).await?;
+        let up = ["link", "set", "dev", name, "master", BRIDGE, "up"];
+        run("ip", &up, None, false).await?;
+        Ok(())
+    }
+
+    async fn guard(&self, name: &str, mac: &str, ip: Ipv4Addr) -> Result<()> {
+        let card = Card {
+            name: name.into(),
+            mac: mac.into(),
+            ip,
+        };
+        let mut cards = self.cards.lock().await;
+        cards.insert(name.into(), card);
+        run(
+            "nft",
+            &["-f", "-"],
+            Some(&render_cards(cards.values())),
+            false,
+        )
+        .await
+        .context("the rules for micro-VMs")?;
+        Ok(())
+    }
+
+    /// The ones that are running since before this agent.
+    pub(crate) async fn guard_again(&self) -> Result<()> {
+        for (id, ip) in self.vms.addresses() {
+            self.guard(&crate::vm::tap(&id), &crate::vm::mac(ip), ip)
+                .await?;
+        }
+        Ok(())
+    }
+
     /// It keeps its address, and reaches nothing.
     pub(crate) async fn close(&self, id: &str) {
         let mut members = self.members.lock().await;
@@ -369,6 +459,7 @@ impl Network {
     }
 
     pub(crate) async fn forget(&self, id: &str) {
+        self.cards.lock().await.remove(&crate::vm::tap(id));
         let mut members = self.members.lock().await;
         if members.remove(id).is_some() {
             self.write(&members).await;
@@ -383,6 +474,15 @@ impl Network {
             warn!("somebody removed the network rules of the sandboxes: writing them again");
             let members = self.members.lock().await;
             self.write(&members).await;
+        }
+        let cards = self.cards.lock().await;
+        let table = ["list", "chain", "bridge", "norix_sandbox", "forward"];
+        if !cards.is_empty() && run("nft", &table, None, false).await.is_err() {
+            warn!("somebody removed the rules of the micro-VMs: writing them again");
+            let rules = render_cards(cards.values());
+            if let Err(error) = run("nft", &["-f", "-"], Some(&rules), false).await {
+                warn!(error = %format!("{error:#}"), "could not write the rules of the micro-VMs");
+            }
         }
     }
 
@@ -714,6 +814,24 @@ mod tests {
             after.contains("ip daddr 1.1.1.1/32 accept")
                 && after.contains("saddr 10.213.0.2 accept")
         );
+    }
+
+    #[test]
+    fn a_micro_vm_has_one_address() {
+        let card = Card {
+            name: "nxva1".into(),
+            mac: "02:4e:0a:d5:00:02".into(),
+            ip: Ipv4Addr::new(10, 213, 0, 2),
+        };
+        let rules = render_cards([card].iter());
+        for rule in [
+            "iifname nxva1 ether saddr != 02:4e:0a:d5:00:02 drop",
+            "iifname nxva1 ether type ip ip saddr != 10.213.0.2 drop",
+            "iifname nxva1 ether type arp arp saddr ip != 10.213.0.2 drop",
+            "meta ibrname norix-sbx0 drop",
+        ] {
+            assert!(rules.contains(rule), "{rules}");
+        }
     }
 
     #[test]

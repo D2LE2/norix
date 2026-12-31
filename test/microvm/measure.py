@@ -22,6 +22,7 @@ WORK = Path(tempfile.mkdtemp(prefix="norix-measure-"))
 INIT = """#!/bin/busybox sh
 /bin/busybox mount -t proc proc /proc
 /bin/busybox mount -t devtmpfs dev /dev 2>/dev/null
+exec >/dev/console 2>&1
 echo NORIX-UP
 /bin/busybox dd if=/dev/zero of=/fill bs=1M count=40 2>/dev/null
 echo NORIX-FULL
@@ -154,6 +155,8 @@ def rounds(name, start):
         process, took = start(WORK / f"{name}-{number}")[:2]
         end(process)
         values.append(took)
+        if took is None and number > 2:
+            break
     return spread(values)
 
 

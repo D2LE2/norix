@@ -92,8 +92,8 @@ export function SandboxForm({ projects, onClose }: { projects: Project[]; onClos
     }
   }
 
-  const strong = !!place && 'tier' in place && place.tier === 'gvisor'
-  const where = !place ? '' : 'problem' in place ? place.problem : strong ? t('sandboxes.where.gvisor', { node: place.node }) : place.node ? t('sandboxes.where.container', { node: place.node }) : t('sandboxes.where.panel')
+  const strong = !!place && 'tier' in place && place.tier !== 'container'
+  const where = !place ? '' : 'problem' in place ? place.problem : strong ? t(place.tier === 'microvm' ? 'sandboxes.where.microvm' : 'sandboxes.where.gvisor', { node: place.node }) : place.node ? t('sandboxes.where.container', { node: place.node }) : t('sandboxes.where.panel')
   const refused = !!place && 'problem' in place
 
   return (

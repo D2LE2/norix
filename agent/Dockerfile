@@ -1,11 +1,15 @@
 # Norix node agent — for remote workers or optional compose profile.
 FROM rust:1.88-bookworm AS build
 WORKDIR /src
-COPY agent/Cargo.toml agent/Cargo.lock ./
+COPY guest /guest
+RUN rustup target add "$(uname -m)-unknown-linux-musl" \
+    && cargo build --release --locked --manifest-path /guest/Cargo.toml --target "$(uname -m)-unknown-linux-musl" \
+    && cp "/guest/target/$(uname -m)-unknown-linux-musl/release/norix-guest" /norix-guest
+COPY agent/Cargo.toml agent/Cargo.lock agent/build.rs ./
 COPY agent/src ./src
 # Part of the binary (`norix-agent uninstall`).
 COPY scripts/uninstall-agent.sh /scripts/uninstall-agent.sh
-RUN cargo build --release
+RUN NORIX_GUEST_BIN=/norix-guest cargo build --release
 
 FROM debian:bookworm-slim
 # A fixed version: the install script of Railpack asks the GitHub API for the latest one, and GitHub

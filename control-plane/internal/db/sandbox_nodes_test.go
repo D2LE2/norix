@@ -43,6 +43,7 @@ func TestChooseSandboxNode(t *testing.T) {
 	weak := SandboxNode{ID: "weak", Tiers: []string{"container"}, Network: true, Usable: true, FreeMB: 8000}
 	strong := SandboxNode{ID: "strong", Tiers: []string{"container", "gvisor"}, Network: true, Usable: true, Used: 9, FreeMB: 4000}
 	other := SandboxNode{ID: "other", Tiers: []string{"container", "gvisor"}, Usable: true, Used: 2, FreeMB: 1000}
+	virtual := SandboxNode{ID: "virtual", Tiers: []string{"container", "gvisor", "microvm"}, Network: true, Usable: true, Used: 20, FreeMB: 4000}
 	paused := strong
 	paused.ID, paused.Usable = "paused", false
 	old := SandboxNode{ID: "old", Usable: true, FreeMB: 8000}
@@ -60,7 +61,11 @@ func TestChooseSandboxNode(t *testing.T) {
 		{name: "asked on a panel for others", isolation: "allow-container", hosted: true, nodes: []SandboxNode{weak}, node: "weak", tier: "container"},
 		{name: "never lower", isolation: "require-gvisor", nodes: []SandboxNode{weak}, reason: SandboxIsolation},
 		{name: "never lower when it is paused", isolation: "require-gvisor", nodes: []SandboxNode{weak, paused}, reason: SandboxIsolation},
-		{name: "a micro-VM", isolation: "require-microvm", nodes: []SandboxNode{strong}, reason: SandboxIsolation},
+		{name: "a micro-VM", isolation: "require-microvm", nodes: []SandboxNode{strong, virtual}, node: "virtual", tier: "microvm"},
+		{name: "a micro-VM without a node for it", isolation: "require-microvm", nodes: []SandboxNode{strong}, reason: SandboxIsolation},
+		{name: "a micro-VM is the best one", isolation: "best-available", nodes: []SandboxNode{weak, strong, virtual}, node: "virtual", tier: "microvm"},
+		{name: "also on a panel for others", isolation: "best-available", hosted: true, nodes: []SandboxNode{strong, virtual}, node: "virtual", tier: "microvm"},
+		{name: "gVisor is gVisor", isolation: "require-gvisor", nodes: []SandboxNode{virtual}, node: "virtual", tier: "gvisor"},
 		{name: "allowed is not preferred", isolation: "allow-container", nodes: []SandboxNode{weak, strong}, node: "strong", tier: "gvisor"},
 		{name: "the one with fewer", isolation: "require-gvisor", nodes: []SandboxNode{strong, other}, node: "other", tier: "gvisor"},
 		{name: "the one with the network", isolation: "require-gvisor", change: func(s *Sandbox) { s.EgressAllow = []string{"example.com"} }, nodes: []SandboxNode{strong, other}, node: "strong", tier: "gvisor"},

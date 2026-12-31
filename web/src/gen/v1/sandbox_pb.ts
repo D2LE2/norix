@@ -93,7 +93,7 @@ export type Sandbox = Message<"v1.Sandbox"> & {
   isolation: string;
 
   /**
-   * What it has: container or gvisor. Empty until it has a node.
+   * What it has: container, gvisor or microvm. Empty until it has a node.
    *
    * @generated from field: string tier = 15;
    */
@@ -587,7 +587,7 @@ export type GetSandboxPlaceResponse = Message<"v1.GetSandboxPlaceResponse"> & {
   nodeName: string;
 
   /**
-   * container or gvisor.
+   * container, gvisor or microvm.
    *
    * @generated from field: string tier = 2;
    */
@@ -1265,7 +1265,7 @@ export type ExecSandboxResponse = Message<"v1.ExecSandboxResponse"> & {
   exitCode: number;
 
   /**
-   * Which isolation ran the command: container or gvisor.
+   * Which isolation ran the command: container, gvisor or microvm.
    *
    * @generated from field: string runtime = 3;
    */
@@ -1331,7 +1331,7 @@ export type RunSandboxRequest = Message<"v1.RunSandboxRequest"> & {
   timeoutSeconds: number;
 
   /**
-   * Accepted but not used yet: commands always run in a container (#342).
+   * A micro-VM is always the first choice. With this, the output says when no node had one.
    *
    * @generated from field: bool prefer_microvm = 10;
    */

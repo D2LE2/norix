@@ -393,6 +393,7 @@ export const coreEn = {
   'error.hostedNoNode': 'This panel runs nothing on its own server, and no other node is connected. Connect one in Nodes.',
   'error.hostedSandbox': 'Sandboxes are off on the server of this panel. Connect a node in Nodes, and they start there.',
   'error.sandbox.noNode': 'No node can run sandboxes now. Connect a server with Docker in Nodes, or resume one that is paused.',
+  'error.sandbox.microvm': 'No node can run a micro-VM, and this sandbox needs one. The guide of the sandboxes explains what is missing.',
   'error.sandbox.isolation': 'No node has gVisor, and this sandbox needs it. The guide of the sandboxes explains how to install it.',
   'error.sandbox.memory': 'No node has {mb} MB of free memory for this sandbox.',
   'error.sandbox.start': 'The sandbox could not start: {why}',
@@ -549,6 +550,7 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/^sandboxes are off/, 'error.hostedSandbox'],
   // The place of a sandbox: internal/db/sandbox_nodes.go.
   [/^no node can run sandboxes now/, 'error.sandbox.noNode'],
+  [/^no node can run a micro-VM/, 'error.sandbox.microvm'],
   [/^no node has gVisor/, 'error.sandbox.isolation'],
   [/^no node has (?<mb>\d+) MB of free memory for this sandbox/, 'error.sandbox.memory'],
   [/^the sandbox could not start: (?<why>.+)/, 'error.sandbox.start'],

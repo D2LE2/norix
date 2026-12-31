@@ -66,4 +66,5 @@ func SandboxWanted(state string) string {
 const (
 	SandboxTierContainer = "container"
 	SandboxTierGVisor    = "gvisor"
+	SandboxTierMicroVM   = "microvm"
 )
