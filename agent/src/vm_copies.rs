@@ -62,9 +62,7 @@ impl Vms {
             format!("source_url=file:///vm/{MEMORY},memory_restore_mode=copyonwrite,resume=true");
         let options = ["--api-socket", "/vm/api", "--restore", &from].map(String::from);
         self.spawn(item, &saved.image, user, &options).await?;
-        self.meet(&item.id, saved, network).await?;
-        ask(&folder, &Request::Thaw, SHORT).await?;
-        Ok(())
+        self.meet(&item.id, saved, network).await
     }
 
     /// Asks the hypervisor. Its answer has nothing for the agent.
