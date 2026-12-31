@@ -14,7 +14,7 @@ The minimum before you put Norix on a public address (#319). Run it before each 
 | S0-DISK | Secrets of the agent are private | #370 | `cd agent && cargo test` | CI: files with mode `0600`, databases on `127.0.0.1` | pass |
 | S0-HMAC | A push webhook needs its own secret | #367 | `go test ./internal/api -run 'TestPushWebhook\|TestGitHubWebhook'` | CI: wrong signature → 401, revoked → refused, one from before 1.0.0-rc.1 → 410 (#678) | pass |
 | S0-RLS | One organization cannot read the data of another | #365 | CI job *PostgreSQL migrations and RLS*; `select rolsuper, rolbypassrls from pg_roles` | CI and lab: 63 tables with forced RLS. `norix_app` is not superuser and sees 0 projects without an organization, when there is 1 | pass |
-| S0-SOCK | The control plane has no Docker socket | #10 | `docker compose -f deploy/norix/docker-compose.prod.yml config --no-interpolate` | Only the `agent` service mounts it | pass |
+| S0-SOCK | The control plane has no Docker socket | #10 | `docker compose -f deploy/norix/docker-compose.prod.yml config`, with the `.env` of the installation | Only the `agent` service mounts it | pass |
 | S0-SSRF | Norix does not connect to private addresses for a user | #374, #540 | `go test ./internal/gitssrf`; a notification channel to `127.0.0.1`, `169.254.169.254` and `10.0.0.1` | Lab: the three → 400. CI: a redirect to a private address is refused | pass |
 | S0-REPO | A repository cannot read files of the server or control it | #147, #374, #540 | `cd agent && cargo test compose_guard` | CI: each option and path that is not allowed is refused | pass |
 | S0-CORS | Another website cannot read the API | — | `curl -H 'Origin: https://evil.example'`; `TestWithCORS…` | Lab: no `Access-Control-Allow-Origin` in the answer | pass |
