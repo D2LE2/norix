@@ -57,13 +57,21 @@ func (s *liveSandbox) call(method string, body object) (answer object, problem s
 		body["id"] = s.id
 	}
 	data, _ := json.Marshal(body)
-	response := s.request("POST", "/api/v1.SandboxService/"+method, bytes.NewReader(data))
-	defer response.Body.Close()
-	s.must(json.NewDecoder(response.Body).Decode(&answer))
-	if response.StatusCode != 200 {
-		return answer, fmt.Sprint(answer["code"], ": ", answer["message"])
+	for range 40 {
+		response := s.request("POST", "/api/v1.SandboxService/"+method, bytes.NewReader(data))
+		answer = nil
+		s.must(json.NewDecoder(response.Body).Decode(&answer))
+		response.Body.Close()
+		if response.StatusCode == 200 {
+			return answer, ""
+		}
+		problem = fmt.Sprint(answer["code"], ": ", answer["message"])
+		if !strings.Contains(problem, "token rate limit") {
+			break
+		}
+		time.Sleep(2 * time.Second) // These tests ask more than 120 times in a minute.
 	}
-	return answer, ""
+	return answer, problem
 }
 
 func (s *liveSandbox) do(method string, body object) object {

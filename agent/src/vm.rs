@@ -721,6 +721,8 @@ impl Vms {
         }
         self.halt(id).await;
         ensure!(!self.running(id).await?, "the micro-VM does not stop");
+        // Of one that was paused.
+        let _ = std::fs::remove_dir_all(self.folder(id).join(MEMORY));
         Ok(())
     }
 
