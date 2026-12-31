@@ -656,7 +656,9 @@ Who asks for the same template, isolation and size gets one of these.
 
 **You get**
 
-Nothing.
+| Field | Type | |
+|---|---|---|
+| `pool` | `SandboxPool` | With the isolation and the size that it has. They come from the template and from the rules. |
 
 ### ListSandboxPools
 

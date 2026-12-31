@@ -957,13 +957,18 @@ jobs:
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/image-cleanup.sh
 
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
       - name: Sandboxes in containers, on a node without gVisor (#395)
         env:
           NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
           NORIX_SANDBOX_TIERS: container
-        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" ./test/smoke/sandboxes.sh
+        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" NORIX_SANDBOX_TERRAFORM=1 ./test/smoke/sandboxes.sh
 
       - name: Sandboxes in gVisor (#389)
         env:

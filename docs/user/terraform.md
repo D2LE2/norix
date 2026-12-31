@@ -35,8 +35,11 @@ provider "norix" {
 | `norix_node` | Role, zone, labels and pause (`cordoned`) of a node that is connected. What you do not write stays as it is. Destroying it removes the node from Norix |
 | `norix_database` | PostgreSQL, MySQL, MariaDB or Redis, with its backups. Waits until it accepts connections. See [Databases](#databases) |
 | `norix_shared_variable` | A variable for several apps: of the organization, a team, a project or an environment |
+| `norix_sandbox_template` | A version of a template for sandboxes (Beta). See [Sandboxes](#sandboxes) |
+| `norix_sandbox_pool` | Sandboxes that wait, already started (Beta) |
+| `norix_sandbox_policy` | What the sandboxes of the organization or of a project can be (Beta). It needs the token of an owner |
 
-Data: `data.norix_nodes`.
+Data: `data.norix_nodes`, `data.norix_sandbox_templates`.
 
 If a deploy fails, `terraform apply` shows the error of the app or of the build. Terraform marks an app that failed in its first deploy, and the next `apply` creates it again.
 
@@ -86,6 +89,15 @@ resource "norix_database" "main" {
 - When you destroy it, its volume and its backups stay on the node.
 - The app has to be on the same node. With several nodes, use **Connect to an app** in the panel, which moves it there.
 
+## Sandboxes
+
+Terraform makes what lives longer than a [sandbox](./sandboxes.md): the templates, the sandboxes that wait, and the rules. For the sandboxes themselves use the CLI or an SDK. There is a complete [example](../../terraform-provider-norix/examples/sandboxes/main.tf).
+
+- **Any change of a template builds another version** and removes the one of before. With `create_before_destroy`, there is always one that is ready. The build is part of `apply`: if it fails, you see its output and nothing changes.
+- A pool with the name of the template always has its last version.
+- The rules also count for the templates and the pools of Terraform. Rules that no node can keep are saved, and it is a new sandbox that gets the error.
+- After you import a template, Terraform does not know its `isolation`, `env` or `egress_allow`: if your file has them, the next `apply` builds it again.
+
 ## Import what you already have
 
 ```bash
@@ -95,6 +107,9 @@ terraform import norix_domain.shop  PROJECT_ID/DOMAIN_ID
 terraform import norix_node.madrid  NODE_ID
 terraform import norix_database.main PROJECT_ID/DATABASE_ID
 terraform import norix_shared_variable.sentry project/PROJECT_ID/SENTRY_DSN
+terraform import norix_sandbox_template.tools PROJECT_ID/TEMPLATE_ID
+terraform import norix_sandbox_pool.tools     PROJECT_ID/TEMPLATE/ISOLATION/CPU/MEMORY_MB/DISK_MB
+terraform import norix_sandbox_policy.all     organization   # or PROJECT_ID
 ```
 
 A `norix_join_token` cannot be imported: Norix shows it only once.

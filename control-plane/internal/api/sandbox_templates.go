@@ -303,7 +303,9 @@ func (service SandboxService) SetSandboxPool(ctx context.Context, request *paasv
 	}
 	service.audit(ctx, identity, "pool", db.Sandbox{ID: like.ProjectID, Name: template}, map[string]string{"size": fmt.Sprint(asked.GetSize())})
 	service.fillPools(context.WithoutCancel(ctx), org)
-	return &paasv1.SetSandboxPoolResponse{}, nil
+	return &paasv1.SetSandboxPoolResponse{Pool: &paasv1.SandboxPool{
+		ProjectId: wanted.ProjectID, Template: template, Isolation: wanted.Isolation, Cpu: wanted.CPU, MemoryMb: wanted.MemoryMB, DiskMb: wanted.DiskMB, Size: asked.GetSize(),
+	}}, nil
 }
 
 func (service SandboxService) ListSandboxPools(ctx context.Context, request *paasv1.ListSandboxPoolsRequest) (*paasv1.ListSandboxPoolsResponse, error) {
