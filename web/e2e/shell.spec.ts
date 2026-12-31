@@ -24,7 +24,7 @@ test.describe('Menu, search and account (#599)', () => {
     const search = page.getByRole('button', { name: 'Search' })
     expect((await search.boundingBox())?.height).toBe(40)
     const menu = page.getByRole('navigation', { name: 'Main navigation' })
-    await expect(menu.getByRole('link')).toHaveCount(16)
+    await expect(menu.getByRole('link')).toHaveCount(17)
     for (const link of await menu.getByRole('link').all()) await expect(link).toBeInViewport({ ratio: 1 })
     expect((await search.boundingBox())?.height).toBe(40)
 
