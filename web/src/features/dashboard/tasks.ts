@@ -32,6 +32,8 @@ const TITLES: Record<string, MessageKey> = {
   volume: 'tasks.volume',
   volume_restore: 'tasks.volumeRestore',
   database: 'tasks.database',
+  replica: 'tasks.replica',
+  replica_switch: 'tasks.replicaSwitch',
   backup: 'tasks.backup',
   restore: 'tasks.restore',
   compose: 'tasks.deploy',
@@ -54,6 +56,7 @@ const STEPS: Record<string, MessageKey> = {
   stopping: 'tasks.step.stopping',
   saving: 'tasks.step.saving',
   cleaning: 'tasks.step.cleaning',
+  copying: 'tasks.step.copying',
   restoring: 'tasks.step.restoring',
 }
 
@@ -65,7 +68,7 @@ export function taskTitle(t: Translate, task: Task) {
 
 /** Where it happens. */
 export function taskPlace(t: Translate, task: Task) {
-  if (task.kind === 'move') return t('tasks.fromTo', { from: task.from, to: task.to })
+  if (['move', 'replica', 'replica_switch'].includes(task.kind)) return t('tasks.fromTo', { from: task.from, to: task.to })
   return task.kind === 'volume' ? `${task.name}, ${task.place}` : task.place
 }
 
@@ -73,7 +76,7 @@ export function taskPlace(t: Translate, task: Task) {
 export function taskStep(t: Translate, task: Task, apiError: (cause: unknown) => string) {
   if (task.step === 'stays') return t('tasks.step.stays', { names: task.detail })
   if (task.step === 'moving') return t(task.total === 1 ? 'tasks.step.leftOne' : 'tasks.step.left', { n: task.total })
-  if (task.failed && task.detail) return ['job', 'volume_restore'].includes(task.kind) ? apiError(task.detail) : task.detail
+  if (task.failed && task.detail) return ['job', 'volume_restore', 'replica_switch'].includes(task.kind) ? apiError(task.detail) : task.detail
   if (task.failed && task.step === 'failed') return t('tasks.step.failed')
   if (task.kind === 'domain') return t('tasks.step.domain')
   if (task.step === 'starting' && task.total > 1) return t('tasks.step.replicas', { done: task.done, total: task.total })
@@ -99,6 +102,9 @@ export function taskPath(task: Task) {
     case 'backup':
     case 'restore':
       return `/databases/${task.target_id}`
+    case 'replica':
+    case 'replica_switch':
+      return `/databases/${task.target_id}/replica`
     case 'drain':
     case 'cleanup':
       return `/nodes/${task.target_id}`

@@ -30,6 +30,24 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 	first := node(f.org, "first")
 	database, err := db.CreateManagedDatabase(f.ctx, f.app, f.org, project, "", "postgres", "shop", "")
 	f.must(err)
+	for name, more := range map[string]db.Workload{
+		"api":   {Environment: map[string]string{"DATABASE_URL": "postgres://" + db.ManagedDBContainerName(database.ID) + "/shop"}},
+		"files": {Environment: map[string]string{"DB_HOST": db.ManagedDBContainerName(database.ID)}, VolumeMounts: []db.VolumeMount{{Name: "data", MountPath: "/data"}}},
+		"other": {Environment: map[string]string{"DATABASE_URL": "postgres://elsewhere/shop"}},
+	} {
+		more.ProjectID, more.Name, more.ImageOrSource, more.Runtime, more.MemoryLimitMB, more.ContainerPort, more.ReplicaCount = project, name, "nginx:1", "container", 64, 80, 1
+		_, err := db.CreateWorkload(f.ctx, f.app, f.org, more, actor)
+		f.must(err)
+	}
+	apps, err := db.ListManagedDatabaseApps(f.ctx, f.app, f.org, database)
+	f.must(err)
+	stays := map[string]bool{}
+	for _, app := range apps {
+		stays[app.Name] = app.Stays
+	}
+	if len(stays) != 2 || stays["api"] || !stays["files"] {
+		t.Fatalf("the apps of the database: %+v", apps)
+	}
 	plan := func(node string) *db.DesiredManagedDatabase {
 		t.Helper()
 		items, err := db.ListDesiredManagedDatabasesForNode(f.ctx, f.app, f.org, node)
@@ -53,6 +71,17 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 			t.Fatalf("replicas: %+v", items)
 		}
 		return items[0]
+	}
+	task := func() (found db.Task) {
+		t.Helper()
+		tasks, err := db.ListTasks(f.ctx, f.app, f.org)
+		f.must(err)
+		for _, item := range tasks {
+			if item.TargetID == database.ID {
+				found = item
+			}
+		}
+		return found
 	}
 	refused := func(err error, want string) {
 		t.Helper()
@@ -97,6 +126,9 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 	}
 	if items, err := db.ListManagedReplicas(f.ctx, f.app, other, database.ID); err != nil || len(items) != 0 {
 		t.Fatalf("another organization sees %v, %v", items, err)
+	}
+	if copying := task(); copying.Kind != "replica" || copying.Step != "copying" || copying.Fail {
+		t.Fatalf("%+v", copying)
 	}
 	primary, copied := plan(first).Replication, plan(second)
 	if primary.Role != "primary" || copied.Replication.Role != "replica" || primary.Generation != copied.Replication.Generation {
@@ -144,6 +176,9 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 	// The replica lacks data: the main one starts again.
 	_, err = db.PromoteManagedReplica(f.ctx, f.app, f.org, database.ID, false, actor)
 	f.must(err)
+	if moving := task(); moving.Kind != "replica_switch" || moving.Step != "stopping" || moving.From != "first" || moving.To != "second" {
+		t.Fatalf("%+v", moving)
+	}
 	stop := plan(first)
 	if stop.Replication.Role != "stop_primary" || plan(second).Replication.Role != "replica" {
 		t.Fatalf("%+v", stop.Replication)
@@ -159,7 +194,12 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 		t.Fatalf("%+v", promote)
 	}
 	report(second, "ready", &db.ObservedReplication{Generation: promote.Generation, State: "incomplete", Error: "50 bytes are missing"})
-	if r := replica(); r.Status != "ready" || !strings.Contains(r.LastError, "50 bytes") || plan(first).Replication.Role != "primary" {
+	report(second, "ready", &db.ObservedReplication{Generation: plan(second).Replication.Generation, State: "following", LSN: 100, Connected: true})
+	// The reason stays when the replica says that it is well.
+	if failed := task(); failed.Kind != "replica_switch" || !failed.Fail || !strings.Contains(failed.Detail, "50 bytes") {
+		t.Fatalf("%+v", failed)
+	}
+	if r := replica(); r.Status != "ready" || !strings.Contains(r.SwitchError, "50 bytes") || r.LastError != "" || plan(first).Replication.Role != "primary" {
 		t.Fatalf("%+v", r)
 	}
 

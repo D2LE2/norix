@@ -120,7 +120,13 @@ Una base de datos PostgreSQL puede tener una **réplica**: una segunda copia en 
 
 **No sustituye a las copias de seguridad.** Si alguien borra una tabla por error, la réplica también la borra.
 
-Necesitas dos servidores en la [red privada](./network.md#red-privada-wireguard-48). Por ahora se maneja con la CLI o la API, no en el panel.
+Necesitas dos servidores en la [red privada](./network.md#red-privada-wireguard-48).
+
+1. Abre la base de datos, entra en **Réplica** y pulsa **Añadir una réplica** (owner o admin).
+2. Elige el nodo. Norix propone el que tiene más disco libre.
+3. Espera a que diga **Al día**. La página siempre dice hasta qué momento lo tiene todo la réplica.
+
+Con la CLI:
 
 ```bash
 norix databases replica add shop               # o --node NOMBRE para elegir el servidor
@@ -131,19 +137,21 @@ La base de datos principal no se para ni se reinicia. La primera copia puede tar
 
 ### Pasar la réplica a principal
 
+Pulsa **Pasar a principal**. Antes de cambiar nada, Norix dice qué apps van con la base de datos y cuáles no pueden. Si el nodo de la principal no responde, un aviso rojo lo dice en la página de la base de datos, con el mismo botón. Con la CLI:
+
 ```bash
 norix databases replica promote shop           # dice qué pasaría
 norix databases replica promote shop --yes
 ```
 
 - **Los dos servidores funcionan** (por ejemplo, quieres vaciar uno): la base de datos se para unos segundos, la réplica recibe los últimos datos y ocupa su lugar. **No se pierde nada.** Si a la réplica le falta algo, la principal arranca otra vez y Norix dice por qué.
-- **El servidor de la principal no responde**: Norix dice hasta qué momento lo tiene todo la réplica. Lo que se escribió después se puede perder. Añade `--primary-is-lost` solo si ese servidor está apagado o lo has perdido. Si solo está sin red, sus apps todavía pueden escribir allí, y esos datos no llegan a la nueva.
+- **El servidor de la principal no responde**: Norix dice hasta qué momento lo tiene todo la réplica. Lo que se escribió después se puede perder. En el panel hay que confirmarlo y escribir el nombre de la base de datos; en la CLI, añade `--primary-is-lost`. Hazlo solo si ese servidor está apagado o lo has perdido. Si solo está sin red, sus apps todavía pueden escribir allí, y esos datos no llegan a la nueva.
 
-La dirección de la base de datos no cambia. En menos de un minuto, Norix despliega en el servidor nuevo las apps que tienen esa dirección en sus variables. Las apps con volúmenes y las de Compose no se pueden mover solas: `norix databases show` dice cuáles son.
+La dirección de la base de datos no cambia. En menos de un minuto, Norix despliega en el servidor nuevo las apps que tienen esa dirección en sus variables. Las apps con volúmenes y las de Compose no se pueden mover solas: la página de la base de datos y `norix databases show` dicen cuáles son.
 
 ### Cuando vuelve el servidor antiguo
 
-Norix para su base de datos antigua, que no vuelve a aceptar datos. Los que tenía siguen en el volumen que dice `norix databases show`, por si necesitas algo de los últimos segundos. Para volver a tener una réplica, usa `replica add`: puede estar en ese mismo servidor. Cuando no necesites los datos antiguos, borra allí el volumen con `docker volume rm NOMBRE`.
+Norix para su base de datos antigua, que no vuelve a aceptar datos. Los que tenía siguen en el volumen que dice la página de la base de datos, en **La principal de antes**, por si necesitas algo de los últimos segundos. Para volver a tener una réplica, pulsa allí **Añadir una réplica**: puede estar en ese mismo servidor. Cuando no necesites los datos antiguos, borra allí el volumen con `docker volume rm NOMBRE`.
 
 Si eliminas ese servidor de Norix antes de que vuelva, Norix ya no puede decirle nada: apágalo del todo.
 
@@ -163,7 +171,7 @@ Si [restauras el panel](./ops.md#restaurar) desde una copia hecha **antes** de c
 - Mientras tiene réplica, Docker no arranca solo la principal al reiniciar el servidor: lo hace el agente, cuando llega al panel. Así una principal antigua nunca vuelve sola.
 - La copia va siempre cifrada, con un usuario que solo puede copiar, y el puerto solo existe en la red privada. Si el servidor de la principal tiene un cortafuegos, deja entrar esa red: `ufw allow in on wg-norix`.
 - Las copias de seguridad que solo están en el servidor antiguo se quedan allí. [Guárdalas también fuera](./ops.md#dónde-se-guardan).
-- Para eliminar la base de datos, quita antes su réplica: `norix databases replica rm shop --yes`. También sirve para dejar un cambio a medias; la principal arranca otra vez cuando el servidor de la réplica confirma que se paró. Si ese servidor está perdido, elimínalo en **Nodos**.
+- Para eliminar la base de datos, quita antes su réplica, en **Réplica** o con `norix databases replica rm shop --yes`. También sirve para dejar un cambio a medias; la principal arranca otra vez cuando el servidor de la réplica confirma que se paró. Si ese servidor está perdido, elimínalo en **Nodos**.
 - Actualiza antes los agentes de los dos servidores.
 
 ## Ops

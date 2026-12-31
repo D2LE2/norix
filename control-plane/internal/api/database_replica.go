@@ -14,7 +14,7 @@ import (
 func replicaToProto(r db.ManagedReplica) *paasv1.ManagedDatabaseReplica {
 	out := &paasv1.ManagedDatabaseReplica{
 		Id: r.ID, NodeId: r.NodeID, NodeName: r.NodeName, Status: r.Status, LastError: r.LastError, Connected: r.Connected,
-		BehindBytes: r.BehindBytes, VolumeName: r.VolumeName, CreatedAt: r.CreatedAt.Unix(), Stopped: r.Stopped,
+		BehindBytes: r.BehindBytes, VolumeName: r.VolumeName, CreatedAt: r.CreatedAt.Unix(), Stopped: r.Stopped, SwitchError: r.SwitchError,
 	}
 	if r.SafeUntil != nil {
 		out.SafeUntil = r.SafeUntil.Unix()

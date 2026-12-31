@@ -33,6 +33,7 @@ export function ConfirmDestructiveDialog({
   confirmText,
   actionLabel,
   busyLabel,
+  ready = true,
   onConfirm,
   success,
   onDone,
@@ -47,6 +48,8 @@ export function ConfirmDestructiveDialog({
   confirmText?: string
   actionLabel: string
   busyLabel?: string
+  /** False while something in `children` still has to be accepted. */
+  ready?: boolean
   onConfirm: () => Promise<unknown>
   /** Say what really happened: many deletes are only accepted here and finish later. */
   success: string
@@ -68,8 +71,9 @@ export function ConfirmDestructiveDialog({
   }, [open])
 
   const matches = !confirmText || typed.trim() === confirmText
+  const canRun = matches && ready && !busy
   async function run() {
-    if (!matches || busy) return
+    if (!canRun) return
     setBusy(true)
     setError('')
     try {
@@ -146,7 +150,7 @@ export function ConfirmDestructiveDialog({
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{t('ui.cancel')}</AlertDialogCancel>
-          <Button type="button" variant="destructive" disabled={!matches || busy} onClick={() => void run()}>
+          <Button type="button" variant="destructive" disabled={!canRun} onClick={() => void run()}>
             {busy ? <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden /> : null}
             {busy && busyLabel ? busyLabel : actionLabel}
           </Button>
