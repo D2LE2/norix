@@ -153,7 +153,7 @@ func TestLiveSandboxFork(t *testing.T) {
 		}
 		all := append(forks, s)
 		seen := map[string]bool{}
-		for _, what := range []string{"hostname", "hostname -i", "cat /sys/class/net/eth0/address", "head -c 32 /dev/urandom | base64", "cat /etc/machine-id", "cat /proc/sys/kernel/random/boot_id"} {
+		for _, what := range []string{"hostname", "hostname -i", "ip link show eth0 | grep ether", "head -c 32 /dev/urandom | base64", "cat /etc/machine-id", "cat /proc/sys/kernel/random/boot_id"} {
 			if files && (strings.Contains(what, "machine-id") || strings.Contains(what, "boot_id")) {
 				continue // A container has the kernel of the node, and its files are the same.
 			}
