@@ -28,6 +28,13 @@ pub(crate) struct Copied {
     pub bytes: u64,
 }
 
+fn slow_disk() -> Value {
+    match disk_speed() {
+        0 => Value::Null,
+        speed => json!({"bandwidth": {"size": speed, "refill_time": 1000}}),
+    }
+}
+
 impl Vms {
     /// From a copy of the memory. The file with the memory is only read, and its pages come when somebody uses
     /// them, so many micro-VMs of the same copy share them.
@@ -54,10 +61,7 @@ impl Vms {
             card["tap"] = name.into();
         }
         // The limits of this node, and not of the one that made the copy.
-        let slow = match disk_speed() {
-            0 => Value::Null,
-            speed => json!({"bandwidth": {"size": speed, "refill_time": 1000}}),
-        };
+        let slow = slow_disk();
         for disk in config["disks"].as_array_mut().into_iter().flatten() {
             disk["rate_limiter_config"] = slow.clone();
         }
@@ -99,7 +103,9 @@ impl Vms {
     /// While it runs. They are the same files that `spawn` put there.
     pub(crate) async fn plug_volumes(&self, id: &str, count: usize) -> Result<()> {
         for n in 0..count {
-            let disk = json!({"path": format!("/volume{n}"), "image_type": "Raw", "sparse": true});
+            let disk = json!({
+                "path": format!("/volume{n}"), "image_type": "Raw", "sparse": true, "rate_limiter_config": slow_disk(),
+            });
             self.order(id, "add-disk", Some(disk)).await?;
         }
         Ok(())
