@@ -1,7 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { FitAddon } from '@xterm/addon-fit'
-import { Terminal } from '@xterm/xterm'
-import '@xterm/xterm/css/xterm.css'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2Icon, TerminalSquare } from 'lucide-react'
 import {
   AlertDialog,
@@ -18,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { getNodeShellFeatures, openNodeShell } from '../services/nodes-api'
 import { sessionStore } from '../../auth/services/session'
 import { useLocale } from '../../../shared/i18n'
+import { useTerminal } from './use-terminal'
 
 type ShellPanelProps = { nodeId: string; workloadId?: string; mode: 'host' | 'workload' }
 
@@ -108,8 +106,6 @@ export function NodeShellPanel({ nodeId, workloadId = '', mode }: ShellPanelProp
 
 function ShellTerminal({ nodeId, workloadId, mode }: ShellPanelProps) {
   const { t, apiError } = useLocale()
-  const box = useRef<HTMLDivElement | null>(null)
-  const term = useRef<Terminal | null>(null)
   const socket = useRef<WebSocket | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -119,36 +115,17 @@ function ShellTerminal({ nodeId, workloadId, mode }: ShellPanelProps) {
   function send(frame: Record<string, unknown>) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(frame))
   }
-  const onInput = useEffectEvent((data: string) => send({ type: 'stdin', data: encode(data) }))
-  const onSize = useEffectEvent((size: { cols: number; rows: number }) => send({ type: 'resize', ...size }))
-
-  useEffect(() => {
-    const terminal = new Terminal({
-      cursorBlink: true,
-      fontSize: 14,
-      theme: { background: '#0b1220', foreground: '#e2e8f0' },
-    })
-    const fit = new FitAddon()
-    terminal.loadAddon(fit)
-    terminal.open(box.current!)
-    terminal.onData((data) => onInput(data))
-    terminal.onResize((size) => onSize(size))
-    const observer = new ResizeObserver(() => fit.fit())
-    observer.observe(box.current!)
-    term.current = terminal
-    return () => {
-      observer.disconnect()
-      // Leaving the page closes the shell in the node.
+  const { box, term } = useTerminal({
+    label: t('application.menu.terminal'),
+    onInput: (data) => send({ type: 'stdin', data: encode(data) }),
+    onSize: (size) => send({ type: 'resize', ...size }),
+    // Leaving the page closes the shell in the node.
+    onLeave: () => {
       const ws = socket.current
       socket.current = null
       ws?.close()
-      terminal.dispose()
-    }
-  }, [])
-
-  useEffect(() => {
-    term.current?.textarea?.setAttribute('aria-label', t('application.menu.terminal'))
-  }, [t])
+    },
+  })
 
   async function connectSession() {
     const terminal = term.current!

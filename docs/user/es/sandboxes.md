@@ -13,7 +13,13 @@ sudo ./scripts/install-gvisor.sh        # en una copia del repositorio, en el no
 sudo systemctl restart norix-agent      # el agent prueba gVisor antes de ofrecerlo
 ```
 
-Después, con la CLI:
+En el panel, los propietarios y administradores abren **Sandboxes** y pulsan **Nuevo sandbox**:
+
+1. Elige si es para ejecutar código o para [un agente de programación](#agentes-de-programación), con qué empieza, a qué puede salir en internet y cuándo se borra. Encima del botón, Norix dice en qué nodo estará y con qué aislamiento.
+2. Su página se abre en la **terminal**. Si recargas la página, vuelve la misma terminal.
+3. **Archivos** sube, descarga y borra, mientras el sandbox está en marcha. **Internet** y **Puertos** cambian a qué llega y quién llega a él. El botón de arriba lo para y lo arranca, le da más tiempo o lo borra.
+
+Con la CLI:
 
 ```bash
 # Crear, ejecutar y destruir. El código de salida es el del comando.
@@ -140,6 +146,8 @@ En el WebSocket, pon el nombre en el primer mensaje, `{"columns":80,"rows":24,"s
 ## Agentes de programación
 
 Un agente de programación ejecuta comandos sin preguntar. En un sandbox no puede tocar tu servidor, y solo alcanza su modelo y lo que permitas:
+
+En el panel: **Nuevo sandbox → Un agente de programación**, con la clave de tu modelo. Se abre la terminal y enseña la instalación, unos minutos la primera vez. Si falla, dice por qué, con **Probar otra vez**. Con la CLI:
 
 ```bash
 norix sandbox agents                      # Los que hay, y la clave que necesita cada uno

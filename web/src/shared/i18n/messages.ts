@@ -13,6 +13,7 @@ import { en as access } from './modules/access'
 import { en as settings } from './modules/settings'
 import { en as auth } from './modules/auth'
 import type { en as outside } from './modules/outside'
+import type { en as sandboxes } from './modules/sandboxes'
 
 export type Locale = 'en' | 'es'
 
@@ -420,7 +421,7 @@ const en = {
   ...auth,
 } as const
 
-export type MessageKey = keyof typeof en | keyof typeof outside
+export type MessageKey = keyof typeof en | keyof typeof outside | keyof typeof sandboxes
 
 /** English is always there: it is also what a text shows until the other language arrives. */
 export const messages: { en: Partial<Record<MessageKey, string>>; es?: Record<MessageKey, string> } = { en }
@@ -601,9 +602,10 @@ export function localizeApiError(locale: Locale, cause: unknown): string {
   const raw = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : ''
   const code = /^\[([a-z_]+)\] /.exec(raw)?.[1]
   const msg = raw.replace(/^\[[a-z_]+\] /, '').trim()
-  if (NETWORK_ERROR.test(msg) || code === 'unavailable') return formatMessage(locale, 'error.network')
+  if (NETWORK_ERROR.test(msg)) return formatMessage(locale, 'error.network')
   const known = KNOWN_ERRORS.find(([pattern]) => pattern.test(msg))
   if (known) return formatMessage(locale, known[1], known[0].exec(msg)?.groups)
+  if (code === 'unavailable') return formatMessage(locale, 'error.network')
   if (code === 'internal' || code === 'unknown') return formatMessage(locale, 'error.internal')
   if (code === 'not_found') return formatMessage(locale, 'error.notFound')
   if (code === 'permission_denied') return formatMessage(locale, 'error.permission')

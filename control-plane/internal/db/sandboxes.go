@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -190,6 +191,10 @@ func insertSandbox(ctx context.Context, tx pgx.Tx, tenantID string, sandbox Sand
 		tenantID, sandbox.ProjectID, sandbox.Name, sandbox.Template, sandbox.TTLSeconds, sandbox.CPU, sandbox.MemoryMB, sandbox.EgressMode,
 		nonNil(sandbox.EgressAllow), expires, sandbox.NodeID, sandbox.Isolation, sandbox.Tier, sandbox.IdleSeconds, sandbox.DiskMB,
 		nonNilMap(sandbox.Env), secrets, sandbox.AgentAllow, sandbox.IdentityAudience).Scan(&id); err != nil {
+		var conflict *pgconn.PgError
+		if errors.As(err, &conflict) && conflict.Code == "23505" {
+			return Sandbox{}, fmt.Errorf("%w: this project already has a sandbox called %s", ErrInvalidSandbox, sandbox.Name)
+		}
 		return Sandbox{}, fmt.Errorf("create sandbox: %w", err)
 	}
 	return oneSandbox(ctx, tx, id)

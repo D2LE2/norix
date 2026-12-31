@@ -25,6 +25,7 @@ const (
 	SandboxService_ExecSandbox_FullMethodName       = "/v1.SandboxService/ExecSandbox"
 	SandboxService_RunSandbox_FullMethodName        = "/v1.SandboxService/RunSandbox"
 	SandboxService_GetSandbox_FullMethodName        = "/v1.SandboxService/GetSandbox"
+	SandboxService_GetSandboxPlace_FullMethodName   = "/v1.SandboxService/GetSandboxPlace"
 	SandboxService_StartSandbox_FullMethodName      = "/v1.SandboxService/StartSandbox"
 	SandboxService_StopSandbox_FullMethodName       = "/v1.SandboxService/StopSandbox"
 	SandboxService_ExtendSandbox_FullMethodName     = "/v1.SandboxService/ExtendSandbox"
@@ -50,6 +51,7 @@ type SandboxServiceClient interface {
 	ExecSandbox(ctx context.Context, in *ExecSandboxRequest, opts ...grpc.CallOption) (*ExecSandboxResponse, error)
 	RunSandbox(ctx context.Context, in *RunSandboxRequest, opts ...grpc.CallOption) (*RunSandboxResponse, error)
 	GetSandbox(ctx context.Context, in *GetSandboxRequest, opts ...grpc.CallOption) (*GetSandboxResponse, error)
+	GetSandboxPlace(ctx context.Context, in *GetSandboxPlaceRequest, opts ...grpc.CallOption) (*GetSandboxPlaceResponse, error)
 	StartSandbox(ctx context.Context, in *StartSandboxRequest, opts ...grpc.CallOption) (*StartSandboxResponse, error)
 	StopSandbox(ctx context.Context, in *StopSandboxRequest, opts ...grpc.CallOption) (*StopSandboxResponse, error)
 	ExtendSandbox(ctx context.Context, in *ExtendSandboxRequest, opts ...grpc.CallOption) (*ExtendSandboxResponse, error)
@@ -127,6 +129,16 @@ func (c *sandboxServiceClient) GetSandbox(ctx context.Context, in *GetSandboxReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetSandboxResponse)
 	err := c.cc.Invoke(ctx, SandboxService_GetSandbox_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxPlace(ctx context.Context, in *GetSandboxPlaceRequest, opts ...grpc.CallOption) (*GetSandboxPlaceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSandboxPlaceResponse)
+	err := c.cc.Invoke(ctx, SandboxService_GetSandboxPlace_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -282,6 +294,7 @@ type SandboxServiceServer interface {
 	ExecSandbox(context.Context, *ExecSandboxRequest) (*ExecSandboxResponse, error)
 	RunSandbox(context.Context, *RunSandboxRequest) (*RunSandboxResponse, error)
 	GetSandbox(context.Context, *GetSandboxRequest) (*GetSandboxResponse, error)
+	GetSandboxPlace(context.Context, *GetSandboxPlaceRequest) (*GetSandboxPlaceResponse, error)
 	StartSandbox(context.Context, *StartSandboxRequest) (*StartSandboxResponse, error)
 	StopSandbox(context.Context, *StopSandboxRequest) (*StopSandboxResponse, error)
 	ExtendSandbox(context.Context, *ExtendSandboxRequest) (*ExtendSandboxResponse, error)
@@ -322,6 +335,9 @@ func (UnimplementedSandboxServiceServer) RunSandbox(context.Context, *RunSandbox
 }
 func (UnimplementedSandboxServiceServer) GetSandbox(context.Context, *GetSandboxRequest) (*GetSandboxResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSandbox not implemented")
+}
+func (UnimplementedSandboxServiceServer) GetSandboxPlace(context.Context, *GetSandboxPlaceRequest) (*GetSandboxPlaceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSandboxPlace not implemented")
 }
 func (UnimplementedSandboxServiceServer) StartSandbox(context.Context, *StartSandboxRequest) (*StartSandboxResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartSandbox not implemented")
@@ -487,6 +503,24 @@ func _SandboxService_GetSandbox_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SandboxServiceServer).GetSandbox(ctx, req.(*GetSandboxRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_GetSandboxPlace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSandboxPlaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).GetSandboxPlace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_GetSandboxPlace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).GetSandboxPlace(ctx, req.(*GetSandboxPlaceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -748,6 +782,10 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetSandbox",
 			Handler:    _SandboxService_GetSandbox_Handler,
+		},
+		{
+			MethodName: "GetSandboxPlace",
+			Handler:    _SandboxService_GetSandboxPlace_Handler,
 		},
 		{
 			MethodName: "StartSandbox",

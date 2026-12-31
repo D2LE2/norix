@@ -28,6 +28,7 @@ for (const look of LOOKS) {
       await page.waitForLoadState('networkidle')
       await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible()
       await expect(page.locator('main [aria-busy=true]')).toHaveCount(0)
+      if (name === 'sandbox') await expect(page.getByTestId('sandbox-terminal')).toContainText('42')
       await page.evaluate(async () => {
         await document.fonts.ready
         // Chromium places the text of a <select> once, maybe with the font of before: one pixel higher or lower.

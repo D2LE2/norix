@@ -24,32 +24,9 @@ test.describe('Sandboxes, previews and functions (#307)', () => {
     await expect(page.getByRole('link', { name: 'See norix-1' })).toHaveAttribute('href', '/nodes')
     await page.goto('/sandboxes')
     await expect(page.getByRole('heading', { name: 'Sandboxes are off' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create a sandbox' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'New sandbox' })).toHaveCount(0)
     await page.goto('/nodes')
     await expect(page.getByText('This panel runs nothing on its own server.')).toBeVisible()
-  })
-
-  test('a sandbox is created with three answers, and its page says how to use it', async ({ page }) => {
-    const answers = { ...project, 'SandboxService/ListSandboxes': { sandboxes: [] as object[], available: true } }
-    await fake(page, answers)
-    let sent: object = {}
-    await page.route('**/v1.SandboxService/CreateSandbox', (route) => {
-      sent = route.request().postDataJSON()
-      answers['SandboxService/ListSandboxes'].sandboxes.push(sandbox)
-      return route.fulfill({ json: { sandbox } })
-    })
-    await page.goto('/sandboxes')
-    await page.getByRole('button', { name: 'Create a sandbox' }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByLabel('Project')).toHaveCount(0) // there is only one
-    await dialog.getByLabel('Name').fill('try-script')
-    await dialog.getByLabel('Starts with').click()
-    await page.getByRole('option', { name: 'Python' }).click()
-    await dialog.getByRole('button', { name: 'Create a sandbox' }).click()
-    await expect(page).toHaveURL(/\/sandboxes\/abc$/)
-    expect(sent).toEqual({ projectId: 'p1', name: 'try-script', template: 'python', ttlSeconds: 3600 })
-    await expect(page.getByText('norix sandbox exec --id abc -- python -c "print(1 + 1)"')).toBeVisible()
-    await expect(page.getByText('It is deleted in 41 minutes').first()).toBeVisible()
   })
 
   test('the list only has what still exists, and deleting asks first', async ({ page }) => {
@@ -57,14 +34,15 @@ test.describe('Sandboxes, previews and functions (#307)', () => {
       sandbox,
       { ...sandbox, id: 'old', name: 'old-one', status: 'expired' },
       { ...sandbox, id: 'pool', name: 'warm-1' },
-    ] }, 'SandboxService/DestroySandbox': {} })
+    ] }, 'SandboxService/GetSandbox': { sandbox }, 'SandboxService/DestroySandbox': {} })
     await page.goto('/sandboxes')
     await expect(page.getByRole('row')).toHaveCount(2)
     await page.getByRole('link', { name: /try-script/ }).click()
-    await page.getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('button', { name: 'Delete' }).locator('visible=true').click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByText('Sandbox try-script deleted')).toBeVisible()
     await expect(page).toHaveURL(/\/sandboxes$/)
+    await page.route('**/v1.SandboxService/GetSandbox', (route) => route.fulfill({ json: { sandbox: { ...sandbox, status: 'expired' } } }))
     await page.goto('/sandboxes/old')
     await expect(page.getByText('This sandbox does not exist')).toBeVisible()
   })
@@ -72,9 +50,9 @@ test.describe('Sandboxes, previews and functions (#307)', () => {
   test('a server without Docker says so before anyone fills a form', async ({ page }) => {
     await fake(page, { ...project, 'SandboxService/ListSandboxes': {} })
     await page.goto('/sandboxes')
-    await expect(page.getByText('No server can create them yet')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Open the guide' })).toHaveAttribute('href', /sandboxes\.md$/)
-    await expect(page.getByRole('button', { name: 'Create a sandbox' })).toHaveCount(0)
+    await expect(page.getByText('No node can run sandboxes')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Connect a node' })).toHaveAttribute('href', '/nodes/new')
+    await expect(page.getByRole('button', { name: 'New sandbox' })).toHaveCount(0)
   })
 
   test('without configuration, the previews page gives the exact lines', async ({ page }) => {

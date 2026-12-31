@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { findLiterals } from './literals'
 import { es } from '../src/shared/i18n/es'
 import '../src/shared/i18n/outside'
+import '../src/shared/i18n/sandboxes'
 import { loadMessages, localizeApiError, messages } from '../src/shared/i18n/messages'
 
 // The words of the panel are listed in web/design/NORIX_UI.md. These are the ones that it stopped using.

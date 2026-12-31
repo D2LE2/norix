@@ -127,6 +127,35 @@ func ChooseSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) (Sandb
 	panic("a node without any of its tiers")
 }
 
+func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]SandboxNode, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network,
+		       n.id::text = ANY($1) AND n.status = 'online' AND NOT n.cordoned AND NOT n.draining, COUNT(s.id),
+		       LEAST(n.memory_free_mb, n.memory_total_mb - COALESCE(SUM(s.memory_mb) FILTER (WHERE s.state IN ('creating', 'running')), 0))
+		FROM nodes n LEFT JOIN sandboxes s ON s.node_id = n.id AND s.state NOT IN ('expired', 'deleted')
+		GROUP BY n.id ORDER BY n.name`, nonNil(connected))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (n SandboxNode, err error) {
+		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Usable, &n.Used, &n.FreeMB)
+	})
+}
+
+// SandboxPlace says where a sandbox would start now, and with which isolation.
+func SandboxPlace(ctx context.Context, pool *pgxpool.Pool, tenantID string, sandbox Sandbox, connected []string) (node, tier string, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		nodes, err := sandboxNodes(ctx, tx, connected)
+		if err != nil {
+			return err
+		}
+		chosen, isolation, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
+		node, tier = chosen.Name, isolation
+		return err
+	})
+	return node, tier, err
+}
+
 // CreateSandboxOnNode chooses among the connected nodes and saves the sandbox. The caller has to tell the node.
 func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID string, sandbox Sandbox, secrets map[string]string, connected []string) (item Sandbox, err error) {
 	encrypted, err := encodeEnvironmentJSON(secrets)
@@ -139,18 +168,7 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('sandbox ' || $1))`, tenantID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `
-			SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network,
-			       n.id::text = ANY($1) AND n.status = 'online' AND NOT n.cordoned AND NOT n.draining, COUNT(s.id),
-			       LEAST(n.memory_free_mb, n.memory_total_mb - COALESCE(SUM(s.memory_mb) FILTER (WHERE s.state IN ('creating', 'running')), 0))
-			FROM nodes n LEFT JOIN sandboxes s ON s.node_id = n.id AND s.state NOT IN ('expired', 'deleted')
-			GROUP BY n.id ORDER BY n.name`, nonNil(connected))
-		if err != nil {
-			return err
-		}
-		nodes, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (n SandboxNode, err error) {
-			return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Usable, &n.Used, &n.FreeMB)
-		})
+		nodes, err := sandboxNodes(ctx, tx, connected)
 		if err != nil {
 			return err
 		}

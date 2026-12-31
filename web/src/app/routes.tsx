@@ -75,7 +75,7 @@ export function AuthenticatedRoutes({
         <Route path="databases" element={<DatabasesPage />} />
         <Route path="databases/:databaseId/:section?" element={<DatabaseDetailPage />} />
         <Route path="sandboxes" element={<SandboxesPage />} />
-        <Route path="sandboxes/:sandboxId" element={<SandboxDetailPage />} />
+        <Route path="sandboxes/:sandboxId/:section?" element={<SandboxDetailPage />} />
         <Route path="repositories" element={<RepositoriesPage />} />
         <Route path="previews" element={<PreviewsPage />} />
         <Route path="previews/:previewId" element={<Navigate to="/previews" replace />} />
