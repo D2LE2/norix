@@ -586,6 +586,11 @@ func (service SandboxService) run(ctx context.Context, item db.Sandbox, argv []s
 const maxSandboxStdin = 1 << 20
 
 func (service SandboxService) StreamExecSandbox(ctx context.Context, request *paasv1.StreamExecSandboxRequest, out paasv1connect.SandboxServiceStreamExecSandboxServerStream) error {
+	return service.streamExec(ctx, request, request.GetCommand(), out.Send)
+}
+
+// streamExec saves `shown` in the history as the command.
+func (service SandboxService) streamExec(ctx context.Context, request *paasv1.StreamExecSandboxRequest, shown []string, send func(*paasv1.StreamExecSandboxResponse) error) error {
 	identity, err := service.mutator(ctx)
 	if err != nil {
 		return err
@@ -631,7 +636,7 @@ func (service SandboxService) StreamExecSandbox(ctx context.Context, request *pa
 		if chunk.Channel == sandboxhub.Stderr {
 			event.Event = &paasv1.StreamExecSandboxResponse_Stderr{Stderr: chunk.Data}
 		}
-		if err := out.Send(event); err != nil {
+		if err := send(event); err != nil {
 			return err
 		}
 	}
@@ -639,8 +644,8 @@ func (service SandboxService) StreamExecSandbox(ctx context.Context, request *pa
 	if err != nil {
 		return sandboxError("run a command", err)
 	}
-	service.saveCommand(ctx, item, request.GetCommand(), outcome)
-	return out.Send(&paasv1.StreamExecSandboxResponse{Event: &paasv1.StreamExecSandboxResponse_Exit{Exit: &paasv1.SandboxExit{Code: outcome.Code, TimedOut: outcome.TimedOut}}})
+	service.saveCommand(ctx, item, shown, outcome)
+	return send(&paasv1.StreamExecSandboxResponse{Event: &paasv1.StreamExecSandboxResponse_Exit{Exit: &paasv1.SandboxExit{Code: outcome.Code, TimedOut: outcome.TimedOut}}})
 }
 
 func (service SandboxService) RunSandbox(ctx context.Context, request *paasv1.RunSandboxRequest) (*paasv1.RunSandboxResponse, error) {

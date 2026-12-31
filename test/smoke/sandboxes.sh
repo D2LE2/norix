@@ -129,7 +129,7 @@ start_cp() {
   (cd "$WORK" && exec env DATABASE_URL="postgres://norix_app:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     HTTP_ADDR="127.0.0.1:${port}" NORIX_PANEL_ADDRESS="http://127.0.0.1:${port}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB=256 \
-    NORIX_PUBLIC_URL=https://panel.example.test \
+    NORIX_PUBLIC_URL=https://panel.example.test NORIX_E2B=1 \
     NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
     NORIX_BACKUP_S3_BUCKET=norix NORIX_BACKUP_S3_ENDPOINT="http://127.0.0.1:${S3_PORT}" \
     NORIX_BACKUP_S3_ACCESS_KEY_ID=smoke NORIX_BACKUP_S3_SECRET_ACCESS_KEY=smoke-secret \
@@ -263,6 +263,15 @@ log "the CLI does the same"
 (cd "$ROOT/sdk/go" && NORIX_API="$NORIX_CP_URL" go test -count=1 ./...) >"$WORK/go.log" 2>&1 || fail "Go: $(cat "$WORK/go.log")"
 until_is 0 there
 log "the SDKs do the same"
+
+# The SDKs of E2B (#417), as they are published.
+export E2B_API_KEY="$LIVE_TOKEN" E2B_API_URL="$NORIX_CP_URL/e2b/$NORIX_SANDBOX_PROJECT" E2B_SANDBOX_URL="$NORIX_CP_URL/e2b/$NORIX_SANDBOX_PROJECT"
+(cd "$ROOT/test/e2b" && bun install --frozen-lockfile && bun compat.ts) >"$WORK/e2b-ts.log" 2>&1 || fail "E2B for TypeScript: $(cat "$WORK/e2b-ts.log")"
+python3 -m venv "$WORK/e2b" && "$WORK/e2b/bin/pip" install -q --require-hashes -r "$ROOT/test/e2b/requirements.txt" >"$WORK/e2b-py.log" 2>&1 && \
+  "$WORK/e2b/bin/python" "$ROOT/test/e2b/compat.py" >>"$WORK/e2b-py.log" 2>&1 || fail "E2B for Python: $(cat "$WORK/e2b-py.log")"
+unset E2B_API_KEY E2B_API_URL E2B_SANDBOX_URL
+until_is 0 there
+log "the SDKs of E2B work with Norix"
 
 # The panel and the agent start again, and each one finds what the other has.
 ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"stays\",\"memoryMb\":128}" | jq -r .sandbox.id)"

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +30,7 @@ import (
 // both have. $1 is the path. The code 44 means that it does not exist.
 const (
 	sandboxMissing = 44
+	sandboxNoFile  = " does not exist in the sandbox"
 	maxSandboxList = 2000
 	maxSandboxPath = 4096
 
@@ -88,7 +90,7 @@ func sandboxScriptError(outcome sandboxOutcome, file string, stderr []byte) erro
 	case 0:
 		return nil
 	case sandboxMissing:
-		return db.SandboxProblemf(db.SandboxFileError, "%s does not exist in the sandbox", file)
+		return db.SandboxProblemf(db.SandboxFileError, "%s"+sandboxNoFile, file)
 	}
 	reason := strings.TrimSpace(strings.ToValidUTF8(string(stderr), ""))
 	if reason == "" {
@@ -138,6 +140,7 @@ func (service SandboxService) file(ctx context.Context, id, file, script string,
 const (
 	unixType      = 0o170000
 	unixDirectory = 0o040000
+	unixLink      = 0o120000
 )
 
 // parseSandboxFile reads "81a4 120 1766000000": the mode in hexadecimal, the size and the time.
@@ -222,13 +225,19 @@ func sandboxHTTPError(w http.ResponseWriter, err error) {
 	if status == 0 {
 		status = http.StatusInternalServerError
 	}
-	writeSandboxError(w, status, known.Code().String(), known.Message())
+	var problem *db.SandboxProblem
+	details := []map[string]string{}
+	if errors.As(err, &problem) { // The reason, as Connect sends it: v1.SandboxError has only one number.
+		value := base64.RawStdEncoding.EncodeToString([]byte{8, byte(problem.Reason)})
+		details = append(details, map[string]string{"type": "v1.SandboxError", "value": value})
+	}
+	writeSandboxError(w, status, known.Code().String(), known.Message(), details...)
 }
 
-func writeSandboxError(w http.ResponseWriter, status int, code, message string) {
+func writeSandboxError(w http.ResponseWriter, status int, code, message string, details ...map[string]string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
+	_ = json.NewEncoder(w).Encode(map[string]any{"code": code, "message": message, "details": details})
 }
 
 // sandboxRequest is what the handlers below have in common: who asks, and a sandbox that works.
