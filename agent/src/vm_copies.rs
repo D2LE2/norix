@@ -88,6 +88,15 @@ impl Vms {
         Ok(())
     }
 
+    /// While it runs. They are the same files that `spawn` put there.
+    pub(crate) async fn plug_volumes(&self, id: &str, count: usize) -> Result<()> {
+        for n in 0..count {
+            let disk = json!({"path": format!("/volume{n}"), "image_type": "Raw", "sparse": true});
+            self.order(id, "add-disk", Some(disk)).await?;
+        }
+        Ok(())
+    }
+
     /// Leaves the memory in its folder, with the micro-VM stopped in the middle and its disk complete. Whoever
     /// asks decides what comes next: `thaw`, or the end.
     async fn save_memory(&self, id: &str) -> Result<PathBuf> {
