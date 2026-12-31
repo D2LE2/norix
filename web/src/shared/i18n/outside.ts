@@ -11,6 +11,8 @@ addTexts(en, [
   [/^the region is like/, 'error.secrets.region'],
   [/^the panel needs a public address with https/, 'error.secrets.publicUrl'],
   [/^(?<n>\d+) stores at most$/, 'error.secrets.many'],
+  [/^some apps use it, and their next deploy would fail: (?<apps>.+)$/, 'error.secrets.used'],
+  [/^somebody changed this store/, 'error.secrets.changed'],
   [/^the store .* cannot be read: it was saved with another/, 'error.secrets.sealed'],
   [/^write a name of 80/, 'error.outside.name'],
   [/^the address of syslog is like/, 'error.outside.host'],

@@ -71,7 +71,7 @@ test('it says for which cloud it is on, and turning it off cleans what it wrote'
   await expect(page.getByRole('dialog').getByLabel('Provider')).toHaveValue(PROVIDER)
   await page.keyboard.press('Escape')
   await button(page, 'Turn off').click()
-  await expect(page.getByRole('alertdialog')).toContainText('in 30 minutes at most')
+  await expect(page.getByRole('alertdialog')).toContainText('no new permission after 30 minutes')
   const off = sent(page, 'SetWorkloadIdentity')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click()
   expect(await off).toEqual({ workloadId: 'a1' })

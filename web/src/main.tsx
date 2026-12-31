@@ -16,6 +16,12 @@ window.addEventListener('vite:preloadError', () => {
   window.location.reload()
 })
 
+// Another person signed in, or this one left, in another tab: this page still shows what it had, but its next
+// action would be of the other session. The event only comes from other tabs.
+window.addEventListener('storage', ({ key }) => {
+  if (key === 'norix_session_user') window.location.reload()
+})
+
 // Without them the page is in English, which is better than no page.
 await loadMessages(readStoredLocale()).catch(() => undefined)
 

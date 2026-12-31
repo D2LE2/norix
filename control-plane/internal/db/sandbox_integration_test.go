@@ -201,3 +201,50 @@ func TestWarmSandboxIsWhatTheUserAsked(t *testing.T) {
 		t.Fatal("started sandbox not removed")
 	}
 }
+
+func TestSandboxPlaceAndName(t *testing.T) {
+	f := newAdoptFixture(t)
+	asked := db.Sandbox{ProjectID: "any", Name: "any", MemoryMB: 512}
+	if _, _, err := db.SandboxPlace(f.ctx, f.app, f.org, asked, nil); err == nil || !strings.Contains(err.Error(), "no node can run sandboxes") {
+		t.Fatalf("without a node: %v", err)
+	}
+	f.exec(`UPDATE nodes SET sandbox_tiers = '{container}', memory_total_mb = 4000, memory_free_mb = 3000 WHERE id = $1::uuid`, f.node)
+	node, tier, err := db.SandboxPlace(f.ctx, f.app, f.org, asked, []string{f.node})
+	if err != nil || node != "node-1" || tier != db.SandboxTierContainer {
+		t.Fatalf("%q %q %v", node, tier, err)
+	}
+	var project string
+	f.must(f.admin.QueryRow(f.ctx, `SELECT project_id::text FROM workloads WHERE id = $1::uuid`, f.workload).Scan(&project))
+	wanted, err := db.NormalizeSandbox(db.Sandbox{ProjectID: project, Name: "lab"})
+	f.must(err)
+	_, err = db.CreateSandboxOnNode(f.ctx, f.app, f.org, wanted, nil, []string{f.node})
+	f.must(err)
+	if _, err = db.CreateSandboxOnNode(f.ctx, f.app, f.org, wanted, nil, []string{f.node}); !errors.Is(err, db.ErrInvalidSandbox) || !strings.Contains(err.Error(), "already has a sandbox called lab") {
+		t.Fatalf("the same name twice: %v", err)
+	}
+	// Its secrets end with it.
+	for name, end := range map[string]func(id string){
+		"deleted": func(id string) { _, err := db.MoveSandbox(f.ctx, f.app, f.org, id, db.SandboxDeleted); f.must(err) },
+		"expired": func(id string) {
+			f.exec(`UPDATE sandboxes SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1::uuid`, id)
+			_, err := db.GCExpiredSandboxes(f.ctx, f.app, f.org)
+			f.must(err)
+		},
+		"node": func(string) {
+			_, err := db.DestroySandboxesOfNode(f.ctx, f.app, f.org, f.node, db.AuditActor{})
+			f.must(err)
+		},
+	} {
+		wanted.Name = "secret-" + name
+		item, err := db.CreateSandboxOnNode(f.ctx, f.app, f.org, wanted, map[string]string{"API_KEY": "k"}, []string{f.node})
+		f.must(err)
+		end(item.ID)
+		if item, err = db.GetSandbox(f.ctx, f.app, f.org, item.ID); err != nil || len(item.SecretNames) != 0 || db.SandboxWanted(item.State) != "" {
+			t.Fatalf("%s: %+v, %v", name, item, err)
+		}
+	}
+	other, _ := seedTenant(t, f.ctx, f.admin, "other", t.Name()+f.org+"@example.com")
+	if _, _, err := db.SandboxPlace(f.ctx, f.app, other, asked, []string{f.node}); err == nil {
+		t.Fatal("another organization would use the node")
+	}
+}

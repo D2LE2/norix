@@ -19,7 +19,8 @@ export const problems = (page: Page) =>
       if (!parent) found.push(`outside of the screen: ${say(item)}`)
     }
     for (const item of document.querySelectorAll('main button, main table a, main input, main select, main textarea')) {
-      if (!seen(item)) continue
+      // The field of a terminal is as small as one letter, and its box is what is pressed.
+      if (!seen(item) || item.closest('.xterm')) continue
       const { width, height } = item.getBoundingClientRect()
       const labels = (item as HTMLInputElement).labels
       if (!labels?.length && Math.min(width, height) < 24) found.push(`too small, ${Math.round(width)}x${Math.round(height)}: ${say(item)}`)

@@ -96,6 +96,15 @@ const DRAINS = [
   { id: 'dr2', name: 'siem', projectId: 'p1', workloadId: 'a1', kind: 'syslog', target: 'logs.example.com:6514', logs: true, enabled: true, nodes: [drainNode('fra-1', 52000), drainNode(NODES[1].name, 31000, { dropped: '140', waitingBytes: String(12 * 1048576), lastError: 'the destination does not answer' })] },
 ]
 const audit = (id: number, minutes: number, actorName: string, action: string, resourceName = '') => ({ id: String(id), at: String(seconds(-minutes)), actorName, actorEmail: actorName ? `${actorName.toLowerCase()}@example.com` : '', action, resourceName })
+const sandbox = (id: string, name: string, minutes: number, more = {}) => ({
+  id, name, projectId: 'p1', template: 'python', status: 'ready', state: 'SANDBOX_STATE_RUNNING', memoryMb: 512, cpu: 1, diskMb: 5120, egressMode: 'restricted', tier: 'gvisor', nodeId: 'n1', nodeName: 'fra-1', expiresAt: String(seconds(minutes)), ...more,
+})
+const SANDBOXES = [
+  sandbox('sb1', 'try-script', 41, { egressAllow: ['pypi.org:443', 'files.pythonhosted.org:443'], secretNames: ['API_KEY'], ports: [{ port: 8000, access: 'token', url: 'https://8000-sb1.sandbox.example.com' }] }),
+  sandbox('sb2', 'helper', 1300, { template: 'agent:aider', agent: 'aider', memoryMb: 1024 }),
+  sandbox('sb3', 'report', 25, { template: 'go', tier: 'container', nodeName: NODES[1].name, state: 'SANDBOX_STATE_STOPPED' }),
+  sandbox('sb4', 'old', 120, { state: 'SANDBOX_STATE_FAILED', stateMessage: 'it wrote more than its disk' }),
+]
 const RPC: Record<string, unknown> = {
   'MetricsService/ListLogDrains': { drains: DRAINS },
   'AuditService/ListAuditEvents': { more: true, events: [audit(9, 2, 'Ana', 'workload.deployed', 'web'), audit(8, 40, 'Luis', 'application_variable.upsert', 'mailer'), audit(7, 95, '', 'edge.active'), audit(6, 300, 'Ana', 'user.invited', 'eva@example.com'), audit(5, 400, 'Ana', 'something.new', 'orders')] },
@@ -134,7 +143,14 @@ const RPC: Record<string, unknown> = {
     database: DATABASE, operations: [],
     replicas: [{ id: 're1', nodeId: 'n2', nodeName: NODES[1].name, status: 'ready', connected: false, safeUntil: String(seconds(-95)), volumeName: 'norix-mdb-d1-data-x1' }],
   },
-  'SandboxService/ListSandboxes': { available: true, sandboxes: [{ id: 'sb1', projectId: 'p1', name: 'try-script', template: 'python', status: 'ready', memoryMb: 512, cpu: 1, egressMode: 'restricted', expiresAt: String(seconds(41)) }] },
+'SandboxService/ListSandboxes': { available: true, sandboxes: SANDBOXES },
+  'SandboxService/GetSandbox': { sandbox: SANDBOXES[0], portsAvailable: true },
+  'SandboxService/GetSandboxPlace': { nodeName: 'fra-1', tier: 'gvisor' },
+  'SandboxService/ListSandboxAgents': { agents: [
+    { id: 'aider', name: 'Aider', version: '0.86.2', license: 'Apache-2.0', about: { en: 'Edits the files of a Git repository with you, and commits each change.', es: 'Edita contigo los archivos de un repositorio de Git y guarda cada cambio.' }, providers: [{ name: 'OpenAI', secret: 'OPENAI_API_KEY' }, { name: 'Anthropic', secret: 'ANTHROPIC_API_KEY' }] },
+    { id: 'freehand', name: 'FreeHand', version: '0.2.1', license: 'MIT', about: { en: 'One tool only, the terminal. In alpha.', es: 'Una sola herramienta, la terminal. En fase alfa.' }, providers: [{ name: 'Anthropic', secret: 'ANTHROPIC_API_KEY' }] },
+  ] },
+  'SandboxService/ListSandboxFiles': { files: [{ path: '/root/data', directory: true, modifiedAt: String(seconds(-4)) }, { path: '/root/main.py', sizeBytes: '1830', modifiedAt: String(seconds(-9)) }, { path: '/root/a-file-with-a-very-long-name-that-has-to-fit-in-a-phone.csv', sizeBytes: '73400320', modifiedAt: String(seconds(-90)) }] },
   'PreviewService/ListPreviews': { configured: true, previews: [{ id: 'pr1', projectId: 'p1', repo: 'acme/shop', prNumber: 128, status: 'ready', previewUrl: 'https://pr-128.preview.example.com', appId: 'a1', createdAt: String(seconds(-100)), expiresAt: String(seconds(600)) }] },
   'WasmService/ListWasmFunctions': { functions: [{ id: 'f1', projectId: 'p1', name: 'hash', imageRef: 'ghcr.io/acme/hash:v1', status: 'ready' }] },
   'TeamService/ListSecretStores': { stores: [
@@ -158,7 +174,7 @@ export const PAGES = {
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
   network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', 'outside-secrets': '/access/secrets', 'outside-secret': '/access/secrets/vault', 'identity-keys': '/access/identity', team: '/teams/t1',
-  sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', previews: '/previews', functions: '/wasm', assistants: '/assistants',
+  sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 
 /** Opens the panel with that data. It needs no control plane. `missing` has the calls without an answer here. */
@@ -171,6 +187,14 @@ export async function openSample(page: Page, { theme = 'light', locale = 'en' } 
     const json = rpc ? RPC[rpc] : REST[path.replace(/^\/(api\/)?/, '')]
     if (json === undefined) missing.add(rpc ?? path)
     return route.fulfill({ json: json ?? {} })
+  })
+  // The terminal of a sandbox, with something in it.
+  await page.routeWebSocket(/\/api\/sandboxes\/[^/]+\/terminal$/, (socket) => {
+    socket.onMessage((message) => {
+      if (typeof message !== 'string' || !message.includes('session')) return
+      socket.send(JSON.stringify({ session: 'panel', at: 0 }))
+      socket.send(Buffer.from('~ # python main.py\r\n42\r\n~ # '))
+    })
   })
   await page.addInitScript(([wantedTheme, wantedLocale]) => {
     localStorage.setItem('norix_session_token', 'sample')

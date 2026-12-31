@@ -14,6 +14,7 @@ import { es as access } from './modules/es/access'
 import { es as settings } from './modules/es/settings'
 import { es as auth } from './modules/es/auth'
 import { es as outside } from './modules/es/outside'
+import { es as sandboxes } from './modules/es/sandboxes'
 
 /** The Spanish texts. They have their own file, so that nobody downloads the ones of the other language. */
 const coreEs: Record<keyof typeof coreEn, string> = {
@@ -417,4 +418,5 @@ export const es: Record<MessageKey, string> = {
   ...settings,
   ...auth,
   ...outside,
+  ...sandboxes,
 }

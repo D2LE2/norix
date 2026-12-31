@@ -16,6 +16,7 @@ import (
 	"github.com/D2LE2/norix/control-plane/internal/db"
 	paasv1 "github.com/D2LE2/norix/control-plane/internal/gen/v1"
 	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
+	"github.com/D2LE2/norix/control-plane/internal/sandboxagents"
 	"github.com/D2LE2/norix/control-plane/internal/sandboxhub"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -161,7 +162,41 @@ func (service SandboxService) GetSandbox(ctx context.Context, request *paasv1.Ge
 	if err != nil {
 		return nil, sandboxError("get sandbox", err)
 	}
-	return &paasv1.GetSandboxResponse{Sandbox: sandboxToProto(item)}, nil
+	_, domain := sandboxPortBase()
+	return &paasv1.GetSandboxResponse{Sandbox: sandboxToProto(item), PortsAvailable: domain != ""}, nil
+}
+
+func (service SandboxService) GetSandboxPlace(ctx context.Context, request *paasv1.GetSandboxPlaceRequest) (*paasv1.GetSandboxPlaceResponse, error) {
+	identity, err := service.mutator(ctx)
+	if err != nil {
+		return nil, err
+	}
+	asked := db.Sandbox{ProjectID: "any", Name: "any", MemoryMB: request.GetMemoryMb()}
+	if id := request.GetAgent(); id != "" {
+		agent, err := sandboxagents.ByID(id)
+		if err != nil {
+			return nil, sandboxError("find a place", db.SandboxProblemf(db.SandboxInvalid, "%s", err))
+		}
+		if asked.MemoryMB == 0 {
+			asked.MemoryMB = agent.MemoryMB
+		}
+	}
+	if request.GetNetwork() || request.GetAgent() != "" {
+		asked.EgressMode = "open"
+	}
+	if asked, err = db.NormalizeSandbox(asked); err != nil {
+		return nil, sandboxError("find a place", err)
+	}
+	node, tier, err := db.SandboxPlace(ctx, service.pool, identity.OrganizationID, asked, sandboxhub.Default.Nodes())
+	var problem *db.SandboxProblem
+	// As in create: without a node, a simple one starts on the server of the panel.
+	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && asked.EgressMode != "open" && !db.HostedMode() && db.SandboxesAvailable(ctx) {
+		return &paasv1.GetSandboxPlaceResponse{Tier: db.SandboxTierContainer}, nil
+	}
+	if err != nil {
+		return nil, sandboxError("find a place", err)
+	}
+	return &paasv1.GetSandboxPlaceResponse{NodeName: node, Tier: tier}, nil
 }
 
 func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1.CreateSandboxRequest) (*paasv1.CreateSandboxResponse, error) {
@@ -283,7 +318,9 @@ func (service SandboxService) DestroySandbox(ctx context.Context, request *paasv
 	if err := service.destroy(ctx, identity.OrganizationID, request.GetId()); err != nil {
 		return nil, sandboxError("destroy sandbox", err)
 	}
-	service.audit(ctx, identity, "destroyed", db.Sandbox{ID: request.GetId()}, nil)
+	item, _ := db.GetSandbox(ctx, service.pool, identity.OrganizationID, request.GetId()) // its name
+	item.ID = request.GetId()
+	service.audit(ctx, identity, "destroyed", item, nil)
 	return &paasv1.DestroySandboxResponse{}, nil
 }
 

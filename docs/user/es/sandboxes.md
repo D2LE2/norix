@@ -13,7 +13,13 @@ sudo ./scripts/install-gvisor.sh        # en una copia del repositorio, en el no
 sudo systemctl restart norix-agent      # el agent prueba gVisor antes de ofrecerlo
 ```
 
-Después, con la CLI:
+En el panel, los propietarios y administradores abren **Sandboxes** y pulsan **Nuevo sandbox**:
+
+1. Elige si es para ejecutar código o para [un agente de programación](#agentes-de-programación), con qué empieza, a qué puede salir en internet y cuándo se borra. Encima del botón, Norix dice en qué nodo estará y con qué aislamiento.
+2. Su página se abre en la **terminal**. Si recargas la página, vuelve la misma terminal.
+3. **Archivos** sube, descarga y borra, mientras el sandbox está en marcha. **Internet** y **Puertos** cambian a qué llega y quién llega a él. El botón de arriba lo para y lo arranca, le da más tiempo o lo borra.
+
+Con la CLI:
 
 ```bash
 # Crear, ejecutar y destruir. El código de salida es el del comando.
@@ -120,7 +126,7 @@ curl -H "Authorization: Bearer $NORIX_TOKEN" -T data.csv "$PANEL/api/sandboxes/<
 curl -H "Authorization: Bearer $NORIX_TOKEN" -o out.csv "$PANEL/api/sandboxes/<id>/files?path=/root/out.csv"
 ```
 
-Un archivo aparece completo o no aparece: una copia que se corta deja el de antes. `mode=755` fija sus permisos.
+Un archivo aparece completo o no aparece: una copia que se corta deja el de antes. `mode=755` fija sus permisos, y `new=1` no deja reemplazar un archivo. Solo se pueden descargar archivos normales.
 
 La terminal es un WebSocket, `/api/sandboxes/<id>/terminal`. El primer mensaje es texto con el tamaño, `{"columns":80,"rows":24}`; envíalo otra vez cuando cambie. Las teclas y la salida son mensajes binarios. Al final llega `{"exit":0}`, o `{"error":"…","code":"…"}`.
 
@@ -140,6 +146,8 @@ En el WebSocket, pon el nombre en el primer mensaje, `{"columns":80,"rows":24,"s
 ## Agentes de programación
 
 Un agente de programación ejecuta comandos sin preguntar. En un sandbox no puede tocar tu servidor, y solo alcanza su modelo y lo que permitas:
+
+En el panel: **Nuevo sandbox → Un agente de programación**, con la clave de tu modelo. Se abre la terminal y enseña la instalación, unos minutos la primera vez. Si falla, dice por qué, con **Probar otra vez**. Con la CLI:
 
 ```bash
 norix sandbox agents                      # Los que hay, y la clave que necesita cada uno

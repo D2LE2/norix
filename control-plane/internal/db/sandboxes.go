@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -190,6 +191,10 @@ func insertSandbox(ctx context.Context, tx pgx.Tx, tenantID string, sandbox Sand
 		tenantID, sandbox.ProjectID, sandbox.Name, sandbox.Template, sandbox.TTLSeconds, sandbox.CPU, sandbox.MemoryMB, sandbox.EgressMode,
 		nonNil(sandbox.EgressAllow), expires, sandbox.NodeID, sandbox.Isolation, sandbox.Tier, sandbox.IdleSeconds, sandbox.DiskMB,
 		nonNilMap(sandbox.Env), secrets, sandbox.AgentAllow, sandbox.IdentityAudience).Scan(&id); err != nil {
+		var conflict *pgconn.PgError
+		if errors.As(err, &conflict) && conflict.Code == "23505" {
+			return Sandbox{}, fmt.Errorf("%w: this project already has a sandbox called %s", ErrInvalidSandbox, sandbox.Name)
+		}
 		return Sandbox{}, fmt.Errorf("create sandbox: %w", err)
 	}
 	return oneSandbox(ctx, tx, id)
@@ -255,7 +260,7 @@ func DestroySandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID
 func DestroySandboxesOfNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, actor AuditActor) (names []string, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			UPDATE sandboxes SET state = 'deleted', state_message = '', pool_ready = FALSE, updated_at = NOW()
+			UPDATE sandboxes SET state = 'deleted', secrets = '{}', state_message = '', pool_ready = FALSE, updated_at = NOW()
 			WHERE node_id = $1::uuid AND state = ANY($2) RETURNING id::text, name`, nodeID, sandboxesThatMove(SandboxDeleted))
 		if err != nil {
 			return err
@@ -279,7 +284,8 @@ func MoveSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, t
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
 			UPDATE sandboxes SET state = $2, state_message = '', pool_ready = FALSE, updated_at = NOW(), last_active_at = NOW(),
-				generation = generation + CASE WHEN $2 = 'creating' THEN 1 ELSE 0 END
+				generation = generation + CASE WHEN $2 = 'creating' THEN 1 ELSE 0 END,
+				secrets = CASE WHEN $2 = 'deleted' THEN '{}' ELSE secrets END -- it does not come back
 			WHERE id::text = $1 AND state = ANY($3)`, sandboxID, to, sandboxesThatMove(to)); err != nil {
 			return err
 		}
@@ -293,7 +299,7 @@ func MoveSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, t
 func GCExpiredSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string) (count int64, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			UPDATE sandboxes SET state = 'expired', pool_ready = FALSE, updated_at = NOW()
+			UPDATE sandboxes SET state = 'expired', secrets = '{}', pool_ready = FALSE, updated_at = NOW()
 			WHERE state = ANY($1) AND expires_at < NOW()`, sandboxesThatMove(SandboxExpired))
 		count = tag.RowsAffected()
 		return err

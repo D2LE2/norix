@@ -120,6 +120,26 @@ RunSandbox is the one-shot CLI path: create → exec → destroy.
 | Field | Type | |
 |---|---|---|
 | `sandbox` | `Sandbox` |  |
+| `ports_available` | `bool` | The panel has a domain for the ports of the sandboxes. |
+
+### GetSandboxPlace
+
+**You send**
+
+Where a sandbox would start now, before creating it. When none can take it, the error says why.
+
+| Field | Type | |
+|---|---|---|
+| `memory_mb` | `int32` | 0: what a sandbox, or that agent, has when nobody asks for more. |
+| `network` | `bool` | It needs to reach something. |
+| `agent` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `node_name` | `string` | Empty: the server of the panel, where only commands work. |
+| `tier` | `string` | container or gvisor. |
 
 ### StartSandbox
 

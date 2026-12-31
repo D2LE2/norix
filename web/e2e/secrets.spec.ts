@@ -57,6 +57,21 @@ test('a store is connected only when it answers', async ({ page }) => {
   await expect(page).toHaveURL(/\/access\/secrets\/team$/)
 })
 
+test('the name of another store says that it is replaced, and it stays in its project', async ({ page }) => {
+  await open(page, PAGES['outside-secrets'])
+  await button(page, 'Connect a store').click()
+  const form = page.getByRole('dialog')
+  await form.getByLabel('Name').fill('aws-prod')
+  await expect(form.getByRole('status')).toContainText('There is already a store called aws-prod')
+  await form.getByLabel('Address').fill('https://vault.example.com')
+  await form.getByLabel('Role ID').fill('r1')
+  await form.getByLabel('Secret ID').fill('hidden')
+  await answer(page, 'TeamService/SaveSecretStore', {})
+  const saved = sent(page, 'SaveSecretStore')
+  await form.getByRole('button', { name: 'Test and replace' }).click()
+  expect((await saved).store).toEqual({ name: 'aws-prod', kind: 'vault', projectId: 'p2' })
+})
+
 test('a store shows its apps without values, deploys them, and says which ones it leaves without secrets', async ({ page }) => {
   await open(page, PAGES['outside-secret'])
   await expect(page.getByRole('row', { name: /web/ })).toContainText('vault · kv/web · DB_PASSWORD')

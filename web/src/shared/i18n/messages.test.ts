@@ -1,5 +1,6 @@
 import { es } from './es'
 import './outside'
+import './sandboxes'
 import { formatMessage, loadMessages, localizeApiError, messages, type MessageKey } from './messages'
 
 await loadMessages('es')

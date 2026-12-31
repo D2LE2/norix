@@ -112,7 +112,7 @@ function Stores({ name }: { name?: string }) {
       )}
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-          {adding ? <StoreForm onClose={() => setAdding(false)} onDone={(store) => { setAdding(false); void refresh(); navigate(`${LIST}/${store}`) }} /> : null}
+          {adding ? <StoreForm stores={stores ?? []} onClose={() => setAdding(false)} onDone={(store) => { setAdding(false); void refresh(); navigate(`${LIST}/${store}`) }} /> : null}
         </DialogContent>
       </Dialog>
     </>
@@ -207,7 +207,7 @@ function Store({ store, project, answer, check, onGone }: { store: SecretStore; 
         title={t('secrets.disconnectTitle', { name: store.name })}
         description={names ? t('secrets.disconnectApps', { apps: names }) : t('secrets.disconnectNone')}
         actionLabel={t('secrets.disconnect')}
-        onConfirm={() => disconnectStore(store.name)}
+        onConfirm={() => disconnectStore(store.name, store.apps.length > 0)}
         success={t('secrets.disconnected', { name: store.name })}
         onDone={onGone}
       />

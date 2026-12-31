@@ -304,6 +304,16 @@ func TestLiveSandboxFiles(t *testing.T) {
 		if code, body := s.file("GET", "/nothing", nil); code != 409 || !strings.Contains(string(body), "does not exist") {
 			t.Errorf("a file that does not exist: %d %s", code, body)
 		}
+		s.sh("ln -s /dev/zero '/root/new dir/endless'")
+		if code, body := s.file("GET", "/root/new dir/endless", nil); code != 409 || !strings.Contains(string(body), "not a normal file") {
+			t.Errorf("a file that never ends: %d %s", code, body)
+		}
+		response := s.request("PUT", "/api/sandboxes/"+s.id+"/files?new=1&path="+url.QueryEscape("/root/new dir/-empty"), strings.NewReader("x"))
+		body, _ := io.ReadAll(response.Body)
+		response.Body.Close()
+		if response.StatusCode != 409 || !strings.Contains(string(body), "already exists") {
+			t.Errorf("new=1 on a file: %d %s", response.StatusCode, body)
+		}
 		s.do("DeleteSandboxFile", object{"path": "/root/new dir", "recursive": true})
 		if left := s.sh("ls -A /root"); left != "" {
 			t.Errorf("left: %q", left)
