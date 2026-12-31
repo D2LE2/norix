@@ -381,10 +381,10 @@ func truncateText(text string, most int) string {
 }
 
 // SetNodeSandboxes saves what a node can run. Its agent says it each time that it connects.
-func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor string, network bool) error {
+func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network bool) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4 WHERE id = $1::uuid`,
-			nodeID, nonNil(tiers), truncateText(gvisor, 80), network)
+		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5 WHERE id = $1::uuid`,
+			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500))
 		return err
 	})
 }

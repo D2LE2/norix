@@ -238,6 +238,16 @@ if [[ "$NORIX_SANDBOX_TIERS" == *microvm* ]]; then
   lose
   cli create --project "$NORIX_SANDBOX_PROJECT" --name moved --snapshot memory >/dev/null
   [[ "$(cli exec --id moved -- cat /dev/shm/here)" == "in memory" ]] || fail "a memory from outside"
+  # Its hypervisor opens nothing of what it can see besides its own files (#789), also in the one that came from a memory.
+  [[ -z "$(sql "select sandbox_problem from nodes where name='one'")" ]] || fail "the node has no Landlock: $(sql "select sandbox_problem from nodes")"
+  plug() { curl -s --unix-socket "$WORK/agent/vm/$1/run/api" -X PUT -H 'Content-Type: application/json' -d "{\"path\":\"$2\",\"readonly\":true,\"image_type\":\"Raw\"}" http://vm/api/v1/vm.add-disk; }
+  other="$(sql "select id from sandboxes where name='alive' and state='running'")"
+  for id in "$other" "$(sql "select id from sandboxes where name='moved' and state='running'")"; do
+    answer="$(plug "$id" /cloud-hypervisor)"
+    grep -q "Permission denied" <<<"$answer" || fail "a hypervisor without Landlock: $answer"
+    answer="$(plug "$id" "$WORK/agent/vm/$other/disk")"
+    grep -q "No such file\|Permission denied" <<<"$answer" || fail "a hypervisor opens the disk of another one: $answer"
+  done
   cli kill --id moved >/dev/null; cli kill --id alive >/dev/null; cli snapshot rm memory >/dev/null
 fi
 log "a copy goes outside and comes back"

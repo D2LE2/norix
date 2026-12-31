@@ -36,6 +36,8 @@ static GUEST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/norix-guest"));
 const ASSETS: &str = "/opt/norix/microvm";
 /// The copies of the memory of one version work in the next two, from this one (#461).
 const OLDEST_HYPERVISOR: u32 = 54;
+/// What Cloud Hypervisor needs of Landlock: its third version, of Linux 6.2.
+const LANDLOCK: i64 = 3;
 /// Of the hypervisor itself, besides the memory of the sandbox.
 const OVERHEAD_MB: i64 = 128;
 const START_TIME: Duration = Duration::from_secs(30);
@@ -111,6 +113,46 @@ pub(crate) fn disk_speed() -> u64 {
         .and_then(|text| text.parse().ok())
         .unwrap_or(0);
     megabytes.min(1 << 20) << 20
+}
+
+/// The version of Landlock in this kernel. 0: none.
+#[allow(unsafe_code)]
+fn landlock_version() -> i64 {
+    // SAFETY: with this flag it only answers its version, and it reads no memory.
+    unsafe {
+        let nothing = std::ptr::null::<libc::c_void>();
+        libc::syscall(libc::SYS_landlock_create_ruleset, nothing, 0_usize, 1_u32)
+    }
+    .max(0)
+}
+
+/// With Landlock, a hypervisor that somebody controls opens only the files of its micro-VM (#789).
+pub(crate) fn landlock() -> bool {
+    landlock_version() >= LANDLOCK
+}
+
+/// Why the micro-VMs of this node do not have it.
+pub(crate) fn no_landlock(version: i64) -> Option<String> {
+    let found = match version {
+        LANDLOCK.. => return None,
+        0 => "does not have Landlock".to_string(),
+        _ => format!("has version {version} of Landlock"),
+    };
+    Some(format!("the micro-VMs work without one of their layers: the kernel of this server {found}, and it needs version {LANDLOCK}, of Linux 6.2 or newer"))
+}
+
+pub(crate) fn missing_layer() -> Option<String> {
+    no_landlock(landlock_version())
+}
+
+/// Besides what it had when it was created: its folder, for the copies and its sockets, and the volumes, that can
+/// come later. The hypervisor refuses a rule for a file that is not there.
+pub(crate) fn landlock_rules(volumes: usize) -> Vec<(String, &'static str)> {
+    let volumes = (0..volumes).map(|n| (format!("/volume{n}"), "rw"));
+    [("/vm".to_string(), "rw")]
+        .into_iter()
+        .chain(volumes)
+        .collect()
 }
 
 pub(crate) fn unit(id: &str) -> String {
@@ -636,6 +678,11 @@ impl Vms {
         for n in 0..volumes.len() {
             options.push(format!("path=/volume{n},image_type=raw,sparse=on{slow}"));
         }
+        if landlock() {
+            options.push("--landlock-rules".into());
+            let rules = landlock_rules(volumes.len()).into_iter();
+            options.extend(rules.map(|(path, access)| format!("path={path},access={access}")));
+        }
         if let (Some((network, _)), Some(address)) = (network, saved.address) {
             let card = tap(&item.id);
             network.plug(&card, &mac(address), address, user).await?;
@@ -732,6 +779,9 @@ impl Vms {
         args.extend(["--".into(), start, user.to_string()]);
         args.extend([kvm.to_string(), "/cloud-hypervisor".into()]);
         args.extend(options.iter().cloned());
+        if landlock() {
+            args.push("--landlock".into());
+        }
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         run("systemd-run", &args, None, false).await?;
         Ok(())
@@ -1165,6 +1215,17 @@ mod tests {
         assert_eq!(version_of("cloud-hypervisor v55.0"), Some(55));
         assert_eq!(version_of("cloud-hypervisor v54.2-dirty"), Some(54));
         assert_eq!(version_of("something"), None);
+    }
+
+    #[test]
+    fn a_server_without_landlock_says_it() {
+        assert_eq!(no_landlock(3), None);
+        assert_eq!(no_landlock(7), None);
+        assert!(no_landlock(0).is_some_and(|text| text.contains("does not have Landlock")));
+        assert!(no_landlock(2).is_some_and(|text| text.contains("version 2")));
+        let rules = landlock_rules(1);
+        assert_eq!(rules.last(), Some(&("/volume0".to_string(), "rw")));
+        assert!(!rules.iter().any(|(path, _)| path == "/"));
     }
 
     #[test]

@@ -68,7 +68,9 @@ What is different from a container:
 - What runs [in the background](#programs-in-the-background), or in a terminal with a name, also goes on when the agent of the node starts again, as in an update.
 - There is no IPv6 inside, and no modules of the kernel.
 
-If the node has the hypervisor and does not offer micro-VMs, the log of the agent says why: `journalctl -u norix-agent | grep hypervisor`.
+If the node has the hypervisor and does not offer micro-VMs, the log of the agent says why: `journalctl -u norix-agent | grep hypervisor`. `norix nodes list` says it too, in `sandboxProblem`.
+
+With Linux 6.2 or newer, as in Ubuntu 24.04, the hypervisor also starts with [Landlock](https://docs.kernel.org/userspace-api/landlock.html): even if somebody controls it, it opens only the files of its own micro-VM. With an older one the micro-VMs work without that layer, and `sandboxProblem` says so.
 
 ### What it does not protect
 
