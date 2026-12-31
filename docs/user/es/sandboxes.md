@@ -262,7 +262,14 @@ norix sandbox template rm --project <project-id> tools
 
 Desde la petición hasta la respuesta del primer comando, medido por la CI en un servidor compartido con 4 procesadores y el programa del agent sin optimizar. Un servidor tuyo puede ser más rápido:
 
-LATENCY-ES
+| Aislamiento | Cómo arranca | La mitad de las veces, en menos de | 95 de cada 100, en menos de |
+|---|---|---|---|
+| Micro-VM | Desde cero | 308 ms | 358 ms |
+| Micro-VM | Desde una plantilla | 178 ms | 201 ms |
+| Micro-VM | Uno que ya estaba listo | 44 ms | 81 ms |
+| Micro-VM | 10 a la vez, desde una plantilla | 947 ms | 1103 ms |
+
+La CI lo mide en cada cambio, 15 veces cada uno, y falla si es mucho más lento. La tabla de cada ejecución está en el resumen del trabajo *Sandboxes in micro-VMs*.
 
 ## Volúmenes
 
