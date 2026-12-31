@@ -95,6 +95,10 @@ pub(crate) struct Watch {
     /// Since when its processors are full, and what it had used.
     busy: HashMap<String, (Instant, Instant, u64)>,
     said: HashMap<(String, &'static str), Instant>,
+    /// Bytes sent and received, in the last look at each address and in all the life of each sandbox: an address
+    /// is of another sandbox later, and the counters start again with other limits.
+    seen: [HashMap<Ipv4Addr, u64>; 2],
+    traffic: HashMap<String, [u64; 2]>,
 }
 
 fn render(limits: &Limits) -> String {
@@ -230,7 +234,34 @@ impl Watch {
         self.limits = Some(limits.clone());
         self.tried.clear();
         self.passed.clear();
+        self.seen = Default::default();
         Ok(())
+    }
+
+    pub(crate) async fn count(
+        &mut self,
+        members: &HashMap<Ipv4Addr, String>,
+    ) -> Result<HashMap<String, [u64; 2]>> {
+        let now = [by_address("sent").await?, by_address("received").await?];
+        Ok(self.add(members, now))
+    }
+
+    fn add(
+        &mut self,
+        members: &HashMap<Ipv4Addr, String>,
+        now: [HashMap<Ipv4Addr, u64>; 2],
+    ) -> HashMap<String, [u64; 2]> {
+        for (way, now) in now.into_iter().enumerate() {
+            for (ip, bytes) in &now {
+                let before = self.seen[way].get(ip).copied().unwrap_or(0);
+                if let Some(id) = members.get(ip) {
+                    let new = bytes.checked_sub(before).unwrap_or(*bytes);
+                    self.traffic.entry(id.clone()).or_default()[way] += new;
+                }
+            }
+            self.seen[way] = now;
+        }
+        self.traffic.clone()
     }
 
     pub(crate) fn refused(&mut self, id: &str, name: &str) {
@@ -401,13 +432,9 @@ impl Watch {
     pub(crate) fn forget(&mut self, there: impl Fn(&str) -> bool) {
         self.fresh.retain(|id, _| there(id));
         self.busy.retain(|id, _| there(id));
+        self.traffic.retain(|id, _| there(id));
         self.said.retain(|(id, _), _| there(id));
     }
-}
-
-/// Bytes sent and received by each address, since the table is there.
-pub(crate) async fn traffic() -> Result<(HashMap<Ipv4Addr, u64>, HashMap<Ipv4Addr, u64>)> {
-    Ok((by_address("sent").await?, by_address("received").await?))
 }
 
 /// The ones with more connections, and one line for the rest: a scan would fill the database.
@@ -465,6 +492,28 @@ mod tests {
 
     const ONE: Ipv4Addr = Ipv4Addr::new(10, 213, 0, 2);
     const SITE: Ipv4Addr = Ipv4Addr::new(203, 0, 113, 9);
+
+    #[test]
+    fn the_traffic_is_of_each_sandbox() {
+        let mut watch = Watch::default();
+        let of = |id: &str| HashMap::from([(ONE, id.to_string())]);
+        let bytes = |sent, received| {
+            [
+                HashMap::from([(ONE, sent)]),
+                HashMap::from([(ONE, received)]),
+            ]
+        };
+        watch.add(&of("a"), bytes(100, 10));
+        assert_eq!(watch.add(&of("a"), bytes(150, 10))["a"], [150, 10]);
+        // Other limits: the counters start again.
+        watch.seen = Default::default();
+        assert_eq!(watch.add(&of("a"), bytes(20, 5))["a"], [170, 15]);
+        watch.forget(|_| false);
+        // Its address is of another one.
+        let now = watch.add(&of("b"), bytes(25, 5));
+        assert_eq!(now["b"], [5, 0]);
+        assert!(!now.contains_key("a"));
+    }
 
     #[test]
     fn reads_what_nft_says() {
