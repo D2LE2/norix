@@ -41,6 +41,7 @@ cleanup() {
   # shellcheck disable=SC2046
   docker rm -fv $(ours; app) >/dev/null 2>&1 || true
   docker rm -fv "$PG" >/dev/null 2>&1 || true
+  umount "$WORK"/agent/sandbox-volumes/*/files 2>/dev/null || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
