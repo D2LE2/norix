@@ -44,6 +44,9 @@ func (service SandboxService) SetSandboxCredentials(ctx context.Context, request
 	item, err := db.GetSandbox(ctx, service.pool, org, request.GetId())
 	if err == nil {
 		item.Credentials = all
+		err = service.checkPolicy(ctx, identity, item)
+	}
+	if err == nil {
 		err = db.CheckSandboxNetwork(ctx, service.pool, org, item)
 	}
 	if err == nil {

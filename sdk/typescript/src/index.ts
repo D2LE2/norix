@@ -7,7 +7,7 @@ export type NorixClientOptions = {
   token?: string;
 };
 
-export const REASONS = ["", "INVALID", "NOT_FOUND", "QUOTA", "NO_NODE", "ISOLATION", "NODE_OFFLINE", "NOT_RUNNING", "FILE", "UNSUPPORTED", "START"];
+export const REASONS = ["", "INVALID", "NOT_FOUND", "QUOTA", "NO_NODE", "ISOLATION", "NODE_OFFLINE", "NOT_RUNNING", "FILE", "UNSUPPORTED", "START", "POLICY"];
 
 /** What the panel answered. `code` is of Connect, such as "not_found"; `reason` is only of the sandboxes. */
 export class NorixError extends Error {

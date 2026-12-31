@@ -272,6 +272,9 @@ pub enum SandboxCmd {
     /// Sandboxes that are started before you ask for them. They use memory
     #[command(subcommand)]
     Pool(PoolCmd),
+    /// What the sandboxes can be: the rules of the organization
+    #[command(subcommand)]
+    Policy(PolicyCmd),
     /// Start a sandbox that is stopped, or go on with one that is paused
     #[command(visible_alias = "resume")]
     Start {
@@ -423,6 +426,39 @@ pub enum TemplateCmd {
         /// Its name, or name@version for one version
         template: String,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PolicyCmd {
+    /// Write the rules again. Without options, there are none. Only an owner
+    Set {
+        /// Only for this project, in addition to the ones of the organization
+        #[arg(long, default_value = "")]
+        project: String,
+        /// The least: require-gvisor or require-microvm
+        #[arg(long, default_value = "")]
+        isolation: String,
+        /// One that they can start with: python, a template of yours, image:ghcr.io/acme/*. Without it, any
+        #[arg(long = "template")]
+        templates: Vec<String>,
+        /// The most of internet: open, restricted or deny
+        #[arg(long, default_value = "open")]
+        egress: String,
+        /// The only addresses that they can open, also @python, @node or @github. With --egress restricted
+        #[arg(long)]
+        allow: Vec<String>,
+        /// What is not permitted can be asked to an owner
+        #[arg(long)]
+        approvals: bool,
+    },
+    #[command(visible_alias = "ls")]
+    List,
+    /// What people asked for and the rules did not permit
+    Requests,
+    /// Accept a request, for a day. Only an owner
+    Approve { id: String },
+    /// Say no to a request. Only an owner
+    Refuse { id: String },
 }
 
 #[derive(Debug, Subcommand)]
@@ -970,6 +1006,42 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             print_value(
                 output,
                 &call(client, "DeleteSandboxTemplate", &body, START)?,
+            )
+        }
+        SandboxCmd::Policy(PolicyCmd::Set {
+            project,
+            isolation,
+            templates,
+            egress,
+            allow,
+            approvals,
+        }) => {
+            let body = json!({"policy": {
+                "projectId": project, "isolation": isolation, "templates": templates, "egressMode": egress, "egressAllow": allow, "approvals": approvals,
+            }});
+            print_value(output, &call(client, "SetSandboxPolicy", &body, START)?)
+        }
+        SandboxCmd::Policy(PolicyCmd::List) => {
+            let answer = call(client, "ListSandboxPolicies", &json!({}), START)?;
+            print_value(output, &answer)
+        }
+        SandboxCmd::Policy(PolicyCmd::Requests) => {
+            let answer = call(client, "ListSandboxApprovals", &json!({}), START)?;
+            let columns = ["id", "state", "email", "wants", "answeredBy"];
+            table(output, &answer, "approvals", &columns)
+        }
+        SandboxCmd::Policy(PolicyCmd::Approve { id }) => {
+            let body = json!({"id": id, "approve": true});
+            print_value(
+                output,
+                &call(client, "AnswerSandboxApproval", &body, START)?,
+            )
+        }
+        SandboxCmd::Policy(PolicyCmd::Refuse { id }) => {
+            let body = json!({"id": id, "approve": false});
+            print_value(
+                output,
+                &call(client, "AnswerSandboxApproval", &body, START)?,
             )
         }
         SandboxCmd::Pool(PoolCmd::Set {

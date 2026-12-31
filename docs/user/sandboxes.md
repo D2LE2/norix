@@ -132,6 +132,9 @@ A new sandbox reaches **nothing**: neither the internet, nor your networks, nor 
 
 In `egress_allow`: `example.com`, `*.example.com` (the names below it, not itself), `203.0.113.7` or `203.0.113.0/24`, and any of them with a port, `example.com:443`.
 
+Some addresses go together, and have a name: `--allow @python` opens the ones of PyPI. There are `@python`, `@node`, `@go`, `@rust`, `@alpine`, `@debian`, `@ubuntu` and `@github`.
+
+- `norix sandbox egress --id lab --allow example.com:443` changes it at once, without a stop. A connection that is not permitted any more ends.
 - The rules are in the node, outside the sandbox: its programs cannot change them, whatever they do inside.
 - Its only DNS is the one of Norix, which does not answer names that are not allowed. This also stops sending data hidden in names.
 - A name opens the addresses that it has. Where many sites share an address (a CDN), the others that are in the same address are open too.
@@ -340,6 +343,25 @@ A sandbox that attacks others from your server is your problem. Norix says when 
 
 `norix sandbox limits` shows them, and an administrator changes them for the whole organization: `norix sandbox limits --mode limit --connections 200 --mbit 50`. The mode `watch`, the one by default, only says it; `limit` also refuses what goes over; `stop` also stops the sandbox. A signal is not a proof: a crawler looks like a scan.
 
+## Rules of the organization
+
+An owner can say what the sandboxes can be, for all the projects or for one more. They count for everybody, also for the owners:
+
+```bash
+norix sandbox policy set --isolation require-gvisor --egress restricted \
+  --allow @python --allow "*.example.com" --template python --template "image:ghcr.io/acme/*" --approvals
+norix sandbox policy ls
+norix sandbox policy requests
+norix sandbox policy approve <request>
+```
+
+- Each option is a limit: the least isolation, the templates (`python`, one of yours, `image:…*`, `agent:*`), the most of internet (`open`, `restricted` or `deny`) and the only addresses that can be opened, also with a [credential](#keys-that-the-sandbox-never-has). `policy set` writes all of them again; without options there are no rules.
+- One that does not say its isolation gets the one of the rules. One that asks for less gets an error that says which rule.
+- `--project` adds rules for one project. The ones of the organization still count there.
+- With `--approvals`, what is not permitted becomes a request for the owners. A yes is for that person and that same thing, for a day; then the person asks for the sandbox again. If one of the rules has no `--approvals`, nobody can ask.
+- They are looked at when somebody creates a sandbox, a template or a pool, or changes the internet. What is running stays as it is.
+- Every change, request and answer is in the [audit log](./audit-export.md).
+
 ## Coding agents
 
 A coding agent runs commands without asking. In a sandbox it cannot touch your server, and it only reaches its model and what you allow:
@@ -403,6 +425,7 @@ Errors have the usual code and message of Connect, and a detail `v1.SandboxError
 | `NOT_RUNNING` | Start it, or create another one |
 | `START` | The node could not start it: the message says why |
 | `FILE` | The file does not exist, or it cannot be read or written |
+| `POLICY` | The [rules of the organization](#rules-of-the-organization) do not permit it |
 | `UNSUPPORTED` | Not in this version, or not on this node |
 
 Only owners and administrators create and use sandboxes. The rest of the team sees the list.

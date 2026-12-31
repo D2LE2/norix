@@ -13,6 +13,7 @@ from .sandbox import File, Output, Port, Result, Sandbox
 
 REASONS = (
     "", "INVALID", "NOT_FOUND", "QUOTA", "NO_NODE", "ISOLATION", "NODE_OFFLINE", "NOT_RUNNING", "FILE", "UNSUPPORTED", "START",
+    "POLICY",
 )
 
 

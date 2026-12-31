@@ -6,6 +6,61 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 
 ## Methods
 
+### ListSandboxPolicies
+
+**You send**
+
+Nothing.
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `policies` | `repeated SandboxPolicy` |  |
+
+### SetSandboxPolicy
+
+**You send**
+
+Only an owner. One that permits everything is deleted.
+
+| Field | Type | |
+|---|---|---|
+| `policy` | `SandboxPolicy` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `policy` | `SandboxPolicy` |  |
+
+### ListSandboxApprovals
+
+**You send**
+
+Nothing.
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `approvals` | `repeated SandboxApproval` |  |
+
+### AnswerSandboxApproval
+
+**You send**
+
+Only an owner. After a yes, the same person can ask for the same thing again.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `approve` | `bool` |  |
+
+**You get**
+
+Nothing.
+
 ### ListSandboxes
 
 **You send**
@@ -767,7 +822,7 @@ More sandboxes like this one, that start where it is. It goes on.
 | `idle_timeout_seconds` | `int32` | It stops after this time without a command, a file or a visit. 0: never. |
 | `last_active_at` | `int64` |  |
 | `created_at` | `int64` |  |
-| `egress_allow` | `repeated string` | Addresses that the sandbox can reach with egress_mode "restricted": example.com, *.example.com, 203.0.113.0/24, and with a port after ":". |
+| `egress_allow` | `repeated string` | Addresses that the sandbox can reach with egress_mode "restricted": example.com, *.example.com, 203.0.113.0/24, and with a port after ":". In a request, also a list of Norix: @python, @node, @go, @rust, @alpine, @debian, @ubuntu or @github. |
 | `ports` | `repeated SandboxPort` |  |
 | `disk_mb` | `int32` |  |
 | `secret_names` | `repeated string` | Names of its secrets. The values never come back. |
@@ -888,6 +943,7 @@ SandboxError goes with the errors of this service, for a program that has to dec
 | `SANDBOX_ERROR_REASON_FILE` |  |
 | `SANDBOX_ERROR_REASON_UNSUPPORTED` |  |
 | `SANDBOX_ERROR_REASON_START` | The node could not start it. The message says why. |
+| `SANDBOX_ERROR_REASON_POLICY` | The rules of the organization do not permit it. The message says if an owner can accept it. |
 
 ### SandboxAgent
 
@@ -1064,3 +1120,31 @@ What a sandbox uses now.
 | `disk_bytes` | `int64` |  |
 | `sent_bytes` | `int64` | Since it started. |
 | `received_bytes` | `int64` |  |
+
+### SandboxPolicy
+
+What the sandboxes of all the projects can be, or the ones of one project. Both count. It is looked at when somebody asks for something: what is running stays as it is.
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: for all the projects. |
+| `isolation` | `string` | The least: empty, require-gvisor or require-microvm. It is also what a sandbox gets when it does not say one. |
+| `templates` | `repeated string` | blank, python, a template of yours, image:ghcr.io/acme/*, agent:*. Empty: any. |
+| `egress_mode` | `string` | The most: open (when it is empty), restricted or deny. |
+| `egress_allow` | `repeated string` | With "restricted": the only ones that a sandbox can open, also with a credential. Empty: any. |
+| `approvals` | `bool` | What is not permitted can be asked to an owner. |
+
+### SandboxApproval
+
+Something that the rules did not permit, and a person asked for.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `email` | `string` |  |
+| `wants` | `string` |  |
+| `state` | `string` | pending, approved or refused. |
+| `answered_by` | `string` |  |
+| `created_at` | `int64` |  |
+| `until` | `int64` | It is forgotten then. A yes is for a day. |
