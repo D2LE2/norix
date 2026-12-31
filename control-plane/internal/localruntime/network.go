@@ -176,8 +176,20 @@ func applyWGQuick(ctx context.Context, confPath, iface string) error {
 	if iface == "" {
 		iface = "wg-norix"
 	}
-	_ = exec.CommandContext(ctx, "wg-quick", "down", confPath).Run()
-	cmd := exec.CommandContext(ctx, "wg-quick", "up", confPath)
+	// Since 26.04, Ubuntu lets wg-quick read only /etc/wireguard (AppArmor).
+	config, err := os.ReadFile(confPath)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll("/etc/wireguard", 0o700); err != nil {
+		return err
+	}
+	system := filepath.Join("/etc/wireguard", filepath.Base(confPath))
+	if err := os.WriteFile(system, config, 0o600); err != nil {
+		return err
+	}
+	_ = exec.CommandContext(ctx, "wg-quick", "down", system).Run()
+	cmd := exec.CommandContext(ctx, "wg-quick", "up", system)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
