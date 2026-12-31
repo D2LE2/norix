@@ -16,7 +16,7 @@ use tokio::sync::{Mutex, Semaphore};
 use tracing::{debug, warn};
 
 use crate::egress::run;
-use crate::sandbox_watch::{traffic, Limits, Reach, Sample, Signal, Watch};
+use crate::sandbox_watch::{Limits, Reach, Sample, Signal, Watch};
 
 pub(crate) const NETWORK: &str = "norix-sandboxes";
 pub(crate) const BRIDGE: &str = "norix-sbx0";
@@ -146,11 +146,10 @@ struct Card {
 /// One look at the network of all of them.
 #[derive(Default)]
 pub(crate) struct Looked {
-    pub members: HashMap<Ipv4Addr, String>,
     pub reached: Vec<Reach>,
     pub signals: Vec<Signal>,
-    pub sent: HashMap<Ipv4Addr, u64>,
-    pub received: HashMap<Ipv4Addr, u64>,
+    /// Bytes sent and received by each sandbox.
+    pub traffic: HashMap<String, [u64; 2]>,
 }
 
 type Members = Arc<Mutex<HashMap<String, Member>>>;
@@ -429,15 +428,13 @@ impl Network {
             watch.start(limits).await?;
         }
         let (reached, signals) = watch.look(&members).await?;
-        let (sent, received) = traffic().await?;
+        let traffic = watch.count(&members).await?;
         watch.prepare(limits).await?;
         watch.forget(|id| members.values().any(|it| it == id));
         Ok(Looked {
-            members,
             reached,
             signals,
-            sent,
-            received,
+            traffic,
         })
     }
 
