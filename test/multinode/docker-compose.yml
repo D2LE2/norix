@@ -23,6 +23,8 @@ x-agent-common: &agent-common
   # For the private network between the servers (#348). Without the WireGuard module, wg-quick uses
   # wireguard-go, which needs /dev/net/tun.
   cap_add: [NET_ADMIN]
+  # So wg-quick has the AppArmor profile of the server, as with an agent that is a service.
+  security_opt: [apparmor=unconfined]
   devices: [/dev/net/tun]
   environment:
     NORIX_CONTROL_PLANE_URL: http://control-plane:8080
