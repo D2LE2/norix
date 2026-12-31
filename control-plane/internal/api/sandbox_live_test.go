@@ -535,6 +535,10 @@ func TestLiveSandboxNetwork(t *testing.T) {
 				t.Errorf("a new sandbox reaches %s", address)
 			}
 		}
+		// The DNS of Docker, which is in each container also without resolv.conf.
+		if out := s.sh("nslookup example.com 127.0.0.11 2>&1"); strings.Contains(out, "Name:") {
+			t.Errorf("the DNS of Docker: %s", out)
+		}
 		// Another DNS is not a way out.
 		if out := s.sh("nslookup example.com 1.1.1.1 2>&1"); strings.Contains(out, "Name:") {
 			t.Errorf("another DNS: %s", out)
@@ -708,6 +712,8 @@ func TestLiveSandboxOverItsDisk(t *testing.T) {
 		"files": "for i in 1 2 3; do head -c 20000000 /dev/zero > /root/$i; done",
 		// Docker keeps these two apart from the other files.
 		"of Docker": "for i in hosts hostname; do head -c 20000000 /dev/zero > /etc/$i; done",
+		// They are not in any folder, and they still take their place.
+		"deleted and open": "(for i in 3 4 5; do eval \"exec $i>/root/$i\"; rm /root/$i; eval \"head -c 20000000 /dev/zero >&$i\"; done; exec sleep 60) >/dev/null 2>&1 &",
 	} {
 		t.Run(name, func(t *testing.T) { overItsDisk(t, script) })
 	}

@@ -67,6 +67,8 @@ func TestChooseSandboxNode(t *testing.T) {
 		{name: "no network", isolation: "require-gvisor", change: func(s *Sandbox) { s.EgressMode = "open" }, nodes: []SandboxNode{other}, reason: SandboxNoNode},
 		{name: "the one with memory", isolation: "require-gvisor", change: func(s *Sandbox) { s.MemoryMB = 2000 }, nodes: []SandboxNode{strong, other}, node: "strong", tier: "gvisor"},
 		{name: "full", isolation: "best-available", change: func(s *Sandbox) { s.MemoryMB = 9000 }, nodes: []SandboxNode{weak, strong}, reason: SandboxNoNode},
+		{name: "not lower when the best one is full", isolation: "best-available", change: func(s *Sandbox) { s.MemoryMB = 5000 }, nodes: []SandboxNode{weak, strong}, reason: SandboxNoNode},
+		{name: "lower when it was allowed", isolation: "allow-container", change: func(s *Sandbox) { s.MemoryMB = 5000 }, nodes: []SandboxNode{weak, strong}, node: "weak", tier: "container"},
 		{name: "none", isolation: "best-available", nodes: []SandboxNode{old, paused}, reason: SandboxNoNode},
 	} {
 		t.Run(test.name, func(t *testing.T) {
