@@ -245,6 +245,7 @@ func main() {
 		telemetry.Start(backgroundCtx, logger, version.Current())
 		logger.Info("norix version", "version", version.Current())
 
+		api.StartSandboxPeers(backgroundCtx, systemPool)
 		// HTTP always serves; background reconcile/cleanup/autoscaler are leader-only (S17).
 		holderID := haHolderID()
 		go ha.RunElection(backgroundCtx, systemPool, ha.ElectionConfig{
