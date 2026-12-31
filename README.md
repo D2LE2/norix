@@ -189,7 +189,7 @@ Every tenant-scoped table has Postgres row-level security (RLS) enabled and forc
 | **Databases** | PostgreSQL, MySQL, MariaDB and Redis with checked, automatic backups. A PostgreSQL one can have a [live replica](docs/user/databases.md#a-live-replica-on-another-server) on another server (beta) |
 | **Services** | [25 ready-made apps](docs/user/app-templates.md), such as WordPress or Nextcloud, with the database that they need |
 | **Sandboxes** (beta) | A temporary place for code that an AI agent writes, [isolated with gVisor](docs/user/sandboxes.md) |
-| **Integrations** (beta) | [Logs](docs/user/log-drains.md) and [audit log](docs/user/audit-export.md) outside of Norix, [secrets from Vault or AWS](docs/user/external-secrets.md), and [clouds without a saved key](docs/user/workload-identity.md). With the CLI and the API for now |
+| **Integrations** (beta) | [Logs](docs/user/log-drains.md) and [audit log](docs/user/audit-export.md) outside of Norix, [secrets from Vault or AWS](docs/user/external-secrets.md), and [clouds without a saved key](docs/user/workload-identity.md) |
 | **SDKs** | Minimal, experimental TypeScript, Python and Go clients in [`sdk/`](sdk/) |
 
 ---

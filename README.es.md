@@ -170,7 +170,7 @@ Todas las tablas con datos de tenant tienen row-level security (RLS) de Postgres
 | **Bases de datos** | PostgreSQL, MySQL, MariaDB y Redis con copias automáticas y comprobadas. Una PostgreSQL puede tener una [réplica viva](docs/user/es/databases.md#una-réplica-viva-en-otro-servidor) en otro servidor (beta) |
 | **Servicios** | [25 apps listas](docs/user/es/app-templates.md), como WordPress o Nextcloud, con la base de datos que necesitan |
 | **Sandboxes** (beta) | Un sitio temporal para el código que escribe un agente de IA, [aislado con gVisor](docs/user/es/sandboxes.md) |
-| **Integraciones** (beta) | [Logs](docs/user/es/log-drains.md) y [auditoría](docs/user/es/audit-export.md) fuera de Norix, [secretos de Vault o AWS](docs/user/es/external-secrets.md) y [nubes sin una clave guardada](docs/user/es/workload-identity.md). Por ahora con la CLI y la API |
+| **Integraciones** (beta) | [Logs](docs/user/es/log-drains.md) y [auditoría](docs/user/es/audit-export.md) fuera de Norix, [secretos de Vault o AWS](docs/user/es/external-secrets.md) y [nubes sin una clave guardada](docs/user/es/workload-identity.md) |
 | **SDK** | Clientes mínimos y experimentales de TypeScript, Python y Go en [`sdk/`](sdk/) |
 
 ---

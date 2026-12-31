@@ -12,7 +12,7 @@ const site = (path) => new URL(`../../site/${path}`, import.meta.url)
 
 // The tests need long names and things that fail. The website shows a normal day: two nodes that work, and one app that failed.
 const TIDY = [
-  ['a-node-with-a-very-long-name-that-has-to-fit', 'fra-2'], ['a-repository-with-a-very-long-name-that-has-to-fit', 'checkout'], ['reports-with-a-long-name', 'reports'],
+  ['a-node-with-a-very-long-name-that-has-to-fit', 'fra-2'], ['a-repository-with-a-very-long-name-that-has-to-fit', 'checkout'], ['reports-with-a-long-name', 'reports'], ['a-file-with-a-very-long-name-that-has-to-fit-in-a-phone', 'results'], ['something.new', 'database.created'],
   ['a-long-name-for-a-domain.staging', 'new.staging'], ['luis.with.a.long.name', 'luis'], ['"diskFreeMb":"2970"', '"diskFreeMb":"22970"'], ['"diskAlert":"critical"', '"diskAlert":""'],
   ['"status":"offline"', '"status":"online"'], ['"cpuUsagePercent":0', '"cpuUsagePercent":34'], ['"agentVersion":"0.9.0"', '"agentVersion":"1.0.0"'],
   ['"networkStatus":"degraded","lastError":"wg-quick: no route"', '"networkStatus":"ready"'], [/"state":"failed","message":"[^"]*nft[^"]*"/g, '"state":"active"'],
@@ -32,7 +32,7 @@ const FIX = {
   'JobService/ListJobRuns': ({ runs }) => ({ runs: runs.map(worked) }),
   'WorkloadService/ListWorkloadVolumeBackups': (answer) => ({ ...answer, operations: answer.operations.filter((item) => item.status === 'done') }),
   'WasmService/ListWasmFunctions': ({ functions }) => ({ functions: functions.map((item) => ({ ...item, status: 'running' })) }),
-  'DatabaseService/GetManagedDatabase': (answer) => ({ ...answer, operations: [0, 1, 2].map((days) => ({ id: `o${days}`, kind: 'backup', status: 'done', scheduled: true, sizeBytes: '18400000', createdAt: saved(days), finishedAt: saved(days) })) }),
+  'DatabaseService/GetManagedDatabase': (answer) => ({ ...answer, replicas: answer.replicas?.map((item) => ({ ...item, connected: true, safeUntil: String(Math.floor(Date.now() / 1000)) })), operations: [0, 1, 2].map((days) => ({ id: `o${days}`, kind: 'backup', status: 'done', scheduled: true, sizeBytes: '18400000', createdAt: saved(days), finishedAt: saved(days) })) }),
 }
 const worked = ({ reason: _reason, error: _error, exitCode: _exitCode, ...run }) => ({ ...run, status: 'succeeded', attempt: 1 })
 const change = (json, call) => (FIX[call] ?? ((same) => same))(JSON.parse(TIDY.reduce((text, [from, to]) => text.replaceAll(from, to), JSON.stringify(json))))

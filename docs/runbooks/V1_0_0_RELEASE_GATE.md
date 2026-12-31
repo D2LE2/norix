@@ -12,7 +12,7 @@ What has to be true before the `v1.0.0` tag exists (#470). A row is `ready` only
 |---|---|---|
 | No open issue with the label `stage/0` | [Search](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3Astage%2F0): 0 | ready |
 | Vulnerability scan without high or critical results | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), job *Security vulnerability scans* | ready |
-| Security review of everything that changed since rc.1 | [#678](https://github.com/D2LE2/norix/issues/678) until 2026-12-29, and [#771](https://github.com/D2LE2/norix/issues/771) for everything that came after it: sandboxes, integrations, replica, services and Terraform. What was found is fixed, with its tests. Nothing critical or high is open | ready |
+| Security review of everything that changed since rc.1 | [#678](https://github.com/D2LE2/norix/issues/678) until 2026-12-29, and [#771](https://github.com/D2LE2/norix/issues/771) for everything that came after it: sandboxes, integrations, replica, services, Terraform and their screens. What was found is fixed, with its tests. Nothing critical or high is open | ready |
 | The [security checklist](./STAGE0_RC1_CHECKLIST.md) passes on the commit of the tag | Last run: 2026-12-31, on `0ae52d3`, all `pass`. Repeat it if the code changes before the tag | ready |
 | Each feature has an honest label | [Maturity table](../../VISION.md#3-honest-status-feature-maturity), [#354](https://github.com/D2LE2/norix/issues/354) | ready |
 
@@ -46,13 +46,14 @@ Nobody outside the project has reviewed the security. The README says so.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| A command runs on a node, in gVisor, from the API, the CLI, both SDKs and MCP | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), job *Multi-node E2E*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
+| A command runs on a node, in gVisor, from the panel, the API, the CLI, both SDKs and MCP | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), job *Multi-node E2E*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
 | Never less isolation than was asked | `TestChooseSandboxNode`, `TestLiveSandboxIsolationIsNeverLower` | ready |
 | Without permission: no internet, panel, nodes or other sandboxes | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet`, `TestLiveSandboxesDoNotSeeEachOther` | ready |
 | Hostile code, in CI, with gVisor | `TestLiveHostile…`, [threat model](../threat-model-sandboxes.md). What needs KVM is for 1.3.0 | ready |
 | They end and leave nothing, also if the agent starts again | [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
 | The guides say what is not protected, and that it is **beta** | [Sandboxes](../user/sandboxes.md#what-it-does-not-protect) | ready |
-| The terminal and the coding agents in the panel | The screens need a yes: [#415](https://github.com/D2LE2/norix/issues/415), [#647](https://github.com/D2LE2/norix/issues/647) | **pending** |
+| The terminal, the files, the network and the ports in the panel | [#415](https://github.com/D2LE2/norix/issues/415), [#786](https://github.com/D2LE2/norix/pull/786). CI creates one on a node, writes in its terminal, uploads a file and deletes it from the browser | ready |
+| A coding agent works in a sandbox | The screen is there. Not tried with the key of a real model: [#647](https://github.com/D2LE2/norix/issues/647) | **pending** |
 
 ## Teams, integrations and databases ([#741](https://github.com/D2LE2/norix/issues/741))
 
@@ -66,7 +67,7 @@ Nobody outside the project has reviewed the security. The README says so.
 | Each service comes back from a backup | The backups of volumes and databases have their own tests, but not with each of the 25 services | **pending** |
 | A replica of PostgreSQL: the whole cycle, with the loss of a node | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), [`test/smoke/postgres-replica.sh`](../../test/smoke/postgres-replica.sh) ([#738](https://github.com/D2LE2/norix/issues/738)) | ready |
 | MariaDB: the whole cycle | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), [`test/smoke/managed-databases.sh`](../../test/smoke/managed-databases.sh) ([#739](https://github.com/D2LE2/norix/issues/739)). Not on arm64 yet: [#595](https://github.com/D2LE2/norix/issues/595) | ready |
-| Their pages in the panel | Proposed in each issue, and waiting for a yes. Until then, they are in the CLI and the API | **pending** |
+| Their pages in the panel | [#782](https://github.com/D2LE2/norix/pull/782), [#783](https://github.com/D2LE2/norix/pull/783), [#784](https://github.com/D2LE2/norix/pull/784) and [#785](https://github.com/D2LE2/norix/pull/785), with their tests in the browser | ready |
 
 **Beta in 1.0.0:** sandboxes, and everything in the second table. **Experimental:** Wasm, micro-VM (Cloud Hypervisor and Firecracker) and the SDKs. All of them can change without a 2.0.
 
@@ -76,7 +77,7 @@ Nobody outside the project has reviewed the security. The README says so.
 |---|---|
 | Required checks in `main` | Yes, on 2026-12-29. **Pending:** the account that administers the repository has to turn them on. GitHub does not enforce any today |
 | Webhooks from before rc.1 | Solved in [#678](https://github.com/D2LE2/norix/issues/678): they stop working in 1.0.0. [What to do before you update](../UPGRADE.md#to-100) |
-| The screens, the names, the limits and the ADRs of what joined on 2026-12-30 | **Pending:** the list is in one comment of [#740](https://github.com/D2LE2/norix/issues/740) |
+| The names, the limits and the ADRs of what joined on 2026-12-30 | **Pending:** the list is in one comment of [#740](https://github.com/D2LE2/norix/issues/740) |
 | Publish 1.0.0 | **Pending** |
 
 The checks to require, in *Settings → Branches* or *Rules*. They are the ones that run in each pull request to `main` since [#769](https://github.com/D2LE2/norix/pull/769). Copy each line as it is: `Managed databases smoke (#511,` has no end because its name in `ci.yml` has a ` #`, which starts a comment.
