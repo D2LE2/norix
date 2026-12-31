@@ -11,6 +11,7 @@ import { FormField } from '../../../shared/ui/Form'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { PasswordInput } from '../../../shared/ui/PasswordInput'
 import { ProjectField } from '../../../shared/ui/ProjectField'
+import { MaturityTag } from '../../../shared/ui/StatusBadge'
 import { Options } from '../../outside/components/parts'
 import { DURATIONS, lines, parseSecrets, TEMPLATES } from '../lib/sandbox'
 import { createSandbox, getPlace, listAgents } from '../services/sandboxes-api'
@@ -113,7 +114,7 @@ export function SandboxForm({ projects, onClose }: { projects: Project[]; onClos
       ) : agent && provider ? (
         <>
           <fieldset className="flex min-w-0 flex-col gap-2" disabled={busy}>
-            <legend className="mb-2 text-sm font-medium text-fg-dim">{t('sandboxes.agent')}</legend>
+            <legend className="mb-2 flex items-center gap-2 text-sm font-medium text-fg-dim">{t('sandboxes.agent')}<MaturityTag level="experimental" /></legend>
             {agents.map((item) => (
               <label key={item.id} className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--nx-control-border)] p-3 text-sm has-checked:border-brand-text has-checked:bg-[var(--nx-brand-wash)] has-focus-visible:outline-2 has-focus-visible:outline-brand-text">
                 <input type="radio" name="agent" className="mt-1 size-4 shrink-0 accent-[var(--nx-brand)]" checked={agent.id === item.id} onChange={() => setAgentId(item.id)} />

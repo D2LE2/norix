@@ -13,7 +13,7 @@ import { useRefresh } from '../../../shared/lib/useRefresh'
 import { LayerCard } from '../../../shared/ui/LayerCard'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
-import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { MaturityTag, StatusBadge } from '../../../shared/ui/StatusBadge'
 import { sessionStore } from '../../auth/services/session'
 import { listProjects } from '../../projects/services/projects-api'
 import { stateOf, templateLabel, timeLeft } from '../lib/sandbox'
@@ -47,7 +47,10 @@ export function SandboxesPage() {
     <section className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="nx-title">{t('nav.sandboxes')}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="nx-title">{t('nav.sandboxes')}</h1>
+            <MaturityTag level="beta" />
+          </div>
           <p className="text-sm text-fg-dim">{t('sandboxes.subtitle')}</p>
         </div>
         {canCreate && data.sandboxes.length ? (
