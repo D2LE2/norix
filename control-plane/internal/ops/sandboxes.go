@@ -23,6 +23,9 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 				} else if count > 0 {
 					logger.Info("expired sandboxes", "org", orgID, "count", count)
 				}
+				if _, err := db.EndOldSnapshots(ctx, pool, orgID); err != nil {
+					logger.Warn("copies of sandboxes", "org", orgID, "error", err)
+				}
 				if _, err := db.StopIdleSandboxes(ctx, pool, orgID); err != nil {
 					logger.Warn("idle sandboxes", "org", orgID, "error", err)
 				}

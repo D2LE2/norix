@@ -13,10 +13,11 @@ use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 use tokio::sync::{mpsc, Mutex};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::sandbox_net::{Network, NETWORK};
 use crate::vm::{Shared, Vms};
+use crate::vm_copies::Copied;
 
 const COMMAND_TIME: Duration = Duration::from_secs(60);
 /// The first one of an image also downloads it.
@@ -25,6 +26,7 @@ const LOOK_EVERY: Duration = Duration::from_secs(15);
 const DETECT_EVERY: Duration = Duration::from_secs(300);
 const MEASURE_TIME: Duration = Duration::from_secs(20);
 const LABEL: &str = "norix.sandbox_node";
+const COPY_LABEL: &str = "norix.snapshot_node";
 pub(crate) const MICROVM: &str = "microvm";
 /// Marks the programs of one operation, to end them with it.
 pub(crate) const MARK: &str = "NORIX_OPERATION";
@@ -37,8 +39,11 @@ pub(crate) struct Wanted {
     pub generation: i64,
     /// It never ran: only then its container can be made.
     pub fresh: bool,
-    /// `run`, or stopped with its files.
+    /// `run`, `pause` with its programs, or stopped with its files.
     pub want: String,
+    /// The copy that it starts from, and not its image.
+    #[serde(default)]
+    pub snapshot: String,
     pub tier: String,
     pub image: String,
     pub cpu: i32,
@@ -86,6 +91,11 @@ fn now() -> u64 {
 
 pub(crate) fn container_name(id: &str) -> String {
     format!("norix-sbx-{}", id.replace('-', ""))
+}
+
+/// The name that the panel also gives, as the image of a sandbox that starts from it.
+fn copy_image(name: &str) -> String {
+    format!("norix-snapshot:{name}")
 }
 
 pub(crate) async fn engine(args: &[&str], limit: Duration) -> Result<String> {
@@ -317,9 +327,69 @@ impl Sandboxes {
         }
     }
 
+    /// A copy of a sandbox (#403). The one of a container is an image of Docker.
+    pub(crate) async fn copy(
+        self: &Arc<Self>,
+        id: &str,
+        name: &str,
+        memory: bool,
+    ) -> Result<Copied> {
+        let item = self.list.lock().await.get(id).cloned();
+        let item = item.context("this sandbox is not on this node")?;
+        // A start, a stop and a copy, one after the other.
+        while !self.busy.lock().await.insert(item.id.clone()) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let done = if item.tier == MICROVM {
+            self.vms.copy(id, name, memory).await
+        } else {
+            self.copy_container(id, name, memory).await
+        };
+        self.busy.lock().await.remove(id);
+        // Somebody could ask for a change in the meantime.
+        let now = self.list.lock().await.get(id).cloned();
+        if let Some(item) = now {
+            self.start_change(item).await;
+        }
+        done
+    }
+
+    async fn copy_container(&self, id: &str, name: &str, memory: bool) -> Result<Copied> {
+        ensure!(!memory, "only a sandbox in a micro-VM can keep its memory");
+        let (image, container) = (copy_image(name), container_name(id));
+        let label = format!("LABEL {COPY_LABEL}={}", self.node_id);
+        let args = ["commit", "-c", &label, &container, &image];
+        engine(&args, START_TIME).await?;
+        // What this sandbox wrote. The image below is not of the copy.
+        let format = "{{.SizeRw}}";
+        let size = engine(&["inspect", "-s", "-f", format, &container], START_TIME).await;
+        Ok(Copied {
+            bytes: size?.parse().unwrap_or(0),
+        })
+    }
+
+    pub(crate) async fn keep_copies(&self, wanted: &[String]) -> Result<()> {
+        self.vms.keep_copies(wanted);
+        let mine = format!("label={COPY_LABEL}={}", self.node_id);
+        let format = "{{.Repository}}:{{.Tag}}";
+        let there = docker(&["images", "--filter", &mine, "--format", format]).await?;
+        let wanted: HashSet<String> = wanted.iter().map(|name| copy_image(name)).collect();
+        for image in there.lines().filter(|image| !wanted.contains(*image)) {
+            // One that a sandbox still uses goes away after it.
+            if let Err(error) = docker(&["rmi", image]).await {
+                debug!(%error, image, "a copy of a sandbox stays for now");
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) async fn wanted(&self, id: &str) -> Result<Wanted> {
         let list = self.list.lock().await;
         let wanted = list.get(id).context("this sandbox is not on this node")?;
+        ensure!(
+            wanted.want != "pause",
+            "the sandbox is paused: resume it first"
+        );
         ensure!(wanted.want == "run", "the sandbox is not running");
         Ok(wanted.clone())
     }
@@ -407,6 +477,8 @@ impl Sandboxes {
             loop {
                 let (state, message) = match all.apply(&item).await {
                     Ok(state) => (state, String::new()),
+                    // It goes on as it was.
+                    Err(error) if item.want == "pause" => ("running", format!("{error:#}")),
                     Err(error) => ("failed", format!("{error:#}")),
                 };
                 all.report(&item, state, message);
@@ -453,6 +525,10 @@ impl Sandboxes {
                 return Ok("");
             }
         }
+        ensure!(
+            item.want != "pause",
+            "only a sandbox in a micro-VM can be paused with its programs: stop it"
+        );
         if item.want != "run" || item.expires_at <= now() {
             if found.is_ok_and(|text| text.starts_with("true")) {
                 if let Err(error) = docker(&["stop", "-t", "3", &name]).await {
@@ -535,6 +611,10 @@ impl Sandboxes {
         let Ok(running) = self.vms.running(&item.id).await else {
             return Ok(""); // systemd does not answer: nobody knows how it is.
         };
+        if item.want == "pause" && item.expires_at > now() {
+            self.vms.pause(&item.id).await?;
+            return Ok("paused");
+        }
         if item.want != "run" || item.expires_at <= now() {
             if let Err(error) = self.vms.stop(&item.id).await {
                 warn!(%error, id = item.id, "could not stop a micro-VM: it tries again");

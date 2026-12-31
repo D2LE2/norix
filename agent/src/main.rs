@@ -35,6 +35,7 @@ mod shell;
 mod ssh_key;
 mod update;
 mod vm;
+mod vm_copies;
 mod volume_ops;
 mod wasm;
 

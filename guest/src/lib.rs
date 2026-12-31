@@ -71,6 +71,10 @@ pub struct Identity {
     pub time: u64,
     /// In base 16. It goes into the random numbers of the kernel.
     pub entropy: String,
+    /// Of its network card. Empty: the one that it has.
+    pub mac: String,
+    /// It is a copy of another sandbox, that may be running: nothing of that one can stay.
+    pub copy: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

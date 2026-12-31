@@ -59,7 +59,7 @@ func MoveLostSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 				return err
 			}
 			// Generation 1 is what lets a node make its container (WantedSandbox.Fresh).
-			if _, err := tx.Exec(ctx, `UPDATE sandboxes SET node_id = $2::uuid, state = 'creating', generation = 1, pool_ready = FALSE, updated_at = NOW(),
+			if _, err := tx.Exec(ctx, `UPDATE sandboxes SET node_id = $2::uuid, state = 'creating', generation = 1, snapshot_id = NULL, pool_ready = FALSE, updated_at = NOW(),
 				state_message = '' WHERE id = $1::uuid`, item.ID, node.ID); err != nil {
 				return err
 			}

@@ -120,7 +120,11 @@ func tellSandboxNode(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 	}
 	err := sandboxhub.Default.Tell(nodeID, func() (any, error) {
 		wanted, err := db.WantedSandboxes(ctx, pool, organizationID, nodeID)
-		return map[string]any{"sandboxes": wanted}, err
+		if err != nil {
+			return nil, err
+		}
+		snapshots, err := db.WantedSnapshots(ctx, pool, organizationID, nodeID)
+		return map[string]any{"sandboxes": wanted, "snapshots": snapshots}, err
 	})
 	if err != nil && !errors.Is(err, sandboxhub.ErrOffline) && ctx.Err() == nil {
 		shellWSLog.Error("send the sandboxes of a node", "node_id", nodeID, "error", err)
@@ -164,6 +168,8 @@ func usableSandbox(ctx context.Context, pool *pgxpool.Pool, organizationID, id s
 		return item, db.SandboxProblemf(db.SandboxNotRunning, "the sandbox %s is still starting, try again", item.Name)
 	case item.State == db.SandboxFailed:
 		return item, db.SandboxProblemf(db.SandboxNotRunning, "the sandbox %s failed: %s", item.Name, item.StateMessage)
+	case item.State == db.SandboxPaused || item.State == db.SandboxPausing:
+		return item, db.SandboxProblemf(db.SandboxNotRunning, "the sandbox %s is paused: resume it first", item.Name)
 	case item.State != db.SandboxRunning || item.ExpiresAt.Before(time.Now()):
 		return item, db.SandboxProblemf(db.SandboxNotRunning, "the sandbox %s is not running", item.Name)
 	case !sandboxhub.Default.Connected(item.NodeID):
@@ -187,6 +193,8 @@ type sandboxOperation struct {
 	Seen           *uint64           `json:"seen,omitempty"`
 	Background     bool              `json:"background,omitempty"`
 	Signal         int32             `json:"signal,omitempty"`
+	Snapshot       string            `json:"snapshot,omitempty"`
+	Memory         bool              `json:"memory,omitempty"`
 	Port           int32             `json:"port,omitempty"`
 	EgressMode     string            `json:"egressMode,omitempty"`
 	EgressAllow    []string          `json:"egressAllow,omitempty"`

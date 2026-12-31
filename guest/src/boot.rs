@@ -5,7 +5,7 @@
 //! agent and are not in the image, so an image cannot replace them.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::net::Ipv4Addr;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::{symlink, FileExt, OpenOptionsExt};
@@ -20,6 +20,8 @@ use crate::programs::{c_string, Confine, CONFINE};
 
 /// The disk of the sandbox, to freeze it.
 static DISK: OnceLock<File> = OnceLock::new();
+/// What the programs read as the id of this start of the kernel. A copy of the memory has the same kernel.
+static BOOT_ID: OnceLock<File> = OnceLock::new();
 /// The random numbers of the kernel. The programs have another /dev.
 static RANDOM: OnceLock<File> = OnceLock::new();
 
@@ -165,9 +167,15 @@ pub fn start() -> io::Result<Listener> {
             mount("/dev/null", &path, "", libc::MS_BIND, "")?;
         }
     }
+    mount("own", "/disk", "tmpfs", SAFE, "mode=700,size=64k")?;
+    fs::write("/disk/boot-id", fs::read(BOOT_ID_FILE)?)?;
+    let _ = BOOT_ID.set(OpenOptions::new().write(true).open("/disk/boot-id")?);
     for name in ["sys", "sysrq-trigger", "irq", "bus", "fs"] {
         read_only(&format!("/new/proc/{name}"))?;
     }
+
+    let shown = format!("/new{BOOT_ID_FILE}");
+    mount("/disk/boot-id", &shown, "", libc::MS_BIND, "")?;
 
     std::env::set_current_dir("/new")?;
     mount(".", "/", "", libc::MS_MOVE, "")?;
@@ -180,6 +188,7 @@ pub fn start() -> io::Result<Listener> {
     Listener::new()
 }
 
+const BOOT_ID_FILE: &str = "/proc/sys/kernel/random/boot_id";
 const MEMORY: &str = "/var/run/norix";
 
 pub fn write_token(token: &str) -> io::Result<()> {
@@ -206,6 +215,9 @@ pub fn configure(identity: &Identity) -> io::Result<()> {
     if !identity.entropy.is_empty() {
         stir(&identity.entropy)?;
     }
+    if identity.copy {
+        forget_the_other_one()?;
+    }
     if !identity.hostname.is_empty() {
         let name = &identity.hostname;
         unsafe { check(libc::sethostname(name.as_ptr().cast(), name.len()))? };
@@ -223,10 +235,32 @@ pub fn configure(identity: &Identity) -> io::Result<()> {
         let wrong = |_| io::Error::new(io::ErrorKind::InvalidInput, "a wrong address");
         let address: Ipv4Addr = identity.address.parse().map_err(wrong)?;
         let gateway: Ipv4Addr = identity.gateway.parse().map_err(wrong)?;
-        set_address(address, identity.prefix.min(32), gateway)?;
+        set_address(address, identity.prefix.min(32), gateway, &identity.mac)?;
         write_new("/etc/resolv.conf", &format!("nameserver {gateway}\n"))?;
     }
     Ok(())
+}
+
+/// After `stir`, so the new numbers are not the ones of another copy.
+fn forget_the_other_one() -> io::Result<()> {
+    let mut bytes = [0u8; 32];
+    File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    let hex = |bytes: &[u8]| -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() };
+    if Path::new("/etc/machine-id").exists() {
+        write_new("/etc/machine-id", &format!("{}\n", hex(&bytes[..16])))?;
+    }
+    if let Some(file) = BOOT_ID.get() {
+        let id = hex(&bytes[16..]);
+        let parts = [&id[..8], &id[8..12], &id[12..16], &id[16..20], &id[20..]];
+        file.write_at(format!("{}\n", parts.join("-")).as_bytes(), 0)?;
+    }
+    // A server of SSH makes new ones.
+    for entry in fs::read_dir("/etc/ssh").into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with("ssh_host_") {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+    write_token("")
 }
 
 /// The image can have a link there, to a place that does not exist.
@@ -328,7 +362,42 @@ fn card() -> io::Result<String> {
     ))
 }
 
-fn set_address(address: Ipv4Addr, prefix: u8, gateway: Ipv4Addr) -> io::Result<()> {
+/// The card only knows the one that it had when the memory was copied. The kernel uses this one, and the node
+/// takes nothing with another.
+fn set_mac(name: &str, mac: &str) -> io::Result<()> {
+    let wrong = || io::Error::new(io::ErrorKind::InvalidInput, "a wrong address of a card");
+    let mut bytes = [0u8; 6];
+    let mut parts = mac.split(':');
+    for byte in &mut bytes {
+        let part = parts.next().ok_or_else(wrong)?;
+        *byte = u8::from_str_radix(part, 16).map_err(|_| wrong())?;
+    }
+    let socket = control()?;
+    let mut request = request(name);
+    unsafe {
+        // Its flags without IFF_UP: it cannot change while it is up. Its address and its routes go too.
+        request.ifr_ifru.ifru_flags = 0;
+        check(libc::ioctl(
+            socket.as_raw_fd(),
+            libc::SIOCSIFFLAGS as _,
+            &request,
+        ))?;
+        let mut address: libc::sockaddr = std::mem::zeroed();
+        address.sa_family = libc::ARPHRD_ETHER;
+        for (to, from) in address.sa_data.iter_mut().zip(bytes) {
+            *to = from as _;
+        }
+        request.ifr_ifru.ifru_hwaddr = address;
+        check(libc::ioctl(
+            socket.as_raw_fd(),
+            libc::SIOCSIFHWADDR as _,
+            &request,
+        ))?;
+    }
+    Ok(())
+}
+
+fn set_address(address: Ipv4Addr, prefix: u8, gateway: Ipv4Addr, mac: &str) -> io::Result<()> {
     let name = card()?;
     let socket = control()?;
     let set = |what, value| -> io::Result<()> {
@@ -337,6 +406,9 @@ fn set_address(address: Ipv4Addr, prefix: u8, gateway: Ipv4Addr) -> io::Result<(
         unsafe { check(libc::ioctl(socket.as_raw_fd(), what, &request))? };
         Ok(())
     };
+    if !mac.is_empty() {
+        set_mac(&name, mac)?;
+    }
     let mask = u32::MAX.checked_shl(32 - prefix as u32).unwrap_or(0);
     set(libc::SIOCSIFADDR as _, address)?;
     set(libc::SIOCSIFNETMASK as _, Ipv4Addr::from(mask))?;

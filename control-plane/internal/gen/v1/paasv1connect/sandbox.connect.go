@@ -92,6 +92,17 @@ const (
 	// SandboxServiceSnapshotSandboxProcedure is the procedure name of the SandboxService's
 	// SnapshotSandbox RPC.
 	SandboxServiceSnapshotSandboxProcedure = "/v1.SandboxService/SnapshotSandbox"
+	// SandboxServiceListSandboxSnapshotsProcedure is the procedure name of the SandboxService's
+	// ListSandboxSnapshots RPC.
+	SandboxServiceListSandboxSnapshotsProcedure = "/v1.SandboxService/ListSandboxSnapshots"
+	// SandboxServiceDeleteSandboxSnapshotProcedure is the procedure name of the SandboxService's
+	// DeleteSandboxSnapshot RPC.
+	SandboxServiceDeleteSandboxSnapshotProcedure = "/v1.SandboxService/DeleteSandboxSnapshot"
+	// SandboxServicePauseSandboxProcedure is the procedure name of the SandboxService's PauseSandbox
+	// RPC.
+	SandboxServicePauseSandboxProcedure = "/v1.SandboxService/PauseSandbox"
+	// SandboxServiceForkSandboxProcedure is the procedure name of the SandboxService's ForkSandbox RPC.
+	SandboxServiceForkSandboxProcedure = "/v1.SandboxService/ForkSandbox"
 )
 
 var (
@@ -263,6 +274,34 @@ var (
 			Procedure:  SandboxServiceSnapshotSandboxProcedure,
 		}
 	})
+	sandboxServiceListSandboxSnapshotsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxSnapshots"),
+			Procedure:  SandboxServiceListSandboxSnapshotsProcedure,
+		}
+	})
+	sandboxServiceDeleteSandboxSnapshotSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("DeleteSandboxSnapshot"),
+			Procedure:  SandboxServiceDeleteSandboxSnapshotProcedure,
+		}
+	})
+	sandboxServicePauseSandboxSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("PauseSandbox"),
+			Procedure:  SandboxServicePauseSandboxProcedure,
+		}
+	})
+	sandboxServiceForkSandboxSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ForkSandbox"),
+			Procedure:  SandboxServiceForkSandboxProcedure,
+		}
+	})
 )
 
 // SandboxServiceClient is a client for the v1.SandboxService service.
@@ -291,6 +330,10 @@ type SandboxServiceClient interface {
 	CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error)
 	ListSandboxAgents(context.Context, *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error)
 	SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error)
+	ListSandboxSnapshots(context.Context, *v1.ListSandboxSnapshotsRequest) (*v1.ListSandboxSnapshotsResponse, error)
+	DeleteSandboxSnapshot(context.Context, *v1.DeleteSandboxSnapshotRequest) (*v1.DeleteSandboxSnapshotResponse, error)
+	PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error)
+	ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error)
 }
 
 // NewSandboxServiceClient constructs a client for the v1.SandboxService service. Multiple service
@@ -367,6 +410,10 @@ type SandboxServiceHandler interface {
 	CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error)
 	ListSandboxAgents(context.Context, *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error)
 	SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error)
+	ListSandboxSnapshots(context.Context, *v1.ListSandboxSnapshotsRequest) (*v1.ListSandboxSnapshotsResponse, error)
+	DeleteSandboxSnapshot(context.Context, *v1.DeleteSandboxSnapshotRequest) (*v1.DeleteSandboxSnapshotResponse, error)
+	PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error)
+	ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error)
 }
 
 // RegisterSandboxServiceHandler registers svc as the v1.SandboxService implementation on server.
@@ -397,6 +444,10 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceCloseSandboxPortSpec(), Handler: adapter.closeSandboxPort},
 		connect.Method{Spec: sandboxServiceListSandboxAgentsSpec(), Handler: adapter.listSandboxAgents},
 		connect.Method{Spec: sandboxServiceSnapshotSandboxSpec(), Handler: adapter.snapshotSandbox},
+		connect.Method{Spec: sandboxServiceListSandboxSnapshotsSpec(), Handler: adapter.listSandboxSnapshots},
+		connect.Method{Spec: sandboxServiceDeleteSandboxSnapshotSpec(), Handler: adapter.deleteSandboxSnapshot},
+		connect.Method{Spec: sandboxServicePauseSandboxSpec(), Handler: adapter.pauseSandbox},
+		connect.Method{Spec: sandboxServiceForkSandboxSpec(), Handler: adapter.forkSandbox},
 	)
 }
 
@@ -529,6 +580,22 @@ func (UnimplementedSandboxServiceHandler) ListSandboxAgents(context.Context, *v1
 
 func (UnimplementedSandboxServiceHandler) SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SnapshotSandbox is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxSnapshots(context.Context, *v1.ListSandboxSnapshotsRequest) (*v1.ListSandboxSnapshotsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxSnapshots is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) DeleteSandboxSnapshot(context.Context, *v1.DeleteSandboxSnapshotRequest) (*v1.DeleteSandboxSnapshotResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.DeleteSandboxSnapshot is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.PauseSandbox is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ForkSandbox is not implemented")
 }
 
 type sandboxServiceClient struct {
@@ -722,6 +789,38 @@ func (c *sandboxServiceClient) ListSandboxAgents(ctx context.Context, req *v1.Li
 func (c *sandboxServiceClient) SnapshotSandbox(ctx context.Context, req *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error) {
 	var res v1.SnapshotSandboxResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceSnapshotSandboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxSnapshots(ctx context.Context, req *v1.ListSandboxSnapshotsRequest) (*v1.ListSandboxSnapshotsResponse, error) {
+	var res v1.ListSandboxSnapshotsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxSnapshotsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) DeleteSandboxSnapshot(ctx context.Context, req *v1.DeleteSandboxSnapshotRequest) (*v1.DeleteSandboxSnapshotResponse, error) {
+	var res v1.DeleteSandboxSnapshotResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceDeleteSandboxSnapshotSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) PauseSandbox(ctx context.Context, req *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error) {
+	var res v1.PauseSandboxResponse
+	if err := c.client.CallUnary(ctx, sandboxServicePauseSandboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ForkSandbox(ctx context.Context, req *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error) {
+	var res v1.ForkSandboxResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceForkSandboxSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1003,6 +1102,54 @@ func (h sandboxServiceHandler) snapshotSandbox(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.SnapshotSandbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxSnapshots(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxSnapshotsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxSnapshots(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) deleteSandboxSnapshot(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteSandboxSnapshotRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteSandboxSnapshot(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) pauseSandbox(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PauseSandboxRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PauseSandbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) forkSandbox(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ForkSandboxRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ForkSandbox(ctx, &req)
 	if err != nil {
 		return err
 	}
