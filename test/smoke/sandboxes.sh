@@ -181,7 +181,8 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' env NORIX_API="$NORI
 [[ "$code" == 4 ]] && grep -q '41 91' "$WORK/shell" || fail "shell: $code $(cat "$WORK/shell")"
 [[ "$(cli agents)" == *"freehand"*"OPENAI_API_KEY or ANTHROPIC_API_KEY"* ]] || fail "agents: $(cli agents)"
 process="$(cli exec --id cli --background -- sh -c 'echo "from behind"; exec sleep 600')"
-[[ "$(cli ps --id cli)" == "$process"*running* && "$(cli logs --id cli --process "${process:0:6}")" == "from behind" ]] || fail "background: $(cli ps --id cli)"
+until_is "from behind" cli logs --id cli --process "${process:0:6}"
+[[ "$(cli ps --id cli)" == "$process"*running* ]] || fail "background: $(cli ps --id cli)"
 cli signal --id cli --process "$process" --signal KILL >/dev/null
 code=0; cli logs --id cli --process "$process" -f >/dev/null || code=$?
 [[ "$code" == 137 ]] || fail "background: $code"
