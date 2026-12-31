@@ -27,8 +27,8 @@ rm -f "$OUT/fc.sock"
 firecracker --api-sock "$OUT/fc.sock" --config-file "$OUT/fc.json" >"$LOG" 2>&1 </dev/null &
 trap 'kill %1 2>/dev/null || true' EXIT
 for _ in $(seq 100); do
-  if grep -q "norix micro-VM guest ready" "$LOG"; then
-    echo "the guest is ready"
+  if grep -qF "it's \$5 from /srv: two  spaces" "$LOG"; then
+    echo "the guest runs the program of its image"
     exit
   fi
   jobs -r | grep -q . || break

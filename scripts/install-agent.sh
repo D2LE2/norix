@@ -381,7 +381,9 @@ if [[ "$BUILD_FROM_SOURCE" -eq 1 ]]; then
     exit 1
   fi
   echo "building norix-agent from source..."
-  (cd "$REPO_ROOT/agent" && cargo build --release)
+  # Without rustup or musl, the agent works and does not offer micro-VMs.
+  guest="$("$REPO_ROOT/scripts/microvm/build-guest.sh" || true)"
+  (cd "$REPO_ROOT/agent" && NORIX_GUEST_BIN="$guest" cargo build --release)
   install -m 0755 "$REPO_ROOT/agent/target/release/norix-agent" "$INSTALL_DIR/norix-agent"
 elif [[ -n "${NORIX_VERSION}" || -n "${NORIX_AGENT_ASSET_URL}" ]]; then
   download_release_agent
