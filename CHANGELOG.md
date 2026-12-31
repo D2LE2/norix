@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The logs and the metrics of the apps, outside of Norix** (#481): `norix drains add` sends them to an OpenTelemetry server, to syslog with TLS, or to your own server as signed JSON lines. The nodes send them; an app never waits, what cannot be sent waits on the disk up to a limit, and `norix drains ls` counts what was lost. The apps of a project can also receive where to send their traces. With the CLI and the API; not in the panel yet. Update the agents too. [Guide](docs/user/log-drains.md).
 - **Terraform also manages databases, shared variables, and the labels and the pause of a node** (#337): `norix_database`, `norix_shared_variable`, and `labels` and `cordoned` in `norix_node`. [Guide](docs/user/terraform.md#databases).
 - **Terraform can set the variables of an app** (#336), with `env_vars`. The plan hides them. Its [reference](terraform-provider-norix/docs/index.md) is written from the code, and `make release` prepares a version for the Registry, where it is not published yet. CI also imports and destroys each resource (#335). [Guide](docs/user/terraform.md#variables).
 - **A coding agent in a sandbox** (#647): `norix sandbox create --agent freehand` (or `aider`, or one of yours), with the key of your model as a secret. It only reaches its model and what you allow, and it opens with `norix sandbox shell`. In beta, and not in the pages of the panel yet. [Guide](docs/user/sandboxes.md#coding-agents).
@@ -80,6 +81,7 @@
 
 ### Fixed
 
+- The agent no longer opens the metadata address of a cloud provider when `NORIX_GIT_SSRF_ALLOWLIST` has a range that contains it (#481). The panel already did this. Only the address itself opens it.
 - **The security review of the sandboxes** (#771): in a container without gVisor, the DNS of Docker is also closed; deleted files that are still open count for the disk; the answers of a port cannot fill the memory of the panel; and a full node with gVisor no longer means less isolation. No published version had these faults.
 - Terraform no longer removes the labels of a node, nor changes its role, when it only had to change its zone (#337).
 - What a program writes cannot give orders to your terminal through the errors of `norix` either (#740). `norix sandbox exec` with its output in a file still sent the errors of the program to the terminal as they were.

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/metrics.proto.
  */
 export const file_v1_metrics: GenFile = /*@__PURE__*/
-  fileDesc("ChB2MS9tZXRyaWNzLnByb3RvEgJ2MSI4ChFTdHJlYW1Mb2dzUmVxdWVzdBITCgt3b3JrbG9hZF9pZBgBIAEoCRIOCgZmb2xsb3cYAiABKAgiTQoSU3RyZWFtTG9nc1Jlc3BvbnNlEhMKC3dvcmtsb2FkX2lkGAEgASgJEg8KB2NvbnRlbnQYAiABKAkSEQoJdGltZXN0YW1wGAMgASgDIrgBCgxNZXRyaWNTYW1wbGUSCgoCaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEiwKBmxhYmVscxgEIAMoCzIcLnYxLk1ldHJpY1NhbXBsZS5MYWJlbHNFbnRyeRINCgV2YWx1ZRgFIAEoARIRCgl0aW1lc3RhbXAYBiABKAMaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJPChhHZXRDbHVzdGVyTWV0cmljc1JlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRITCgtuYW1lX3ByZWZpeBgCIAEoCRINCgVsaW1pdBgDIAEoBSI+ChlHZXRDbHVzdGVyTWV0cmljc1Jlc3BvbnNlEiEKB3NhbXBsZXMYASADKAsyEC52MS5NZXRyaWNTYW1wbGUicQoKTG9nU2VnbWVudBIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEhMKC3dvcmtsb2FkX2lkGAMgASgJEgwKBGJvZHkYBCABKAkSDQoFbGV2ZWwYBSABKAkSEQoJdGltZXN0YW1wGAYgASgDImgKEFF1ZXJ5TG9nc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRITCgt3b3JrbG9hZF9pZBgCIAEoCRINCgVsZXZlbBgDIAEoCRINCgVsaW1pdBgEIAEoBRINCgVxdWVyeRgFIAEoCSI1ChFRdWVyeUxvZ3NSZXNwb25zZRIgCghzZWdtZW50cxgBIAMoCzIOLnYxLkxvZ1NlZ21lbnQiaAoJQWxlcnRSdWxlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEa2luZBgDIAEoCRIRCgl0aHJlc2hvbGQYBCABKAESDwoHY2hhbm5lbBgFIAEoCRIPCgdlbmFibGVkGAYgASgIImsKF09ic2VydmFiaWxpdHlBbGVydEV2ZW50EgoKAmlkGAEgASgJEg8KB3J1bGVfaWQYAiABKAkSDwoHbWVzc2FnZRgDIAEoCRIOCgZzdGF0dXMYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAyIiChFMaXN0QWxlcnRzUmVxdWVzdBINCgVsaW1pdBgBIAEoBSJfChJMaXN0QWxlcnRzUmVzcG9uc2USHAoFcnVsZXMYASADKAsyDS52MS5BbGVydFJ1bGUSKwoGZXZlbnRzGAIgAygLMhsudjEuT2JzZXJ2YWJpbGl0eUFsZXJ0RXZlbnQiNQoWVXBzZXJ0QWxlcnRSdWxlUmVxdWVzdBIbCgRydWxlGAEgASgLMg0udjEuQWxlcnRSdWxlIjYKF1Vwc2VydEFsZXJ0UnVsZVJlc3BvbnNlEhsKBHJ1bGUYASABKAsyDS52MS5BbGVydFJ1bGUy5AIKDk1ldHJpY3NTZXJ2aWNlEj0KClN0cmVhbUxvZ3MSFS52MS5TdHJlYW1Mb2dzUmVxdWVzdBoWLnYxLlN0cmVhbUxvZ3NSZXNwb25zZTABElAKEUdldENsdXN0ZXJNZXRyaWNzEhwudjEuR2V0Q2x1c3Rlck1ldHJpY3NSZXF1ZXN0Gh0udjEuR2V0Q2x1c3Rlck1ldHJpY3NSZXNwb25zZRI4CglRdWVyeUxvZ3MSFC52MS5RdWVyeUxvZ3NSZXF1ZXN0GhUudjEuUXVlcnlMb2dzUmVzcG9uc2USOwoKTGlzdEFsZXJ0cxIVLnYxLkxpc3RBbGVydHNSZXF1ZXN0GhYudjEuTGlzdEFsZXJ0c1Jlc3BvbnNlEkoKD1Vwc2VydEFsZXJ0UnVsZRIaLnYxLlVwc2VydEFsZXJ0UnVsZVJlcXVlc3QaGy52MS5VcHNlcnRBbGVydFJ1bGVSZXNwb25zZUJ7CgZjb20udjFCDE1ldHJpY3NQcm90b1ABWjtnaXRodWIuY29tL0QyTEUyL25vcml4L2NvbnRyb2wtcGxhbmUvaW50ZXJuYWwvZ2VuL3YxO3BhYXN2MaICA1ZYWKoCAlYxygICVjHiAg5WMVxHUEJNZXRhZGF0YeoCAlYxYgZwcm90bzM");
+  fileDesc("ChB2MS9tZXRyaWNzLnByb3RvEgJ2MSI4ChFTdHJlYW1Mb2dzUmVxdWVzdBITCgt3b3JrbG9hZF9pZBgBIAEoCRIOCgZmb2xsb3cYAiABKAgiTQoSU3RyZWFtTG9nc1Jlc3BvbnNlEhMKC3dvcmtsb2FkX2lkGAEgASgJEg8KB2NvbnRlbnQYAiABKAkSEQoJdGltZXN0YW1wGAMgASgDIrgBCgxNZXRyaWNTYW1wbGUSCgoCaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEiwKBmxhYmVscxgEIAMoCzIcLnYxLk1ldHJpY1NhbXBsZS5MYWJlbHNFbnRyeRINCgV2YWx1ZRgFIAEoARIRCgl0aW1lc3RhbXAYBiABKAMaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJPChhHZXRDbHVzdGVyTWV0cmljc1JlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRITCgtuYW1lX3ByZWZpeBgCIAEoCRINCgVsaW1pdBgDIAEoBSI+ChlHZXRDbHVzdGVyTWV0cmljc1Jlc3BvbnNlEiEKB3NhbXBsZXMYASADKAsyEC52MS5NZXRyaWNTYW1wbGUicQoKTG9nU2VnbWVudBIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEhMKC3dvcmtsb2FkX2lkGAMgASgJEgwKBGJvZHkYBCABKAkSDQoFbGV2ZWwYBSABKAkSEQoJdGltZXN0YW1wGAYgASgDImgKEFF1ZXJ5TG9nc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRITCgt3b3JrbG9hZF9pZBgCIAEoCRINCgVsZXZlbBgDIAEoCRINCgVsaW1pdBgEIAEoBRINCgVxdWVyeRgFIAEoCSI1ChFRdWVyeUxvZ3NSZXNwb25zZRIgCghzZWdtZW50cxgBIAMoCzIOLnYxLkxvZ1NlZ21lbnQiaAoJQWxlcnRSdWxlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEa2luZBgDIAEoCRIRCgl0aHJlc2hvbGQYBCABKAESDwoHY2hhbm5lbBgFIAEoCRIPCgdlbmFibGVkGAYgASgIImsKF09ic2VydmFiaWxpdHlBbGVydEV2ZW50EgoKAmlkGAEgASgJEg8KB3J1bGVfaWQYAiABKAkSDwoHbWVzc2FnZRgDIAEoCRIOCgZzdGF0dXMYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAyIiChFMaXN0QWxlcnRzUmVxdWVzdBINCgVsaW1pdBgBIAEoBSJfChJMaXN0QWxlcnRzUmVzcG9uc2USHAoFcnVsZXMYASADKAsyDS52MS5BbGVydFJ1bGUSKwoGZXZlbnRzGAIgAygLMhsudjEuT2JzZXJ2YWJpbGl0eUFsZXJ0RXZlbnQiNQoWVXBzZXJ0QWxlcnRSdWxlUmVxdWVzdBIbCgRydWxlGAEgASgLMg0udjEuQWxlcnRSdWxlIjYKF1Vwc2VydEFsZXJ0UnVsZVJlc3BvbnNlEhsKBHJ1bGUYASABKAsyDS52MS5BbGVydFJ1bGUi4gEKCExvZ0RyYWluEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKcHJvamVjdF9pZBgDIAEoCRITCgt3b3JrbG9hZF9pZBgEIAEoCRIMCgRraW5kGAUgASgJEg4KBnRhcmdldBgGIAEoCRIMCgRsb2dzGAcgASgIEg8KB21ldHJpY3MYCCABKAgSDgoGdHJhY2VzGAkgASgIEg8KB2VuYWJsZWQYCiABKAgSFAoMaGVhZGVyX25hbWVzGAsgAygJEh8KBW5vZGVzGAwgAygLMhAudjEuTG9nRHJhaW5Ob2RlIrcBCgxMb2dEcmFpbk5vZGUSDwoHbm9kZV9pZBgBIAEoCRIRCglub2RlX25hbWUYAiABKAkSDAoEc2VudBgDIAEoAxIPCgdkcm9wcGVkGAQgASgDEg4KBmZhaWxlZBgFIAEoAxIVCg13YWl0aW5nX2J5dGVzGAYgASgDEhIKCmxhc3RfZXJyb3IYByABKAkSFAoMbGFzdF9zZW50X2F0GAggASgDEhMKC3JlcG9ydGVkX2F0GAkgASgDIioKFExpc3RMb2dEcmFpbnNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiNQoVTGlzdExvZ0RyYWluc1Jlc3BvbnNlEhwKBmRyYWlucxgBIAMoCzIMLnYxLkxvZ0RyYWluIsYBChNTYXZlTG9nRHJhaW5SZXF1ZXN0EhsKBWRyYWluGAEgASgLMgwudjEuTG9nRHJhaW4SDwoHYWRkcmVzcxgCIAEoCRI1CgdoZWFkZXJzGAMgAygLMiQudjEuU2F2ZUxvZ0RyYWluUmVxdWVzdC5IZWFkZXJzRW50cnkSGgoSbmV3X3NpZ25pbmdfc2VjcmV0GAQgASgIGi4KDEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIksKFFNhdmVMb2dEcmFpblJlc3BvbnNlEhsKBWRyYWluGAEgASgLMgwudjEuTG9nRHJhaW4SFgoOc2lnbmluZ19zZWNyZXQYAiABKAkiIwoVRGVsZXRlTG9nRHJhaW5SZXF1ZXN0EgoKAmlkGAEgASgJIhgKFkRlbGV0ZUxvZ0RyYWluUmVzcG9uc2UytgQKDk1ldHJpY3NTZXJ2aWNlEkQKDUxpc3RMb2dEcmFpbnMSGC52MS5MaXN0TG9nRHJhaW5zUmVxdWVzdBoZLnYxLkxpc3RMb2dEcmFpbnNSZXNwb25zZRJBCgxTYXZlTG9nRHJhaW4SFy52MS5TYXZlTG9nRHJhaW5SZXF1ZXN0GhgudjEuU2F2ZUxvZ0RyYWluUmVzcG9uc2USRwoORGVsZXRlTG9nRHJhaW4SGS52MS5EZWxldGVMb2dEcmFpblJlcXVlc3QaGi52MS5EZWxldGVMb2dEcmFpblJlc3BvbnNlEj0KClN0cmVhbUxvZ3MSFS52MS5TdHJlYW1Mb2dzUmVxdWVzdBoWLnYxLlN0cmVhbUxvZ3NSZXNwb25zZTABElAKEUdldENsdXN0ZXJNZXRyaWNzEhwudjEuR2V0Q2x1c3Rlck1ldHJpY3NSZXF1ZXN0Gh0udjEuR2V0Q2x1c3Rlck1ldHJpY3NSZXNwb25zZRI4CglRdWVyeUxvZ3MSFC52MS5RdWVyeUxvZ3NSZXF1ZXN0GhUudjEuUXVlcnlMb2dzUmVzcG9uc2USOwoKTGlzdEFsZXJ0cxIVLnYxLkxpc3RBbGVydHNSZXF1ZXN0GhYudjEuTGlzdEFsZXJ0c1Jlc3BvbnNlEkoKD1Vwc2VydEFsZXJ0UnVsZRIaLnYxLlVwc2VydEFsZXJ0UnVsZVJlcXVlc3QaGy52MS5VcHNlcnRBbGVydFJ1bGVSZXNwb25zZUJ7CgZjb20udjFCDE1ldHJpY3NQcm90b1ABWjtnaXRodWIuY29tL0QyTEUyL25vcml4L2NvbnRyb2wtcGxhbmUvaW50ZXJuYWwvZ2VuL3YxO3BhYXN2MaICA1ZYWKoCAlYxygICVjHiAg5WMVxHUEJNZXRhZGF0YeoCAlYxYgZwcm90bzM");
 
 /**
  * @generated from message v1.StreamLogsRequest
@@ -398,9 +398,314 @@ export const UpsertAlertRuleResponseSchema: GenMessage<UpsertAlertRuleResponse> 
   messageDesc(file_v1_metrics, 13);
 
 /**
+ * A place outside of Norix that receives what the apps write and use (#481). The nodes send it.
+ *
+ * @generated from message v1.LogDrain
+ */
+export type LogDrain = Message<"v1.LogDrain"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * Empty: all the projects.
+   *
+   * @generated from field: string project_id = 3;
+   */
+  projectId: string;
+
+  /**
+   * Empty: all the apps. One of project_id.
+   *
+   * @generated from field: string workload_id = 4;
+   */
+  workloadId: string;
+
+  /**
+   * http | syslog | otlp
+   *
+   * @generated from field: string kind = 5;
+   */
+  kind: string;
+
+  /**
+   * The server of the address. The path and the keys are never returned.
+   *
+   * @generated from field: string target = 6;
+   */
+  target: string;
+
+  /**
+   * @generated from field: bool logs = 7;
+   */
+  logs: boolean;
+
+  /**
+   * Only with otlp.
+   *
+   * @generated from field: bool metrics = 8;
+   */
+  metrics: boolean;
+
+  /**
+   * Only with otlp and a project. The apps receive the address and its headers in the OTEL_… variables.
+   *
+   * @generated from field: bool traces = 9;
+   */
+  traces: boolean;
+
+  /**
+   * @generated from field: bool enabled = 10;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: repeated string header_names = 11;
+   */
+  headerNames: string[];
+
+  /**
+   * @generated from field: repeated v1.LogDrainNode nodes = 12;
+   */
+  nodes: LogDrainNode[];
+};
+
+/**
+ * Describes the message v1.LogDrain.
+ * Use `create(LogDrainSchema)` to create a new message.
+ */
+export const LogDrainSchema: GenMessage<LogDrain> = /*@__PURE__*/
+  messageDesc(file_v1_metrics, 14);
+
+/**
+ * @generated from message v1.LogDrainNode
+ */
+export type LogDrainNode = Message<"v1.LogDrainNode"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string node_name = 2;
+   */
+  nodeName: string;
+
+  /**
+   * Lines and measures, since the drain exists.
+   *
+   * @generated from field: int64 sent = 3;
+   */
+  sent: bigint;
+
+  /**
+   * They did not fit in what waits on the node, or the destination refused them.
+   *
+   * @generated from field: int64 dropped = 4;
+   */
+  dropped: bigint;
+
+  /**
+   * Deliveries that did not arrive and were tried again.
+   *
+   * @generated from field: int64 failed = 5;
+   */
+  failed: bigint;
+
+  /**
+   * @generated from field: int64 waiting_bytes = 6;
+   */
+  waitingBytes: bigint;
+
+  /**
+   * Empty when the last delivery arrived.
+   *
+   * @generated from field: string last_error = 7;
+   */
+  lastError: string;
+
+  /**
+   * @generated from field: int64 last_sent_at = 8;
+   */
+  lastSentAt: bigint;
+
+  /**
+   * @generated from field: int64 reported_at = 9;
+   */
+  reportedAt: bigint;
+};
+
+/**
+ * Describes the message v1.LogDrainNode.
+ * Use `create(LogDrainNodeSchema)` to create a new message.
+ */
+export const LogDrainNodeSchema: GenMessage<LogDrainNode> = /*@__PURE__*/
+  messageDesc(file_v1_metrics, 15);
+
+/**
+ * @generated from message v1.ListLogDrainsRequest
+ */
+export type ListLogDrainsRequest = Message<"v1.ListLogDrainsRequest"> & {
+  /**
+   * Empty: all of them. With a project, also the ones of all the projects.
+   *
+   * @generated from field: string project_id = 1;
+   */
+  projectId: string;
+};
+
+/**
+ * Describes the message v1.ListLogDrainsRequest.
+ * Use `create(ListLogDrainsRequestSchema)` to create a new message.
+ */
+export const ListLogDrainsRequestSchema: GenMessage<ListLogDrainsRequest> = /*@__PURE__*/
+  messageDesc(file_v1_metrics, 16);
+
+/**
+ * @generated from message v1.ListLogDrainsResponse
+ */
+export type ListLogDrainsResponse = Message<"v1.ListLogDrainsResponse"> & {
+  /**
+   * @generated from field: repeated v1.LogDrain drains = 1;
+   */
+  drains: LogDrain[];
+};
+
+/**
+ * Describes the message v1.ListLogDrainsResponse.
+ * Use `create(ListLogDrainsResponseSchema)` to create a new message.
+ */
+export const ListLogDrainsResponseSchema: GenMessage<ListLogDrainsResponse> = /*@__PURE__*/
+  messageDesc(file_v1_metrics, 17);
+
+/**
+ * @generated from message v1.SaveLogDrainRequest
+ */
+export type SaveLogDrainRequest = Message<"v1.SaveLogDrainRequest"> & {
+  /**
+   * With an empty id, a new one. target, header_names and nodes do not count.
+   *
+   * @generated from field: v1.LogDrain drain = 1;
+   */
+  drain?: LogDrain | undefined;
+
+  /**
+   * http and otlp: a URL. syslog: host:port, always with TLS. Empty when it changes: the same as before.
+   *
+   * @generated from field: string address = 2;
+   */
+  address: string;
+
+  /**
+   * They replace the ones before. Without address, both stay.
+   *
+   * @generated from field: map<string, string> headers = 3;
+   */
+  headers: { [key: string]: string };
+
+  /**
+   * Of http: another key for the signature.
+   *
+   * @generated from field: bool new_signing_secret = 4;
+   */
+  newSigningSecret: boolean;
+};
+
+/**
+ * Describes the message v1.SaveLogDrainRequest.
+ * Use `create(SaveLogDrainRequestSchema)` to create a new message.
+ */
+export const SaveLogDrainRequestSchema: GenMessage<SaveLogDrainRequest> = /*@__PURE__*/
+  messageDesc(file_v1_metrics, 18);
+
+/**
+ * @generated from message v1.SaveLogDrainResponse
+ */
+export type SaveLogDrainResponse = Message<"v1.SaveLogDrainResponse"> & {
+  /**
+   * @generated from field: v1.LogDrain drain = 1;
+   */
+  drain?: LogDrain | undefined;
+
+  /**
+   * Of http, and only when it is new.
+   *
+   * @generated from field: string signing_secret = 2;
+   */
+  signingSecret: string;
+};
+
+/**
+ * Describes the message v1.SaveLogDrainResponse.
+ * Use `create(SaveLogDrainResponseSchema)` to create a new message.
+ */
+export const SaveLogDrainResponseSchema: GenMessage<SaveLogDrainResponse> = /*@__PURE__*/
+  messageDesc(file_v1_metrics, 19);
+
+/**
+ * @generated from message v1.DeleteLogDrainRequest
+ */
+export type DeleteLogDrainRequest = Message<"v1.DeleteLogDrainRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message v1.DeleteLogDrainRequest.
+ * Use `create(DeleteLogDrainRequestSchema)` to create a new message.
+ */
+export const DeleteLogDrainRequestSchema: GenMessage<DeleteLogDrainRequest> = /*@__PURE__*/
+  messageDesc(file_v1_metrics, 20);
+
+/**
+ * @generated from message v1.DeleteLogDrainResponse
+ */
+export type DeleteLogDrainResponse = Message<"v1.DeleteLogDrainResponse"> & {
+};
+
+/**
+ * Describes the message v1.DeleteLogDrainResponse.
+ * Use `create(DeleteLogDrainResponseSchema)` to create a new message.
+ */
+export const DeleteLogDrainResponseSchema: GenMessage<DeleteLogDrainResponse> = /*@__PURE__*/
+  messageDesc(file_v1_metrics, 21);
+
+/**
  * @generated from service v1.MetricsService
  */
 export const MetricsService: GenService<{
+  /**
+   * @generated from rpc v1.MetricsService.ListLogDrains
+   */
+  listLogDrains: {
+    methodKind: "unary";
+    input: typeof ListLogDrainsRequestSchema;
+    output: typeof ListLogDrainsResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.MetricsService.SaveLogDrain
+   */
+  saveLogDrain: {
+    methodKind: "unary";
+    input: typeof SaveLogDrainRequestSchema;
+    output: typeof SaveLogDrainResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.MetricsService.DeleteLogDrain
+   */
+  deleteLogDrain: {
+    methodKind: "unary";
+    input: typeof DeleteLogDrainRequestSchema;
+    output: typeof DeleteLogDrainResponseSchema;
+  },
   /**
    * @generated from rpc v1.MetricsService.StreamLogs
    */

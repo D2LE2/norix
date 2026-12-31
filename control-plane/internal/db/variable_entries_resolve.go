@@ -177,5 +177,5 @@ func ResolveWorkloadEnv(ctx context.Context, tx pgx.Tx, in ResolveWorkloadEnvInp
 			return nil, err
 		}
 	}
-	return merged, nil
+	return merged, tracesEnvironment(ctx, tx, in, merged)
 }

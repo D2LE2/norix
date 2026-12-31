@@ -66,6 +66,7 @@ Global options: `--api` (env `NORIX_API`, default `http://127.0.0.1:8080`), `--t
 | `norix nodes clean <node>` | Shows the [images that nobody needs](./ops.md#the-disk-of-each-node) on the node. With `--yes` it removes them (owner/admin). |
 | `norix nodes delete <node> --yes` | Removes an empty node (owner/admin). While the node still has something, it refuses and says what. |
 | `norix cron ls\|run\|history\|logs` | Lists the scheduled jobs, runs one now, and shows how its runs ended and what they wrote. See [Scheduled jobs](./cron-jobs.md). |
+| `norix drains ls\|add\|on\|off\|delete` | Sends the logs, the metrics and the traces of the apps to another place, and says what arrived. See [Logs outside of Norix](./log-drains.md). |
 | `norix volume ls\|backup\|restore\|schedule\|delete-backup --workload-id <id>` | Backs up the volumes of an app, automatically too, and restores them. See [Volumes](./volumes.md#backups). |
 | `norix releases --workload-id <id> [--limit 20]` | Lists the release history of an app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Rolls back to a specific release, or to the n-th previous release (`--previous` defaults to `1`). |

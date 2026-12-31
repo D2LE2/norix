@@ -82,6 +82,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Terraform provider | Beta | Creates, imports, changes and destroys projects, apps with their variables and domains, in CI (#335, #336). Not in the Registry yet |
 | App catalog | Beta | 7 templates, started every night in CI |
 | Notifications | Beta | Webhook, Slack, Discord, email |
+| Log drains | Beta | JSON lines, syslog with TLS and OTLP, in CI with an OpenTelemetry Collector (#481). No page in the panel yet, and not tried with a paid service |
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
 | High availability | Beta | Leases between control planes; the Patroni failover recipe is tested in CI (#52) |

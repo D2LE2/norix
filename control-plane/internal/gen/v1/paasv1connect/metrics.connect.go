@@ -24,6 +24,15 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// MetricsServiceListLogDrainsProcedure is the procedure name of the MetricsService's ListLogDrains
+	// RPC.
+	MetricsServiceListLogDrainsProcedure = "/v1.MetricsService/ListLogDrains"
+	// MetricsServiceSaveLogDrainProcedure is the procedure name of the MetricsService's SaveLogDrain
+	// RPC.
+	MetricsServiceSaveLogDrainProcedure = "/v1.MetricsService/SaveLogDrain"
+	// MetricsServiceDeleteLogDrainProcedure is the procedure name of the MetricsService's
+	// DeleteLogDrain RPC.
+	MetricsServiceDeleteLogDrainProcedure = "/v1.MetricsService/DeleteLogDrain"
 	// MetricsServiceStreamLogsProcedure is the procedure name of the MetricsService's StreamLogs RPC.
 	MetricsServiceStreamLogsProcedure = "/v1.MetricsService/StreamLogs"
 	// MetricsServiceGetClusterMetricsProcedure is the procedure name of the MetricsService's
@@ -39,6 +48,27 @@ const (
 )
 
 var (
+	metricsServiceListLogDrainsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_metrics_proto.Services().ByName("MetricsService").Methods().ByName("ListLogDrains"),
+			Procedure:  MetricsServiceListLogDrainsProcedure,
+		}
+	})
+	metricsServiceSaveLogDrainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_metrics_proto.Services().ByName("MetricsService").Methods().ByName("SaveLogDrain"),
+			Procedure:  MetricsServiceSaveLogDrainProcedure,
+		}
+	})
+	metricsServiceDeleteLogDrainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_metrics_proto.Services().ByName("MetricsService").Methods().ByName("DeleteLogDrain"),
+			Procedure:  MetricsServiceDeleteLogDrainProcedure,
+		}
+	})
 	metricsServiceStreamLogsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeServer,
@@ -78,6 +108,9 @@ var (
 
 // MetricsServiceClient is a client for the v1.MetricsService service.
 type MetricsServiceClient interface {
+	ListLogDrains(context.Context, *v1.ListLogDrainsRequest) (*v1.ListLogDrainsResponse, error)
+	SaveLogDrain(context.Context, *v1.SaveLogDrainRequest) (*v1.SaveLogDrainResponse, error)
+	DeleteLogDrain(context.Context, *v1.DeleteLogDrainRequest) (*v1.DeleteLogDrainResponse, error)
 	StreamLogs(context.Context, *v1.StreamLogsRequest) (MetricsServiceStreamLogsClientStream, error)
 	GetClusterMetrics(context.Context, *v1.GetClusterMetricsRequest) (*v1.GetClusterMetricsResponse, error)
 	QueryLogs(context.Context, *v1.QueryLogsRequest) (*v1.QueryLogsResponse, error)
@@ -114,6 +147,9 @@ func (s MetricsServiceStreamLogsClientStream) Close() error {
 
 // MetricsServiceHandler is an implementation of the v1.MetricsService service.
 type MetricsServiceHandler interface {
+	ListLogDrains(context.Context, *v1.ListLogDrainsRequest) (*v1.ListLogDrainsResponse, error)
+	SaveLogDrain(context.Context, *v1.SaveLogDrainRequest) (*v1.SaveLogDrainResponse, error)
+	DeleteLogDrain(context.Context, *v1.DeleteLogDrainRequest) (*v1.DeleteLogDrainResponse, error)
 	StreamLogs(context.Context, *v1.StreamLogsRequest, MetricsServiceStreamLogsServerStream) error
 	GetClusterMetrics(context.Context, *v1.GetClusterMetricsRequest) (*v1.GetClusterMetricsResponse, error)
 	QueryLogs(context.Context, *v1.QueryLogsRequest) (*v1.QueryLogsResponse, error)
@@ -125,6 +161,9 @@ type MetricsServiceHandler interface {
 func RegisterMetricsServiceHandler(server *connect.Server, svc MetricsServiceHandler) {
 	adapter := metricsServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: metricsServiceListLogDrainsSpec(), Handler: adapter.listLogDrains},
+		connect.Method{Spec: metricsServiceSaveLogDrainSpec(), Handler: adapter.saveLogDrain},
+		connect.Method{Spec: metricsServiceDeleteLogDrainSpec(), Handler: adapter.deleteLogDrain},
 		connect.Method{Spec: metricsServiceStreamLogsSpec(), Handler: adapter.streamLogs},
 		connect.Method{Spec: metricsServiceGetClusterMetricsSpec(), Handler: adapter.getClusterMetrics},
 		connect.Method{Spec: metricsServiceQueryLogsSpec(), Handler: adapter.queryLogs},
@@ -152,6 +191,18 @@ func (s MetricsServiceStreamLogsServerStream) Send(res *v1.StreamLogsResponse) e
 // UnimplementedMetricsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedMetricsServiceHandler struct{}
 
+func (UnimplementedMetricsServiceHandler) ListLogDrains(context.Context, *v1.ListLogDrainsRequest) (*v1.ListLogDrainsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.MetricsService.ListLogDrains is not implemented")
+}
+
+func (UnimplementedMetricsServiceHandler) SaveLogDrain(context.Context, *v1.SaveLogDrainRequest) (*v1.SaveLogDrainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.MetricsService.SaveLogDrain is not implemented")
+}
+
+func (UnimplementedMetricsServiceHandler) DeleteLogDrain(context.Context, *v1.DeleteLogDrainRequest) (*v1.DeleteLogDrainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.MetricsService.DeleteLogDrain is not implemented")
+}
+
 func (UnimplementedMetricsServiceHandler) StreamLogs(context.Context, *v1.StreamLogsRequest, MetricsServiceStreamLogsServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "v1.MetricsService.StreamLogs is not implemented")
 }
@@ -174,6 +225,30 @@ func (UnimplementedMetricsServiceHandler) UpsertAlertRule(context.Context, *v1.U
 
 type metricsServiceClient struct {
 	client *connect.Client
+}
+
+func (c *metricsServiceClient) ListLogDrains(ctx context.Context, req *v1.ListLogDrainsRequest) (*v1.ListLogDrainsResponse, error) {
+	var res v1.ListLogDrainsResponse
+	if err := c.client.CallUnary(ctx, metricsServiceListLogDrainsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *metricsServiceClient) SaveLogDrain(ctx context.Context, req *v1.SaveLogDrainRequest) (*v1.SaveLogDrainResponse, error) {
+	var res v1.SaveLogDrainResponse
+	if err := c.client.CallUnary(ctx, metricsServiceSaveLogDrainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *metricsServiceClient) DeleteLogDrain(ctx context.Context, req *v1.DeleteLogDrainRequest) (*v1.DeleteLogDrainResponse, error) {
+	var res v1.DeleteLogDrainResponse
+	if err := c.client.CallUnary(ctx, metricsServiceDeleteLogDrainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *metricsServiceClient) StreamLogs(ctx context.Context, req *v1.StreamLogsRequest) (MetricsServiceStreamLogsClientStream, error) {
@@ -217,6 +292,42 @@ func (c *metricsServiceClient) UpsertAlertRule(ctx context.Context, req *v1.Upse
 }
 
 type metricsServiceHandler struct{ svc MetricsServiceHandler }
+
+func (h metricsServiceHandler) listLogDrains(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListLogDrainsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListLogDrains(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h metricsServiceHandler) saveLogDrain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveLogDrainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveLogDrain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h metricsServiceHandler) deleteLogDrain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteLogDrainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteLogDrain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
 
 func (h metricsServiceHandler) streamLogs(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.StreamLogsRequest

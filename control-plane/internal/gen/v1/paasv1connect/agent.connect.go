@@ -59,6 +59,11 @@ const (
 	AgentServiceReportJobRunProcedure = "/v1.AgentService/ReportJobRun"
 	// AgentServiceImagesToKeepProcedure is the procedure name of the AgentService's ImagesToKeep RPC.
 	AgentServiceImagesToKeepProcedure = "/v1.AgentService/ImagesToKeep"
+	// AgentServiceLogDrainPlanProcedure is the procedure name of the AgentService's LogDrainPlan RPC.
+	AgentServiceLogDrainPlanProcedure = "/v1.AgentService/LogDrainPlan"
+	// AgentServiceReportLogDrainsProcedure is the procedure name of the AgentService's ReportLogDrains
+	// RPC.
+	AgentServiceReportLogDrainsProcedure = "/v1.AgentService/ReportLogDrains"
 	// AgentServiceReportImageCleanupProcedure is the procedure name of the AgentService's
 	// ReportImageCleanup RPC.
 	AgentServiceReportImageCleanupProcedure = "/v1.AgentService/ReportImageCleanup"
@@ -225,6 +230,20 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ImagesToKeep"),
 			Procedure:  AgentServiceImagesToKeepProcedure,
+		}
+	})
+	agentServiceLogDrainPlanSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("LogDrainPlan"),
+			Procedure:  AgentServiceLogDrainPlanProcedure,
+		}
+	})
+	agentServiceReportLogDrainsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ReportLogDrains"),
+			Procedure:  AgentServiceReportLogDrainsProcedure,
 		}
 	})
 	agentServiceReportImageCleanupSpec = sync.OnceValue(func() connect.Spec {
@@ -401,6 +420,8 @@ type AgentServiceClient interface {
 	ReportVolumeOperation(context.Context, *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error)
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
+	LogDrainPlan(context.Context, *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error)
+	ReportLogDrains(context.Context, *v1.ReportLogDrainsRequest) (*v1.ReportLogDrainsResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
 	CleanNodeImages(context.Context, *v1.CleanNodeImagesRequest) (*v1.CleanNodeImagesResponse, error)
 	SetNodeImageCleanup(context.Context, *v1.SetNodeImageCleanupRequest) (*v1.SetNodeImageCleanupResponse, error)
@@ -488,6 +509,8 @@ type AgentServiceHandler interface {
 	ReportVolumeOperation(context.Context, *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error)
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
+	LogDrainPlan(context.Context, *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error)
+	ReportLogDrains(context.Context, *v1.ReportLogDrainsRequest) (*v1.ReportLogDrainsResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
 	CleanNodeImages(context.Context, *v1.CleanNodeImagesRequest) (*v1.CleanNodeImagesResponse, error)
 	SetNodeImageCleanup(context.Context, *v1.SetNodeImageCleanupRequest) (*v1.SetNodeImageCleanupResponse, error)
@@ -533,6 +556,8 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceReportVolumeOperationSpec(), Handler: adapter.reportVolumeOperation},
 		connect.Method{Spec: agentServiceReportJobRunSpec(), Handler: adapter.reportJobRun},
 		connect.Method{Spec: agentServiceImagesToKeepSpec(), Handler: adapter.imagesToKeep},
+		connect.Method{Spec: agentServiceLogDrainPlanSpec(), Handler: adapter.logDrainPlan},
+		connect.Method{Spec: agentServiceReportLogDrainsSpec(), Handler: adapter.reportLogDrains},
 		connect.Method{Spec: agentServiceReportImageCleanupSpec(), Handler: adapter.reportImageCleanup},
 		connect.Method{Spec: agentServiceCleanNodeImagesSpec(), Handler: adapter.cleanNodeImages},
 		connect.Method{Spec: agentServiceSetNodeImageCleanupSpec(), Handler: adapter.setNodeImageCleanup},
@@ -644,6 +669,14 @@ func (UnimplementedAgentServiceHandler) ReportJobRun(context.Context, *v1.Report
 
 func (UnimplementedAgentServiceHandler) ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.ImagesToKeep is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) LogDrainPlan(context.Context, *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.LogDrainPlan is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) ReportLogDrains(context.Context, *v1.ReportLogDrainsRequest) (*v1.ReportLogDrainsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.ReportLogDrains is not implemented")
 }
 
 func (UnimplementedAgentServiceHandler) ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error) {
@@ -853,6 +886,22 @@ func (c *agentServiceClient) ReportJobRun(ctx context.Context, req *v1.ReportJob
 func (c *agentServiceClient) ImagesToKeep(ctx context.Context, req *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error) {
 	var res v1.ImagesToKeepResponse
 	if err := c.client.CallUnary(ctx, agentServiceImagesToKeepSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) LogDrainPlan(ctx context.Context, req *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error) {
+	var res v1.LogDrainPlanResponse
+	if err := c.client.CallUnary(ctx, agentServiceLogDrainPlanSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) ReportLogDrains(ctx context.Context, req *v1.ReportLogDrainsRequest) (*v1.ReportLogDrainsResponse, error) {
+	var res v1.ReportLogDrainsResponse
+	if err := c.client.CallUnary(ctx, agentServiceReportLogDrainsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1210,6 +1259,30 @@ func (h agentServiceHandler) imagesToKeep(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.ImagesToKeep(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) logDrainPlan(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LogDrainPlanRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LogDrainPlan(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) reportLogDrains(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReportLogDrainsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReportLogDrains(ctx, &req)
 	if err != nil {
 		return err
 	}

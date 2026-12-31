@@ -514,7 +514,59 @@ message HeartbeatResponse {
   DesiredJobRuns desired_job_runs = 12;
   // Set while a person waits for it. WatchDesired does not have it.
   DesiredImageCleanup desired_image_cleanup = 13;
+  // Somebody wants the logs outside: ask for LogDrainPlan (#481). WatchDesired does not have it.
+  bool log_drains = 14;
 }
+
+message LogDrainPlanRequest {}
+
+// The drains that want something of what this node runs. It has their keys: only for the agent.
+message LogDrainPlanResponse {
+  repeated DesiredLogDrain drains = 1;
+  repeated LogDrainApp apps = 2;
+  // Addresses of private networks that the owner of the panel allows.
+  repeated string allow = 3;
+  string organization_id = 4;
+  string node_name = 5;
+}
+
+message DesiredLogDrain {
+  string id = 1;
+  string kind = 2;
+  string address = 3;
+  map<string, string> headers = 4;
+  string signing_secret = 5;
+  string project_id = 6;
+  string workload_id = 7;
+  bool logs = 8;
+  bool metrics = 9;
+}
+
+message LogDrainApp {
+  // Of the app, or of the Compose app.
+  string id = 1;
+  string name = 2;
+  string project_id = 3;
+  string project_name = 4;
+  string environment_name = 5;
+}
+
+message ReportLogDrainsRequest {
+  repeated ObservedLogDrain drains = 1;
+}
+
+// What happened since the last report.
+message ObservedLogDrain {
+  string id = 1;
+  int64 sent = 2;
+  int64 dropped = 3;
+  int64 failed = 4;
+  int64 waiting_bytes = 5;
+  string last_error = 6;
+  int64 last_sent_at = 7;
+}
+
+message ReportLogDrainsResponse {}
 
 // What a person asked for in CleanNodeImages (#732).
 message DesiredImageCleanup {
@@ -935,6 +987,8 @@ service AgentService {
   rpc ReportVolumeOperation(ReportVolumeOperationRequest) returns (ReportVolumeOperationResponse);
   rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
   rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
+  rpc LogDrainPlan(LogDrainPlanRequest) returns (LogDrainPlanResponse);
+  rpc ReportLogDrains(ReportLogDrainsRequest) returns (ReportLogDrainsResponse);
   rpc ReportImageCleanup(ReportImageCleanupRequest) returns (ReportImageCleanupResponse);
   rpc CleanNodeImages(CleanNodeImagesRequest) returns (CleanNodeImagesResponse);
   rpc SetNodeImageCleanup(SetNodeImageCleanupRequest) returns (SetNodeImageCleanupResponse);

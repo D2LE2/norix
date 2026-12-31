@@ -57,7 +57,7 @@ func RecordWorkloadRelease(ctx context.Context, pool *pgxpool.Pool, tenantID str
 	if source == "" {
 		source = "deploy"
 	}
-	envJSON, err := encodeEnvironmentJSON(workload.Environment)
+	envJSON, err := encodeEnvironmentJSON(withoutTraces(workload))
 	if err != nil {
 		return WorkloadRelease{}, err
 	}

@@ -201,7 +201,12 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 	if err != nil {
 		return nil, internalError("load the cleanup of images", err)
 	}
+	logDrains, err := db.HasLogDrains(ctx, service.pool, node.OrganizationID)
+	if err != nil {
+		return nil, internalError("look for log drains", err)
+	}
 	return &paasv1.HeartbeatResponse{
+		LogDrains:               logDrains,
 		DesiredImageCleanup:     cleanup,
 		NodeId:                  node.ID,
 		DesiredWorkloads:        snap.Workloads,
