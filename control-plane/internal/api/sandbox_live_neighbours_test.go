@@ -56,8 +56,9 @@ func TestLiveSandboxNeighbours(t *testing.T) {
 
 		// The server gets the memory again when a program leaves it.
 		const megabyte = 1 << 20
+		before := metric(s, "memoryBytes")
 		s.sh("head -c 50000000 /dev/urandom > /dev/shm/full")
-		until("its memory", func() bool { return metric(s, "memoryBytes") > 50*megabyte })
+		until("its memory", func() bool { return metric(s, "memoryBytes") > before+35*megabyte })
 		full := metric(s, "memoryBytes")
 		s.sh("rm /dev/shm/full")
 		until("its memory comes back", func() bool { return metric(s, "memoryBytes") < full-35*megabyte })
