@@ -66,7 +66,7 @@ export function SandboxPorts({ sandbox, available, onChanged }: { sandbox: Sandb
                 <Button type="button" variant="outline" onClick={close}>{t('outside.key.done')}</Button>
               </SecretText>
             </div>
-          ) : adding ? <PortForm id={sandbox.id} onClose={close} onDone={(port) => { setAdding(false); if (port.token) setMade(port); else toast.success(t('sandboxes.ports.opened', { port: port.port })); onChanged() }} /> : null}
+          ) : adding ? <PortForm id={sandbox.id} open={sandbox.ports.map((port) => port.port)} onClose={close} onDone={(port) => { setAdding(false); if (port.token) setMade(port); else toast.success(t('sandboxes.ports.opened', { port: port.port })); onChanged() }} /> : null}
         </DialogContent>
       </Dialog>
       <ConfirmDestructiveDialog
@@ -83,7 +83,7 @@ export function SandboxPorts({ sandbox, available, onChanged }: { sandbox: Sandb
   )
 }
 
-function PortForm({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: (port: SandboxPort) => void }) {
+function PortForm({ id, open, onClose, onDone }: { id: string; open: number[]; onClose: () => void; onDone: (port: SandboxPort) => void }) {
   const { t, apiError } = useLocale()
   const [port, setPort] = useState('')
   const [access, setAccess] = useState('token')
@@ -95,8 +95,10 @@ function PortForm({ id, onClose, onDone }: { id: string; onClose: () => void; on
     event.preventDefault()
     const number = Number(port)
     const good = Number.isInteger(number) && number >= 1 && number <= 65535
-    setWrong(good ? '' : t('sandboxes.ports.wrong'))
-    if (!good) return
+    // Opening it again would change its key, and who can enter.
+    const taken = open.includes(number)
+    setWrong(taken ? t('sandboxes.ports.taken') : good ? '' : t('sandboxes.ports.wrong'))
+    if (!good || taken) return
     setBusy(true)
     setError('')
     try {

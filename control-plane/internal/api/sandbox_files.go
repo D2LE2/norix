@@ -50,13 +50,16 @@ exit 0`
 	sandboxDeleteScript = `[ -e "$1" ] || [ -L "$1" ] || exit 44
 if [ "$2" = all ]; then rm -rf -- "$1"; elif [ -d "$1" ] && [ ! -L "$1" ]; then rmdir -- "$1"; else rm -f -- "$1"; fi`
 
+	// Not a device or a pipe: they may never end.
 	sandboxReadScript = `[ -e "$1" ] || exit 44
 if [ -d "$1" ]; then echo "it is a directory" >&2; exit 1; fi
+if [ ! -f "$1" ]; then echo "it is not a normal file" >&2; exit 1; fi
 exec cat -- "$1"`
 
 	// Nobody sees half of a file. $2 is the file until it is complete, $3 its permissions, and $4 its size. When
-	// the client did not say it, the data ends with the mark $5: without it, something was cut.
+	// the client did not say it, the data ends with the mark $5: without it, something was cut. With $6, it has to be new.
 	sandboxWriteScript = `if [ -d "$1" ]; then echo "it is a directory" >&2; exit 1; fi
+if [ -n "$6" ] && { [ -e "$1" ] || [ -L "$1" ]; }; then echo "it already exists" >&2; exit 1; fi
 mkdir -p -- "${1%/*}/" && cat > "$2" || { rm -f -- "$2"; exit 1; }
 if [ -n "$4" ] && [ "$(stat -c %s -- "$2")" != "$4" ]; then rm -f -- "$2"; echo "it did not arrive complete" >&2; exit 1; fi
 if [ -z "$4" ]; then
@@ -248,6 +251,7 @@ func sandboxRequest(w http.ResponseWriter, r *http.Request, appPool, systemPool 
 }
 
 // SandboxFileHandler reads and writes a file of a sandbox: GET and PUT /api/sandboxes/{id}/files?path=/a/file.
+// With new=1, PUT does not replace a file.
 // The bytes go through, whatever their size: only a small window is in the memory of the panel.
 func SandboxFileHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -257,7 +261,7 @@ func SandboxFileHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 		}
 		file, err := sandboxPath(r.URL.Query().Get("path"))
 		if err == nil && r.Method == http.MethodPut {
-			err = writeSandboxFile(r.Context(), appPool, item, file, r.URL.Query().Get("mode"), r.ContentLength, r.Body)
+			err = writeSandboxFile(r.Context(), appPool, item, file, r.URL.Query().Get("mode"), r.URL.Query().Get("new"), r.ContentLength, r.Body)
 			if err == nil {
 				w.WriteHeader(http.StatusNoContent)
 			}
@@ -323,7 +327,7 @@ func readSandboxFile(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool,
 }
 
 // writeSandboxFile writes a complete file or nothing. The size is -1 when the client did not say it.
-func writeSandboxFile(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, file, mode string, length int64, content io.Reader) error {
+func writeSandboxFile(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, file, mode, fresh string, length int64, content io.Reader) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if number, err := strconv.ParseUint(mode, 8, 32); mode != "" && (err != nil || number > 0o777) {
@@ -338,7 +342,7 @@ func writeSandboxFile(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, 
 		size = strconv.FormatInt(length, 10)
 	}
 	part := fmt.Sprintf("%s.norix-%d", file, time.Now().UnixNano())
-	stream, err := openSandbox(ctx, pool, item, sandboxScript(sandboxWriteScript, file, part, mode, size, mark))
+	stream, err := openSandbox(ctx, pool, item, sandboxScript(sandboxWriteScript, file, part, mode, size, mark, fresh))
 	if err != nil {
 		return err
 	}

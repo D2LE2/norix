@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import type { SecretStore } from '../../../gen/v1/team_pb'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { FormField } from '../../../shared/ui/Form'
 import { PasswordInput } from '../../../shared/ui/PasswordInput'
@@ -13,7 +14,7 @@ const EXAMPLES: StoreAccess = { address: 'https://vault.example.com:8200', jwtRo
 /** The one of `norix secrets vault` too. */
 const AUDIENCE = 'vault'
 
-export function StoreForm({ onClose, onDone }: { onClose: () => void; onDone: (name: string) => void }) {
+export function StoreForm({ stores, onClose, onDone }: { stores: SecretStore[]; onClose: () => void; onDone: (name: string) => void }) {
   const { t, apiError } = useLocale()
   const [kind, setKind] = useState('vault')
   const [enter, setEnter] = useState('role')
@@ -21,6 +22,8 @@ export function StoreForm({ onClose, onDone }: { onClose: () => void; onDone: (n
   const [access, setAccess] = useState<StoreAccess>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  /** A store with the same name is changed, not repeated. */
+  const old = stores.find((store) => store.name === name.trim())
   const fields: (keyof StoreAccess)[] = kind === 'aws' ? ['region', 'accessKeyId', 'secretAccessKey'] : enter === 'role' ? ['address', 'roleId', 'secretId'] : ['address', 'jwtRole']
 
   async function submit(event: FormEvent) {
@@ -29,7 +32,7 @@ export function StoreForm({ onClose, onDone }: { onClose: () => void; onDone: (n
     setError('')
     try {
       const sent = Object.fromEntries(fields.map((field) => [field, access[field]?.trim()]))
-      await connectStore(name.trim(), kind, { ...sent, ...(sent.jwtRole ? { jwtAudience: AUDIENCE } : {}) })
+      await connectStore(name.trim(), kind, old?.projectId ?? '', { ...sent, ...(sent.jwtRole ? { jwtAudience: AUDIENCE } : {}) })
       toast.success(t('secrets.connected', { name: name.trim() }))
       onDone(name.trim())
     } catch (cause) {
@@ -56,6 +59,7 @@ export function StoreForm({ onClose, onDone }: { onClose: () => void; onDone: (n
       <FormField label={t('ui.name')} help={t('secrets.nameHelp')}>
         {(props) => <Input {...props} required maxLength={40} autoComplete="off" spellCheck={false} placeholder={kind} disabled={busy} value={name} onChange={(event) => setName(event.target.value)} />}
       </FormField>
+      {old ? <p role="status" className="text-sm text-warn-text">{t('secrets.replaces', { name: old.name })}</p> : null}
       {kind === 'vault' ? (
         <>
           {field('address', 'secrets.address')}
@@ -71,7 +75,7 @@ export function StoreForm({ onClose, onDone }: { onClose: () => void; onDone: (n
       {error ? <p role="alert" className="text-sm text-err [overflow-wrap:anywhere]">{error}</p> : null}
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t('ui.cancel')}</Button>
-        <Button type="submit" disabled={busy}>{t('secrets.go')}</Button>
+        <Button type="submit" disabled={busy}>{t(old ? 'secrets.goReplace' : 'secrets.go')}</Button>
       </DialogFooter>
     </form>
   )

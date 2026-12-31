@@ -72,6 +72,7 @@ norix secrets redeploy vault
 ## Quién puede usar un almacén
 
 - Solo los propietarios y administradores conectan un almacén y cambian variables. **Quien puede cambiar las variables de una app puede leer cualquier secreto al que llegue el almacén**, ejecutando un programa que lo escriba. Dale al almacén solo lo que tus apps necesitan.
+- Todas las personas de la organización ven **qué** secreto usa una variable, con su ruta y su clave, y nunca su valor.
 - `--project` limita un almacén a las apps de un proyecto.
 - La dirección necesita `https`, y no puede estar en una red privada. Si tu Vault está en una, quien lleva el panel añade su nombre a `NORIX_GIT_SSRF_ALLOWLIST` en los ajustes del panel. Es la misma lista que para los repositorios y los webhooks.
 - Las credenciales de un almacén se guardan cifradas, y no se vuelven a enseñar. Si cambias su dirección, escríbelas otra vez.

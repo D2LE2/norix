@@ -102,7 +102,7 @@ function Sinks() {
                   </td>
                   <td data-label={t('ui.state')}><SinkState sink={sink} /></td>
                   <td className="nx-cell-actions">
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div className="flex flex-wrap justify-end gap-2 sm:flex-nowrap">
                       {!sink.enabled || sink.lastError ? <Button type="button" size="sm" variant="outline" disabled={!!trying} aria-label={sink.enabled ? t('sinks.retryNamed', { name: sink.name }) : undefined} onClick={() => void retry(sink)}>{t(sink.enabled ? 'sinks.retry' : 'outside.start')}</Button> : null}
                       <Button type="button" size="sm" variant="ghost" aria-label={t('outside.deleteNamed', { name: sink.name })} onClick={() => setDeleting(sink)}>{t('outside.delete')}</Button>
                     </div>

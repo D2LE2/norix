@@ -18,9 +18,10 @@ import (
 
 // fakeVault answers any login, and gives the value that it has now to any key PASSWORD.
 type fakeVault struct {
-	value atomic.Value
-	down  atomic.Bool
-	reads atomic.Int64
+	during atomic.Pointer[func()] // runs once, in the next login
+	value  atomic.Value
+	down   atomic.Bool
+	reads  atomic.Int64
 }
 
 func (f *fakeVault) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -29,6 +30,9 @@ func (f *fakeVault) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case f.down.Load():
 		http.Error(w, "", http.StatusBadGateway)
 	case strings.HasSuffix(r.URL.Path, "/login"):
+		if during := f.during.Swap(nil); during != nil {
+			(*during)()
+		}
 		_, _ = w.Write([]byte(`{"auth":{"client_token":"t","lease_duration":3600}}`))
 	default:
 		f.reads.Add(1)
@@ -217,6 +221,29 @@ func TestExternalSecrets(t *testing.T) {
 	if err := db.CheckSecretStore(ctx, pools.app, org, "vault", "", ""); err != nil {
 		t.Fatal(err)
 	}
+	// Somebody changes the secret while the store answers to another person, who kept the old one.
+	changed := fresh
+	changed.Config.SecretID = "new"
+	change := func() {
+		if _, err := db.SaveSecretStore(ctx, pools.app, org, changed, false, actor); err != nil {
+			t.Error(err)
+		}
+	}
+	vault.during.Store(&change)
+	kept := fresh
+	kept.Config.SecretID = ""
+	if _, err := db.SaveSecretStore(ctx, pools.app, org, kept, true, actor); !errors.Is(err, db.ErrSecretStore) || !strings.Contains(err.Error(), "at the same time") {
+		t.Fatalf("the old secret came back: %v", err)
+	}
+	// A token of the organization went out, so the log says it, also when nothing is saved.
+	t.Setenv("NORIX_PUBLIC_URL", "https://panel.example.com")
+	tried := db.SecretStore{Name: "tried", Kind: "vault", Config: externalsecrets.Config{Address: server.URL, JWTRole: "norix", JWTAudience: "vault"}}
+	vault.down.Store(true)
+	if _, err := db.SaveSecretStore(ctx, pools.app, org, tried, true, actor); !errors.Is(err, db.ErrSecretStore) {
+		t.Fatal(err)
+	}
+	vault.down.Store(false)
+	one(`SELECT id::text FROM audit_events WHERE organization_id = $1::uuid AND action = 'secret_store.tried' AND resource_id = 'tried'`, org)
 	if err := db.CheckSecretStore(ctx, pools.app, other, "vault", "", ""); !errors.Is(err, db.ErrSecretStoreNotFound) {
 		t.Fatalf("the other organization enters: %v", err)
 	}

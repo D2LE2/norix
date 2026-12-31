@@ -143,7 +143,10 @@ test('files: folders, upload, replace, download and delete', async ({ page }) =>
   const files: string[] = []
   await page.route('**/api/sandboxes/sb1/files?**', (route) => {
     const request = route.request()
-    files.push(`${request.method()} ${new URL(request.url()).searchParams.get('path')} ${request.postData() ?? ''}`.trim())
+    const query = new URL(request.url()).searchParams
+    files.push(`${request.method()} ${query.get('path')} ${request.postData() ?? ''}${query.has('new') ? ' new' : ''}`.trim())
+    if (query.get('path') === '/root/late.txt' && query.has('new')) return route.fulfill({ status: 409, json: { code: 'failed_precondition', message: '/root/late.txt: it already exists' } })
+    if (query.get('path') === '/root/slow.txt') return
     expect(request.headers().authorization).toBe('Bearer sample')
     if (request.method() === 'PUT' && request.url().includes('cut')) return route.fulfill({ status: 400, json: { code: 'failed_precondition', message: '/root/cut.txt: it did not arrive complete' } })
     return request.method() === 'GET' ? route.fulfill({ body: 'print(42)' }) : route.fulfill({ status: 204 })
@@ -156,10 +159,18 @@ test('files: folders, upload, replace, download and delete', async ({ page }) =>
   await expect(page.getByText('main.py is in the sandbox')).toBeVisible()
   await pick('cut.txt')
   await expect(page.getByText('/root/cut.txt did not arrive complete.')).toBeVisible()
+  // The sandbox made it after the list, and nothing is lost without a question.
+  await pick('late.txt')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Replace it' }).click()
+  await expect(page.getByText('late.txt is in the sandbox')).toBeVisible()
+  await pick('slow.txt')
+  await expect(page.getByText('Uploading slow.txt…')).toBeVisible()
+  await button(page, 'Cancel').click()
+  await expect(page.getByText('Uploading slow.txt…')).toHaveCount(0)
   const download = page.waitForEvent('download')
   await button(page, 'Download main.py').click()
   expect((await download).suggestedFilename()).toBe('main.py')
-  expect(files).toEqual(['PUT /root/new.txt hello', 'PUT /root/main.py hello', 'PUT /root/cut.txt hello', 'GET /root/main.py'])
+  expect(files).toEqual(['PUT /root/new.txt hello new', 'PUT /root/main.py hello', 'PUT /root/cut.txt hello new', 'PUT /root/late.txt hello new', 'PUT /root/late.txt hello', 'PUT /root/slow.txt hello new', 'GET /root/main.py'])
 
   await answer(page, 'DeleteSandboxFile', {})
   await button(page, 'Delete data').click()

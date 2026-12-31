@@ -107,10 +107,10 @@ const databaseTasks = `
 const replicaTasks = `
 	SELECT CASE WHEN r.status = 'creating' THEN 'replica:' ELSE 'replica_switch:' END || r.id, CASE WHEN r.status = 'creating' THEN 'replica' ELSE 'replica_switch' END,
 	       CASE WHEN r.status = 'ready' THEN 'failed' WHEN r.status = 'creating' THEN 'copying' WHEN r.status = 'promoting' THEN 'starting' ELSE 'stopping' END, r.status = 'ready',
-	       m.name, m.id::text, m.project_id::text, p.name, o.name, n.name, 0, 0, r.switch_error, r.created_at
+	       m.name, m.id::text, m.project_id::text, p.name, o.name, n.name, 0, 0, r.switch_error, COALESCE(r.switch_at, r.created_at)
 	FROM managed_database_replicas r JOIN managed_databases m ON m.id = r.database_id JOIN projects p ON p.id = m.project_id
 	JOIN nodes n ON n.id = r.node_id JOIN nodes o ON o.id = m.node_id
-	WHERE r.status IN ('creating', 'stopping_primary', 'promoting') OR (r.status = 'ready' AND r.switch_error <> '')`
+	WHERE r.status IN ('creating', 'stopping_primary', 'promoting') OR (r.status = 'ready' AND r.switch_error <> '' AND r.switch_at > NOW() - INTERVAL '1 day')`
 
 const volumeTasks = `
 	SELECT 'volume_restore:' || o.id, 'volume_restore', CASE WHEN o.status = 'failed' THEN 'failed' WHEN o.status <> 'waiting' THEN 'restoring' WHEN o.safety_id IS NULL THEN 'stopping' ELSE 'saving' END,

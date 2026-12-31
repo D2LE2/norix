@@ -72,6 +72,7 @@ norix secrets redeploy vault
 ## Who can use a store
 
 - Only owners and admins connect a store and change variables. **Whoever can change the variables of an app can read any secret that the store reaches**, by running a program that prints it. Give the store only what your apps need.
+- Everyone in the organization sees **which** secret a variable uses, its path and its key, and never its value.
 - `--project` limits a store to the apps of one project.
 - The address needs `https`, and it cannot be in a private network. If your Vault is in one, whoever runs the panel adds its name to `NORIX_GIT_SSRF_ALLOWLIST` in the settings of the panel. It is the same list as for the repositories and the webhooks.
 - The credentials of a store are saved encrypted, and are not shown again. If you change its address, write them again.
