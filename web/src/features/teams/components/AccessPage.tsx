@@ -24,6 +24,8 @@ export function AccessPage() {
   const { section } = useParams()
   const role = sessionStore.getUser()?.role
   const canChange = role === Role.OWNER || role === Role.ADMIN
+  const tabs = TABS.filter((tab) => canChange || !('admin' in tab))
+  const strip = useCentered(section ?? '', tabs.length)
 
   const tabs = TABS.filter((tab) => (canChange || !('admin' in tab)) && (role === Role.OWNER || !('owner' in tab)))
   const strip = useCentered(section ?? '', tabs.length)
