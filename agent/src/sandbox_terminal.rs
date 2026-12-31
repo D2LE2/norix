@@ -1,16 +1,18 @@
 //! Terminals with a name (#392). The program belongs to the agent and not to the connection: when the
 //! person, the panel or the network go away it keeps running, and the same name finds it again, with the
-//! last of what it wrote.
+//! last of what it wrote. The programs in the background (#394) are the same without a screen: nobody has to
+//! look at them, and their result stays.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, ensure, Context, Result};
-use serde_json::json;
+use serde::Serialize;
+use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot, watch, Semaphore};
 
-use crate::sandbox::Sandboxes;
+use crate::sandbox::{Sandboxes, MICROVM};
 use crate::sandbox_channel::{
     exec, Input, Operation, Outcome, Output, Sink, COST, CREDIT, NOTE, PART, STDOUT,
 };
@@ -21,6 +23,12 @@ const KEPT: usize = 128 << 10;
 const WAITS: Duration = Duration::from_secs(3600);
 const MOST_OF_ONE: usize = 8;
 const MOST: usize = 128;
+/// Programs in the background, of one sandbox. The oldest ones that ended make room for the new ones.
+const MOST_PROGRAMS: usize = 32;
+/// The id of a program in the guest says what it is, for an agent that starts again. It ends with ";", so that
+/// the one of "work" is not the start of the one of "work2".
+const TERMINAL: &str = "terminal/";
+const BACKGROUND: &str = "background/";
 
 type Name = (String, String);
 
@@ -32,6 +40,12 @@ pub(crate) struct Terminal {
     /// What the program can still get before it reads.
     room: Semaphore,
     state: watch::Sender<State>,
+    background: bool,
+    command: Vec<String>,
+    /// Seconds since 1970.
+    started: u64,
+    /// The mark of its programs.
+    id: String,
 }
 
 #[derive(Default)]
@@ -129,6 +143,18 @@ impl Terminal {
     }
 }
 
+/// What `norix sandbox ps` shows.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Shown {
+    id: String,
+    command: Vec<String>,
+    started: u64,
+    running: bool,
+    code: i64,
+    end: u64,
+}
+
 impl Terminals {
     fn all(&self) -> std::sync::MutexGuard<'_, HashMap<Name, Arc<Terminal>>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
@@ -147,20 +173,53 @@ impl Terminals {
         sandboxes: &Arc<Sandboxes>,
         docker: &reqwest::Client,
         name: &Name,
-        operation: Operation,
+        mut operation: Operation,
     ) -> Result<(Arc<Terminal>, bool)> {
         let mut all = self.all();
         if let Some(terminal) = all.get(name) {
             return Ok((Arc::clone(terminal), false));
         }
+        let what = if operation.background {
+            "program"
+        } else {
+            "terminal"
+        };
         ensure!(
             operation.seen.is_none(),
-            "this terminal is not there any more"
+            "this {what} is not there any more"
         );
-        ensure!(
-            all.len() < MOST && all.keys().filter(|it| it.0 == name.0).count() < MOST_OF_ONE,
-            "too many terminals are open: end one of them first"
-        );
+        if operation.background {
+            make_room(&mut all, &name.0)?;
+        } else {
+            let open = all.iter().filter(|(_, it)| !it.background);
+            ensure!(
+                open.clone().count() < MOST
+                    && open.filter(|(it, _)| it.0 == name.0).count() < MOST_OF_ONE,
+                "too many terminals are open: end one of them first"
+            );
+        }
+        let kind = if operation.background {
+            BACKGROUND
+        } else {
+            TERMINAL
+        };
+        operation.id = format!("{kind}{};", name.1);
+        Ok((
+            self.add(&mut all, sandboxes, docker, name, operation, now()),
+            true,
+        ))
+    }
+
+    /// Starts the program, or finds the one of a micro-VM that goes on since before this agent.
+    fn add(
+        &self,
+        all: &mut HashMap<Name, Arc<Terminal>>,
+        sandboxes: &Arc<Sandboxes>,
+        docker: &reqwest::Client,
+        name: &Name,
+        operation: Operation,
+        started: u64,
+    ) -> Arc<Terminal> {
         let (input, keys) = mpsc::unbounded_channel();
         let (stop, stopped) = oneshot::channel();
         let terminal = Arc::new(Terminal {
@@ -170,6 +229,10 @@ impl Terminals {
                 stop: Some(stop),
                 ..State::default()
             }),
+            background: operation.background,
+            command: operation.command.clone(),
+            started,
+            id: operation.id.clone(),
         });
         all.insert(name.clone(), Arc::clone(&terminal));
         let (sandboxes, docker, mine) =
@@ -180,7 +243,106 @@ impl Terminals {
             let outcome = done.unwrap_or_else(Outcome::failed);
             mine.state.send_modify(|s| s.outcome = Some(outcome));
         });
-        Ok((terminal, true))
+        terminal
+    }
+
+    /// In a micro-VM the programs do not need the agent, and a new agent finds them there.
+    async fn find_again(
+        self: &Arc<Self>,
+        sandboxes: &Arc<Sandboxes>,
+        docker: &reqwest::Client,
+        sandbox: &str,
+    ) -> Result<()> {
+        if sandboxes.wanted(sandbox).await?.tier != MICROVM {
+            return Ok(());
+        }
+        let programs = sandboxes.vms().programs(sandbox).await?;
+        let mut all = self.all();
+        for program in programs.into_iter().filter(|it| it.keep) {
+            let background = program.id.strip_prefix(BACKGROUND);
+            let session = background.or(program.id.strip_prefix(TERMINAL));
+            let Some(session) = session.and_then(|it| it.strip_suffix(';')) else {
+                continue;
+            };
+            let name = (sandbox.to_string(), session.to_string());
+            if all.contains_key(&name) || background.is_none() && program.code.is_some() {
+                continue;
+            }
+            let operation = Operation {
+                sandbox: sandbox.into(),
+                command: program.command,
+                background: background.is_some(),
+                terminal: background.is_none(),
+                id: program.id,
+                again: true,
+                ..Operation::default()
+            };
+            let one = self.add(
+                &mut all,
+                sandboxes,
+                docker,
+                &name,
+                operation,
+                program.started,
+            );
+            if !one.background {
+                one.state.send_modify(|s| (s.people, s.person) = (1, 1));
+                self.wait_for_somebody(name, one, 1);
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn list(
+        self: &Arc<Self>,
+        sandboxes: &Arc<Sandboxes>,
+        docker: &reqwest::Client,
+        sandbox: &str,
+    ) -> Result<Value> {
+        self.find_again(sandboxes, docker, sandbox).await?;
+        let all = self.all();
+        let mut shown: Vec<Shown> = all
+            .iter()
+            .filter(|(name, it)| name.0 == sandbox && it.background)
+            .map(|(name, it)| {
+                let state = it.state.borrow();
+                Shown {
+                    id: name.1.clone(),
+                    command: it.command.clone(),
+                    started: it.started,
+                    running: state.outcome.is_none(),
+                    code: state.outcome.as_ref().map_or(0, Outcome::exit),
+                    end: state.end,
+                }
+            })
+            .collect();
+        shown.sort_by(|a, b| (a.started, &a.id).cmp(&(b.started, &b.id)));
+        Ok(json!({ "programs": shown }))
+    }
+
+    pub(crate) async fn signal(
+        self: &Arc<Self>,
+        sandboxes: &Arc<Sandboxes>,
+        docker: &reqwest::Client,
+        sandbox: &str,
+        session: &str,
+        signal: i32,
+    ) -> Result<()> {
+        self.find_again(sandboxes, docker, sandbox).await?;
+        let name = (sandbox.to_string(), session.to_string());
+        let found = self.all().get(&name).cloned();
+        let one = found
+            .filter(|it| it.background)
+            .context("this program is not there any more")?;
+        if one.state.borrow().outcome.is_some() {
+            return Ok(()); // It ended already.
+        }
+        sandboxes.signal(sandbox, &one.id, signal).await
+    }
+
+    /// The sandboxes that are not here any more have no programs.
+    pub(crate) fn retain(&self, there: impl Fn(&str) -> bool) {
+        self.all().retain(|name, _| there(&name.0));
     }
 
     pub(crate) async fn open(
@@ -194,6 +356,9 @@ impl Terminals {
     ) -> Result<Outcome> {
         let name = (operation.sandbox.clone(), operation.session.clone());
         let (seen, rows, columns) = (operation.seen, operation.rows, operation.columns);
+        if !self.all().contains_key(&name) {
+            self.find_again(sandboxes, docker, &name.0).await?;
+        }
         let (terminal, new) = self.find(sandboxes, docker, &name, operation)?;
         let (mut me, mut from) = (0, 0);
         // The newest one stays: after a cut, the old connection can look alive.
@@ -204,7 +369,7 @@ impl Terminals {
             from = seen.unwrap_or_default().clamp(s.start(), s.end);
             s.sent = from;
         });
-        if !new {
+        if !new && !terminal.background {
             if seen.is_none() {
                 // Another size and back: a program that uses the whole screen draws it again.
                 let _ = terminal
@@ -219,7 +384,11 @@ impl Terminals {
             _ = closed => None,
         };
         if let Some(Ok(outcome)) = ended {
-            self.forget(&name, &terminal);
+            if terminal.background {
+                self.leave(name, terminal, me);
+            } else {
+                self.forget(&name, &terminal);
+            }
             return Ok(outcome);
         }
         self.leave(name, terminal, me);
@@ -235,9 +404,12 @@ impl Terminals {
             }
             mine
         });
-        if !alone {
-            return;
+        if alone && !terminal.background {
+            self.wait_for_somebody(name, terminal, me);
         }
+    }
+
+    fn wait_for_somebody(self: &Arc<Self>, name: Name, terminal: Arc<Terminal>, me: u64) {
         let all = Arc::clone(self);
         tokio::spawn(async move {
             tokio::time::sleep(WAITS).await;
@@ -251,6 +423,40 @@ impl Terminals {
     }
 }
 
+/// The programs that ended make room, the oldest one first.
+fn make_room(all: &mut HashMap<Name, Arc<Terminal>>, sandbox: &str) -> Result<()> {
+    let mine = |all: &HashMap<Name, Arc<Terminal>>| {
+        let mine = all
+            .iter()
+            .filter(|(name, it)| name.0 == sandbox && it.background);
+        mine.map(|(name, it)| {
+            (
+                it.state.borrow().outcome.is_none(),
+                it.started,
+                name.clone(),
+            )
+        })
+        .collect::<Vec<_>>()
+    };
+    let mut there = mine(all);
+    there.sort();
+    if there.len() >= MOST_PROGRAMS {
+        let (running, _, name) = there.swap_remove(0);
+        ensure!(
+            !running,
+            "{MOST_PROGRAMS} programs are running in the background: end one of them first"
+        );
+        all.remove(&name);
+    }
+    Ok(())
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -261,6 +467,10 @@ mod tests {
             input,
             room: Semaphore::new(CREDIT),
             state: watch::Sender::new(State::default()),
+            background: false,
+            command: Vec::new(),
+            started: 0,
+            id: String::new(),
         };
         (Arc::new(terminal), keys)
     }
@@ -290,6 +500,30 @@ mod tests {
         terminal.state.send_modify(|s| s.sent = 1);
         writer.await.unwrap();
         assert_eq!(terminal.state.borrow().end, KEPT as u64 + 1);
+    }
+
+    #[test]
+    fn the_oldest_that_ended_makes_room() {
+        let mut all = HashMap::new();
+        let add = |all: &mut HashMap<Name, Arc<Terminal>>, number: u64, ended: bool| {
+            let (mut one, _) = terminal();
+            let it = Arc::get_mut(&mut one).unwrap();
+            (it.background, it.started) = (true, number);
+            if ended {
+                it.state.send_modify(|s| s.outcome = Some(Outcome::code(0)));
+            }
+            all.insert(("a".into(), number.to_string()), one);
+        };
+        for number in 0..MOST_PROGRAMS as u64 {
+            add(&mut all, number, number == 5 || number == 7);
+        }
+        for gone in [5, 7] {
+            make_room(&mut all, "a").unwrap();
+            assert!(!all.contains_key(&("a".to_string(), gone.to_string())));
+            add(&mut all, 100 + gone, false);
+        }
+        assert!(make_room(&mut all, "a").is_err());
+        assert!(make_room(&mut all, "b").is_ok());
     }
 
     #[tokio::test(start_paused = true)]

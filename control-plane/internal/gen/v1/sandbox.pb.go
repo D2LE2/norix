@@ -1917,6 +1917,560 @@ func (x *SandboxExit) GetTimedOut() bool {
 	return false
 }
 
+// A program that goes on when nobody looks (#394). It ends with its sandbox.
+type SandboxProcess struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Command []string               `protobuf:"bytes,2,rep,name=command,proto3" json:"command,omitempty"`
+	Running bool                   `protobuf:"varint,3,opt,name=running,proto3" json:"running,omitempty"`
+	// When it ended.
+	ExitCode  int32 `protobuf:"varint,4,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	StartedAt int64 `protobuf:"varint,5,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// What it wrote since its start. The last 128 KiB can be read.
+	OutputBytes   int64 `protobuf:"varint,6,opt,name=output_bytes,json=outputBytes,proto3" json:"output_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SandboxProcess) Reset() {
+	*x = SandboxProcess{}
+	mi := &file_v1_sandbox_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SandboxProcess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SandboxProcess) ProtoMessage() {}
+
+func (x *SandboxProcess) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SandboxProcess.ProtoReflect.Descriptor instead.
+func (*SandboxProcess) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SandboxProcess) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SandboxProcess) GetCommand() []string {
+	if x != nil {
+		return x.Command
+	}
+	return nil
+}
+
+func (x *SandboxProcess) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
+}
+
+func (x *SandboxProcess) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *SandboxProcess) GetStartedAt() int64 {
+	if x != nil {
+		return x.StartedAt
+	}
+	return 0
+}
+
+func (x *SandboxProcess) GetOutputBytes() int64 {
+	if x != nil {
+		return x.OutputBytes
+	}
+	return 0
+}
+
+type StartSandboxProcessRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Command       []string               `protobuf:"bytes,2,rep,name=command,proto3" json:"command,omitempty"`
+	Env           map[string]string      `protobuf:"bytes,3,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Cwd           string                 `protobuf:"bytes,4,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartSandboxProcessRequest) Reset() {
+	*x = StartSandboxProcessRequest{}
+	mi := &file_v1_sandbox_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartSandboxProcessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartSandboxProcessRequest) ProtoMessage() {}
+
+func (x *StartSandboxProcessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartSandboxProcessRequest.ProtoReflect.Descriptor instead.
+func (*StartSandboxProcessRequest) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *StartSandboxProcessRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *StartSandboxProcessRequest) GetCommand() []string {
+	if x != nil {
+		return x.Command
+	}
+	return nil
+}
+
+func (x *StartSandboxProcessRequest) GetEnv() map[string]string {
+	if x != nil {
+		return x.Env
+	}
+	return nil
+}
+
+func (x *StartSandboxProcessRequest) GetCwd() string {
+	if x != nil {
+		return x.Cwd
+	}
+	return ""
+}
+
+type StartSandboxProcessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Process       *SandboxProcess        `protobuf:"bytes,1,opt,name=process,proto3" json:"process,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartSandboxProcessResponse) Reset() {
+	*x = StartSandboxProcessResponse{}
+	mi := &file_v1_sandbox_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartSandboxProcessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartSandboxProcessResponse) ProtoMessage() {}
+
+func (x *StartSandboxProcessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartSandboxProcessResponse.ProtoReflect.Descriptor instead.
+func (*StartSandboxProcessResponse) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *StartSandboxProcessResponse) GetProcess() *SandboxProcess {
+	if x != nil {
+		return x.Process
+	}
+	return nil
+}
+
+type ListSandboxProcessesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSandboxProcessesRequest) Reset() {
+	*x = ListSandboxProcessesRequest{}
+	mi := &file_v1_sandbox_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSandboxProcessesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSandboxProcessesRequest) ProtoMessage() {}
+
+func (x *ListSandboxProcessesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSandboxProcessesRequest.ProtoReflect.Descriptor instead.
+func (*ListSandboxProcessesRequest) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ListSandboxProcessesRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ListSandboxProcessesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Processes     []*SandboxProcess      `protobuf:"bytes,1,rep,name=processes,proto3" json:"processes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSandboxProcessesResponse) Reset() {
+	*x = ListSandboxProcessesResponse{}
+	mi := &file_v1_sandbox_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSandboxProcessesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSandboxProcessesResponse) ProtoMessage() {}
+
+func (x *ListSandboxProcessesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSandboxProcessesResponse.ProtoReflect.Descriptor instead.
+func (*ListSandboxProcessesResponse) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ListSandboxProcessesResponse) GetProcesses() []*SandboxProcess {
+	if x != nil {
+		return x.Processes
+	}
+	return nil
+}
+
+// Its output and its errors, together and in their order, as a file with the log of a service.
+type FollowSandboxProcessRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProcessId string                 `protobuf:"bytes,2,opt,name=process_id,json=processId,proto3" json:"process_id,omitempty"`
+	// From this byte of its output. To go on after a cut: what came until then.
+	From int64 `protobuf:"varint,3,opt,name=from,proto3" json:"from,omitempty"`
+	// Do not wait for more.
+	NoWait        bool `protobuf:"varint,4,opt,name=no_wait,json=noWait,proto3" json:"no_wait,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FollowSandboxProcessRequest) Reset() {
+	*x = FollowSandboxProcessRequest{}
+	mi := &file_v1_sandbox_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FollowSandboxProcessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FollowSandboxProcessRequest) ProtoMessage() {}
+
+func (x *FollowSandboxProcessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FollowSandboxProcessRequest.ProtoReflect.Descriptor instead.
+func (*FollowSandboxProcessRequest) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *FollowSandboxProcessRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *FollowSandboxProcessRequest) GetProcessId() string {
+	if x != nil {
+		return x.ProcessId
+	}
+	return ""
+}
+
+func (x *FollowSandboxProcessRequest) GetFrom() int64 {
+	if x != nil {
+		return x.From
+	}
+	return 0
+}
+
+func (x *FollowSandboxProcessRequest) GetNoWait() bool {
+	if x != nil {
+		return x.NoWait
+	}
+	return false
+}
+
+type FollowSandboxProcessResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Event:
+	//
+	//	*FollowSandboxProcessResponse_At
+	//	*FollowSandboxProcessResponse_Output
+	//	*FollowSandboxProcessResponse_Exit
+	Event         isFollowSandboxProcessResponse_Event `protobuf_oneof:"event"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FollowSandboxProcessResponse) Reset() {
+	*x = FollowSandboxProcessResponse{}
+	mi := &file_v1_sandbox_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FollowSandboxProcessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FollowSandboxProcessResponse) ProtoMessage() {}
+
+func (x *FollowSandboxProcessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FollowSandboxProcessResponse.ProtoReflect.Descriptor instead.
+func (*FollowSandboxProcessResponse) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *FollowSandboxProcessResponse) GetEvent() isFollowSandboxProcessResponse_Event {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
+func (x *FollowSandboxProcessResponse) GetAt() int64 {
+	if x != nil {
+		if x, ok := x.Event.(*FollowSandboxProcessResponse_At); ok {
+			return x.At
+		}
+	}
+	return 0
+}
+
+func (x *FollowSandboxProcessResponse) GetOutput() []byte {
+	if x != nil {
+		if x, ok := x.Event.(*FollowSandboxProcessResponse_Output); ok {
+			return x.Output
+		}
+	}
+	return nil
+}
+
+func (x *FollowSandboxProcessResponse) GetExit() *SandboxExit {
+	if x != nil {
+		if x, ok := x.Event.(*FollowSandboxProcessResponse_Exit); ok {
+			return x.Exit
+		}
+	}
+	return nil
+}
+
+type isFollowSandboxProcessResponse_Event interface {
+	isFollowSandboxProcessResponse_Event()
+}
+
+type FollowSandboxProcessResponse_At struct {
+	// Where the output that follows is. It is more than `from` when the oldest part is lost.
+	At int64 `protobuf:"varint,1,opt,name=at,proto3,oneof"`
+}
+
+type FollowSandboxProcessResponse_Output struct {
+	Output []byte `protobuf:"bytes,2,opt,name=output,proto3,oneof"`
+}
+
+type FollowSandboxProcessResponse_Exit struct {
+	Exit *SandboxExit `protobuf:"bytes,3,opt,name=exit,proto3,oneof"`
+}
+
+func (*FollowSandboxProcessResponse_At) isFollowSandboxProcessResponse_Event() {}
+
+func (*FollowSandboxProcessResponse_Output) isFollowSandboxProcessResponse_Event() {}
+
+func (*FollowSandboxProcessResponse_Exit) isFollowSandboxProcessResponse_Event() {}
+
+type SignalSandboxProcessRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProcessId string                 `protobuf:"bytes,2,opt,name=process_id,json=processId,proto3" json:"process_id,omitempty"`
+	// TERM (when it is empty), INT, HUP, QUIT, USR1, USR2 or KILL.
+	Signal        string `protobuf:"bytes,3,opt,name=signal,proto3" json:"signal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignalSandboxProcessRequest) Reset() {
+	*x = SignalSandboxProcessRequest{}
+	mi := &file_v1_sandbox_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignalSandboxProcessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignalSandboxProcessRequest) ProtoMessage() {}
+
+func (x *SignalSandboxProcessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignalSandboxProcessRequest.ProtoReflect.Descriptor instead.
+func (*SignalSandboxProcessRequest) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *SignalSandboxProcessRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SignalSandboxProcessRequest) GetProcessId() string {
+	if x != nil {
+		return x.ProcessId
+	}
+	return ""
+}
+
+func (x *SignalSandboxProcessRequest) GetSignal() string {
+	if x != nil {
+		return x.Signal
+	}
+	return ""
+}
+
+type SignalSandboxProcessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignalSandboxProcessResponse) Reset() {
+	*x = SignalSandboxProcessResponse{}
+	mi := &file_v1_sandbox_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignalSandboxProcessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignalSandboxProcessResponse) ProtoMessage() {}
+
+func (x *SignalSandboxProcessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_sandbox_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignalSandboxProcessResponse.ProtoReflect.Descriptor instead.
+func (*SignalSandboxProcessResponse) Descriptor() ([]byte, []int) {
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{34}
+}
+
 type SandboxFile struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Path       string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
@@ -1932,7 +2486,7 @@ type SandboxFile struct {
 
 func (x *SandboxFile) Reset() {
 	*x = SandboxFile{}
-	mi := &file_v1_sandbox_proto_msgTypes[26]
+	mi := &file_v1_sandbox_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1944,7 +2498,7 @@ func (x *SandboxFile) String() string {
 func (*SandboxFile) ProtoMessage() {}
 
 func (x *SandboxFile) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[26]
+	mi := &file_v1_sandbox_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1957,7 +2511,7 @@ func (x *SandboxFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SandboxFile.ProtoReflect.Descriptor instead.
 func (*SandboxFile) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{26}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SandboxFile) GetPath() string {
@@ -2013,7 +2567,7 @@ type ListSandboxFilesRequest struct {
 
 func (x *ListSandboxFilesRequest) Reset() {
 	*x = ListSandboxFilesRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[27]
+	mi := &file_v1_sandbox_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2025,7 +2579,7 @@ func (x *ListSandboxFilesRequest) String() string {
 func (*ListSandboxFilesRequest) ProtoMessage() {}
 
 func (x *ListSandboxFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[27]
+	mi := &file_v1_sandbox_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2038,7 +2592,7 @@ func (x *ListSandboxFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSandboxFilesRequest.ProtoReflect.Descriptor instead.
 func (*ListSandboxFilesRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{27}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListSandboxFilesRequest) GetId() string {
@@ -2066,7 +2620,7 @@ type ListSandboxFilesResponse struct {
 
 func (x *ListSandboxFilesResponse) Reset() {
 	*x = ListSandboxFilesResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[28]
+	mi := &file_v1_sandbox_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2078,7 +2632,7 @@ func (x *ListSandboxFilesResponse) String() string {
 func (*ListSandboxFilesResponse) ProtoMessage() {}
 
 func (x *ListSandboxFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[28]
+	mi := &file_v1_sandbox_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2091,7 +2645,7 @@ func (x *ListSandboxFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSandboxFilesResponse.ProtoReflect.Descriptor instead.
 func (*ListSandboxFilesResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{28}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListSandboxFilesResponse) GetFiles() []*SandboxFile {
@@ -2118,7 +2672,7 @@ type StatSandboxFileRequest struct {
 
 func (x *StatSandboxFileRequest) Reset() {
 	*x = StatSandboxFileRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[29]
+	mi := &file_v1_sandbox_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2130,7 +2684,7 @@ func (x *StatSandboxFileRequest) String() string {
 func (*StatSandboxFileRequest) ProtoMessage() {}
 
 func (x *StatSandboxFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[29]
+	mi := &file_v1_sandbox_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2143,7 +2697,7 @@ func (x *StatSandboxFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatSandboxFileRequest.ProtoReflect.Descriptor instead.
 func (*StatSandboxFileRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{29}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *StatSandboxFileRequest) GetId() string {
@@ -2169,7 +2723,7 @@ type StatSandboxFileResponse struct {
 
 func (x *StatSandboxFileResponse) Reset() {
 	*x = StatSandboxFileResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[30]
+	mi := &file_v1_sandbox_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2181,7 +2735,7 @@ func (x *StatSandboxFileResponse) String() string {
 func (*StatSandboxFileResponse) ProtoMessage() {}
 
 func (x *StatSandboxFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[30]
+	mi := &file_v1_sandbox_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2194,7 +2748,7 @@ func (x *StatSandboxFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatSandboxFileResponse.ProtoReflect.Descriptor instead.
 func (*StatSandboxFileResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{30}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *StatSandboxFileResponse) GetFile() *SandboxFile {
@@ -2214,7 +2768,7 @@ type MakeSandboxDirRequest struct {
 
 func (x *MakeSandboxDirRequest) Reset() {
 	*x = MakeSandboxDirRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[31]
+	mi := &file_v1_sandbox_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2226,7 +2780,7 @@ func (x *MakeSandboxDirRequest) String() string {
 func (*MakeSandboxDirRequest) ProtoMessage() {}
 
 func (x *MakeSandboxDirRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[31]
+	mi := &file_v1_sandbox_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2239,7 +2793,7 @@ func (x *MakeSandboxDirRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeSandboxDirRequest.ProtoReflect.Descriptor instead.
 func (*MakeSandboxDirRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{31}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *MakeSandboxDirRequest) GetId() string {
@@ -2264,7 +2818,7 @@ type MakeSandboxDirResponse struct {
 
 func (x *MakeSandboxDirResponse) Reset() {
 	*x = MakeSandboxDirResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[32]
+	mi := &file_v1_sandbox_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2276,7 +2830,7 @@ func (x *MakeSandboxDirResponse) String() string {
 func (*MakeSandboxDirResponse) ProtoMessage() {}
 
 func (x *MakeSandboxDirResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[32]
+	mi := &file_v1_sandbox_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2289,7 +2843,7 @@ func (x *MakeSandboxDirResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeSandboxDirResponse.ProtoReflect.Descriptor instead.
 func (*MakeSandboxDirResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{32}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{41}
 }
 
 type DeleteSandboxFileRequest struct {
@@ -2304,7 +2858,7 @@ type DeleteSandboxFileRequest struct {
 
 func (x *DeleteSandboxFileRequest) Reset() {
 	*x = DeleteSandboxFileRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[33]
+	mi := &file_v1_sandbox_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2316,7 +2870,7 @@ func (x *DeleteSandboxFileRequest) String() string {
 func (*DeleteSandboxFileRequest) ProtoMessage() {}
 
 func (x *DeleteSandboxFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[33]
+	mi := &file_v1_sandbox_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2329,7 +2883,7 @@ func (x *DeleteSandboxFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSandboxFileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSandboxFileRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{33}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *DeleteSandboxFileRequest) GetId() string {
@@ -2361,7 +2915,7 @@ type DeleteSandboxFileResponse struct {
 
 func (x *DeleteSandboxFileResponse) Reset() {
 	*x = DeleteSandboxFileResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[34]
+	mi := &file_v1_sandbox_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2373,7 +2927,7 @@ func (x *DeleteSandboxFileResponse) String() string {
 func (*DeleteSandboxFileResponse) ProtoMessage() {}
 
 func (x *DeleteSandboxFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[34]
+	mi := &file_v1_sandbox_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2386,7 +2940,7 @@ func (x *DeleteSandboxFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSandboxFileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSandboxFileResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{34}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{43}
 }
 
 type ExposeSandboxPortRequest struct {
@@ -2400,7 +2954,7 @@ type ExposeSandboxPortRequest struct {
 
 func (x *ExposeSandboxPortRequest) Reset() {
 	*x = ExposeSandboxPortRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[35]
+	mi := &file_v1_sandbox_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2412,7 +2966,7 @@ func (x *ExposeSandboxPortRequest) String() string {
 func (*ExposeSandboxPortRequest) ProtoMessage() {}
 
 func (x *ExposeSandboxPortRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[35]
+	mi := &file_v1_sandbox_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2425,7 +2979,7 @@ func (x *ExposeSandboxPortRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExposeSandboxPortRequest.ProtoReflect.Descriptor instead.
 func (*ExposeSandboxPortRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{35}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ExposeSandboxPortRequest) GetId() string {
@@ -2458,7 +3012,7 @@ type ExposeSandboxPortResponse struct {
 
 func (x *ExposeSandboxPortResponse) Reset() {
 	*x = ExposeSandboxPortResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[36]
+	mi := &file_v1_sandbox_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2470,7 +3024,7 @@ func (x *ExposeSandboxPortResponse) String() string {
 func (*ExposeSandboxPortResponse) ProtoMessage() {}
 
 func (x *ExposeSandboxPortResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[36]
+	mi := &file_v1_sandbox_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2483,7 +3037,7 @@ func (x *ExposeSandboxPortResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExposeSandboxPortResponse.ProtoReflect.Descriptor instead.
 func (*ExposeSandboxPortResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{36}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ExposeSandboxPortResponse) GetPort() *SandboxPort {
@@ -2503,7 +3057,7 @@ type CloseSandboxPortRequest struct {
 
 func (x *CloseSandboxPortRequest) Reset() {
 	*x = CloseSandboxPortRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[37]
+	mi := &file_v1_sandbox_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2515,7 +3069,7 @@ func (x *CloseSandboxPortRequest) String() string {
 func (*CloseSandboxPortRequest) ProtoMessage() {}
 
 func (x *CloseSandboxPortRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[37]
+	mi := &file_v1_sandbox_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2528,7 +3082,7 @@ func (x *CloseSandboxPortRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseSandboxPortRequest.ProtoReflect.Descriptor instead.
 func (*CloseSandboxPortRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{37}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CloseSandboxPortRequest) GetId() string {
@@ -2553,7 +3107,7 @@ type CloseSandboxPortResponse struct {
 
 func (x *CloseSandboxPortResponse) Reset() {
 	*x = CloseSandboxPortResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[38]
+	mi := &file_v1_sandbox_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2565,7 +3119,7 @@ func (x *CloseSandboxPortResponse) String() string {
 func (*CloseSandboxPortResponse) ProtoMessage() {}
 
 func (x *CloseSandboxPortResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[38]
+	mi := &file_v1_sandbox_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2578,7 +3132,7 @@ func (x *CloseSandboxPortResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseSandboxPortResponse.ProtoReflect.Descriptor instead.
 func (*CloseSandboxPortResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{38}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{47}
 }
 
 // Planned for 1.3.0: until then it answers "unimplemented".
@@ -2592,7 +3146,7 @@ type SnapshotSandboxRequest struct {
 
 func (x *SnapshotSandboxRequest) Reset() {
 	*x = SnapshotSandboxRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[39]
+	mi := &file_v1_sandbox_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2604,7 +3158,7 @@ func (x *SnapshotSandboxRequest) String() string {
 func (*SnapshotSandboxRequest) ProtoMessage() {}
 
 func (x *SnapshotSandboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[39]
+	mi := &file_v1_sandbox_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2617,7 +3171,7 @@ func (x *SnapshotSandboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotSandboxRequest.ProtoReflect.Descriptor instead.
 func (*SnapshotSandboxRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{39}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *SnapshotSandboxRequest) GetId() string {
@@ -2643,7 +3197,7 @@ type SnapshotSandboxResponse struct {
 
 func (x *SnapshotSandboxResponse) Reset() {
 	*x = SnapshotSandboxResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[40]
+	mi := &file_v1_sandbox_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2655,7 +3209,7 @@ func (x *SnapshotSandboxResponse) String() string {
 func (*SnapshotSandboxResponse) ProtoMessage() {}
 
 func (x *SnapshotSandboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[40]
+	mi := &file_v1_sandbox_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2668,7 +3222,7 @@ func (x *SnapshotSandboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotSandboxResponse.ProtoReflect.Descriptor instead.
 func (*SnapshotSandboxResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{40}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *SnapshotSandboxResponse) GetSnapshotId() string {
@@ -2687,7 +3241,7 @@ type DestroySandboxRequest struct {
 
 func (x *DestroySandboxRequest) Reset() {
 	*x = DestroySandboxRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[41]
+	mi := &file_v1_sandbox_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2699,7 +3253,7 @@ func (x *DestroySandboxRequest) String() string {
 func (*DestroySandboxRequest) ProtoMessage() {}
 
 func (x *DestroySandboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[41]
+	mi := &file_v1_sandbox_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2712,7 +3266,7 @@ func (x *DestroySandboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DestroySandboxRequest.ProtoReflect.Descriptor instead.
 func (*DestroySandboxRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{41}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *DestroySandboxRequest) GetId() string {
@@ -2730,7 +3284,7 @@ type DestroySandboxResponse struct {
 
 func (x *DestroySandboxResponse) Reset() {
 	*x = DestroySandboxResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[42]
+	mi := &file_v1_sandbox_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2742,7 +3296,7 @@ func (x *DestroySandboxResponse) String() string {
 func (*DestroySandboxResponse) ProtoMessage() {}
 
 func (x *DestroySandboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[42]
+	mi := &file_v1_sandbox_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2755,7 +3309,7 @@ func (x *DestroySandboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DestroySandboxResponse.ProtoReflect.Descriptor instead.
 func (*DestroySandboxResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{42}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{51}
 }
 
 type ExecSandboxRequest struct {
@@ -2770,7 +3324,7 @@ type ExecSandboxRequest struct {
 
 func (x *ExecSandboxRequest) Reset() {
 	*x = ExecSandboxRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[43]
+	mi := &file_v1_sandbox_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2782,7 +3336,7 @@ func (x *ExecSandboxRequest) String() string {
 func (*ExecSandboxRequest) ProtoMessage() {}
 
 func (x *ExecSandboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[43]
+	mi := &file_v1_sandbox_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2795,7 +3349,7 @@ func (x *ExecSandboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecSandboxRequest.ProtoReflect.Descriptor instead.
 func (*ExecSandboxRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{43}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ExecSandboxRequest) GetId() string {
@@ -2831,7 +3385,7 @@ type ExecSandboxResponse struct {
 
 func (x *ExecSandboxResponse) Reset() {
 	*x = ExecSandboxResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[44]
+	mi := &file_v1_sandbox_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2843,7 +3397,7 @@ func (x *ExecSandboxResponse) String() string {
 func (*ExecSandboxResponse) ProtoMessage() {}
 
 func (x *ExecSandboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[44]
+	mi := &file_v1_sandbox_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2856,7 +3410,7 @@ func (x *ExecSandboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecSandboxResponse.ProtoReflect.Descriptor instead.
 func (*ExecSandboxResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{44}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ExecSandboxResponse) GetOutput() string {
@@ -2900,7 +3454,7 @@ type RunSandboxRequest struct {
 
 func (x *RunSandboxRequest) Reset() {
 	*x = RunSandboxRequest{}
-	mi := &file_v1_sandbox_proto_msgTypes[45]
+	mi := &file_v1_sandbox_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2912,7 +3466,7 @@ func (x *RunSandboxRequest) String() string {
 func (*RunSandboxRequest) ProtoMessage() {}
 
 func (x *RunSandboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[45]
+	mi := &file_v1_sandbox_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2925,7 +3479,7 @@ func (x *RunSandboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunSandboxRequest.ProtoReflect.Descriptor instead.
 func (*RunSandboxRequest) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{45}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *RunSandboxRequest) GetProjectId() string {
@@ -3010,7 +3564,7 @@ type RunSandboxResponse struct {
 
 func (x *RunSandboxResponse) Reset() {
 	*x = RunSandboxResponse{}
-	mi := &file_v1_sandbox_proto_msgTypes[46]
+	mi := &file_v1_sandbox_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3022,7 +3576,7 @@ func (x *RunSandboxResponse) String() string {
 func (*RunSandboxResponse) ProtoMessage() {}
 
 func (x *RunSandboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_sandbox_proto_msgTypes[46]
+	mi := &file_v1_sandbox_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3035,7 +3589,7 @@ func (x *RunSandboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunSandboxResponse.ProtoReflect.Descriptor instead.
 func (*RunSandboxResponse) Descriptor() ([]byte, []int) {
-	return file_v1_sandbox_proto_rawDescGZIP(), []int{46}
+	return file_v1_sandbox_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *RunSandboxResponse) GetSandbox() *Sandbox {
@@ -3217,7 +3771,46 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x05event\">\n" +
 	"\vSandboxExit\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x1b\n" +
-	"\ttimed_out\x18\x02 \x01(\bR\btimedOut\"\xa7\x01\n" +
+	"\ttimed_out\x18\x02 \x01(\bR\btimedOut\"\xb3\x01\n" +
+	"\x0eSandboxProcess\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\acommand\x18\x02 \x03(\tR\acommand\x12\x18\n" +
+	"\arunning\x18\x03 \x01(\bR\arunning\x12\x1b\n" +
+	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\x05 \x01(\x03R\tstartedAt\x12!\n" +
+	"\foutput_bytes\x18\x06 \x01(\x03R\voutputBytes\"\xcb\x01\n" +
+	"\x1aStartSandboxProcessRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\acommand\x18\x02 \x03(\tR\acommand\x129\n" +
+	"\x03env\x18\x03 \x03(\v2'.v1.StartSandboxProcessRequest.EnvEntryR\x03env\x12\x10\n" +
+	"\x03cwd\x18\x04 \x01(\tR\x03cwd\x1a6\n" +
+	"\bEnvEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"K\n" +
+	"\x1bStartSandboxProcessResponse\x12,\n" +
+	"\aprocess\x18\x01 \x01(\v2\x12.v1.SandboxProcessR\aprocess\"-\n" +
+	"\x1bListSandboxProcessesRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"P\n" +
+	"\x1cListSandboxProcessesResponse\x120\n" +
+	"\tprocesses\x18\x01 \x03(\v2\x12.v1.SandboxProcessR\tprocesses\"y\n" +
+	"\x1bFollowSandboxProcessRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"process_id\x18\x02 \x01(\tR\tprocessId\x12\x12\n" +
+	"\x04from\x18\x03 \x01(\x03R\x04from\x12\x17\n" +
+	"\ano_wait\x18\x04 \x01(\bR\x06noWait\"z\n" +
+	"\x1cFollowSandboxProcessResponse\x12\x10\n" +
+	"\x02at\x18\x01 \x01(\x03H\x00R\x02at\x12\x18\n" +
+	"\x06output\x18\x02 \x01(\fH\x00R\x06output\x12%\n" +
+	"\x04exit\x18\x03 \x01(\v2\x0f.v1.SandboxExitH\x00R\x04exitB\a\n" +
+	"\x05event\"d\n" +
+	"\x1bSignalSandboxProcessRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"process_id\x18\x02 \x01(\tR\tprocessId\x12\x16\n" +
+	"\x06signal\x18\x03 \x01(\tR\x06signal\"\x1e\n" +
+	"\x1cSignalSandboxProcessResponse\"\xa7\x01\n" +
 	"\vSandboxFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1c\n" +
 	"\tdirectory\x18\x02 \x01(\bR\tdirectory\x12\x1d\n" +
@@ -3316,7 +3909,7 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x19SANDBOX_ERROR_REASON_FILE\x10\b\x12$\n" +
 	" SANDBOX_ERROR_REASON_UNSUPPORTED\x10\t\x12\x1e\n" +
 	"\x1aSANDBOX_ERROR_REASON_START\x10\n" +
-	"2\xcc\v\n" +
+	"2\xb7\x0e\n" +
 	"\x0eSandboxService\x12D\n" +
 	"\rListSandboxes\x12\x18.v1.ListSandboxesRequest\x1a\x19.v1.ListSandboxesResponse\x12D\n" +
 	"\rCreateSandbox\x12\x18.v1.CreateSandboxRequest\x1a\x19.v1.CreateSandboxResponse\x12G\n" +
@@ -3331,7 +3924,11 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\vStopSandbox\x12\x16.v1.StopSandboxRequest\x1a\x17.v1.StopSandboxResponse\x12D\n" +
 	"\rExtendSandbox\x12\x18.v1.ExtendSandboxRequest\x1a\x19.v1.ExtendSandboxResponse\x12M\n" +
 	"\x10SetSandboxEgress\x12\x1b.v1.SetSandboxEgressRequest\x1a\x1c.v1.SetSandboxEgressResponse\x12R\n" +
-	"\x11StreamExecSandbox\x12\x1c.v1.StreamExecSandboxRequest\x1a\x1d.v1.StreamExecSandboxResponse0\x01\x12M\n" +
+	"\x11StreamExecSandbox\x12\x1c.v1.StreamExecSandboxRequest\x1a\x1d.v1.StreamExecSandboxResponse0\x01\x12V\n" +
+	"\x13StartSandboxProcess\x12\x1e.v1.StartSandboxProcessRequest\x1a\x1f.v1.StartSandboxProcessResponse\x12Y\n" +
+	"\x14ListSandboxProcesses\x12\x1f.v1.ListSandboxProcessesRequest\x1a .v1.ListSandboxProcessesResponse\x12[\n" +
+	"\x14FollowSandboxProcess\x12\x1f.v1.FollowSandboxProcessRequest\x1a .v1.FollowSandboxProcessResponse0\x01\x12Y\n" +
+	"\x14SignalSandboxProcess\x12\x1f.v1.SignalSandboxProcessRequest\x1a .v1.SignalSandboxProcessResponse\x12M\n" +
 	"\x10ListSandboxFiles\x12\x1b.v1.ListSandboxFilesRequest\x1a\x1c.v1.ListSandboxFilesResponse\x12J\n" +
 	"\x0fStatSandboxFile\x12\x1a.v1.StatSandboxFileRequest\x1a\x1b.v1.StatSandboxFileResponse\x12G\n" +
 	"\x0eMakeSandboxDir\x12\x19.v1.MakeSandboxDirRequest\x1a\x1a.v1.MakeSandboxDirResponse\x12P\n" +
@@ -3355,71 +3952,81 @@ func file_v1_sandbox_proto_rawDescGZIP() []byte {
 }
 
 var file_v1_sandbox_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_v1_sandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_v1_sandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 61)
 var file_v1_sandbox_proto_goTypes = []any{
-	(SandboxState)(0),                 // 0: v1.SandboxState
-	(SandboxErrorReason)(0),           // 1: v1.SandboxErrorReason
-	(*Sandbox)(nil),                   // 2: v1.Sandbox
-	(*SandboxPort)(nil),               // 3: v1.SandboxPort
-	(*SandboxError)(nil),              // 4: v1.SandboxError
-	(*ListSandboxesRequest)(nil),      // 5: v1.ListSandboxesRequest
-	(*ListSandboxesResponse)(nil),     // 6: v1.ListSandboxesResponse
-	(*CreateSandboxRequest)(nil),      // 7: v1.CreateSandboxRequest
-	(*CreateSandboxResponse)(nil),     // 8: v1.CreateSandboxResponse
-	(*SandboxAgent)(nil),              // 9: v1.SandboxAgent
-	(*SandboxAgentProvider)(nil),      // 10: v1.SandboxAgentProvider
-	(*ListSandboxAgentsRequest)(nil),  // 11: v1.ListSandboxAgentsRequest
-	(*ListSandboxAgentsResponse)(nil), // 12: v1.ListSandboxAgentsResponse
-	(*GetSandboxRequest)(nil),         // 13: v1.GetSandboxRequest
-	(*GetSandboxResponse)(nil),        // 14: v1.GetSandboxResponse
-	(*GetSandboxPlaceRequest)(nil),    // 15: v1.GetSandboxPlaceRequest
-	(*GetSandboxPlaceResponse)(nil),   // 16: v1.GetSandboxPlaceResponse
-	(*StartSandboxRequest)(nil),       // 17: v1.StartSandboxRequest
-	(*StartSandboxResponse)(nil),      // 18: v1.StartSandboxResponse
-	(*StopSandboxRequest)(nil),        // 19: v1.StopSandboxRequest
-	(*StopSandboxResponse)(nil),       // 20: v1.StopSandboxResponse
-	(*ExtendSandboxRequest)(nil),      // 21: v1.ExtendSandboxRequest
-	(*ExtendSandboxResponse)(nil),     // 22: v1.ExtendSandboxResponse
-	(*SetSandboxEgressRequest)(nil),   // 23: v1.SetSandboxEgressRequest
-	(*SetSandboxEgressResponse)(nil),  // 24: v1.SetSandboxEgressResponse
-	(*StreamExecSandboxRequest)(nil),  // 25: v1.StreamExecSandboxRequest
-	(*StreamExecSandboxResponse)(nil), // 26: v1.StreamExecSandboxResponse
-	(*SandboxExit)(nil),               // 27: v1.SandboxExit
-	(*SandboxFile)(nil),               // 28: v1.SandboxFile
-	(*ListSandboxFilesRequest)(nil),   // 29: v1.ListSandboxFilesRequest
-	(*ListSandboxFilesResponse)(nil),  // 30: v1.ListSandboxFilesResponse
-	(*StatSandboxFileRequest)(nil),    // 31: v1.StatSandboxFileRequest
-	(*StatSandboxFileResponse)(nil),   // 32: v1.StatSandboxFileResponse
-	(*MakeSandboxDirRequest)(nil),     // 33: v1.MakeSandboxDirRequest
-	(*MakeSandboxDirResponse)(nil),    // 34: v1.MakeSandboxDirResponse
-	(*DeleteSandboxFileRequest)(nil),  // 35: v1.DeleteSandboxFileRequest
-	(*DeleteSandboxFileResponse)(nil), // 36: v1.DeleteSandboxFileResponse
-	(*ExposeSandboxPortRequest)(nil),  // 37: v1.ExposeSandboxPortRequest
-	(*ExposeSandboxPortResponse)(nil), // 38: v1.ExposeSandboxPortResponse
-	(*CloseSandboxPortRequest)(nil),   // 39: v1.CloseSandboxPortRequest
-	(*CloseSandboxPortResponse)(nil),  // 40: v1.CloseSandboxPortResponse
-	(*SnapshotSandboxRequest)(nil),    // 41: v1.SnapshotSandboxRequest
-	(*SnapshotSandboxResponse)(nil),   // 42: v1.SnapshotSandboxResponse
-	(*DestroySandboxRequest)(nil),     // 43: v1.DestroySandboxRequest
-	(*DestroySandboxResponse)(nil),    // 44: v1.DestroySandboxResponse
-	(*ExecSandboxRequest)(nil),        // 45: v1.ExecSandboxRequest
-	(*ExecSandboxResponse)(nil),       // 46: v1.ExecSandboxResponse
-	(*RunSandboxRequest)(nil),         // 47: v1.RunSandboxRequest
-	(*RunSandboxResponse)(nil),        // 48: v1.RunSandboxResponse
-	nil,                               // 49: v1.CreateSandboxRequest.EnvEntry
-	nil,                               // 50: v1.CreateSandboxRequest.SecretsEntry
-	nil,                               // 51: v1.SandboxAgent.AboutEntry
-	nil,                               // 52: v1.StreamExecSandboxRequest.EnvEntry
+	(SandboxState)(0),                    // 0: v1.SandboxState
+	(SandboxErrorReason)(0),              // 1: v1.SandboxErrorReason
+	(*Sandbox)(nil),                      // 2: v1.Sandbox
+	(*SandboxPort)(nil),                  // 3: v1.SandboxPort
+	(*SandboxError)(nil),                 // 4: v1.SandboxError
+	(*ListSandboxesRequest)(nil),         // 5: v1.ListSandboxesRequest
+	(*ListSandboxesResponse)(nil),        // 6: v1.ListSandboxesResponse
+	(*CreateSandboxRequest)(nil),         // 7: v1.CreateSandboxRequest
+	(*CreateSandboxResponse)(nil),        // 8: v1.CreateSandboxResponse
+	(*SandboxAgent)(nil),                 // 9: v1.SandboxAgent
+	(*SandboxAgentProvider)(nil),         // 10: v1.SandboxAgentProvider
+	(*ListSandboxAgentsRequest)(nil),     // 11: v1.ListSandboxAgentsRequest
+	(*ListSandboxAgentsResponse)(nil),    // 12: v1.ListSandboxAgentsResponse
+	(*GetSandboxRequest)(nil),            // 13: v1.GetSandboxRequest
+	(*GetSandboxResponse)(nil),           // 14: v1.GetSandboxResponse
+	(*GetSandboxPlaceRequest)(nil),       // 15: v1.GetSandboxPlaceRequest
+	(*GetSandboxPlaceResponse)(nil),      // 16: v1.GetSandboxPlaceResponse
+	(*StartSandboxRequest)(nil),          // 17: v1.StartSandboxRequest
+	(*StartSandboxResponse)(nil),         // 18: v1.StartSandboxResponse
+	(*StopSandboxRequest)(nil),           // 19: v1.StopSandboxRequest
+	(*StopSandboxResponse)(nil),          // 20: v1.StopSandboxResponse
+	(*ExtendSandboxRequest)(nil),         // 21: v1.ExtendSandboxRequest
+	(*ExtendSandboxResponse)(nil),        // 22: v1.ExtendSandboxResponse
+	(*SetSandboxEgressRequest)(nil),      // 23: v1.SetSandboxEgressRequest
+	(*SetSandboxEgressResponse)(nil),     // 24: v1.SetSandboxEgressResponse
+	(*StreamExecSandboxRequest)(nil),     // 25: v1.StreamExecSandboxRequest
+	(*StreamExecSandboxResponse)(nil),    // 26: v1.StreamExecSandboxResponse
+	(*SandboxExit)(nil),                  // 27: v1.SandboxExit
+	(*SandboxProcess)(nil),               // 28: v1.SandboxProcess
+	(*StartSandboxProcessRequest)(nil),   // 29: v1.StartSandboxProcessRequest
+	(*StartSandboxProcessResponse)(nil),  // 30: v1.StartSandboxProcessResponse
+	(*ListSandboxProcessesRequest)(nil),  // 31: v1.ListSandboxProcessesRequest
+	(*ListSandboxProcessesResponse)(nil), // 32: v1.ListSandboxProcessesResponse
+	(*FollowSandboxProcessRequest)(nil),  // 33: v1.FollowSandboxProcessRequest
+	(*FollowSandboxProcessResponse)(nil), // 34: v1.FollowSandboxProcessResponse
+	(*SignalSandboxProcessRequest)(nil),  // 35: v1.SignalSandboxProcessRequest
+	(*SignalSandboxProcessResponse)(nil), // 36: v1.SignalSandboxProcessResponse
+	(*SandboxFile)(nil),                  // 37: v1.SandboxFile
+	(*ListSandboxFilesRequest)(nil),      // 38: v1.ListSandboxFilesRequest
+	(*ListSandboxFilesResponse)(nil),     // 39: v1.ListSandboxFilesResponse
+	(*StatSandboxFileRequest)(nil),       // 40: v1.StatSandboxFileRequest
+	(*StatSandboxFileResponse)(nil),      // 41: v1.StatSandboxFileResponse
+	(*MakeSandboxDirRequest)(nil),        // 42: v1.MakeSandboxDirRequest
+	(*MakeSandboxDirResponse)(nil),       // 43: v1.MakeSandboxDirResponse
+	(*DeleteSandboxFileRequest)(nil),     // 44: v1.DeleteSandboxFileRequest
+	(*DeleteSandboxFileResponse)(nil),    // 45: v1.DeleteSandboxFileResponse
+	(*ExposeSandboxPortRequest)(nil),     // 46: v1.ExposeSandboxPortRequest
+	(*ExposeSandboxPortResponse)(nil),    // 47: v1.ExposeSandboxPortResponse
+	(*CloseSandboxPortRequest)(nil),      // 48: v1.CloseSandboxPortRequest
+	(*CloseSandboxPortResponse)(nil),     // 49: v1.CloseSandboxPortResponse
+	(*SnapshotSandboxRequest)(nil),       // 50: v1.SnapshotSandboxRequest
+	(*SnapshotSandboxResponse)(nil),      // 51: v1.SnapshotSandboxResponse
+	(*DestroySandboxRequest)(nil),        // 52: v1.DestroySandboxRequest
+	(*DestroySandboxResponse)(nil),       // 53: v1.DestroySandboxResponse
+	(*ExecSandboxRequest)(nil),           // 54: v1.ExecSandboxRequest
+	(*ExecSandboxResponse)(nil),          // 55: v1.ExecSandboxResponse
+	(*RunSandboxRequest)(nil),            // 56: v1.RunSandboxRequest
+	(*RunSandboxResponse)(nil),           // 57: v1.RunSandboxResponse
+	nil,                                  // 58: v1.CreateSandboxRequest.EnvEntry
+	nil,                                  // 59: v1.CreateSandboxRequest.SecretsEntry
+	nil,                                  // 60: v1.SandboxAgent.AboutEntry
+	nil,                                  // 61: v1.StreamExecSandboxRequest.EnvEntry
+	nil,                                  // 62: v1.StartSandboxProcessRequest.EnvEntry
 }
 var file_v1_sandbox_proto_depIdxs = []int32{
 	0,  // 0: v1.Sandbox.state:type_name -> v1.SandboxState
 	3,  // 1: v1.Sandbox.ports:type_name -> v1.SandboxPort
 	1,  // 2: v1.SandboxError.reason:type_name -> v1.SandboxErrorReason
 	2,  // 3: v1.ListSandboxesResponse.sandboxes:type_name -> v1.Sandbox
-	49, // 4: v1.CreateSandboxRequest.env:type_name -> v1.CreateSandboxRequest.EnvEntry
-	50, // 5: v1.CreateSandboxRequest.secrets:type_name -> v1.CreateSandboxRequest.SecretsEntry
+	58, // 4: v1.CreateSandboxRequest.env:type_name -> v1.CreateSandboxRequest.EnvEntry
+	59, // 5: v1.CreateSandboxRequest.secrets:type_name -> v1.CreateSandboxRequest.SecretsEntry
 	2,  // 6: v1.CreateSandboxResponse.sandbox:type_name -> v1.Sandbox
-	51, // 7: v1.SandboxAgent.about:type_name -> v1.SandboxAgent.AboutEntry
+	60, // 7: v1.SandboxAgent.about:type_name -> v1.SandboxAgent.AboutEntry
 	10, // 8: v1.SandboxAgent.providers:type_name -> v1.SandboxAgentProvider
 	9,  // 9: v1.ListSandboxAgentsResponse.agents:type_name -> v1.SandboxAgent
 	2,  // 10: v1.GetSandboxResponse.sandbox:type_name -> v1.Sandbox
@@ -3427,57 +4034,69 @@ var file_v1_sandbox_proto_depIdxs = []int32{
 	2,  // 12: v1.StopSandboxResponse.sandbox:type_name -> v1.Sandbox
 	2,  // 13: v1.ExtendSandboxResponse.sandbox:type_name -> v1.Sandbox
 	2,  // 14: v1.SetSandboxEgressResponse.sandbox:type_name -> v1.Sandbox
-	52, // 15: v1.StreamExecSandboxRequest.env:type_name -> v1.StreamExecSandboxRequest.EnvEntry
+	61, // 15: v1.StreamExecSandboxRequest.env:type_name -> v1.StreamExecSandboxRequest.EnvEntry
 	27, // 16: v1.StreamExecSandboxResponse.exit:type_name -> v1.SandboxExit
-	28, // 17: v1.ListSandboxFilesResponse.files:type_name -> v1.SandboxFile
-	28, // 18: v1.StatSandboxFileResponse.file:type_name -> v1.SandboxFile
-	3,  // 19: v1.ExposeSandboxPortResponse.port:type_name -> v1.SandboxPort
-	2,  // 20: v1.RunSandboxResponse.sandbox:type_name -> v1.Sandbox
-	5,  // 21: v1.SandboxService.ListSandboxes:input_type -> v1.ListSandboxesRequest
-	7,  // 22: v1.SandboxService.CreateSandbox:input_type -> v1.CreateSandboxRequest
-	43, // 23: v1.SandboxService.DestroySandbox:input_type -> v1.DestroySandboxRequest
-	45, // 24: v1.SandboxService.ExecSandbox:input_type -> v1.ExecSandboxRequest
-	47, // 25: v1.SandboxService.RunSandbox:input_type -> v1.RunSandboxRequest
-	13, // 26: v1.SandboxService.GetSandbox:input_type -> v1.GetSandboxRequest
-	15, // 27: v1.SandboxService.GetSandboxPlace:input_type -> v1.GetSandboxPlaceRequest
-	17, // 28: v1.SandboxService.StartSandbox:input_type -> v1.StartSandboxRequest
-	19, // 29: v1.SandboxService.StopSandbox:input_type -> v1.StopSandboxRequest
-	21, // 30: v1.SandboxService.ExtendSandbox:input_type -> v1.ExtendSandboxRequest
-	23, // 31: v1.SandboxService.SetSandboxEgress:input_type -> v1.SetSandboxEgressRequest
-	25, // 32: v1.SandboxService.StreamExecSandbox:input_type -> v1.StreamExecSandboxRequest
-	29, // 33: v1.SandboxService.ListSandboxFiles:input_type -> v1.ListSandboxFilesRequest
-	31, // 34: v1.SandboxService.StatSandboxFile:input_type -> v1.StatSandboxFileRequest
-	33, // 35: v1.SandboxService.MakeSandboxDir:input_type -> v1.MakeSandboxDirRequest
-	35, // 36: v1.SandboxService.DeleteSandboxFile:input_type -> v1.DeleteSandboxFileRequest
-	37, // 37: v1.SandboxService.ExposeSandboxPort:input_type -> v1.ExposeSandboxPortRequest
-	39, // 38: v1.SandboxService.CloseSandboxPort:input_type -> v1.CloseSandboxPortRequest
-	11, // 39: v1.SandboxService.ListSandboxAgents:input_type -> v1.ListSandboxAgentsRequest
-	41, // 40: v1.SandboxService.SnapshotSandbox:input_type -> v1.SnapshotSandboxRequest
-	6,  // 41: v1.SandboxService.ListSandboxes:output_type -> v1.ListSandboxesResponse
-	8,  // 42: v1.SandboxService.CreateSandbox:output_type -> v1.CreateSandboxResponse
-	44, // 43: v1.SandboxService.DestroySandbox:output_type -> v1.DestroySandboxResponse
-	46, // 44: v1.SandboxService.ExecSandbox:output_type -> v1.ExecSandboxResponse
-	48, // 45: v1.SandboxService.RunSandbox:output_type -> v1.RunSandboxResponse
-	14, // 46: v1.SandboxService.GetSandbox:output_type -> v1.GetSandboxResponse
-	16, // 47: v1.SandboxService.GetSandboxPlace:output_type -> v1.GetSandboxPlaceResponse
-	18, // 48: v1.SandboxService.StartSandbox:output_type -> v1.StartSandboxResponse
-	20, // 49: v1.SandboxService.StopSandbox:output_type -> v1.StopSandboxResponse
-	22, // 50: v1.SandboxService.ExtendSandbox:output_type -> v1.ExtendSandboxResponse
-	24, // 51: v1.SandboxService.SetSandboxEgress:output_type -> v1.SetSandboxEgressResponse
-	26, // 52: v1.SandboxService.StreamExecSandbox:output_type -> v1.StreamExecSandboxResponse
-	30, // 53: v1.SandboxService.ListSandboxFiles:output_type -> v1.ListSandboxFilesResponse
-	32, // 54: v1.SandboxService.StatSandboxFile:output_type -> v1.StatSandboxFileResponse
-	34, // 55: v1.SandboxService.MakeSandboxDir:output_type -> v1.MakeSandboxDirResponse
-	36, // 56: v1.SandboxService.DeleteSandboxFile:output_type -> v1.DeleteSandboxFileResponse
-	38, // 57: v1.SandboxService.ExposeSandboxPort:output_type -> v1.ExposeSandboxPortResponse
-	40, // 58: v1.SandboxService.CloseSandboxPort:output_type -> v1.CloseSandboxPortResponse
-	12, // 59: v1.SandboxService.ListSandboxAgents:output_type -> v1.ListSandboxAgentsResponse
-	42, // 60: v1.SandboxService.SnapshotSandbox:output_type -> v1.SnapshotSandboxResponse
-	41, // [41:61] is the sub-list for method output_type
-	21, // [21:41] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	62, // 17: v1.StartSandboxProcessRequest.env:type_name -> v1.StartSandboxProcessRequest.EnvEntry
+	28, // 18: v1.StartSandboxProcessResponse.process:type_name -> v1.SandboxProcess
+	28, // 19: v1.ListSandboxProcessesResponse.processes:type_name -> v1.SandboxProcess
+	27, // 20: v1.FollowSandboxProcessResponse.exit:type_name -> v1.SandboxExit
+	37, // 21: v1.ListSandboxFilesResponse.files:type_name -> v1.SandboxFile
+	37, // 22: v1.StatSandboxFileResponse.file:type_name -> v1.SandboxFile
+	3,  // 23: v1.ExposeSandboxPortResponse.port:type_name -> v1.SandboxPort
+	2,  // 24: v1.RunSandboxResponse.sandbox:type_name -> v1.Sandbox
+	5,  // 25: v1.SandboxService.ListSandboxes:input_type -> v1.ListSandboxesRequest
+	7,  // 26: v1.SandboxService.CreateSandbox:input_type -> v1.CreateSandboxRequest
+	52, // 27: v1.SandboxService.DestroySandbox:input_type -> v1.DestroySandboxRequest
+	54, // 28: v1.SandboxService.ExecSandbox:input_type -> v1.ExecSandboxRequest
+	56, // 29: v1.SandboxService.RunSandbox:input_type -> v1.RunSandboxRequest
+	13, // 30: v1.SandboxService.GetSandbox:input_type -> v1.GetSandboxRequest
+	15, // 31: v1.SandboxService.GetSandboxPlace:input_type -> v1.GetSandboxPlaceRequest
+	17, // 32: v1.SandboxService.StartSandbox:input_type -> v1.StartSandboxRequest
+	19, // 33: v1.SandboxService.StopSandbox:input_type -> v1.StopSandboxRequest
+	21, // 34: v1.SandboxService.ExtendSandbox:input_type -> v1.ExtendSandboxRequest
+	23, // 35: v1.SandboxService.SetSandboxEgress:input_type -> v1.SetSandboxEgressRequest
+	25, // 36: v1.SandboxService.StreamExecSandbox:input_type -> v1.StreamExecSandboxRequest
+	29, // 37: v1.SandboxService.StartSandboxProcess:input_type -> v1.StartSandboxProcessRequest
+	31, // 38: v1.SandboxService.ListSandboxProcesses:input_type -> v1.ListSandboxProcessesRequest
+	33, // 39: v1.SandboxService.FollowSandboxProcess:input_type -> v1.FollowSandboxProcessRequest
+	35, // 40: v1.SandboxService.SignalSandboxProcess:input_type -> v1.SignalSandboxProcessRequest
+	38, // 41: v1.SandboxService.ListSandboxFiles:input_type -> v1.ListSandboxFilesRequest
+	40, // 42: v1.SandboxService.StatSandboxFile:input_type -> v1.StatSandboxFileRequest
+	42, // 43: v1.SandboxService.MakeSandboxDir:input_type -> v1.MakeSandboxDirRequest
+	44, // 44: v1.SandboxService.DeleteSandboxFile:input_type -> v1.DeleteSandboxFileRequest
+	46, // 45: v1.SandboxService.ExposeSandboxPort:input_type -> v1.ExposeSandboxPortRequest
+	48, // 46: v1.SandboxService.CloseSandboxPort:input_type -> v1.CloseSandboxPortRequest
+	11, // 47: v1.SandboxService.ListSandboxAgents:input_type -> v1.ListSandboxAgentsRequest
+	50, // 48: v1.SandboxService.SnapshotSandbox:input_type -> v1.SnapshotSandboxRequest
+	6,  // 49: v1.SandboxService.ListSandboxes:output_type -> v1.ListSandboxesResponse
+	8,  // 50: v1.SandboxService.CreateSandbox:output_type -> v1.CreateSandboxResponse
+	53, // 51: v1.SandboxService.DestroySandbox:output_type -> v1.DestroySandboxResponse
+	55, // 52: v1.SandboxService.ExecSandbox:output_type -> v1.ExecSandboxResponse
+	57, // 53: v1.SandboxService.RunSandbox:output_type -> v1.RunSandboxResponse
+	14, // 54: v1.SandboxService.GetSandbox:output_type -> v1.GetSandboxResponse
+	16, // 55: v1.SandboxService.GetSandboxPlace:output_type -> v1.GetSandboxPlaceResponse
+	18, // 56: v1.SandboxService.StartSandbox:output_type -> v1.StartSandboxResponse
+	20, // 57: v1.SandboxService.StopSandbox:output_type -> v1.StopSandboxResponse
+	22, // 58: v1.SandboxService.ExtendSandbox:output_type -> v1.ExtendSandboxResponse
+	24, // 59: v1.SandboxService.SetSandboxEgress:output_type -> v1.SetSandboxEgressResponse
+	26, // 60: v1.SandboxService.StreamExecSandbox:output_type -> v1.StreamExecSandboxResponse
+	30, // 61: v1.SandboxService.StartSandboxProcess:output_type -> v1.StartSandboxProcessResponse
+	32, // 62: v1.SandboxService.ListSandboxProcesses:output_type -> v1.ListSandboxProcessesResponse
+	34, // 63: v1.SandboxService.FollowSandboxProcess:output_type -> v1.FollowSandboxProcessResponse
+	36, // 64: v1.SandboxService.SignalSandboxProcess:output_type -> v1.SignalSandboxProcessResponse
+	39, // 65: v1.SandboxService.ListSandboxFiles:output_type -> v1.ListSandboxFilesResponse
+	41, // 66: v1.SandboxService.StatSandboxFile:output_type -> v1.StatSandboxFileResponse
+	43, // 67: v1.SandboxService.MakeSandboxDir:output_type -> v1.MakeSandboxDirResponse
+	45, // 68: v1.SandboxService.DeleteSandboxFile:output_type -> v1.DeleteSandboxFileResponse
+	47, // 69: v1.SandboxService.ExposeSandboxPort:output_type -> v1.ExposeSandboxPortResponse
+	49, // 70: v1.SandboxService.CloseSandboxPort:output_type -> v1.CloseSandboxPortResponse
+	12, // 71: v1.SandboxService.ListSandboxAgents:output_type -> v1.ListSandboxAgentsResponse
+	51, // 72: v1.SandboxService.SnapshotSandbox:output_type -> v1.SnapshotSandboxResponse
+	49, // [49:73] is the sub-list for method output_type
+	25, // [25:49] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_v1_sandbox_proto_init() }
@@ -3490,13 +4109,18 @@ func file_v1_sandbox_proto_init() {
 		(*StreamExecSandboxResponse_Stderr)(nil),
 		(*StreamExecSandboxResponse_Exit)(nil),
 	}
+	file_v1_sandbox_proto_msgTypes[32].OneofWrappers = []any{
+		(*FollowSandboxProcessResponse_At)(nil),
+		(*FollowSandboxProcessResponse_Output)(nil),
+		(*FollowSandboxProcessResponse_Exit)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_sandbox_proto_rawDesc), len(file_v1_sandbox_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   51,
+			NumMessages:   61,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

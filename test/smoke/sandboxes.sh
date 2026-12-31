@@ -180,6 +180,11 @@ print(seen.decode(errors="replace"))
 sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" sandbox shell --id cli >"$WORK/shell" && code=0 || code=$?
 [[ "$code" == 4 ]] && grep -q '41 91' "$WORK/shell" || fail "shell: $code $(cat "$WORK/shell")"
 [[ "$(cli agents)" == *"freehand"*"OPENAI_API_KEY or ANTHROPIC_API_KEY"* ]] || fail "agents: $(cli agents)"
+process="$(cli exec --id cli --background -- sh -c 'echo "from behind"; exec sleep 600')"
+[[ "$(cli ps --id cli)" == "$process"*running* && "$(cli logs --id cli --process "${process:0:6}")" == "from behind" ]] || fail "background: $(cli ps --id cli)"
+cli signal --id cli --process "$process" --signal KILL >/dev/null
+code=0; cli logs --id cli --process "$process" -f >/dev/null || code=$?
+[[ "$code" == 137 ]] || fail "background: $code"
 cli stop --id cli >/dev/null
 cli start --id cli >/dev/null
 cli egress --id cli --allow example.com:443 >/dev/null
@@ -209,6 +214,7 @@ log "the SDKs do the same"
 ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"stays\",\"memoryMb\":128}" | jq -r .sandbox.id)"
 run() { rpc SandboxService/ExecSandbox "$(jq -nc --arg id "$ID" --arg c "$1" '{id:$id, command:["sh","-c",$c]}')" | jq -r .output | tail -n +3; }
 run 'echo kept >/root/file' >/dev/null
+PROCESS="$(rpc SandboxService/StartSandboxProcess "$(jq -nc --arg id "$ID" '{id:$id, command:["sh","-c","echo before; while [ ! -e /root/go ]; do sleep 0.2; done; echo after; exit 5"]}')" | jq -r .process.id)"
 python3 "$ROOT/test/smoke/terminal_again.py" "$WORK" env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" sandbox shell --id stays >"$WORK/again" 2>&1 &
 AGAIN=$!
 until_is yes sh -c "test -e '$WORK/cut' && echo yes"
@@ -222,6 +228,13 @@ start_cp
 start_agent
 until_is kept run 'cat /root/file'
 log "the sandbox is the same after the panel and the agent start again"
+if [[ "$NORIX_SANDBOX_TIERS" == *microvm* ]]; then
+  # In a micro-VM the programs do not need the agent (#413).
+  run 'touch /root/go' >/dev/null
+  code=0; seen="$(cli logs --id stays --process "$PROCESS" -f)" || code=$?
+  [[ "$code" == 5 && "$seen" == "before"$'\n'"after" ]] || fail "a program in the background after the agent started again: $code $seen"
+  log "a program in the background goes on without the agent"
+fi
 # The firewall of the server starts again, and takes the rules away.
 nft delete table inet norix_sandbox
 until_is yes sh -c 'nft list table inet norix_sandbox >/dev/null && echo yes'

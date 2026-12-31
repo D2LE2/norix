@@ -240,6 +240,65 @@ message SandboxExit {
   bool timed_out = 2;
 }
 
+// A program that goes on when nobody looks (#394). It ends with its sandbox.
+message SandboxProcess {
+  string id = 1;
+  repeated string command = 2;
+  bool running = 3;
+  // When it ended.
+  int32 exit_code = 4;
+  int64 started_at = 5;
+  // What it wrote since its start. The last 128 KiB can be read.
+  int64 output_bytes = 6;
+}
+
+message StartSandboxProcessRequest {
+  string id = 1;
+  repeated string command = 2;
+  map<string, string> env = 3;
+  string cwd = 4;
+}
+
+message StartSandboxProcessResponse {
+  SandboxProcess process = 1;
+}
+
+message ListSandboxProcessesRequest {
+  string id = 1;
+}
+
+message ListSandboxProcessesResponse {
+  repeated SandboxProcess processes = 1;
+}
+
+// Its output and its errors, together and in their order, as a file with the log of a service.
+message FollowSandboxProcessRequest {
+  string id = 1;
+  string process_id = 2;
+  // From this byte of its output. To go on after a cut: what came until then.
+  int64 from = 3;
+  // Do not wait for more.
+  bool no_wait = 4;
+}
+
+message FollowSandboxProcessResponse {
+  oneof event {
+    // Where the output that follows is. It is more than `from` when the oldest part is lost.
+    int64 at = 1;
+    bytes output = 2;
+    SandboxExit exit = 3;
+  }
+}
+
+message SignalSandboxProcessRequest {
+  string id = 1;
+  string process_id = 2;
+  // TERM (when it is empty), INT, HUP, QUIT, USR1, USR2 or KILL.
+  string signal = 3;
+}
+
+message SignalSandboxProcessResponse {}
+
 message SandboxFile {
   string path = 1;
   bool directory = 2;
@@ -369,6 +428,10 @@ service SandboxService {
   rpc ExtendSandbox(ExtendSandboxRequest) returns (ExtendSandboxResponse);
   rpc SetSandboxEgress(SetSandboxEgressRequest) returns (SetSandboxEgressResponse);
   rpc StreamExecSandbox(StreamExecSandboxRequest) returns (stream StreamExecSandboxResponse);
+  rpc StartSandboxProcess(StartSandboxProcessRequest) returns (StartSandboxProcessResponse);
+  rpc ListSandboxProcesses(ListSandboxProcessesRequest) returns (ListSandboxProcessesResponse);
+  rpc FollowSandboxProcess(FollowSandboxProcessRequest) returns (stream FollowSandboxProcessResponse);
+  rpc SignalSandboxProcess(SignalSandboxProcessRequest) returns (SignalSandboxProcessResponse);
   rpc ListSandboxFiles(ListSandboxFilesRequest) returns (ListSandboxFilesResponse);
   rpc StatSandboxFile(StatSandboxFileRequest) returns (StatSandboxFileResponse);
   rpc MakeSandboxDir(MakeSandboxDirRequest) returns (MakeSandboxDirResponse);

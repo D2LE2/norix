@@ -10,7 +10,7 @@ use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use norix_guest::{Program, Status, PART};
 
@@ -53,9 +53,12 @@ struct State {
 }
 
 pub struct Running {
+    id: String,
     pid: i32,
     keep: bool,
     terminal: bool,
+    command: Vec<String>,
+    started: u64,
     input: Mutex<Option<File>>,
     state: Mutex<State>,
     changed: Condvar,
@@ -76,6 +79,40 @@ pub enum Event {
 }
 
 impl Running {
+    fn ended(program: Program, what: &str, code: i32) -> Self {
+        let text = format!("{}: {what}\n", program.command[0]).into_bytes();
+        Self {
+            state: Mutex::new(State {
+                size: text.len(),
+                end: text.len() as u64,
+                kept: [(norix_guest::ERRORS, text)].into(),
+                code: Some(code),
+                ended: Some(Instant::now()),
+                ..State::default()
+            }),
+            ..Self::new(program, 0, None, 0)
+        }
+    }
+
+    fn new(program: Program, pid: i32, input: Option<File>, readers: usize) -> Self {
+        Self {
+            pid,
+            keep: program.keep,
+            terminal: program.terminal,
+            started: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |time| time.as_secs()),
+            command: program.command,
+            id: program.id,
+            input: Mutex::new(input),
+            state: Mutex::new(State {
+                readers,
+                ..State::default()
+            }),
+            changed: Condvar::new(),
+        }
+    }
+
     fn wrote(&self, kind: u8, data: &[u8]) {
         let mut state = lock(&self.state);
         // With somebody there, the program waits for them.
@@ -407,14 +444,20 @@ impl Table {
         if all.contains_key(&program.id) {
             return Err("this program already runs".into());
         }
-        let mut child = command.spawn().map_err(|error| {
-            let what = match error.kind() {
-                io::ErrorKind::NotFound => "executable file not found in $PATH".into(),
-                io::ErrorKind::PermissionDenied => "permission denied".into(),
-                _ => error.to_string(),
-            };
-            format!("exec: \"{}\": {what}", program.command[0])
-        })?;
+        let mut child = match command.spawn() {
+            Ok(child) => child,
+            Err(error) => {
+                let (what, code) = match error.kind() {
+                    io::ErrorKind::NotFound => ("not found", 127),
+                    io::ErrorKind::PermissionDenied => ("permission denied", 126),
+                    _ => return Err(failed(error)),
+                };
+                // As a shell says it: it is a result, and not a problem of the sandbox.
+                let one = Arc::new(Running::ended(program, what, code));
+                all.insert(one.id.clone(), Arc::clone(&one));
+                return Ok(one);
+            }
+        };
         drop(command); // It has the other side of the terminal open.
         let mut readers: Vec<(u8, File)> = Vec::new();
         let input = match terminal {
@@ -436,17 +479,8 @@ impl Table {
         if let Some(input) = &input {
             unsafe { libc::fcntl(input.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) };
         }
-        let running = Arc::new(Running {
-            pid: child.id() as i32,
-            keep: program.keep,
-            terminal: program.terminal,
-            input: Mutex::new(input),
-            state: Mutex::new(State {
-                readers: readers.len(),
-                ..State::default()
-            }),
-            changed: Condvar::new(),
-        });
+        let count = readers.len();
+        let running = Arc::new(Running::new(program, child.id() as i32, input, count));
         for (kind, mut from) in readers {
             let running = Arc::clone(&running);
             crate::thread(move || {
@@ -468,7 +502,7 @@ impl Table {
                 running.changed.notify_all();
             });
         }
-        all.insert(program.id, Arc::clone(&running));
+        all.insert(running.id.clone(), Arc::clone(&running));
         Ok(running)
     }
 
@@ -487,8 +521,11 @@ impl Table {
                 Status {
                     id: id.clone(),
                     pid: running.pid,
+                    keep: running.keep,
                     code: state.code,
                     end: state.end,
+                    command: running.command.clone(),
+                    started: running.started,
                 }
             })
             .collect()
@@ -496,10 +533,10 @@ impl Table {
 
     /// Whoever asked went away, or has the result.
     pub fn done(&self, id: &str, running: &Running) {
+        if running.keep {
+            return; // Also its result: whoever asked can be gone before it arrives. `forget_old` ends with it.
+        }
         if lock(&running.state).code.is_none() {
-            if running.keep {
-                return;
-            }
             end_marked(id, libc::SIGKILL);
         }
         lock(&self.0).remove(id);

@@ -247,7 +247,8 @@ mod tests {
     #[test]
     fn what_cannot_start_says_why() {
         let missing = rest(ask(&Request::Run(program("missing", &["no-such-program"]))));
-        assert!(missing.2.error.contains("not found"), "{}", missing.2.error);
+        assert_eq!(missing.1, b"no-such-program: not found\n");
+        assert_eq!((missing.2.code, missing.2.error.as_str()), (127, ""));
         let mut lost = program("lost", &["true"]);
         lost.cwd = "/no/such/folder".into();
         assert!(rest(ask(&Request::Run(lost))).2.error.contains("folder"));
@@ -316,7 +317,14 @@ mod tests {
         send(&mut again, DATA, b"two\n").unwrap();
         let (output, _, answer) = rest(again);
         assert_eq!((output.as_slice(), answer.code), (&b"got two\n"[..], 0));
-        assert!(!there("stays"));
+        // Its result is there for whoever comes later.
+        let status = TABLE.list().into_iter().find(|it| it.id == "stays");
+        assert_eq!(status.unwrap().code, Some(0));
+        let again = ask(&Request::Attach {
+            id: "stays".into(),
+            seen: 0,
+        });
+        assert_eq!(rest(again).0, b"one\ngot two\n");
     }
 
     #[test]

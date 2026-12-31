@@ -123,10 +123,14 @@ pub struct Hello {
 pub struct Status {
     pub id: String,
     pub pid: i32,
+    pub keep: bool,
     /// None while it runs.
     pub code: Option<i32>,
     /// Bytes of output since its start.
     pub end: u64,
+    pub command: Vec<String>,
+    /// Seconds since 1970.
+    pub started: u64,
 }
 
 /// The version for two sides, or why they do not understand each other.

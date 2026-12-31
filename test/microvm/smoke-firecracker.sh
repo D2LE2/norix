@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Boots a micro-VM with Firecracker (#51), after smoke.sh. It is frozen: this only says that it still starts.
+# Boots a micro-VM with Firecracker (#51), after smoke.sh, with the same kernel and disk. It is frozen: this only says that it still starts.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 OUT="${NORIX_MICROVM_SMOKE_DIR:-/tmp/norix-microvm-smoke}"
-./scripts/microvm/fetch-firecracker-kernel.sh "$OUT/vmlinux-firecracker"
 if ! [[ -r /dev/kvm && -w /dev/kvm ]] || ! command -v firecracker >/dev/null; then
   echo "it needs KVM and firecracker in the PATH: no micro-VM was started" >&2
   [[ "${NORIX_REQUIRE_KVM:-0}" != 1 ]]
@@ -15,7 +14,7 @@ LOG="$OUT/fc.log"
 cat >"$OUT/fc.json" <<JSON
 {
   "boot-source": {
-    "kernel_image_path": "$OUT/vmlinux-firecracker",
+    "kernel_image_path": "$OUT/vmlinux",
     "boot_args": "console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw init=/sbin/norix-init"
   },
   "drives": [{"drive_id": "rootfs", "path_on_host": "$OUT/demo.ext4", "is_root_device": true, "is_read_only": false}],

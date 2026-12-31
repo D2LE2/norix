@@ -73,6 +73,9 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 func sandboxError(operation string, err error) error {
 	var problem *db.SandboxProblem
 	reason := db.SandboxReason(0)
+	if ready := (*connect.Error)(nil); errors.As(err, &ready) {
+		return ready
+	}
 	switch {
 	case errors.As(err, &problem):
 		reason = problem.Reason

@@ -99,8 +99,37 @@ pub enum SandboxCmd {
         /// Send what this command receives, up to 1 MiB
         #[arg(short = 'i', long)]
         stdin: bool,
+        /// Leave it running, and print its id: `ps`, `logs` and `signal` are for these
+        #[arg(long, conflicts_with_all = ["stdin", "timeout"])]
+        background: bool,
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         command: Vec<String>,
+    },
+    /// The programs that run in the background
+    Ps {
+        #[arg(long)]
+        id: String,
+    },
+    /// What a program in the background wrote: the last 128 KiB
+    Logs {
+        #[arg(long)]
+        id: String,
+        /// Its id in `ps`, or how it starts
+        #[arg(long)]
+        process: String,
+        /// Wait for more, until it ends
+        #[arg(short = 'f', long)]
+        follow: bool,
+    },
+    /// End a program in the background, or send it another signal
+    Signal {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        process: String,
+        /// TERM, INT, HUP, QUIT, USR1, USR2 or KILL
+        #[arg(long, default_value = "TERM")]
+        signal: String,
     },
     /// Open a terminal in a sandbox, or its coding agent
     Shell {
@@ -312,8 +341,18 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             env,
             cwd,
             stdin,
+            background,
             command,
         } => {
+            if background {
+                let body = json!({"id": find(client, &id)?, "command": command, "env": variables(&env)?, "cwd": cwd});
+                let answer = call(client, "StartSandboxProcess", &body, START)?;
+                if output == OutputFormat::Json {
+                    return print_value(output, &answer);
+                }
+                println!("{}", answer["process"]["id"].as_str().unwrap_or_default());
+                return Ok(());
+            }
             let mut body =
                 json!({"id": find(client, &id)?, "command": command, "timeoutSeconds": timeout});
             // On the server of the panel, and in 1.0.0, the output comes all together at the end.
@@ -355,6 +394,64 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 &mut Screen::new(io::stderr()),
             )?);
             Ok(())
+        }
+        SandboxCmd::Ps { id } => {
+            let answer = processes(client, &find(client, &id)?)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &json!({ "processes": answer }));
+            }
+            for it in answer {
+                let words = it["command"].as_array().into_iter().flatten();
+                let words: Vec<&str> = words.filter_map(Value::as_str).collect();
+                let state = match it["running"] == true {
+                    true => "running".into(),
+                    false => format!("exit {}", it["exitCode"].as_i64().unwrap_or(0)),
+                };
+                println!(
+                    "{}\t{state}\t{}",
+                    it["id"].as_str().unwrap_or_default(),
+                    for_screen(&words.join(" ").replace('\n', " "))
+                );
+            }
+            Ok(())
+        }
+        SandboxCmd::Logs {
+            id,
+            process,
+            follow,
+        } => {
+            let id = find(client, &id)?;
+            let process = one_process(client, &id, &process)?;
+            let body = json!({"id": id, "processId": process, "noWait": !follow});
+            let mut out = Screen::new(io::stdout());
+            let mut code = 0;
+            frames(client, "FollowSandboxProcess", &body, |message| {
+                if let Some(data) = message["output"].as_str() {
+                    out.write_all(&B64.decode(data)?)?;
+                    out.flush()?;
+                }
+                if let Some(at) = message["at"].as_str().filter(|at| *at != "0") {
+                    eprintln!("norix: the first {at} bytes are not there any more");
+                }
+                code = message["exit"]["code"].as_i64().unwrap_or(0);
+                Ok(())
+            })?;
+            if follow {
+                leave_with(code);
+            }
+            Ok(())
+        }
+        SandboxCmd::Signal {
+            id,
+            process,
+            signal,
+        } => {
+            let found = one_process(client, &find(client, &id)?, &process)?;
+            simple(
+                "SignalSandboxProcess",
+                &id,
+                json!({"processId": found, "signal": signal}),
+            )
         }
         SandboxCmd::Shell {
             id,
@@ -469,6 +566,25 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
     }
 }
 
+fn processes(client: &ApiClient, id: &str) -> Result<Vec<Value>> {
+    let answer = call(client, "ListSandboxProcesses", &json!({ "id": id }), START)?;
+    Ok(answer["processes"].as_array().cloned().unwrap_or_default())
+}
+
+fn one_process(client: &ApiClient, id: &str, text: &str) -> Result<String> {
+    let all = processes(client, id)?;
+    let ids: Vec<&str> = all
+        .iter()
+        .filter_map(|it| it["id"].as_str())
+        .filter(|it| !text.is_empty() && it.starts_with(text))
+        .collect();
+    match ids[..] {
+        [id] => Ok(id.into()),
+        [] => bail!("there is no program \"{text}\" in the background"),
+        _ => bail!("{} programs start with \"{text}\"", ids.len()),
+    }
+}
+
 fn leave_with(code: i64) {
     let _ = io::stdout().flush();
     if code != 0 {
@@ -518,13 +634,13 @@ impl<W: Write> Write for Screen<W> {
     }
 }
 
-/// Runs a command and writes its output as it comes. Returns its exit code.
-fn stream(
+/// Each message of an answer that comes little by little.
+fn frames(
     client: &ApiClient,
+    method: &str,
     body: &Value,
-    out: &mut impl Write,
-    err: &mut impl Write,
-) -> Result<i64> {
+    mut each: impl FnMut(&Value) -> Result<()>,
+) -> Result<()> {
     let text = serde_json::to_vec(body)?;
     let mut frame = vec![0];
     frame.extend((text.len() as u32).to_be_bytes());
@@ -532,13 +648,12 @@ fn stream(
     let request = client
         .request(
             reqwest::Method::POST,
-            "/api/v1.SandboxService/StreamExecSandbox",
+            &format!("/api/v1.SandboxService/{method}"),
         )
         .header("Content-Type", "application/connect+json")
         .timeout(LONGEST)
         .body(frame);
     let mut answer = client.send(request)?;
-    let mut code = None;
     loop {
         // One byte says if it is the end, and four the size.
         let mut head = [0; 5];
@@ -553,8 +668,21 @@ fn stream(
             if let Some(problem) = message["error"]["message"].as_str() {
                 bail!("{problem}");
             }
-            return code.context("the command has no exit code");
+            return Ok(());
         }
+        each(&message)?;
+    }
+}
+
+/// Runs a command and writes its output as it comes. Returns its exit code.
+fn stream(
+    client: &ApiClient,
+    body: &Value,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> Result<i64> {
+    let mut code = None;
+    frames(client, "StreamExecSandbox", body, |message| {
         for (key, to) in [
             ("stdout", &mut *out as &mut dyn Write),
             ("stderr", &mut *err),
@@ -573,7 +701,9 @@ fn stream(
                 )?;
             }
         }
-    }
+        Ok(())
+    })?;
+    code.context("the command has no exit code")
 }
 
 /// `lab:/root/file` is in the sandbox "lab". On Windows, `C:\file` is not.
