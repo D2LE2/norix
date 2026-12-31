@@ -131,20 +131,24 @@ func TestSandboxSnapshots(t *testing.T) {
 	if paused.State != db.SandboxPausing || db.SandboxWanted(paused.State) != "pause" {
 		t.Errorf("%+v", paused)
 	}
-	must(db.ReportSandbox(ctx, pools.app, org, first, item.ID, 1, "running", "no room"))
+	must(db.ReportSandbox(ctx, pools.app, org, first, item.ID, 1, "running", ""))
+	if item, _ := db.GetSandbox(ctx, pools.app, org, item.ID); item.State != "pausing" {
+		t.Errorf("what the node said before the pause ends it: %+v", item)
+	}
+	must(db.ReportSandbox(ctx, pools.app, org, first, item.ID, 2, "running", "no room"))
 	if item, _ := db.GetSandbox(ctx, pools.app, org, item.ID); item.State != "running" || item.StateMessage != "no room" {
 		t.Errorf("one that cannot be paused goes on: %+v", item)
 	}
 	if _, err := db.MoveSandbox(ctx, pools.app, org, item.ID, db.SandboxPausing); err != nil {
 		t.Error(err)
 	}
-	must(db.ReportSandbox(ctx, pools.app, org, first, item.ID, 1, "paused", ""))
+	must(db.ReportSandbox(ctx, pools.app, org, first, item.ID, 3, "paused", ""))
 	resumed, err := db.MoveSandbox(ctx, pools.app, org, item.ID, db.SandboxCreating)
 	must(err)
-	if resumed.State != db.SandboxCreating || resumed.Generation != 2 {
+	if resumed.State != db.SandboxCreating || resumed.Generation != 4 {
 		t.Errorf("%+v", resumed)
 	}
-	must(db.ReportSandbox(ctx, pools.app, org, first, item.ID, 2, "running", ""))
+	must(db.ReportSandbox(ctx, pools.app, org, first, item.ID, 4, "running", ""))
 
 	// Nobody uses it: it pauses, and one with the usual setting stops.
 	_, err = pools.admin.Exec(ctx, `UPDATE sandboxes SET idle_timeout_seconds = 60, last_active_at = NOW() - INTERVAL '1 hour', idle_action = CASE id::text WHEN $1 THEN 'pause' ELSE 'stop' END WHERE id::text IN ($1, $2)`, item.ID, vm.ID)
