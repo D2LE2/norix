@@ -204,6 +204,8 @@ func serveSandboxPort(w http.ResponseWriter, r *http.Request, appPool, systemPoo
 		Transport: &http.Transport{
 			DisableKeepAlives:  true,
 			DisableCompression: true,
+			// The program of a sandbox writes them, and by default Go keeps 10 MB of each visit.
+			MaxResponseHeaderBytes: 64 << 10,
 			DialContext: func(context.Context, string, string) (net.Conn, error) {
 				return dialSandbox(r.Context(), appPool, item, number)
 			},
