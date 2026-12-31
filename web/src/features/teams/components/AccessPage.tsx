@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
 import { cn } from 'cn'
 import { Role } from '../../../gen/v1/auth_pb'
 import { useLocale } from '../../../shared/i18n'
+import { useCentered } from '../../../shared/lib/useCentered'
 import { sessionStore } from '../../auth/services/session'
 import { StoresSection } from '../../secrets/components/StoresSection'
 import { AccountSection } from './AccountSection'
@@ -21,13 +21,9 @@ export function AccessPage() {
   const { t } = useLocale()
   const { section } = useParams()
   const role = sessionStore.getUser()?.role
-  // On a phone the sections are wider than the screen.
-  const strip = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const open = strip.current?.querySelector<HTMLElement>('[aria-current]')
-    if (strip.current && open) strip.current.scrollLeft = open.offsetLeft - (strip.current.clientWidth - open.offsetWidth) / 2
-  }, [section])
   const canChange = role === Role.OWNER || role === Role.ADMIN
+  const tabs = TABS.filter((tab) => canChange || !('admin' in tab))
+  const strip = useCentered(section ?? '', tabs.length)
 
   return (
     <section className="flex flex-col gap-6">
@@ -37,7 +33,7 @@ export function AccessPage() {
       </header>
       <nav ref={strip} aria-label={t('shell.sectionNav')} className="relative -mx-4 overflow-x-auto px-4">
         <ul className="flex w-max min-w-full gap-1 border-b border-[var(--nx-divider)]">
-          {TABS.filter((tab) => canChange || !('admin' in tab)).map((tab) => (
+          {tabs.map((tab) => (
             <li key={tab.path}>
               <NavLink
                 to={tab.path}
