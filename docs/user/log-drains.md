@@ -39,7 +39,7 @@ With the API: `MetricsService.ListLogDrains`, `SaveLogDrain` and `DeleteLogDrain
 - If the destination answers `400`, `413` or `422`, it does not want those lines, and they are not tried again.
 - Syslog has no answer. What was on its way when a connection breaks can be lost without being counted.
 - If a container is removed, its last lines go only if the node read them before: it reads every 5 seconds.
-- Docker cuts a line at 16 KiB. The rest of that line does not go.
+- Docker cuts a line each 16 KiB, and each part goes as a line. Of one of more than 2 MB, the end does not go, and it counts as discarded.
 
 ## `http`: check the signature
 
