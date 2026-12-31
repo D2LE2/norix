@@ -94,6 +94,17 @@ fn kernel() -> PathBuf {
     asset("NORIX_MICROVM_KERNEL", "vmlinux")
 }
 
+/// NORIX_SANDBOX_DISK_MBPS, in bytes in a second: what each sandbox can read, and write, of the disk of the node.
+/// 0: no limit.
+pub(crate) fn disk_speed() -> u64 {
+    let megabytes = std::env::var("NORIX_SANDBOX_DISK_MBPS");
+    let megabytes: u64 = megabytes
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(0);
+    megabytes.min(1 << 20) << 20
+}
+
 pub(crate) fn unit(id: &str) -> String {
     format!("norix-vm-{id}.service")
 }
@@ -529,6 +540,11 @@ impl Vms {
         for path in [&folder, &folder.join("disk")].into_iter().chain(volumes) {
             std::os::unix::fs::chown(path, Some(user), Some(user))?;
         }
+        // The time to fill has to be longer than 100 ms, or it gets less than it should.
+        let slow = match disk_speed() {
+            0 => String::new(),
+            speed => format!(",bw_size={speed},bw_refill_time=1000"),
+        };
         let mut options: Vec<String> = [
             "--api-socket",
             "/vm/api",
@@ -562,13 +578,13 @@ impl Vms {
             "--vsock",
             "cid=3,socket=/vm/vsock",
             "--disk",
-            "path=/image,readonly=on,image_type=raw,sparse=off",
-            "path=/vm/disk,image_type=raw,sparse=on",
+            &format!("path=/image,readonly=on,image_type=raw,sparse=off{slow}"),
+            &format!("path=/vm/disk,image_type=raw,sparse=on{slow}"),
         ]
         .map(String::from)
         .into();
         for n in 0..volumes.len() {
-            options.push(format!("path=/volume{n},image_type=raw,sparse=on"));
+            options.push(format!("path=/volume{n},image_type=raw,sparse=on{slow}"));
         }
         if let (Some((network, _)), Some(address)) = (network, saved.address) {
             let card = tap(&item.id);

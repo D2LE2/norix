@@ -13,7 +13,7 @@ use tracing::warn;
 
 use crate::sandbox::Wanted;
 use crate::sandbox_net::Network;
-use crate::vm::{ask, command, mac, tap, Saved, Vms};
+use crate::vm::{ask, command, disk_speed, mac, tap, Saved, Vms};
 
 /// In the folder of a micro-VM: its memory, that the next start takes.
 pub(crate) const MEMORY: &str = "memory";
@@ -52,6 +52,14 @@ impl Vms {
             let name = tap(&item.id);
             network.plug(&name, &mac(address), address, user).await?;
             card["tap"] = name.into();
+        }
+        // The limits of this node, and not of the one that made the copy.
+        let slow = match disk_speed() {
+            0 => Value::Null,
+            speed => json!({"bandwidth": {"size": speed, "refill_time": 1000}}),
+        };
+        for disk in config["disks"].as_array_mut().into_iter().flatten() {
+            disk["rate_limiter_config"] = slow.clone();
         }
         std::fs::write(&path, serde_json::to_vec(&config)?)?;
         let state = memory.join("state.json");

@@ -121,6 +121,8 @@ export NORIX_SANDBOX_AGENTS_DIR="$WORK/agents"
 
 SECRETS_KEY="$(openssl rand -hex 32)"
 export NORIX_SANDBOX_DOMAIN="http://sandbox.localhost:${CP_PORT}"
+# What each one can read and write of the disk in a second.
+export NORIX_SANDBOX_DISK_MBPS=50
 start_cp() {
   # From an empty directory: the control plane reads the .env of the current one.
   (cd "$WORK" && exec env DATABASE_URL="postgres://norix_app:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \

@@ -391,6 +391,7 @@ Solo los propietarios y administradores crean y usan sandboxes. El resto del equ
 - `ExecSandbox` termina a los 60 segundos, o a los `timeout_seconds`, como mucho 600. El código de salida es entonces 124. `StreamExecSandbox` no tiene límite si no le das uno.
 - Cuando el cliente se va, su comando termina (una [terminal con nombre](#archivos-y-terminal) no). Para dejar un programa en marcha, arráncalo [en segundo plano](#programas-en-segundo-plano).
 - **Dónde arranca**: en el nodo con el aislamiento más fuerte de los que acepta, y después en el que tiene menos sandboxes. La memoria nunca se promete dos veces. Los procesadores se comparten: un nodo acepta 16 procesadores de sandboxes por cada uno que tiene (`NORIX_SANDBOX_CPU_FACTOR`).
+- **Uno que coge todo lo que puede no para a los demás.** Los procesadores y la memoria tienen su límite en el nodo, y la memoria que deja un programa vuelve al servidor, también desde una micro-VM. La velocidad del disco no tiene límite hasta que pones `NORIX_SANDBOX_DISK_MBPS` en el agent; vale para los sandboxes que arrancan después. En contenedores y gVisor, Docker tiene que estar en un disco o una partición (no en btrfs ni ZFS).
 - La cuota de un equipo (sandboxes, procesadores, memoria) cuenta también los que están parados.
 
 ## Sin un nodo: en el servidor del panel
@@ -410,6 +411,7 @@ Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acce
 | Panel | `NORIX_SANDBOX_HISTORY_DAYS` | Cuánto se quedan los eventos y los destinos (30) |
 | Panel | `NORIX_SANDBOX_DOMAIN` | El dominio de los puertos |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | Una carpeta con tus propios agentes de programación |
+| Agent | `NORIX_SANDBOX_DISK_MBPS` | Megabytes por segundo que cada sandbox puede leer, y escribir, en el disco del nodo. 0, por defecto: sin límite |
 | Agent | `NORIX_SANDBOX_DNS` | El servidor DNS al que pregunta el agent. Sin él, los del nodo |
 
 ## Problemas

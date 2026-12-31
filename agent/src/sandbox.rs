@@ -131,6 +131,30 @@ async fn docker(args: &[&str]) -> Result<String> {
     engine(args, COMMAND_TIME).await
 }
 
+/// The disk of the server where Docker has its files. Only a whole one can have a limit, and not its parts.
+async fn docker_disk() -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    if crate::vm::disk_speed() == 0 {
+        return None;
+    }
+    let root = docker(&["info", "-f", "{{.DockerRootDir}}"]).await.ok()?;
+    let number = std::fs::metadata(root).ok()?.dev();
+    let (major, minor) = (
+        (number >> 8) & 0xfff,
+        (number & 0xff) | ((number >> 12) & 0xfff00),
+    );
+    let found = std::fs::canonicalize(format!("/sys/dev/block/{major}:{minor}")).ok();
+    let disk = found.map(|path| match path.join("partition").exists() {
+        true => path.parent().map(Into::into).unwrap_or(path),
+        false => path,
+    });
+    let name = disk.and_then(|path| Some(path.file_name()?.to_string_lossy().into_owned()));
+    if name.is_none() {
+        warn!("NORIX_SANDBOX_DISK_MBPS does nothing in the containers of this node: Docker is not on a disk of its own");
+    }
+    name.map(|name| format!("/dev/{}", name.replace('!', "/")))
+}
+
 /// What this node can run (#387). A tier is here only after it ran a container of test.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -672,7 +696,8 @@ impl Sandboxes {
                     (crate::identity::prepare(&item.id).await).context("its identity")?;
                 }
                 connected.extend(folders);
-                let args = self.run_args(item, &name, connected);
+                let disk = docker_disk().await;
+                let args = self.run_args(item, &name, connected, disk);
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
                 if let Err(error) = engine(&args, START_TIME).await {
                     let _ = docker(&["rm", "-f", "-v", &name]).await;
@@ -754,7 +779,13 @@ impl Sandboxes {
         Ok("running")
     }
 
-    fn run_args(&self, item: &Wanted, name: &str, network: Vec<String>) -> Vec<String> {
+    fn run_args(
+        &self,
+        item: &Wanted,
+        name: &str,
+        network: Vec<String>,
+        disk: Option<String>,
+    ) -> Vec<String> {
         let memory = format!("{}m", item.memory_mb);
         let mut args: Vec<String> = [
             "run",
@@ -801,6 +832,11 @@ impl Sandboxes {
         if item.disk_mb > 0 {
             // One file. `watch` looks at all of them together.
             args.extend(["--ulimit".into(), format!("fsize={}", item.disk_mb << 20)]);
+        }
+        if let (speed @ 1.., Some(disk)) = (crate::vm::disk_speed(), disk) {
+            for way in ["--device-read-bps", "--device-write-bps"] {
+                args.extend([way.into(), format!("{disk}:{speed}")]);
+            }
         }
         if item.tier == "gvisor" {
             args.extend(["--runtime".into(), "runsc".into()]);

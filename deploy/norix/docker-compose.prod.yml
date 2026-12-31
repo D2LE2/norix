@@ -170,6 +170,7 @@ services:
       NORIX_NODE_NAME: ${NORIX_NODE_NAME:-norix-1}
       NORIX_AGENT_WORKDIR: /var/lib/norix-agent
       NORIX_HEARTBEAT_SECS: "10"
+      NORIX_SANDBOX_DISK_MBPS:
       NORIX_SANDBOX_DNS:
       # The panel shares the proxy with the apps. Without a domain, it is only on its port.
       NORIX_PANEL_DOMAIN: ${NORIX_PANEL_DOMAIN:-}
