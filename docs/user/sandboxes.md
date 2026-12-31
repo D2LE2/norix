@@ -410,7 +410,7 @@ The address closes with the sandbox. When you close a port, or open it again wit
 
 ## API
 
-Connect JSON in `/api/v1.SandboxService/…`, with the same access tokens as the rest of the panel. [All the methods and fields](../reference/sandbox-api.md).
+Connect JSON in `/api/v1.SandboxService/…`, with the same access tokens as the rest of the panel. [All the methods and fields](../reference/sandbox-api.md). A program that already uses the SDK of E2B can [keep a part of it](./e2b-compat.md) (Experimental).
 
 Errors have the usual code and message of Connect, and a detail `v1.SandboxError` with a reason that does not change:
 
@@ -466,6 +466,7 @@ As in 1.0.0, when no node can take a sandbox and the panel has access to [Docker
 | Panel | `NORIX_SANDBOX_CPU_FACTOR` | Processors of sandboxes for each processor of a node (16) |
 | Panel | `NORIX_SANDBOX_HISTORY_DAYS` | How long the events and the destinations stay (30) |
 | Panel | `NORIX_SANDBOX_DOMAIN` | The domain of the ports |
+| Panel | `NORIX_E2B` | With `1`, a program that uses the SDK of E2B can use the panel (off) |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | A folder with your own coding agents |
 | Agent | `NORIX_SANDBOX_DISK_MBPS` | Megabytes in a second that each sandbox can read, and write, of the disk of the node. 0, the default: no limit |
 | Agent | `NORIX_SANDBOX_DNS` | The DNS server that the agent asks. Without it, the ones of the node |

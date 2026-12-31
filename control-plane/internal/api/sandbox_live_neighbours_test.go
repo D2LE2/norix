@@ -3,6 +3,7 @@ package api
 import (
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -69,12 +70,13 @@ func TestLiveSandboxNeighbours(t *testing.T) {
 		}
 		// Until it is on the disk, and as a program sees it: what the cache of the sandbox has does not count.
 		started := time.Now()
-		wrote := s.sh("dd if=/dev/zero of=/root/big bs=1M count=180 2>/dev/null; sync; wc -c < /root/big; rm /root/big")
+		out := s.exec(nil, "sh", "-c", "dd if=/dev/zero of=/root/big bs=1M count=180 && sync && wc -c < /root/big; rm /root/big")
+		wrote := strings.TrimSpace(out.stdout)
 		took := time.Since(started)
 		// The first second can go at any speed.
 		least := time.Duration(180/speed-1) * time.Second
 		if t.Logf("%s: %s bytes in %s, with a limit of %d MB in a second", s.tier, wrote, took, speed); wrote != "188743680" || took < least*8/10 || took > 5*least {
-			t.Errorf("%s bytes in %s, with a limit of %d MB in a second", wrote, took, speed)
+			t.Errorf("%q bytes in %s, with a limit of %d MB in a second: %+v\n%s", wrote, took, speed, out, s.sh("df -m /root; free -m; dmesg | tail -30"))
 		}
 	})
 }

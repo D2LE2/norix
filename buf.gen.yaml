@@ -14,3 +14,5 @@ plugins:
   - remote: buf.build/bufbuild/es
     out: web/src/gen
     opt: target=ts
+    # The panel does not speak the protocol of E2B.
+    exclude_types: [process.Process, filesystem.Filesystem]
