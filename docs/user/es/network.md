@@ -36,6 +36,8 @@ Los nodos comparten la red `10.88.0.0/16`, con nombres `*.norix.internal`. El pa
 | **Solo escribir** | `NORIX_APPLY_WIREGUARD=0` (o `false`, `off`, `dry-run`): solo se escriben `wg-norix.conf`, `norix.nft` y la copia del DNS |
 | **Faltan herramientas** | Sin `wg-quick` o `nft` el nodo no se conecta, y **Redes** lo dice |
 
+El agent guarda la configuración en su propio directorio, y la copia en `/etc/wireguard/wg-norix.conf` para arrancarla: desde la 26.04, Ubuntu solo deja que `wg-quick` lea ese directorio.
+
 El agent reinicia WireGuard solo cuando cambia el plan. Si algo falla al aplicar, el agent **vuelve** a la configuración anterior de WireGuard y de nft, si existe.
 
 ### Cambio de claves

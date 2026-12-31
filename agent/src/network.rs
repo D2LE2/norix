@@ -5,7 +5,7 @@ use std::process::Command;
 use tracing::{debug, warn};
 
 use crate::client::{DesiredNetworkPlan, ObservedNetwork};
-use crate::fsutil::{private_dir, write_private};
+use crate::fsutil::{create_private_dir, private_dir, write_private};
 
 /// The WireGuard configuration that this process started last.
 static APPLIED_WG: tokio::sync::Mutex<String> = tokio::sync::Mutex::const_new(String::new());
@@ -254,11 +254,19 @@ fn wg_is_up(conf: &Path) -> bool {
         .is_ok_and(|output| output.status.success())
 }
 
-fn run_wg_quick(conf: &PathBuf) -> Result<(), String> {
-    let _ = Command::new("wg-quick").arg("down").arg(conf).output();
+/// Since 26.04, Ubuntu lets wg-quick read only /etc/wireguard (AppArmor).
+fn run_wg_quick(conf: &Path) -> Result<(), String> {
+    let system = Path::new("/etc/wireguard").join(conf.file_name().unwrap_or_default());
+    fs::read(conf)
+        .and_then(|config| {
+            create_private_dir(Path::new("/etc/wireguard"))?;
+            write_private(&system, config)
+        })
+        .map_err(|error| format!("{}: {error}", system.display()))?;
+    let _ = Command::new("wg-quick").arg("down").arg(&system).output();
     let output = Command::new("wg-quick")
         .arg("up")
-        .arg(conf)
+        .arg(&system)
         .output()
         .map_err(|error| format!("wg-quick missing: {error}"))?;
     if !output.status.success() {
