@@ -303,6 +303,9 @@ pub enum SandboxCmd {
         /// token, public or private
         #[arg(long, default_value = "token")]
         access: String,
+        /// A name of yours for it, with its DNS to the server of the panel: demo.example.com
+        #[arg(long, default_value = "", requires = "open")]
+        domain: String,
         #[arg(long)]
         close: Option<i32>,
     },
@@ -1088,12 +1091,13 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             id,
             open,
             access,
+            domain,
             close,
         } => match (open, close) {
             (Some(port), _) => simple(
                 "ExposeSandboxPort",
                 &id,
-                json!({"port": port, "access": access}),
+                json!({"port": port, "access": access, "domain": domain}),
             ),
             (_, Some(port)) => simple("CloseSandboxPort", &id, json!({ "port": port })),
             _ => {

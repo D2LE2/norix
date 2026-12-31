@@ -57,6 +57,7 @@ type SandboxPort struct {
 	Port      int32  `json:"port"`
 	Access    string `json:"access"`
 	TokenHash string `json:"token_hash,omitempty"`
+	Domain    string `json:"domain,omitempty"` // Of a person (#437). Empty: only the one of Norix.
 }
 
 const sandboxColumns = `s.id::text, s.organization_id::text, s.project_id::text, s.name, s.template, s.state,

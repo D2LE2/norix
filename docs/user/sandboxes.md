@@ -368,8 +368,13 @@ Yours can be there too: a file for each one in a folder of the panel, and its pa
 A program of the sandbox can have an address: `https://8080-<id>.<your domain>`. First, give the panel a domain only for this, with a wildcard:
 
 1. In your DNS, `*.sandbox.example.com` to the server of the panel.
-2. In the proxy of the panel, a certificate for `*.sandbox.example.com`, and all of it to the panel with its `Host`.
-3. `NORIX_SANDBOX_DOMAIN=sandbox.example.com` in the panel, and start it again.
+2. `NORIX_SANDBOX_DOMAIN=sandbox.example.com` in the panel, and start it again.
+
+The proxy that Norix installs gets a certificate for each address in its first visit, so that one takes some seconds. The public authority gives 50 new ones in a week for each domain: with more, use a proxy of yours with a certificate for `*.sandbox.example.com`.
+
+**With a name of yours**: point the DNS of `demo.example.com` to the server of the panel, and `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. It does not need the domain with the wildcard, and it has the same access as the other address. The name is free again when the port closes or the sandbox ends.
+
+If the proxy is yours, send all of those names to the panel with their `Host`. With Caddy, `on_demand_tls` can ask `http://<panel>/api/sandbox-domains/ask` before it makes a certificate: the panel says yes only for a port that is open.
 
 Do not use a name below the domain of the panel if you can choose: what answers there is code that nobody checked.
 

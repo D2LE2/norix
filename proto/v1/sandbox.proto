@@ -140,6 +140,8 @@ message SandboxPort {
   string url = 3;
   // Only in the answer of ExposeSandboxPort, for "token".
   string token = 4;
+  // A name of yours that also opens it, or empty. Then `url` has it.
+  string domain = 5;
 }
 
 // SandboxError goes with the errors of this service, for a program that has to decide what to do.
@@ -491,6 +493,8 @@ message ExposeSandboxPortRequest {
   string id = 1;
   int32 port = 2;
   string access = 3;
+  // A name of yours, such as demo.example.com. Its DNS has to point to the server of the panel.
+  string domain = 4;
 }
 
 message ExposeSandboxPortResponse {

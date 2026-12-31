@@ -368,8 +368,13 @@ También puede estar el tuyo: un archivo por agente en una carpeta del panel, y 
 Un programa del sandbox puede tener una dirección: `https://8080-<id>.<tu dominio>`. Antes, da al panel un dominio solo para esto, con un comodín:
 
 1. En tu DNS, `*.sandbox.example.com` hacia el servidor del panel.
-2. En el proxy del panel, un certificado para `*.sandbox.example.com`, y todo ello hacia el panel con su `Host`.
-3. `NORIX_SANDBOX_DOMAIN=sandbox.example.com` en el panel, y arráncalo de nuevo.
+2. `NORIX_SANDBOX_DOMAIN=sandbox.example.com` en el panel, y arráncalo de nuevo.
+
+El proxy que instala Norix consigue un certificado para cada dirección en su primera visita, así que esa tarda unos segundos. La autoridad pública da 50 nuevos por semana para cada dominio: si necesitas más, usa un proxy tuyo con un certificado para `*.sandbox.example.com`.
+
+**Con un nombre tuyo**: apunta el DNS de `demo.example.com` al servidor del panel, y `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. No necesita el dominio con el comodín, y tiene el mismo acceso que la otra dirección. El nombre queda libre cuando el puerto se cierra o el sandbox termina.
+
+Si el proxy es tuyo, envía todos esos nombres al panel con su `Host`. Con Caddy, `on_demand_tls` puede preguntar a `http://<panel>/api/sandbox-domains/ask` antes de hacer un certificado: el panel dice que sí solo para un puerto que está abierto.
 
 No uses un nombre por debajo del dominio del panel si puedes elegir: lo que responde ahí es código que nadie ha revisado.
 

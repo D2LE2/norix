@@ -69,7 +69,7 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		out.Agent = ""
 	}
 	for _, port := range item.Ports {
-		out.Ports = append(out.Ports, &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Url: sandboxPortURL(item, port.Port)})
+		out.Ports = append(out.Ports, &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Domain: port.Domain, Url: sandboxPortURL(item, port.Port)})
 	}
 	return out
 }

@@ -439,6 +439,9 @@ func ChangeSandboxPorts(ctx context.Context, pool *pgxpool.Pool, tenantID, sandb
 		if ports == nil {
 			ports = []SandboxPort{}
 		}
+		if err := setSandboxDomains(ctx, tx, item, ports); err != nil {
+			return err
+		}
 		item.Ports = ports
 		_, err = tx.Exec(ctx, `UPDATE sandboxes SET ports = $2, updated_at = NOW() WHERE id::text = $1`, sandboxID, ports)
 		return err

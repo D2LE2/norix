@@ -904,7 +904,9 @@ type SandboxPort struct {
 	Access string `protobuf:"bytes,2,opt,name=access,proto3" json:"access,omitempty"`
 	Url    string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
 	// Only in the answer of ExposeSandboxPort, for "token".
-	Token         string `protobuf:"bytes,4,opt,name=token,proto3" json:"token,omitempty"`
+	Token string `protobuf:"bytes,4,opt,name=token,proto3" json:"token,omitempty"`
+	// A name of yours that also opens it, or empty. Then `url` has it.
+	Domain        string `protobuf:"bytes,5,opt,name=domain,proto3" json:"domain,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -963,6 +965,13 @@ func (x *SandboxPort) GetUrl() string {
 func (x *SandboxPort) GetToken() string {
 	if x != nil {
 		return x.Token
+	}
+	return ""
+}
+
+func (x *SandboxPort) GetDomain() string {
+	if x != nil {
+		return x.Domain
 	}
 	return ""
 }
@@ -3891,10 +3900,12 @@ func (*DeleteSandboxFileResponse) Descriptor() ([]byte, []int) {
 }
 
 type ExposeSandboxPortRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Port          int32                  `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
-	Access        string                 `protobuf:"bytes,3,opt,name=access,proto3" json:"access,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Port   int32                  `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	Access string                 `protobuf:"bytes,3,opt,name=access,proto3" json:"access,omitempty"`
+	// A name of yours, such as demo.example.com. Its DNS has to point to the server of the panel.
+	Domain        string `protobuf:"bytes,4,opt,name=domain,proto3" json:"domain,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3946,6 +3957,13 @@ func (x *ExposeSandboxPortRequest) GetPort() int32 {
 func (x *ExposeSandboxPortRequest) GetAccess() string {
 	if x != nil {
 		return x.Access
+	}
+	return ""
+}
+
+func (x *ExposeSandboxPortRequest) GetDomain() string {
+	if x != nil {
+		return x.Domain
 	}
 	return ""
 }
@@ -7136,12 +7154,13 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"created_at\x18\x0f \x01(\x03R\tcreatedAt\x12\x1d\n" +
 	"\n" +
 	"node_names\x18\x10 \x03(\tR\tnodeNames\x12\x18\n" +
-	"\aoutside\x18\x11 \x01(\bR\aoutside\"a\n" +
+	"\aoutside\x18\x11 \x01(\bR\aoutside\"y\n" +
 	"\vSandboxPort\x12\x12\n" +
 	"\x04port\x18\x01 \x01(\x05R\x04port\x12\x16\n" +
 	"\x06access\x18\x02 \x01(\tR\x06access\x12\x10\n" +
 	"\x03url\x18\x03 \x01(\tR\x03url\x12\x14\n" +
-	"\x05token\x18\x04 \x01(\tR\x05token\">\n" +
+	"\x05token\x18\x04 \x01(\tR\x05token\x12\x16\n" +
+	"\x06domain\x18\x05 \x01(\tR\x06domain\">\n" +
 	"\fSandboxError\x12.\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x16.v1.SandboxErrorReasonR\x06reason\"5\n" +
 	"\x14ListSandboxesRequest\x12\x1d\n" +
@@ -7353,11 +7372,12 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1c\n" +
 	"\trecursive\x18\x03 \x01(\bR\trecursive\"\x1b\n" +
-	"\x19DeleteSandboxFileResponse\"V\n" +
+	"\x19DeleteSandboxFileResponse\"n\n" +
 	"\x18ExposeSandboxPortRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\x05R\x04port\x12\x16\n" +
-	"\x06access\x18\x03 \x01(\tR\x06access\"@\n" +
+	"\x06access\x18\x03 \x01(\tR\x06access\x12\x16\n" +
+	"\x06domain\x18\x04 \x01(\tR\x06domain\"@\n" +
 	"\x19ExposeSandboxPortResponse\x12#\n" +
 	"\x04port\x18\x01 \x01(\v2\x0f.v1.SandboxPortR\x04port\"=\n" +
 	"\x17CloseSandboxPortRequest\x12\x0e\n" +

@@ -388,6 +388,7 @@ Nothing.
 | `id` | `string` |  |
 | `port` | `int32` |  |
 | `access` | `string` |  |
+| `domain` | `string` | A name of yours, such as demo.example.com. Its DNS has to point to the server of the panel. |
 
 **You get**
 
@@ -862,6 +863,7 @@ A copy of a sandbox. It is in the node where the sandbox was.
 | `access` | `string` | public: everybody with the address. token: also needs its token. private: a session of the panel. |
 | `url` | `string` |  |
 | `token` | `string` | Only in the answer of ExposeSandboxPort, for "token". |
+| `domain` | `string` | A name of yours that also opens it, or empty. Then `url` has it. |
 
 ### SandboxError
 

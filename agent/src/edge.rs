@@ -219,7 +219,7 @@ pub async fn keep_panel(workdir: PathBuf) {
 
 async fn put_panel(client: &Client, admin: &str, panel: &Panel, workdir: &Path) -> Result<bool> {
     let live = fetch_config(client, admin).await?;
-    if hosts(&live).contains(&panel.domain) {
+    if hosts(&live).contains(&panel.domain) && live.contains(REST_ID) {
         return Ok(false);
     }
     let saved = read_state(&edge_state_path(workdir)).last_config;
@@ -281,10 +281,28 @@ fn add_panel(current: &str, panel: &Panel, admin: Option<Value>) -> Result<Strin
     };
     copy(&mut config, "/apps/http/servers/norix/routes", 1);
     copy(&mut config, "/apps/tls/automation/policies", 0);
+    // The first one that matches is the one, and these match everything.
+    for (path, after) in [
+        ("/apps/http/servers/norix/routes", 1),
+        ("/apps/tls/automation/policies", 0),
+    ] {
+        let items = config.pointer_mut(path).and_then(Value::as_array_mut);
+        let Some(items) = items else { continue };
+        let is_rest = |item: &Value| {
+            let id = item["@id"].as_str();
+            id.is_some_and(|id| id.starts_with(REST_ID))
+        };
+        if let Some(at) = items.iter().position(is_rest) {
+            let rest = items.remove(at);
+            items.insert(items.len().saturating_sub(after), rest);
+        }
+    }
     Ok(config.to_string())
 }
 
 const PANEL_ID: &str = "norix-panel";
+/// The names that are not of an app: they can be of a port of a sandbox (#437), and only the panel knows.
+const REST_ID: &str = "norix-panel-rest";
 
 /// Names that no public authority can certify.
 fn is_local_name(host: &str) -> bool {
@@ -432,6 +450,17 @@ fn build_config(
     if !acme_hosts.is_empty() {
         routes.insert(0, https_redirect(&acme_hosts));
     }
+    if let Some(panel) = panel {
+        routes.push(json!({
+            "@id": REST_ID,
+            "handle": [{
+                "handler": "reverse_proxy",
+                "upstreams": [{"dial": panel.upstream}],
+                "headers": {"request": {"set": {"X-Norix-Edge": ["1"]}}}
+            }],
+            "terminal": true
+        }));
+    }
     routes.push(json!({
         "handle": [{
             "handler": "static_response",
@@ -463,8 +492,21 @@ fn build_config(
             "issuers": [acme_issuer(&plan.acme_ca)]
         }));
     }
+    if let Some(panel) = panel {
+        policies.push(json!({
+            "@id": format!("{REST_ID}-tls"),
+            "on_demand": true,
+            "issuers": [acme_issuer(&panel.acme_ca)]
+        }));
+    }
     if !policies.is_empty() {
         apps["tls"] = json!({"automation": {"policies": policies}});
+    }
+    if let Some(panel) = panel {
+        // Only for the ports that are open now: the panel says which ones.
+        let ask = format!("http://{}/api/sandbox-domains/ask", panel.upstream);
+        apps["tls"]["automation"]["on_demand"] =
+            json!({"permission": {"module": "http", "endpoint": ask}});
     }
 
     let mut payload = json!({"apps": apps});
@@ -697,9 +739,11 @@ mod tests {
             .unwrap()
             .as_array()
             .unwrap();
-        // The answer for unknown hosts matches everything, so it must be the last one.
+        // The ones for unknown hosts match everything, so they must be the last ones: the panel, that knows the names
+        // of the sandboxes, and an answer without it.
         let open: Vec<_> = routes.iter().filter(|r| r.get("match").is_none()).collect();
-        assert_eq!(open.len(), 1);
+        assert_eq!(open.len(), 2);
+        assert_eq!(routes[routes.len() - 2]["@id"], REST_ID);
         assert!(routes.last().unwrap().get("match").is_none());
         // Plain HTTP only leads to HTTPS for public names; the local one keeps answering.
         let redirects = routes
@@ -720,7 +764,27 @@ mod tests {
         assert!(hosts(&config).contains(&"p.example.com".to_string()));
         let policies = serde_json::from_str::<Value>(&config).unwrap();
         let policies = policies.pointer("/apps/tls/automation/policies").unwrap();
-        assert_eq!(policies.as_array().unwrap().len(), 2);
+        let policies = policies.as_array().unwrap();
+        assert_eq!(policies.len(), 3);
+        assert_eq!(policies[2]["on_demand"], true);
+        // Again, with the panel there already.
+        let config = add_panel(&config, &panel("p.example.com"), None).unwrap();
+        let config: Value = serde_json::from_str(&config).unwrap();
+        let routes = config.pointer("/apps/http/servers/norix/routes").unwrap();
+        let ids: Vec<_> = routes
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["@id"].as_str())
+            .collect();
+        assert_eq!(ids.iter().filter(|id| **id == Some(REST_ID)).count(), 1);
+        assert_eq!(ids[ids.len() - 2], Some(REST_ID), "{ids:?}");
+        let ask = config.pointer("/apps/tls/automation/on_demand/permission/endpoint");
+        assert!(ask
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .ends_with("/api/sandbox-domains/ask"));
         // An empty proxy gets at least the panel.
         let config = add_panel("", &panel("p.example.com"), None).unwrap();
         assert_eq!(hosts(&config), ["p.example.com", "p.example.com"]);
