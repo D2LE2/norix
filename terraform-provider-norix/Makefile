@@ -1,7 +1,7 @@
 .PHONY: build test testacc install docs release
 
 VERSION ?= 0.1.0
-DOCS_TOOL = github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@v0.25.0
+DOCS_TOOL = github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@v0.24.0
 PLUGINS = $(HOME)/.terraform.d/plugins/registry.terraform.io/D2LE2/norix/$(VERSION)/$$(go env GOOS)_$$(go env GOARCH)
 
 build:
