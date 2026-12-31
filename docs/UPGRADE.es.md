@@ -30,8 +30,8 @@ Norix se prueba actualizando desde la **versión publicada anterior**. Si la tuy
 | Un sandbox de antes, en el servidor del panel | Sigue, con sus archivos, hasta que termina su tiempo |
 | Un sandbox nuevo | Necesita un nodo con el agente nuevo. Mientras un nodo tiene el agente de antes, sus aplicaciones funcionan como siempre y no acepta sandboxes: el panel lo dice |
 | Sandboxes en un nodo, cuando actualizas desde la 1.0.0 | Un contenedor y una micro-VM siguen mientras cambian el panel y el agente. Una orden que alguien está mirando se corta: un [programa en segundo plano](./user/es/sandboxes.md#programas-en-segundo-plano) sigue si está en una micro-VM |
-| Volúmenes, plantillas y copias de archivos | Se quedan |
-| Memoria: un sandbox en pausa, o una copia con `--memory` | Solo arranca con la misma versión de Cloud Hypervisor. Cuando una actualización la cambia, el changelog lo dice: antes de esa actualización, reanuda lo que esté en pausa y haz una copia solo de archivos de lo que quieras guardar. Si se te olvida, un sandbox en pausa da un error la primera vez y arranca con sus archivos la segunda; una copia con memoria ya no se puede usar |
+| Volúmenes, copias de archivos, y plantillas de contenedores y de gVisor | Se quedan |
+| Memoria: un sandbox en pausa, una copia con `--memory` o una plantilla de una micro-VM | Solo arranca con la misma versión de Cloud Hypervisor. Cuando una actualización la cambia, el changelog lo dice: antes de esa actualización, reanuda lo que esté en pausa y haz una copia solo de archivos de lo que quieras guardar. Si se te olvida, un sandbox en pausa da un error la primera vez y arranca con sus archivos la segunda; una copia con memoria ya no se puede usar, y una plantilla hay que construirla otra vez |
 
 Actualiza primero el panel y después los agentes. Al revés no está probado.
 

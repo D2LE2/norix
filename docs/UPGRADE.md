@@ -30,8 +30,8 @@ Norix is tested to upgrade from the **previous published version**. If yours is 
 | A sandbox of before, on the server of the panel | It goes on, with its files, until its time ends |
 | A new sandbox | It needs a node with the new agent. While a node has the agent of before, its applications work as always, and it takes no sandboxes: the panel says so |
 | Sandboxes on a node, when you update from 1.0.0 | A container, and a micro-VM, go on while the panel and the agent change. A command that somebody is looking at is cut: a [program in the background](./user/sandboxes.md#programs-in-the-background) goes on if it is in a micro-VM |
-| Volumes, templates and copies of files | They stay |
-| Memory: a paused sandbox, or a copy with `--memory` | It only starts with the same version of Cloud Hypervisor. When an update changes it, the changelog says so: before that update, resume what is paused and make a copy of only files of what you want to keep. If you forget, a paused sandbox gives an error the first time and starts with its files the second one; a copy with memory cannot be used again |
+| Volumes, copies of files, and templates of containers and gVisor | They stay |
+| Memory: a paused sandbox, a copy with `--memory`, or a template of a micro-VM | It only starts with the same version of Cloud Hypervisor. When an update changes it, the changelog says so: before that update, resume what is paused and make a copy of only files of what you want to keep. If you forget, a paused sandbox gives an error the first time and starts with its files the second one; a copy with memory cannot be used again, and a template has to be built again |
 
 Update the panel first and then the agents. The other way around is not tested.
 
