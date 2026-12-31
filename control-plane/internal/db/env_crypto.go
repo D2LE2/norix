@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/D2LE2/norix/control-plane/internal/externalsecrets"
 	"github.com/D2LE2/norix/control-plane/internal/secrets"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -76,6 +77,20 @@ func MaskEnvironment(env map[string]string) map[string]string {
 			continue
 		}
 		out[k] = EnvVarMaskedPlaceholder
+	}
+	return out
+}
+
+// MaskWorkloadEnvironment also shows where a variable of the app comes from, when it is only a reference to a
+// secret outside of Norix (#483). One that came from a shared variable stays hidden: saving the app would copy it.
+func MaskWorkloadEnvironment(w Workload) map[string]string {
+	out := MaskEnvironment(w.Environment)
+	for name, text := range w.OwnEnvironment {
+		if refs := externalsecrets.Refs(text); len(refs) == 1 && w.Environment[name] == text {
+			if exact, ok := externalsecrets.ExactRef(refs[0].Store, refs[0].Path, refs[0].Key); ok && exact == text {
+				out[name] = text
+			}
+		}
 	}
 	return out
 }

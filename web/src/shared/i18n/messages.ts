@@ -565,6 +565,13 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/^still on this node: (?<names>.+)/, 'nodes.drainMoving'],
   [/^"(?<name>.+)" keeps its data on this node/, 'nodes.drainStays'],
   [/session is (invalid|required)/i, 'error.session'],
+  // internal/db/external_secrets.go
+  [/variable "(?<name>[^"]+)" cannot be read from the store "(?<store>[^"]+)".*SECRET_NOT_FOUND/, 'error.variableStore.notFound'],
+  [/variable "(?<name>[^"]+)" cannot be read from the store "(?<store>[^"]+)".*SECRET_DENIED/, 'error.variableStore.denied'],
+  [/variable "(?<name>[^"]+)" cannot be read from the store "(?<store>[^"]+)".*SECRET_STORE_DOWN/, 'error.variableStore.down'],
+  [/variable "(?<name>[^"]+)" cannot be read from the store "(?<store>[^"]+)".*SECRET_TOO_LARGE/, 'error.variableStore.tooLarge'],
+  [/variable "(?<name>[^"]+)" comes from the store "(?<store>[^"]+)"/, 'error.variableStore.gone'],
+  [/variable "(?<name>[^"]+)" has a reference that is not complete/, 'error.variableStore.malformed'],
   [/variable "(?<name>[^"]+)" cannot be read/, 'error.variableUnreadable'],
   [/variable "(?<name>[^"]+)" has another value/, 'error.variableConflict'],
   [/^empty answer$/, 'error.emptyAnswer'],

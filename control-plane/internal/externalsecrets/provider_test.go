@@ -86,7 +86,13 @@ func TestVault(t *testing.T) {
 	if got, err := provider.Get(t.Context(), "kv/my app/web", "PASSWORD"); got != "p4ss" || err != nil {
 		t.Errorf("after the token ended: %q, %v", got, err)
 	}
+	if err := provider.Enter(t.Context()); err != nil {
+		t.Error(err)
+	}
 	config.SecretID = "bad"
+	if err := New(config, local, nil).Enter(t.Context()); !errors.Is(err, ErrDenied) {
+		t.Errorf("enter with wrong credentials: %v", err)
+	}
 	if _, err := New(config, local, nil).Get(t.Context(), "kv/x", "A"); !errors.Is(err, ErrDenied) {
 		t.Errorf("wrong credentials: %v", err)
 	}
@@ -110,6 +116,8 @@ func TestAWS(t *testing.T) {
 		switch {
 		case strings.Contains(string(body), `"prod/db"`):
 			_, _ = w.Write([]byte(`{"SecretString":"{\"password\":\"p4ss\"}"}`))
+		case strings.Contains(string(body), `"other/db"`), strings.Contains(string(body), `"norix-check"`):
+			http.Error(w, `{"__type":"AccessDeniedException"}`, http.StatusBadRequest)
 		case strings.Contains(string(body), `"binary"`):
 			_, _ = w.Write([]byte(`{"SecretBinary":"AAAA"}`))
 		default:
@@ -133,7 +141,17 @@ func TestAWS(t *testing.T) {
 			t.Errorf("%s#%s = %q, %v", test.path, test.key, got, err)
 		}
 	}
+	if _, err := provider.Get(t.Context(), "other/db", ""); !errors.Is(err, ErrDenied) {
+		t.Errorf("a secret that the policy does not reach: %v", err)
+	}
+	// AWS knew the key, and that is all that it asks.
+	if err := provider.Enter(t.Context()); err != nil {
+		t.Error(err)
+	}
 	config.AccessKeyID = "other"
+	if err := New(config, local, nil).Enter(t.Context()); !errors.Is(err, ErrDenied) {
+		t.Errorf("enter with wrong credentials: %v", err)
+	}
 	if _, err := New(config, local, nil).Get(t.Context(), "prod/db", ""); !errors.Is(err, ErrDenied) {
 		t.Errorf("wrong credentials: %v", err)
 	}

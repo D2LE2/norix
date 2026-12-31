@@ -93,7 +93,8 @@ func ListSecretStores(ctx context.Context, pool *pgxpool.Pool, tenantID string) 
 
 // SaveSecretStore creates a store, or changes the one that has this name. A secret credential that is empty
 // stays as it was, only while the address and the rest of the credentials are the same.
-func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, in SecretStore, actor AuditActor) (SecretStore, error) {
+// With `enter`, nothing is saved until the store lets Norix in.
+func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, in SecretStore, enter bool, actor AuditActor) (SecretStore, error) {
 	if !secretStoreName.MatchString(in.Name) {
 		return in, secretStoreError("the name has small letters, numbers and hyphens, 40 at most")
 	}
@@ -119,6 +120,11 @@ func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, i
 	var err error
 	if in.Target, err = in.Config.Check(gitssrf.PolicyFromEnv()); err != nil {
 		return in, secretStoreError("%v", err)
+	}
+	if enter {
+		if err := enterSecretStore(ctx, pool, tenantID, in); err != nil {
+			return in, err
+		}
 	}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		// Two people who save at once wait for each other.
@@ -235,9 +241,7 @@ func (s *secretValues) get(pool *pgxpool.Pool, tenantID string, store SecretStor
 	}
 	reader := s.providers[provider]
 	if reader == nil {
-		reader = externalsecrets.New(store.Config, gitssrf.PolicyFromEnv(), func(ctx context.Context, audience string) (string, error) {
-			return storeToken(ctx, pool, tenantID, store.Name, audience)
-		})
+		reader = openSecretStore(pool, tenantID, store)
 		s.providers[provider] = reader
 	}
 	readers := s.readers[store.tenant]
@@ -445,8 +449,44 @@ func tellNode(nodeID string) func() {
 	return func() { desiredwatch.Default.Notify(nodeID) }
 }
 
-// CheckSecretStore reads one secret, to see if the store works. It does not say the value.
+func openSecretStore(pool *pgxpool.Pool, tenantID string, store SecretStore) externalsecrets.Provider {
+	return externalsecrets.New(store.Config, gitssrf.PolicyFromEnv(), func(ctx context.Context, audience string) (string, error) {
+		return storeToken(ctx, pool, tenantID, store.Name, audience)
+	})
+}
+
+// enterSecretStore says why a store does not let Norix in.
+func enterSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, store SecretStore) error {
+	ctx, cancel := context.WithTimeout(ctx, secretFetchTime)
+	defer cancel()
+	err := openSecretStore(pool, tenantID, store).Enter(ctx)
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return secretStoreError("%v", externalsecrets.ErrDown)
+	case errors.Is(err, externalsecrets.ErrDenied):
+		return secretStoreError("the store does not accept the credentials (SECRET_DENIED)")
+	}
+	return secretStoreError("%v", err)
+}
+
+// CheckSecretStore reads one secret, to see if the store works. It does not say the value. Without a path it only
+// enters the store.
 func CheckSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID, name, path, key string) error {
+	if path == "" {
+		var stores []SecretStore
+		if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
+			stores, err = listSecretStores(ctx, tx, []string{name})
+			return err
+		}); err != nil {
+			return err
+		}
+		if len(stores) == 0 {
+			return ErrSecretStoreNotFound
+		}
+		return enterSecretStore(ctx, pool, tenantID, stores[0])
+	}
 	reference, ok := externalsecrets.ExactRef(name, path, key)
 	if !ok {
 		return secretStoreError("the path or the key has a character that a reference cannot have")
@@ -469,8 +509,14 @@ func CheckSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID, name, p
 	return err
 }
 
-// AppsOfSecretStore lists the apps whose own or shared variables come from a store.
-func AppsOfSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID, name string) (apps []Workload, err error) {
+// SecretStoreApp is an app with the secrets that it takes from a store, as PATH#KEY.
+type SecretStoreApp struct {
+	Workload
+	Secrets []string
+}
+
+// AppsOfSecretStores lists, for each store, the apps whose own or shared variables come from it.
+func AppsOfSecretStores(ctx context.Context, pool *pgxpool.Pool, tenantID string) (map[string][]SecretStoreApp, error) {
 	var ids []string
 	if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id::text FROM workloads WHERE status NOT IN ('deleting') ORDER BY name`)
@@ -482,19 +528,29 @@ func AppsOfSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID, name s
 	}); err != nil {
 		return nil, err
 	}
+	stores := map[string][]SecretStoreApp{}
 	for _, id := range ids {
 		app, err := GetWorkload(ctx, pool, tenantID, id)
 		if err != nil {
 			return nil, err
 		}
-		for _, text := range app.Environment {
-			if slices.ContainsFunc(externalsecrets.Refs(text), func(ref externalsecrets.Ref) bool { return ref.Store == name }) {
-				apps = append(apps, app)
-				break
+		secrets := map[string][]string{}
+		for _, name := range slices.Sorted(maps.Keys(app.Environment)) {
+			for _, ref := range externalsecrets.Refs(app.Environment[name]) {
+				text := ref.Path
+				if ref.Key != "" {
+					text += "#" + ref.Key
+				}
+				if !slices.Contains(secrets[ref.Store], text) {
+					secrets[ref.Store] = append(secrets[ref.Store], text)
+				}
 			}
 		}
+		for store, list := range secrets {
+			stores[store] = append(stores[store], SecretStoreApp{app, list})
+		}
 	}
-	return apps, nil
+	return stores, nil
 }
 
 // SandboxExternalSecrets fills the references of the secrets of a sandbox. A normal variable is saved in

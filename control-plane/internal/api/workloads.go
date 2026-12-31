@@ -156,7 +156,7 @@ func workloadToProto(workload db.Workload) *paasv1.Workload {
 	}
 	return &paasv1.Workload{
 		Id: workload.ID, ProjectId: workload.ProjectID, EnvironmentId: workload.EnvironmentID, Name: workload.Name, Runtime: runtime,
-		ImageOrSource: workload.ImageOrSource, EnvVars: db.MaskEnvironment(workload.Environment), CpuShares: workload.CPUShares,
+		ImageOrSource: workload.ImageOrSource, EnvVars: db.MaskWorkloadEnvironment(workload), CpuShares: workload.CPUShares,
 		MemoryLimitMb: workload.MemoryLimitMB, Domain: workload.Domain, Status: status,
 		DesiredGeneration: workload.DesiredGeneration, ObservedGeneration: workload.ObservedGeneration,
 		HostPort: workload.HostPort, PreferredHostPort: workload.PreferredHostPort, ContainerPort: workload.ContainerPort,

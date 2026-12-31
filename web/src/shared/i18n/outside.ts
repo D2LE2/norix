@@ -3,6 +3,15 @@ import { en } from './modules/outside'
 
 // internal/db/log_drains.go, audit_sinks.go, internal/auditstream and agent/src/log_drain_send.rs.
 addTexts(en, [
+  // internal/db/external_secrets.go and internal/externalsecrets.
+  [/^the name has small letters/, 'error.secrets.name'],
+  [/^the store does not accept the credentials/, 'error.secrets.refused'],
+  [/^the store does not answer/, 'error.secrets.down'],
+  [/^write the role id and the secret id/, 'error.secrets.vault'],
+  [/^the region is like/, 'error.secrets.region'],
+  [/^the panel needs a public address with https/, 'error.secrets.publicUrl'],
+  [/^(?<n>\d+) stores at most$/, 'error.secrets.many'],
+  [/^the store .* cannot be read: it was saved with another/, 'error.secrets.sealed'],
   [/^write a name of 80/, 'error.outside.name'],
   [/^the address of syslog is like/, 'error.outside.host'],
   [/^the address is not valid$/, 'error.outside.address'],

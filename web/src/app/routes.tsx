@@ -83,7 +83,7 @@ export function AuthenticatedRoutes({
         <Route path="wasm" element={<WasmPage />} />
         <Route path="ops" element={<OpsPage />} />
         <Route path="teams" element={<Navigate to="/access" replace />} />
-        <Route path="access/:section?" element={<AccessPage />} />
+        <Route path="access/:section?/:item?" element={<AccessPage />} />
         <Route path="teams/:teamId" element={<TeamDetailPage />} />
         <Route path="settings" element={<Navigate to="/settings/notifications" replace />} />
         <Route path="settings/:section" element={<NotificationsPage />} />
