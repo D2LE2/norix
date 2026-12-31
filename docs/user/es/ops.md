@@ -73,7 +73,7 @@ NORIX_SMTP_USER=norix@example.com   # si el servidor lo pide
 NORIX_SMTP_PASSWORD=...
 ```
 
-Sucesos: `deploy.failed`, `node.down`, `node.disk_low` ([el disco de un nodo](#el-disco-de-cada-nodo)), `backup.failed` (una [copia automática de una base de datos](./databases.md#copias-automáticas)) y `deploy.succeeded`. El panel guarda el mensaje en la misma transacción que el suceso, y lo intenta hasta 6 veces, esperando cada vez más. Los enlaces y las claves se guardan cifrados; la API solo devuelve el servidor, la dirección o el chat.
+Sucesos: `export.late` (los [logs](./log-drains.md) o la [auditoría](./audit-export.md) llevan 15 minutos sin llegar fuera), `deploy.failed`, `node.down`, `node.disk_low` ([el disco de un nodo](#el-disco-de-cada-nodo)), `backup.failed` (una [copia automática de una base de datos](./databases.md#copias-automáticas)) y `deploy.succeeded`. El panel guarda el mensaje en la misma transacción que el suceso, y lo intenta hasta 6 veces, esperando cada vez más. Los enlaces y las claves se guardan cifrados; la API solo devuelve el servidor, la dirección o el chat.
 
 Con la API: `ProjectService.UpsertNotificationChannel` sin `project_id` es para todos los proyectos, el destino de Telegram es `<clave> <chat>`, y `TestNotificationChannel` envía una prueba.
 

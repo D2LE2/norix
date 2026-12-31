@@ -71,7 +71,7 @@ NORIX_SMTP_USER=norix@example.com   # if the server asks for it
 NORIX_SMTP_PASSWORD=...
 ```
 
-Events: `deploy.failed`, `node.down`, `node.disk_low` ([the disk of a node](#the-disk-of-each-node)), `backup.failed` (an [automatic backup of a database](./databases.md#automatic-backups)), `job.failed` (a [scheduled job](./cron-jobs.md)) and `deploy.succeeded`. The panel stores the message in the same transaction as the event, and tries up to 6 times, waiting longer each time. The links and tokens are encrypted; the API only returns the host, the address or the chat.
+Events: `export.late` (the [logs](./log-drains.md) or the [audit log](./audit-export.md) have not arrived outside for 15 minutes), `deploy.failed`, `node.down`, `node.disk_low` ([the disk of a node](#the-disk-of-each-node)), `backup.failed` (an [automatic backup of a database](./databases.md#automatic-backups)), `job.failed` (a [scheduled job](./cron-jobs.md)) and `deploy.succeeded`. The panel stores the message in the same transaction as the event, and tries up to 6 times, waiting longer each time. The links and tokens are encrypted; the API only returns the host, the address or the chat.
 
 With the API: `ProjectService.UpsertNotificationChannel` without `project_id` is for every project, the target of Telegram is `<token> <chat>`, and `TestNotificationChannel` sends a test.
 

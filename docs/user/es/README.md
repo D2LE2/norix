@@ -46,6 +46,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 9b. [Entornos preview](./previews.md) — PR → URL única (#21)
 10. [Ops y copias](./ops.md)
 10a. [Logs y métricas fuera de Norix](./log-drains.md) — Loki, Datadog, syslog, OpenTelemetry (Beta)
+10b. [Enviar la auditoría a otro sistema](./audit-export.md) — un SIEM o un bucket (Beta)
 10b. [Límites de escala](./scale-limits.md) — topes configurables (#45)
 10b2. [Autoscaler](./autoscaler.md) — HPA CPU/mem/RPS + UI (#49)
 10b3. [Runtime Wasm](./wasm.md) — OCI → Wasmtime + edge (experimental)

@@ -17,6 +17,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/D2LE2/norix/control-plane/internal/api"
+	"github.com/D2LE2/norix/control-plane/internal/auditstream"
 	"github.com/D2LE2/norix/control-plane/internal/autoscaler"
 	norixdb "github.com/D2LE2/norix/control-plane/internal/db"
 	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
@@ -50,6 +51,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		paasv1connect.RegisterWorkloadServiceHandler(server, api.NewWorkloadService(appPool))
 		paasv1connect.RegisterAgentServiceHandler(server, api.NewAgentService(appPool, systemPool))
 		paasv1connect.RegisterMetricsServiceHandler(server, api.NewMetricsService(appPool))
+		paasv1connect.RegisterAuditServiceHandler(server, api.NewAuditService(appPool))
 		paasv1connect.RegisterDatabaseServiceHandler(server, api.NewDatabaseService(appPool))
 		paasv1connect.RegisterSandboxServiceHandler(server, api.NewSandboxService(appPool))
 		paasv1connect.RegisterPreviewServiceHandler(server, api.NewPreviewService(appPool))
@@ -250,6 +252,7 @@ func main() {
 			go ops.Start(leaderCtx, systemPool, logger)
 			go runLeaderCleanup(leaderCtx, systemPool, logger)
 			go runJobs(leaderCtx, systemPool, logger)
+			go auditstream.Run(leaderCtx, systemPool, logger)
 			if autoscaler.Enabled() {
 				logger.Info("autoscaler enabled", "env", "NORIX_AUTOSCALER")
 				go autoscaler.Start(leaderCtx, systemPool, logger)
