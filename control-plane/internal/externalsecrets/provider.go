@@ -38,6 +38,7 @@ var (
 	ErrNotFound = errors.New("the secret does not exist there (SECRET_NOT_FOUND)")
 	ErrDenied   = errors.New("the credentials of the store cannot read it (SECRET_DENIED)")
 	ErrDown     = errors.New("the store does not answer (SECRET_STORE_DOWN)")
+	ErrTooLarge = errors.New("the secret is larger than 64 KB (SECRET_TOO_LARGE)")
 )
 
 const requestTime = 8 * time.Second
@@ -64,6 +65,18 @@ func Refs(text string) (refs []Ref) {
 // Malformed says if something that looks like a reference is not one: the app would receive the text.
 func Malformed(text string) bool {
 	return strings.Count(text, "${secret:") != len(Refs(text))
+}
+
+// ExactRef builds one reference from its parts, which a person wrote apart. It is false when they are not
+// the parts of only one.
+func ExactRef(store, path, key string) (string, bool) {
+	text := "${secret:" + store + ":" + path
+	if key != "" {
+		text += "#" + key
+	}
+	text += "}"
+	refs := Refs(text)
+	return text, len(refs) == 1 && refs[0] == Ref{store, path, key} && reference.FindString(text) == text
 }
 
 // Fill puts the values in the place of the references.
