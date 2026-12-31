@@ -87,6 +87,7 @@
 
 ### Fixed
 
+- **The private network between the nodes works on Ubuntu 26.04.** AppArmor only lets `wg-quick` read `/etc/wireguard` there, and the agent had its configuration in another directory: the node said that it was not connected. Update the agents.
 - The agent no longer opens the metadata address of a cloud provider when `NORIX_GIT_SSRF_ALLOWLIST` has a range that contains it (#481). The panel already did this. Only the address itself opens it.
 - **The security review of the sandboxes** (#771): in a container without gVisor, the DNS of Docker is also closed; deleted files that are still open count for the disk; the answers of a port cannot fill the memory of the panel; and a full node with gVisor no longer means less isolation. No published version had these faults.
 - Terraform no longer removes the labels of a node, nor changes its role, when it only had to change its zone (#337).

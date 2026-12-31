@@ -35,7 +35,7 @@ CP_PID=""
 log() { printf '[replica %3ds] %s\n' "$SECONDS" "$*"; }
 fail() {
   echo "error: $*" >&2
-  sql "select status, node_id, last_error from managed_databases; select status, connected, last_error, safe_until, primary_lsn, required_lsn from managed_database_replicas" >&2 || true
+  sql "select status, node_id, last_error from managed_databases; select status, connected, last_error, safe_until, primary_lsn, required_lsn from managed_database_replicas; select name, network_status, network_last_error from nodes" >&2 || true
   echo "--- cp log" >&2; tail -15 "$WORK/cp.log" >&2 || true
   for server in one two; do
     echo "--- $server" >&2

@@ -83,6 +83,7 @@ echo "removed ${INSTALL_DIR}/norix-agent"
 
 if [[ "$PURGE" -eq 1 ]]; then
   rm -rf "$WORKDIR"
+  rm -f /etc/wireguard/wg-norix.conf # the agent makes it from the one in its directory
   echo "purged $WORKDIR"
 else
   echo "kept state dir $WORKDIR (pass --purge to delete)"
