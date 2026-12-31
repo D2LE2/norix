@@ -69,6 +69,13 @@ impl Credential {
     }
 
     fn allows(&self, method: &str, path: &str) -> bool {
+        // The answer to a TRACE has the call inside, with the key.
+        if ["TRACE", "TRACK", "CONNECT"]
+            .iter()
+            .any(|bad| bad.eq_ignore_ascii_case(method))
+        {
+            return false;
+        }
         if self.allow.is_empty() {
             return true;
         }
@@ -234,13 +241,18 @@ async fn pass(
     }
 }
 
+/// Its public address too: from here, a call to it does not pass through the firewall.
+fn is_of_this_server(ip: std::net::Ipv4Addr) -> bool {
+    std::net::UdpSocket::bind((ip, 0)).is_ok()
+}
+
 async fn call(request: Request<Incoming>, credential: &Credential, url: &str) -> Result<Answer> {
     let (_, target, port) = credential.target();
     // The same servers as the sandboxes. A name of the internet cannot be an address of this network.
     let found = crate::sandbox_net::find(target).await;
     let public: Vec<SocketAddr> = found
         .into_iter()
-        .filter(|ip| !crate::sandbox_net::is_private(*ip))
+        .filter(|ip| !crate::sandbox_net::is_private(*ip) && !is_of_this_server(*ip))
         .map(|ip| SocketAddr::from((ip, port)))
         .collect();
     anyhow::ensure!(!public.is_empty(), "it has no public address");
@@ -318,6 +330,12 @@ mod tests {
             assert_eq!(api.allows(method, path), good, "{method} {path}");
         }
         assert!(one("a.test", &[]).allows("DELETE", "/any/../thing"));
+        assert!(
+            !one("a.test", &[]).allows("TRACE", "/")
+                && !one("a.test", &["* /*"]).allows("trace", "/")
+        );
+        assert!(is_of_this_server([127, 0, 0, 1].into()));
+        assert!(!is_of_this_server([192, 0, 2, 1].into()));
         let secret = Credential {
             value: "sk-1".into(),
             ..one("a.test", &[])

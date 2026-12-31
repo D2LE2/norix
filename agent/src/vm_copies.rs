@@ -15,7 +15,8 @@ use tracing::warn;
 use crate::sandbox::Wanted;
 use crate::sandbox_net::Network;
 use crate::vm::{
-    ask, command, disk_speed, landlock, landlock_rules, mac, read_saved, tap, Saved, Vms, RUN,
+    ask, command, disk_speed, landlock, landlock_rules, mac, read_saved, socket, tap, Saved, Vms,
+    RUN, WRITE_TIME,
 };
 
 /// In the folder of a micro-VM: its memory, that the next start takes.
@@ -24,6 +25,8 @@ pub(crate) const MEMORY: &str = "memory";
 pub(crate) const SNAPSHOTS: &str = "snapshots";
 const SHORT: Duration = Duration::from_secs(10);
 const LONG: Duration = Duration::from_secs(900);
+/// Of what the hypervisor says of a micro-VM. It is a few kilobytes.
+const MOST_WORDS: u64 = 16 << 20;
 
 /// What the panel has to know of a copy.
 #[derive(Debug, Serialize)]
@@ -53,6 +56,16 @@ impl Vms {
         let memory = folder.join(MEMORY);
         let path = memory.join("config.json");
         let mut config: Value = serde_json::from_slice(&std::fs::read(&path)?)?;
+        // The hypervisor wrote it, and somebody can control that one.
+        let list = |name: &str| match &config[name] {
+            Value::Null => true,
+            Value::Array(items) => items.iter().all(Value::is_object),
+            _ => false,
+        };
+        ensure!(
+            config.is_object() && list("net") && list("disks"),
+            "the copy of the memory is damaged"
+        );
         let card = config["net"].get_mut(0);
         ensure!(
             card.is_some() == saved.address.is_some() && card.is_some() == network.is_some(),
@@ -87,8 +100,9 @@ impl Vms {
 
     /// Asks the hypervisor. Its answer has nothing for the agent.
     async fn order(&self, id: &str, what: &str, body: Option<Value>) -> Result<()> {
+        let (_open, path) = socket(&self.folder(id), "api")?;
         let client = reqwest::Client::builder()
-            .unix_socket(self.folder(id).join(RUN).join("api"))
+            .unix_socket(path)
             .timeout(Duration::from_secs(300))
             .build()?;
         let mut request = client.put(format!("http://vm/api/v1/vm.{what}"));
@@ -96,10 +110,10 @@ impl Vms {
             request = request.json(&body);
         }
         let answer = request.send().await;
-        let answer = answer.context("the hypervisor does not answer")?;
+        let mut answer = answer.context("the hypervisor does not answer")?;
         if !answer.status().is_success() {
-            let text = answer.text().await.unwrap_or_default();
-            let text: String = text.chars().take(300).collect();
+            let text = answer.chunk().await.ok().flatten().unwrap_or_default();
+            let text: String = String::from_utf8_lossy(&text).chars().take(300).collect();
             bail!("the hypervisor could not {what} the micro-VM: {text}");
         }
         Ok(())
@@ -118,14 +132,14 @@ impl Vms {
 
     /// Leaves the memory in its folder, with the micro-VM stopped in the middle and its disk complete. Whoever
     /// asks decides what comes next: `thaw`, or the end.
-    async fn save_memory(&self, id: &str) -> Result<PathBuf> {
+    async fn save_memory(&self, id: &str, memory_mb: i64) -> Result<PathBuf> {
         let folder = self.folder(id);
         let from = folder.join(RUN).join("saving");
         let _ = std::fs::remove_dir_all(&from);
         std::fs::create_dir(&from)?;
         let user = Self::user(id, &self.saved(id)?);
         lchown(&from, Some(user), Some(user))?;
-        ask(&folder, &Request::Freeze, Duration::from_secs(30)).await?;
+        ask(&folder, &Request::Freeze, WRITE_TIME).await?;
         self.order(id, "pause", None).await?;
         let place = json!({"destination_url": "file:///vm/saving"});
         self.order(id, "snapshot", Some(place)).await?;
@@ -134,7 +148,12 @@ impl Vms {
         std::fs::create_dir(&to)?;
         std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o755))?;
         for name in ["config.json", "state.json", "memory-ranges"] {
-            take(&from, name, &to).with_context(|| format!("the memory: {name}"))?;
+            let most = match name {
+                // Besides the memory of the sandbox, the hypervisor has the one of its screen and little more.
+                "memory-ranges" => (memory_mb.max(0) as u64 + 64) << 20,
+                _ => MOST_WORDS,
+            };
+            take(&from, name, &to, most).with_context(|| format!("the memory: {name}"))?;
         }
         // The pages that nobody used take no place.
         let memory = to.join("memory-ranges");
@@ -152,13 +171,13 @@ impl Vms {
     }
 
     /// Its programs stop where they are, and use no memory of the node (#429).
-    pub(crate) async fn pause(&self, id: &str) -> Result<()> {
+    pub(crate) async fn pause(&self, id: &str, memory_mb: i64) -> Result<()> {
         if !self.running(id).await? {
             ensure!(self.paused(id), "the micro-VM is not running");
             return Ok(());
         }
         let folder = self.folder(id);
-        let saved = self.save_memory(id).await.and_then(|saved| {
+        let saved = self.save_memory(id, memory_mb).await.and_then(|saved| {
             let memory = folder.join(MEMORY);
             let _ = std::fs::remove_dir_all(&memory);
             Ok(std::fs::rename(saved, memory)?)
@@ -182,7 +201,14 @@ impl Vms {
     }
 
     /// A copy of a sandbox: its files, and also its memory when somebody asked for it. The sandbox goes on.
-    pub(crate) async fn copy(&self, id: &str, name: &str, with_memory: bool) -> Result<Copied> {
+    /// With `memory_mb`, also its memory, of that size.
+    pub(crate) async fn copy(
+        &self,
+        id: &str,
+        name: &str,
+        memory_mb: Option<i64>,
+    ) -> Result<Copied> {
+        let with_memory = memory_mb.is_some();
         let folder = self.folder(id);
         let running = self.running(id).await?;
         ensure!(
@@ -195,10 +221,10 @@ impl Vms {
         let _ = std::fs::remove_dir_all(&new);
         std::fs::create_dir(&new)?;
         let work = async {
-            if with_memory {
-                std::fs::rename(self.save_memory(id).await?, new.join(MEMORY))?;
+            if let Some(size) = memory_mb {
+                std::fs::rename(self.save_memory(id, size).await?, new.join(MEMORY))?;
             } else if running {
-                ask(&folder, &Request::Freeze, Duration::from_secs(30)).await?;
+                ask(&folder, &Request::Freeze, WRITE_TIME).await?;
             }
             copy_file(&folder.join("disk"), &new.join("disk")).await?;
             let saved = Saved {
@@ -330,7 +356,7 @@ async fn copy_file(from: &Path, to: &Path) -> Result<()> {
 
 /// Moves a file that the hypervisor made to a folder of root. Somebody who controls it can leave a link there, to a
 /// file of the server: nothing here follows one.
-fn take(from: &Path, name: &str, to: &Path) -> Result<()> {
+fn take(from: &Path, name: &str, to: &Path, most: u64) -> Result<()> {
     let open = |path: &Path, flags| {
         let mut how = std::fs::OpenOptions::new();
         how.read(true)
@@ -345,6 +371,7 @@ fn take(from: &Path, name: &str, to: &Path) -> Result<()> {
         about.is_file() && about.nlink() == 1,
         "it is not a normal file"
     );
+    ensure!(about.len() <= most, "it is too large");
     let done = to.join(name);
     std::fs::rename(&source, &done)?;
     ensure!(
@@ -356,7 +383,7 @@ fn take(from: &Path, name: &str, to: &Path) -> Result<()> {
 }
 
 /// What it takes of the disk.
-fn size_of_all(folder: &Path) -> u64 {
+pub(crate) fn size_of_all(folder: &Path) -> u64 {
     let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
     entries
         .filter_map(|entry| Some((entry.metadata().ok()?, entry.path())))
@@ -365,4 +392,26 @@ fn size_of_all(folder: &Path) -> u64 {
             false => file.blocks() * 512,
         })
         .sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_of_the_hypervisor_is_normal_and_not_too_large() {
+        let all = std::env::temp_dir().join(format!("norix-take-{}", std::process::id()));
+        let (from, to) = (all.join("from"), all.join("to"));
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        // Without a block on the disk, and root would read all of it.
+        let file = std::fs::File::create(from.join("config.json")).unwrap();
+        file.set_len(MOST_WORDS + 1).unwrap();
+        assert!(take(&from, "config.json", &to, MOST_WORDS).is_err());
+        file.set_len(10).unwrap();
+        take(&from, "config.json", &to, MOST_WORDS).unwrap();
+        std::os::unix::fs::symlink("/etc/passwd", from.join("state.json")).unwrap();
+        assert!(take(&from, "state.json", &to, MOST_WORDS).is_err());
+        std::fs::remove_dir_all(all).unwrap();
+    }
 }
