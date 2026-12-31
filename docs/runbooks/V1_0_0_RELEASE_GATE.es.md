@@ -4,16 +4,16 @@
 
 Lo que tiene que cumplirse antes de que exista el tag `v1.0.0` (#470). Una fila está `lista` solo con un enlace que cualquiera pueda abrir. El tag necesita todas las filas `listas`, o un motivo escrito para dejar una para después.
 
-**Última revisión:** 2026-12-30, sobre `main` en `416fb85` ([#765](https://github.com/D2LE2/norix/pull/765)). «CI» es [su ejecución con ese commit](https://github.com/D2LE2/norix/actions/runs/52745977307): los 22 jobs pasaron.
+**Última revisión:** 2026-12-31, sobre `main` en `0ae52d3`. «CI» es [su ejecución con ese commit](https://github.com/D2LE2/norix/actions/runs/52931460001): pasaron todos los jobs. Desde el 2026-12-30 esta versión incluye lo que estaba previsto para la 1.1.0 y la 1.2.0, así que esta página sustituye a las de [#740](https://github.com/D2LE2/norix/issues/740) y [#741](https://github.com/D2LE2/norix/issues/741).
 
 ## Confianza y seguridad (etapa 0)
 
 | Criterio | Evidencia | Estado |
 |---|---|---|
 | Ningún issue abierto con la etiqueta `stage/0` | [Búsqueda](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3Astage%2F0): 0 | lista |
-| Análisis de vulnerabilidades sin resultados altos ni críticos | [CI](https://github.com/D2LE2/norix/actions/runs/52745977307), job *Security vulnerability scans* | lista |
-| Revisión de seguridad de todo lo que cambió desde la rc.1 | [#678](https://github.com/D2LE2/norix/issues/678): no queda nada crítico ni alto abierto. Los webhooks antiguos ya no están y las dependencias están al día | lista |
-| El [checklist de seguridad](./STAGE0_RC1_CHECKLIST.es.md) pasa con el commit del tag | Última vez: 2026-12-29, con `79432f5`, todo `pasa`. Después cambió código de `main`: las escrituras de la red, los dominios y los despliegues en la base de datos ([#744](https://github.com/D2LE2/norix/pull/744)), y el estilo del panel ([#733](https://github.com/D2LE2/norix/issues/733)). El agent, la CLI y los instaladores, no. Repítelo con el commit final | **pendiente** |
+| Análisis de vulnerabilidades sin resultados altos ni críticos | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), job *Security vulnerability scans* | lista |
+| Revisión de seguridad de todo lo que cambió desde la rc.1 | [#678](https://github.com/D2LE2/norix/issues/678) hasta el 29-12-2026, y [#771](https://github.com/D2LE2/norix/issues/771) para todo lo que entró después: sandboxes, integraciones, réplica, servicios y Terraform. Lo que se encontró está arreglado, con sus pruebas. No queda nada crítico ni alto abierto | lista |
+| El [checklist de seguridad](./STAGE0_RC1_CHECKLIST.es.md) pasa con el commit del tag | Última vez: 2026-12-31, con `0ae52d3`, todo `pasa`. Repítelo si el código cambia antes del tag | lista |
 | Cada función tiene una etiqueta honesta | [Tabla de madurez](../../VISION.md#3-honest-status-feature-maturity), [#354](https://github.com/D2LE2/norix/issues/354) | lista |
 
 Nadie de fuera del proyecto ha revisado la seguridad. El README lo dice.
@@ -22,11 +22,11 @@ Nadie de fuera del proyecto ha revisado la seguridad. El README lo dice.
 
 | Criterio | Evidencia | Estado |
 |---|---|---|
-| Tres nodos en CI: desplegar, vaciar uno, matar el agent de otro | [CI](https://github.com/D2LE2/norix/actions/runs/52745977307), job *Multi-node E2E*, [`test/multinode/smoke.sh`](../../test/multinode/smoke.sh), [#312](https://github.com/D2LE2/norix/issues/312) | lista |
-| Actualizar desde la última versión publicada | [CI](https://github.com/D2LE2/norix/actions/runs/52745977307), job *Upgrade smoke*, [`ci-upgrade-smoke.sh`](../../scripts/ci-upgrade-smoke.sh), [#313](https://github.com/D2LE2/norix/issues/313). Busca solo la última release. Actualiza un panel, no los tres nodos: eso está en [#595](https://github.com/D2LE2/norix/issues/595) | lista |
+| Tres nodos en CI: desplegar, vaciar uno, matar el agent de otro | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), job *Multi-node E2E*, [`test/multinode/smoke.sh`](../../test/multinode/smoke.sh), [#312](https://github.com/D2LE2/norix/issues/312) | lista |
+| Actualizar desde la última versión publicada | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), job *Upgrade smoke*, [`ci-upgrade-smoke.sh`](../../scripts/ci-upgrade-smoke.sh), [#313](https://github.com/D2LE2/norix/issues/313). Busca solo la última release. Actualiza un panel, no los tres nodos: eso está en [#595](https://github.com/D2LE2/norix/issues/595) | lista |
 | Cifras publicadas de memoria y límites | [Consumo](../user/es/footprint.md) y [límites](../user/es/scale-limits.md) | lista |
-| Carga: 32 nodos y 100 apps durante una hora | [#679](https://github.com/D2LE2/norix/issues/679): 0 errores, y la memoria del panel no crece. Los nodos son simulados | lista |
-| Fallos provocados y todas las plantillas | [Prueba nocturna del 2026-12-30](https://github.com/D2LE2/norix/actions/runs/52754288174), con `416fb85`. Repítela con el commit del tag | lista |
+| Carga: 32 nodos y 100 apps durante una hora | [Medida otra vez](../user/es/footprint.md#100-apps-y-32-nodos) el 2026-12-31 con todo lo de esta versión: 0 errores, y la memoria del panel no crece. Los nodos son simulados | lista |
+| Fallos provocados y todos los servicios | [prueba nocturna de `0ae52d3`](https://github.com/D2LE2/norix/actions/runs/52932108665): pasaron los dos jobs, con los 25 servicios | lista |
 | Las mismas pruebas en servidores reales | [#595](https://github.com/D2LE2/norix/issues/595) | **pendiente** |
 | El [recorrido](../user/es/walkthrough.md) desde un servidor vacío | Última vez con la rc.1 ([#318](https://github.com/D2LE2/norix/issues/318)). Repítelo con esta versión | **pendiente** |
 
@@ -42,7 +42,33 @@ Nadie de fuera del proyecto ha revisado la seguridad. El README lo dice.
 | Cuentas de GitHub, GitLab y Gitea | [#327](https://github.com/D2LE2/norix/issues/327): el código está en `main`. La CI usa un Gitea de verdad, y GitHub y GitLab simulados. Sin probar con cuentas reales | **pendiente** |
 | Funciones serverless | Quedan para la v1.6.0: [#355](https://github.com/D2LE2/norix/issues/355). La tabla de madurez dice *Planned* | para después |
 
-**Experimental en la 1.0.0:** sandboxes, Wasm, micro-VM (Cloud Hypervisor y Firecracker) y los SDK. Pueden cambiar sin una 2.0.
+## Sandboxes ([#740](https://github.com/D2LE2/norix/issues/740))
+
+| Criterio | Evidencia | Estado |
+|---|---|---|
+| Un comando corre en un nodo, en gVisor, desde la API, la CLI, los dos SDK y el MCP | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), job *Multi-node E2E*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | lista |
+| Nunca menos aislamiento del pedido | `TestChooseSandboxNode`, `TestLiveSandboxIsolationIsNeverLower` | lista |
+| Sin permiso: ni internet, ni panel, ni nodos, ni otros sandboxes | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet`, `TestLiveSandboxesDoNotSeeEachOther` | lista |
+| Código hostil, en CI, con gVisor | `TestLiveHostile…`, [modelo de amenazas](../threat-model-sandboxes.es.md). Lo que necesita KVM es de la 1.3.0 | lista |
+| Terminan y no dejan nada, también si el agent arranca de nuevo | [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | lista |
+| Las guías dicen qué no protegen, y que son **beta** | [Sandboxes](../user/es/sandboxes.md#lo-que-no-protege) | lista |
+| La terminal y los agentes de programación en el panel | Las pantallas necesitan un sí: [#415](https://github.com/D2LE2/norix/issues/415), [#647](https://github.com/D2LE2/norix/issues/647) | **pendiente** |
+
+## Equipos, integraciones y bases de datos ([#741](https://github.com/D2LE2/norix/issues/741))
+
+| Criterio | Evidencia | Estado |
+|---|---|---|
+| Un secreto de Vault y otro de AWS llegan a una app, y no están en registros, auditoría ni API | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), [`test/smoke/external-secrets.sh`](../../test/smoke/external-secrets.sh). AWS es simulado ([#483](https://github.com/D2LE2/norix/issues/483)) | lista |
+| Logs, métricas y auditoría llegan fuera. Con el destino caído, las apps siguen y Norix dice qué se perdió | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), [`test/smoke/log-drains.sh`](../../test/smoke/log-drains.sh) y [`test/smoke/audit-export.sh`](../../test/smoke/audit-export.sh) ([#481](https://github.com/D2LE2/norix/issues/481), [#485](https://github.com/D2LE2/norix/issues/485)) | lista |
+| Una app entra en una nube sin una clave guardada | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), [`test/smoke/identity.sh`](../../test/smoke/identity.sh), con un Vault de verdad. Sin probar con AWS ni Google Cloud ([#491](https://github.com/D2LE2/norix/issues/491)) | **pendiente** |
+| Terraform crea, importa, cambia y destruye cada recurso, y un segundo plan sale vacío | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), job *Managed databases smoke* ([#333](https://github.com/D2LE2/norix/issues/333)) | lista |
+| Cada servicio arranca, y escribe en su volumen | [prueba nocturna de `0ae52d3`](https://github.com/D2LE2/norix/actions/runs/52932108665), `TestEveryTemplateStarts` ([#329](https://github.com/D2LE2/norix/issues/329)) | lista |
+| Cada servicio vuelve de una copia | Las copias de volúmenes y de bases de datos tienen sus pruebas, pero no con cada uno de los 25 servicios | **pendiente** |
+| Réplica de PostgreSQL: el ciclo completo, con la pérdida de un nodo | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), [`test/smoke/postgres-replica.sh`](../../test/smoke/postgres-replica.sh) ([#738](https://github.com/D2LE2/norix/issues/738)) | lista |
+| MariaDB: el ciclo completo | [CI](https://github.com/D2LE2/norix/actions/runs/52931460001), [`test/smoke/managed-databases.sh`](../../test/smoke/managed-databases.sh) ([#739](https://github.com/D2LE2/norix/issues/739)). Todavía no en arm64: [#595](https://github.com/D2LE2/norix/issues/595) | lista |
+| Sus páginas en el panel | Propuestas en cada issue, a la espera de un sí. Mientras tanto están en la CLI y la API | **pendiente** |
+
+**Beta en la 1.0.0:** los sandboxes y todo lo de la segunda tabla. **Experimental:** Wasm, micro-VM (Cloud Hypervisor y Firecracker) y los SDK. Todo ello puede cambiar sin una 2.0.
 
 ## Decisiones de quien mantiene el proyecto
 
@@ -50,9 +76,10 @@ Nadie de fuera del proyecto ha revisado la seguridad. El README lo dice.
 |---|---|
 | Comprobaciones obligatorias en `main` | Sí, el 2026-12-29. **Pendiente:** las tiene que activar la cuenta que administra el repositorio. Hoy GitHub no exige ninguna |
 | Webhooks de antes de la rc.1 | Resuelto en [#678](https://github.com/D2LE2/norix/issues/678): dejan de funcionar en la 1.0.0. [Qué hacer antes de actualizar](../UPGRADE.es.md#a-la-100) |
+| Las pantallas, los nombres, los límites y los ADR de lo que entró el 2026-12-30 | **Pendiente:** la lista está en un comentario de [#740](https://github.com/D2LE2/norix/issues/740) |
 | Publicar la 1.0.0 | **Pendiente** |
 
-Las comprobaciones que hay que exigir, en *Settings → Branches* o *Rules*. Son las que se ejecutaron en cada uno de cinco pull requests recientes a `main` ([#751](https://github.com/D2LE2/norix/pull/751), [#752](https://github.com/D2LE2/norix/pull/752), [#754](https://github.com/D2LE2/norix/pull/754), [#760](https://github.com/D2LE2/norix/pull/760) y [#765](https://github.com/D2LE2/norix/pull/765)). Copia cada línea tal cual: `Managed databases smoke (#511,` no tiene final porque su nombre en `ci.yml` lleva un ` #`, que empieza un comentario.
+Las comprobaciones que hay que exigir, en *Settings → Branches* o *Rules*. Son las que se ejecutan en cada pull request a `main` desde [#769](https://github.com/D2LE2/norix/pull/769). Copia cada línea tal cual: `Managed databases smoke (#511,` no tiene final porque su nombre en `ci.yml` lleva un ` #`, que empieza un comentario.
 
 ```text
 Alerts of the service objectives (#480)
@@ -67,6 +94,7 @@ Compose example (#35)
 Footprint and benchmark (#43)
 Install and app domains smoke (#518)
 k6 health smoke (#40)
+Logs, secrets, audit, identity and replica with real programs
 Managed databases smoke (#511,
 Micro-VM rootfs + smoke (#46)
 Multi-node E2E (#37)
@@ -74,6 +102,7 @@ Patroni failover (#52)
 PostgreSQL migrations and RLS
 Railpack example builds (#18)
 Screenshots of every page (#601)
+SDKs of the sandboxes (#416)
 Security vulnerability scans
 Upgrade smoke (N-1 → N)
 Validate Protobuf Contracts
