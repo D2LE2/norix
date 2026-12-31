@@ -56,27 +56,31 @@ export function SandboxFiles({ sandbox }: { sandbox: Sandbox }) {
     setFound(null)
     setFolder(clean)
   }
-  async function upload(file: File) {
-    setWorking(t('sandboxes.files.uploading', { name: file.name }))
+  /** One transfer at a time. It ends when the person cancels it or leaves the page. */
+  const transfer = useRef<AbortController | null>(null)
+  useEffect(() => () => transfer.current?.abort(), [])
+  async function move(message: string, work: (signal: AbortSignal) => Promise<void>) {
+    const { signal } = (transfer.current = new AbortController())
+    setWorking(message)
     try {
-      await uploadFile(sandbox.id, inside(folder, file.name), file)
-      toast.success(t('sandboxes.files.uploaded', { name: file.name }))
-      await load(folder)
+      await work(signal)
     } catch (cause) {
-      toast.error(apiError(cause))
+      if (!signal.aborted) toast.error(apiError(cause))
     }
     setWorking('')
   }
-  async function download(file: SandboxFile) {
-    const name = nameOf(file.path)
-    setWorking(t('ops.downloading', { file: name }))
+  const upload = (file: File) => move(t('sandboxes.files.uploading', { name: file.name }), async (signal) => {
     try {
-      await downloadFile(sandbox.id, file.path, name)
+      await uploadFile(sandbox.id, inside(folder, file.name), file, { signal })
     } catch (cause) {
-      toast.error(apiError(cause))
+      if (!String(cause).includes('it already exists') || wanted.current !== folder) throw cause
+      setReplacing(file)
+      return
     }
-    setWorking('')
-  }
+    toast.success(t('sandboxes.files.uploaded', { name: file.name }))
+    await load(wanted.current)
+  })
+  const download = (file: SandboxFile) => move(t('ops.downloading', { file: nameOf(file.path) }), (signal) => downloadFile(sandbox.id, file.path, nameOf(file.path), signal))
 
   return (
     <LayerCard
@@ -102,7 +106,12 @@ export function SandboxFiles({ sandbox }: { sandbox: Sandbox }) {
         <Input className="min-w-0 flex-1 font-mono" aria-label={t('sandboxes.files.path')} autoComplete="off" spellCheck={false} value={path} onChange={(event) => setPath(event.target.value)} />
         <Button type="submit" variant="outline">{t('sandboxes.files.go')}</Button>
       </form>
-      {working ? <p role="status" className="px-(--nx-pad) py-3 text-sm text-fg-dim [overflow-wrap:anywhere]">{working}</p> : null}
+      {working ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-(--nx-pad) py-3">
+          <p role="status" className="min-w-0 text-sm text-fg-dim [overflow-wrap:anywhere]">{working}</p>
+          <Button type="button" size="sm" variant="ghost" onClick={() => transfer.current?.abort()}>{t('ui.cancel')}</Button>
+        </div>
+      ) : null}
       {error ? <ErrorState className="m-4" what={folder} message={error} onRetry={() => void load(folder)} /> : null}
       {!found ? (error ? null : <LoadingRows rows={3} columns={3} />) : found.files.length ? (
         <table className="nx-table nx-table--stack">
@@ -128,7 +137,7 @@ export function SandboxFiles({ sandbox }: { sandbox: Sandbox }) {
                   <td data-label={t('ui.size')}>{file.directory ? t('sandboxes.files.folder') : sizeLabel(file.sizeBytes)}</td>
                   <td data-label={t('sandboxes.files.changed')}>{relativeAge(t, new Date(Number(file.modifiedAt) * 1000).toISOString())}</td>
                   <td className="nx-cell-actions">
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div className="flex flex-wrap justify-end gap-2 sm:flex-nowrap">
                       {file.directory ? null : <Button type="button" size="sm" variant="outline" disabled={!!working} aria-label={t('sandboxes.files.downloadNamed', { name })} onClick={() => void download(file)}>{t('sandboxes.files.download')}</Button>}
                       <Button type="button" size="sm" variant="ghost" aria-label={t('ui.deleteName', { name })} onClick={() => setDeleting(file)}>{t('common.delete')}</Button>
                     </div>
@@ -158,7 +167,7 @@ export function SandboxFiles({ sandbox }: { sandbox: Sandbox }) {
         title={t('sandboxes.files.replaceTitle', { name: replacing?.name ?? '' })}
         description={t('sandboxes.files.replaceBody')}
         actionLabel={t('sandboxes.files.replace')}
-        onConfirm={() => uploadFile(sandbox.id, inside(folder, replacing?.name ?? ''), replacing!)}
+        onConfirm={() => uploadFile(sandbox.id, inside(folder, replacing?.name ?? ''), replacing!, { replace: true })}
         success={t('sandboxes.files.uploaded', { name: replacing?.name ?? '' })}
         onDone={() => load(folder)}
       />

@@ -126,7 +126,7 @@ curl -H "Authorization: Bearer $NORIX_TOKEN" -T data.csv "$PANEL/api/sandboxes/<
 curl -H "Authorization: Bearer $NORIX_TOKEN" -o out.csv "$PANEL/api/sandboxes/<id>/files?path=/root/out.csv"
 ```
 
-A file appears complete or does not appear: a copy that is cut leaves the one before. `mode=755` sets its permissions.
+A file appears complete or does not appear: a copy that is cut leaves the one before. `mode=755` sets its permissions, and `new=1` refuses to replace a file. Only normal files can be downloaded.
 
 The terminal is a WebSocket, `/api/sandboxes/<id>/terminal`. The first message is text with the size, `{"columns":80,"rows":24}`; send it again when it changes. The keys and the output are binary messages. At the end comes `{"exit":0}`, or `{"error":"…","code":"…"}`.
 

@@ -99,6 +99,7 @@ func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, i
 		return in, secretStoreError("the name has small letters, numbers and hyphens, 40 at most")
 	}
 	in.Config.Kind = in.Kind
+	var kept time.Time // the version of the store whose secret stays
 	if in.Config.SecretID == "" && in.Config.SecretAccessKey == "" && in.Config.JWTRole == "" {
 		var old []SecretStore
 		if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
@@ -108,11 +109,11 @@ func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, i
 			return in, err
 		}
 		if len(old) == 1 {
-			kept := in.Config
-			kept.SecretID, kept.SecretAccessKey = old[0].Config.SecretID, old[0].Config.SecretAccessKey
+			config := in.Config
+			config.SecretID, config.SecretAccessKey = old[0].Config.SecretID, old[0].Config.SecretAccessKey
 			// Never to another address: whoever can change it would receive them.
-			if kept == old[0].Config {
-				in.Config = kept
+			if config == old[0].Config {
+				in.Config, kept = config, old[0].version
 			}
 		}
 	}
@@ -122,6 +123,14 @@ func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, i
 		return in, secretStoreError("%v", err)
 	}
 	if enter {
+		// The store receives a token of this organization, also when nothing is saved.
+		if in.Config.JWTRole != "" {
+			if err := RecordAudit(ctx, pool, tenantID, "secret_store.tried", "secret_store", in.Name, actor, map[string]string{
+				"name": in.Name, "target": in.Target, "audience": in.Config.JWTAudience,
+			}); err != nil {
+				return in, err
+			}
+		}
 		if err := enterSecretStore(ctx, pool, tenantID, in); err != nil {
 			return in, err
 		}
@@ -142,6 +151,15 @@ func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, i
 		}
 		if count >= maxSecretStores {
 			return secretStoreError("%d stores at most", maxSecretStores)
+		}
+		if !kept.IsZero() {
+			var same bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM secret_stores WHERE name = $1 AND updated_at = $2)`, in.Name, kept).Scan(&same); err != nil {
+				return err
+			}
+			if !same {
+				return secretStoreError("somebody changed this store at the same time. Open it again")
+			}
 		}
 		plain, err := json.Marshal(in.Config)
 		if err != nil {
@@ -244,11 +262,7 @@ func (s *secretValues) get(pool *pgxpool.Pool, tenantID string, store SecretStor
 		reader = openSecretStore(pool, tenantID, store)
 		s.providers[provider] = reader
 	}
-	readers := s.readers[store.tenant]
-	if readers == nil {
-		readers = make(chan struct{}, maxTenantReaders)
-		s.readers[store.tenant] = readers
-	}
+	readers := s.readersOf(store.tenant)
 	done := make(chan struct{})
 	value.done = done
 	go func() {
@@ -282,6 +296,14 @@ func (s *secretValues) get(pool *pgxpool.Pool, tenantID string, store SecretStor
 		}
 	}()
 	return "", nil, done
+}
+
+// readersOf is where whoever asks a store of the organization takes a place. The lock is taken.
+func (s *secretValues) readersOf(tenant string) chan struct{} {
+	if s.readers[tenant] == nil {
+		s.readers[tenant] = make(chan struct{}, maxTenantReaders)
+	}
+	return s.readers[tenant]
 }
 
 // makeRoom forgets the oldest values of one organization when it has too many. The others do not notice.
@@ -459,6 +481,15 @@ func openSecretStore(pool *pgxpool.Pool, tenantID string, store SecretStore) ext
 func enterSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, store SecretStore) error {
 	ctx, cancel := context.WithTimeout(ctx, secretFetchTime)
 	defer cancel()
+	externalValues.mu.Lock()
+	readers := externalValues.readersOf(tenantID)
+	externalValues.mu.Unlock()
+	select {
+	case readers <- struct{}{}:
+		defer func() { <-readers }()
+	case <-ctx.Done():
+		return secretStoreError("%v", externalsecrets.ErrDown)
+	}
 	err := openSecretStore(pool, tenantID, store).Enter(ctx)
 	switch {
 	case err == nil:
@@ -511,8 +542,9 @@ func CheckSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID, name, p
 
 // SecretStoreApp is an app with the secrets that it takes from a store, as PATH#KEY.
 type SecretStoreApp struct {
-	Workload
-	Secrets []string
+	ID, Name, ProjectID, Status string
+	ContainerPort               int32
+	Secrets                     []string
 }
 
 // AppsOfSecretStores lists, for each store, the apps whose own or shared variables come from it.
@@ -531,6 +563,9 @@ func AppsOfSecretStores(ctx context.Context, pool *pgxpool.Pool, tenantID string
 	stores := map[string][]SecretStoreApp{}
 	for _, id := range ids {
 		app, err := GetWorkload(ctx, pool, tenantID, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue // deleted a moment ago
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -547,7 +582,7 @@ func AppsOfSecretStores(ctx context.Context, pool *pgxpool.Pool, tenantID string
 			}
 		}
 		for store, list := range secrets {
-			stores[store] = append(stores[store], SecretStoreApp{app, list})
+			stores[store] = append(stores[store], SecretStoreApp{app.ID, app.Name, app.ProjectID, app.Status, app.ContainerPort, list})
 		}
 	}
 	return stores, nil

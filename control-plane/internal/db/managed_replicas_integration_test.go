@@ -199,6 +199,9 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 	if failed := task(); failed.Kind != "replica_switch" || !failed.Fail || !strings.Contains(failed.Detail, "50 bytes") {
 		t.Fatalf("%+v", failed)
 	}
+	if started := task().StartedAt; !started.After(replica().CreatedAt) {
+		t.Fatalf("the change has the time of the replica: %v", started)
+	}
 	if r := replica(); r.Status != "ready" || !strings.Contains(r.SwitchError, "50 bytes") || r.LastError != "" || plan(first).Replication.Role != "primary" {
 		t.Fatalf("%+v", r)
 	}

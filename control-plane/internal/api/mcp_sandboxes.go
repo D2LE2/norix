@@ -182,7 +182,7 @@ func (call assistantCall) writeInSandbox(args assistantArgs) (any, error) {
 		item, err = usableSandbox(call.ctx, call.appPool, call.identity.OrganizationID, item.ID)
 	}
 	if err == nil {
-		err = writeSandboxFile(call.ctx, call.appPool, item, file, "", int64(len(args.Content)), strings.NewReader(args.Content))
+		err = writeSandboxFile(call.ctx, call.appPool, item, file, "", "", int64(len(args.Content)), strings.NewReader(args.Content))
 	}
 	if err != nil {
 		return nil, assistantError(err)

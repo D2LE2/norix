@@ -56,8 +56,8 @@ export const listFiles = (id: string, path: string) => sandboxClient.listSandbox
 export const deleteFile = (id: string, path: string, recursive: boolean) => sandboxClient.deleteSandboxFile(create(DeleteSandboxFileRequestSchema, { id, path, recursive }))
 
 /** The contents go in HTTP, with the session of the person. */
-async function file(id: string, path: string, init?: RequestInit) {
-  const response = await fetch(`/api/sandboxes/${encodeURIComponent(id)}/files?path=${encodeURIComponent(path)}`, { ...init, headers: { Authorization: `Bearer ${sessionStore.getToken() ?? ''}` } })
+async function file(id: string, path: string, init: RequestInit, extra = '') {
+  const response = await fetch(`/api/sandboxes/${encodeURIComponent(id)}/files?path=${encodeURIComponent(path)}${extra}`, { ...init, headers: { Authorization: `Bearer ${sessionStore.getToken() ?? ''}` } })
   if (response.ok) return response
   const text = (await response.text()).trim()
   let message = text
@@ -69,10 +69,11 @@ async function file(id: string, path: string, init?: RequestInit) {
   throw new Error(message || 'empty answer')
 }
 
-export const uploadFile = (id: string, path: string, body: File) => file(id, path, { method: 'PUT', body })
+/** Without `replace`, the server refuses if there is already one: the list can be old. */
+export const uploadFile = (id: string, path: string, body: File, { replace = false, signal }: { replace?: boolean; signal?: AbortSignal } = {}) => file(id, path, { method: 'PUT', body, signal }, replace ? '' : '&new=1')
 
-export async function downloadFile(id: string, path: string, name: string) {
-  const address = URL.createObjectURL(await (await file(id, path)).blob())
+export async function downloadFile(id: string, path: string, name: string, signal: AbortSignal) {
+  const address = URL.createObjectURL(await (await file(id, path, { signal })).blob())
   const link = document.createElement('a')
   link.href = address
   link.download = name

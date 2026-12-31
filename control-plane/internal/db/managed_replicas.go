@@ -340,7 +340,7 @@ func PromoteManagedReplica(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 		if !online {
 			status = "promoting"
 		}
-		if _, err := tx.Exec(ctx, `UPDATE managed_database_replicas SET status = $2, forced = $3, required_lsn = 0, last_error = '', switch_error = '' WHERE id = $1::uuid`,
+		if _, err := tx.Exec(ctx, `UPDATE managed_database_replicas SET status = $2, forced = $3, required_lsn = 0, last_error = '', switch_error = '', switch_at = NOW() WHERE id = $1::uuid`,
 			replica.ID, status, primaryIsLost); err != nil {
 			return err
 		}
