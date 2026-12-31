@@ -9,7 +9,7 @@
 3. The page of the database says what Norix is doing. If it fails, it says why
 4. When it is running, [connect your app](#connect-an-app)
 
-Credentials are encrypted at rest (`NORIX_BUILD_SECRETS_KEY`). Data lives in a **named Docker volume** on the assigned node (`norix-mdb-<id>-data`) — not replicated across nodes.
+Credentials are encrypted at rest (`NORIX_BUILD_SECRETS_KEY`). Data lives in a **named Docker volume** on the assigned node (`norix-mdb-<id>-data`). A PostgreSQL database can also have [a live replica on another server](#a-live-replica-on-another-server).
 
 ## Connect an app
 
@@ -114,8 +114,60 @@ In PostgreSQL, MySQL and MariaDB, tables created after the backup stay. If one o
 
 Norix does not offer them. They could be empty files that looked like good backups ([#511](https://github.com/D2LE2/norix/issues/511)). They are still in `NORIX_BACKUP_DIR`, on the server of the panel. **Make a new backup after you update.**
 
+## A live replica on another server
+
+A PostgreSQL database can have a **replica**: a second copy on another server that receives each change as it happens. If you lose the server of the main one, the replica takes its place, and you lose seconds instead of going back to the last backup.
+
+**It does not replace the backups.** If somebody deletes a table by mistake, the replica deletes it too.
+
+You need two servers in the [private network](./network.md#private-network-wireguard-48). For now you manage it with the CLI or the API, not in the panel.
+
+```bash
+norix databases replica add shop               # or --node NAME to choose the server
+norix databases show shop                      # how far the replica is
+```
+
+The main database does not stop or restart. The first copy can take a while if there is a lot of data.
+
+### Make the replica the main one
+
+```bash
+norix databases replica promote shop           # says what would happen
+norix databases replica promote shop --yes
+```
+
+- **Both servers work** (you want to empty one, for example): the database stops for some seconds, the replica receives the last data, and it takes its place. **Nothing is lost.** If the replica lacks something, the main one starts again and Norix says why.
+- **The server of the main one does not answer**: Norix says until which moment the replica has everything. What was written later can be lost. Add `--primary-is-lost` only if that server is off or you have lost it. If it only has no network, its apps can still write there, and that data does not reach the new one.
+
+The address of the database does not change. In less than a minute, Norix deploys on the new server the apps that have that address in their variables. Apps with volumes and Compose apps cannot move alone: `norix databases show` says which ones.
+
+### When the old server returns
+
+Norix stops its old database, and it does not accept data again. Its data stays in the volume that `norix databases show` names, in case you need something from the last seconds. To have a replica again, use `replica add`: it can be on that same server. When you do not need the old data, delete the volume there with `docker volume rm NAME`.
+
+If you delete that server from Norix before it returns, Norix cannot tell it anything: turn it off for good.
+
+### After restoring the panel
+
+If you [restore the panel](./ops.md#restore) from a copy made **before** a change of the main database, that copy says that the old one is still the main one. The servers remember the last change and do not go back: they leave the database as it is, and its page says so.
+
+1. Look at which server has the good data: `docker ps --filter label=norix.managed_database_id` says where it runs.
+2. Make a copy of it with `pg_dump`.
+3. On the server that the panel shows for the database, delete `database-orders.json` in the working directory of the agent, and restart the agent. The database starts there with its old data.
+4. Restore your copy in it, and stop the container of the other server.
+
+### What to know
+
+- If the replica stops, the main one keeps up to **2 GB** of changes for it. After that the replica cannot continue: remove it and add it again.
+- When a replica is 5 minutes without new data, Norix sends the notification `replica.late` ([notifications](./ops.md#project-notifications)).
+- While it has a replica, Docker does not start the main database by itself after a restart of the server: the agent does it, when it reaches the panel. So an old main one can never come back alone.
+- The copy is always encrypted, with a user that can only copy, and the port only exists in the private network. If the server of the main one has a firewall, let that network in: `ufw allow in on wg-norix`.
+- Backups that are only on the old server stay there. [Save them outside](./ops.md#where-they-are-saved).
+- To delete the database, remove its replica first: `norix databases replica rm shop --yes`. It also gives up a change that is half done; the main one starts again when the server of the replica confirms that it stopped. If that server is lost, delete it in **Nodes**.
+- Update the agents of both servers first.
+
 ## Ops tips
 
-1. Prefer one writable replica node; emptying the node warns for stateful app volumes — managed DBs are similarly node-local.
+1. Prefer one writable replica node; emptying the node warns for stateful app volumes — managed DBs are similarly node-local, unless they have a [replica](#a-live-replica-on-another-server).
 2. Panel Postgres (install docs) is separate from these app databases.
 3. List and detail use the same status strings (`provisioning` / `ready` / `failed` / `deleting`).

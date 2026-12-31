@@ -176,8 +176,16 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 	if observedDBs := request.GetObservedManagedDatabases(); len(observedDBs) > 0 {
 		items := make([]db.ObservedManagedDatabase, 0, len(observedDBs))
 		for _, item := range observedDBs {
+			var replication *db.ObservedReplication
+			if r := item.GetReplication(); r != nil {
+				replication = &db.ObservedReplication{
+					State: r.GetState(), Error: r.GetError(), Generation: r.GetGeneration(), LSN: r.GetLsn(), ConfirmedLSN: r.GetConfirmedLsn(),
+					TakenAt: r.GetTakenAt(), Connected: r.GetConnected(), TooLate: r.GetTooLate(),
+				}
+			}
 			items = append(items, db.ObservedManagedDatabase{
-				ID: item.GetId(), Status: item.GetStatus(), ContainerID: item.GetContainerId(),
+				Replication: replication,
+				ID:          item.GetId(), Status: item.GetStatus(), ContainerID: item.GetContainerId(),
 				Message: item.GetMessage(), HostPort: item.GetHostPort(),
 				OperationID: item.GetOperationId(), OperationStatus: item.GetOperationStatus(),
 				OperationError: item.GetOperationError(), OperationSize: item.GetOperationSizeBytes(),

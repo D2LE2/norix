@@ -236,6 +236,16 @@ func DeleteManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 	if err := WithTenant(ctx, tx, tenantID); err != nil {
 		return ManagedDatabase{}, err
 	}
+	if _, _, _, _, err := lockDatabase(ctx, tx, databaseID); err != nil {
+		return ManagedDatabase{}, err
+	}
+	replicas, err := managedReplicas(ctx, tx, databaseID)
+	if err != nil {
+		return ManagedDatabase{}, err
+	}
+	if len(replicas) > 0 {
+		return ManagedDatabase{}, managedOperationError("this database also has data on %s: remove that copy first", replicas[0].NodeName)
+	}
 	var out ManagedDatabase
 	var lastBackup *time.Time
 	err = tx.QueryRow(ctx, `

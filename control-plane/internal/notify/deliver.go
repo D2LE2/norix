@@ -38,7 +38,7 @@ func Summary(payload map[string]string) string {
 		return fmt.Sprintf("The app %s could not be deployed: %s", app, payload["message"])
 	case "deploy.succeeded":
 		return fmt.Sprintf("The app %s is deployed.", app)
-	case "backup.failed", "job.failed": // the message has the name of the database or of the job
+	case "backup.failed", "job.failed", "replica.late": // the message has the name of the database or of the job
 		return fmt.Sprintf("Project %s: %s", payload["project_name"], payload["message"])
 	default:
 		return payload["message"]

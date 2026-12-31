@@ -72,6 +72,7 @@ export const en = {
   'notify.event.diskLow': 'The disk of a node is almost full',
   'notify.event.backupFail': 'An automatic backup failed',
   'notify.event.exportLate': 'The audit log or the logs do not arrive outside',
+  'notify.event.replicaLate': 'The replica of a database receives no data',
   'notify.event.jobFail': 'A scheduled job failed',
   'notify.event.deployOk': 'An app was deployed',
   'notify.kind.slack': 'Slack',

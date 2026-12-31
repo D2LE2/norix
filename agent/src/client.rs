@@ -203,6 +203,47 @@ pub struct DesiredManagedDatabase {
     /// Files of old backups (#522).
     #[serde(default)]
     pub delete_backup_files: Vec<String>,
+    /// Only for a database that has, had or is a replica (#738).
+    #[serde(default)]
+    pub replication: Option<DesiredReplication>,
+}
+
+/// It has the key of the replica: never write it to the log.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesiredReplication {
+    /// primary | stop_primary | replica | promote | remove. Empty: it has no replica now.
+    pub role: String,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub generation: i64,
+    pub host: String,
+    pub port: i32,
+    pub password: String,
+    pub certificate: String,
+    pub private_key: String,
+    pub slot: String,
+    pub image: String,
+    #[serde(deserialize_with = "deserialize_i64")]
+    pub required_lsn: i64,
+}
+
+impl std::fmt::Debug for DesiredReplication {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}@{}", self.role, self.generation)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedReplication {
+    pub generation: i64,
+    pub state: String,
+    pub lsn: i64,
+    pub confirmed_lsn: i64,
+    pub connected: bool,
+    pub too_late: bool,
+    pub error: String,
+    pub taken_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -218,6 +259,8 @@ pub struct ObservedManagedDatabase {
     pub operation_error: String,
     pub operation_size_bytes: i64,
     pub deleted_backup_files: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replication: Option<ObservedReplication>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

@@ -73,6 +73,7 @@ export const es: Record<keyof typeof en, string> = {
   'notify.event.diskLow': 'El disco de un nodo está casi lleno',
   'notify.event.backupFail': 'Falló una copia automática',
   'notify.event.exportLate': 'La auditoría o los logs no llegan fuera',
+  'notify.event.replicaLate': 'La réplica de una base de datos no recibe datos',
   'notify.event.jobFail': 'Falló una tarea programada',
   'notify.event.deployOk': 'Se desplegó una app',
   'notify.kind.slack': 'Slack',

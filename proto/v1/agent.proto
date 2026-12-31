@@ -304,6 +304,43 @@ message DesiredManagedDatabase {
   repeated string delete_backup_files = 18;
   // Docker network of its environment (#616). Empty: the one of the project.
   string network_name = 19;
+  // Only for a database that has a live replica on another node, or is one (#738).
+  DesiredReplication replication = 20;
+}
+
+// The roles of the two nodes of a database with a replica (#738).
+message DesiredReplication {
+  // primary | stop_primary | replica | promote | remove. An agent ignores an order with a lower generation.
+  string role = 1;
+  int64 generation = 2;
+  // The primary listens here, in the private network of the nodes. The replica connects here.
+  string host = 3;
+  int32 port = 4;
+  string password = 5;
+  // The primary shows it, and the replica accepts no other.
+  string certificate = 6;
+  string private_key = 7;
+  string slot = 8;
+  // The image of a replica. Not in the usual field, so an older agent cannot start an empty database.
+  string image = 9;
+  // Promote only with the data until here. 0: with what it has.
+  int64 required_lsn = 10;
+}
+
+message ObservedReplication {
+  int64 generation = 1;
+  // primary | primary_stopped | creating | following | promoted | incomplete | removed | failed
+  string state = 2;
+  // Of the primary, the last position it wrote. Of the replica, the last one it has.
+  int64 lsn = 3;
+  // In the primary: what the replica confirmed that it has on its disk.
+  int64 confirmed_lsn = 4;
+  bool connected = 5;
+  // The replica needs data that the primary already deleted.
+  bool too_late = 6;
+  string error = 7;
+  // By the clock of the node, in milliseconds. A heartbeat can repeat the last measure.
+  int64 taken_at = 8;
 }
 
 message ObservedManagedDatabase {
@@ -318,6 +355,7 @@ message ObservedManagedDatabase {
   int64 operation_size_bytes = 9;
   // Files of delete_backup_files that are no longer on the node.
   repeated string deleted_backup_files = 10;
+  ObservedReplication replication = 11;
 }
 
 message DesiredBuild {

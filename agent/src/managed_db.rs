@@ -8,6 +8,7 @@ use tracing::warn;
 use crate::client::{DesiredManagedDatabase, ObservedManagedDatabase};
 use crate::compose_model::project_network_name;
 use crate::managed_db_ops;
+use crate::managed_replica;
 use crate::runtime::Runtime;
 
 impl Runtime {
@@ -17,7 +18,18 @@ impl Runtime {
         workdir: &Path,
     ) -> Vec<ObservedManagedDatabase> {
         let mut out = Vec::with_capacity(desired.len());
+        managed_replica::close_doors(desired);
+        managed_replica::load_generations(workdir);
         for item in desired {
+            if managed_replica::superseded(item) {
+                // A late order is replaced in a moment. A panel that went back in time is not.
+                if let Some(observed) = managed_replica::explain_old_orders(item) {
+                    out.push(observed);
+                }
+                continue;
+            }
+            // Before following it: the agent can stop at any moment.
+            managed_replica::save_generations(workdir);
             let mut observed = match self.reconcile_managed_one(item, workdir).await {
                 Ok(observed) => observed,
                 Err(error) => ObservedManagedDatabase {
@@ -28,6 +40,22 @@ impl Runtime {
                     ..Default::default()
                 },
             };
+            if observed.status == "ready" && item.action == "run" {
+                match managed_replica::role(item) {
+                    "primary" => {
+                        observed.replication =
+                            Some(self.serve_replica(item, &container_name(&item.id)).await)
+                    }
+                    "" if item.replication.is_some() => {
+                        if let Err(error) =
+                            self.forget_replica(item, &container_name(&item.id)).await
+                        {
+                            warn!(database = %item.id, %error, "could not clean what was for the replica; trying again");
+                        }
+                    }
+                    _ => {}
+                }
+            }
             observed.deleted_backup_files = managed_db_ops::delete_backups(workdir, item);
             out.push(observed);
         }
@@ -39,19 +67,16 @@ impl Runtime {
         desired: &DesiredManagedDatabase,
         workdir: &Path,
     ) -> Result<ObservedManagedDatabase> {
-        let name = format!(
-            "norix-mdb-{}",
-            desired
-                .id
-                .replace('-', "")
-                .chars()
-                .take(12)
-                .collect::<String>()
-        );
+        let name = container_name(&desired.id);
+        match managed_replica::role(desired) {
+            "replica" | "promote" | "remove" => {
+                return Ok(self.reconcile_replica(desired, &name).await)
+            }
+            "stop_primary" => return self.stop_primary(desired, &name).await,
+            _ => {}
+        }
         if desired.action == "stop" {
-            let _ = self
-                .engine_capture(&["rm".into(), "-f".into(), name.clone()], None)
-                .await?;
+            self.remove_for_good(&name).await?;
             return Ok(ObservedManagedDatabase {
                 id: desired.id.clone(),
                 status: "stopped".into(),
@@ -67,10 +92,7 @@ impl Runtime {
         }
 
         // Apps of its environment reach the database by the name of its container (#512).
-        let network = match desired.network_name.trim() {
-            "" => project_network_name(&desired.project_id)?,
-            of_environment => of_environment.to_string(),
-        };
+        let network = network_of(desired)?;
         self.ensure_network(&network).await?;
 
         if !desired.volume_name.is_empty() {
@@ -154,9 +176,21 @@ impl Runtime {
     }
 }
 
+pub(crate) fn network_of(desired: &DesiredManagedDatabase) -> Result<String> {
+    match desired.network_name.trim() {
+        "" => project_network_name(&desired.project_id),
+        of_environment => Ok(of_environment.to_string()),
+    }
+}
+
+fn container_name(id: &str) -> String {
+    let short: String = id.replace('-', "").chars().take(12).collect();
+    format!("norix-mdb-{short}")
+}
+
 /// Docker publishes ports past ufw, so a database is not reachable from other machines unless the
 /// operator asks for it (#370).
-fn bind_address() -> IpAddr {
+pub(crate) fn bind_address() -> IpAddr {
     let value = std::env::var("NORIX_MANAGED_DB_BIND").unwrap_or_default();
     parse_bind(&value).unwrap_or_else(|| {
         warn!(%value, "NORIX_MANAGED_DB_BIND is not an IP address; using 127.0.0.1");
@@ -190,7 +224,7 @@ fn warn_if_public(name: &str, host_ip: Option<&str>) {
     }
 }
 
-fn build_run_argv(
+pub(crate) fn build_run_argv(
     desired: &DesiredManagedDatabase,
     name: &str,
     bind: IpAddr,
@@ -203,7 +237,12 @@ fn build_run_argv(
         "--name".into(),
         name.into(),
         "--restart".into(),
-        "unless-stopped".into(),
+        match managed_replica::role(desired) {
+            "primary" => "no".into(), // see managed_replica::serve_replica
+            // Until managed_replica::forget_replica cleans what was for it.
+            "" if desired.replication.is_some() => "no".into(),
+            _ => "unless-stopped".into(),
+        },
         "--label".into(),
         format!("norix.managed_database_id={}", desired.id),
         "--network".into(),

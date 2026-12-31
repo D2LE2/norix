@@ -53,6 +53,28 @@ message GetManagedDatabaseResponse {
   ManagedDatabase database = 1;
   // Last backups and restores, newest first.
   repeated ManagedDatabaseOperation operations = 2;
+  repeated ManagedDatabaseReplica replicas = 3;
+}
+
+// A live copy of a PostgreSQL database on another node (#738).
+message ManagedDatabaseReplica {
+  string id = 1;
+  string node_id = 2;
+  string node_name = 3;
+  // creating | ready | failed | stopping_primary | promoting | removing.
+  // old_primary: it was the main one until its replica took its place. It is stopped.
+  string status = 4;
+  string last_error = 5;
+  bool connected = 6;
+  // What the main one wrote and the replica had not confirmed, the last time that Norix saw both.
+  int64 behind_bytes = 7;
+  // What was written until this moment is in the replica. 0: it has no data yet.
+  int64 safe_until = 8;
+  // The volume of Docker on its node.
+  string volume_name = 9;
+  int64 created_at = 10;
+  // The node of an old_primary confirmed that it does not run.
+  bool stopped = 11;
 }
 
 // A backup or a restore. The agent on the server of the database runs it.
@@ -142,6 +164,34 @@ message RestoreManagedDatabaseResponse {
   ManagedDatabase database = 1;
 }
 
+message AddManagedDatabaseReplicaRequest {
+  string id = 1;
+  // Empty: Norix chooses one that is not the node of the database.
+  string node_id = 2;
+}
+
+message AddManagedDatabaseReplicaResponse {
+  ManagedDatabaseReplica replica = 1;
+}
+
+message RemoveManagedDatabaseReplicaRequest {
+  string id = 1;
+  string replica_id = 2;
+}
+
+message RemoveManagedDatabaseReplicaResponse {}
+
+message PromoteManagedDatabaseReplicaRequest {
+  string id = 1;
+  // The server of the main database is off or lost, and will not write again. What it wrote and did
+  // not reach the replica is lost.
+  bool primary_is_lost = 2;
+}
+
+message PromoteManagedDatabaseReplicaResponse {
+  ManagedDatabaseReplica replica = 1;
+}
+
 service DatabaseService {
   rpc ListManagedDatabases(ListManagedDatabasesRequest) returns (ListManagedDatabasesResponse);
   rpc GetManagedDatabase(GetManagedDatabaseRequest) returns (GetManagedDatabaseResponse);
@@ -152,4 +202,7 @@ service DatabaseService {
   rpc SetManagedDatabaseBackups(SetManagedDatabaseBackupsRequest) returns (SetManagedDatabaseBackupsResponse);
   rpc DeleteManagedDatabaseBackup(DeleteManagedDatabaseBackupRequest) returns (DeleteManagedDatabaseBackupResponse);
   rpc RevealManagedDatabaseUri(RevealManagedDatabaseUriRequest) returns (RevealManagedDatabaseUriResponse);
+  rpc AddManagedDatabaseReplica(AddManagedDatabaseReplicaRequest) returns (AddManagedDatabaseReplicaResponse);
+  rpc RemoveManagedDatabaseReplica(RemoveManagedDatabaseReplicaRequest) returns (RemoveManagedDatabaseReplicaResponse);
+  rpc PromoteManagedDatabaseReplica(PromoteManagedDatabaseReplicaRequest) returns (PromoteManagedDatabaseReplicaResponse);
 }

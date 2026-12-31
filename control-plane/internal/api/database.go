@@ -147,7 +147,14 @@ func (service DatabaseService) GetManagedDatabase(ctx context.Context, request *
 	if err != nil {
 		return nil, internalError("list database operations", err)
 	}
+	replicas, err := db.ListManagedReplicas(ctx, service.pool, identity.OrganizationID, id)
+	if err != nil {
+		return nil, internalError("list database replicas", err)
+	}
 	response := &paasv1.GetManagedDatabaseResponse{Database: managedDBToProto(item)}
+	for _, replica := range replicas {
+		response.Replicas = append(response.Replicas, replicaToProto(replica))
+	}
 	for _, op := range operations {
 		out := &paasv1.ManagedDatabaseOperation{
 			Id: op.ID, Kind: op.Kind, Status: op.Status, BackupId: op.BackupID, File: op.File,
@@ -176,6 +183,9 @@ func (service DatabaseService) DeleteManagedDatabase(ctx context.Context, reques
 	}
 	item, err := db.DeleteManagedDatabase(ctx, service.pool, identity.OrganizationID, id)
 	if err != nil {
+		if errors.Is(err, db.ErrManagedOperation) {
+			return nil, failedPrecondition(err.Error())
+		}
 		if strings.Contains(err.Error(), "not found") {
 			return nil, connect.NewError(connect.CodeNotFound, err.Error())
 		}

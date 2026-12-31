@@ -35,6 +35,9 @@ func assignedToNode(ctx context.Context, tx pgx.Tx, nodeID string) ([]string, er
 		SELECT d.name FROM managed_databases d JOIN nodes n ON n.id = d.node_id
 		WHERE d.node_id = $1::uuid AND (d.status <> 'deleting' OR n.status = 'online')
 		UNION
+		SELECT d.name || ' (replica)' FROM managed_database_replicas r JOIN managed_databases d ON d.id = r.database_id JOIN nodes n ON n.id = r.node_id
+		WHERE r.node_id = $1::uuid AND NOT r.stopped AND (r.status NOT IN ('removing', 'old_primary') OR n.status = 'online')
+		UNION
 		SELECT w.name FROM replica_leftovers l JOIN workloads w ON w.id = l.workload_id JOIN nodes n ON n.id = l.node_id
 		WHERE l.node_id = $1::uuid AND n.status = 'online'
 		UNION

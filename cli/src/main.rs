@@ -1,6 +1,7 @@
 mod audit;
 mod client;
 mod config;
+mod databases;
 mod doctor;
 mod drains;
 mod identity;
@@ -123,6 +124,11 @@ enum Commands {
     Cron {
         #[command(subcommand)]
         command: CronCmd,
+    },
+    /// The databases, and the live replica of a PostgreSQL one
+    Databases {
+        #[command(subcommand)]
+        command: databases::DatabasesCmd,
     },
     /// Send the logs, the metrics and the traces of the apps to another place
     Drains {
@@ -524,6 +530,10 @@ fn run() -> Result<()> {
         Commands::Cron { command } => {
             client.require_token()?;
             run_cron(&client, cli.output, command)?;
+        }
+        Commands::Databases { command } => {
+            client.require_token()?;
+            databases::run(&client, cli.output, command)?;
         }
         Commands::Drains { command } => {
             client.require_token()?;

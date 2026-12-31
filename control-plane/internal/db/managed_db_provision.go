@@ -42,6 +42,7 @@ type DesiredManagedDatabase struct {
 	TransferError string
 	// Files of old backups (#522).
 	DeleteBackupFiles []string
+	Replication       *DesiredReplication // nil: it has no replica (#738)
 }
 
 // ObservedManagedDatabase is reported by the agent after reconcile.
@@ -58,6 +59,7 @@ type ObservedManagedDatabase struct {
 	OperationSize   int64
 
 	DeletedBackupFiles []string
+	Replication        *ObservedReplication
 }
 
 func ManagedDBContainerName(id string) string {
@@ -210,9 +212,10 @@ func DecryptManagedSecret(enc, nonce []byte) (ManagedConnSecret, error) {
 }
 
 type managedDBRow struct {
-	ID, ProjectID, Engine, Name, Status, NetworkName string
-	HostPort                                         int32
-	Enc, Nonce                                       []byte
+	Generation                                               int64
+	ID, ProjectID, Engine, Name, Status, NetworkName, Volume string
+	HostPort                                                 int32
+	Enc, Nonce                                               []byte
 }
 
 // ListDesiredManagedDatabasesForNode returns engine containers this node should run. First, the node
@@ -232,7 +235,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, project_id::text, engine, name, status, COALESCE(host_port, 0),
 		       connection_secret_enc, connection_secret_nonce,
-		       (SELECT `+environmentNetworkSQL+` FROM environments e WHERE e.id = environment_id)
+		       (SELECT `+environmentNetworkSQL+` FROM environments e WHERE e.id = environment_id), volume_name, role_generation
 		FROM managed_databases
 		WHERE organization_id = $1::uuid
 		  -- One without a node runs nowhere yet, so any node can confirm that it is deleted.
@@ -246,7 +249,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	var pending []managedDBRow
 	for rows.Next() {
 		var row managedDBRow
-		if err := rows.Scan(&row.ID, &row.ProjectID, &row.Engine, &row.Name, &row.Status, &row.HostPort, &row.Enc, &row.Nonce, &row.NetworkName); err != nil {
+		if err := rows.Scan(&row.ID, &row.ProjectID, &row.Engine, &row.Name, &row.Status, &row.HostPort, &row.Enc, &row.Nonce, &row.NetworkName, &row.Volume, &row.Generation); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -256,17 +259,25 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	replicas, err := desiredReplicas(ctx, tx, nodeID)
+	if err != nil {
+		return nil, fmt.Errorf("replicas of the node: %w", err)
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
 
-	out := make([]DesiredManagedDatabase, 0, len(pending))
+	out := make([]DesiredManagedDatabase, 0, len(pending)+len(replicas))
 	for _, row := range pending {
 		if row.Status == "deleting" {
-			out = append(out, DesiredManagedDatabase{
+			item := DesiredManagedDatabase{
 				ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, Engine: row.Engine,
 				HostPort: row.HostPort, Action: "stop",
-			})
+			}
+			if row.Generation > 0 { // it had a replica: without this, the order looks like an old one
+				item.Replication = &DesiredReplication{Generation: row.Generation}
+			}
+			out = append(out, item)
 			continue
 		}
 		secret, err := DecryptManagedSecret(row.Enc, row.Nonce)
@@ -292,8 +303,9 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 		if err := tx2.QueryRow(ctx, `
 			UPDATE managed_databases SET
 				host_port = CASE WHEN host_port BETWEEN $4 AND $5 THEN host_port ELSE $2 END,
-				node_id = $3::uuid, updated_at = NOW()
-			WHERE id = $1::uuid AND status <> 'deleting'
+				updated_at = NOW()
+			-- A replica may have taken its place since the list above.
+			WHERE id = $1::uuid AND node_id = $3::uuid AND status <> 'deleting'
 			RETURNING host_port`, row.ID, hostPort, nodeID, HostPortMin, HostPortMax).Scan(&hostPort); err != nil {
 			_ = tx2.Rollback(ctx)
 			continue
@@ -307,6 +319,10 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 			_ = tx2.Rollback(ctx)
 			return nil, fmt.Errorf("old backups of database %s: %w", row.ID, err)
 		}
+		if err := attachReplication(ctx, tx2, &item); err != nil {
+			_ = tx2.Rollback(ctx)
+			return nil, fmt.Errorf("replica of database %s: %w", row.ID, err)
+		}
 		if err := tx2.Commit(ctx); err != nil {
 			return nil, err
 		}
@@ -319,9 +335,12 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 		item.ProjectID, item.Name, item.Engine, item.Image = row.ProjectID, row.Name, row.Engine, image
 		item.EnvVars, item.Command, item.HostPort, item.ContainerPort = env, cmd, hostPort, cport
 		item.VolumeName, item.VolumeMountPath, item.Action = ManagedDBVolumeName(row.ID), mount, "run"
+		if row.Volume != "" {
+			item.VolumeName = row.Volume
+		}
 		out = append(out, item)
 	}
-	return out, nil
+	return append(out, replicas...), nil
 }
 
 // ApplyObservedManagedDatabases updates status / container / connection URI from agent reports.
@@ -338,6 +357,17 @@ func ApplyObservedManagedDatabases(ctx context.Context, pool *pgxpool.Pool, tena
 		if err := WithTenant(ctx, tx, tenantID); err != nil {
 			_ = tx.Rollback(ctx)
 			return err
+		}
+		handled, err := applyReplication(ctx, tx, tenantID, id, nodeID, item)
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			return fmt.Errorf("replica of database %s: %w", id, err)
+		}
+		if handled {
+			if err := tx.Commit(ctx); err != nil {
+				return err
+			}
+			continue
 		}
 		var engine, name, currentStatus string
 		var hostPort int32

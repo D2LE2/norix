@@ -32,6 +32,18 @@ func TestManagedDatabaseActionsNeedAnAdmin(t *testing.T) {
 			_, err := service.SetManagedDatabaseBackups(ctx, &paasv1.SetManagedDatabaseBackupsRequest{})
 			return err
 		},
+		"add a replica": func(ctx context.Context) error {
+			_, err := service.AddManagedDatabaseReplica(ctx, &paasv1.AddManagedDatabaseReplicaRequest{})
+			return err
+		},
+		"remove a replica": func(ctx context.Context) error {
+			_, err := service.RemoveManagedDatabaseReplica(ctx, &paasv1.RemoveManagedDatabaseReplicaRequest{})
+			return err
+		},
+		"promote a replica": func(ctx context.Context) error {
+			_, err := service.PromoteManagedDatabaseReplica(ctx, &paasv1.PromoteManagedDatabaseReplicaRequest{})
+			return err
+		},
 		"delete a backup": func(ctx context.Context) error {
 			_, err := service.DeleteManagedDatabaseBackup(ctx, &paasv1.DeleteManagedDatabaseBackupRequest{})
 			return err
