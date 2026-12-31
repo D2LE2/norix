@@ -143,7 +143,9 @@ log "the node can run: $NORIX_SANDBOX_TIERS"
 NORIX_SANDBOX_PROJECT="$(rpc ProjectService/CreateProject '{"name":"smoke"}' | jq -r .project.id)"
 export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 
-(cd "$ROOT/control-plane" && NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v ${GO_TEST_ARGS:-}) || fail "the tests failed"
+# Another session: each one has its own limit of requests in a minute.
+LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
+(cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v ${GO_TEST_ARGS:-}) || fail "the tests failed"
 
 copies() { { docker images -q --filter "label=norix.snapshot_node=$NODE"; find "$WORK/agent/vm/snapshots" -mindepth 1 -maxdepth 1 2>/dev/null || true; } | wc -l; }
 until_is 0 copies
