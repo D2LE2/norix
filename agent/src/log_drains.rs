@@ -211,6 +211,13 @@ impl Spool {
         }
     }
 
+    fn lost_a_line(&self) {
+        let mut state = self.lock();
+        state.report.dropped += 1;
+        state.report.last_error =
+            "an app wrote a line of more than 2 MB, and its end did not go".into();
+    }
+
     fn failed(&self, problem: String) {
         let mut state = self.lock();
         state.sending = None;
@@ -495,6 +502,9 @@ impl Exporter {
                         self.finished.insert(container.id.clone());
                     }
                     Ok((lines, reached)) => {
+                        if lines.is_empty() && reached > cursor {
+                            takers.iter().for_each(|spool| spool.lost_a_line());
+                        }
                         let records = lines.into_iter().map(|(time, stderr, text)| Record {
                             time,
                             app: Arc::clone(&app),
@@ -630,12 +640,23 @@ async fn read_logs(socket: &Client, id: &str, cursor: u64) -> Result<(Vec<Line>,
     let since = format!("{}.{:09}", cursor / 1_000_000_000, cursor % 1_000_000_000);
     let path = format!("/containers/{id}/logs?stdout=1&stderr=1&timestamps=1&since={since}");
     let body = docker(socket, &path, READ_BYTES).await?;
-    Ok(parse_logs(&body, cursor))
+    let (lines, reached) = parse_logs(&body, cursor);
+    Ok((lines, past_a_wall(reached, cursor, body.len())))
+}
+
+/// All the pieces of a line have the same time, and Docker starts again at that time. After a line larger
+/// than one read, the next read has only pieces that already went: go past them, or nothing else would go.
+fn past_a_wall(reached: u64, cursor: u64, read: usize) -> u64 {
+    if reached == cursor && read >= READ_BYTES {
+        cursor + 1
+    } else {
+        reached
+    }
 }
 
 /// Docker puts 8 bytes before each piece: which output it is, and its size. A container with a terminal has
-/// none. A piece that was cut at the end is read the next time. Docker cuts a line at 16 KiB, and only its
-/// first part has the time: the rest does not go.
+/// none. A piece that was cut at the end is read the next time. Docker cuts a line each
+/// 16 KiB, and each part goes as a line.
 fn parse_logs(mut body: &[u8], cursor: u64) -> (Vec<Line>, u64) {
     let mut lines: Vec<Line> = Vec::new();
     let mut reached = cursor;

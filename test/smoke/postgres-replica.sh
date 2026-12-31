@@ -237,4 +237,7 @@ until_is 0 30 query one "SELECT count(*) FROM pg_replication_slots"
 until_is unless-stopped 30 on one inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$BOX"
 ! on two volume ls -q | grep "$BOX-data-" | grep -qv "$OLD" || fail "the volume of the replica stays: $(on two volume ls -q)"
 ! grep -q "$PASSWORD" "$WORK/cp.log" || fail "the password is in the log of the panel"
+rpc DatabaseService/DeleteManagedDatabase "{\"id\":\"$DB\"}" >/dev/null
+until_is 0 60 sql "select count(*) from managed_databases"
+[[ -z "$(on one ps -aq --filter "name=$BOX")" ]] || fail "the deleted database still runs"
 log "OK: without a replica, it is again like the others"

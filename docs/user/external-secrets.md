@@ -66,6 +66,7 @@ norix secrets redeploy vault
 | `SECRET_NOT_FOUND` | The secret, or that key, does not exist |
 | `SECRET_DENIED` | The credentials are not right, or their policy does not reach it. Vault also says this for a path that does not exist |
 | `SECRET_STORE_DOWN` | It does not answer, or its address cannot be used |
+| `SECRET_TOO_LARGE` | The value has more than 64 KB. An app can have 100 different secrets, and 1 MB in one variable |
 
 ## Who can use a store
 

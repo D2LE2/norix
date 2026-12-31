@@ -150,6 +150,34 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 
+	// Somebody removes the replica when it already has the order: it may accept data, so the main one waits.
+	_, err = db.PromoteManagedReplica(f.ctx, f.app, f.org, database.ID, false, actor)
+	f.must(err)
+	report(first, "stopped", &db.ObservedReplication{Generation: plan(first).Replication.Generation, State: "primary_stopped", LSN: 300})
+	late := plan(second).Replication.Generation
+	f.must(db.RemoveManagedReplica(f.ctx, f.app, f.org, database.ID, replica().ID, actor))
+	report(second, "ready", &db.ObservedReplication{Generation: late, State: "promoted"})
+	if item := plan(first); item.Replication.Role != "stop_primary" || plan(second).Replication.Role != "remove" {
+		t.Fatalf("the main one started before the other said that it stopped: %+v", item.Replication)
+	}
+	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, second, actor)
+	refused(err, "already has a replica")
+	report(first, "stopped", &db.ObservedReplication{Generation: plan(first).Replication.Generation, State: "primary_stopped", LSN: 300})
+	report(second, "ready", &db.ObservedReplication{Generation: plan(second).Replication.Generation, State: "removed", Error: "its data stays here"})
+	if r := replica(); r.Status != "old_primary" || !r.Stopped || !strings.Contains(r.LastError, "stays") {
+		t.Fatalf("%+v", r)
+	}
+	if item := plan(first); item.Replication.Role != "" || item.Action != "run" {
+		t.Fatalf("the main one does not come back: %+v", item.Replication)
+	}
+	report(first, "ready", nil)
+	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, second, actor)
+	f.must(err)
+	copied, gen = plan(second), plan(first).Replication.Generation
+	report(second, "ready", &db.ObservedReplication{Generation: gen, State: "following", LSN: 100, Connected: true})
+	report(first, "ready", &db.ObservedReplication{Generation: gen, State: "primary", LSN: 100, ConfirmedLSN: 100, Connected: true, TakenAt: 1})
+	report(first, "ready", &db.ObservedReplication{Generation: gen, State: "primary", LSN: 100, ConfirmedLSN: 100, Connected: true, TakenAt: 2})
+
 	// Now it is lost for good.
 	f.exec(`UPDATE nodes SET status = 'offline' WHERE id = $1::uuid`, first)
 	_, err = db.PromoteManagedReplica(f.ctx, f.app, f.org, database.ID, true, actor)
@@ -174,11 +202,15 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 	refused(db.RemoveManagedReplica(f.ctx, f.app, f.org, database.ID, replica().ID, actor), "has not confirmed")
 	_, err = db.DeleteManagedDatabase(f.ctx, f.app, f.org, database.ID)
 	refused(err, "also has data on first")
+	report(first, "stopped", &db.ObservedReplication{State: "primary_stopped"}) // the one of before the change
+	if replica().Stopped {
+		t.Fatal("its container is still there")
+	}
 	report(first, "stopped", nil)
 	if r := replica(); !r.Stopped || r.VolumeName != db.ManagedDBVolumeName(database.ID) || plan(first) != nil {
 		t.Fatalf("%+v", r)
 	}
-	if got := one(`SELECT string_agg(action, ' ' ORDER BY position) FROM audit_events WHERE resource_id = $1`, database.ID); got != "database.replica_added database.replica_promoting database.replica_promoting database.replica_promoted" {
+	if got := one(`SELECT string_agg(action, ' ' ORDER BY position) FROM audit_events WHERE resource_id = $1`, database.ID); got != "database.replica_added database.replica_promoting database.replica_promoting database.replica_removed database.replica_added database.replica_promoting database.replica_promoted" {
 		t.Fatalf("audit: %s", got)
 	}
 
@@ -195,5 +227,19 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 	}
 	if names, err := db.AssignedToNode(f.ctx, f.app, f.org, first); err != nil || len(names) != 1 || names[0] != "shop (replica)" {
 		t.Fatalf("%v %v", names, err)
+	}
+
+	// Without a replica it can be deleted, and its node knows that this order is the last one.
+	f.must(db.RemoveManagedReplica(f.ctx, f.app, f.org, database.ID, replica().ID, actor))
+	report(first, "ready", &db.ObservedReplication{Generation: plan(first).Replication.Generation, State: "removed"})
+	last := plan(second).Replication.Generation
+	_, err = db.DeleteManagedDatabase(f.ctx, f.app, f.org, database.ID)
+	f.must(err)
+	if item := plan(second); item.Action != "stop" || item.Replication == nil || item.Replication.Generation < last {
+		t.Fatalf("the order to delete looks old: %+v", item)
+	}
+	report(second, "stopped", nil)
+	if n := one(`SELECT count(*)::text FROM managed_databases WHERE id = $1::uuid`, database.ID); n != "0" {
+		t.Fatal("it was not deleted")
 	}
 }
