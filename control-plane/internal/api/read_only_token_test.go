@@ -33,6 +33,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		AgentService/ListEgressPolicies
 		AgentService/ListNodeImageCleanups
 		AgentService/ListNodes
+		AuditService/ListAuditEvents
 		AuditService/ListAuditSinks
 		AuthService/GetBootstrapStatus
 		AuthService/GetCurrentUser
@@ -57,6 +58,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		ProjectService/ListProjectSharedVariables
 		ProjectService/ListProjects
 		SandboxService/GetSandbox
+		SandboxService/GetSandboxPlace
 		SandboxService/ListSandboxAgents
 		SandboxService/ListSandboxFiles
 		SandboxService/ListSandboxes

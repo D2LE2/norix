@@ -1,32 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { problems } from './looks'
 import { openSample, PAGES } from './sample'
-
-/** What is wrong for a finger, a keyboard or a screen reader in the page that is open. */
-const problems = (page: Page) =>
-  page.evaluate(() => {
-    const found: string[] = []
-    const seen = (item: Element) => {
-      const box = item.getBoundingClientRect()
-      return box.width > 1 && box.height > 1 && getComputedStyle(item).visibility !== 'hidden'
-    }
-    const say = (item: Element) => `${item.tagName.toLowerCase()} "${(item.textContent?.trim() || item.id || item.outerHTML).slice(0, 60)}"`
-    if (document.documentElement.scrollWidth > innerWidth) found.push('the page moves sideways')
-    for (const item of document.querySelectorAll('main *')) {
-      if (!seen(item) || item.getBoundingClientRect().right <= innerWidth + 1) continue
-      let parent = item.parentElement
-      while (parent && !/auto|scroll|hidden/.test(getComputedStyle(parent).overflowX)) parent = parent.parentElement
-      if (!parent) found.push(`outside of the screen: ${say(item)}`)
-    }
-    for (const item of document.querySelectorAll('main button, main table a, main input, main select, main textarea')) {
-      if (!seen(item)) continue
-      const { width, height } = item.getBoundingClientRect()
-      const labels = (item as HTMLInputElement).labels
-      if (!labels?.length && Math.min(width, height) < 24) found.push(`too small, ${Math.round(width)}x${Math.round(height)}: ${say(item)}`)
-      if (!labels?.length && !item.textContent?.trim() && !item.getAttribute('aria-label') && !item.getAttribute('aria-labelledby')) found.push(`without a name: ${say(item)}`)
-      if (item.tagName === 'SELECT' && !labels?.length && !item.getAttribute('aria-label')) found.push(`without a name: ${say(item)}`)
-    }
-    return [...new Set(found)]
-  })
 
 test.describe('On a phone and without a mouse (#320)', () => {
   test('every page fits in 375 px, and what can be pressed has a name and a size', async ({ page }) => {

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -94,7 +95,7 @@ func TestExternalSecrets(t *testing.T) {
 		t.Fatalf("without a store: %v", err)
 	}
 	store := db.SecretStore{Name: "vault", Kind: "vault", Config: externalsecrets.Config{Address: server.URL, RoleID: "r", SecretID: "store-s3cret"}}
-	if _, err := db.SaveSecretStore(ctx, pools.app, org, store, actor); err != nil {
+	if _, err := db.SaveSecretStore(ctx, pools.app, org, store, false, actor); err != nil {
 		t.Fatal(err)
 	}
 	if err := deploy(web); err != nil {
@@ -164,13 +165,13 @@ func TestExternalSecrets(t *testing.T) {
 	}
 	foreign := store
 	foreign.ProjectID = project
-	if _, err := db.SaveSecretStore(ctx, pools.app, other, foreign, actor); !errors.Is(err, db.ErrSecretStoreNotFound) {
+	if _, err := db.SaveSecretStore(ctx, pools.app, other, foreign, false, actor); !errors.Is(err, db.ErrSecretStoreNotFound) {
 		t.Fatalf("a store for a project of another organization: %v", err)
 	}
 	second := one(`INSERT INTO projects (organization_id, name) VALUES ($1::uuid, 'second') RETURNING id::text`, org)
 	narrow := store
 	narrow.ProjectID = second
-	if _, err := db.SaveSecretStore(ctx, pools.app, org, narrow, actor); err != nil {
+	if _, err := db.SaveSecretStore(ctx, pools.app, org, narrow, false, actor); err != nil {
 		t.Fatal(err)
 	}
 	if err := deploy(web); !errors.As(err, &problem) {
@@ -180,20 +181,63 @@ func TestExternalSecrets(t *testing.T) {
 	// The secret of the credentials is not sent to a new address.
 	moved := store
 	moved.Config.SecretID, moved.Config.Address = "", "http://127.0.0.1:1"
-	if _, err := db.SaveSecretStore(ctx, pools.app, org, moved, actor); !errors.Is(err, db.ErrSecretStore) {
+	if _, err := db.SaveSecretStore(ctx, pools.app, org, moved, false, actor); !errors.Is(err, db.ErrSecretStore) {
 		t.Fatalf("another address with the credentials of before: %v", err)
 	}
 	moved.Config.Address = server.URL
-	if _, err := db.SaveSecretStore(ctx, pools.app, org, moved, actor); err != nil {
+	if _, err := db.SaveSecretStore(ctx, pools.app, org, moved, false, actor); err != nil {
 		t.Fatalf("the same address: %v", err)
 	}
 	if err := deploy(web); err != nil {
 		t.Fatal(err)
 	}
 
-	apps, err := db.AppsOfSecretStore(ctx, pools.app, org, "vault")
-	if err != nil || len(apps) != 1 || apps[0].ID != web {
+	apps, err := db.AppsOfSecretStores(ctx, pools.app, org)
+	if err != nil || len(apps) != 1 || len(apps["vault"]) != 1 || apps["vault"][0].ID != web || !slices.Equal(apps["vault"][0].Secrets, []string{"kv/app#PASSWORD"}) {
 		t.Fatalf("apps = %v, %v", apps, err)
+	}
+
+	// With the check, a store that does not answer is not saved.
+	vault.down.Store(true)
+	fresh := store
+	fresh.Name = "fresh"
+	if _, err := db.SaveSecretStore(ctx, pools.app, org, fresh, true, actor); !errors.Is(err, db.ErrSecretStore) || !strings.Contains(err.Error(), "SECRET_STORE_DOWN") {
+		t.Fatalf("a store that is down: %v", err)
+	}
+	if err := db.CheckSecretStore(ctx, pools.app, org, "vault", "", ""); !errors.Is(err, db.ErrSecretStore) {
+		t.Fatalf("enter a store that is down: %v", err)
+	}
+	vault.down.Store(false)
+	if stores, err := db.ListSecretStores(ctx, pools.app, org); err != nil || len(stores) != 1 {
+		t.Fatalf("it was saved: %v, %v", stores, err)
+	}
+	if _, err := db.SaveSecretStore(ctx, pools.app, org, fresh, true, actor); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CheckSecretStore(ctx, pools.app, org, "vault", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CheckSecretStore(ctx, pools.app, other, "vault", "", ""); !errors.Is(err, db.ErrSecretStoreNotFound) {
+		t.Fatalf("the other organization enters: %v", err)
+	}
+
+	// The panel sees a variable that is only a reference, and nothing of the ones with more text.
+	exact := create("exact", map[string]string{"ONE": "${secret:vault:kv/app#PASSWORD}", "MORE": "x ${secret:vault:kv/app#PASSWORD}", "PLAIN": "hidden"})
+	all, err := db.ListWorkloads(ctx, pools.app, org, project, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, app := range all {
+		if app.ID != exact {
+			continue
+		}
+		if seen := db.MaskWorkloadEnvironment(app); seen["ONE"] != "${secret:vault:kv/app#PASSWORD}" || seen["MORE"] != db.EnvVarMaskedPlaceholder || seen["PLAIN"] != db.EnvVarMaskedPlaceholder {
+			t.Fatalf("the panel sees %v", seen)
+		}
+		app.OwnEnvironment = map[string]string{} // as if it came from a shared variable
+		if seen := db.MaskWorkloadEnvironment(app); seen["ONE"] != db.EnvVarMaskedPlaceholder {
+			t.Fatalf("saving the app would copy a shared variable: %v", seen)
+		}
 	}
 	if err := db.CheckSecretStore(ctx, pools.app, org, "vault", "kv/app", "NONE"); !errors.Is(err, db.ErrSecretStore) || !strings.Contains(err.Error(), "SECRET_NOT_FOUND") {
 		t.Fatalf("check = %v", err)
@@ -222,7 +266,7 @@ func TestExternalSecretsHaveLimits(t *testing.T) {
 	save := func() {
 		t.Helper()
 		store := db.SecretStore{Name: "vault", Kind: "vault", Config: externalsecrets.Config{Address: server.URL, RoleID: "r", SecretID: "s"}}
-		if _, err := db.SaveSecretStore(ctx, pools.app, org, store, actor); err != nil {
+		if _, err := db.SaveSecretStore(ctx, pools.app, org, store, false, actor); err != nil {
 			t.Fatal(err)
 		}
 	}

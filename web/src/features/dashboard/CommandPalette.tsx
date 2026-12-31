@@ -20,6 +20,8 @@ import {
   LineChart,
   Network,
   Plus,
+  ScrollText,
+  Send,
   Server,
   SquareTerminal,
   Users,
@@ -54,8 +56,11 @@ const PAGES: { to: string; label: MessageKey; words: MessageKey; icon: LucideIco
   { to: '/wasm', label: 'nav.runtimes', words: 'find.words.runtimes', icon: Box },
   { to: '/network', label: 'nav.networks', words: 'find.words.network', icon: Network },
   { to: '/observability', label: 'nav.observability', words: 'find.words.observability', icon: LineChart },
+  { to: '/observability/outside', label: 'find.outside', words: 'find.words.outside', icon: Send },
+  { to: '/audit', label: 'nav.audit', words: 'find.words.audit', icon: ScrollText },
   { to: '/repositories', label: 'nav.repositories', words: 'find.words.repositories', icon: FolderGit2 },
   { to: '/access', label: 'shell.teamAccess', words: 'find.words.access', icon: Users },
+  { to: '/access/secrets', label: 'find.secrets', words: 'find.words.secrets', icon: KeyRound },
   { to: '/settings/notifications', label: 'shell.notifications', words: 'find.words.notifications', icon: Bell },
 ]
 

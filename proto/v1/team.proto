@@ -233,9 +233,23 @@ message SecretStore {
   string kind = 4; // vault | aws
   // What a person can see of its address.
   string target = 5;
+  // Only with with_apps.
+  repeated SecretStoreApp apps = 6;
 }
 
-message ListSecretStoresRequest {}
+// An app whose variables, its own or shared ones, come from a store.
+message SecretStoreApp {
+  string id = 1;
+  string name = 2;
+  string project_id = 3;
+  // PATH#KEY of each secret. Never a value.
+  repeated string secrets = 4;
+}
+
+message ListSecretStoresRequest {
+  // Only for owners and admins.
+  bool with_apps = 1;
+}
 
 message ListSecretStoresResponse {
   repeated SecretStore stores = 1;
@@ -258,6 +272,8 @@ message SaveSecretStoreRequest {
   // token is. Norix signs it, so there is no key to save.
   string jwt_role = 9;
   string jwt_audience = 10;
+  // Enter the store first, and save nothing if it does not let Norix in.
+  bool check = 11;
 }
 
 message SaveSecretStoreResponse {
@@ -275,6 +291,7 @@ message DeleteSecretStoreResponse {}
 // Reads one secret to see if the store works. The answer does not have the value.
 message CheckSecretStoreRequest {
   string name = 1;
+  // Empty: only see if the store lets Norix in.
   string path = 2;
   string key = 3;
 }

@@ -24,7 +24,7 @@ function readSeen(): string[] {
 /** A build and its deployment have different ids, but they are one task for a person. */
 const target = (task: Task) => task.target_id || task.kind
 /** The page of the task, without the section. */
-const page = (task: Task) => taskPath(task).replace(/\/deployments$/, '')
+const page = (task: Task) => taskPath(task).replace(/\/(deployments|replica)$/, '')
 const isOpen = (task: Task, pathname: string) => pathname === page(task) || pathname.startsWith(`${page(task)}/`)
 
 /** Everything that is running, on every page (#626). It turns red when something fails, until somebody looks. */

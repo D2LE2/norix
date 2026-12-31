@@ -69,7 +69,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Accounts of GitHub, GitLab and Gitea | Beta | Repositories from a list, deploy on push and previews (#327). In CI with a real Gitea; GitHub and GitLab only simulated |
 | Push webhooks | Beta | Own secret, HMAC, only the branch of the app (#367) |
 | Managed databases | Beta | PostgreSQL, MySQL, MariaDB and Redis, private network (#512), checked backup and restore (#511), scheduled backups (#522), and the whole cycle until deletion in CI (#347). MongoDB is not planned: run it as an application or in a Compose stack |
-| Live replica of PostgreSQL | Beta | On another node, encrypted, with a manual change of primary that loses nothing when both answer. In CI with two separate servers, and one of them killed (#738, [ADR-013](docs/adr/ADR-013-postgres-replica.md)). Only with the CLI and the API for now, and not tried on servers of different providers |
+| Live replica of PostgreSQL | Beta | On another node, encrypted, with a manual change of primary that loses nothing when both answer. In CI with two separate servers, and one of them killed (#738, [ADR-013](docs/adr/ADR-013-postgres-replica.md)). In the panel, the CLI and the API. Not tried on servers of different providers |
 | Scheduled jobs | Beta | From the panel, the API and the CLI, with history and retries (#482). In CI, the control plane in charge dies at the time of a run, and each time runs once |
 | Persistent volumes | Beta | Named volumes; the app stays on its server (#16). Backups outside or on the node, automatic ones and restore, from the panel and the terminal; in CI, a lost server and another one with its data (#484) |
 | Variables (organization, team, project, environment, app) | Beta | Secrets encrypted with AES-GCM (#353) |
@@ -83,10 +83,10 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Terraform provider | Beta | Creates, imports, changes and destroys projects, apps with their variables, domains, databases, shared variables and nodes, in CI (#335, #336, #337). Not in the Registry yet |
 | App catalog | Beta | 25 services, each with a fixed version; Norix creates the database of the ones that need it (#329). All of them start every night in CI, and the ones that change in each pull request |
 | Notifications | Beta | Webhook, Slack, Discord, Telegram, email |
-| Workload identity (OIDC) | Beta | A signed token for each app and sandbox, checked in CI by a real Vault (#491). Not tried yet with a real account of AWS or Google Cloud. No page in the panel yet |
-| Audit export | Beta | Signed webhook, syslog with TLS and S3, at least once and in order, in CI (#485). No page in the panel yet, and not tried with a paid SIEM |
-| External secrets | Beta | Vault and OpenBao with AppRole, and AWS Secrets Manager with an access key. In CI with a real Vault and a server that works like AWS (#483). No page in the panel yet |
-| Log drains | Beta | JSON lines, syslog with TLS and OTLP, in CI with an OpenTelemetry Collector (#481). No page in the panel yet, and not tried with a paid service |
+| Workload identity (OIDC) | Beta | A signed token for each app and sandbox, checked in CI by a real Vault (#491). In the panel, the CLI and the API. Not tried yet with a real account of AWS or Google Cloud |
+| Audit export | Beta | Signed webhook, syslog with TLS and S3, at least once and in order, in CI (#485). The panel shows the log and the destinations. Not tried with a paid SIEM |
+| External secrets | Beta | Vault and OpenBao with AppRole, and AWS Secrets Manager with an access key. In CI with a real Vault and a server that works like AWS (#483). In the panel, the CLI and the API. Not tried with a real account of AWS |
+| Log drains | Beta | JSON lines, syslog with TLS and OTLP, in CI with an OpenTelemetry Collector (#481). In the panel, the CLI and the API. Not tried with a paid service |
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
 | High availability | Beta | Leases between control planes; the Patroni failover recipe is tested in CI (#52) |

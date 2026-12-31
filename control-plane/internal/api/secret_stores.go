@@ -26,7 +26,7 @@ func secretStoreToProto(s db.SecretStore) *paasv1.SecretStore {
 	return &paasv1.SecretStore{Id: s.ID, Name: s.Name, ProjectId: s.ProjectID, Kind: s.Kind, Target: s.Target}
 }
 
-func (service TeamService) ListSecretStores(ctx context.Context, _ *paasv1.ListSecretStoresRequest) (*paasv1.ListSecretStoresResponse, error) {
+func (service TeamService) ListSecretStores(ctx context.Context, request *paasv1.ListSecretStoresRequest) (*paasv1.ListSecretStoresResponse, error) {
 	identity, ok := SessionFromContext(ctx)
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
@@ -35,9 +35,22 @@ func (service TeamService) ListSecretStores(ctx context.Context, _ *paasv1.ListS
 	if err != nil {
 		return nil, secretStoreFailure("list the secret stores", err)
 	}
+	var apps map[string][]db.SecretStoreApp
+	if request.GetWithApps() {
+		if err := requireMutator(identity); err != nil {
+			return nil, err
+		}
+		if apps, err = db.AppsOfSecretStores(ctx, service.pool, identity.OrganizationID); err != nil {
+			return nil, secretStoreFailure("look for apps of the secret stores", err)
+		}
+	}
 	out := &paasv1.ListSecretStoresResponse{}
 	for _, store := range stores {
-		out.Stores = append(out.Stores, secretStoreToProto(store))
+		item := secretStoreToProto(store)
+		for _, app := range apps[store.Name] {
+			item.Apps = append(item.Apps, &paasv1.SecretStoreApp{Id: app.ID, Name: app.Name, ProjectId: app.ProjectID, Secrets: app.Secrets})
+		}
+		out.Stores = append(out.Stores, item)
 	}
 	return out, nil
 }
@@ -57,7 +70,7 @@ func (service TeamService) SaveSecretStore(ctx context.Context, request *paasv1.
 			JWTRole: request.GetJwtRole(), JWTAudience: request.GetJwtAudience(),
 			Region: request.GetRegion(), AccessKeyID: request.GetAccessKeyId(), SecretAccessKey: request.GetSecretAccessKey(),
 		},
-	}, actorOf(identity))
+	}, request.GetCheck(), actorOf(identity))
 	if err != nil {
 		return nil, secretStoreFailure("save the secret store", err)
 	}
@@ -73,11 +86,11 @@ func (service TeamService) DeleteSecretStore(ctx context.Context, request *paasv
 		return nil, err
 	}
 	if !request.GetForce() {
-		apps, err := db.AppsOfSecretStore(ctx, service.pool, identity.OrganizationID, request.GetName())
+		stores, err := db.AppsOfSecretStores(ctx, service.pool, identity.OrganizationID)
 		if err != nil {
 			return nil, secretStoreFailure("look for apps of the secret store", err)
 		}
-		if len(apps) > 0 {
+		if apps := stores[request.GetName()]; len(apps) > 0 {
 			var names []string
 			for _, app := range apps {
 				names = append(names, app.Name)
@@ -113,12 +126,12 @@ func (service TeamService) RedeploySecretStoreApps(ctx context.Context, request 
 	if err := requireMutator(identity); err != nil {
 		return nil, err
 	}
-	apps, err := db.AppsOfSecretStore(ctx, service.pool, identity.OrganizationID, request.GetName())
+	stores, err := db.AppsOfSecretStores(ctx, service.pool, identity.OrganizationID)
 	if err != nil {
 		return nil, secretStoreFailure("look for apps of the secret store", err)
 	}
 	out := &paasv1.RedeploySecretStoreAppsResponse{}
-	for _, app := range apps {
+	for _, app := range stores[request.GetName()] {
 		if app.Status == "stopped" || app.Status == "pending" {
 			continue // it gets them when somebody deploys it
 		}

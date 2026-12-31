@@ -84,6 +84,11 @@ func (v *vault) login(ctx context.Context) (string, error) {
 	return v.token, nil
 }
 
+func (v *vault) Enter(ctx context.Context) error {
+	_, err := v.login(ctx)
+	return err
+}
+
 func (v *vault) Get(ctx context.Context, path, key string) (string, error) {
 	engine, rest, ok := strings.Cut(strings.Trim(path, "/"), "/")
 	if !ok || key == "" {

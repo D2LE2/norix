@@ -155,6 +155,15 @@ func (service DatabaseService) GetManagedDatabase(ctx context.Context, request *
 	for _, replica := range replicas {
 		response.Replicas = append(response.Replicas, replicaToProto(replica))
 	}
+	if request.GetWithApps() {
+		apps, err := db.ListManagedDatabaseApps(ctx, service.pool, identity.OrganizationID, item)
+		if err != nil {
+			return nil, internalError("list the apps of a database", err)
+		}
+		for _, app := range apps {
+			response.Apps = append(response.Apps, &paasv1.ManagedDatabaseApp{Id: app.ID, Name: app.Name, Stays: app.Stays})
+		}
+	}
 	for _, op := range operations {
 		out := &paasv1.ManagedDatabaseOperation{
 			Id: op.ID, Kind: op.Kind, Status: op.Status, BackupId: op.BackupID, File: op.File,

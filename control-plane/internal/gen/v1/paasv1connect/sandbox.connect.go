@@ -39,6 +39,9 @@ const (
 	SandboxServiceRunSandboxProcedure = "/v1.SandboxService/RunSandbox"
 	// SandboxServiceGetSandboxProcedure is the procedure name of the SandboxService's GetSandbox RPC.
 	SandboxServiceGetSandboxProcedure = "/v1.SandboxService/GetSandbox"
+	// SandboxServiceGetSandboxPlaceProcedure is the procedure name of the SandboxService's
+	// GetSandboxPlace RPC.
+	SandboxServiceGetSandboxPlaceProcedure = "/v1.SandboxService/GetSandboxPlace"
 	// SandboxServiceStartSandboxProcedure is the procedure name of the SandboxService's StartSandbox
 	// RPC.
 	SandboxServiceStartSandboxProcedure = "/v1.SandboxService/StartSandbox"
@@ -120,6 +123,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("GetSandbox"),
 			Procedure:  SandboxServiceGetSandboxProcedure,
+		}
+	})
+	sandboxServiceGetSandboxPlaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("GetSandboxPlace"),
+			Procedure:  SandboxServiceGetSandboxPlaceProcedure,
 		}
 	})
 	sandboxServiceStartSandboxSpec = sync.OnceValue(func() connect.Spec {
@@ -223,6 +233,7 @@ type SandboxServiceClient interface {
 	ExecSandbox(context.Context, *v1.ExecSandboxRequest) (*v1.ExecSandboxResponse, error)
 	RunSandbox(context.Context, *v1.RunSandboxRequest) (*v1.RunSandboxResponse, error)
 	GetSandbox(context.Context, *v1.GetSandboxRequest) (*v1.GetSandboxResponse, error)
+	GetSandboxPlace(context.Context, *v1.GetSandboxPlaceRequest) (*v1.GetSandboxPlaceResponse, error)
 	StartSandbox(context.Context, *v1.StartSandboxRequest) (*v1.StartSandboxResponse, error)
 	StopSandbox(context.Context, *v1.StopSandboxRequest) (*v1.StopSandboxResponse, error)
 	ExtendSandbox(context.Context, *v1.ExtendSandboxRequest) (*v1.ExtendSandboxResponse, error)
@@ -273,6 +284,7 @@ type SandboxServiceHandler interface {
 	ExecSandbox(context.Context, *v1.ExecSandboxRequest) (*v1.ExecSandboxResponse, error)
 	RunSandbox(context.Context, *v1.RunSandboxRequest) (*v1.RunSandboxResponse, error)
 	GetSandbox(context.Context, *v1.GetSandboxRequest) (*v1.GetSandboxResponse, error)
+	GetSandboxPlace(context.Context, *v1.GetSandboxPlaceRequest) (*v1.GetSandboxPlaceResponse, error)
 	StartSandbox(context.Context, *v1.StartSandboxRequest) (*v1.StartSandboxResponse, error)
 	StopSandbox(context.Context, *v1.StopSandboxRequest) (*v1.StopSandboxResponse, error)
 	ExtendSandbox(context.Context, *v1.ExtendSandboxRequest) (*v1.ExtendSandboxResponse, error)
@@ -298,6 +310,7 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceExecSandboxSpec(), Handler: adapter.execSandbox},
 		connect.Method{Spec: sandboxServiceRunSandboxSpec(), Handler: adapter.runSandbox},
 		connect.Method{Spec: sandboxServiceGetSandboxSpec(), Handler: adapter.getSandbox},
+		connect.Method{Spec: sandboxServiceGetSandboxPlaceSpec(), Handler: adapter.getSandboxPlace},
 		connect.Method{Spec: sandboxServiceStartSandboxSpec(), Handler: adapter.startSandbox},
 		connect.Method{Spec: sandboxServiceStopSandboxSpec(), Handler: adapter.stopSandbox},
 		connect.Method{Spec: sandboxServiceExtendSandboxSpec(), Handler: adapter.extendSandbox},
@@ -355,6 +368,10 @@ func (UnimplementedSandboxServiceHandler) RunSandbox(context.Context, *v1.RunSan
 
 func (UnimplementedSandboxServiceHandler) GetSandbox(context.Context, *v1.GetSandboxRequest) (*v1.GetSandboxResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.GetSandbox is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) GetSandboxPlace(context.Context, *v1.GetSandboxPlaceRequest) (*v1.GetSandboxPlaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.GetSandboxPlace is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) StartSandbox(context.Context, *v1.StartSandboxRequest) (*v1.StartSandboxResponse, error) {
@@ -456,6 +473,14 @@ func (c *sandboxServiceClient) RunSandbox(ctx context.Context, req *v1.RunSandbo
 func (c *sandboxServiceClient) GetSandbox(ctx context.Context, req *v1.GetSandboxRequest) (*v1.GetSandboxResponse, error) {
 	var res v1.GetSandboxResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceGetSandboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxPlace(ctx context.Context, req *v1.GetSandboxPlaceRequest) (*v1.GetSandboxPlaceResponse, error) {
+	var res v1.GetSandboxPlaceResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceGetSandboxPlaceSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -633,6 +658,18 @@ func (h sandboxServiceHandler) getSandbox(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.GetSandbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) getSandboxPlace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSandboxPlaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSandboxPlace(ctx, &req)
 	if err != nil {
 		return err
 	}

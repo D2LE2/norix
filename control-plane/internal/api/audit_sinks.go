@@ -40,6 +40,28 @@ func auditSinkToProto(s db.AuditSink) *paasv1.AuditSink {
 	return out
 }
 
+func (service AuditService) ListAuditEvents(ctx context.Context, request *paasv1.ListAuditEventsRequest) (*paasv1.ListAuditEventsResponse, error) {
+	identity, ok := SessionFromContext(ctx)
+	if err := requireSession(identity, ok); err != nil {
+		return nil, err
+	}
+	if err := requireMutator(identity); err != nil {
+		return nil, err
+	}
+	events, more, err := db.ListAuditPage(ctx, service.pool, identity.OrganizationID, request.GetBeforeId())
+	if err != nil {
+		return nil, internalError("list the audit log", err)
+	}
+	out := &paasv1.ListAuditEventsResponse{More: more}
+	for _, e := range events {
+		out.Events = append(out.Events, &paasv1.AuditEvent{
+			Id: e.ID, At: e.At.Unix(), ActorEmail: e.ActorEmail, ActorName: e.ActorName, Action: e.Action,
+			ResourceType: e.ResourceType, ResourceId: e.ResourceID, ResourceName: e.ResourceName,
+		})
+	}
+	return out, nil
+}
+
 func (service AuditService) ListAuditSinks(ctx context.Context, _ *paasv1.ListAuditSinksRequest) (*paasv1.ListAuditSinksResponse, error) {
 	identity, ok := SessionFromContext(ctx)
 	if err := requireSession(identity, ok); err != nil {

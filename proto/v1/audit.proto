@@ -54,7 +54,33 @@ message DeleteAuditSinkRequest {
 
 message DeleteAuditSinkResponse {}
 
+// Something that somebody did, or that Norix did alone.
+message AuditEvent {
+  int64 id = 1;
+  int64 at = 2;
+  // Empty: Norix did it.
+  string actor_email = 3;
+  string actor_name = 4;
+  string action = 5;
+  string resource_type = 6;
+  string resource_id = 7;
+  // Empty when it does not have one, or it no longer exists.
+  string resource_name = 8;
+}
+
+message ListAuditEventsRequest {
+  // The ones before this one, to see older events. 0: the last ones.
+  int64 before_id = 1;
+}
+
+message ListAuditEventsResponse {
+  // Newest first, 50 at most.
+  repeated AuditEvent events = 1;
+  bool more = 2;
+}
+
 service AuditService {
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse);
   rpc ListAuditSinks(ListAuditSinksRequest) returns (ListAuditSinksResponse);
   rpc SaveAuditSink(SaveAuditSinkRequest) returns (SaveAuditSinkResponse);
   rpc DeleteAuditSink(DeleteAuditSinkRequest) returns (DeleteAuditSinkResponse);

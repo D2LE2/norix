@@ -12,6 +12,8 @@ import { en as platform } from './modules/platform'
 import { en as access } from './modules/access'
 import { en as settings } from './modules/settings'
 import { en as auth } from './modules/auth'
+import type { en as outside } from './modules/outside'
+import type { en as sandboxes } from './modules/sandboxes'
 
 export type Locale = 'en' | 'es'
 
@@ -50,6 +52,8 @@ export const coreEn = {
   'nav.sandboxes': 'Sandboxes',
   'nav.previews': 'Previews',
   'nav.observability': 'Metrics',
+  'nav.audit': 'Audit log',
+  'nav.outside': 'Outside',
   'nav.access': 'Access',
   'nav.settings': 'Settings',
 
@@ -417,13 +421,19 @@ const en = {
   ...auth,
 } as const
 
-export type MessageKey = keyof typeof en
+export type MessageKey = keyof typeof en | keyof typeof outside | keyof typeof sandboxes
 
 /** English is always there: it is also what a text shows until the other language arrives. */
-export const messages: { en: Record<MessageKey, string>; es?: Record<MessageKey, string> } = { en }
+export const messages: { en: Partial<Record<MessageKey, string>>; es?: Record<MessageKey, string> } = { en }
 
 export async function loadMessages(locale: Locale) {
   if (locale === 'es') messages.es ??= (await import('./es')).es
+}
+
+/** For the texts that only some pages need: they import them, and the first page does not download them. */
+export function addTexts(en: Partial<Record<MessageKey, string>>, errors: [RegExp, MessageKey][] = []) {
+  Object.assign(messages.en, en)
+  KNOWN_ERRORS.unshift(...errors)
 }
 
 export function readStoredLocale(): Locale {
@@ -461,6 +471,24 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/^this backup does not exist, or it is only on another server$/, 'error.backup.elsewhere'],
   [/^its server is no longer in Norix$/, 'error.backup.gone'],
   [/not the one that Norix saved/, 'error.backup.changed'],
+  // Replicas: internal/db/managed_replicas.go and agent/src/managed_replica.rs.
+  [/^the database is not ready/, 'error.replica.notReady'],
+  [/^this database already has a replica, on (?<node>.+)$/, 'error.replica.exists'],
+  [/^(?<node>.+) still has to stop its old copy/, 'error.replica.old'],
+  [/^a replica needs another server/, 'error.replica.oneNode'],
+  [/^(?<node>.+) cannot receive new things now/, 'error.replica.node'],
+  [/^(?<node>.+) is not in the private network of the servers/, 'error.replica.network'],
+  [/^(?<node>.+) has not confirmed that it stopped/, 'error.replica.unstopped'],
+  [/^this database has no replica$/, 'error.replica.none'],
+  [/^the replica does not have the data yet$/, 'error.replica.empty'],
+  [/^(?<node>.+), the server of the replica, does not answer$/, 'error.replica.silent'],
+  [/^(?<node>.+), the server of the main database, does not answer/, 'error.replica.mainSilent'],
+  [/^the replica is not connected to the main database/, 'error.replica.apart'],
+  [/^the replica did not receive all the data, so/, 'error.replica.incomplete'],
+  [/^the main database did not stop well, so/, 'error.replica.badStop'],
+  [/^the replica was away for too long/, 'error.replica.tooLate'],
+  [/^(?<app>.+) has volumes or is of a Compose file/, 'error.replica.appStays'],
+  [/^it had already taken the place of the main database/, 'error.replica.kept'],
   // internal/db/image_cleanup.go
   [/cannot be removed now: another one has not ended/, 'error.clean.busy'],
   [/cannot be removed now: ask for the list again/, 'error.clean.old'],
@@ -538,6 +566,13 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/^still on this node: (?<names>.+)/, 'nodes.drainMoving'],
   [/^"(?<name>.+)" keeps its data on this node/, 'nodes.drainStays'],
   [/session is (invalid|required)/i, 'error.session'],
+  // internal/db/external_secrets.go
+  [/variable "(?<name>[^"]+)" cannot be read from the store "(?<store>[^"]+)".*SECRET_NOT_FOUND/, 'error.variableStore.notFound'],
+  [/variable "(?<name>[^"]+)" cannot be read from the store "(?<store>[^"]+)".*SECRET_DENIED/, 'error.variableStore.denied'],
+  [/variable "(?<name>[^"]+)" cannot be read from the store "(?<store>[^"]+)".*SECRET_STORE_DOWN/, 'error.variableStore.down'],
+  [/variable "(?<name>[^"]+)" cannot be read from the store "(?<store>[^"]+)".*SECRET_TOO_LARGE/, 'error.variableStore.tooLarge'],
+  [/variable "(?<name>[^"]+)" comes from the store "(?<store>[^"]+)"/, 'error.variableStore.gone'],
+  [/variable "(?<name>[^"]+)" has a reference that is not complete/, 'error.variableStore.malformed'],
   [/variable "(?<name>[^"]+)" cannot be read/, 'error.variableUnreadable'],
   [/variable "(?<name>[^"]+)" has another value/, 'error.variableConflict'],
   [/^empty answer$/, 'error.emptyAnswer'],
@@ -567,9 +602,10 @@ export function localizeApiError(locale: Locale, cause: unknown): string {
   const raw = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : ''
   const code = /^\[([a-z_]+)\] /.exec(raw)?.[1]
   const msg = raw.replace(/^\[[a-z_]+\] /, '').trim()
-  if (NETWORK_ERROR.test(msg) || code === 'unavailable') return formatMessage(locale, 'error.network')
+  if (NETWORK_ERROR.test(msg)) return formatMessage(locale, 'error.network')
   const known = KNOWN_ERRORS.find(([pattern]) => pattern.test(msg))
   if (known) return formatMessage(locale, known[1], known[0].exec(msg)?.groups)
+  if (code === 'unavailable') return formatMessage(locale, 'error.network')
   if (code === 'internal' || code === 'unknown') return formatMessage(locale, 'error.internal')
   if (code === 'not_found') return formatMessage(locale, 'error.notFound')
   if (code === 'permission_denied') return formatMessage(locale, 'error.permission')

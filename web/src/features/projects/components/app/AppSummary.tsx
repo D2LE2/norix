@@ -111,7 +111,7 @@ export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & {
 
 /** Why it failed, and the form to correct the most common cause: the name of the image. */
 function Failed({ app, base, busy, canDeploy, save, error, onRetry }: AppSectionProps & { onRetry: () => void }) {
-  const { t } = useLocale()
+  const { t, apiError } = useLocale()
   const git = fromGit(app)
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -120,7 +120,7 @@ function Failed({ app, base, busy, canDeploy, save, error, onRetry }: AppSection
   return (
     <section role="alert" className="rounded-2xl bg-err-wash p-(--nx-pad)">
       <h2 className="nx-card-title">{t(app.ready ? 'appDetail.failedStillRunning' : 'appDetail.failedNotRunning')}</h2>
-      {app.lastError ? <p className="nx-mono mt-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{app.lastError}</p> : null}
+      {app.lastError ? <p className="nx-mono mt-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{app.lastError.startsWith('variable "') ? apiError(app.lastError) : app.lastError}</p> : null}
       <form className="mt-4 flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
         {git ? null : (
           <Field>

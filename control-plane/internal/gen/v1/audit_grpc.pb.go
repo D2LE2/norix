@@ -19,6 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	AuditService_ListAuditEvents_FullMethodName = "/v1.AuditService/ListAuditEvents"
 	AuditService_ListAuditSinks_FullMethodName  = "/v1.AuditService/ListAuditSinks"
 	AuditService_SaveAuditSink_FullMethodName   = "/v1.AuditService/SaveAuditSink"
 	AuditService_DeleteAuditSink_FullMethodName = "/v1.AuditService/DeleteAuditSink"
@@ -28,6 +29,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type AuditServiceClient interface {
+	ListAuditEvents(ctx context.Context, in *ListAuditEventsRequest, opts ...grpc.CallOption) (*ListAuditEventsResponse, error)
 	ListAuditSinks(ctx context.Context, in *ListAuditSinksRequest, opts ...grpc.CallOption) (*ListAuditSinksResponse, error)
 	SaveAuditSink(ctx context.Context, in *SaveAuditSinkRequest, opts ...grpc.CallOption) (*SaveAuditSinkResponse, error)
 	DeleteAuditSink(ctx context.Context, in *DeleteAuditSinkRequest, opts ...grpc.CallOption) (*DeleteAuditSinkResponse, error)
@@ -39,6 +41,16 @@ type auditServiceClient struct {
 
 func NewAuditServiceClient(cc grpc.ClientConnInterface) AuditServiceClient {
 	return &auditServiceClient{cc}
+}
+
+func (c *auditServiceClient) ListAuditEvents(ctx context.Context, in *ListAuditEventsRequest, opts ...grpc.CallOption) (*ListAuditEventsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAuditEventsResponse)
+	err := c.cc.Invoke(ctx, AuditService_ListAuditEvents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *auditServiceClient) ListAuditSinks(ctx context.Context, in *ListAuditSinksRequest, opts ...grpc.CallOption) (*ListAuditSinksResponse, error) {
@@ -75,6 +87,7 @@ func (c *auditServiceClient) DeleteAuditSink(ctx context.Context, in *DeleteAudi
 // All implementations must embed UnimplementedAuditServiceServer
 // for forward compatibility.
 type AuditServiceServer interface {
+	ListAuditEvents(context.Context, *ListAuditEventsRequest) (*ListAuditEventsResponse, error)
 	ListAuditSinks(context.Context, *ListAuditSinksRequest) (*ListAuditSinksResponse, error)
 	SaveAuditSink(context.Context, *SaveAuditSinkRequest) (*SaveAuditSinkResponse, error)
 	DeleteAuditSink(context.Context, *DeleteAuditSinkRequest) (*DeleteAuditSinkResponse, error)
@@ -88,6 +101,9 @@ type AuditServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedAuditServiceServer struct{}
 
+func (UnimplementedAuditServiceServer) ListAuditEvents(context.Context, *ListAuditEventsRequest) (*ListAuditEventsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAuditEvents not implemented")
+}
 func (UnimplementedAuditServiceServer) ListAuditSinks(context.Context, *ListAuditSinksRequest) (*ListAuditSinksResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAuditSinks not implemented")
 }
@@ -116,6 +132,24 @@ func RegisterAuditServiceServer(s grpc.ServiceRegistrar, srv AuditServiceServer)
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&AuditService_ServiceDesc, srv)
+}
+
+func _AuditService_ListAuditEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAuditEventsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuditServiceServer).ListAuditEvents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuditService_ListAuditEvents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuditServiceServer).ListAuditEvents(ctx, req.(*ListAuditEventsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _AuditService_ListAuditSinks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -179,6 +213,10 @@ var AuditService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "v1.AuditService",
 	HandlerType: (*AuditServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListAuditEvents",
+			Handler:    _AuditService_ListAuditEvents_Handler,
+		},
 		{
 			MethodName: "ListAuditSinks",
 			Handler:    _AuditService_ListAuditSinks_Handler,

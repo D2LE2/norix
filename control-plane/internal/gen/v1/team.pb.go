@@ -2265,7 +2265,9 @@ type SecretStore struct {
 	ProjectId string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	Kind      string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"` // vault | aws
 	// What a person can see of its address.
-	Target        string `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
+	Target string `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
+	// Only with with_apps.
+	Apps          []*SecretStoreApp `protobuf:"bytes,6,rep,name=apps,proto3" json:"apps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2335,15 +2337,94 @@ func (x *SecretStore) GetTarget() string {
 	return ""
 }
 
+func (x *SecretStore) GetApps() []*SecretStoreApp {
+	if x != nil {
+		return x.Apps
+	}
+	return nil
+}
+
+// An app whose variables, its own or shared ones, come from a store.
+type SecretStoreApp struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	ProjectId string                 `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// PATH#KEY of each secret. Never a value.
+	Secrets       []string `protobuf:"bytes,4,rep,name=secrets,proto3" json:"secrets,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretStoreApp) Reset() {
+	*x = SecretStoreApp{}
+	mi := &file_v1_team_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretStoreApp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretStoreApp) ProtoMessage() {}
+
+func (x *SecretStoreApp) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_team_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretStoreApp.ProtoReflect.Descriptor instead.
+func (*SecretStoreApp) Descriptor() ([]byte, []int) {
+	return file_v1_team_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *SecretStoreApp) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SecretStoreApp) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SecretStoreApp) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *SecretStoreApp) GetSecrets() []string {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
 type ListSecretStoresRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Only for owners and admins.
+	WithApps      bool `protobuf:"varint,1,opt,name=with_apps,json=withApps,proto3" json:"with_apps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListSecretStoresRequest) Reset() {
 	*x = ListSecretStoresRequest{}
-	mi := &file_v1_team_proto_msgTypes[43]
+	mi := &file_v1_team_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2355,7 +2436,7 @@ func (x *ListSecretStoresRequest) String() string {
 func (*ListSecretStoresRequest) ProtoMessage() {}
 
 func (x *ListSecretStoresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[43]
+	mi := &file_v1_team_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2368,7 +2449,14 @@ func (x *ListSecretStoresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecretStoresRequest.ProtoReflect.Descriptor instead.
 func (*ListSecretStoresRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{43}
+	return file_v1_team_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *ListSecretStoresRequest) GetWithApps() bool {
+	if x != nil {
+		return x.WithApps
+	}
+	return false
 }
 
 type ListSecretStoresResponse struct {
@@ -2380,7 +2468,7 @@ type ListSecretStoresResponse struct {
 
 func (x *ListSecretStoresResponse) Reset() {
 	*x = ListSecretStoresResponse{}
-	mi := &file_v1_team_proto_msgTypes[44]
+	mi := &file_v1_team_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2392,7 +2480,7 @@ func (x *ListSecretStoresResponse) String() string {
 func (*ListSecretStoresResponse) ProtoMessage() {}
 
 func (x *ListSecretStoresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[44]
+	mi := &file_v1_team_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2405,7 +2493,7 @@ func (x *ListSecretStoresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecretStoresResponse.ProtoReflect.Descriptor instead.
 func (*ListSecretStoresResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{44}
+	return file_v1_team_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListSecretStoresResponse) GetStores() []*SecretStore {
@@ -2431,15 +2519,17 @@ type SaveSecretStoreRequest struct {
 	SecretAccessKey string `protobuf:"bytes,8,opt,name=secret_access_key,json=secretAccessKey,proto3" json:"secret_access_key,omitempty"`
 	// Vault, with the identity of Norix instead of an AppRole (#491): the role of its JWT method, and for whom the
 	// token is. Norix signs it, so there is no key to save.
-	JwtRole       string `protobuf:"bytes,9,opt,name=jwt_role,json=jwtRole,proto3" json:"jwt_role,omitempty"`
-	JwtAudience   string `protobuf:"bytes,10,opt,name=jwt_audience,json=jwtAudience,proto3" json:"jwt_audience,omitempty"`
+	JwtRole     string `protobuf:"bytes,9,opt,name=jwt_role,json=jwtRole,proto3" json:"jwt_role,omitempty"`
+	JwtAudience string `protobuf:"bytes,10,opt,name=jwt_audience,json=jwtAudience,proto3" json:"jwt_audience,omitempty"`
+	// Enter the store first, and save nothing if it does not let Norix in.
+	Check         bool `protobuf:"varint,11,opt,name=check,proto3" json:"check,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SaveSecretStoreRequest) Reset() {
 	*x = SaveSecretStoreRequest{}
-	mi := &file_v1_team_proto_msgTypes[45]
+	mi := &file_v1_team_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2451,7 +2541,7 @@ func (x *SaveSecretStoreRequest) String() string {
 func (*SaveSecretStoreRequest) ProtoMessage() {}
 
 func (x *SaveSecretStoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[45]
+	mi := &file_v1_team_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2464,7 +2554,7 @@ func (x *SaveSecretStoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveSecretStoreRequest.ProtoReflect.Descriptor instead.
 func (*SaveSecretStoreRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{45}
+	return file_v1_team_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SaveSecretStoreRequest) GetStore() *SecretStore {
@@ -2537,6 +2627,13 @@ func (x *SaveSecretStoreRequest) GetJwtAudience() string {
 	return ""
 }
 
+func (x *SaveSecretStoreRequest) GetCheck() bool {
+	if x != nil {
+		return x.Check
+	}
+	return false
+}
+
 type SaveSecretStoreResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Store         *SecretStore           `protobuf:"bytes,1,opt,name=store,proto3" json:"store,omitempty"`
@@ -2546,7 +2643,7 @@ type SaveSecretStoreResponse struct {
 
 func (x *SaveSecretStoreResponse) Reset() {
 	*x = SaveSecretStoreResponse{}
-	mi := &file_v1_team_proto_msgTypes[46]
+	mi := &file_v1_team_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2558,7 +2655,7 @@ func (x *SaveSecretStoreResponse) String() string {
 func (*SaveSecretStoreResponse) ProtoMessage() {}
 
 func (x *SaveSecretStoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[46]
+	mi := &file_v1_team_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2571,7 +2668,7 @@ func (x *SaveSecretStoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveSecretStoreResponse.ProtoReflect.Descriptor instead.
 func (*SaveSecretStoreResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{46}
+	return file_v1_team_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SaveSecretStoreResponse) GetStore() *SecretStore {
@@ -2592,7 +2689,7 @@ type DeleteSecretStoreRequest struct {
 
 func (x *DeleteSecretStoreRequest) Reset() {
 	*x = DeleteSecretStoreRequest{}
-	mi := &file_v1_team_proto_msgTypes[47]
+	mi := &file_v1_team_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2604,7 +2701,7 @@ func (x *DeleteSecretStoreRequest) String() string {
 func (*DeleteSecretStoreRequest) ProtoMessage() {}
 
 func (x *DeleteSecretStoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[47]
+	mi := &file_v1_team_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2617,7 +2714,7 @@ func (x *DeleteSecretStoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSecretStoreRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSecretStoreRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{47}
+	return file_v1_team_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *DeleteSecretStoreRequest) GetName() string {
@@ -2642,7 +2739,7 @@ type DeleteSecretStoreResponse struct {
 
 func (x *DeleteSecretStoreResponse) Reset() {
 	*x = DeleteSecretStoreResponse{}
-	mi := &file_v1_team_proto_msgTypes[48]
+	mi := &file_v1_team_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2654,7 +2751,7 @@ func (x *DeleteSecretStoreResponse) String() string {
 func (*DeleteSecretStoreResponse) ProtoMessage() {}
 
 func (x *DeleteSecretStoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[48]
+	mi := &file_v1_team_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2667,22 +2764,23 @@ func (x *DeleteSecretStoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSecretStoreResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSecretStoreResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{48}
+	return file_v1_team_proto_rawDescGZIP(), []int{49}
 }
 
 // Reads one secret to see if the store works. The answer does not have the value.
 type CheckSecretStoreRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	Key           string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Empty: only see if the store lets Norix in.
+	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Key           string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CheckSecretStoreRequest) Reset() {
 	*x = CheckSecretStoreRequest{}
-	mi := &file_v1_team_proto_msgTypes[49]
+	mi := &file_v1_team_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2694,7 +2792,7 @@ func (x *CheckSecretStoreRequest) String() string {
 func (*CheckSecretStoreRequest) ProtoMessage() {}
 
 func (x *CheckSecretStoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[49]
+	mi := &file_v1_team_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2707,7 +2805,7 @@ func (x *CheckSecretStoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckSecretStoreRequest.ProtoReflect.Descriptor instead.
 func (*CheckSecretStoreRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{49}
+	return file_v1_team_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *CheckSecretStoreRequest) GetName() string {
@@ -2739,7 +2837,7 @@ type CheckSecretStoreResponse struct {
 
 func (x *CheckSecretStoreResponse) Reset() {
 	*x = CheckSecretStoreResponse{}
-	mi := &file_v1_team_proto_msgTypes[50]
+	mi := &file_v1_team_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2751,7 +2849,7 @@ func (x *CheckSecretStoreResponse) String() string {
 func (*CheckSecretStoreResponse) ProtoMessage() {}
 
 func (x *CheckSecretStoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[50]
+	mi := &file_v1_team_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2764,7 +2862,7 @@ func (x *CheckSecretStoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckSecretStoreResponse.ProtoReflect.Descriptor instead.
 func (*CheckSecretStoreResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{50}
+	return file_v1_team_proto_rawDescGZIP(), []int{51}
 }
 
 // Deploys again the apps that use a store, so they get the new values.
@@ -2777,7 +2875,7 @@ type RedeploySecretStoreAppsRequest struct {
 
 func (x *RedeploySecretStoreAppsRequest) Reset() {
 	*x = RedeploySecretStoreAppsRequest{}
-	mi := &file_v1_team_proto_msgTypes[51]
+	mi := &file_v1_team_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2789,7 +2887,7 @@ func (x *RedeploySecretStoreAppsRequest) String() string {
 func (*RedeploySecretStoreAppsRequest) ProtoMessage() {}
 
 func (x *RedeploySecretStoreAppsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[51]
+	mi := &file_v1_team_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2802,7 +2900,7 @@ func (x *RedeploySecretStoreAppsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeploySecretStoreAppsRequest.ProtoReflect.Descriptor instead.
 func (*RedeploySecretStoreAppsRequest) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{51}
+	return file_v1_team_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *RedeploySecretStoreAppsRequest) GetName() string {
@@ -2823,7 +2921,7 @@ type RedeploySecretStoreAppsResponse struct {
 
 func (x *RedeploySecretStoreAppsResponse) Reset() {
 	*x = RedeploySecretStoreAppsResponse{}
-	mi := &file_v1_team_proto_msgTypes[52]
+	mi := &file_v1_team_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2835,7 +2933,7 @@ func (x *RedeploySecretStoreAppsResponse) String() string {
 func (*RedeploySecretStoreAppsResponse) ProtoMessage() {}
 
 func (x *RedeploySecretStoreAppsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_v1_team_proto_msgTypes[52]
+	mi := &file_v1_team_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2848,7 +2946,7 @@ func (x *RedeploySecretStoreAppsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeploySecretStoreAppsResponse.ProtoReflect.Descriptor instead.
 func (*RedeploySecretStoreAppsResponse) Descriptor() ([]byte, []int) {
-	return file_v1_team_proto_rawDescGZIP(), []int{52}
+	return file_v1_team_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *RedeploySecretStoreAppsResponse) GetDeployed() []string {
@@ -3016,17 +3114,25 @@ const file_v1_team_proto_rawDesc = "" +
 	"\x12unused_shared_keys\x18\x06 \x03(\v2!.v1.SharedVariableCatalogStatItemR\x10unusedSharedKeys\x1a>\n" +
 	"\x10KeysByScopeEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"|\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xa4\x01\n" +
 	"\vSecretStore\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x03 \x01(\tR\tprojectId\x12\x12\n" +
 	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x16\n" +
-	"\x06target\x18\x05 \x01(\tR\x06target\"\x19\n" +
-	"\x17ListSecretStoresRequest\"C\n" +
+	"\x06target\x18\x05 \x01(\tR\x06target\x12&\n" +
+	"\x04apps\x18\x06 \x03(\v2\x12.v1.SecretStoreAppR\x04apps\"m\n" +
+	"\x0eSecretStoreApp\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tR\tprojectId\x12\x18\n" +
+	"\asecrets\x18\x04 \x03(\tR\asecrets\"6\n" +
+	"\x17ListSecretStoresRequest\x12\x1b\n" +
+	"\twith_apps\x18\x01 \x01(\bR\bwithApps\"C\n" +
 	"\x18ListSecretStoresResponse\x12'\n" +
-	"\x06stores\x18\x01 \x03(\v2\x0f.v1.SecretStoreR\x06stores\"\xd3\x02\n" +
+	"\x06stores\x18\x01 \x03(\v2\x0f.v1.SecretStoreR\x06stores\"\xe9\x02\n" +
 	"\x16SaveSecretStoreRequest\x12%\n" +
 	"\x05store\x18\x01 \x01(\v2\x0f.v1.SecretStoreR\x05store\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1c\n" +
@@ -3038,7 +3144,8 @@ const file_v1_team_proto_rawDesc = "" +
 	"\x11secret_access_key\x18\b \x01(\tR\x0fsecretAccessKey\x12\x19\n" +
 	"\bjwt_role\x18\t \x01(\tR\ajwtRole\x12!\n" +
 	"\fjwt_audience\x18\n" +
-	" \x01(\tR\vjwtAudience\"@\n" +
+	" \x01(\tR\vjwtAudience\x12\x14\n" +
+	"\x05check\x18\v \x01(\bR\x05check\"@\n" +
 	"\x17SaveSecretStoreResponse\x12%\n" +
 	"\x05store\x18\x01 \x01(\v2\x0f.v1.SecretStoreR\x05store\"D\n" +
 	"\x18DeleteSecretStoreRequest\x12\x12\n" +
@@ -3095,7 +3202,7 @@ func file_v1_team_proto_rawDescGZIP() []byte {
 	return file_v1_team_proto_rawDescData
 }
 
-var file_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
+var file_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_v1_team_proto_goTypes = []any{
 	(*Team)(nil),                                     // 0: v1.Team
 	(*TeamMember)(nil),                               // 1: v1.TeamMember
@@ -3140,21 +3247,22 @@ var file_v1_team_proto_goTypes = []any{
 	(*GetSharedVariableUsageStatsRequest)(nil),       // 40: v1.GetSharedVariableUsageStatsRequest
 	(*GetSharedVariableUsageStatsResponse)(nil),      // 41: v1.GetSharedVariableUsageStatsResponse
 	(*SecretStore)(nil),                              // 42: v1.SecretStore
-	(*ListSecretStoresRequest)(nil),                  // 43: v1.ListSecretStoresRequest
-	(*ListSecretStoresResponse)(nil),                 // 44: v1.ListSecretStoresResponse
-	(*SaveSecretStoreRequest)(nil),                   // 45: v1.SaveSecretStoreRequest
-	(*SaveSecretStoreResponse)(nil),                  // 46: v1.SaveSecretStoreResponse
-	(*DeleteSecretStoreRequest)(nil),                 // 47: v1.DeleteSecretStoreRequest
-	(*DeleteSecretStoreResponse)(nil),                // 48: v1.DeleteSecretStoreResponse
-	(*CheckSecretStoreRequest)(nil),                  // 49: v1.CheckSecretStoreRequest
-	(*CheckSecretStoreResponse)(nil),                 // 50: v1.CheckSecretStoreResponse
-	(*RedeploySecretStoreAppsRequest)(nil),           // 51: v1.RedeploySecretStoreAppsRequest
-	(*RedeploySecretStoreAppsResponse)(nil),          // 52: v1.RedeploySecretStoreAppsResponse
-	nil,                                              // 53: v1.SSOProvider.MetadataEntry
-	nil,                                              // 54: v1.GetSharedVariableUsageStatsResponse.KeysByScopeEntry
+	(*SecretStoreApp)(nil),                           // 43: v1.SecretStoreApp
+	(*ListSecretStoresRequest)(nil),                  // 44: v1.ListSecretStoresRequest
+	(*ListSecretStoresResponse)(nil),                 // 45: v1.ListSecretStoresResponse
+	(*SaveSecretStoreRequest)(nil),                   // 46: v1.SaveSecretStoreRequest
+	(*SaveSecretStoreResponse)(nil),                  // 47: v1.SaveSecretStoreResponse
+	(*DeleteSecretStoreRequest)(nil),                 // 48: v1.DeleteSecretStoreRequest
+	(*DeleteSecretStoreResponse)(nil),                // 49: v1.DeleteSecretStoreResponse
+	(*CheckSecretStoreRequest)(nil),                  // 50: v1.CheckSecretStoreRequest
+	(*CheckSecretStoreResponse)(nil),                 // 51: v1.CheckSecretStoreResponse
+	(*RedeploySecretStoreAppsRequest)(nil),           // 52: v1.RedeploySecretStoreAppsRequest
+	(*RedeploySecretStoreAppsResponse)(nil),          // 53: v1.RedeploySecretStoreAppsResponse
+	nil,                                              // 54: v1.SSOProvider.MetadataEntry
+	nil,                                              // 55: v1.GetSharedVariableUsageStatsResponse.KeysByScopeEntry
 }
 var file_v1_team_proto_depIdxs = []int32{
-	53, // 0: v1.SSOProvider.metadata:type_name -> v1.SSOProvider.MetadataEntry
+	54, // 0: v1.SSOProvider.metadata:type_name -> v1.SSOProvider.MetadataEntry
 	0,  // 1: v1.ListTeamsResponse.teams:type_name -> v1.Team
 	0,  // 2: v1.CreateTeamResponse.team:type_name -> v1.Team
 	1,  // 3: v1.AddTeamMemberResponse.member:type_name -> v1.TeamMember
@@ -3170,61 +3278,62 @@ var file_v1_team_proto_depIdxs = []int32{
 	25, // 13: v1.UpsertOrganizationSharedVariableResponse.entry:type_name -> v1.SharedVariableEntry
 	25, // 14: v1.ListTeamSharedVariablesResponse.entries:type_name -> v1.SharedVariableEntry
 	25, // 15: v1.UpsertTeamSharedVariableResponse.entry:type_name -> v1.SharedVariableEntry
-	54, // 16: v1.GetSharedVariableUsageStatsResponse.keys_by_scope:type_name -> v1.GetSharedVariableUsageStatsResponse.KeysByScopeEntry
+	55, // 16: v1.GetSharedVariableUsageStatsResponse.keys_by_scope:type_name -> v1.GetSharedVariableUsageStatsResponse.KeysByScopeEntry
 	38, // 17: v1.GetSharedVariableUsageStatsResponse.top_keys_by_ref_count:type_name -> v1.SharedVariableKeyUsage
 	39, // 18: v1.GetSharedVariableUsageStatsResponse.unused_shared_keys:type_name -> v1.SharedVariableCatalogStatItem
-	42, // 19: v1.ListSecretStoresResponse.stores:type_name -> v1.SecretStore
-	42, // 20: v1.SaveSecretStoreRequest.store:type_name -> v1.SecretStore
-	42, // 21: v1.SaveSecretStoreResponse.store:type_name -> v1.SecretStore
-	43, // 22: v1.TeamService.ListSecretStores:input_type -> v1.ListSecretStoresRequest
-	45, // 23: v1.TeamService.SaveSecretStore:input_type -> v1.SaveSecretStoreRequest
-	47, // 24: v1.TeamService.DeleteSecretStore:input_type -> v1.DeleteSecretStoreRequest
-	49, // 25: v1.TeamService.CheckSecretStore:input_type -> v1.CheckSecretStoreRequest
-	51, // 26: v1.TeamService.RedeploySecretStoreApps:input_type -> v1.RedeploySecretStoreAppsRequest
-	5,  // 27: v1.TeamService.ListTeams:input_type -> v1.ListTeamsRequest
-	7,  // 28: v1.TeamService.CreateTeam:input_type -> v1.CreateTeamRequest
-	9,  // 29: v1.TeamService.AddTeamMember:input_type -> v1.AddTeamMemberRequest
-	11, // 30: v1.TeamService.ListTeamMembers:input_type -> v1.ListTeamMembersRequest
-	13, // 31: v1.TeamService.SetTeamQuota:input_type -> v1.SetTeamQuotaRequest
-	15, // 32: v1.TeamService.GetTeamUsage:input_type -> v1.GetTeamUsageRequest
-	17, // 33: v1.TeamService.ListSSOProviders:input_type -> v1.ListSSOProvidersRequest
-	19, // 34: v1.TeamService.UpsertSSOProvider:input_type -> v1.UpsertSSOProviderRequest
-	21, // 35: v1.TeamService.EnableTOTP:input_type -> v1.EnableTOTPRequest
-	23, // 36: v1.TeamService.VerifyTOTP:input_type -> v1.VerifyTOTPRequest
-	26, // 37: v1.TeamService.ListOrganizationSharedVariables:input_type -> v1.ListOrganizationSharedVariablesRequest
-	28, // 38: v1.TeamService.UpsertOrganizationSharedVariable:input_type -> v1.UpsertOrganizationSharedVariableRequest
-	30, // 39: v1.TeamService.DeleteOrganizationSharedVariable:input_type -> v1.DeleteOrganizationSharedVariableRequest
-	32, // 40: v1.TeamService.ListTeamSharedVariables:input_type -> v1.ListTeamSharedVariablesRequest
-	34, // 41: v1.TeamService.UpsertTeamSharedVariable:input_type -> v1.UpsertTeamSharedVariableRequest
-	36, // 42: v1.TeamService.DeleteTeamSharedVariable:input_type -> v1.DeleteTeamSharedVariableRequest
-	40, // 43: v1.TeamService.GetSharedVariableUsageStats:input_type -> v1.GetSharedVariableUsageStatsRequest
-	44, // 44: v1.TeamService.ListSecretStores:output_type -> v1.ListSecretStoresResponse
-	46, // 45: v1.TeamService.SaveSecretStore:output_type -> v1.SaveSecretStoreResponse
-	48, // 46: v1.TeamService.DeleteSecretStore:output_type -> v1.DeleteSecretStoreResponse
-	50, // 47: v1.TeamService.CheckSecretStore:output_type -> v1.CheckSecretStoreResponse
-	52, // 48: v1.TeamService.RedeploySecretStoreApps:output_type -> v1.RedeploySecretStoreAppsResponse
-	6,  // 49: v1.TeamService.ListTeams:output_type -> v1.ListTeamsResponse
-	8,  // 50: v1.TeamService.CreateTeam:output_type -> v1.CreateTeamResponse
-	10, // 51: v1.TeamService.AddTeamMember:output_type -> v1.AddTeamMemberResponse
-	12, // 52: v1.TeamService.ListTeamMembers:output_type -> v1.ListTeamMembersResponse
-	14, // 53: v1.TeamService.SetTeamQuota:output_type -> v1.SetTeamQuotaResponse
-	16, // 54: v1.TeamService.GetTeamUsage:output_type -> v1.GetTeamUsageResponse
-	18, // 55: v1.TeamService.ListSSOProviders:output_type -> v1.ListSSOProvidersResponse
-	20, // 56: v1.TeamService.UpsertSSOProvider:output_type -> v1.UpsertSSOProviderResponse
-	22, // 57: v1.TeamService.EnableTOTP:output_type -> v1.EnableTOTPResponse
-	24, // 58: v1.TeamService.VerifyTOTP:output_type -> v1.VerifyTOTPResponse
-	27, // 59: v1.TeamService.ListOrganizationSharedVariables:output_type -> v1.ListOrganizationSharedVariablesResponse
-	29, // 60: v1.TeamService.UpsertOrganizationSharedVariable:output_type -> v1.UpsertOrganizationSharedVariableResponse
-	31, // 61: v1.TeamService.DeleteOrganizationSharedVariable:output_type -> v1.DeleteOrganizationSharedVariableResponse
-	33, // 62: v1.TeamService.ListTeamSharedVariables:output_type -> v1.ListTeamSharedVariablesResponse
-	35, // 63: v1.TeamService.UpsertTeamSharedVariable:output_type -> v1.UpsertTeamSharedVariableResponse
-	37, // 64: v1.TeamService.DeleteTeamSharedVariable:output_type -> v1.DeleteTeamSharedVariableResponse
-	41, // 65: v1.TeamService.GetSharedVariableUsageStats:output_type -> v1.GetSharedVariableUsageStatsResponse
-	44, // [44:66] is the sub-list for method output_type
-	22, // [22:44] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	43, // 19: v1.SecretStore.apps:type_name -> v1.SecretStoreApp
+	42, // 20: v1.ListSecretStoresResponse.stores:type_name -> v1.SecretStore
+	42, // 21: v1.SaveSecretStoreRequest.store:type_name -> v1.SecretStore
+	42, // 22: v1.SaveSecretStoreResponse.store:type_name -> v1.SecretStore
+	44, // 23: v1.TeamService.ListSecretStores:input_type -> v1.ListSecretStoresRequest
+	46, // 24: v1.TeamService.SaveSecretStore:input_type -> v1.SaveSecretStoreRequest
+	48, // 25: v1.TeamService.DeleteSecretStore:input_type -> v1.DeleteSecretStoreRequest
+	50, // 26: v1.TeamService.CheckSecretStore:input_type -> v1.CheckSecretStoreRequest
+	52, // 27: v1.TeamService.RedeploySecretStoreApps:input_type -> v1.RedeploySecretStoreAppsRequest
+	5,  // 28: v1.TeamService.ListTeams:input_type -> v1.ListTeamsRequest
+	7,  // 29: v1.TeamService.CreateTeam:input_type -> v1.CreateTeamRequest
+	9,  // 30: v1.TeamService.AddTeamMember:input_type -> v1.AddTeamMemberRequest
+	11, // 31: v1.TeamService.ListTeamMembers:input_type -> v1.ListTeamMembersRequest
+	13, // 32: v1.TeamService.SetTeamQuota:input_type -> v1.SetTeamQuotaRequest
+	15, // 33: v1.TeamService.GetTeamUsage:input_type -> v1.GetTeamUsageRequest
+	17, // 34: v1.TeamService.ListSSOProviders:input_type -> v1.ListSSOProvidersRequest
+	19, // 35: v1.TeamService.UpsertSSOProvider:input_type -> v1.UpsertSSOProviderRequest
+	21, // 36: v1.TeamService.EnableTOTP:input_type -> v1.EnableTOTPRequest
+	23, // 37: v1.TeamService.VerifyTOTP:input_type -> v1.VerifyTOTPRequest
+	26, // 38: v1.TeamService.ListOrganizationSharedVariables:input_type -> v1.ListOrganizationSharedVariablesRequest
+	28, // 39: v1.TeamService.UpsertOrganizationSharedVariable:input_type -> v1.UpsertOrganizationSharedVariableRequest
+	30, // 40: v1.TeamService.DeleteOrganizationSharedVariable:input_type -> v1.DeleteOrganizationSharedVariableRequest
+	32, // 41: v1.TeamService.ListTeamSharedVariables:input_type -> v1.ListTeamSharedVariablesRequest
+	34, // 42: v1.TeamService.UpsertTeamSharedVariable:input_type -> v1.UpsertTeamSharedVariableRequest
+	36, // 43: v1.TeamService.DeleteTeamSharedVariable:input_type -> v1.DeleteTeamSharedVariableRequest
+	40, // 44: v1.TeamService.GetSharedVariableUsageStats:input_type -> v1.GetSharedVariableUsageStatsRequest
+	45, // 45: v1.TeamService.ListSecretStores:output_type -> v1.ListSecretStoresResponse
+	47, // 46: v1.TeamService.SaveSecretStore:output_type -> v1.SaveSecretStoreResponse
+	49, // 47: v1.TeamService.DeleteSecretStore:output_type -> v1.DeleteSecretStoreResponse
+	51, // 48: v1.TeamService.CheckSecretStore:output_type -> v1.CheckSecretStoreResponse
+	53, // 49: v1.TeamService.RedeploySecretStoreApps:output_type -> v1.RedeploySecretStoreAppsResponse
+	6,  // 50: v1.TeamService.ListTeams:output_type -> v1.ListTeamsResponse
+	8,  // 51: v1.TeamService.CreateTeam:output_type -> v1.CreateTeamResponse
+	10, // 52: v1.TeamService.AddTeamMember:output_type -> v1.AddTeamMemberResponse
+	12, // 53: v1.TeamService.ListTeamMembers:output_type -> v1.ListTeamMembersResponse
+	14, // 54: v1.TeamService.SetTeamQuota:output_type -> v1.SetTeamQuotaResponse
+	16, // 55: v1.TeamService.GetTeamUsage:output_type -> v1.GetTeamUsageResponse
+	18, // 56: v1.TeamService.ListSSOProviders:output_type -> v1.ListSSOProvidersResponse
+	20, // 57: v1.TeamService.UpsertSSOProvider:output_type -> v1.UpsertSSOProviderResponse
+	22, // 58: v1.TeamService.EnableTOTP:output_type -> v1.EnableTOTPResponse
+	24, // 59: v1.TeamService.VerifyTOTP:output_type -> v1.VerifyTOTPResponse
+	27, // 60: v1.TeamService.ListOrganizationSharedVariables:output_type -> v1.ListOrganizationSharedVariablesResponse
+	29, // 61: v1.TeamService.UpsertOrganizationSharedVariable:output_type -> v1.UpsertOrganizationSharedVariableResponse
+	31, // 62: v1.TeamService.DeleteOrganizationSharedVariable:output_type -> v1.DeleteOrganizationSharedVariableResponse
+	33, // 63: v1.TeamService.ListTeamSharedVariables:output_type -> v1.ListTeamSharedVariablesResponse
+	35, // 64: v1.TeamService.UpsertTeamSharedVariable:output_type -> v1.UpsertTeamSharedVariableResponse
+	37, // 65: v1.TeamService.DeleteTeamSharedVariable:output_type -> v1.DeleteTeamSharedVariableResponse
+	41, // 66: v1.TeamService.GetSharedVariableUsageStats:output_type -> v1.GetSharedVariableUsageStatsResponse
+	45, // [45:67] is the sub-list for method output_type
+	23, // [23:45] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_v1_team_proto_init() }
@@ -3238,7 +3347,7 @@ func file_v1_team_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_team_proto_rawDesc), len(file_v1_team_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   55,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

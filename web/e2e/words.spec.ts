@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { findLiterals } from './literals'
 import { es } from '../src/shared/i18n/es'
+import '../src/shared/i18n/outside'
+import '../src/shared/i18n/sandboxes'
 import { loadMessages, localizeApiError, messages } from '../src/shared/i18n/messages'
 
 // The words of the panel are listed in web/design/NORIX_UI.md. These are the ones that it stopped using.
@@ -26,6 +28,8 @@ test('an error of the API says “app”, like the rest of the panel', async () 
   expect(localizeApiError('en', new Error('[invalid_argument] volume "x" is not declared on this workload')))
     .toBe('volume "x" is not declared on this app')
   expect(localizeApiError('es', new Error('[failed_precondition] unschedulable: no node'))).toContain('Mira en Nodos')
+  // The other key of the panel is not the reason when a store of outside does not answer (#483).
+  expect(localizeApiError('en', new Error('variable "URL" cannot be read from the store "vault": the store does not answer (SECRET_STORE_DOWN)'))).toContain('vault does not answer')
   // Hosted mode (#677): the messages of control-plane/internal/db/hosted_mode.go.
   expect(localizeApiError('es', new Error('[failed_precondition] unschedulable: this panel runs nothing on its own server and no other node is connected; connect one in Nodes'))).toContain('Conecta uno en Nodos')
   expect(localizeApiError('es', new Error('[failed_precondition] this panel does not copy repositories to its own server: deploy the Compose file without looking at its services first'))).toContain('Puedes desplegar ya')

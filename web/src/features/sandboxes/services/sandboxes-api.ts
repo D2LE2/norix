@@ -1,28 +1,81 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { sandboxClient } from '../../../api/clients'
 import {
+  CloseSandboxPortRequestSchema,
   CreateSandboxRequestSchema,
+  DeleteSandboxFileRequestSchema,
   DestroySandboxRequestSchema,
+  ExposeSandboxPortRequestSchema,
+  ExtendSandboxRequestSchema,
+  GetSandboxPlaceRequestSchema,
+  GetSandboxRequestSchema,
+  ListSandboxAgentsRequestSchema,
   ListSandboxesRequestSchema,
+  ListSandboxFilesRequestSchema,
+  SandboxState,
+  SetSandboxEgressRequestSchema,
+  StartSandboxRequestSchema,
+  StopSandboxRequestSchema,
   type Sandbox,
 } from '../../../gen/v1/sandbox_pb'
+import { sessionStore } from '../../auth/services/session'
 
-/** Sandboxes that can still be used, and if the server of the panel can start new ones. */
+const ended = (item: Sandbox) => [SandboxState.EXPIRED, SandboxState.DELETED].includes(item.state) || ['destroyed', 'expired'].includes(item.status)
+
+/** Sandboxes that can still be used, and if there is a place to start new ones. */
 export async function listSandboxes(): Promise<{ sandboxes: Sandbox[]; available: boolean }> {
   const { sandboxes, available } = await sandboxClient.listSandboxes(create(ListSandboxesRequestSchema, {}))
-  return {
-    available,
-    // `warm-`: prepared in advance by the panel, nobody asked for them yet.
-    sandboxes: sandboxes.filter((item) => !['destroyed', 'expired'].includes(item.status) && !item.name.startsWith('warm-')),
-  }
+  // `warm-`: prepared in advance by the panel, nobody asked for them yet.
+  return { available, sandboxes: sandboxes.filter((item) => !ended(item) && !item.name.startsWith('warm-')) }
 }
 
-export async function createSandbox(input: { projectId: string; name: string; template: string; ttlSeconds: number }): Promise<Sandbox> {
+/** `sandbox` is null when it ended. */
+export async function getSandbox(id: string) {
+  const { sandbox, portsAvailable } = await sandboxClient.getSandbox(create(GetSandboxRequestSchema, { id }))
+  return { sandbox: sandbox && !ended(sandbox) ? sandbox : null, portsAvailable }
+}
+
+export async function createSandbox(input: MessageInitShape<typeof CreateSandboxRequestSchema>): Promise<Sandbox> {
   const response = await sandboxClient.createSandbox(create(CreateSandboxRequestSchema, input))
   if (!response.sandbox) throw new Error('empty answer')
   return response.sandbox
 }
 
-export async function destroySandbox(id: string): Promise<void> {
-  await sandboxClient.destroySandbox(create(DestroySandboxRequestSchema, { id }))
+/** Where it would start now. The error says why nobody can take it. */
+export const getPlace = (input: MessageInitShape<typeof GetSandboxPlaceRequestSchema>) => sandboxClient.getSandboxPlace(create(GetSandboxPlaceRequestSchema, input))
+export const listAgents = async () => (await sandboxClient.listSandboxAgents(create(ListSandboxAgentsRequestSchema))).agents
+export const startSandbox = (id: string) => sandboxClient.startSandbox(create(StartSandboxRequestSchema, { id }))
+export const stopSandbox = (id: string) => sandboxClient.stopSandbox(create(StopSandboxRequestSchema, { id }))
+export const extendSandbox = (id: string, ttlSeconds: number) => sandboxClient.extendSandbox(create(ExtendSandboxRequestSchema, { id, ttlSeconds }))
+export const destroySandbox = (id: string) => sandboxClient.destroySandbox(create(DestroySandboxRequestSchema, { id }))
+/** It answers when the node has the new rules. */
+export const setEgress = (id: string, egressMode: string, egressAllow: string[]) => sandboxClient.setSandboxEgress(create(SetSandboxEgressRequestSchema, { id, egressMode, egressAllow }))
+export const openPort = async (id: string, port: number, access: string) => (await sandboxClient.exposeSandboxPort(create(ExposeSandboxPortRequestSchema, { id, port, access }))).port
+export const closePort = (id: string, port: number) => sandboxClient.closeSandboxPort(create(CloseSandboxPortRequestSchema, { id, port }))
+export const listFiles = (id: string, path: string) => sandboxClient.listSandboxFiles(create(ListSandboxFilesRequestSchema, { id, path }))
+export const deleteFile = (id: string, path: string, recursive: boolean) => sandboxClient.deleteSandboxFile(create(DeleteSandboxFileRequestSchema, { id, path, recursive }))
+
+/** The contents go in HTTP, with the session of the person. */
+async function file(id: string, path: string, init?: RequestInit) {
+  const response = await fetch(`/api/sandboxes/${encodeURIComponent(id)}/files?path=${encodeURIComponent(path)}`, { ...init, headers: { Authorization: `Bearer ${sessionStore.getToken() ?? ''}` } })
+  if (response.ok) return response
+  const text = (await response.text()).trim()
+  let message = text
+  try {
+    message = (JSON.parse(text) as { message?: string }).message ?? text
+  } catch {
+    /* it is plain text */
+  }
+  throw new Error(message || 'empty answer')
+}
+
+export const uploadFile = (id: string, path: string, body: File) => file(id, path, { method: 'PUT', body })
+
+export async function downloadFile(id: string, path: string, name: string) {
+  const address = URL.createObjectURL(await (await file(id, path)).blob())
+  const link = document.createElement('a')
+  link.href = address
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(address)
 }

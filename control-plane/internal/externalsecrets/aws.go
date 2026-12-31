@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -18,6 +20,18 @@ import (
 type aws struct {
 	config Config
 	client *http.Client
+}
+
+// errNoPolicy: AWS knows who asks, and its policy does not reach the secret.
+var errNoPolicy = fmt.Errorf("%w", ErrDenied)
+
+// Enter asks for a secret that nobody has: a good key usually has no permission for anything else.
+func (a *aws) Enter(ctx context.Context) error {
+	_, err := a.Get(ctx, "norix-check", "")
+	if errors.Is(err, ErrNotFound) || err == errNoPolicy {
+		return nil
+	}
+	return err
 }
 
 func (a *aws) Get(ctx context.Context, path, key string) (string, error) {
@@ -52,6 +66,8 @@ func (a *aws) Get(ctx context.Context, path, key string) (string, error) {
 		return "", ErrNotFound
 	case status == http.StatusTooManyRequests || strings.HasSuffix(secret.Type, "ThrottlingException"):
 		return "", ErrDown
+	case strings.HasSuffix(secret.Type, "AccessDeniedException"):
+		return "", errNoPolicy
 	case status != http.StatusOK:
 		return "", ErrDenied
 	case secret.SecretString == nil:

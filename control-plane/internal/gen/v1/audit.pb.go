@@ -451,6 +451,207 @@ func (*DeleteAuditSinkResponse) Descriptor() ([]byte, []int) {
 	return file_v1_audit_proto_rawDescGZIP(), []int{6}
 }
 
+// Something that somebody did, or that Norix did alone.
+type AuditEvent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	At    int64                  `protobuf:"varint,2,opt,name=at,proto3" json:"at,omitempty"`
+	// Empty: Norix did it.
+	ActorEmail   string `protobuf:"bytes,3,opt,name=actor_email,json=actorEmail,proto3" json:"actor_email,omitempty"`
+	ActorName    string `protobuf:"bytes,4,opt,name=actor_name,json=actorName,proto3" json:"actor_name,omitempty"`
+	Action       string `protobuf:"bytes,5,opt,name=action,proto3" json:"action,omitempty"`
+	ResourceType string `protobuf:"bytes,6,opt,name=resource_type,json=resourceType,proto3" json:"resource_type,omitempty"`
+	ResourceId   string `protobuf:"bytes,7,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
+	// Empty when it does not have one, or it no longer exists.
+	ResourceName  string `protobuf:"bytes,8,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuditEvent) Reset() {
+	*x = AuditEvent{}
+	mi := &file_v1_audit_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuditEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuditEvent) ProtoMessage() {}
+
+func (x *AuditEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_audit_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuditEvent.ProtoReflect.Descriptor instead.
+func (*AuditEvent) Descriptor() ([]byte, []int) {
+	return file_v1_audit_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AuditEvent) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *AuditEvent) GetAt() int64 {
+	if x != nil {
+		return x.At
+	}
+	return 0
+}
+
+func (x *AuditEvent) GetActorEmail() string {
+	if x != nil {
+		return x.ActorEmail
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetActorName() string {
+	if x != nil {
+		return x.ActorName
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetResourceType() string {
+	if x != nil {
+		return x.ResourceType
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetResourceId() string {
+	if x != nil {
+		return x.ResourceId
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetResourceName() string {
+	if x != nil {
+		return x.ResourceName
+	}
+	return ""
+}
+
+type ListAuditEventsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ones before this one, to see older events. 0: the last ones.
+	BeforeId      int64 `protobuf:"varint,1,opt,name=before_id,json=beforeId,proto3" json:"before_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAuditEventsRequest) Reset() {
+	*x = ListAuditEventsRequest{}
+	mi := &file_v1_audit_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAuditEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAuditEventsRequest) ProtoMessage() {}
+
+func (x *ListAuditEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_audit_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAuditEventsRequest.ProtoReflect.Descriptor instead.
+func (*ListAuditEventsRequest) Descriptor() ([]byte, []int) {
+	return file_v1_audit_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListAuditEventsRequest) GetBeforeId() int64 {
+	if x != nil {
+		return x.BeforeId
+	}
+	return 0
+}
+
+type ListAuditEventsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first, 50 at most.
+	Events        []*AuditEvent `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	More          bool          `protobuf:"varint,2,opt,name=more,proto3" json:"more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAuditEventsResponse) Reset() {
+	*x = ListAuditEventsResponse{}
+	mi := &file_v1_audit_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAuditEventsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAuditEventsResponse) ProtoMessage() {}
+
+func (x *ListAuditEventsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_audit_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAuditEventsResponse.ProtoReflect.Descriptor instead.
+func (*ListAuditEventsResponse) Descriptor() ([]byte, []int) {
+	return file_v1_audit_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListAuditEventsResponse) GetEvents() []*AuditEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+func (x *ListAuditEventsResponse) GetMore() bool {
+	if x != nil {
+		return x.More
+	}
+	return false
+}
+
 var File_v1_audit_proto protoreflect.FileDescriptor
 
 const file_v1_audit_proto_rawDesc = "" +
@@ -486,8 +687,27 @@ const file_v1_audit_proto_rawDesc = "" +
 	"\x0esigning_secret\x18\x02 \x01(\tR\rsigningSecret\"(\n" +
 	"\x16DeleteAuditSinkRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
-	"\x17DeleteAuditSinkResponse2\xe9\x01\n" +
-	"\fAuditService\x12G\n" +
+	"\x17DeleteAuditSinkResponse\"\xef\x01\n" +
+	"\n" +
+	"AuditEvent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x0e\n" +
+	"\x02at\x18\x02 \x01(\x03R\x02at\x12\x1f\n" +
+	"\vactor_email\x18\x03 \x01(\tR\n" +
+	"actorEmail\x12\x1d\n" +
+	"\n" +
+	"actor_name\x18\x04 \x01(\tR\tactorName\x12\x16\n" +
+	"\x06action\x18\x05 \x01(\tR\x06action\x12#\n" +
+	"\rresource_type\x18\x06 \x01(\tR\fresourceType\x12\x1f\n" +
+	"\vresource_id\x18\a \x01(\tR\n" +
+	"resourceId\x12#\n" +
+	"\rresource_name\x18\b \x01(\tR\fresourceName\"5\n" +
+	"\x16ListAuditEventsRequest\x12\x1b\n" +
+	"\tbefore_id\x18\x01 \x01(\x03R\bbeforeId\"U\n" +
+	"\x17ListAuditEventsResponse\x12&\n" +
+	"\x06events\x18\x01 \x03(\v2\x0e.v1.AuditEventR\x06events\x12\x12\n" +
+	"\x04more\x18\x02 \x01(\bR\x04more2\xb5\x02\n" +
+	"\fAuditService\x12J\n" +
+	"\x0fListAuditEvents\x12\x1a.v1.ListAuditEventsRequest\x1a\x1b.v1.ListAuditEventsResponse\x12G\n" +
 	"\x0eListAuditSinks\x12\x19.v1.ListAuditSinksRequest\x1a\x1a.v1.ListAuditSinksResponse\x12D\n" +
 	"\rSaveAuditSink\x12\x18.v1.SaveAuditSinkRequest\x1a\x19.v1.SaveAuditSinkResponse\x12J\n" +
 	"\x0fDeleteAuditSink\x12\x1a.v1.DeleteAuditSinkRequest\x1a\x1b.v1.DeleteAuditSinkResponseBy\n" +
@@ -506,7 +726,7 @@ func file_v1_audit_proto_rawDescGZIP() []byte {
 	return file_v1_audit_proto_rawDescData
 }
 
-var file_v1_audit_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_v1_audit_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_v1_audit_proto_goTypes = []any{
 	(*AuditSink)(nil),               // 0: v1.AuditSink
 	(*ListAuditSinksRequest)(nil),   // 1: v1.ListAuditSinksRequest
@@ -515,22 +735,28 @@ var file_v1_audit_proto_goTypes = []any{
 	(*SaveAuditSinkResponse)(nil),   // 4: v1.SaveAuditSinkResponse
 	(*DeleteAuditSinkRequest)(nil),  // 5: v1.DeleteAuditSinkRequest
 	(*DeleteAuditSinkResponse)(nil), // 6: v1.DeleteAuditSinkResponse
+	(*AuditEvent)(nil),              // 7: v1.AuditEvent
+	(*ListAuditEventsRequest)(nil),  // 8: v1.ListAuditEventsRequest
+	(*ListAuditEventsResponse)(nil), // 9: v1.ListAuditEventsResponse
 }
 var file_v1_audit_proto_depIdxs = []int32{
 	0, // 0: v1.ListAuditSinksResponse.sinks:type_name -> v1.AuditSink
 	0, // 1: v1.SaveAuditSinkRequest.sink:type_name -> v1.AuditSink
 	0, // 2: v1.SaveAuditSinkResponse.sink:type_name -> v1.AuditSink
-	1, // 3: v1.AuditService.ListAuditSinks:input_type -> v1.ListAuditSinksRequest
-	3, // 4: v1.AuditService.SaveAuditSink:input_type -> v1.SaveAuditSinkRequest
-	5, // 5: v1.AuditService.DeleteAuditSink:input_type -> v1.DeleteAuditSinkRequest
-	2, // 6: v1.AuditService.ListAuditSinks:output_type -> v1.ListAuditSinksResponse
-	4, // 7: v1.AuditService.SaveAuditSink:output_type -> v1.SaveAuditSinkResponse
-	6, // 8: v1.AuditService.DeleteAuditSink:output_type -> v1.DeleteAuditSinkResponse
-	6, // [6:9] is the sub-list for method output_type
-	3, // [3:6] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	7, // 3: v1.ListAuditEventsResponse.events:type_name -> v1.AuditEvent
+	8, // 4: v1.AuditService.ListAuditEvents:input_type -> v1.ListAuditEventsRequest
+	1, // 5: v1.AuditService.ListAuditSinks:input_type -> v1.ListAuditSinksRequest
+	3, // 6: v1.AuditService.SaveAuditSink:input_type -> v1.SaveAuditSinkRequest
+	5, // 7: v1.AuditService.DeleteAuditSink:input_type -> v1.DeleteAuditSinkRequest
+	9, // 8: v1.AuditService.ListAuditEvents:output_type -> v1.ListAuditEventsResponse
+	2, // 9: v1.AuditService.ListAuditSinks:output_type -> v1.ListAuditSinksResponse
+	4, // 10: v1.AuditService.SaveAuditSink:output_type -> v1.SaveAuditSinkResponse
+	6, // 11: v1.AuditService.DeleteAuditSink:output_type -> v1.DeleteAuditSinkResponse
+	8, // [8:12] is the sub-list for method output_type
+	4, // [4:8] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_v1_audit_proto_init() }
@@ -544,7 +770,7 @@ func file_v1_audit_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_audit_proto_rawDesc), len(file_v1_audit_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

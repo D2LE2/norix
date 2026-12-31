@@ -1,6 +1,6 @@
 # Secretos de Vault o AWS
 
-> **Beta.** Con la CLI y la API. La página del panel todavía no está hecha ([#483](https://github.com/D2LE2/norix/issues/483)).
+> **Beta.** En el panel, la CLI y la API.
 
 Norix puede guardar los secretos de tus apps, cifrados. Si tu equipo ya los tiene en otro sitio, una variable puede decir **dónde está el secreto**, y Norix lo lee al desplegar la app:
 
@@ -29,18 +29,18 @@ El valor va al contenedor y a ningún otro sitio: no está en la base de datos d
    vault write -f -field=secret_id auth/approle/role/norix/secret-id > secret-id.txt
    ```
 
-2. En Norix, como propietario o administrador:
+2. En Norix, como propietario o administrador, abre **Equipo y acceso → Secretos de fuera → Conectar un almacén**. Solo se guarda si Vault responde. Con la CLI:
 
    ```bash
    norix secrets vault --address https://vault.example.com:8200 --role-id ROLE_ID --secret-id @secret-id.txt
    norix secrets check vault kv/app/web --key DB_PASSWORD
    ```
 
-3. Escribe la referencia en una variable de la app, o en una compartida, y despliégala.
+3. En las **Variables** de la app, pulsa **Añadir**, elige **De un secreto de fuera**, y escribe la ruta y la clave. Guarda y despliega. También puedes escribir tú la referencia, en una variable de la app o en una compartida: dentro de un texto más largo, por ejemplo.
 
 ## Conectar AWS Secrets Manager
 
-Crea una clave de acceso que solo pueda hacer `secretsmanager:GetSecretValue` sobre los secretos de tus apps:
+Crea una clave de acceso que solo pueda hacer `secretsmanager:GetSecretValue` sobre los secretos de tus apps. Después conéctala en **Secretos de fuera**, o con la CLI:
 
 ```bash
 norix secrets aws --region eu-west-1 --access-key-id AKIA… --secret-access-key @aws-key.txt
@@ -49,7 +49,7 @@ norix secrets check aws prod/db --key password
 
 ## Cuando cambia un secreto
 
-Una app recibe sus secretos **cuando se despliega**. Después de cambiar uno, despliégala otra vez, o todas las apps que usan un almacén:
+Una app recibe sus secretos **cuando se despliega**. Después de cambiar uno, despliégala otra vez, o todas las apps que usan un almacén: **Volver a desplegarlas**, en la página del almacén, o
 
 ```bash
 norix secrets redeploy vault
@@ -57,6 +57,7 @@ norix secrets redeploy vault
 
 ## Si el almacén no responde
 
+- La página del almacén lo dice, y **Probar** le pregunta otra vez. Norix no envía ningún aviso: solo mira cuando abres la página, o cuando despliega.
 - El despliegue de una app que lo necesita **falla y dice por qué**. Nunca arranca con una variable vacía ni con el texto de la referencia.
 - Lo que está en marcha sigue, y las apps que no usan el almacén no lo notan.
 - Norix guarda los valores solo en la memoria del panel. Si el panel arranca de nuevo y el almacén está caído, una app que tiene que arrancar en otro nodo espera hasta que vuelva.

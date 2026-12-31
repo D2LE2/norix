@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { cn } from 'cn'
 import { useLocale } from '../i18n'
+import { useCentered } from '../lib/useCentered'
 import { StatusBadge } from './StatusBadge'
 import {
   useResourceChrome,
@@ -28,18 +29,7 @@ export function ResourceWorkspace({
   const location = useLocation()
   useResourceChrome(chrome)
   const items = chrome?.menu?.groups.flatMap((g) => g.items) ?? []
-  const strip = useRef<HTMLElement>(null)
-
-  // On a phone the strip is longer than the screen: it starts at the section that is open (#320).
-  useEffect(() => {
-    const center = () => {
-      const open = strip.current?.querySelector<HTMLElement>('[aria-current]')
-      if (strip.current && open) strip.current.scrollLeft = open.offsetLeft - (strip.current.clientWidth - open.offsetWidth) / 2
-    }
-    center()
-    // With the font of the panel the sections have another width.
-    void document.fonts.ready.then(center)
-  }, [location.pathname, items.length])
+  const strip = useCentered(location.pathname, items.length)
 
   return (
     <div className="flex min-w-0 flex-col gap-8">

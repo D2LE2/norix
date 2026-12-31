@@ -120,7 +120,13 @@ A PostgreSQL database can have a **replica**: a second copy on another server th
 
 **It does not replace the backups.** If somebody deletes a table by mistake, the replica deletes it too.
 
-You need two servers in the [private network](./network.md#private-network-wireguard-48). For now you manage it with the CLI or the API, not in the panel.
+You need two servers in the [private network](./network.md#private-network-wireguard-48).
+
+1. Open the database, go to **Replica** and select **Add a replica** (owner or admin).
+2. Choose the node. Norix proposes the one with more free disk.
+3. Wait until it says **Up to date**. The page always says until which moment the replica has everything.
+
+With the CLI:
 
 ```bash
 norix databases replica add shop               # or --node NAME to choose the server
@@ -131,19 +137,21 @@ The main database does not stop or restart. The first copy can take a while if t
 
 ### Make the replica the main one
 
+Select **Make it the main one**. Before anything changes, Norix says which apps go with the database and which ones cannot. If the node of the main one does not answer, a red notice says so on the page of the database, with the same button. With the CLI:
+
 ```bash
 norix databases replica promote shop           # says what would happen
 norix databases replica promote shop --yes
 ```
 
 - **Both servers work** (you want to empty one, for example): the database stops for some seconds, the replica receives the last data, and it takes its place. **Nothing is lost.** If the replica lacks something, the main one starts again and Norix says why.
-- **The server of the main one does not answer**: Norix says until which moment the replica has everything. What was written later can be lost. Add `--primary-is-lost` only if that server is off or you have lost it. If it only has no network, its apps can still write there, and that data does not reach the new one.
+- **The server of the main one does not answer**: Norix says until which moment the replica has everything. What was written later can be lost. In the panel you have to confirm it and write the name of the database; in the CLI, add `--primary-is-lost`. Do it only if that server is off or you have lost it. If it only has no network, its apps can still write there, and that data does not reach the new one.
 
-The address of the database does not change. In less than a minute, Norix deploys on the new server the apps that have that address in their variables. Apps with volumes and Compose apps cannot move alone: `norix databases show` says which ones.
+The address of the database does not change. In less than a minute, Norix deploys on the new server the apps that have that address in their variables. Apps with volumes and Compose apps cannot move alone: the page of the database and `norix databases show` say which ones.
 
 ### When the old server returns
 
-Norix stops its old database, and it does not accept data again. Its data stays in the volume that `norix databases show` names, in case you need something from the last seconds. To have a replica again, use `replica add`: it can be on that same server. When you do not need the old data, delete the volume there with `docker volume rm NAME`.
+Norix stops its old database, and it does not accept data again. Its data stays in the volume that the page of the database names, under **The main one before**, in case you need something from the last seconds. To have a replica again, select **Add a replica** there: it can be on that same server. When you do not need the old data, delete the volume there with `docker volume rm NAME`.
 
 If you delete that server from Norix before it returns, Norix cannot tell it anything: turn it off for good.
 
@@ -163,7 +171,7 @@ If you [restore the panel](./ops.md#restore) from a copy made **before** a chang
 - While it has a replica, Docker does not start the main database by itself after a restart of the server: the agent does it, when it reaches the panel. So an old main one can never come back alone.
 - The copy is always encrypted, with a user that can only copy, and the port only exists in the private network. If the server of the main one has a firewall, let that network in: `ufw allow in on wg-norix`.
 - Backups that are only on the old server stay there. [Save them outside](./ops.md#where-they-are-saved).
-- To delete the database, remove its replica first: `norix databases replica rm shop --yes`. It also gives up a change that is half done; the main one starts again when the server of the replica confirms that it stopped. If that server is lost, delete it in **Nodes**.
+- To delete the database, remove its replica first, in **Replica** or with `norix databases replica rm shop --yes`. It also gives up a change that is half done; the main one starts again when the server of the replica confirms that it stopped. If that server is lost, delete it in **Nodes**.
 - Update the agents of both servers first.
 
 ## Ops tips

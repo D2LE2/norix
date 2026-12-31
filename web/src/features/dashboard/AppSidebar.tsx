@@ -22,6 +22,7 @@ import {
   Network,
   PanelLeftClose,
   PanelLeftOpen,
+  ScrollText,
   Search,
   Server,
   Sun,
@@ -45,6 +46,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Role } from '../../gen/v1/auth_pb'
 import type { SessionUser } from '../auth/services/session'
 import { useLocale, type MessageKey } from '../../shared/i18n'
 import { NorixMark } from '../../shared/ui/NorixMark'
@@ -109,6 +111,7 @@ export function AppSidebar({
     if (isMobile) setOpenMobile(false)
   }, [pathname, isMobile, setOpenMobile])
 
+  const admin = user.role === Role.OWNER || user.role === Role.ADMIN
   // Every page is in view: nothing is folded (#626).
   const sections: { title?: MessageKey; items: NavItem[] }[] = [
     {
@@ -139,6 +142,7 @@ export function AppSidebar({
       items: [
         { to: '/access', labelKey: 'shell.teamAccess', icon: Users },
         { to: '/repositories', labelKey: 'nav.repositories', icon: FolderGit2 },
+        ...(admin ? [{ to: '/audit', labelKey: 'nav.audit' as const, icon: ScrollText }] : []),
         { to: '/settings/notifications', labelKey: 'shell.notifications', icon: Bell },
       ],
     },

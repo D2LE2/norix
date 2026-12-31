@@ -24,6 +24,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// AuditServiceListAuditEventsProcedure is the procedure name of the AuditService's ListAuditEvents
+	// RPC.
+	AuditServiceListAuditEventsProcedure = "/v1.AuditService/ListAuditEvents"
 	// AuditServiceListAuditSinksProcedure is the procedure name of the AuditService's ListAuditSinks
 	// RPC.
 	AuditServiceListAuditSinksProcedure = "/v1.AuditService/ListAuditSinks"
@@ -35,6 +38,13 @@ const (
 )
 
 var (
+	auditServiceListAuditEventsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_audit_proto.Services().ByName("AuditService").Methods().ByName("ListAuditEvents"),
+			Procedure:  AuditServiceListAuditEventsProcedure,
+		}
+	})
 	auditServiceListAuditSinksSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -60,6 +70,7 @@ var (
 
 // AuditServiceClient is a client for the v1.AuditService service.
 type AuditServiceClient interface {
+	ListAuditEvents(context.Context, *v1.ListAuditEventsRequest) (*v1.ListAuditEventsResponse, error)
 	ListAuditSinks(context.Context, *v1.ListAuditSinksRequest) (*v1.ListAuditSinksResponse, error)
 	SaveAuditSink(context.Context, *v1.SaveAuditSinkRequest) (*v1.SaveAuditSinkResponse, error)
 	DeleteAuditSink(context.Context, *v1.DeleteAuditSinkRequest) (*v1.DeleteAuditSinkResponse, error)
@@ -73,6 +84,7 @@ func NewAuditServiceClient(client *connect.Client) AuditServiceClient {
 
 // AuditServiceHandler is an implementation of the v1.AuditService service.
 type AuditServiceHandler interface {
+	ListAuditEvents(context.Context, *v1.ListAuditEventsRequest) (*v1.ListAuditEventsResponse, error)
 	ListAuditSinks(context.Context, *v1.ListAuditSinksRequest) (*v1.ListAuditSinksResponse, error)
 	SaveAuditSink(context.Context, *v1.SaveAuditSinkRequest) (*v1.SaveAuditSinkResponse, error)
 	DeleteAuditSink(context.Context, *v1.DeleteAuditSinkRequest) (*v1.DeleteAuditSinkResponse, error)
@@ -82,6 +94,7 @@ type AuditServiceHandler interface {
 func RegisterAuditServiceHandler(server *connect.Server, svc AuditServiceHandler) {
 	adapter := auditServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: auditServiceListAuditEventsSpec(), Handler: adapter.listAuditEvents},
 		connect.Method{Spec: auditServiceListAuditSinksSpec(), Handler: adapter.listAuditSinks},
 		connect.Method{Spec: auditServiceSaveAuditSinkSpec(), Handler: adapter.saveAuditSink},
 		connect.Method{Spec: auditServiceDeleteAuditSinkSpec(), Handler: adapter.deleteAuditSink},
@@ -90,6 +103,10 @@ func RegisterAuditServiceHandler(server *connect.Server, svc AuditServiceHandler
 
 // UnimplementedAuditServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAuditServiceHandler struct{}
+
+func (UnimplementedAuditServiceHandler) ListAuditEvents(context.Context, *v1.ListAuditEventsRequest) (*v1.ListAuditEventsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AuditService.ListAuditEvents is not implemented")
+}
 
 func (UnimplementedAuditServiceHandler) ListAuditSinks(context.Context, *v1.ListAuditSinksRequest) (*v1.ListAuditSinksResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AuditService.ListAuditSinks is not implemented")
@@ -105,6 +122,14 @@ func (UnimplementedAuditServiceHandler) DeleteAuditSink(context.Context, *v1.Del
 
 type auditServiceClient struct {
 	client *connect.Client
+}
+
+func (c *auditServiceClient) ListAuditEvents(ctx context.Context, req *v1.ListAuditEventsRequest) (*v1.ListAuditEventsResponse, error) {
+	var res v1.ListAuditEventsResponse
+	if err := c.client.CallUnary(ctx, auditServiceListAuditEventsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *auditServiceClient) ListAuditSinks(ctx context.Context, req *v1.ListAuditSinksRequest) (*v1.ListAuditSinksResponse, error) {
@@ -132,6 +157,18 @@ func (c *auditServiceClient) DeleteAuditSink(ctx context.Context, req *v1.Delete
 }
 
 type auditServiceHandler struct{ svc AuditServiceHandler }
+
+func (h auditServiceHandler) listAuditEvents(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAuditEventsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAuditEvents(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
 
 func (h auditServiceHandler) listAuditSinks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.ListAuditSinksRequest

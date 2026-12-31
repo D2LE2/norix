@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import type { SecretStore } from '../../../../gen/v1/team_pb'
 import { useLocale } from '../../../../shared/i18n'
 import { ConfirmDestructiveDialog } from '../../../../shared/ui/ConfirmDestructiveDialog'
 import { LayerCard } from '../../../../shared/ui/LayerCard'
+import { listStores } from '../../../secrets/services/secrets-api'
 import { AUTOSCALE_ENV_KEYS, stripAutoscaleKeys } from '../../lib/autoscale-env'
 import { revealWorkloadEnv } from '../../services/projects-api'
 import { ENV_MASK, EnvVarsEditor, envMapToRows, envRowsToMap } from '../EnvVarsEditor'
@@ -13,6 +15,11 @@ export function AppVariables({ app, busy, canDeploy, error, save }: AppSectionPr
   const [rows, setRows] = useState(() => envMapToRows(stripAutoscaleKeys(app.envVars)))
   const [shown, setShown] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [stores, setStores] = useState<SecretStore[]>([])
+  useEffect(() => {
+    // Without the list, a reference can still be written by hand.
+    listStores().then((all) => setStores(all.filter((store) => !store.projectId || store.projectId === app.projectId)), () => undefined)
+  }, [app.projectId])
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -25,7 +32,7 @@ export function AppVariables({ app, busy, canDeploy, error, save }: AppSectionPr
     <>
       <LayerCard title={t('application.menu.envVars')} description={t('app.vars.hint')}>
         <form onSubmit={onSubmit}>
-          <EnvVarsEditor idPrefix="edit-env" rows={rows} onChange={setRows} shown={shown} onReveal={shown || !Object.keys(app.envVars).length ? undefined : () => setAsking(true)} hint={t('appDetail.envHelp')} />
+          <EnvVarsEditor idPrefix="edit-env" rows={rows} onChange={setRows} shown={shown} stores={stores} onReveal={shown || !Object.keys(app.envVars).length ? undefined : () => setAsking(true)} hint={t('appDetail.envHelp')} />
           <SaveButtons busy={busy} canDeploy={canDeploy} error={error} />
         </form>
       </LayerCard>
