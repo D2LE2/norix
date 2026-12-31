@@ -186,6 +186,58 @@ pub enum SandboxCmd {
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
     },
+    /// What happened to a sandbox: its states, its commands and what was strange
+    Events {
+        #[arg(long)]
+        id: String,
+    },
+    /// Where a sandbox went on the internet, and where it could not go
+    Destinations {
+        #[arg(long)]
+        id: String,
+        /// Only where it could not go
+        #[arg(long)]
+        denied: bool,
+    },
+    /// What a sandbox uses now
+    Stats {
+        #[arg(long)]
+        id: String,
+    },
+    /// What the sandboxes used in the last days
+    Usage {
+        #[arg(long, default_value = "")]
+        project: String,
+        #[arg(long, default_value_t = 30)]
+        days: i64,
+        /// project, sandbox or day
+        #[arg(long, default_value = "sandbox")]
+        by: String,
+    },
+    /// The limits of the network for all the sandboxes. Without options, it shows them
+    Limits {
+        /// watch: only say what goes over. limit: also refuse it. stop: also stop the sandbox
+        #[arg(long)]
+        mode: Option<String>,
+        /// Connections at the same time of each sandbox. 0: no limit
+        #[arg(long)]
+        connections: Option<i32>,
+        /// Megabits in a second, out. 0: no limit
+        #[arg(long)]
+        mbit: Option<i32>,
+        /// Different destinations in a minute before it looks like a scan. 0: never
+        #[arg(long)]
+        destinations: Option<i32>,
+    },
+    /// Where a sandbox would start now, and why not in the other nodes
+    Place {
+        #[arg(long, default_value = "best-available")]
+        isolation: String,
+        #[arg(long, default_value_t = 0)]
+        cpu: i32,
+        #[arg(long, default_value_t = 0)]
+        memory_mb: i32,
+    },
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
@@ -584,6 +636,80 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             &id,
             json!({"count": count, "name": name, "filesOnly": files_only, "ttlSeconds": ttl}),
         ),
+        SandboxCmd::Events { id } => {
+            // Also of one that ended: then only its id is good.
+            let id = find(client, &id).unwrap_or(id);
+            let answer = call(client, "ListSandboxEvents", &json!({ "id": id }), START)?;
+            table(output, &answer, "events", &["createdAt", "kind", "detail"])
+        }
+        SandboxCmd::Destinations { id, denied } => {
+            let id = find(client, &id).unwrap_or(id);
+            let body = json!({"id": id, "denied": denied});
+            let answer = call(client, "ListSandboxDestinations", &body, START)?;
+            let columns = ["lastAt", "allowed", "attempts", "sentBytes", "to", "port"];
+            table(output, &answer, "destinations", &columns)
+        }
+        SandboxCmd::Stats { id } => simple("GetSandboxMetrics", &id, json!({})),
+        SandboxCmd::Usage { project, days, by } => {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
+            let from = now.as_secs() as i64 - days.clamp(1, 400) * 86400;
+            let body = json!({"projectId": project, "from": from, "by": by});
+            let answer = call(client, "ListSandboxUsage", &body, START)?;
+            let columns = [
+                "day",
+                "projectId",
+                "sandboxName",
+                "runningSeconds",
+                "cpuSeconds",
+                "memoryGbHours",
+                "sentBytes",
+                "receivedBytes",
+            ];
+            table(output, &answer, "usage", &columns)
+        }
+        SandboxCmd::Limits {
+            mode,
+            connections,
+            mbit,
+            destinations,
+        } => {
+            let now = call(client, "GetSandboxLimits", &json!({}), START)?;
+            let mut limits = now["limits"].clone();
+            for (key, value) in [
+                ("mode", json!(mode)),
+                ("connections", json!(connections)),
+                ("mbit", json!(mbit)),
+                ("destinations", json!(destinations)),
+            ] {
+                if !value.is_null() {
+                    limits[key] = value;
+                }
+            }
+            if limits == now["limits"] {
+                return print_value(output, &now);
+            }
+            let body = json!({ "limits": limits });
+            print_value(output, &call(client, "SetSandboxLimits", &body, START)?)
+        }
+        SandboxCmd::Place {
+            isolation,
+            cpu,
+            memory_mb,
+        } => {
+            let body =
+                json!({"isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "explain": true});
+            let answer = call(client, "GetSandboxPlace", &body, START)?;
+            table(
+                output,
+                &answer,
+                "nodes",
+                &["chosen", "nodeName", "tier", "reason"],
+            )?;
+            if let (OutputFormat::Text, Some(problem)) = (output, answer["problem"].as_str()) {
+                bail!("{problem}");
+            }
+            Ok(())
+        }
         SandboxCmd::Snapshot(SnapshotCmd::Create {
             id,
             name,
@@ -703,6 +829,30 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             Ok(())
         }
     }
+}
+
+/// The columns of a list, one line for each one. What a sandbox wrote cannot give orders to the terminal.
+fn table(output: OutputFormat, answer: &Value, key: &str, columns: &[&str]) -> Result<()> {
+    if output == OutputFormat::Json {
+        return print_value(output, answer);
+    }
+    println!("{}", columns.join("\t"));
+    for item in answer[key].as_array().into_iter().flatten() {
+        let cells: Vec<String> = columns
+            .iter()
+            .map(|column| match &item[*column] {
+                Value::String(text) => for_screen(&text.replace(['\n', '\t'], " ")).to_string(),
+                // The API leaves out what is zero or false.
+                Value::Null => "-".into(),
+                Value::Number(number) if number.is_f64() => {
+                    format!("{:.2}", number.as_f64().unwrap_or(0.0))
+                }
+                other => other.to_string(),
+            })
+            .collect();
+        println!("{}", cells.join("\t"));
+    }
+    Ok(())
 }
 
 fn processes(client: &ApiClient, id: &str) -> Result<Vec<Value>> {
