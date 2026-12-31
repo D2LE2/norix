@@ -86,6 +86,9 @@ stateDiagram-v2
     [*] --> creating
     creating --> running
     running --> stopping: parar, o nadie lo usa
+    running --> pausing: pausar
+    pausing --> paused
+    paused --> creating: arrancar
     stopping --> stopped
     stopped --> creating: arrancar
     creating --> failed
@@ -100,6 +103,7 @@ stateDiagram-v2
 ```
 
 - **Parado** (`stopped`): sus archivos se quedan y sus programas terminan. No usa memoria del nodo, solo disco.
+- **Pausado** (solo en una micro-VM): sus programas están donde estaban y no usan memoria del nodo, solo disco. [Pausar](#pausar).
 - **Caducado o borrado** (`expired`, `deleted`): sus archivos ya no existen y su nombre queda libre.
 - `ttl_seconds` cuenta desde que se crea, también mientras está parado. `ExtendSandbox` le da más tiempo, como mucho 7 días desde ahora.
 - `idle_timeout_seconds` lo para cuando nadie ha ejecutado un comando, movido un archivo, abierto una terminal o visitado un puerto durante ese tiempo.
@@ -184,6 +188,36 @@ norix sandbox signal --id lab --process 3f2a                              # TERM
 - Un programa en segundo plano no cuenta como uso para `idle_timeout_seconds`.
 
 En la API: `StartSandboxProcess`, `ListSandboxProcesses`, `FollowSandboxProcess` y `SignalSandboxProcess`. Para seguir tras un corte, `FollowSandboxProcess` recibe en `from` cuántos bytes tienes.
+
+## Copias
+
+Una copia (snapshot) te deja preparar un sandbox una vez y arrancar muchos desde ahí. El sandbox sigue:
+
+```bash
+norix sandbox snapshot create --id lab --name ready
+norix sandbox snapshot ls
+norix sandbox create --project <project-id> --name test-1 --snapshot ready
+norix sandbox snapshot rm ready
+```
+
+- Tiene **los archivos**, sin los programas. Con `--memory`, en una micro-VM, tiene también los programas donde están en ese momento: el sandbox nuevo sigue desde ahí, en menos tiempo que un arranque.
+- **Nunca tiene secretos.** No están en los archivos que escribe Norix; lo que escribieron tus programas sí está en la copia. Uno con secretos o con identidad no se puede copiar con su memoria, porque podrían estar en ella. Da a cada sandbox nuevo los suyos.
+- Cada sandbox que sale de una copia es otro ordenador: otro nombre, dirección, tarjeta, reloj y números aleatorios, también cuando salen de la misma memoria. En una micro-VM recibe además otro `machine-id`, y pierde las claves de su servidor SSH. Un programa que guarda números aleatorios en su propia memoria sigue teniendo los mismos: arráncalo después de la copia.
+- Arranca en el nodo donde está la copia, con el mismo aislamiento y el mismo disco, y con `--memory` también con el mismo tamaño.
+- Una copia se elimina a los 30 días, o en `--days`, como mucho 365. Los sandboxes que salieron de ella no cambian. Una organización tiene como mucho 100 copias y 50 GB (`NORIX_SANDBOX_SNAPSHOT_GB`); también cuentan en el disco de la cuota del equipo.
+- **No están cifradas** en el disco del nodo, como tampoco lo están los archivos de los sandboxes.
+
+### Pausar
+
+`norix sandbox pause --id lab` guarda su memoria en el disco y libera la del nodo. `norix sandbox resume --id lab` sigue donde estaba, con sus programas en segundo plano, sus terminales con nombre y su dirección. Los comandos que alguien esperaba, y las conexiones con el exterior, terminan.
+
+- Su tiempo (`ttl_seconds`) sigue contando. Cuando acaba, el sandbox se elimina.
+- Para que se pause cuando nadie lo usa: `--idle 600 --idle-action pause --isolation require-microvm`.
+- Si no se puede pausar, sigue, y el error dice por qué. Si no puede seguir después de una pausa, falla, y el siguiente arranque sigue solo con sus archivos.
+
+### Fork
+
+`norix sandbox fork --id lab --count 3` hace tres sandboxes como este, con sus programas donde están, para probar varios caminos a la vez. Como mucho 10. Si uno no puede arrancar, no queda ninguno. Uno con secretos, o en otro aislamiento, necesita `--files-only`.
 
 ## Agentes de programación
 
@@ -276,6 +310,7 @@ Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acce
 | Dónde | Variable | Qué hace |
 |---|---|---|
 | Panel | `NORIX_SANDBOX_DISK_MB` | Lo que puede escribir cada sandbox |
+| Panel | `NORIX_SANDBOX_SNAPSHOT_GB` | Lo que pueden ocupar juntas las copias de una organización (50) |
 | Panel | `NORIX_SANDBOX_NODE_LOSS_MINUTES` | Cuánto tarda un sandbox de un nodo perdido en empezar de nuevo en otro, sin sus archivos. 0, por defecto: nunca |
 | Panel | `NORIX_SANDBOX_DOMAIN` | El dominio de los puertos |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | Una carpeta con tus propios agentes de programación |
