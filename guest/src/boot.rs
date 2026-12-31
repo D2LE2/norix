@@ -82,7 +82,8 @@ const SAFE: libc::c_ulong = libc::MS_NOSUID | libc::MS_NOEXEC | libc::MS_NODEV;
 /// What a disk needs until the kernel has it.
 fn wait_for(path: &str) -> io::Result<()> {
     for _ in 0..2000 {
-        if Path::new(path).exists() {
+        // Its name is there a moment before the disk is.
+        if File::open(path).is_ok() {
             return Ok(());
         }
         std::thread::sleep(Duration::from_millis(1));
