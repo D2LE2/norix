@@ -29,3 +29,11 @@ func requireMutator(identity auth.SessionIdentity) error {
 		return connect.NewError(connect.CodePermissionDenied, "owner or admin role required")
 	}
 }
+
+// requireOwner is for what can stop many apps at once.
+func requireOwner(identity auth.SessionIdentity) error {
+	if identity.Role != "owner" {
+		return connect.NewError(connect.CodePermissionDenied, "owner role required")
+	}
+	return nil
+}

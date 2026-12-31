@@ -60,7 +60,7 @@ func (service WorkloadService) RotateIdentityKeys(ctx context.Context, _ *paasv1
 	if err := requireSession(identity, ok); err != nil {
 		return nil, err
 	}
-	if err := requireMutator(identity); err != nil {
+	if err := requireOwner(identity); err != nil {
 		return nil, err
 	}
 	if err := db.RotateIdentityKeys(ctx, service.pool, identity.OrganizationID, actorOf(identity)); err != nil {

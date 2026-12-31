@@ -141,6 +141,7 @@ const RPC: Record<string, unknown> = {
     { id: 'ss1', name: 'vault', kind: 'vault', target: 'https://vault.example.com:8200', apps: [{ id: 'a1', name: 'web', projectId: 'p1', secrets: ['kv/web#DB_PASSWORD', 'kv/web#API_KEY'] }, { id: 'a2', name: 'mailer', projectId: 'p1', secrets: ['kv/mail#PASSWORD'] }] },
     { id: 'ss2', name: 'aws-prod', kind: 'aws', target: 'aws eu-west-1', projectId: 'p2' },
   ] },
+  'WorkloadService/GetWorkloadIdentity': { identity: { issuer: 'https://panel.example.com/oidc/7c1e0b6e-3f5a-4a58-9d0e-52f0c1b7a001', subject: 'org/7c1e0b6e-3f5a-4a58-9d0e-52f0c1b7a001/project/p1/environment/production/app/a1' } },
   'TeamService/CheckSecretStore': {},
   'TeamService/ListTeams': { teams: [TEAM] },
   'TeamService/ListTeamMembers': { members: [{ userId: 'u1', name: 'Ana', email: 'ana@example.com', role: 'owner' }] },
@@ -156,7 +157,7 @@ export const PAGES = {
   job: '/projects/p1/jobs/j1', 'job-runs': '/projects/p1/jobs/j1/runs', 'job-variables': '/projects/p1/jobs/j1/variables', 'job-settings': '/projects/p1/jobs/j1/settings',
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
-  network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', 'outside-secrets': '/access/secrets', 'outside-secret': '/access/secrets/vault', team: '/teams/t1',
+  network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', 'outside-secrets': '/access/secrets', 'outside-secret': '/access/secrets/vault', 'identity-keys': '/access/identity', team: '/teams/t1',
   sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 
