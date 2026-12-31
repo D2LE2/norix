@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -42,6 +43,7 @@ type workloadModel struct {
 	MemoryLimitMB  types.Int64  `tfsdk:"memory_limit_mb"`
 	ContainerPort  types.Int32  `tfsdk:"container_port"`
 	ReplicaCount   types.Int32  `tfsdk:"replica_count"`
+	EnvVars        types.Map    `tfsdk:"env_vars"`
 	Status         types.String `tfsdk:"status"`
 	Endpoint       types.String `tfsdk:"endpoint"`
 }
@@ -78,8 +80,14 @@ func (r *workloadResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"memory_limit_mb": schema.Int64Attribute{Optional: true, Computed: true, Default: int64default.StaticInt64(512)},
 			"container_port":  schema.Int32Attribute{Optional: true, Computed: true, Default: int32default.StaticInt32(80)},
 			"replica_count":   schema.Int32Attribute{Optional: true, Computed: true, Default: int32default.StaticInt32(1)},
-			"status":          schema.StringAttribute{Computed: true},
-			"endpoint":        schema.StringAttribute{Computed: true},
+			"env_vars": schema.MapAttribute{
+				ElementType:         types.StringType,
+				Optional:            true,
+				Sensitive:           true,
+				MarkdownDescription: "All the variables of the app: one that is not here is removed. Without this setting, Terraform does not touch the ones of the panel. The plan hides the values, but **the state has them in clear text**. The server never returns them, so Terraform only sees a change of a value when it is made here.",
+			},
+			"status":   schema.StringAttribute{Computed: true},
+			"endpoint": schema.StringAttribute{Computed: true},
 		},
 	}
 }
@@ -98,6 +106,7 @@ func (r *workloadResource) Configure(_ context.Context, req resource.ConfigureRe
 
 func (r *workloadResource) toAPI(m workloadModel) client.Workload {
 	return client.Workload{
+		EnvVars:        stringMap(m.EnvVars),
 		ID:             m.ID.ValueString(),
 		ProjectID:      m.ProjectID.ValueString(),
 		Name:           m.Name.ValueString(),
@@ -111,6 +120,37 @@ func (r *workloadResource) toAPI(m workloadModel) client.Workload {
 		ContainerPort:  m.ContainerPort.ValueInt32(),
 		ReplicaCount:   m.ReplicaCount.ValueInt32(),
 	}
+}
+
+// stringMap is nil when the setting is not in the configuration.
+func stringMap(m types.Map) map[string]string {
+	if m.IsNull() || m.IsUnknown() {
+		return nil
+	}
+	out := map[string]string{}
+	for key, value := range m.Elements() {
+		out[key] = value.(types.String).ValueString()
+	}
+	return out
+}
+
+// The server returns this in place of a secret.
+const hiddenValue = "********"
+
+// mergeHidden is what the server has, with the values that it hides taken from the state.
+func mergeHidden(state types.Map, remote map[string]string) types.Map {
+	if state.IsNull() { // Terraform does not manage them.
+		return state
+	}
+	known := state.Elements()
+	out := map[string]attr.Value{}
+	for key, value := range remote {
+		out[key] = types.StringValue(value)
+		if old, ok := known[key]; ok && value == hiddenValue {
+			out[key] = old
+		}
+	}
+	return types.MapValueMust(types.StringType, out)
 }
 
 // keepEmpty hides the value that the server gives to an empty setting: Terraform would see a change.
@@ -189,6 +229,7 @@ func (r *workloadResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	r.fromAPI(&state, w)
+	state.EnvVars = mergeHidden(state.EnvVars, w.EnvVars)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 

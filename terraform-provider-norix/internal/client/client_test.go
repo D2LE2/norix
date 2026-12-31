@@ -164,15 +164,32 @@ func TestDeployReportsFailures(t *testing.T) {
 // The API replaces the whole workload: an update must not remove a volume and then deploy.
 func TestUpdateKeepsOtherSettings(t *testing.T) {
 	c, requests := fakeServer(t, map[string][]string{
-		"ListWorkloads":  {`{"workloads":[{"id":"w1","imageOrSource":"nginx:1","memoryLimitMb":"512","volumeMounts":[{"name":"data"}],"probeSpecJson":"{}"}]}`},
+		"ListWorkloads":  {`{"workloads":[{"id":"w1","imageOrSource":"nginx:1","memoryLimitMb":"512","volumeMounts":[{"name":"data"}],"probeSpecJson":"{}","envVars":{"TOKEN":"********"}}]}`},
 		"UpdateWorkload": {`{"workload":{"id":"w1"}}`},
 	})
 	if _, err := c.UpdateWorkload(t.Context(), Workload{ID: "w1", ImageOrSource: "nginx:2", MemoryLimitMB: 256}); err != nil {
 		t.Fatal(err)
 	}
 	sent := requests["UpdateWorkload"][0]
-	for _, want := range []string{`"volumeMounts":[{"name":"data"}]`, `"probeSpecJson":"{}"`, `"imageOrSource":"nginx:2"`, `"memoryLimitMb":"256"`} {
+	for _, want := range []string{`"volumeMounts":[{"name":"data"}]`, `"probeSpecJson":"{}"`, `"imageOrSource":"nginx:2"`, `"memoryLimitMb":"256"`, `"envVars":{"TOKEN":"********"}`} {
 		if !strings.Contains(sent, want) {
+			t.Errorf("%s is not in %s", want, sent)
+		}
+	}
+}
+
+func TestUpdateReplacesTheVariables(t *testing.T) {
+	c, requests := fakeServer(t, map[string][]string{
+		"ListWorkloads":  {`{"workloads":[{"id":"w1","envVars":{"OLD":"********"}}]}`},
+		"UpdateWorkload": {`{"workload":{"id":"w1"}}`},
+	})
+	for _, vars := range []map[string]string{{"NEW": "1"}, {}} {
+		if _, err := c.UpdateWorkload(t.Context(), Workload{ID: "w1", EnvVars: vars}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, want := range []string{`"envVars":{"NEW":"1"}`, `"envVars":{}`} {
+		if sent := requests["UpdateWorkload"][i]; !strings.Contains(sent, want) {
 			t.Errorf("%s is not in %s", want, sent)
 		}
 	}

@@ -1,0 +1,1 @@
+terraform import norix_workload.web PROJECT_ID/WORKLOAD_ID
