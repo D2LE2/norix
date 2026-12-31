@@ -67,11 +67,14 @@ func TestLiveSandboxNeighbours(t *testing.T) {
 		if speed == 0 {
 			t.Fatal("NORIX_SANDBOX_DISK_MBPS is missing: test/smoke/sandboxes.sh has it")
 		}
+		// Until it is on the disk, and as a program sees it: what the cache of the sandbox has does not count.
 		started := time.Now()
-		s.sh("dd if=/dev/zero of=/root/big bs=1M count=200 conv=fsync 2>/dev/null; rm /root/big")
+		wrote := s.sh("dd if=/dev/zero of=/root/big bs=1M count=180 2>/dev/null; sync; wc -c < /root/big; rm /root/big")
+		took := time.Since(started)
 		// The first second can go at any speed.
-		if took, least := time.Since(started), time.Duration(200/speed-1)*time.Second; took < least*8/10 || took > 5*least {
-			t.Errorf("200 MB in %s, with a limit of %d MB in a second", took, speed)
+		least := time.Duration(180/speed-1) * time.Second
+		if t.Logf("%s: %s bytes in %s, with a limit of %d MB in a second", s.tier, wrote, took, speed); wrote != "188743680" || took < least*8/10 || took > 5*least {
+			t.Errorf("%s bytes in %s, with a limit of %d MB in a second", wrote, took, speed)
 		}
 	})
 }
