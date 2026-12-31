@@ -676,6 +676,10 @@ impl Vms {
             identity.mac = mac(address);
             (identity.gateway, identity.prefix) = network.way_out();
         }
+        if self.paused(id) {
+            // Its disk is as it was in the copy, without writes: the next request needs them.
+            ask(&folder, &Request::Thaw, Duration::from_secs(10)).await?;
+        }
         ask(
             &folder,
             &Request::Configure(identity),

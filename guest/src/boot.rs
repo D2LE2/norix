@@ -61,6 +61,10 @@ fn read_only(path: &str) -> io::Result<()> {
         return Ok(());
     }
     mount(path, path, "", libc::MS_BIND, "")?;
+    read_only_here(path)
+}
+
+fn read_only_here(path: &str) -> io::Result<()> {
     let flags = libc::MS_BIND | libc::MS_REMOUNT | libc::MS_RDONLY;
     mount(
         path,
@@ -128,6 +132,11 @@ pub fn start() -> io::Result<Listener> {
         let _ = fs::write(format!("/proc/sys/{name}"), value);
     }
 
+    fs::create_dir_all("/own")?;
+    mount("own", "/own", "tmpfs", SAFE, "mode=755,size=1m")?;
+    fs::create_dir("/own/shown")?;
+    let _ = OWN.set(File::open("/own/shown")?);
+
     for dir in ["/new/dev", "/new/proc", "/new/sys", "/new/tmp", "/new/etc"] {
         fs::create_dir_all(dir)?;
     }
@@ -167,32 +176,42 @@ pub fn start() -> io::Result<Listener> {
             mount("/dev/null", &path, "", libc::MS_BIND, "")?;
         }
     }
-    mount("own", "/disk", "tmpfs", SAFE, "mode=700,size=64k")?;
-    fs::write("/disk/boot-id", fs::read(BOOT_ID_FILE)?)?;
-    let _ = BOOT_ID.set(OpenOptions::new().write(true).open("/disk/boot-id")?);
+    fs::write("/own/boot-id", fs::read(BOOT_ID_FILE)?)?;
+    let _ = BOOT_ID.set(OpenOptions::new().write(true).open("/own/boot-id")?);
     for name in ["sys", "sysrq-trigger", "irq", "bus", "fs"] {
         read_only(&format!("/new/proc/{name}"))?;
     }
 
     let shown = format!("/new{BOOT_ID_FILE}");
-    mount("/disk/boot-id", &shown, "", libc::MS_BIND, "")?;
+    mount("/own/boot-id", &shown, "", libc::MS_BIND, "")?;
+    read_only_here(&shown)?;
 
     std::env::set_current_dir("/new")?;
     mount(".", "/", "", libc::MS_MOVE, "")?;
     unsafe { check(libc::chroot(c".".as_ptr()))? };
     std::env::set_current_dir("/")?;
-    // Never on the disk: a copy of the disk must not have it.
-    let _ = fs::create_dir_all(MEMORY);
-    mount("norix", MEMORY, "tmpfs", SAFE, "mode=755,size=1m")?;
+    // The programs can only read it.
+    let _ = fs::create_dir_all(SHOWN);
+    mount(&own("")?, SHOWN, "", libc::MS_BIND, "")?;
+    read_only_here(SHOWN)?;
     bring_up("lo")?;
     Listener::new()
 }
 
 const BOOT_ID_FILE: &str = "/proc/sys/kernel/random/boot_id";
-const MEMORY: &str = "/var/run/norix";
+/// Where the programs see the files that Norix gives them.
+const SHOWN: &str = "/var/run/norix";
+/// The same files, where this program can write. They are in memory and never on the disk: a copy of the disk
+/// must not have them.
+static OWN: OnceLock<File> = OnceLock::new();
+
+fn own(path: &str) -> io::Result<String> {
+    let file = OWN.get().ok_or(io::ErrorKind::NotFound)?;
+    Ok(format!("/proc/self/fd/{}/{path}", file.as_raw_fd()))
+}
 
 pub fn write_token(token: &str) -> io::Result<()> {
-    let dir = format!("{MEMORY}/identity");
+    let dir = own("identity")?;
     fs::create_dir_all(&dir)?;
     if token.is_empty() {
         let _ = fs::remove_file(format!("{dir}/token"));
