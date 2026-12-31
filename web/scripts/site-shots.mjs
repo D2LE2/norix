@@ -19,6 +19,7 @@ const TIDY = [
 ]
 const DAY = 86_400_000
 const saved = (days) => String((Date.parse('2026-12-20T03:00:00Z') - days * DAY) / 1000)
+const SERVICES = ['Actual Budget', 'Ghost', 'Gitea', 'Grafana', 'Jellyfin', 'Mealie', 'Metabase', 'n8n', 'Nextcloud', 'Umami', 'Uptime Kuma', 'WordPress']
 const FIX = {
   '/api/home': (home) => ({ ...home, attention: home.attention.filter((item) => item.kind !== 'node') }),
   '/api/metrics': (metrics) => ({ ...metrics, nodes: metrics.nodes.map((node, _, [first]) => (node === first ? node : { ...node, cpu: 34, disk_free_mb: 41_000, points: first.points.map((point, i) => ({ at: point.at, cpu: 30 + (i % 7) * 2, memory_free_mb: 1100 - i * 4 })) })) }),
@@ -26,6 +27,7 @@ const FIX = {
   '/api/ops/backups': ({ backups }) => ({ backups: backups.map((item) => ({ ...item, Status: 'completed', Message: '', SizeBytes: 48_200_000 })) }),
   'ProjectService/ListProjects': ({ projects }) => ({ projects: projects.slice(0, 1) }),
   'ProjectService/ListProjectSharedVariables': () => ({ entries: [{ key: 'MAIL_FROM', value: 'shop@example.com' }, { key: 'STRIPE_KEY', value: '********', isSecret: true }] }),
+  'ProjectService/ListAppTemplates': ({ templates: [one] }) => ({ templates: SERVICES.map((name) => ({ ...one, name, id: name.toLowerCase().replaceAll(' ', '-') })) }),
   'JobService/GetJob': ({ job }) => ({ job: { ...job, lastRun: worked(job.lastRun) } }),
   'JobService/ListJobRuns': ({ runs }) => ({ runs: runs.map(worked) }),
   'WorkloadService/ListWorkloadVolumeBackups': (answer) => ({ ...answer, operations: answer.operations.filter((item) => item.status === 'done') }),

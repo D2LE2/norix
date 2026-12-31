@@ -29,7 +29,7 @@
   ["metrics","Metrics","Métricas","The last hour of each node, what failed and a search in the logs.","La última hora de cada nodo, qué falló y una búsqueda en los registros."]]},
  {"en":"Short-lived environments","es":"Entornos temporales","items":[
   ["previews","Previews","Previews","One environment per pull request.","Un entorno por pull request."],
-  ["sandboxes","Sandboxes","Sandboxes","Containers that live for a short time. Experimental.","Contenedores que viven poco tiempo. Experimental."],
+  ["sandboxes","Sandboxes","Sandboxes","Temporary places to run code. In beta.","Sitios temporales para ejecutar código. En beta."],
   ["sandbox","One sandbox","Un sandbox","Limits, expiry and network access.","Límites, caducidad y acceso a la red."],
   ["functions","Wasm functions","Funciones Wasm","Small functions with limits. Experimental.","Funciones pequeñas con límites. Experimental."]]},
  {"en":"People and settings","es":"Personas y ajustes","items":[
