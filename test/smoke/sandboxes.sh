@@ -191,7 +191,8 @@ cli kill --id again >/dev/null
 cli snapshot rm base >/dev/null
 [[ -z "$(cli snapshot ls)" ]] || fail "a deleted copy: $(cli snapshot ls)"
 process="$(cli exec --id cli --background -- sh -c 'echo "from behind"; exec sleep 600')"
-[[ "$(cli ps --id cli)" == "$process"*running* && "$(cli logs --id cli --process "${process:0:6}")" == "from behind" ]] || fail "background: $(cli ps --id cli)"
+until_is "from behind" cli logs --id cli --process "${process:0:6}"
+[[ "$(cli ps --id cli)" == "$process"*running* ]] || fail "background: $(cli ps --id cli)"
 cli signal --id cli --process "$process" --signal KILL >/dev/null
 code=0; cli logs --id cli --process "$process" -f >/dev/null || code=$?
 [[ "$code" == 137 ]] || fail "background: $code"
