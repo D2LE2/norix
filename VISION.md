@@ -83,7 +83,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Terraform provider | Beta | Creates, imports, changes and destroys projects, apps with their variables, domains, databases, shared variables and nodes, in CI (#335, #336, #337). Not in the Registry yet |
 | App catalog | Beta | 25 services, each with a fixed version; Norix creates the database of the ones that need it (#329). All of them start every night in CI, and the ones that change in each pull request |
 | Notifications | Beta | Webhook, Slack, Discord, Telegram, email |
-| Workload identity (OIDC) | Beta | A signed token for each app and sandbox, checked in CI by a real Vault (#491). Not tried yet with a real account of AWS or Google Cloud. No page in the panel yet |
+| Workload identity (OIDC) | Beta | A signed token for each app and sandbox, checked in CI by a real Vault (#491). Not tried yet with a real account of AWS or Google Cloud |
 | Audit export | Beta | Signed webhook, syslog with TLS and S3, at least once and in order, in CI (#485). Not tried with a paid SIEM |
 | External secrets | Beta | Vault and OpenBao with AppRole, and AWS Secrets Manager with an access key. In CI with a real Vault and a server that works like AWS (#483). Not tried with a real account of AWS |
 | Log drains | Beta | JSON lines, syslog with TLS and OTLP, in CI with an OpenTelemetry Collector (#481). Not tried with a paid service |

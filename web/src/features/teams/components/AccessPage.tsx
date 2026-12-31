@@ -4,6 +4,7 @@ import { Role } from '../../../gen/v1/auth_pb'
 import { useLocale } from '../../../shared/i18n'
 import { useCentered } from '../../../shared/lib/useCentered'
 import { sessionStore } from '../../auth/services/session'
+import { KeysSection } from '../../identity/KeysSection'
 import { StoresSection } from '../../secrets/components/StoresSection'
 import { AccountSection } from './AccountSection'
 import { OrganizationSection } from './OrganizationSection'
@@ -14,6 +15,7 @@ const TABS = [
   { path: '/access/account', label: 'access.account' },
   { path: '/access/organization', label: 'access.organization' },
   { path: '/access/secrets', label: 'secrets.title', admin: true },
+  { path: '/access/identity', label: 'identity.keys', owner: true },
 ] as const
 
 /** Who can enter, what is only yours, and what is of the whole organization (#305). */
@@ -22,7 +24,8 @@ export function AccessPage() {
   const { section } = useParams()
   const role = sessionStore.getUser()?.role
   const canChange = role === Role.OWNER || role === Role.ADMIN
-  const tabs = TABS.filter((tab) => canChange || !('admin' in tab))
+
+  const tabs = TABS.filter((tab) => (canChange || !('admin' in tab)) && (role === Role.OWNER || !('owner' in tab)))
   const strip = useCentered(section ?? '', tabs.length)
 
   return (
@@ -47,7 +50,7 @@ export function AccessPage() {
           ))}
         </ul>
       </nav>
-      {section === 'account' ? <AccountSection /> : section === 'organization' ? <OrganizationSection canChange={canChange} /> : section === 'secrets' ? <StoresSection canChange={canChange} /> : <PeopleSection canChange={canChange} />}
+      {section === 'account' ? <AccountSection /> : section === 'organization' ? <OrganizationSection canChange={canChange} /> : section === 'secrets' ? <StoresSection canChange={canChange} /> : section === 'identity' ? <KeysSection owner={role === Role.OWNER} /> : <PeopleSection canChange={canChange} />}
     </section>
   )
 }

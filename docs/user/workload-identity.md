@@ -1,6 +1,6 @@
 # Enter a cloud without saved keys
 
-> **Beta.** With the CLI and the API. The page of the panel is not made yet ([#491](https://github.com/D2LE2/norix/issues/491)).
+> **Beta.** In the panel, the CLI and the API.
 
 An app that uses AWS or Google Cloud usually has a key in its variables. The key does not end, and whoever copies it can use it from anywhere. Instead, Norix can give each app or [sandbox](./sandboxes.md) a **token that says who it is**, signed by Norix. The cloud checks it and gives the app credentials that end in an hour.
 
@@ -12,6 +12,10 @@ It is the same idea as in GitHub Actions: OpenID Connect.
 - The agents are up to date, and have Docker.
 
 ## Turn it on
+
+In the panel, owners and admins open the app, and in **Settings → Enter the cloud without keys** select **Turn on**. Choose AWS, Google Cloud, Vault or another one: the page shows the steps of that cloud, with each text ready to copy, and at the end turns it on and deploys the app. The sections below explain the same steps.
+
+With the CLI:
 
 ```bash
 norix identity on --workload-id APP_ID --audience sts.amazonaws.com
@@ -102,7 +106,7 @@ Turn on the identity of one app first: before that, Norix has no keys and the ad
 - Each organization of the panel has its own address and its own keys, so a token of one is not good for another.
 - A node only gets the tokens of what it runs.
 - If the panel is down for more than 20 minutes, the tokens end, and the apps cannot ask the cloud for new credentials until it returns. The ones that they have go on.
-- Norix changes its keys every 90 days, and publishes each new one a day before it uses it. If you think that somebody has one, `norix identity rotate --yes` changes them now.
+- Norix changes its keys every 90 days, and publishes each new one a day before it uses it. If you think that somebody has one, an owner can change them now in **Team & access → Identity of the apps**, or with `norix identity rotate --yes`.
 
 The tokens are tested in CI with a real Vault. The steps of AWS and Google Cloud are written from their documentation, and **nobody has tried them with a real account yet**.
 

@@ -1,6 +1,6 @@
 # Entrar en una nube sin claves guardadas
 
-> **Beta.** Con la CLI y la API. La página del panel todavía no está hecha ([#491](https://github.com/D2LE2/norix/issues/491)).
+> **Beta.** En el panel, la CLI y la API.
 
 Una app que usa AWS o Google Cloud suele tener una clave en sus variables. La clave no caduca, y quien la copie puede usarla desde cualquier sitio. En su lugar, Norix puede dar a cada app o [sandbox](./sandboxes.md) un **token que dice quién es**, firmado por Norix. La nube lo comprueba y da a la app credenciales que caducan en una hora.
 
@@ -12,6 +12,10 @@ Es la misma idea que en GitHub Actions: OpenID Connect.
 - Los agents están actualizados, y tienen Docker.
 
 ## Activarla
+
+En el panel, los propietarios y administradores abren la app, y en **Ajustes → Entrar en la nube sin claves** pulsan **Activar**. Elige AWS, Google Cloud, Vault u otro: la página enseña los pasos de esa nube, con cada texto listo para copiar, y al final lo activa y despliega la app. Las secciones de abajo explican los mismos pasos.
+
+Con la CLI:
 
 ```bash
 norix identity on --workload-id APP_ID --audience sts.amazonaws.com
@@ -102,7 +106,7 @@ Activa antes la identidad de una app: hasta entonces, Norix no tiene claves y la
 - Cada organización del panel tiene su propia dirección y sus propias claves, así que un token de una no vale para otra.
 - Un nodo solo recibe los tokens de lo que ejecuta.
 - Si el panel está caído más de 20 minutos, los tokens caducan, y las apps no pueden pedir credenciales nuevas a la nube hasta que vuelva. Las que tienen siguen valiendo.
-- Norix cambia sus claves cada 90 días, y publica cada una un día antes de usarla. Si crees que alguien tiene una, `norix identity rotate --yes` las cambia ahora.
+- Norix cambia sus claves cada 90 días, y publica cada una un día antes de usarla. Si crees que alguien tiene una, un propietario puede cambiarlas ahora en **Equipo y acceso → Identidad de las apps**, o con `norix identity rotate --yes`.
 
 Los tokens se prueban en CI con un Vault de verdad. Los pasos de AWS y Google Cloud están escritos a partir de su documentación, y **nadie los ha probado todavía con una cuenta real**.
 

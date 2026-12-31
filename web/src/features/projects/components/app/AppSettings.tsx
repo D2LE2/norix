@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { useLocale, type MessageKey } from '../../../../shared/i18n'
 import { FormSelect } from '../../../../shared/ui/FormSelect'
 import { LayerCard } from '../../../../shared/ui/LayerCard'
+import { IdentityCard } from '../../../identity/IdentityCard'
 import { GitLinkPanel } from '../../../repositories/components/GitLinkPanel'
 import { getGitLink, type GitLink } from '../../../repositories/services/git-api'
 import { MoreOptions } from '../../../resources/ConfigureResourcePage'
@@ -219,6 +220,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
       {link ? <GitLinkPanel key={link.connection_id} app={app.id} link={link} /> : null}
       {app.sourceKind === 'git' && link === null ? <DeployKeyPanel owner={`apps/${app.id}`} gitUrl={app.gitUrl} onSsh={(gitUrl) => void save({ gitUrl }, false)} /> : null}
       {app.sourceKind === 'git' && link !== undefined ? <WebhooksPanel key={app.id} workloadId={app.id} branch={app.gitRef || 'main'} connected={link !== null} /> : null}
+      <IdentityCard app={app} canDeploy={canDeploy} save={save} />
       <LayerCard title={t('appDetail.deleteAppTitle')} description={t('appDetail.deleteAppDesc')}>
         <Button type="button" variant="destructive" onClick={onDelete}>{t('appDetail.deleteAppTitle')}</Button>
       </LayerCard>
