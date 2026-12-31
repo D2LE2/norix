@@ -25,6 +25,8 @@ func managedDBEngine(engine paasv1.ManagedDatabaseEngine) string {
 		return "postgres"
 	case paasv1.ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_MYSQL:
 		return "mysql"
+	case paasv1.ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_MARIADB:
+		return "mariadb"
 	case paasv1.ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_REDIS:
 		return "redis"
 	case paasv1.ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_MONGODB:
@@ -59,6 +61,8 @@ func managedDBToProto(item db.ManagedDatabase) *paasv1.ManagedDatabase {
 		out.Engine = paasv1.ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_POSTGRES
 	case "mysql":
 		out.Engine = paasv1.ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_MYSQL
+	case "mariadb":
+		out.Engine = paasv1.ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_MARIADB
 	case "redis":
 		out.Engine = paasv1.ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_REDIS
 	case "mongodb":

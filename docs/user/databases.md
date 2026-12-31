@@ -1,6 +1,6 @@
 # Databases
 
-**Databases** manages **app database instances** (Postgres, MySQL, Redis) that Norix runs as containers on a worker node.
+**Databases** manages **app database instances** (PostgreSQL, MySQL, MariaDB, Redis) that Norix runs as containers on a worker node.
 
 ## Create
 
@@ -52,7 +52,10 @@ Owner/admin (mutator roles) can delete it in **Settings**, with its name to conf
 |---|---|---|
 | PostgreSQL | `postgres:16-alpine` | published host port → 5432 |
 | MySQL | `mysql:8.4` | → 3306 |
+| MariaDB | `mariadb:11.8` | → 3306 |
 | Redis | `redis:7-alpine` | → 6379 |
+
+**MySQL or MariaDB?** Use the one that your app asks for. If it accepts both, MariaDB needs less memory: 92 MiB with an empty database, and MySQL 425 MiB (measured on 2026-12-31, with 4 cores). They are not the same program, and a backup of one is not for the other. The address of both starts with `mysql://`, which is what most libraries read.
 
 Norix does not create MongoDB databases. You can run one as an app or in a [Compose stack](./compose-stacks.md).
 
@@ -60,8 +63,8 @@ Norix does not create MongoDB databases. You can run one as an app or in a [Comp
 
 Open the database → **Backups** → **Back up now**. The page shows when it ends, its size, or why it failed.
 
-- The agent makes the backup on the server of the database, with the tool of each engine (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
-- The file counts as a backup only after a check. PostgreSQL reads all of it, Redis checks its checksum, and for MySQL Norix looks for the line that `mysqldump` writes at the end.
+- The agent makes the backup on the server of the database, with the tool of each engine (`pg_dump`, `mysqldump`, `mariadb-dump`, `redis-cli --rdb`).
+- The file counts as a backup only after a check. PostgreSQL reads all of it, Redis checks its checksum, and for MySQL and MariaDB Norix looks for the line that `mysqldump` writes at the end.
 - The files are in `db-backups/` inside the working directory of the agent (`NORIX_AGENT_WORKDIR`), and only the user of the agent can read them. **A file on the same server does not protect you if you lose the server**, so [save them outside too](./ops.md#where-they-are-saved).
 
 ### Automatic backups
@@ -102,10 +105,10 @@ Select **Restore** next to a backup. What was saved after that backup is lost, s
 | Engine | During the restore | If it fails |
 |---|---|---|
 | PostgreSQL | The database keeps running | Nothing changes: it is one transaction |
-| MySQL | The database keeps running, and apps can see it half restored | Norix puts back a copy it makes before starting |
+| MySQL, MariaDB | The database keeps running, and apps can see it half restored | Norix puts back a copy it makes before starting |
 | Redis | It stops for some seconds | Norix puts back the previous data |
 
-In PostgreSQL and MySQL, tables created after the backup stay. If one of them depends on a table of the backup, PostgreSQL refuses the restore and says which one.
+In PostgreSQL, MySQL and MariaDB, tables created after the backup stay. If one of them depends on a table of the backup, PostgreSQL refuses the restore and says which one.
 
 ### Backups made before 1.0.0-rc.1
 

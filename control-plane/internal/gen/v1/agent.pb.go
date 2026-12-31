@@ -2181,7 +2181,7 @@ type DesiredManagedDatabase struct {
 	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	ProjectId       string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	Name            string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Engine          string                 `protobuf:"bytes,4,opt,name=engine,proto3" json:"engine,omitempty"` // postgres | mysql | redis
+	Engine          string                 `protobuf:"bytes,4,opt,name=engine,proto3" json:"engine,omitempty"` // postgres | mysql | mariadb | redis
 	Image           string                 `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
 	EnvVars         map[string]string      `protobuf:"bytes,6,rep,name=env_vars,json=envVars,proto3" json:"env_vars,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Command         []string               `protobuf:"bytes,7,rep,name=command,proto3" json:"command,omitempty"`

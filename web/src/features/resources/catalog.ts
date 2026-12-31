@@ -11,6 +11,7 @@ export const CODE = [
 export const DATABASES = [
   { id: 'postgres', name: 'PostgreSQL', desc: 'create.postgresDesc' },
   { id: 'mysql', name: 'MySQL', desc: 'create.mysqlDesc' },
+  { id: 'mariadb', name: 'MariaDB', desc: 'create.mariadbDesc' },
   { id: 'redis', name: 'Redis', desc: 'create.redisDesc' },
 ] as const satisfies readonly { id: string; name: string; desc: MessageKey }[]
 

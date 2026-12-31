@@ -4,6 +4,7 @@
 
 ### Added
 
+- **MariaDB** among the databases that Norix manages (#739), with the same as the others: private network, encrypted password, checked backups and restore. It needs about a fifth of the memory of MySQL. Update the agents too: an older one cannot make its backups. [Guide](docs/user/databases.md#engines).
 - **Apps and sandboxes enter AWS, Google Cloud or Vault without a saved key** (#491): Norix signs a token that says which app it is, as GitHub Actions does, and changes it while the app runs. Each organization has its own keys. Norix can also read the secrets of Vault with a token of its own. With `norix identity` and the API; not in the panel yet, and not tried with a real cloud account. Update the agents too. [Guide](docs/user/workload-identity.md).
 - **The audit log in your SIEM or in a bucket, as it is written** (#485): `norix audit add`, with a signed webhook, syslog with TLS, or files in S3. Nothing is lost when the destination or the panel stop, and a new notification, `export.late`, comes when it is 15 minutes late. With the CLI and the API; not in the panel yet. [Guide](docs/user/audit-export.md).
 - **Secrets from Vault, OpenBao or AWS Secrets Manager** (#483): a variable says where the secret is, `${secret:vault:kv/app#DB_PASSWORD}`, and the app gets its value when it is deployed. Norix never saves it. If the store does not answer, only the deploys that need it fail, and they say why. With `norix secrets` and the API; not in the panel yet. [Guide](docs/user/external-secrets.md).

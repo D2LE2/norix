@@ -29,6 +29,7 @@ export const es: Record<keyof typeof en, string> = {
   'create.compose': 'Archivo Compose',
   'create.composeDesc': 'Varios servicios juntos, desde un repositorio.',
   'create.postgresDesc': 'Para la mayoría de las apps. Con copias automáticas.',
+  'create.mariadbDesc': 'Como MySQL, y de software libre. Con copias automáticas.',
   'create.mysqlDesc': 'Para WordPress y las apps que la piden. Con copias automáticas.',
   'create.redisDesc': 'Caché, colas y sesiones. Con copias automáticas.',
   'create.svc.gitea': 'Tu propio servidor Git, con página web.',

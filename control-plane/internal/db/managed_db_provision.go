@@ -74,7 +74,7 @@ func ManagedDBVolumeName(id string) string {
 
 func buildManagedSecret(engine, name, password string) (ManagedConnSecret, error) {
 	switch engine {
-	case "postgres", "mysql":
+	case "postgres", "mysql", "mariadb":
 		return ManagedConnSecret{User: "norix", Password: password, Database: sanitizeDBName(name)}, nil
 	case "redis":
 		return ManagedConnSecret{Password: password, Database: "0"}, nil
@@ -92,7 +92,7 @@ func managedURI(engine, id, name, password string) string {
 	switch engine {
 	case "postgres":
 		return fmt.Sprintf("postgres://norix:%s@%s:5432/%s?sslmode=disable", password, host, sanitizeDBName(name))
-	case "mysql":
+	case "mysql", "mariadb": // the libraries know both with this name
 		return fmt.Sprintf("mysql://norix:%s@%s:3306/%s", password, host, sanitizeDBName(name))
 	case "redis":
 		// With the user: redis-cli rejects an empty one.
@@ -164,7 +164,7 @@ func engineRuntimeSpec(engine, name, password string) (image string, env map[str
 		env["POSTGRES_PASSWORD"] = password
 		env["POSTGRES_DB"] = dbName
 		return image, env, nil, 5432, "/var/lib/postgresql/data", nil
-	case "mysql":
+	case "mysql", "mariadb":
 		env["MYSQL_USER"] = "norix"
 		env["MYSQL_PASSWORD"] = password
 		env["MYSQL_DATABASE"] = dbName
@@ -238,7 +238,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 		  -- One without a node runs nowhere yet, so any node can confirm that it is deleted.
 		  AND (node_id = $2::uuid OR (node_id IS NULL AND status = 'deleting'))
 		  AND status IN ('provisioning', 'ready', 'failed', 'backing_up', 'restoring', 'deleting')
-		  AND engine IN ('postgres', 'mysql', 'redis')
+		  AND engine IN ('postgres', 'mysql', 'mariadb', 'redis')
 		ORDER BY created_at`, tenantID, nodeID)
 	if err != nil {
 		return nil, err

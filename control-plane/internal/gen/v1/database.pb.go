@@ -29,6 +29,7 @@ const (
 	ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_MYSQL       ManagedDatabaseEngine = 2
 	ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_REDIS       ManagedDatabaseEngine = 3
 	ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_MONGODB     ManagedDatabaseEngine = 4
+	ManagedDatabaseEngine_MANAGED_DATABASE_ENGINE_MARIADB     ManagedDatabaseEngine = 5
 )
 
 // Enum value maps for ManagedDatabaseEngine.
@@ -39,6 +40,7 @@ var (
 		2: "MANAGED_DATABASE_ENGINE_MYSQL",
 		3: "MANAGED_DATABASE_ENGINE_REDIS",
 		4: "MANAGED_DATABASE_ENGINE_MONGODB",
+		5: "MANAGED_DATABASE_ENGINE_MARIADB",
 	}
 	ManagedDatabaseEngine_value = map[string]int32{
 		"MANAGED_DATABASE_ENGINE_UNSPECIFIED": 0,
@@ -46,6 +48,7 @@ var (
 		"MANAGED_DATABASE_ENGINE_MYSQL":       2,
 		"MANAGED_DATABASE_ENGINE_REDIS":       3,
 		"MANAGED_DATABASE_ENGINE_MONGODB":     4,
+		"MANAGED_DATABASE_ENGINE_MARIADB":     5,
 	}
 )
 
@@ -1335,13 +1338,14 @@ const file_v1_database_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tbackup_id\x18\x02 \x01(\tR\bbackupId\"Q\n" +
 	"\x1eRestoreManagedDatabaseResponse\x12/\n" +
-	"\bdatabase\x18\x01 \x01(\v2\x13.v1.ManagedDatabaseR\bdatabase*\xd1\x01\n" +
+	"\bdatabase\x18\x01 \x01(\v2\x13.v1.ManagedDatabaseR\bdatabase*\xf6\x01\n" +
 	"\x15ManagedDatabaseEngine\x12'\n" +
 	"#MANAGED_DATABASE_ENGINE_UNSPECIFIED\x10\x00\x12$\n" +
 	" MANAGED_DATABASE_ENGINE_POSTGRES\x10\x01\x12!\n" +
 	"\x1dMANAGED_DATABASE_ENGINE_MYSQL\x10\x02\x12!\n" +
 	"\x1dMANAGED_DATABASE_ENGINE_REDIS\x10\x03\x12#\n" +
-	"\x1fMANAGED_DATABASE_ENGINE_MONGODB\x10\x042\xfd\x06\n" +
+	"\x1fMANAGED_DATABASE_ENGINE_MONGODB\x10\x04\x12#\n" +
+	"\x1fMANAGED_DATABASE_ENGINE_MARIADB\x10\x052\xfd\x06\n" +
 	"\x0fDatabaseService\x12Y\n" +
 	"\x14ListManagedDatabases\x12\x1f.v1.ListManagedDatabasesRequest\x1a .v1.ListManagedDatabasesResponse\x12S\n" +
 	"\x12GetManagedDatabase\x12\x1d.v1.GetManagedDatabaseRequest\x1a\x1e.v1.GetManagedDatabaseResponse\x12\\\n" +
