@@ -608,9 +608,18 @@ func ListDesiredJobRuns(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeI
 		if err != nil || len(items) == 0 {
 			return err
 		}
+		waiting := []string{}
 		for _, i := range items {
 			if !i.run.Started {
-				if i.run.Environment, err = jobEnvironment(ctx, tx, tenantID, i.run, i.environmentID, i.teamID, i.env, i.appEnv); err != nil {
+				i.run.Environment, err = jobEnvironment(ctx, tx, tenantID, i.run, i.environmentID, i.teamID, i.env, i.appEnv)
+				if err == nil {
+					i.run.Environment, _, err = fillExternalSecrets(ctx, tx, i.run.ProjectID, i.run.Environment, secretValueAge, tellNode(nodeID))
+				}
+				if errors.Is(err, errSecretsOnTheirWay) {
+					waiting = append(waiting, i.run.ID)
+					continue
+				}
+				if err != nil {
 					var unreadable *VariablesError
 					if !errors.As(err, &unreadable) && !errors.Is(err, ErrJob) {
 						return err
@@ -624,7 +633,7 @@ func ListDesiredJobRuns(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeI
 			out = append(out, i.run)
 		}
 		_, err = tx.Exec(ctx, `
-			UPDATE job_runs SET sent_at = NOW() WHERE node_id = $1::uuid AND status = 'pending' AND not_before <= NOW() AND sent_at IS NULL`, nodeID)
+			UPDATE job_runs SET sent_at = NOW() WHERE node_id = $1::uuid AND status = 'pending' AND not_before <= NOW() AND sent_at IS NULL AND id::text <> ALL($2)`, nodeID, waiting)
 		return err
 	})
 	return out, err

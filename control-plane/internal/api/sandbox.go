@@ -200,6 +200,10 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 	}
 	if err == nil {
 		err = db.CheckSandboxVariables(wanted.Env, secrets)
+		if err == nil {
+			// They are read once, now, and saved encrypted until the sandbox ends (#483).
+			secrets, err = db.SandboxExternalSecrets(ctx, service.pool, identity.OrganizationID, wanted.ProjectID, wanted.Env, secrets)
+		}
 	}
 	if err != nil {
 		return wanted, sandboxError("create sandbox", err)

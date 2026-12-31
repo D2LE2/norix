@@ -222,7 +222,78 @@ message GetSharedVariableUsageStatsResponse {
   repeated SharedVariableCatalogStatItem unused_shared_keys = 6;
 }
 
+// A manager of secrets outside of Norix (#483). A variable with ${secret:NAME:PATH#KEY} gets its value when
+// the app is deployed, and Norix does not save it.
+message SecretStore {
+  string id = 1;
+  // Small letters, numbers and hyphens. It is part of the references.
+  string name = 2;
+  // Empty: all the projects.
+  string project_id = 3;
+  string kind = 4; // vault | aws
+  // What a person can see of its address.
+  string target = 5;
+}
+
+message ListSecretStoresRequest {}
+
+message ListSecretStoresResponse {
+  repeated SecretStore stores = 1;
+}
+
+message SaveSecretStoreRequest {
+  // With the name of one that exists, it changes that one. target does not count.
+  SecretStore store = 1;
+  // Vault: its address. AWS: empty.
+  string address = 2;
+  // Vault, with AppRole. secret_id empty: the same as before, if nothing else of the credentials changes.
+  string namespace = 3;
+  string role_id = 4;
+  string secret_id = 5;
+  // AWS. secret_access_key empty: as secret_id.
+  string region = 6;
+  string access_key_id = 7;
+  string secret_access_key = 8;
+}
+
+message SaveSecretStoreResponse {
+  SecretStore store = 1;
+}
+
+message DeleteSecretStoreRequest {
+  string name = 1;
+  // Also when there are apps that use it: their next deploy will fail.
+  bool force = 2;
+}
+
+message DeleteSecretStoreResponse {}
+
+// Reads one secret to see if the store works. The answer does not have the value.
+message CheckSecretStoreRequest {
+  string name = 1;
+  string path = 2;
+  string key = 3;
+}
+
+message CheckSecretStoreResponse {}
+
+// Deploys again the apps that use a store, so they get the new values.
+message RedeploySecretStoreAppsRequest {
+  string name = 1;
+}
+
+message RedeploySecretStoreAppsResponse {
+  repeated string deployed = 1;
+  // "app: why"
+  repeated string failed = 2;
+}
+
 service TeamService {
+  rpc ListSecretStores(ListSecretStoresRequest) returns (ListSecretStoresResponse);
+  rpc SaveSecretStore(SaveSecretStoreRequest) returns (SaveSecretStoreResponse);
+  rpc DeleteSecretStore(DeleteSecretStoreRequest) returns (DeleteSecretStoreResponse);
+  rpc CheckSecretStore(CheckSecretStoreRequest) returns (CheckSecretStoreResponse);
+  rpc RedeploySecretStoreApps(RedeploySecretStoreAppsRequest) returns (RedeploySecretStoreAppsResponse);
   rpc ListTeams(ListTeamsRequest) returns (ListTeamsResponse);
   rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
   rpc AddTeamMember(AddTeamMemberRequest) returns (AddTeamMemberResponse);

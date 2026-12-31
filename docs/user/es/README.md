@@ -18,6 +18,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 3. [Proyectos y apps](./projects-workloads.md)
 3b. [Entornos y variables compartidas](./environments-variables.md)
 3c. [Almacenes de variables](./variable-stores.md)
+3d. [Secretos de Vault o AWS](./external-secrets.md) — una variable dice dónde está el secreto (Beta)
 3d. [Plantillas de apps](./app-templates.md)
 3e. [Nuevo recurso: Norix y Coolify](./new-resource-vs-coolify.md)
 4. [Desplegar](./deploying.md)

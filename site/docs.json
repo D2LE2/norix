@@ -18,6 +18,7 @@
   ["probes","beta","Health checks","Comprobaciones de salud"],
   ["environments-variables","beta","Variables","Variables"],
   ["variable-stores","beta","Shared variables","Variables compartidas"],
+  ["external-secrets","limited","Secrets from Vault or AWS","Secretos de Vault o AWS"],
   ["volumes","beta","Volumes","Volúmenes"],
   ["domains","limited","Domains","Dominios"],
   ["previews","beta","Previews","Previews"]]},

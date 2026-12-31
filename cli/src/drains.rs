@@ -6,6 +6,7 @@ use serde_json::{json, Map, Value};
 
 use crate::client::ApiClient;
 use crate::output::{for_screen, print_value, OutputFormat};
+use crate::secrets::from_file;
 
 #[derive(Debug, Subcommand)]
 pub enum DrainsCmd {
@@ -63,14 +64,7 @@ fn headers(list: &[String]) -> Result<Map<String, Value>> {
     let mut out = Map::new();
     for item in list {
         let (name, value) = item.split_once('=').context("a header is NAME=VALUE")?;
-        let value = match value.strip_prefix('@') {
-            Some(file) => std::fs::read_to_string(file)
-                .with_context(|| format!("read {file}"))?
-                .trim()
-                .to_string(),
-            None => value.to_string(),
-        };
-        out.insert(name.into(), value.into());
+        out.insert(name.into(), from_file(value)?.into());
     }
     Ok(out)
 }
