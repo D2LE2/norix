@@ -46,6 +46,8 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 	volume := insert(`INSERT INTO sandbox_volumes (organization_id, project_id, name, node_id, tier, size_mb, state)
 		VALUES ($1::uuid, $2::uuid, 'data', $3::uuid, 'container', 64, 'ready') RETURNING id::text`, f.org, project, node)
 
+	template := insert(`INSERT INTO sandbox_templates (organization_id, project_id, name, version, state, base) VALUES ($1::uuid, $2::uuid, 'tools', 1, 'ready', 'python') RETURNING id::text`, f.org, project)
+
 	for _, c := range []struct{ procedure, body, id string }{
 		{"AgentService/CleanNodeImages", `{"nodeId":"ID","listOnly":true}`, node},
 		{"AgentService/SetNodeImageCleanup", `{"nodeId":"ID","automatic":true}`, node},
@@ -82,6 +84,10 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/CreateSandbox", `{"projectId":"` + project + `","name":"x","snapshotId":"ID"}`, snapshot},
 		{"SandboxService/DeleteSandboxVolume", `{"id":"ID"}`, volume},
 		{"SandboxService/CreateSandboxVolume", `{"projectId":"ID","name":"mine"}`, project},
+		{"SandboxService/GetSandboxTemplate", `{"id":"ID"}`, template},
+		{"SandboxService/BuildSandboxTemplate", `{"projectId":"ID","name":"mine"}`, project},
+		{"SandboxService/DeleteSandboxTemplate", `{"projectId":"ID","name":"tools"}`, project},
+		{"SandboxService/SetSandboxPool", `{"pool":{"projectId":"ID","size":1}}`, project},
 		{"SandboxService/StartSandboxProcess", `{"id":"ID","command":["true"]}`, sandbox},
 		{"SandboxService/SignalSandboxProcess", `{"id":"ID","processId":"x"}`, sandbox},
 		{"SandboxService/ListSandboxProcesses", `{"id":"ID"}`, sandbox},

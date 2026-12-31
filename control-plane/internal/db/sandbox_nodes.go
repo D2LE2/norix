@@ -246,16 +246,40 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 				return err
 			}
 		}
-		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
-		if err != nil {
-			return err
-		}
-		sandbox.NodeID, sandbox.Tier = node.ID, tier
 		// The name of a finished sandbox is free.
 		if _, err := tx.Exec(ctx, `DELETE FROM sandboxes WHERE project_id = $1::uuid AND name = $2 AND state IN ('deleted', 'expired')`,
 			sandbox.ProjectID, sandbox.Name); err != nil {
 			return err
 		}
+		ready, found, err := takePrepared(ctx, tx, nodes, sandbox)
+		if err != nil {
+			return nameTaken(err, sandbox.Name)
+		}
+		if found {
+			item = ready
+			return nil
+		}
+		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
+		var problem *SandboxProblem
+		if errors.As(err, &problem) && problem.Reason == SandboxNoNode {
+			if made, roomErr := makeRoom(ctx, tx); roomErr != nil {
+				return roomErr
+			} else if made {
+				if nodes, roomErr = sandboxNodes(ctx, tx, connected); roomErr != nil {
+					return roomErr
+				}
+				if sandbox.SnapshotID != "" {
+					if nodes, roomErr = nodesOfSnapshot(ctx, tx, nodes, &sandbox); roomErr != nil {
+						return roomErr
+					}
+				}
+				node, tier, err = ChooseSandboxNode(nodes, sandbox, HostedMode())
+			}
+		}
+		if err != nil {
+			return err
+		}
+		sandbox.NodeID, sandbox.Tier = node.ID, tier
 		item, err = insertSandbox(ctx, tx, tenantID, sandbox, time.Now().UTC().Add(time.Duration(sandbox.TTLSeconds)*time.Second))
 		return err
 	})

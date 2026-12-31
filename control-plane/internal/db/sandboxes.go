@@ -42,6 +42,7 @@ type Sandbox struct {
 	SnapshotID     string // The copy that it started from. Empty: its template.
 	IdleAction     string // stop or pause.
 	Volumes        []SandboxMount
+	PreparedFor    string    // Only to create it: a pool or a template.
 	AgentAllow     *[]string // What it reaches when its agent is installed. nil: nothing to install.
 
 	IdentityAudience string // For whom its token is (#491). Empty: it has none.
@@ -189,19 +190,23 @@ func insertSandbox(ctx context.Context, tx pgx.Tx, tenantID string, sandbox Sand
 	var id string
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO sandboxes (organization_id, project_id, name, template, ttl_seconds, cpu, memory_mb, egress_mode, egress_allow, expires_at,
-			node_id, isolation, tier, idle_timeout_seconds, disk_mb, env_vars, secrets, agent_allow, identity_audience, snapshot_id, idle_action, volumes)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, '')::uuid, $12, $13, $14, $15, $16, $17::jsonb, $18, $19, NULLIF($20, '')::uuid, $21, COALESCE($22::jsonb, '[]'::jsonb))
+			node_id, isolation, tier, idle_timeout_seconds, disk_mb, env_vars, secrets, agent_allow, identity_audience, snapshot_id, idle_action, volumes, prepared_for)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, '')::uuid, $12, $13, $14, $15, $16, $17::jsonb, $18, $19, NULLIF($20, '')::uuid, $21, COALESCE($22::jsonb, '[]'::jsonb), NULLIF($23, '')::uuid)
 		RETURNING id::text`,
 		tenantID, sandbox.ProjectID, sandbox.Name, sandbox.Template, sandbox.TTLSeconds, sandbox.CPU, sandbox.MemoryMB, sandbox.EgressMode,
 		nonNil(sandbox.EgressAllow), expires, sandbox.NodeID, sandbox.Isolation, sandbox.Tier, sandbox.IdleSeconds, sandbox.DiskMB,
-		nonNilMap(sandbox.Env), secrets, sandbox.AgentAllow, sandbox.IdentityAudience, sandbox.SnapshotID, firstNonEmpty(sandbox.IdleAction, "stop"), sandbox.Volumes).Scan(&id); err != nil {
-		var conflict *pgconn.PgError
-		if errors.As(err, &conflict) && conflict.Code == "23505" {
-			return Sandbox{}, fmt.Errorf("%w: this project already has a sandbox called %s", ErrInvalidSandbox, sandbox.Name)
-		}
-		return Sandbox{}, fmt.Errorf("create sandbox: %w", err)
+		nonNilMap(sandbox.Env), secrets, sandbox.AgentAllow, sandbox.IdentityAudience, sandbox.SnapshotID, firstNonEmpty(sandbox.IdleAction, "stop"), sandbox.Volumes, sandbox.PreparedFor).Scan(&id); err != nil {
+		return Sandbox{}, nameTaken(err, sandbox.Name)
 	}
 	return oneSandbox(ctx, tx, id)
+}
+
+func nameTaken(err error, name string) error {
+	var conflict *pgconn.PgError
+	if errors.As(err, &conflict) && conflict.Code == "23505" {
+		return fmt.Errorf("%w: this project already has a sandbox called %s", ErrInvalidSandbox, name)
+	}
+	return fmt.Errorf("create sandbox: %w", err)
 }
 
 func nonNil(items []string) []string {
@@ -231,7 +236,7 @@ func oneSandbox(ctx context.Context, tx pgx.Tx, id string) (Sandbox, error) {
 
 func ListSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) (items []Sandbox, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		items, err = querySandboxes(ctx, tx, `WHERE $1 = '' OR s.project_id::text = $1 ORDER BY s.created_at DESC`, projectID)
+		items, err = querySandboxes(ctx, tx, `WHERE s.prepared_for IS NULL AND ($1 = '' OR s.project_id::text = $1) ORDER BY s.created_at DESC`, projectID)
 		return err
 	})
 	return items, err
