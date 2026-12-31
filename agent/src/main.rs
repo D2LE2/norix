@@ -28,6 +28,7 @@ mod runtime;
 #[cfg(test)]
 mod runtime_adopt_test;
 mod sandbox;
+mod sandbox_broker;
 mod sandbox_channel;
 mod sandbox_net;
 mod sandbox_store;

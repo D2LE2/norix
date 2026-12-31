@@ -90,6 +90,8 @@ pub(crate) struct Watch {
     /// The names that the DNS of Norix gave for an address, for each sandbox.
     names: HashMap<(Ipv4Addr, Ipv4Addr), String>,
     refused: HashMap<(String, String), u64>,
+    /// Calls with a credential: how many, and their bytes.
+    called: HashMap<(String, String, u16), (u64, u64)>,
     /// New destinations of the last minute.
     fresh: HashMap<String, Vec<(Instant, usize)>>,
     /// Since when its processors are full, and what it had used.
@@ -271,6 +273,14 @@ impl Watch {
         }
     }
 
+    pub(crate) fn called(&mut self, id: &str, name: &str, port: u16, bytes: u64) {
+        let key = (id.to_string(), name.to_string(), port);
+        if self.called.len() < 4096 || self.called.contains_key(&key) {
+            let all = self.called.entry(key).or_default();
+            *all = (all.0 + 1, all.1 + bytes);
+        }
+    }
+
     pub(crate) fn named(&mut self, from: Ipv4Addr, to: Ipv4Addr, name: &str) {
         if self.names.len() >= 16384 {
             self.names.clear();
@@ -339,6 +349,16 @@ impl Watch {
                 to: name.unwrap_or_else(|| to.to_string()),
                 port: *port,
                 allowed: all.is_some(),
+                count,
+                bytes,
+            });
+        }
+        for ((id, to, port), (count, bytes)) in self.called.drain() {
+            out.push(Reach {
+                id,
+                to,
+                port,
+                allowed: true,
                 count,
                 bytes,
             });

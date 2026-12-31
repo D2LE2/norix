@@ -15,6 +15,7 @@ use tokio::process::Command;
 use tokio::sync::{mpsc, Mutex};
 use tracing::{debug, info, warn};
 
+use crate::sandbox_broker::Credential;
 use crate::sandbox_net::{Looked, Network, NETWORK};
 use crate::sandbox_volumes::{Attached, Volumes};
 use crate::sandbox_watch::{group, group_of, shorten, Limits, Sample};
@@ -59,6 +60,8 @@ pub(crate) struct Wanted {
     /// `deny`, `restricted` or `open`.
     pub egress_mode: String,
     pub egress_allow: Vec<String>,
+    #[serde(default)]
+    pub credentials: Vec<Credential>,
     /// Seconds since 1970. It ends then, also without the panel.
     pub expires_at: u64,
     /// It has a token of its own (#491).
@@ -495,14 +498,21 @@ impl Sandboxes {
     }
 
     /// The list says it too. This one is for a person who has to know that it is done.
-    pub(crate) async fn set_egress(&self, id: &str, mode: &str, allow: &[String]) -> Result<()> {
-        self.wanted(id).await?;
+    pub(crate) async fn set_egress(
+        &self,
+        id: &str,
+        mode: &str,
+        allow: &[String],
+        credentials: Option<Vec<Credential>>,
+    ) -> Result<()> {
+        let item = self.wanted(id).await?;
+        let credentials = credentials.unwrap_or(item.credentials);
         // A change that began before could have the old addresses.
         while self.busy.lock().await.contains(id) {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         match self.network().await {
-            Some(network) => drop(network.allow(id, mode, allow).await?),
+            Some(network) => drop(network.allow(id, mode, allow, &credentials).await?),
             None if self.vms.exists(id) => {
                 bail!("saved, but the node cannot write its network rules now: it tries again")
             }
@@ -655,7 +665,12 @@ impl Sandboxes {
         let mut connected = match self.network().await {
             Some(network) => {
                 let allowed = network
-                    .allow(&item.id, &item.egress_mode, &item.egress_allow)
+                    .allow(
+                        &item.id,
+                        &item.egress_mode,
+                        &item.egress_allow,
+                        &item.credentials,
+                    )
                     .await;
                 match allowed {
                     // It is not a reason to end what is running. The next list tries again.
@@ -670,7 +685,7 @@ impl Sandboxes {
             None if attached == Some(NETWORK) => return Ok(""),
             None => {
                 ensure!(
-                    item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty(),
+                    item.credentials.is_empty() && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
                     "this node cannot limit the internet of a sandbox: install the agent as a service of the server, with nftables"
                 );
                 Vec::new()
@@ -737,7 +752,12 @@ impl Sandboxes {
         let network = self.network().await;
         if let Some(network) = &network {
             let allowed = network
-                .allow(&item.id, &item.egress_mode, &item.egress_allow)
+                .allow(
+                    &item.id,
+                    &item.egress_mode,
+                    &item.egress_allow,
+                    &item.credentials,
+                )
                 .await;
             match allowed {
                 // It is not a reason to end what is running. The next list tries again.
@@ -751,7 +771,7 @@ impl Sandboxes {
             return Ok("");
         } else {
             ensure!(
-                item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty(),
+                item.credentials.is_empty() && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
                 "this node cannot limit the internet of a sandbox: install the agent as a service of the server, with nftables"
             );
         }

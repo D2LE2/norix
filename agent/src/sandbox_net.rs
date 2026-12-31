@@ -10,12 +10,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 use tokio::net::UdpSocket;
 use tokio::sync::{Mutex, Semaphore};
 use tracing::{debug, warn};
 
 use crate::egress::run;
+use crate::sandbox_broker::{self, Credential, PORT};
 use crate::sandbox_watch::{Limits, Reach, Sample, Signal, Watch};
 
 pub(crate) const NETWORK: &str = "norix-sandboxes";
@@ -99,12 +100,15 @@ async fn is_panel(item: &Allowed, panel: &str) -> Result<bool> {
 }
 
 #[derive(Debug, Clone)]
-struct Member {
-    ip: Ipv4Addr,
+pub(crate) struct Member {
+    pub(crate) ip: Ipv4Addr,
     open: bool,
     allowed: Vec<Allowed>,
     /// Addresses of the names, with the port, until when.
     found: HashMap<(Ipv4Addr, Option<u16>), Instant>,
+    pub(crate) credentials: Vec<Credential>,
+    /// Its calls with them at the same time.
+    pub(crate) calls: Arc<Semaphore>,
     /// Its questions to the DNS at the same time.
     questions: Arc<Semaphore>,
 }
@@ -152,7 +156,7 @@ pub(crate) struct Looked {
     pub traffic: HashMap<String, [u64; 2]>,
 }
 
-type Members = Arc<Mutex<HashMap<String, Member>>>;
+pub(crate) type Members = Arc<Mutex<HashMap<String, Member>>>;
 
 pub(crate) struct Network {
     gateway: Ipv4Addr,
@@ -166,9 +170,11 @@ pub(crate) struct Network {
     cards: Mutex<HashMap<String, Card>>,
     /// What they reach. The DNS also writes here.
     watch: Watching,
+    /// Why no sandbox can have a credential.
+    broker_problem: String,
 }
 
-type Watching = Arc<Mutex<Watch>>;
+pub(crate) type Watching = Arc<Mutex<Watch>>;
 
 /// Before the rules of `render`: in a bridge, one card reaches the others without passing through the server.
 fn render_cards<'a>(cards: impl Iterator<Item = &'a Card>) -> String {
@@ -198,8 +204,14 @@ fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
     let now = Instant::now();
     let (mut any, mut ports) = (Vec::new(), Vec::new());
     let (mut exceptions, mut public) = (String::new(), String::new());
+    let mut calls = String::new();
     for member in members.values() {
         let ip = member.ip;
+        if !member.credentials.is_empty() {
+            calls.push_str(&format!(
+                "    ip saddr {ip} ip daddr {gateway} tcp dport {PORT} accept\n"
+            ));
+        }
         for ((to, port), until) in &member.found {
             let left = until.saturating_duration_since(now).as_secs();
             if left > 0 {
@@ -251,7 +263,7 @@ fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
     iifname != {BRIDGE} accept
     ct direction reply accept
     ip daddr {gateway} udp dport 53 accept
-    reject with icmpx type admin-prohibited
+{calls}    reject with icmpx type admin-prohibited
   }}
 }}\n",
         elements(any),
@@ -306,7 +318,11 @@ impl Network {
             .split_once(' ')
             .context("read the network of the sandboxes")?;
         let prefix = subnet.split_once('/').and_then(|(_, p)| p.parse().ok());
+        let broker = sandbox_broker::listen(gateway.parse()?).await;
         let network = Self {
+            broker_problem: broker
+                .as_ref()
+                .map_or_else(|error| format!("{error:#}"), |_| String::new()),
             gateway: gateway.parse().context("the gateway of the sandboxes")?,
             prefix: prefix.context("the size of the network of the sandboxes")?,
             resolv: workdir.join("sandbox-resolv.conf"),
@@ -328,6 +344,15 @@ impl Network {
             Arc::clone(&network.watch),
             network.gateway,
         ));
+        match broker {
+            Ok(listener) => {
+                let (members, watch) = (Arc::clone(&network.members), Arc::clone(&network.watch));
+                tokio::spawn(sandbox_broker::serve(listener, members, watch));
+            }
+            Err(error) => {
+                warn!(error = %format!("{error:#}"), "the sandboxes of this node cannot have credentials")
+            }
+        }
         Ok(network)
     }
 
@@ -337,7 +362,13 @@ impl Network {
         id: &str,
         mode: &str,
         allow: &[String],
+        credentials: &[Credential],
     ) -> Result<Vec<String>> {
+        ensure!(
+            credentials.is_empty() || self.broker_problem.is_empty(),
+            "this node cannot add credentials to the calls of a sandbox: {}",
+            self.broker_problem
+        );
         let mut allowed = Vec::new();
         if mode == "restricted" {
             for text in allow {
@@ -360,6 +391,10 @@ impl Network {
             ip,
             open: mode == "open",
             found: same.map(|old| old.found.clone()).unwrap_or_default(),
+            credentials: credentials.to_vec(),
+            calls: members
+                .get(id)
+                .map_or_else(sandbox_broker::calls, |old| Arc::clone(&old.calls)),
             questions: members.get(id).map_or_else(
                 || Arc::new(Semaphore::new(MOST_QUESTIONS)),
                 |old| Arc::clone(&old.questions),
@@ -498,6 +533,7 @@ impl Network {
             member.open = false;
             member.allowed.clear();
             member.found.clear();
+            member.credentials.clear();
             self.write(&members).await;
         }
     }
@@ -606,6 +642,49 @@ fn refuse(question: &[u8], end: usize, code: u8) -> Vec<u8> {
     out
 }
 
+/// The same question, with this address.
+fn point(question: &[u8], end: usize, kind: u16, to: Ipv4Addr) -> Vec<u8> {
+    let mut out = refuse(question, end, 0);
+    if kind == 1 {
+        out[7] = 1;
+        out.extend([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
+        out.extend(to.octets());
+    }
+    out
+}
+
+/// The addresses of a name, from the same servers as the sandboxes.
+pub(crate) async fn find(name: &str) -> Vec<Ipv4Addr> {
+    if let Ok(ip) = name.parse() {
+        return vec![ip];
+    }
+    let mut question = vec![0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    for part in name.split('.') {
+        question.push(part.len().min(63) as u8);
+        question.extend(part.bytes().take(63));
+    }
+    question.extend([0, 0, 1, 0, 1]);
+    let end = question.len();
+    let reply = ask(&question, end, upstream()).await;
+    let found = reply.and_then(|reply| parse_addresses(&reply, end));
+    found
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(ip, _)| ip)
+        .collect()
+}
+
+/// As `PRIVATE`.
+pub(crate) fn is_private(ip: Ipv4Addr) -> bool {
+    let inside = |part: &str| {
+        let (start, bits) = part.trim().split_once('/')?;
+        let (start, bits): (Ipv4Addr, u32) = (start.parse().ok()?, bits.parse().ok()?);
+        Some((u32::from(start) ^ u32::from(ip)) >> (32 - bits) == 0)
+    };
+    let list = PRIVATE.trim_matches(['{', '}', ' ']);
+    list.split(',').any(|part| inside(part).unwrap_or(true))
+}
+
 /// The name in lower case, its type, and where the question ends.
 fn parse_question(packet: &[u8]) -> Option<(String, u16, usize)> {
     if packet.len() < 17 || packet[2] & 0xf8 != 0 || packet[4..6] != [0, 1] {
@@ -672,6 +751,9 @@ async fn answer(
         let (id, member) = members
             .iter()
             .find(|(_, member)| IpAddr::V4(member.ip) == from)?;
+        if member.credentials.iter().any(|it| it.is(&name)) {
+            return Some(point(question, end, kind, gateway));
+        }
         match member.ports_of(&name) {
             Some(ports) => (id.clone(), ports),
             None => {
@@ -811,6 +893,8 @@ mod tests {
             .iter()
             .map(|t| parse_allowed(t).unwrap());
         let member = Member {
+            credentials: Vec::new(),
+            calls: sandbox_broker::calls(),
             ip: Ipv4Addr::new(10, 213, 0, 2),
             open: false,
             allowed: allowed.collect(),
@@ -849,6 +933,8 @@ mod tests {
             .map(|text| parse_allowed(text).unwrap())
             .collect();
         let member = Member {
+            credentials: Vec::new(),
+            calls: sandbox_broker::calls(),
             ip,
             open: true,
             allowed,
@@ -965,6 +1051,8 @@ mod tests {
     async fn a_name_that_is_not_allowed_is_never_asked() {
         let ip = Ipv4Addr::new(10, 213, 0, 2);
         let member = Member {
+            credentials: Vec::new(),
+            calls: sandbox_broker::calls(),
             ip,
             open: false,
             allowed: Vec::new(),
@@ -983,5 +1071,32 @@ mod tests {
             answer(&asked, stranger.into(), &members, &Watching::default(), ip).await,
             None
         );
+    }
+
+    #[test]
+    fn the_name_of_a_credential_is_this_node() {
+        let mut question = vec![1, 2, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, b'a', 5];
+        question.extend(b"norix\0\0\x01\0\x01");
+        let (name, kind, end) = parse_question(&question).unwrap();
+        assert_eq!((name.as_str(), kind), ("a.norix", 1));
+        let to = Ipv4Addr::new(10, 213, 0, 1);
+        let answer = point(&question, end, kind, to);
+        assert_eq!(parse_addresses(&answer, end).unwrap(), [(to, 60)]);
+        assert!(parse_addresses(&point(&question, end, 28, to), end)
+            .unwrap()
+            .is_empty());
+        for (ip, private) in [
+            ([10, 1, 2, 3], true),
+            ([169, 254, 169, 254], true),
+            ([100, 127, 0, 1], true),
+            ([224, 0, 0, 1], true),
+            ([255, 255, 255, 255], true),
+            ([127, 0, 0, 1], true),
+            ([100, 128, 0, 1], false),
+            ([8, 8, 8, 8], false),
+            ([203, 0, 113, 2], false),
+        ] {
+            assert_eq!(is_private(ip.into()), private, "{ip:?}");
+        }
     }
 }
