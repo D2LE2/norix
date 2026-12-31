@@ -274,6 +274,14 @@ norix sandbox template rm --project <project-id> tools
 - **Do not put a secret in a template**: everybody who starts from it can read it. Give it to the sandbox with `--secret`.
 - It takes the size and the isolation of its build (`--memory-mb`, `--disk-mb`, `--isolation`). It is in the node that built it, and its sandboxes start there; with [`--outside`](#outside-of-the-node), also in others. A build ends after 55 minutes.
 
+Three to start with, in [`examples/sandbox-templates`](../../examples/sandbox-templates/). CI builds them. Run one with your project, `sh examples/sandbox-templates/python.sh <project-id>`, or copy it and change it:
+
+| File | Template | It has |
+|---|---|---|
+| `python.sh` | `python-tools` | numpy, pandas, requests and pytest |
+| `node.sh` | `node-tools` | TypeScript and tsx |
+| `rust.sh` | `rust-tools` | Cargo, clippy and rustfmt |
+
 ### Sandboxes that are ready
 
 `norix sandbox pool set --project <project-id> --template tools --size 2` keeps two of them started. Who asks for a sandbox with the same template, isolation and size gets one of those, with its own name, secrets and internet, and Norix starts another one in its place.

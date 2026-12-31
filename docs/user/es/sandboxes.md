@@ -274,6 +274,14 @@ norix sandbox template rm --project <project-id> tools
 - **No pongas un secreto en una plantilla**: cualquiera que empiece desde ella puede leerlo. Dáselo al sandbox con `--secret`.
 - Tiene el tamaño y el aislamiento de su preparación (`--memory-mb`, `--disk-mb`, `--isolation`). Está en el nodo que la preparó, y sus sandboxes arrancan ahí; con [`--outside`](#fuera-del-nodo), también en otros. Una preparación termina a los 55 minutos.
 
+Tres para empezar, en [`examples/sandbox-templates`](../../../examples/sandbox-templates/). CI las construye. Ejecuta una con tu proyecto, `sh examples/sandbox-templates/python.sh <project-id>`, o cópiala y cámbiala:
+
+| Archivo | Plantilla | Tiene |
+|---|---|---|
+| `python.sh` | `python-tools` | numpy, pandas, requests y pytest |
+| `node.sh` | `node-tools` | TypeScript y tsx |
+| `rust.sh` | `rust-tools` | Cargo, clippy y rustfmt |
+
 ### Sandboxes ya listos
 
 `norix sandbox pool set --project <project-id> --template tools --size 2` mantiene dos en marcha. Quien pide un sandbox con la misma plantilla, el mismo aislamiento y el mismo tamaño recibe uno de esos, con su nombre, sus secretos y su internet, y Norix arranca otro en su lugar.

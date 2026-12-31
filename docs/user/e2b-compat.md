@@ -7,7 +7,7 @@ If you have a program that uses the official SDK of [E2B](https://e2b.dev), you 
 ## Turn it on
 
 1. Add `NORIX_E2B=1` to the `.env` of the panel and start it again.
-2. In your account, create a token that can write.
+2. Create a [personal access token](./access.md#personal-access-tokens) that can write.
 3. Copy the id of a project: it is in the address of its page.
 4. Set these variables where your program runs. The two addresses are the same.
 
