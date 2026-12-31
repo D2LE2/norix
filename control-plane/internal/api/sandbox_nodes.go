@@ -61,6 +61,12 @@ func SandboxAgentHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			_, err := agentNode(ctx, systemPool, token)
 			return connect.CodeOf(err) != connect.CodeUnauthenticated
 		})
+		haveNode(ctx, systemPool, node.OrganizationID, node.ID, true)
+		defer func() {
+			if !sandboxhub.Default.Here(node.ID) { // It can be back in another connection.
+				haveNode(context.WithoutCancel(ctx), systemPool, node.OrganizationID, node.ID, false)
+			}
+		}()
 		go func() {
 			tick := time.NewTicker(sandboxListEvery)
 			defer tick.Stop()
@@ -69,6 +75,7 @@ func SandboxAgentHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 				case <-ctx.Done():
 					return
 				case <-tick.C:
+					haveNode(ctx, systemPool, node.OrganizationID, node.ID, true)
 					tellSandboxNode(ctx, appPool, node.OrganizationID, node.ID)
 				}
 			}

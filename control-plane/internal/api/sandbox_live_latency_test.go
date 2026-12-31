@@ -2,8 +2,10 @@ package api
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -105,6 +107,66 @@ func TestLiveSandboxLatency(t *testing.T) {
 		}
 		wait.Wait()
 		say("10 at once", all)
+		time.Sleep(20 * time.Second)
+		s.many(file, with(object{"template": name}))
 		s.do("DeleteSandboxTemplate", object{"projectId": project, "name": name})
 	})
+}
+
+// many keeps 50 sandboxes on the node at the same time, made by 10 clients, and asks all of them (#445).
+func (s *liveSandbox) many(file io.Writer, body object) {
+	const count, clients = 50, 10
+	ids := make([]string, count)
+	atOnce := func(work func(i int)) time.Duration {
+		started, next, wait := time.Now(), make(chan int, count), sync.WaitGroup{}
+		for i := range count {
+			next <- i
+		}
+		close(next)
+		for range clients {
+			wait.Go(func() {
+				for i := range next {
+					work(i)
+				}
+			})
+		}
+		wait.Wait()
+		return time.Since(started)
+	}
+	made := atOnce(func(i int) {
+		mine := object{"name": fmt.Sprint("many-", i, "-", time.Now().UnixNano())}
+		for key, value := range body {
+			mine[key] = value
+		}
+		answer, problem := s.call("CreateSandbox", mine)
+		if problem != "" {
+			s.Errorf("sandbox %d: %s", i, problem)
+			return
+		}
+		ids[i] = answer["sandbox"].(object)["id"].(string)
+	})
+	asked := atOnce(func(i int) {
+		if ids[i] == "" {
+			return
+		}
+		one := &liveSandbox{T: s.T, url: s.url, token: s.token, tier: s.tier, id: ids[i]}
+		if out := one.exec(nil, "hostname"); out.code != 0 || out.stdout == "" {
+			s.Errorf("sandbox %d: %+v", i, out)
+		}
+	})
+	time.Sleep(35 * time.Second) // Two reports of the node.
+	memory := 0.0
+	for _, id := range ids {
+		if id != "" {
+			now := s.do("GetSandboxMetrics", object{"id": id})["metrics"].(object)
+			bytes, _ := strconv.ParseFloat(fmt.Sprint(now["memoryBytes"]), 64)
+			memory += bytes / (1 << 20)
+		}
+	}
+	fmt.Fprintf(file, "\n%s: %d sandboxes from a template at the same time, made in %.1f s by %d clients. One command in each: %.1f s. Memory of all: %.0f MiB, %.0f of each one.\n",
+		s.tier, count, made.Seconds(), clients, asked.Seconds(), memory, memory/count)
+	if made > 60*time.Second || asked > 20*time.Second {
+		s.Errorf("too slow: %s to make %d, and %s to ask them", made, count, asked)
+	}
+	atOnce(func(i int) { s.call("DestroySandbox", object{"id": ids[i]}) })
 }

@@ -14,6 +14,19 @@ Per-app HPA policies and UI: [autoscaler.md](./autoscaler.md) (#49).
 
 Creating past a cap returns an invalid-argument error that names the env var. Restart the panel after changing these variables.
 
+## Sandboxes
+
+| Limit | Value | Why |
+|---|---:|---|
+| Sandboxes on a node, by address | 4,093 | Its network is a `/20` |
+| Sandboxes on a node, by memory | its memory | Memory is never promised twice; stopped and paused ones use none |
+| Processors of sandboxes for each one of the node | 16 | `NORIX_SANDBOX_CPU_FACTOR` |
+| Destinations remembered of each sandbox | 2,000 | One that scans does not fill the database |
+| Copies, and volumes, of an organization | 100 and 100 | Also in the disk of the quota of the team |
+| Requests in a minute of one token to create, destroy or `ExecSandbox` | 120 | `StreamExecSandbox`, which the CLI and the SDKs use, does not count |
+
+CI proves them in each change: 50 sandboxes from a template at the same time on one node ([results](./load-tests.md#sandboxes)), and 5,000 on 20 nodes in the database, where finding the sandbox of a visit takes less than a millisecond. There is no other store for the routes, because PostgreSQL is not what limits them: the traffic of the ports passes through the panel, so its network does.
+
 ## What is tested
 
 - Unit tests for `limits.FromEnv` / `CheckReplicas` / autoscaler clamp.

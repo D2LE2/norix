@@ -68,6 +68,22 @@ For stricter RPO enable synchronous replication in Patroni DCS (trade latency / 
 
 The script builds the control plane, runs migrations against HAProxy, stops the primary, asserts the marker and CP reconnect.
 
+## Several panels
+
+Two or more panels can use the same database, behind a proxy that sends each request to one that answers. All of them need the same `NORIX_BUILD_SECRETS_KEY`. One does the periodic work, and another one takes it when that one stops.
+
+Each node is connected to one panel. For the sandboxes, also set in each one how the others reach it, on a private network:
+
+```
+NORIX_PANEL_ADDRESS=http://10.0.0.2:8080
+```
+
+- A command, a file, a terminal or a port that arrives at another panel goes through the one that has the node. The panels prove who they are with the key of the installation, and only for a minute. Without HTTPS in this address, what passes between them can be read in that network.
+- When a panel is lost, its nodes connect again in a few seconds to the ones that are left. The sandboxes and their programs go on, and in the meantime they do not answer. Commands that were running in that moment are cut; the terminals of the CLI come back alone.
+- The nodes do not come back all at once.
+
+CI stops one of two panels with a sandbox working (`test/smoke/sandboxes.sh`). Nobody has tried it on servers of their own yet.
+
 ## Production notes
 
 - Prefer managed Postgres HA (RDS Multi-AZ, Cloud SQL HA, etc.) unless you operate Patroni/etcd yourself.

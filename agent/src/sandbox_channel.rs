@@ -277,8 +277,10 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
                 }
             }
         }
-        // Short: until it is back, nobody can use the sandboxes of this node.
-        tokio::time::sleep(Duration::from_secs(5)).await;
+        // Short: until it is back, nobody can use the sandboxes of this node. Not all the nodes at the same moment:
+        // a panel that starts has enough to do.
+        let more = crate::compose_model::random_bytes(1).map_or(0, |bytes| bytes[0]);
+        tokio::time::sleep(Duration::from_millis(3000 + u64::from(more) * 16)).await;
     }
 }
 
