@@ -49,7 +49,11 @@ Nobody outside the project has reviewed the security. The README says so.
 | A command runs on a node, in gVisor, from the panel, the API, the CLI, both SDKs and MCP | [CI](https://github.com/D2LE2/norix/actions/runs/52962115205), job *Multi-node E2E*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
 | Never less isolation than was asked | `TestChooseSandboxNode`, `TestLiveSandboxIsolationIsNeverLower` | ready |
 | Without permission: no internet, panel, nodes or other sandboxes | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet`, `TestLiveSandboxesDoNotSeeEachOther` | ready |
-| Hostile code, in CI, with gVisor | `TestLiveHostile…`, [threat model](../threat-model-sandboxes.md). What needs KVM is for 1.3.0 | ready |
+| Hostile code, in CI, in a container, gVisor and a micro-VM | `TestLiveHostile…`, [threat model](../threat-model-sandboxes.md) | ready |
+| Micro-VMs, copies, pause, templates, volumes, rules and several panels | [Release gate of the sandboxes](./SANDBOX_RELEASE_GATE.md), with what shows each thing. Only on the machines of CI | ready |
+| Micro-VMs on a real server with KVM | [#595](https://github.com/D2LE2/norix/issues/595) | **pending** |
+| The screens of what is new: copies, templates, volumes, usage, rules and choosing a micro-VM | Proposals in [#451](https://github.com/D2LE2/norix/issues/451) and [#342](https://github.com/D2LE2/norix/issues/342), not written yet. The CLI, the API and the SDKs already do it | **pending** |
+| A security review by people from outside | [#476](https://github.com/D2LE2/norix/issues/476): the brief is ready | **pending** |
 | They end and leave nothing, also if the agent starts again | [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
 | The guides say what is not protected, and that it is **beta** | [Sandboxes](../user/sandboxes.md#what-it-does-not-protect) | ready |
 | The terminal, the files, the network and the ports in the panel | [#415](https://github.com/D2LE2/norix/issues/415), [#786](https://github.com/D2LE2/norix/pull/786). CI creates one on a node, writes in its terminal, uploads a file and deletes it from the browser | ready |
@@ -69,7 +73,7 @@ Nobody outside the project has reviewed the security. The README says so.
 | MariaDB: the whole cycle | [CI](https://github.com/D2LE2/norix/actions/runs/52962115205), [`test/smoke/managed-databases.sh`](../../test/smoke/managed-databases.sh) ([#739](https://github.com/D2LE2/norix/issues/739)). Not on arm64 yet: [#595](https://github.com/D2LE2/norix/issues/595) | ready |
 | Their pages in the panel | [#782](https://github.com/D2LE2/norix/pull/782), [#783](https://github.com/D2LE2/norix/pull/783), [#784](https://github.com/D2LE2/norix/pull/784) and [#785](https://github.com/D2LE2/norix/pull/785), with their tests in the browser | ready |
 
-**Beta in 1.0.0:** sandboxes, and everything in the second table. **Experimental:** Wasm, micro-VM (Cloud Hypervisor and Firecracker) and the SDKs. All of them can change without a 2.0.
+**Beta in 1.0.0:** sandboxes, and everything in the second table. **Experimental:** Wasm, apps in a micro-VM (Cloud Hypervisor and Firecracker), the part of E2B and the SDKs. All of them can change without a 2.0.
 
 ## Decisions of the maintainer
 
@@ -102,6 +106,7 @@ Multi-node E2E (#37)
 Patroni failover (#52)
 PostgreSQL migrations and RLS
 Railpack example builds (#18)
+Sandboxes in micro-VMs (#391)
 Screenshots of every page (#601)
 SDKs of the sandboxes (#416)
 Security vulnerability scans
