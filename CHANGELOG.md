@@ -43,6 +43,8 @@
 
 ### Changed
 
+- `NORIX_MICROVM_HYPERVISOR=auto` chooses Cloud Hypervisor, and Firecracker only when it is the only one installed (#723). **If you have both and use `auto`, your micro-VMs change to Cloud Hypervisor.** `scripts/microvm/fetch.sh` downloads the hypervisor and the kernel that Norix is tested with, and checks them (#461). It replaces `fetch-kernel.sh`.
+- For contributors: the tests of micro-VMs start a real one in CI, and fail without KVM (#471). [How](docs/runbooks/CI_KVM_RUNNER.md).
 - `norix nodes delete` and the panel refuse to remove a node that still has sandboxes, and to empty a node says which ones stay until their time ends (#401). `norix nodes drain --destroy-sandboxes` does not wait: it destroys them with their files.
 - **A more careful style for the whole panel** (#733): one scale of text, an 8-point grid, larger rows and buttons, and glass on menus, dialogs and notices, which is opaque when the system asks for less transparency. A soft light on Home and on the page of a node says if all is well, always with a text. The sign-in, the first account and the welcome have an image that the browser draws, so nothing is downloaded. The text of the browser can be at 200 %.
 - The backups of volumes are now in the working directory of the agent, or in S3 when it is set up (#484). The ones in `/var/lib/norix/volume-backups` stay there; Norix does not restore them.
