@@ -63,6 +63,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		TeamService/GetTeamUsage
 		TeamService/ListOrganizationSharedVariables
 		TeamService/ListSSOProviders
+		TeamService/ListSecretStores
 		TeamService/ListTeamMembers
 		TeamService/ListTeamSharedVariables
 		TeamService/ListTeams

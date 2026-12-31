@@ -4,6 +4,7 @@ mod doctor;
 mod drains;
 mod output;
 mod sandbox;
+mod secrets;
 
 use std::io::{self, Write};
 use std::thread;
@@ -125,6 +126,11 @@ enum Commands {
     Drains {
         #[command(subcommand)]
         command: drains::DrainsCmd,
+    },
+    /// Use the secrets of Vault, OpenBao or AWS Secrets Manager in the variables
+    Secrets {
+        #[command(subcommand)]
+        command: secrets::SecretsCmd,
     },
     /// Roll back a workload to a release
     Rollback {
@@ -510,6 +516,10 @@ fn run() -> Result<()> {
         Commands::Drains { command } => {
             client.require_token()?;
             drains::run(&client, cli.output, command)?;
+        }
+        Commands::Secrets { command } => {
+            client.require_token()?;
+            secrets::run(&client, cli.output, command)?;
         }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;

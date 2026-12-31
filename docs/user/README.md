@@ -19,6 +19,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 3. [Projects & apps](./projects-workloads.md)
 3b. [Environments & shared variables](./environments-variables.md) — merge order, secrets, usage
 3c. [Variable stores](./variable-stores.md) — scoped stores overview
+3d. [Secrets from Vault or AWS](./external-secrets.md) — a variable says where the secret is (Beta)
 3d. [App templates](./app-templates.md) — one-click catalog (#54)
 3e. [New resource: Norix and Coolify](./new-resource-vs-coolify.md) — what is alike, what is different and what is missing
 4. [Deploying](./deploying.md) — image, Git, Compose

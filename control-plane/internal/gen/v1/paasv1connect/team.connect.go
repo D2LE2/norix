@@ -24,6 +24,21 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// TeamServiceListSecretStoresProcedure is the procedure name of the TeamService's ListSecretStores
+	// RPC.
+	TeamServiceListSecretStoresProcedure = "/v1.TeamService/ListSecretStores"
+	// TeamServiceSaveSecretStoreProcedure is the procedure name of the TeamService's SaveSecretStore
+	// RPC.
+	TeamServiceSaveSecretStoreProcedure = "/v1.TeamService/SaveSecretStore"
+	// TeamServiceDeleteSecretStoreProcedure is the procedure name of the TeamService's
+	// DeleteSecretStore RPC.
+	TeamServiceDeleteSecretStoreProcedure = "/v1.TeamService/DeleteSecretStore"
+	// TeamServiceCheckSecretStoreProcedure is the procedure name of the TeamService's CheckSecretStore
+	// RPC.
+	TeamServiceCheckSecretStoreProcedure = "/v1.TeamService/CheckSecretStore"
+	// TeamServiceRedeploySecretStoreAppsProcedure is the procedure name of the TeamService's
+	// RedeploySecretStoreApps RPC.
+	TeamServiceRedeploySecretStoreAppsProcedure = "/v1.TeamService/RedeploySecretStoreApps"
 	// TeamServiceListTeamsProcedure is the procedure name of the TeamService's ListTeams RPC.
 	TeamServiceListTeamsProcedure = "/v1.TeamService/ListTeams"
 	// TeamServiceCreateTeamProcedure is the procedure name of the TeamService's CreateTeam RPC.
@@ -71,6 +86,41 @@ const (
 )
 
 var (
+	teamServiceListSecretStoresSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("ListSecretStores"),
+			Procedure:  TeamServiceListSecretStoresProcedure,
+		}
+	})
+	teamServiceSaveSecretStoreSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("SaveSecretStore"),
+			Procedure:  TeamServiceSaveSecretStoreProcedure,
+		}
+	})
+	teamServiceDeleteSecretStoreSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("DeleteSecretStore"),
+			Procedure:  TeamServiceDeleteSecretStoreProcedure,
+		}
+	})
+	teamServiceCheckSecretStoreSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("CheckSecretStore"),
+			Procedure:  TeamServiceCheckSecretStoreProcedure,
+		}
+	})
+	teamServiceRedeploySecretStoreAppsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_team_proto.Services().ByName("TeamService").Methods().ByName("RedeploySecretStoreApps"),
+			Procedure:  TeamServiceRedeploySecretStoreAppsProcedure,
+		}
+	})
 	teamServiceListTeamsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -194,6 +244,11 @@ var (
 
 // TeamServiceClient is a client for the v1.TeamService service.
 type TeamServiceClient interface {
+	ListSecretStores(context.Context, *v1.ListSecretStoresRequest) (*v1.ListSecretStoresResponse, error)
+	SaveSecretStore(context.Context, *v1.SaveSecretStoreRequest) (*v1.SaveSecretStoreResponse, error)
+	DeleteSecretStore(context.Context, *v1.DeleteSecretStoreRequest) (*v1.DeleteSecretStoreResponse, error)
+	CheckSecretStore(context.Context, *v1.CheckSecretStoreRequest) (*v1.CheckSecretStoreResponse, error)
+	RedeploySecretStoreApps(context.Context, *v1.RedeploySecretStoreAppsRequest) (*v1.RedeploySecretStoreAppsResponse, error)
 	ListTeams(context.Context, *v1.ListTeamsRequest) (*v1.ListTeamsResponse, error)
 	CreateTeam(context.Context, *v1.CreateTeamRequest) (*v1.CreateTeamResponse, error)
 	AddTeamMember(context.Context, *v1.AddTeamMemberRequest) (*v1.AddTeamMemberResponse, error)
@@ -222,6 +277,11 @@ func NewTeamServiceClient(client *connect.Client) TeamServiceClient {
 
 // TeamServiceHandler is an implementation of the v1.TeamService service.
 type TeamServiceHandler interface {
+	ListSecretStores(context.Context, *v1.ListSecretStoresRequest) (*v1.ListSecretStoresResponse, error)
+	SaveSecretStore(context.Context, *v1.SaveSecretStoreRequest) (*v1.SaveSecretStoreResponse, error)
+	DeleteSecretStore(context.Context, *v1.DeleteSecretStoreRequest) (*v1.DeleteSecretStoreResponse, error)
+	CheckSecretStore(context.Context, *v1.CheckSecretStoreRequest) (*v1.CheckSecretStoreResponse, error)
+	RedeploySecretStoreApps(context.Context, *v1.RedeploySecretStoreAppsRequest) (*v1.RedeploySecretStoreAppsResponse, error)
 	ListTeams(context.Context, *v1.ListTeamsRequest) (*v1.ListTeamsResponse, error)
 	CreateTeam(context.Context, *v1.CreateTeamRequest) (*v1.CreateTeamResponse, error)
 	AddTeamMember(context.Context, *v1.AddTeamMemberRequest) (*v1.AddTeamMemberResponse, error)
@@ -246,6 +306,11 @@ type TeamServiceHandler interface {
 func RegisterTeamServiceHandler(server *connect.Server, svc TeamServiceHandler) {
 	adapter := teamServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: teamServiceListSecretStoresSpec(), Handler: adapter.listSecretStores},
+		connect.Method{Spec: teamServiceSaveSecretStoreSpec(), Handler: adapter.saveSecretStore},
+		connect.Method{Spec: teamServiceDeleteSecretStoreSpec(), Handler: adapter.deleteSecretStore},
+		connect.Method{Spec: teamServiceCheckSecretStoreSpec(), Handler: adapter.checkSecretStore},
+		connect.Method{Spec: teamServiceRedeploySecretStoreAppsSpec(), Handler: adapter.redeploySecretStoreApps},
 		connect.Method{Spec: teamServiceListTeamsSpec(), Handler: adapter.listTeams},
 		connect.Method{Spec: teamServiceCreateTeamSpec(), Handler: adapter.createTeam},
 		connect.Method{Spec: teamServiceAddTeamMemberSpec(), Handler: adapter.addTeamMember},
@@ -268,6 +333,26 @@ func RegisterTeamServiceHandler(server *connect.Server, svc TeamServiceHandler) 
 
 // UnimplementedTeamServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedTeamServiceHandler struct{}
+
+func (UnimplementedTeamServiceHandler) ListSecretStores(context.Context, *v1.ListSecretStoresRequest) (*v1.ListSecretStoresResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.ListSecretStores is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) SaveSecretStore(context.Context, *v1.SaveSecretStoreRequest) (*v1.SaveSecretStoreResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.SaveSecretStore is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) DeleteSecretStore(context.Context, *v1.DeleteSecretStoreRequest) (*v1.DeleteSecretStoreResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.DeleteSecretStore is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) CheckSecretStore(context.Context, *v1.CheckSecretStoreRequest) (*v1.CheckSecretStoreResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.CheckSecretStore is not implemented")
+}
+
+func (UnimplementedTeamServiceHandler) RedeploySecretStoreApps(context.Context, *v1.RedeploySecretStoreAppsRequest) (*v1.RedeploySecretStoreAppsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.RedeploySecretStoreApps is not implemented")
+}
 
 func (UnimplementedTeamServiceHandler) ListTeams(context.Context, *v1.ListTeamsRequest) (*v1.ListTeamsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.TeamService.ListTeams is not implemented")
@@ -339,6 +424,46 @@ func (UnimplementedTeamServiceHandler) GetSharedVariableUsageStats(context.Conte
 
 type teamServiceClient struct {
 	client *connect.Client
+}
+
+func (c *teamServiceClient) ListSecretStores(ctx context.Context, req *v1.ListSecretStoresRequest) (*v1.ListSecretStoresResponse, error) {
+	var res v1.ListSecretStoresResponse
+	if err := c.client.CallUnary(ctx, teamServiceListSecretStoresSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) SaveSecretStore(ctx context.Context, req *v1.SaveSecretStoreRequest) (*v1.SaveSecretStoreResponse, error) {
+	var res v1.SaveSecretStoreResponse
+	if err := c.client.CallUnary(ctx, teamServiceSaveSecretStoreSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) DeleteSecretStore(ctx context.Context, req *v1.DeleteSecretStoreRequest) (*v1.DeleteSecretStoreResponse, error) {
+	var res v1.DeleteSecretStoreResponse
+	if err := c.client.CallUnary(ctx, teamServiceDeleteSecretStoreSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) CheckSecretStore(ctx context.Context, req *v1.CheckSecretStoreRequest) (*v1.CheckSecretStoreResponse, error) {
+	var res v1.CheckSecretStoreResponse
+	if err := c.client.CallUnary(ctx, teamServiceCheckSecretStoreSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *teamServiceClient) RedeploySecretStoreApps(ctx context.Context, req *v1.RedeploySecretStoreAppsRequest) (*v1.RedeploySecretStoreAppsResponse, error) {
+	var res v1.RedeploySecretStoreAppsResponse
+	if err := c.client.CallUnary(ctx, teamServiceRedeploySecretStoreAppsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *teamServiceClient) ListTeams(ctx context.Context, req *v1.ListTeamsRequest) (*v1.ListTeamsResponse, error) {
@@ -478,6 +603,66 @@ func (c *teamServiceClient) GetSharedVariableUsageStats(ctx context.Context, req
 }
 
 type teamServiceHandler struct{ svc TeamServiceHandler }
+
+func (h teamServiceHandler) listSecretStores(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSecretStoresRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSecretStores(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) saveSecretStore(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveSecretStoreRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveSecretStore(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) deleteSecretStore(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteSecretStoreRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteSecretStore(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) checkSecretStore(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckSecretStoreRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckSecretStore(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h teamServiceHandler) redeploySecretStoreApps(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RedeploySecretStoreAppsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RedeploySecretStoreApps(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
 
 func (h teamServiceHandler) listTeams(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.ListTeamsRequest

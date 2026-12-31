@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Secrets from Vault, OpenBao or AWS Secrets Manager** (#483): a variable says where the secret is, `${secret:vault:kv/app#DB_PASSWORD}`, and the app gets its value when it is deployed. Norix never saves it. If the store does not answer, only the deploys that need it fail, and they say why. With `norix secrets` and the API; not in the panel yet. [Guide](docs/user/external-secrets.md).
 - **The logs and the metrics of the apps, outside of Norix** (#481): `norix drains add` sends them to an OpenTelemetry server, to syslog with TLS, or to your own server as signed JSON lines. The nodes send them; an app never waits, what cannot be sent waits on the disk up to a limit, and `norix drains ls` counts what was lost. The apps of a project can also receive where to send their traces. With the CLI and the API; not in the panel yet. Update the agents too. [Guide](docs/user/log-drains.md).
 - **Terraform also manages databases, shared variables, and the labels and the pause of a node** (#337): `norix_database`, `norix_shared_variable`, and `labels` and `cordoned` in `norix_node`. [Guide](docs/user/terraform.md#databases).
 - **Terraform can set the variables of an app** (#336), with `env_vars`. The plan hides them. Its [reference](terraform-provider-norix/docs/index.md) is written from the code, and `make release` prepares a version for the Registry, where it is not published yet. CI also imports and destroys each resource (#335). [Guide](docs/user/terraform.md#variables).

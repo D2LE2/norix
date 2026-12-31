@@ -359,6 +359,24 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		} else if resolveErr != nil {
 			return nil, fmt.Errorf("list desired workloads: %w", resolveErr)
 		}
+		if item.Action != "stop" {
+			// What already runs is only here to start it again if somebody removed it: an old value is good.
+			age := secretValueAge
+			if item.Action == "none" {
+				age = anySecretAge
+			}
+			filled, _, fillErr := fillExternalSecrets(ctx, tx, item.ProjectID, resolved, age, tellNode(nodeID))
+			if errors.As(fillErr, &unreadable) && item.Action == "run" {
+				waiting = append(waiting, variablesProblem{item.WorkloadID, item.ID, unreadable.Error()})
+			}
+			if errors.Is(fillErr, errSecretsOnTheirWay) || errors.As(fillErr, &unreadable) {
+				continue // the node leaves it as it is, and does not start it without them
+			}
+			if fillErr != nil {
+				return nil, fmt.Errorf("list desired workloads: %w", fillErr)
+			}
+			resolved = filled
+		}
 		item.Environment = resolved
 		maxSurge := row.maxSurge
 		item.UpdateStrategy, maxSurge, _ = NormalizeUpdateStrategy(item.UpdateStrategy, maxSurge, 0)

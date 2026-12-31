@@ -616,6 +616,19 @@ func deployWorkloadReplicas(ctx context.Context, pool *pgxpool.Pool, tenantID, w
 	if err := workload.variablesReady(); err != nil {
 		return Deployment{}, Workload{}, err
 	}
+	if _, err := ReadExternalSecrets(ctx, pool, tenantID, workload.ProjectID, workload.Environment); err != nil {
+		var problem *VariablesError
+		if errors.As(err, &problem) {
+			// After a build nobody is there to see the error.
+			if saveErr := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, `UPDATE workloads SET last_error = $2, updated_at = NOW() WHERE id = $1::uuid`, workloadID, problem.Error())
+				return err
+			}); saveErr != nil {
+				return Deployment{}, Workload{}, saveErr
+			}
+		}
+		return Deployment{}, Workload{}, err
+	}
 	image := strings.TrimSpace(workload.ImageOrSource)
 	if image == "" || image == "pending-build" || workload.Status == "building" {
 		return Deployment{}, Workload{}, fmt.Errorf("image is not ready yet (git build still pending); wait for the build to finish or open Build logs")
