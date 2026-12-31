@@ -18,7 +18,7 @@ Confiamos en: los administradores de la organización, que ya pueden ejecutar lo
 | Ataque | Qué lo detiene | Dónde | Prueba |
 |---|---|---|---|
 | Salir con una llamada al kernel | gVisor responde a las llamadas. En un contenedor, solo seccomp y menos permisos: no basta, y la guía lo dice | `agent/src/sandbox.rs` | `TestLiveSandboxIsolationIsNeverLower`, `TestLiveHostileCannotGetPower` |
-| Salir de una micro-VM | Tiene un kernel propio, y sus programas tienen en él los mismos pocos permisos. Alrededor, el hipervisor es otro usuario sin permisos, que solo ve sus dos discos, KVM y su tarjeta de red, con el filtro de llamadas al sistema de Cloud Hypervisor | `agent/src/vm.rs`, `guest/` | `TestLiveHostileCannotGetPower` |
+| Salir de una micro-VM | Tiene un kernel propio, y sus programas tienen en él los mismos pocos permisos. Alrededor, el hipervisor es otro usuario sin permisos, que solo ve sus dos discos, KVM y su tarjeta de red, con el filtro de llamadas al sistema de Cloud Hypervisor, y con Landlock: de lo poco que ve, solo abre sus propios archivos, y el kernel y la imagen solo para leer | `agent/src/vm.rs`, `guest/` | `TestLiveHostileCannotGetPower`, y el hipervisor al que se le piden otros archivos en `test/smoke/sandboxes.sh` |
 | Usar la dirección de otro sandbox, desde una micro-VM | Su kernel podría intentarlo. El puente del nodo tira lo que no lleva la dirección de esa tarjeta, y no pasa nada entre dos tarjetas | `sandbox_net.rs` | `a_micro_vm_has_one_address` |
 | Dar órdenes al guest | Solo responde al servidor. Lo que responde son datos: los tamaños tienen un límite, y sus textos se limpian | `guest/src/boot.rs`, `vm.rs` | `an_answer_of_a_guest_is_only_data`, `random_bytes_do_no_harm` |
 | Recibir menos aislamiento del pedido | El panel elige el nivel y el agent rechaza otro. Un nodo ofrece gVisor solo después de ejecutar un programa en él | `sandbox_nodes.go`, `sandbox.rs` | `TestChooseSandboxNode` |
@@ -51,6 +51,6 @@ Confiamos en: los administradores de la organización, que ya pueden ejecutar lo
 - **El agent es root en su nodo** y habla con Docker. Quien controla el panel controla los nodos ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **Todavía no lo ha revisado nadie de fuera** (#476).
 
-Una micro-VM pone dos barreras, su kernel y su hipervisor. Un agujero nuevo en KVM o en los dispositivos de Cloud Hypervisor sigue siendo posible, y nadie de fuera lo ha revisado. La CI arranca micro-VM de verdad, con KVM dentro de la máquina virtual de GitHub; todavía no se ha probado en servidores reales.
+Una micro-VM pone dos barreras, su kernel y su hipervisor. Un agujero nuevo en KVM o en los dispositivos de Cloud Hypervisor sigue siendo posible, y nadie de fuera lo ha revisado. Landlock (#789) limita archivos: no la red, que cierran otras reglas, ni protege de un agujero en el kernel del servidor. Un servidor con un Linux anterior al 6.2 funciona sin esta capa, y su nodo lo dice. La CI arranca micro-VM de verdad, con KVM dentro de la máquina virtual de GitHub; todavía no se ha probado en servidores reales.
 
 Si encuentras una salida, no la escribas en un issue: [SECURITY.es.md](../SECURITY.es.md).

@@ -61,6 +61,8 @@ message Node {
   // The isolation that its sandboxes can have: container, gvisor (#387). Empty: it cannot run them.
   repeated string sandbox_tiers = 25;
   string gvisor_version = 26;
+  // What its sandboxes do not have, and why: a better isolation, or one of its layers. Empty: nothing is missing.
+  string sandbox_problem = 27;
 }
 
 // What fills the disk of a node, measured from time to time and approximate: images share parts (#732).

@@ -176,6 +176,8 @@ pub(crate) struct Tiers {
     pub gvisor_problem: String,
     pub microvm_version: String,
     pub microvm_problem: String,
+    /// For a person: the isolation, or the layer of one, that this node could have and does not.
+    pub missing: String,
 }
 
 const FRESH_COPY: Duration = Duration::from_secs(120);
@@ -201,6 +203,10 @@ async fn detect_tiers(vms: &Vms) {
                 info!(%version, "the sandboxes can use micro-VMs");
                 found.sandbox_tiers.push(MICROVM);
                 found.microvm_version = version;
+                if let Some(missing) = crate::vm::missing_layer() {
+                    warn!("{missing}");
+                    found.missing = missing;
+                }
             }
             Err(error) => {
                 let error = format!("{error:#}");
@@ -209,6 +215,13 @@ async fn detect_tiers(vms: &Vms) {
             }
         }
     }
+    let problems = [
+        &found.gvisor_problem,
+        &found.microvm_problem,
+        &found.missing,
+    ];
+    let problems = problems.into_iter().filter(|text| !text.is_empty());
+    found.missing = problems.cloned().collect::<Vec<_>>().join("; ");
     if let Ok(mut tiers) = TIERS.lock() {
         *tiers = Some(found);
     }

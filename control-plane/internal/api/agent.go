@@ -812,6 +812,7 @@ func nodeToProto(node db.Node) *paasv1.Node {
 		DiskUse:                 diskUse,
 		SandboxTiers:            node.SandboxTiers,
 		GvisorVersion:           node.GVisorVersion,
+		SandboxProblem:          node.SandboxProblem,
 		Role:                    role,
 		Cordoned:                node.Cordoned,
 		Draining:                node.Draining,

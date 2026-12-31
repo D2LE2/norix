@@ -14,7 +14,9 @@ use tracing::warn;
 
 use crate::sandbox::Wanted;
 use crate::sandbox_net::Network;
-use crate::vm::{ask, command, disk_speed, mac, read_saved, tap, Saved, Vms, RUN};
+use crate::vm::{
+    ask, command, disk_speed, landlock, landlock_rules, mac, read_saved, tap, Saved, Vms, RUN,
+};
 
 /// In the folder of a micro-VM: its memory, that the next start takes.
 pub(crate) const MEMORY: &str = "memory";
@@ -66,6 +68,11 @@ impl Vms {
         for disk in config["disks"].as_array_mut().into_iter().flatten() {
             disk["rate_limiter_config"] = slow.clone();
         }
+        config["landlock_enable"] = landlock().into();
+        let memory = [("/memory".to_string(), "r")];
+        let rules = landlock_rules(volumes.len()).into_iter().chain(memory);
+        let rules = rules.map(|(path, access)| json!({"path": path, "access": access}));
+        config["landlock_rules"] = rules.collect::<Vec<_>>().into();
         std::fs::write(&path, serde_json::to_vec(&config)?)?;
         for path in [&folder.join("disk")].into_iter().chain(volumes) {
             chown(path, Some(user), Some(user))?;

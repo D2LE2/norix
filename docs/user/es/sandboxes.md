@@ -68,7 +68,9 @@ Lo que cambia respecto a un contenedor:
 - Lo que corre [en segundo plano](#programas-en-segundo-plano), o en una terminal con nombre, sigue también cuando el agent del nodo arranca de nuevo, como en una actualización.
 - Dentro no hay IPv6 ni módulos del kernel.
 
-Si el nodo tiene el hipervisor y no ofrece micro-VM, el registro del agent dice por qué: `journalctl -u norix-agent | grep hypervisor`.
+Si el nodo tiene el hipervisor y no ofrece micro-VM, el registro del agent dice por qué: `journalctl -u norix-agent | grep hypervisor`. También lo dice `norix nodes list`, en `sandboxProblem`.
+
+Con Linux 6.2 o posterior, como en Ubuntu 24.04, el hipervisor arranca además con [Landlock](https://docs.kernel.org/userspace-api/landlock.html): aunque alguien lo controle, solo abre los archivos de su micro-VM. Con uno anterior las micro-VM funcionan sin esa capa, y `sandboxProblem` lo dice.
 
 ### Lo que no protege
 
