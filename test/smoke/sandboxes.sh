@@ -378,7 +378,7 @@ until_is 0 there
 log "without the first panel: nothing is lost"
 
 # The demo (#418) and the templates to start with (#452), as their guides say, with the real internet.
-if [[ "${NORIX_SANDBOX_EXAMPLES:-}" == 1 ]]; then
+if [[ -n "${NORIX_SANDBOX_EXAMPLES:-}" ]]; then
   kill -9 "$AGENT_PID"; wait "$AGENT_PID" 2>/dev/null || true
   start_agent NORIX_SANDBOX_DNS=
   until_is t sql "select sandbox_network and last_seen_at > now() - interval '5 seconds' from nodes where name='one'"
@@ -386,11 +386,13 @@ if [[ "${NORIX_SANDBOX_EXAMPLES:-}" == 1 ]]; then
   python3 "$ROOT/examples/sandbox-agent-demo/agent.py" "$NORIX_SANDBOX_PROJECT" >"$WORK/demo" 2>&1 || fail "the demo: $(cat "$WORK/demo")"
   grep -q '1 failed' "$WORK/demo" && grep -q '1 passed' "$WORK/demo" && grep -q '"total": 5.0' "$WORK/demo" || fail "the demo: $(cat "$WORK/demo")"
   log "the demo of an assistant works: $(head -1 "$WORK/demo")"
-  mkdir "$WORK/bin" && ln -s "$NORIX_CLI_BIN" "$WORK/bin/norix"
-  for starter in "$ROOT"/examples/sandbox-templates/*.sh; do
-    PATH="$WORK/bin:$PATH" sh "$starter" "$NORIX_SANDBOX_PROJECT" >"$WORK/starter" 2>&1 || fail "$starter: $(tail -30 "$WORK/starter")"
-    log "$(basename "$starter") builds its template"
-  done
+  if [[ "$NORIX_SANDBOX_EXAMPLES" == 1 ]]; then # Or "demo", for only that.
+    mkdir "$WORK/bin" && ln -s "$NORIX_CLI_BIN" "$WORK/bin/norix"
+    for starter in "$ROOT"/examples/sandbox-templates/*.sh; do
+      PATH="$WORK/bin:$PATH" sh "$starter" "$NORIX_SANDBOX_PROJECT" >"$WORK/starter" 2>&1 || fail "$starter: $(tail -30 "$WORK/starter")"
+      log "$(basename "$starter") builds its template"
+    done
+  fi
   until_is 0 there
 fi
 log "ok"
