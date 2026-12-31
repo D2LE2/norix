@@ -219,6 +219,40 @@ norix sandbox snapshot rm ready
 
 `norix sandbox fork --id lab --count 3` makes three sandboxes like this one, with its programs where they are, to try several ways at once. At most 10. If one cannot start, none stays. One with secrets, or in another isolation, needs `--files-only`.
 
+## Templates
+
+A template is what a sandbox starts with, made once: your packages, your files, and in a micro-VM also a program that is already running.
+
+```bash
+norix sandbox template build --project <project-id> --name tools --from python \
+  --run "apk add git" --run "pip install requests"
+norix sandbox create --project <project-id> --name lab --template tools
+norix sandbox template ls
+norix sandbox template rm --project <project-id> tools
+```
+
+- `--from` is `blank`, `python`, `node`, `go`, another template, or an image: `image:debian:12-slim`. Only public images.
+- Each `--run` is a command for `sh`. The first one that fails ends the build, and you see its output. The build has the whole internet, or only what `--allow` says; the sandboxes that start from it have their own rules.
+- **A version never changes.** Another build of `tools` makes the next one. `--template tools` is the last one that is ready, and `--template tools@2` is always that one. Norix keeps the last 3; the sandboxes that started from an older one do not change.
+- **In a micro-VM** its sandboxes go on from its memory. `--start "node server.js" --ready "wget -q -O - localhost:3000"` leaves the program running, and the build waits until the second command ends well. A program that keeps random numbers in its memory has the same ones in all of them.
+- **Do not put a secret in a template**: everybody who starts from it can read it. Give it to the sandbox with `--secret`.
+- It takes the size and the isolation of its build (`--memory-mb`, `--disk-mb`, `--isolation`). It is in the node that built it, and its sandboxes start there. A build ends after 55 minutes.
+
+### Sandboxes that are ready
+
+`norix sandbox pool set --project <project-id> --template tools --size 2` keeps two of them started. Who asks for a sandbox with the same template, isolation and size gets one of those, with its own name, secrets and internet, and Norix starts another one in its place.
+
+- They use memory and count in the quota of the team, so there is none until you ask. `--size 0` ends them. At most 32 for each kind.
+- `norix sandbox pool ls` says how many are ready, how many requests got one (`hits`) and how many did not (`misses`), and why some are missing.
+- When a node has no room for a sandbox that somebody asks for, the ones that wait end first.
+- One with volumes or with an identity always starts from zero.
+
+### How fast it starts
+
+From the request until the first command answered, measured by CI in a shared server with 4 processors and the program of the agent without optimizations. A server of yours can be faster:
+
+LATENCY-EN
+
 ## Volumes
 
 A volume has files that stay when a sandbox ends:
