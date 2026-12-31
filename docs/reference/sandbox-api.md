@@ -42,6 +42,9 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 | `disk_mb` | `int32` |  |
 | `agent` | `string` | The id of one of ListSandboxAgents, instead of a template. It needs the key of a model in `secrets`. |
 | `identity_audience` | `string` | For whom its token is, such as sts.amazonaws.com (#491). Empty: it has no token. |
+| `snapshot_id` | `string` | Start from this copy, and not from a template. The size is the one of the copy when it is not here. |
+| `idle_action` | `string` | stop (when it is empty), or pause: with its programs, and only in a micro-VM. |
+| `volumes` | `repeated SandboxMount` | They have to be in the same node, without another sandbox that has them. |
 
 **You get**
 
@@ -126,13 +129,16 @@ RunSandbox is the one-shot CLI path: create → exec → destroy.
 
 **You send**
 
-Where a sandbox would start now, before creating it. When none can take it, the error says why.
+Where a sandbox would start now, before creating it. When none can take it, the error says why. The answer also says why each node was chosen or not.
 
 | Field | Type | |
 |---|---|---|
 | `memory_mb` | `int32` | 0: what a sandbox, or that agent, has when nobody asks for more. |
 | `network` | `bool` | It needs to reach something. |
 | `agent` | `string` |  |
+| `isolation` | `string` | Empty: best-available. |
+| `cpu` | `int32` |  |
+| `explain` | `bool` | When no node can take it, answer with `problem` and what each node lacks, and not with an error. |
 
 **You get**
 
@@ -140,10 +146,14 @@ Where a sandbox would start now, before creating it. When none can take it, the 
 |---|---|---|
 | `node_name` | `string` | Empty: the server of the panel, where only commands work. |
 | `tier` | `string` | container, gvisor or microvm. |
+| `nodes` | `repeated SandboxNodeChoice` |  |
+| `problem` | `string` | When no node can take it: what is missing. |
 
 ### StartSandbox
 
 **You send**
+
+Also after a pause: it goes on where it was.
 
 | Field | Type | |
 |---|---|---|
@@ -396,18 +406,219 @@ Nothing.
 
 **You send**
 
-Planned for 1.3.0: until then it answers "unimplemented".
+A copy to start other sandboxes from. The sandbox goes on.
 
 | Field | Type | |
 |---|---|---|
 | `id` | `string` |  |
 | `name` | `string` |  |
+| `memory` | `bool` | With its programs where they are. Only in a micro-VM without secrets. |
+| `ttl_seconds` | `int32` | When it is deleted. 0: in 30 days. At most 365 days. |
 
 **You get**
 
 | Field | Type | |
 |---|---|---|
 | `snapshot_id` | `string` |  |
+| `snapshot` | `SandboxSnapshot` |  |
+
+### ListSandboxSnapshots
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `snapshots` | `repeated SandboxSnapshot` |  |
+
+### DeleteSandboxSnapshot
+
+**You send**
+
+The sandboxes that started from it do not change.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
+### CreateSandboxVolume
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` |  |
+| `name` | `string` | Small letters, numbers and dashes. |
+| `size_mb` | `int32` | 0: 1024. |
+| `isolation` | `string` | For the sandboxes with this isolation, as in CreateSandboxRequest. |
+| `from` | `string` | Start with the files of this volume (its name or its id), that no sandbox has now. It is the way to make a backup. The size and the isolation are the same. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `volume` | `SandboxVolume` |  |
+
+### ListSandboxVolumes
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `volumes` | `repeated SandboxVolume` |  |
+
+### DeleteSandboxVolume
+
+**You send**
+
+It deletes the files, for ever.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
+### ListSandboxEvents
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `before` | `int64` | The ones before this event. 0: the newest. |
+| `limit` | `int32` | At most 500. 0: 100. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `events` | `repeated SandboxEvent` |  |
+
+### ListSandboxDestinations
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `denied` | `bool` | Only where it could not go. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `destinations` | `repeated SandboxDestination` |  |
+
+### GetSandboxLimits
+
+**You send**
+
+Nothing.
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `limits` | `SandboxLimits` |  |
+
+### SetSandboxLimits
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `limits` | `SandboxLimits` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `limits` | `SandboxLimits` |  |
+
+### ListSandboxUsage
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+| `from` | `int64` | Seconds since 1970. The days of both are included. 0: the last 30 days. |
+| `to` | `int64` |  |
+| `by` | `string` | project (when it is empty), sandbox or day. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `usage` | `repeated SandboxUsage` |  |
+
+### GetSandboxMetrics
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `metrics` | `SandboxMetrics` |  |
+
+### PauseSandbox
+
+**You send**
+
+Its programs stop where they are, and the node has its memory back. Only in a micro-VM.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `sandbox` | `Sandbox` |  |
+
+### ForkSandbox
+
+**You send**
+
+More sandboxes like this one, that start where it is. It goes on.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `count` | `int32` | At most 10. 0: one. |
+| `name` | `string` | The new ones are name-1, name-2... Empty: the name of the sandbox. |
+| `files_only` | `bool` | Only its files, without its programs. The only way for one with secrets, or outside of a micro-VM. |
+| `ttl_seconds` | `int32` | Of the new ones. 0: 1 hour. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `sandboxes` | `repeated Sandbox` |  |
 
 ## Types
 
@@ -443,6 +654,56 @@ Planned for 1.3.0: until then it answers "unimplemented".
 | `identity_audience` | `string` |  |
 | `identity_subject` | `string` | Who it is, in the policies of a cloud. |
 | `agent_pending` | `bool` | It is not installed yet: the first terminal does it. |
+| `snapshot_id` | `string` | The copy that it started from, or empty. |
+| `idle_action` | `string` | What happens after idle_timeout_seconds: stop, or pause. |
+| `volumes` | `repeated SandboxMount` |  |
+
+### SandboxMount
+
+A volume in a folder of a sandbox.
+
+| Field | Type | |
+|---|---|---|
+| `volume` | `string` | Its name or its id. |
+| `path` | `string` | Such as /data. |
+
+### SandboxVolume
+
+Files that stay when their sandbox ends. It is in one node, and one sandbox at a time has it.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `node_name` | `string` |  |
+| `tier` | `string` | microvm, or container, which is for gVisor too. A sandbox with another isolation cannot have it. |
+| `size_mb` | `int32` |  |
+| `state` | `string` | creating, ready or deleting. |
+| `used_by` | `string` | The name of the sandbox that has it, or empty. |
+| `created_at` | `int64` |  |
+
+### SandboxSnapshot
+
+A copy of a sandbox. It is in the node where the sandbox was.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `sandbox_id` | `string` | The sandbox that was copied. It may not exist any more. |
+| `node_name` | `string` |  |
+| `memory` | `bool` | With its programs where they were, and not only its files. |
+| `state` | `string` | creating, ready or failed. |
+| `message` | `string` | Why it failed. |
+| `size_bytes` | `int64` |  |
+| `tier` | `string` | What a sandbox from this copy has. |
+| `cpu` | `int32` |  |
+| `memory_mb` | `int32` |  |
+| `disk_mb` | `int32` |  |
+| `expires_at` | `int64` | It is deleted then. |
+| `created_at` | `int64` |  |
 
 ### SandboxState
 
@@ -451,12 +712,13 @@ Planned for 1.3.0: until then it answers "unimplemented".
 | `SANDBOX_STATE_UNSPECIFIED` |  |
 | `SANDBOX_STATE_CREATING` |  |
 | `SANDBOX_STATE_RUNNING` |  |
-| `SANDBOX_STATE_PAUSED` | Reserved for the versions with snapshots. |
+| `SANDBOX_STATE_PAUSED` | Its programs are where they were, and use no memory of the node. StartSandbox goes on. |
 | `SANDBOX_STATE_STOPPING` |  |
 | `SANDBOX_STATE_STOPPED` |  |
 | `SANDBOX_STATE_FAILED` |  |
 | `SANDBOX_STATE_EXPIRED` |  |
 | `SANDBOX_STATE_DELETED` |  |
+| `SANDBOX_STATE_PAUSING` |  |
 
 ### SandboxPort
 
@@ -513,6 +775,20 @@ A program that writes code with a model. It runs commands without asking, and he
 | `secret` | `string` |  |
 | `egress_allow` | `repeated string` |  |
 
+### SandboxNodeChoice
+
+What a node can say to a sandbox.
+
+| Field | Type | |
+|---|---|---|
+| `node_name` | `string` |  |
+| `chosen` | `bool` |  |
+| `reason` | `string` | In words: "it cannot run a micro-VM", "128 MB are free, and 512 are needed". |
+| `tier` | `string` | The strongest isolation of the ones that were accepted, or empty. |
+| `sandboxes` | `int32` |  |
+| `free_memory_mb` | `int64` |  |
+| `free_cpu` | `int32` |  |
+
 ### SandboxExit
 
 | Field | Type | |
@@ -543,3 +819,68 @@ A program that goes on when nobody looks (#394). It ends with its sandbox.
 | `modified_at` | `int64` |  |
 | `mode` | `uint32` |  |
 | `link` | `string` | Where a symbolic link goes. Only in StatSandboxFile. |
+
+### SandboxEvent
+
+What happened to a sandbox. It can be read for 30 days, also after its end.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `int64` |  |
+| `kind` | `string` | A state (creating, running, paused...), command, or signal: something strange. |
+| `detail` | `string` |  |
+| `created_at` | `int64` |  |
+
+### SandboxDestination
+
+Where a sandbox went on the internet, or could not go. Norix does not look at what it says there.
+
+| Field | Type | |
+|---|---|---|
+| `to` | `string` | The name that it asked for, or an address. |
+| `port` | `int32` | 0: a name that was not answered, or many destinations together ("others"). |
+| `allowed` | `bool` |  |
+| `attempts` | `int64` |  |
+| `sent_bytes` | `int64` |  |
+| `first_at` | `int64` |  |
+| `last_at` | `int64` |  |
+
+### SandboxLimits
+
+For all the sandboxes of the organization.
+
+| Field | Type | |
+|---|---|---|
+| `mode` | `string` | watch: only say what goes over. limit: also refuse it. stop: also stop the sandbox. |
+| `connections` | `int32` | At the same time, of each sandbox. 0: no limit, as in the others. |
+| `mbit` | `int32` | Megabits in a second, out. |
+| `destinations` | `int32` | Different destinations in a minute before it looks like a scan. |
+
+### SandboxUsage
+
+What was used, measured by the nodes.
+
+| Field | Type | |
+|---|---|---|
+| `sandbox_id` | `string` | Only by sandbox. |
+| `sandbox_name` | `string` |  |
+| `project_id` | `string` | By sandbox or by project. |
+| `day` | `string` | By day, such as 2026-12-31, in UTC. |
+| `running_seconds` | `double` |  |
+| `cpu_seconds` | `double` |  |
+| `memory_gb_hours` | `double` |  |
+| `disk_gb_hours` | `double` |  |
+| `sent_bytes` | `int64` |  |
+| `received_bytes` | `int64` |  |
+
+### SandboxMetrics
+
+What a sandbox uses now.
+
+| Field | Type | |
+|---|---|---|
+| `cpu_percent` | `double` | 100: all of its processors. |
+| `memory_bytes` | `int64` |  |
+| `disk_bytes` | `int64` |  |
+| `sent_bytes` | `int64` | Since it started. |
+| `received_bytes` | `int64` |  |

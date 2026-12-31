@@ -16,9 +16,10 @@ use tokio::sync::{Mutex, Semaphore};
 use tracing::{debug, warn};
 
 use crate::egress::run;
+use crate::sandbox_watch::{Limits, Reach, Sample, Signal, Watch};
 
 pub(crate) const NETWORK: &str = "norix-sandboxes";
-const BRIDGE: &str = "norix-sbx0";
+pub(crate) const BRIDGE: &str = "norix-sbx0";
 /// The first one that no other network of the server uses.
 const SUBNETS: [&str; 4] = [
     "10.213.0.0/20",
@@ -142,6 +143,15 @@ struct Card {
     ip: Ipv4Addr,
 }
 
+/// One look at the network of all of them.
+#[derive(Default)]
+pub(crate) struct Looked {
+    pub reached: Vec<Reach>,
+    pub signals: Vec<Signal>,
+    /// Bytes sent and received by each sandbox.
+    pub traffic: HashMap<String, [u64; 2]>,
+}
+
 type Members = Arc<Mutex<HashMap<String, Member>>>;
 
 pub(crate) struct Network {
@@ -154,7 +164,11 @@ pub(crate) struct Network {
     vms: crate::vm::Shared,
     /// By sandbox.
     cards: Mutex<HashMap<String, Card>>,
+    /// What they reach. The DNS also writes here.
+    watch: Watching,
 }
+
+type Watching = Arc<Mutex<Watch>>;
 
 /// Before the rules of `render`: in a bridge, one card reaches the others without passing through the server.
 fn render_cards<'a>(cards: impl Iterator<Item = &'a Card>) -> String {
@@ -299,6 +313,7 @@ impl Network {
             panel: panel.into(),
             members: Members::default(),
             cards: Mutex::default(),
+            watch: Watching::default(),
             vms,
         };
         // Closed for the ones that are running since before this agent.
@@ -310,6 +325,7 @@ impl Network {
         tokio::spawn(serve_dns(
             Arc::new(socket),
             Arc::clone(&network.members),
+            Arc::clone(&network.watch),
             network.gateway,
         ));
         Ok(network)
@@ -398,6 +414,34 @@ impl Network {
             .map(Ipv4Addr::from)
             .find(|ip| !used.contains(ip))
             .context("the network of the sandboxes is full")
+    }
+
+    /// What the sandboxes reached since the last look, and what is strange.
+    pub(crate) async fn look(&self, limits: &Limits) -> Result<Looked> {
+        let members: HashMap<Ipv4Addr, String> = {
+            let members = self.members.lock().await;
+            let all = members.iter().map(|(id, member)| (member.ip, id.clone()));
+            all.collect()
+        };
+        let mut watch = self.watch.lock().await;
+        if !watch.there().await {
+            watch.start(limits).await?;
+        }
+        let (reached, signals) = watch.look(&members).await?;
+        let traffic = watch.count(&members).await?;
+        watch.prepare(limits).await?;
+        watch.forget(|id| members.values().any(|it| it == id));
+        Ok(Looked {
+            reached,
+            signals,
+            traffic,
+        })
+    }
+
+    pub(crate) async fn mining(&self, looked: &mut Looked, sample: &Sample, cpus: i32) {
+        let address = self.address(&sample.id).await.ok();
+        let mut watch = self.watch.lock().await;
+        watch.mining(&mut looked.signals, sample, cpus, address);
     }
 
     /// The gateway and the size of the network, for a micro-VM that has no Docker to tell it.
@@ -514,7 +558,7 @@ fn upstream() -> Vec<SocketAddr> {
         .collect()
 }
 
-async fn serve_dns(socket: Arc<UdpSocket>, members: Members, gateway: Ipv4Addr) {
+async fn serve_dns(socket: Arc<UdpSocket>, members: Members, watch: Watching, gateway: Ipv4Addr) {
     let mut buffer = [0u8; 1500];
     loop {
         let (count, from) = match socket.recv_from(&mut buffer).await {
@@ -535,14 +579,15 @@ async fn serve_dns(socket: Arc<UdpSocket>, members: Members, gateway: Ipv4Addr) 
         let Some(slot) = slot else {
             continue;
         };
-        let (socket, members, question) = (
+        let (socket, members, watch, question) = (
             Arc::clone(&socket),
             Arc::clone(&members),
+            Arc::clone(&watch),
             buffer[..count].to_vec(),
         );
         tokio::spawn(async move {
             let _slot = slot;
-            if let Some(answer) = answer(&question, from.ip(), &members, gateway).await {
+            if let Some(answer) = answer(&question, from.ip(), &members, &watch, gateway).await {
                 let _ = socket.send_to(&answer, from).await;
             }
         });
@@ -618,6 +663,7 @@ async fn answer(
     question: &[u8],
     from: IpAddr,
     members: &Members,
+    watch: &Watching,
     gateway: Ipv4Addr,
 ) -> Option<Vec<u8>> {
     let (name, kind, end) = parse_question(question)?;
@@ -628,7 +674,10 @@ async fn answer(
             .find(|(_, member)| IpAddr::V4(member.ip) == from)?;
         match member.ports_of(&name) {
             Some(ports) => (id.clone(), ports),
-            None => return Some(refuse(question, end, NO_NAME)),
+            None => {
+                watch.lock().await.refused(id, &name);
+                return Some(refuse(question, end, NO_NAME));
+            }
         }
     };
     // There is no IPv6 in this network.
@@ -638,10 +687,16 @@ async fn answer(
     let Some(reply) = ask(question, end, upstream()).await else {
         return Some(refuse(question, end, FAILED));
     };
+    let found = parse_addresses(&reply, end)?;
+    if let IpAddr::V4(from) = from {
+        let mut watch = watch.lock().await;
+        for (ip, _) in &found {
+            watch.named(from, *ip, &name);
+        }
+    }
     if ports.is_empty() {
         return Some(reply); // Everything is open.
     }
-    let found = parse_addresses(&reply, end)?;
     let mut members = members.lock().await;
     let member = members.get_mut(&id)?;
     // The permission can be another one since the question.
@@ -919,9 +974,14 @@ mod tests {
         let members = Members::default();
         members.lock().await.insert("a".into(), member);
         let asked = question("secret-data.evil.net", 1);
-        let reply = answer(&asked, ip.into(), &members, ip).await.unwrap();
+        let reply = answer(&asked, ip.into(), &members, &Watching::default(), ip)
+            .await
+            .unwrap();
         assert_eq!(reply[3] & 15, NO_NAME);
         let stranger = Ipv4Addr::new(10, 213, 0, 9);
-        assert_eq!(answer(&asked, stranger.into(), &members, ip).await, None);
+        assert_eq!(
+            answer(&asked, stranger.into(), &members, &Watching::default(), ip).await,
+            None
+        );
     }
 }

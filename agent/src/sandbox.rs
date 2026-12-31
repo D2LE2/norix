@@ -7,16 +7,19 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::process::Stdio;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 use tokio::sync::{mpsc, Mutex};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
-use crate::sandbox_net::{Network, NETWORK};
+use crate::sandbox_net::{Looked, Network, NETWORK};
+use crate::sandbox_volumes::{Attached, Volumes};
+use crate::sandbox_watch::{group, group_of, shorten, Limits, Sample};
 use crate::vm::{Shared, Vms};
+use crate::vm_copies::Copied;
 
 const COMMAND_TIME: Duration = Duration::from_secs(60);
 /// The first one of an image also downloads it.
@@ -25,6 +28,7 @@ const LOOK_EVERY: Duration = Duration::from_secs(15);
 const DETECT_EVERY: Duration = Duration::from_secs(300);
 const MEASURE_TIME: Duration = Duration::from_secs(20);
 const LABEL: &str = "norix.sandbox_node";
+const COPY_LABEL: &str = "norix.snapshot_node";
 pub(crate) const MICROVM: &str = "microvm";
 /// Marks the programs of one operation, to end them with it.
 pub(crate) const MARK: &str = "NORIX_OPERATION";
@@ -37,8 +41,13 @@ pub(crate) struct Wanted {
     pub generation: i64,
     /// It never ran: only then its container can be made.
     pub fresh: bool,
-    /// `run`, or stopped with its files.
+    /// `run`, `pause` with its programs, or stopped with its files.
     pub want: String,
+    /// The copy that it starts from, and not its image.
+    #[serde(default)]
+    pub snapshot: String,
+    #[serde(default)]
+    pub volumes: Vec<Attached>,
     pub tier: String,
     pub image: String,
     pub cpu: i32,
@@ -70,12 +79,25 @@ pub(crate) struct Sandboxes {
     workdir: std::path::PathBuf,
     panel: String,
     vms: Shared,
+    volumes: Volumes,
     /// Empty while its rules cannot be written: `keep_network` tries again.
     network: Mutex<Option<Arc<Network>>>,
     list: Mutex<HashMap<String, Wanted>>,
     /// One change at a time for each sandbox.
     busy: Mutex<HashSet<String>>,
-    reports: mpsc::Sender<Report>,
+    /// Copies that came a moment ago. A list that was made before can arrive after them, and it does not have them.
+    fresh_copies: Mutex<HashMap<String, Instant>>,
+    reports: mpsc::Sender<News>,
+    limits: Mutex<Limits>,
+    /// Bytes that each container wrote, from the last time that somebody measured them.
+    disks: Mutex<HashMap<String, u64>>,
+}
+
+/// What the panel gets when it happens. Without the panel it is lost.
+pub(crate) enum News {
+    Report(Report),
+    /// What the sandboxes used and reached since the last one.
+    Use(serde_json::Value),
 }
 
 fn now() -> u64 {
@@ -88,6 +110,11 @@ pub(crate) fn container_name(id: &str) -> String {
     format!("norix-sbx-{}", id.replace('-', ""))
 }
 
+/// The name that the panel also gives, as the image of a sandbox that starts from it.
+fn copy_image(name: &str) -> String {
+    format!("norix-snapshot:{name}")
+}
+
 pub(crate) async fn engine(args: &[&str], limit: Duration) -> Result<String> {
     let mut command = Command::new("docker");
     command.args(args).stdin(Stdio::null()).kill_on_drop(true);
@@ -96,7 +123,10 @@ pub(crate) async fn engine(args: &[&str], limit: Duration) -> Result<String> {
         .with_context(|| format!("docker {} does not end", args[0]))??;
     if !output.status.success() {
         let text = String::from_utf8_lossy(&output.stderr);
-        let line = text.trim().lines().last().unwrap_or("docker failed");
+        // `docker run` ends with a line about its help.
+        let mut lines = text.trim().lines().rev();
+        let line = lines.find(|line| !line.is_empty() && !line.contains("--help'"));
+        let line = line.unwrap_or("docker failed");
         bail!("{}", line.trim_start_matches("docker: "));
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -118,6 +148,7 @@ pub(crate) struct Tiers {
     pub microvm_problem: String,
 }
 
+const FRESH_COPY: Duration = Duration::from_secs(120);
 const TEST_IMAGE: &str = "alpine:3.20";
 
 static TIERS: std::sync::Mutex<Option<Tiers>> = std::sync::Mutex::new(None);
@@ -212,17 +243,21 @@ impl Sandboxes {
         node_id: String,
         workdir: &std::path::Path,
         panel: &str,
-        reports: mpsc::Sender<Report>,
+        reports: mpsc::Sender<News>,
     ) -> Arc<Self> {
         let all = Arc::new(Self {
             node_id,
             workdir: workdir.into(),
             panel: panel.into(),
             vms: Arc::new(Vms::new(workdir)),
+            volumes: Volumes::new(workdir),
             network: Mutex::default(),
             list: Mutex::default(),
             busy: Mutex::default(),
+            fresh_copies: Mutex::default(),
             reports,
+            limits: Mutex::default(),
+            disks: Mutex::default(),
         });
         detect_tiers(&all.vms).await;
         if let Err(error) = all.start_network().await {
@@ -254,8 +289,17 @@ impl Sandboxes {
         if let Err(error) = network.guard_again().await {
             warn!(error = %format!("{error:#}"), "could not write the rules of the micro-VMs");
         }
+        // Before the first sandbox: its first connections count too.
+        let limits = self.limits.lock().await.clone();
+        if let Err(error) = network.look(&limits).await {
+            warn!(error = %format!("{error:#}"), "could not look at what the sandboxes reach");
+        }
         *self.network.lock().await = Some(Arc::new(network));
         Ok(())
+    }
+
+    pub(crate) fn volumes(&self) -> &Volumes {
+        &self.volumes
     }
 
     pub(crate) fn vms(&self) -> &Vms {
@@ -317,9 +361,83 @@ impl Sandboxes {
         }
     }
 
+    /// A copy of a sandbox (#403). The one of a container is an image of Docker.
+    pub(crate) async fn copy(
+        self: &Arc<Self>,
+        id: &str,
+        name: &str,
+        memory: bool,
+    ) -> Result<Copied> {
+        self.new_copy(name).await;
+        let item = self.list.lock().await.get(id).cloned();
+        let item = item.context("this sandbox is not on this node")?;
+        // A start, a stop and a copy, one after the other.
+        while !self.busy.lock().await.insert(item.id.clone()) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let done = if item.tier == MICROVM {
+            self.vms.copy(id, name, memory).await
+        } else {
+            self.copy_container(id, name, memory).await
+        };
+        self.busy.lock().await.remove(id);
+        // Somebody could ask for a change in the meantime.
+        let now = self.list.lock().await.get(id).cloned();
+        if let Some(item) = now {
+            self.start_change(item).await;
+        }
+        done
+    }
+
+    async fn copy_container(&self, id: &str, name: &str, memory: bool) -> Result<Copied> {
+        ensure!(!memory, "only a sandbox in a micro-VM can keep its memory");
+        let (image, container) = (copy_image(name), container_name(id));
+        let label = format!("LABEL {COPY_LABEL}={}", self.node_id);
+        let args = ["commit", "-c", &label, &container, &image];
+        engine(&args, START_TIME).await?;
+        // What this sandbox wrote. The image below is not of the copy.
+        let format = "{{.SizeRw}}";
+        let size = engine(&["inspect", "-s", "-f", format, &container], START_TIME).await;
+        Ok(Copied {
+            bytes: size?.parse().unwrap_or(0),
+        })
+    }
+
+    pub(crate) async fn new_copy(&self, name: &str) {
+        let mut fresh = self.fresh_copies.lock().await;
+        fresh.insert(name.into(), Instant::now());
+    }
+
+    pub(crate) async fn keep_copies(&self, wanted: &[String]) -> Result<()> {
+        let mut wanted = wanted.to_vec();
+        {
+            let mut fresh = self.fresh_copies.lock().await;
+            // A list that has it is newer: from then on, the lists say everything.
+            fresh.retain(|name, since| !wanted.contains(name) && since.elapsed() < FRESH_COPY);
+            wanted.extend(fresh.keys().cloned());
+        }
+        let wanted = &wanted;
+        self.vms.keep_copies(wanted);
+        let mine = format!("label={COPY_LABEL}={}", self.node_id);
+        let format = "{{.Repository}}:{{.Tag}}";
+        let there = docker(&["images", "--filter", &mine, "--format", format]).await?;
+        let wanted: HashSet<String> = wanted.iter().map(|name| copy_image(name)).collect();
+        for image in there.lines().filter(|image| !wanted.contains(*image)) {
+            // One that a sandbox still uses goes away after it.
+            if let Err(error) = docker(&["rmi", image]).await {
+                debug!(%error, image, "a copy of a sandbox stays for now");
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) async fn wanted(&self, id: &str) -> Result<Wanted> {
         let list = self.list.lock().await;
         let wanted = list.get(id).context("this sandbox is not on this node")?;
+        ensure!(
+            wanted.want != "pause",
+            "the sandbox is paused: resume it first"
+        );
         ensure!(wanted.want == "run", "the sandbox is not running");
         Ok(wanted.clone())
     }
@@ -407,6 +525,8 @@ impl Sandboxes {
             loop {
                 let (state, message) = match all.apply(&item).await {
                     Ok(state) => (state, String::new()),
+                    // It goes on as it was.
+                    Err(error) if item.want == "pause" => ("running", format!("{error:#}")),
                     Err(error) => ("failed", format!("{error:#}")),
                 };
                 all.report(&item, state, message);
@@ -434,7 +554,7 @@ impl Sandboxes {
             message,
         };
         // Without the panel they are not needed: its next list asks again for all of them.
-        let _ = self.reports.try_send(report);
+        let _ = self.reports.try_send(News::Report(report));
     }
 
     /// Does what one sandbox needs. Doing it twice changes nothing.
@@ -453,6 +573,10 @@ impl Sandboxes {
                 return Ok("");
             }
         }
+        ensure!(
+            item.want != "pause",
+            "only a sandbox in a micro-VM can be paused with its programs: stop it"
+        );
         if item.want != "run" || item.expires_at <= now() {
             if found.is_ok_and(|text| text.starts_with("true")) {
                 if let Err(error) = docker(&["stop", "-t", "3", &name]).await {
@@ -484,7 +608,7 @@ impl Sandboxes {
                 bail!("this node cannot run the isolation \"{}\"", item.tier);
             }
         }
-        let connected = match self.network().await {
+        let mut connected = match self.network().await {
             Some(network) => {
                 let allowed = network
                     .allow(&item.id, &item.egress_mode, &item.egress_allow)
@@ -508,6 +632,14 @@ impl Sandboxes {
                 Vec::new()
             }
         };
+        let mut folders = Vec::new();
+        if !running {
+            // Also before one that was stopped: the server can be another start.
+            for volume in &item.volumes {
+                let files = self.volumes.mount(&volume.id).await?;
+                folders.extend(["-v".into(), format!("{}:{}", files.display(), volume.path)]);
+            }
+        }
         match found {
             Ok(text) if text.starts_with("true") => {}
             Ok(_) => drop(engine(&["start", &name], START_TIME).await?),
@@ -519,6 +651,7 @@ impl Sandboxes {
                 if item.identity {
                     (crate::identity::prepare(&item.id).await).context("its identity")?;
                 }
+                connected.extend(folders);
                 let args = self.run_args(item, &name, connected);
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
                 if let Err(error) = engine(&args, START_TIME).await {
@@ -535,6 +668,10 @@ impl Sandboxes {
         let Ok(running) = self.vms.running(&item.id).await else {
             return Ok(""); // systemd does not answer: nobody knows how it is.
         };
+        if item.want == "pause" && item.expires_at > now() {
+            self.vms.pause(&item.id).await?;
+            return Ok("paused");
+        }
         if item.want != "run" || item.expires_at <= now() {
             if let Err(error) = self.vms.stop(&item.id).await {
                 warn!(%error, id = item.id, "could not stop a micro-VM: it tries again");
@@ -581,7 +718,12 @@ impl Sandboxes {
                 Some(network) => Some((network.as_ref(), network.address(&item.id).await?)),
                 None => None,
             };
-            self.vms.start(item, place).await?;
+            let mut disks = Vec::new();
+            for volume in &item.volumes {
+                let alive = |other: &str| !other.is_empty() && self.vms.exists(other);
+                disks.push(self.volumes.disk(&volume.id, &item.id, alive).await?);
+            }
+            self.vms.start(item, place, &disks).await?;
         }
         if item.identity {
             self.vms
@@ -647,7 +789,7 @@ impl Sandboxes {
             let more = ["--security-opt", "seccomp=builtin", "--cgroupns", "private"];
             args.extend(more.map(String::from));
         }
-        if network.is_empty() {
+        if !network.iter().any(|arg| arg == "--network") {
             args.extend(["--network".into(), "none".into()]);
         }
         args.extend(network);
@@ -659,6 +801,59 @@ impl Sandboxes {
         args
     }
 
+    pub(crate) async fn set_limits(&self, limits: Limits) {
+        *self.limits.lock().await = limits;
+    }
+
+    /// Tells the panel what the running ones use and reach. `groups` has the control group of each one.
+    async fn tell_use(&self, running: Vec<(&Wanted, String)>) {
+        if running.is_empty() {
+            return;
+        }
+        let limits = self.limits.lock().await.clone();
+        let network = self.network().await;
+        let mut looked = Looked::default();
+        if let Some(network) = &network {
+            match network.look(&limits).await {
+                Ok(now) => looked = now,
+                Err(error) => {
+                    warn!(error = %format!("{error:#}"), "could not look at what the sandboxes reach")
+                }
+            }
+        }
+        let disks = self.disks.lock().await.clone();
+        let mut samples = Vec::new();
+        for (item, path) in running {
+            let Some((cpu_us, memory)) = group(&path) else {
+                continue;
+            };
+            let disk = match item.tier == MICROVM {
+                true => self.vms.disk(&item.id),
+                false => disks.get(&item.id).copied().unwrap_or(0),
+            };
+            let [sent, received] = looked.traffic.get(&item.id).copied().unwrap_or_default();
+            let sample = Sample {
+                id: item.id.clone(),
+                cpu_us,
+                memory,
+                disk,
+                sent,
+                received,
+            };
+            samples.push((sample, item.cpu));
+        }
+        if let Some(network) = &network {
+            for (sample, cpus) in &samples {
+                network.mining(&mut looked, sample, *cpus).await;
+            }
+        }
+        let samples: Vec<Sample> = samples.into_iter().map(|(sample, _)| sample).collect();
+        let reached = shorten(looked.reached);
+        let news =
+            serde_json::json!({"samples": samples, "reached": reached, "signals": looked.signals});
+        let _ = self.reports.try_send(News::Use(news));
+    }
+
     /// The time, the disk, and a container that ended by itself. It works without the panel.
     async fn watch(self: Arc<Self>) {
         loop {
@@ -667,14 +862,18 @@ impl Sandboxes {
             let run = list.iter().filter(|item| item.want == "run");
             let (vms, run): (Vec<&Wanted>, Vec<&Wanted>) =
                 run.partition(|item| item.tier == MICROVM);
+            let mut using = Vec::new();
             for item in vms {
                 self.watch_vm(item).await;
+                let slice = format!("/system.slice/{}", crate::vm::unit(&item.id));
+                using.push((item, slice));
             }
             if run.is_empty() {
+                self.tell_use(using).await;
                 continue;
             }
             let names: Vec<String> = run.iter().map(|item| container_name(&item.id)).collect();
-            let format = "{{.Name}} {{.State.Running}} {{.State.OOMKilled}}";
+            let format = "{{.Name}} {{.State.Running}} {{.State.OOMKilled}} {{.State.Pid}}";
             let mut args = vec!["inspect", "-f", format];
             args.extend(names.iter().map(String::as_str));
             // One that is not there fails the command, and the others are printed.
@@ -694,6 +893,9 @@ impl Sandboxes {
                 let mut parts = line.unwrap_or_default().split_whitespace();
                 let running = parts.next() == Some("true");
                 let no_memory = parts.next() == Some("true");
+                if let (true, Some(path)) = (running, parts.next().and_then(group_of)) {
+                    using.push((item, path));
+                }
                 let ended = item.expires_at <= now();
                 if ended && !running {
                     continue; // The panel sees the same time, and takes it out of the list.
@@ -711,6 +913,7 @@ impl Sandboxes {
                 };
                 self.end(item, name, problem).await;
             }
+            self.tell_use(using).await;
         }
     }
 
@@ -787,7 +990,12 @@ impl Sandboxes {
                 };
                 slow.remove(&item.id);
                 let bytes = tokio::task::spawn_blocking(move || written(&text)).await;
-                if bytes.is_ok_and(|bytes| bytes.is_some_and(|bytes| bytes > item.disk_mb << 20)) {
+                let bytes = bytes.ok().flatten().unwrap_or(0);
+                let mut disks = self.disks.lock().await;
+                disks.retain(|id, _| list.iter().any(|item| item.id == *id));
+                disks.insert(item.id.clone(), bytes as u64);
+                drop(disks);
+                if bytes > item.disk_mb << 20 {
                     self.end(item, &name, "it wrote more than its disk").await;
                 }
             }

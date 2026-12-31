@@ -1,0 +1,261 @@
+//! Copies of a micro-VM: its files, and its memory with the programs where they were (#423, #429, #430). A
+//! sandbox that is made from a copy gets its own identity before anybody can use it (#426).
+
+use std::os::unix::fs::{chown, MetadataExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anyhow::{bail, ensure, Context, Result};
+use norix_guest::Request;
+use serde::Serialize;
+use serde_json::{json, Value};
+use tracing::warn;
+
+use crate::sandbox::Wanted;
+use crate::sandbox_net::Network;
+use crate::vm::{ask, command, mac, tap, Saved, Vms};
+
+/// In the folder of a micro-VM: its memory, that the next start takes.
+pub(crate) const MEMORY: &str = "memory";
+/// Next to the micro-VMs: `<id>` for each copy.
+pub(crate) const SNAPSHOTS: &str = "snapshots";
+const SHORT: Duration = Duration::from_secs(10);
+const LONG: Duration = Duration::from_secs(900);
+
+/// What the panel has to know of a copy.
+#[derive(Debug, Serialize)]
+pub(crate) struct Copied {
+    pub bytes: u64,
+}
+
+impl Vms {
+    /// From a copy of the memory. The file with the memory is only read, and its pages come when somebody uses
+    /// them, so many micro-VMs of the same copy share them.
+    pub(crate) async fn boot_again(
+        &self,
+        item: &Wanted,
+        saved: &Saved,
+        network: Option<&Network>,
+        volumes: &[PathBuf],
+    ) -> Result<()> {
+        let folder = self.folder(&item.id);
+        let user = Self::user(saved);
+        let memory = folder.join(MEMORY);
+        let path = memory.join("config.json");
+        let mut config: Value = serde_json::from_slice(&std::fs::read(&path)?)?;
+        let card = config["net"].get_mut(0);
+        ensure!(
+            card.is_some() == saved.address.is_some() && card.is_some() == network.is_some(),
+            "the copy of the memory and this node do not have the same network"
+        );
+        if let (Some(network), Some(address), Some(card)) = (network, saved.address, card) {
+            let name = tap(&item.id);
+            network.plug(&name, &mac(address), address, user).await?;
+            card["tap"] = name.into();
+        }
+        std::fs::write(&path, serde_json::to_vec(&config)?)?;
+        let state = memory.join("state.json");
+        // Not the memory: it can be the same file for others, and everybody can read it here.
+        let own = [&folder, &folder.join("disk"), &memory, &path, &state];
+        for path in own.into_iter().chain(volumes) {
+            chown(path, Some(user), Some(user))?;
+        }
+        let from =
+            format!("source_url=file:///vm/{MEMORY},memory_restore_mode=copyonwrite,resume=true");
+        let options = ["--api-socket", "/vm/api", "--restore", &from].map(String::from);
+        self.spawn(item, &saved.image, user, &options, volumes)
+            .await?;
+        self.meet(item, saved, network).await
+    }
+
+    /// Asks the hypervisor. Its answer has nothing for the agent.
+    async fn order(&self, id: &str, what: &str, body: Option<Value>) -> Result<()> {
+        let client = reqwest::Client::builder()
+            .unix_socket(self.folder(id).join("api"))
+            .timeout(Duration::from_secs(300))
+            .build()?;
+        let mut request = client.put(format!("http://vm/api/v1/vm.{what}"));
+        if let Some(body) = body {
+            request = request.json(&body);
+        }
+        let answer = request.send().await;
+        let answer = answer.context("the hypervisor does not answer")?;
+        if !answer.status().is_success() {
+            let text = answer.text().await.unwrap_or_default();
+            let text: String = text.chars().take(300).collect();
+            bail!("the hypervisor could not {what} the micro-VM: {text}");
+        }
+        Ok(())
+    }
+
+    /// While it runs. They are the same files that `spawn` put there.
+    pub(crate) async fn plug_volumes(&self, id: &str, count: usize) -> Result<()> {
+        for n in 0..count {
+            let disk = json!({"path": format!("/volume{n}"), "image_type": "Raw", "sparse": true});
+            self.order(id, "add-disk", Some(disk)).await?;
+        }
+        Ok(())
+    }
+
+    /// Leaves the memory in its folder, with the micro-VM stopped in the middle and its disk complete. Whoever
+    /// asks decides what comes next: `thaw`, or the end.
+    async fn save_memory(&self, id: &str) -> Result<PathBuf> {
+        let folder = self.folder(id);
+        let to = folder.join("saving");
+        let _ = std::fs::remove_dir_all(&to);
+        std::fs::create_dir(&to)?;
+        let user = Self::user(&self.saved(id)?);
+        chown(&to, Some(user), Some(user))?;
+        ask(&folder, &Request::Freeze, Duration::from_secs(30)).await?;
+        self.order(id, "pause", None).await?;
+        let place = json!({"destination_url": "file:///vm/saving"});
+        self.order(id, "snapshot", Some(place)).await?;
+        let memory = to.join("memory-ranges");
+        std::fs::set_permissions(&memory, std::fs::Permissions::from_mode(0o444))?;
+        chown(&memory, Some(0), Some(0))?;
+        // The pages that nobody used take no place.
+        let holes = ["--dig-holes", &memory.to_string_lossy()];
+        if let Err(error) = command("fallocate", &holes, LONG).await {
+            warn!(%error, "the copy of a memory takes all of its size");
+        }
+        Ok(to)
+    }
+
+    async fn thaw(&self, id: &str) -> Result<()> {
+        let running = self.order(id, "resume", None).await;
+        ask(&self.folder(id), &Request::Thaw, SHORT).await?;
+        running
+    }
+
+    /// Its programs stop where they are, and use no memory of the node (#429).
+    pub(crate) async fn pause(&self, id: &str) -> Result<()> {
+        if !self.running(id).await? {
+            ensure!(self.paused(id), "the micro-VM is not running");
+            return Ok(());
+        }
+        let folder = self.folder(id);
+        match self.save_memory(id).await {
+            Ok(saved) => {
+                let memory = folder.join(MEMORY);
+                let _ = std::fs::remove_dir_all(&memory);
+                // First: who waits for a program has to see that it is paused, and not that it ended.
+                std::fs::rename(saved, memory)?;
+                self.halt(id).await;
+                Ok(())
+            }
+            Err(error) => {
+                let _ = self.thaw(id).await;
+                let _ = std::fs::remove_dir_all(folder.join("saving"));
+                Err(error)
+            }
+        }
+    }
+
+    pub(crate) fn paused(&self, id: &str) -> bool {
+        self.folder(id).join(MEMORY).exists()
+    }
+
+    /// A copy of a sandbox: its files, and also its memory when somebody asked for it. The sandbox goes on.
+    pub(crate) async fn copy(&self, id: &str, name: &str, with_memory: bool) -> Result<Copied> {
+        let folder = self.folder(id);
+        let running = self.running(id).await?;
+        ensure!(
+            running || !with_memory,
+            "only a sandbox that is running has a memory to copy"
+        );
+        let all = self.dir.join(SNAPSHOTS);
+        std::fs::create_dir_all(&all)?;
+        let (new, done) = (all.join(format!("{name}.new")), all.join(name));
+        let _ = std::fs::remove_dir_all(&new);
+        std::fs::create_dir(&new)?;
+        let work = async {
+            if with_memory {
+                std::fs::rename(self.save_memory(id).await?, new.join(MEMORY))?;
+            } else if running {
+                ask(&folder, &Request::Freeze, Duration::from_secs(30)).await?;
+            }
+            copy_file(&folder.join("disk"), &new.join("disk")).await?;
+            let saved = serde_json::to_vec(&self.saved(id)?)?;
+            Ok(std::fs::write(new.join("vm.json"), saved)?)
+        };
+        let work: Result<()> = work.await;
+        // Whatever happened, the sandbox goes on.
+        let back = if with_memory {
+            self.thaw(id).await
+        } else if running {
+            ask(&folder, &Request::Thaw, SHORT).await.map(drop)
+        } else {
+            Ok(())
+        };
+        let _ = std::fs::remove_dir_all(folder.join("saving"));
+        if let Err(error) = work.and(back) {
+            let _ = std::fs::remove_dir_all(&new);
+            return Err(error);
+        }
+        let _ = std::fs::remove_dir_all(&done);
+        std::fs::rename(&new, &done)?;
+        Ok(Copied {
+            bytes: size_of_all(&done),
+        })
+    }
+
+    /// The folder of a new sandbox, from a copy.
+    pub(crate) async fn make_from(&self, folder: &Path, name: &str) -> Result<Saved> {
+        let from = self.dir.join(SNAPSHOTS).join(name);
+        let text = std::fs::read(from.join("vm.json"));
+        let saved: Saved = serde_json::from_slice(&text.context("the copy is not on this node")?)?;
+        ensure!(
+            self.dir.join("images").join(&saved.image).exists(),
+            "the image of the copy is not on this node"
+        );
+        copy_file(&from.join("disk"), &folder.join("disk")).await?;
+        let memory = from.join(MEMORY);
+        if memory.exists() {
+            let to = folder.join(MEMORY);
+            std::fs::create_dir(&to)?;
+            for file in ["config.json", "state.json"] {
+                std::fs::copy(memory.join(file), to.join(file))?;
+            }
+            // The same file: it stays for this one also when the copy is deleted.
+            std::fs::hard_link(memory.join("memory-ranges"), to.join("memory-ranges"))?;
+        }
+        Ok(Saved {
+            copy: true,
+            ..saved
+        })
+    }
+
+    /// Removes the copies that are not in the list.
+    pub(crate) fn keep_copies(&self, wanted: &[String]) {
+        let entries = std::fs::read_dir(self.dir.join(SNAPSHOTS));
+        for entry in entries.into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let id = name.strip_suffix(".new").unwrap_or(&name);
+            if !wanted.iter().any(|it| it == id) {
+                if let Err(error) = std::fs::remove_dir_all(entry.path()) {
+                    warn!(%error, name, "could not remove a copy of a sandbox");
+                }
+            }
+        }
+    }
+}
+
+/// The blocks that are used, and at once where the file system can share them.
+async fn copy_file(from: &Path, to: &Path) -> Result<()> {
+    let (from, to) = (from.to_string_lossy(), to.to_string_lossy());
+    let args = ["--reflink=auto", "--sparse=always", &from, &to];
+    command("cp", &args, LONG).await?;
+    Ok(())
+}
+
+/// What it takes of the disk.
+fn size_of_all(folder: &Path) -> u64 {
+    let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    entries
+        .filter_map(|entry| Some((entry.metadata().ok()?, entry.path())))
+        .map(|(file, path)| match file.is_dir() {
+            true => size_of_all(&path),
+            false => file.blocks() * 512,
+        })
+        .sum()
+}

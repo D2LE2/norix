@@ -152,33 +152,34 @@ func (s *liveSandbox) file(method, path string, body io.Reader) (int, []byte) {
 	return response.StatusCode, data
 }
 
+var tierIsolation = map[string]string{"container": "allow-container", "gvisor": "require-gvisor", "microvm": "require-microvm"}
+
 func (s *liveSandbox) create(more object) {
 	s.Helper()
-	isolation := "require-gvisor"
-	switch s.tier {
-	case "container":
-		isolation = "allow-container"
-	case "microvm":
-		isolation = "require-microvm"
-	}
-	body := object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": fmt.Sprint("live-", time.Now().UnixNano()), "memoryMb": 256, "isolation": isolation}
+	body := object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": fmt.Sprint("live-", time.Now().UnixNano()), "memoryMb": 256, "isolation": tierIsolation[s.tier]}
 	maps.Copy(body, more)
 	sandbox := s.do("CreateSandbox", body)["sandbox"].(object)
 	s.id = sandbox["id"].(string)
-	id := s.id
+	s.destroyAtTheEnd()
+	if sandbox["state"] != "SANDBOX_STATE_RUNNING" || s.tier != "container" && sandbox["tier"] != s.tier {
+		s.Fatalf("created: %v", sandbox)
+	}
+	s.tier = sandbox["tier"].(string)
+}
+
+func (s *liveSandbox) destroyAtTheEnd() { s.atTheEnd("DestroySandbox", s.id) }
+
+// atTheEnd is for a method with only an id. The context of the test ended by then.
+func (s *liveSandbox) atTheEnd(method, id string) {
 	s.Cleanup(func() {
 		data, _ := json.Marshal(object{"id": id})
-		request, _ := http.NewRequest("POST", s.url+"/api/v1.SandboxService/DestroySandbox", bytes.NewReader(data))
+		request, _ := http.NewRequest("POST", s.url+"/api/v1.SandboxService/"+method, bytes.NewReader(data))
 		request.Header.Set("Authorization", "Bearer "+s.token)
 		request.Header.Set("Content-Type", "application/json")
 		if response, err := http.DefaultClient.Do(request); err == nil {
 			response.Body.Close()
 		}
 	})
-	if sandbox["state"] != "SANDBOX_STATE_RUNNING" || s.tier != "container" && sandbox["tier"] != s.tier {
-		s.Fatalf("created: %v", sandbox)
-	}
-	s.tier = sandbox["tier"].(string)
 }
 
 // eachTier runs a test in every isolation of the node.

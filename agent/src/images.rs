@@ -224,7 +224,7 @@ async fn measure() -> Option<Disk> {
     worst
 }
 
-async fn space(place: &str) -> Option<Disk> {
+pub(crate) async fn space(place: &str) -> Option<Disk> {
     let mut command = Command::new("df");
     command.args(["-Pk", place]).kill_on_drop(true);
     let output = tokio::time::timeout(Duration::from_secs(10), command.output()).await;

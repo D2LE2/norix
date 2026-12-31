@@ -39,6 +39,8 @@ export function stateOf(state: SandboxState): { tone: StatusTone; label: Message
   switch (state) {
     case SandboxState.RUNNING: return { tone: 'ok', label: 'sandboxes.state.running' }
     case SandboxState.STOPPING: return { tone: 'busy', label: 'sandboxes.state.stopping' }
+    case SandboxState.PAUSING: return { tone: 'busy', label: 'sandboxes.state.pausing' }
+    case SandboxState.PAUSED: return { tone: 'idle', label: 'sandboxes.state.paused' }
     case SandboxState.STOPPED: return { tone: 'idle', label: 'sandboxes.state.stopped' }
     case SandboxState.FAILED: return { tone: 'err', label: 'sandboxes.state.failed' }
     default: return { tone: 'busy', label: 'sandboxes.state.creating' }

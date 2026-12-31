@@ -28,6 +28,7 @@ use crate::egress::run;
 use crate::sandbox::Wanted;
 use crate::sandbox_channel::{Input, Outcome, Sink, COST, STDERR, STDOUT};
 use crate::sandbox_net::Network;
+use crate::vm_copies::{MEMORY, SNAPSHOTS};
 
 /// Built with the agent (build.rs). Empty: this agent cannot start a micro-VM.
 static GUEST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/norix-guest"));
@@ -47,7 +48,7 @@ const FIRST_USER: u32 = 1_879_048_192;
 
 pub(crate) struct Vms {
     /// `vm/<id>` for each sandbox, and `vm/images`.
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     /// One image at a time: two sandboxes with the same one wait for the same work.
     images: Mutex<()>,
     /// Of the identity that each one has.
@@ -57,7 +58,7 @@ pub(crate) struct Vms {
 /// What the image says about its programs.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
-struct ImageConfig {
+pub(crate) struct ImageConfig {
     env: Option<Vec<String>>,
     user: String,
     working_dir: String,
@@ -65,12 +66,15 @@ struct ImageConfig {
 
 /// `vm/<id>/vm.json`: what does not change in the life of a sandbox.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct Saved {
+pub(crate) struct Saved {
     /// The name of its file in `vm/images`.
-    image: String,
+    pub(crate) image: String,
     /// None: without network.
-    address: Option<Ipv4Addr>,
-    config: ImageConfig,
+    pub(crate) address: Option<Ipv4Addr>,
+    pub(crate) config: ImageConfig,
+    /// It was made from a copy of another one, and it still has to forget who that one was (#426).
+    #[serde(default)]
+    pub(crate) copy: bool,
 }
 
 fn asset(variable: &str, name: &str) -> PathBuf {
@@ -87,7 +91,7 @@ fn kernel() -> PathBuf {
     asset("NORIX_MICROVM_KERNEL", "vmlinux")
 }
 
-fn unit(id: &str) -> String {
+pub(crate) fn unit(id: &str) -> String {
     format!("norix-vm-{id}.service")
 }
 
@@ -214,7 +218,7 @@ fn answer(body: &[u8]) -> Result<Answer> {
 }
 
 /// A request without output.
-async fn ask(dir: &Path, request: &Request, limit: Duration) -> Result<Answer> {
+pub(crate) async fn ask(dir: &Path, request: &Request, limit: Duration) -> Result<Answer> {
     let work = async {
         let mut call = Call::start(dir, request).await?;
         let (_, body) = receive(&mut call.read).await?;
@@ -234,7 +238,7 @@ impl Vms {
         }
     }
 
-    fn folder(&self, id: &str) -> PathBuf {
+    pub(crate) fn folder(&self, id: &str) -> PathBuf {
         self.dir.join(id)
     }
 
@@ -276,7 +280,7 @@ impl Vms {
             ..Wanted::default()
         };
         let result = async {
-            self.start(&item, None).await?;
+            self.start(&item, None, &[]).await?;
             let program = Program {
                 id: "test".into(),
                 command: vec!["cat".into(), "/proc/version".into()],
@@ -387,7 +391,7 @@ impl Vms {
         Ok((file, config))
     }
 
-    fn saved(&self, id: &str) -> Result<Saved> {
+    pub(crate) fn saved(&self, id: &str) -> Result<Saved> {
         let text = std::fs::read(self.folder(id).join("vm.json"))?;
         Ok(serde_json::from_slice(&text)?)
     }
@@ -396,7 +400,10 @@ impl Vms {
     pub(crate) fn all(&self) -> Vec<String> {
         let entries = std::fs::read_dir(&self.dir).into_iter().flatten().flatten();
         entries
-            .filter(|entry| entry.path().is_dir() && entry.file_name() != "images")
+            .filter(|entry| {
+                let name = entry.file_name();
+                entry.path().is_dir() && name != "images" && name != SNAPSHOTS
+            })
             .filter_map(|entry| entry.file_name().into_string().ok())
             .collect()
     }
@@ -423,6 +430,7 @@ impl Vms {
         &self,
         item: &Wanted,
         network: Option<(&Network, Ipv4Addr)>,
+        volumes: &[PathBuf],
     ) -> Result<()> {
         let folder = self.folder(&item.id);
         let saved = match self.saved(&item.id) {
@@ -432,7 +440,8 @@ impl Vms {
                     item.fresh,
                     "its micro-VM is not on the node: it could never start, or somebody removed it. Create another sandbox"
                 );
-                let made = self.make(item, network.map(|(_, address)| address)).await;
+                let address = network.map(|(_, address)| address);
+                let made = self.make(item, address).await;
                 if made.is_err() {
                     let _ = std::fs::remove_dir_all(&folder);
                 }
@@ -440,7 +449,7 @@ impl Vms {
             }
         };
         let started = Instant::now();
-        if let Err(error) = self.boot(item, &saved, network).await {
+        if let Err(error) = self.boot(item, &saved, network, volumes).await {
             let log = self.last_words(&item.id).await;
             warn!(id = %item.id, %log, "a micro-VM did not start");
             self.halt(&item.id).await;
@@ -451,10 +460,16 @@ impl Vms {
     }
 
     async fn make(&self, item: &Wanted, address: Option<Ipv4Addr>) -> Result<Saved> {
-        let (image, config) = self.image(&item.image).await?;
         let folder = self.folder(&item.id);
         std::fs::create_dir_all(&folder)?;
         std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700))?;
+        if !item.snapshot.is_empty() {
+            let mut saved = self.make_from(&folder, &item.snapshot).await?;
+            saved.address = address;
+            std::fs::write(folder.join("vm.json"), serde_json::to_vec(&saved)?)?;
+            return Ok(saved);
+        }
+        let (image, config) = self.image(&item.image).await?;
         let disk = folder.join("disk");
         // It takes the space that it uses, and never more than this.
         std::fs::File::create(&disk)?.set_len((item.disk_mb.max(16) as u64) << 20)?;
@@ -465,12 +480,13 @@ impl Vms {
             image,
             address,
             config,
+            copy: false,
         };
         std::fs::write(folder.join("vm.json"), serde_json::to_vec(&saved)?)?;
         Ok(saved)
     }
 
-    fn user(saved: &Saved) -> u32 {
+    pub(crate) fn user(saved: &Saved) -> u32 {
         FIRST_USER
             + saved
                 .address
@@ -482,13 +498,27 @@ impl Vms {
         item: &Wanted,
         saved: &Saved,
         network: Option<(&Network, Ipv4Addr)>,
+        volumes: &[PathBuf],
     ) -> Result<()> {
         let folder = self.folder(&item.id);
         let user = Self::user(saved);
         for name in ["vsock", "api"] {
             let _ = std::fs::remove_file(folder.join(name));
         }
-        for path in [folder.clone(), folder.join("disk")] {
+        if self.paused(&item.id) {
+            let network = network.map(|(network, _)| network);
+            let again = self.boot_again(item, saved, network, volumes).await;
+            if again.is_err() {
+                // The next start does not try the same: it goes on with the files.
+                let bad = folder.join("memory.bad");
+                let _ = std::fs::remove_dir_all(&bad);
+                let _ = std::fs::rename(folder.join(MEMORY), bad);
+            }
+            return again.context(
+                "its programs could not go on where they were. Start it again to go on with its files",
+            );
+        }
+        for path in [&folder, &folder.join("disk")].into_iter().chain(volumes) {
             std::os::unix::fs::chown(path, Some(user), Some(user))?;
         }
         let mut options: Vec<String> = [
@@ -529,6 +559,9 @@ impl Vms {
         ]
         .map(String::from)
         .into();
+        for n in 0..volumes.len() {
+            options.push(format!("path=/volume{n},image_type=raw,sparse=on"));
+        }
         if let (Some((network, _)), Some(address)) = (network, saved.address) {
             let card = tap(&item.id);
             network.plug(&card, &mac(address), address, user).await?;
@@ -537,13 +570,21 @@ impl Vms {
                 format!("tap={card},mac={},id=net", mac(address)),
             ]);
         }
-        self.spawn(item, &saved.image, user, &options).await?;
-        self.meet(&item.id, saved, network.map(|(network, _)| network))
+        self.spawn(item, &saved.image, user, &options, volumes)
+            .await?;
+        self.meet(item, saved, network.map(|(network, _)| network))
             .await
     }
 
     /// The hypervisor sees its own files, and nothing else of the server.
-    async fn spawn(&self, item: &Wanted, image: &str, user: u32, options: &[String]) -> Result<()> {
+    pub(crate) async fn spawn(
+        &self,
+        item: &Wanted,
+        image: &str,
+        user: u32,
+        options: &[String],
+        volumes: &[PathBuf],
+    ) -> Result<()> {
         let kvm = std::fs::metadata("/dev/kvm")
             .context("this server has no KVM")?
             .gid();
@@ -596,6 +637,10 @@ impl Vms {
         ] {
             args.extend(["-p".into(), property]);
         }
+        for (n, disk) in volumes.iter().enumerate() {
+            let bind = format!("BindPaths={}:/volume{n}", disk.display());
+            args.extend(["-p".into(), bind]);
+        }
         args.extend(["--".into(), start, user.to_string()]);
         args.extend([kvm.to_string(), "/cloud-hypervisor".into()]);
         args.extend(options.iter().cloned());
@@ -605,7 +650,13 @@ impl Vms {
     }
 
     /// Waits for the guest, and tells it who it is.
-    async fn meet(&self, id: &str, saved: &Saved, network: Option<&Network>) -> Result<()> {
+    pub(crate) async fn meet(
+        &self,
+        item: &Wanted,
+        saved: &Saved,
+        network: Option<&Network>,
+    ) -> Result<()> {
+        let id = &item.id;
         let folder = self.folder(id);
         let limit = Instant::now() + START_TIME;
         let hello = loop {
@@ -629,11 +680,24 @@ impl Vms {
             hostname: id.replace('-', "").chars().take(12).collect(),
             time: now_nanos(),
             entropy: random_hex(64)?,
+            copy: saved.copy,
             ..Identity::default()
         };
         if let (Some(network), Some(address)) = (network, saved.address) {
             identity.address = address.to_string();
+            identity.mac = mac(address);
             (identity.gateway, identity.prefix) = network.way_out();
+        }
+        // One that goes on where it was has its volumes. The memory of a copy does not know about them.
+        if saved.copy || !self.paused(id) {
+            identity.volumes = item.volumes.iter().map(|v| v.path.clone()).collect();
+        }
+        if self.paused(id) {
+            if saved.copy {
+                self.plug_volumes(id, item.volumes.len()).await?;
+            }
+            // Its disk is as it was in the copy, without writes: the next request needs them.
+            ask(&folder, &Request::Thaw, Duration::from_secs(10)).await?;
         }
         ask(
             &folder,
@@ -641,6 +705,15 @@ impl Vms {
             Duration::from_secs(10),
         )
         .await?;
+        // From here on it is somebody, with a memory of its own.
+        let _ = std::fs::remove_dir_all(folder.join(MEMORY));
+        if saved.copy {
+            let own = Saved {
+                copy: false,
+                ..saved.clone()
+            };
+            std::fs::write(folder.join("vm.json"), serde_json::to_vec(&own)?)?;
+        }
         Ok(())
     }
 
@@ -667,11 +740,18 @@ impl Vms {
         }
         self.halt(id).await;
         ensure!(!self.running(id).await?, "the micro-VM does not stop");
+        // Of one that was paused.
+        let _ = std::fs::remove_dir_all(self.folder(id).join(MEMORY));
         Ok(())
     }
 
+    /// What its files take in the node.
+    pub(crate) fn disk(&self, id: &str) -> u64 {
+        std::fs::metadata(self.folder(id).join("disk")).map_or(0, |file| file.blocks() * 512)
+    }
+
     /// At once.
-    async fn halt(&self, id: &str) {
+    pub(crate) async fn halt(&self, id: &str) {
         let _ = run("systemctl", &["kill", "-s", "KILL", &unit(id)], None, true).await;
         let _ = run("systemctl", &["stop", &unit(id)], None, true).await;
         let _ = run("ip", &["link", "delete", &tap(id)], None, true).await;
@@ -703,10 +783,13 @@ impl Vms {
     /// Removes the disks of images that nobody needs.
     pub(crate) async fn clean(&self) {
         let _one = self.images.lock().await;
-        let used: Vec<String> = self
-            .all()
-            .iter()
-            .filter_map(|id| Some(self.saved(id).ok()?.image))
+        let copies = std::fs::read_dir(self.dir.join(SNAPSHOTS));
+        let copies = copies.into_iter().flatten().flatten();
+        let folders = self.all().into_iter().map(|id| self.folder(&id));
+        let used: Vec<String> = folders
+            .chain(copies.map(|entry| entry.path()))
+            .filter_map(|folder| std::fs::read(folder.join("vm.json")).ok())
+            .filter_map(|text| Some(serde_json::from_slice::<Saved>(&text).ok()?.image))
             .collect();
         let images = std::fs::read_dir(self.dir.join("images"));
         for entry in images.into_iter().flatten().flatten() {
@@ -855,7 +938,11 @@ impl Vms {
     async fn wait_until_back(&self, id: &str) -> bool {
         loop {
             if !self.running(id).await.unwrap_or(true) {
-                return false;
+                if !self.paused(id) {
+                    return false;
+                }
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                continue;
             }
             let hello = ask(&self.folder(id), &Request::Hello, Duration::from_secs(5)).await;
             if hello.is_ok() {
@@ -918,7 +1005,7 @@ async fn make_disk(container: &str, work: &Path) -> Result<()> {
     Ok(())
 }
 
-async fn command(bin: &str, args: &[&str], limit: Duration) -> Result<String> {
+pub(crate) async fn command(bin: &str, args: &[&str], limit: Duration) -> Result<String> {
     let mut command = tokio::process::Command::new(bin);
     command.args(args).stdin(std::process::Stdio::null());
     let output = timeout(limit, command.kill_on_drop(true).output())

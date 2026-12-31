@@ -32,9 +32,11 @@ pub struct Shape {
     /// What it starts with: blank, python, node or go
     #[arg(long, default_value = "blank")]
     template: String,
-    #[arg(long, default_value_t = 1)]
+    /// 0: one, or the ones of the copy
+    #[arg(long, default_value_t = 0)]
     cpu: i32,
-    #[arg(long, default_value_t = 512)]
+    /// 0: 512, or the one of the copy
+    #[arg(long, default_value_t = 0)]
     memory_mb: i32,
     /// Internet: restricted (only what --allow says), open or deny
     #[arg(long, default_value = "restricted")]
@@ -42,6 +44,8 @@ pub struct Shape {
 }
 
 #[derive(Debug, Subcommand)]
+// There is one in each run: its size does not matter.
+#[allow(clippy::large_enum_variant)]
 pub enum SandboxCmd {
     /// List the sandboxes of a project
     #[command(visible_alias = "ls")]
@@ -63,12 +67,21 @@ pub enum SandboxCmd {
         /// Seconds that it lives
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
-        /// best-available, require-gvisor or allow-container
+        /// Start from this copy, by its name or its id, and not from a template: `norix sandbox snapshot ls`
+        #[arg(long)]
+        snapshot: Option<String>,
+        /// A volume and its folder: data:/data. It stays when the sandbox ends: `norix sandbox volume ls`
+        #[arg(long = "volume")]
+        volumes: Vec<String>,
+        /// best-available, require-microvm, require-gvisor or allow-container
         #[arg(long)]
         isolation: Option<String>,
         /// Seconds without use until it stops
         #[arg(long)]
         idle: Option<i32>,
+        /// What it does then: stop, or pause with its programs (only with require-microvm)
+        #[arg(long)]
+        idle_action: Option<String>,
         #[arg(long)]
         disk_mb: Option<i32>,
         /// An address that it can reach, such as example.com or *.example.com:443. It can be repeated
@@ -157,7 +170,87 @@ pub enum SandboxCmd {
         #[arg(long)]
         id: String,
     },
-    /// Start a sandbox that is stopped
+    /// Pause a sandbox in a micro-VM: its programs stay where they are, and use no memory
+    Pause {
+        #[arg(long)]
+        id: String,
+    },
+    /// More sandboxes like this one, that start where it is now
+    Fork {
+        #[arg(long)]
+        id: String,
+        #[arg(long, default_value_t = 1)]
+        count: i32,
+        /// The new ones are name-1, name-2...
+        #[arg(long, default_value = "")]
+        name: String,
+        /// Only its files. The only way for one with secrets, or outside of a micro-VM
+        #[arg(long)]
+        files_only: bool,
+        /// Seconds that they live
+        #[arg(long, default_value_t = 3600)]
+        ttl: i32,
+    },
+    /// What happened to a sandbox: its states, its commands and what was strange
+    Events {
+        #[arg(long)]
+        id: String,
+    },
+    /// Where a sandbox went on the internet, and where it could not go
+    Destinations {
+        #[arg(long)]
+        id: String,
+        /// Only where it could not go
+        #[arg(long)]
+        denied: bool,
+    },
+    /// What a sandbox uses now
+    Stats {
+        #[arg(long)]
+        id: String,
+    },
+    /// What the sandboxes used in the last days
+    Usage {
+        #[arg(long, default_value = "")]
+        project: String,
+        #[arg(long, default_value_t = 30)]
+        days: i64,
+        /// project, sandbox or day
+        #[arg(long, default_value = "sandbox")]
+        by: String,
+    },
+    /// The limits of the network for all the sandboxes. Without options, it shows them
+    Limits {
+        /// watch: only say what goes over. limit: also refuse it. stop: also stop the sandbox
+        #[arg(long)]
+        mode: Option<String>,
+        /// Connections at the same time of each sandbox. 0: no limit
+        #[arg(long)]
+        connections: Option<i32>,
+        /// Megabits in a second, out. 0: no limit
+        #[arg(long)]
+        mbit: Option<i32>,
+        /// Different destinations in a minute before it looks like a scan. 0: never
+        #[arg(long)]
+        destinations: Option<i32>,
+    },
+    /// Where a sandbox would start now, and why not in the other nodes
+    Place {
+        #[arg(long, default_value = "best-available")]
+        isolation: String,
+        #[arg(long, default_value_t = 0)]
+        cpu: i32,
+        #[arg(long, default_value_t = 0)]
+        memory_mb: i32,
+    },
+    /// Copies of a sandbox, to start others from them
+    #[command(subcommand)]
+    Snapshot(SnapshotCmd),
+    /// Files that stay when a sandbox ends
+    #[command(subcommand)]
+    Volume(VolumeCmd),
+    /// Start a sandbox that is stopped, or go on with one that is paused
+    #[command(visible_alias = "resume")]
     Start {
         #[arg(long)]
         id: String,
@@ -254,6 +347,86 @@ fn variables(items: &[String]) -> Result<BTreeMap<&str, &str>> {
         .collect()
 }
 
+#[derive(Debug, Subcommand)]
+pub enum VolumeCmd {
+    /// Make a volume: files that stay when their sandbox ends
+    Create {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        name: String,
+        /// 0: 1024, or the one of --from
+        #[arg(long, default_value_t = 0)]
+        size_mb: i32,
+        /// The isolation of the sandboxes that will have it
+        #[arg(long, default_value = "")]
+        isolation: String,
+        /// With the files of this volume, that no sandbox has now. It is how you make a backup
+        #[arg(long, default_value = "")]
+        from: String,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+    /// Delete a volume and its files, for ever
+    Rm {
+        /// Its name or its id
+        volume: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SnapshotCmd {
+    /// Copy a sandbox. It goes on
+    Create {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: String,
+        /// With its programs where they are now. Only in a micro-VM without secrets
+        #[arg(long)]
+        memory: bool,
+        /// When it is deleted
+        #[arg(long, default_value_t = 30)]
+        days: i32,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+    /// Delete a copy. The sandboxes that started from it do not change
+    Rm {
+        /// Its name or its id
+        snapshot: String,
+    },
+}
+
+fn find_snapshot(client: &ApiClient, text: &str) -> Result<String> {
+    let answer = call(client, "ListSandboxSnapshots", &json!({}), START)?;
+    one_id(&answer["snapshots"], "copy", text)
+}
+
+/// By its name or its id.
+fn one_id(all: &Value, what: &str, text: &str) -> Result<String> {
+    let all = all.as_array().cloned().unwrap_or_default();
+    let ids: Vec<&str> = all
+        .iter()
+        .filter(|it| it["id"] == text || it["name"] == text && it["state"] != "failed")
+        .filter_map(|it| it["id"].as_str())
+        .collect();
+    match ids[..] {
+        [id] => Ok(id.into()),
+        [] => bail!("there is no {what} \"{text}\""),
+        _ => bail!(
+            "{} have the name \"{text}\": use the id of the {what}",
+            ids.len()
+        ),
+    }
+}
+
 pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Result<()> {
     client.require_token()?;
     let simple = |method: &str, id: &str, mut body: Value| -> Result<()> {
@@ -294,8 +467,11 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             name,
             agent,
             ttl,
+            snapshot,
+            volumes,
             isolation,
             idle,
+            idle_action,
             disk_mb,
             allow,
             env,
@@ -318,10 +494,24 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 "projectId": shape.project, "name": name, "template": shape.template, "ttlSeconds": ttl,
                 "cpu": shape.cpu, "memoryMb": shape.memory_mb, "egressMode": shape.egress,
             });
+            let snapshot = snapshot
+                .map(|text| find_snapshot(client, &text))
+                .transpose()?;
+            let volumes: Vec<Value> = volumes
+                .iter()
+                .map(|text| {
+                    let parts = text.split_once(':');
+                    let (volume, path) = parts.context("a volume is written like data:/data")?;
+                    Ok(json!({"volume": volume, "path": path}))
+                })
+                .collect::<Result<_>>()?;
             // A panel of 1.0.0 does not know the rest.
             for (key, value) in [
                 ("agent", json!(agent)),
                 ("isolation", json!(isolation)),
+                ("idleAction", json!(idle_action)),
+                ("snapshotId", json!(snapshot)),
+                ("volumes", json!(volumes)),
                 ("idleTimeoutSeconds", json!(idle)),
                 ("diskMb", json!(disk_mb)),
                 ("egressAllow", json!(allow)),
@@ -487,6 +677,162 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             Ok(())
         }
         SandboxCmd::Stop { id } => simple("StopSandbox", &id, json!({})),
+        SandboxCmd::Pause { id } => simple("PauseSandbox", &id, json!({})),
+        SandboxCmd::Fork {
+            id,
+            count,
+            name,
+            files_only,
+            ttl,
+        } => simple(
+            "ForkSandbox",
+            &id,
+            json!({"count": count, "name": name, "filesOnly": files_only, "ttlSeconds": ttl}),
+        ),
+        SandboxCmd::Events { id } => {
+            // Also of one that ended: then only its id is good.
+            let id = find(client, &id).unwrap_or(id);
+            let answer = call(client, "ListSandboxEvents", &json!({ "id": id }), START)?;
+            table(output, &answer, "events", &["createdAt", "kind", "detail"])
+        }
+        SandboxCmd::Destinations { id, denied } => {
+            let id = find(client, &id).unwrap_or(id);
+            let body = json!({"id": id, "denied": denied});
+            let answer = call(client, "ListSandboxDestinations", &body, START)?;
+            let columns = ["lastAt", "allowed", "attempts", "sentBytes", "to", "port"];
+            table(output, &answer, "destinations", &columns)
+        }
+        SandboxCmd::Stats { id } => simple("GetSandboxMetrics", &id, json!({})),
+        SandboxCmd::Usage { project, days, by } => {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
+            let from = now.as_secs() as i64 - days.clamp(1, 400) * 86400;
+            let body = json!({"projectId": project, "from": from, "by": by});
+            let answer = call(client, "ListSandboxUsage", &body, START)?;
+            let columns = [
+                "day",
+                "projectId",
+                "sandboxName",
+                "runningSeconds",
+                "cpuSeconds",
+                "memoryGbHours",
+                "sentBytes",
+                "receivedBytes",
+            ];
+            table(output, &answer, "usage", &columns)
+        }
+        SandboxCmd::Limits {
+            mode,
+            connections,
+            mbit,
+            destinations,
+        } => {
+            let now = call(client, "GetSandboxLimits", &json!({}), START)?;
+            let mut limits = now["limits"].clone();
+            for (key, value) in [
+                ("mode", json!(mode)),
+                ("connections", json!(connections)),
+                ("mbit", json!(mbit)),
+                ("destinations", json!(destinations)),
+            ] {
+                if !value.is_null() {
+                    limits[key] = value;
+                }
+            }
+            if limits == now["limits"] {
+                return print_value(output, &now);
+            }
+            let body = json!({ "limits": limits });
+            print_value(output, &call(client, "SetSandboxLimits", &body, START)?)
+        }
+        SandboxCmd::Place {
+            isolation,
+            cpu,
+            memory_mb,
+        } => {
+            let body =
+                json!({"isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "explain": true});
+            let answer = call(client, "GetSandboxPlace", &body, START)?;
+            table(
+                output,
+                &answer,
+                "nodes",
+                &["chosen", "nodeName", "tier", "reason"],
+            )?;
+            if let (OutputFormat::Text, Some(problem)) = (output, answer["problem"].as_str()) {
+                bail!("{problem}");
+            }
+            Ok(())
+        }
+        SandboxCmd::Volume(VolumeCmd::Create {
+            project,
+            name,
+            size_mb,
+            isolation,
+            from,
+        }) => {
+            let body = json!({"projectId": project, "name": name, "sizeMb": size_mb, "isolation": isolation, "from": from});
+            let limit = Duration::from_secs(16 * 60);
+            print_value(output, &call(client, "CreateSandboxVolume", &body, limit)?)
+        }
+        SandboxCmd::Volume(VolumeCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxVolumes", &body, START)?;
+            table(
+                output,
+                &answer,
+                "volumes",
+                &[
+                    "id", "name", "state", "sizeMb", "tier", "nodeName", "usedBy",
+                ],
+            )
+        }
+        SandboxCmd::Volume(VolumeCmd::Rm { volume }) => {
+            let answer = call(client, "ListSandboxVolumes", &json!({}), START)?;
+            let body = json!({ "id": one_id(&answer["volumes"], "volume", &volume)? });
+            print_value(output, &call(client, "DeleteSandboxVolume", &body, START)?)
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::Create {
+            id,
+            name,
+            memory,
+            days,
+        }) => {
+            let seconds = days.saturating_mul(86400);
+            let body = json!({"id": find(client, &id)?, "name": name, "memory": memory, "ttlSeconds": seconds});
+            let limit = Duration::from_secs(16 * 60);
+            print_value(output, &call(client, "SnapshotSandbox", &body, limit)?)
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxSnapshots", &body, START)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &answer);
+            }
+            for it in answer["snapshots"].as_array().into_iter().flatten() {
+                let text = |key: &str| it[key].as_str().unwrap_or_default().to_string();
+                let size = text("sizeBytes").parse::<u64>().unwrap_or(0) >> 20;
+                let what = if it["memory"] == true {
+                    "memory"
+                } else {
+                    "files"
+                };
+                println!(
+                    "{}\t{}\t{}\t{what}\t{size} MB\t{}",
+                    text("id"),
+                    for_screen(&text("name")),
+                    text("state"),
+                    text("nodeName")
+                );
+            }
+            Ok(())
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::Rm { snapshot }) => {
+            let body = json!({ "id": find_snapshot(client, &snapshot)? });
+            print_value(
+                output,
+                &call(client, "DeleteSandboxSnapshot", &body, START)?,
+            )
+        }
         SandboxCmd::Start { id } => simple("StartSandbox", &id, json!({})),
         SandboxCmd::Extend { id, ttl } => {
             simple("ExtendSandbox", &id, json!({ "ttlSeconds": ttl }))
@@ -564,6 +910,30 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             Ok(())
         }
     }
+}
+
+/// The columns of a list, one line for each one. What a sandbox wrote cannot give orders to the terminal.
+fn table(output: OutputFormat, answer: &Value, key: &str, columns: &[&str]) -> Result<()> {
+    if output == OutputFormat::Json {
+        return print_value(output, answer);
+    }
+    println!("{}", columns.join("\t"));
+    for item in answer[key].as_array().into_iter().flatten() {
+        let cells: Vec<String> = columns
+            .iter()
+            .map(|column| match &item[*column] {
+                Value::String(text) => for_screen(&text.replace(['\n', '\t'], " ")).to_string(),
+                // The API leaves out what is zero or false.
+                Value::Null => "-".into(),
+                Value::Number(number) if number.is_f64() => {
+                    format!("{:.2}", number.as_f64().unwrap_or(0.0))
+                }
+                other => other.to_string(),
+            })
+            .collect();
+        println!("{}", cells.join("\t"));
+    }
+    Ok(())
 }
 
 fn processes(client: &ApiClient, id: &str) -> Result<Vec<Value>> {

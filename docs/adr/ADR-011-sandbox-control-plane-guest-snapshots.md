@@ -149,6 +149,17 @@ Proposed, like the rest of this ADR, until the owner confirms it. It is what [#3
 - **The hypervisor is a service of systemd** with a user, a file system and limits of its own: it sees its two disks, `/dev/kvm` and its network card. It goes on when the agent stops, and the next agent finds it. A server without systemd does not offer micro-VMs.
 - **The network is the one of the other sandboxes**, with the same rules in the node. The bridge does not pass anything from one card to another, and each card can only use its address. The guest is not trusted for any of it.
 
+### Copies, pause and fork
+
+Built in [#403](https://github.com/D2LE2/norix/issues/403), [#423](https://github.com/D2LE2/norix/issues/423), [#426](https://github.com/D2LE2/norix/issues/426), [#429](https://github.com/D2LE2/norix/issues/429) and [#430](https://github.com/D2LE2/norix/issues/430).
+
+- **A copy of files** is the second disk of a micro-VM, or an image of Docker for the others. Before it, the guest writes everything and stops writing (`FIFREEZE`), so the disk is complete.
+- **A copy of memory** adds what Cloud Hypervisor saves. Its disk is copied while the micro-VM is stopped, so the two belong together.
+- **The memory is restored copy-on-write**, from the same file for all: ten micro-VMs of the same copy share it. The file is linked in the folder of each one, so it lives as long as its last user.
+- **A new identity before anybody can use it.** The node gives another card and drops what leaves with the old address. The guest gets the clock, new random numbers, name, address of its card, IP, `machine-id` and `boot_id`, and forgets its token. Only then the sandbox is `running`. The kernel also learns from the VM Generation ID that it is a copy.
+- **A memory with secrets is not copied for others.** To clean the memory of programs that we do not know is not possible. A pause is of the same sandbox, and it is allowed.
+- **No encryption in the disk of the node.** Point 3 asked for it. The memory has to be a plain file to be shared, and who can read the disk of the node is root there, who can also read the memory of its sandboxes. What leaves the node is encrypted ([#427](https://github.com/D2LE2/norix/issues/427)).
+
 ### The version of the protocol ([#472](https://github.com/D2LE2/norix/issues/472))
 
 A guest says which versions it speaks (`oldest` to `version`), and the agent uses the newest that both know, or says which side is old. A new field does not change the number; a change that an old side would not notice does. This matters because a guest that comes back from a copy of its memory is the program of the day of the copy.

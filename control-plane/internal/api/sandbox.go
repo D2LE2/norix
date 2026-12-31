@@ -58,6 +58,9 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		AgentPending:       item.AgentAllow != nil,
 		IdentityAudience:   item.IdentityAudience,
 		IdentitySubject:    db.SandboxSubject(item),
+		SnapshotId:         item.SnapshotID,
+		Volumes:            mountsToProto(item.Volumes),
+		IdleAction:         item.IdleAction,
 	}
 	out.Agent, _ = strings.CutPrefix(item.Template, db.SandboxAgentPrefix)
 	if out.Agent == item.Template {
@@ -174,7 +177,7 @@ func (service SandboxService) GetSandboxPlace(ctx context.Context, request *paas
 	if err != nil {
 		return nil, err
 	}
-	asked := db.Sandbox{ProjectID: "any", Name: "any", MemoryMB: request.GetMemoryMb()}
+	asked := db.Sandbox{ProjectID: "any", Name: "any", MemoryMB: request.GetMemoryMb(), CPU: request.GetCpu(), Isolation: request.GetIsolation()}
 	if id := request.GetAgent(); id != "" {
 		agent, err := sandboxagents.ByID(id)
 		if err != nil {
@@ -190,16 +193,28 @@ func (service SandboxService) GetSandboxPlace(ctx context.Context, request *paas
 	if asked, err = db.NormalizeSandbox(asked); err != nil {
 		return nil, sandboxError("find a place", err)
 	}
-	node, tier, err := db.SandboxPlace(ctx, service.pool, identity.OrganizationID, asked, sandboxhub.Default.Nodes())
+	choices, err := db.SandboxPlace(ctx, service.pool, identity.OrganizationID, asked, sandboxhub.Default.Nodes())
+	out := &paasv1.GetSandboxPlaceResponse{}
+	for _, it := range choices {
+		if it.Chosen {
+			out.NodeName, out.Tier = it.Name, it.Tier
+		}
+		out.Nodes = append(out.Nodes, &paasv1.SandboxNodeChoice{
+			NodeName: it.Name, Chosen: it.Chosen, Reason: it.Reason, Tier: it.Tier, Sandboxes: int32(it.Used), FreeMemoryMb: max(it.FreeMB, 0), FreeCpu: max(it.FreeCPU, 0),
+		})
+	}
 	var problem *db.SandboxProblem
 	// As in create: without a node, a simple one starts on the server of the panel.
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && asked.EgressMode != "open" && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		return &paasv1.GetSandboxPlaceResponse{Tier: db.SandboxTierContainer}, nil
 	}
+	if problem != nil && request.GetExplain() {
+		out.Problem, err = problem.Message, nil
+	}
 	if err != nil {
 		return nil, sandboxError("find a place", err)
 	}
-	return &paasv1.GetSandboxPlaceResponse{NodeName: node, Tier: tier}, nil
+	return out, nil
 }
 
 func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1.CreateSandboxRequest) (*paasv1.CreateSandboxResponse, error) {
@@ -222,6 +237,9 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 		DiskMB:      request.GetDiskMb(),
 
 		IdentityAudience: request.GetIdentityAudience(),
+		SnapshotID:       request.GetSnapshotId(),
+		Volumes:          mountsFromProto(request.GetVolumes()),
+		IdleAction:       request.GetIdleAction(),
 	}, request.GetSecrets())
 	if err != nil {
 		return nil, sandboxError("create sandbox", err)
@@ -236,7 +254,11 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 // create makes the sandbox on a node and waits until it runs. Without a node for it, what 1.0.0 could do still
 // runs on the server of the panel, if the person did not ask for more.
 func (service SandboxService) create(ctx context.Context, identity auth.SessionIdentity, asked db.Sandbox, secrets map[string]string) (db.Sandbox, error) {
-	wanted, err := db.NormalizeSandbox(asked)
+	asked, err := service.sizeOfSnapshot(ctx, identity.OrganizationID, asked)
+	var wanted db.Sandbox
+	if err == nil {
+		wanted, err = db.NormalizeSandbox(asked)
+	}
 	if err == nil && db.SandboxNameReserved(wanted.Name) {
 		err = db.SandboxProblemf(db.SandboxInvalid, "a name cannot start with warm-")
 	}
@@ -259,7 +281,7 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 	}
 	item, err := db.CreateSandboxOnNode(ctx, service.pool, org, wanted, secrets, sandboxhub.Default.Nodes())
 	var problem *db.SandboxProblem
-	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor
+	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes) > 0
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && !onlyNode && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		item, err = db.CreateSandbox(ctx, service.pool, org, wanted)
 	}
@@ -433,10 +455,6 @@ func applySandboxEgress(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox
 	return err
 }
 
-func (service SandboxService) SnapshotSandbox(context.Context, *paasv1.SnapshotSandboxRequest) (*paasv1.SnapshotSandboxResponse, error) {
-	return nil, sandboxError("snapshot", db.SandboxProblemf(db.SandboxUnsupported, "copies of a sandbox come in a later version"))
-}
-
 func (service SandboxService) ExecSandbox(ctx context.Context, request *paasv1.ExecSandboxRequest) (*paasv1.ExecSandboxResponse, error) {
 	// Exec runs arbitrary commands on the sandbox host; same role bar as Create/Run/Destroy.
 	identity, err := service.mutator(ctx)
@@ -516,6 +534,9 @@ func (service SandboxService) run(ctx context.Context, item db.Sandbox, argv []s
 		output = append(output, chunk.Data[:min(len(chunk.Data), free)]...)
 	}
 	outcome, err := stream.Outcome(ctx)
+	if err == nil {
+		service.saveCommand(ctx, item, argv, outcome)
+	}
 	text := strings.ToValidUTF8(string(output), "\uFFFD")
 	if cut {
 		text += "\n(output cut at 1 MiB)\n"
@@ -583,6 +604,7 @@ func (service SandboxService) StreamExecSandbox(ctx context.Context, request *pa
 	if err != nil {
 		return sandboxError("run a command", err)
 	}
+	service.saveCommand(ctx, item, request.GetCommand(), outcome)
 	return out.Send(&paasv1.StreamExecSandboxResponse{Event: &paasv1.StreamExecSandboxResponse_Exit{Exit: &paasv1.SandboxExit{Code: outcome.Code, TimedOut: outcome.TimedOut}}})
 }
 

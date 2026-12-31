@@ -3,11 +3,13 @@ package db
 import "slices"
 
 // The states of a sandbox (#386, docs/user/sandbox-lifecycle.md). The state is also what somebody asked for:
-// a node runs the ones that are creating or running, keeps stopped the ones that are stopping, stopped or
+// a node runs the ones that are creating or running, saves the memory of the ones that are pausing or paused, keeps stopped the ones that are stopping, stopped or
 // failed, and has nothing of the others.
 const (
 	SandboxCreating = "creating"
 	SandboxRunning  = "running"
+	SandboxPausing  = "pausing"
+	SandboxPaused   = "paused"
 	SandboxStopping = "stopping"
 	SandboxStopped  = "stopped"
 	SandboxFailed   = "failed"
@@ -18,7 +20,10 @@ const (
 // sandboxMoves are the changes that make sense. Everything else is ignored, so an order can arrive twice.
 var sandboxMoves = map[string][]string{
 	SandboxCreating: {SandboxRunning, SandboxStopping, SandboxFailed, SandboxExpired, SandboxDeleted},
-	SandboxRunning:  {SandboxStopping, SandboxFailed, SandboxExpired, SandboxDeleted},
+	SandboxRunning:  {SandboxPausing, SandboxStopping, SandboxFailed, SandboxExpired, SandboxDeleted},
+	// When it cannot be paused, it goes on.
+	SandboxPausing:  {SandboxPaused, SandboxRunning, SandboxStopping, SandboxFailed, SandboxExpired, SandboxDeleted},
+	SandboxPaused:   {SandboxCreating, SandboxStopping, SandboxFailed, SandboxExpired, SandboxDeleted},
 	SandboxStopping: {SandboxStopped, SandboxFailed, SandboxExpired, SandboxDeleted},
 	SandboxStopped:  {SandboxCreating, SandboxExpired, SandboxDeleted},
 	SandboxFailed:   {SandboxCreating, SandboxExpired, SandboxDeleted},
@@ -51,11 +56,13 @@ func SandboxStatus(state string) string {
 	return state
 }
 
-// SandboxWanted is what the node has to do: run, stop, or nothing at all ("").
+// SandboxWanted is what the node has to do: run, pause, stop, or nothing at all ("").
 func SandboxWanted(state string) string {
 	switch state {
 	case SandboxCreating, SandboxRunning:
 		return "run"
+	case SandboxPausing, SandboxPaused:
+		return "pause"
 	case SandboxStopping, SandboxStopped, SandboxFailed:
 		return "stop"
 	}

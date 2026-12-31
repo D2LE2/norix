@@ -20,6 +20,8 @@ export const en = {
   'sandboxes.state.creating': 'Creating',
   'sandboxes.state.running': 'Running',
   'sandboxes.state.stopping': 'Stopping',
+  'sandboxes.state.pausing': 'Pausing',
+  'sandboxes.state.paused': 'Paused',
   'sandboxes.state.stopped': 'Stopped',
   'sandboxes.state.failed': 'Failed',
   'sandboxes.tier.gvisor': 'gVisor',

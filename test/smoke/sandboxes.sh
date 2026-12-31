@@ -31,16 +31,18 @@ fail() {
   exit 1
 }
 # The micro-VMs of this agent: one folder for each one.
-vms() { find "$WORK/agent/vm" -mindepth 1 -maxdepth 1 -type d ! -name images -printf '%f\n' 2>/dev/null || true; }
+vms() { find "$WORK/agent/vm" -mindepth 1 -maxdepth 1 -type d ! -name images ! -name snapshots -printf '%f\n' 2>/dev/null || true; }
 cleanup() {
   for pid in $AGAIN $AGENT_PID $CP_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
   for id in $(vms); do systemctl stop "norix-vm-$id" 2>/dev/null; ip link delete "nxv$(tr -d - <<<"$id" | cut -c1-12)" 2>/dev/null || true; done
+  [[ -z "$NODE" ]] || docker images -q --filter "label=norix.snapshot_node=$NODE" | xargs -r docker rmi -f >/dev/null 2>&1 || true
   docker rm -fv "$PG" >/dev/null 2>&1 || true
   nft delete table inet norix_sandbox 2>/dev/null || true
   nft delete table bridge norix_sandbox 2>/dev/null || true
   docker network rm norix-sandboxes >/dev/null 2>&1 || true
   ip netns del "$LAB" 2>/dev/null || true
+  umount "$WORK"/agent/sandbox-volumes/*/files 2>/dev/null || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -146,6 +148,8 @@ export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
 (cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v ${GO_TEST_ARGS:-}) || fail "the tests failed"
 
+copies() { { docker images -q --filter "label=norix.snapshot_node=$NODE"; find "$WORK/agent/vm/snapshots" -mindepth 1 -maxdepth 1 2>/dev/null || true; } | wc -l; }
+until_is 0 copies
 there() { { docker ps -aq --filter "label=norix.sandbox_node=$NODE"; vms; } | wc -l; }
 until_is 0 there
 [[ -z "$(ip -br link | grep -o '^nxv[^ ]*' || true)" ]] || fail "a card is left: $(ip -br link)"
@@ -182,6 +186,13 @@ print(seen.decode(errors="replace"))
 sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" sandbox shell --id cli >"$WORK/shell" && code=0 || code=$?
 [[ "$code" == 4 ]] && grep -q '41 91' "$WORK/shell" || fail "shell: $code $(cat "$WORK/shell")"
 [[ "$(cli agents)" == *"freehand"*"OPENAI_API_KEY or ANTHROPIC_API_KEY"* ]] || fail "agents: $(cli agents)"
+cli snapshot create --id cli --name base >/dev/null
+cli snapshot ls | grep -q "base.*ready.*files" || fail "copies: $(cli snapshot ls)"
+cli create --project "$NORIX_SANDBOX_PROJECT" --name again --snapshot base >/dev/null
+[[ "$(cli exec --id again -- sh -c 'wc -c </root/there/big; echo "$COLOR$PASSWORD"')" == "9000000"$'\n'"blue" ]] || fail "from a copy: $(cli exec --id again -- ls -la /root/there)"
+cli kill --id again >/dev/null
+cli snapshot rm base >/dev/null
+[[ -z "$(cli snapshot ls)" ]] || fail "a deleted copy: $(cli snapshot ls)"
 process="$(cli exec --id cli --background -- sh -c 'echo "from behind"; exec sleep 600')"
 until_is "from behind" cli logs --id cli --process "${process:0:6}"
 [[ "$(cli ps --id cli)" == "$process"*running* ]] || fail "background: $(cli ps --id cli)"

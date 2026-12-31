@@ -80,7 +80,7 @@ function SandboxView({ id, section }: { id: string; section: string }) {
   const base = `/sandboxes/${sandbox.id}`
   const state = stateOf(sandbox.state)
   const running = sandbox.state === SandboxState.RUNNING
-  const resting = [SandboxState.STOPPED, SandboxState.FAILED].includes(sandbox.state)
+  const resting = [SandboxState.STOPPED, SandboxState.PAUSED, SandboxState.FAILED].includes(sandbox.state)
   const left = timeLeft(sandbox.expiresAt)
   const contains = sandbox.agent ? agents.find((agent) => agent.id === sandbox.agent)?.name ?? sandbox.agent : t(templateLabel(sandbox.template))
   const onNode = !!sandbox.nodeId
@@ -103,7 +103,7 @@ function SandboxView({ id, section }: { id: string; section: string }) {
     id: sandbox.id,
     name: sandbox.name,
     kind: t('sandboxes.kind'),
-    status: running ? 'running' : sandbox.state === SandboxState.FAILED ? 'failed' : sandbox.state === SandboxState.STOPPED ? 'stopped' : 'pending',
+    status: running ? 'running' : sandbox.state === SandboxState.FAILED ? 'failed' : resting ? 'stopped' : 'pending',
     statusLabel: t(state.label),
     crumbs: [{ label: t('nav.sandboxes'), to: '/sandboxes' }, { label: sandbox.name }],
     actions: !canUse ? undefined : onNode ? (
