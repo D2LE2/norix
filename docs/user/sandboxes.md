@@ -6,11 +6,12 @@ A sandbox is a small computer that lives for a while: you create it, run command
 
 ## Start
 
-You need a node with Docker, whose agent runs as a service of the server ([connect a node](./nodes-agents.md)). For code that you do not trust, also install gVisor on it:
+You need a node with Docker, whose agent runs as a service of the server ([connect a node](./nodes-agents.md)). For code that you do not trust, also give it one of these, in a copy of the repository on the node:
 
 ```bash
-sudo ./scripts/install-gvisor.sh        # in a copy of the repository, on the node
-sudo systemctl restart norix-agent      # the agent tests gVisor before it offers it
+ls /dev/kvm && sudo ./scripts/microvm/fetch.sh   # micro-VMs, the strongest: only if the server has KVM
+sudo ./scripts/install-gvisor.sh                 # gVisor: on any server
+sudo systemctl restart norix-agent               # the agent tests them before it offers them
 ```
 
 In the panel, owners and admins open **Sandboxes** and select **New sandbox**:
@@ -41,20 +42,33 @@ norix sandbox kill --id lab
 |---|---|---|
 | `gvisor` | A kernel of its own, written in Go. The one of the server receives very few calls | Yes, with the [limits below](#what-it-does-not-protect) |
 | `container` | The kernel of the server, with fewer permissions and the filter of Docker | No |
-| micro-VM | A virtual machine | Not yet: v1.3.0 |
+| `microvm` (beta) | A virtual machine: a Linux only for that sandbox, and around it a hypervisor without permissions | Yes, the best one |
 
 You ask for it when you create the sandbox (`isolation`):
 
 | Value | You get |
 |---|---|
-| `best-available` (default) | gVisor if a node has it, and if not, a container. If the nodes with gVisor are full, you get an error, not a container. On a panel [for other people](./hosted-mode.md), only gVisor |
+| `best-available` (default) | A micro-VM if a node can run them; if not, gVisor; and if not, a container. If the nodes with the best one are full, you get an error, and not a weaker one. On a panel [for other people](./hosted-mode.md), never a container |
 | `require-gvisor` | gVisor, or an error that says what is missing |
-| `allow-container` | gVisor if there is room, and if not, a container. Also on a panel for other people |
-| `require-microvm` | An error, until v1.3.0 |
+| `require-microvm` | A micro-VM, or an error that says what is missing |
+| `allow-container` | The best one that has room, also a container. Also on a panel for other people |
 
 Norix never lowers it in silence. The sandbox says which one it has in `tier`, and a sandbox that began with one never starts again with another.
 
 In every tier: nothing of the server inside (no folders, devices or Docker socket), no powers of root beyond the usual ones for files and users, and limits of memory, processors, processes, disk and time.
+
+### Micro-VMs
+
+The node needs `/dev/kvm`, systemd and `nftables`. Many rented servers have no KVM: gVisor is for them. In CI a sandbox is ready in about a quarter of a second, and it uses the memory that its programs use, up to its limit, plus about 70 MB of its own Linux.
+
+What is different from a container:
+
+- The disk has its size (`disk_mb`). When it is full, the programs get an error and the sandbox goes on.
+- When its memory ends, its Linux ends the program that uses the most, and the sandbox goes on.
+- What runs [in the background](#programs-in-the-background), or in a terminal with a name, also goes on when the agent of the node starts again, as in an update.
+- There is no IPv6 inside, and no modules of the kernel.
+
+If the node has the hypervisor and does not offer micro-VMs, the log of the agent says why: `journalctl -u norix-agent | grep hypervisor`.
 
 ### What it does not protect
 
@@ -139,9 +153,27 @@ norix sandbox shell --id lab --session work
 - Without anybody, its program runs for one hour more. It does not count as use for `idle_timeout_seconds`.
 - It keeps the last 128 KiB of what the program wrote. A sandbox has at most 8 of these terminals.
 - One person at a time: who opens it last stays with it.
-- It is lost if the sandbox stops, or if the agent of the node starts again, as in an update.
+- It is lost if the sandbox stops, or, outside of a micro-VM, if the agent of the node starts again, as in an update.
 
 In the WebSocket, put the name in the first message, `{"columns":80,"rows":24,"session":"work"}`. The answer is text, `{"session":"work","at":0}`: where the output that follows begins, in bytes since the start of the program. To come back with a part of it, add how much you have, `"seen":5120`; if the terminal ended, that is an error and not a new one. When you do not give a name, the program ends with the connection.
+
+## Programs in the background
+
+A server or a long job, that goes on when you close the terminal:
+
+```bash
+norix sandbox exec --id lab --background -- python -m http.server 8000   # prints its id
+norix sandbox ps --id lab
+norix sandbox logs --id lab --process 3f2a -f                             # -f: until it ends
+norix sandbox signal --id lab --process 3f2a                              # TERM, or --signal KILL
+```
+
+- Norix keeps the last 128 KiB of what it writes, its output and its errors together, and its exit code.
+- At most 32 in each sandbox. The oldest ones that ended make room for the new ones.
+- They end when the sandbox stops. In a container or in gVisor, Norix also loses their output when the agent of the node starts again: the program goes on, and it is not in `ps` any more.
+- A program in the background does not count as use for `idle_timeout_seconds`.
+
+In the API: `StartSandboxProcess`, `ListSandboxProcesses`, `FollowSandboxProcess` and `SignalSandboxProcess`. To go on after a cut, `FollowSandboxProcess` takes how many bytes you have, in `from`.
 
 ## Coding agents
 
@@ -196,7 +228,7 @@ Errors have the usual code and message of Connect, and a detail `v1.SandboxError
 | `NOT_FOUND` | It does not exist, or it is of another organization |
 | `QUOTA` | Your team is at its limit |
 | `NO_NODE` | Connect a node, resume it, or free memory |
-| `ISOLATION` | Install gVisor on a node, or ask for less |
+| `ISOLATION` | Prepare a node for micro-VMs or gVisor, or ask for less |
 | `NODE_OFFLINE` | Try again when the node is back |
 | `NOT_RUNNING` | Start it, or create another one |
 | `START` | The node could not start it: the message says why |
@@ -214,12 +246,13 @@ Only owners and administrators create and use sandboxes. The rest of the team se
 | Time | 1 hour | 7 days |
 | Disk | `NORIX_SANDBOX_DISK_MB` of the panel (5120) | The same |
 | Processes | 512 | 512 |
+| Programs in the background | | 32 |
 | Open ports | | 16 |
 | Output of `ExecSandbox` | | 1 MiB. `StreamExecSandbox` has no limit |
 
 - The node looks at the disk every 15 seconds and stops the sandbox that wrote too much, so it can go over for a moment.
 - `ExecSandbox` ends after 60 seconds, or `timeout_seconds`, at most 600. The exit code is then 124. `StreamExecSandbox` has no limit unless you give one.
-- When the client goes away, its command ends (a [terminal with a name](#files-and-terminal) does not). To leave a program running, start it in the background (`nohup … &`).
+- When the client goes away, its command ends (a [terminal with a name](#files-and-terminal) does not). To leave a program running, start it [in the background](#programs-in-the-background).
 - The quota of a team (sandboxes, processors, memory) counts the ones that are stopped too.
 
 ## Without a node: on the server of the panel

@@ -18,6 +18,9 @@ We trust: the administrators of the organization, who can run what they want on 
 | Attack | What stops it | Where | Test |
 |---|---|---|---|
 | Escape with a call to the kernel | gVisor answers the calls. In a container, only seccomp and fewer permissions: it is not enough, and the guide says it | `agent/src/sandbox.rs` | `TestLiveSandboxIsolationIsNeverLower`, `TestLiveHostileCannotGetPower` |
+| Escape from a micro-VM | It has a kernel of its own, and its programs have the same few permissions there. Around it, the hypervisor is another user without permissions, that sees only its two disks, KVM and its network card, with the filter of system calls of Cloud Hypervisor | `agent/src/vm.rs`, `guest/` | `TestLiveHostileCannotGetPower` |
+| Use the address of another sandbox, from a micro-VM | Its kernel could try. The bridge of the node drops what does not have the address of that card, and does not pass anything between two cards | `sandbox_net.rs` | `a_micro_vm_has_one_address` |
+| Order the guest what to do | It only answers to the host. What it answers is data: sizes have a limit, and its texts are cleaned | `guest/src/boot.rs`, `vm.rs` | `an_answer_of_a_guest_is_only_data`, `random_bytes_do_no_harm` |
 | Get less isolation than was asked | The panel chooses the tier and the agent refuses another one. A node offers gVisor only after it ran a program in it | `sandbox_nodes.go`, `sandbox.rs` | `TestChooseSandboxNode` |
 | Get powers inside | Six capabilities, `no-new-privileges`, no devices, no folders of the server | `sandbox.rs` | `TestLiveHostileCannotGetPower` |
 | Reach the node, the panel or the private network | nftables in the node: everything closed, private ranges before any permission. It is rejected after Docker changes the address, so a published port does not open it | `agent/src/sandbox_net.rs` | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet` |
@@ -36,7 +39,7 @@ We trust: the administrators of the organization, who can run what they want on 
 | See or use the sandbox of another organization | The same check as the rest of the API, and row level security. The answer is the same as for one that does not exist | `sandbox.go` | `TestAnotherOrganizationLearnsNothing` |
 | Stay after the end | The agent stops it at its time, also without the panel, and removes what is not in the list of the panel | `sandbox.rs` | `test/smoke/sandboxes.sh` |
 
-`test/smoke/sandboxes.sh` runs the live tests twice in CI, on a node without gVisor and on one with it. A failure stops the merge, and so the release.
+`test/smoke/sandboxes.sh` runs the live tests three times in CI: in containers, in gVisor and in micro-VMs. A failure stops the merge, and so the release.
 
 ## What we accept
 
@@ -48,6 +51,6 @@ We trust: the administrators of the organization, who can run what they want on 
 - **The agent is root on its node** and talks with Docker. Who controls the panel controls the nodes ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **No review by somebody from outside yet** (#476).
 
-Micro-VMs, which put a second barrier, are the goal of v1.3.0 ([ADR-010](./adr/ADR-010-sandbox-isolation-tiers.md)). Until then nothing here was tested with KVM.
+A micro-VM puts two barriers, its kernel and its hypervisor. A new hole in KVM or in the devices of Cloud Hypervisor is still possible, and nobody from outside has looked at it. CI starts real ones with KVM inside the virtual machine of GitHub; it was not tried on real servers yet.
 
 If you find a way out, do not write it in an issue: [SECURITY.md](../SECURITY.md).

@@ -112,7 +112,14 @@ Measured in the CI of GitHub (4 processors, KVM inside a virtual machine) with [
 | v54.2 | 118 / 134 ms | 164 ms | 51 / 67 ms | 51 / 92 ms | 34 / 44 ms | 2573 MiB | 47 MiB |
 | v55.0 | 124 / 201 ms | 164 ms | 57 / 75 ms | 74 / 131 ms | 49 / 58 ms | 2575 MiB | 50 MiB |
 
-Firecracker v1.19.0 starts in CI, but this script could not time it: its guest wrote nothing on the console. So these numbers do not compare the two hypervisors.
+Firecracker v1.19.0, on another day with the same kernel and guest, next to Cloud Hypervisor v55.0:
+
+| | Cold start | Memory of one | Save | Restore copy-on-write | Ten restored |
+|---|---|---|---|---|---|
+| Cloud Hypervisor v55.0 | 121 / 129 ms | 102 MiB | 163 ms | 42 / 84 ms | 50 MiB |
+| Firecracker v1.19.0 | 208 / 224 ms | 93 MiB | 633 ms | 34 / 87 ms | 39 MiB |
+
+Nothing here is a reason to change the choice of the owner: Cloud Hypervisor is the main one.
 
 | Saved with | Restored in v53.1 | in v54.2 | in v55.0 |
 |---|---|---|---|
@@ -130,6 +137,22 @@ What follows from it, and from [its documentation](https://github.com/cloud-hype
 | A copy has the random numbers, the clock, the address and the secrets of its origin | They change before anybody uses it ([#426](https://github.com/D2LE2/norix/issues/426)) |
 | The hypervisor is not hardened against a guest that wants to stop it | It is only its own sandbox. Limits of memory, processor and tasks, a user of its own and a file system of its own, from outside |
 
+## Update of 2026-12-31: the micro-VM and its guest
+
+Proposed, like the rest of this ADR, until the owner confirms it. It is what [#391](https://github.com/D2LE2/norix/issues/391), [#396](https://github.com/D2LE2/norix/issues/396) and [#397](https://github.com/D2LE2/norix/issues/397) built.
+
+- **`norix-guest` is the first program of the micro-VM**, in the first file system that the hypervisor gives to the kernel. It is not in the image, so an image cannot replace it, and an image works as it is. It is inside the agent (`agent/build.rs`): both have the same version. Its code is in [`guest/`](../../guest).
+- **Two disks.** The image, only to read, one file for all the micro-VMs that use it, with the digest as its name; and a disk with what the sandbox changed, that has its size. `overlayfs` in the guest puts them together. So a sandbox starts without copying its image, and its disk cannot grow.
+- **The protocol is frames with JSON, and not protobuf**, which point 2 preferred. One connection of vsock for each request, a byte for the kind and four for the size. The agent has no protobuf inside, the messages are small, and the output of the programs goes as it is. Both sides are the same library.
+- **No token at the start.** The guest answers only to the host (vsock says who calls), and the programs of the sandbox cannot call it. A token would be in the memory or in the command line of the guest, where they could look for it.
+- **The programs have the same permissions as in a container** of Norix (six capabilities, `no-new-privileges`, no devices, 512 processes): the kernel of the guest is one more barrier and not the only one.
+- **The hypervisor is a service of systemd** with a user, a file system and limits of its own: it sees its two disks, `/dev/kvm` and its network card. It goes on when the agent stops, and the next agent finds it. A server without systemd does not offer micro-VMs.
+- **The network is the one of the other sandboxes**, with the same rules in the node. The bridge does not pass anything from one card to another, and each card can only use its address. The guest is not trusted for any of it.
+
+### The version of the protocol ([#472](https://github.com/D2LE2/norix/issues/472))
+
+A guest says which versions it speaks (`oldest` to `version`), and the agent uses the newest that both know, or says which side is old. A new field does not change the number; a change that an old side would not notice does. This matters because a guest that comes back from a copy of its memory is the program of the day of the copy.
+
 ## Open questions
 
 | Question | Where it is decided |
@@ -137,7 +160,7 @@ What follows from it, and from [its documentation](https://github.com/cloud-hype
 | Protocol of the channel, and proxies in front of the panel | Answered above, [#398](https://github.com/D2LE2/norix/issues/398) |
 | Format of the snapshots, and how to not save the same twice | [#427](https://github.com/D2LE2/norix/issues/427) (v1.4.0) |
 | How many terminals and commands at once on each node | 8 terminals with a name in each sandbox and 128 in each node, with 128 KiB of output each ([#392](https://github.com/D2LE2/norix/issues/392)). For the rest, [#410](https://github.com/D2LE2/norix/issues/410) (v1.1.0) |
-| Where the code of `norix-guest` is | [#391](https://github.com/D2LE2/norix/issues/391) (v1.3.0) |
+| Where the code of `norix-guest` is | Answered above: `guest/`, and inside the agent |
 
 ## References
 

@@ -6,11 +6,12 @@ Un sandbox es un ordenador pequeño que vive un rato: lo creas, ejecutas comando
 
 ## Empezar
 
-Necesitas un nodo con Docker cuyo agent se ejecute como un servicio del servidor ([conectar un nodo](./nodes-agents.md)). Para código en el que no confías, instala también gVisor en él:
+Necesitas un nodo con Docker cuyo agent se ejecute como un servicio del servidor ([conectar un nodo](./nodes-agents.md)). Para código en el que no confías, dale también una de estas dos cosas, en una copia del repositorio en el nodo:
 
 ```bash
-sudo ./scripts/install-gvisor.sh        # en una copia del repositorio, en el nodo
-sudo systemctl restart norix-agent      # el agent prueba gVisor antes de ofrecerlo
+ls /dev/kvm && sudo ./scripts/microvm/fetch.sh   # micro-VM, lo más fuerte: solo si el servidor tiene KVM
+sudo ./scripts/install-gvisor.sh                 # gVisor: en cualquier servidor
+sudo systemctl restart norix-agent               # el agent las prueba antes de ofrecerlas
 ```
 
 En el panel, los propietarios y administradores abren **Sandboxes** y pulsan **Nuevo sandbox**:
@@ -41,20 +42,33 @@ norix sandbox kill --id lab
 |---|---|---|
 | `gvisor` | Un kernel propio, escrito en Go. El del servidor recibe muy pocas llamadas | Sí, con los [límites de abajo](#lo-que-no-protege) |
 | `container` | El kernel del servidor, con menos permisos y el filtro de Docker | No |
-| micro-VM | Una máquina virtual | Todavía no: v1.3.0 |
+| `microvm` (beta) | Una máquina virtual: un Linux solo para ese sandbox y, alrededor, un hipervisor sin permisos | Sí, lo mejor |
 
 Lo pides al crear el sandbox (`isolation`):
 
 | Valor | Recibes |
 |---|---|
-| `best-available` (por defecto) | gVisor si un nodo lo tiene y, si no, un contenedor. Si los nodos con gVisor están llenos recibes un error, y no un contenedor. En un panel [para otras personas](./hosted-mode.md), solo gVisor |
+| `best-available` (por defecto) | Una micro-VM si un nodo puede arrancarla; si no, gVisor; y si no, un contenedor. Si los nodos con lo mejor están llenos recibes un error, y no algo más débil. En un panel [para otras personas](./hosted-mode.md), nunca un contenedor |
 | `require-gvisor` | gVisor, o un error que dice qué falta |
-| `allow-container` | gVisor si hay sitio y, si no, un contenedor. También en un panel para otras personas |
-| `require-microvm` | Un error, hasta la v1.3.0 |
+| `require-microvm` | Una micro-VM, o un error que dice qué falta |
+| `allow-container` | Lo mejor que tenga sitio, también un contenedor. También en un panel para otras personas |
 
 Norix nunca lo baja sin decirlo. El sandbox indica cuál tiene en `tier`, y uno que empezó con un nivel nunca vuelve a arrancar con otro.
 
 En todos los niveles: nada del servidor dentro (ni carpetas, ni dispositivos, ni el socket de Docker), ningún poder de root más allá de los normales para archivos y usuarios, y límites de memoria, procesadores, procesos, disco y tiempo.
+
+### Micro-VM
+
+El nodo necesita `/dev/kvm`, systemd y `nftables`. Muchos servidores alquilados no tienen KVM: para ellos está gVisor. En la CI un sandbox está listo en un cuarto de segundo, y gasta la memoria que usan sus programas, hasta su límite, más unos 70 MB de su propio Linux.
+
+Lo que cambia respecto a un contenedor:
+
+- El disco tiene su tamaño (`disk_mb`). Cuando se llena, los programas reciben un error y el sandbox sigue.
+- Cuando se acaba su memoria, su Linux termina el programa que más usa, y el sandbox sigue.
+- Lo que corre [en segundo plano](#programas-en-segundo-plano), o en una terminal con nombre, sigue también cuando el agent del nodo arranca de nuevo, como en una actualización.
+- Dentro no hay IPv6 ni módulos del kernel.
+
+Si el nodo tiene el hipervisor y no ofrece micro-VM, el registro del agent dice por qué: `journalctl -u norix-agent | grep hypervisor`.
 
 ### Lo que no protege
 
@@ -139,9 +153,27 @@ norix sandbox shell --id lab --session work
 - Sin nadie, su programa sigue una hora más. No cuenta como uso para `idle_timeout_seconds`.
 - Guarda los últimos 128 KiB de lo que escribió el programa. Un sandbox tiene como mucho 8 de estas terminales.
 - Una persona cada vez: se queda con ella quien la abre en último lugar.
-- Se pierde si el sandbox se para, o si el agent del nodo arranca de nuevo, como en una actualización.
+- Se pierde si el sandbox se para o, fuera de una micro-VM, si el agent del nodo arranca de nuevo, como en una actualización.
 
 En el WebSocket, pon el nombre en el primer mensaje, `{"columns":80,"rows":24,"session":"work"}`. La respuesta es texto, `{"session":"work","at":0}`: dónde empieza la salida que viene, en bytes desde que arrancó el programa. Para volver teniendo ya una parte, añade cuánto tienes, `"seen":5120`; si la terminal ha terminado, es un error y no una nueva. Sin nombre, el programa termina con la conexión.
+
+## Programas en segundo plano
+
+Un servidor o un trabajo largo, que sigue cuando cierras la terminal:
+
+```bash
+norix sandbox exec --id lab --background -- python -m http.server 8000   # escribe su id
+norix sandbox ps --id lab
+norix sandbox logs --id lab --process 3f2a -f                             # -f: hasta que termine
+norix sandbox signal --id lab --process 3f2a                              # TERM, o --signal KILL
+```
+
+- Norix guarda los últimos 128 KiB de lo que escribe, su salida y sus errores juntos, y su código de salida.
+- Como mucho 32 en cada sandbox. Los más antiguos que ya terminaron dejan sitio a los nuevos.
+- Terminan cuando el sandbox se para. En un contenedor o en gVisor, Norix pierde además su salida cuando el agent del nodo arranca de nuevo: el programa sigue, y ya no está en `ps`.
+- Un programa en segundo plano no cuenta como uso para `idle_timeout_seconds`.
+
+En la API: `StartSandboxProcess`, `ListSandboxProcesses`, `FollowSandboxProcess` y `SignalSandboxProcess`. Para seguir tras un corte, `FollowSandboxProcess` recibe en `from` cuántos bytes tienes.
 
 ## Agentes de programación
 
@@ -196,7 +228,7 @@ Los errores tienen el código y el mensaje habituales de Connect, y un detalle `
 | `NOT_FOUND` | No existe, o es de otra organización |
 | `QUOTA` | Tu equipo está en su límite |
 | `NO_NODE` | Conecta un nodo, reanúdalo o libera memoria |
-| `ISOLATION` | Instala gVisor en un nodo, o pide menos |
+| `ISOLATION` | Prepara un nodo para micro-VM o gVisor, o pide menos |
 | `NODE_OFFLINE` | Prueba otra vez cuando vuelva el nodo |
 | `NOT_RUNNING` | Arráncalo, o crea otro |
 | `START` | El nodo no pudo arrancarlo: el mensaje dice por qué |
@@ -214,12 +246,13 @@ Solo los propietarios y administradores crean y usan sandboxes. El resto del equ
 | Tiempo | 1 hora | 7 días |
 | Disco | `NORIX_SANDBOX_DISK_MB` del panel (5120) | El mismo |
 | Procesos | 512 | 512 |
+| Programas en segundo plano | | 32 |
 | Puertos abiertos | | 16 |
 | Salida de `ExecSandbox` | | 1 MiB. `StreamExecSandbox` no tiene límite |
 
 - El nodo mira el disco cada 15 segundos y para el sandbox que ha escrito demasiado, así que puede pasarse un momento.
 - `ExecSandbox` termina a los 60 segundos, o a los `timeout_seconds`, como mucho 600. El código de salida es entonces 124. `StreamExecSandbox` no tiene límite si no le das uno.
-- Cuando el cliente se va, su comando termina (una [terminal con nombre](#archivos-y-terminal) no). Para dejar un programa en marcha, arráncalo en segundo plano (`nohup … &`).
+- Cuando el cliente se va, su comando termina (una [terminal con nombre](#archivos-y-terminal) no). Para dejar un programa en marcha, arráncalo [en segundo plano](#programas-en-segundo-plano).
 - La cuota de un equipo (sandboxes, procesadores, memoria) cuenta también los que están parados.
 
 ## Sin un nodo: en el servidor del panel
