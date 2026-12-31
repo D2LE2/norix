@@ -65,6 +65,9 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/DeleteSandboxFile", `{"id":"ID","path":"/x"}`, sandbox},
 		{"SandboxService/ExposeSandboxPort", `{"id":"ID","port":80}`, sandbox},
 		{"SandboxService/CloseSandboxPort", `{"id":"ID","port":80}`, sandbox},
+		{"SandboxService/StartSandboxProcess", `{"id":"ID","command":["true"]}`, sandbox},
+		{"SandboxService/SignalSandboxProcess", `{"id":"ID","processId":"x"}`, sandbox},
+		{"SandboxService/ListSandboxProcesses", `{"id":"ID"}`, sandbox},
 		{"SandboxService/DestroySandbox", `{"id":"ID"}`, sandbox},
 	} {
 		status, real := f.call(stranger, c.procedure, strings.Replace(c.body, "ID", c.id, 1))
