@@ -146,8 +146,11 @@ func (s *liveSandbox) file(method, path string, body io.Reader) (int, []byte) {
 func (s *liveSandbox) create(more object) {
 	s.Helper()
 	isolation := "require-gvisor"
-	if s.tier == "container" {
+	switch s.tier {
+	case "container":
 		isolation = "allow-container"
+	case "microvm":
+		isolation = "require-microvm"
 	}
 	body := object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": fmt.Sprint("live-", time.Now().UnixNano()), "memoryMb": 256, "isolation": isolation}
 	maps.Copy(body, more)
@@ -177,9 +180,9 @@ func eachTier(t *testing.T, test func(s *liveSandbox)) {
 	}
 	for tier := range strings.FieldsSeq(os.Getenv("NORIX_SANDBOX_TIERS")) {
 		t.Run(tier, func(t *testing.T) {
-			// "allow-container" gives gVisor where there is gVisor: the weak one needs a node without it.
-			if tier == "container" && strings.Contains(os.Getenv("NORIX_SANDBOX_TIERS"), "gvisor") {
-				t.Skip("this node has gVisor, and Norix always takes the best one")
+			// "allow-container" gives the best one that there is: the weak one needs a node without the others.
+			if tier == "container" && os.Getenv("NORIX_SANDBOX_TIERS") != "container" {
+				t.Skip("this node has a better one, and Norix always takes the best one")
 			}
 			test(&liveSandbox{T: t, url: base, token: os.Getenv("NORIX_TOKEN"), tier: tier})
 		})
@@ -611,6 +614,16 @@ func TestLiveSandboxSecrets(t *testing.T) {
 		if strings.Contains(string(shown), secret) || !strings.Contains(string(shown), "API_KEY") {
 			t.Errorf("the panel shows %s", shown)
 		}
+		if s.tier == "microvm" {
+			unit := "norix-vm-" + s.id
+			for _, command := range [][]string{{"systemctl", "show", unit}, {"journalctl", "-u", unit, "--no-pager"}} {
+				said, err := exec.Command(command[0], command[1:]...).CombinedOutput()
+				if err != nil || bytes.Contains(said, []byte(secret)) {
+					t.Errorf("the secret is in %v (%v)", command, err)
+				}
+			}
+			return
+		}
 		name := "norix-sbx-" + strings.ReplaceAll(s.id, "-", "")
 		described, err := exec.Command("docker", "inspect", name).CombinedOutput()
 		if err != nil || bytes.Contains(described, []byte(secret)) {
@@ -733,6 +746,13 @@ func overItsDisk(t *testing.T, script string) {
 	eachTier(t, func(s *liveSandbox) {
 		s.create(object{"diskMb": 32})
 		s.sh(script)
+		if s.tier == "microvm" {
+			// Its disk has that size: the programs see that it is full, and the sandbox goes on.
+			if got := s.sh("head -c 40000000 /dev/zero >/root/more 2>&1 || echo full"); !strings.Contains(got, "full") {
+				t.Errorf("it writes more than its disk: %q", got)
+			}
+			return
+		}
 		for range 40 {
 			sandbox := s.do("GetSandbox", object{})["sandbox"].(object)
 			if sandbox["state"] == "SANDBOX_STATE_FAILED" {
@@ -749,8 +769,10 @@ func overItsDisk(t *testing.T, script string) {
 
 func TestLiveSandboxIsolationIsNeverLower(t *testing.T) {
 	eachTier(t, func(s *liveSandbox) {
-		if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "vm", "isolation": "require-microvm"}); !strings.Contains(problem, "micro-VM") {
-			t.Errorf("a micro-VM: %q", problem)
+		if s.tier != "microvm" && !strings.Contains(os.Getenv("NORIX_SANDBOX_TIERS"), "microvm") {
+			if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "vm", "isolation": "require-microvm"}); !strings.Contains(problem, "micro-VM") {
+				t.Errorf("a micro-VM: %q", problem)
+			}
 		}
 		if s.tier == "container" {
 			if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "strict", "isolation": "require-gvisor"}); !strings.Contains(problem, "no node has gVisor") {
@@ -759,7 +781,14 @@ func TestLiveSandboxIsolationIsNeverLower(t *testing.T) {
 			return
 		}
 		s.create(nil)
-		if version := s.sh("cat /proc/version"); !strings.Contains(strings.ToLower(version), "gvisor") {
+		version := s.sh("cat /proc/version")
+		if s.tier == "microvm" {
+			own, err := os.ReadFile("/proc/version")
+			s.must(err)
+			if !strings.HasPrefix(version, "Linux version") || version == strings.TrimSpace(string(own)) {
+				t.Errorf("the kernel of the sandbox is %q", version)
+			}
+		} else if !strings.Contains(strings.ToLower(version), "gvisor") {
 			t.Errorf("the kernel of the sandbox is %q", version)
 		}
 	})

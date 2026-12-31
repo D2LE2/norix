@@ -10,6 +10,9 @@ use tracing::{info, warn};
 use crate::client::{DesiredWorkload, ObservedWorkload};
 use crate::process::{mentions, running_program};
 
+/// Where scripts/microvm/fetch.sh puts the hypervisor and its kernel.
+const ASSETS: &str = "/opt/norix/microvm";
+
 /// The hypervisors that this process started. One that ends stays as a zombie, and looks alive, until
 /// somebody asks for its result (#371).
 static CHILDREN: LazyLock<Mutex<HashMap<PathBuf, Child>>> = LazyLock::new(Mutex::default);
@@ -63,7 +66,10 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
     }
 
     let mut logs: Vec<String> = Vec::new();
-    let hv = select_hypervisor();
+    let hv = match select_hypervisor(&mut logs) {
+        Ok(hv) => hv,
+        Err(message) => return failed(desired, message, logs),
+    };
     let host = Host {
         hv,
         hv_bin: hypervisor_bin(&hv),
@@ -141,7 +147,7 @@ fn run_guest(
     logs.push(format!("wrote {}", intent_path.display()));
 
     if kernel.is_empty() || !Path::new(kernel).exists() {
-        let msg = "microvm boot deferred: set NORIX_MICROVM_KERNEL or run scripts/microvm/fetch-kernel.sh";
+        let msg = "microvm boot deferred: set NORIX_MICROVM_KERNEL or run scripts/microvm/fetch.sh";
         info!(workload = %desired.id, "{msg}");
         logs.push(msg.into());
         return ObservedWorkload {
@@ -269,24 +275,41 @@ struct BootParams {
     mac: Option<String>,
 }
 
-fn select_hypervisor() -> Hypervisor {
+fn select_hypervisor(logs: &mut Vec<String>) -> Result<Hypervisor, String> {
     let raw = env_or("NORIX_MICROVM_HYPERVISOR", "cloud-hypervisor");
+    choose_hypervisor(&raw, |hv| command_exists(&hypervisor_bin(&hv)), logs)
+}
+
+/// `auto`: Cloud Hypervisor, the main one (ADR-010), and Firecracker only when it is the one there is.
+fn choose_hypervisor(
+    raw: &str,
+    installed: impl Fn(Hypervisor) -> bool,
+    logs: &mut Vec<String>,
+) -> Result<Hypervisor, String> {
     match raw.to_ascii_lowercase().as_str() {
-        "firecracker" | "fc" => Hypervisor::Firecracker,
-        "auto" => {
-            if command_exists(&env_or("NORIX_FIRECRACKER", "firecracker")) {
-                Hypervisor::Firecracker
-            } else {
-                Hypervisor::CloudHypervisor
-            }
+        "firecracker" | "fc" => Ok(Hypervisor::Firecracker),
+        "auto" if installed(Hypervisor::CloudHypervisor) => Ok(Hypervisor::CloudHypervisor),
+        "auto" if installed(Hypervisor::Firecracker) => {
+            logs.push("Cloud Hypervisor is not installed: using Firecracker".into());
+            Ok(Hypervisor::Firecracker)
         }
-        _ => Hypervisor::CloudHypervisor,
+        "auto" => {
+            Err("neither Cloud Hypervisor nor Firecracker is installed on this server".into())
+        }
+        _ => Ok(Hypervisor::CloudHypervisor),
     }
 }
 
 fn hypervisor_bin(hv: &Hypervisor) -> String {
     match hv {
-        Hypervisor::CloudHypervisor => env_or("NORIX_CLOUD_HYPERVISOR", "cloud-hypervisor"),
+        Hypervisor::CloudHypervisor => {
+            let fetched = format!("{ASSETS}/cloud-hypervisor");
+            let there = Path::new(&fetched).exists();
+            env_or(
+                "NORIX_CLOUD_HYPERVISOR",
+                if there { &fetched } else { "cloud-hypervisor" },
+            )
+        }
         Hypervisor::Firecracker => env_or("NORIX_FIRECRACKER", "firecracker"),
     }
 }
@@ -478,10 +501,10 @@ fn resolve_kernel(dir: &Path, logs: &mut Vec<String>) -> String {
     if !from_env.is_empty() && Path::new(&from_env).exists() {
         return from_env;
     }
-    let bundled = PathBuf::from("images/kernel/v54/vmlinux");
-    if bundled.exists() {
-        logs.push(format!("using bundled kernel {}", bundled.display()));
-        return bundled.display().to_string();
+    let fetched = PathBuf::from(ASSETS).join("vmlinux");
+    if fetched.exists() {
+        logs.push(format!("using the kernel {}", fetched.display()));
+        return fetched.display().to_string();
     }
     let cached = dir.join("vmlinux");
     if cached.exists() {
@@ -842,12 +865,18 @@ mod tests {
     }
 
     #[test]
-    fn select_hypervisor_respects_env() {
-        std::env::set_var("NORIX_MICROVM_HYPERVISOR", "firecracker");
-        assert_eq!(select_hypervisor(), Hypervisor::Firecracker);
-        std::env::set_var("NORIX_MICROVM_HYPERVISOR", "cloud-hypervisor");
-        assert_eq!(select_hypervisor(), Hypervisor::CloudHypervisor);
-        std::env::remove_var("NORIX_MICROVM_HYPERVISOR");
+    fn auto_prefers_cloud_hypervisor() {
+        use Hypervisor::{CloudHypervisor, Firecracker};
+        let choose = |raw: &str, there: &[Hypervisor]| {
+            choose_hypervisor(raw, |hv| there.contains(&hv), &mut Vec::new())
+        };
+        let both = [CloudHypervisor, Firecracker];
+        assert_eq!(choose("auto", &both), Ok(CloudHypervisor));
+        assert_eq!(choose("auto", &[Firecracker]), Ok(Firecracker));
+        let error = choose("auto", &[]).unwrap_err();
+        assert!(error.contains("Cloud Hypervisor") && error.contains("Firecracker"));
+        assert_eq!(choose("firecracker", &both), Ok(Firecracker));
+        assert_eq!(choose("cloud-hypervisor", &[]), Ok(CloudHypervisor));
     }
 
     /// A guest folder and a false hypervisor: a copy of bash with the name of the real one, that runs a

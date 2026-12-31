@@ -77,7 +77,7 @@ Nothing.
 |---|---|---|
 | `output` | `string` |  |
 | `exit_code` | `int32` |  |
-| `runtime` | `string` | Which isolation ran the command: container or gvisor. |
+| `runtime` | `string` | Which isolation ran the command: container, gvisor or microvm. |
 
 ### RunSandbox
 
@@ -96,7 +96,7 @@ RunSandbox is the one-shot CLI path: create → exec → destroy.
 | `egress_mode` | `string` |  |
 | `command` | `repeated string` |  |
 | `timeout_seconds` | `int32` |  |
-| `prefer_microvm` | `bool` | Accepted but not used yet: commands always run in a container (#342). |
+| `prefer_microvm` | `bool` | A micro-VM is always the first choice. With this, the output says when no node had one. |
 
 **You get**
 
@@ -139,7 +139,7 @@ Where a sandbox would start now, before creating it. When none can take it, the 
 | Field | Type | |
 |---|---|---|
 | `node_name` | `string` | Empty: the server of the panel, where only commands work. |
-| `tier` | `string` | container or gvisor. |
+| `tier` | `string` | container, gvisor or microvm. |
 
 ### StartSandbox
 
@@ -363,7 +363,7 @@ Planned for 1.3.0: until then it answers "unimplemented".
 | `state` | `SandboxState` | The state of the sandbox (#386). `status` keeps the words of 1.0.0. |
 | `state_message` | `string` | Why it failed, for a person. |
 | `isolation` | `string` | What was asked: best-available, require-gvisor, require-microvm or allow-container. |
-| `tier` | `string` | What it has: container or gvisor. Empty until it has a node. |
+| `tier` | `string` | What it has: container, gvisor or microvm. Empty until it has a node. |
 | `node_id` | `string` |  |
 | `node_name` | `string` |  |
 | `idle_timeout_seconds` | `int32` | It stops after this time without a command, a file or a visit. 0: never. |

@@ -6,7 +6,7 @@
 #
 # It needs Docker, nftables and root for the rules of the network. It only removes what it created.
 #
-# Env: NORIX_CP_BIN, NORIX_AGENT_BIN, NORIX_CLI_BIN (built when unset), NORIX_SANDBOX_TIERS ("container gvisor")
+# Env: NORIX_CP_BIN, NORIX_AGENT_BIN, NORIX_CLI_BIN (built when unset), NORIX_SANDBOX_TIERS ("container gvisor", and "microvm" with KVM)
 set -euo pipefail
 
 PG_PORT="${PG_PORT:-15440}"
@@ -26,14 +26,19 @@ PG="norix-smoke-sandboxes-$$" CP_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
 log() { printf '[sandboxes] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
+  journalctl -u 'norix-vm-*' -n 60 --no-pager >&2 2>/dev/null || true
   for name in cp agent; do echo "--- $name log" >&2; tail -30 "$WORK/$name.log" >&2 || true; done
   exit 1
 }
+# The micro-VMs of this agent: one folder for each one.
+vms() { find "$WORK/agent/vm" -mindepth 1 -maxdepth 1 -type d ! -name images -printf '%f\n' 2>/dev/null || true; }
 cleanup() {
   for pid in $AGAIN $AGENT_PID $CP_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
+  for id in $(vms); do systemctl stop "norix-vm-$id" 2>/dev/null; ip link delete "nxv$(tr -d - <<<"$id" | cut -c1-12)" 2>/dev/null || true; done
   docker rm -fv "$PG" >/dev/null 2>&1 || true
   nft delete table inet norix_sandbox 2>/dev/null || true
+  nft delete table bridge norix_sandbox 2>/dev/null || true
   docker network rm norix-sandboxes >/dev/null 2>&1 || true
   ip netns del "$LAB" 2>/dev/null || true
   rm -rf "$WORK"
@@ -139,8 +144,9 @@ export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 
 (cd "$ROOT/control-plane" && NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v ${GO_TEST_ARGS:-}) || fail "the tests failed"
 
-there() { docker ps -aq --filter "label=norix.sandbox_node=$NODE" | wc -l; }
+there() { { docker ps -aq --filter "label=norix.sandbox_node=$NODE"; vms; } | wc -l; }
 until_is 0 there
+[[ -z "$(ip -br link | grep -o '^nxv[^ ]*' || true)" ]] || fail "a card is left: $(ip -br link)"
 log "nothing is left on the node"
 
 # The CLI (#414), by the name of the sandbox.

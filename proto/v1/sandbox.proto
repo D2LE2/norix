@@ -22,7 +22,7 @@ message Sandbox {
   string state_message = 13;
   // What was asked: best-available, require-gvisor, require-microvm or allow-container.
   string isolation = 14;
-  // What it has: container or gvisor. Empty until it has a node.
+  // What it has: container, gvisor or microvm. Empty until it has a node.
   string tier = 15;
   string node_id = 16;
   string node_name = 17;
@@ -173,7 +173,7 @@ message GetSandboxPlaceRequest {
 message GetSandboxPlaceResponse {
   // Empty: the server of the panel, where only commands work.
   string node_name = 1;
-  // container or gvisor.
+  // container, gvisor or microvm.
   string tier = 2;
 }
 
@@ -330,7 +330,7 @@ message ExecSandboxRequest {
 message ExecSandboxResponse {
   string output = 1;
   int32 exit_code = 2;
-  // Which isolation ran the command: container or gvisor.
+  // Which isolation ran the command: container, gvisor or microvm.
   string runtime = 3;
 }
 
@@ -345,7 +345,7 @@ message RunSandboxRequest {
   string egress_mode = 7;
   repeated string command = 8;
   int32 timeout_seconds = 9;
-  // Accepted but not used yet: commands always run in a container (#342).
+  // A micro-VM is always the first choice. With this, the output says when no node had one.
   bool prefer_microvm = 10;
 }
 

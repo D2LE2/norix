@@ -715,6 +715,7 @@ dependencies = [
  "hostname",
  "http-body",
  "http-body-util",
+ "norix-guest",
  "pty-process",
  "rcgen",
  "reqwest",
@@ -728,6 +729,15 @@ dependencies = [
  "tracing-subscriber",
  "webpki-roots",
  "yaml-rust2",
+]
+
+[[package]]
+name = "norix-guest"
+version = "1.0.0-rc.1"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

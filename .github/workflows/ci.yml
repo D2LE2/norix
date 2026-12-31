@@ -1088,27 +1088,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Possibly skip
-        id: skip
-        run: |
-          if [[ "${SKIP_MICROVM_E2E:-}" == "1" || "${{ vars.SKIP_MICROVM_E2E }}" == "1" ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Skipping micro-VM smoke (SKIP_MICROVM_E2E=1)"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: ./.github/actions/require-kvm
 
-      - name: Install e2fsprogs
-        if: steps.skip.outputs.skip != 'true'
-        run: sudo apt-get update && sudo apt-get install -y e2fsprogs rsync
-
-      - name: OCI → rootfs + kernel fetch (+ boot if KVM)
-        if: steps.skip.outputs.skip != 'true'
+      - name: A guest starts in Cloud Hypervisor, and in Firecracker
+        env:
+          NORIX_REQUIRE_KVM: "1"
         run: |
-          chmod +x scripts/microvm/*.sh test/microvm/smoke.sh test/microvm/smoke-firecracker.sh
           ./test/microvm/smoke.sh
-          # Firecracker path (#51): builds assets always; boots only if firecracker + KVM exist.
+          version=v1.19.0
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/fc.tgz \
+            "https://github.com/firecracker-microvm/firecracker/releases/download/$version/firecracker-$version-x86_64.tgz"
+          echo "400ed33374acad0ab938d0462bfcc4b86a972ea0ae36c8caaab2cf9dc9df5d4a  /tmp/fc.tgz" | sha256sum -c -
+          sudo tar -xzf /tmp/fc.tgz -C /usr/local/bin --strip-components=1 --transform "s/firecracker-$version-x86_64/firecracker/" \
+            "release-$version-x86_64/firecracker-$version-x86_64"
           ./test/microvm/smoke-firecracker.sh
+
+      # The same test without KVM has to fail: if not, it says nothing (#471).
+      - name: Without KVM the test fails
+        run: |
+          sudo mv /dev/kvm /dev/kvm.away
+          if NORIX_REQUIRE_KVM=1 ./test/microvm/smoke.sh; then
+            echo "::error::the test of micro-VMs passes without KVM"
+            exit 1
+          fi
 
   footprint:
     name: Footprint and benchmark (#43)

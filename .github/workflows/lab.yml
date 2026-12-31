@@ -6,6 +6,29 @@ on:
 permissions:
   contents: read
 jobs:
+  microvm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/require-kvm
+      - uses: actions/setup-go@v7
+        with: {go-version: "1.27.5", cache-dependency-path: control-plane/go.sum}
+      - uses: dtolnay/rust-toolchain@master
+        with: {toolchain: "1.88.0", targets: x86_64-unknown-linux-musl}
+      - uses: oven-sh/setup-bun@v2
+      - uses: Swatinem/rust-cache@v2
+        with: {workspaces: "agent\ncli\nguest"}
+      - run: |
+          mkdir -p control-plane/internal/webui/dist bin
+          echo '<!doctype html><title>lab</title>' > control-plane/internal/webui/dist/index.html
+          export NORIX_GUEST_BIN="$(scripts/microvm/build-guest.sh)"
+          (cd control-plane && CGO_ENABLED=0 go build -o ../bin/cp ./cmd/server) &
+          (cd agent && cargo build -q && cp target/debug/norix-agent ../bin/agent) &
+          (cd cli && cargo build -q && cp target/debug/norix ../bin/norix) &
+          wait; ls -la bin
+      - run: sudo ./scripts/microvm/fetch.sh
+      - run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=container microvm" ./test/smoke/sandboxes.sh
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 20

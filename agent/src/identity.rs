@@ -63,6 +63,12 @@ pub(crate) fn mount(id: &str) -> [String; 2] {
     ["-v".into(), format!("{}:{INSIDE}:ro", host.display())]
 }
 
+/// The token of one, for a micro-VM: its folders are not of the server.
+pub(crate) fn file(id: &str) -> PathBuf {
+    let dir = PLACE.get().map(|place| place.dir.join(id));
+    dir.unwrap_or_default().join("token")
+}
+
 /// Leaves a new token in its place. Without it the container must not start.
 pub(crate) async fn prepare(id: &str) -> Result<()> {
     let place = PLACE

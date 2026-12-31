@@ -19,6 +19,7 @@ hmac = "0.13"
 hostname = "0.4"
 http-body = "1"
 http-body-util = "0.1"
+norix-guest = { path = "../guest" }
 pty-process = { version = "0.5", features = ["async"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive", "rc"] }

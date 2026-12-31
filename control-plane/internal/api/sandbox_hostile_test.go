@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -43,11 +44,15 @@ func TestLiveHostileCannotGetPower(t *testing.T) {
 			t.Errorf("no_new_privs: %q", got)
 		}
 		// Nothing of the server.
-		if got := s.sh("cat /proc/1/cmdline | tr '\\0' ' '"); !strings.Contains(got, "sleep") {
+		first, most := "sleep", 9
+		if s.tier == "microvm" {
+			first, most = "/init", 200 // The ones of its own kernel.
+		}
+		if got := s.sh("cat /proc/1/cmdline | tr '\\0' ' '"); !strings.Contains(got, first) {
 			t.Errorf("the first process: %q", got)
 		}
-		if got := s.sh("ps | wc -l"); len(got) > 1 {
-			t.Errorf("it sees %s processes", got)
+		if got, err := strconv.Atoi(s.sh("ps | wc -l")); err != nil || got > most {
+			t.Errorf("it sees %d processes (%v)", got, err)
 		}
 		if got := s.sh("cat /proc/[0-9]*/environ | tr '\\0' '\\n' | grep -iE 'norix_(token|join|control)|docker_host|postgres'"); got != "" {
 			t.Errorf("variables of the server: %q", got)

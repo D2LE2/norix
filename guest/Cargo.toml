@@ -1,0 +1,23 @@
+[package]
+name = "norix-guest"
+version = "1.0.0-rc.1"
+edition = "2021"
+license = "Apache-2.0"
+description = "The first program of a Norix micro-VM: it runs what the agent asks over vsock"
+publish = false
+
+# The agent uses the library: both sides of the protocol are the same code.
+[lib]
+name = "norix_guest"
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

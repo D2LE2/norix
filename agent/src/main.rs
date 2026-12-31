@@ -34,6 +34,7 @@ mod sandbox_terminal;
 mod shell;
 mod ssh_key;
 mod update;
+mod vm;
 mod volume_ops;
 mod wasm;
 

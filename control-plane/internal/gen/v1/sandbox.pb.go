@@ -185,7 +185,7 @@ type Sandbox struct {
 	StateMessage string `protobuf:"bytes,13,opt,name=state_message,json=stateMessage,proto3" json:"state_message,omitempty"`
 	// What was asked: best-available, require-gvisor, require-microvm or allow-container.
 	Isolation string `protobuf:"bytes,14,opt,name=isolation,proto3" json:"isolation,omitempty"`
-	// What it has: container or gvisor. Empty until it has a node.
+	// What it has: container, gvisor or microvm. Empty until it has a node.
 	Tier     string `protobuf:"bytes,15,opt,name=tier,proto3" json:"tier,omitempty"`
 	NodeId   string `protobuf:"bytes,16,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	NodeName string `protobuf:"bytes,17,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
@@ -1251,7 +1251,7 @@ type GetSandboxPlaceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty: the server of the panel, where only commands work.
 	NodeName string `protobuf:"bytes,1,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
-	// container or gvisor.
+	// container, gvisor or microvm.
 	Tier          string `protobuf:"bytes,2,opt,name=tier,proto3" json:"tier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2823,7 +2823,7 @@ type ExecSandboxResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Output   string                 `protobuf:"bytes,1,opt,name=output,proto3" json:"output,omitempty"`
 	ExitCode int32                  `protobuf:"varint,2,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
-	// Which isolation ran the command: container or gvisor.
+	// Which isolation ran the command: container, gvisor or microvm.
 	Runtime       string `protobuf:"bytes,3,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2892,7 +2892,7 @@ type RunSandboxRequest struct {
 	EgressMode     string                 `protobuf:"bytes,7,opt,name=egress_mode,json=egressMode,proto3" json:"egress_mode,omitempty"`
 	Command        []string               `protobuf:"bytes,8,rep,name=command,proto3" json:"command,omitempty"`
 	TimeoutSeconds int32                  `protobuf:"varint,9,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
-	// Accepted but not used yet: commands always run in a container (#342).
+	// A micro-VM is always the first choice. With this, the output says when no node had one.
 	PreferMicrovm bool `protobuf:"varint,10,opt,name=prefer_microvm,json=preferMicrovm,proto3" json:"prefer_microvm,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
