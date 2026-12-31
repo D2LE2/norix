@@ -40,7 +40,7 @@ Con la API: `MetricsService.ListLogDrains`, `SaveLogDrain` y `DeleteLogDrain`. L
 - Si el destino responde `400`, `413` o `422`, no quiere esas líneas, y no se intenta otra vez.
 - Syslog no tiene respuesta. Lo que iba de camino cuando se corta una conexión se puede perder sin que se cuente.
 - Si se elimina un contenedor, sus últimas líneas solo van si el nodo las leyó antes: lee cada 5 segundos.
-- Docker corta una línea a los 16 KiB. El resto de esa línea no va.
+- Docker corta una línea cada 16 KiB, y cada parte va como una línea. De una de más de 2 MB no va el final, y cuenta como descartada.
 
 ## `http`: comprueba la firma
 

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +28,14 @@ const (
 	secretFetchTime = 12 * time.Second
 	anySecretAge    = 100 * 365 * 24 * time.Hour
 	maxSecretValues = 5000
+
+	// The values of everybody are in the memory of one panel, and whoever has the store chooses its size.
+	maxSecretSize    = 64 << 10
+	maxAppSecrets    = 100
+	maxFilledSize    = 1 << 20
+	maxTenantValues  = 500
+	maxTenantSize    = 8 << 20
+	maxTenantReaders = 8
 )
 
 // ErrSecretStore says what is wrong with a store. Its text is for the user.
@@ -43,16 +52,17 @@ type SecretStore struct {
 	ID, Name, ProjectID, Kind, Target string
 	Config                            externalsecrets.Config
 	version                           time.Time
+	tenant                            string
 }
 
 var secretStoreName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
-const secretStoreColumns = `id::text, name, COALESCE(project_id::text, ''), kind, target_hint, config_ciphertext, config_nonce, updated_at`
+const secretStoreColumns = `id::text, name, COALESCE(project_id::text, ''), kind, target_hint, config_ciphertext, config_nonce, updated_at, organization_id::text`
 
 func scanSecretStore(row pgx.CollectableRow) (SecretStore, error) {
 	var s SecretStore
 	var ciphertext, nonce []byte
-	if err := row.Scan(&s.ID, &s.Name, &s.ProjectID, &s.Kind, &s.Target, &ciphertext, &nonce, &s.version); err != nil {
+	if err := row.Scan(&s.ID, &s.Name, &s.ProjectID, &s.Kind, &s.Target, &ciphertext, &nonce, &s.version, &s.tenant); err != nil {
 		return s, err
 	}
 	plain, err := openVariableValue(ciphertext, nonce)
@@ -88,7 +98,29 @@ func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, i
 		return in, secretStoreError("the name has small letters, numbers and hyphens, 40 at most")
 	}
 	in.Config.Kind = in.Kind
-	err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+	if in.Config.SecretID == "" && in.Config.SecretAccessKey == "" && in.Config.JWTRole == "" {
+		var old []SecretStore
+		if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
+			old, err = listSecretStores(ctx, tx, []string{in.Name})
+			return err
+		}); err != nil {
+			return in, err
+		}
+		if len(old) == 1 {
+			kept := in.Config
+			kept.SecretID, kept.SecretAccessKey = old[0].Config.SecretID, old[0].Config.SecretAccessKey
+			// Never to another address: whoever can change it would receive them.
+			if kept == old[0].Config {
+				in.Config = kept
+			}
+		}
+	}
+	// It looks for the address in the DNS, which can be slow: without a connection to the database.
+	var err error
+	if in.Target, err = in.Config.Check(gitssrf.PolicyFromEnv()); err != nil {
+		return in, secretStoreError("%v", err)
+	}
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		// Two people who save at once wait for each other.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('secret_stores:' || $1, 0))`, tenantID); err != nil {
 			return err
@@ -104,24 +136,6 @@ func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, i
 		}
 		if count >= maxSecretStores {
 			return secretStoreError("%d stores at most", maxSecretStores)
-		}
-		if in.Config.SecretID == "" && in.Config.SecretAccessKey == "" && in.Config.JWTRole == "" {
-			old, err := listSecretStores(ctx, tx, []string{in.Name})
-			if err != nil {
-				return err
-			}
-			if len(old) == 1 {
-				kept := in.Config
-				kept.SecretID, kept.SecretAccessKey = old[0].Config.SecretID, old[0].Config.SecretAccessKey
-				// Never to another address: whoever can change it would receive them.
-				if kept == old[0].Config {
-					in.Config = kept
-				}
-			}
-		}
-		var err error
-		if in.Target, err = in.Config.Check(gitssrf.PolicyFromEnv()); err != nil {
-			return secretStoreError("%v", err)
 		}
 		plain, err := json.Marshal(in.Config)
 		if err != nil {
@@ -165,10 +179,12 @@ type secretValues struct {
 	mu        sync.Mutex
 	values    map[secretID]*secretValue
 	providers map[providerID]externalsecrets.Provider
+	readers   map[string]chan struct{} // of each organization, how many can ask at once
 }
 
 // The version changes with each save, so nothing that was read with other credentials is used.
 type providerID struct {
+	tenant  string
 	store   string
 	version time.Time
 }
@@ -189,6 +205,7 @@ type secretValue struct {
 var externalValues = &secretValues{
 	values:    map[secretID]*secretValue{},
 	providers: map[providerID]externalsecrets.Provider{},
+	readers:   map[string]chan struct{}{},
 }
 
 // get returns a value that is not older than `age`. Without one it starts to ask, once for everybody, and
@@ -196,13 +213,14 @@ var externalValues = &secretValues{
 func (s *secretValues) get(pool *pgxpool.Pool, tenantID string, store SecretStore, ref externalsecrets.Ref, age time.Duration, arrived func()) (string, error, <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	provider := providerID{store.ID, store.version}
+	provider := providerID{store.tenant, store.ID, store.version}
 	id := secretID{provider, ref.Path, ref.Key}
 	value := s.values[id]
 	if value == nil {
 		if len(s.values) >= maxSecretValues {
 			s.forget()
 		}
+		s.makeRoom(store.tenant)
 		value = &secretValue{}
 		s.values[id] = value
 	}
@@ -222,19 +240,34 @@ func (s *secretValues) get(pool *pgxpool.Pool, tenantID string, store SecretStor
 		})
 		s.providers[provider] = reader
 	}
+	readers := s.readers[store.tenant]
+	if readers == nil {
+		readers = make(chan struct{}, maxTenantReaders)
+		s.readers[store.tenant] = readers
+	}
 	done := make(chan struct{})
 	value.done = done
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), secretFetchTime)
 		defer cancel()
-		text, err := reader.Get(ctx, ref.Path, ref.Key)
+		text, err := "", error(externalsecrets.ErrDown)
+		select {
+		case readers <- struct{}{}:
+			text, err = reader.Get(ctx, ref.Path, ref.Key)
+			<-readers
+		case <-ctx.Done():
+		}
+		if len(text) > maxSecretSize {
+			text, err = "", externalsecrets.ErrTooLarge
+		}
 		if err != nil && ctx.Err() != nil {
 			err = externalsecrets.ErrDown
 		}
 		s.mu.Lock()
 		value.done, value.tried, value.problem = nil, time.Now(), err
 		if err == nil {
-			value.text, value.at = text, time.Now()
+			value.text, value.at = strings.Clone(text), time.Now() // not the whole answer behind it
+			s.makeRoom(store.tenant)
 		} else if !errors.Is(err, externalsecrets.ErrDown) {
 			value.text, value.at = "", time.Time{} // somebody took it away: the old one is not good any more
 		}
@@ -245,6 +278,32 @@ func (s *secretValues) get(pool *pgxpool.Pool, tenantID string, store SecretStor
 		}
 	}()
 	return "", nil, done
+}
+
+// makeRoom forgets the oldest values of one organization when it has too many. The others do not notice.
+// The lock is taken.
+func (s *secretValues) makeRoom(tenant string) {
+	var ids []secretID
+	size, count := 0, 0
+	for id, value := range s.values {
+		if id.tenant == tenant {
+			size, count = size+len(value.text), count+1
+			if value.done == nil {
+				ids = append(ids, id)
+			}
+		}
+	}
+	if size <= maxTenantSize && count < maxTenantValues {
+		return
+	}
+	slices.SortFunc(ids, func(a, b secretID) int { return s.values[a].tried.Compare(s.values[b].tried) })
+	for _, id := range ids {
+		if size <= maxTenantSize/2 && count < maxTenantValues/2 {
+			return
+		}
+		size, count = size-len(s.values[id].text), count-1
+		delete(s.values, id)
+	}
 }
 
 // forget makes room: first the oldest half. The lock is taken.
@@ -291,6 +350,9 @@ func fillExternalSecrets(ctx context.Context, pool *pgxpool.Pool, tx pgx.Tx, ten
 	if err != nil || len(refs) == 0 {
 		return env, nil, err
 	}
+	if len(refs) > maxAppSecrets {
+		return nil, nil, &VariablesError{Key: firstName(refs), Reason: fmt.Sprintf("and the others have more than %d different secrets", maxAppSecrets)}
+	}
 	var names []string
 	for ref := range refs {
 		names = append(names, ref.Store)
@@ -326,6 +388,16 @@ func fillExternalSecrets(ctx context.Context, pool *pgxpool.Pool, tx pgx.Tx, ten
 	}
 	if problem != nil {
 		return nil, nil, problem
+	}
+	// A variable can repeat a reference: count before building the text.
+	for name, text := range env {
+		size := len(text)
+		for _, ref := range externalsecrets.Refs(text) {
+			size += len(values[ref])
+		}
+		if size > maxFilledSize && len(externalsecrets.Refs(text)) > 0 {
+			return nil, nil, &VariablesError{Key: name, Reason: "is larger than 1 MB with its secrets"}
+		}
 	}
 	filled := make(map[string]string, len(env))
 	for name, text := range env {
@@ -375,9 +447,9 @@ func tellNode(nodeID string) func() {
 
 // CheckSecretStore reads one secret, to see if the store works. It does not say the value.
 func CheckSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID, name, path, key string) error {
-	reference := "${secret:" + name + ":" + path
-	if key != "" {
-		reference += "#" + key
+	reference, ok := externalsecrets.ExactRef(name, path, key)
+	if !ok {
+		return secretStoreError("the path or the key has a character that a reference cannot have")
 	}
 	var projectID string
 	if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
@@ -389,7 +461,7 @@ func CheckSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID, name, p
 	}); err != nil {
 		return err
 	}
-	_, err := ReadExternalSecrets(ctx, pool, tenantID, projectID, map[string]string{"check": reference + "}"})
+	_, err := ReadExternalSecrets(ctx, pool, tenantID, projectID, map[string]string{"check": reference})
 	var problem *VariablesError
 	if errors.As(err, &problem) {
 		return secretStoreError("it %s", problem.Reason)

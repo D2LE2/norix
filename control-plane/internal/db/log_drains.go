@@ -419,3 +419,15 @@ func tracesEnvironment(ctx context.Context, tx pgx.Tx, in ResolveWorkloadEnvInpu
 	}
 	return nil
 }
+
+// withoutTraces are the variables of a release. The address and the key of a drain are not of the app: with
+// a rollback they would stay in it, also after somebody changes or deletes the drain.
+func withoutTraces(workload Workload) map[string]string {
+	env := maps.Clone(workload.Environment)
+	for _, name := range []string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "OTEL_EXPORTER_OTLP_TRACES_HEADERS", "OTEL_RESOURCE_ATTRIBUTES"} {
+		if _, own := workload.OwnEnvironment[name]; !own {
+			delete(env, name)
+		}
+	}
+	return env
+}
