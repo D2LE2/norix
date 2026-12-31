@@ -19,10 +19,17 @@ impl Runtime {
     ) -> Vec<ObservedManagedDatabase> {
         let mut out = Vec::with_capacity(desired.len());
         managed_replica::close_doors(desired);
+        managed_replica::load_generations(workdir);
         for item in desired {
             if managed_replica::superseded(item) {
+                // A late order is replaced in a moment. A panel that went back in time is not.
+                if let Some(observed) = managed_replica::explain_old_orders(item) {
+                    out.push(observed);
+                }
                 continue;
             }
+            // Before following it: the agent can stop at any moment.
+            managed_replica::save_generations(workdir);
             let mut observed = match self.reconcile_managed_one(item, workdir).await {
                 Ok(observed) => observed,
                 Err(error) => ObservedManagedDatabase {
@@ -69,9 +76,7 @@ impl Runtime {
             _ => {}
         }
         if desired.action == "stop" {
-            let _ = self
-                .engine_capture(&["rm".into(), "-f".into(), name.clone()], None)
-                .await?;
+            self.remove_for_good(&name).await?;
             return Ok(ObservedManagedDatabase {
                 id: desired.id.clone(),
                 status: "stopped".into(),
@@ -234,6 +239,8 @@ pub(crate) fn build_run_argv(
         "--restart".into(),
         match managed_replica::role(desired) {
             "primary" => "no".into(), // see managed_replica::serve_replica
+            // Until managed_replica::forget_replica cleans what was for it.
+            "" if desired.replication.is_some() => "no".into(),
             _ => "unless-stopped".into(),
         },
         "--label".into(),

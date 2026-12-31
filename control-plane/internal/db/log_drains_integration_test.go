@@ -136,6 +136,16 @@ func TestLogDrains(t *testing.T) {
 		}
 		_ = tx.Rollback(ctx)
 	}
+	// A version of the app does not keep them: after a rollback they would be of the app for ever.
+	app, err := db.GetWorkload(ctx, pools.app, a.org, a.app)
+	if err != nil || app.Environment["OTEL_EXPORTER_OTLP_TRACES_HEADERS"] == "" {
+		t.Fatalf("the app has %v, %v", app.Environment, err)
+	}
+	app.Environment["OWN"] = "1"
+	release, err := db.RecordWorkloadRelease(ctx, pools.app, a.org, app, "", "deploy")
+	if err != nil || len(release.Environment) != 1 || release.Environment["OWN"] != "1" {
+		t.Fatalf("the version keeps %v, %v", release.Environment, err)
+	}
 	// A drain of only traces asks nothing of the nodes.
 	drains, _, err = db.LogDrainsOfNode(ctx, pools.app, a.org, a.node)
 	if err != nil || slices.ContainsFunc(drains, func(d db.LogDrain) bool { return d.Name == "traces" }) {

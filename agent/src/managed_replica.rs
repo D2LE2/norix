@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -25,6 +26,7 @@ const MAX_CONNECTIONS: usize = 8;
 /// A server that dies does not close its connections. PostgreSQL would wait for it for many minutes, and
 /// meanwhile it keeps all that it writes, past its limit.
 const STUCK: Duration = Duration::from_secs(60);
+const OLD_ORDERS: Duration = Duration::from_secs(60);
 const RETRY: Duration = Duration::from_secs(15);
 
 /// None of it needs a restart. `max_slot_wal_keep_size` is the most disk that a stopped replica costs.
@@ -104,8 +106,12 @@ enum Copy {
 
 #[derive(Default)]
 struct Memory {
-    /// The newest order of each database.
+    /// The newest order of each database. Also in a file: after a restart, an old order is still old.
     generations: HashMap<String, i64>,
+    loaded: bool,
+    changed: bool,
+    /// Since when the panel only gives old orders.
+    behind: HashMap<String, Instant>,
     /// The slot that each primary already has.
     served: HashMap<String, String>,
     stopped: HashMap<(String, i64), ObservedReplication>,
@@ -124,11 +130,66 @@ fn memory<T>(with: impl FnOnce(&mut Memory) -> T) -> T {
 pub(crate) fn superseded(desired: &DesiredManagedDatabase) -> bool {
     let generation = desired.replication.as_ref().map_or(0, |r| r.generation);
     memory(|m| {
-        let newest = m.generations.entry(desired.id.clone()).or_default();
-        let old = generation < *newest;
-        *newest = generation.max(*newest);
-        old
+        let newest = m.generations.get(&desired.id).copied().unwrap_or_default();
+        if generation < newest {
+            m.behind
+                .entry(desired.id.clone())
+                .or_insert_with(Instant::now);
+            return true;
+        }
+        m.behind.remove(&desired.id);
+        if generation > newest {
+            m.generations.insert(desired.id.clone(), generation);
+            m.changed = true;
+        }
+        false
     })
+}
+
+/// What the page of the database says when the panel was restored from a copy older than the last change.
+pub(crate) fn explain_old_orders(
+    desired: &DesiredManagedDatabase,
+) -> Option<ObservedManagedDatabase> {
+    let since = memory(|m| m.behind.get(&desired.id).copied())?;
+    (since.elapsed() >= OLD_ORDERS).then(|| ObservedManagedDatabase {
+        id: desired.id.clone(),
+        status: "failed".into(),
+        message: "this server has a newer order than the panel, so it changes nothing. It happens after restoring the panel from an old copy: see “After restoring the panel” in the guide of the databases".into(),
+        host_port: desired.host_port,
+        ..Default::default()
+    })
+}
+
+const GENERATIONS: &str = "database-orders.json";
+
+pub(crate) fn load_generations(workdir: &Path) {
+    if memory(|m| std::mem::replace(&mut m.loaded, true)) {
+        return;
+    }
+    let Ok(text) = std::fs::read(workdir.join(GENERATIONS)) else {
+        return;
+    };
+    match serde_json::from_slice::<HashMap<String, i64>>(&text) {
+        Ok(saved) => memory(|m| m.generations = saved),
+        Err(error) => warn!(%error, "could not read the last orders of the databases"),
+    }
+}
+
+pub(crate) fn save_generations(workdir: &Path) {
+    let Some(text) = memory(|m| {
+        std::mem::take(&mut m.changed)
+            .then(|| serde_json::to_vec(&m.generations).ok())
+            .flatten()
+    }) else {
+        return;
+    };
+    let new = workdir.join("database-orders.tmp");
+    let saved = crate::fsutil::write_private(&new, text)
+        .and_then(|()| std::fs::rename(&new, workdir.join(GENERATIONS)));
+    if let Err(error) = saved {
+        memory(|m| m.changed = true);
+        warn!(%error, "could not save the last orders of the databases");
+    }
 }
 
 /// Closes the doors of the databases that do not have a replica anymore.
@@ -420,15 +481,25 @@ impl Runtime {
         Ok(())
     }
 
-    async fn is_running(&self, name: &str) -> bool {
-        engine(
-            self.bin(),
-            &["inspect", "-f", "{{.State.Running}}", name],
-            &[],
-            &[],
-        )
-        .await
-        .is_ok_and(|text| text == "true")
+    /// An error is not a "no": a primary that nobody can see may still accept data.
+    async fn is_running(&self, name: &str) -> Result<bool> {
+        self.listed(name, "-q").await
+    }
+
+    async fn listed(&self, name: &str, which: &str) -> Result<bool> {
+        let filter = format!("name=^/?{name}$");
+        let ids = engine(self.bin(), &["ps", which, "--filter", &filter], &[], &[]).await?;
+        Ok(!ids.is_empty())
+    }
+
+    /// Fails while the container is there.
+    pub(crate) async fn remove_for_good(&self, name: &str) -> Result<()> {
+        let removed = engine(self.bin(), &["rm", "-f", name], &[], &[]).await;
+        if self.listed(name, "-aq").await? {
+            removed?;
+            bail!("the container {name} is still there");
+        }
+        Ok(())
     }
 
     /// Stops the primary and says where its data ends. PostgreSQL sends all of it to the replica before.
@@ -441,14 +512,14 @@ impl Runtime {
             desired.id.clone(),
             desired.replication.as_ref().map_or(0, |r| r.generation),
         );
-        if self.is_running(name).await {
+        if self.is_running(name).await? {
             info!(database = %desired.id, "stopping the primary: its replica takes its place");
             self.set_restart(name, "no").await?;
             engine(self.bin(), &["stop", "-t", "120", name], &[], &[]).await?;
         } else if let Some(before) = memory(|m| m.stopped.get(&key).cloned()) {
             return Ok(observed(desired, "stopped", before));
         }
-        if self.is_running(name).await {
+        if self.is_running(name).await? {
             bail!("the primary is still running");
         }
         let volume = format!("{}:/data:ro", desired.volume_name);
@@ -513,7 +584,7 @@ impl Runtime {
         r: &DesiredReplication,
         name: &str,
     ) -> Result<ObservedReplication> {
-        if !self.is_running(name).await {
+        if !self.is_running(name).await? {
             return self.start_replica(desired, r, name).await;
         }
         let (in_recovery, lsn, connected) = self.replica_status(name).await?;
@@ -663,7 +734,7 @@ impl Runtime {
         r: &DesiredReplication,
         name: &str,
     ) -> Result<ObservedReplication> {
-        if !self.is_running(name).await {
+        if !self.is_running(name).await? {
             return self.start_replica(desired, r, name).await;
         }
         let (in_recovery, lsn, _) = self.replica_status(name).await?;
@@ -699,14 +770,8 @@ impl Runtime {
         r: &DesiredReplication,
         name: &str,
     ) -> Result<ObservedReplication> {
-        for name in [format!("{name}-copy"), name.to_string()] {
-            let _ = self
-                .engine_capture(&["rm".into(), "-f".into(), name], None)
-                .await?;
-        }
-        if self.is_running(name).await {
-            bail!("the replica is still running");
-        }
+        self.remove_for_good(&format!("{name}-copy")).await?;
+        self.remove_for_good(name).await?;
         let volume = desired.volume_name.as_str();
         if engine(self.bin(), &["volume", "inspect", volume], &[], &[])
             .await
@@ -730,6 +795,10 @@ impl Runtime {
                 engine(self.bin(), &["volume", "rm", volume], &[], &[]).await?;
             } else {
                 warn!(%volume, "the volume was a primary, so it stays");
+                return Ok(ObservedReplication {
+                    error: "it had already taken the place of the main database, so its data stays here".into(),
+                    ..state("removed")
+                });
             }
         }
         Ok(state("removed"))

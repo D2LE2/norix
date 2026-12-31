@@ -147,6 +147,15 @@ Norix para su base de datos antigua, que no vuelve a aceptar datos. Los que ten�
 
 Si eliminas ese servidor de Norix antes de que vuelva, Norix ya no puede decirle nada: apágalo del todo.
 
+### Después de restaurar el panel
+
+Si [restauras el panel](./ops.md#restaurar) desde una copia hecha **antes** de cambiar de principal, esa copia dice que la antigua sigue siendo la principal. Los servidores recuerdan el último cambio y no vuelven atrás: dejan la base de datos como está, y su página lo dice.
+
+1. Mira qué servidor tiene los datos buenos: `docker ps --filter label=norix.managed_database_id` dice dónde está en marcha.
+2. Haz una copia con `pg_dump`.
+3. En el servidor que el panel muestra para la base de datos, borra `database-orders.json` en la carpeta de trabajo del agente y reinicia el agente. La base de datos arranca allí con sus datos antiguos.
+4. Restaura en ella tu copia, y para el contenedor del otro servidor.
+
 ### Qué conviene saber
 
 - Si la réplica se para, la principal le guarda hasta **2 GB** de cambios. Después la réplica no puede seguir: quítala y añádela otra vez.
@@ -154,7 +163,7 @@ Si eliminas ese servidor de Norix antes de que vuelva, Norix ya no puede decirle
 - Mientras tiene réplica, Docker no arranca solo la principal al reiniciar el servidor: lo hace el agente, cuando llega al panel. Así una principal antigua nunca vuelve sola.
 - La copia va siempre cifrada, con un usuario que solo puede copiar, y el puerto solo existe en la red privada. Si el servidor de la principal tiene un cortafuegos, deja entrar esa red: `ufw allow in on wg-norix`.
 - Las copias de seguridad que solo están en el servidor antiguo se quedan allí. [Guárdalas también fuera](./ops.md#dónde-se-guardan).
-- Para eliminar la base de datos, quita antes su réplica: `norix databases replica rm shop --yes`. También sirve para dejar un cambio a medias.
+- Para eliminar la base de datos, quita antes su réplica: `norix databases replica rm shop --yes`. También sirve para dejar un cambio a medias; la principal arranca otra vez cuando el servidor de la réplica confirma que se paró. Si ese servidor está perdido, elimínalo en **Nodos**.
 - Actualiza antes los agentes de los dos servidores.
 
 ## Ops
