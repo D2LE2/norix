@@ -545,6 +545,7 @@ impl Vms {
         let kvm = std::fs::metadata("/dev/kvm")
             .context("this server has no KVM")?
             .gid();
+        let start = self.dir.join("norix-guest").display().to_string();
         let at = |path: PathBuf, to: &str| format!("BindReadOnlyPaths={}:{to}", path.display());
         let mut args: Vec<String> = [
             "--quiet",
@@ -560,7 +561,8 @@ impl Vms {
             at(hypervisor(), "/cloud-hypervisor"),
             at(kernel(), "/kernel"),
             at(self.dir.join("first-files"), "/first-files"),
-            at(self.dir.join("norix-guest"), "/start"),
+            // `systemd-run` looks for it here too.
+            format!("BindReadOnlyPaths={start}"),
             at(self.dir.join("images").join(image), "/image"),
             format!("BindPaths={}:/vm", self.folder(&item.id).display()),
             "BindPaths=/dev/kvm /dev/net/tun /dev/null /dev/urandom -/dev/userfaultfd".into(),
@@ -592,7 +594,7 @@ impl Vms {
         ] {
             args.extend(["-p".into(), property]);
         }
-        args.extend(["--".into(), "/start".into(), user.to_string()]);
+        args.extend(["--".into(), start, user.to_string()]);
         args.extend([kvm.to_string(), "/cloud-hypervisor".into()]);
         args.extend(options.iter().cloned());
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
