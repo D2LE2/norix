@@ -126,6 +126,9 @@ pub fn start() -> io::Result<Listener> {
         ("kernel/kptr_restrict", "2"),
         ("kernel/unprivileged_bpf_disabled", "1"),
         ("vm/panic_on_oom", "0"),
+        // Without them, what a program wrote waits 30 seconds, and is lost if the server stops.
+        ("vm/dirty_expire_centisecs", "300"),
+        ("vm/dirty_writeback_centisecs", "100"),
     ] {
         let _ = fs::write(format!("/proc/sys/{name}"), value);
     }
