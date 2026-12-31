@@ -29,7 +29,8 @@ type SandboxTemplate struct {
 	Ready      string
 	Log        string
 	SnapshotID string
-	Tier       string // Of its copy, as the next ones.
+	Env        map[string]string // Of its copy, as the next ones.
+	Tier       string
 	CPU        int32
 	MemoryMB   int32
 	DiskMB     int32
@@ -63,14 +64,14 @@ func queryTemplates(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([
 	rows, err := tx.Query(ctx, `
 		SELECT t.id::text, t.project_id::text, t.name, t.version, t.state, t.message, t.base, t.steps, t.start_command, t.ready_command, t.log,
 			COALESCE(t.snapshot_id::text, ''), COALESCE(c.tier, ''), COALESCE(c.cpu, 0), COALESCE(c.memory_mb, 0), COALESCE(c.disk_mb, 0), COALESCE(c.size_bytes, 0),
-			COALESCE(n.name, ''), t.created_at, t.outside
+			COALESCE(n.name, ''), t.created_at, t.outside, COALESCE(c.env_vars, '{}'::jsonb)
 		FROM sandbox_templates t LEFT JOIN sandbox_snapshots c ON c.id = t.snapshot_id LEFT JOIN nodes n ON n.id = c.node_id `+rest, args...)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (t SandboxTemplate, err error) {
 		return t, row.Scan(&t.ID, &t.ProjectID, &t.Name, &t.Version, &t.State, &t.Message, &t.Base, &t.Steps, &t.Start, &t.Ready, &t.Log,
-			&t.SnapshotID, &t.Tier, &t.CPU, &t.MemoryMB, &t.DiskMB, &t.SizeBytes, &t.NodeName, &t.CreatedAt, &t.Outside)
+			&t.SnapshotID, &t.Tier, &t.CPU, &t.MemoryMB, &t.DiskMB, &t.SizeBytes, &t.NodeName, &t.CreatedAt, &t.Outside, &t.Env)
 	})
 }
 

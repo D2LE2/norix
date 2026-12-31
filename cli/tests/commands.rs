@@ -455,6 +455,61 @@ fn volumes_are_backed_up_and_restored() {
     );
 }
 
+#[test]
+fn a_template_is_built_again_with_what_it_had() {
+    let server = MockServer::start();
+    let of = |version: i32| json!({"id": format!("id-{version}"), "name": "tools", "version": version, "state": "ready"});
+    answers(
+        &server,
+        "SandboxService/ListSandboxTemplates",
+        json!({"projectId": "p"}),
+        json!({"templates": [of(2), of(3), {"id": "other", "name": "x", "version": 9}]}),
+    );
+    let last = json!({"template": {
+        "id": "id-3", "name": "tools", "version": 3, "state": "ready", "base": "python", "steps": ["pip install x"],
+        "tier": "gvisor", "cpu": 2, "memoryMb": 256, "diskMb": 512, "env": {"A": "b"}, "log": "done",
+    }});
+    answers(
+        &server,
+        "SandboxService/GetSandboxTemplate",
+        json!({"id": "id-3"}),
+        last.clone(),
+    );
+    let build = answers(
+        &server,
+        "SandboxService/BuildSandboxTemplate",
+        json!({
+            "projectId": "p", "name": "tools", "base": "python", "steps": ["pip install x"], "startCommand": null, "readyCommand": null,
+            "isolation": "require-gvisor", "cpu": 2, "memoryMb": 256, "diskMb": 512, "env": {"A": "b"}, "outside": null, "egressAllow": ["@python"],
+        }),
+        last,
+    );
+    let home = Home::signed_in(&server);
+    let args = |what: &'static str| {
+        [
+            "--output",
+            "json",
+            "sandbox",
+            "template",
+            what,
+            "--project",
+            "p",
+            "tools",
+        ]
+    };
+    let shown = home.norix(&server, &args("show"));
+    let shown: Value = serde_json::from_str(&stdout(&shown)).unwrap();
+    assert_eq!(shown["template"]["log"], "done");
+    let again = [&args("rebuild")[..], &["--allow", "@python"]].concat();
+    let out = home.norix(&server, &again);
+    assert_eq!(
+        (out.status.code(), hits(&server, build)),
+        (Some(0), 1),
+        "{}",
+        stderr(&out)
+    );
+}
+
 /// The other tests use a fake control plane, so a wrong name would pass in them.
 #[test]
 fn every_procedure_exists_in_the_api() {
@@ -480,6 +535,16 @@ fn every_procedure_exists_in_the_api() {
         calls.extend(methods.map(|method| format!("SandboxService/{method}")));
     }
     assert!(calls.contains(&"SandboxService/SetSandboxEgress".into()));
+    // And everything that the sandboxes can do has a command (#474).
+    let sandbox = protos.split("service SandboxService {").nth(1).unwrap();
+    let missing: Vec<&str> = sandbox
+        .split("rpc ")
+        .skip(1)
+        .take_while(|rest| !rest.contains("service "))
+        .filter_map(|rest| rest.split('(').next())
+        .filter(|method| !sandboxes.contains(&format!("{method}\"")))
+        .collect();
+    assert_eq!(missing, [""; 0]);
     for call in calls {
         let (service, method) = call.split_once('/').unwrap();
         assert!(protos.contains(&format!("service {service} ")), "{call}");

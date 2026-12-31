@@ -604,6 +604,8 @@ message SandboxTemplate {
   // The end of the output of its build. Only in GetSandboxTemplate.
   string log = 18;
   bool outside = 19;
+  // The variables of its build. They are not a secret. Only in GetSandboxTemplate.
+  map<string, string> env = 20;
 }
 
 // It answers at once, and GetSandboxTemplate says how it goes.

@@ -1039,6 +1039,7 @@ What sandboxes start with, made once: CreateSandboxRequest.template takes its na
 | `created_at` | `int64` |  |
 | `log` | `string` | The end of the output of its build. Only in GetSandboxTemplate. |
 | `outside` | `bool` |  |
+| `env` | `map<string, string>` | The variables of its build. They are not a secret. Only in GetSandboxTemplate. |
 
 ### SandboxPool
 

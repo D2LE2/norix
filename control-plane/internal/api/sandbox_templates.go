@@ -234,7 +234,7 @@ func (service SandboxService) GetSandboxTemplate(ctx context.Context, request *p
 		return nil, sandboxError("get a template", err)
 	}
 	out := sandboxTemplateToProto(found)
-	out.Log = found.Log
+	out.Log, out.Env = found.Log, found.Env
 	return &paasv1.GetSandboxTemplateResponse{Template: out}, nil
 }
 

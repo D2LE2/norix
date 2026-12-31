@@ -65,17 +65,21 @@ func StartSandboxPeers(ctx context.Context, systemPool *pgxpool.Pool) {
 	}
 	peers := &sandboxPeers{}
 	sandboxhub.Default.SetPeers(peers)
+	look := func() {
+		if err := peers.look(ctx, systemPool); err != nil && ctx.Err() == nil {
+			slog.Warn("the nodes of the other panels", "error", err)
+		}
+	}
+	look() // Before the first request: without a node, a sandbox would start on the server of this panel.
 	go func() {
 		tick := time.NewTicker(peersEvery)
 		defer tick.Stop()
 		for {
-			if err := peers.look(ctx, systemPool); err != nil && ctx.Err() == nil {
-				slog.Warn("the nodes of the other panels", "error", err)
-			}
 			select {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
+				look()
 			}
 		}
 	}()

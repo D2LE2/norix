@@ -198,9 +198,18 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' env NORIX_API="$NORI
 [[ "$(cli agents)" == *"freehand"*"OPENAI_API_KEY or ANTHROPIC_API_KEY"* ]] || fail "agents: $(cli agents)"
 cli snapshot create --id cli --name base >/dev/null
 cli snapshot ls | grep -q "base.*ready.*files" || fail "copies: $(cli snapshot ls)"
-cli create --project "$NORIX_SANDBOX_PROJECT" --name again --snapshot base >/dev/null
+cli snapshot restore base --name again >/dev/null
 [[ "$(cli exec --id again -- sh -c 'wc -c </root/there/big; echo "$COLOR$PASSWORD"')" == "9000000"$'\n'"blue" ]] || fail "from a copy: $(cli exec --id again -- ls -la /root/there)"
 cli kill --id again >/dev/null
+cli files --id cli --make-dir /root/made/inside >/dev/null
+[[ "$(env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" --output json sandbox files --id cli --stat /root/made | jq .file.directory)" == true ]] || fail "make a directory"
+! cli files --id cli --rm /root/made 2>"$WORK/refused" && grep -q 'FILE)' "$WORK/refused" || fail "a directory with something inside: $(cat "$WORK/refused")"
+cli files --id cli --rm --recursive /root/made >/dev/null
+# A template (#474): the second version is made with what the first one was.
+cli template build --project "$NORIX_SANDBOX_PROJECT" --name again --env COLOR=red --memory-mb 128 --run 'echo "made $COLOR"' >/dev/null 2>&1
+cli template rebuild --project "$NORIX_SANDBOX_PROJECT" again >/dev/null 2>"$WORK/build"
+grep -q '^made red' "$WORK/build" && [[ "$(cli template show --project "$NORIX_SANDBOX_PROJECT" again)" == *"version: 2"*"made red"* ]] || fail "rebuild: $(cat "$WORK/build")"
+cli template rm --project "$NORIX_SANDBOX_PROJECT" again >/dev/null
 cli snapshot rm base >/dev/null
 [[ -z "$(cli snapshot ls)" ]] || fail "a deleted copy: $(cli snapshot ls)"
 # Outside of the node (#427): encrypted, and a node that lost it gets it again.

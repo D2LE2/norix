@@ -263,6 +263,7 @@ norix sandbox template build --project <project-id> --name tools --from python \
   --run "apk add git" --run "pip install requests"
 norix sandbox create --project <project-id> --name lab --template tools
 norix sandbox template ls
+norix sandbox template rebuild --project <project-id> tools
 norix sandbox template rm --project <project-id> tools
 ```
 

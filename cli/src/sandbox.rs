@@ -166,12 +166,24 @@ pub enum SandboxCmd {
     },
     /// Copy a file, to or from a sandbox: `cp data.csv lab:/root/` or `cp lab:/root/out.csv .`
     Cp { from: String, to: String },
-    /// List the files of a directory of a sandbox
+    /// List the files of a directory of a sandbox, or make and delete them
     Files {
         #[arg(long)]
         id: String,
         #[arg(default_value = "/root")]
         path: String,
+        /// Only this file: its size, its permissions and where a link goes
+        #[arg(long, group = "what", requires = "path")]
+        stat: bool,
+        /// Make this directory
+        #[arg(long, group = "what", requires = "path")]
+        make_dir: bool,
+        /// Delete this file or this empty directory
+        #[arg(long, group = "what", requires = "path")]
+        rm: bool,
+        /// With --rm: the directory with everything inside
+        #[arg(long, requires = "rm")]
+        recursive: bool,
     },
     /// Stop a sandbox. Its files stay
     Stop {
@@ -421,6 +433,22 @@ pub enum TemplateCmd {
         #[arg(long, default_value = "")]
         project: String,
     },
+    /// What it was made with, and the end of the output of its build
+    Show {
+        #[arg(long)]
+        project: String,
+        /// Its name, or name@version for one version
+        template: String,
+    },
+    /// Build the next version with what the last one was made with: for new packages, or after the hypervisor changed
+    Rebuild {
+        #[arg(long)]
+        project: String,
+        template: String,
+        /// An address that the build can reach. Norix does not keep the ones of before. Without it, the whole internet
+        #[arg(long)]
+        allow: Vec<String>,
+    },
     /// Delete a template. The sandboxes that started from it do not change
     Rm {
         #[arg(long)]
@@ -542,11 +570,76 @@ pub enum SnapshotCmd {
         #[arg(long, default_value = "")]
         project: String,
     },
+    /// Start a new sandbox from a copy, with its size
+    Restore {
+        /// Its name or its id
+        snapshot: String,
+        /// The name of the new sandbox
+        #[arg(long)]
+        name: String,
+        /// How many seconds it lives
+        #[arg(long, default_value_t = 3600)]
+        ttl: i32,
+    },
     /// Delete a copy. The sandboxes that started from it do not change
     Rm {
         /// Its name or its id
         snapshot: String,
     },
+}
+
+/// The last version, or the one of name@version.
+fn one_template(client: &ApiClient, project: &str, text: &str) -> Result<Value> {
+    let (name, version) = match text.split_once('@') {
+        Some((name, version)) => (
+            name,
+            Some(version.parse::<i64>().context("a version is a number")?),
+        ),
+        None => (text, None),
+    };
+    let answer = call(
+        client,
+        "ListSandboxTemplates",
+        &json!({ "projectId": project }),
+        START,
+    )?;
+    let found = answer["templates"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|it| it["name"] == name && version.is_none_or(|wanted| it["version"] == wanted))
+        .max_by_key(|it| it["version"].as_i64())
+        .with_context(|| format!("there is no template \"{text}\" in the project"))?;
+    call(
+        client,
+        "GetSandboxTemplate",
+        &json!({ "id": found["id"] }),
+        START,
+    )
+}
+
+/// Waits until it is ready, and shows its output while it runs.
+fn build_template(client: &ApiClient, output: OutputFormat, body: &Value) -> Result<()> {
+    let answer = call(client, "BuildSandboxTemplate", body, START)?;
+    let id = json!({ "id": answer["template"]["id"] });
+    let mut shown = String::new();
+    loop {
+        let answer = call(client, "GetSandboxTemplate", &id, START)?;
+        let template = &answer["template"];
+        let log = template["log"].as_str().unwrap_or_default();
+        // The panel keeps the end of it: when it is not what comes next, it is shown again.
+        let new = log.strip_prefix(shown.as_str()).unwrap_or(log);
+        eprint!("{}", for_errors(new));
+        shown = log.into();
+        match template["state"].as_str() {
+            Some("building") => std::thread::sleep(Duration::from_secs(1)),
+            Some("ready") => return print_value(output, &answer),
+            _ => bail!(
+                "the template was not built: {}",
+                for_screen(template["message"].as_str().unwrap_or_default())
+            ),
+        }
+    }
 }
 
 fn find_snapshot(client: &ApiClient, text: &str) -> Result<String> {
@@ -840,8 +933,26 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             std::process::exit(code.clamp(0, 255) as i32)
         }
         SandboxCmd::Cp { from, to } => copy(client, &from, &to),
-        SandboxCmd::Files { id, path } => {
-            let body = json!({"id": find(client, &id)?, "path": path});
+        SandboxCmd::Files {
+            id,
+            path,
+            stat,
+            make_dir,
+            rm,
+            recursive,
+        } => {
+            let mut body = json!({"id": find(client, &id)?, "path": path});
+            if stat || make_dir || rm {
+                let answer = if stat {
+                    call(client, "StatSandboxFile", &body, START)?
+                } else if make_dir {
+                    call(client, "MakeSandboxDir", &body, START)?
+                } else {
+                    body["recursive"] = json!(recursive);
+                    call(client, "DeleteSandboxFile", &body, START)?
+                };
+                return print_value(output, &answer);
+            }
             let answer = call(client, "ListSandboxFiles", &body, START)?;
             if output == OutputFormat::Json {
                 return print_value(output, &answer);
@@ -972,26 +1083,51 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 "projectId": project, "name": name, "base": from, "steps": steps, "startCommand": start, "readyCommand": ready,
                 "isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "diskMb": disk_mb, "env": variables(&env)?, "egressAllow": allow, "outside": outside,
             });
-            let answer = call(client, "BuildSandboxTemplate", &body, START)?;
-            let id = json!({ "id": answer["template"]["id"] });
-            let mut shown = String::new();
-            loop {
-                let answer = call(client, "GetSandboxTemplate", &id, START)?;
-                let template = &answer["template"];
-                let log = template["log"].as_str().unwrap_or_default();
-                // The panel keeps the end of it: when it is not what comes next, it is shown again.
-                let new = log.strip_prefix(shown.as_str()).unwrap_or(log);
-                eprint!("{}", for_errors(new));
-                shown = log.into();
-                match template["state"].as_str() {
-                    Some("building") => std::thread::sleep(Duration::from_secs(1)),
-                    Some("ready") => return print_value(output, &answer),
-                    _ => bail!(
-                        "the template was not built: {}",
-                        for_screen(template["message"].as_str().unwrap_or_default())
-                    ),
+            build_template(client, output, &body)
+        }
+        SandboxCmd::Template(TemplateCmd::Show { project, template }) => {
+            let found = one_template(client, &project, &template)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &found);
+            }
+            let it = &found["template"];
+            for (name, value) in it.as_object().into_iter().flatten() {
+                match value {
+                    Value::String(text) if name != "log" => {
+                        println!("{name}: {}", for_screen(text))
+                    }
+                    Value::String(_) => {}
+                    other => println!("{name}: {}", for_screen(&other.to_string())),
                 }
             }
+            println!("\n{}", for_screen(it["log"].as_str().unwrap_or_default()));
+            Ok(())
+        }
+        SandboxCmd::Template(TemplateCmd::Rebuild {
+            project,
+            template,
+            allow,
+        }) => {
+            let found = one_template(client, &project, &template)?;
+            let mut body = json!({"projectId": project, "egressAllow": allow});
+            for key in [
+                "name",
+                "base",
+                "steps",
+                "startCommand",
+                "readyCommand",
+                "cpu",
+                "memoryMb",
+                "diskMb",
+                "env",
+                "outside",
+            ] {
+                body[key] = found["template"][key].clone();
+            }
+            if let Some(tier @ ("microvm" | "gvisor")) = found["template"]["tier"].as_str() {
+                body["isolation"] = json!(format!("require-{tier}"));
+            }
+            build_template(client, output, &body)
         }
         SandboxCmd::Template(TemplateCmd::List { project }) => {
             let body = json!({ "projectId": project });
@@ -1144,6 +1280,22 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 );
             }
             Ok(())
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::Restore {
+            snapshot,
+            name,
+            ttl,
+        }) => {
+            let answer = call(client, "ListSandboxSnapshots", &json!({}), START)?;
+            let id = one_id(&answer["snapshots"], "copy", &snapshot)?;
+            let all = answer["snapshots"].as_array().into_iter().flatten();
+            let project = all
+                .clone()
+                .find(|it| it["id"] == id.as_str())
+                .map(|it| &it["projectId"]);
+            let body =
+                json!({"projectId": project, "name": name, "snapshotId": id, "ttlSeconds": ttl});
+            print_value(output, &call(client, "CreateSandbox", &body, START)?)
         }
         SandboxCmd::Snapshot(SnapshotCmd::Rm { snapshot }) => {
             let body = json!({ "id": find_snapshot(client, &snapshot)? });
