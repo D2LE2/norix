@@ -125,6 +125,9 @@ role web "$SUBJECT"
 role norix "org/$ORG/secret-store/vault"
 
 deploy "$WEB"; deploy "$STRANGER"
+# A deploy keeps the old container until the new one is ready: wait for only the new one.
+version() { docker ps --filter "label=norix.workload_id=$1" --format '{{.Label "norix.generation"}}'; }
+for item in $WEB $STRANGER; do until_is "$(sql "select desired_generation from workloads where id='$item'")" version "$item"; done
 until_is 0 bash -c "docker exec \$(docker ps -q --filter label=norix.workload_id=$WEB) test -s /var/run/norix/identity/token; echo \$?"
 until_is 0 bash -c "docker exec \$(docker ps -q --filter label=norix.workload_id=$STRANGER) test -s /var/run/norix/identity/token; echo \$?"
 [[ "$(inside "$WEB" printenv NORIX_IDENTITY_TOKEN_FILE)" == /var/run/norix/identity/token ]] || fail "the app does not know where its token is"
@@ -141,8 +144,6 @@ deploy "$READER"
 until_is from-vault inside "$READER" printenv VALUE
 log "Norix reads a secret of Vault without a saved key"
 
-# A deploy keeps the old container until the new one is ready: wait for only one of each app.
-for item in $WEB $STRANGER; do until_is 1 bash -c "docker ps -q --filter label=norix.workload_id=$item | wc -l"; done
 # It gets old, and changes without a deploy.
 before="$(token "$WEB")" container="$(docker ps -q --filter "label=norix.workload_id=$WEB")"
 touch -d '-20 min' "$WORK/agent/identity/$WEB/token"
