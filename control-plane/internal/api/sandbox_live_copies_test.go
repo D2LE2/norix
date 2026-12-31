@@ -223,5 +223,22 @@ func TestLiveSandboxFromMemory(t *testing.T) {
 				t.Errorf("from the memory: %q", got)
 			}
 		}
+		// A volume that its memory does not know about: what is written there stays.
+		volume := s.do("CreateSandboxVolume", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": fmt.Sprint("v", time.Now().UnixNano()), "sizeMb": 32, "isolation": tierIsolation[s.tier]})["volume"].(object)["id"]
+		with := object{"volumes": []object{{"volume": volume, "path": "/srv/data"}}}
+		one := s.from(copy, with)
+		one.sh("echo kept > /srv/data/file; sync")
+		one.do("PauseSandbox", object{})
+		one.do("StartSandbox", object{})
+		if got := one.sh("cat /srv/data/file; echo more >> /srv/data/file; sync; grep -c ' /srv/data ' /proc/mounts"); got != "kept\n1" {
+			t.Errorf("a volume after a pause: %q", got)
+		}
+		one.do("DestroySandbox", object{})
+		two := s.from(copy, with)
+		if got := two.sh("cat /srv/data/file"); got != "kept\nmore" {
+			t.Errorf("a volume in another sandbox: %q", got)
+		}
+		two.do("DestroySandbox", object{})
+		s.do("DeleteSandboxVolume", object{"id": volume})
 	})
 }
