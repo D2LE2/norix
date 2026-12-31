@@ -800,10 +800,6 @@ impl Sandboxes {
                 }
             }
         }
-        let bytes = |all: &HashMap<std::net::Ipv4Addr, u64>, id: &str| {
-            let mine = looked.members.iter().find(|(_, it)| *it == id);
-            mine.and_then(|(ip, _)| all.get(ip)).copied().unwrap_or(0)
-        };
         let disks = self.disks.lock().await.clone();
         let mut samples = Vec::new();
         for (item, path) in running {
@@ -814,13 +810,14 @@ impl Sandboxes {
                 true => self.vms.disk(&item.id),
                 false => disks.get(&item.id).copied().unwrap_or(0),
             };
+            let [sent, received] = looked.traffic.get(&item.id).copied().unwrap_or_default();
             let sample = Sample {
                 id: item.id.clone(),
                 cpu_us,
                 memory,
                 disk,
-                sent: bytes(&looked.sent, &item.id),
-                received: bytes(&looked.received, &item.id),
+                sent,
+                received,
             };
             samples.push((sample, item.cpu));
         }

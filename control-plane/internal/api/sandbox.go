@@ -254,11 +254,7 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 // create makes the sandbox on a node and waits until it runs. Without a node for it, what 1.0.0 could do still
 // runs on the server of the panel, if the person did not ask for more.
 func (service SandboxService) create(ctx context.Context, identity auth.SessionIdentity, asked db.Sandbox, secrets map[string]string) (db.Sandbox, error) {
-	asked, err := service.sizeOfSnapshot(ctx, identity.OrganizationID, asked)
-	var wanted db.Sandbox
-	if err == nil {
-		wanted, err = db.NormalizeSandbox(asked)
-	}
+	asked, wanted, err := service.complete(ctx, identity.OrganizationID, asked)
 	if err == nil && db.SandboxNameReserved(wanted.Name) {
 		err = db.SandboxProblemf(db.SandboxInvalid, "a name cannot start with warm-")
 	}
@@ -291,12 +287,20 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 	if teamID, err := db.TeamIDForProject(ctx, service.pool, org, item.ProjectID); err == nil {
 		_ = db.RecordUsage(ctx, service.pool, org, teamID, "sandbox", 1, "count", map[string]string{"sandbox_id": item.ID})
 	}
+	if item.State == db.SandboxRunning && item.NodeID != "" {
+		go service.fillPools(context.WithoutCancel(ctx), org) // Another one, in the place of this.
+	}
 	service.audit(ctx, identity, "created", item, map[string]string{"tier": item.Tier, "node": item.NodeName, "egress": egressForAudit(item.EgressMode, item.EgressAllow)})
 	if item.NodeID == "" {
 		return item, nil
 	}
 	tellSandboxNode(ctx, service.pool, org, item.NodeID)
-	item, err = waitSandbox(ctx, service.pool, org, item.ID, db.SandboxCreating, sandboxStart)
+	if item.State == db.SandboxRunning && (item.EgressMode != "restricted" || len(item.EgressAllow) > 0) {
+		err = applySandboxEgress(ctx, service.pool, item) // It was ready, and with nothing open.
+	}
+	if err == nil {
+		item, err = waitSandbox(ctx, service.pool, org, item.ID, db.SandboxCreating, sandboxStart)
+	}
 	if err == nil && item.State == db.SandboxFailed {
 		err = db.SandboxProblemf(db.SandboxStart, "the sandbox could not start: %s", item.StateMessage)
 	}

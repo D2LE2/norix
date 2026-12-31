@@ -18,7 +18,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 
 use crate::client::ApiClient;
-use crate::output::{for_screen, print_value, ready_for, OutputFormat};
+use crate::output::{for_errors, for_screen, print_value, ready_for, OutputFormat};
 
 /// What a sandbox can live. A command can take as long.
 const LONGEST: Duration = Duration::from_secs(7 * 86400);
@@ -29,7 +29,7 @@ const START: Duration = Duration::from_secs(150);
 pub struct Shape {
     #[arg(long)]
     project: String,
-    /// What it starts with: blank, python, node or go
+    /// What it starts with: blank, python, node, go, or a template of yours: its name, or name@version
     #[arg(long, default_value = "blank")]
     template: String,
     /// 0: one, or the ones of the copy
@@ -247,6 +247,12 @@ pub enum SandboxCmd {
     /// Files that stay when a sandbox ends
     #[command(subcommand)]
     Volume(VolumeCmd),
+    /// What sandboxes start with, made once
+    #[command(subcommand)]
+    Template(TemplateCmd),
+    /// Sandboxes that are started before you ask for them. They use memory
+    #[command(subcommand)]
+    Pool(PoolCmd),
     /// Start a sandbox that is stopped, or go on with one that is paused
     #[command(visible_alias = "resume")]
     Start {
@@ -343,6 +349,81 @@ fn variables(items: &[String]) -> Result<BTreeMap<&str, &str>> {
                 .with_context(|| format!("\"{item}\" is not NAME=value"))
         })
         .collect()
+}
+
+#[derive(Debug, Subcommand)]
+pub enum TemplateCmd {
+    /// Build a new version, and wait until it is ready
+    Build {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        name: String,
+        /// blank, python, node, go, another template, or an image: image:debian:12-slim
+        #[arg(long, default_value = "blank")]
+        from: String,
+        /// A command that prepares it. Many times: one after the other
+        #[arg(long = "run")]
+        steps: Vec<String>,
+        /// A program that is already running in the sandboxes that start from it. Only in a micro-VM
+        #[arg(long, default_value = "")]
+        start: String,
+        /// The program is ready when this command ends well
+        #[arg(long, default_value = "")]
+        ready: String,
+        #[arg(long, default_value = "")]
+        isolation: String,
+        #[arg(long, default_value_t = 0)]
+        cpu: i32,
+        #[arg(long, default_value_t = 0)]
+        memory_mb: i32,
+        #[arg(long, default_value_t = 0)]
+        disk_mb: i32,
+        /// NAME=value, for the program and for the commands of its sandboxes. Not for a secret
+        #[arg(long)]
+        env: Vec<String>,
+        /// An address that the build can reach. Without it, the whole internet
+        #[arg(long)]
+        allow: Vec<String>,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+    /// Delete a template. The sandboxes that started from it do not change
+    Rm {
+        #[arg(long)]
+        project: String,
+        /// Its name, or name@version for one version
+        template: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PoolCmd {
+    /// Keep some ready for who asks for the same template, isolation and size. 0: none
+    Set {
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "blank")]
+        template: String,
+        #[arg(long)]
+        size: i32,
+        #[arg(long, default_value = "")]
+        isolation: String,
+        #[arg(long, default_value_t = 0)]
+        cpu: i32,
+        #[arg(long, default_value_t = 0)]
+        memory_mb: i32,
+        #[arg(long, default_value_t = 0)]
+        disk_mb: i32,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -760,6 +841,92 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 bail!("{problem}");
             }
             Ok(())
+        }
+        SandboxCmd::Template(TemplateCmd::Build {
+            project,
+            name,
+            from,
+            steps,
+            start,
+            ready,
+            isolation,
+            cpu,
+            memory_mb,
+            disk_mb,
+            env,
+            allow,
+        }) => {
+            let body = json!({
+                "projectId": project, "name": name, "base": from, "steps": steps, "startCommand": start, "readyCommand": ready,
+                "isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "diskMb": disk_mb, "env": variables(&env)?, "egressAllow": allow,
+            });
+            let answer = call(client, "BuildSandboxTemplate", &body, START)?;
+            let id = json!({ "id": answer["template"]["id"] });
+            let mut shown = String::new();
+            loop {
+                let answer = call(client, "GetSandboxTemplate", &id, START)?;
+                let template = &answer["template"];
+                let log = template["log"].as_str().unwrap_or_default();
+                // The panel keeps the end of it: when it is not what comes next, it is shown again.
+                let new = log.strip_prefix(shown.as_str()).unwrap_or(log);
+                eprint!("{}", for_errors(new));
+                shown = log.into();
+                match template["state"].as_str() {
+                    Some("building") => std::thread::sleep(Duration::from_secs(1)),
+                    Some("ready") => return print_value(output, &answer),
+                    _ => bail!(
+                        "the template was not built: {}",
+                        for_screen(template["message"].as_str().unwrap_or_default())
+                    ),
+                }
+            }
+        }
+        SandboxCmd::Template(TemplateCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxTemplates", &body, START)?;
+            let columns = [
+                "name", "version", "state", "base", "tier", "memoryMb", "nodeName", "message",
+            ];
+            table(output, &answer, "templates", &columns)
+        }
+        SandboxCmd::Template(TemplateCmd::Rm { project, template }) => {
+            let (name, version) = template.split_once('@').unwrap_or((&template, "0"));
+            let version: i32 = version.parse().context("a version is a number")?;
+            let body = json!({"projectId": project, "name": name, "version": version});
+            print_value(
+                output,
+                &call(client, "DeleteSandboxTemplate", &body, START)?,
+            )
+        }
+        SandboxCmd::Pool(PoolCmd::Set {
+            project,
+            template,
+            size,
+            isolation,
+            cpu,
+            memory_mb,
+            disk_mb,
+        }) => {
+            let body = json!({"pool": {
+                "projectId": project, "template": template, "size": size, "isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "diskMb": disk_mb,
+            }});
+            print_value(output, &call(client, "SetSandboxPool", &body, START)?)
+        }
+        SandboxCmd::Pool(PoolCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxPools", &body, START)?;
+            let columns = [
+                "template",
+                "isolation",
+                "cpu",
+                "memoryMb",
+                "size",
+                "ready",
+                "hits",
+                "misses",
+                "message",
+            ];
+            table(output, &answer, "pools", &columns)
         }
         SandboxCmd::Volume(VolumeCmd::Create {
             project,

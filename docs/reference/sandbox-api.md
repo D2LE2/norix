@@ -29,7 +29,7 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 |---|---|---|
 | `project_id` | `string` |  |
 | `name` | `string` |  |
-| `template` | `string` |  |
+| `template` | `string` | blank, python, node, go, or one of ListSandboxTemplates: its name, or name@version. |
 | `ttl_seconds` | `int32` |  |
 | `cpu` | `int32` |  |
 | `memory_mb` | `int32` |  |
@@ -496,6 +496,106 @@ It deletes the files, for ever.
 
 Nothing.
 
+### BuildSandboxTemplate
+
+**You send**
+
+It answers at once, and GetSandboxTemplate says how it goes.
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `base` | `string` |  |
+| `steps` | `repeated string` | Commands for sh, one after the other. The first one that fails ends the build. |
+| `start_command` | `string` | A program that is already running in the sandboxes that start from it. Only in a micro-VM. |
+| `ready_command` | `string` | The program is ready when this command ends well. |
+| `isolation` | `string` | As in CreateSandboxRequest, for the build and for what starts from it. |
+| `cpu` | `int32` |  |
+| `memory_mb` | `int32` |  |
+| `disk_mb` | `int32` |  |
+| `env` | `map<string, string>` |  |
+| `egress_mode` | `string` | Only for the build. Empty: open, to download packages. |
+| `egress_allow` | `repeated string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `template` | `SandboxTemplate` |  |
+
+### GetSandboxTemplate
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `template` | `SandboxTemplate` |  |
+
+### ListSandboxTemplates
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `templates` | `repeated SandboxTemplate` |  |
+
+### DeleteSandboxTemplate
+
+**You send**
+
+What started from it does not change.
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `version` | `int32` | 0: all of them. |
+
+**You get**
+
+Nothing.
+
+### SetSandboxPool
+
+**You send**
+
+Who asks for the same template, isolation and size gets one of these.
+
+| Field | Type | |
+|---|---|---|
+| `pool` | `SandboxPool` |  |
+
+**You get**
+
+Nothing.
+
+### ListSandboxPools
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `pools` | `repeated SandboxPool` |  |
+
 ### ListSandboxEvents
 
 **You send**
@@ -819,6 +919,49 @@ A program that goes on when nobody looks (#394). It ends with its sandbox.
 | `modified_at` | `int64` |  |
 | `mode` | `uint32` |  |
 | `link` | `string` | Where a symbolic link goes. Only in StatSandboxFile. |
+
+### SandboxTemplate
+
+What sandboxes start with, made once: CreateSandboxRequest.template takes its name, which is its last version, or name@version. A version never changes.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `version` | `int32` |  |
+| `state` | `string` | building, ready or failed. |
+| `message` | `string` | Why it failed. |
+| `base` | `string` | blank, python, node, go, another template, or image: and the name of an image. |
+| `steps` | `repeated string` |  |
+| `start_command` | `string` |  |
+| `ready_command` | `string` |  |
+| `tier` | `string` | The isolation and the size that its sandboxes have. |
+| `cpu` | `int32` |  |
+| `memory_mb` | `int32` |  |
+| `disk_mb` | `int32` |  |
+| `size_bytes` | `int64` |  |
+| `node_name` | `string` |  |
+| `created_at` | `int64` |  |
+| `log` | `string` | The end of the output of its build. Only in GetSandboxTemplate. |
+
+### SandboxPool
+
+Sandboxes that are started before somebody asks for them. They use memory and count in the quota.
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` |  |
+| `template` | `string` |  |
+| `isolation` | `string` |  |
+| `cpu` | `int32` |  |
+| `memory_mb` | `int32` |  |
+| `disk_mb` | `int32` |  |
+| `size` | `int32` | How many are kept ready. 0: none, and the pool goes away. |
+| `ready` | `int32` |  |
+| `message` | `string` | Why there are fewer than its size. |
+| `hits` | `int64` | How many requests got one that was ready, and how many did not. |
+| `misses` | `int64` |  |
 
 ### SandboxEvent
 

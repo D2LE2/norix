@@ -48,6 +48,12 @@ const (
 	SandboxService_CreateSandboxVolume_FullMethodName     = "/v1.SandboxService/CreateSandboxVolume"
 	SandboxService_ListSandboxVolumes_FullMethodName      = "/v1.SandboxService/ListSandboxVolumes"
 	SandboxService_DeleteSandboxVolume_FullMethodName     = "/v1.SandboxService/DeleteSandboxVolume"
+	SandboxService_BuildSandboxTemplate_FullMethodName    = "/v1.SandboxService/BuildSandboxTemplate"
+	SandboxService_GetSandboxTemplate_FullMethodName      = "/v1.SandboxService/GetSandboxTemplate"
+	SandboxService_ListSandboxTemplates_FullMethodName    = "/v1.SandboxService/ListSandboxTemplates"
+	SandboxService_DeleteSandboxTemplate_FullMethodName   = "/v1.SandboxService/DeleteSandboxTemplate"
+	SandboxService_SetSandboxPool_FullMethodName          = "/v1.SandboxService/SetSandboxPool"
+	SandboxService_ListSandboxPools_FullMethodName        = "/v1.SandboxService/ListSandboxPools"
 	SandboxService_ListSandboxEvents_FullMethodName       = "/v1.SandboxService/ListSandboxEvents"
 	SandboxService_ListSandboxDestinations_FullMethodName = "/v1.SandboxService/ListSandboxDestinations"
 	SandboxService_GetSandboxLimits_FullMethodName        = "/v1.SandboxService/GetSandboxLimits"
@@ -91,6 +97,12 @@ type SandboxServiceClient interface {
 	CreateSandboxVolume(ctx context.Context, in *CreateSandboxVolumeRequest, opts ...grpc.CallOption) (*CreateSandboxVolumeResponse, error)
 	ListSandboxVolumes(ctx context.Context, in *ListSandboxVolumesRequest, opts ...grpc.CallOption) (*ListSandboxVolumesResponse, error)
 	DeleteSandboxVolume(ctx context.Context, in *DeleteSandboxVolumeRequest, opts ...grpc.CallOption) (*DeleteSandboxVolumeResponse, error)
+	BuildSandboxTemplate(ctx context.Context, in *BuildSandboxTemplateRequest, opts ...grpc.CallOption) (*BuildSandboxTemplateResponse, error)
+	GetSandboxTemplate(ctx context.Context, in *GetSandboxTemplateRequest, opts ...grpc.CallOption) (*GetSandboxTemplateResponse, error)
+	ListSandboxTemplates(ctx context.Context, in *ListSandboxTemplatesRequest, opts ...grpc.CallOption) (*ListSandboxTemplatesResponse, error)
+	DeleteSandboxTemplate(ctx context.Context, in *DeleteSandboxTemplateRequest, opts ...grpc.CallOption) (*DeleteSandboxTemplateResponse, error)
+	SetSandboxPool(ctx context.Context, in *SetSandboxPoolRequest, opts ...grpc.CallOption) (*SetSandboxPoolResponse, error)
+	ListSandboxPools(ctx context.Context, in *ListSandboxPoolsRequest, opts ...grpc.CallOption) (*ListSandboxPoolsResponse, error)
 	ListSandboxEvents(ctx context.Context, in *ListSandboxEventsRequest, opts ...grpc.CallOption) (*ListSandboxEventsResponse, error)
 	ListSandboxDestinations(ctx context.Context, in *ListSandboxDestinationsRequest, opts ...grpc.CallOption) (*ListSandboxDestinationsResponse, error)
 	GetSandboxLimits(ctx context.Context, in *GetSandboxLimitsRequest, opts ...grpc.CallOption) (*GetSandboxLimitsResponse, error)
@@ -417,6 +429,66 @@ func (c *sandboxServiceClient) DeleteSandboxVolume(ctx context.Context, in *Dele
 	return out, nil
 }
 
+func (c *sandboxServiceClient) BuildSandboxTemplate(ctx context.Context, in *BuildSandboxTemplateRequest, opts ...grpc.CallOption) (*BuildSandboxTemplateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BuildSandboxTemplateResponse)
+	err := c.cc.Invoke(ctx, SandboxService_BuildSandboxTemplate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxTemplate(ctx context.Context, in *GetSandboxTemplateRequest, opts ...grpc.CallOption) (*GetSandboxTemplateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSandboxTemplateResponse)
+	err := c.cc.Invoke(ctx, SandboxService_GetSandboxTemplate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxTemplates(ctx context.Context, in *ListSandboxTemplatesRequest, opts ...grpc.CallOption) (*ListSandboxTemplatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSandboxTemplatesResponse)
+	err := c.cc.Invoke(ctx, SandboxService_ListSandboxTemplates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) DeleteSandboxTemplate(ctx context.Context, in *DeleteSandboxTemplateRequest, opts ...grpc.CallOption) (*DeleteSandboxTemplateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteSandboxTemplateResponse)
+	err := c.cc.Invoke(ctx, SandboxService_DeleteSandboxTemplate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) SetSandboxPool(ctx context.Context, in *SetSandboxPoolRequest, opts ...grpc.CallOption) (*SetSandboxPoolResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetSandboxPoolResponse)
+	err := c.cc.Invoke(ctx, SandboxService_SetSandboxPool_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxPools(ctx context.Context, in *ListSandboxPoolsRequest, opts ...grpc.CallOption) (*ListSandboxPoolsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSandboxPoolsResponse)
+	err := c.cc.Invoke(ctx, SandboxService_ListSandboxPools_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *sandboxServiceClient) ListSandboxEvents(ctx context.Context, in *ListSandboxEventsRequest, opts ...grpc.CallOption) (*ListSandboxEventsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListSandboxEventsResponse)
@@ -530,6 +602,12 @@ type SandboxServiceServer interface {
 	CreateSandboxVolume(context.Context, *CreateSandboxVolumeRequest) (*CreateSandboxVolumeResponse, error)
 	ListSandboxVolumes(context.Context, *ListSandboxVolumesRequest) (*ListSandboxVolumesResponse, error)
 	DeleteSandboxVolume(context.Context, *DeleteSandboxVolumeRequest) (*DeleteSandboxVolumeResponse, error)
+	BuildSandboxTemplate(context.Context, *BuildSandboxTemplateRequest) (*BuildSandboxTemplateResponse, error)
+	GetSandboxTemplate(context.Context, *GetSandboxTemplateRequest) (*GetSandboxTemplateResponse, error)
+	ListSandboxTemplates(context.Context, *ListSandboxTemplatesRequest) (*ListSandboxTemplatesResponse, error)
+	DeleteSandboxTemplate(context.Context, *DeleteSandboxTemplateRequest) (*DeleteSandboxTemplateResponse, error)
+	SetSandboxPool(context.Context, *SetSandboxPoolRequest) (*SetSandboxPoolResponse, error)
+	ListSandboxPools(context.Context, *ListSandboxPoolsRequest) (*ListSandboxPoolsResponse, error)
 	ListSandboxEvents(context.Context, *ListSandboxEventsRequest) (*ListSandboxEventsResponse, error)
 	ListSandboxDestinations(context.Context, *ListSandboxDestinationsRequest) (*ListSandboxDestinationsResponse, error)
 	GetSandboxLimits(context.Context, *GetSandboxLimitsRequest) (*GetSandboxLimitsResponse, error)
@@ -634,6 +712,24 @@ func (UnimplementedSandboxServiceServer) ListSandboxVolumes(context.Context, *Li
 }
 func (UnimplementedSandboxServiceServer) DeleteSandboxVolume(context.Context, *DeleteSandboxVolumeRequest) (*DeleteSandboxVolumeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteSandboxVolume not implemented")
+}
+func (UnimplementedSandboxServiceServer) BuildSandboxTemplate(context.Context, *BuildSandboxTemplateRequest) (*BuildSandboxTemplateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BuildSandboxTemplate not implemented")
+}
+func (UnimplementedSandboxServiceServer) GetSandboxTemplate(context.Context, *GetSandboxTemplateRequest) (*GetSandboxTemplateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSandboxTemplate not implemented")
+}
+func (UnimplementedSandboxServiceServer) ListSandboxTemplates(context.Context, *ListSandboxTemplatesRequest) (*ListSandboxTemplatesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSandboxTemplates not implemented")
+}
+func (UnimplementedSandboxServiceServer) DeleteSandboxTemplate(context.Context, *DeleteSandboxTemplateRequest) (*DeleteSandboxTemplateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteSandboxTemplate not implemented")
+}
+func (UnimplementedSandboxServiceServer) SetSandboxPool(context.Context, *SetSandboxPoolRequest) (*SetSandboxPoolResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetSandboxPool not implemented")
+}
+func (UnimplementedSandboxServiceServer) ListSandboxPools(context.Context, *ListSandboxPoolsRequest) (*ListSandboxPoolsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSandboxPools not implemented")
 }
 func (UnimplementedSandboxServiceServer) ListSandboxEvents(context.Context, *ListSandboxEventsRequest) (*ListSandboxEventsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListSandboxEvents not implemented")
@@ -1188,6 +1284,114 @@ func _SandboxService_DeleteSandboxVolume_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SandboxService_BuildSandboxTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BuildSandboxTemplateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).BuildSandboxTemplate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_BuildSandboxTemplate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).BuildSandboxTemplate(ctx, req.(*BuildSandboxTemplateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_GetSandboxTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSandboxTemplateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).GetSandboxTemplate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_GetSandboxTemplate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).GetSandboxTemplate(ctx, req.(*GetSandboxTemplateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_ListSandboxTemplates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSandboxTemplatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).ListSandboxTemplates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_ListSandboxTemplates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).ListSandboxTemplates(ctx, req.(*ListSandboxTemplatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_DeleteSandboxTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSandboxTemplateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).DeleteSandboxTemplate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_DeleteSandboxTemplate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).DeleteSandboxTemplate(ctx, req.(*DeleteSandboxTemplateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_SetSandboxPool_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetSandboxPoolRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).SetSandboxPool(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_SetSandboxPool_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).SetSandboxPool(ctx, req.(*SetSandboxPoolRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_ListSandboxPools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSandboxPoolsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).ListSandboxPools(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_ListSandboxPools_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).ListSandboxPools(ctx, req.(*ListSandboxPoolsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SandboxService_ListSandboxEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListSandboxEventsRequest)
 	if err := dec(in); err != nil {
@@ -1446,6 +1650,30 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteSandboxVolume",
 			Handler:    _SandboxService_DeleteSandboxVolume_Handler,
+		},
+		{
+			MethodName: "BuildSandboxTemplate",
+			Handler:    _SandboxService_BuildSandboxTemplate_Handler,
+		},
+		{
+			MethodName: "GetSandboxTemplate",
+			Handler:    _SandboxService_GetSandboxTemplate_Handler,
+		},
+		{
+			MethodName: "ListSandboxTemplates",
+			Handler:    _SandboxService_ListSandboxTemplates_Handler,
+		},
+		{
+			MethodName: "DeleteSandboxTemplate",
+			Handler:    _SandboxService_DeleteSandboxTemplate_Handler,
+		},
+		{
+			MethodName: "SetSandboxPool",
+			Handler:    _SandboxService_SetSandboxPool_Handler,
+		},
+		{
+			MethodName: "ListSandboxPools",
+			Handler:    _SandboxService_ListSandboxPools_Handler,
 		},
 		{
 			MethodName: "ListSandboxEvents",

@@ -115,7 +115,7 @@ stateDiagram-v2
 | Qué | Qué pasa |
 |---|---|
 | El agent del nodo arranca de nuevo | Los sandboxes siguen, y él los encuentra. En una micro-VM siguen también los programas en segundo plano y las terminales con nombre |
-| El servidor del nodo arranca de nuevo | Sus sandboxes arrancan otra vez con sus archivos. Sus programas, no |
+| El servidor del nodo arranca de nuevo | Sus sandboxes arrancan otra vez con sus archivos. Sus programas, no. Si se fue la luz, puede perderse lo escrito en los últimos segundos, como en cualquier ordenador |
 | El panel arranca de nuevo | En los sandboxes no cambia nada |
 | El nodo no responde | El sandbox lo dice, y puede seguir vivo allí. Cuando el nodo vuelve, sigue |
 | El nodo no vuelve | Sus sandboxes terminan a su hora. Si prefieres que empiecen de nuevo en otro nodo, **sin sus archivos**, pon `NORIX_SANDBOX_NODE_LOSS_MINUTES` en el panel. Solo se mueven a un nodo con el mismo aislamiento, los que tienen volúmenes esperan a su nodo, y el nodo viejo elimina su copia cuando vuelve |
@@ -218,6 +218,40 @@ norix sandbox snapshot rm ready
 ### Fork
 
 `norix sandbox fork --id lab --count 3` hace tres sandboxes como este, con sus programas donde están, para probar varios caminos a la vez. Como mucho 10. Si uno no puede arrancar, no queda ninguno. Uno con secretos, o en otro aislamiento, necesita `--files-only`.
+
+## Plantillas
+
+Una plantilla es con lo que empieza un sandbox, hecho una vez: tus paquetes, tus archivos, y en una micro-VM también un programa que ya está en marcha.
+
+```bash
+norix sandbox template build --project <project-id> --name tools --from python \
+  --run "apk add git" --run "pip install requests"
+norix sandbox create --project <project-id> --name lab --template tools
+norix sandbox template ls
+norix sandbox template rm --project <project-id> tools
+```
+
+- `--from` es `blank`, `python`, `node`, `go`, otra plantilla, o una imagen: `image:debian:12-slim`. Solo imágenes públicas.
+- Cada `--run` es un comando para `sh`. El primero que falla termina la preparación, y ves su salida. La preparación tiene todo internet, o solo lo que diga `--allow`; los sandboxes que salen de ella tienen sus propias reglas.
+- **Una versión nunca cambia.** Preparar `tools` otra vez hace la siguiente. `--template tools` es la última que está lista, y `--template tools@2` es siempre esa. Norix guarda las 3 últimas; los sandboxes que salieron de una más vieja no cambian.
+- **En una micro-VM** sus sandboxes siguen desde su memoria. `--start "node server.js" --ready "wget -q -O - localhost:3000"` deja el programa en marcha, y la preparación espera a que el segundo comando termine bien. Un programa que guarda números aleatorios en su memoria tiene los mismos en todos.
+- **No pongas un secreto en una plantilla**: cualquiera que empiece desde ella puede leerlo. Dáselo al sandbox con `--secret`.
+- Tiene el tamaño y el aislamiento de su preparación (`--memory-mb`, `--disk-mb`, `--isolation`). Está en el nodo que la preparó, y sus sandboxes arrancan ahí. Una preparación termina a los 55 minutos.
+
+### Sandboxes ya listos
+
+`norix sandbox pool set --project <project-id> --template tools --size 2` mantiene dos en marcha. Quien pide un sandbox con la misma plantilla, el mismo aislamiento y el mismo tamaño recibe uno de esos, con su nombre, sus secretos y su internet, y Norix arranca otro en su lugar.
+
+- Usan memoria y cuentan en la cuota del equipo, así que no hay ninguno hasta que lo pides. `--size 0` los termina. Como mucho 32 de cada tipo.
+- `norix sandbox pool ls` dice cuántos están listos, cuántas peticiones recibieron uno (`hits`) y cuántas no (`misses`), y por qué falta alguno.
+- Cuando un nodo no tiene sitio para un sandbox que alguien pide, los que esperan terminan antes.
+- Uno con volúmenes o con identidad arranca siempre desde cero.
+
+### Cuánto tarda en arrancar
+
+Desde la petición hasta la respuesta del primer comando, medido por la CI en un servidor compartido con 4 procesadores y el programa del agent sin optimizar. Un servidor tuyo puede ser más rápido:
+
+LATENCY-ES
 
 ## Volúmenes
 

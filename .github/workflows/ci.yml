@@ -129,8 +129,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 80 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=80 dirty=false';
+            IF NOT (SELECT version = 81 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=81 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -1177,7 +1177,8 @@ jobs:
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: |
           sudo ./scripts/microvm/fetch.sh
-          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=container microvm" ./test/smoke/sandboxes.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$RUNNER_TEMP/latency.md" ./test/smoke/sandboxes.sh
+          { echo '### How fast a sandbox starts (#400)'; cat "$RUNNER_TEMP/latency.md"; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   footprint:
     name: Footprint and benchmark (#43)

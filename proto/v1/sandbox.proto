@@ -159,6 +159,7 @@ message ListSandboxesResponse {
 message CreateSandboxRequest {
   string project_id = 1;
   string name = 2;
+  // blank, python, node, go, or one of ListSandboxTemplates: its name, or name@version.
   string template = 3;
   int32 ttl_seconds = 4;
   int32 cpu = 5;
@@ -537,6 +538,121 @@ message DeleteSandboxVolumeRequest {
 
 message DeleteSandboxVolumeResponse {}
 
+// What sandboxes start with, made once: CreateSandboxRequest.template takes its name, which is its last version, or
+// name@version. A version never changes.
+message SandboxTemplate {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  int32 version = 4;
+  // building, ready or failed.
+  string state = 5;
+  // Why it failed.
+  string message = 6;
+  // blank, python, node, go, another template, or image: and the name of an image.
+  string base = 7;
+  repeated string steps = 8;
+  string start_command = 9;
+  string ready_command = 10;
+  // The isolation and the size that its sandboxes have.
+  string tier = 11;
+  int32 cpu = 12;
+  int32 memory_mb = 13;
+  int32 disk_mb = 14;
+  int64 size_bytes = 15;
+  string node_name = 16;
+  int64 created_at = 17;
+  // The end of the output of its build. Only in GetSandboxTemplate.
+  string log = 18;
+}
+
+// It answers at once, and GetSandboxTemplate says how it goes.
+message BuildSandboxTemplateRequest {
+  string project_id = 1;
+  string name = 2;
+  string base = 3;
+  // Commands for sh, one after the other. The first one that fails ends the build.
+  repeated string steps = 4;
+  // A program that is already running in the sandboxes that start from it. Only in a micro-VM.
+  string start_command = 5;
+  // The program is ready when this command ends well.
+  string ready_command = 6;
+  // As in CreateSandboxRequest, for the build and for what starts from it.
+  string isolation = 7;
+  int32 cpu = 8;
+  int32 memory_mb = 9;
+  int32 disk_mb = 10;
+  map<string, string> env = 11;
+  // Only for the build. Empty: open, to download packages.
+  string egress_mode = 12;
+  repeated string egress_allow = 13;
+}
+
+message BuildSandboxTemplateResponse {
+  SandboxTemplate template = 1;
+}
+
+message GetSandboxTemplateRequest {
+  string id = 1;
+}
+
+message GetSandboxTemplateResponse {
+  SandboxTemplate template = 1;
+}
+
+message ListSandboxTemplatesRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxTemplatesResponse {
+  repeated SandboxTemplate templates = 1;
+}
+
+// What started from it does not change.
+message DeleteSandboxTemplateRequest {
+  string project_id = 1;
+  string name = 2;
+  // 0: all of them.
+  int32 version = 3;
+}
+
+message DeleteSandboxTemplateResponse {}
+
+// Sandboxes that are started before somebody asks for them. They use memory and count in the quota.
+message SandboxPool {
+  string project_id = 1;
+  string template = 2;
+  string isolation = 3;
+  int32 cpu = 4;
+  int32 memory_mb = 5;
+  int32 disk_mb = 6;
+  // How many are kept ready. 0: none, and the pool goes away.
+  int32 size = 7;
+  int32 ready = 8;
+  // Why there are fewer than its size.
+  string message = 9;
+  // How many requests got one that was ready, and how many did not.
+  int64 hits = 10;
+  int64 misses = 11;
+}
+
+// Who asks for the same template, isolation and size gets one of these.
+message SetSandboxPoolRequest {
+  SandboxPool pool = 1;
+}
+
+message SetSandboxPoolResponse {}
+
+message ListSandboxPoolsRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxPoolsResponse {
+  repeated SandboxPool pools = 1;
+}
+
 // What happened to a sandbox. It can be read for 30 days, also after its end.
 message SandboxEvent {
   int64 id = 1;
@@ -729,6 +845,12 @@ service SandboxService {
   rpc CreateSandboxVolume(CreateSandboxVolumeRequest) returns (CreateSandboxVolumeResponse);
   rpc ListSandboxVolumes(ListSandboxVolumesRequest) returns (ListSandboxVolumesResponse);
   rpc DeleteSandboxVolume(DeleteSandboxVolumeRequest) returns (DeleteSandboxVolumeResponse);
+  rpc BuildSandboxTemplate(BuildSandboxTemplateRequest) returns (BuildSandboxTemplateResponse);
+  rpc GetSandboxTemplate(GetSandboxTemplateRequest) returns (GetSandboxTemplateResponse);
+  rpc ListSandboxTemplates(ListSandboxTemplatesRequest) returns (ListSandboxTemplatesResponse);
+  rpc DeleteSandboxTemplate(DeleteSandboxTemplateRequest) returns (DeleteSandboxTemplateResponse);
+  rpc SetSandboxPool(SetSandboxPoolRequest) returns (SetSandboxPoolResponse);
+  rpc ListSandboxPools(ListSandboxPoolsRequest) returns (ListSandboxPoolsResponse);
   rpc ListSandboxEvents(ListSandboxEventsRequest) returns (ListSandboxEventsResponse);
   rpc ListSandboxDestinations(ListSandboxDestinationsRequest) returns (ListSandboxDestinationsResponse);
   rpc GetSandboxLimits(GetSandboxLimitsRequest) returns (GetSandboxLimitsResponse);

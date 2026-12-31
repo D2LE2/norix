@@ -227,7 +227,7 @@ log "the SDKs do the same"
 # The panel and the agent start again, and each one finds what the other has.
 ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"stays\",\"memoryMb\":128}" | jq -r .sandbox.id)"
 run() { rpc SandboxService/ExecSandbox "$(jq -nc --arg id "$ID" --arg c "$1" '{id:$id, command:["sh","-c",$c]}')" | jq -r .output | tail -n +3; }
-run 'echo kept >/root/file' >/dev/null
+run 'echo kept >/root/file; sync' >/dev/null
 PROCESS="$(rpc SandboxService/StartSandboxProcess "$(jq -nc --arg id "$ID" '{id:$id, command:["sh","-c","echo before; while [ ! -e /root/go ]; do sleep 0.2; done; echo after; exit 5"]}')" | jq -r .process.id)"
 python3 "$ROOT/test/smoke/terminal_again.py" "$WORK" env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" sandbox shell --id stays >"$WORK/again" 2>&1 &
 AGAIN=$!
