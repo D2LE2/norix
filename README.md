@@ -156,7 +156,7 @@ Deleting a workload marks it **deleting**, stops the container on the owning nod
 - **Rust CLI (`norix`)** — deploy, logs, nodes, rollback against the same API ([user guide](docs/user/cli.md), [ADR-005](docs/adr/ADR-005-rust-cli.md)).
 - **AI assistants (MCP)** — the panel serves MCP at `/mcp`; `norix-mcp` is the option for local programs ([user guide](docs/user/mcp.md), [#603](https://github.com/D2LE2/norix/issues/603)).
 - **Rust agent** — enroll, heartbeat, build, reconcile, edge/mesh apply.
-- **Terraform provider** — projects and workloads as code ([user guide](docs/user/terraform.md), [`terraform-provider-norix/`](terraform-provider-norix/)).
+- **Terraform provider** — projects, apps, databases, domains and nodes as code ([user guide](docs/user/terraform.md), [`terraform-provider-norix/`](terraform-provider-norix/)).
 - **Embedded local runtime** — opt-in (`NORIX_EMBEDDED_RUNTIME=1` + socket mount); default Docker mode uses the **agent** for reconcile ([#10](https://github.com/D2LE2/norix/issues/10)).
 
 ---
@@ -186,6 +186,10 @@ Every tenant-scoped table has Postgres row-level security (RLS) enabled and forc
 | **Ops** | Postgres backups, node metrics, per-project notifications (webhook/Slack/Discord/email) for `deploy.*` / `node.down` / `backup.failed` |
 | **Tenancy** | Postgres RLS, sessions, RBAC (owner/admin/member) |
 | **Identity** | OIDC + TOTP (optional) |
+| **Databases** | PostgreSQL, MySQL, MariaDB and Redis with checked, automatic backups. A PostgreSQL one can have a [live replica](docs/user/databases.md#a-live-replica-on-another-server) on another server (beta) |
+| **Services** | [25 ready-made apps](docs/user/app-templates.md), such as WordPress or Nextcloud, with the database that they need |
+| **Sandboxes** (beta) | A temporary place for code that an AI agent writes, [isolated with gVisor](docs/user/sandboxes.md) |
+| **Integrations** (beta) | [Logs](docs/user/log-drains.md) and [audit log](docs/user/audit-export.md) outside of Norix, [secrets from Vault or AWS](docs/user/external-secrets.md), and [clouds without a saved key](docs/user/workload-identity.md). With the CLI and the API for now |
 | **SDKs** | Minimal, experimental TypeScript, Python and Go clients in [`sdk/`](sdk/) |
 
 ---
