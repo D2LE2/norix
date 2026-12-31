@@ -137,9 +137,9 @@ start_cp() {
   if [[ "$port" == "$CP_PORT" ]]; then CP_PID=$!; else CP2_PID=$!; fi
   wait_http_ok "http://127.0.0.1:${port}/healthz" 60
 }
-start_agent() {
+start_agent() { # start_agent [NAME=value…]
   env NORIX_CONTROL_PLANE_URL="$NORIX_CP_URL" NORIX_JOIN_TOKEN="$JOIN" NORIX_NODE_NAME=one \
-    NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=2 NORIX_SANDBOX_DNS=203.0.113.2 "$NORIX_AGENT_BIN" >>"$WORK/agent.log" 2>&1 &
+    NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=2 NORIX_SANDBOX_DNS=203.0.113.2 "$@" "$NORIX_AGENT_BIN" >>"$WORK/agent.log" 2>&1 &
   AGENT_PID=$!
 }
 start_cp
@@ -376,4 +376,21 @@ code=0; seen="$(on_second logs --id both --process "$process" -f)" || code=$?
 on_second kill --id both >/dev/null
 until_is 0 there
 log "without the first panel: nothing is lost"
+
+# The demo (#418) and the templates to start with (#452), as their guides say, with the real internet.
+if [[ "${NORIX_SANDBOX_EXAMPLES:-}" == 1 ]]; then
+  kill -9 "$AGENT_PID"; wait "$AGENT_PID" 2>/dev/null || true
+  start_agent NORIX_SANDBOX_DNS=
+  until_is t sql "select sandbox_network and last_seen_at > now() - interval '5 seconds' from nodes where name='one'"
+  export NORIX_API="http://127.0.0.1:$SECOND_PORT" PYTHONPATH="$ROOT/sdk/python/src"
+  python3 "$ROOT/examples/sandbox-agent-demo/agent.py" "$NORIX_SANDBOX_PROJECT" >"$WORK/demo" 2>&1 || fail "the demo: $(cat "$WORK/demo")"
+  grep -q '1 failed' "$WORK/demo" && grep -q '1 passed' "$WORK/demo" && grep -q '"total": 5.0' "$WORK/demo" || fail "the demo: $(cat "$WORK/demo")"
+  log "the demo of an assistant works: $(head -1 "$WORK/demo")"
+  mkdir "$WORK/bin" && ln -s "$NORIX_CLI_BIN" "$WORK/bin/norix"
+  for starter in "$ROOT"/examples/sandbox-templates/*.sh; do
+    PATH="$WORK/bin:$PATH" sh "$starter" "$NORIX_SANDBOX_PROJECT" >"$WORK/starter" 2>&1 || fail "$starter: $(tail -30 "$WORK/starter")"
+    log "$(basename "$starter") builds its template"
+  done
+  until_is 0 there
+fi
 log "ok"

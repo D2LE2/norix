@@ -968,7 +968,7 @@ jobs:
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
           NORIX_SANDBOX_TIERS: container
-        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" NORIX_SANDBOX_TERRAFORM=1 ./test/smoke/sandboxes.sh
+        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" NORIX_SANDBOX_TERRAFORM=1 NORIX_SANDBOX_EXAMPLES=1 ./test/smoke/sandboxes.sh
 
       - name: Sandboxes in gVisor (#389)
         env:
@@ -1199,7 +1199,7 @@ jobs:
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: |
           sudo ./scripts/microvm/fetch.sh
-          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$RUNNER_TEMP/latency.md" ./test/smoke/sandboxes.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$RUNNER_TEMP/latency.md" NORIX_SANDBOX_EXAMPLES=1 ./test/smoke/sandboxes.sh
           { echo '### How fast a sandbox starts (#400)'; cat "$RUNNER_TEMP/latency.md"; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   footprint:
