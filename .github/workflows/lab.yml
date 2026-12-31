@@ -28,4 +28,6 @@ jobs:
           (cd cli && cargo build -q && cp target/debug/norix ../bin/norix) &
           wait; ls -la bin
       - run: sudo ./scripts/microvm/fetch.sh
-      - run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=container microvm" ./test/smoke/sandboxes.sh
+      - run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$PWD/latency.md" ./test/smoke/sandboxes.sh
+      - run: cat latency.md
+        if: always()
