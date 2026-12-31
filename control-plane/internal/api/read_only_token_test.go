@@ -45,6 +45,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		JobService/ListJobs
 		MetricsService/GetClusterMetrics
 		MetricsService/ListAlerts
+		MetricsService/ListLogDrains
 		MetricsService/QueryLogs
 		MetricsService/StreamLogs
 		PreviewService/ListPreviews

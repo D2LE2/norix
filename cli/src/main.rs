@@ -1,6 +1,7 @@
 mod client;
 mod config;
 mod doctor;
+mod drains;
 mod output;
 mod sandbox;
 
@@ -119,6 +120,11 @@ enum Commands {
     Cron {
         #[command(subcommand)]
         command: CronCmd,
+    },
+    /// Send the logs, the metrics and the traces of the apps to another place
+    Drains {
+        #[command(subcommand)]
+        command: drains::DrainsCmd,
     },
     /// Roll back a workload to a release
     Rollback {
@@ -500,6 +506,10 @@ fn run() -> Result<()> {
         Commands::Cron { command } => {
             client.require_token()?;
             run_cron(&client, cli.output, command)?;
+        }
+        Commands::Drains { command } => {
+            client.require_token()?;
+            drains::run(&client, cli.output, command)?;
         }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;

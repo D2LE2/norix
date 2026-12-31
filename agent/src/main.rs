@@ -12,6 +12,8 @@ mod fsutil;
 mod gitssrf;
 mod images;
 mod jobs;
+mod log_drain_send;
+mod log_drains;
 mod managed_db;
 mod managed_db_ops;
 mod microvm;
@@ -266,6 +268,8 @@ async fn main() -> Result<()> {
     if runtime.as_ref().is_some_and(|rt| rt.bin() == "docker") {
         images::start(&config.workdir, client.clone(), Arc::clone(&state));
         let (client, state, workdir) = (client.clone(), Arc::clone(&state), config.workdir.clone());
+        let (client_l, state_l, workdir_l) = (client.clone(), Arc::clone(&state), workdir.clone());
+        tokio::spawn(async move { log_drains::run(client_l, state_l, &workdir_l).await });
         tokio::spawn(async move { sandbox_channel::run(client, state, &workdir).await });
     }
 
@@ -490,6 +494,7 @@ async fn send_heartbeat(
             observed_dbs,
         )
         .await
+        .inspect(|desired| log_drains::wanted(desired.log_drains))
 }
 
 /// Runs `work` and calls `beat` every `every` until it ends. It has its own task, so work that blocks

@@ -19,6 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	MetricsService_ListLogDrains_FullMethodName     = "/v1.MetricsService/ListLogDrains"
+	MetricsService_SaveLogDrain_FullMethodName      = "/v1.MetricsService/SaveLogDrain"
+	MetricsService_DeleteLogDrain_FullMethodName    = "/v1.MetricsService/DeleteLogDrain"
 	MetricsService_StreamLogs_FullMethodName        = "/v1.MetricsService/StreamLogs"
 	MetricsService_GetClusterMetrics_FullMethodName = "/v1.MetricsService/GetClusterMetrics"
 	MetricsService_QueryLogs_FullMethodName         = "/v1.MetricsService/QueryLogs"
@@ -30,6 +33,9 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type MetricsServiceClient interface {
+	ListLogDrains(ctx context.Context, in *ListLogDrainsRequest, opts ...grpc.CallOption) (*ListLogDrainsResponse, error)
+	SaveLogDrain(ctx context.Context, in *SaveLogDrainRequest, opts ...grpc.CallOption) (*SaveLogDrainResponse, error)
+	DeleteLogDrain(ctx context.Context, in *DeleteLogDrainRequest, opts ...grpc.CallOption) (*DeleteLogDrainResponse, error)
 	StreamLogs(ctx context.Context, in *StreamLogsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[StreamLogsResponse], error)
 	GetClusterMetrics(ctx context.Context, in *GetClusterMetricsRequest, opts ...grpc.CallOption) (*GetClusterMetricsResponse, error)
 	QueryLogs(ctx context.Context, in *QueryLogsRequest, opts ...grpc.CallOption) (*QueryLogsResponse, error)
@@ -43,6 +49,36 @@ type metricsServiceClient struct {
 
 func NewMetricsServiceClient(cc grpc.ClientConnInterface) MetricsServiceClient {
 	return &metricsServiceClient{cc}
+}
+
+func (c *metricsServiceClient) ListLogDrains(ctx context.Context, in *ListLogDrainsRequest, opts ...grpc.CallOption) (*ListLogDrainsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLogDrainsResponse)
+	err := c.cc.Invoke(ctx, MetricsService_ListLogDrains_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *metricsServiceClient) SaveLogDrain(ctx context.Context, in *SaveLogDrainRequest, opts ...grpc.CallOption) (*SaveLogDrainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveLogDrainResponse)
+	err := c.cc.Invoke(ctx, MetricsService_SaveLogDrain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *metricsServiceClient) DeleteLogDrain(ctx context.Context, in *DeleteLogDrainRequest, opts ...grpc.CallOption) (*DeleteLogDrainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteLogDrainResponse)
+	err := c.cc.Invoke(ctx, MetricsService_DeleteLogDrain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *metricsServiceClient) StreamLogs(ctx context.Context, in *StreamLogsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[StreamLogsResponse], error) {
@@ -108,6 +144,9 @@ func (c *metricsServiceClient) UpsertAlertRule(ctx context.Context, in *UpsertAl
 // All implementations must embed UnimplementedMetricsServiceServer
 // for forward compatibility.
 type MetricsServiceServer interface {
+	ListLogDrains(context.Context, *ListLogDrainsRequest) (*ListLogDrainsResponse, error)
+	SaveLogDrain(context.Context, *SaveLogDrainRequest) (*SaveLogDrainResponse, error)
+	DeleteLogDrain(context.Context, *DeleteLogDrainRequest) (*DeleteLogDrainResponse, error)
 	StreamLogs(*StreamLogsRequest, grpc.ServerStreamingServer[StreamLogsResponse]) error
 	GetClusterMetrics(context.Context, *GetClusterMetricsRequest) (*GetClusterMetricsResponse, error)
 	QueryLogs(context.Context, *QueryLogsRequest) (*QueryLogsResponse, error)
@@ -123,6 +162,15 @@ type MetricsServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedMetricsServiceServer struct{}
 
+func (UnimplementedMetricsServiceServer) ListLogDrains(context.Context, *ListLogDrainsRequest) (*ListLogDrainsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListLogDrains not implemented")
+}
+func (UnimplementedMetricsServiceServer) SaveLogDrain(context.Context, *SaveLogDrainRequest) (*SaveLogDrainResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveLogDrain not implemented")
+}
+func (UnimplementedMetricsServiceServer) DeleteLogDrain(context.Context, *DeleteLogDrainRequest) (*DeleteLogDrainResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteLogDrain not implemented")
+}
 func (UnimplementedMetricsServiceServer) StreamLogs(*StreamLogsRequest, grpc.ServerStreamingServer[StreamLogsResponse]) error {
 	return status.Error(codes.Unimplemented, "method StreamLogs not implemented")
 }
@@ -157,6 +205,60 @@ func RegisterMetricsServiceServer(s grpc.ServiceRegistrar, srv MetricsServiceSer
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&MetricsService_ServiceDesc, srv)
+}
+
+func _MetricsService_ListLogDrains_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLogDrainsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MetricsServiceServer).ListLogDrains(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MetricsService_ListLogDrains_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MetricsServiceServer).ListLogDrains(ctx, req.(*ListLogDrainsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MetricsService_SaveLogDrain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveLogDrainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MetricsServiceServer).SaveLogDrain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MetricsService_SaveLogDrain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MetricsServiceServer).SaveLogDrain(ctx, req.(*SaveLogDrainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MetricsService_DeleteLogDrain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteLogDrainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MetricsServiceServer).DeleteLogDrain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MetricsService_DeleteLogDrain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MetricsServiceServer).DeleteLogDrain(ctx, req.(*DeleteLogDrainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _MetricsService_StreamLogs_Handler(srv interface{}, stream grpc.ServerStream) error {
@@ -249,6 +351,18 @@ var MetricsService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "v1.MetricsService",
 	HandlerType: (*MetricsServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListLogDrains",
+			Handler:    _MetricsService_ListLogDrains_Handler,
+		},
+		{
+			MethodName: "SaveLogDrain",
+			Handler:    _MetricsService_SaveLogDrain_Handler,
+		},
+		{
+			MethodName: "DeleteLogDrain",
+			Handler:    _MetricsService_DeleteLogDrain_Handler,
+		},
 		{
 			MethodName: "GetClusterMetrics",
 			Handler:    _MetricsService_GetClusterMetrics_Handler,

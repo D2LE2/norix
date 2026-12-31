@@ -229,14 +229,45 @@ fn parse_scp_host(raw: &str) -> Result<String> {
     found.context("git url must be https://, ssh://, or scp-like user@host:path")
 }
 
+/// Where a request that a user asked for can go: the addresses that the name has now, all of them allowed.
+/// `allow` is the list of the panel.
+pub(crate) async fn addresses_outside(
+    host: &str,
+    port: u16,
+    allow: &[String],
+) -> Result<Vec<SocketAddr>> {
+    let host = host.trim_matches(['[', ']']);
+    let found: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
+        .await
+        .with_context(|| format!("the name {host} has no address"))?
+        .collect();
+    if !host_allowlisted(host, allow) {
+        for address in &found {
+            check_ip(address.ip(), allow).with_context(|| format!("{host} cannot be used"))?;
+        }
+    }
+    Ok(found)
+}
+
+/// Addresses of cloud providers that are inside a private range. A range in the allowlist does not open
+/// them, only the address itself. The same list is in the panel.
+const CLOUD_METADATA: [IpAddr; 5] = [
+    IpAddr::V4(Ipv4Addr::new(169, 254, 169, 254)),
+    IpAddr::V4(Ipv4Addr::new(169, 254, 170, 2)),
+    IpAddr::V4(Ipv4Addr::new(100, 100, 100, 200)),
+    IpAddr::V6(Ipv6Addr::new(0xfd00, 0xec2, 0, 0, 0, 0, 0, 0x254)),
+    IpAddr::V6(Ipv6Addr::new(0xfd20, 0xce, 0, 0, 0, 0, 0, 0x254)),
+];
+
 fn check_ip(ip: IpAddr, allowlist: &[String]) -> Result<()> {
+    let ip = ip.to_canonical();
     for entry in allowlist {
         if let Ok(allowed) = IpAddr::from_str(entry) {
             if allowed == ip {
                 return Ok(());
             }
         }
-        if cidr_contains(entry, ip) {
+        if cidr_contains(entry, ip) && !CLOUD_METADATA.contains(&ip) {
             return Ok(());
         }
     }

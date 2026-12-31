@@ -870,6 +870,550 @@ func (x *UpsertAlertRuleResponse) GetRule() *AlertRule {
 	return nil
 }
 
+// A place outside of Norix that receives what the apps write and use (#481). The nodes send it.
+type LogDrain struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Empty: all the projects.
+	ProjectId string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// Empty: all the apps. One of project_id.
+	WorkloadId string `protobuf:"bytes,4,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	Kind       string `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"` // http | syslog | otlp
+	// The server of the address. The path and the keys are never returned.
+	Target string `protobuf:"bytes,6,opt,name=target,proto3" json:"target,omitempty"`
+	Logs   bool   `protobuf:"varint,7,opt,name=logs,proto3" json:"logs,omitempty"`
+	// Only with otlp.
+	Metrics bool `protobuf:"varint,8,opt,name=metrics,proto3" json:"metrics,omitempty"`
+	// Only with otlp and a project. The apps receive the address and its headers in the OTEL_… variables.
+	Traces        bool            `protobuf:"varint,9,opt,name=traces,proto3" json:"traces,omitempty"`
+	Enabled       bool            `protobuf:"varint,10,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	HeaderNames   []string        `protobuf:"bytes,11,rep,name=header_names,json=headerNames,proto3" json:"header_names,omitempty"`
+	Nodes         []*LogDrainNode `protobuf:"bytes,12,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogDrain) Reset() {
+	*x = LogDrain{}
+	mi := &file_v1_metrics_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogDrain) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogDrain) ProtoMessage() {}
+
+func (x *LogDrain) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_metrics_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogDrain.ProtoReflect.Descriptor instead.
+func (*LogDrain) Descriptor() ([]byte, []int) {
+	return file_v1_metrics_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *LogDrain) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LogDrain) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LogDrain) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *LogDrain) GetWorkloadId() string {
+	if x != nil {
+		return x.WorkloadId
+	}
+	return ""
+}
+
+func (x *LogDrain) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *LogDrain) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *LogDrain) GetLogs() bool {
+	if x != nil {
+		return x.Logs
+	}
+	return false
+}
+
+func (x *LogDrain) GetMetrics() bool {
+	if x != nil {
+		return x.Metrics
+	}
+	return false
+}
+
+func (x *LogDrain) GetTraces() bool {
+	if x != nil {
+		return x.Traces
+	}
+	return false
+}
+
+func (x *LogDrain) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *LogDrain) GetHeaderNames() []string {
+	if x != nil {
+		return x.HeaderNames
+	}
+	return nil
+}
+
+func (x *LogDrain) GetNodes() []*LogDrainNode {
+	if x != nil {
+		return x.Nodes
+	}
+	return nil
+}
+
+type LogDrainNode struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	NodeId   string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	NodeName string                 `protobuf:"bytes,2,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
+	// Lines and measures, since the drain exists.
+	Sent int64 `protobuf:"varint,3,opt,name=sent,proto3" json:"sent,omitempty"`
+	// They did not fit in what waits on the node, or the destination refused them.
+	Dropped int64 `protobuf:"varint,4,opt,name=dropped,proto3" json:"dropped,omitempty"`
+	// Deliveries that did not arrive and were tried again.
+	Failed       int64 `protobuf:"varint,5,opt,name=failed,proto3" json:"failed,omitempty"`
+	WaitingBytes int64 `protobuf:"varint,6,opt,name=waiting_bytes,json=waitingBytes,proto3" json:"waiting_bytes,omitempty"`
+	// Empty when the last delivery arrived.
+	LastError     string `protobuf:"bytes,7,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	LastSentAt    int64  `protobuf:"varint,8,opt,name=last_sent_at,json=lastSentAt,proto3" json:"last_sent_at,omitempty"`
+	ReportedAt    int64  `protobuf:"varint,9,opt,name=reported_at,json=reportedAt,proto3" json:"reported_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogDrainNode) Reset() {
+	*x = LogDrainNode{}
+	mi := &file_v1_metrics_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogDrainNode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogDrainNode) ProtoMessage() {}
+
+func (x *LogDrainNode) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_metrics_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogDrainNode.ProtoReflect.Descriptor instead.
+func (*LogDrainNode) Descriptor() ([]byte, []int) {
+	return file_v1_metrics_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *LogDrainNode) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *LogDrainNode) GetNodeName() string {
+	if x != nil {
+		return x.NodeName
+	}
+	return ""
+}
+
+func (x *LogDrainNode) GetSent() int64 {
+	if x != nil {
+		return x.Sent
+	}
+	return 0
+}
+
+func (x *LogDrainNode) GetDropped() int64 {
+	if x != nil {
+		return x.Dropped
+	}
+	return 0
+}
+
+func (x *LogDrainNode) GetFailed() int64 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *LogDrainNode) GetWaitingBytes() int64 {
+	if x != nil {
+		return x.WaitingBytes
+	}
+	return 0
+}
+
+func (x *LogDrainNode) GetLastError() string {
+	if x != nil {
+		return x.LastError
+	}
+	return ""
+}
+
+func (x *LogDrainNode) GetLastSentAt() int64 {
+	if x != nil {
+		return x.LastSentAt
+	}
+	return 0
+}
+
+func (x *LogDrainNode) GetReportedAt() int64 {
+	if x != nil {
+		return x.ReportedAt
+	}
+	return 0
+}
+
+type ListLogDrainsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty: all of them. With a project, also the ones of all the projects.
+	ProjectId     string `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLogDrainsRequest) Reset() {
+	*x = ListLogDrainsRequest{}
+	mi := &file_v1_metrics_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLogDrainsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLogDrainsRequest) ProtoMessage() {}
+
+func (x *ListLogDrainsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_metrics_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLogDrainsRequest.ProtoReflect.Descriptor instead.
+func (*ListLogDrainsRequest) Descriptor() ([]byte, []int) {
+	return file_v1_metrics_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListLogDrainsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+type ListLogDrainsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Drains        []*LogDrain            `protobuf:"bytes,1,rep,name=drains,proto3" json:"drains,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLogDrainsResponse) Reset() {
+	*x = ListLogDrainsResponse{}
+	mi := &file_v1_metrics_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLogDrainsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLogDrainsResponse) ProtoMessage() {}
+
+func (x *ListLogDrainsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_metrics_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLogDrainsResponse.ProtoReflect.Descriptor instead.
+func (*ListLogDrainsResponse) Descriptor() ([]byte, []int) {
+	return file_v1_metrics_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ListLogDrainsResponse) GetDrains() []*LogDrain {
+	if x != nil {
+		return x.Drains
+	}
+	return nil
+}
+
+type SaveLogDrainRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// With an empty id, a new one. target, header_names and nodes do not count.
+	Drain *LogDrain `protobuf:"bytes,1,opt,name=drain,proto3" json:"drain,omitempty"`
+	// http and otlp: a URL. syslog: host:port, always with TLS. Empty when it changes: the same as before.
+	Address string `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	// They replace the ones before. Without address, both stay.
+	Headers map[string]string `protobuf:"bytes,3,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Of http: another key for the signature.
+	NewSigningSecret bool `protobuf:"varint,4,opt,name=new_signing_secret,json=newSigningSecret,proto3" json:"new_signing_secret,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SaveLogDrainRequest) Reset() {
+	*x = SaveLogDrainRequest{}
+	mi := &file_v1_metrics_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveLogDrainRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveLogDrainRequest) ProtoMessage() {}
+
+func (x *SaveLogDrainRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_metrics_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveLogDrainRequest.ProtoReflect.Descriptor instead.
+func (*SaveLogDrainRequest) Descriptor() ([]byte, []int) {
+	return file_v1_metrics_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SaveLogDrainRequest) GetDrain() *LogDrain {
+	if x != nil {
+		return x.Drain
+	}
+	return nil
+}
+
+func (x *SaveLogDrainRequest) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *SaveLogDrainRequest) GetHeaders() map[string]string {
+	if x != nil {
+		return x.Headers
+	}
+	return nil
+}
+
+func (x *SaveLogDrainRequest) GetNewSigningSecret() bool {
+	if x != nil {
+		return x.NewSigningSecret
+	}
+	return false
+}
+
+type SaveLogDrainResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Drain *LogDrain              `protobuf:"bytes,1,opt,name=drain,proto3" json:"drain,omitempty"`
+	// Of http, and only when it is new.
+	SigningSecret string `protobuf:"bytes,2,opt,name=signing_secret,json=signingSecret,proto3" json:"signing_secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveLogDrainResponse) Reset() {
+	*x = SaveLogDrainResponse{}
+	mi := &file_v1_metrics_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveLogDrainResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveLogDrainResponse) ProtoMessage() {}
+
+func (x *SaveLogDrainResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_metrics_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveLogDrainResponse.ProtoReflect.Descriptor instead.
+func (*SaveLogDrainResponse) Descriptor() ([]byte, []int) {
+	return file_v1_metrics_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SaveLogDrainResponse) GetDrain() *LogDrain {
+	if x != nil {
+		return x.Drain
+	}
+	return nil
+}
+
+func (x *SaveLogDrainResponse) GetSigningSecret() string {
+	if x != nil {
+		return x.SigningSecret
+	}
+	return ""
+}
+
+type DeleteLogDrainRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteLogDrainRequest) Reset() {
+	*x = DeleteLogDrainRequest{}
+	mi := &file_v1_metrics_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteLogDrainRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteLogDrainRequest) ProtoMessage() {}
+
+func (x *DeleteLogDrainRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_metrics_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteLogDrainRequest.ProtoReflect.Descriptor instead.
+func (*DeleteLogDrainRequest) Descriptor() ([]byte, []int) {
+	return file_v1_metrics_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *DeleteLogDrainRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteLogDrainResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteLogDrainResponse) Reset() {
+	*x = DeleteLogDrainResponse{}
+	mi := &file_v1_metrics_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteLogDrainResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteLogDrainResponse) ProtoMessage() {}
+
+func (x *DeleteLogDrainResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_v1_metrics_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteLogDrainResponse.ProtoReflect.Descriptor instead.
+func (*DeleteLogDrainResponse) Descriptor() ([]byte, []int) {
+	return file_v1_metrics_proto_rawDescGZIP(), []int{21}
+}
+
 var File_v1_metrics_proto protoreflect.FileDescriptor
 
 const file_v1_metrics_proto_rawDesc = "" +
@@ -943,8 +1487,59 @@ const file_v1_metrics_proto_rawDesc = "" +
 	"\x16UpsertAlertRuleRequest\x12!\n" +
 	"\x04rule\x18\x01 \x01(\v2\r.v1.AlertRuleR\x04rule\"<\n" +
 	"\x17UpsertAlertRuleResponse\x12!\n" +
-	"\x04rule\x18\x01 \x01(\v2\r.v1.AlertRuleR\x04rule2\xe4\x02\n" +
-	"\x0eMetricsService\x12=\n" +
+	"\x04rule\x18\x01 \x01(\v2\r.v1.AlertRuleR\x04rule\"\xc5\x02\n" +
+	"\bLogDrain\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\vworkload_id\x18\x04 \x01(\tR\n" +
+	"workloadId\x12\x12\n" +
+	"\x04kind\x18\x05 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06target\x18\x06 \x01(\tR\x06target\x12\x12\n" +
+	"\x04logs\x18\a \x01(\bR\x04logs\x12\x18\n" +
+	"\ametrics\x18\b \x01(\bR\ametrics\x12\x16\n" +
+	"\x06traces\x18\t \x01(\bR\x06traces\x12\x18\n" +
+	"\aenabled\x18\n" +
+	" \x01(\bR\aenabled\x12!\n" +
+	"\fheader_names\x18\v \x03(\tR\vheaderNames\x12&\n" +
+	"\x05nodes\x18\f \x03(\v2\x10.v1.LogDrainNodeR\x05nodes\"\x91\x02\n" +
+	"\fLogDrainNode\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1b\n" +
+	"\tnode_name\x18\x02 \x01(\tR\bnodeName\x12\x12\n" +
+	"\x04sent\x18\x03 \x01(\x03R\x04sent\x12\x18\n" +
+	"\adropped\x18\x04 \x01(\x03R\adropped\x12\x16\n" +
+	"\x06failed\x18\x05 \x01(\x03R\x06failed\x12#\n" +
+	"\rwaiting_bytes\x18\x06 \x01(\x03R\fwaitingBytes\x12\x1d\n" +
+	"\n" +
+	"last_error\x18\a \x01(\tR\tlastError\x12 \n" +
+	"\flast_sent_at\x18\b \x01(\x03R\n" +
+	"lastSentAt\x12\x1f\n" +
+	"\vreported_at\x18\t \x01(\x03R\n" +
+	"reportedAt\"5\n" +
+	"\x14ListLogDrainsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\"=\n" +
+	"\x15ListLogDrainsResponse\x12$\n" +
+	"\x06drains\x18\x01 \x03(\v2\f.v1.LogDrainR\x06drains\"\xfd\x01\n" +
+	"\x13SaveLogDrainRequest\x12\"\n" +
+	"\x05drain\x18\x01 \x01(\v2\f.v1.LogDrainR\x05drain\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12>\n" +
+	"\aheaders\x18\x03 \x03(\v2$.v1.SaveLogDrainRequest.HeadersEntryR\aheaders\x12,\n" +
+	"\x12new_signing_secret\x18\x04 \x01(\bR\x10newSigningSecret\x1a:\n" +
+	"\fHeadersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"a\n" +
+	"\x14SaveLogDrainResponse\x12\"\n" +
+	"\x05drain\x18\x01 \x01(\v2\f.v1.LogDrainR\x05drain\x12%\n" +
+	"\x0esigning_secret\x18\x02 \x01(\tR\rsigningSecret\"'\n" +
+	"\x15DeleteLogDrainRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
+	"\x16DeleteLogDrainResponse2\xb6\x04\n" +
+	"\x0eMetricsService\x12D\n" +
+	"\rListLogDrains\x12\x18.v1.ListLogDrainsRequest\x1a\x19.v1.ListLogDrainsResponse\x12A\n" +
+	"\fSaveLogDrain\x12\x17.v1.SaveLogDrainRequest\x1a\x18.v1.SaveLogDrainResponse\x12G\n" +
+	"\x0eDeleteLogDrain\x12\x19.v1.DeleteLogDrainRequest\x1a\x1a.v1.DeleteLogDrainResponse\x12=\n" +
 	"\n" +
 	"StreamLogs\x12\x15.v1.StreamLogsRequest\x1a\x16.v1.StreamLogsResponse0\x01\x12P\n" +
 	"\x11GetClusterMetrics\x12\x1c.v1.GetClusterMetricsRequest\x1a\x1d.v1.GetClusterMetricsResponse\x128\n" +
@@ -966,7 +1561,7 @@ func file_v1_metrics_proto_rawDescGZIP() []byte {
 	return file_v1_metrics_proto_rawDescData
 }
 
-var file_v1_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_v1_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_v1_metrics_proto_goTypes = []any{
 	(*StreamLogsRequest)(nil),         // 0: v1.StreamLogsRequest
 	(*StreamLogsResponse)(nil),        // 1: v1.StreamLogsResponse
@@ -982,31 +1577,51 @@ var file_v1_metrics_proto_goTypes = []any{
 	(*ListAlertsResponse)(nil),        // 11: v1.ListAlertsResponse
 	(*UpsertAlertRuleRequest)(nil),    // 12: v1.UpsertAlertRuleRequest
 	(*UpsertAlertRuleResponse)(nil),   // 13: v1.UpsertAlertRuleResponse
-	nil,                               // 14: v1.MetricSample.LabelsEntry
+	(*LogDrain)(nil),                  // 14: v1.LogDrain
+	(*LogDrainNode)(nil),              // 15: v1.LogDrainNode
+	(*ListLogDrainsRequest)(nil),      // 16: v1.ListLogDrainsRequest
+	(*ListLogDrainsResponse)(nil),     // 17: v1.ListLogDrainsResponse
+	(*SaveLogDrainRequest)(nil),       // 18: v1.SaveLogDrainRequest
+	(*SaveLogDrainResponse)(nil),      // 19: v1.SaveLogDrainResponse
+	(*DeleteLogDrainRequest)(nil),     // 20: v1.DeleteLogDrainRequest
+	(*DeleteLogDrainResponse)(nil),    // 21: v1.DeleteLogDrainResponse
+	nil,                               // 22: v1.MetricSample.LabelsEntry
+	nil,                               // 23: v1.SaveLogDrainRequest.HeadersEntry
 }
 var file_v1_metrics_proto_depIdxs = []int32{
-	14, // 0: v1.MetricSample.labels:type_name -> v1.MetricSample.LabelsEntry
+	22, // 0: v1.MetricSample.labels:type_name -> v1.MetricSample.LabelsEntry
 	2,  // 1: v1.GetClusterMetricsResponse.samples:type_name -> v1.MetricSample
 	5,  // 2: v1.QueryLogsResponse.segments:type_name -> v1.LogSegment
 	8,  // 3: v1.ListAlertsResponse.rules:type_name -> v1.AlertRule
 	9,  // 4: v1.ListAlertsResponse.events:type_name -> v1.ObservabilityAlertEvent
 	8,  // 5: v1.UpsertAlertRuleRequest.rule:type_name -> v1.AlertRule
 	8,  // 6: v1.UpsertAlertRuleResponse.rule:type_name -> v1.AlertRule
-	0,  // 7: v1.MetricsService.StreamLogs:input_type -> v1.StreamLogsRequest
-	3,  // 8: v1.MetricsService.GetClusterMetrics:input_type -> v1.GetClusterMetricsRequest
-	6,  // 9: v1.MetricsService.QueryLogs:input_type -> v1.QueryLogsRequest
-	10, // 10: v1.MetricsService.ListAlerts:input_type -> v1.ListAlertsRequest
-	12, // 11: v1.MetricsService.UpsertAlertRule:input_type -> v1.UpsertAlertRuleRequest
-	1,  // 12: v1.MetricsService.StreamLogs:output_type -> v1.StreamLogsResponse
-	4,  // 13: v1.MetricsService.GetClusterMetrics:output_type -> v1.GetClusterMetricsResponse
-	7,  // 14: v1.MetricsService.QueryLogs:output_type -> v1.QueryLogsResponse
-	11, // 15: v1.MetricsService.ListAlerts:output_type -> v1.ListAlertsResponse
-	13, // 16: v1.MetricsService.UpsertAlertRule:output_type -> v1.UpsertAlertRuleResponse
-	12, // [12:17] is the sub-list for method output_type
-	7,  // [7:12] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	15, // 7: v1.LogDrain.nodes:type_name -> v1.LogDrainNode
+	14, // 8: v1.ListLogDrainsResponse.drains:type_name -> v1.LogDrain
+	14, // 9: v1.SaveLogDrainRequest.drain:type_name -> v1.LogDrain
+	23, // 10: v1.SaveLogDrainRequest.headers:type_name -> v1.SaveLogDrainRequest.HeadersEntry
+	14, // 11: v1.SaveLogDrainResponse.drain:type_name -> v1.LogDrain
+	16, // 12: v1.MetricsService.ListLogDrains:input_type -> v1.ListLogDrainsRequest
+	18, // 13: v1.MetricsService.SaveLogDrain:input_type -> v1.SaveLogDrainRequest
+	20, // 14: v1.MetricsService.DeleteLogDrain:input_type -> v1.DeleteLogDrainRequest
+	0,  // 15: v1.MetricsService.StreamLogs:input_type -> v1.StreamLogsRequest
+	3,  // 16: v1.MetricsService.GetClusterMetrics:input_type -> v1.GetClusterMetricsRequest
+	6,  // 17: v1.MetricsService.QueryLogs:input_type -> v1.QueryLogsRequest
+	10, // 18: v1.MetricsService.ListAlerts:input_type -> v1.ListAlertsRequest
+	12, // 19: v1.MetricsService.UpsertAlertRule:input_type -> v1.UpsertAlertRuleRequest
+	17, // 20: v1.MetricsService.ListLogDrains:output_type -> v1.ListLogDrainsResponse
+	19, // 21: v1.MetricsService.SaveLogDrain:output_type -> v1.SaveLogDrainResponse
+	21, // 22: v1.MetricsService.DeleteLogDrain:output_type -> v1.DeleteLogDrainResponse
+	1,  // 23: v1.MetricsService.StreamLogs:output_type -> v1.StreamLogsResponse
+	4,  // 24: v1.MetricsService.GetClusterMetrics:output_type -> v1.GetClusterMetricsResponse
+	7,  // 25: v1.MetricsService.QueryLogs:output_type -> v1.QueryLogsResponse
+	11, // 26: v1.MetricsService.ListAlerts:output_type -> v1.ListAlertsResponse
+	13, // 27: v1.MetricsService.UpsertAlertRule:output_type -> v1.UpsertAlertRuleResponse
+	20, // [20:28] is the sub-list for method output_type
+	12, // [12:20] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_v1_metrics_proto_init() }
@@ -1020,7 +1635,7 @@ func file_v1_metrics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_v1_metrics_proto_rawDesc), len(file_v1_metrics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -90,7 +90,79 @@ message UpsertAlertRuleResponse {
   AlertRule rule = 1;
 }
 
+// A place outside of Norix that receives what the apps write and use (#481). The nodes send it.
+message LogDrain {
+  string id = 1;
+  string name = 2;
+  // Empty: all the projects.
+  string project_id = 3;
+  // Empty: all the apps. One of project_id.
+  string workload_id = 4;
+  string kind = 5; // http | syslog | otlp
+  // The server of the address. The path and the keys are never returned.
+  string target = 6;
+  bool logs = 7;
+  // Only with otlp.
+  bool metrics = 8;
+  // Only with otlp and a project. The apps receive the address and its headers in the OTEL_… variables.
+  bool traces = 9;
+  bool enabled = 10;
+  repeated string header_names = 11;
+  repeated LogDrainNode nodes = 12;
+}
+
+message LogDrainNode {
+  string node_id = 1;
+  string node_name = 2;
+  // Lines and measures, since the drain exists.
+  int64 sent = 3;
+  // They did not fit in what waits on the node, or the destination refused them.
+  int64 dropped = 4;
+  // Deliveries that did not arrive and were tried again.
+  int64 failed = 5;
+  int64 waiting_bytes = 6;
+  // Empty when the last delivery arrived.
+  string last_error = 7;
+  int64 last_sent_at = 8;
+  int64 reported_at = 9;
+}
+
+message ListLogDrainsRequest {
+  // Empty: all of them. With a project, also the ones of all the projects.
+  string project_id = 1;
+}
+
+message ListLogDrainsResponse {
+  repeated LogDrain drains = 1;
+}
+
+message SaveLogDrainRequest {
+  // With an empty id, a new one. target, header_names and nodes do not count.
+  LogDrain drain = 1;
+  // http and otlp: a URL. syslog: host:port, always with TLS. Empty when it changes: the same as before.
+  string address = 2;
+  // They replace the ones before. Without address, both stay.
+  map<string, string> headers = 3;
+  // Of http: another key for the signature.
+  bool new_signing_secret = 4;
+}
+
+message SaveLogDrainResponse {
+  LogDrain drain = 1;
+  // Of http, and only when it is new.
+  string signing_secret = 2;
+}
+
+message DeleteLogDrainRequest {
+  string id = 1;
+}
+
+message DeleteLogDrainResponse {}
+
 service MetricsService {
+  rpc ListLogDrains(ListLogDrainsRequest) returns (ListLogDrainsResponse);
+  rpc SaveLogDrain(SaveLogDrainRequest) returns (SaveLogDrainResponse);
+  rpc DeleteLogDrain(DeleteLogDrainRequest) returns (DeleteLogDrainResponse);
   rpc StreamLogs(StreamLogsRequest) returns (stream StreamLogsResponse);
   rpc GetClusterMetrics(GetClusterMetricsRequest) returns (GetClusterMetricsResponse);
   rpc QueryLogs(QueryLogsRequest) returns (QueryLogsResponse);
