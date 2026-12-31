@@ -115,7 +115,7 @@ stateDiagram-v2
 | Qué | Qué pasa |
 |---|---|
 | El agent del nodo arranca de nuevo | Los sandboxes siguen, y él los encuentra. En una micro-VM siguen también los programas en segundo plano y las terminales con nombre |
-| El servidor del nodo arranca de nuevo | Sus sandboxes arrancan otra vez con sus archivos. Sus programas, no |
+| El servidor del nodo arranca de nuevo | Sus sandboxes arrancan otra vez con sus archivos. Sus programas, no. Si se fue la luz, puede perderse lo escrito en los últimos segundos, como en cualquier ordenador |
 | El panel arranca de nuevo | En los sandboxes no cambia nada |
 | El nodo no responde | El sandbox lo dice, y puede seguir vivo allí. Cuando el nodo vuelve, sigue |
 | El nodo no vuelve | Sus sandboxes terminan a su hora. Si prefieres que empiecen de nuevo en otro nodo, **sin sus archivos**, pon `NORIX_SANDBOX_NODE_LOSS_MINUTES` en el panel. Solo se mueven a un nodo con el mismo aislamiento, los que tienen volúmenes esperan a su nodo, y el nodo viejo elimina su copia cuando vuelve |
@@ -235,7 +235,7 @@ norix sandbox volume rm data
 - Está en un nodo, y sus sandboxes arrancan ahí. Es para micro-VM, o para contenedores y gVisor, y nunca para los dos: el nodo no abre un disco que ha escrito una micro-VM. `--isolation` lo elige, con las mismas palabras que en un sandbox; sin él, es para el mejor que haya.
 - **Copia de seguridad**: `norix sandbox volume create --project <project-id> --name data-lunes --from data` hace otro volumen con sus archivos, en el mismo nodo, cuando ningún sandbox lo tiene. Para guardar los archivos fuera del nodo, arranca un sandbox con el volumen y sácalos con `norix sandbox cp`.
 - Tiene su tamaño desde el principio (1024 MB, o `--size-mb`), y cuenta entero en el disco de la cuota del equipo. En el nodo ocupa lo que ocupan sus archivos. Una organización tiene como mucho 100.
-- Si eliminas el nodo, pierdes sus volúmenes. La copia de un sandbox no tiene lo que hay en sus volúmenes, y uno con volúmenes no se puede copiar con su memoria.
+- Un nodo con volúmenes no se puede eliminar mientras responde: elimínalos antes. Si pierdes el servidor, pierdes sus volúmenes. La copia de un sandbox no tiene lo que hay en sus volúmenes, y uno con volúmenes no se puede copiar con su memoria.
 - No están cifrados en el disco del nodo.
 
 ## Qué ha pasado y cuánto usa

@@ -115,7 +115,7 @@ stateDiagram-v2
 | What | What happens |
 |---|---|
 | The agent of the node starts again | The sandboxes go on, and it finds them. In a micro-VM the programs in the background and the terminals with a name go on too |
-| The server of the node starts again | Its sandboxes start again with their files. Their programs do not |
+| The server of the node starts again | Its sandboxes start again with their files. Their programs do not. If it lost its power, what was written in the last seconds can be lost, as in any computer |
 | The panel starts again | Nothing changes in the sandboxes |
 | The node does not answer | The sandbox says so and may be alive there. When the node is back, it goes on |
 | The node does not come back | Its sandboxes end at their time. If you prefer that they start again in another node, **without their files**, set `NORIX_SANDBOX_NODE_LOSS_MINUTES` in the panel. They only move to a node with the same isolation, and the ones with volumes wait for their node, and the old node removes its copy when it comes back |
@@ -235,7 +235,7 @@ norix sandbox volume rm data
 - It is in one node, and its sandboxes start there. It is for micro-VMs, or for containers and gVisor, and never for both: the node does not open a disk that a micro-VM wrote. `--isolation` chooses, with the same words as for a sandbox; without it, it is for the best one that there is.
 - **Backup**: `norix sandbox volume create --project <project-id> --name data-monday --from data` makes another volume with its files, in the same node, when no sandbox has it. To keep the files outside of the node, start a sandbox with the volume and take them with `norix sandbox cp`.
 - It has its size from the start (1024 MB, or `--size-mb`), and it counts whole in the disk of the quota of the team. In the node it takes what its files take. An organization has at most 100.
-- Deleting the node loses its volumes. A copy of a sandbox does not have what is in its volumes, and one with volumes cannot be copied with its memory.
+- A node with volumes cannot be deleted while it answers: delete them first. If the server is lost, its volumes are lost. A copy of a sandbox does not have what is in its volumes, and one with volumes cannot be copied with its memory.
 - They are not encrypted in the disk of the node.
 
 ## What happened and what it uses

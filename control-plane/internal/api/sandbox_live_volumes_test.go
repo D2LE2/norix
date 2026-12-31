@@ -19,9 +19,7 @@ func TestLiveSandboxVolumes(t *testing.T) {
 			}
 			made := s.do("CreateSandboxVolume", body)["volume"].(object)
 			id := made["id"].(string)
-			s.Cleanup(func() {
-				s.request("POST", "/api/v1.SandboxService/DeleteSandboxVolume", strings.NewReader(`{"id":"`+id+`"}`)).Body.Close()
-			})
+			s.atTheEnd("DeleteSandboxVolume", id)
 			if made["state"] != "ready" {
 				s.Errorf("volume: %v", made)
 			}
