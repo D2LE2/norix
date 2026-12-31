@@ -104,7 +104,12 @@ func (service ProjectService) DeployAppTemplate(ctx context.Context, request *pa
 		ProbeSpec:        db.ProbeSpec{Readiness: db.ProbeConfig{Type: tpl.Readiness}},
 	}
 	actor := db.AuditActor{UserID: identity.UserID, Email: identity.Email}
-	databaseID := ""
+	databaseID, done := "", false
+	defer func() {
+		if databaseID != "" && !done { // without its app, nobody would know what it is for
+			_, _ = db.DeleteManagedDatabase(context.WithoutCancel(ctx), service.pool, identity.OrganizationID, databaseID)
+		}
+	}()
 	if tpl.NeedsDatabase(request.GetEnvOverrides()) {
 		var address string
 		databaseID, address, err = db.CreateDatabaseForApp(ctx, service.pool, identity.OrganizationID, &workload, tpl.Database, actor)
@@ -126,9 +131,7 @@ func (service ProjectService) DeployAppTemplate(ctx context.Context, request *pa
 		}
 	}
 	created, err := db.CreateWorkload(ctx, service.pool, identity.OrganizationID, workload, actor)
-	if err != nil && databaseID != "" { // without its app, nobody would know what it is for
-		_, _ = db.DeleteManagedDatabase(context.WithoutCancel(ctx), service.pool, identity.OrganizationID, databaseID)
-	}
+	done = err == nil
 	if err != nil {
 		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrEnvironmentInvalid) {
 			return nil, invalidArgument(err.Error())
