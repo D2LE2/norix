@@ -31,7 +31,7 @@ provider "norix" {
 | `norix_domain` | Asigna hostname; necesita `project_id` para Read |
 | `norix_join_token` | Clave para añadir un nodo |
 | `norix_node` | Rol, zona, etiquetas y pausa (`cordoned`) de un nodo conectado. Lo que no escribes se queda como está. Destruirlo quita el nodo de Norix |
-| `norix_database` | PostgreSQL, MySQL o Redis, con sus copias. Espera hasta que acepta conexiones. Mira [Bases de datos](#bases-de-datos) |
+| `norix_database` | PostgreSQL, MySQL, MariaDB o Redis, con sus copias. Espera hasta que acepta conexiones. Mira [Bases de datos](#bases-de-datos) |
 | `norix_shared_variable` | Una variable para varias apps: de la organización, un equipo, un proyecto o un entorno |
 
 Data: `data.norix_nodes`.

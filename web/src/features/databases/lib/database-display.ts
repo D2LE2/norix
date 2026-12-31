@@ -4,6 +4,7 @@ import type { MessageKey } from '../../../shared/i18n'
 export const DB_CATALOG = [
   { engine: ManagedDatabaseEngine.POSTGRES, label: 'PostgreSQL 16', key: 'postgres' },
   { engine: ManagedDatabaseEngine.MYSQL, label: 'MySQL 8', key: 'mysql' },
+  { engine: ManagedDatabaseEngine.MARIADB, label: 'MariaDB 11', key: 'mariadb' },
   { engine: ManagedDatabaseEngine.REDIS, label: 'Redis 7', key: 'redis' },
 ] as const
 

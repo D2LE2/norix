@@ -39,7 +39,7 @@ func engineFromString(engine string) (string, error) {
 // NormalizeManagedEngine validates the S10 1-click catalog.
 func NormalizeManagedEngine(engine string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(engine)) {
-	case "postgres", "mysql", "redis", "mongodb":
+	case "postgres", "mysql", "mariadb", "redis", "mongodb":
 		return strings.ToLower(strings.TrimSpace(engine)), nil
 	default:
 		return "", fmt.Errorf("unsupported database engine")
@@ -57,6 +57,8 @@ func CatalogImageForEngine(engine string) (string, error) {
 		return "postgres:16-alpine", nil
 	case "mysql":
 		return "mysql:8.4", nil
+	case "mariadb":
+		return "mariadb:11.8", nil
 	case "redis":
 		return "redis:7-alpine", nil
 	case "mongodb":
@@ -93,7 +95,7 @@ func CreateManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, pr
 		return ManagedDatabase{}, fmt.Errorf("project and name are required")
 	}
 	if engine == "mongodb" {
-		return ManagedDatabase{}, fmt.Errorf("Norix does not create MongoDB databases: this is not implemented; use postgres, mysql or redis")
+		return ManagedDatabase{}, fmt.Errorf("Norix does not create MongoDB databases: this is not implemented; use postgres, mysql, mariadb or redis")
 	}
 	password := randomPassword(24)
 	secret, err := buildManagedSecret(engine, name, password)

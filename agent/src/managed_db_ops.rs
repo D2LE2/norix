@@ -31,6 +31,9 @@ const PG_RESTORE: &str = r#"exec pg_restore -U "$POSTGRES_USER" --single-transac
 const MYSQL_DUMP: &str = r#"MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -u root --single-transaction --routines --triggers --events --set-gtid-purged=OFF "$MYSQL_DATABASE""#;
 const MYSQL_RESTORE: &str =
     r#"MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -u root "$MYSQL_DATABASE""#;
+const MARIADB_DUMP: &str = r#"MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mariadb-dump -u root --single-transaction --routines --triggers --events "$MYSQL_DATABASE""#;
+const MARIADB_RESTORE: &str =
+    r#"MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mariadb -u root "$MYSQL_DATABASE""#;
 /// Not to stdout: there, redis-cli leaves a mark of the replication protocol at the end, and Redis
 /// refuses the file.
 const REDIS_DUMP: &str =
@@ -245,7 +248,8 @@ impl Job {
                     .await
                     .context("the database was not changed")?;
             }
-            "mysql" => self.restore_mysql(file).await?,
+            "mysql" => self.restore_mysql(MYSQL_RESTORE, file).await?,
+            "mariadb" => self.restore_mysql(MARIADB_RESTORE, file).await?,
             "redis" => self.restore_redis(file).await?,
             other => bail!("cannot restore {other}"),
         }
@@ -257,6 +261,7 @@ impl Job {
         let script = match self.desired.engine.as_str() {
             "postgres" => PG_DUMP,
             "mysql" => MYSQL_DUMP,
+            "mariadb" => MARIADB_DUMP,
             "redis" => REDIS_DUMP,
             other => bail!("cannot back up {other}"),
         };
@@ -268,15 +273,15 @@ impl Job {
             "postgres" => self.exec(PG_CHECK, Some(file), None).await,
             // Works too when a restore stopped in the middle and Redis is down.
             "redis" => self.on_volume(REDIS_CHECK, Some(file)).await,
-            // mysqldump writes this line only when it reaches the end.
-            "mysql" if ends_with_marker(file, b"-- Dump completed")? => Ok(()),
+            // The two programs write this line only when they reach the end.
+            "mysql" | "mariadb" if ends_with_marker(file, b"-- Dump completed")? => Ok(()),
             _ => bail!("the backup is not complete"),
         };
         result.context("the backup is not valid")
     }
 
-    /// MySQL cannot undo a DROP TABLE, so a copy of the current data goes back if the import fails.
-    async fn restore_mysql(&self, file: &Path) -> Result<()> {
+    /// MySQL and MariaDB cannot undo a DROP TABLE, so a copy of the current data goes back if the import fails.
+    async fn restore_mysql(&self, import: &str, file: &Path) -> Result<()> {
         let before = self
             .dir
             .join(format!("before-{}.sql", self.desired.operation_id));
@@ -287,8 +292,8 @@ impl Job {
             self.check(&partial).await?;
             std::fs::rename(&partial, &before)?;
         }
-        if let Err(error) = self.exec(MYSQL_RESTORE, Some(file), None).await {
-            return match self.exec(MYSQL_RESTORE, Some(&before), None).await {
+        if let Err(error) = self.exec(import, Some(file), None).await {
+            return match self.exec(import, Some(&before), None).await {
                 Ok(()) => {
                     let _ = std::fs::remove_file(&before);
                     Err(error.context("the previous data is back"))

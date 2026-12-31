@@ -1162,7 +1162,7 @@ export type DesiredManagedDatabase = Message<"v1.DesiredManagedDatabase"> & {
   name: string;
 
   /**
-   * postgres | mysql | redis
+   * postgres | mysql | mariadb | redis
    *
    * @generated from field: string engine = 4;
    */

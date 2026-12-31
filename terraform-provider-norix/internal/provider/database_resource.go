@@ -61,7 +61,7 @@ func (r *databaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()},
 			},
 			"name":   schema.StringAttribute{Required: true, PlanModifiers: fixed},
-			"engine": schema.StringAttribute{Required: true, PlanModifiers: fixed, MarkdownDescription: "`postgres`, `mysql` or `redis`."},
+			"engine": schema.StringAttribute{Required: true, PlanModifiers: fixed, MarkdownDescription: "`postgres`, `mysql`, `mariadb` or `redis`."},
 			"backup_schedule": schema.StringAttribute{
 				Optional: true, Computed: true, Default: stringdefault.StaticString(""),
 				MarkdownDescription: "Five fields of crontab in UTC, such as `0 3 * * *`. **Empty: no automatic backups.**",

@@ -40,7 +40,7 @@ resource "norix_workload" "web" {
 
 ### Required
 
-- `engine` (String) `postgres`, `mysql` or `redis`.
+- `engine` (String) `postgres`, `mysql`, `mariadb` or `redis`.
 - `name` (String)
 - `project_id` (String)
 

@@ -33,7 +33,7 @@ provider "norix" {
 | `norix_domain` | Assign hostname; needs `project_id` for Read |
 | `norix_join_token` | Key to add a node (sensitive) |
 | `norix_node` | Role, zone, labels and pause (`cordoned`) of a node that is connected. What you do not write stays as it is. Destroying it removes the node from Norix |
-| `norix_database` | PostgreSQL, MySQL or Redis, with its backups. Waits until it accepts connections. See [Databases](#databases) |
+| `norix_database` | PostgreSQL, MySQL, MariaDB or Redis, with its backups. Waits until it accepts connections. See [Databases](#databases) |
 | `norix_shared_variable` | A variable for several apps: of the organization, a team, a project or an environment |
 
 Data: `data.norix_nodes`.

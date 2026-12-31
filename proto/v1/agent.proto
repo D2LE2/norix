@@ -284,7 +284,7 @@ message DesiredManagedDatabase {
   string id = 1;
   string project_id = 2;
   string name = 3;
-  string engine = 4; // postgres | mysql | redis
+  string engine = 4; // postgres | mysql | mariadb | redis
   string image = 5;
   map<string, string> env_vars = 6;
   repeated string command = 7;

@@ -1,6 +1,6 @@
 # Bases de datos
 
-**Databases** gestiona instancias de **bases de datos de app** (Postgres, MySQL, Redis) que Norix ejecuta como contenedores en un worker.
+**Databases** gestiona instancias de **bases de datos de app** (PostgreSQL, MySQL, MariaDB, Redis) que Norix ejecuta como contenedores en un worker.
 
 ## Crear
 
@@ -52,7 +52,10 @@ Owner/admin (roles mutadores) pueden eliminarla en **Ajustes**, escribiendo su n
 |---|---|---|
 | PostgreSQL | `postgres:16-alpine` | puerto host → 5432 |
 | MySQL | `mysql:8.4` | → 3306 |
+| MariaDB | `mariadb:11.8` | → 3306 |
 | Redis | `redis:7-alpine` | → 6379 |
+
+**¿MySQL o MariaDB?** Usa la que pida tu app. Si acepta las dos, MariaDB necesita menos memoria: 92 MiB con una base de datos vacía, y MySQL 425 MiB (medido el 2026-12-31, con 4 núcleos). No son el mismo programa, y la copia de una no vale para la otra. La dirección de las dos empieza por `mysql://`, que es lo que leen casi todas las librerías.
 
 Norix no crea bases de datos MongoDB. Puedes ejecutar una como app o en un [stack de Compose](./compose-stacks.md).
 
@@ -60,8 +63,8 @@ Norix no crea bases de datos MongoDB. Puedes ejecutar una como app o en un [stac
 
 Abre la base de datos → **Copias** → **Hacer una copia ahora**. La página muestra cuándo termina, cuánto ocupa o por qué ha fallado.
 
-- El agent hace la copia en el servidor de la base de datos, con la herramienta de cada motor (`pg_dump`, `mysqldump`, `redis-cli --rdb`).
-- El fichero cuenta como copia solo después de comprobarlo. PostgreSQL lo lee entero, Redis comprueba su suma de control y en MySQL Norix busca la línea que `mysqldump` escribe al final.
+- El agent hace la copia en el servidor de la base de datos, con la herramienta de cada motor (`pg_dump`, `mysqldump`, `mariadb-dump`, `redis-cli --rdb`).
+- El fichero cuenta como copia solo después de comprobarlo. PostgreSQL lo lee entero, Redis comprueba su suma de control y en MySQL y MariaDB Norix busca la línea que `mysqldump` escribe al final.
 - Los ficheros están en `db-backups/`, dentro del directorio de trabajo del agent (`NORIX_AGENT_WORKDIR`), y solo puede leerlos el usuario del agent. **Un fichero en el mismo servidor no te protege si pierdes el servidor**, así que [guárdalas también fuera](./ops.md#dónde-se-guardan).
 
 ### Copias automáticas
@@ -102,10 +105,10 @@ Pulsa **Restaurar** junto a una copia. Lo guardado después de esa copia se pier
 | Motor | Durante la restauración | Si falla |
 |---|---|---|
 | PostgreSQL | La base de datos sigue en marcha | No cambia nada: es una sola transacción |
-| MySQL | Sigue en marcha, y las apps pueden verla a medio restaurar | Norix recupera una copia que hace antes de empezar |
+| MySQL, MariaDB | Sigue en marcha, y las apps pueden verla a medio restaurar | Norix recupera una copia que hace antes de empezar |
 | Redis | Se para unos segundos | Norix recupera los datos anteriores |
 
-En PostgreSQL y MySQL, las tablas creadas después de la copia se quedan. Si alguna depende de una tabla de la copia, PostgreSQL rechaza la restauración y dice cuál.
+En PostgreSQL, MySQL y MariaDB, las tablas creadas después de la copia se quedan. Si alguna depende de una tabla de la copia, PostgreSQL rechaza la restauración y dice cuál.
 
 ### Copias hechas antes de la 1.0.0-rc.1
 

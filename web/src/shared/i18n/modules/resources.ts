@@ -28,6 +28,7 @@ export const en = {
   'create.compose': 'Compose file',
   'create.composeDesc': 'Several services together, from a repository.',
   'create.postgresDesc': 'For most apps. With automatic backups.',
+  'create.mariadbDesc': 'Like MySQL, and free software. With automatic backups.',
   'create.mysqlDesc': 'For WordPress and apps that ask for it. With automatic backups.',
   'create.redisDesc': 'Cache, queues and sessions. With automatic backups.',
   'create.svc.gitea': 'Your own Git server, with a web page.',

@@ -7,7 +7,7 @@ import (
 
 // Every local user can read the arguments of a process (#370).
 func TestManagedDBPasswordIsNotInTheCommand(t *testing.T) {
-	for _, engine := range []string{"postgres", "mysql", "redis"} {
+	for _, engine := range []string{"postgres", "mysql", "mariadb", "redis"} {
 		_, env, cmd, _, _, err := engineRuntimeSpec(engine, "app", "s3cret-password")
 		if err != nil {
 			t.Fatal(err)
