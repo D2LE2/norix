@@ -19,6 +19,8 @@ Official documentation for **people who run apps on Norix** — after the panel 
 3. [Projects & apps](./projects-workloads.md)
 3b. [Environments & shared variables](./environments-variables.md) — merge order, secrets, usage
 3c. [Variable stores](./variable-stores.md) — scoped stores overview
+3d. [Secrets from Vault or AWS](./external-secrets.md) — a variable says where the secret is (Beta)
+3e. [Enter a cloud without saved keys](./workload-identity.md) — a token for each app, for AWS, Google Cloud or Vault (Beta)
 3d. [App templates](./app-templates.md) — one-click catalog (#54)
 3e. [New resource: Norix and Coolify](./new-resource-vs-coolify.md) — what is alike, what is different and what is missing
 4. [Deploying](./deploying.md) — image, Git, Compose
@@ -46,6 +48,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 9b. [Preview environments](./previews.md) — PR → unique URL (#21)
 10. [Ops & backups](./ops.md)
 10a. [Logs and metrics outside of Norix](./log-drains.md) — Loki, Datadog, syslog, OpenTelemetry (Beta)
+10b. [Send the audit log to another system](./audit-export.md) — a SIEM or a bucket (Beta)
 10b. [Scale limits](./scale-limits.md) — configurable hard caps (#45)
 10b2. [Autoscaler](./autoscaler.md) — HPA CPU/mem/RPS + UI (#49)
 10b3. [Wasm runtime](./wasm.md) — OCI → Wasmtime + edge (Experimental)

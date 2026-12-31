@@ -34,6 +34,8 @@ export type SandboxOptions = {
   egressAllow?: string[];
   env?: Record<string, string>;
   secrets?: Record<string, string>;
+  /** Gives it a token to enter a cloud: "sts.amazonaws.com" for AWS. */
+  identityAudience?: string;
 };
 
 export type RunOptions = {

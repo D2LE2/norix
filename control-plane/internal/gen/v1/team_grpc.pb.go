@@ -19,6 +19,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	TeamService_ListSecretStores_FullMethodName                 = "/v1.TeamService/ListSecretStores"
+	TeamService_SaveSecretStore_FullMethodName                  = "/v1.TeamService/SaveSecretStore"
+	TeamService_DeleteSecretStore_FullMethodName                = "/v1.TeamService/DeleteSecretStore"
+	TeamService_CheckSecretStore_FullMethodName                 = "/v1.TeamService/CheckSecretStore"
+	TeamService_RedeploySecretStoreApps_FullMethodName          = "/v1.TeamService/RedeploySecretStoreApps"
 	TeamService_ListTeams_FullMethodName                        = "/v1.TeamService/ListTeams"
 	TeamService_CreateTeam_FullMethodName                       = "/v1.TeamService/CreateTeam"
 	TeamService_AddTeamMember_FullMethodName                    = "/v1.TeamService/AddTeamMember"
@@ -42,6 +47,11 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type TeamServiceClient interface {
+	ListSecretStores(ctx context.Context, in *ListSecretStoresRequest, opts ...grpc.CallOption) (*ListSecretStoresResponse, error)
+	SaveSecretStore(ctx context.Context, in *SaveSecretStoreRequest, opts ...grpc.CallOption) (*SaveSecretStoreResponse, error)
+	DeleteSecretStore(ctx context.Context, in *DeleteSecretStoreRequest, opts ...grpc.CallOption) (*DeleteSecretStoreResponse, error)
+	CheckSecretStore(ctx context.Context, in *CheckSecretStoreRequest, opts ...grpc.CallOption) (*CheckSecretStoreResponse, error)
+	RedeploySecretStoreApps(ctx context.Context, in *RedeploySecretStoreAppsRequest, opts ...grpc.CallOption) (*RedeploySecretStoreAppsResponse, error)
 	ListTeams(ctx context.Context, in *ListTeamsRequest, opts ...grpc.CallOption) (*ListTeamsResponse, error)
 	CreateTeam(ctx context.Context, in *CreateTeamRequest, opts ...grpc.CallOption) (*CreateTeamResponse, error)
 	AddTeamMember(ctx context.Context, in *AddTeamMemberRequest, opts ...grpc.CallOption) (*AddTeamMemberResponse, error)
@@ -68,6 +78,56 @@ type teamServiceClient struct {
 
 func NewTeamServiceClient(cc grpc.ClientConnInterface) TeamServiceClient {
 	return &teamServiceClient{cc}
+}
+
+func (c *teamServiceClient) ListSecretStores(ctx context.Context, in *ListSecretStoresRequest, opts ...grpc.CallOption) (*ListSecretStoresResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSecretStoresResponse)
+	err := c.cc.Invoke(ctx, TeamService_ListSecretStores_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) SaveSecretStore(ctx context.Context, in *SaveSecretStoreRequest, opts ...grpc.CallOption) (*SaveSecretStoreResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveSecretStoreResponse)
+	err := c.cc.Invoke(ctx, TeamService_SaveSecretStore_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) DeleteSecretStore(ctx context.Context, in *DeleteSecretStoreRequest, opts ...grpc.CallOption) (*DeleteSecretStoreResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteSecretStoreResponse)
+	err := c.cc.Invoke(ctx, TeamService_DeleteSecretStore_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) CheckSecretStore(ctx context.Context, in *CheckSecretStoreRequest, opts ...grpc.CallOption) (*CheckSecretStoreResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckSecretStoreResponse)
+	err := c.cc.Invoke(ctx, TeamService_CheckSecretStore_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) RedeploySecretStoreApps(ctx context.Context, in *RedeploySecretStoreAppsRequest, opts ...grpc.CallOption) (*RedeploySecretStoreAppsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RedeploySecretStoreAppsResponse)
+	err := c.cc.Invoke(ctx, TeamService_RedeploySecretStoreApps_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *teamServiceClient) ListTeams(ctx context.Context, in *ListTeamsRequest, opts ...grpc.CallOption) (*ListTeamsResponse, error) {
@@ -244,6 +304,11 @@ func (c *teamServiceClient) GetSharedVariableUsageStats(ctx context.Context, in 
 // All implementations must embed UnimplementedTeamServiceServer
 // for forward compatibility.
 type TeamServiceServer interface {
+	ListSecretStores(context.Context, *ListSecretStoresRequest) (*ListSecretStoresResponse, error)
+	SaveSecretStore(context.Context, *SaveSecretStoreRequest) (*SaveSecretStoreResponse, error)
+	DeleteSecretStore(context.Context, *DeleteSecretStoreRequest) (*DeleteSecretStoreResponse, error)
+	CheckSecretStore(context.Context, *CheckSecretStoreRequest) (*CheckSecretStoreResponse, error)
+	RedeploySecretStoreApps(context.Context, *RedeploySecretStoreAppsRequest) (*RedeploySecretStoreAppsResponse, error)
 	ListTeams(context.Context, *ListTeamsRequest) (*ListTeamsResponse, error)
 	CreateTeam(context.Context, *CreateTeamRequest) (*CreateTeamResponse, error)
 	AddTeamMember(context.Context, *AddTeamMemberRequest) (*AddTeamMemberResponse, error)
@@ -272,6 +337,21 @@ type TeamServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedTeamServiceServer struct{}
 
+func (UnimplementedTeamServiceServer) ListSecretStores(context.Context, *ListSecretStoresRequest) (*ListSecretStoresResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSecretStores not implemented")
+}
+func (UnimplementedTeamServiceServer) SaveSecretStore(context.Context, *SaveSecretStoreRequest) (*SaveSecretStoreResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveSecretStore not implemented")
+}
+func (UnimplementedTeamServiceServer) DeleteSecretStore(context.Context, *DeleteSecretStoreRequest) (*DeleteSecretStoreResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteSecretStore not implemented")
+}
+func (UnimplementedTeamServiceServer) CheckSecretStore(context.Context, *CheckSecretStoreRequest) (*CheckSecretStoreResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckSecretStore not implemented")
+}
+func (UnimplementedTeamServiceServer) RedeploySecretStoreApps(context.Context, *RedeploySecretStoreAppsRequest) (*RedeploySecretStoreAppsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RedeploySecretStoreApps not implemented")
+}
 func (UnimplementedTeamServiceServer) ListTeams(context.Context, *ListTeamsRequest) (*ListTeamsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListTeams not implemented")
 }
@@ -342,6 +422,96 @@ func RegisterTeamServiceServer(s grpc.ServiceRegistrar, srv TeamServiceServer) {
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&TeamService_ServiceDesc, srv)
+}
+
+func _TeamService_ListSecretStores_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSecretStoresRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).ListSecretStores(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_ListSecretStores_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).ListSecretStores(ctx, req.(*ListSecretStoresRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_SaveSecretStore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveSecretStoreRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).SaveSecretStore(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_SaveSecretStore_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).SaveSecretStore(ctx, req.(*SaveSecretStoreRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_DeleteSecretStore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSecretStoreRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).DeleteSecretStore(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_DeleteSecretStore_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).DeleteSecretStore(ctx, req.(*DeleteSecretStoreRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_CheckSecretStore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckSecretStoreRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).CheckSecretStore(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_CheckSecretStore_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).CheckSecretStore(ctx, req.(*CheckSecretStoreRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_RedeploySecretStoreApps_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RedeploySecretStoreAppsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).RedeploySecretStoreApps(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_RedeploySecretStoreApps_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).RedeploySecretStoreApps(ctx, req.(*RedeploySecretStoreAppsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _TeamService_ListTeams_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -657,6 +827,26 @@ var TeamService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "v1.TeamService",
 	HandlerType: (*TeamServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListSecretStores",
+			Handler:    _TeamService_ListSecretStores_Handler,
+		},
+		{
+			MethodName: "SaveSecretStore",
+			Handler:    _TeamService_SaveSecretStore_Handler,
+		},
+		{
+			MethodName: "DeleteSecretStore",
+			Handler:    _TeamService_DeleteSecretStore_Handler,
+		},
+		{
+			MethodName: "CheckSecretStore",
+			Handler:    _TeamService_CheckSecretStore_Handler,
+		},
+		{
+			MethodName: "RedeploySecretStoreApps",
+			Handler:    _TeamService_RedeploySecretStoreApps_Handler,
+		},
 		{
 			MethodName: "ListTeams",
 			Handler:    _TeamService_ListTeams_Handler,

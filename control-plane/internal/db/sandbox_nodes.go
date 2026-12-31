@@ -186,6 +186,7 @@ type WantedSandbox struct {
 	EgressMode  string            `json:"egress_mode"`
 	EgressAllow []string          `json:"egress_allow"`
 	ExpiresAt   int64             `json:"expires_at"`
+	Identity    bool              `json:"identity"`
 }
 
 // WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
@@ -202,8 +203,15 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 			if err != nil {
 				return fmt.Errorf("secrets of the sandbox %s: %w", item.ID, err)
 			}
+			if item.IdentityAudience != "" {
+				if item.Env == nil {
+					item.Env = map[string]string{}
+				}
+				item.Env["NORIX_IDENTITY_TOKEN_FILE"] = IdentityFile
+			}
 			wanted = append(wanted, WantedSandbox{
-				ID: item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
+				Identity: item.IdentityAudience != "",
+				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
 				Want: SandboxWanted(item.State), Tier: item.Tier, Image: sandboxImageForTemplate(item.Template),
 				CPU: item.CPU, MemoryMB: item.MemoryMB, DiskMB: item.DiskMB, Env: item.Env, Secrets: secrets,
 				EgressMode: item.EgressMode, EgressAllow: item.EgressAllow, ExpiresAt: item.ExpiresAt.Unix(),

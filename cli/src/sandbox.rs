@@ -80,6 +80,9 @@ pub enum SandboxCmd {
         /// The name of a variable of this terminal, whose value is a secret. It can be repeated
         #[arg(long)]
         secret: Vec<String>,
+        /// Give it a token to enter a cloud, for this audience: sts.amazonaws.com for AWS
+        #[arg(long)]
+        identity: Option<String>,
     },
     /// Run a command in a sandbox and show its output while it runs
     Exec {
@@ -268,6 +271,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             allow,
             env,
             secret,
+            identity,
         } => {
             let secrets: BTreeMap<&String, String> = secret
                 .iter()
@@ -294,6 +298,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 ("egressAllow", json!(allow)),
                 ("env", json!(variables(&env)?)),
                 ("secrets", json!(secrets)),
+                ("identityAudience", json!(identity)),
             ] {
                 if !matches!(&value, Value::Null) && value != json!([]) && value != json!({}) {
                     body[key] = value;

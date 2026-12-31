@@ -59,6 +59,9 @@ const (
 	AgentServiceReportJobRunProcedure = "/v1.AgentService/ReportJobRun"
 	// AgentServiceImagesToKeepProcedure is the procedure name of the AgentService's ImagesToKeep RPC.
 	AgentServiceImagesToKeepProcedure = "/v1.AgentService/ImagesToKeep"
+	// AgentServiceIdentityTokensProcedure is the procedure name of the AgentService's IdentityTokens
+	// RPC.
+	AgentServiceIdentityTokensProcedure = "/v1.AgentService/IdentityTokens"
 	// AgentServiceLogDrainPlanProcedure is the procedure name of the AgentService's LogDrainPlan RPC.
 	AgentServiceLogDrainPlanProcedure = "/v1.AgentService/LogDrainPlan"
 	// AgentServiceReportLogDrainsProcedure is the procedure name of the AgentService's ReportLogDrains
@@ -230,6 +233,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ImagesToKeep"),
 			Procedure:  AgentServiceImagesToKeepProcedure,
+		}
+	})
+	agentServiceIdentityTokensSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("IdentityTokens"),
+			Procedure:  AgentServiceIdentityTokensProcedure,
 		}
 	})
 	agentServiceLogDrainPlanSpec = sync.OnceValue(func() connect.Spec {
@@ -420,6 +430,7 @@ type AgentServiceClient interface {
 	ReportVolumeOperation(context.Context, *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error)
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
+	IdentityTokens(context.Context, *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error)
 	LogDrainPlan(context.Context, *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error)
 	ReportLogDrains(context.Context, *v1.ReportLogDrainsRequest) (*v1.ReportLogDrainsResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
@@ -509,6 +520,7 @@ type AgentServiceHandler interface {
 	ReportVolumeOperation(context.Context, *v1.ReportVolumeOperationRequest) (*v1.ReportVolumeOperationResponse, error)
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
+	IdentityTokens(context.Context, *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error)
 	LogDrainPlan(context.Context, *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error)
 	ReportLogDrains(context.Context, *v1.ReportLogDrainsRequest) (*v1.ReportLogDrainsResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
@@ -556,6 +568,7 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceReportVolumeOperationSpec(), Handler: adapter.reportVolumeOperation},
 		connect.Method{Spec: agentServiceReportJobRunSpec(), Handler: adapter.reportJobRun},
 		connect.Method{Spec: agentServiceImagesToKeepSpec(), Handler: adapter.imagesToKeep},
+		connect.Method{Spec: agentServiceIdentityTokensSpec(), Handler: adapter.identityTokens},
 		connect.Method{Spec: agentServiceLogDrainPlanSpec(), Handler: adapter.logDrainPlan},
 		connect.Method{Spec: agentServiceReportLogDrainsSpec(), Handler: adapter.reportLogDrains},
 		connect.Method{Spec: agentServiceReportImageCleanupSpec(), Handler: adapter.reportImageCleanup},
@@ -669,6 +682,10 @@ func (UnimplementedAgentServiceHandler) ReportJobRun(context.Context, *v1.Report
 
 func (UnimplementedAgentServiceHandler) ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.ImagesToKeep is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) IdentityTokens(context.Context, *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.IdentityTokens is not implemented")
 }
 
 func (UnimplementedAgentServiceHandler) LogDrainPlan(context.Context, *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error) {
@@ -886,6 +903,14 @@ func (c *agentServiceClient) ReportJobRun(ctx context.Context, req *v1.ReportJob
 func (c *agentServiceClient) ImagesToKeep(ctx context.Context, req *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error) {
 	var res v1.ImagesToKeepResponse
 	if err := c.client.CallUnary(ctx, agentServiceImagesToKeepSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) IdentityTokens(ctx context.Context, req *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error) {
+	var res v1.IdentityTokensResponse
+	if err := c.client.CallUnary(ctx, agentServiceIdentityTokensSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1259,6 +1284,18 @@ func (h agentServiceHandler) imagesToKeep(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.ImagesToKeep(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) identityTokens(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.IdentityTokensRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.IdentityTokens(ctx, &req)
 	if err != nil {
 		return err
 	}

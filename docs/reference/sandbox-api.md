@@ -41,6 +41,7 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 | `secrets` | `map<string, string>` | Only for this sandbox: not in its image, its description or its logs. |
 | `disk_mb` | `int32` |  |
 | `agent` | `string` | The id of one of ListSandboxAgents, instead of a template. It needs the key of a model in `secrets`. |
+| `identity_audience` | `string` | For whom its token is, such as sts.amazonaws.com (#491). Empty: it has no token. |
 
 **You get**
 
@@ -353,6 +354,8 @@ Planned for 1.3.0: until then it answers "unimplemented".
 | `disk_mb` | `int32` |  |
 | `secret_names` | `repeated string` | Names of its secrets. The values never come back. |
 | `agent` | `string` | The coding agent that opens in its terminal, or empty. |
+| `identity_audience` | `string` |  |
+| `identity_subject` | `string` | Who it is, in the policies of a cloud. |
 | `agent_pending` | `bool` | It is not installed yet: the first terminal does it. |
 
 ### SandboxState

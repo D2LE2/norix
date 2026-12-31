@@ -55,6 +55,8 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		DiskMb:             item.DiskMB,
 		SecretNames:        item.SecretNames,
 		AgentPending:       item.AgentAllow != nil,
+		IdentityAudience:   item.IdentityAudience,
+		IdentitySubject:    db.SandboxSubject(item),
 	}
 	out.Agent, _ = strings.CutPrefix(item.Template, db.SandboxAgentPrefix)
 	if out.Agent == item.Template {
@@ -180,6 +182,8 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 		EgressAllow: request.GetEgressAllow(),
 		Env:         request.GetEnv(),
 		DiskMB:      request.GetDiskMb(),
+
+		IdentityAudience: request.GetIdentityAudience(),
 	}, request.GetSecrets())
 	if err != nil {
 		return nil, sandboxError("create sandbox", err)
@@ -200,6 +204,13 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 	}
 	if err == nil {
 		err = db.CheckSandboxVariables(wanted.Env, secrets)
+		if err == nil {
+			err = db.CheckSandboxIdentity(identity.OrganizationID, wanted)
+		}
+		if err == nil {
+			// They are read once, now, and saved encrypted until the sandbox ends (#483).
+			secrets, err = db.SandboxExternalSecrets(ctx, service.pool, identity.OrganizationID, wanted.ProjectID, wanted.Env, secrets)
+		}
 	}
 	if err != nil {
 		return wanted, sandboxError("create sandbox", err)
@@ -210,7 +221,7 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 	}
 	item, err := db.CreateSandboxOnNode(ctx, service.pool, org, wanted, secrets, sandboxhub.Default.Nodes())
 	var problem *db.SandboxProblem
-	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || wanted.Isolation == db.SandboxRequireGVisor
+	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && !onlyNode && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		item, err = db.CreateSandbox(ctx, service.pool, org, wanted)
 	}

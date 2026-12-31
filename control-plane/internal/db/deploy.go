@@ -49,6 +49,8 @@ type DesiredWorkload struct {
 	VolumePendingOpJSON string
 	// KeepContainer: with Action "stop", keep the stopped container for a later start.
 	KeepContainer bool
+	// Identity: the container has a token of its own (#491).
+	Identity bool
 }
 
 type ObservedWorkload struct {
@@ -251,7 +253,8 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		       w.id::text,
 		       COALESCE(w.volume_mounts::text, '[]'),
 		       COALESCE(w.volume_pending_op::text, ''),
-		       COALESCE(w.environment_id::text, '')
+		       COALESCE(w.environment_id::text, ''),
+		       w.identity_audience <> ''
 		FROM workload_replicas wr
 		JOIN workloads w ON w.id = wr.workload_id
 		JOIN projects p ON p.id = w.project_id AND p.organization_id = w.organization_id
@@ -305,7 +308,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 			&row.item.DesiredGeneration, &row.item.Action, &row.item.KeepContainer, &row.item.Runtime,
 			&row.item.NetworkName, &row.item.NetworkAlias, &row.item.UpdateStrategy, &row.item.SurgeHostPort, &row.maxSurge,
 			&row.probeRaw, &row.item.WorkloadID, &row.item.VolumeMountsJSON, &row.item.VolumePendingOpJSON,
-			&row.environmentID,
+			&row.environmentID, &row.item.Identity,
 		); err != nil {
 			rows.Close()
 			return nil, err
@@ -358,6 +361,31 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 			resolved = env
 		} else if resolveErr != nil {
 			return nil, fmt.Errorf("list desired workloads: %w", resolveErr)
+		}
+		if item.Action != "stop" {
+			// What already runs is only here to start it again if somebody removed it: an old value is good.
+			age := secretValueAge
+			if item.Action == "none" {
+				age = anySecretAge
+			}
+			filled, _, fillErr := fillExternalSecrets(ctx, pool, tx, organizationID, item.ProjectID, resolved, age, tellNode(nodeID))
+			if errors.As(fillErr, &unreadable) && item.Action == "run" {
+				waiting = append(waiting, variablesProblem{item.WorkloadID, item.ID, unreadable.Error()})
+			}
+			if errors.Is(fillErr, errSecretsOnTheirWay) || errors.As(fillErr, &unreadable) {
+				continue // the node leaves it as it is, and does not start it without them
+			}
+			if fillErr != nil {
+				return nil, fmt.Errorf("list desired workloads: %w", fillErr)
+			}
+			resolved = filled
+		}
+		if item.Identity {
+			resolved = maps.Clone(resolved)
+			if resolved == nil {
+				resolved = map[string]string{}
+			}
+			resolved["NORIX_IDENTITY_TOKEN_FILE"] = IdentityFile
 		}
 		item.Environment = resolved
 		maxSurge := row.maxSurge

@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package v1;
+
+option go_package = "github.com/D2LE2/norix/control-plane/internal/gen/v1;paasv1";
+
+// A system outside of Norix that receives the audit log as it is written (#485).
+message AuditSink {
+  string id = 1;
+  string name = 2;
+  string kind = 3; // webhook | syslog | s3
+  // The server of the address, or the bucket. The path and the keys are never returned.
+  string target = 4;
+  bool enabled = 5;
+  int64 sent = 6;
+  // Events that have not arrived yet, and when the oldest one happened.
+  int64 waiting = 7;
+  int64 oldest_waiting_at = 8;
+  // Empty when the last delivery arrived.
+  string last_error = 9;
+  int64 last_sent_at = 10;
+}
+
+message ListAuditSinksRequest {}
+
+message ListAuditSinksResponse {
+  repeated AuditSink sinks = 1;
+}
+
+message SaveAuditSinkRequest {
+  // With an empty id, a new one: it starts with what happens from now on. Only id, name, kind and enabled count.
+  AuditSink sink = 1;
+  // webhook: a URL. syslog: host:port, always with TLS. s3: the address of the service, without the bucket.
+  // Empty when it changes: the same as before, with its keys.
+  string address = 2;
+  // Of s3.
+  string bucket = 3;
+  string prefix = 4;
+  string access_key_id = 5;
+  string secret_access_key = 6;
+  // Empty: Norix reads it from the address.
+  string region = 7;
+}
+
+message SaveAuditSinkResponse {
+  AuditSink sink = 1;
+  // Of webhook, and only when it is new.
+  string signing_secret = 2;
+}
+
+message DeleteAuditSinkRequest {
+  string id = 1;
+}
+
+message DeleteAuditSinkResponse {}
+
+service AuditService {
+  rpc ListAuditSinks(ListAuditSinksRequest) returns (ListAuditSinksResponse);
+  rpc SaveAuditSink(SaveAuditSinkRequest) returns (SaveAuditSinkResponse);
+  rpc DeleteAuditSink(DeleteAuditSinkRequest) returns (DeleteAuditSinkResponse);
+}

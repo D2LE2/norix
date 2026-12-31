@@ -1,9 +1,12 @@
+mod audit;
 mod client;
 mod config;
 mod doctor;
 mod drains;
+mod identity;
 mod output;
 mod sandbox;
+mod secrets;
 
 use std::io::{self, Write};
 use std::thread;
@@ -125,6 +128,21 @@ enum Commands {
     Drains {
         #[command(subcommand)]
         command: drains::DrainsCmd,
+    },
+    /// Use the secrets of Vault, OpenBao or AWS Secrets Manager in the variables
+    Secrets {
+        #[command(subcommand)]
+        command: secrets::SecretsCmd,
+    },
+    /// Send the audit log to another system
+    Audit {
+        #[command(subcommand)]
+        command: audit::AuditCmd,
+    },
+    /// A token for an app, so it enters a cloud without a saved key
+    Identity {
+        #[command(subcommand)]
+        command: identity::IdentityCmd,
     },
     /// Roll back a workload to a release
     Rollback {
@@ -510,6 +528,18 @@ fn run() -> Result<()> {
         Commands::Drains { command } => {
             client.require_token()?;
             drains::run(&client, cli.output, command)?;
+        }
+        Commands::Secrets { command } => {
+            client.require_token()?;
+            secrets::run(&client, cli.output, command)?;
+        }
+        Commands::Audit { command } => {
+            client.require_token()?;
+            audit::run(&client, cli.output, command)?;
+        }
+        Commands::Identity { command } => {
+            client.require_token()?;
+            identity::run(&client, cli.output, command)?;
         }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;

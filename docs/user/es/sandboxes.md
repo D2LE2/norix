@@ -109,6 +109,8 @@ Si el agent no puede escribir estas reglas (se ejecuta en un contenedor, o el no
 
 `env` son variables normales. `secrets` también son variables, pero Norix las guarda cifradas y no las vuelve a mostrar: solo sus nombres. Llegan a los programas que arrancas, y no están en la imagen, la descripción ni los registros del contenedor.
 
+Un secreto también puede venir [de Vault o AWS](./external-secrets.md). Y para entrar en una nube sin ninguna clave, da al sandbox [un token propio](./workload-identity.md) con `--identity`.
+
 ## Archivos y terminal
 
 `norix sandbox cp` y `norix sandbox shell` lo hacen por ti. Sin la CLI, los archivos van por HTTP, así que pueden ser tan grandes como el disco del sandbox:

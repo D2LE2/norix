@@ -109,6 +109,8 @@ If the agent cannot write these rules (it runs in a container, or the node has n
 
 `env` are normal variables. `secrets` are variables too, but Norix keeps them encrypted and never shows them again: only their names. They reach the programs that you start, and they are not in the image, the description or the logs of the container.
 
+A secret can also come [from Vault or AWS](./external-secrets.md). And to enter a cloud without any key, give the sandbox [a token of its own](./workload-identity.md) with `--identity`.
+
 ## Files and terminal
 
 `norix sandbox cp` and `norix sandbox shell` do it for you. Without the CLI, files go through HTTP, so they can be as large as the disk of the sandbox:
