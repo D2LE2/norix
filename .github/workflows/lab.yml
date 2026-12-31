@@ -1,4 +1,4 @@
-# Only in the lab branch (#471): what the hosted runner gives. It is never merged.
+# Only in the lab branch: it is never merged.
 name: Lab
 on:
   push:
@@ -6,16 +6,17 @@ on:
 permissions:
   contents: read
 jobs:
-  kvm:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/require-kvm
       - run: |
-          uname -a; id; nproc; free -m; df -h /; lscpu | head -30
-          ls -l /dev/kvm /dev/vhost-vsock /dev/vhost-net /dev/net/tun || true
-          cat /sys/module/kvm_*/parameters/nested || true
-          test -r /dev/kvm && test -w /dev/kvm && echo "usable as runner" || echo "not usable as runner"
-          sudo test -w /dev/kvm && echo "usable as root" || echo "not usable as root"
-          sudo modprobe vhost_vsock; ls -l /dev/vhost-vsock || true
-          docker info | head -40; stat -fc %T /sys/fs/cgroup; which nft qemu-system-x86_64 mkfs.ext4 mkfs.erofs mksquashfs || true
-          cat /sys/kernel/security/lsm
+          mkdir bin; cd bin
+          for v in v53.1 v54.2 v55.0; do curl -fsSL -o cloud-hypervisor-$v https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/$v/cloud-hypervisor-static; done
+          curl -fsSL https://github.com/firecracker-microvm/firecracker/releases/download/v1.19.0/firecracker-v1.19.0-x86_64.tgz | tar xz
+          mv release-*/firecracker-v1.19.0-x86_64 firecracker; chmod +x cloud* firecracker
+          cd ..; ./scripts/microvm/fetch.sh $PWD/assets
+          ./scripts/microvm/fetch-firecracker-kernel.sh $PWD/assets/fc
+          sudo python3 -u test/microvm/measure.py bin assets/vmlinux $PWD/bin/firecracker $PWD/assets/fc | tee -a $GITHUB_STEP_SUMMARY
