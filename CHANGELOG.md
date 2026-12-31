@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Terraform also manages databases, shared variables, and the labels and the pause of a node** (#337): `norix_database`, `norix_shared_variable`, and `labels` and `cordoned` in `norix_node`. [Guide](docs/user/terraform.md#databases).
 - **Terraform can set the variables of an app** (#336), with `env_vars`. The plan hides them. Its [reference](terraform-provider-norix/docs/index.md) is written from the code, and `make release` prepares a version for the Registry, where it is not published yet. CI also imports and destroys each resource (#335). [Guide](docs/user/terraform.md#variables).
 - **A coding agent in a sandbox** (#647): `norix sandbox create --agent freehand` (or `aider`, or one of yours), with the key of your model as a secret. It only reaches its model and what you allow, and it opens with `norix sandbox shell`. In beta, and not in the pages of the panel yet. [Guide](docs/user/sandboxes.md#coding-agents).
 - **Sandboxes on the nodes** (#383): each one in gVisor, with a kernel of its own, where the node has it (`scripts/install-gvisor.sh`). You can ask for an isolation, and Norix never gives a weaker one in silence. They have commands with live output, files, a terminal, ports with their own address, encrypted secrets, stop and start, more time, and an end when nobody uses them. They reach nothing until you allow a name or an address, and private networks stay closed. With the API and `norix sandbox`, which also copies files and opens a terminal that goes on after a cut (`--session` to come back later), and the SDKs of [Python](sdk/python/README.md) and [TypeScript](sdk/typescript/README.md). An [AI assistant](docs/user/mcp.md) of the panel can use them too. Closing a port also ends the visits that are there. It is in beta. Update the agents too: an older one cannot run them. [Guide](docs/user/sandboxes.md).
@@ -79,6 +80,7 @@
 
 ### Fixed
 
+- Terraform no longer removes the labels of a node, nor changes its role, when it only had to change its zone (#337).
 - What a program writes cannot give orders to your terminal through the errors of `norix` either (#740). `norix sandbox exec` with its output in a file still sent the errors of the program to the terminal as they were.
 - On a phone, the section that is open is in the middle of its strip also when the font arrives late (#764).
 - With many nodes, the report of a node could be lost when several apps with a domain changed at the same time, and the nodes waited for each other to write the same names of the private network (#679). With 32 nodes and 100 apps, the panel and PostgreSQL use about half of the processor that they used.

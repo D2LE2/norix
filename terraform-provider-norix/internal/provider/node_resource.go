@@ -3,8 +3,10 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/D2LE2/norix/terraform-provider-norix/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -26,11 +28,13 @@ type nodeResource struct {
 }
 
 type nodeModel struct {
-	ID     types.String `tfsdk:"id"`
-	Name   types.String `tfsdk:"name"`
-	Status types.String `tfsdk:"status"`
-	Role   types.String `tfsdk:"role"`
-	Zone   types.String `tfsdk:"zone"`
+	ID       types.String `tfsdk:"id"`
+	Name     types.String `tfsdk:"name"`
+	Status   types.String `tfsdk:"status"`
+	Role     types.String `tfsdk:"role"`
+	Zone     types.String `tfsdk:"zone"`
+	Labels   types.Map    `tfsdk:"labels"`
+	Cordoned types.Bool   `tfsdk:"cordoned"`
 }
 
 func NewNodeResource() resource.Resource { return &nodeResource{} }
@@ -41,7 +45,7 @@ func (r *nodeResource) Metadata(_ context.Context, req resource.MetadataRequest,
 
 func (r *nodeResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manage schedule fields (`role`, `zone`) on an enrolled Norix node. Import with node id; create join tokens with `norix_join_token`.",
+		MarkdownDescription: "What the scheduler knows about a node that is already connected. What you do not write here stays as it is. **Destroying it removes the node from Norix**; to only forget it in Terraform, use a `removed` block. Connect a server with `norix_join_token`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Required: true,
@@ -52,8 +56,16 @@ func (r *nodeResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			},
 			"name":   schema.StringAttribute{Computed: true},
 			"status": schema.StringAttribute{Computed: true},
-			"role":   schema.StringAttribute{Optional: true, Computed: true},
+			"role":   schema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "`worker` or `edge`."},
 			"zone":   schema.StringAttribute{Optional: true, Computed: true},
+			"labels": schema.MapAttribute{
+				ElementType: types.StringType, Optional: true, Computed: true,
+				MarkdownDescription: "All its labels: one that is not here is removed.",
+			},
+			"cordoned": schema.BoolAttribute{
+				Optional: true, Computed: true,
+				MarkdownDescription: "It takes no new apps. The ones that it has stay.",
+			},
 		},
 	}
 }
@@ -70,36 +82,65 @@ func (r *nodeResource) Configure(_ context.Context, req resource.ConfigureReques
 	r.client = c
 }
 
+// apply changes only what the configuration has. The API replaces the role, the zone and the labels
+// together, so the others are sent back as they are.
+func (r *nodeResource) apply(ctx context.Context, plan nodeModel) (nodeModel, error) {
+	items, err := r.client.ListNodes(ctx)
+	if err != nil {
+		return plan, err
+	}
+	node, ok := client.FindNode(items, plan.ID.ValueString())
+	if !ok {
+		return plan, fmt.Errorf("no node has this id: use one of data.norix_nodes, or connect a server with norix_join_token first")
+	}
+	role, zone, labels := node.Role, node.Zone, node.Labels
+	if !plan.Role.IsUnknown() {
+		role = plan.Role.ValueString()
+	}
+	if !plan.Zone.IsUnknown() {
+		zone = plan.Zone.ValueString()
+	}
+	if !plan.Labels.IsUnknown() {
+		labels = stringMap(plan.Labels)
+	}
+	if role != node.Role || zone != node.Zone || !maps.Equal(labels, node.Labels) {
+		if node, err = r.client.UpdateNodeSchedule(ctx, node.ID, role, zone, labels); err != nil {
+			return plan, err
+		}
+	}
+	if !plan.Cordoned.IsUnknown() && plan.Cordoned.ValueBool() != node.Cordoned {
+		if node, err = r.client.CordonNode(ctx, node.ID, plan.Cordoned.ValueBool()); err != nil {
+			return plan, err
+		}
+	}
+	plan.fromAPI(node)
+	return plan, nil
+}
+
+func (m *nodeModel) fromAPI(node client.Node) {
+	labels := map[string]attr.Value{}
+	for key, value := range node.Labels {
+		labels[key] = types.StringValue(value)
+	}
+	m.Name = types.StringValue(node.Name)
+	m.Status = types.StringValue(node.Status)
+	m.Role = types.StringValue(node.Role)
+	m.Zone = types.StringValue(node.Zone)
+	m.Labels = types.MapValueMust(types.StringType, labels)
+	m.Cordoned = types.BoolValue(node.Cordoned)
+}
+
 func (r *nodeResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan nodeModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	node, err := r.client.UpdateNodeSchedule(ctx, plan.ID.ValueString(), plan.Role.ValueString(), plan.Zone.ValueString(), nil)
+	plan, err := r.apply(ctx, plan)
 	if err != nil {
-		// If schedule update fails because node missing, try read-only adopt.
-		items, listErr := r.client.ListNodes(ctx)
-		if listErr != nil {
-			resp.Diagnostics.AddError("Create/adopt node failed", err.Error()+"; list: "+listErr.Error())
-			return
-		}
-		found, ok := client.FindNode(items, plan.ID.ValueString())
-		if !ok {
-			resp.Diagnostics.AddError("Node not found", "Import an enrolled node id, or use norix_join_token + agent enroll first. "+err.Error())
-			return
-		}
-		plan.Name = types.StringValue(found.Name)
-		plan.Status = types.StringValue(found.Status)
-		plan.Role = types.StringValue(found.Role)
-		plan.Zone = types.StringValue(found.Zone)
-		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+		resp.Diagnostics.AddError("Node not changed", err.Error())
 		return
 	}
-	plan.Name = types.StringValue(node.Name)
-	plan.Status = types.StringValue(node.Status)
-	plan.Role = types.StringValue(node.Role)
-	plan.Zone = types.StringValue(node.Zone)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -119,10 +160,7 @@ func (r *nodeResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	state.Name = types.StringValue(node.Name)
-	state.Status = types.StringValue(node.Status)
-	state.Role = types.StringValue(node.Role)
-	state.Zone = types.StringValue(node.Zone)
+	state.fromAPI(node)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -132,15 +170,11 @@ func (r *nodeResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	node, err := r.client.UpdateNodeSchedule(ctx, plan.ID.ValueString(), plan.Role.ValueString(), plan.Zone.ValueString(), nil)
+	plan, err := r.apply(ctx, plan)
 	if err != nil {
-		resp.Diagnostics.AddError("Update node schedule failed", err.Error())
+		resp.Diagnostics.AddError("Node not changed", err.Error())
 		return
 	}
-	plan.Name = types.StringValue(node.Name)
-	plan.Status = types.StringValue(node.Status)
-	plan.Role = types.StringValue(node.Role)
-	plan.Zone = types.StringValue(node.Zone)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

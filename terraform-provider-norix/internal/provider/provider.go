@@ -89,6 +89,8 @@ func (p *norixProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewDomainResource,
 		NewNodeResource,
 		NewJoinTokenResource,
+		NewDatabaseResource,
+		NewSharedVariableResource,
 	}
 }
 
