@@ -44,6 +44,8 @@ pub struct Shape {
 }
 
 #[derive(Debug, Subcommand)]
+// There is one in each run: its size does not matter.
+#[allow(clippy::large_enum_variant)]
 pub enum SandboxCmd {
     /// List the sandboxes of a project
     #[command(visible_alias = "ls")]
