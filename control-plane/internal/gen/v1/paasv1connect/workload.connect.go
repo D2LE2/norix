@@ -26,6 +26,15 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// WorkloadServiceGetWorkloadIdentityProcedure is the procedure name of the WorkloadService's
+	// GetWorkloadIdentity RPC.
+	WorkloadServiceGetWorkloadIdentityProcedure = "/v1.WorkloadService/GetWorkloadIdentity"
+	// WorkloadServiceSetWorkloadIdentityProcedure is the procedure name of the WorkloadService's
+	// SetWorkloadIdentity RPC.
+	WorkloadServiceSetWorkloadIdentityProcedure = "/v1.WorkloadService/SetWorkloadIdentity"
+	// WorkloadServiceRotateIdentityKeysProcedure is the procedure name of the WorkloadService's
+	// RotateIdentityKeys RPC.
+	WorkloadServiceRotateIdentityKeysProcedure = "/v1.WorkloadService/RotateIdentityKeys"
 	// WorkloadServiceCreateWorkloadProcedure is the procedure name of the WorkloadService's
 	// CreateWorkload RPC.
 	WorkloadServiceCreateWorkloadProcedure = "/v1.WorkloadService/CreateWorkload"
@@ -195,6 +204,27 @@ const (
 )
 
 var (
+	workloadServiceGetWorkloadIdentitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("GetWorkloadIdentity"),
+			Procedure:  WorkloadServiceGetWorkloadIdentityProcedure,
+		}
+	})
+	workloadServiceSetWorkloadIdentitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("SetWorkloadIdentity"),
+			Procedure:  WorkloadServiceSetWorkloadIdentityProcedure,
+		}
+	})
+	workloadServiceRotateIdentityKeysSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("RotateIdentityKeys"),
+			Procedure:  WorkloadServiceRotateIdentityKeysProcedure,
+		}
+	})
 	workloadServiceCreateWorkloadSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -458,6 +488,9 @@ var (
 
 // WorkloadServiceClient is a client for the v1.WorkloadService service.
 type WorkloadServiceClient interface {
+	GetWorkloadIdentity(context.Context, *v1.GetWorkloadIdentityRequest) (*v1.GetWorkloadIdentityResponse, error)
+	SetWorkloadIdentity(context.Context, *v1.SetWorkloadIdentityRequest) (*v1.SetWorkloadIdentityResponse, error)
+	RotateIdentityKeys(context.Context, *v1.RotateIdentityKeysRequest) (*v1.RotateIdentityKeysResponse, error)
 	CreateWorkload(context.Context, *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error)
 	DuplicateWorkload(context.Context, *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error)
 	Deploy(context.Context, *v1.DeployRequest) (*v1.DeployResponse, error)
@@ -506,6 +539,9 @@ func NewWorkloadServiceClient(client *connect.Client) WorkloadServiceClient {
 
 // WorkloadServiceHandler is an implementation of the v1.WorkloadService service.
 type WorkloadServiceHandler interface {
+	GetWorkloadIdentity(context.Context, *v1.GetWorkloadIdentityRequest) (*v1.GetWorkloadIdentityResponse, error)
+	SetWorkloadIdentity(context.Context, *v1.SetWorkloadIdentityRequest) (*v1.SetWorkloadIdentityResponse, error)
+	RotateIdentityKeys(context.Context, *v1.RotateIdentityKeysRequest) (*v1.RotateIdentityKeysResponse, error)
 	CreateWorkload(context.Context, *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error)
 	DuplicateWorkload(context.Context, *v1.DuplicateWorkloadRequest) (*v1.DuplicateWorkloadResponse, error)
 	Deploy(context.Context, *v1.DeployRequest) (*v1.DeployResponse, error)
@@ -550,6 +586,9 @@ type WorkloadServiceHandler interface {
 func RegisterWorkloadServiceHandler(server *connect.Server, svc WorkloadServiceHandler) {
 	adapter := workloadServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: workloadServiceGetWorkloadIdentitySpec(), Handler: adapter.getWorkloadIdentity},
+		connect.Method{Spec: workloadServiceSetWorkloadIdentitySpec(), Handler: adapter.setWorkloadIdentity},
+		connect.Method{Spec: workloadServiceRotateIdentityKeysSpec(), Handler: adapter.rotateIdentityKeys},
 		connect.Method{Spec: workloadServiceCreateWorkloadSpec(), Handler: adapter.createWorkload},
 		connect.Method{Spec: workloadServiceDuplicateWorkloadSpec(), Handler: adapter.duplicateWorkload},
 		connect.Method{Spec: workloadServiceDeploySpec(), Handler: adapter.deploy},
@@ -592,6 +631,18 @@ func RegisterWorkloadServiceHandler(server *connect.Server, svc WorkloadServiceH
 
 // UnimplementedWorkloadServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedWorkloadServiceHandler struct{}
+
+func (UnimplementedWorkloadServiceHandler) GetWorkloadIdentity(context.Context, *v1.GetWorkloadIdentityRequest) (*v1.GetWorkloadIdentityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.GetWorkloadIdentity is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) SetWorkloadIdentity(context.Context, *v1.SetWorkloadIdentityRequest) (*v1.SetWorkloadIdentityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.SetWorkloadIdentity is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) RotateIdentityKeys(context.Context, *v1.RotateIdentityKeysRequest) (*v1.RotateIdentityKeysResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.RotateIdentityKeys is not implemented")
+}
 
 func (UnimplementedWorkloadServiceHandler) CreateWorkload(context.Context, *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.CreateWorkload is not implemented")
@@ -743,6 +794,30 @@ func (UnimplementedWorkloadServiceHandler) ListSharedVariableCatalog(context.Con
 
 type workloadServiceClient struct {
 	client *connect.Client
+}
+
+func (c *workloadServiceClient) GetWorkloadIdentity(ctx context.Context, req *v1.GetWorkloadIdentityRequest) (*v1.GetWorkloadIdentityResponse, error) {
+	var res v1.GetWorkloadIdentityResponse
+	if err := c.client.CallUnary(ctx, workloadServiceGetWorkloadIdentitySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) SetWorkloadIdentity(ctx context.Context, req *v1.SetWorkloadIdentityRequest) (*v1.SetWorkloadIdentityResponse, error) {
+	var res v1.SetWorkloadIdentityResponse
+	if err := c.client.CallUnary(ctx, workloadServiceSetWorkloadIdentitySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) RotateIdentityKeys(ctx context.Context, req *v1.RotateIdentityKeysRequest) (*v1.RotateIdentityKeysResponse, error) {
+	var res v1.RotateIdentityKeysResponse
+	if err := c.client.CallUnary(ctx, workloadServiceRotateIdentityKeysSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *workloadServiceClient) CreateWorkload(ctx context.Context, req *v1.CreateWorkloadRequest) (*v1.CreateWorkloadResponse, error) {
@@ -1042,6 +1117,42 @@ func (c *workloadServiceClient) ListSharedVariableCatalog(ctx context.Context, r
 }
 
 type workloadServiceHandler struct{ svc WorkloadServiceHandler }
+
+func (h workloadServiceHandler) getWorkloadIdentity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetWorkloadIdentityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWorkloadIdentity(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) setWorkloadIdentity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetWorkloadIdentityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetWorkloadIdentity(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) rotateIdentityKeys(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RotateIdentityKeysRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RotateIdentityKeys(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
 
 func (h workloadServiceHandler) createWorkload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.CreateWorkloadRequest

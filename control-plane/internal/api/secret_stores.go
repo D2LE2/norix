@@ -54,6 +54,7 @@ func (service TeamService) SaveSecretStore(ctx context.Context, request *paasv1.
 		Name: request.GetStore().GetName(), ProjectID: request.GetStore().GetProjectId(), Kind: request.GetStore().GetKind(),
 		Config: externalsecrets.Config{
 			Address: request.GetAddress(), Namespace: request.GetNamespace(), RoleID: request.GetRoleId(), SecretID: request.GetSecretId(),
+			JWTRole: request.GetJwtRole(), JWTAudience: request.GetJwtAudience(),
 			Region: request.GetRegion(), AccessKeyID: request.GetAccessKeyId(), SecretAccessKey: request.GetSecretAccessKey(),
 		},
 	}, actorOf(identity))

@@ -34,6 +34,7 @@ const (
 	AgentService_ReportVolumeOperation_FullMethodName   = "/v1.AgentService/ReportVolumeOperation"
 	AgentService_ReportJobRun_FullMethodName            = "/v1.AgentService/ReportJobRun"
 	AgentService_ImagesToKeep_FullMethodName            = "/v1.AgentService/ImagesToKeep"
+	AgentService_IdentityTokens_FullMethodName          = "/v1.AgentService/IdentityTokens"
 	AgentService_LogDrainPlan_FullMethodName            = "/v1.AgentService/LogDrainPlan"
 	AgentService_ReportLogDrains_FullMethodName         = "/v1.AgentService/ReportLogDrains"
 	AgentService_ReportImageCleanup_FullMethodName      = "/v1.AgentService/ReportImageCleanup"
@@ -80,6 +81,7 @@ type AgentServiceClient interface {
 	ReportVolumeOperation(ctx context.Context, in *ReportVolumeOperationRequest, opts ...grpc.CallOption) (*ReportVolumeOperationResponse, error)
 	ReportJobRun(ctx context.Context, in *ReportJobRunRequest, opts ...grpc.CallOption) (*ReportJobRunResponse, error)
 	ImagesToKeep(ctx context.Context, in *ImagesToKeepRequest, opts ...grpc.CallOption) (*ImagesToKeepResponse, error)
+	IdentityTokens(ctx context.Context, in *IdentityTokensRequest, opts ...grpc.CallOption) (*IdentityTokensResponse, error)
 	LogDrainPlan(ctx context.Context, in *LogDrainPlanRequest, opts ...grpc.CallOption) (*LogDrainPlanResponse, error)
 	ReportLogDrains(ctx context.Context, in *ReportLogDrainsRequest, opts ...grpc.CallOption) (*ReportLogDrainsResponse, error)
 	ReportImageCleanup(ctx context.Context, in *ReportImageCleanupRequest, opts ...grpc.CallOption) (*ReportImageCleanupResponse, error)
@@ -260,6 +262,16 @@ func (c *agentServiceClient) ImagesToKeep(ctx context.Context, in *ImagesToKeepR
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ImagesToKeepResponse)
 	err := c.cc.Invoke(ctx, AgentService_ImagesToKeep_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) IdentityTokens(ctx context.Context, in *IdentityTokensRequest, opts ...grpc.CallOption) (*IdentityTokensResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IdentityTokensResponse)
+	err := c.cc.Invoke(ctx, AgentService_IdentityTokens_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -529,6 +541,7 @@ type AgentServiceServer interface {
 	ReportVolumeOperation(context.Context, *ReportVolumeOperationRequest) (*ReportVolumeOperationResponse, error)
 	ReportJobRun(context.Context, *ReportJobRunRequest) (*ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *ImagesToKeepRequest) (*ImagesToKeepResponse, error)
+	IdentityTokens(context.Context, *IdentityTokensRequest) (*IdentityTokensResponse, error)
 	LogDrainPlan(context.Context, *LogDrainPlanRequest) (*LogDrainPlanResponse, error)
 	ReportLogDrains(context.Context, *ReportLogDrainsRequest) (*ReportLogDrainsResponse, error)
 	ReportImageCleanup(context.Context, *ReportImageCleanupRequest) (*ReportImageCleanupResponse, error)
@@ -609,6 +622,9 @@ func (UnimplementedAgentServiceServer) ReportJobRun(context.Context, *ReportJobR
 }
 func (UnimplementedAgentServiceServer) ImagesToKeep(context.Context, *ImagesToKeepRequest) (*ImagesToKeepResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ImagesToKeep not implemented")
+}
+func (UnimplementedAgentServiceServer) IdentityTokens(context.Context, *IdentityTokensRequest) (*IdentityTokensResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method IdentityTokens not implemented")
 }
 func (UnimplementedAgentServiceServer) LogDrainPlan(context.Context, *LogDrainPlanRequest) (*LogDrainPlanResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method LogDrainPlan not implemented")
@@ -969,6 +985,24 @@ func _AgentService_ImagesToKeep_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ImagesToKeep(ctx, req.(*ImagesToKeepRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_IdentityTokens_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IdentityTokensRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).IdentityTokens(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_IdentityTokens_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).IdentityTokens(ctx, req.(*IdentityTokensRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1460,6 +1494,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ImagesToKeep",
 			Handler:    _AgentService_ImagesToKeep_Handler,
+		},
+		{
+			MethodName: "IdentityTokens",
+			Handler:    _AgentService_IdentityTokens_Handler,
 		},
 		{
 			MethodName: "LogDrainPlan",

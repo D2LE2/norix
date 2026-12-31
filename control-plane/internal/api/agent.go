@@ -950,7 +950,7 @@ func desiredWorkloadToProto(item db.DesiredWorkload) *paasv1.DesiredWorkload {
 		UpdateStrategy: item.UpdateStrategy, SurgeHostPort: item.SurgeHostPort, ReadinessPath: item.ReadinessPath,
 		ProbeSpecJson:    item.ProbeSpecJSON,
 		VolumeMountsJson: item.VolumeMountsJSON, VolumePendingOpJson: item.VolumePendingOpJSON,
-		WorkloadId: item.WorkloadID, KeepContainer: item.KeepContainer,
+		WorkloadId: item.WorkloadID, KeepContainer: item.KeepContainer, Identity: item.Identity,
 	}
 }
 

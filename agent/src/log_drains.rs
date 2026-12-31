@@ -308,11 +308,7 @@ struct Container {
 
 pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workdir: &Path) {
     let dir = workdir.join("log-drains");
-    let socket = Client::builder()
-        .unix_socket("/var/run/docker.sock")
-        .timeout(DOCKER_TIME)
-        .build();
-    let socket = match socket {
+    let socket = match docker_socket() {
         Ok(socket) => socket,
         Err(error) => return warn!(%error, "the logs cannot go outside"),
     };
@@ -584,8 +580,15 @@ pub(crate) fn now() -> u64 {
         .map_or(0, |time| time.as_nanos() as u64)
 }
 
+pub(crate) fn docker_socket() -> Result<Client> {
+    Ok(Client::builder()
+        .unix_socket("/var/run/docker.sock")
+        .timeout(DOCKER_TIME)
+        .build()?)
+}
+
 /// Asks Docker something, and reads `limit` bytes of its answer at most.
-async fn docker(socket: &Client, path: &str, limit: usize) -> Result<Vec<u8>> {
+pub(crate) async fn docker(socket: &Client, path: &str, limit: usize) -> Result<Vec<u8>> {
     let mut answer = socket.get(format!("http://docker{path}")).send().await?;
     ensure!(
         answer.status().is_success(),

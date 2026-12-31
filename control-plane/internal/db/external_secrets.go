@@ -98,7 +98,7 @@ func SaveSecretStore(ctx context.Context, pool *pgxpool.Pool, tenantID string, i
 		return in, secretStoreError("the name has small letters, numbers and hyphens, 40 at most")
 	}
 	in.Config.Kind = in.Kind
-	if in.Config.SecretID == "" && in.Config.SecretAccessKey == "" {
+	if in.Config.SecretID == "" && in.Config.SecretAccessKey == "" && in.Config.JWTRole == "" {
 		var old []SecretStore
 		if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
 			old, err = listSecretStores(ctx, tx, []string{in.Name})
@@ -210,7 +210,7 @@ var externalValues = &secretValues{
 
 // get returns a value that is not older than `age`. Without one it starts to ask, once for everybody, and
 // returns the channel that closes when there is an answer. `arrived` runs then.
-func (s *secretValues) get(store SecretStore, ref externalsecrets.Ref, age time.Duration, arrived func()) (string, error, <-chan struct{}) {
+func (s *secretValues) get(pool *pgxpool.Pool, tenantID string, store SecretStore, ref externalsecrets.Ref, age time.Duration, arrived func()) (string, error, <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	provider := providerID{store.tenant, store.ID, store.version}
@@ -235,7 +235,9 @@ func (s *secretValues) get(store SecretStore, ref externalsecrets.Ref, age time.
 	}
 	reader := s.providers[provider]
 	if reader == nil {
-		reader = externalsecrets.New(store.Config, gitssrf.PolicyFromEnv())
+		reader = externalsecrets.New(store.Config, gitssrf.PolicyFromEnv(), func(ctx context.Context, audience string) (string, error) {
+			return storeToken(ctx, pool, tenantID, store.Name, audience)
+		})
 		s.providers[provider] = reader
 	}
 	readers := s.readers[store.tenant]
@@ -343,7 +345,7 @@ var errSecretsOnTheirWay = errors.New("the secrets of the app are on their way")
 
 // fillExternalSecrets puts the values in the place of the references. It never waits: when a value is
 // missing it starts to ask, and says errSecretsOnTheirWay or what is wrong. Without references it costs nothing.
-func fillExternalSecrets(ctx context.Context, tx pgx.Tx, projectID string, env map[string]string, age time.Duration, arrived func()) (map[string]string, []<-chan struct{}, error) {
+func fillExternalSecrets(ctx context.Context, pool *pgxpool.Pool, tx pgx.Tx, tenantID, projectID string, env map[string]string, age time.Duration, arrived func()) (map[string]string, []<-chan struct{}, error) {
 	refs, err := externalRefs(env)
 	if err != nil || len(refs) == 0 {
 		return env, nil, err
@@ -372,7 +374,7 @@ func fillExternalSecrets(ctx context.Context, tx pgx.Tx, projectID string, env m
 		if i < 0 {
 			return nil, nil, &VariablesError{Key: name, Reason: fmt.Sprintf("comes from the store %q, and this project has none with that name", ref.Store)}
 		}
-		value, err, wait := externalValues.get(stores[i], ref, age, arrived)
+		value, err, wait := externalValues.get(pool, tenantID, stores[i], ref, age, arrived)
 		switch {
 		case wait != nil:
 			waits = append(waits, wait)
@@ -420,7 +422,7 @@ func ReadExternalSecrets(ctx context.Context, pool *pgxpool.Pool, tenantID, proj
 		var waits []<-chan struct{}
 		// The connection does not wait with us.
 		if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
-			filled, waits, err = fillExternalSecrets(ctx, tx, projectID, env, time.Since(start), nil)
+			filled, waits, err = fillExternalSecrets(ctx, pool, tx, tenantID, projectID, env, time.Since(start), nil)
 			if errors.Is(err, errSecretsOnTheirWay) {
 				err = nil
 			}

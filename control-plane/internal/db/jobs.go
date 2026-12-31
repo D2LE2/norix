@@ -613,7 +613,7 @@ func ListDesiredJobRuns(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeI
 			if !i.run.Started {
 				i.run.Environment, err = jobEnvironment(ctx, tx, tenantID, i.run, i.environmentID, i.teamID, i.env, i.appEnv)
 				if err == nil {
-					i.run.Environment, _, err = fillExternalSecrets(ctx, tx, i.run.ProjectID, i.run.Environment, secretValueAge, tellNode(nodeID))
+					i.run.Environment, _, err = fillExternalSecrets(ctx, pool, tx, tenantID, i.run.ProjectID, i.run.Environment, secretValueAge, tellNode(nodeID))
 				}
 				if errors.Is(err, errSecretsOnTheirWay) {
 					waiting = append(waiting, i.run.ID)

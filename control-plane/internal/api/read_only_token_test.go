@@ -71,6 +71,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		WasmService/ListWasmFunctions
 		WorkloadService/GetBuildLogs
 		WorkloadService/GetComposeStack
+		WorkloadService/GetWorkloadIdentity
 		WorkloadService/GetWorkloadLogs
 		WorkloadService/ListApplicationSharedVariables
 		WorkloadService/ListBuilds

@@ -11,7 +11,7 @@ use crate::output::{for_screen, print_value, OutputFormat};
 pub enum SecretsCmd {
     /// List the stores
     Ls,
-    /// Connect Vault or OpenBao, with an AppRole. With the name of one that exists, it changes that one
+    /// Connect Vault or OpenBao, with an AppRole or with the identity of Norix. With the name of one that exists, it changes that one
     Vault(Vault),
     /// Connect AWS Secrets Manager, with an access key
     Aws(Aws),
@@ -41,11 +41,17 @@ pub struct Vault {
     name: String,
     #[arg(long)]
     address: String,
-    #[arg(long)]
+    #[arg(long, default_value = "", required_unless_present = "jwt_role")]
     role_id: String,
     /// @FILE reads it from a file, so it does not stay in the history of the terminal
-    #[arg(long)]
+    #[arg(long, default_value = "", required_unless_present = "jwt_role")]
     secret_id: String,
+    /// The role of the JWT method of Vault: Norix signs a token, and there is no key to save
+    #[arg(long, conflicts_with_all = ["role_id", "secret_id"])]
+    jwt_role: Option<String>,
+    /// For whom that token is: the `bound_audiences` of the role
+    #[arg(long, default_value = "vault")]
+    jwt_audience: String,
     #[arg(long, default_value = "")]
     namespace: String,
     /// Only the apps of this project can use it
@@ -96,6 +102,8 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SecretsCmd) -> Res
                 "store": { "name": vault.name, "kind": "vault", "projectId": vault.project },
                 "address": vault.address, "namespace": vault.namespace,
                 "roleId": vault.role_id, "secretId": from_file(&vault.secret_id)?,
+                "jwtRole": vault.jwt_role,
+                "jwtAudience": vault.jwt_role.as_ref().map(|_| &vault.jwt_audience),
             }),
         )?,
         SecretsCmd::Aws(aws) => call(

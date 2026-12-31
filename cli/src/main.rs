@@ -3,6 +3,7 @@ mod client;
 mod config;
 mod doctor;
 mod drains;
+mod identity;
 mod output;
 mod sandbox;
 mod secrets;
@@ -137,6 +138,11 @@ enum Commands {
     Audit {
         #[command(subcommand)]
         command: audit::AuditCmd,
+    },
+    /// A token for an app, so it enters a cloud without a saved key
+    Identity {
+        #[command(subcommand)]
+        command: identity::IdentityCmd,
     },
     /// Roll back a workload to a release
     Rollback {
@@ -530,6 +536,10 @@ fn run() -> Result<()> {
         Commands::Audit { command } => {
             client.require_token()?;
             audit::run(&client, cli.output, command)?;
+        }
+        Commands::Identity { command } => {
+            client.require_token()?;
+            identity::run(&client, cli.output, command)?;
         }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;

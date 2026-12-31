@@ -2429,8 +2429,12 @@ type SaveSecretStoreRequest struct {
 	Region          string `protobuf:"bytes,6,opt,name=region,proto3" json:"region,omitempty"`
 	AccessKeyId     string `protobuf:"bytes,7,opt,name=access_key_id,json=accessKeyId,proto3" json:"access_key_id,omitempty"`
 	SecretAccessKey string `protobuf:"bytes,8,opt,name=secret_access_key,json=secretAccessKey,proto3" json:"secret_access_key,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Vault, with the identity of Norix instead of an AppRole (#491): the role of its JWT method, and for whom the
+	// token is. Norix signs it, so there is no key to save.
+	JwtRole       string `protobuf:"bytes,9,opt,name=jwt_role,json=jwtRole,proto3" json:"jwt_role,omitempty"`
+	JwtAudience   string `protobuf:"bytes,10,opt,name=jwt_audience,json=jwtAudience,proto3" json:"jwt_audience,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SaveSecretStoreRequest) Reset() {
@@ -2515,6 +2519,20 @@ func (x *SaveSecretStoreRequest) GetAccessKeyId() string {
 func (x *SaveSecretStoreRequest) GetSecretAccessKey() string {
 	if x != nil {
 		return x.SecretAccessKey
+	}
+	return ""
+}
+
+func (x *SaveSecretStoreRequest) GetJwtRole() string {
+	if x != nil {
+		return x.JwtRole
+	}
+	return ""
+}
+
+func (x *SaveSecretStoreRequest) GetJwtAudience() string {
+	if x != nil {
+		return x.JwtAudience
 	}
 	return ""
 }
@@ -3008,7 +3026,7 @@ const file_v1_team_proto_rawDesc = "" +
 	"\x06target\x18\x05 \x01(\tR\x06target\"\x19\n" +
 	"\x17ListSecretStoresRequest\"C\n" +
 	"\x18ListSecretStoresResponse\x12'\n" +
-	"\x06stores\x18\x01 \x03(\v2\x0f.v1.SecretStoreR\x06stores\"\x95\x02\n" +
+	"\x06stores\x18\x01 \x03(\v2\x0f.v1.SecretStoreR\x06stores\"\xd3\x02\n" +
 	"\x16SaveSecretStoreRequest\x12%\n" +
 	"\x05store\x18\x01 \x01(\v2\x0f.v1.SecretStoreR\x05store\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1c\n" +
@@ -3017,7 +3035,10 @@ const file_v1_team_proto_rawDesc = "" +
 	"\tsecret_id\x18\x05 \x01(\tR\bsecretId\x12\x16\n" +
 	"\x06region\x18\x06 \x01(\tR\x06region\x12\"\n" +
 	"\raccess_key_id\x18\a \x01(\tR\vaccessKeyId\x12*\n" +
-	"\x11secret_access_key\x18\b \x01(\tR\x0fsecretAccessKey\"@\n" +
+	"\x11secret_access_key\x18\b \x01(\tR\x0fsecretAccessKey\x12\x19\n" +
+	"\bjwt_role\x18\t \x01(\tR\ajwtRole\x12!\n" +
+	"\fjwt_audience\x18\n" +
+	" \x01(\tR\vjwtAudience\"@\n" +
 	"\x17SaveSecretStoreResponse\x12%\n" +
 	"\x05store\x18\x01 \x01(\v2\x0f.v1.SecretStoreR\x05store\"D\n" +
 	"\x18DeleteSecretStoreRequest\x12\x12\n" +

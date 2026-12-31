@@ -69,6 +69,7 @@ class NorixClient:
         allow: Sequence[str] = (),
         env: Optional[Mapping[str, str]] = None,
         secrets: Optional[Mapping[str, str]] = None,
+        identity_audience: str = "",
     ) -> Sandbox:
         """Creates a sandbox and waits until it runs."""
         body = {
@@ -86,6 +87,7 @@ class NorixClient:
             "egressAllow": list(allow),
             "env": dict(env or {}),
             "secrets": dict(secrets or {}),
+            "identityAudience": identity_audience,
         }
         # The first one of an image has to download it.
         return Sandbox(self, self._connect("v1.SandboxService/CreateSandbox", body, 150)["sandbox"])

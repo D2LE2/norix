@@ -27,6 +27,9 @@ type Config struct {
 	Namespace string `json:"namespace,omitempty"`
 	RoleID    string `json:"role_id,omitempty"`
 	SecretID  string `json:"secret_id,omitempty"`
+	// Vault, with a token that Norix signs (#491): there is no key to save.
+	JWTRole     string `json:"jwt_role,omitempty"`
+	JWTAudience string `json:"jwt_audience,omitempty"`
 	// AWS.
 	Region          string `json:"region,omitempty"`
 	AccessKeyID     string `json:"access_key_id,omitempty"`
@@ -92,7 +95,11 @@ func (c *Config) Check(policy gitssrf.Policy) (hint string, err error) {
 	c.Address = strings.TrimRight(strings.TrimSpace(c.Address), "/")
 	switch c.Kind {
 	case "vault":
-		if c.RoleID == "" || c.SecretID == "" {
+		if c.JWTRole != "" {
+			if c.JWTAudience == "" || c.RoleID != "" || c.SecretID != "" {
+				return "", errors.New("with the identity of Norix, write the role and the audience, and no AppRole")
+			}
+		} else if c.RoleID == "" || c.SecretID == "" {
 			return "", errors.New("write the role id and the secret id of an AppRole")
 		}
 		if c.Address == "" {
@@ -130,13 +137,14 @@ type Provider interface {
 	Get(ctx context.Context, path, key string) (string, error)
 }
 
-func New(config Config, policy gitssrf.Policy) Provider {
+// New opens a store. `sign` gives the token of Norix for an audience.
+func New(config Config, policy gitssrf.Policy, sign func(ctx context.Context, audience string) (string, error)) Provider {
 	client := policy.HTTPClient(requestTime)
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	if config.Kind == "aws" {
 		return &aws{config: config, client: client}
 	}
-	return &vault{config: config, client: client}
+	return &vault{config: config, client: client, sign: sign}
 }
 
 // send returns the answer and its status. Nothing of what the store says goes to the errors.

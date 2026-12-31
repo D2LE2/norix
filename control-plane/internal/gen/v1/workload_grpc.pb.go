@@ -19,6 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	WorkloadService_GetWorkloadIdentity_FullMethodName             = "/v1.WorkloadService/GetWorkloadIdentity"
+	WorkloadService_SetWorkloadIdentity_FullMethodName             = "/v1.WorkloadService/SetWorkloadIdentity"
+	WorkloadService_RotateIdentityKeys_FullMethodName              = "/v1.WorkloadService/RotateIdentityKeys"
 	WorkloadService_CreateWorkload_FullMethodName                  = "/v1.WorkloadService/CreateWorkload"
 	WorkloadService_DuplicateWorkload_FullMethodName               = "/v1.WorkloadService/DuplicateWorkload"
 	WorkloadService_Deploy_FullMethodName                          = "/v1.WorkloadService/Deploy"
@@ -62,6 +65,9 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type WorkloadServiceClient interface {
+	GetWorkloadIdentity(ctx context.Context, in *GetWorkloadIdentityRequest, opts ...grpc.CallOption) (*GetWorkloadIdentityResponse, error)
+	SetWorkloadIdentity(ctx context.Context, in *SetWorkloadIdentityRequest, opts ...grpc.CallOption) (*SetWorkloadIdentityResponse, error)
+	RotateIdentityKeys(ctx context.Context, in *RotateIdentityKeysRequest, opts ...grpc.CallOption) (*RotateIdentityKeysResponse, error)
 	CreateWorkload(ctx context.Context, in *CreateWorkloadRequest, opts ...grpc.CallOption) (*CreateWorkloadResponse, error)
 	DuplicateWorkload(ctx context.Context, in *DuplicateWorkloadRequest, opts ...grpc.CallOption) (*DuplicateWorkloadResponse, error)
 	Deploy(ctx context.Context, in *DeployRequest, opts ...grpc.CallOption) (*DeployResponse, error)
@@ -108,6 +114,36 @@ type workloadServiceClient struct {
 
 func NewWorkloadServiceClient(cc grpc.ClientConnInterface) WorkloadServiceClient {
 	return &workloadServiceClient{cc}
+}
+
+func (c *workloadServiceClient) GetWorkloadIdentity(ctx context.Context, in *GetWorkloadIdentityRequest, opts ...grpc.CallOption) (*GetWorkloadIdentityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetWorkloadIdentityResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_GetWorkloadIdentity_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) SetWorkloadIdentity(ctx context.Context, in *SetWorkloadIdentityRequest, opts ...grpc.CallOption) (*SetWorkloadIdentityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetWorkloadIdentityResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_SetWorkloadIdentity_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) RotateIdentityKeys(ctx context.Context, in *RotateIdentityKeysRequest, opts ...grpc.CallOption) (*RotateIdentityKeysResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RotateIdentityKeysResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_RotateIdentityKeys_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *workloadServiceClient) CreateWorkload(ctx context.Context, in *CreateWorkloadRequest, opts ...grpc.CallOption) (*CreateWorkloadResponse, error) {
@@ -484,6 +520,9 @@ func (c *workloadServiceClient) ListSharedVariableCatalog(ctx context.Context, i
 // All implementations must embed UnimplementedWorkloadServiceServer
 // for forward compatibility.
 type WorkloadServiceServer interface {
+	GetWorkloadIdentity(context.Context, *GetWorkloadIdentityRequest) (*GetWorkloadIdentityResponse, error)
+	SetWorkloadIdentity(context.Context, *SetWorkloadIdentityRequest) (*SetWorkloadIdentityResponse, error)
+	RotateIdentityKeys(context.Context, *RotateIdentityKeysRequest) (*RotateIdentityKeysResponse, error)
 	CreateWorkload(context.Context, *CreateWorkloadRequest) (*CreateWorkloadResponse, error)
 	DuplicateWorkload(context.Context, *DuplicateWorkloadRequest) (*DuplicateWorkloadResponse, error)
 	Deploy(context.Context, *DeployRequest) (*DeployResponse, error)
@@ -532,6 +571,15 @@ type WorkloadServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedWorkloadServiceServer struct{}
 
+func (UnimplementedWorkloadServiceServer) GetWorkloadIdentity(context.Context, *GetWorkloadIdentityRequest) (*GetWorkloadIdentityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetWorkloadIdentity not implemented")
+}
+func (UnimplementedWorkloadServiceServer) SetWorkloadIdentity(context.Context, *SetWorkloadIdentityRequest) (*SetWorkloadIdentityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetWorkloadIdentity not implemented")
+}
+func (UnimplementedWorkloadServiceServer) RotateIdentityKeys(context.Context, *RotateIdentityKeysRequest) (*RotateIdentityKeysResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RotateIdentityKeys not implemented")
+}
 func (UnimplementedWorkloadServiceServer) CreateWorkload(context.Context, *CreateWorkloadRequest) (*CreateWorkloadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateWorkload not implemented")
 }
@@ -662,6 +710,60 @@ func RegisterWorkloadServiceServer(s grpc.ServiceRegistrar, srv WorkloadServiceS
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&WorkloadService_ServiceDesc, srv)
+}
+
+func _WorkloadService_GetWorkloadIdentity_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetWorkloadIdentityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).GetWorkloadIdentity(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_GetWorkloadIdentity_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).GetWorkloadIdentity(ctx, req.(*GetWorkloadIdentityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_SetWorkloadIdentity_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetWorkloadIdentityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).SetWorkloadIdentity(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_SetWorkloadIdentity_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).SetWorkloadIdentity(ctx, req.(*SetWorkloadIdentityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_RotateIdentityKeys_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RotateIdentityKeysRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).RotateIdentityKeys(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_RotateIdentityKeys_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).RotateIdentityKeys(ctx, req.(*RotateIdentityKeysRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _WorkloadService_CreateWorkload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -1337,6 +1439,18 @@ var WorkloadService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "v1.WorkloadService",
 	HandlerType: (*WorkloadServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "GetWorkloadIdentity",
+			Handler:    _WorkloadService_GetWorkloadIdentity_Handler,
+		},
+		{
+			MethodName: "SetWorkloadIdentity",
+			Handler:    _WorkloadService_SetWorkloadIdentity_Handler,
+		},
+		{
+			MethodName: "RotateIdentityKeys",
+			Handler:    _WorkloadService_RotateIdentityKeys_Handler,
+		},
 		{
 			MethodName: "CreateWorkload",
 			Handler:    _WorkloadService_CreateWorkload_Handler,

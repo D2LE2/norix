@@ -10,6 +10,7 @@ mod edge;
 mod egress;
 mod fsutil;
 mod gitssrf;
+mod identity;
 mod images;
 mod jobs;
 mod log_drain_send;
@@ -267,6 +268,7 @@ async fn main() -> Result<()> {
     // Only with Docker: nerdctl does not say as clearly which images a container has.
     if runtime.as_ref().is_some_and(|rt| rt.bin() == "docker") {
         images::start(&config.workdir, client.clone(), Arc::clone(&state));
+        identity::start(&config.workdir, client.clone(), Arc::clone(&state)).await;
         let (client, state, workdir) = (client.clone(), Arc::clone(&state), config.workdir.clone());
         let (client_l, state_l, workdir_l) = (client.clone(), Arc::clone(&state), workdir.clone());
         tokio::spawn(async move { log_drains::run(client_l, state_l, &workdir_l).await });

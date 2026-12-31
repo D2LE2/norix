@@ -201,7 +201,10 @@ type Sandbox struct {
 	// Names of its secrets. The values never come back.
 	SecretNames []string `protobuf:"bytes,24,rep,name=secret_names,json=secretNames,proto3" json:"secret_names,omitempty"`
 	// The coding agent that opens in its terminal, or empty.
-	Agent string `protobuf:"bytes,25,opt,name=agent,proto3" json:"agent,omitempty"`
+	Agent            string `protobuf:"bytes,25,opt,name=agent,proto3" json:"agent,omitempty"`
+	IdentityAudience string `protobuf:"bytes,27,opt,name=identity_audience,json=identityAudience,proto3" json:"identity_audience,omitempty"`
+	// Who it is, in the policies of a cloud.
+	IdentitySubject string `protobuf:"bytes,28,opt,name=identity_subject,json=identitySubject,proto3" json:"identity_subject,omitempty"`
 	// It is not installed yet: the first terminal does it.
 	AgentPending  bool `protobuf:"varint,26,opt,name=agent_pending,json=agentPending,proto3" json:"agent_pending,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -409,6 +412,20 @@ func (x *Sandbox) GetSecretNames() []string {
 func (x *Sandbox) GetAgent() string {
 	if x != nil {
 		return x.Agent
+	}
+	return ""
+}
+
+func (x *Sandbox) GetIdentityAudience() string {
+	if x != nil {
+		return x.IdentityAudience
+	}
+	return ""
+}
+
+func (x *Sandbox) GetIdentitySubject() string {
+	if x != nil {
+		return x.IdentitySubject
 	}
 	return ""
 }
@@ -649,9 +666,11 @@ type CreateSandboxRequest struct {
 	Secrets map[string]string `protobuf:"bytes,12,rep,name=secrets,proto3" json:"secrets,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	DiskMb  int32             `protobuf:"varint,13,opt,name=disk_mb,json=diskMb,proto3" json:"disk_mb,omitempty"`
 	// The id of one of ListSandboxAgents, instead of a template. It needs the key of a model in `secrets`.
-	Agent         string `protobuf:"bytes,14,opt,name=agent,proto3" json:"agent,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Agent string `protobuf:"bytes,14,opt,name=agent,proto3" json:"agent,omitempty"`
+	// For whom its token is, such as sts.amazonaws.com (#491). Empty: it has no token.
+	IdentityAudience string `protobuf:"bytes,15,opt,name=identity_audience,json=identityAudience,proto3" json:"identity_audience,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CreateSandboxRequest) Reset() {
@@ -778,6 +797,13 @@ func (x *CreateSandboxRequest) GetDiskMb() int32 {
 func (x *CreateSandboxRequest) GetAgent() string {
 	if x != nil {
 		return x.Agent
+	}
+	return ""
+}
+
+func (x *CreateSandboxRequest) GetIdentityAudience() string {
+	if x != nil {
+		return x.IdentityAudience
 	}
 	return ""
 }
@@ -2918,7 +2944,7 @@ var File_v1_sandbox_proto protoreflect.FileDescriptor
 
 const file_v1_sandbox_proto_rawDesc = "" +
 	"\n" +
-	"\x10v1/sandbox.proto\x12\x02v1\"\x9c\x06\n" +
+	"\x10v1/sandbox.proto\x12\x02v1\"\xf4\x06\n" +
 	"\aSandbox\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2951,7 +2977,9 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x05ports\x18\x16 \x03(\v2\x0f.v1.SandboxPortR\x05ports\x12\x17\n" +
 	"\adisk_mb\x18\x17 \x01(\x05R\x06diskMb\x12!\n" +
 	"\fsecret_names\x18\x18 \x03(\tR\vsecretNames\x12\x14\n" +
-	"\x05agent\x18\x19 \x01(\tR\x05agent\x12#\n" +
+	"\x05agent\x18\x19 \x01(\tR\x05agent\x12+\n" +
+	"\x11identity_audience\x18\x1b \x01(\tR\x10identityAudience\x12)\n" +
+	"\x10identity_subject\x18\x1c \x01(\tR\x0fidentitySubject\x12#\n" +
 	"\ragent_pending\x18\x1a \x01(\bR\fagentPending\"a\n" +
 	"\vSandboxPort\x12\x12\n" +
 	"\x04port\x18\x01 \x01(\x05R\x04port\x12\x16\n" +
@@ -2965,7 +2993,7 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"`\n" +
 	"\x15ListSandboxesResponse\x12)\n" +
 	"\tsandboxes\x18\x01 \x03(\v2\v.v1.SandboxR\tsandboxes\x12\x1c\n" +
-	"\tavailable\x18\x02 \x01(\bR\tavailable\"\xe2\x04\n" +
+	"\tavailable\x18\x02 \x01(\bR\tavailable\"\x8f\x05\n" +
 	"\x14CreateSandboxRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
@@ -2984,7 +3012,8 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x03env\x18\v \x03(\v2!.v1.CreateSandboxRequest.EnvEntryR\x03env\x12?\n" +
 	"\asecrets\x18\f \x03(\v2%.v1.CreateSandboxRequest.SecretsEntryR\asecrets\x12\x17\n" +
 	"\adisk_mb\x18\r \x01(\x05R\x06diskMb\x12\x14\n" +
-	"\x05agent\x18\x0e \x01(\tR\x05agent\x1a6\n" +
+	"\x05agent\x18\x0e \x01(\tR\x05agent\x12+\n" +
+	"\x11identity_audience\x18\x0f \x01(\tR\x10identityAudience\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +

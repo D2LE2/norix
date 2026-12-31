@@ -16,6 +16,7 @@ import (
 type vault struct {
 	config Config
 	client *http.Client
+	sign   func(ctx context.Context, audience string) (string, error)
 
 	mu      sync.Mutex
 	token   string
@@ -63,7 +64,15 @@ func (v *vault) login(ctx context.Context) (string, error) {
 			LeaseDuration int64  `json:"lease_duration"`
 		} `json:"auth"`
 	}
-	_, err := v.call(ctx, http.MethodPost, "auth/approle/login", "", map[string]string{"role_id": v.config.RoleID, "secret_id": v.config.SecretID}, &answer)
+	path, body := "auth/approle/login", map[string]string{"role_id": v.config.RoleID, "secret_id": v.config.SecretID}
+	if v.config.JWTRole != "" {
+		token, err := v.sign(ctx, v.config.JWTAudience)
+		if err != nil {
+			return "", err
+		}
+		path, body = "auth/jwt/login", map[string]string{"role": v.config.JWTRole, "jwt": token}
+	}
+	_, err := v.call(ctx, http.MethodPost, path, "", body, &answer)
 	if err != nil || answer.Auth.ClientToken == "" {
 		if errors.Is(err, ErrDown) {
 			return "", err

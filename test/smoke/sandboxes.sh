@@ -114,6 +114,7 @@ start_cp() {
   (cd "$WORK" && exec env DATABASE_URL="postgres://norix_app:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB=256 \
+    NORIX_PUBLIC_URL=https://panel.example.test \
     NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
     "$NORIX_CP_BIN" >>"$WORK/cp.log" 2>&1) &
   CP_PID=$!
@@ -179,6 +180,16 @@ cli egress --id cli --allow example.com:443 >/dev/null
 cli ports --id cli --open 8000 | grep -q token || fail "ports"
 [[ "$(cli ports --id cli)" == *"8000"*"token"*"http://8000-"* ]] || fail "ports: $(cli ports --id cli)"
 cli kill --id cli >/dev/null
+until_is 0 there
+# Its token (#491): only to read, and gone with it. test/smoke/identity.sh checks that others accept it.
+env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" --output json sandbox create --project "$NORIX_SANDBOX_PROJECT" --name who --memory-mb 128 --identity vault | jq -r .sandbox.identitySubject >"$WORK/subject"
+# shellcheck disable=SC2016
+token="$(cli exec --id who -- sh -c 'cat "$NORIX_IDENTITY_TOKEN_FILE"')"
+subject="$(python3 -c 'import base64, json, sys; print(json.loads(base64.urlsafe_b64decode(sys.argv[1].split(".")[1] + "=="))["sub"])' "$token")" || fail "identity: $token"
+[[ "$subject" == */sandbox/* && "$subject" == "$(cat "$WORK/subject")" ]] || fail "identity: $subject"
+# shellcheck disable=SC2016
+! cli exec --id who -- sh -c 'echo x >"$NORIX_IDENTITY_TOKEN_FILE"' 2>/dev/null || fail "a sandbox changed its token"
+cli kill --id who >/dev/null
 until_is 0 there
 log "the CLI does the same"
 

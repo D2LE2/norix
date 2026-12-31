@@ -39,6 +39,9 @@ message Sandbox {
   repeated string secret_names = 24;
   // The coding agent that opens in its terminal, or empty.
   string agent = 25;
+  string identity_audience = 27;
+  // Who it is, in the policies of a cloud.
+  string identity_subject = 28;
   // It is not installed yet: the first terminal does it.
   bool agent_pending = 26;
 }
@@ -115,6 +118,8 @@ message CreateSandboxRequest {
   int32 disk_mb = 13;
   // The id of one of ListSandboxAgents, instead of a template. It needs the key of a model in `secrets`.
   string agent = 14;
+  // For whom its token is, such as sts.amazonaws.com (#491). Empty: it has no token.
+  string identity_audience = 15;
 }
 
 message CreateSandboxResponse {
