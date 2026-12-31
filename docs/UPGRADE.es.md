@@ -23,6 +23,18 @@ Norix se prueba actualizando desde la **versión publicada anterior**. Si la tuy
 
 - **Los webhooks de push de antes de la 1.0.0-rc.1 dejan de funcionar.** Antes de actualizar, mira **Desplegar con cada push** en los ajustes de cada app: los marcados como **Inseguro** son antiguos. Crea uno nuevo, cambia la dirección y el secreto en GitHub, y revoca el antiguo. Después de actualizar se marcan como **No funciona**, y GitHub recibe la respuesta `410`. Mira [Desplegar](./user/es/deploying.md).
 
+### Sandboxes
+
+| Qué tienes | Qué pasa |
+|---|---|
+| Un sandbox de antes, en el servidor del panel | Sigue, con sus archivos, hasta que termina su tiempo |
+| Un sandbox nuevo | Necesita un nodo con el agente nuevo. Mientras un nodo tiene el agente de antes, sus aplicaciones funcionan como siempre y no acepta sandboxes: el panel lo dice |
+| Sandboxes en un nodo, cuando actualizas desde la 1.0.0 | Un contenedor y una micro-VM siguen mientras cambian el panel y el agente. Una orden que alguien está mirando se corta: un [programa en segundo plano](./user/es/sandboxes.md#programas-en-segundo-plano) sigue si está en una micro-VM |
+| Volúmenes, plantillas y copias de archivos | Se quedan |
+| Memoria: un sandbox en pausa, o una copia con `--memory` | Solo arranca con la misma versión de Cloud Hypervisor. Cuando una actualización la cambia, el changelog lo dice: antes de esa actualización, reanuda lo que esté en pausa y haz una copia solo de archivos de lo que quieras guardar. Si se te olvida, un sandbox en pausa da un error la primera vez y arranca con sus archivos la segunda; una copia con memoria ya no se puede usar |
+
+Actualiza primero el panel y después los agentes. Al revés no está probado.
+
 ## Si algo falla
 
 | Qué ves | Qué hacer |
@@ -47,14 +59,15 @@ Se pierde lo que cambiaste después de la copia. Los contenedores de tus aplicac
 
 El trabajo de CI **Upgrade smoke (N-1 → N)** ejecuta [`scripts/ci-upgrade-smoke.sh`](../scripts/ci-upgrade-smoke.sh) con cada cambio, y el control plane no se compila si falla:
 
-1. Busca la última versión publicada y descarga su control plane.
-2. Lo arranca y crea una cuenta de administración y una aplicación con una variable.
-3. Arranca la versión actual con la misma base de datos.
-4. Comprueba el esquema, `/status` y su versión, la sesión abierta, la contraseña, la aplicación y el valor de la variable.
+1. Busca la última versión publicada y descarga su control plane y su agente.
+2. Los arranca y crea una cuenta de administración, una aplicación con una variable y dos sandboxes.
+3. Arranca el control plane actual con la misma base de datos y con el agente de antes.
+4. Comprueba el esquema, `/status` y su versión, la sesión abierta, la contraseña, la aplicación y el valor de la variable, el nodo y los sandboxes.
+5. Arranca el agente actual, y después los dos otra vez: los sandboxes, un volumen y una copia están, la aplicación nunca se paró y al final no queda nada.
 
-Puedes ejecutarlo en tu máquina. Necesita Docker, Go, `jq` y `curl`:
+Puedes ejecutarlo en tu máquina. Necesita Docker, Go, Rust, `jq` y `curl`:
 
 ```bash
 scripts/ci-upgrade-smoke.sh
-NORIX_UPGRADE_FROM=v1.0.0-beta.5 scripts/ci-upgrade-smoke.sh
+NORIX_UPGRADE_FROM=v1.0.0-rc.1 scripts/ci-upgrade-smoke.sh
 ```
