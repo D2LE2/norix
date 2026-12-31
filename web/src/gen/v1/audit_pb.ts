@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/audit.proto.
  */
 export const file_v1_audit: GenFile = /*@__PURE__*/
-  fileDesc("Cg52MS9hdWRpdC5wcm90bxICdjEiuAEKCUF1ZGl0U2luaxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGdGFyZ2V0GAQgASgJEg8KB2VuYWJsZWQYBSABKAgSDAoEc2VudBgGIAEoAxIPCgd3YWl0aW5nGAcgASgDEhkKEW9sZGVzdF93YWl0aW5nX2F0GAggASgDEhIKCmxhc3RfZXJyb3IYCSABKAkSFAoMbGFzdF9zZW50X2F0GAogASgDIhcKFUxpc3RBdWRpdFNpbmtzUmVxdWVzdCI2ChZMaXN0QXVkaXRTaW5rc1Jlc3BvbnNlEhwKBXNpbmtzGAEgAygLMg0udjEuQXVkaXRTaW5rIqYBChRTYXZlQXVkaXRTaW5rUmVxdWVzdBIbCgRzaW5rGAEgASgLMg0udjEuQXVkaXRTaW5rEg8KB2FkZHJlc3MYAiABKAkSDgoGYnVja2V0GAMgASgJEg4KBnByZWZpeBgEIAEoCRIVCg1hY2Nlc3Nfa2V5X2lkGAUgASgJEhkKEXNlY3JldF9hY2Nlc3Nfa2V5GAYgASgJEg4KBnJlZ2lvbhgHIAEoCSJMChVTYXZlQXVkaXRTaW5rUmVzcG9uc2USGwoEc2luaxgBIAEoCzINLnYxLkF1ZGl0U2luaxIWCg5zaWduaW5nX3NlY3JldBgCIAEoCSIkChZEZWxldGVBdWRpdFNpbmtSZXF1ZXN0EgoKAmlkGAEgASgJIhkKF0RlbGV0ZUF1ZGl0U2lua1Jlc3BvbnNlMukBCgxBdWRpdFNlcnZpY2USRwoOTGlzdEF1ZGl0U2lua3MSGS52MS5MaXN0QXVkaXRTaW5rc1JlcXVlc3QaGi52MS5MaXN0QXVkaXRTaW5rc1Jlc3BvbnNlEkQKDVNhdmVBdWRpdFNpbmsSGC52MS5TYXZlQXVkaXRTaW5rUmVxdWVzdBoZLnYxLlNhdmVBdWRpdFNpbmtSZXNwb25zZRJKCg9EZWxldGVBdWRpdFNpbmsSGi52MS5EZWxldGVBdWRpdFNpbmtSZXF1ZXN0GhsudjEuRGVsZXRlQXVkaXRTaW5rUmVzcG9uc2VCeQoGY29tLnYxQgpBdWRpdFByb3RvUAFaO2dpdGh1Yi5jb20vRDJMRTIvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
+  fileDesc("Cg52MS9hdWRpdC5wcm90bxICdjEiuAEKCUF1ZGl0U2luaxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGdGFyZ2V0GAQgASgJEg8KB2VuYWJsZWQYBSABKAgSDAoEc2VudBgGIAEoAxIPCgd3YWl0aW5nGAcgASgDEhkKEW9sZGVzdF93YWl0aW5nX2F0GAggASgDEhIKCmxhc3RfZXJyb3IYCSABKAkSFAoMbGFzdF9zZW50X2F0GAogASgDIhcKFUxpc3RBdWRpdFNpbmtzUmVxdWVzdCI2ChZMaXN0QXVkaXRTaW5rc1Jlc3BvbnNlEhwKBXNpbmtzGAEgAygLMg0udjEuQXVkaXRTaW5rIqYBChRTYXZlQXVkaXRTaW5rUmVxdWVzdBIbCgRzaW5rGAEgASgLMg0udjEuQXVkaXRTaW5rEg8KB2FkZHJlc3MYAiABKAkSDgoGYnVja2V0GAMgASgJEg4KBnByZWZpeBgEIAEoCRIVCg1hY2Nlc3Nfa2V5X2lkGAUgASgJEhkKEXNlY3JldF9hY2Nlc3Nfa2V5GAYgASgJEg4KBnJlZ2lvbhgHIAEoCSJMChVTYXZlQXVkaXRTaW5rUmVzcG9uc2USGwoEc2luaxgBIAEoCzINLnYxLkF1ZGl0U2luaxIWCg5zaWduaW5nX3NlY3JldBgCIAEoCSIkChZEZWxldGVBdWRpdFNpbmtSZXF1ZXN0EgoKAmlkGAEgASgJIhkKF0RlbGV0ZUF1ZGl0U2lua1Jlc3BvbnNlIqABCgpBdWRpdEV2ZW50EgoKAmlkGAEgASgDEgoKAmF0GAIgASgDEhMKC2FjdG9yX2VtYWlsGAMgASgJEhIKCmFjdG9yX25hbWUYBCABKAkSDgoGYWN0aW9uGAUgASgJEhUKDXJlc291cmNlX3R5cGUYBiABKAkSEwoLcmVzb3VyY2VfaWQYByABKAkSFQoNcmVzb3VyY2VfbmFtZRgIIAEoCSIrChZMaXN0QXVkaXRFdmVudHNSZXF1ZXN0EhEKCWJlZm9yZV9pZBgBIAEoAyJHChdMaXN0QXVkaXRFdmVudHNSZXNwb25zZRIeCgZldmVudHMYASADKAsyDi52MS5BdWRpdEV2ZW50EgwKBG1vcmUYAiABKAgytQIKDEF1ZGl0U2VydmljZRJKCg9MaXN0QXVkaXRFdmVudHMSGi52MS5MaXN0QXVkaXRFdmVudHNSZXF1ZXN0GhsudjEuTGlzdEF1ZGl0RXZlbnRzUmVzcG9uc2USRwoOTGlzdEF1ZGl0U2lua3MSGS52MS5MaXN0QXVkaXRTaW5rc1JlcXVlc3QaGi52MS5MaXN0QXVkaXRTaW5rc1Jlc3BvbnNlEkQKDVNhdmVBdWRpdFNpbmsSGC52MS5TYXZlQXVkaXRTaW5rUmVxdWVzdBoZLnYxLlNhdmVBdWRpdFNpbmtSZXNwb25zZRJKCg9EZWxldGVBdWRpdFNpbmsSGi52MS5EZWxldGVBdWRpdFNpbmtSZXF1ZXN0GhsudjEuRGVsZXRlQXVkaXRTaW5rUmVzcG9uc2VCeQoGY29tLnYxQgpBdWRpdFByb3RvUAFaO2dpdGh1Yi5jb20vRDJMRTIvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
 
 /**
  * A system outside of Norix that receives the audit log as it is written (#485).
@@ -225,9 +225,118 @@ export const DeleteAuditSinkResponseSchema: GenMessage<DeleteAuditSinkResponse> 
   messageDesc(file_v1_audit, 6);
 
 /**
+ * Something that somebody did, or that Norix did alone.
+ *
+ * @generated from message v1.AuditEvent
+ */
+export type AuditEvent = Message<"v1.AuditEvent"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: int64 at = 2;
+   */
+  at: bigint;
+
+  /**
+   * Empty: Norix did it.
+   *
+   * @generated from field: string actor_email = 3;
+   */
+  actorEmail: string;
+
+  /**
+   * @generated from field: string actor_name = 4;
+   */
+  actorName: string;
+
+  /**
+   * @generated from field: string action = 5;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string resource_type = 6;
+   */
+  resourceType: string;
+
+  /**
+   * @generated from field: string resource_id = 7;
+   */
+  resourceId: string;
+
+  /**
+   * Empty when it does not have one, or it no longer exists.
+   *
+   * @generated from field: string resource_name = 8;
+   */
+  resourceName: string;
+};
+
+/**
+ * Describes the message v1.AuditEvent.
+ * Use `create(AuditEventSchema)` to create a new message.
+ */
+export const AuditEventSchema: GenMessage<AuditEvent> = /*@__PURE__*/
+  messageDesc(file_v1_audit, 7);
+
+/**
+ * @generated from message v1.ListAuditEventsRequest
+ */
+export type ListAuditEventsRequest = Message<"v1.ListAuditEventsRequest"> & {
+  /**
+   * The ones before this one, to see older events. 0: the last ones.
+   *
+   * @generated from field: int64 before_id = 1;
+   */
+  beforeId: bigint;
+};
+
+/**
+ * Describes the message v1.ListAuditEventsRequest.
+ * Use `create(ListAuditEventsRequestSchema)` to create a new message.
+ */
+export const ListAuditEventsRequestSchema: GenMessage<ListAuditEventsRequest> = /*@__PURE__*/
+  messageDesc(file_v1_audit, 8);
+
+/**
+ * @generated from message v1.ListAuditEventsResponse
+ */
+export type ListAuditEventsResponse = Message<"v1.ListAuditEventsResponse"> & {
+  /**
+   * Newest first, 50 at most.
+   *
+   * @generated from field: repeated v1.AuditEvent events = 1;
+   */
+  events: AuditEvent[];
+
+  /**
+   * @generated from field: bool more = 2;
+   */
+  more: boolean;
+};
+
+/**
+ * Describes the message v1.ListAuditEventsResponse.
+ * Use `create(ListAuditEventsResponseSchema)` to create a new message.
+ */
+export const ListAuditEventsResponseSchema: GenMessage<ListAuditEventsResponse> = /*@__PURE__*/
+  messageDesc(file_v1_audit, 9);
+
+/**
  * @generated from service v1.AuditService
  */
 export const AuditService: GenService<{
+  /**
+   * @generated from rpc v1.AuditService.ListAuditEvents
+   */
+  listAuditEvents: {
+    methodKind: "unary";
+    input: typeof ListAuditEventsRequestSchema;
+    output: typeof ListAuditEventsResponseSchema;
+  },
   /**
    * @generated from rpc v1.AuditService.ListAuditSinks
    */

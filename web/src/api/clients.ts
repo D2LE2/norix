@@ -1,6 +1,7 @@
 import { createClient, type Interceptor } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import { AgentService } from '../gen/v1/agent_pb'
+import { AuditService } from '../gen/v1/audit_pb'
 import { AuthService } from '../gen/v1/auth_pb'
 import { DatabaseService } from '../gen/v1/database_pb'
 import { MetricsService } from '../gen/v1/metrics_pb'
@@ -48,6 +49,7 @@ export const authClient = createClient(AuthService, transport)
 export const projectClient = createClient(ProjectService, transport)
 export const workloadClient = createClient(WorkloadService, transport)
 export const agentClient = createClient(AgentService, transport)
+export const auditClient = createClient(AuditService, transport)
 export const metricsClient = createClient(MetricsService, transport)
 export const databaseClient = createClient(DatabaseService, transport)
 export const sandboxClient = createClient(SandboxService, transport)

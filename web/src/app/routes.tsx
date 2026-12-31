@@ -19,6 +19,10 @@ const DomainDetailPage = lazy(() => import('../features/domains/components/Domai
 const NetworkPage = lazy(() => import('../features/network/components/NetworkPage').then((m) => ({ default: m.NetworkPage })))
 const OpsPage = lazy(() => import('../features/ops/components/OpsPage').then((m) => ({ default: m.OpsPage })))
 const ObservabilityPage = lazy(() => import('../features/observability/components/ObservabilityPage').then((m) => ({ default: m.ObservabilityPage })))
+const DrainsPage = lazy(() => import('../features/outside/components/DrainsPage').then((m) => ({ default: m.DrainsPage })))
+const DrainPage = lazy(() => import('../features/outside/components/DrainPage').then((m) => ({ default: m.DrainPage })))
+const AuditPage = lazy(() => import('../features/outside/components/AuditPage').then((m) => ({ default: m.AuditPage })))
+const SinksPage = lazy(() => import('../features/outside/components/SinksPage').then((m) => ({ default: m.SinksPage })))
 const DatabasesPage = lazy(() => import('../features/databases/components/DatabasesPage').then((m) => ({ default: m.DatabasesPage })))
 const DatabaseDetailPage = lazy(() => import('../features/databases/components/DatabaseDetailPage').then((m) => ({ default: m.DatabaseDetailPage })))
 const SandboxesPage = lazy(() => import('../features/sandboxes/components/SandboxesPage').then((m) => ({ default: m.SandboxesPage })))
@@ -64,6 +68,10 @@ export function AuthenticatedRoutes({
         <Route path="domains/:domainId/:section?" element={<DomainDetailPage />} />
         <Route path="network" element={<NetworkPage />} />
         <Route path="observability" element={<ObservabilityPage />} />
+        <Route path="observability/outside" element={<DrainsPage />} />
+        <Route path="observability/outside/:drainId" element={<DrainPage />} />
+        <Route path="audit" element={<AuditPage />} />
+        <Route path="audit/outside" element={<SinksPage />} />
         <Route path="databases" element={<DatabasesPage />} />
         <Route path="databases/:databaseId/:section?" element={<DatabaseDetailPage />} />
         <Route path="sandboxes" element={<SandboxesPage />} />

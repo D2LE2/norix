@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Server } from 'lucide-react'
+import { Send, Server } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import '../../../shared/i18n/outside'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { relativeAge } from '../../../shared/lib/format'
 import { useRefresh } from '../../../shared/lib/useRefresh'
@@ -49,9 +51,12 @@ export function ObservabilityPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <header>
-        <h1 className="nx-title">{t('nav.observability')}</h1>
-        <p className="text-sm text-fg-dim">{t('metrics.subtitle')}</p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="nx-title">{t('nav.observability')}</h1>
+          <p className="text-sm text-fg-dim">{t('metrics.subtitle')}</p>
+        </div>
+        <Button asChild variant="outline"><Link to="/observability/outside"><Send data-icon="inline-start" aria-hidden />{t('drains.open')}</Link></Button>
       </header>
       {error ? <ErrorState what={t('nav.observability')} message={error} onRetry={() => void refresh()} /> : null}
       {!page ? (

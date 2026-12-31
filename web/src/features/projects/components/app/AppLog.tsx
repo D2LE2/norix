@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Send } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import '../../../../shared/i18n/outside'
 import type { Workload } from '../../../../gen/v1/workload_pb'
 import { useLocale } from '../../../../shared/i18n'
 import { LayerCard } from '../../../../shared/ui/LayerCard'
@@ -28,7 +32,7 @@ export function AppLog({ app }: { app: Workload }) {
     }
   }, [id, apiError])
   return (
-    <LayerCard title={t('ui.logs')} description={t('app.logHint')}>
+    <LayerCard title={t('ui.logs')} description={t('app.logHint')} actions={<Button asChild variant="outline" size="sm"><Link to="/observability/outside"><Send data-icon="inline-start" aria-hidden />{t('drains.keep')}</Link></Button>}>
       {error ? <p role="alert" className="mb-4 text-sm text-err">{error}</p> : null}
       <LogViewer label={t('ui.logs')} text={(lines ?? []).join('\n')} loading={!lines && !error} emptyMessage={t('appDetail.summary.logsEmpty')} maxHeightClass="max-h-[60vh]" />
       <p className="mt-4 text-sm text-fg-faint">{t('appDetail.summary.logsRetention')}</p>

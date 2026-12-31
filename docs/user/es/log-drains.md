@@ -1,6 +1,6 @@
 # Logs y métricas fuera de Norix
 
-> **Beta.** Con la CLI y la API. La página del panel todavía no está hecha ([#481](https://github.com/D2LE2/norix/issues/481)).
+> **Beta.** En el panel, la CLI y la API.
 
 Norix guarda las últimas líneas de cada app, para mirarlas ahora. Un **drain** las envía todas al sitio donde tu equipo ya mira: Grafana Loki, Datadog, un servidor syslog o uno tuyo.
 
@@ -14,7 +14,9 @@ Envían los **nodos**, no el panel, así que cada uno tiene que llegar al destin
 
 ## Añadir uno
 
-Pueden hacerlo los propietarios y administradores:
+Pueden hacerlo los propietarios y administradores. En el panel: **Métricas → Enviar logs fuera → Añadir destino**, o **Guardarlos fuera** en los registros de una app. Elige el tipo, su dirección y qué apps. La página de cada destino dice qué ha enviado cada nodo, qué espera y qué se ha perdido, y allí puedes pararlo o eliminarlo.
+
+Con la CLI:
 
 ```bash
 norix drains add --name grafana --kind otlp --logs --metrics \
@@ -26,6 +28,7 @@ norix drains ls
 - Sin `--project`, coge todas las apps de la organización. Con `--project`, y también `--workload-id`, solo esas.
 - `--header NOMBRE=@FICHERO` lee el valor de un fichero, para que la clave no se quede en el historial de tu terminal. Norix guarda la dirección y las cabeceras cifradas, y no las vuelve a enseñar.
 - Empieza con lo que las apps escriben desde un minuto antes, más o menos. Un nodo tarda hasta un minuto en conocer un drain nuevo.
+- Parar un destino, o eliminarlo, borra también lo que esperaba por él en los nodos.
 - `norix drains ls` dice qué ha enviado cada nodo, qué se ha perdido, qué espera y el último problema.
 
 Con la API: `MetricsService.ListLogDrains`, `SaveLogDrain` y `DeleteLogDrain`. Los cambios quedan en la auditoría.
