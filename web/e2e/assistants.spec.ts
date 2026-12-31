@@ -41,6 +41,8 @@ test.describe('AI assistants (#603)', () => {
     const before = await rows.count()
     await rows.first().getByRole('button', { name: 'Disconnect' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Disconnect' }).click()
+    // While the dialog is open the rows behind it do not count, and the key may still be there.
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
     await expect(rows).toHaveCount(before - 1)
     expect((await use('norix_list', {})).status()).toBe(401)
   })
