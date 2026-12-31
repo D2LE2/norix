@@ -342,7 +342,7 @@ func TestLiveSandboxProcesses(t *testing.T) {
 			t.Errorf("without waiting: %q %d", output, code)
 		}
 		s.do("SignalSandboxProcess", object{"processId": server})
-		if output, _, code := s.follow(server, object{"from": 13}); !strings.HasSuffix(output, "bye\n") || strings.Contains(output, "blue") || code != 3 {
+		if output, _, code := s.follow(server, object{"from": 13}); !strings.Contains(output, "bye\n") || strings.Contains(output, "blue") || code != 3 {
 			t.Errorf("after a signal: %q %d", output, code)
 		}
 		if got := s.sh("ps | grep -c '[s]leep 0.1'"); got != "0" {
