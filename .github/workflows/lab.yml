@@ -9,15 +9,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/require-kvm
       - run: |
-          ./scripts/microvm/oci-to-rootfs.sh alpine:3.20 /tmp/demo.ext4 256; ./scripts/microvm/fetch.sh /tmp/a; cp /tmp/a/vmlinux /tmp/k-ch
-          B=https://s3.amazonaws.com/spec.ccfc.min/firecracker-ci
-          curl -fsSL -o /tmp/k-6.1 $B/v1.13/x86_64/vmlinux-6.1.141; curl -fsSL -o /tmp/k-5.10 $B/v1.13/x86_64/vmlinux-5.10.239; curl -fsSL -o /tmp/k-old $B/v1.5/x86_64/vmlinux-5.10.186
-          for v in v1.19.0 v1.15.0 v1.13.1 v1.10.1 v1.5.1; do
-            curl -fsSL https://github.com/firecracker-microvm/firecracker/releases/download/$v/firecracker-$v-x86_64.tgz | tar xz -C /tmp || continue
-            for k in ch 6.1 5.10 old; do
-              cp /tmp/demo.ext4 /tmp/d.ext4; rm -f /tmp/s
-              echo '{"boot-source":{"kernel_image_path":"/tmp/k-'$k'","boot_args":"console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw init=/sbin/norix-init"},"drives":[{"drive_id":"rootfs","path_on_host":"/tmp/d.ext4","is_root_device":true,"is_read_only":false}],"machine-config":{"vcpu_count":1,"mem_size_mib":256,"smt":false}}' > /tmp/c.json
-              timeout 6 /tmp/release-$v-x86_64/firecracker-$v-x86_64 --api-sock /tmp/s --config-file /tmp/c.json > /tmp/log 2>&1 </dev/null || true
-              grep -q "guest ready" /tmp/log && echo "RESULT $v $k ok" || echo "RESULT $v $k no: $(grep -iE 'error|panic|fail' /tmp/log | head -2 | tr '\n' '|')"
-            done
-          done
+          mkdir bin; cd bin
+          for v in v55.0; do curl -fsSL -o cloud-hypervisor-$v https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/$v/cloud-hypervisor-static; done
+          curl -fsSL https://github.com/firecracker-microvm/firecracker/releases/download/v1.19.0/firecracker-v1.19.0-x86_64.tgz | tar xz
+          mv release-*/firecracker-v1.19.0-x86_64 firecracker; chmod +x cloud* firecracker
+          cd ..; ./scripts/microvm/fetch.sh $PWD/assets
+          sudo python3 -u test/microvm/measure.py bin assets/vmlinux $PWD/bin/firecracker
