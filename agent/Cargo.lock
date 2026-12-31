@@ -719,6 +719,7 @@ dependencies = [
  "pty-process",
  "rcgen",
  "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "sha2",

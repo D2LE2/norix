@@ -75,6 +75,9 @@ pub(crate) struct Saved {
     /// It was made from a copy of another one, and it still has to forget who that one was (#426).
     #[serde(default)]
     pub(crate) copy: bool,
+    /// In a copy: what its memory needs to go on (`sandbox_store::platform`).
+    #[serde(default)]
+    pub(crate) platform: String,
 }
 
 fn asset(variable: &str, name: &str) -> PathBuf {
@@ -261,8 +264,7 @@ impl Vms {
             kernel().exists(),
             "the kernel of the guests is missing: run scripts/microvm/fetch.sh"
         );
-        let text = run(&hypervisor().to_string_lossy(), &["--version"], None, false).await?;
-        let version = text.trim().to_string();
+        let version = self.version().await?;
         ensure!(
             version_of(&version).is_some_and(|major| major >= OLDEST_HYPERVISOR),
             "Norix needs Cloud Hypervisor v{OLDEST_HYPERVISOR} or newer, and this one is \"{version}\": run scripts/microvm/fetch.sh"
@@ -325,6 +327,11 @@ impl Vms {
             std::fs::rename(new, path)?;
         }
         Ok(())
+    }
+
+    pub(crate) async fn version(&self) -> Result<String> {
+        let text = run(&hypervisor().to_string_lossy(), &["--version"], None, false).await?;
+        Ok(text.trim().to_string())
     }
 
     /// The disk of an image, only to read, that all of its micro-VMs share. It has the name of its contents, so
@@ -481,6 +488,7 @@ impl Vms {
             address,
             config,
             copy: false,
+            platform: String::new(),
         };
         std::fs::write(folder.join("vm.json"), serde_json::to_vec(&saved)?)?;
         Ok(saved)

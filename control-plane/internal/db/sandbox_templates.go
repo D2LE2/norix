@@ -35,6 +35,7 @@ type SandboxTemplate struct {
 	DiskMB     int32
 	SizeBytes  int64
 	NodeName   string
+	Outside    bool // Its copy is also in the S3 of the organization.
 	CreatedAt  time.Time
 }
 
@@ -62,14 +63,14 @@ func queryTemplates(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([
 	rows, err := tx.Query(ctx, `
 		SELECT t.id::text, t.project_id::text, t.name, t.version, t.state, t.message, t.base, t.steps, t.start_command, t.ready_command, t.log,
 			COALESCE(t.snapshot_id::text, ''), COALESCE(c.tier, ''), COALESCE(c.cpu, 0), COALESCE(c.memory_mb, 0), COALESCE(c.disk_mb, 0), COALESCE(c.size_bytes, 0),
-			COALESCE(n.name, ''), t.created_at
+			COALESCE(n.name, ''), t.created_at, t.outside
 		FROM sandbox_templates t LEFT JOIN sandbox_snapshots c ON c.id = t.snapshot_id LEFT JOIN nodes n ON n.id = c.node_id `+rest, args...)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (t SandboxTemplate, err error) {
 		return t, row.Scan(&t.ID, &t.ProjectID, &t.Name, &t.Version, &t.State, &t.Message, &t.Base, &t.Steps, &t.Start, &t.Ready, &t.Log,
-			&t.SnapshotID, &t.Tier, &t.CPU, &t.MemoryMB, &t.DiskMB, &t.SizeBytes, &t.NodeName, &t.CreatedAt)
+			&t.SnapshotID, &t.Tier, &t.CPU, &t.MemoryMB, &t.DiskMB, &t.SizeBytes, &t.NodeName, &t.CreatedAt, &t.Outside)
 	})
 }
 
@@ -98,7 +99,10 @@ func findTemplate(ctx context.Context, tx pgx.Tx, projectID, text string) (snaps
 
 func FindSandboxTemplate(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, text string) (snapshotID string, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		snapshotID, err = findTemplate(ctx, tx, projectID, text)
+		if snapshotID, err = findTemplate(ctx, tx, projectID, text); err != nil || snapshotID == "" {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE sandbox_templates SET used_at = NOW() WHERE snapshot_id = $1::uuid`, snapshotID)
 		return err
 	})
 	return snapshotID, err
@@ -136,9 +140,9 @@ func AddSandboxTemplate(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		}
 		var id string
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO sandbox_templates (organization_id, project_id, name, version, base, steps, start_command, ready_command)
-			VALUES ($1::uuid, $2::uuid, $3, (SELECT COALESCE(MAX(version), 0) + 1 FROM sandbox_templates WHERE project_id = $2::uuid AND name = $3), $4, $5, $6, $7) RETURNING id::text`,
-			tenantID, t.ProjectID, t.Name, t.Base, nonNil(t.Steps), t.Start, t.Ready).Scan(&id); err != nil {
+			INSERT INTO sandbox_templates (organization_id, project_id, name, version, base, steps, start_command, ready_command, outside)
+			VALUES ($1::uuid, $2::uuid, $3, (SELECT COALESCE(MAX(version), 0) + 1 FROM sandbox_templates WHERE project_id = $2::uuid AND name = $3), $4, $5, $6, $7, $8) RETURNING id::text`,
+			tenantID, t.ProjectID, t.Name, t.Base, nonNil(t.Steps), t.Start, t.Ready, t.Outside).Scan(&id); err != nil {
 			return err
 		}
 		made, err = oneTemplate(ctx, tx, id)
@@ -241,4 +245,14 @@ func cleanTemplates(ctx context.Context, tx pgx.Tx) error {
 	_, err2 := tx.Exec(ctx, `DELETE FROM sandbox_snapshots c WHERE c.for_template AND NOT EXISTS (SELECT 1 FROM sandbox_templates t WHERE t.snapshot_id = c.id)
 		AND NOT EXISTS (SELECT 1 FROM sandboxes s WHERE s.snapshot_id = c.id AND s.state = 'creating')`)
 	return errors.Join(err1, err2)
+}
+
+// TemplateIsUsed says if it is worth having a template in the nodes before somebody asks (#428): there are sandboxes
+// that are kept ready from it, or somebody used it in the last week.
+func TemplateIsUsed(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, name string) (used bool, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sandbox_pools WHERE project_id::text = $1 AND split_part(template, '@', 1) = $2)
+			OR EXISTS (SELECT 1 FROM sandbox_templates WHERE project_id::text = $1 AND name = $2 AND used_at > NOW() - INTERVAL '7 days')`, projectID, name).Scan(&used)
+	})
+	return used, err
 }

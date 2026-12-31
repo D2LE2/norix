@@ -10,6 +10,7 @@
 set -euo pipefail
 
 PG_PORT="${PG_PORT:-15440}"
+S3_PORT="${S3_PORT:-17440}"
 CP_PORT="${CP_PORT:-18337}"
 export NORIX_SANDBOX_TIERS="${NORIX_SANDBOX_TIERS:-container gvisor}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -22,7 +23,7 @@ done
 
 WORK="$(mktemp -d)"
 LAB="norix-sbx-$$"
-PG="norix-smoke-sandboxes-$$" CP_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
+PG="norix-smoke-sandboxes-$$" S3="norix-smoke-sandboxes-s3-$$" CP_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
 log() { printf '[sandboxes] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
@@ -37,7 +38,7 @@ cleanup() {
   [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
   for id in $(vms); do systemctl stop "norix-vm-$id" 2>/dev/null; ip link delete "nxv$(tr -d - <<<"$id" | cut -c1-12)" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker images -q --filter "label=norix.snapshot_node=$NODE" | xargs -r docker rmi -f >/dev/null 2>&1 || true
-  docker rm -fv "$PG" >/dev/null 2>&1 || true
+  docker rm -fv "$PG" "$S3" >/dev/null 2>&1 || true
   nft delete table inet norix_sandbox 2>/dev/null || true
   nft delete table bridge norix_sandbox 2>/dev/null || true
   docker network rm norix-sandboxes >/dev/null 2>&1 || true
@@ -58,6 +59,10 @@ built() { (cd "$ROOT/$1" && cargo build --message-format=json-render-diagnostics
 docker run -d --name "$PG" -e POSTGRES_DB=norix -e POSTGRES_USER=norix -e POSTGRES_PASSWORD=smoke \
   -p "127.0.0.1:${PG_PORT}:5432" postgres:16-alpine >/dev/null
 sql() { docker exec "$PG" psql -h 127.0.0.1 -U norix -d norix -Atqc "$1"; }
+# It checks the signature of every request, and keeps the objects as files.
+docker run -d --name "$S3" -p "127.0.0.1:${S3_PORT}:7070" -e ROOT_ACCESS_KEY=smoke -e ROOT_SECRET_KEY=smoke-secret \
+  versity/versitygw:v1.12.0 posix /tmp >/dev/null
+docker exec "$S3" mkdir /tmp/norix
 until_is() {
   local want="$1" got=""; shift
   for _ in $(seq 240); do
@@ -123,6 +128,8 @@ start_cp() {
     HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB=256 \
     NORIX_PUBLIC_URL=https://panel.example.test \
     NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
+    NORIX_BACKUP_S3_BUCKET=norix NORIX_BACKUP_S3_ENDPOINT="http://127.0.0.1:${S3_PORT}" \
+    NORIX_BACKUP_S3_ACCESS_KEY_ID=smoke NORIX_BACKUP_S3_SECRET_ACCESS_KEY=smoke-secret \
     "$NORIX_CP_BIN" >>"$WORK/cp.log" 2>&1) &
   CP_PID=$!
   wait_http_ok "$NORIX_CP_URL/healthz" 60
@@ -193,6 +200,35 @@ cli create --project "$NORIX_SANDBOX_PROJECT" --name again --snapshot base >/dev
 cli kill --id again >/dev/null
 cli snapshot rm base >/dev/null
 [[ -z "$(cli snapshot ls)" ]] || fail "a deleted copy: $(cli snapshot ls)"
+# Outside of the node (#427): encrypted, and a node that lost it gets it again.
+stored() { docker exec "$S3" sh -c 'find /tmp/norix -type f -path "*/sandboxes/*" | wc -l'; }
+cli exec --id cli -- sh -c 'yes "nobody can read this" | head -c 3000000 >/root/plain; sync'
+cli snapshot create --id cli --name far --outside >/dev/null
+[[ "$(cli snapshot ls)" == *far*ready*"and outside"* && "$(stored)" == 1 ]] || fail "outside: $(cli snapshot ls)"
+! docker exec "$S3" sh -c 'cat $(find /tmp/norix -type f -path "*/sandboxes/*")' | grep -qa "nobody can read\|vm.json" || fail "the copy is not encrypted"
+FAR="$(sql "select id from sandbox_snapshots where name='far'")"
+lose() { sql "delete from sandbox_snapshot_nodes where snapshot_id='$FAR'" >/dev/null; until_is 0 copies; }
+lose
+cli create --project "$NORIX_SANDBOX_PROJECT" --name far --snapshot far >/dev/null
+[[ "$(cli exec --id far -- sh -c 'head -c 21 /root/plain; wc -c </root/there/big')" == "nobody can read this"$'\n'"9000000" ]] || fail "from outside: $(cli exec --id far -- ls -la /root)"
+cli kill --id far >/dev/null
+lose
+docker exec "$S3" sh -c 'f=$(find /tmp/norix -type f -path "*/sandboxes/*"); printf x | dd of="$f" bs=1 seek=5000 conv=notrunc 2>/dev/null'
+! cli create --project "$NORIX_SANDBOX_PROJECT" --name bad --snapshot far >"$WORK/bad" 2>&1 || fail "a copy that somebody changed"
+grep -q "damaged" "$WORK/bad" || fail "a copy that somebody changed: $(cat "$WORK/bad")"
+cli snapshot rm far >/dev/null
+until_is 0 stored
+if [[ "$NORIX_SANDBOX_TIERS" == *microvm* ]]; then
+  cli create --project "$NORIX_SANDBOX_PROJECT" --name alive --memory-mb 128 >/dev/null
+  cli exec --id alive -- sh -c 'echo in memory >/dev/shm/here'
+  cli snapshot create --id alive --name memory --memory --outside >/dev/null
+  FAR="$(sql "select id from sandbox_snapshots where name='memory'")"
+  lose
+  cli create --project "$NORIX_SANDBOX_PROJECT" --name moved --snapshot memory >/dev/null
+  [[ "$(cli exec --id moved -- cat /dev/shm/here)" == "in memory" ]] || fail "a memory from outside"
+  cli kill --id moved >/dev/null; cli kill --id alive >/dev/null; cli snapshot rm memory >/dev/null
+fi
+log "a copy goes outside and comes back"
 process="$(cli exec --id cli --background -- sh -c 'echo "from behind"; exec sleep 600')"
 until_is "from behind" cli logs --id cli --process "${process:0:6}"
 [[ "$(cli ps --id cli)" == "$process"*running* ]] || fail "background: $(cli ps --id cli)"

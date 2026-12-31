@@ -385,7 +385,7 @@ fn container_name(op: &DesiredVolumeOperation) -> String {
     format!("norix-volume-{}", op.id)
 }
 
-async fn finish(child: Child) -> Result<()> {
+pub(crate) async fn finish(child: Child) -> Result<()> {
     let output = child.wait_with_output().await?;
     if !output.status.success() {
         bail!("{}", last_lines(&String::from_utf8_lossy(&output.stderr)));
@@ -394,14 +394,14 @@ async fn finish(child: Child) -> Result<()> {
 }
 
 /// Without a limit for the whole request: a large file takes hours. A connection that says nothing ends.
-fn http_client() -> Result<reqwest::Client> {
+pub(crate) fn http_client() -> Result<reqwest::Client> {
     Ok(reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(30))
         .read_timeout(Duration::from_secs(120))
         .build()?)
 }
 
-async fn send_part<F, Fut>(
+pub(crate) async fn send_part<F, Fut>(
     http: &reqwest::Client,
     url: &F,
     part: usize,

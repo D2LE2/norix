@@ -395,6 +395,47 @@ impl Sandboxes {
         })
     }
 
+    /// The program that writes a copy, to keep it outside.
+    pub(crate) fn pack(&self, name: &str, container: bool) -> Result<tokio::process::Child> {
+        if !container {
+            return self.vms.pack(name);
+        }
+        let image = copy_image(name);
+        crate::sandbox_store::pack("docker save \"$1\" | gzip -1", &[image.as_ref()], false)
+    }
+
+    /// Brings a copy that another node made.
+    pub(crate) async fn fetch(
+        &self,
+        name: &str,
+        container: bool,
+        url: &str,
+        key: &str,
+    ) -> Result<()> {
+        if !container {
+            return self.vms.fetch(name, url, key).await;
+        }
+        let image = copy_image(name);
+        if docker(&["image", "inspect", "-f", "x", &image])
+            .await
+            .is_ok()
+        {
+            return Ok(());
+        }
+        let into = crate::sandbox_store::pack("gunzip | docker load -q", &[], true)?;
+        crate::sandbox_store::receive(url, key, into).await?;
+        // It has the mark of the node that made it, and only the node with the mark removes it.
+        let work = format!("norix-copy-{name}");
+        let label = format!("LABEL {COPY_LABEL}={}", self.node_id);
+        let done = async {
+            docker(&["create", "--name", &work, &image, "true"]).await?;
+            engine(&["commit", "-c", &label, &work, &image], START_TIME).await
+        };
+        let done = done.await;
+        let _ = docker(&["rm", "-f", &work]).await;
+        done.map(drop)
+    }
+
     pub(crate) async fn keep_copies(&self, wanted: &[String]) -> Result<()> {
         self.vms.keep_copies(wanted);
         let mine = format!("label={COPY_LABEL}={}", self.node_id);

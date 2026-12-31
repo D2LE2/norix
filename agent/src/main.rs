@@ -30,6 +30,7 @@ mod runtime_adopt_test;
 mod sandbox;
 mod sandbox_channel;
 mod sandbox_net;
+mod sandbox_store;
 mod sandbox_terminal;
 mod sandbox_volumes;
 mod sandbox_watch;

@@ -414,6 +414,7 @@ A copy to start other sandboxes from. The sandbox goes on.
 | `name` | `string` |  |
 | `memory` | `bool` | With its programs where they are. Only in a micro-VM without secrets. |
 | `ttl_seconds` | `int32` | When it is deleted. 0: in 30 days. At most 365 days. |
+| `outside` | `bool` | Also send it, encrypted, to the place outside of the nodes that Backups has. |
 
 **You get**
 
@@ -517,6 +518,7 @@ It answers at once, and GetSandboxTemplate says how it goes.
 | `env` | `map<string, string>` |  |
 | `egress_mode` | `string` | Only for the build. Empty: open, to download packages. |
 | `egress_allow` | `repeated string` |  |
+| `outside` | `bool` | Also send it, encrypted, to the place outside of the nodes that Backups has. Other nodes can start from it. |
 
 **You get**
 
@@ -804,6 +806,8 @@ A copy of a sandbox. It is in the node where the sandbox was.
 | `disk_mb` | `int32` |  |
 | `expires_at` | `int64` | It is deleted then. |
 | `created_at` | `int64` |  |
+| `node_names` | `repeated string` | The nodes that have it. |
+| `outside` | `bool` | Also in the place outside of the nodes that Backups has, encrypted. Any node with the same isolation can get it. |
 
 ### SandboxState
 
@@ -944,6 +948,7 @@ What sandboxes start with, made once: CreateSandboxRequest.template takes its na
 | `node_name` | `string` |  |
 | `created_at` | `int64` |  |
 | `log` | `string` | The end of the output of its build. Only in GetSandboxTemplate. |
+| `outside` | `bool` |  |
 
 ### SandboxPool
 

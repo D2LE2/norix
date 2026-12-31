@@ -26,6 +26,9 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 				if _, err := db.EndOldSnapshots(ctx, pool, orgID); err != nil {
 					logger.Warn("copies of sandboxes", "org", orgID, "error", err)
 				}
+				if err := db.CleanSandboxStore(ctx, pool, orgID); err != nil {
+					logger.Warn("copies of sandboxes outside", "org", orgID, "error", err)
+				}
 				if _, err := db.StopIdleSandboxes(ctx, pool, orgID); err != nil {
 					logger.Warn("idle sandboxes", "org", orgID, "error", err)
 				}

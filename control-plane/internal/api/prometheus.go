@@ -96,6 +96,8 @@ func writeSandboxMetrics(out *strings.Builder, sandboxes []db.SandboxNow) {
 	for _, it := range sandboxes {
 		counts[[2]string{it.State, it.Tier}]++
 	}
+	// From a copy or a template: where a node had it, or after it got it.
+	fmt.Fprintf(out, "# TYPE norix_sandbox_copy_starts_total counter\nnorix_sandbox_copy_starts_total{there=\"true\"} %d\nnorix_sandbox_copy_starts_total{there=\"false\"} %d\n", sandboxCopyThere.Load(), sandboxCopyBrought.Load())
 	keys := slices.SortedFunc(maps.Keys(counts), func(a, b [2]string) int { return strings.Compare(a[0]+a[1], b[0]+b[1]) })
 	out.WriteString("# TYPE norix_sandboxes gauge\n")
 	for _, key := range keys {

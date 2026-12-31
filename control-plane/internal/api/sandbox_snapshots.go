@@ -18,7 +18,7 @@ func snapshotToProto(item db.SandboxSnapshot) *paasv1.SandboxSnapshot {
 	return &paasv1.SandboxSnapshot{
 		Id: item.ID, ProjectId: item.ProjectID, Name: item.Name, SandboxId: item.SandboxID, NodeName: item.NodeName, Memory: item.Memory,
 		State: item.State, Message: item.Message, SizeBytes: item.SizeBytes, Tier: item.Tier, Cpu: item.CPU, MemoryMb: item.MemoryMB, DiskMb: item.DiskMB,
-		ExpiresAt: item.ExpiresAt.Unix(), CreatedAt: item.CreatedAt.Unix(),
+		NodeNames: item.Nodes, Outside: item.Outside, ExpiresAt: item.ExpiresAt.Unix(), CreatedAt: item.CreatedAt.Unix(),
 	}
 }
 
@@ -73,6 +73,11 @@ func (service SandboxService) SnapshotSandbox(ctx context.Context, request *paas
 		return nil, err
 	}
 	org := identity.OrganizationID
+	if request.GetOutside() {
+		if err := db.CheckSandboxStore(ctx, service.pool, org); err != nil {
+			return nil, sandboxError("copy a sandbox", err)
+		}
+	}
 	item, err := db.GetSandbox(ctx, service.pool, org, request.GetId())
 	var made db.SandboxSnapshot
 	if err == nil {
@@ -80,6 +85,12 @@ func (service SandboxService) SnapshotSandbox(ctx context.Context, request *paas
 	}
 	if err != nil {
 		return nil, sandboxError("copy a sandbox", err)
+	}
+	if request.GetOutside() {
+		if err := service.storeSnapshot(ctx, org, made); err != nil {
+			return nil, sandboxError("keep a copy outside", db.SandboxProblemf(db.SandboxStart, "the copy %s is only on its node, and it could not be sent outside: %v", made.Name, err))
+		}
+		made.Outside = true
 	}
 	service.audit(ctx, identity, "copied", item, map[string]string{"copy": made.Name, "memory": fmt.Sprint(made.Memory)})
 	return &paasv1.SnapshotSandboxResponse{SnapshotId: made.ID, Snapshot: snapshotToProto(made)}, nil
@@ -111,7 +122,7 @@ func (service SandboxService) DeleteSandboxSnapshot(ctx context.Context, request
 		return nil, sandboxError("delete a copy", err)
 	}
 	service.audit(ctx, identity, "copy_deleted", db.Sandbox{ID: gone.SandboxID, Name: gone.Name, ProjectID: gone.ProjectID}, nil)
-	tellSandboxNode(ctx, service.pool, identity.OrganizationID, gone.NodeID)
+	tellSandboxNode(ctx, service.pool, identity.OrganizationID, gone.NodeID) // The others, with their next list.
 	return &paasv1.DeleteSandboxSnapshotResponse{}, nil
 }
 

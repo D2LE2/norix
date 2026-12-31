@@ -166,8 +166,14 @@ impl Vms {
                 ask(&folder, &Request::Freeze, Duration::from_secs(30)).await?;
             }
             copy_file(&folder.join("disk"), &new.join("disk")).await?;
-            let saved = serde_json::to_vec(&self.saved(id)?)?;
-            Ok(std::fs::write(new.join("vm.json"), saved)?)
+            let saved = Saved {
+                platform: self.platform().await?,
+                ..self.saved(id)?
+            };
+            Ok(std::fs::write(
+                new.join("vm.json"),
+                serde_json::to_vec(&saved)?,
+            )?)
         };
         let work: Result<()> = work.await;
         // Whatever happened, the sandbox goes on.
@@ -188,6 +194,61 @@ impl Vms {
         Ok(Copied {
             bytes: size_of_all(&done),
         })
+    }
+
+    /// With the disk of its image: another node would make one with other blocks, and a memory has the ones of this.
+    pub(crate) fn pack(&self, name: &str) -> Result<tokio::process::Child> {
+        let from = self.dir.join(SNAPSHOTS).join(name);
+        let text = std::fs::read(from.join("vm.json")).context("the copy is not on this node")?;
+        let saved: Saved = serde_json::from_slice(&text)?;
+        let script = "tar -cSz -C \"$1\" . -C \"$2\" \"$3\"";
+        let images = self.dir.join("images");
+        crate::sandbox_store::pack(script, &[&from, &images, saved.image.as_ref()], false)
+    }
+
+    pub(crate) async fn fetch(&self, name: &str, url: &str, key: &str) -> Result<()> {
+        let all = self.dir.join(SNAPSHOTS);
+        let done = all.join(name);
+        if done.exists() {
+            return Ok(());
+        }
+        let new = all.join(format!("{name}.new"));
+        let _ = std::fs::remove_dir_all(&new);
+        std::fs::create_dir_all(&new)?;
+        let work = async {
+            let into = crate::sandbox_store::pack("tar -xSz -C \"$1\"", &[&new], true)?;
+            crate::sandbox_store::receive(url, key, into).await?;
+            let text = std::fs::read(new.join("vm.json")).context("the copy has nothing")?;
+            let mut saved: Saved = serde_json::from_slice(&text)?;
+            ensure!(
+                !new.join(MEMORY).exists() || saved.platform == self.platform().await?,
+                "the memory of this copy needs the same hypervisor and the same processor as the node that made it"
+            );
+            let image = std::mem::take(&mut saved.image);
+            ensure!(
+                !image.is_empty() && !image.contains('/') && image.ends_with(".ext4"),
+                "the copy has a wrong image"
+            );
+            // Never in the place of the one that this node made: they are not the same blocks.
+            let stem = image.trim_end_matches(".ext4");
+            saved.image = match stem.split_once('-') {
+                Some(_) => image.clone(),
+                None => format!("{stem}-{}.ext4", &name[..8]),
+            };
+            let place = self.dir.join("images").join(&saved.image);
+            std::fs::rename(new.join(&image), place)?;
+            std::fs::write(new.join("vm.json"), serde_json::to_vec(&saved)?)?;
+            Ok(std::fs::rename(&new, &done)?)
+        };
+        let work: Result<()> = work.await;
+        if work.is_err() {
+            let _ = std::fs::remove_dir_all(&new);
+        }
+        work
+    }
+
+    async fn platform(&self) -> Result<String> {
+        crate::sandbox_store::platform(&self.version().await?)
     }
 
     /// The folder of a new sandbox, from a copy.

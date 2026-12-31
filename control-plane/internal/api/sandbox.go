@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -277,6 +278,17 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 	}
 	item, err := db.CreateSandboxOnNode(ctx, service.pool, org, wanted, secrets, sandboxhub.Default.Nodes())
 	var problem *db.SandboxProblem
+	if wanted.SnapshotID != "" && err == nil {
+		sandboxCopyThere.Add(1)
+	} else if wanted.SnapshotID != "" && errors.As(err, &problem) && slices.Contains([]db.SandboxReason{db.SandboxNoNode, db.SandboxNodeOffline, db.SandboxIsolation}, problem.Reason) {
+		// The nodes that have the copy cannot take it. Another one can, if the copy is also outside.
+		if brought, bringErr := service.bringSnapshot(ctx, org, wanted); brought {
+			sandboxCopyBrought.Add(1)
+			item, err = db.CreateSandboxOnNode(ctx, service.pool, org, wanted, secrets, sandboxhub.Default.Nodes())
+		} else if bringErr != nil {
+			err = bringErr
+		}
+	}
 	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes) > 0
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && !onlyNode && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		item, err = db.CreateSandbox(ctx, service.pool, org, wanted)

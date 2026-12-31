@@ -24,6 +24,7 @@ use tracing::{debug, info, warn};
 
 use crate::client::{AgentClient, NodeState};
 use crate::sandbox::{container_name, end_programs, News, Sandboxes, Wanted, MARK, MICROVM};
+use crate::sandbox_store;
 use crate::sandbox_terminal::{Terminal, Terminals};
 use crate::sandbox_watch::Limits;
 use crate::shell::{connect, Socket, SILENCE};
@@ -102,6 +103,9 @@ pub(crate) struct Operation {
     pub(crate) size_mb: u64,
     pub(crate) container: bool,
     pub(crate) from: String,
+    /// The key and the address of a copy that is outside of the node.
+    pub(crate) key: String,
+    pub(crate) url: String,
     /// The person comes back, and has this much of its output.
     pub(crate) seen: Option<u64>,
     pub(crate) port: u16,
@@ -444,15 +448,42 @@ async fn serve(
     }
 }
 
+fn check_copy(name: &str) -> Result<()> {
+    ensure!(
+        !name.is_empty() && name.chars().all(|c| c.is_ascii_hexdigit() || c == '-'),
+        "a wrong name for a copy"
+    );
+    Ok(())
+}
+
 async fn run_operation(
     sandboxes: &Arc<Sandboxes>,
     docker: &reqwest::Client,
     operation: Operation,
-    keys: mpsc::UnboundedReceiver<Input>,
+    mut keys: mpsc::UnboundedReceiver<Input>,
     closed: oneshot::Receiver<()>,
     output: &Output,
 ) -> Result<Outcome> {
     match operation.op.as_str() {
+        "store" | "fetch" => {
+            let name = &operation.snapshot;
+            check_copy(name)?;
+            let work = async {
+                if operation.op == "fetch" {
+                    let (url, key) = (&operation.url, &operation.key);
+                    sandboxes.fetch(name, operation.container, url, key).await?;
+                } else {
+                    let pack = sandboxes.pack(name, operation.container)?;
+                    let sent = sandbox_store::send(pack, &operation.key, &mut keys, output).await?;
+                    output.data(STDOUT, sent.to_string().as_bytes()).await?;
+                }
+                Ok(Outcome::default())
+            };
+            tokio::select! {
+                done = work => done,
+                _ = closed => Ok(Outcome::cut(false)),
+            }
+        }
         "exec" => {
             let output = Sink::Panel(output);
             exec(sandboxes, docker, operation, keys, closed, &output).await
@@ -499,10 +530,7 @@ async fn run_operation(
         }
         "copy" => {
             let (id, name) = (&operation.sandbox, &operation.snapshot);
-            ensure!(
-                !name.is_empty() && name.chars().all(|c| c.is_ascii_hexdigit() || c == '-'),
-                "a wrong name for a copy"
-            );
+            check_copy(name)?;
             let copied = sandboxes.copy(id, name, operation.memory).await?;
             output.data(STDOUT, &serde_json::to_vec(&copied)?).await?;
             Ok(Outcome::default())
