@@ -598,7 +598,7 @@ impl Sandboxes {
                 .filter(|item| item.want == "run" && item.disk_mb > 0)
             {
                 let name = container_name(&item.id);
-                let format = "{{.State.Running}} {{.SizeRw}} {{.HostsPath}} {{.HostnamePath}}";
+                let format = "{{.State.Running}} {{.State.Pid}} {{.SizeRw}} {{.HostsPath}} {{.HostnamePath}}";
                 let text = engine(&["inspect", "-s", "-f", format, &name], MEASURE_TIME).await;
                 let text = match text {
                     Ok(text) => text,
@@ -620,7 +620,8 @@ impl Sandboxes {
                     }
                 };
                 slow.remove(&item.id);
-                if written(&text).is_some_and(|bytes| bytes > item.disk_mb << 20) {
+                let bytes = tokio::task::spawn_blocking(move || written(&text)).await;
+                if bytes.is_ok_and(|bytes| bytes.is_some_and(|bytes| bytes > item.disk_mb << 20)) {
                     self.end(item, &name, "it wrote more than its disk").await;
                 }
             }
@@ -629,15 +630,72 @@ impl Sandboxes {
 }
 
 /// Bytes of a running sandbox. Docker keeps its /etc/hosts and /etc/hostname apart from its other files, and
-/// does not count them.
+/// does not count them. It does not see the deleted files that a program still has open either.
 fn written(text: &str) -> Option<i64> {
     let mut parts = text.strip_prefix("true ")?.split_whitespace();
+    let pid = parts.next()?;
     let files = parts.next()?.parse::<i64>().ok()?;
     let apart: u64 = parts
         .filter_map(|path| std::fs::metadata(path).ok())
         .map(|file| file.len())
         .sum();
-    Some(files + apart as i64)
+    let deleted = programs_of(pid)
+        .map(|pids| deleted_bytes(&pids))
+        .unwrap_or_default();
+    Some(files + (apart + deleted) as i64)
+}
+
+/// The processes of a container, as the node sees them. With gVisor, the ones that have its files.
+fn programs_of(pid: &str) -> Option<Vec<String>> {
+    let groups = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
+    let one = |line: &str| {
+        let (_, rest) = line.split_once(':')?;
+        match rest.split_once(':')? {
+            ("", path) => Some(format!("/sys/fs/cgroup{path}/cgroup.procs")),
+            (kinds, path) if kinds.split(',').any(|kind| kind == "memory") => {
+                Some(format!("/sys/fs/cgroup/memory{path}/cgroup.procs"))
+            }
+            _ => None,
+        }
+    };
+    let list = groups
+        .lines()
+        .filter_map(one)
+        .find_map(|path| std::fs::read_to_string(path).ok())?;
+    Some(list.lines().map(String::from).collect())
+}
+
+/// What the deleted files that these processes have open, or in their memory, take on the disk.
+fn deleted_bytes(pids: &[String]) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    let mut seen = HashMap::new();
+    let folders = pids
+        .iter()
+        .flat_map(|pid| ["fd", "map_files"].map(|kind| format!("/proc/{pid}/{kind}")));
+    for entry in folders
+        .filter_map(|path| std::fs::read_dir(path).ok())
+        .flatten()
+        .flatten()
+    {
+        let path = entry.path();
+        let Ok(target) = std::fs::read_link(&path) else {
+            continue;
+        };
+        let target = target.to_string_lossy();
+        // The files in memory have their own limit.
+        let in_memory = ["/memfd:", "/dev/", "/SYSV"];
+        if !target.ends_with(" (deleted)")
+            || in_memory.iter().any(|start| target.starts_with(start))
+        {
+            continue;
+        }
+        if let Ok(file) = std::fs::metadata(&path) {
+            if file.is_file() && file.nlink() == 0 {
+                seen.insert((file.dev(), file.ino()), file.blocks() * 512);
+            }
+        }
+    }
+    seen.values().sum()
 }
 
 /// Ends the programs of an operation. Docker does not do it when the one who asked goes away.
@@ -651,4 +709,21 @@ pub(crate) async fn end_programs(name: &str, operation: &str) {
         Duration::from_secs(10),
     )
     .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_deleted_file_that_is_open_counts() {
+        let me = [std::process::id().to_string()];
+        let path = std::env::temp_dir().join(format!("norix-deleted-{}", me[0]));
+        let file = std::fs::File::create(&path).unwrap();
+        std::io::Write::write_all(&mut &file, &vec![1; 8 << 20]).unwrap();
+        file.sync_all().unwrap();
+        let before = deleted_bytes(&me);
+        std::fs::remove_file(&path).unwrap();
+        assert!(deleted_bytes(&me) >= before + (7 << 20));
+    }
 }
