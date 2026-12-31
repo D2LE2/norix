@@ -96,6 +96,40 @@ The cost is that the traffic of all the sandboxes passes through one server. [Me
 
 With several panels ([HA](../runbooks/POSTGRES_HA_FAILOVER.md)), a node is connected to one of them. In v1.1.0 only that one can reach its sandboxes; [#446](https://github.com/D2LE2/norix/issues/446) (v1.4.0) solves it.
 
+## Update of 2026-12-31: the version of Cloud Hypervisor
+
+Proposed, like the rest of this ADR, until the owner confirms it. It answers [#461](https://github.com/D2LE2/norix/issues/461).
+
+- **Oldest version: v54.** It is the first one that promises that a copy of the memory works in the next two versions, that has a VM Generation ID (a restored kernel knows that it is a copy), and that restores the memory copy-on-write.
+- **The one that Norix downloads and tests: v55.0**, with the guest kernel 7.2.8 that the project publishes (`ch-release-v7.2.8-20261223`). Their versions and checksums are in [`scripts/microvm/fetch.sh`](../../scripts/microvm/fetch.sh). There is no "latest": a new version is a change in that file, after measuring it.
+- **Firecracker** is Experimental and frozen.
+
+Measured in the CI of GitHub (4 processors, KVM inside a virtual machine) with [`test/microvm/measure.py`](../../test/microvm/measure.py). They are for comparing: a real server is faster. A guest with 1 processor and 256 MiB, that wrote 40 MiB; the median and the worst of 25:
+
+| Version | Cold start | Save | Restore: copy | On demand | Copy-on-write | Memory of ten restored: copy | Copy-on-write |
+|---|---|---|---|---|---|---|---|
+| v53.1 | 120 / 131 ms | 162 ms | 50 / 59 ms | 51 / 81 ms | it does not have it | 2573 MiB | |
+| v54.2 | 118 / 134 ms | 164 ms | 51 / 67 ms | 51 / 92 ms | 34 / 44 ms | 2573 MiB | 47 MiB |
+| v55.0 | 124 / 201 ms | 164 ms | 57 / 75 ms | 74 / 131 ms | 49 / 58 ms | 2575 MiB | 50 MiB |
+
+Firecracker v1.19.0 starts in CI, but this script could not time it: its guest wrote nothing on the console. So these numbers do not compare the two hypervisors.
+
+| Saved with | Restored in v53.1 | in v54.2 | in v55.0 |
+|---|---|---|---|
+| v53.1 | yes | yes | yes |
+| v54.2 | no | yes | yes |
+| v55.0 | no | no | yes |
+
+What follows from it, and from [its documentation](https://github.com/cloud-hypervisor/cloud-hypervisor/blob/v55.0/docs/snapshot_restore.md):
+
+| Limit | What Norix does |
+|---|---|
+| A copy does not go back to an older version | A node says its version. A copy only goes to a node with the same one, or one or two newer |
+| The memory of a copy-on-write restore is the file, for as long as the micro-VM runs | The file is never changed, and it is not deleted while somebody uses it |
+| Connections of vsock end with a restore | The agent connects again |
+| A copy has the random numbers, the clock, the address and the secrets of its origin | They change before anybody uses it ([#426](https://github.com/D2LE2/norix/issues/426)) |
+| The hypervisor is not hardened against a guest that wants to stop it | It is only its own sandbox. Limits of memory, processor and tasks, a user of its own and a file system of its own, from outside |
+
 ## Open questions
 
 | Question | Where it is decided |
