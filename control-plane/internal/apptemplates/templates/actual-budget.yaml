@@ -1,0 +1,11 @@
+id: actual-budget
+name: Actual Budget
+category: finance
+description: Your personal budget, private, on all your devices.
+image: actualbudget/actual-server:26.12.0-alpine
+container_port: 5006
+memory_limit_mb: 512
+volumes:
+  - name: data
+    path: /data
+notes: Add a domain with HTTPS before you use it, because the browser asks for it. Choose a password on the first visit.

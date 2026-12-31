@@ -910,6 +910,8 @@ message AppTemplateEnvVar {
   string description = 4;
   // The application is not deployed without a value.
   bool required = 5;
+  // Norix takes it from the database that it creates, unless the person writes another one.
+  bool from_database = 6;
 }
 
 message AppTemplate {
@@ -924,6 +926,8 @@ message AppTemplate {
   string default_workload_name = 9;
   repeated AppTemplateEnvVar env = 10;
   string notes = 11;
+  // postgres | mysql | mariadb. Empty: it does not need one.
+  string database = 12;
 }
 
 message ListAppTemplatesRequest {}

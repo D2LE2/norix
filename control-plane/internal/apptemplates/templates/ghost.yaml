@@ -1,0 +1,32 @@
+id: ghost
+name: Ghost
+category: website
+description: Blog and newsletters, with paid members if you want.
+image: ghost:6.85.2-alpine
+container_port: 2368
+memory_limit_mb: 512
+database: mysql
+env:
+  - key: database__client
+    value: mysql
+  - key: database__connection__host
+    value: "{db.host}"
+  - key: database__connection__port
+    value: "{db.port}"
+  - key: database__connection__user
+    value: "{db.user}"
+  - key: database__connection__password
+    value: "{db.password}"
+    secret: true
+  - key: database__connection__database
+    value: "{db.name}"
+  - key: server__host
+    value: "0.0.0.0"
+    description: Without it, Ghost does not start on a server without IPv6.
+  - key: url
+    value: "http://localhost:2368"
+    description: The address of your blog, with https.
+volumes:
+  - name: content
+    path: /var/lib/ghost/content
+notes: Add a domain, write it in the variable url with https, and deploy again. Then create your account at /ghost.

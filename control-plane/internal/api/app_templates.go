@@ -61,20 +61,25 @@ func (service ProjectService) DeployAppTemplate(ctx context.Context, request *pa
 	if workloadName == "" {
 		workloadName = tpl.ID
 	}
-	env, err := tpl.EnvMap(request.GetEnvOverrides())
+	// Before anything exists: a variable that the person has to write can be missing.
+	env, err := tpl.EnvMap(request.GetEnvOverrides(), nil)
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}
 	if err := db.EnsureScaleRoom(ctx, service.pool, identity.OrganizationID, projectID, "workload"); err != nil {
 		return nil, invalidArgument(err.Error())
 	}
-	replicas := int32(1)
+	replicas, disk := int32(1), int64(0)
+	if tpl.NeedsDatabase(request.GetEnvOverrides()) {
+		disk = 10
+	}
 	cpu := db.ApproxVCPU(tpl.CPUShares)
 	if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, projectID, db.QuotaDelta{
 		AdditionalCPU:       cpu * replicas,
 		AdditionalMemoryMB:  tpl.MemoryLimitMB * int64(replicas),
 		AdditionalWorkloads: 1,
 		AdditionalReplicas:  replicas,
+		AdditionalDiskGB:    disk,
 	}); err != nil {
 		return nil, err
 	}
@@ -98,10 +103,32 @@ func (service ProjectService) DeployAppTemplate(ctx context.Context, request *pa
 		ScheduleStrategy: "spread",
 		ProbeSpec:        db.ProbeSpec{Readiness: db.ProbeConfig{Type: tpl.Readiness}},
 	}
-	created, err := db.CreateWorkload(ctx, service.pool, identity.OrganizationID, workload, db.AuditActor{
-		UserID: identity.UserID,
-		Email:  identity.Email,
-	})
+	actor := db.AuditActor{UserID: identity.UserID, Email: identity.Email}
+	databaseID := ""
+	if tpl.NeedsDatabase(request.GetEnvOverrides()) {
+		var address string
+		databaseID, address, err = db.CreateDatabaseForApp(ctx, service.pool, identity.OrganizationID, &workload, tpl.Database, actor)
+		if err != nil {
+			if mapped := placementFailedPrecondition(err); mapped != nil {
+				return nil, mapped
+			}
+			if errors.Is(err, db.ErrManagedOperation) || errors.Is(err, db.ErrEnvironmentInvalid) || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") {
+				return nil, invalidArgument(err.Error())
+			}
+			return nil, internalError("create the database of the service", err)
+		}
+		values, err := apptemplates.DatabaseValues(address)
+		if err != nil {
+			return nil, internalError("read the address of the database", err)
+		}
+		if workload.Environment, err = tpl.EnvMap(request.GetEnvOverrides(), values); err != nil {
+			return nil, invalidArgument(err.Error())
+		}
+	}
+	created, err := db.CreateWorkload(ctx, service.pool, identity.OrganizationID, workload, actor)
+	if err != nil && databaseID != "" { // without its app, nobody would know what it is for
+		_, _ = db.DeleteManagedDatabase(context.WithoutCancel(ctx), service.pool, identity.OrganizationID, databaseID)
+	}
 	if err != nil {
 		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrEnvironmentInvalid) {
 			return nil, invalidArgument(err.Error())
@@ -174,7 +201,7 @@ func templateToProto(tpl apptemplates.Template, maskSecrets bool) *paasv1.AppTem
 			Value:       val,
 			Secret:      e.Secret,
 			Description: e.Description,
-			Required:    e.Required,
+			Required:    e.Required, FromDatabase: e.FromDatabase(),
 		})
 	}
 	return &paasv1.AppTemplate{
@@ -189,5 +216,6 @@ func templateToProto(tpl apptemplates.Template, maskSecrets bool) *paasv1.AppTem
 		DefaultWorkloadName: tpl.DefaultWorkloadName,
 		Env:                 env,
 		Notes:               tpl.Notes,
+		Database:            tpl.Database,
 	}
 }

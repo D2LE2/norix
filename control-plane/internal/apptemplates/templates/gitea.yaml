@@ -2,7 +2,7 @@ id: gitea
 name: Gitea
 category: forge
 description: Lightweight self-hosted Git service with a web UI.
-image: gitea/gitea:1.22
+image: gitea/gitea:29.0.0
 container_port: 3000
 cpu_shares: 1024
 memory_limit_mb: 1024

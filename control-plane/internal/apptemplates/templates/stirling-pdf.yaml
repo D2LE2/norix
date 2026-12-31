@@ -1,0 +1,19 @@
+id: stirling-pdf
+name: Stirling PDF
+category: tools
+description: Joins, splits, converts and signs PDF files on your server.
+image: stirlingtools/stirling-pdf:3.6.3
+container_port: 8080
+memory_limit_mb: 2048
+env:
+  - key: SECURITY_INITIALLOGIN_USERNAME
+    value: admin
+    description: The first user.
+  - key: SECURITY_INITIALLOGIN_PASSWORD
+    secret: true
+    required: true
+    description: Password of the first user.
+volumes:
+  - name: configs
+    path: /configs
+notes: The user is admin.

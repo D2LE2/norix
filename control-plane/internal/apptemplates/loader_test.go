@@ -34,6 +34,9 @@ func TestNoTemplateHasAKnownPassword(t *testing.T) {
 	}
 	for _, tpl := range templates {
 		for _, e := range tpl.Env {
+			if e.FromDatabase() {
+				continue // Norix makes that password
+			}
 			if e.Secret && e.Value != "" {
 				t.Errorf("%s: %s has a default value", tpl.ID, e.Key)
 			}
@@ -50,15 +53,15 @@ func TestEnvMap(t *testing.T) {
 		{Key: "TOKEN", Secret: true}, {Key: "DOMAIN"}, {Key: "USER", Value: "app"},
 	}}
 	for _, empty := range []map[string]string{nil, {"PASSWORD": " "}} {
-		if _, err := tpl.EnvMap(empty); err == nil || !strings.Contains(err.Error(), "PASSWORD is required") {
+		if _, err := tpl.EnvMap(empty, nil); err == nil || !strings.Contains(err.Error(), "PASSWORD is required") {
 			t.Errorf("without a password: %v", err)
 		}
 	}
-	one, err := tpl.EnvMap(map[string]string{"PASSWORD": "secret"})
+	one, err := tpl.EnvMap(map[string]string{"PASSWORD": "secret"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	two, _ := tpl.EnvMap(map[string]string{"PASSWORD": "secret", "KEY": "mine"})
+	two, _ := tpl.EnvMap(map[string]string{"PASSWORD": "secret", "KEY": "mine"}, nil)
 	_, token := one["TOKEN"]
 	_, domain := one["DOMAIN"]
 	if one["PASSWORD"] != "secret" || one["USER"] != "app" || len(one["KEY"]) < 40 || token || domain || two["KEY"] != "mine" {
@@ -83,7 +86,31 @@ func TestReadiness(t *testing.T) {
 	if err != nil || gitea.Readiness != "http" {
 		t.Fatalf("gitea: %q, %v", gitea.Readiness, err)
 	}
-	if err := validateTemplate(&Template{ID: "x", Name: "X", Image: "x", Readiness: "udp"}); err == nil {
-		t.Fatal("an unknown check was accepted")
+	for what, bad := range map[string]Template{
+		"an unknown check":                {Image: "x:1", Readiness: "udp"},
+		"an image without a version":      {Image: "registry:5000/x"},
+		"the image of the last version":   {Image: "x:latest"},
+		"a database that nobody reads":    {Image: "x:1", Database: "mysql"},
+		"a variable without its database": {Image: "x:1", Env: []EnvVar{{Key: "URL", Value: "{db.url}"}}},
+	} {
+		bad.ID, bad.Name = "x", "X"
+		if err := validateTemplate(&bad); err == nil {
+			t.Errorf("%s was accepted", what)
+		}
+	}
+}
+
+func TestDatabaseOfATemplate(t *testing.T) {
+	tpl := Template{Database: "mysql", Env: []EnvVar{{Key: "HOST", Value: "{db.host}:{db.port}"}, {Key: "PASSWORD", Value: "{db.password}", Secret: true}, {Key: "NAME", Value: "{db.name}"}}}
+	values, err := DatabaseValues("mysql://norix:p4ss@norix-mdb-1:3306/shop_db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := tpl.EnvMap(nil, values)
+	if err != nil || env["HOST"] != "norix-mdb-1:3306" || env["PASSWORD"] != "p4ss" || env["NAME"] != "shop_db" {
+		t.Fatalf("%v %v", env, err)
+	}
+	if !tpl.NeedsDatabase(map[string]string{"HOST": "mine"}) || tpl.NeedsDatabase(map[string]string{"HOST": "mine", "PASSWORD": "x", "NAME": "y"}) {
+		t.Fatal("it needs one only when something is missing")
 	}
 }

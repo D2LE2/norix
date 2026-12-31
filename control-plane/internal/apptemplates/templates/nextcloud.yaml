@@ -1,0 +1,22 @@
+id: nextcloud
+name: Nextcloud
+category: files
+description: Your files, calendar and contacts, on your server.
+image: nextcloud:35.0.4-apache
+container_port: 80
+memory_limit_mb: 1024
+database: postgres
+env:
+  - key: POSTGRES_HOST
+    value: "{db.host}"
+  - key: POSTGRES_USER
+    value: "{db.user}"
+  - key: POSTGRES_PASSWORD
+    value: "{db.password}"
+    secret: true
+  - key: POSTGRES_DB
+    value: "{db.name}"
+volumes:
+  - name: data
+    path: /var/www/html
+notes: Create your account on the first visit. Add your domain before it, because Nextcloud only answers at the address that you use then.

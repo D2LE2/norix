@@ -1,0 +1,22 @@
+id: linkding
+name: linkding
+category: reading
+description: Keeps your bookmarks, with tags and search.
+image: sissbruecker/linkding:1.47.0-alpine
+container_port: 9090
+memory_limit_mb: 512
+env:
+  - key: LD_SERVER_HOST
+    value: "0.0.0.0"
+    description: Without it, linkding does not start on a server without IPv6.
+  - key: LD_SUPERUSER_NAME
+    value: admin
+    description: The first user.
+  - key: LD_SUPERUSER_PASSWORD
+    secret: true
+    required: true
+    description: Password of the first user.
+volumes:
+  - name: data
+    path: /etc/linkding/data
+notes: The user is admin.

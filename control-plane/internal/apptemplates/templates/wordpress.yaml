@@ -1,0 +1,26 @@
+id: wordpress
+name: WordPress
+category: website
+description: The most used program for websites and blogs.
+image: wordpress:7.2.0-php8.4-apache
+container_port: 80
+memory_limit_mb: 512
+database: mariadb
+env:
+  - key: WORDPRESS_DB_HOST
+    value: "{db.host}:{db.port}"
+    description: Address of the database.
+  - key: WORDPRESS_DB_USER
+    value: "{db.user}"
+    description: User of the database.
+  - key: WORDPRESS_DB_PASSWORD
+    value: "{db.password}"
+    secret: true
+    description: Password of the database.
+  - key: WORDPRESS_DB_NAME
+    value: "{db.name}"
+    description: Name of the database.
+volumes:
+  - name: data
+    path: /var/www/html
+notes: Finish the installation on the first visit. Add your domain before it, because WordPress saves the address that you use.

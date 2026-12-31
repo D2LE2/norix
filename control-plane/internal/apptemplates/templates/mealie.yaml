@@ -1,0 +1,14 @@
+id: mealie
+name: Mealie
+category: home
+description: Your recipes, the menu of the week and the shopping list.
+image: ghcr.io/mealie-recipes/mealie:v3.33.0
+container_port: 9000
+memory_limit_mb: 1024
+env:
+  - key: ALLOW_SIGNUP
+    value: "false"
+volumes:
+  - name: data
+    path: /app/data
+notes: The first user is changeme@example.com with the password MyPassword. Change both as soon as you enter.
