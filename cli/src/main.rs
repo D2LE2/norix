@@ -1,3 +1,4 @@
+mod audit;
 mod client;
 mod config;
 mod doctor;
@@ -131,6 +132,11 @@ enum Commands {
     Secrets {
         #[command(subcommand)]
         command: secrets::SecretsCmd,
+    },
+    /// Send the audit log to another system
+    Audit {
+        #[command(subcommand)]
+        command: audit::AuditCmd,
     },
     /// Roll back a workload to a release
     Rollback {
@@ -520,6 +526,10 @@ fn run() -> Result<()> {
         Commands::Secrets { command } => {
             client.require_token()?;
             secrets::run(&client, cli.output, command)?;
+        }
+        Commands::Audit { command } => {
+            client.require_token()?;
+            audit::run(&client, cli.output, command)?;
         }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;

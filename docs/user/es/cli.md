@@ -68,6 +68,7 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix cron ls\|run\|history\|logs` | Lista las tareas programadas, ejecuta una ahora, y enseña cómo acabaron sus ejecuciones y lo que escribieron. Mira [Tareas programadas](./cron-jobs.md). |
 | `norix drains ls\|add\|on\|off\|delete` | Envía los logs, las métricas y las trazas de las apps a otro sitio, y dice qué ha llegado. Mira [Logs fuera de Norix](./log-drains.md). |
 | `norix secrets ls\|vault\|aws\|check\|redeploy\|delete` | Conecta Vault, OpenBao o AWS Secrets Manager, para que una variable diga dónde está un secreto. Mira [Secretos de Vault o AWS](./external-secrets.md). |
+| `norix audit ls\|add\|on\|off\|delete` | Envía la auditoría a un SIEM o un bucket según se escribe, y dice qué espera. Mira [Enviar la auditoría a otro sistema](./audit-export.md). |
 | `norix volume ls\|backup\|restore\|schedule\|delete-backup --workload-id <id>` | Hace copias de los volúmenes de una app, también automáticas, y las restaura. Mira [Volúmenes](./volumes.md#copias). |
 | `norix releases --workload-id <id> [--limit 20]` | Lista el historial de releases de una app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Vuelve a una release concreta o a la n-ésima release anterior (`--previous` vale `1` por defecto). |

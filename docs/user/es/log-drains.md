@@ -35,6 +35,7 @@ Con la API: `MetricsService.ListLogDrains`, `SaveLogDrain` y `DeleteLogDrain`. L
 **Las apps nunca lo esperan.** Cada nodo guarda en su disco lo que no ha podido enviar, y lo intenta otra vez: a los 5 segundos, y después con menos frecuencia, hasta cada 5 minutos.
 
 - Todos los drains de un nodo comparten 100 MB. Cámbialo con `NORIX_LOG_DRAIN_BUFFER_MB` en los ajustes del agent. Cuando no queda sitio, se van las líneas más antiguas, y `norix drains ls` las cuenta como perdidas.
+- Si no llega nada durante 15 minutos, Norix envía el aviso `export.late` ([avisos](./ops.md#avisos)).
 - Una línea puede llegar dos veces, si se perdió la respuesta del destino. Con `http`, la cabecera `X-Norix-Delivery` es la misma en las dos.
 - Si el destino responde `400`, `413` o `422`, no quiere esas líneas, y no se intenta otra vez.
 - Syslog no tiene respuesta. Lo que iba de camino cuando se corta una conexión se puede perder sin que se cuente.

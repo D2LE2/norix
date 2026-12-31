@@ -347,8 +347,37 @@ func ReportLogDrains(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 				return err
 			}
 		}
-		return nil
+		return tellLateDrains(ctx, tx, tenantID, nodeID)
 	})
+}
+
+// tellLateDrains writes to people once for each time that a destination stops receiving.
+func tellLateDrains(ctx context.Context, tx pgx.Tx, tenantID, nodeID string) error {
+	rows, err := tx.Query(ctx, `
+		SELECT d.id::text, d.name, n.name, s.last_error, COALESCE(s.last_sent_at, d.created_at)
+		FROM log_drain_nodes s JOIN log_drains d ON d.id = s.drain_id JOIN nodes n ON n.id = s.node_id
+		WHERE s.node_id = $1::uuid AND s.last_error <> '' AND s.waiting_bytes > 0
+		  AND COALESCE(s.last_sent_at, d.created_at) < NOW() - make_interval(secs => $2)`, nodeID, auditLate.Seconds())
+	if err != nil {
+		return err
+	}
+	type late struct {
+		ID, Name, Node, Problem string
+		Since                   time.Time
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[late])
+	if err != nil {
+		return err
+	}
+	for _, d := range found {
+		message := fmt.Sprintf("the logs of the node %q do not arrive at %q: %s", d.Node, d.Name, d.Problem)
+		if err := EnqueueNotification(ctx, tx, tenantID, "", "export.late", fmt.Sprintf("export.late:%s:%s:%d", d.ID, nodeID, d.Since.Unix()), map[string]string{
+			"event": "export.late", "message": message,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // tracesEnvironment adds the variables that the libraries of OpenTelemetry read, so an app sends its traces

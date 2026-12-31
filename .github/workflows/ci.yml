@@ -129,8 +129,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 71 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=71 dirty=false';
+            IF NOT (SELECT version = 72 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=72 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -333,7 +333,7 @@ jobs:
           PGPASSWORD=ci-postgres-password psql -h 127.0.0.1 -U norix -d norix -c 'CREATE DATABASE norix_empty'
           # The pg_dump of the runner is newer than the server: its backups have to restore too (#607).
           # Both packages use the same database: one at a time.
-          NORIX_BUILD_SECRETS_KEY=$(openssl rand -hex 32) go test -p 1 ./internal/db ./internal/api -count=1
+          NORIX_BUILD_SECRETS_KEY=$(openssl rand -hex 32) go test -p 1 ./internal/db ./internal/api ./internal/auditstream -count=1
 
   upgrade-smoke:
     name: Upgrade smoke (N-1 → N)
@@ -872,6 +872,12 @@ jobs:
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/external-secrets.sh
+
+      - name: The audit log in another system, with the panel killed (#485)
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
+        run: ./test/smoke/audit-export.sh
 
       - name: Sandboxes in containers, on a node without gVisor (#395)
         env:

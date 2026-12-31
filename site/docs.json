@@ -28,6 +28,7 @@
   ["databases","limited","Databases","Bases de datos"],
   ["ops","beta","Backups of Norix","Backups de Norix"],
   ["log-drains","limited","Logs outside of Norix","Logs fuera de Norix"],
+  ["audit-export","limited","The audit log in another system","La auditoría en otro sistema"],
   ["footprint","beta","Memory and speed, measured","Memoria y velocidad, medidas"],
   ["scale-limits","beta","Limits","Límites"],
   ["autoscaler","beta","Autoscaler","Autoescalado"],

@@ -47,6 +47,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 9b. [Preview environments](./previews.md) — PR → unique URL (#21)
 10. [Ops & backups](./ops.md)
 10a. [Logs and metrics outside of Norix](./log-drains.md) — Loki, Datadog, syslog, OpenTelemetry (Beta)
+10b. [Send the audit log to another system](./audit-export.md) — a SIEM or a bucket (Beta)
 10b. [Scale limits](./scale-limits.md) — configurable hard caps (#45)
 10b2. [Autoscaler](./autoscaler.md) — HPA CPU/mem/RPS + UI (#49)
 10b3. [Wasm runtime](./wasm.md) — OCI → Wasmtime + edge (Experimental)
