@@ -15,15 +15,16 @@ Norix can place apps in a **Cloud Hypervisor** guest when the agent has KVM and 
 
 That is the goal for code that you do not trust. Today, use containers, and only for code that you trust.
 
-## Boot assets
+## What a node needs
 
-| Asset | How to get it |
-|---|---|
-| Kernel | `scripts/microvm/fetch-kernel.sh` (pinned Firecracker CI `vmlinux`) or set `NORIX_MICROVM_KERNEL` |
-| Rootfs | `scripts/microvm/oci-to-rootfs.sh <image> out.ext4` or let the agent convert the app image |
-| Hypervisor | `cloud-hypervisor` on `PATH` (override `NORIX_CLOUD_HYPERVISOR`) |
+- `/dev/kvm`. A rented server may not have it: `ls /dev/kvm` says so.
+- Cloud Hypervisor **v54 or newer**, and a kernel for the guests. This downloads the ones that Norix is tested with (Cloud Hypervisor v55.0, Linux 7.2.8), checks them and puts them in `/opt/norix/microvm`, where the agent looks:
 
-`images/kernel/**/vmlinux` is gitignored (large binary). CI and operators fetch via the script.
+```bash
+sudo ./scripts/microvm/fetch.sh
+```
+
+`NORIX_CLOUD_HYPERVISOR` and `NORIX_MICROVM_KERNEL` choose others. [What was measured with each version](../adr/ADR-011-sandbox-control-plane-guest-snapshots.md#update-of-2026-12-31-the-version-of-cloud-hypervisor).
 
 ## OCI → rootfs
 
@@ -57,14 +58,15 @@ Without TAP privileges the guest still boots; the agent records that `host_port`
 ## Smoke / CI
 
 ```bash
-./test/microvm/smoke.sh
+./test/microvm/smoke.sh                       # without KVM it only builds the disk, and says so
+NORIX_REQUIRE_KVM=1 ./test/microvm/smoke.sh   # without KVM it fails
 ```
 
-Always builds rootfs + fetches kernel. Boots Cloud Hypervisor only when `/dev/kvm` and the binary exist. Skip with `SKIP_MICROVM_E2E=1`.
+CI uses the second one: a green job started a guest. [How it gets KVM](../runbooks/CI_KVM_RUNNER.md).
 
 ## Firecracker (#51)
 
-Set `NORIX_MICROVM_HYPERVISOR=firecracker` (or `auto` to prefer Firecracker when on `PATH`).
+Frozen: it still starts, and gets nothing new. `NORIX_MICROVM_HYPERVISOR=firecracker` chooses it. With `auto`, the agent uses Cloud Hypervisor, and Firecracker only when it is the only one installed.
 
 ```bash
 ./scripts/microvm/fetch-firecracker-kernel.sh
@@ -74,7 +76,7 @@ export NORIX_MICROVM_HYPERVISOR=firecracker
 ./test/microvm/smoke-firecracker.sh
 ```
 
-Firecracker uses an ELF `vmlinux` (not the Alpine bzImage used for Cloud Hypervisor). The agent writes `firecracker.json` and launches with `--config-file`, sharing the same OCI→rootfs, TAP, and log-tail lifecycle as CH.
+Firecracker uses an ELF `vmlinux` of its own, not the one of Cloud Hypervisor. The agent writes `firecracker.json` and launches with `--config-file`, sharing the same OCI→rootfs, TAP, and log-tail lifecycle as CH.
 
 ## Related
 

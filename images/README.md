@@ -1,15 +1,14 @@
 # Micro-VM boot assets (#46)
 
-Large binaries are **not** committed (`images/kernel/**/vmlinux` is gitignored).
+Large binaries are **not** committed.
 
-## Kernel
+## Hypervisor and kernel
 
 ```bash
-./scripts/microvm/fetch-kernel.sh images/kernel/v54/vmlinux
-export NORIX_MICROVM_KERNEL="$PWD/images/kernel/v54/vmlinux"
+sudo ./scripts/microvm/fetch.sh        # both in /opt/norix/microvm, where the agent looks
 ```
 
-Override URL with `NORIX_MICROVM_KERNEL_URL` if you pin a different build.
+The versions and their checksums are in the script. [ADR-011](../docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) says why those.
 
 ## Rootfs
 

@@ -1,0 +1,17 @@
+name: Require KVM
+description: Lets this job use /dev/kvm, or fails. A test of a virtual machine never passes without one (#471).
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        if ! sudo test -c /dev/kvm; then
+          echo "::error::KVM not available: this runner has no /dev/kvm, so no virtual machine was tested. See docs/runbooks/CI_KVM_RUNNER.md"
+          exit 1
+        fi
+        sudo chmod 666 /dev/kvm
+        python3 -c "
+        import fcntl
+        version = fcntl.ioctl(open('/dev/kvm', 'rb+', 0), 0xAE00)
+        assert version == 12, version
+        print('KVM works: API', version)"
