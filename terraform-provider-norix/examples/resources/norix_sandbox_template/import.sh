@@ -1,0 +1,1 @@
+terraform import norix_sandbox_template.tools PROJECT_ID/TEMPLATE_ID

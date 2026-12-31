@@ -5545,7 +5545,9 @@ func (x *SetSandboxPoolRequest) GetPool() *SandboxPool {
 }
 
 type SetSandboxPoolResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// With the isolation and the size that it has. They come from the template and from the rules.
+	Pool          *SandboxPool `protobuf:"bytes,1,opt,name=pool,proto3" json:"pool,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5578,6 +5580,13 @@ func (x *SetSandboxPoolResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SetSandboxPoolResponse.ProtoReflect.Descriptor instead.
 func (*SetSandboxPoolResponse) Descriptor() ([]byte, []int) {
 	return file_v1_sandbox_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *SetSandboxPoolResponse) GetPool() *SandboxPool {
+	if x != nil {
+		return x.Pool
+	}
+	return nil
 }
 
 type ListSandboxPoolsRequest struct {
@@ -8035,8 +8044,9 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	" \x01(\x03R\x04hits\x12\x16\n" +
 	"\x06misses\x18\v \x01(\x03R\x06misses\"<\n" +
 	"\x15SetSandboxPoolRequest\x12#\n" +
-	"\x04pool\x18\x01 \x01(\v2\x0f.v1.SandboxPoolR\x04pool\"\x18\n" +
-	"\x16SetSandboxPoolResponse\"8\n" +
+	"\x04pool\x18\x01 \x01(\v2\x0f.v1.SandboxPoolR\x04pool\"=\n" +
+	"\x16SetSandboxPoolResponse\x12#\n" +
+	"\x04pool\x18\x01 \x01(\v2\x0f.v1.SandboxPoolR\x04pool\"8\n" +
 	"\x17ListSandboxPoolsRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"A\n" +
@@ -8446,120 +8456,121 @@ var file_v1_sandbox_proto_depIdxs = []int32{
 	73,  // 39: v1.GetSandboxTemplateResponse.template:type_name -> v1.SandboxTemplate
 	73,  // 40: v1.ListSandboxTemplatesResponse.templates:type_name -> v1.SandboxTemplate
 	82,  // 41: v1.SetSandboxPoolRequest.pool:type_name -> v1.SandboxPool
-	82,  // 42: v1.ListSandboxPoolsResponse.pools:type_name -> v1.SandboxPool
-	87,  // 43: v1.ListSandboxEventsResponse.events:type_name -> v1.SandboxEvent
-	90,  // 44: v1.ListSandboxDestinationsResponse.destinations:type_name -> v1.SandboxDestination
-	93,  // 45: v1.GetSandboxLimitsResponse.limits:type_name -> v1.SandboxLimits
-	93,  // 46: v1.SetSandboxLimitsRequest.limits:type_name -> v1.SandboxLimits
-	93,  // 47: v1.SetSandboxLimitsResponse.limits:type_name -> v1.SandboxLimits
-	98,  // 48: v1.ListSandboxUsageResponse.usage:type_name -> v1.SandboxUsage
-	101, // 49: v1.GetSandboxMetricsResponse.metrics:type_name -> v1.SandboxMetrics
-	2,   // 50: v1.RunSandboxResponse.sandbox:type_name -> v1.Sandbox
-	110, // 51: v1.ListSandboxPoliciesResponse.policies:type_name -> v1.SandboxPolicy
-	110, // 52: v1.SetSandboxPolicyRequest.policy:type_name -> v1.SandboxPolicy
-	110, // 53: v1.SetSandboxPolicyResponse.policy:type_name -> v1.SandboxPolicy
-	115, // 54: v1.ListSandboxApprovalsResponse.approvals:type_name -> v1.SandboxApproval
-	111, // 55: v1.SandboxService.ListSandboxPolicies:input_type -> v1.ListSandboxPoliciesRequest
-	113, // 56: v1.SandboxService.SetSandboxPolicy:input_type -> v1.SetSandboxPolicyRequest
-	116, // 57: v1.SandboxService.ListSandboxApprovals:input_type -> v1.ListSandboxApprovalsRequest
-	118, // 58: v1.SandboxService.AnswerSandboxApproval:input_type -> v1.AnswerSandboxApprovalRequest
-	9,   // 59: v1.SandboxService.ListSandboxes:input_type -> v1.ListSandboxesRequest
-	11,  // 60: v1.SandboxService.CreateSandbox:input_type -> v1.CreateSandboxRequest
-	104, // 61: v1.SandboxService.DestroySandbox:input_type -> v1.DestroySandboxRequest
-	106, // 62: v1.SandboxService.ExecSandbox:input_type -> v1.ExecSandboxRequest
-	108, // 63: v1.SandboxService.RunSandbox:input_type -> v1.RunSandboxRequest
-	17,  // 64: v1.SandboxService.GetSandbox:input_type -> v1.GetSandboxRequest
-	19,  // 65: v1.SandboxService.GetSandboxPlace:input_type -> v1.GetSandboxPlaceRequest
-	26,  // 66: v1.SandboxService.StartSandbox:input_type -> v1.StartSandboxRequest
-	28,  // 67: v1.SandboxService.StopSandbox:input_type -> v1.StopSandboxRequest
-	30,  // 68: v1.SandboxService.ExtendSandbox:input_type -> v1.ExtendSandboxRequest
-	32,  // 69: v1.SandboxService.SetSandboxEgress:input_type -> v1.SetSandboxEgressRequest
-	34,  // 70: v1.SandboxService.SetSandboxCredentials:input_type -> v1.SetSandboxCredentialsRequest
-	36,  // 71: v1.SandboxService.StreamExecSandbox:input_type -> v1.StreamExecSandboxRequest
-	40,  // 72: v1.SandboxService.StartSandboxProcess:input_type -> v1.StartSandboxProcessRequest
-	42,  // 73: v1.SandboxService.ListSandboxProcesses:input_type -> v1.ListSandboxProcessesRequest
-	44,  // 74: v1.SandboxService.FollowSandboxProcess:input_type -> v1.FollowSandboxProcessRequest
-	46,  // 75: v1.SandboxService.SignalSandboxProcess:input_type -> v1.SignalSandboxProcessRequest
-	49,  // 76: v1.SandboxService.ListSandboxFiles:input_type -> v1.ListSandboxFilesRequest
-	51,  // 77: v1.SandboxService.StatSandboxFile:input_type -> v1.StatSandboxFileRequest
-	53,  // 78: v1.SandboxService.MakeSandboxDir:input_type -> v1.MakeSandboxDirRequest
-	55,  // 79: v1.SandboxService.DeleteSandboxFile:input_type -> v1.DeleteSandboxFileRequest
-	57,  // 80: v1.SandboxService.ExposeSandboxPort:input_type -> v1.ExposeSandboxPortRequest
-	59,  // 81: v1.SandboxService.CloseSandboxPort:input_type -> v1.CloseSandboxPortRequest
-	15,  // 82: v1.SandboxService.ListSandboxAgents:input_type -> v1.ListSandboxAgentsRequest
-	61,  // 83: v1.SandboxService.SnapshotSandbox:input_type -> v1.SnapshotSandboxRequest
-	63,  // 84: v1.SandboxService.ListSandboxSnapshots:input_type -> v1.ListSandboxSnapshotsRequest
-	65,  // 85: v1.SandboxService.DeleteSandboxSnapshot:input_type -> v1.DeleteSandboxSnapshotRequest
-	67,  // 86: v1.SandboxService.CreateSandboxVolume:input_type -> v1.CreateSandboxVolumeRequest
-	69,  // 87: v1.SandboxService.ListSandboxVolumes:input_type -> v1.ListSandboxVolumesRequest
-	71,  // 88: v1.SandboxService.DeleteSandboxVolume:input_type -> v1.DeleteSandboxVolumeRequest
-	74,  // 89: v1.SandboxService.BuildSandboxTemplate:input_type -> v1.BuildSandboxTemplateRequest
-	76,  // 90: v1.SandboxService.GetSandboxTemplate:input_type -> v1.GetSandboxTemplateRequest
-	78,  // 91: v1.SandboxService.ListSandboxTemplates:input_type -> v1.ListSandboxTemplatesRequest
-	80,  // 92: v1.SandboxService.DeleteSandboxTemplate:input_type -> v1.DeleteSandboxTemplateRequest
-	83,  // 93: v1.SandboxService.SetSandboxPool:input_type -> v1.SetSandboxPoolRequest
-	85,  // 94: v1.SandboxService.ListSandboxPools:input_type -> v1.ListSandboxPoolsRequest
-	88,  // 95: v1.SandboxService.ListSandboxEvents:input_type -> v1.ListSandboxEventsRequest
-	91,  // 96: v1.SandboxService.ListSandboxDestinations:input_type -> v1.ListSandboxDestinationsRequest
-	94,  // 97: v1.SandboxService.GetSandboxLimits:input_type -> v1.GetSandboxLimitsRequest
-	96,  // 98: v1.SandboxService.SetSandboxLimits:input_type -> v1.SetSandboxLimitsRequest
-	99,  // 99: v1.SandboxService.ListSandboxUsage:input_type -> v1.ListSandboxUsageRequest
-	102, // 100: v1.SandboxService.GetSandboxMetrics:input_type -> v1.GetSandboxMetricsRequest
-	22,  // 101: v1.SandboxService.PauseSandbox:input_type -> v1.PauseSandboxRequest
-	24,  // 102: v1.SandboxService.ForkSandbox:input_type -> v1.ForkSandboxRequest
-	112, // 103: v1.SandboxService.ListSandboxPolicies:output_type -> v1.ListSandboxPoliciesResponse
-	114, // 104: v1.SandboxService.SetSandboxPolicy:output_type -> v1.SetSandboxPolicyResponse
-	117, // 105: v1.SandboxService.ListSandboxApprovals:output_type -> v1.ListSandboxApprovalsResponse
-	119, // 106: v1.SandboxService.AnswerSandboxApproval:output_type -> v1.AnswerSandboxApprovalResponse
-	10,  // 107: v1.SandboxService.ListSandboxes:output_type -> v1.ListSandboxesResponse
-	12,  // 108: v1.SandboxService.CreateSandbox:output_type -> v1.CreateSandboxResponse
-	105, // 109: v1.SandboxService.DestroySandbox:output_type -> v1.DestroySandboxResponse
-	107, // 110: v1.SandboxService.ExecSandbox:output_type -> v1.ExecSandboxResponse
-	109, // 111: v1.SandboxService.RunSandbox:output_type -> v1.RunSandboxResponse
-	18,  // 112: v1.SandboxService.GetSandbox:output_type -> v1.GetSandboxResponse
-	21,  // 113: v1.SandboxService.GetSandboxPlace:output_type -> v1.GetSandboxPlaceResponse
-	27,  // 114: v1.SandboxService.StartSandbox:output_type -> v1.StartSandboxResponse
-	29,  // 115: v1.SandboxService.StopSandbox:output_type -> v1.StopSandboxResponse
-	31,  // 116: v1.SandboxService.ExtendSandbox:output_type -> v1.ExtendSandboxResponse
-	33,  // 117: v1.SandboxService.SetSandboxEgress:output_type -> v1.SetSandboxEgressResponse
-	35,  // 118: v1.SandboxService.SetSandboxCredentials:output_type -> v1.SetSandboxCredentialsResponse
-	37,  // 119: v1.SandboxService.StreamExecSandbox:output_type -> v1.StreamExecSandboxResponse
-	41,  // 120: v1.SandboxService.StartSandboxProcess:output_type -> v1.StartSandboxProcessResponse
-	43,  // 121: v1.SandboxService.ListSandboxProcesses:output_type -> v1.ListSandboxProcessesResponse
-	45,  // 122: v1.SandboxService.FollowSandboxProcess:output_type -> v1.FollowSandboxProcessResponse
-	47,  // 123: v1.SandboxService.SignalSandboxProcess:output_type -> v1.SignalSandboxProcessResponse
-	50,  // 124: v1.SandboxService.ListSandboxFiles:output_type -> v1.ListSandboxFilesResponse
-	52,  // 125: v1.SandboxService.StatSandboxFile:output_type -> v1.StatSandboxFileResponse
-	54,  // 126: v1.SandboxService.MakeSandboxDir:output_type -> v1.MakeSandboxDirResponse
-	56,  // 127: v1.SandboxService.DeleteSandboxFile:output_type -> v1.DeleteSandboxFileResponse
-	58,  // 128: v1.SandboxService.ExposeSandboxPort:output_type -> v1.ExposeSandboxPortResponse
-	60,  // 129: v1.SandboxService.CloseSandboxPort:output_type -> v1.CloseSandboxPortResponse
-	16,  // 130: v1.SandboxService.ListSandboxAgents:output_type -> v1.ListSandboxAgentsResponse
-	62,  // 131: v1.SandboxService.SnapshotSandbox:output_type -> v1.SnapshotSandboxResponse
-	64,  // 132: v1.SandboxService.ListSandboxSnapshots:output_type -> v1.ListSandboxSnapshotsResponse
-	66,  // 133: v1.SandboxService.DeleteSandboxSnapshot:output_type -> v1.DeleteSandboxSnapshotResponse
-	68,  // 134: v1.SandboxService.CreateSandboxVolume:output_type -> v1.CreateSandboxVolumeResponse
-	70,  // 135: v1.SandboxService.ListSandboxVolumes:output_type -> v1.ListSandboxVolumesResponse
-	72,  // 136: v1.SandboxService.DeleteSandboxVolume:output_type -> v1.DeleteSandboxVolumeResponse
-	75,  // 137: v1.SandboxService.BuildSandboxTemplate:output_type -> v1.BuildSandboxTemplateResponse
-	77,  // 138: v1.SandboxService.GetSandboxTemplate:output_type -> v1.GetSandboxTemplateResponse
-	79,  // 139: v1.SandboxService.ListSandboxTemplates:output_type -> v1.ListSandboxTemplatesResponse
-	81,  // 140: v1.SandboxService.DeleteSandboxTemplate:output_type -> v1.DeleteSandboxTemplateResponse
-	84,  // 141: v1.SandboxService.SetSandboxPool:output_type -> v1.SetSandboxPoolResponse
-	86,  // 142: v1.SandboxService.ListSandboxPools:output_type -> v1.ListSandboxPoolsResponse
-	89,  // 143: v1.SandboxService.ListSandboxEvents:output_type -> v1.ListSandboxEventsResponse
-	92,  // 144: v1.SandboxService.ListSandboxDestinations:output_type -> v1.ListSandboxDestinationsResponse
-	95,  // 145: v1.SandboxService.GetSandboxLimits:output_type -> v1.GetSandboxLimitsResponse
-	97,  // 146: v1.SandboxService.SetSandboxLimits:output_type -> v1.SetSandboxLimitsResponse
-	100, // 147: v1.SandboxService.ListSandboxUsage:output_type -> v1.ListSandboxUsageResponse
-	103, // 148: v1.SandboxService.GetSandboxMetrics:output_type -> v1.GetSandboxMetricsResponse
-	23,  // 149: v1.SandboxService.PauseSandbox:output_type -> v1.PauseSandboxResponse
-	25,  // 150: v1.SandboxService.ForkSandbox:output_type -> v1.ForkSandboxResponse
-	103, // [103:151] is the sub-list for method output_type
-	55,  // [55:103] is the sub-list for method input_type
-	55,  // [55:55] is the sub-list for extension type_name
-	55,  // [55:55] is the sub-list for extension extendee
-	0,   // [0:55] is the sub-list for field type_name
+	82,  // 42: v1.SetSandboxPoolResponse.pool:type_name -> v1.SandboxPool
+	82,  // 43: v1.ListSandboxPoolsResponse.pools:type_name -> v1.SandboxPool
+	87,  // 44: v1.ListSandboxEventsResponse.events:type_name -> v1.SandboxEvent
+	90,  // 45: v1.ListSandboxDestinationsResponse.destinations:type_name -> v1.SandboxDestination
+	93,  // 46: v1.GetSandboxLimitsResponse.limits:type_name -> v1.SandboxLimits
+	93,  // 47: v1.SetSandboxLimitsRequest.limits:type_name -> v1.SandboxLimits
+	93,  // 48: v1.SetSandboxLimitsResponse.limits:type_name -> v1.SandboxLimits
+	98,  // 49: v1.ListSandboxUsageResponse.usage:type_name -> v1.SandboxUsage
+	101, // 50: v1.GetSandboxMetricsResponse.metrics:type_name -> v1.SandboxMetrics
+	2,   // 51: v1.RunSandboxResponse.sandbox:type_name -> v1.Sandbox
+	110, // 52: v1.ListSandboxPoliciesResponse.policies:type_name -> v1.SandboxPolicy
+	110, // 53: v1.SetSandboxPolicyRequest.policy:type_name -> v1.SandboxPolicy
+	110, // 54: v1.SetSandboxPolicyResponse.policy:type_name -> v1.SandboxPolicy
+	115, // 55: v1.ListSandboxApprovalsResponse.approvals:type_name -> v1.SandboxApproval
+	111, // 56: v1.SandboxService.ListSandboxPolicies:input_type -> v1.ListSandboxPoliciesRequest
+	113, // 57: v1.SandboxService.SetSandboxPolicy:input_type -> v1.SetSandboxPolicyRequest
+	116, // 58: v1.SandboxService.ListSandboxApprovals:input_type -> v1.ListSandboxApprovalsRequest
+	118, // 59: v1.SandboxService.AnswerSandboxApproval:input_type -> v1.AnswerSandboxApprovalRequest
+	9,   // 60: v1.SandboxService.ListSandboxes:input_type -> v1.ListSandboxesRequest
+	11,  // 61: v1.SandboxService.CreateSandbox:input_type -> v1.CreateSandboxRequest
+	104, // 62: v1.SandboxService.DestroySandbox:input_type -> v1.DestroySandboxRequest
+	106, // 63: v1.SandboxService.ExecSandbox:input_type -> v1.ExecSandboxRequest
+	108, // 64: v1.SandboxService.RunSandbox:input_type -> v1.RunSandboxRequest
+	17,  // 65: v1.SandboxService.GetSandbox:input_type -> v1.GetSandboxRequest
+	19,  // 66: v1.SandboxService.GetSandboxPlace:input_type -> v1.GetSandboxPlaceRequest
+	26,  // 67: v1.SandboxService.StartSandbox:input_type -> v1.StartSandboxRequest
+	28,  // 68: v1.SandboxService.StopSandbox:input_type -> v1.StopSandboxRequest
+	30,  // 69: v1.SandboxService.ExtendSandbox:input_type -> v1.ExtendSandboxRequest
+	32,  // 70: v1.SandboxService.SetSandboxEgress:input_type -> v1.SetSandboxEgressRequest
+	34,  // 71: v1.SandboxService.SetSandboxCredentials:input_type -> v1.SetSandboxCredentialsRequest
+	36,  // 72: v1.SandboxService.StreamExecSandbox:input_type -> v1.StreamExecSandboxRequest
+	40,  // 73: v1.SandboxService.StartSandboxProcess:input_type -> v1.StartSandboxProcessRequest
+	42,  // 74: v1.SandboxService.ListSandboxProcesses:input_type -> v1.ListSandboxProcessesRequest
+	44,  // 75: v1.SandboxService.FollowSandboxProcess:input_type -> v1.FollowSandboxProcessRequest
+	46,  // 76: v1.SandboxService.SignalSandboxProcess:input_type -> v1.SignalSandboxProcessRequest
+	49,  // 77: v1.SandboxService.ListSandboxFiles:input_type -> v1.ListSandboxFilesRequest
+	51,  // 78: v1.SandboxService.StatSandboxFile:input_type -> v1.StatSandboxFileRequest
+	53,  // 79: v1.SandboxService.MakeSandboxDir:input_type -> v1.MakeSandboxDirRequest
+	55,  // 80: v1.SandboxService.DeleteSandboxFile:input_type -> v1.DeleteSandboxFileRequest
+	57,  // 81: v1.SandboxService.ExposeSandboxPort:input_type -> v1.ExposeSandboxPortRequest
+	59,  // 82: v1.SandboxService.CloseSandboxPort:input_type -> v1.CloseSandboxPortRequest
+	15,  // 83: v1.SandboxService.ListSandboxAgents:input_type -> v1.ListSandboxAgentsRequest
+	61,  // 84: v1.SandboxService.SnapshotSandbox:input_type -> v1.SnapshotSandboxRequest
+	63,  // 85: v1.SandboxService.ListSandboxSnapshots:input_type -> v1.ListSandboxSnapshotsRequest
+	65,  // 86: v1.SandboxService.DeleteSandboxSnapshot:input_type -> v1.DeleteSandboxSnapshotRequest
+	67,  // 87: v1.SandboxService.CreateSandboxVolume:input_type -> v1.CreateSandboxVolumeRequest
+	69,  // 88: v1.SandboxService.ListSandboxVolumes:input_type -> v1.ListSandboxVolumesRequest
+	71,  // 89: v1.SandboxService.DeleteSandboxVolume:input_type -> v1.DeleteSandboxVolumeRequest
+	74,  // 90: v1.SandboxService.BuildSandboxTemplate:input_type -> v1.BuildSandboxTemplateRequest
+	76,  // 91: v1.SandboxService.GetSandboxTemplate:input_type -> v1.GetSandboxTemplateRequest
+	78,  // 92: v1.SandboxService.ListSandboxTemplates:input_type -> v1.ListSandboxTemplatesRequest
+	80,  // 93: v1.SandboxService.DeleteSandboxTemplate:input_type -> v1.DeleteSandboxTemplateRequest
+	83,  // 94: v1.SandboxService.SetSandboxPool:input_type -> v1.SetSandboxPoolRequest
+	85,  // 95: v1.SandboxService.ListSandboxPools:input_type -> v1.ListSandboxPoolsRequest
+	88,  // 96: v1.SandboxService.ListSandboxEvents:input_type -> v1.ListSandboxEventsRequest
+	91,  // 97: v1.SandboxService.ListSandboxDestinations:input_type -> v1.ListSandboxDestinationsRequest
+	94,  // 98: v1.SandboxService.GetSandboxLimits:input_type -> v1.GetSandboxLimitsRequest
+	96,  // 99: v1.SandboxService.SetSandboxLimits:input_type -> v1.SetSandboxLimitsRequest
+	99,  // 100: v1.SandboxService.ListSandboxUsage:input_type -> v1.ListSandboxUsageRequest
+	102, // 101: v1.SandboxService.GetSandboxMetrics:input_type -> v1.GetSandboxMetricsRequest
+	22,  // 102: v1.SandboxService.PauseSandbox:input_type -> v1.PauseSandboxRequest
+	24,  // 103: v1.SandboxService.ForkSandbox:input_type -> v1.ForkSandboxRequest
+	112, // 104: v1.SandboxService.ListSandboxPolicies:output_type -> v1.ListSandboxPoliciesResponse
+	114, // 105: v1.SandboxService.SetSandboxPolicy:output_type -> v1.SetSandboxPolicyResponse
+	117, // 106: v1.SandboxService.ListSandboxApprovals:output_type -> v1.ListSandboxApprovalsResponse
+	119, // 107: v1.SandboxService.AnswerSandboxApproval:output_type -> v1.AnswerSandboxApprovalResponse
+	10,  // 108: v1.SandboxService.ListSandboxes:output_type -> v1.ListSandboxesResponse
+	12,  // 109: v1.SandboxService.CreateSandbox:output_type -> v1.CreateSandboxResponse
+	105, // 110: v1.SandboxService.DestroySandbox:output_type -> v1.DestroySandboxResponse
+	107, // 111: v1.SandboxService.ExecSandbox:output_type -> v1.ExecSandboxResponse
+	109, // 112: v1.SandboxService.RunSandbox:output_type -> v1.RunSandboxResponse
+	18,  // 113: v1.SandboxService.GetSandbox:output_type -> v1.GetSandboxResponse
+	21,  // 114: v1.SandboxService.GetSandboxPlace:output_type -> v1.GetSandboxPlaceResponse
+	27,  // 115: v1.SandboxService.StartSandbox:output_type -> v1.StartSandboxResponse
+	29,  // 116: v1.SandboxService.StopSandbox:output_type -> v1.StopSandboxResponse
+	31,  // 117: v1.SandboxService.ExtendSandbox:output_type -> v1.ExtendSandboxResponse
+	33,  // 118: v1.SandboxService.SetSandboxEgress:output_type -> v1.SetSandboxEgressResponse
+	35,  // 119: v1.SandboxService.SetSandboxCredentials:output_type -> v1.SetSandboxCredentialsResponse
+	37,  // 120: v1.SandboxService.StreamExecSandbox:output_type -> v1.StreamExecSandboxResponse
+	41,  // 121: v1.SandboxService.StartSandboxProcess:output_type -> v1.StartSandboxProcessResponse
+	43,  // 122: v1.SandboxService.ListSandboxProcesses:output_type -> v1.ListSandboxProcessesResponse
+	45,  // 123: v1.SandboxService.FollowSandboxProcess:output_type -> v1.FollowSandboxProcessResponse
+	47,  // 124: v1.SandboxService.SignalSandboxProcess:output_type -> v1.SignalSandboxProcessResponse
+	50,  // 125: v1.SandboxService.ListSandboxFiles:output_type -> v1.ListSandboxFilesResponse
+	52,  // 126: v1.SandboxService.StatSandboxFile:output_type -> v1.StatSandboxFileResponse
+	54,  // 127: v1.SandboxService.MakeSandboxDir:output_type -> v1.MakeSandboxDirResponse
+	56,  // 128: v1.SandboxService.DeleteSandboxFile:output_type -> v1.DeleteSandboxFileResponse
+	58,  // 129: v1.SandboxService.ExposeSandboxPort:output_type -> v1.ExposeSandboxPortResponse
+	60,  // 130: v1.SandboxService.CloseSandboxPort:output_type -> v1.CloseSandboxPortResponse
+	16,  // 131: v1.SandboxService.ListSandboxAgents:output_type -> v1.ListSandboxAgentsResponse
+	62,  // 132: v1.SandboxService.SnapshotSandbox:output_type -> v1.SnapshotSandboxResponse
+	64,  // 133: v1.SandboxService.ListSandboxSnapshots:output_type -> v1.ListSandboxSnapshotsResponse
+	66,  // 134: v1.SandboxService.DeleteSandboxSnapshot:output_type -> v1.DeleteSandboxSnapshotResponse
+	68,  // 135: v1.SandboxService.CreateSandboxVolume:output_type -> v1.CreateSandboxVolumeResponse
+	70,  // 136: v1.SandboxService.ListSandboxVolumes:output_type -> v1.ListSandboxVolumesResponse
+	72,  // 137: v1.SandboxService.DeleteSandboxVolume:output_type -> v1.DeleteSandboxVolumeResponse
+	75,  // 138: v1.SandboxService.BuildSandboxTemplate:output_type -> v1.BuildSandboxTemplateResponse
+	77,  // 139: v1.SandboxService.GetSandboxTemplate:output_type -> v1.GetSandboxTemplateResponse
+	79,  // 140: v1.SandboxService.ListSandboxTemplates:output_type -> v1.ListSandboxTemplatesResponse
+	81,  // 141: v1.SandboxService.DeleteSandboxTemplate:output_type -> v1.DeleteSandboxTemplateResponse
+	84,  // 142: v1.SandboxService.SetSandboxPool:output_type -> v1.SetSandboxPoolResponse
+	86,  // 143: v1.SandboxService.ListSandboxPools:output_type -> v1.ListSandboxPoolsResponse
+	89,  // 144: v1.SandboxService.ListSandboxEvents:output_type -> v1.ListSandboxEventsResponse
+	92,  // 145: v1.SandboxService.ListSandboxDestinations:output_type -> v1.ListSandboxDestinationsResponse
+	95,  // 146: v1.SandboxService.GetSandboxLimits:output_type -> v1.GetSandboxLimitsResponse
+	97,  // 147: v1.SandboxService.SetSandboxLimits:output_type -> v1.SetSandboxLimitsResponse
+	100, // 148: v1.SandboxService.ListSandboxUsage:output_type -> v1.ListSandboxUsageResponse
+	103, // 149: v1.SandboxService.GetSandboxMetrics:output_type -> v1.GetSandboxMetricsResponse
+	23,  // 150: v1.SandboxService.PauseSandbox:output_type -> v1.PauseSandboxResponse
+	25,  // 151: v1.SandboxService.ForkSandbox:output_type -> v1.ForkSandboxResponse
+	104, // [104:152] is the sub-list for method output_type
+	56,  // [56:104] is the sub-list for method input_type
+	56,  // [56:56] is the sub-list for extension type_name
+	56,  // [56:56] is the sub-list for extension extendee
+	0,   // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_v1_sandbox_proto_init() }

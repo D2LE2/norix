@@ -684,7 +684,10 @@ message SetSandboxPoolRequest {
   SandboxPool pool = 1;
 }
 
-message SetSandboxPoolResponse {}
+message SetSandboxPoolResponse {
+  // With the isolation and the size that it has. They come from the template and from the rules.
+  SandboxPool pool = 1;
+}
 
 message ListSandboxPoolsRequest {
   // Empty: all of them.

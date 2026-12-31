@@ -350,13 +350,27 @@ jobs:
           go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: agent
+
+      # As root: the agent makes the disk of a volume.
       - name: From the newest published release to this commit
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p control-plane/internal/webui/dist
           echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
-          scripts/ci-upgrade-smoke.sh
+          (cd control-plane && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/norix-control-plane" ./cmd/server)
+          (cd agent && cargo build -q)
+          sudo env "PATH=$PATH" "GITHUB_TOKEN=$GITHUB_TOKEN" "GITHUB_REF_NAME=$GITHUB_REF_NAME" "NORIX_CP_BIN=$RUNNER_TEMP/norix-control-plane" \
+            "NORIX_AGENT_BIN=$PWD/agent/target/debug/norix-agent" scripts/ci-upgrade-smoke.sh
 
   build-web:
     name: Build Web Dashboard
@@ -943,13 +957,18 @@ jobs:
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/image-cleanup.sh
 
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
       - name: Sandboxes in containers, on a node without gVisor (#395)
         env:
           NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
           NORIX_SANDBOX_TIERS: container
-        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" ./test/smoke/sandboxes.sh
+        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" NORIX_SANDBOX_TERRAFORM=1 ./test/smoke/sandboxes.sh
 
       - name: Sandboxes in gVisor (#389)
         env:

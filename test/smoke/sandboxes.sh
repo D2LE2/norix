@@ -264,6 +264,15 @@ log "the CLI does the same"
 until_is 0 there
 log "the SDKs do the same"
 
+# The Terraform provider (#477), where there is one Terraform.
+if [[ "${NORIX_SANDBOX_TERRAFORM:-}" == 1 ]]; then
+  # The test library would download Terraform with a signing key that has expired.
+  (cd "$ROOT/terraform-provider-norix" && env TF_ACC=1 TF_ACC_TERRAFORM_PATH="${TF_ACC_TERRAFORM_PATH:-$(command -v terraform)}" NORIX_API="$NORIX_CP_URL" NORIX_TOKEN="$LIVE_TOKEN" \
+    go test ./internal/provider -run TestAccNorixSandboxes -count=1 -v -timeout 10m) >"$WORK/terraform.log" 2>&1 || fail "Terraform: $(cat "$WORK/terraform.log")"
+  until_is 0 there
+  log "Terraform makes the templates, the ready ones and the rules"
+fi
+
 # The SDKs of E2B (#417), as they are published.
 export E2B_API_KEY="$LIVE_TOKEN" E2B_API_URL="$NORIX_CP_URL/e2b/$NORIX_SANDBOX_PROJECT" E2B_SANDBOX_URL="$NORIX_CP_URL/e2b/$NORIX_SANDBOX_PROJECT"
 (cd "$ROOT/test/e2b" && bun install --frozen-lockfile && bun compat.ts) >"$WORK/e2b-ts.log" 2>&1 || fail "E2B for TypeScript: $(cat "$WORK/e2b-ts.log")"
