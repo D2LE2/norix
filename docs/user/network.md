@@ -36,6 +36,8 @@ Private network `10.88.0.0/16` with FQDN `*.norix.internal`. The panel includes 
 | **Dry-run** | `NORIX_APPLY_WIREGUARD=0` (or `false` / `off` / `dry-run`) — write `wg-norix.conf` / `norix.nft` / DNS snapshot only |
 | **Unsupported host** | Without `wg-quick` or `nft` the node is not connected, and **Networks** says so |
 
+The agent keeps the configuration in its own directory, and copies it to `/etc/wireguard/wg-norix.conf` to start it: since 26.04, Ubuntu lets `wg-quick` read only that directory.
+
 The agent starts WireGuard again only when the plan changes. On apply failure the agent **rolls back** to the previous WireGuard (and nft) config when a prior copy exists.
 
 ### Key rotation
