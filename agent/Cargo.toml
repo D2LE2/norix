@@ -11,6 +11,7 @@ name = "norix-agent"
 path = "src/main.rs"
 
 [dependencies]
+libc = "0.2"
 anyhow = "1"
 base64 = "0.23"
 bytes = "1"

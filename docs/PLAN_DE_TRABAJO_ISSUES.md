@@ -9,23 +9,22 @@ Este documento dice **en qué orden** resolver los issues. El estado vivo está 
 1. **Lo que desbloquea va primero.** No se empieza un issue bloqueado.
 2. **P0 antes que P1:** seguridad, pérdida de datos y documentación honesta.
 3. **Las pruebas antes que los cambios grandes.**
-4. **En serie si tocan los mismos ficheros.** Por ejemplo, #371 y #342 tocan `agent/src/microvm.rs`.
+4. **En serie si tocan los mismos ficheros.**
 
 ## Ahora: `v1.0.0`
 
-Desde el 2026-12-30, todo lo que estaba previsto para la 1.1.0 y la 1.2.0 es parte de la 1.0.0. Lo que queda abierto en el milestone es de dos clases:
+Desde el 2026-12-30, todo lo que estaba previsto para la 1.1.0 y la 1.2.0 es parte de la 1.0.0, y desde el 2026-12-31, también lo de la 1.3.0 y la 1.4.0: micro-VM, copias, plantillas y escala. Lo que queda abierto en el milestone es de tres clases:
 
 | Qué falta | Issues |
 |---|---|
-| **Pruebas que necesitan servidores, cuentas o personas de verdad.** Las pantallas ya están en el panel | [#595](https://github.com/D2LE2/norix/issues/595) · [#327](https://github.com/D2LE2/norix/issues/327) · [#420](https://github.com/D2LE2/norix/issues/420) · [#441](https://github.com/D2LE2/norix/issues/441) · [#481](https://github.com/D2LE2/norix/issues/481) · [#483](https://github.com/D2LE2/norix/issues/483) · [#485](https://github.com/D2LE2/norix/issues/485) · [#491](https://github.com/D2LE2/norix/issues/491) · [#647](https://github.com/D2LE2/norix/issues/647) · [#738](https://github.com/D2LE2/norix/issues/738) |
+| **Pantallas nuevas de los sandboxes**, con una propuesta que espera el visto bueno. La API, la CLI y los SDK ya lo hacen | [#342](https://github.com/D2LE2/norix/issues/342) · [#451](https://github.com/D2LE2/norix/issues/451) |
+| **Pruebas que necesitan servidores, cuentas o personas de verdad** | [#595](https://github.com/D2LE2/norix/issues/595) · [#327](https://github.com/D2LE2/norix/issues/327) · [#420](https://github.com/D2LE2/norix/issues/420) · [#441](https://github.com/D2LE2/norix/issues/441) · [#481](https://github.com/D2LE2/norix/issues/481) · [#483](https://github.com/D2LE2/norix/issues/483) · [#485](https://github.com/D2LE2/norix/issues/485) · [#491](https://github.com/D2LE2/norix/issues/491) · [#647](https://github.com/D2LE2/norix/issues/647) · [#738](https://github.com/D2LE2/norix/issues/738) · [#476](https://github.com/D2LE2/norix/issues/476) |
 | **Decisiones y cierre** | [#475](https://github.com/D2LE2/norix/issues/475) · [#416](https://github.com/D2LE2/norix/issues/416) · [#740](https://github.com/D2LE2/norix/issues/740) · [#741](https://github.com/D2LE2/norix/issues/741) → [#470](https://github.com/D2LE2/norix/issues/470) |
 
 ## Más adelante
 
 | Milestone | Tema | Epic |
 |---|---|---|
-| [`v1.3.0`](https://github.com/D2LE2/norix/milestone/6) | Micro-VMs | [#383](https://github.com/D2LE2/norix/issues/383) |
-| [`v1.4.0`](https://github.com/D2LE2/norix/milestone/7) | Sandboxes rápidos y a escala | [#422](https://github.com/D2LE2/norix/issues/422) |
 | [`v1.5.0`](https://github.com/D2LE2/norix/milestone/8) | Agentes en producción | [#478](https://github.com/D2LE2/norix/issues/478) |
 | [`v1.6.0`](https://github.com/D2LE2/norix/milestone/9) | Funciones serverless | [#355](https://github.com/D2LE2/norix/issues/355) |
 | [`Later`](https://github.com/D2LE2/norix/milestone/10) | Sin versión prevista | |

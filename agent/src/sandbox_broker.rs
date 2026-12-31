@@ -5,6 +5,7 @@
 //! It does not open the HTTPS of the programs, so no certificate of Norix has to be trusted inside. The step without
 //! encryption does not leave the server.
 
+use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
@@ -130,17 +131,25 @@ pub(crate) async fn listen(gateway: Ipv4Addr) -> Result<TcpListener> {
 
 pub(crate) async fn serve(listener: TcpListener, members: Members, watch: Watching) {
     let all = Arc::new(Semaphore::new(MOST));
+    // Also the ones that say nothing: one sandbox must not take the place of the others.
+    let open: Arc<std::sync::Mutex<HashMap<IpAddr, Arc<Semaphore>>>> = Arc::default();
     loop {
         let Ok((stream, from)) = listener.accept().await else {
             tokio::time::sleep(Duration::from_millis(50)).await;
             continue;
         };
-        let Ok(slot) = Arc::clone(&all).try_acquire_owned() else {
+        let mine = {
+            let mut open = open.lock().unwrap_or_else(|error| error.into_inner());
+            open.retain(|_, one| one.available_permits() < MOST_OF_ONE);
+            let new = || Arc::new(Semaphore::new(MOST_OF_ONE));
+            Arc::clone(open.entry(from.ip()).or_insert_with(new)).try_acquire_owned()
+        };
+        let (Ok(slot), Ok(mine)) = (Arc::clone(&all).try_acquire_owned(), mine) else {
             continue;
         };
         let (members, watch) = (Arc::clone(&members), Arc::clone(&watch));
         tokio::spawn(async move {
-            let _slot = slot;
+            let _slots = (slot, mine);
             let handle = |request| {
                 let (members, watch) = (Arc::clone(&members), Arc::clone(&watch));
                 async move {

@@ -258,7 +258,9 @@ impl Terminals {
         }
         let programs = sandboxes.vms().programs(sandbox).await?;
         let mut all = self.all();
-        for program in programs.into_iter().filter(|it| it.keep) {
+        // The guest says it, and nobody trusts it: the same limits as for the ones that a person opens.
+        let most = MOST_OF_ONE + 2 * MOST_PROGRAMS;
+        for program in programs.into_iter().filter(|it| it.keep).take(most) {
             let background = program.id.strip_prefix(BACKGROUND);
             let session = background.or(program.id.strip_prefix(TERMINAL));
             let Some(session) = session.and_then(|it| it.strip_suffix(';')) else {
@@ -266,6 +268,16 @@ impl Terminals {
             };
             let name = (sandbox.to_string(), session.to_string());
             if all.contains_key(&name) || background.is_none() && program.code.is_some() {
+                continue;
+            }
+            let same = |one: &Terminal| one.background == background.is_some();
+            let here = all.iter().filter(|(it, one)| it.0 == sandbox && same(one));
+            let most = if background.is_some() {
+                2 * MOST_PROGRAMS
+            } else {
+                MOST_OF_ONE
+            };
+            if here.count() >= most || background.is_none() && all.len() >= MOST {
                 continue;
             }
             let operation = Operation {

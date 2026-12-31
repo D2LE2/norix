@@ -34,9 +34,9 @@ const SHORTEST: u32 = 300;
 const MOST_FOUND: usize = 1024;
 const MOST_QUESTIONS: usize = 16;
 /// Always closed: this server, the networks around it, and the data of the cloud. The only exception is one
-/// address with its port (`is_exception`).
+/// address with its port (`is_exception`). 168.63.129.16 is the one of Azure, in a public range.
 const PRIVATE: &str =
-    "{ 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, \
+    "{ 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 168.63.129.16/32, 172.16.0.0/12, \
      192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 }";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -257,6 +257,14 @@ fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
     iifname {BRIDGE} ip saddr . ip daddr @names accept
     iifname {BRIDGE} meta l4proto {{ tcp, udp }} ip saddr . ip daddr . th dport @ports accept
 {public}    reject with icmpx type admin-prohibited
+  }}
+  chain questions {{
+    type filter hook prerouting priority raw; policy accept;
+    iifname {BRIDGE} ip daddr {gateway} udp dport 53 notrack
+  }}
+  chain answers {{
+    type filter hook output priority raw; policy accept;
+    oifname {BRIDGE} ip saddr {gateway} udp sport 53 notrack
   }}
   chain input {{
     type filter hook input priority -10; policy accept;

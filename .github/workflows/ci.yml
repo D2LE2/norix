@@ -977,7 +977,7 @@ jobs:
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: |
           sudo ./scripts/install-gvisor.sh
-          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" ./test/smoke/sandboxes.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" NORIX_SANDBOX_EXAMPLES=demo ./test/smoke/sandboxes.sh
 
       - name: A connected account, with a real Gitea (#327)
         env:

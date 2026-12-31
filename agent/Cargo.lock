@@ -724,6 +724,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "libc",
  "norix-guest",
  "pty-process",
  "rcgen",

@@ -525,7 +525,10 @@ async fn run_operation(
             match operation.action.as_str() {
                 "create" => {
                     let (mb, from) = (operation.size_mb, &operation.from);
-                    volumes.create(id, mb, operation.container, from).await?
+                    let alive = |other: &str| sandboxes.has_vm(other);
+                    volumes
+                        .create(id, mb, operation.container, from, alive)
+                        .await?
                 }
                 "delete" => volumes.delete(id).await?,
                 other => anyhow::bail!("this agent does not know how to \"{other}\" a volume"),
