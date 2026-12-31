@@ -33,8 +33,11 @@ provider "norix" {
 | `norix_node` | Rol, zona, etiquetas y pausa (`cordoned`) de un nodo conectado. Lo que no escribes se queda como está. Destruirlo quita el nodo de Norix |
 | `norix_database` | PostgreSQL, MySQL, MariaDB o Redis, con sus copias. Espera hasta que acepta conexiones. Mira [Bases de datos](#bases-de-datos) |
 | `norix_shared_variable` | Una variable para varias apps: de la organización, un equipo, un proyecto o un entorno |
+| `norix_sandbox_template` | Una versión de una plantilla para sandboxes (Beta). Mira [Sandboxes](#sandboxes) |
+| `norix_sandbox_pool` | Sandboxes que esperan, ya arrancados (Beta) |
+| `norix_sandbox_policy` | Qué pueden ser los sandboxes de la organización o de un proyecto (Beta). Necesita el token de un propietario |
 
-Data: `data.norix_nodes`.
+Data: `data.norix_nodes`, `data.norix_sandbox_templates`.
 
 Si un despliegue falla, `terraform apply` muestra el error de la app o de la compilación. Terraform marca la app que falla en su primer despliegue, y el siguiente `apply` la crea de nuevo.
 
@@ -84,6 +87,15 @@ resource "norix_database" "main" {
 - Al destruirla, su volumen y sus copias se quedan en el nodo.
 - La app tiene que estar en el mismo nodo. Con varios nodos, usa **Conectar a una app** en el panel, que la mueve allí.
 
+## Sandboxes
+
+Terraform hace lo que vive más que un [sandbox](./sandboxes.md): las plantillas, los sandboxes que esperan y las reglas. Para los sandboxes en sí usa la CLI o un SDK. Hay un [ejemplo](../../../terraform-provider-norix/examples/sandboxes/main.tf) completo.
+
+- **Cualquier cambio en una plantilla construye otra versión** y quita la de antes. Con `create_before_destroy` siempre hay una lista. La construcción es parte de `apply`: si falla, ves su salida y no cambia nada.
+- Una reserva con el nombre de la plantilla siempre tiene su última versión.
+- Las reglas también cuentan para las plantillas y las reservas de Terraform. Unas reglas que ningún nodo puede cumplir se guardan, y es un sandbox nuevo el que recibe el error.
+- Después de importar una plantilla, Terraform no conoce su `isolation`, su `env` ni su `egress_allow`: si tu archivo los tiene, el siguiente `apply` la construye otra vez.
+
 ## Importar lo que ya tienes
 
 ```bash
@@ -93,6 +105,9 @@ terraform import norix_domain.shop  PROJECT_ID/DOMAIN_ID
 terraform import norix_node.madrid  NODE_ID
 terraform import norix_database.main PROJECT_ID/DATABASE_ID
 terraform import norix_shared_variable.sentry project/PROJECT_ID/SENTRY_DSN
+terraform import norix_sandbox_template.tools PROJECT_ID/TEMPLATE_ID
+terraform import norix_sandbox_pool.tools     PROJECT_ID/TEMPLATE/ISOLATION/CPU/MEMORY_MB/DISK_MB
+terraform import norix_sandbox_policy.all     organization   # o PROJECT_ID
 ```
 
 Un `norix_join_token` no se puede importar: Norix lo enseña una sola vez.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -21,16 +22,17 @@ import (
 type SandboxReason int32
 
 const (
-	SandboxInvalid     SandboxReason = 1
-	SandboxNotFound    SandboxReason = 2
-	SandboxQuota       SandboxReason = 3
-	SandboxNoNode      SandboxReason = 4
-	SandboxIsolation   SandboxReason = 5
-	SandboxNodeOffline SandboxReason = 6
-	SandboxNotRunning  SandboxReason = 7
-	SandboxFileError   SandboxReason = 8
-	SandboxUnsupported SandboxReason = 9
-	SandboxStart       SandboxReason = 10
+	SandboxInvalid       SandboxReason = 1
+	SandboxNotFound      SandboxReason = 2
+	SandboxQuota         SandboxReason = 3
+	SandboxNoNode        SandboxReason = 4
+	SandboxIsolation     SandboxReason = 5
+	SandboxNodeOffline   SandboxReason = 6
+	SandboxNotRunning    SandboxReason = 7
+	SandboxFileError     SandboxReason = 8
+	SandboxUnsupported   SandboxReason = 9
+	SandboxStart         SandboxReason = 10
+	SandboxPolicyRefuses SandboxReason = 11
 )
 
 // SandboxProblem says it to a person, and its reason to a program.
@@ -57,11 +59,13 @@ const (
 func SandboxTiers(isolation string, hosted bool) []string {
 	switch {
 	case isolation == SandboxRequireMicroVM:
-		return nil // From 1.3.0.
-	case isolation == SandboxRequireGVisor, isolation == SandboxBestAvailable && hosted:
+		return []string{SandboxTierMicroVM}
+	case isolation == SandboxRequireGVisor:
 		return []string{SandboxTierGVisor}
+	case isolation == SandboxBestAvailable && hosted:
+		return []string{SandboxTierMicroVM, SandboxTierGVisor}
 	}
-	return []string{SandboxTierGVisor, SandboxTierContainer}
+	return []string{SandboxTierMicroVM, SandboxTierGVisor, SandboxTierContainer}
 }
 
 // SandboxNode is what the choice of a node needs to know.
@@ -72,88 +76,151 @@ type SandboxNode struct {
 	Usable   bool // Online and not paused.
 	Used     int  // Sandboxes that it has.
 	FreeMB   int64
+	FreeCPU  int32 // Of the ones that it can promise: more than it has.
 }
 
-func (s Sandbox) needsNetwork() bool { return s.EgressMode == "open" || len(s.EgressAllow) > 0 }
+// SandboxChoice is why a node was chosen, or not.
+type SandboxChoice struct {
+	SandboxNode
+	Chosen bool
+	Tier   string
+	Reason string
+}
+
+func (s Sandbox) needsNetwork() bool {
+	return s.EgressMode == "open" || len(s.EgressAllow) > 0 || len(s.Credentials) > 0
+}
+
+func (n SandboxNode) best(tiers []string) string {
+	for _, tier := range tiers {
+		if slices.Contains(n.Tiers, tier) {
+			return tier
+		}
+	}
+	return ""
+}
+
+func (n SandboxNode) full(sandbox Sandbox) string {
+	switch {
+	case n.FreeMB < int64(sandbox.MemoryMB):
+		return fmt.Sprintf("%d MB of memory are free, and %d are needed", max(n.FreeMB, 0), sandbox.MemoryMB)
+	case n.FreeCPU < sandbox.CPU:
+		return fmt.Sprintf("%d processors are free, and %d are needed", max(n.FreeCPU, 0), sandbox.CPU)
+	}
+	return ""
+}
 
 // ChooseSandboxNode returns the node and the isolation for a sandbox: first the best isolation, then the node
 // with fewer sandboxes. The error says what is missing.
 func ChooseSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) (SandboxNode, string, error) {
+	choices, err := ExplainSandboxNode(nodes, sandbox, hosted)
+	for _, it := range choices {
+		if it.Chosen {
+			return it.SandboxNode, it.Tier, nil
+		}
+	}
+	return SandboxNode{}, "", err
+}
+
+// ExplainSandboxNode is the same, with what it thought of each node (#411).
+func ExplainSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) ([]SandboxChoice, error) {
 	tiers := SandboxTiers(sandbox.Isolation, hosted)
-	if len(tiers) == 0 {
-		return SandboxNode{}, "", SandboxProblemf(SandboxIsolation, "no node can run a sandbox in its own micro-VM yet: ask for require-gvisor")
+	choices := make([]SandboxChoice, len(nodes))
+	var usable, isolated, open []int
+	for i, node := range nodes {
+		it := &choices[i]
+		it.SandboxNode, it.Tier = node, node.best(tiers)
+		switch {
+		case !node.Usable:
+			it.Reason = "it is not connected, or it is paused"
+			continue
+		case len(node.Tiers) == 0:
+			it.Reason = "it cannot run sandboxes: it needs Docker and a current agent"
+			continue
+		}
+		usable = append(usable, i)
+		if it.Tier == "" {
+			it.Reason = "it has only " + strings.Join(node.Tiers, " and ") + ", and that is not enough isolation"
+			continue
+		}
+		isolated = append(isolated, i)
+		if sandbox.needsNetwork() && !node.Network {
+			it.Reason = "it cannot limit the internet of a sandbox"
+			continue
+		}
+		open = append(open, i)
 	}
-	usable := slices.DeleteFunc(slices.Clone(nodes), func(n SandboxNode) bool { return !n.Usable || len(n.Tiers) == 0 })
-	if len(usable) == 0 {
-		return SandboxNode{}, "", SandboxProblemf(SandboxNoNode, "no node can run sandboxes now: connect a server with Docker in Nodes, or resume one that is paused")
+	switch {
+	case len(usable) == 0:
+		return choices, SandboxProblemf(SandboxNoNode, "no node can run sandboxes now: connect a server with Docker in Nodes, or resume one that is paused")
+	case len(isolated) == 0 && sandbox.Isolation == SandboxRequireMicroVM:
+		return choices, SandboxProblemf(SandboxIsolation, "no node can run a micro-VM, and this sandbox needs one: a node needs KVM and the hypervisor of Norix, or ask for require-gvisor")
+	case len(isolated) == 0:
+		return choices, SandboxProblemf(SandboxIsolation, "no node has gVisor, and this sandbox needs it: install gVisor on a node, or ask for allow-container if you trust the code")
+	case len(open) == 0:
+		return choices, SandboxProblemf(SandboxNoNode, "no node can limit the internet of a sandbox: its agent has to run as a service of the server, with nftables installed")
 	}
-	isolated := slices.DeleteFunc(slices.Clone(usable), func(n SandboxNode) bool {
-		return !slices.ContainsFunc(tiers, func(tier string) bool { return slices.Contains(n.Tiers, tier) })
-	})
-	if len(isolated) == 0 {
-		return SandboxNode{}, "", SandboxProblemf(SandboxIsolation, "no node has gVisor, and this sandbox needs it: install gVisor on a node, or ask for allow-container if you trust the code")
-	}
-	open := isolated
-	if sandbox.needsNetwork() {
-		if open = slices.DeleteFunc(slices.Clone(isolated), func(n SandboxNode) bool { return !n.Network }); len(open) == 0 {
-			return SandboxNode{}, "", SandboxProblemf(SandboxNoNode, "no node can limit the internet of a sandbox: its agent has to run as a service of the server, with nftables installed")
+	level := func(i int) int { return slices.Index(tiers, choices[i].Tier) }
+	strongest := level(slices.MinFunc(open, func(a, b int) int { return level(a) - level(b) }))
+	best := -1
+	for _, i := range open {
+		it := &choices[i]
+		// A node that is full is not a reason to give less isolation in silence.
+		if sandbox.Isolation != SandboxAllowContainer && level(i) != strongest {
+			it.Reason = "it has only " + it.Tier + ", and another node has " + tiers[strongest]
+			continue
+		}
+		if it.Reason = it.full(sandbox); it.Reason != "" {
+			continue
+		}
+		it.Reason = "it could take it, and another one is better: a stronger isolation, fewer sandboxes or more memory"
+		if best < 0 || level(i) < level(best) || level(i) == level(best) && (it.Used < choices[best].Used || it.Used == choices[best].Used && it.FreeMB > choices[best].FreeMB) {
+			best = i
 		}
 	}
-	// A node that is full is not a reason to give less isolation in silence.
-	if sandbox.Isolation != SandboxAllowContainer {
-		for _, tier := range tiers {
-			with := slices.DeleteFunc(slices.Clone(open), func(n SandboxNode) bool { return !slices.Contains(n.Tiers, tier) })
-			if len(with) > 0 {
-				open, tiers = with, []string{tier}
-				break
-			}
-		}
+	if best < 0 {
+		return choices, SandboxProblemf(SandboxNoNode, "no node has room for this sandbox: it needs %d MB of free memory and %d processors", sandbox.MemoryMB, sandbox.CPU)
 	}
-	free := slices.DeleteFunc(slices.Clone(open), func(n SandboxNode) bool { return n.FreeMB < int64(sandbox.MemoryMB) })
-	if len(free) == 0 {
-		return SandboxNode{}, "", SandboxProblemf(SandboxNoNode, "no node has %d MB of free memory for this sandbox", sandbox.MemoryMB)
+	choices[best].Chosen, choices[best].Reason = true, "chosen"
+	return choices, nil
+}
+
+// sandboxCPUPromise is NORIX_SANDBOX_CPU_FACTOR: how many processors of sandboxes a node can have for each one of
+// its own. They share the time, and most of them wait most of the time. Memory is never promised twice.
+func sandboxCPUPromise() int32 {
+	if factor, err := strconv.ParseInt(os.Getenv("NORIX_SANDBOX_CPU_FACTOR"), 10, 32); err == nil && factor > 0 {
+		return int32(min(factor, 1000))
 	}
-	for _, tier := range tiers {
-		best := -1
-		for i, node := range free {
-			if slices.Contains(node.Tiers, tier) && (best < 0 || node.Used < free[best].Used || node.Used == free[best].Used && node.FreeMB > free[best].FreeMB) {
-				best = i
-			}
-		}
-		if best >= 0 {
-			return free[best], tier, nil
-		}
-	}
-	panic("a node without any of its tiers")
+	return 16
 }
 
 func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]SandboxNode, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network,
 		       n.id::text = ANY($1) AND n.status = 'online' AND NOT n.cordoned AND NOT n.draining, COUNT(s.id),
-		       LEAST(n.memory_free_mb, n.memory_total_mb - COALESCE(SUM(s.memory_mb) FILTER (WHERE s.state IN ('creating', 'running')), 0))
+		       LEAST(n.memory_free_mb, n.memory_total_mb - COALESCE(SUM(s.memory_mb) FILTER (WHERE s.state IN ('creating', 'running')), 0)),
+		       (GREATEST(n.cpu_cores, 1) * $2::int - COALESCE(SUM(s.cpu) FILTER (WHERE s.state IN ('creating', 'running')), 0))::int
 		FROM nodes n LEFT JOIN sandboxes s ON s.node_id = n.id AND s.state NOT IN ('expired', 'deleted')
-		GROUP BY n.id ORDER BY n.name`, nonNil(connected))
+		GROUP BY n.id ORDER BY n.name`, nonNil(connected), sandboxCPUPromise())
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (n SandboxNode, err error) {
-		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Usable, &n.Used, &n.FreeMB)
+		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Usable, &n.Used, &n.FreeMB, &n.FreeCPU)
 	})
 }
 
-// SandboxPlace says where a sandbox would start now, and with which isolation.
-func SandboxPlace(ctx context.Context, pool *pgxpool.Pool, tenantID string, sandbox Sandbox, connected []string) (node, tier string, err error) {
+// SandboxPlace says where a sandbox would start now, and what it thought of each node.
+func SandboxPlace(ctx context.Context, pool *pgxpool.Pool, tenantID string, sandbox Sandbox, connected []string) (choices []SandboxChoice, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		nodes, err := sandboxNodes(ctx, tx, connected)
 		if err != nil {
 			return err
 		}
-		chosen, isolation, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
-		node, tier = chosen.Name, isolation
+		choices, err = ExplainSandboxNode(nodes, sandbox, HostedMode())
 		return err
 	})
-	return node, tier, err
+	return choices, err
 }
 
 // CreateSandboxOnNode chooses among the connected nodes and saves the sandbox. The caller has to tell the node.
@@ -163,6 +230,9 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		return Sandbox{}, err
 	}
 	sandbox.secrets = string(encrypted)
+	if sandbox.credentialValues, err = credentialValues(sandbox.Credentials); err != nil {
+		return Sandbox{}, err
+	}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		// One at a time in the organization, or two of them could take the same memory.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('sandbox ' || $1))`, tenantID); err != nil {
@@ -172,16 +242,50 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		if err != nil {
 			return err
 		}
-		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
-		if err != nil {
-			return err
+		if sandbox.SnapshotID != "" {
+			if nodes, err = nodesOfSnapshot(ctx, tx, nodes, &sandbox); err != nil {
+				return err
+			}
 		}
-		sandbox.NodeID, sandbox.Tier = node.ID, tier
+		if len(sandbox.Volumes) > 0 {
+			if nodes, err = nodesOfVolumes(ctx, tx, nodes, &sandbox); err != nil {
+				return err
+			}
+		}
 		// The name of a finished sandbox is free.
 		if _, err := tx.Exec(ctx, `DELETE FROM sandboxes WHERE project_id = $1::uuid AND name = $2 AND state IN ('deleted', 'expired')`,
 			sandbox.ProjectID, sandbox.Name); err != nil {
 			return err
 		}
+		ready, found, err := takePrepared(ctx, tx, nodes, sandbox)
+		if err != nil {
+			return nameTaken(err, sandbox.Name)
+		}
+		if found {
+			item = ready
+			return nil
+		}
+		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
+		var problem *SandboxProblem
+		if errors.As(err, &problem) && problem.Reason == SandboxNoNode {
+			if made, roomErr := makeRoom(ctx, tx); roomErr != nil {
+				return roomErr
+			} else if made {
+				if nodes, roomErr = sandboxNodes(ctx, tx, connected); roomErr != nil {
+					return roomErr
+				}
+				if sandbox.SnapshotID != "" {
+					if nodes, roomErr = nodesOfSnapshot(ctx, tx, nodes, &sandbox); roomErr != nil {
+						return roomErr
+					}
+				}
+				node, tier, err = ChooseSandboxNode(nodes, sandbox, HostedMode())
+			}
+		}
+		if err != nil {
+			return err
+		}
+		sandbox.NodeID, sandbox.Tier = node.ID, tier
 		item, err = insertSandbox(ctx, tx, tenantID, sandbox, time.Now().UTC().Add(time.Duration(sandbox.TTLSeconds)*time.Second))
 		return err
 	})
@@ -205,6 +309,9 @@ type WantedSandbox struct {
 	EgressAllow []string          `json:"egress_allow"`
 	ExpiresAt   int64             `json:"expires_at"`
 	Identity    bool              `json:"identity"`
+	Snapshot    string            `json:"snapshot,omitempty"`
+	Volumes     []SandboxMount    `json:"volumes,omitempty"`
+	Credentials []NodeCredential  `json:"credentials,omitempty"`
 }
 
 // WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
@@ -227,10 +334,20 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 				}
 				item.Env["NORIX_IDENTITY_TOKEN_FILE"] = IdentityFile
 			}
+			image, snapshot := sandboxImageForTemplate(item.Template), item.SnapshotID
+			if snapshot != "" && item.Tier != SandboxTierMicroVM {
+				image, snapshot = "norix-snapshot:"+snapshot, "" // agent/src/sandbox.rs makes it.
+			}
+			credentials, err := openCredentials(item)
+			if err != nil {
+				return err
+			}
 			wanted = append(wanted, WantedSandbox{
+				Credentials: ForNode(credentials),
+				Snapshot:    snapshot, Volumes: item.Volumes,
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
-				Want: SandboxWanted(item.State), Tier: item.Tier, Image: sandboxImageForTemplate(item.Template),
+				Want: SandboxWanted(item.State), Tier: item.Tier, Image: image,
 				CPU: item.CPU, MemoryMB: item.MemoryMB, DiskMB: item.DiskMB, Env: item.Env, Secrets: secrets,
 				EgressMode: item.EgressMode, EgressAllow: item.EgressAllow, ExpiresAt: item.ExpiresAt.Unix(),
 			})
@@ -243,7 +360,7 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 // ReportSandbox saves what a node says of one of its sandboxes. A report of a start before the last one does not
 // count, and one that the state does not expect changes nothing.
 func ReportSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID, sandboxID string, generation int64, state, message string) error {
-	if !slices.Contains([]string{SandboxRunning, SandboxStopped, SandboxFailed}, state) {
+	if !slices.Contains([]string{SandboxRunning, SandboxPaused, SandboxStopped, SandboxFailed}, state) {
 		return nil
 	}
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
@@ -264,10 +381,10 @@ func truncateText(text string, most int) string {
 }
 
 // SetNodeSandboxes saves what a node can run. Its agent says it each time that it connects.
-func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor string, network bool) error {
+func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network bool) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4 WHERE id = $1::uuid`,
-			nodeID, nonNil(tiers), truncateText(gvisor, 80), network)
+		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5 WHERE id = $1::uuid`,
+			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500))
 		return err
 	})
 }
@@ -284,7 +401,8 @@ func TouchSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID s
 func StopIdleSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string) (count int64, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			UPDATE sandboxes SET state = 'stopping', state_message = 'nobody used it', pool_ready = FALSE, updated_at = NOW()
+			UPDATE sandboxes SET state = CASE idle_action WHEN 'pause' THEN 'pausing' ELSE 'stopping' END, state_message = 'nobody used it', pool_ready = FALSE, updated_at = NOW(),
+				generation = generation + CASE idle_action WHEN 'pause' THEN 1 ELSE 0 END
 			WHERE state = 'running' AND node_id IS NOT NULL AND idle_timeout_seconds > 0
 			  AND last_active_at < NOW() - idle_timeout_seconds * INTERVAL '1 second'`)
 		count = tag.RowsAffected()
@@ -323,6 +441,9 @@ func ChangeSandboxPorts(ctx context.Context, pool *pgxpool.Pool, tenantID, sandb
 		if ports == nil {
 			ports = []SandboxPort{}
 		}
+		if err := setSandboxDomains(ctx, tx, item, ports); err != nil {
+			return err
+		}
 		item.Ports = ports
 		_, err = tx.Exec(ctx, `UPDATE sandboxes SET ports = $2, updated_at = NOW() WHERE id::text = $1`, sandboxID, ports)
 		return err
@@ -360,6 +481,9 @@ func prefixes(texts ...string) (out []netip.Prefix) {
 // NormalizeSandboxEgress checks the addresses that a sandbox can reach, and says which ones are in a private
 // network: only one address with its port can be.
 func NormalizeSandboxEgress(allow []string) (out, private []string, err error) {
+	if allow, err = openPresets(allow); err != nil {
+		return nil, nil, err
+	}
 	if len(allow) > 100 {
 		return nil, nil, fmt.Errorf("%w: at most 100 addresses", ErrInvalidSandbox)
 	}
@@ -420,6 +544,19 @@ func normalizeOnNode(sandbox Sandbox) (Sandbox, error) {
 	default:
 		return Sandbox{}, fmt.Errorf("%w: isolation must be best-available, require-gvisor, require-microvm or allow-container", ErrInvalidSandbox)
 	}
+	switch sandbox.IdleAction {
+	case "", "stop":
+		sandbox.IdleAction = "stop"
+	case "pause":
+		if sandbox.IdleSeconds == 0 {
+			return Sandbox{}, fmt.Errorf("%w: idle_action needs an idle_timeout_seconds", ErrInvalidSandbox)
+		}
+		if sandbox.Isolation != SandboxRequireMicroVM {
+			return Sandbox{}, fmt.Errorf("%w: only a micro-VM can pause with its programs: ask for the isolation require-microvm", ErrInvalidSandbox)
+		}
+	default:
+		return Sandbox{}, fmt.Errorf("%w: idle_action must be stop or pause", ErrInvalidSandbox)
+	}
 	if sandbox.IdleSeconds != 0 && (sandbox.IdleSeconds < 60 || sandbox.IdleSeconds > maxSandboxTTLSeconds) {
 		return Sandbox{}, fmt.Errorf("%w: idle_timeout_seconds must be 0, or between 60 and %d", ErrInvalidSandbox, maxSandboxTTLSeconds)
 	}
@@ -432,6 +569,16 @@ func normalizeOnNode(sandbox Sandbox) (Sandbox, error) {
 	}
 	if len(sandbox.EgressAllow) > 0 && sandbox.EgressMode != "restricted" {
 		return Sandbox{}, fmt.Errorf("%w: egress_allow needs the egress_mode restricted", ErrInvalidSandbox)
+	}
+	mounts, err := normalizeMounts(sandbox.Volumes)
+	if err != nil {
+		return Sandbox{}, err
+	}
+	sandbox.Volumes = mounts
+	if len(sandbox.Credentials) > 0 {
+		if sandbox.Credentials, err = normalizeCredentials(sandbox.Credentials, nil); err != nil {
+			return Sandbox{}, err
+		}
 	}
 	allow, _, err := NormalizeSandboxEgress(sandbox.EgressAllow)
 	sandbox.EgressAllow = allow

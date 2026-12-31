@@ -42,22 +42,38 @@ export_tree() {
   "$ENGINE" export "$cid" -o "$WORKDIR/rootfs.tar"
   "$ENGINE" rm -f "$cid" >/dev/null || true
   tar -xf "$WORKDIR/rootfs.tar" -C "$tree"
-  # Always install Norix PID 1. Container images often ship /sbin/init → openrc/systemd
-  # which fails without a full distro userspace; smoke/agent use init=/sbin/norix-init.
+  # The first program: it starts what the image starts (#342), with its variables and in its folder. The image
+  # can have an /sbin/init of its own, for a whole system: `init=/sbin/norix-init` chooses this one.
   mkdir -p "$tree/sbin"
-  cat >"$tree/sbin/norix-init" <<'INIT'
+  {
+    cat <<'INIT'
 #!/bin/sh
 mount -t proc proc /proc 2>/dev/null || true
 mount -t sysfs sysfs /sys 2>/dev/null || true
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 echo "norix micro-VM guest ready" >&2
-if [ -x /bin/sh ]; then
-  exec /bin/sh -c 'while true; do sleep 3600; done'
-fi
-exec /bin/sleep infinity
 INIT
+    parts '{{range .Config.Env}}{{.}}{{"\x00"}}{{end}}' | while IFS= read -r -d '' item; do
+      printf 'export %s=%s\n' "${item%%=*}" "$(quoted "${item#*=}")"
+    done
+    parts '{{with .Config.WorkingDir}}{{.}}{{"\x00"}}{{end}}' | while IFS= read -r -d '' item; do
+      printf 'cd %s\n' "$(quoted "$item")"
+    done
+    argv=()
+    while IFS= read -r -d '' item; do argv+=("$(quoted "$item")"); done < <(
+      parts '{{range .Config.Entrypoint}}{{.}}{{"\x00"}}{{end}}{{range .Config.Cmd}}{{.}}{{"\x00"}}{{end}}')
+    if [[ ${#argv[@]} -gt 0 ]]; then
+      echo "exec ${argv[*]}"
+    else
+      echo 'echo "this image starts no program" >&2; exit 127'
+    fi
+  } >"$tree/sbin/norix-init"
   chmod 755 "$tree/sbin/norix-init"
 }
+
+parts() { "$ENGINE" image inspect --format "$1" "$IMAGE" | head -c -1; }
+# For any sh: the text between single quotes.
+quoted() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
 
 pack_ext4_host() {
   local tree="$1"

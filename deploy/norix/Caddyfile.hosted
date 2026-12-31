@@ -2,8 +2,21 @@
 {
 	{$NORIX_CADDY_EMAIL}
 	{$NORIX_CADDY_CA}
+	# The ports of the sandboxes (#437): the panel says which names can have a certificate.
+	on_demand_tls {
+		ask http://{$NORIX_PANEL_UPSTREAM}/api/sandbox-domains/ask
+	}
 }
 
 {$NORIX_PANEL_DOMAIN} {
 	reverse_proxy {$NORIX_PANEL_UPSTREAM}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy {$NORIX_PANEL_UPSTREAM} {
+		header_up X-Norix-Edge 1
+	}
 }

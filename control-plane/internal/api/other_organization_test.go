@@ -40,6 +40,14 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 	sandbox := insert(`INSERT INTO sandboxes (organization_id, project_id, name, template, state, ttl_seconds, cpu, memory_mb, egress_mode, expires_at, node_id, tier)
 		VALUES ($1::uuid, $2::uuid, 'lab', 'blank', 'running', 3600, 1, 64, 'restricted', NOW() + INTERVAL '1 hour', $3::uuid, 'gvisor') RETURNING id::text`, f.org, project, node)
 
+	snapshot := insert(`INSERT INTO sandbox_snapshots (organization_id, project_id, name, sandbox_id, node_id, state, tier, template, cpu, memory_mb, disk_mb, expires_at)
+		VALUES ($1::uuid, $2::uuid, 'copy', $3::uuid, $4::uuid, 'ready', 'gvisor', 'blank', 1, 64, 64, NOW() + INTERVAL '1 hour') RETURNING id::text`, f.org, project, sandbox, node)
+
+	volume := insert(`INSERT INTO sandbox_volumes (organization_id, project_id, name, node_id, tier, size_mb, state)
+		VALUES ($1::uuid, $2::uuid, 'data', $3::uuid, 'container', 64, 'ready') RETURNING id::text`, f.org, project, node)
+
+	template := insert(`INSERT INTO sandbox_templates (organization_id, project_id, name, version, state, base) VALUES ($1::uuid, $2::uuid, 'tools', 1, 'ready', 'python') RETURNING id::text`, f.org, project)
+
 	for _, c := range []struct{ procedure, body, id string }{
 		{"AgentService/CleanNodeImages", `{"nodeId":"ID","listOnly":true}`, node},
 		{"AgentService/SetNodeImageCleanup", `{"nodeId":"ID","automatic":true}`, node},
@@ -60,11 +68,30 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/StopSandbox", `{"id":"ID"}`, sandbox},
 		{"SandboxService/ExtendSandbox", `{"id":"ID","ttlSeconds":60}`, sandbox},
 		{"SandboxService/SetSandboxEgress", `{"id":"ID","egressMode":"open"}`, sandbox},
+		{"SandboxService/SetSandboxCredentials", `{"id":"ID","credentials":[{"host":"a.example.com","value":"x"}]}`, sandbox},
 		{"SandboxService/StatSandboxFile", `{"id":"ID","path":"/etc"}`, sandbox},
 		{"SandboxService/MakeSandboxDir", `{"id":"ID","path":"/x"}`, sandbox},
 		{"SandboxService/DeleteSandboxFile", `{"id":"ID","path":"/x"}`, sandbox},
 		{"SandboxService/ExposeSandboxPort", `{"id":"ID","port":80}`, sandbox},
 		{"SandboxService/CloseSandboxPort", `{"id":"ID","port":80}`, sandbox},
+		{"SandboxService/ListSandboxEvents", `{"id":"ID"}`, sandbox},
+		{"SandboxService/ListSandboxDestinations", `{"id":"ID"}`, sandbox},
+		{"SandboxService/GetSandboxMetrics", `{"id":"ID"}`, sandbox},
+		{"SandboxService/ListSandboxUsage", `{"projectId":"ID"}`, project},
+		{"SandboxService/SnapshotSandbox", `{"id":"ID","name":"mine"}`, sandbox},
+		{"SandboxService/PauseSandbox", `{"id":"ID"}`, sandbox},
+		{"SandboxService/ForkSandbox", `{"id":"ID"}`, sandbox},
+		{"SandboxService/DeleteSandboxSnapshot", `{"id":"ID"}`, snapshot},
+		{"SandboxService/CreateSandbox", `{"projectId":"` + project + `","name":"x","snapshotId":"ID"}`, snapshot},
+		{"SandboxService/DeleteSandboxVolume", `{"id":"ID"}`, volume},
+		{"SandboxService/CreateSandboxVolume", `{"projectId":"ID","name":"mine"}`, project},
+		{"SandboxService/GetSandboxTemplate", `{"id":"ID"}`, template},
+		{"SandboxService/BuildSandboxTemplate", `{"projectId":"ID","name":"mine"}`, project},
+		{"SandboxService/DeleteSandboxTemplate", `{"projectId":"ID","name":"tools"}`, project},
+		{"SandboxService/SetSandboxPool", `{"pool":{"projectId":"ID","size":1}}`, project},
+		{"SandboxService/StartSandboxProcess", `{"id":"ID","command":["true"]}`, sandbox},
+		{"SandboxService/SignalSandboxProcess", `{"id":"ID","processId":"x"}`, sandbox},
+		{"SandboxService/ListSandboxProcesses", `{"id":"ID"}`, sandbox},
 		{"SandboxService/DestroySandbox", `{"id":"ID"}`, sandbox},
 	} {
 		status, real := f.call(stranger, c.procedure, strings.Replace(c.body, "ID", c.id, 1))

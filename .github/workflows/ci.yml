@@ -129,8 +129,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 77 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=77 dirty=false';
+            IF NOT (SELECT version = 88 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=86 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -350,13 +350,27 @@ jobs:
           go-version: "1.27.5"
           cache-dependency-path: control-plane/go.sum
 
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: agent
+
+      # As root: the agent makes the disk of a volume.
       - name: From the newest published release to this commit
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p control-plane/internal/webui/dist
           echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
-          scripts/ci-upgrade-smoke.sh
+          (cd control-plane && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/norix-control-plane" ./cmd/server)
+          (cd agent && cargo build -q)
+          sudo env "PATH=$PATH" "GITHUB_TOKEN=$GITHUB_TOKEN" "GITHUB_REF_NAME=$GITHUB_REF_NAME" "NORIX_CP_BIN=$RUNNER_TEMP/norix-control-plane" \
+            "NORIX_AGENT_BIN=$PWD/agent/target/debug/norix-agent" scripts/ci-upgrade-smoke.sh
 
   build-web:
     name: Build Web Dashboard
@@ -469,6 +483,9 @@ jobs:
         run: |
           pip install .
           python3 -m unittest discover tests
+      - name: Go
+        working-directory: sdk/go
+        run: go vet ./... && go test ./...
       - name: TypeScript, and its package in Node
         working-directory: sdk/typescript
         run: |
@@ -645,6 +662,10 @@ jobs:
 
       - name: cargo audit (agent)
         working-directory: agent
+        run: cargo audit
+
+      - name: cargo audit (guest)
+        working-directory: guest
         run: cargo audit
 
       - name: cargo audit (cli)
@@ -936,13 +957,18 @@ jobs:
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: ./test/smoke/image-cleanup.sh
 
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
       - name: Sandboxes in containers, on a node without gVisor (#395)
         env:
           NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
           NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
           NORIX_SANDBOX_TIERS: container
-        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" ./test/smoke/sandboxes.sh
+        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=$NORIX_SANDBOX_TIERS" NORIX_SANDBOX_TERRAFORM=1 NORIX_SANDBOX_EXAMPLES=1 ./test/smoke/sandboxes.sh
 
       - name: Sandboxes in gVisor (#389)
         env:
@@ -951,7 +977,7 @@ jobs:
           NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
         run: |
           sudo ./scripts/install-gvisor.sh
-          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" ./test/smoke/sandboxes.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" NORIX_SANDBOX_EXAMPLES=demo ./test/smoke/sandboxes.sh
 
       - name: A connected account, with a real Gitea (#327)
         env:
@@ -1088,27 +1114,93 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Possibly skip
-        id: skip
+      - uses: ./.github/actions/require-kvm
+
+      - name: A guest starts in Cloud Hypervisor, and in Firecracker
+        env:
+          NORIX_REQUIRE_KVM: "1"
         run: |
-          if [[ "${SKIP_MICROVM_E2E:-}" == "1" || "${{ vars.SKIP_MICROVM_E2E }}" == "1" ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Skipping micro-VM smoke (SKIP_MICROVM_E2E=1)"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
+          ./test/microvm/smoke.sh
+          version=v1.19.0
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/fc.tgz \
+            "https://github.com/firecracker-microvm/firecracker/releases/download/$version/firecracker-$version-x86_64.tgz"
+          echo "400ed33374acad0ab938d0462bfcc4b86a972ea0ae36c8caaab2cf9dc9df5d4a  /tmp/fc.tgz" | sha256sum -c -
+          sudo tar -xzf /tmp/fc.tgz -C /usr/local/bin --strip-components=1 --transform "s/firecracker-$version-x86_64/firecracker/" \
+            "release-$version-x86_64/firecracker-$version-x86_64"
+          ./test/microvm/smoke-firecracker.sh
+
+      # The same test without KVM has to fail: if not, it says nothing (#471).
+      - name: Without KVM the test fails
+        run: |
+          sudo mv /dev/kvm /dev/kvm.away
+          if NORIX_REQUIRE_KVM=1 ./test/microvm/smoke.sh; then
+            echo "::error::the test of micro-VMs passes without KVM"
+            exit 1
           fi
 
-      - name: Install e2fsprogs
-        if: steps.skip.outputs.skip != 'true'
-        run: sudo apt-get update && sudo apt-get install -y e2fsprogs rsync
+  sandboxes-microvm:
+    name: Sandboxes in micro-VMs (#391)
+    runs-on: ubuntu-latest
+    needs: validate-protos
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: OCI → rootfs + kernel fetch (+ boot if KVM)
-        if: steps.skip.outputs.skip != 'true'
+      - uses: ./.github/actions/require-kvm
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: control-plane/go.sum
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+          components: rustfmt, clippy
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            guest
+            agent
+            cli
+
+      - name: The program of the guest, and its protocol
+        working-directory: guest
         run: |
-          chmod +x scripts/microvm/*.sh test/microvm/smoke.sh test/microvm/smoke-firecracker.sh
-          ./test/microvm/smoke.sh
-          # Firecracker path (#51): builds assets always; boots only if firecracker + KVM exist.
-          ./test/microvm/smoke-firecracker.sh
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: Build binaries
+        run: |
+          mkdir -p control-plane/internal/webui/dist test/multinode/bin
+          echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
+          NORIX_GUEST_BIN="$(scripts/microvm/build-guest.sh)"
+          export NORIX_GUEST_BIN
+          (cd control-plane && CGO_ENABLED=0 go build -o ../test/multinode/bin/norix-control-plane ./cmd/server)
+          (cd agent && cargo build -q)
+          (cd cli && cargo build -q)
+          cp agent/target/debug/norix-agent cli/target/debug/norix test/multinode/bin/
+
+      - name: The same tests as the other isolations, in real micro-VMs
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
+        run: |
+          sudo ./scripts/microvm/fetch.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$RUNNER_TEMP/latency.md" NORIX_SANDBOX_EXAMPLES=1 ./test/smoke/sandboxes.sh
+          { echo '### How fast a sandbox starts (#400)'; cat "$RUNNER_TEMP/latency.md"; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   footprint:
     name: Footprint and benchmark (#43)
@@ -1204,7 +1296,7 @@ jobs:
   build-control-plane:
     name: Build Control Plane (Go)
     runs-on: ubuntu-latest
-    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke, install-domains, managed-databases, upgrade-smoke, slo-rules, multinode-e2e, integrations, browser-e2e]
+    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke, sandboxes-microvm, install-domains, managed-databases, upgrade-smoke, slo-rules, multinode-e2e, integrations, browser-e2e]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

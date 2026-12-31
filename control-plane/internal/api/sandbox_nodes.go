@@ -61,6 +61,12 @@ func SandboxAgentHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			_, err := agentNode(ctx, systemPool, token)
 			return connect.CodeOf(err) != connect.CodeUnauthenticated
 		})
+		haveNode(ctx, systemPool, node.OrganizationID, node.ID, true)
+		defer func() {
+			if !sandboxhub.Default.Here(node.ID) { // It can be back in another connection.
+				haveNode(context.WithoutCancel(ctx), systemPool, node.OrganizationID, node.ID, false)
+			}
+		}()
 		go func() {
 			tick := time.NewTicker(sandboxListEvery)
 			defer tick.Stop()
@@ -69,6 +75,7 @@ func SandboxAgentHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 				case <-ctx.Done():
 					return
 				case <-tick.C:
+					haveNode(ctx, systemPool, node.OrganizationID, node.ID, true)
 					tellSandboxNode(ctx, appPool, node.OrganizationID, node.ID)
 				}
 			}
@@ -85,6 +92,7 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 		Tiers struct {
 			SandboxTiers  []string `json:"sandboxTiers"`
 			GvisorVersion string   `json:"gvisorVersion"`
+			Missing       string   `json:"missing"`
 		} `json:"tiers"`
 		Network bool `json:"network"`
 		Report  struct {
@@ -93,6 +101,7 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 			State      string `json:"state"`
 			Message    string `json:"message"`
 		} `json:"report"`
+		Use db.SandboxUse `json:"use"`
 	}
 	if json.Unmarshal(message, &said) != nil {
 		return
@@ -100,12 +109,21 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 	var err error
 	switch said.Type {
 	case "hello":
-		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Network)
+		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Tiers.Missing, said.Network)
 		go tellSandboxNode(ctx, pool, node.OrganizationID, node.ID)
+	case "use":
+		var stopped []string
+		stopped, err = db.SaveSandboxUse(ctx, pool, node.OrganizationID, node.ID, said.Use)
+		if len(stopped) > 0 {
+			shellWSLog.Warn("sandboxes over the limits of the organization", "node", node.Name, "names", stopped)
+			go tellSandboxNode(ctx, pool, node.OrganizationID, node.ID)
+		}
 	case "report":
 		err = db.ReportSandbox(ctx, pool, node.OrganizationID, node.ID, said.Report.ID, said.Report.Generation, said.Report.State, said.Report.Message)
 	}
-	sandboxhub.Default.Signal()
+	if said.Type != "use" {
+		sandboxhub.Default.Signal()
+	}
 	if err != nil && ctx.Err() == nil {
 		// The next list asks for it again.
 		shellWSLog.Error("what a node said of its sandboxes", "node", node.Name, "error", err)
@@ -120,7 +138,15 @@ func tellSandboxNode(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 	}
 	err := sandboxhub.Default.Tell(nodeID, func() (any, error) {
 		wanted, err := db.WantedSandboxes(ctx, pool, organizationID, nodeID)
-		return map[string]any{"sandboxes": wanted}, err
+		if err != nil {
+			return nil, err
+		}
+		snapshots, err := db.WantedSnapshots(ctx, pool, organizationID, nodeID)
+		if err != nil {
+			return nil, err
+		}
+		limits, err := db.GetSandboxLimits(ctx, pool, organizationID)
+		return map[string]any{"sandboxes": wanted, "snapshots": snapshots, "limits": limits}, err
 	})
 	if err != nil && !errors.Is(err, sandboxhub.ErrOffline) && ctx.Err() == nil {
 		shellWSLog.Error("send the sandboxes of a node", "node_id", nodeID, "error", err)
@@ -164,6 +190,8 @@ func usableSandbox(ctx context.Context, pool *pgxpool.Pool, organizationID, id s
 		return item, db.SandboxProblemf(db.SandboxNotRunning, "the sandbox %s is still starting, try again", item.Name)
 	case item.State == db.SandboxFailed:
 		return item, db.SandboxProblemf(db.SandboxNotRunning, "the sandbox %s failed: %s", item.Name, item.StateMessage)
+	case item.State == db.SandboxPaused || item.State == db.SandboxPausing:
+		return item, db.SandboxProblemf(db.SandboxNotRunning, "the sandbox %s is paused: resume it first", item.Name)
 	case item.State != db.SandboxRunning || item.ExpiresAt.Before(time.Now()):
 		return item, db.SandboxProblemf(db.SandboxNotRunning, "the sandbox %s is not running", item.Name)
 	case !sandboxhub.Default.Connected(item.NodeID):
@@ -185,9 +213,22 @@ type sandboxOperation struct {
 	Rows           uint16            `json:"rows,omitempty"`
 	Session        string            `json:"session,omitempty"`
 	Seen           *uint64           `json:"seen,omitempty"`
+	Background     bool              `json:"background,omitempty"`
+	Signal         int32             `json:"signal,omitempty"`
+	Snapshot       string            `json:"snapshot,omitempty"`
+	Memory         bool              `json:"memory,omitempty"`
+	Volume         string            `json:"volume,omitempty"`
+	Action         string            `json:"action,omitempty"`
+	SizeMB         int32             `json:"sizeMb,omitempty"`
+	Container      bool              `json:"container,omitempty"`
+	From           string            `json:"from,omitempty"`
+	Key            string            `json:"key,omitempty"`
+	URL            string            `json:"url,omitempty"`
 	Port           int32             `json:"port,omitempty"`
 	EgressMode     string            `json:"egressMode,omitempty"`
 	EgressAllow    []string          `json:"egressAllow,omitempty"`
+
+	Credentials *[]db.NodeCredential `json:"credentials,omitempty"`
 }
 
 type sandboxOutcome struct {

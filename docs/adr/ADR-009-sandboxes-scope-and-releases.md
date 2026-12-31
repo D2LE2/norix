@@ -8,9 +8,13 @@ Companion ADRs: [ADR-010](./ADR-010-sandbox-isolation-tiers.md) (isolation) · [
 
 > **Numbering note:** [ADR-008](https://github.com/D2LE2/norix/issues/356) is reserved for Serverless Functions (issue #356 / plan Fase 10). Sandbox ADRs start at **009**.
 
+## Update of 2026-12-31: all of v1.3.0 and v1.4.0 is in v1.0.0
+
+The owner decided it: micro-VMs, snapshots, templates, pause, fork, scheduling, metering and the egress proxy are part of **v1.0.0**. Read `v1.0.0` where this page, ADR-010 and ADR-011 say v1.3.0 or v1.4.0. v1.5.0, v1.6.0 and Later do not change. What was only tried in CI, and not on real servers, is at most Beta.
+
 ## Update of 2026-12-30: the gVisor part ships in v1.0.0
 
-Everything that the table below gives to **v1.1.0**, and all of v1.2.0 (teams, integrations and Terraform), is now part of **v1.0.0**. Read `v1.0.0` where this page and ADR-010 and ADR-011 say v1.1.0 for that work. It is still beta, and gVisor is still its isolation. v1.3.0 and later do not change.
+Everything that the table below gives to **v1.1.0**, and all of v1.2.0 (teams, integrations and Terraform), is now part of **v1.0.0**. Read `v1.0.0` where this page and ADR-010 and ADR-011 say v1.1.0 for that work. It is still beta.
 
 ## Update of 2026-12-27: new distribution of the versions
 
@@ -112,7 +116,7 @@ AI agents need a place to run generated code: install packages, run tests, start
 
 | Question | Where it is decided |
 |---|---|
-| Oldest supported Cloud Hypervisor, and the limits of its snapshots | [#461](https://github.com/D2LE2/norix/issues/461) (v1.3.0) |
+| Oldest supported Cloud Hypervisor, and the limits of its snapshots | Answered in [ADR-011](./ADR-011-sandbox-control-plane-guest-snapshots.md#update-of-2026-12-31-the-version-of-cloud-hypervisor), [#461](https://github.com/D2LE2/norix/issues/461) |
 | The proxy of the data: in the control plane or in a separate service | Answered in [ADR-011](./ADR-011-sandbox-control-plane-guest-snapshots.md#update-of-2026-12-29-the-channel-and-the-proxy-in-v110), [#462](https://github.com/D2LE2/norix/issues/462) |
 | Which agent frameworks first | [#442](https://github.com/D2LE2/norix/issues/442) (v1.5.0) |
 

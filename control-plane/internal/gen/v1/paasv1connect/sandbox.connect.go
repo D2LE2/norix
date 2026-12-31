@@ -24,6 +24,18 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// SandboxServiceListSandboxPoliciesProcedure is the procedure name of the SandboxService's
+	// ListSandboxPolicies RPC.
+	SandboxServiceListSandboxPoliciesProcedure = "/v1.SandboxService/ListSandboxPolicies"
+	// SandboxServiceSetSandboxPolicyProcedure is the procedure name of the SandboxService's
+	// SetSandboxPolicy RPC.
+	SandboxServiceSetSandboxPolicyProcedure = "/v1.SandboxService/SetSandboxPolicy"
+	// SandboxServiceListSandboxApprovalsProcedure is the procedure name of the SandboxService's
+	// ListSandboxApprovals RPC.
+	SandboxServiceListSandboxApprovalsProcedure = "/v1.SandboxService/ListSandboxApprovals"
+	// SandboxServiceAnswerSandboxApprovalProcedure is the procedure name of the SandboxService's
+	// AnswerSandboxApproval RPC.
+	SandboxServiceAnswerSandboxApprovalProcedure = "/v1.SandboxService/AnswerSandboxApproval"
 	// SandboxServiceListSandboxesProcedure is the procedure name of the SandboxService's ListSandboxes
 	// RPC.
 	SandboxServiceListSandboxesProcedure = "/v1.SandboxService/ListSandboxes"
@@ -53,9 +65,24 @@ const (
 	// SandboxServiceSetSandboxEgressProcedure is the procedure name of the SandboxService's
 	// SetSandboxEgress RPC.
 	SandboxServiceSetSandboxEgressProcedure = "/v1.SandboxService/SetSandboxEgress"
+	// SandboxServiceSetSandboxCredentialsProcedure is the procedure name of the SandboxService's
+	// SetSandboxCredentials RPC.
+	SandboxServiceSetSandboxCredentialsProcedure = "/v1.SandboxService/SetSandboxCredentials"
 	// SandboxServiceStreamExecSandboxProcedure is the procedure name of the SandboxService's
 	// StreamExecSandbox RPC.
 	SandboxServiceStreamExecSandboxProcedure = "/v1.SandboxService/StreamExecSandbox"
+	// SandboxServiceStartSandboxProcessProcedure is the procedure name of the SandboxService's
+	// StartSandboxProcess RPC.
+	SandboxServiceStartSandboxProcessProcedure = "/v1.SandboxService/StartSandboxProcess"
+	// SandboxServiceListSandboxProcessesProcedure is the procedure name of the SandboxService's
+	// ListSandboxProcesses RPC.
+	SandboxServiceListSandboxProcessesProcedure = "/v1.SandboxService/ListSandboxProcesses"
+	// SandboxServiceFollowSandboxProcessProcedure is the procedure name of the SandboxService's
+	// FollowSandboxProcess RPC.
+	SandboxServiceFollowSandboxProcessProcedure = "/v1.SandboxService/FollowSandboxProcess"
+	// SandboxServiceSignalSandboxProcessProcedure is the procedure name of the SandboxService's
+	// SignalSandboxProcess RPC.
+	SandboxServiceSignalSandboxProcessProcedure = "/v1.SandboxService/SignalSandboxProcess"
 	// SandboxServiceListSandboxFilesProcedure is the procedure name of the SandboxService's
 	// ListSandboxFiles RPC.
 	SandboxServiceListSandboxFilesProcedure = "/v1.SandboxService/ListSandboxFiles"
@@ -80,9 +107,93 @@ const (
 	// SandboxServiceSnapshotSandboxProcedure is the procedure name of the SandboxService's
 	// SnapshotSandbox RPC.
 	SandboxServiceSnapshotSandboxProcedure = "/v1.SandboxService/SnapshotSandbox"
+	// SandboxServiceListSandboxSnapshotsProcedure is the procedure name of the SandboxService's
+	// ListSandboxSnapshots RPC.
+	SandboxServiceListSandboxSnapshotsProcedure = "/v1.SandboxService/ListSandboxSnapshots"
+	// SandboxServiceDeleteSandboxSnapshotProcedure is the procedure name of the SandboxService's
+	// DeleteSandboxSnapshot RPC.
+	SandboxServiceDeleteSandboxSnapshotProcedure = "/v1.SandboxService/DeleteSandboxSnapshot"
+	// SandboxServiceCreateSandboxVolumeProcedure is the procedure name of the SandboxService's
+	// CreateSandboxVolume RPC.
+	SandboxServiceCreateSandboxVolumeProcedure = "/v1.SandboxService/CreateSandboxVolume"
+	// SandboxServiceListSandboxVolumesProcedure is the procedure name of the SandboxService's
+	// ListSandboxVolumes RPC.
+	SandboxServiceListSandboxVolumesProcedure = "/v1.SandboxService/ListSandboxVolumes"
+	// SandboxServiceDeleteSandboxVolumeProcedure is the procedure name of the SandboxService's
+	// DeleteSandboxVolume RPC.
+	SandboxServiceDeleteSandboxVolumeProcedure = "/v1.SandboxService/DeleteSandboxVolume"
+	// SandboxServiceBuildSandboxTemplateProcedure is the procedure name of the SandboxService's
+	// BuildSandboxTemplate RPC.
+	SandboxServiceBuildSandboxTemplateProcedure = "/v1.SandboxService/BuildSandboxTemplate"
+	// SandboxServiceGetSandboxTemplateProcedure is the procedure name of the SandboxService's
+	// GetSandboxTemplate RPC.
+	SandboxServiceGetSandboxTemplateProcedure = "/v1.SandboxService/GetSandboxTemplate"
+	// SandboxServiceListSandboxTemplatesProcedure is the procedure name of the SandboxService's
+	// ListSandboxTemplates RPC.
+	SandboxServiceListSandboxTemplatesProcedure = "/v1.SandboxService/ListSandboxTemplates"
+	// SandboxServiceDeleteSandboxTemplateProcedure is the procedure name of the SandboxService's
+	// DeleteSandboxTemplate RPC.
+	SandboxServiceDeleteSandboxTemplateProcedure = "/v1.SandboxService/DeleteSandboxTemplate"
+	// SandboxServiceSetSandboxPoolProcedure is the procedure name of the SandboxService's
+	// SetSandboxPool RPC.
+	SandboxServiceSetSandboxPoolProcedure = "/v1.SandboxService/SetSandboxPool"
+	// SandboxServiceListSandboxPoolsProcedure is the procedure name of the SandboxService's
+	// ListSandboxPools RPC.
+	SandboxServiceListSandboxPoolsProcedure = "/v1.SandboxService/ListSandboxPools"
+	// SandboxServiceListSandboxEventsProcedure is the procedure name of the SandboxService's
+	// ListSandboxEvents RPC.
+	SandboxServiceListSandboxEventsProcedure = "/v1.SandboxService/ListSandboxEvents"
+	// SandboxServiceListSandboxDestinationsProcedure is the procedure name of the SandboxService's
+	// ListSandboxDestinations RPC.
+	SandboxServiceListSandboxDestinationsProcedure = "/v1.SandboxService/ListSandboxDestinations"
+	// SandboxServiceGetSandboxLimitsProcedure is the procedure name of the SandboxService's
+	// GetSandboxLimits RPC.
+	SandboxServiceGetSandboxLimitsProcedure = "/v1.SandboxService/GetSandboxLimits"
+	// SandboxServiceSetSandboxLimitsProcedure is the procedure name of the SandboxService's
+	// SetSandboxLimits RPC.
+	SandboxServiceSetSandboxLimitsProcedure = "/v1.SandboxService/SetSandboxLimits"
+	// SandboxServiceListSandboxUsageProcedure is the procedure name of the SandboxService's
+	// ListSandboxUsage RPC.
+	SandboxServiceListSandboxUsageProcedure = "/v1.SandboxService/ListSandboxUsage"
+	// SandboxServiceGetSandboxMetricsProcedure is the procedure name of the SandboxService's
+	// GetSandboxMetrics RPC.
+	SandboxServiceGetSandboxMetricsProcedure = "/v1.SandboxService/GetSandboxMetrics"
+	// SandboxServicePauseSandboxProcedure is the procedure name of the SandboxService's PauseSandbox
+	// RPC.
+	SandboxServicePauseSandboxProcedure = "/v1.SandboxService/PauseSandbox"
+	// SandboxServiceForkSandboxProcedure is the procedure name of the SandboxService's ForkSandbox RPC.
+	SandboxServiceForkSandboxProcedure = "/v1.SandboxService/ForkSandbox"
 )
 
 var (
+	sandboxServiceListSandboxPoliciesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxPolicies"),
+			Procedure:  SandboxServiceListSandboxPoliciesProcedure,
+		}
+	})
+	sandboxServiceSetSandboxPolicySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("SetSandboxPolicy"),
+			Procedure:  SandboxServiceSetSandboxPolicyProcedure,
+		}
+	})
+	sandboxServiceListSandboxApprovalsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxApprovals"),
+			Procedure:  SandboxServiceListSandboxApprovalsProcedure,
+		}
+	})
+	sandboxServiceAnswerSandboxApprovalSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("AnswerSandboxApproval"),
+			Procedure:  SandboxServiceAnswerSandboxApprovalProcedure,
+		}
+	})
 	sandboxServiceListSandboxesSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -160,11 +271,46 @@ var (
 			Procedure:  SandboxServiceSetSandboxEgressProcedure,
 		}
 	})
+	sandboxServiceSetSandboxCredentialsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("SetSandboxCredentials"),
+			Procedure:  SandboxServiceSetSandboxCredentialsProcedure,
+		}
+	})
 	sandboxServiceStreamExecSandboxSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeServer,
 			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("StreamExecSandbox"),
 			Procedure:  SandboxServiceStreamExecSandboxProcedure,
+		}
+	})
+	sandboxServiceStartSandboxProcessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("StartSandboxProcess"),
+			Procedure:  SandboxServiceStartSandboxProcessProcedure,
+		}
+	})
+	sandboxServiceListSandboxProcessesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxProcesses"),
+			Procedure:  SandboxServiceListSandboxProcessesProcedure,
+		}
+	})
+	sandboxServiceFollowSandboxProcessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("FollowSandboxProcess"),
+			Procedure:  SandboxServiceFollowSandboxProcessProcedure,
+		}
+	})
+	sandboxServiceSignalSandboxProcessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("SignalSandboxProcess"),
+			Procedure:  SandboxServiceSignalSandboxProcessProcedure,
 		}
 	})
 	sandboxServiceListSandboxFilesSpec = sync.OnceValue(func() connect.Spec {
@@ -223,10 +369,147 @@ var (
 			Procedure:  SandboxServiceSnapshotSandboxProcedure,
 		}
 	})
+	sandboxServiceListSandboxSnapshotsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxSnapshots"),
+			Procedure:  SandboxServiceListSandboxSnapshotsProcedure,
+		}
+	})
+	sandboxServiceDeleteSandboxSnapshotSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("DeleteSandboxSnapshot"),
+			Procedure:  SandboxServiceDeleteSandboxSnapshotProcedure,
+		}
+	})
+	sandboxServiceCreateSandboxVolumeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("CreateSandboxVolume"),
+			Procedure:  SandboxServiceCreateSandboxVolumeProcedure,
+		}
+	})
+	sandboxServiceListSandboxVolumesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxVolumes"),
+			Procedure:  SandboxServiceListSandboxVolumesProcedure,
+		}
+	})
+	sandboxServiceDeleteSandboxVolumeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("DeleteSandboxVolume"),
+			Procedure:  SandboxServiceDeleteSandboxVolumeProcedure,
+		}
+	})
+	sandboxServiceBuildSandboxTemplateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("BuildSandboxTemplate"),
+			Procedure:  SandboxServiceBuildSandboxTemplateProcedure,
+		}
+	})
+	sandboxServiceGetSandboxTemplateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("GetSandboxTemplate"),
+			Procedure:  SandboxServiceGetSandboxTemplateProcedure,
+		}
+	})
+	sandboxServiceListSandboxTemplatesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxTemplates"),
+			Procedure:  SandboxServiceListSandboxTemplatesProcedure,
+		}
+	})
+	sandboxServiceDeleteSandboxTemplateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("DeleteSandboxTemplate"),
+			Procedure:  SandboxServiceDeleteSandboxTemplateProcedure,
+		}
+	})
+	sandboxServiceSetSandboxPoolSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("SetSandboxPool"),
+			Procedure:  SandboxServiceSetSandboxPoolProcedure,
+		}
+	})
+	sandboxServiceListSandboxPoolsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxPools"),
+			Procedure:  SandboxServiceListSandboxPoolsProcedure,
+		}
+	})
+	sandboxServiceListSandboxEventsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxEvents"),
+			Procedure:  SandboxServiceListSandboxEventsProcedure,
+		}
+	})
+	sandboxServiceListSandboxDestinationsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxDestinations"),
+			Procedure:  SandboxServiceListSandboxDestinationsProcedure,
+		}
+	})
+	sandboxServiceGetSandboxLimitsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("GetSandboxLimits"),
+			Procedure:  SandboxServiceGetSandboxLimitsProcedure,
+		}
+	})
+	sandboxServiceSetSandboxLimitsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("SetSandboxLimits"),
+			Procedure:  SandboxServiceSetSandboxLimitsProcedure,
+		}
+	})
+	sandboxServiceListSandboxUsageSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxUsage"),
+			Procedure:  SandboxServiceListSandboxUsageProcedure,
+		}
+	})
+	sandboxServiceGetSandboxMetricsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("GetSandboxMetrics"),
+			Procedure:  SandboxServiceGetSandboxMetricsProcedure,
+		}
+	})
+	sandboxServicePauseSandboxSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("PauseSandbox"),
+			Procedure:  SandboxServicePauseSandboxProcedure,
+		}
+	})
+	sandboxServiceForkSandboxSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ForkSandbox"),
+			Procedure:  SandboxServiceForkSandboxProcedure,
+		}
+	})
 )
 
 // SandboxServiceClient is a client for the v1.SandboxService service.
 type SandboxServiceClient interface {
+	ListSandboxPolicies(context.Context, *v1.ListSandboxPoliciesRequest) (*v1.ListSandboxPoliciesResponse, error)
+	SetSandboxPolicy(context.Context, *v1.SetSandboxPolicyRequest) (*v1.SetSandboxPolicyResponse, error)
+	ListSandboxApprovals(context.Context, *v1.ListSandboxApprovalsRequest) (*v1.ListSandboxApprovalsResponse, error)
+	AnswerSandboxApproval(context.Context, *v1.AnswerSandboxApprovalRequest) (*v1.AnswerSandboxApprovalResponse, error)
 	ListSandboxes(context.Context, *v1.ListSandboxesRequest) (*v1.ListSandboxesResponse, error)
 	CreateSandbox(context.Context, *v1.CreateSandboxRequest) (*v1.CreateSandboxResponse, error)
 	DestroySandbox(context.Context, *v1.DestroySandboxRequest) (*v1.DestroySandboxResponse, error)
@@ -238,7 +521,12 @@ type SandboxServiceClient interface {
 	StopSandbox(context.Context, *v1.StopSandboxRequest) (*v1.StopSandboxResponse, error)
 	ExtendSandbox(context.Context, *v1.ExtendSandboxRequest) (*v1.ExtendSandboxResponse, error)
 	SetSandboxEgress(context.Context, *v1.SetSandboxEgressRequest) (*v1.SetSandboxEgressResponse, error)
+	SetSandboxCredentials(context.Context, *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error)
 	StreamExecSandbox(context.Context, *v1.StreamExecSandboxRequest) (SandboxServiceStreamExecSandboxClientStream, error)
+	StartSandboxProcess(context.Context, *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error)
+	ListSandboxProcesses(context.Context, *v1.ListSandboxProcessesRequest) (*v1.ListSandboxProcessesResponse, error)
+	FollowSandboxProcess(context.Context, *v1.FollowSandboxProcessRequest) (SandboxServiceFollowSandboxProcessClientStream, error)
+	SignalSandboxProcess(context.Context, *v1.SignalSandboxProcessRequest) (*v1.SignalSandboxProcessResponse, error)
 	ListSandboxFiles(context.Context, *v1.ListSandboxFilesRequest) (*v1.ListSandboxFilesResponse, error)
 	StatSandboxFile(context.Context, *v1.StatSandboxFileRequest) (*v1.StatSandboxFileResponse, error)
 	MakeSandboxDir(context.Context, *v1.MakeSandboxDirRequest) (*v1.MakeSandboxDirResponse, error)
@@ -247,6 +535,25 @@ type SandboxServiceClient interface {
 	CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error)
 	ListSandboxAgents(context.Context, *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error)
 	SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error)
+	ListSandboxSnapshots(context.Context, *v1.ListSandboxSnapshotsRequest) (*v1.ListSandboxSnapshotsResponse, error)
+	DeleteSandboxSnapshot(context.Context, *v1.DeleteSandboxSnapshotRequest) (*v1.DeleteSandboxSnapshotResponse, error)
+	CreateSandboxVolume(context.Context, *v1.CreateSandboxVolumeRequest) (*v1.CreateSandboxVolumeResponse, error)
+	ListSandboxVolumes(context.Context, *v1.ListSandboxVolumesRequest) (*v1.ListSandboxVolumesResponse, error)
+	DeleteSandboxVolume(context.Context, *v1.DeleteSandboxVolumeRequest) (*v1.DeleteSandboxVolumeResponse, error)
+	BuildSandboxTemplate(context.Context, *v1.BuildSandboxTemplateRequest) (*v1.BuildSandboxTemplateResponse, error)
+	GetSandboxTemplate(context.Context, *v1.GetSandboxTemplateRequest) (*v1.GetSandboxTemplateResponse, error)
+	ListSandboxTemplates(context.Context, *v1.ListSandboxTemplatesRequest) (*v1.ListSandboxTemplatesResponse, error)
+	DeleteSandboxTemplate(context.Context, *v1.DeleteSandboxTemplateRequest) (*v1.DeleteSandboxTemplateResponse, error)
+	SetSandboxPool(context.Context, *v1.SetSandboxPoolRequest) (*v1.SetSandboxPoolResponse, error)
+	ListSandboxPools(context.Context, *v1.ListSandboxPoolsRequest) (*v1.ListSandboxPoolsResponse, error)
+	ListSandboxEvents(context.Context, *v1.ListSandboxEventsRequest) (*v1.ListSandboxEventsResponse, error)
+	ListSandboxDestinations(context.Context, *v1.ListSandboxDestinationsRequest) (*v1.ListSandboxDestinationsResponse, error)
+	GetSandboxLimits(context.Context, *v1.GetSandboxLimitsRequest) (*v1.GetSandboxLimitsResponse, error)
+	SetSandboxLimits(context.Context, *v1.SetSandboxLimitsRequest) (*v1.SetSandboxLimitsResponse, error)
+	ListSandboxUsage(context.Context, *v1.ListSandboxUsageRequest) (*v1.ListSandboxUsageResponse, error)
+	GetSandboxMetrics(context.Context, *v1.GetSandboxMetricsRequest) (*v1.GetSandboxMetricsResponse, error)
+	PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error)
+	ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error)
 }
 
 // NewSandboxServiceClient constructs a client for the v1.SandboxService service. Multiple service
@@ -276,8 +583,33 @@ func (s SandboxServiceStreamExecSandboxClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// SandboxServiceFollowSandboxProcessClientStream is the client stream for the SandboxService's
+// FollowSandboxProcess RPC.
+type SandboxServiceFollowSandboxProcessClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s SandboxServiceFollowSandboxProcessClientStream) Receive() (*v1.FollowSandboxProcessResponse, error) {
+	var res v1.FollowSandboxProcessResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s SandboxServiceFollowSandboxProcessClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // SandboxServiceHandler is an implementation of the v1.SandboxService service.
 type SandboxServiceHandler interface {
+	ListSandboxPolicies(context.Context, *v1.ListSandboxPoliciesRequest) (*v1.ListSandboxPoliciesResponse, error)
+	SetSandboxPolicy(context.Context, *v1.SetSandboxPolicyRequest) (*v1.SetSandboxPolicyResponse, error)
+	ListSandboxApprovals(context.Context, *v1.ListSandboxApprovalsRequest) (*v1.ListSandboxApprovalsResponse, error)
+	AnswerSandboxApproval(context.Context, *v1.AnswerSandboxApprovalRequest) (*v1.AnswerSandboxApprovalResponse, error)
 	ListSandboxes(context.Context, *v1.ListSandboxesRequest) (*v1.ListSandboxesResponse, error)
 	CreateSandbox(context.Context, *v1.CreateSandboxRequest) (*v1.CreateSandboxResponse, error)
 	DestroySandbox(context.Context, *v1.DestroySandboxRequest) (*v1.DestroySandboxResponse, error)
@@ -289,7 +621,12 @@ type SandboxServiceHandler interface {
 	StopSandbox(context.Context, *v1.StopSandboxRequest) (*v1.StopSandboxResponse, error)
 	ExtendSandbox(context.Context, *v1.ExtendSandboxRequest) (*v1.ExtendSandboxResponse, error)
 	SetSandboxEgress(context.Context, *v1.SetSandboxEgressRequest) (*v1.SetSandboxEgressResponse, error)
+	SetSandboxCredentials(context.Context, *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error)
 	StreamExecSandbox(context.Context, *v1.StreamExecSandboxRequest, SandboxServiceStreamExecSandboxServerStream) error
+	StartSandboxProcess(context.Context, *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error)
+	ListSandboxProcesses(context.Context, *v1.ListSandboxProcessesRequest) (*v1.ListSandboxProcessesResponse, error)
+	FollowSandboxProcess(context.Context, *v1.FollowSandboxProcessRequest, SandboxServiceFollowSandboxProcessServerStream) error
+	SignalSandboxProcess(context.Context, *v1.SignalSandboxProcessRequest) (*v1.SignalSandboxProcessResponse, error)
 	ListSandboxFiles(context.Context, *v1.ListSandboxFilesRequest) (*v1.ListSandboxFilesResponse, error)
 	StatSandboxFile(context.Context, *v1.StatSandboxFileRequest) (*v1.StatSandboxFileResponse, error)
 	MakeSandboxDir(context.Context, *v1.MakeSandboxDirRequest) (*v1.MakeSandboxDirResponse, error)
@@ -298,12 +635,35 @@ type SandboxServiceHandler interface {
 	CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error)
 	ListSandboxAgents(context.Context, *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error)
 	SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error)
+	ListSandboxSnapshots(context.Context, *v1.ListSandboxSnapshotsRequest) (*v1.ListSandboxSnapshotsResponse, error)
+	DeleteSandboxSnapshot(context.Context, *v1.DeleteSandboxSnapshotRequest) (*v1.DeleteSandboxSnapshotResponse, error)
+	CreateSandboxVolume(context.Context, *v1.CreateSandboxVolumeRequest) (*v1.CreateSandboxVolumeResponse, error)
+	ListSandboxVolumes(context.Context, *v1.ListSandboxVolumesRequest) (*v1.ListSandboxVolumesResponse, error)
+	DeleteSandboxVolume(context.Context, *v1.DeleteSandboxVolumeRequest) (*v1.DeleteSandboxVolumeResponse, error)
+	BuildSandboxTemplate(context.Context, *v1.BuildSandboxTemplateRequest) (*v1.BuildSandboxTemplateResponse, error)
+	GetSandboxTemplate(context.Context, *v1.GetSandboxTemplateRequest) (*v1.GetSandboxTemplateResponse, error)
+	ListSandboxTemplates(context.Context, *v1.ListSandboxTemplatesRequest) (*v1.ListSandboxTemplatesResponse, error)
+	DeleteSandboxTemplate(context.Context, *v1.DeleteSandboxTemplateRequest) (*v1.DeleteSandboxTemplateResponse, error)
+	SetSandboxPool(context.Context, *v1.SetSandboxPoolRequest) (*v1.SetSandboxPoolResponse, error)
+	ListSandboxPools(context.Context, *v1.ListSandboxPoolsRequest) (*v1.ListSandboxPoolsResponse, error)
+	ListSandboxEvents(context.Context, *v1.ListSandboxEventsRequest) (*v1.ListSandboxEventsResponse, error)
+	ListSandboxDestinations(context.Context, *v1.ListSandboxDestinationsRequest) (*v1.ListSandboxDestinationsResponse, error)
+	GetSandboxLimits(context.Context, *v1.GetSandboxLimitsRequest) (*v1.GetSandboxLimitsResponse, error)
+	SetSandboxLimits(context.Context, *v1.SetSandboxLimitsRequest) (*v1.SetSandboxLimitsResponse, error)
+	ListSandboxUsage(context.Context, *v1.ListSandboxUsageRequest) (*v1.ListSandboxUsageResponse, error)
+	GetSandboxMetrics(context.Context, *v1.GetSandboxMetricsRequest) (*v1.GetSandboxMetricsResponse, error)
+	PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error)
+	ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error)
 }
 
 // RegisterSandboxServiceHandler registers svc as the v1.SandboxService implementation on server.
 func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHandler) {
 	adapter := sandboxServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: sandboxServiceListSandboxPoliciesSpec(), Handler: adapter.listSandboxPolicies},
+		connect.Method{Spec: sandboxServiceSetSandboxPolicySpec(), Handler: adapter.setSandboxPolicy},
+		connect.Method{Spec: sandboxServiceListSandboxApprovalsSpec(), Handler: adapter.listSandboxApprovals},
+		connect.Method{Spec: sandboxServiceAnswerSandboxApprovalSpec(), Handler: adapter.answerSandboxApproval},
 		connect.Method{Spec: sandboxServiceListSandboxesSpec(), Handler: adapter.listSandboxes},
 		connect.Method{Spec: sandboxServiceCreateSandboxSpec(), Handler: adapter.createSandbox},
 		connect.Method{Spec: sandboxServiceDestroySandboxSpec(), Handler: adapter.destroySandbox},
@@ -315,7 +675,12 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceStopSandboxSpec(), Handler: adapter.stopSandbox},
 		connect.Method{Spec: sandboxServiceExtendSandboxSpec(), Handler: adapter.extendSandbox},
 		connect.Method{Spec: sandboxServiceSetSandboxEgressSpec(), Handler: adapter.setSandboxEgress},
+		connect.Method{Spec: sandboxServiceSetSandboxCredentialsSpec(), Handler: adapter.setSandboxCredentials},
 		connect.Method{Spec: sandboxServiceStreamExecSandboxSpec(), Handler: adapter.streamExecSandbox},
+		connect.Method{Spec: sandboxServiceStartSandboxProcessSpec(), Handler: adapter.startSandboxProcess},
+		connect.Method{Spec: sandboxServiceListSandboxProcessesSpec(), Handler: adapter.listSandboxProcesses},
+		connect.Method{Spec: sandboxServiceFollowSandboxProcessSpec(), Handler: adapter.followSandboxProcess},
+		connect.Method{Spec: sandboxServiceSignalSandboxProcessSpec(), Handler: adapter.signalSandboxProcess},
 		connect.Method{Spec: sandboxServiceListSandboxFilesSpec(), Handler: adapter.listSandboxFiles},
 		connect.Method{Spec: sandboxServiceStatSandboxFileSpec(), Handler: adapter.statSandboxFile},
 		connect.Method{Spec: sandboxServiceMakeSandboxDirSpec(), Handler: adapter.makeSandboxDir},
@@ -324,6 +689,25 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceCloseSandboxPortSpec(), Handler: adapter.closeSandboxPort},
 		connect.Method{Spec: sandboxServiceListSandboxAgentsSpec(), Handler: adapter.listSandboxAgents},
 		connect.Method{Spec: sandboxServiceSnapshotSandboxSpec(), Handler: adapter.snapshotSandbox},
+		connect.Method{Spec: sandboxServiceListSandboxSnapshotsSpec(), Handler: adapter.listSandboxSnapshots},
+		connect.Method{Spec: sandboxServiceDeleteSandboxSnapshotSpec(), Handler: adapter.deleteSandboxSnapshot},
+		connect.Method{Spec: sandboxServiceCreateSandboxVolumeSpec(), Handler: adapter.createSandboxVolume},
+		connect.Method{Spec: sandboxServiceListSandboxVolumesSpec(), Handler: adapter.listSandboxVolumes},
+		connect.Method{Spec: sandboxServiceDeleteSandboxVolumeSpec(), Handler: adapter.deleteSandboxVolume},
+		connect.Method{Spec: sandboxServiceBuildSandboxTemplateSpec(), Handler: adapter.buildSandboxTemplate},
+		connect.Method{Spec: sandboxServiceGetSandboxTemplateSpec(), Handler: adapter.getSandboxTemplate},
+		connect.Method{Spec: sandboxServiceListSandboxTemplatesSpec(), Handler: adapter.listSandboxTemplates},
+		connect.Method{Spec: sandboxServiceDeleteSandboxTemplateSpec(), Handler: adapter.deleteSandboxTemplate},
+		connect.Method{Spec: sandboxServiceSetSandboxPoolSpec(), Handler: adapter.setSandboxPool},
+		connect.Method{Spec: sandboxServiceListSandboxPoolsSpec(), Handler: adapter.listSandboxPools},
+		connect.Method{Spec: sandboxServiceListSandboxEventsSpec(), Handler: adapter.listSandboxEvents},
+		connect.Method{Spec: sandboxServiceListSandboxDestinationsSpec(), Handler: adapter.listSandboxDestinations},
+		connect.Method{Spec: sandboxServiceGetSandboxLimitsSpec(), Handler: adapter.getSandboxLimits},
+		connect.Method{Spec: sandboxServiceSetSandboxLimitsSpec(), Handler: adapter.setSandboxLimits},
+		connect.Method{Spec: sandboxServiceListSandboxUsageSpec(), Handler: adapter.listSandboxUsage},
+		connect.Method{Spec: sandboxServiceGetSandboxMetricsSpec(), Handler: adapter.getSandboxMetrics},
+		connect.Method{Spec: sandboxServicePauseSandboxSpec(), Handler: adapter.pauseSandbox},
+		connect.Method{Spec: sandboxServiceForkSandboxSpec(), Handler: adapter.forkSandbox},
 	)
 }
 
@@ -343,8 +727,40 @@ func (s SandboxServiceStreamExecSandboxServerStream) Send(res *v1.StreamExecSand
 	return s.stream.Send(res)
 }
 
+// SandboxServiceFollowSandboxProcessServerStream is the server stream for the SandboxService's
+// FollowSandboxProcess RPC.
+type SandboxServiceFollowSandboxProcessServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s SandboxServiceFollowSandboxProcessServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s SandboxServiceFollowSandboxProcessServerStream) Send(res *v1.FollowSandboxProcessResponse) error {
+	return s.stream.Send(res)
+}
+
 // UnimplementedSandboxServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedSandboxServiceHandler struct{}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxPolicies(context.Context, *v1.ListSandboxPoliciesRequest) (*v1.ListSandboxPoliciesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxPolicies is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) SetSandboxPolicy(context.Context, *v1.SetSandboxPolicyRequest) (*v1.SetSandboxPolicyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SetSandboxPolicy is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxApprovals(context.Context, *v1.ListSandboxApprovalsRequest) (*v1.ListSandboxApprovalsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxApprovals is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) AnswerSandboxApproval(context.Context, *v1.AnswerSandboxApprovalRequest) (*v1.AnswerSandboxApprovalResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.AnswerSandboxApproval is not implemented")
+}
 
 func (UnimplementedSandboxServiceHandler) ListSandboxes(context.Context, *v1.ListSandboxesRequest) (*v1.ListSandboxesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxes is not implemented")
@@ -390,8 +806,28 @@ func (UnimplementedSandboxServiceHandler) SetSandboxEgress(context.Context, *v1.
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SetSandboxEgress is not implemented")
 }
 
+func (UnimplementedSandboxServiceHandler) SetSandboxCredentials(context.Context, *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SetSandboxCredentials is not implemented")
+}
+
 func (UnimplementedSandboxServiceHandler) StreamExecSandbox(context.Context, *v1.StreamExecSandboxRequest, SandboxServiceStreamExecSandboxServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.StreamExecSandbox is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) StartSandboxProcess(context.Context, *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.StartSandboxProcess is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxProcesses(context.Context, *v1.ListSandboxProcessesRequest) (*v1.ListSandboxProcessesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxProcesses is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) FollowSandboxProcess(context.Context, *v1.FollowSandboxProcessRequest, SandboxServiceFollowSandboxProcessServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.FollowSandboxProcess is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) SignalSandboxProcess(context.Context, *v1.SignalSandboxProcessRequest) (*v1.SignalSandboxProcessResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SignalSandboxProcess is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) ListSandboxFiles(context.Context, *v1.ListSandboxFilesRequest) (*v1.ListSandboxFilesResponse, error) {
@@ -426,8 +862,116 @@ func (UnimplementedSandboxServiceHandler) SnapshotSandbox(context.Context, *v1.S
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SnapshotSandbox is not implemented")
 }
 
+func (UnimplementedSandboxServiceHandler) ListSandboxSnapshots(context.Context, *v1.ListSandboxSnapshotsRequest) (*v1.ListSandboxSnapshotsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxSnapshots is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) DeleteSandboxSnapshot(context.Context, *v1.DeleteSandboxSnapshotRequest) (*v1.DeleteSandboxSnapshotResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.DeleteSandboxSnapshot is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) CreateSandboxVolume(context.Context, *v1.CreateSandboxVolumeRequest) (*v1.CreateSandboxVolumeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.CreateSandboxVolume is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxVolumes(context.Context, *v1.ListSandboxVolumesRequest) (*v1.ListSandboxVolumesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxVolumes is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) DeleteSandboxVolume(context.Context, *v1.DeleteSandboxVolumeRequest) (*v1.DeleteSandboxVolumeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.DeleteSandboxVolume is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) BuildSandboxTemplate(context.Context, *v1.BuildSandboxTemplateRequest) (*v1.BuildSandboxTemplateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.BuildSandboxTemplate is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) GetSandboxTemplate(context.Context, *v1.GetSandboxTemplateRequest) (*v1.GetSandboxTemplateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.GetSandboxTemplate is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxTemplates(context.Context, *v1.ListSandboxTemplatesRequest) (*v1.ListSandboxTemplatesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxTemplates is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) DeleteSandboxTemplate(context.Context, *v1.DeleteSandboxTemplateRequest) (*v1.DeleteSandboxTemplateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.DeleteSandboxTemplate is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) SetSandboxPool(context.Context, *v1.SetSandboxPoolRequest) (*v1.SetSandboxPoolResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SetSandboxPool is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxPools(context.Context, *v1.ListSandboxPoolsRequest) (*v1.ListSandboxPoolsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxPools is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxEvents(context.Context, *v1.ListSandboxEventsRequest) (*v1.ListSandboxEventsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxEvents is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxDestinations(context.Context, *v1.ListSandboxDestinationsRequest) (*v1.ListSandboxDestinationsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxDestinations is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) GetSandboxLimits(context.Context, *v1.GetSandboxLimitsRequest) (*v1.GetSandboxLimitsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.GetSandboxLimits is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) SetSandboxLimits(context.Context, *v1.SetSandboxLimitsRequest) (*v1.SetSandboxLimitsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SetSandboxLimits is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxUsage(context.Context, *v1.ListSandboxUsageRequest) (*v1.ListSandboxUsageResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxUsage is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) GetSandboxMetrics(context.Context, *v1.GetSandboxMetricsRequest) (*v1.GetSandboxMetricsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.GetSandboxMetrics is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.PauseSandbox is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ForkSandbox is not implemented")
+}
+
 type sandboxServiceClient struct {
 	client *connect.Client
+}
+
+func (c *sandboxServiceClient) ListSandboxPolicies(ctx context.Context, req *v1.ListSandboxPoliciesRequest) (*v1.ListSandboxPoliciesResponse, error) {
+	var res v1.ListSandboxPoliciesResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxPoliciesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) SetSandboxPolicy(ctx context.Context, req *v1.SetSandboxPolicyRequest) (*v1.SetSandboxPolicyResponse, error) {
+	var res v1.SetSandboxPolicyResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceSetSandboxPolicySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxApprovals(ctx context.Context, req *v1.ListSandboxApprovalsRequest) (*v1.ListSandboxApprovalsResponse, error) {
+	var res v1.ListSandboxApprovalsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxApprovalsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) AnswerSandboxApproval(ctx context.Context, req *v1.AnswerSandboxApprovalRequest) (*v1.AnswerSandboxApprovalResponse, error) {
+	var res v1.AnswerSandboxApprovalResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceAnswerSandboxApprovalSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *sandboxServiceClient) ListSandboxes(ctx context.Context, req *v1.ListSandboxesRequest) (*v1.ListSandboxesResponse, error) {
@@ -518,12 +1062,52 @@ func (c *sandboxServiceClient) SetSandboxEgress(ctx context.Context, req *v1.Set
 	return &res, nil
 }
 
+func (c *sandboxServiceClient) SetSandboxCredentials(ctx context.Context, req *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error) {
+	var res v1.SetSandboxCredentialsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceSetSandboxCredentialsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *sandboxServiceClient) StreamExecSandbox(ctx context.Context, req *v1.StreamExecSandboxRequest) (SandboxServiceStreamExecSandboxClientStream, error) {
 	stream, err := c.client.CallServerStream(ctx, sandboxServiceStreamExecSandboxSpec(), req)
 	if err != nil {
 		return SandboxServiceStreamExecSandboxClientStream{}, err
 	}
 	return SandboxServiceStreamExecSandboxClientStream{stream: stream}, nil
+}
+
+func (c *sandboxServiceClient) StartSandboxProcess(ctx context.Context, req *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error) {
+	var res v1.StartSandboxProcessResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceStartSandboxProcessSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxProcesses(ctx context.Context, req *v1.ListSandboxProcessesRequest) (*v1.ListSandboxProcessesResponse, error) {
+	var res v1.ListSandboxProcessesResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxProcessesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) FollowSandboxProcess(ctx context.Context, req *v1.FollowSandboxProcessRequest) (SandboxServiceFollowSandboxProcessClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, sandboxServiceFollowSandboxProcessSpec(), req)
+	if err != nil {
+		return SandboxServiceFollowSandboxProcessClientStream{}, err
+	}
+	return SandboxServiceFollowSandboxProcessClientStream{stream: stream}, nil
+}
+
+func (c *sandboxServiceClient) SignalSandboxProcess(ctx context.Context, req *v1.SignalSandboxProcessRequest) (*v1.SignalSandboxProcessResponse, error) {
+	var res v1.SignalSandboxProcessResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceSignalSandboxProcessSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *sandboxServiceClient) ListSandboxFiles(ctx context.Context, req *v1.ListSandboxFilesRequest) (*v1.ListSandboxFilesResponse, error) {
@@ -590,7 +1174,207 @@ func (c *sandboxServiceClient) SnapshotSandbox(ctx context.Context, req *v1.Snap
 	return &res, nil
 }
 
+func (c *sandboxServiceClient) ListSandboxSnapshots(ctx context.Context, req *v1.ListSandboxSnapshotsRequest) (*v1.ListSandboxSnapshotsResponse, error) {
+	var res v1.ListSandboxSnapshotsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxSnapshotsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) DeleteSandboxSnapshot(ctx context.Context, req *v1.DeleteSandboxSnapshotRequest) (*v1.DeleteSandboxSnapshotResponse, error) {
+	var res v1.DeleteSandboxSnapshotResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceDeleteSandboxSnapshotSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) CreateSandboxVolume(ctx context.Context, req *v1.CreateSandboxVolumeRequest) (*v1.CreateSandboxVolumeResponse, error) {
+	var res v1.CreateSandboxVolumeResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceCreateSandboxVolumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxVolumes(ctx context.Context, req *v1.ListSandboxVolumesRequest) (*v1.ListSandboxVolumesResponse, error) {
+	var res v1.ListSandboxVolumesResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxVolumesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) DeleteSandboxVolume(ctx context.Context, req *v1.DeleteSandboxVolumeRequest) (*v1.DeleteSandboxVolumeResponse, error) {
+	var res v1.DeleteSandboxVolumeResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceDeleteSandboxVolumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) BuildSandboxTemplate(ctx context.Context, req *v1.BuildSandboxTemplateRequest) (*v1.BuildSandboxTemplateResponse, error) {
+	var res v1.BuildSandboxTemplateResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceBuildSandboxTemplateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxTemplate(ctx context.Context, req *v1.GetSandboxTemplateRequest) (*v1.GetSandboxTemplateResponse, error) {
+	var res v1.GetSandboxTemplateResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceGetSandboxTemplateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxTemplates(ctx context.Context, req *v1.ListSandboxTemplatesRequest) (*v1.ListSandboxTemplatesResponse, error) {
+	var res v1.ListSandboxTemplatesResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxTemplatesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) DeleteSandboxTemplate(ctx context.Context, req *v1.DeleteSandboxTemplateRequest) (*v1.DeleteSandboxTemplateResponse, error) {
+	var res v1.DeleteSandboxTemplateResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceDeleteSandboxTemplateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) SetSandboxPool(ctx context.Context, req *v1.SetSandboxPoolRequest) (*v1.SetSandboxPoolResponse, error) {
+	var res v1.SetSandboxPoolResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceSetSandboxPoolSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxPools(ctx context.Context, req *v1.ListSandboxPoolsRequest) (*v1.ListSandboxPoolsResponse, error) {
+	var res v1.ListSandboxPoolsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxPoolsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxEvents(ctx context.Context, req *v1.ListSandboxEventsRequest) (*v1.ListSandboxEventsResponse, error) {
+	var res v1.ListSandboxEventsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxEventsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxDestinations(ctx context.Context, req *v1.ListSandboxDestinationsRequest) (*v1.ListSandboxDestinationsResponse, error) {
+	var res v1.ListSandboxDestinationsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxDestinationsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxLimits(ctx context.Context, req *v1.GetSandboxLimitsRequest) (*v1.GetSandboxLimitsResponse, error) {
+	var res v1.GetSandboxLimitsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceGetSandboxLimitsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) SetSandboxLimits(ctx context.Context, req *v1.SetSandboxLimitsRequest) (*v1.SetSandboxLimitsResponse, error) {
+	var res v1.SetSandboxLimitsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceSetSandboxLimitsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxUsage(ctx context.Context, req *v1.ListSandboxUsageRequest) (*v1.ListSandboxUsageResponse, error) {
+	var res v1.ListSandboxUsageResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxUsageSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxMetrics(ctx context.Context, req *v1.GetSandboxMetricsRequest) (*v1.GetSandboxMetricsResponse, error) {
+	var res v1.GetSandboxMetricsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceGetSandboxMetricsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) PauseSandbox(ctx context.Context, req *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error) {
+	var res v1.PauseSandboxResponse
+	if err := c.client.CallUnary(ctx, sandboxServicePauseSandboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ForkSandbox(ctx context.Context, req *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error) {
+	var res v1.ForkSandboxResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceForkSandboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type sandboxServiceHandler struct{ svc SandboxServiceHandler }
+
+func (h sandboxServiceHandler) listSandboxPolicies(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxPoliciesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxPolicies(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) setSandboxPolicy(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSandboxPolicyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSandboxPolicy(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxApprovals(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxApprovalsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxApprovals(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) answerSandboxApproval(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AnswerSandboxApprovalRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AnswerSandboxApproval(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
 
 func (h sandboxServiceHandler) listSandboxes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.ListSandboxesRequest
@@ -724,12 +1508,68 @@ func (h sandboxServiceHandler) setSandboxEgress(ctx context.Context, _ connect.S
 	return stream.Send(res)
 }
 
+func (h sandboxServiceHandler) setSandboxCredentials(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSandboxCredentialsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSandboxCredentials(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h sandboxServiceHandler) streamExecSandbox(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.StreamExecSandboxRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
 	return h.svc.StreamExecSandbox(ctx, &req, SandboxServiceStreamExecSandboxServerStream{stream: stream})
+}
+
+func (h sandboxServiceHandler) startSandboxProcess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartSandboxProcessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartSandboxProcess(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxProcesses(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxProcessesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxProcesses(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) followSandboxProcess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FollowSandboxProcessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.FollowSandboxProcess(ctx, &req, SandboxServiceFollowSandboxProcessServerStream{stream: stream})
+}
+
+func (h sandboxServiceHandler) signalSandboxProcess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SignalSandboxProcessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SignalSandboxProcess(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
 
 func (h sandboxServiceHandler) listSandboxFiles(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -822,6 +1662,234 @@ func (h sandboxServiceHandler) snapshotSandbox(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.SnapshotSandbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxSnapshots(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxSnapshotsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxSnapshots(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) deleteSandboxSnapshot(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteSandboxSnapshotRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteSandboxSnapshot(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) createSandboxVolume(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateSandboxVolumeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateSandboxVolume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxVolumes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxVolumesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxVolumes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) deleteSandboxVolume(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteSandboxVolumeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteSandboxVolume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) buildSandboxTemplate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BuildSandboxTemplateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BuildSandboxTemplate(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) getSandboxTemplate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSandboxTemplateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSandboxTemplate(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxTemplates(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxTemplatesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxTemplates(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) deleteSandboxTemplate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteSandboxTemplateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteSandboxTemplate(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) setSandboxPool(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSandboxPoolRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSandboxPool(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxPools(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxPoolsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxPools(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxEvents(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxEventsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxEvents(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxDestinations(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxDestinationsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxDestinations(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) getSandboxLimits(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSandboxLimitsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSandboxLimits(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) setSandboxLimits(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSandboxLimitsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSandboxLimits(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxUsage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxUsageRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxUsage(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) getSandboxMetrics(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSandboxMetricsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSandboxMetrics(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) pauseSandbox(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PauseSandboxRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PauseSandbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) forkSandbox(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ForkSandboxRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ForkSandbox(ctx, &req)
 	if err != nil {
 		return err
 	}

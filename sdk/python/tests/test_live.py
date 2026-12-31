@@ -48,7 +48,35 @@ class Live(unittest.TestCase):
             for missing in (lambda: box.read("/no"), lambda: box.files("/no")):
                 with self.assertRaisesRegex(NorixError, "does not exist"):
                     missing()
+            program = box.start_process("echo before; sleep 1; echo after; exit 3")
+            self.assertIn(program.id, [other.id for other in box.processes()])
+            parts = list(program.follow())
+            self.assertEqual((b"".join(parts[:-1]), parts[-1]), (b"before\nafter\n", 3))
+            if box.tier == "microvm":
+                self.assertEqual(box.pause().state, "paused")
+                self.assertEqual(box.resume().state, "running")
+            with box.fork(1, files_only=True)[0] as twin:
+                self.assertIn("run.sh", twin.run("ls /root").text)
         self.assertEqual(client.get_sandbox(box.id).state, "deleted")
+
+        name = f"py-{os.urandom(4).hex()}"
+        volume = client.create_volume(project, name, size_mb=32)
+        template = client.build_template(project, name, steps=["echo made > /root/made"], egressMode="deny")
+        self.assertEqual((template["name"], template["version"], template["state"]), (name, 1, "ready"))
+        with self.assertRaisesRegex(NorixError, "ended with the code 4"):
+            client.build_template(project, name, steps=["exit 4"], egressMode="deny")
+        with client.sandbox(project, template=name, volumes={name: "/srv/data"}) as made:
+            made.write("/srv/data/x", "kept")
+            self.assertEqual(made.run("cat /root/made /srv/data/x").text, "made\nkept")
+            copy = made.snapshot(name)
+        with client.sandbox(project, snapshot_id=copy["id"]) as again:
+            self.assertEqual(again.run("cat /root/made; ls /srv/data").text, "made\n")
+        client.delete_snapshot(copy["id"])
+        client.delete_template(project, name)
+        client.delete_volume(volume["id"])
+        self.assertNotIn(name, [it["name"] for it in [*client.volumes(project), *client.templates(project), *client.snapshots(project)]])
+        if client.get_sandbox(box.id).tier == "microvm":
+            return  # The node has what the next one asks for.
         with self.assertRaises(NorixError) as refused:
             client.sandbox(project, isolation="require-microvm")
         self.assertEqual((refused.exception.code, refused.exception.reason), ("failed_precondition", "ISOLATION"))

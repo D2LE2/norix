@@ -26,6 +26,12 @@ Antes de guardar un `s3`, Norix escribe, lee y borra allí un fichero pequeño. 
 
 Lo que ya pasó se puede descargar: `GET /api/ops/audit/export` da los últimos 10 000 sucesos.
 
+## Cuánto se queda
+
+En la base de datos de Norix, para siempre. `NORIX_AUDIT_RETENTION_DAYS=365` en el panel elimina los sucesos más viejos, con un mínimo de 30 días. **Uno que un destino todavía espera no se elimina**, tampoco cuando ese destino está apagado.
+
+Nadie puede cambiar ni eliminar un suceso desde el panel, la API o la CLI: el propio panel solo tiene permiso para leer y añadir. Quien tiene el servidor sí puede. Para una copia que nadie pueda cambiar, ni con el servidor, envíala a un `s3` con **Object Lock** (o las reglas de retención de tu servicio), con una clave que solo pueda escribir, leer y eliminar sin permiso para quitar versiones. Cada archivo se escribe una vez y nunca más.
+
 ## Cada suceso
 
 ```json

@@ -24,20 +24,20 @@ Point Norix at a Git repo or a container image. It builds, schedules replicas ac
 
 Norix started from two needs of its author. The first was a control plane that runs on any VPS, with its database, in less than 500 MB of memory, so that the server is left for the applications. The second was a safe place to run the code that AI agents write. The agent is in Rust for the same reason: it is always running on every server, so it has to be small.
 
-The first need is met and [measured](docs/user/footprint.md). The second is in beta: a [sandbox](docs/user/sandboxes.md) runs in gVisor, with a kernel of its own, on the nodes that have it. Micro-VMs come with [v1.3.0](https://github.com/D2LE2/norix/milestone/6).
+The first need is met and [measured](docs/user/footprint.md). The second is in beta: a [sandbox](docs/user/sandboxes.md) runs in a micro-VM or in gVisor, with a kernel of its own, on the nodes that have them.
 
 ## 2. Why Norix is different
 
 Most self-hosted PaaS tools are Compose-centric: one server (or SSH to several), containers sharing a kernel, a UI on top. Norix is built around different bets:
 
 1. **A real scheduler, not just "deploy to server X".** Spread / binpack, zones, affinity / anti-affinity, `require-KVM`, cordon / drain and orphan reclaim — in the control plane, with tests.
-2. **Multi-tenancy as a database property.** Postgres Row-Level Security (`FORCE`, 69 tables, cross-tenant isolation test in CI; requests run as a role that cannot skip it), plus RBAC, OIDC and TOTP. Tenancy is enforced below the application code.
-3. **Isolation beyond containers (in progress).** Sandboxes run in gVisor (beta), so the code of a person or of an AI agent does not share the kernel of the node. Cloud Hypervisor / Firecracker micro-VMs and Wasmtime (both experimental) are wired into the agent.
+2. **Multi-tenancy as a database property.** Postgres Row-Level Security (`FORCE`, 84 tables, cross-tenant isolation test in CI; requests run as a role that cannot skip it), plus RBAC, OIDC and TOTP. Tenancy is enforced below the application code.
+3. **Isolation beyond containers (beta).** [Sandboxes](docs/user/sandboxes.md) run in a micro-VM of Cloud Hypervisor or in gVisor, so the code of a person or of an AI agent does not share the kernel of the node. They start in less than half a second in CI, pause, fork and start from a template. For apps, micro-VMs and Wasmtime are experimental.
 4. **Tiny footprint.** Rust agent (8 MiB binary, 9 MiB of memory) and a single Go control-plane binary (37 MiB, UI embedded). With 10 apps, Norix and its PostgreSQL use 118 MiB of memory ([measured](docs/user/footprint.md)). No Swarm, no Kubernetes.
 5. **One typed API for everything.** The dashboard, agent, CLI and SDKs speak the same protobuf contracts, so integrations and automation are first-class, not an afterthought.
 6. **Built-in HA and mesh primitives.** Control-plane leases, WireGuard mesh planning, and a Patroni deployment recipe for Postgres.
 
-**Who it's for:** teams and platform builders who need to run many apps (or other people's apps) across several machines they control, with tenants separated by the database and control over where each app runs — internal developer platforms, hosting providers, agencies running client workloads. Running code that you do not trust is in beta, only in [sandboxes with gVisor](docs/user/sandboxes.md#isolation).
+**Who it's for:** teams and platform builders who need to run many apps (or other people's apps) across several machines they control, with tenants separated by the database and control over where each app runs — internal developer platforms, hosting providers, agencies running client workloads. Running code that you do not trust is in beta, only in [sandboxes in a micro-VM or with gVisor](docs/user/sandboxes.md#isolation).
 
 **Who it's not for (yet):** someone who wants hundreds of ready-made apps on a single VPS. Norix has 25, WordPress among them; Coolify and Dokploy have far more.
 
@@ -90,10 +90,11 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
 | High availability | Beta | Leases between control planes; the Patroni failover recipe is tested in CI (#52) |
-| Sandboxes | Beta | On the nodes, isolated with gVisor, with hostile code in CI. In a node without gVisor they are containers with limits, and **a container is not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)). No external review yet. What they will be: [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) |
+| Sandboxes | Beta | On the nodes, in a micro-VM, in gVisor or in a container, with hostile code in CI in the three. **A container is not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)). With copies, templates, volumes, pause, fork, rules and usage in the API, the CLI and the SDKs; the panel has only the first part. Micro-VMs were tried in CI and not on real servers. No external review yet. The design: [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) |
 | Wasm (Wasmtime) | Experimental | A process that stops starts again, tested in CI with a real Wasmtime (#341). A function can reach the network of its server |
-| Micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest does not run the command of the image yet (#342) |
-| SDKs (TypeScript, Python, Go) | Experimental | Minimal clients in `sdk/` |
+| Apps in a micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest runs the program of the image (#342), without the variables of the app and with a network that you connect by hand |
+| SDK of E2B with Norix | Experimental, off by default | [A part of its protocol](docs/user/e2b-compat.md), with `NORIX_E2B=1`. In CI with the published packages |
+| SDKs (TypeScript, Python, Go) | Experimental | Small clients in `sdk/`: health in the three, and everything of the sandboxes |
 | Serverless functions | Planned | [#355](https://github.com/D2LE2/norix/issues/355) |
 
 ## 4. How we compare (Nov 2026)
@@ -112,7 +113,7 @@ Competitor data comes from their public docs and third-party reviews (Coolify's 
 | Cordon / drain | ✅ | ❌ | ◐ via Swarm | ◐ via Swarm | ❌ | ❌ |
 | DB-enforced multi-tenancy (RLS) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | RBAC / SSO | ✅ RBAC, OIDC, SAML (#55), TOTP | ◐ team-wide roles | ◐ custom roles are Enterprise | ◐ 2FA in Pro | ❌ | ❌ |
-| Isolation beyond containers | ◐ micro-VM + Wasm (experimental) | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Isolation beyond containers | ◐ sandboxes in a micro-VM or gVisor (beta) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | MCP server for AI agents | ✅ (#53) | ✅ | — | — | — | — |
 | Terraform provider | ✅ (#57) | ◐ | — | — | — | — |
 | Team quotas & usage metering | ✅ (#56) | ✅ | — | — | — | — |

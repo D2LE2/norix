@@ -76,6 +76,9 @@ func sandboxImageForTemplate(template string) string {
 		agent, _ := sandboxagents.ByID(id)
 		return agent.Image
 	}
+	if image, ok := strings.CutPrefix(template, SandboxImagePrefix); ok {
+		return image
+	}
 	switch strings.ToLower(strings.TrimSpace(template)) {
 	case "python", "python3":
 		return "python:3.12-alpine"

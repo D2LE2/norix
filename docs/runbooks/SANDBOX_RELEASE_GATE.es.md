@@ -1,0 +1,52 @@
+# Lista de salida de los sandboxes
+
+**English:** [`SANDBOX_RELEASE_GATE.md`](./SANDBOX_RELEASE_GATE.md)
+
+Qué tiene que ser verdad para que la 1.0.0 diga que los sandboxes son **Beta** (#421), y qué falta para más que eso (#453). Las dos listas eran de versiones propias; desde el 2026-12-31 son parte de la 1.0.0. Los criterios son los del [ADR-009](../adr/ADR-009-sandboxes-scope-and-releases.md).
+
+Cada fila dice qué lo demuestra. Para comprobarlo otra vez, abre la última ejecución de `main` y mira el trabajo y la prueba. «Los tres» son un contenedor, gVisor y una micro-VM: `test/smoke/sandboxes.sh` hace las mismas pruebas en cada uno, y falla si la máquina no tiene KVM.
+
+## Beta: qué hace falta
+
+| Criterio | | Qué lo demuestra |
+|---|---|---|
+| El programa de la persona corre en la micro-VM, con sus variables y su código de salida | ✅ | `TestLiveSandboxCommands` en los tres (#342, #397) |
+| Una API para los tres, con un programa propio dentro | ✅ | Las mismas pruebas en los tres; `guest/` y su protocolo con versión (#391, #472) |
+| Un canal solo para sandboxes | ✅ | `sandboxhub` y `TestTheWindow`; dos paneles en la prueba (#446) |
+| Internet cerrado por defecto, y lo decide el nodo | ✅ | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet` en los tres (#396) |
+| Direcciones para los puertos | ✅ | `TestLiveSandboxPorts`; HTTPS con un nombre propio en *Install and app domains smoke* (#437) |
+| Copias de los archivos | ✅ | `TestLiveSandboxSnapshot` en los tres (#403) |
+| Límites, historia y código hostil | ✅ | `TestLiveHostile…` en los tres (#419, #432); cuotas (#409) |
+| Nunca menos aislamiento que el pedido | ✅ | `TestLiveSandboxIsolationIsNeverLower` |
+| Vuelve cuando se reinicia el agente, el panel o el servidor | ✅ | `test/smoke/sandboxes.sh` (#413) |
+| Una tarea real de un asistente en gVisor y en una micro-VM | ✅ | `examples/sandbox-agent-demo` en los tres, en los trabajos *Sandboxes in micro-VMs* y *Multi-node E2E* (#418) |
+| La parte de E2B | ✅ Experimental | Los paquetes publicados, en los tres (#417) |
+| Cuánto tarda en arrancar, medido en cada cambio | ✅ | La tabla del resumen de *Sandboxes in micro-VMs* (#400) |
+| Actualizar conserva lo que está vivo | ✅ | *Upgrade smoke (N-1 → N)* (#473) |
+| Ningún hallazgo crítico ni alto abierto | ✅ de las revisiones de una IA | La tabla de la última revisión. Nadie de fuera ha mirado todavía |
+| Los documentos no prometen de más | ✅ | [VISION.md](../../VISION.md), [Sandboxes](../user/es/sandboxes.md) |
+
+**Resultado: Beta.** La etiqueta la decide la persona dueña del proyecto, en #470.
+
+## Rápidos y a escala
+
+| Criterio | | Qué lo demuestra |
+|---|---|---|
+| Copias con memoria, pausa y varios como uno | ✅ | `TestLiveSandboxFromMemory`, `TestLiveSandboxPause`, `TestLiveSandboxFork` en micro-VM (#423, #429, #430) |
+| Después de una copia no se comparte nada: números al azar, identidad, dirección | ✅ | `TestLiveSandboxFork` en micro-VM (#426) |
+| Plantillas que arrancan de su memoria, y otros ya listos | ✅ | `TestLiveSandboxTemplates` y la tabla de tiempos (#424, #425) |
+| Copias fuera del nodo, cifradas | ✅ | La prueba con un S3: pierde la copia, la trae, y rechaza una cambiada (#427) |
+| Claves que el sandbox nunca tiene | ✅ | `TestLiveSandboxCredentials` en los tres (#435) |
+| Reglas de la organización, y peticiones | ✅ | `TestSandboxPolicies` (#447) |
+| Uso por proyecto, sandbox y día | ✅ | `TestSandboxActivity` (#444) |
+| Muchos: 5000 filas, varios paneles, vecinos | ✅ simulado | `TestManySandboxesInTheDatabase`, `TestLiveSandboxNeighbours` (#433, #445, #446) |
+| La CLI, los SDK y Terraform con todo | ✅ | `every_procedure_exists_in_the_api`, las pruebas de los SDK, `TestAccNorixSandboxes` (#474, #450, #477) |
+| El panel con todo | ❌ | Las pantallas esperan el visto bueno (#451, #342) |
+| Una revisión de seguridad hecha por personas de fuera | ❌ | El [encargo](../security/SANDBOX_REVIEW_BRIEF.md) está listo (#476) |
+| Servidores de verdad con KVM | ❌ | Hasta ahora, solo las máquinas de la CI |
+
+**Resultado: está en la 1.0.0 como Beta.** No puede ser Estable mientras una de las tres últimas filas siga abierta.
+
+## Fuera de esto
+
+Firecracker y Wasm para sandboxes están congelados. El navegador, el escritorio, el intérprete de código y los adaptadores son de la 1.5.0.

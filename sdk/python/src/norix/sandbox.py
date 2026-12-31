@@ -97,6 +97,23 @@ class Sandbox:
     def start(self) -> "Sandbox":
         return self._change("StartSandbox")
 
+    def pause(self) -> "Sandbox":
+        """Its programs stop where they are, and use no memory. Only in a micro-VM."""
+        return self._change("PauseSandbox")
+
+    def resume(self) -> "Sandbox":
+        return self._change("StartSandbox")
+
+    def fork(self, count: int = 1, *, name: str = "", files_only: bool = False, ttl_seconds: int = 0) -> "list[Sandbox]":
+        """Others like this one, that go on from here. All of them, or none."""
+        found = self._call("ForkSandbox", 300, count=count, name=name, filesOnly=files_only, ttlSeconds=ttl_seconds)
+        return [Sandbox(self._client, item) for item in found["sandboxes"]]
+
+    def snapshot(self, name: str, *, memory: bool = False, outside: bool = False, ttl_seconds: int = 0) -> dict[str, Any]:
+        """A copy to start others from: ``client.sandbox(project, snapshot_id=copy["id"])``."""
+        limit = 135 * 60 if outside else 16 * 60
+        return self._call("SnapshotSandbox", limit, name=name, memory=memory, outside=outside, ttlSeconds=ttl_seconds)["snapshot"]
+
     def extend(self, ttl_seconds: int) -> "Sandbox":
         """It ends that many seconds from now."""
         return self._change("ExtendSandbox", ttlSeconds=ttl_seconds)
@@ -105,8 +122,20 @@ class Sandbox:
         """What it can reach: names and addresses, or everything with the mode "open"."""
         return self._change("SetSandboxEgress", egressMode=mode, egressAllow=list(allow))
 
+    def set_credentials(self, credentials: Sequence[Mapping[str, Any]]) -> "Sandbox":
+        """The keys that the node adds to its calls: ``{"host": "api.example.com", "value": "Bearer …"}``. All of them."""
+        return self._change("SetSandboxCredentials", credentials=[dict(one) for one in credentials])
+
     def destroy(self) -> None:
         self._call("DestroySandbox")
+
+    def start_process(self, command: Command, *, env: Optional[Mapping[str, str]] = None, cwd: str = "") -> "Process":
+        """A program in the background. It goes on when nobody looks."""
+        found = self._call("StartSandboxProcess", 150, command=_command(command), env=dict(env or {}), cwd=cwd)
+        return Process(self, found["process"])
+
+    def processes(self) -> "list[Process]":
+        return [Process(self, item) for item in self._call("ListSandboxProcesses").get("processes", [])]
 
     def stream(
         self,
@@ -118,37 +147,38 @@ class Sandbox:
         timeout: int = 0,
     ) -> Iterator[Union[Output, Result]]:
         """The output while the command runs. The last one is a ``Result``, without the output."""
-        body = json.dumps(
-            {
-                "id": self.id,
-                "command": ["/bin/sh", "-c", command] if isinstance(command, str) else list(command),
-                "env": dict(env or {}),
-                "cwd": cwd,
-                "stdin": base64.b64encode(stdin).decode(),
-                "timeoutSeconds": timeout,
-            }
-        ).encode()
-        frame = b"\0" + len(body).to_bytes(4, "big") + body
-        path = "/api/v1.SandboxService/StreamExecSandbox"
+        body = {
+            "command": _command(command),
+            "env": dict(env or {}),
+            "cwd": cwd,
+            "stdin": base64.b64encode(stdin).decode(),
+            "timeoutSeconds": timeout,
+        }
+        ended = None
+        for event in self._events("StreamExecSandbox", body):
+            if "stdout" in event:
+                yield Output(base64.b64decode(event["stdout"]))
+            elif "stderr" in event:
+                yield Output(base64.b64decode(event["stderr"]), error=True)
+            elif "exit" in event:
+                ended = event["exit"]
+        if ended is None:
+            raise self._client._error({"message": "the command has no exit code"})
+        yield Result(ended.get("code", 0), b"", b"", ended.get("timedOut", False))
+
+    def _events(self, method: str, body: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
+        data = json.dumps({"id": self.id, **body}).encode()
+        frame = b"\0" + len(data).to_bytes(4, "big") + data
         # Without a limit here: a command can be silent for hours.
-        with self._client._open("POST", path, frame, "application/connect+json", None) as answer:
-            ended = None
+        with self._client._open("POST", f"/api/v1.SandboxService/{method}", frame, "application/connect+json", None) as answer:
             while True:
                 head = _exactly(answer, 5)
                 event = json.loads(_exactly(answer, int.from_bytes(head[1:], "big")))
                 if head[0] & 2:
                     if "error" in event:
                         raise self._client._error(event["error"])
-                    break
-                if "stdout" in event:
-                    yield Output(base64.b64decode(event["stdout"]))
-                elif "stderr" in event:
-                    yield Output(base64.b64decode(event["stderr"]), error=True)
-                elif "exit" in event:
-                    ended = event["exit"]
-        if ended is None:
-            raise self._client._error({"message": "the command has no exit code"})
-        yield Result(ended.get("code", 0), b"", b"", ended.get("timedOut", False))
+                    return
+                yield event
 
     def run(
         self,
@@ -209,13 +239,39 @@ class Sandbox:
     def remove(self, path: str, recursive: bool = False) -> None:
         self._call("DeleteSandboxFile", path=path, recursive=recursive)
 
-    def expose(self, port: int, access: str = "token") -> Port:
+    def expose(self, port: int, access: str = "token", domain: str = "") -> Port:
         """An address for a port: for who has its token, for everybody ("public") or for administrators ("private")."""
-        data = self._call("ExposeSandboxPort", port=port, access=access)["port"]
+        data = self._call("ExposeSandboxPort", port=port, access=access, domain=domain)["port"]
         return Port(data["port"], data["access"], data.get("url", ""), data.get("token", ""))
 
     def close_port(self, port: int) -> None:
         self._call("CloseSandboxPort", port=port)
+
+
+class Process:
+    """A program in the background of a sandbox."""
+
+    def __init__(self, sandbox: Sandbox, data: Mapping[str, Any]) -> None:
+        self.sandbox = sandbox
+        self.data = dict(data)
+        self.id: str = data["id"]
+        self.running: bool = data.get("running", False)
+        self.exit_code: int = data.get("exitCode", 0)
+
+    def follow(self, start: int = 0, wait: bool = True) -> Iterator[Union[bytes, int]]:
+        """What it wrote, from that byte, and then what it writes. The last one is its exit code, if it ended."""
+        for event in self.sandbox._events("FollowSandboxProcess", {"processId": self.id, "from": start, "noWait": not wait}):
+            if "output" in event:
+                yield base64.b64decode(event["output"])
+            elif "exit" in event:
+                yield event["exit"].get("code", 0)
+
+    def signal(self, name: str = "TERM") -> None:
+        self.sandbox._call("SignalSandboxProcess", processId=self.id, signal=name)
+
+
+def _command(command: Command) -> list[str]:
+    return ["/bin/sh", "-c", command] if isinstance(command, str) else list(command)
 
 
 def _exactly(answer: Any, size: int) -> bytes:

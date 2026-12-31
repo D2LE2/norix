@@ -169,12 +169,16 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: agent
+          workspaces: |
+            agent
+            guest
           key: release-agent-${{ matrix.target }}
 
       - name: Build agent release
         run: |
           set -euo pipefail
+          NORIX_GUEST_BIN="$(../scripts/microvm/build-guest.sh)"
+          export NORIX_GUEST_BIN
           cargo build --release --target "${{ matrix.target }}"
           mkdir -p "${GITHUB_WORKSPACE}/dist"
           OUT="norix-agent-linux-${{ matrix.goarch }}"

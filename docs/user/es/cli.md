@@ -79,7 +79,18 @@ Opciones globales: `--api` (variable `NORIX_API`, por defecto `http://127.0.0.1:
 | `norix sandbox exec --id <sandbox> -- <command…>` | Ejecuta un comando y muestra su salida mientras corre. `<sandbox>` es su id o su nombre; `-i` envía lo que el comando recibe. |
 | `norix sandbox shell --id <sandbox>` | Abre una terminal en él. Si se corta la conexión, se conecta otra vez. `--session <nombre>` le da un nombre, para volver más tarde. |
 | `norix sandbox cp <from> <to>` | Copia un archivo: `cp data.csv lab:/root/`, o `cp lab:/root/out.csv .` |
-| `norix sandbox files\|stop\|start\|extend\|egress\|ports --id <sandbox>` | Sus archivos, su vida, lo que puede alcanzar y las direcciones de sus puertos. |
+| `norix sandbox ps\|logs\|signal --id <sandbox>` | Sus programas en segundo plano, de `exec --background`: la lista, lo que escribieron y cómo terminarlos. |
+| `norix sandbox files --id <sandbox> [--stat\|--make-dir\|--rm [--recursive]] <ruta>` | Lista una carpeta, o mira, crea o borra una. |
+| `norix sandbox stop\|start\|pause\|extend --id <sandbox>` | Su vida. `start` también continúa uno en pausa. |
+| `norix sandbox fork --id <sandbox> [--count <n>]` | Más sandboxes como él, que empiezan donde está ahora. |
+| `norix sandbox egress\|ports\|credentials --id <sandbox>` | Lo que puede alcanzar, las direcciones de sus puertos y las claves que el nodo añade a sus llamadas. |
+| `norix sandbox snapshot create\|ls\|restore\|rm` | Copias: con `--memory`, también de sus programas; con `--outside`, también fuera del nodo. `restore <copia> --name <nombre>` crea un sandbox nuevo. |
+| `norix sandbox template build\|ls\|show\|rebuild\|rm` | Con qué arrancan los sandboxes. `rebuild` hace la siguiente versión con lo que tenía la última. |
+| `norix sandbox pool set\|ls` | Sandboxes que están arrancados antes de que los pidas. |
+| `norix sandbox volume create\|ls\|rm` | Archivos que se quedan cuando un sandbox termina. |
+| `norix sandbox events\|destinations\|stats --id <sandbox>` | Qué pasó, adónde fue y qué usa ahora. |
+| `norix sandbox usage [--days <n>] [--by project\|sandbox\|day]` | Lo que usaron los sandboxes. |
+| `norix sandbox limits`, `policy set\|ls\|requests\|approve\|refuse`, `place`, `agents` | Los límites de la red, las reglas de la organización, dónde arrancaría un sandbox y por qué, y los agentes de código. |
 | `norix sandbox kill --id <sandbox>` | Destruye un sandbox, con sus archivos. |
 | `norix sandbox run --project <id> -- <comando…>` | Crea un sandbox, ejecuta el comando, lo destruye y termina con el código de salida remoto. Ver [Sandboxes](./sandboxes.md). |
 | `norix doctor [--ports 80,443,8080] [--domain <host>] [--disk-path /]` | Comprobación de solo lectura de los requisitos de este host; no necesita token ni panel. |
@@ -92,6 +103,8 @@ Completions:
 ```bash
 norix completions bash > /etc/bash_completion.d/norix
 ```
+
+Los errores de los sandboxes terminan con un motivo que no cambia, para tus scripts: `(failed_precondition, NO_NODE)`. [Los motivos](./sandboxes.md#api).
 
 ## Lo que solo hace el panel
 

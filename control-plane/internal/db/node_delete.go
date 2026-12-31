@@ -43,6 +43,8 @@ func assignedToNode(ctx context.Context, tx pgx.Tx, nodeID string) ([]string, er
 		UNION
 		SELECT 'sandbox ' || name FROM sandboxes
 		WHERE node_id = $1::uuid AND state NOT IN ('expired', 'deleted') AND expires_at > NOW()
+		UNION
+		SELECT 'volume ' || v.name FROM sandbox_volumes v JOIN nodes n ON n.id = v.node_id WHERE v.node_id = $1::uuid AND n.status = 'online'
 		ORDER BY 1`, nodeID)
 	if err != nil {
 		return nil, fmt.Errorf("list what the node runs: %w", err)

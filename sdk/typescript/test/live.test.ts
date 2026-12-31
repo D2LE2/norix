@@ -59,11 +59,30 @@ test.skipIf(!project)(
       await box.closePort(8000);
       expect((await client.listSandboxes(project)).map((item) => item.id)).toContain(box.id);
       expect(box.read("/no")).rejects.toThrow("does not exist");
+      const program = await box.startProcess("echo before; sleep 1; echo after; exit 3");
+      expect((await box.processes()).map((it) => it.id)).toContain(program.id);
+      let [wrote, code] = ["", -1];
+      for await (const part of program.follow()) typeof part === "number" ? (code = part) : (wrote += new TextDecoder().decode(part));
+      expect([wrote, code]).toEqual(["before\nafter\n", 3]);
+
+      const copy = await box.snapshot(`ts-${Date.now()}`);
+      const other = await client.createSandbox({ projectId: project, snapshotId: copy.id });
+      expect((await other.run("cat /root/run.sh")).stdout).toBe((await box.run("cat /root/run.sh")).stdout);
+      await other.destroy();
+      await client.deleteSnapshot(copy.id);
+      const [twin] = await box.fork(1, { filesOnly: true });
+      expect((await twin!.run("ls /root")).stdout).toContain("run.sh");
+      await twin!.destroy();
+      if (box.data.tier === "microvm") {
+        expect((await box.pause()).state).toBe("paused");
+        expect((await box.resume()).state).toBe("running");
+      }
     } finally {
       await box.destroy();
     }
     expect((await client.getSandbox(box.id)).state).toBe("deleted");
-    expect(client.createSandbox({ projectId: project, isolation: "require-microvm" })).rejects.toMatchObject({ code: "failed_precondition", reason: "ISOLATION" });
+    // A node with micro-VMs has what this one asks for.
+    if (box.data.tier !== "microvm") expect(client.createSandbox({ projectId: project, isolation: "require-microvm" })).rejects.toMatchObject({ code: "failed_precondition", reason: "ISOLATION" });
   },
   90_000,
 );

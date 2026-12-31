@@ -18,7 +18,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 
 use crate::client::ApiClient;
-use crate::output::{for_screen, print_value, ready_for, OutputFormat};
+use crate::output::{for_errors, for_screen, print_value, ready_for, OutputFormat};
 
 /// What a sandbox can live. A command can take as long.
 const LONGEST: Duration = Duration::from_secs(7 * 86400);
@@ -29,12 +29,14 @@ const START: Duration = Duration::from_secs(150);
 pub struct Shape {
     #[arg(long)]
     project: String,
-    /// What it starts with: blank, python, node or go
+    /// What it starts with: blank, python, node, go, or a template of yours: its name, or name@version
     #[arg(long, default_value = "blank")]
     template: String,
-    #[arg(long, default_value_t = 1)]
+    /// 0: one, or the ones of the copy
+    #[arg(long, default_value_t = 0)]
     cpu: i32,
-    #[arg(long, default_value_t = 512)]
+    /// 0: 512, or the one of the copy
+    #[arg(long, default_value_t = 0)]
     memory_mb: i32,
     /// Internet: restricted (only what --allow says), open or deny
     #[arg(long, default_value = "restricted")]
@@ -42,6 +44,8 @@ pub struct Shape {
 }
 
 #[derive(Debug, Subcommand)]
+// There is one in each run: its size does not matter.
+#[allow(clippy::large_enum_variant)]
 pub enum SandboxCmd {
     /// List the sandboxes of a project
     #[command(visible_alias = "ls")]
@@ -63,12 +67,29 @@ pub enum SandboxCmd {
         /// Seconds that it lives
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
-        /// best-available, require-gvisor or allow-container
+        /// Start from this copy, by its name or its id, and not from a template: `norix sandbox snapshot ls`
+        #[arg(long)]
+        snapshot: Option<String>,
+        /// A key that the sandbox never has: api.example.com=VARIABLE sends "Bearer" and the variable of this
+        /// terminal, and api.example.com=x-api-key:VARIABLE sends another header. Its programs ask
+        /// http://api.example.com.norix:4180
+        #[arg(long = "credential")]
+        credentials: Vec<String>,
+        /// What the credentials are for: "api.example.com POST /v1/chat/*". Without it, everything
+        #[arg(long = "credential-allow")]
+        credential_rules: Vec<String>,
+        /// A volume and its folder: data:/data. It stays when the sandbox ends: `norix sandbox volume ls`
+        #[arg(long = "volume")]
+        volumes: Vec<String>,
+        /// best-available, require-microvm, require-gvisor or allow-container
         #[arg(long)]
         isolation: Option<String>,
         /// Seconds without use until it stops
         #[arg(long)]
         idle: Option<i32>,
+        /// What it does then: stop, or pause with its programs (only with require-microvm)
+        #[arg(long)]
+        idle_action: Option<String>,
         #[arg(long)]
         disk_mb: Option<i32>,
         /// An address that it can reach, such as example.com or *.example.com:443. It can be repeated
@@ -99,8 +120,37 @@ pub enum SandboxCmd {
         /// Send what this command receives, up to 1 MiB
         #[arg(short = 'i', long)]
         stdin: bool,
+        /// Leave it running, and print its id: `ps`, `logs` and `signal` are for these
+        #[arg(long, conflicts_with_all = ["stdin", "timeout"])]
+        background: bool,
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         command: Vec<String>,
+    },
+    /// The programs that run in the background
+    Ps {
+        #[arg(long)]
+        id: String,
+    },
+    /// What a program in the background wrote: the last 128 KiB
+    Logs {
+        #[arg(long)]
+        id: String,
+        /// Its id in `ps`, or how it starts
+        #[arg(long)]
+        process: String,
+        /// Wait for more, until it ends
+        #[arg(short = 'f', long)]
+        follow: bool,
+    },
+    /// End a program in the background, or send it another signal
+    Signal {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        process: String,
+        /// TERM, INT, HUP, QUIT, USR1, USR2 or KILL
+        #[arg(long, default_value = "TERM")]
+        signal: String,
     },
     /// Open a terminal in a sandbox, or its coding agent
     Shell {
@@ -116,19 +166,131 @@ pub enum SandboxCmd {
     },
     /// Copy a file, to or from a sandbox: `cp data.csv lab:/root/` or `cp lab:/root/out.csv .`
     Cp { from: String, to: String },
-    /// List the files of a directory of a sandbox
+    /// List the files of a directory of a sandbox, or make and delete them
     Files {
         #[arg(long)]
         id: String,
         #[arg(default_value = "/root")]
         path: String,
+        /// Only this file: its size, its permissions and where a link goes
+        #[arg(long, group = "what", requires = "path")]
+        stat: bool,
+        /// Make this directory
+        #[arg(long, group = "what", requires = "path")]
+        make_dir: bool,
+        /// Delete this file or this empty directory
+        #[arg(long, group = "what", requires = "path")]
+        rm: bool,
+        /// With --rm: the directory with everything inside
+        #[arg(long, requires = "rm")]
+        recursive: bool,
     },
     /// Stop a sandbox. Its files stay
     Stop {
         #[arg(long)]
         id: String,
     },
-    /// Start a sandbox that is stopped
+    /// Pause a sandbox in a micro-VM: its programs stay where they are, and use no memory
+    Pause {
+        #[arg(long)]
+        id: String,
+    },
+    /// More sandboxes like this one, that start where it is now
+    Fork {
+        #[arg(long)]
+        id: String,
+        #[arg(long, default_value_t = 1)]
+        count: i32,
+        /// The new ones are name-1, name-2...
+        #[arg(long, default_value = "")]
+        name: String,
+        /// Only its files. The only way for one with secrets, or outside of a micro-VM
+        #[arg(long)]
+        files_only: bool,
+        /// Seconds that they live
+        #[arg(long, default_value_t = 3600)]
+        ttl: i32,
+    },
+    /// What happened to a sandbox: its states, its commands and what was strange
+    Events {
+        #[arg(long)]
+        id: String,
+    },
+    /// Where a sandbox went on the internet, and where it could not go
+    Destinations {
+        #[arg(long)]
+        id: String,
+        /// Only where it could not go
+        #[arg(long)]
+        denied: bool,
+    },
+    /// What a sandbox uses now
+    Stats {
+        #[arg(long)]
+        id: String,
+    },
+    /// What the sandboxes used in the last days
+    Usage {
+        #[arg(long, default_value = "")]
+        project: String,
+        #[arg(long, default_value_t = 30)]
+        days: i64,
+        /// project, sandbox or day
+        #[arg(long, default_value = "sandbox")]
+        by: String,
+    },
+    /// The limits of the network for all the sandboxes. Without options, it shows them
+    Limits {
+        /// watch: only say what goes over. limit: also refuse it. stop: also stop the sandbox
+        #[arg(long)]
+        mode: Option<String>,
+        /// Connections at the same time of each sandbox. 0: no limit
+        #[arg(long)]
+        connections: Option<i32>,
+        /// Megabits in a second, out. 0: no limit
+        #[arg(long)]
+        mbit: Option<i32>,
+        /// Different destinations in a minute before it looks like a scan. 0: never
+        #[arg(long)]
+        destinations: Option<i32>,
+    },
+    /// Where a sandbox would start now, and why not in the other nodes
+    Place {
+        #[arg(long, default_value = "best-available")]
+        isolation: String,
+        #[arg(long, default_value_t = 0)]
+        cpu: i32,
+        #[arg(long, default_value_t = 0)]
+        memory_mb: i32,
+    },
+    /// Change the keys that the node adds to its calls. The ones that are not here go away
+    Credentials {
+        #[arg(long)]
+        id: String,
+        /// api.example.com=VARIABLE, or api.example.com=x-api-key:VARIABLE. With only the host, it keeps its value
+        #[arg(long = "credential")]
+        credentials: Vec<String>,
+        /// What they are for: "api.example.com POST /v1/chat/*". Without it, everything
+        #[arg(long = "credential-allow")]
+        credential_rules: Vec<String>,
+    },
+    /// Copies of a sandbox, to start others from them
+    #[command(subcommand)]
+    Snapshot(SnapshotCmd),
+    /// Files that stay when a sandbox ends
+    #[command(subcommand)]
+    Volume(VolumeCmd),
+    /// What sandboxes start with, made once
+    #[command(subcommand)]
+    Template(TemplateCmd),
+    /// Sandboxes that are started before you ask for them. They use memory
+    #[command(subcommand)]
+    Pool(PoolCmd),
+    /// What the sandboxes can be: the rules of the organization
+    #[command(subcommand)]
+    Policy(PolicyCmd),
+    /// Start a sandbox that is stopped, or go on with one that is paused
+    #[command(visible_alias = "resume")]
     Start {
         #[arg(long)]
         id: String,
@@ -158,6 +320,9 @@ pub enum SandboxCmd {
         /// token, public or private
         #[arg(long, default_value = "token")]
         access: String,
+        /// A name of yours for it, with its DNS to the server of the panel: demo.example.com
+        #[arg(long, default_value = "", requires = "open")]
+        domain: String,
         #[arg(long)]
         close: Option<i32>,
     },
@@ -225,6 +390,311 @@ fn variables(items: &[String]) -> Result<BTreeMap<&str, &str>> {
         .collect()
 }
 
+#[derive(Debug, Subcommand)]
+pub enum TemplateCmd {
+    /// Build a new version, and wait until it is ready
+    Build {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        name: String,
+        /// blank, python, node, go, another template, or an image: image:debian:12-slim
+        #[arg(long, default_value = "blank")]
+        from: String,
+        /// A command that prepares it. Many times: one after the other
+        #[arg(long = "run")]
+        steps: Vec<String>,
+        /// A program that is already running in the sandboxes that start from it. Only in a micro-VM
+        #[arg(long, default_value = "")]
+        start: String,
+        /// The program is ready when this command ends well
+        #[arg(long, default_value = "")]
+        ready: String,
+        #[arg(long, default_value = "")]
+        isolation: String,
+        #[arg(long, default_value_t = 0)]
+        cpu: i32,
+        #[arg(long, default_value_t = 0)]
+        memory_mb: i32,
+        #[arg(long, default_value_t = 0)]
+        disk_mb: i32,
+        /// NAME=value, for the program and for the commands of its sandboxes. Not for a secret
+        #[arg(long)]
+        env: Vec<String>,
+        /// An address that the build can reach. Without it, the whole internet
+        #[arg(long)]
+        allow: Vec<String>,
+        /// Also encrypted in the place outside of the nodes that Backups has. Other nodes can start from it
+        #[arg(long)]
+        outside: bool,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+    /// What it was made with, and the end of the output of its build
+    Show {
+        #[arg(long)]
+        project: String,
+        /// Its name, or name@version for one version
+        template: String,
+    },
+    /// Build the next version with what the last one was made with: for new packages, or after the hypervisor changed
+    Rebuild {
+        #[arg(long)]
+        project: String,
+        template: String,
+        /// An address that the build can reach. Norix does not keep the ones of before. Without it, the whole internet
+        #[arg(long)]
+        allow: Vec<String>,
+    },
+    /// Delete a template. The sandboxes that started from it do not change
+    Rm {
+        #[arg(long)]
+        project: String,
+        /// Its name, or name@version for one version
+        template: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PolicyCmd {
+    /// Write the rules again. Without options, there are none. Only an owner
+    Set {
+        /// Only for this project, in addition to the ones of the organization
+        #[arg(long, default_value = "")]
+        project: String,
+        /// The least: require-gvisor or require-microvm
+        #[arg(long, default_value = "")]
+        isolation: String,
+        /// One that they can start with: python, a template of yours, image:ghcr.io/acme/*. Without it, any
+        #[arg(long = "template")]
+        templates: Vec<String>,
+        /// The most of internet: open, restricted or deny
+        #[arg(long, default_value = "open")]
+        egress: String,
+        /// The only addresses that they can open, also @python, @node or @github. With --egress restricted
+        #[arg(long)]
+        allow: Vec<String>,
+        /// What is not permitted can be asked to an owner
+        #[arg(long)]
+        approvals: bool,
+    },
+    #[command(visible_alias = "ls")]
+    List,
+    /// What people asked for and the rules did not permit
+    Requests,
+    /// Accept a request, for a day. Only an owner
+    Approve { id: String },
+    /// Say no to a request. Only an owner
+    Refuse { id: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PoolCmd {
+    /// Keep some ready for who asks for the same template, isolation and size. 0: none
+    Set {
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "blank")]
+        template: String,
+        #[arg(long)]
+        size: i32,
+        #[arg(long, default_value = "")]
+        isolation: String,
+        #[arg(long, default_value_t = 0)]
+        cpu: i32,
+        #[arg(long, default_value_t = 0)]
+        memory_mb: i32,
+        #[arg(long, default_value_t = 0)]
+        disk_mb: i32,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum VolumeCmd {
+    /// Make a volume: files that stay when their sandbox ends
+    Create {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        name: String,
+        /// 0: 1024, or the one of --from
+        #[arg(long, default_value_t = 0)]
+        size_mb: i32,
+        /// The isolation of the sandboxes that will have it
+        #[arg(long, default_value = "")]
+        isolation: String,
+        /// With the files of this volume, that no sandbox has now. It is how you make a backup
+        #[arg(long, default_value = "")]
+        from: String,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+    /// Delete a volume and its files, for ever
+    Rm {
+        /// Its name or its id
+        volume: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SnapshotCmd {
+    /// Copy a sandbox. It goes on
+    Create {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: String,
+        /// With its programs where they are now. Only in a micro-VM without secrets
+        #[arg(long)]
+        memory: bool,
+        /// When it is deleted
+        #[arg(long, default_value_t = 30)]
+        days: i32,
+        /// Also encrypted in the place outside of the nodes that Backups has. Other nodes can start from it
+        #[arg(long)]
+        outside: bool,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+    /// Start a new sandbox from a copy, with its size
+    Restore {
+        /// Its name or its id
+        snapshot: String,
+        /// The name of the new sandbox
+        #[arg(long)]
+        name: String,
+        /// How many seconds it lives
+        #[arg(long, default_value_t = 3600)]
+        ttl: i32,
+    },
+    /// Delete a copy. The sandboxes that started from it do not change
+    Rm {
+        /// Its name or its id
+        snapshot: String,
+    },
+}
+
+/// The last version, or the one of name@version.
+fn one_template(client: &ApiClient, project: &str, text: &str) -> Result<Value> {
+    let (name, version) = match text.split_once('@') {
+        Some((name, version)) => (
+            name,
+            Some(version.parse::<i64>().context("a version is a number")?),
+        ),
+        None => (text, None),
+    };
+    let answer = call(
+        client,
+        "ListSandboxTemplates",
+        &json!({ "projectId": project }),
+        START,
+    )?;
+    let found = answer["templates"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|it| it["name"] == name && version.is_none_or(|wanted| it["version"] == wanted))
+        .max_by_key(|it| it["version"].as_i64())
+        .with_context(|| format!("there is no template \"{text}\" in the project"))?;
+    call(
+        client,
+        "GetSandboxTemplate",
+        &json!({ "id": found["id"] }),
+        START,
+    )
+}
+
+/// Waits until it is ready, and shows its output while it runs.
+fn build_template(client: &ApiClient, output: OutputFormat, body: &Value) -> Result<()> {
+    let answer = call(client, "BuildSandboxTemplate", body, START)?;
+    let id = json!({ "id": answer["template"]["id"] });
+    let mut shown = String::new();
+    loop {
+        let answer = call(client, "GetSandboxTemplate", &id, START)?;
+        let template = &answer["template"];
+        let log = template["log"].as_str().unwrap_or_default();
+        // The panel keeps the end of it: when it is not what comes next, it is shown again.
+        let new = log.strip_prefix(shown.as_str()).unwrap_or(log);
+        eprint!("{}", for_errors(new));
+        shown = log.into();
+        match template["state"].as_str() {
+            Some("building") => std::thread::sleep(Duration::from_secs(1)),
+            Some("ready") => return print_value(output, &answer),
+            _ => bail!(
+                "the template was not built: {}",
+                for_screen(template["message"].as_str().unwrap_or_default())
+            ),
+        }
+    }
+}
+
+fn find_snapshot(client: &ApiClient, text: &str) -> Result<String> {
+    let answer = call(client, "ListSandboxSnapshots", &json!({}), START)?;
+    one_id(&answer["snapshots"], "copy", text)
+}
+
+/// By its name or its id.
+fn one_id(all: &Value, what: &str, text: &str) -> Result<String> {
+    let all = all.as_array().cloned().unwrap_or_default();
+    let ids: Vec<&str> = all
+        .iter()
+        .filter(|it| it["id"] == text || it["name"] == text && it["state"] != "failed")
+        .filter_map(|it| it["id"].as_str())
+        .collect();
+    match ids[..] {
+        [id] => Ok(id.into()),
+        [] => bail!("there is no {what} \"{text}\""),
+        _ => bail!(
+            "{} have the name \"{text}\": use the id of the {what}",
+            ids.len()
+        ),
+    }
+}
+
+/// The values come from this terminal, and not from the command, that others can see.
+fn read_credentials(texts: &[String], rules: &[String]) -> Result<Vec<Value>> {
+    let mut out: Vec<Value> = Vec::new();
+    for text in texts {
+        let (host, from) = text.split_once('=').unwrap_or((text, ""));
+        if from.is_empty() {
+            out.push(json!({ "host": host }));
+            continue;
+        }
+        let (header, name) = from.split_once(':').unwrap_or(("", from));
+        let value = std::env::var(name);
+        let value =
+            value.with_context(|| format!("the variable {name} is not set in this terminal"))?;
+        out.push(match header {
+            "" => json!({"host": host, "value": format!("Bearer {value}")}),
+            _ => json!({"host": host, "header": header, "value": value}),
+        });
+    }
+    for rule in rules {
+        let (host, rule) = rule.split_once(' ').unwrap_or((rule, ""));
+        let one = out.iter_mut().find(|it| it["host"] == host);
+        let one = one.with_context(|| format!("there is no --credential for {host}"))?;
+        match one["allow"].as_array_mut() {
+            Some(all) => all.push(rule.into()),
+            None => one["allow"] = json!([rule]),
+        }
+    }
+    Ok(out)
+}
+
 pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Result<()> {
     client.require_token()?;
     let simple = |method: &str, id: &str, mut body: Value| -> Result<()> {
@@ -265,8 +735,13 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             name,
             agent,
             ttl,
+            snapshot,
+            credentials,
+            credential_rules,
+            volumes,
             isolation,
             idle,
+            idle_action,
             disk_mb,
             allow,
             env,
@@ -289,10 +764,28 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 "projectId": shape.project, "name": name, "template": shape.template, "ttlSeconds": ttl,
                 "cpu": shape.cpu, "memoryMb": shape.memory_mb, "egressMode": shape.egress,
             });
+            let snapshot = snapshot
+                .map(|text| find_snapshot(client, &text))
+                .transpose()?;
+            let volumes: Vec<Value> = volumes
+                .iter()
+                .map(|text| {
+                    let parts = text.split_once(':');
+                    let (volume, path) = parts.context("a volume is written like data:/data")?;
+                    Ok(json!({"volume": volume, "path": path}))
+                })
+                .collect::<Result<_>>()?;
             // A panel of 1.0.0 does not know the rest.
             for (key, value) in [
                 ("agent", json!(agent)),
                 ("isolation", json!(isolation)),
+                ("idleAction", json!(idle_action)),
+                ("snapshotId", json!(snapshot)),
+                ("volumes", json!(volumes)),
+                (
+                    "credentials",
+                    json!(read_credentials(&credentials, &credential_rules)?),
+                ),
                 ("idleTimeoutSeconds", json!(idle)),
                 ("diskMb", json!(disk_mb)),
                 ("egressAllow", json!(allow)),
@@ -312,8 +805,18 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             env,
             cwd,
             stdin,
+            background,
             command,
         } => {
+            if background {
+                let body = json!({"id": find(client, &id)?, "command": command, "env": variables(&env)?, "cwd": cwd});
+                let answer = call(client, "StartSandboxProcess", &body, START)?;
+                if output == OutputFormat::Json {
+                    return print_value(output, &answer);
+                }
+                println!("{}", answer["process"]["id"].as_str().unwrap_or_default());
+                return Ok(());
+            }
             let mut body =
                 json!({"id": find(client, &id)?, "command": command, "timeoutSeconds": timeout});
             // On the server of the panel, and in 1.0.0, the output comes all together at the end.
@@ -356,6 +859,64 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             )?);
             Ok(())
         }
+        SandboxCmd::Ps { id } => {
+            let answer = processes(client, &find(client, &id)?)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &json!({ "processes": answer }));
+            }
+            for it in answer {
+                let words = it["command"].as_array().into_iter().flatten();
+                let words: Vec<&str> = words.filter_map(Value::as_str).collect();
+                let state = match it["running"] == true {
+                    true => "running".into(),
+                    false => format!("exit {}", it["exitCode"].as_i64().unwrap_or(0)),
+                };
+                println!(
+                    "{}\t{state}\t{}",
+                    it["id"].as_str().unwrap_or_default(),
+                    for_screen(&words.join(" ").replace('\n', " "))
+                );
+            }
+            Ok(())
+        }
+        SandboxCmd::Logs {
+            id,
+            process,
+            follow,
+        } => {
+            let id = find(client, &id)?;
+            let process = one_process(client, &id, &process)?;
+            let body = json!({"id": id, "processId": process, "noWait": !follow});
+            let mut out = Screen::new(io::stdout());
+            let mut code = 0;
+            frames(client, "FollowSandboxProcess", &body, |message| {
+                if let Some(data) = message["output"].as_str() {
+                    out.write_all(&B64.decode(data)?)?;
+                    out.flush()?;
+                }
+                if let Some(at) = message["at"].as_str().filter(|at| *at != "0") {
+                    eprintln!("norix: the first {at} bytes are not there any more");
+                }
+                code = message["exit"]["code"].as_i64().unwrap_or(0);
+                Ok(())
+            })?;
+            if follow {
+                leave_with(code);
+            }
+            Ok(())
+        }
+        SandboxCmd::Signal {
+            id,
+            process,
+            signal,
+        } => {
+            let found = one_process(client, &find(client, &id)?, &process)?;
+            simple(
+                "SignalSandboxProcess",
+                &id,
+                json!({"processId": found, "signal": signal}),
+            )
+        }
         SandboxCmd::Shell {
             id,
             session,
@@ -372,8 +933,26 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             std::process::exit(code.clamp(0, 255) as i32)
         }
         SandboxCmd::Cp { from, to } => copy(client, &from, &to),
-        SandboxCmd::Files { id, path } => {
-            let body = json!({"id": find(client, &id)?, "path": path});
+        SandboxCmd::Files {
+            id,
+            path,
+            stat,
+            make_dir,
+            rm,
+            recursive,
+        } => {
+            let mut body = json!({"id": find(client, &id)?, "path": path});
+            if stat || make_dir || rm {
+                let answer = if stat {
+                    call(client, "StatSandboxFile", &body, START)?
+                } else if make_dir {
+                    call(client, "MakeSandboxDir", &body, START)?
+                } else {
+                    body["recursive"] = json!(recursive);
+                    call(client, "DeleteSandboxFile", &body, START)?
+                };
+                return print_value(output, &answer);
+            }
             let answer = call(client, "ListSandboxFiles", &body, START)?;
             if output == OutputFormat::Json {
                 return print_value(output, &answer);
@@ -390,6 +969,341 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             Ok(())
         }
         SandboxCmd::Stop { id } => simple("StopSandbox", &id, json!({})),
+        SandboxCmd::Pause { id } => simple("PauseSandbox", &id, json!({})),
+        SandboxCmd::Fork {
+            id,
+            count,
+            name,
+            files_only,
+            ttl,
+        } => simple(
+            "ForkSandbox",
+            &id,
+            json!({"count": count, "name": name, "filesOnly": files_only, "ttlSeconds": ttl}),
+        ),
+        SandboxCmd::Events { id } => {
+            // Also of one that ended: then only its id is good.
+            let id = find(client, &id).unwrap_or(id);
+            let answer = call(client, "ListSandboxEvents", &json!({ "id": id }), START)?;
+            table(output, &answer, "events", &["createdAt", "kind", "detail"])
+        }
+        SandboxCmd::Destinations { id, denied } => {
+            let id = find(client, &id).unwrap_or(id);
+            let body = json!({"id": id, "denied": denied});
+            let answer = call(client, "ListSandboxDestinations", &body, START)?;
+            let columns = ["lastAt", "allowed", "attempts", "sentBytes", "to", "port"];
+            table(output, &answer, "destinations", &columns)
+        }
+        SandboxCmd::Stats { id } => simple("GetSandboxMetrics", &id, json!({})),
+        SandboxCmd::Usage { project, days, by } => {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
+            let from = now.as_secs() as i64 - days.clamp(1, 400) * 86400;
+            let body = json!({"projectId": project, "from": from, "by": by});
+            let answer = call(client, "ListSandboxUsage", &body, START)?;
+            let columns = [
+                "day",
+                "projectId",
+                "sandboxName",
+                "runningSeconds",
+                "cpuSeconds",
+                "memoryGbHours",
+                "sentBytes",
+                "receivedBytes",
+            ];
+            table(output, &answer, "usage", &columns)
+        }
+        SandboxCmd::Limits {
+            mode,
+            connections,
+            mbit,
+            destinations,
+        } => {
+            let now = call(client, "GetSandboxLimits", &json!({}), START)?;
+            let mut limits = now["limits"].clone();
+            for (key, value) in [
+                ("mode", json!(mode)),
+                ("connections", json!(connections)),
+                ("mbit", json!(mbit)),
+                ("destinations", json!(destinations)),
+            ] {
+                if !value.is_null() {
+                    limits[key] = value;
+                }
+            }
+            if limits == now["limits"] {
+                return print_value(output, &now);
+            }
+            let body = json!({ "limits": limits });
+            print_value(output, &call(client, "SetSandboxLimits", &body, START)?)
+        }
+        SandboxCmd::Place {
+            isolation,
+            cpu,
+            memory_mb,
+        } => {
+            let body =
+                json!({"isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "explain": true});
+            let answer = call(client, "GetSandboxPlace", &body, START)?;
+            table(
+                output,
+                &answer,
+                "nodes",
+                &["chosen", "nodeName", "tier", "reason"],
+            )?;
+            if let (OutputFormat::Text, Some(problem)) = (output, answer["problem"].as_str()) {
+                bail!("{problem}");
+            }
+            Ok(())
+        }
+        SandboxCmd::Credentials {
+            id,
+            credentials,
+            credential_rules,
+        } => simple(
+            "SetSandboxCredentials",
+            &id,
+            json!({ "credentials": read_credentials(&credentials, &credential_rules)? }),
+        ),
+        SandboxCmd::Template(TemplateCmd::Build {
+            project,
+            name,
+            from,
+            steps,
+            start,
+            ready,
+            isolation,
+            cpu,
+            memory_mb,
+            disk_mb,
+            env,
+            allow,
+            outside,
+        }) => {
+            let body = json!({
+                "projectId": project, "name": name, "base": from, "steps": steps, "startCommand": start, "readyCommand": ready,
+                "isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "diskMb": disk_mb, "env": variables(&env)?, "egressAllow": allow, "outside": outside,
+            });
+            build_template(client, output, &body)
+        }
+        SandboxCmd::Template(TemplateCmd::Show { project, template }) => {
+            let found = one_template(client, &project, &template)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &found);
+            }
+            let it = &found["template"];
+            for (name, value) in it.as_object().into_iter().flatten() {
+                match value {
+                    Value::String(text) if name != "log" => {
+                        println!("{name}: {}", for_screen(text))
+                    }
+                    Value::String(_) => {}
+                    other => println!("{name}: {}", for_screen(&other.to_string())),
+                }
+            }
+            println!("\n{}", for_screen(it["log"].as_str().unwrap_or_default()));
+            Ok(())
+        }
+        SandboxCmd::Template(TemplateCmd::Rebuild {
+            project,
+            template,
+            allow,
+        }) => {
+            let found = one_template(client, &project, &template)?;
+            let mut body = json!({"projectId": project, "egressAllow": allow});
+            for key in [
+                "name",
+                "base",
+                "steps",
+                "startCommand",
+                "readyCommand",
+                "cpu",
+                "memoryMb",
+                "diskMb",
+                "env",
+                "outside",
+            ] {
+                body[key] = found["template"][key].clone();
+            }
+            if let Some(tier @ ("microvm" | "gvisor")) = found["template"]["tier"].as_str() {
+                body["isolation"] = json!(format!("require-{tier}"));
+            }
+            build_template(client, output, &body)
+        }
+        SandboxCmd::Template(TemplateCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxTemplates", &body, START)?;
+            let columns = [
+                "name", "version", "state", "base", "tier", "memoryMb", "nodeName", "message",
+            ];
+            table(output, &answer, "templates", &columns)
+        }
+        SandboxCmd::Template(TemplateCmd::Rm { project, template }) => {
+            let (name, version) = template.split_once('@').unwrap_or((&template, "0"));
+            let version: i32 = version.parse().context("a version is a number")?;
+            let body = json!({"projectId": project, "name": name, "version": version});
+            print_value(
+                output,
+                &call(client, "DeleteSandboxTemplate", &body, START)?,
+            )
+        }
+        SandboxCmd::Policy(PolicyCmd::Set {
+            project,
+            isolation,
+            templates,
+            egress,
+            allow,
+            approvals,
+        }) => {
+            let body = json!({"policy": {
+                "projectId": project, "isolation": isolation, "templates": templates, "egressMode": egress, "egressAllow": allow, "approvals": approvals,
+            }});
+            print_value(output, &call(client, "SetSandboxPolicy", &body, START)?)
+        }
+        SandboxCmd::Policy(PolicyCmd::List) => {
+            let answer = call(client, "ListSandboxPolicies", &json!({}), START)?;
+            print_value(output, &answer)
+        }
+        SandboxCmd::Policy(PolicyCmd::Requests) => {
+            let answer = call(client, "ListSandboxApprovals", &json!({}), START)?;
+            let columns = ["id", "state", "email", "wants", "answeredBy"];
+            table(output, &answer, "approvals", &columns)
+        }
+        SandboxCmd::Policy(PolicyCmd::Approve { id }) => {
+            let body = json!({"id": id, "approve": true});
+            print_value(
+                output,
+                &call(client, "AnswerSandboxApproval", &body, START)?,
+            )
+        }
+        SandboxCmd::Policy(PolicyCmd::Refuse { id }) => {
+            let body = json!({"id": id, "approve": false});
+            print_value(
+                output,
+                &call(client, "AnswerSandboxApproval", &body, START)?,
+            )
+        }
+        SandboxCmd::Pool(PoolCmd::Set {
+            project,
+            template,
+            size,
+            isolation,
+            cpu,
+            memory_mb,
+            disk_mb,
+        }) => {
+            let body = json!({"pool": {
+                "projectId": project, "template": template, "size": size, "isolation": isolation, "cpu": cpu, "memoryMb": memory_mb, "diskMb": disk_mb,
+            }});
+            print_value(output, &call(client, "SetSandboxPool", &body, START)?)
+        }
+        SandboxCmd::Pool(PoolCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxPools", &body, START)?;
+            let columns = [
+                "template",
+                "isolation",
+                "cpu",
+                "memoryMb",
+                "size",
+                "ready",
+                "hits",
+                "misses",
+                "message",
+            ];
+            table(output, &answer, "pools", &columns)
+        }
+        SandboxCmd::Volume(VolumeCmd::Create {
+            project,
+            name,
+            size_mb,
+            isolation,
+            from,
+        }) => {
+            let body = json!({"projectId": project, "name": name, "sizeMb": size_mb, "isolation": isolation, "from": from});
+            let limit = Duration::from_secs(16 * 60);
+            print_value(output, &call(client, "CreateSandboxVolume", &body, limit)?)
+        }
+        SandboxCmd::Volume(VolumeCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxVolumes", &body, START)?;
+            table(
+                output,
+                &answer,
+                "volumes",
+                &[
+                    "id", "name", "state", "sizeMb", "tier", "nodeName", "usedBy",
+                ],
+            )
+        }
+        SandboxCmd::Volume(VolumeCmd::Rm { volume }) => {
+            let answer = call(client, "ListSandboxVolumes", &json!({}), START)?;
+            let body = json!({ "id": one_id(&answer["volumes"], "volume", &volume)? });
+            print_value(output, &call(client, "DeleteSandboxVolume", &body, START)?)
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::Create {
+            id,
+            name,
+            memory,
+            days,
+            outside,
+        }) => {
+            let seconds = days.saturating_mul(86400);
+            let body = json!({"id": find(client, &id)?, "name": name, "memory": memory, "ttlSeconds": seconds, "outside": outside});
+            let limit = Duration::from_secs(if outside { 135 } else { 16 } * 60);
+            print_value(output, &call(client, "SnapshotSandbox", &body, limit)?)
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxSnapshots", &body, START)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &answer);
+            }
+            for it in answer["snapshots"].as_array().into_iter().flatten() {
+                let text = |key: &str| it[key].as_str().unwrap_or_default().to_string();
+                let size = text("sizeBytes").parse::<u64>().unwrap_or(0) >> 20;
+                let what = if it["memory"] == true {
+                    "memory"
+                } else {
+                    "files"
+                };
+                println!(
+                    "{}\t{}\t{}\t{what}\t{size} MB\t{}{}",
+                    text("id"),
+                    for_screen(&text("name")),
+                    text("state"),
+                    text("nodeName"),
+                    if it["outside"] == true {
+                        " and outside"
+                    } else {
+                        ""
+                    },
+                );
+            }
+            Ok(())
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::Restore {
+            snapshot,
+            name,
+            ttl,
+        }) => {
+            let answer = call(client, "ListSandboxSnapshots", &json!({}), START)?;
+            let id = one_id(&answer["snapshots"], "copy", &snapshot)?;
+            let all = answer["snapshots"].as_array().into_iter().flatten();
+            let project = all
+                .clone()
+                .find(|it| it["id"] == id.as_str())
+                .map(|it| &it["projectId"]);
+            let body =
+                json!({"projectId": project, "name": name, "snapshotId": id, "ttlSeconds": ttl});
+            print_value(output, &call(client, "CreateSandbox", &body, START)?)
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::Rm { snapshot }) => {
+            let body = json!({ "id": find_snapshot(client, &snapshot)? });
+            print_value(
+                output,
+                &call(client, "DeleteSandboxSnapshot", &body, START)?,
+            )
+        }
         SandboxCmd::Start { id } => simple("StartSandbox", &id, json!({})),
         SandboxCmd::Extend { id, ttl } => {
             simple("ExtendSandbox", &id, json!({ "ttlSeconds": ttl }))
@@ -403,12 +1317,13 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             id,
             open,
             access,
+            domain,
             close,
         } => match (open, close) {
             (Some(port), _) => simple(
                 "ExposeSandboxPort",
                 &id,
-                json!({"port": port, "access": access}),
+                json!({"port": port, "access": access, "domain": domain}),
             ),
             (_, Some(port)) => simple("CloseSandboxPort", &id, json!({ "port": port })),
             _ => {
@@ -469,6 +1384,49 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
     }
 }
 
+/// The columns of a list, one line for each one. What a sandbox wrote cannot give orders to the terminal.
+fn table(output: OutputFormat, answer: &Value, key: &str, columns: &[&str]) -> Result<()> {
+    if output == OutputFormat::Json {
+        return print_value(output, answer);
+    }
+    println!("{}", columns.join("\t"));
+    for item in answer[key].as_array().into_iter().flatten() {
+        let cells: Vec<String> = columns
+            .iter()
+            .map(|column| match &item[*column] {
+                Value::String(text) => for_screen(&text.replace(['\n', '\t'], " ")).to_string(),
+                // The API leaves out what is zero or false.
+                Value::Null => "-".into(),
+                Value::Number(number) if number.is_f64() => {
+                    format!("{:.2}", number.as_f64().unwrap_or(0.0))
+                }
+                other => other.to_string(),
+            })
+            .collect();
+        println!("{}", cells.join("\t"));
+    }
+    Ok(())
+}
+
+fn processes(client: &ApiClient, id: &str) -> Result<Vec<Value>> {
+    let answer = call(client, "ListSandboxProcesses", &json!({ "id": id }), START)?;
+    Ok(answer["processes"].as_array().cloned().unwrap_or_default())
+}
+
+fn one_process(client: &ApiClient, id: &str, text: &str) -> Result<String> {
+    let all = processes(client, id)?;
+    let ids: Vec<&str> = all
+        .iter()
+        .filter_map(|it| it["id"].as_str())
+        .filter(|it| !text.is_empty() && it.starts_with(text))
+        .collect();
+    match ids[..] {
+        [id] => Ok(id.into()),
+        [] => bail!("there is no program \"{text}\" in the background"),
+        _ => bail!("{} programs start with \"{text}\"", ids.len()),
+    }
+}
+
 fn leave_with(code: i64) {
     let _ = io::stdout().flush();
     if code != 0 {
@@ -518,13 +1476,13 @@ impl<W: Write> Write for Screen<W> {
     }
 }
 
-/// Runs a command and writes its output as it comes. Returns its exit code.
-fn stream(
+/// Each message of an answer that comes little by little.
+fn frames(
     client: &ApiClient,
+    method: &str,
     body: &Value,
-    out: &mut impl Write,
-    err: &mut impl Write,
-) -> Result<i64> {
+    mut each: impl FnMut(&Value) -> Result<()>,
+) -> Result<()> {
     let text = serde_json::to_vec(body)?;
     let mut frame = vec![0];
     frame.extend((text.len() as u32).to_be_bytes());
@@ -532,13 +1490,12 @@ fn stream(
     let request = client
         .request(
             reqwest::Method::POST,
-            "/api/v1.SandboxService/StreamExecSandbox",
+            &format!("/api/v1.SandboxService/{method}"),
         )
         .header("Content-Type", "application/connect+json")
         .timeout(LONGEST)
         .body(frame);
     let mut answer = client.send(request)?;
-    let mut code = None;
     loop {
         // One byte says if it is the end, and four the size.
         let mut head = [0; 5];
@@ -553,8 +1510,21 @@ fn stream(
             if let Some(problem) = message["error"]["message"].as_str() {
                 bail!("{problem}");
             }
-            return code.context("the command has no exit code");
+            return Ok(());
         }
+        each(&message)?;
+    }
+}
+
+/// Runs a command and writes its output as it comes. Returns its exit code.
+fn stream(
+    client: &ApiClient,
+    body: &Value,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> Result<i64> {
+    let mut code = None;
+    frames(client, "StreamExecSandbox", body, |message| {
         for (key, to) in [
             ("stdout", &mut *out as &mut dyn Write),
             ("stderr", &mut *err),
@@ -573,7 +1543,9 @@ fn stream(
                 )?;
             }
         }
-    }
+        Ok(())
+    })?;
+    code.context("the command has no exit code")
 }
 
 /// `lab:/root/file` is in the sandbox "lab". On Windows, `C:\file` is not.
@@ -986,5 +1958,32 @@ mod tests {
         }
         assert!(variables(&["A".into()]).is_err());
         assert_eq!(variables(&["A=b=c".into()]).unwrap()["A"], "b=c");
+    }
+
+    #[test]
+    fn credentials_from_the_terminal() {
+        std::env::set_var("NORIX_TEST_KEY", "k1");
+        let read = |all: &[&str], rules: &[&str]| {
+            let own = |all: &[&str]| all.iter().map(|text| text.to_string()).collect::<Vec<_>>();
+            read_credentials(&own(all), &own(rules))
+        };
+        let all = read(
+            &[
+                "a.test=NORIX_TEST_KEY",
+                "b.test=x-api-key:NORIX_TEST_KEY",
+                "c.test",
+            ],
+            &["b.test GET /v1/*", "b.test POST /v2"],
+        );
+        assert_eq!(
+            json!(all.unwrap()),
+            json!([
+                {"host": "a.test", "value": "Bearer k1"},
+                {"host": "b.test", "header": "x-api-key", "value": "k1", "allow": ["GET /v1/*", "POST /v2"]},
+                {"host": "c.test"},
+            ])
+        );
+        assert!(read(&["a.test=NORIX_NO_KEY"], &[]).is_err());
+        assert!(read(&[], &["a.test GET /"]).is_err());
     }
 }

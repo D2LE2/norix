@@ -22,7 +22,7 @@ message Sandbox {
   string state_message = 13;
   // What was asked: best-available, require-gvisor, require-microvm or allow-container.
   string isolation = 14;
-  // What it has: container or gvisor. Empty until it has a node.
+  // What it has: container, gvisor or microvm. Empty until it has a node.
   string tier = 15;
   string node_id = 16;
   string node_name = 17;
@@ -31,7 +31,8 @@ message Sandbox {
   int64 last_active_at = 19;
   int64 created_at = 20;
   // Addresses that the sandbox can reach with egress_mode "restricted": example.com, *.example.com,
-  // 203.0.113.0/24, and with a port after ":".
+  // 203.0.113.0/24, and with a port after ":". In a request, also a list of Norix: @python, @node, @go, @rust,
+  // @alpine, @debian, @ubuntu or @github.
   repeated string egress_allow = 21;
   repeated SandboxPort ports = 22;
   int32 disk_mb = 23;
@@ -44,19 +45,93 @@ message Sandbox {
   string identity_subject = 28;
   // It is not installed yet: the first terminal does it.
   bool agent_pending = 26;
+  // The copy that it started from, or empty.
+  string snapshot_id = 29;
+  // What happens after idle_timeout_seconds: stop, or pause.
+  string idle_action = 30;
+  repeated SandboxMount volumes = 31;
+  // Without their values.
+  repeated SandboxCredential credentials = 32;
+}
+
+// A key for an API that the sandbox never has. Its programs ask http://<host>.norix:4180, without a key, and the
+// node adds it and asks the API with HTTPS.
+message SandboxCredential {
+  // api.example.com. With "http://" the node asks without encryption.
+  string host = 1;
+  // Empty: Authorization.
+  string header = 2;
+  // All of the header, such as "Bearer …". It never comes back. In SetSandboxCredentials, empty: the one that it has.
+  string value = 3;
+  // What it is for: "POST /v1/chat/*", "* /v1/*". Empty: everything.
+  repeated string allow = 4;
+}
+
+// A volume in a folder of a sandbox.
+message SandboxMount {
+  // Its name or its id.
+  string volume = 1;
+  // Such as /data.
+  string path = 2;
+}
+
+// Files that stay when their sandbox ends. It is in one node, and one sandbox at a time has it.
+message SandboxVolume {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string node_name = 4;
+  // microvm, or container, which is for gVisor too. A sandbox with another isolation cannot have it.
+  string tier = 5;
+  int32 size_mb = 6;
+  // creating, ready or deleting.
+  string state = 7;
+  // The name of the sandbox that has it, or empty.
+  string used_by = 8;
+  int64 created_at = 9;
+}
+
+// A copy of a sandbox. It is in the node where the sandbox was.
+message SandboxSnapshot {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  // The sandbox that was copied. It may not exist any more.
+  string sandbox_id = 4;
+  string node_name = 5;
+  // With its programs where they were, and not only its files.
+  bool memory = 6;
+  // creating, ready or failed.
+  string state = 7;
+  // Why it failed.
+  string message = 8;
+  int64 size_bytes = 9;
+  // What a sandbox from this copy has.
+  string tier = 10;
+  int32 cpu = 11;
+  int32 memory_mb = 12;
+  int32 disk_mb = 13;
+  // It is deleted then.
+  int64 expires_at = 14;
+  int64 created_at = 15;
+  // The nodes that have it.
+  repeated string node_names = 16;
+  // Also in the place outside of the nodes that Backups has, encrypted. Any node with the same isolation can get it.
+  bool outside = 17;
 }
 
 enum SandboxState {
   SANDBOX_STATE_UNSPECIFIED = 0;
   SANDBOX_STATE_CREATING = 1;
   SANDBOX_STATE_RUNNING = 2;
-  // Reserved for the versions with snapshots.
+  // Its programs are where they were, and use no memory of the node. StartSandbox goes on.
   SANDBOX_STATE_PAUSED = 3;
   SANDBOX_STATE_STOPPING = 4;
   SANDBOX_STATE_STOPPED = 5;
   SANDBOX_STATE_FAILED = 6;
   SANDBOX_STATE_EXPIRED = 7;
   SANDBOX_STATE_DELETED = 8;
+  SANDBOX_STATE_PAUSING = 9;
 }
 
 message SandboxPort {
@@ -66,6 +141,8 @@ message SandboxPort {
   string url = 3;
   // Only in the answer of ExposeSandboxPort, for "token".
   string token = 4;
+  // A name of yours that also opens it, or empty. Then `url` has it.
+  string domain = 5;
 }
 
 // SandboxError goes with the errors of this service, for a program that has to decide what to do.
@@ -89,6 +166,8 @@ enum SandboxErrorReason {
   SANDBOX_ERROR_REASON_UNSUPPORTED = 9;
   // The node could not start it. The message says why.
   SANDBOX_ERROR_REASON_START = 10;
+  // The rules of the organization do not permit it. The message says if an owner can accept it.
+  SANDBOX_ERROR_REASON_POLICY = 11;
 }
 
 message ListSandboxesRequest {
@@ -104,6 +183,7 @@ message ListSandboxesResponse {
 message CreateSandboxRequest {
   string project_id = 1;
   string name = 2;
+  // blank, python, node, go, or one of ListSandboxTemplates: its name, or name@version.
   string template = 3;
   int32 ttl_seconds = 4;
   int32 cpu = 5;
@@ -120,6 +200,13 @@ message CreateSandboxRequest {
   string agent = 14;
   // For whom its token is, such as sts.amazonaws.com (#491). Empty: it has no token.
   string identity_audience = 15;
+  // Start from this copy, and not from a template. The size is the one of the copy when it is not here.
+  string snapshot_id = 16;
+  // stop (when it is empty), or pause: with its programs, and only in a micro-VM.
+  string idle_action = 17;
+  // They have to be in the same node, without another sandbox that has them.
+  repeated SandboxMount volumes = 18;
+  repeated SandboxCredential credentials = 19;
 }
 
 message CreateSandboxResponse {
@@ -162,21 +249,70 @@ message GetSandboxResponse {
 }
 
 // Where a sandbox would start now, before creating it. When none can take it, the error says why.
+// The answer also says why each node was chosen or not.
 message GetSandboxPlaceRequest {
   // 0: what a sandbox, or that agent, has when nobody asks for more.
   int32 memory_mb = 1;
   // It needs to reach something.
   bool network = 2;
   string agent = 3;
+  // Empty: best-available.
+  string isolation = 4;
+  int32 cpu = 5;
+  // When no node can take it, answer with `problem` and what each node lacks, and not with an error.
+  bool explain = 6;
+}
+
+// What a node can say to a sandbox.
+message SandboxNodeChoice {
+  string node_name = 1;
+  bool chosen = 2;
+  // In words: "it cannot run a micro-VM", "128 MB are free, and 512 are needed".
+  string reason = 3;
+  // The strongest isolation of the ones that were accepted, or empty.
+  string tier = 4;
+  int32 sandboxes = 5;
+  int64 free_memory_mb = 6;
+  int32 free_cpu = 7;
 }
 
 message GetSandboxPlaceResponse {
   // Empty: the server of the panel, where only commands work.
   string node_name = 1;
-  // container or gvisor.
+  // container, gvisor or microvm.
   string tier = 2;
+  repeated SandboxNodeChoice nodes = 3;
+  // When no node can take it: what is missing.
+  string problem = 4;
 }
 
+// Its programs stop where they are, and the node has its memory back. Only in a micro-VM.
+message PauseSandboxRequest {
+  string id = 1;
+}
+
+message PauseSandboxResponse {
+  Sandbox sandbox = 1;
+}
+
+// More sandboxes like this one, that start where it is. It goes on.
+message ForkSandboxRequest {
+  string id = 1;
+  // At most 10. 0: one.
+  int32 count = 2;
+  // The new ones are name-1, name-2... Empty: the name of the sandbox.
+  string name = 3;
+  // Only its files, without its programs. The only way for one with secrets, or outside of a micro-VM.
+  bool files_only = 4;
+  // Of the new ones. 0: 1 hour.
+  int32 ttl_seconds = 5;
+}
+
+message ForkSandboxResponse {
+  repeated Sandbox sandboxes = 1;
+}
+
+// Also after a pause: it goes on where it was.
 message StartSandboxRequest {
   string id = 1;
 }
@@ -214,6 +350,16 @@ message SetSandboxEgressResponse {
   Sandbox sandbox = 1;
 }
 
+// All of them: the ones that are not here go away. It works at once, also for the programs that are running.
+message SetSandboxCredentialsRequest {
+  string id = 1;
+  repeated SandboxCredential credentials = 2;
+}
+
+message SetSandboxCredentialsResponse {
+  Sandbox sandbox = 1;
+}
+
 // The output of a command while it runs.
 message StreamExecSandboxRequest {
   string id = 1;
@@ -239,6 +385,65 @@ message SandboxExit {
   // It passed timeout_seconds.
   bool timed_out = 2;
 }
+
+// A program that goes on when nobody looks (#394). It ends with its sandbox.
+message SandboxProcess {
+  string id = 1;
+  repeated string command = 2;
+  bool running = 3;
+  // When it ended.
+  int32 exit_code = 4;
+  int64 started_at = 5;
+  // What it wrote since its start. The last 128 KiB can be read.
+  int64 output_bytes = 6;
+}
+
+message StartSandboxProcessRequest {
+  string id = 1;
+  repeated string command = 2;
+  map<string, string> env = 3;
+  string cwd = 4;
+}
+
+message StartSandboxProcessResponse {
+  SandboxProcess process = 1;
+}
+
+message ListSandboxProcessesRequest {
+  string id = 1;
+}
+
+message ListSandboxProcessesResponse {
+  repeated SandboxProcess processes = 1;
+}
+
+// Its output and its errors, together and in their order, as a file with the log of a service.
+message FollowSandboxProcessRequest {
+  string id = 1;
+  string process_id = 2;
+  // From this byte of its output. To go on after a cut: what came until then.
+  int64 from = 3;
+  // Do not wait for more.
+  bool no_wait = 4;
+}
+
+message FollowSandboxProcessResponse {
+  oneof event {
+    // Where the output that follows is. It is more than `from` when the oldest part is lost.
+    int64 at = 1;
+    bytes output = 2;
+    SandboxExit exit = 3;
+  }
+}
+
+message SignalSandboxProcessRequest {
+  string id = 1;
+  string process_id = 2;
+  // TERM (when it is empty), INT, HUP, QUIT, USR1, USR2 or KILL.
+  string signal = 3;
+}
+
+message SignalSandboxProcessResponse {}
 
 message SandboxFile {
   string path = 1;
@@ -291,6 +496,8 @@ message ExposeSandboxPortRequest {
   string id = 1;
   int32 port = 2;
   string access = 3;
+  // A name of yours, such as demo.example.com. Its DNS has to point to the server of the panel.
+  string domain = 4;
 }
 
 message ExposeSandboxPortResponse {
@@ -304,14 +511,313 @@ message CloseSandboxPortRequest {
 
 message CloseSandboxPortResponse {}
 
-// Planned for 1.3.0: until then it answers "unimplemented".
+// A copy to start other sandboxes from. The sandbox goes on.
 message SnapshotSandboxRequest {
   string id = 1;
   string name = 2;
+  // With its programs where they are. Only in a micro-VM without secrets.
+  bool memory = 3;
+  // When it is deleted. 0: in 30 days. At most 365 days.
+  int32 ttl_seconds = 4;
+  // Also send it, encrypted, to the place outside of the nodes that Backups has.
+  bool outside = 5;
 }
 
 message SnapshotSandboxResponse {
   string snapshot_id = 1;
+  SandboxSnapshot snapshot = 2;
+}
+
+message ListSandboxSnapshotsRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxSnapshotsResponse {
+  repeated SandboxSnapshot snapshots = 1;
+}
+
+// The sandboxes that started from it do not change.
+message DeleteSandboxSnapshotRequest {
+  string id = 1;
+}
+
+message DeleteSandboxSnapshotResponse {}
+
+message CreateSandboxVolumeRequest {
+  string project_id = 1;
+  // Small letters, numbers and dashes.
+  string name = 2;
+  // 0: 1024.
+  int32 size_mb = 3;
+  // For the sandboxes with this isolation, as in CreateSandboxRequest.
+  string isolation = 4;
+  // Start with the files of this volume (its name or its id), that no sandbox has now. It is the way to make a
+  // backup. The size and the isolation are the same.
+  string from = 5;
+}
+
+message CreateSandboxVolumeResponse {
+  SandboxVolume volume = 1;
+}
+
+message ListSandboxVolumesRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxVolumesResponse {
+  repeated SandboxVolume volumes = 1;
+}
+
+// It deletes the files, for ever.
+message DeleteSandboxVolumeRequest {
+  string id = 1;
+}
+
+message DeleteSandboxVolumeResponse {}
+
+// What sandboxes start with, made once: CreateSandboxRequest.template takes its name, which is its last version, or
+// name@version. A version never changes.
+message SandboxTemplate {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  int32 version = 4;
+  // building, ready or failed.
+  string state = 5;
+  // Why it failed.
+  string message = 6;
+  // blank, python, node, go, another template, or image: and the name of an image.
+  string base = 7;
+  repeated string steps = 8;
+  string start_command = 9;
+  string ready_command = 10;
+  // The isolation and the size that its sandboxes have.
+  string tier = 11;
+  int32 cpu = 12;
+  int32 memory_mb = 13;
+  int32 disk_mb = 14;
+  int64 size_bytes = 15;
+  string node_name = 16;
+  int64 created_at = 17;
+  // The end of the output of its build. Only in GetSandboxTemplate.
+  string log = 18;
+  bool outside = 19;
+  // The variables of its build. They are not a secret. Only in GetSandboxTemplate.
+  map<string, string> env = 20;
+}
+
+// It answers at once, and GetSandboxTemplate says how it goes.
+message BuildSandboxTemplateRequest {
+  string project_id = 1;
+  string name = 2;
+  string base = 3;
+  // Commands for sh, one after the other. The first one that fails ends the build.
+  repeated string steps = 4;
+  // A program that is already running in the sandboxes that start from it. Only in a micro-VM.
+  string start_command = 5;
+  // The program is ready when this command ends well.
+  string ready_command = 6;
+  // As in CreateSandboxRequest, for the build and for what starts from it.
+  string isolation = 7;
+  int32 cpu = 8;
+  int32 memory_mb = 9;
+  int32 disk_mb = 10;
+  map<string, string> env = 11;
+  // Only for the build. Empty: open, to download packages.
+  string egress_mode = 12;
+  repeated string egress_allow = 13;
+  // Also send it, encrypted, to the place outside of the nodes that Backups has. Other nodes can start from it.
+  bool outside = 14;
+}
+
+message BuildSandboxTemplateResponse {
+  SandboxTemplate template = 1;
+}
+
+message GetSandboxTemplateRequest {
+  string id = 1;
+}
+
+message GetSandboxTemplateResponse {
+  SandboxTemplate template = 1;
+}
+
+message ListSandboxTemplatesRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxTemplatesResponse {
+  repeated SandboxTemplate templates = 1;
+}
+
+// What started from it does not change.
+message DeleteSandboxTemplateRequest {
+  string project_id = 1;
+  string name = 2;
+  // 0: all of them.
+  int32 version = 3;
+}
+
+message DeleteSandboxTemplateResponse {}
+
+// Sandboxes that are started before somebody asks for them. They use memory and count in the quota.
+message SandboxPool {
+  string project_id = 1;
+  string template = 2;
+  string isolation = 3;
+  int32 cpu = 4;
+  int32 memory_mb = 5;
+  int32 disk_mb = 6;
+  // How many are kept ready. 0: none, and the pool goes away.
+  int32 size = 7;
+  int32 ready = 8;
+  // Why there are fewer than its size.
+  string message = 9;
+  // How many requests got one that was ready, and how many did not.
+  int64 hits = 10;
+  int64 misses = 11;
+}
+
+// Who asks for the same template, isolation and size gets one of these.
+message SetSandboxPoolRequest {
+  SandboxPool pool = 1;
+}
+
+message SetSandboxPoolResponse {
+  // With the isolation and the size that it has. They come from the template and from the rules.
+  SandboxPool pool = 1;
+}
+
+message ListSandboxPoolsRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxPoolsResponse {
+  repeated SandboxPool pools = 1;
+}
+
+// What happened to a sandbox. It can be read for 30 days, also after its end.
+message SandboxEvent {
+  int64 id = 1;
+  // A state (creating, running, paused...), command, or signal: something strange.
+  string kind = 2;
+  string detail = 3;
+  int64 created_at = 4;
+}
+
+message ListSandboxEventsRequest {
+  string id = 1;
+  // The ones before this event. 0: the newest.
+  int64 before = 2;
+  // At most 500. 0: 100.
+  int32 limit = 3;
+}
+
+message ListSandboxEventsResponse {
+  repeated SandboxEvent events = 1;
+}
+
+// Where a sandbox went on the internet, or could not go. Norix does not look at what it says there.
+message SandboxDestination {
+  // The name that it asked for, or an address.
+  string to = 1;
+  // 0: a name that was not answered, or many destinations together ("others").
+  int32 port = 2;
+  bool allowed = 3;
+  int64 attempts = 4;
+  int64 sent_bytes = 5;
+  int64 first_at = 6;
+  int64 last_at = 7;
+}
+
+message ListSandboxDestinationsRequest {
+  string id = 1;
+  // Only where it could not go.
+  bool denied = 2;
+}
+
+message ListSandboxDestinationsResponse {
+  repeated SandboxDestination destinations = 1;
+}
+
+// For all the sandboxes of the organization.
+message SandboxLimits {
+  // watch: only say what goes over. limit: also refuse it. stop: also stop the sandbox.
+  string mode = 1;
+  // At the same time, of each sandbox. 0: no limit, as in the others.
+  int32 connections = 2;
+  // Megabits in a second, out.
+  int32 mbit = 3;
+  // Different destinations in a minute before it looks like a scan.
+  int32 destinations = 4;
+}
+
+message GetSandboxLimitsRequest {}
+
+message GetSandboxLimitsResponse {
+  SandboxLimits limits = 1;
+}
+
+message SetSandboxLimitsRequest {
+  SandboxLimits limits = 1;
+}
+
+message SetSandboxLimitsResponse {
+  SandboxLimits limits = 1;
+}
+
+// What was used, measured by the nodes.
+message SandboxUsage {
+  // Only by sandbox.
+  string sandbox_id = 1;
+  string sandbox_name = 2;
+  // By sandbox or by project.
+  string project_id = 3;
+  // By day, such as 2026-12-31, in UTC.
+  string day = 4;
+  double running_seconds = 5;
+  double cpu_seconds = 6;
+  double memory_gb_hours = 7;
+  double disk_gb_hours = 8;
+  int64 sent_bytes = 9;
+  int64 received_bytes = 10;
+}
+
+message ListSandboxUsageRequest {
+  // Empty: all of them.
+  string project_id = 1;
+  // Seconds since 1970. The days of both are included. 0: the last 30 days.
+  int64 from = 2;
+  int64 to = 3;
+  // project (when it is empty), sandbox or day.
+  string by = 4;
+}
+
+message ListSandboxUsageResponse {
+  repeated SandboxUsage usage = 1;
+}
+
+// What a sandbox uses now.
+message SandboxMetrics {
+  // 100: all of its processors.
+  double cpu_percent = 1;
+  int64 memory_bytes = 2;
+  int64 disk_bytes = 3;
+  // Since it started.
+  int64 sent_bytes = 4;
+  int64 received_bytes = 5;
+}
+
+message GetSandboxMetricsRequest {
+  string id = 1;
+}
+
+message GetSandboxMetricsResponse {
+  SandboxMetrics metrics = 1;
 }
 
 message DestroySandboxRequest {
@@ -330,7 +836,7 @@ message ExecSandboxRequest {
 message ExecSandboxResponse {
   string output = 1;
   int32 exit_code = 2;
-  // Which isolation ran the command: container or gvisor.
+  // Which isolation ran the command: container, gvisor or microvm.
   string runtime = 3;
 }
 
@@ -345,7 +851,7 @@ message RunSandboxRequest {
   string egress_mode = 7;
   repeated string command = 8;
   int32 timeout_seconds = 9;
-  // Accepted but not used yet: commands always run in a container (#342).
+  // A micro-VM is always the first choice. With this, the output says when no node had one.
   bool prefer_microvm = 10;
 }
 
@@ -356,7 +862,71 @@ message RunSandboxResponse {
   string runtime = 4;
 }
 
+// What the sandboxes of all the projects can be, or the ones of one project. Both count. It is looked at when somebody
+// asks for something: what is running stays as it is.
+message SandboxPolicy {
+  // Empty: for all the projects.
+  string project_id = 1;
+  // The least: empty, require-gvisor or require-microvm. It is also what a sandbox gets when it does not say one.
+  string isolation = 2;
+  // blank, python, a template of yours, image:ghcr.io/acme/*, agent:*. Empty: any.
+  repeated string templates = 3;
+  // The most: open (when it is empty), restricted or deny.
+  string egress_mode = 4;
+  // With "restricted": the only ones that a sandbox can open, also with a credential. Empty: any.
+  repeated string egress_allow = 5;
+  // What is not permitted can be asked to an owner.
+  bool approvals = 6;
+}
+
+message ListSandboxPoliciesRequest {}
+
+message ListSandboxPoliciesResponse {
+  repeated SandboxPolicy policies = 1;
+}
+
+// Only an owner. One that permits everything is deleted.
+message SetSandboxPolicyRequest {
+  SandboxPolicy policy = 1;
+}
+
+message SetSandboxPolicyResponse {
+  SandboxPolicy policy = 1;
+}
+
+// Something that the rules did not permit, and a person asked for.
+message SandboxApproval {
+  string id = 1;
+  string project_id = 2;
+  string email = 3;
+  string wants = 4;
+  // pending, approved or refused.
+  string state = 5;
+  string answered_by = 6;
+  int64 created_at = 7;
+  // It is forgotten then. A yes is for a day.
+  int64 until = 8;
+}
+
+message ListSandboxApprovalsRequest {}
+
+message ListSandboxApprovalsResponse {
+  repeated SandboxApproval approvals = 1;
+}
+
+// Only an owner. After a yes, the same person can ask for the same thing again.
+message AnswerSandboxApprovalRequest {
+  string id = 1;
+  bool approve = 2;
+}
+
+message AnswerSandboxApprovalResponse {}
+
 service SandboxService {
+  rpc ListSandboxPolicies(ListSandboxPoliciesRequest) returns (ListSandboxPoliciesResponse);
+  rpc SetSandboxPolicy(SetSandboxPolicyRequest) returns (SetSandboxPolicyResponse);
+  rpc ListSandboxApprovals(ListSandboxApprovalsRequest) returns (ListSandboxApprovalsResponse);
+  rpc AnswerSandboxApproval(AnswerSandboxApprovalRequest) returns (AnswerSandboxApprovalResponse);
   rpc ListSandboxes(ListSandboxesRequest) returns (ListSandboxesResponse);
   rpc CreateSandbox(CreateSandboxRequest) returns (CreateSandboxResponse);
   rpc DestroySandbox(DestroySandboxRequest) returns (DestroySandboxResponse);
@@ -368,7 +938,12 @@ service SandboxService {
   rpc StopSandbox(StopSandboxRequest) returns (StopSandboxResponse);
   rpc ExtendSandbox(ExtendSandboxRequest) returns (ExtendSandboxResponse);
   rpc SetSandboxEgress(SetSandboxEgressRequest) returns (SetSandboxEgressResponse);
+  rpc SetSandboxCredentials(SetSandboxCredentialsRequest) returns (SetSandboxCredentialsResponse);
   rpc StreamExecSandbox(StreamExecSandboxRequest) returns (stream StreamExecSandboxResponse);
+  rpc StartSandboxProcess(StartSandboxProcessRequest) returns (StartSandboxProcessResponse);
+  rpc ListSandboxProcesses(ListSandboxProcessesRequest) returns (ListSandboxProcessesResponse);
+  rpc FollowSandboxProcess(FollowSandboxProcessRequest) returns (stream FollowSandboxProcessResponse);
+  rpc SignalSandboxProcess(SignalSandboxProcessRequest) returns (SignalSandboxProcessResponse);
   rpc ListSandboxFiles(ListSandboxFilesRequest) returns (ListSandboxFilesResponse);
   rpc StatSandboxFile(StatSandboxFileRequest) returns (StatSandboxFileResponse);
   rpc MakeSandboxDir(MakeSandboxDirRequest) returns (MakeSandboxDirResponse);
@@ -377,4 +952,23 @@ service SandboxService {
   rpc CloseSandboxPort(CloseSandboxPortRequest) returns (CloseSandboxPortResponse);
   rpc ListSandboxAgents(ListSandboxAgentsRequest) returns (ListSandboxAgentsResponse);
   rpc SnapshotSandbox(SnapshotSandboxRequest) returns (SnapshotSandboxResponse);
+  rpc ListSandboxSnapshots(ListSandboxSnapshotsRequest) returns (ListSandboxSnapshotsResponse);
+  rpc DeleteSandboxSnapshot(DeleteSandboxSnapshotRequest) returns (DeleteSandboxSnapshotResponse);
+  rpc CreateSandboxVolume(CreateSandboxVolumeRequest) returns (CreateSandboxVolumeResponse);
+  rpc ListSandboxVolumes(ListSandboxVolumesRequest) returns (ListSandboxVolumesResponse);
+  rpc DeleteSandboxVolume(DeleteSandboxVolumeRequest) returns (DeleteSandboxVolumeResponse);
+  rpc BuildSandboxTemplate(BuildSandboxTemplateRequest) returns (BuildSandboxTemplateResponse);
+  rpc GetSandboxTemplate(GetSandboxTemplateRequest) returns (GetSandboxTemplateResponse);
+  rpc ListSandboxTemplates(ListSandboxTemplatesRequest) returns (ListSandboxTemplatesResponse);
+  rpc DeleteSandboxTemplate(DeleteSandboxTemplateRequest) returns (DeleteSandboxTemplateResponse);
+  rpc SetSandboxPool(SetSandboxPoolRequest) returns (SetSandboxPoolResponse);
+  rpc ListSandboxPools(ListSandboxPoolsRequest) returns (ListSandboxPoolsResponse);
+  rpc ListSandboxEvents(ListSandboxEventsRequest) returns (ListSandboxEventsResponse);
+  rpc ListSandboxDestinations(ListSandboxDestinationsRequest) returns (ListSandboxDestinationsResponse);
+  rpc GetSandboxLimits(GetSandboxLimitsRequest) returns (GetSandboxLimitsResponse);
+  rpc SetSandboxLimits(SetSandboxLimitsRequest) returns (SetSandboxLimitsResponse);
+  rpc ListSandboxUsage(ListSandboxUsageRequest) returns (ListSandboxUsageResponse);
+  rpc GetSandboxMetrics(GetSandboxMetricsRequest) returns (GetSandboxMetricsResponse);
+  rpc PauseSandbox(PauseSandboxRequest) returns (PauseSandboxResponse);
+  rpc ForkSandbox(ForkSandboxRequest) returns (ForkSandboxResponse);
 }

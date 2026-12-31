@@ -110,9 +110,13 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET /api/shell/ws", api.ShellBrowserWSHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/agent/shell-ws", api.ShellAgentWSHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/agent/sandbox-ws", api.SandboxAgentHandler(appPool, systemPool))
+		mux.HandleFunc("GET "+api.SandboxRelayPath, api.SandboxRelayHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
 		mux.HandleFunc("PUT /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/terminal", api.SandboxTerminalHandler(appPool, systemPool))
+		if os.Getenv("NORIX_E2B") == "1" {
+			mux.Handle("/e2b/{project}/{rest...}", api.NewE2BHandler(appPool, systemPool))
+		}
 		mux.Handle("/mcp", api.NewAssistantHandler(appPool, systemPool, apiMux))
 		mux.HandleFunc("GET /oidc/{organizationID}/.well-known/openid-configuration", api.IdentityDiscoveryHandler(systemPool))
 		mux.HandleFunc("GET /oidc/{organizationID}/jwks", api.IdentityKeysHandler(systemPool))
@@ -241,6 +245,7 @@ func main() {
 		telemetry.Start(backgroundCtx, logger, version.Current())
 		logger.Info("norix version", "version", version.Current())
 
+		api.StartSandboxPeers(backgroundCtx, systemPool)
 		// HTTP always serves; background reconcile/cleanup/autoscaler are leader-only (S17).
 		holderID := haHolderID()
 		go ha.RunElection(backgroundCtx, systemPool, ha.ElectionConfig{

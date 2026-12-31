@@ -28,12 +28,18 @@ mod runtime;
 #[cfg(test)]
 mod runtime_adopt_test;
 mod sandbox;
+mod sandbox_broker;
 mod sandbox_channel;
 mod sandbox_net;
+mod sandbox_store;
 mod sandbox_terminal;
+mod sandbox_volumes;
+mod sandbox_watch;
 mod shell;
 mod ssh_key;
 mod update;
+mod vm;
+mod vm_copies;
 mod volume_ops;
 mod wasm;
 

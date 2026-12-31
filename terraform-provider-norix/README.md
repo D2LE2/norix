@@ -15,6 +15,7 @@ Talks Connect JSON + PAT (`norix_pat_…`), same contract as the Rust CLI and MC
 | `norix_node` | UpdateNodeSchedule / CordonNode / DeleteNode (a node that is already connected) |
 | `norix_database` | Create / List / Delete, SetManagedDatabaseBackups, RevealManagedDatabaseUri |
 | `norix_shared_variable` | List / Upsert / Delete of the variables of the organization, a team, a project or an environment |
+| `norix_sandbox_template` / `norix_sandbox_pool` / `norix_sandbox_policy` | What lives longer than a sandbox (Beta): its templates, the ones that wait, and the rules |
 
 Data source: `data.norix_nodes` → ListNodes.
 

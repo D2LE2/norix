@@ -1,0 +1,6 @@
+{
+  "name": "norix-e2b-compat",
+  "private": true,
+  "type": "module",
+  "dependencies": { "e2b": "2.68.0" }
+}
