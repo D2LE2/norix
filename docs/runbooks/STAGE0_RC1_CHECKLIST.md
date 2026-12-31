@@ -4,7 +4,7 @@
 
 The minimum before you put Norix on a public address (#319). Run it before each release candidate. A row is `pass` only when someone ran the check. A row that fails needs an issue, and a critical one stops the release.
 
-**Last run:** 2026-12-31, for `v1.0.0` (commit `0ae52d3`). The ones before were on 2026-12-29 (commit `79432f5`) and on 2026-12-25, for `v1.0.0-rc.1`. *Lab* is a control plane with a new database. *CI* is a check that runs on every pull request.
+**Last run:** 2026-12-31, for `v1.0.0` (commit `1b89e45`). The ones before were on 2026-12-29 (commit `79432f5`) and on 2026-12-25, for `v1.0.0-rc.1`. *Lab* is a control plane with a new database. *CI* is a check that runs on every pull request.
 
 | ID | Control | Issue | How to check it | Evidence | Result |
 |---|---|---|---|---|---|

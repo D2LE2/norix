@@ -4,7 +4,7 @@
 
 Lo mínimo antes de poner Norix en una dirección pública (#319). Se ejecuta antes de cada versión candidata. Una fila es `correcto` solo cuando alguien hizo la comprobación. Una fila que falla necesita un issue, y si es crítica detiene la versión.
 
-**Última ejecución:** 2026-12-31, para `v1.0.0` (commit `0ae52d3`). Las anteriores fueron el 2026-12-29 (commit `79432f5`) y el 2026-12-25, para `v1.0.0-rc.1`. *Laboratorio* es un control plane con una base de datos nueva. *CI* es una comprobación que se ejecuta en cada pull request.
+**Última ejecución:** 2026-12-31, para `v1.0.0` (commit `1b89e45`). Las anteriores fueron el 2026-12-29 (commit `79432f5`) y el 2026-12-25, para `v1.0.0-rc.1`. *Laboratorio* es un control plane con una base de datos nueva. *CI* es una comprobación que se ejecuta en cada pull request.
 
 | ID | Control | Issue | Cómo comprobarlo | Evidencia | Resultado |
 |---|---|---|---|---|---|
