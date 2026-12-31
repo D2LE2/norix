@@ -47,6 +47,8 @@ message ListManagedDatabasesResponse {
 
 message GetManagedDatabaseRequest {
   string id = 1;
+  // Also look for the apps that have its address in their variables.
+  bool with_apps = 2;
 }
 
 message GetManagedDatabaseResponse {
@@ -54,6 +56,15 @@ message GetManagedDatabaseResponse {
   // Last backups and restores, newest first.
   repeated ManagedDatabaseOperation operations = 2;
   repeated ManagedDatabaseReplica replicas = 3;
+  repeated ManagedDatabaseApp apps = 4;
+}
+
+// An app that uses a database.
+message ManagedDatabaseApp {
+  string id = 1;
+  string name = 2;
+  // It has volumes or is of a Compose file, so it does not follow the database to another node.
+  bool stays = 3;
 }
 
 // A live copy of a PostgreSQL database on another node (#738).
@@ -75,6 +86,8 @@ message ManagedDatabaseReplica {
   int64 created_at = 10;
   // The node of an old_primary confirmed that it does not run.
   bool stopped = 11;
+  // Why the last change of primary did not end, so the main one started again.
+  string switch_error = 12;
 }
 
 // A backup or a restore. The agent on the server of the database runs it.

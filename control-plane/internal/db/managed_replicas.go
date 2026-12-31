@@ -26,12 +26,12 @@ const replicaLate = 5 * time.Minute
 // ManagedReplica is a live copy of a PostgreSQL database on another node, or what is left of the main
 // one after its replica took its place (#738).
 type ManagedReplica struct {
-	ID, NodeID, NodeName, Status, LastError, VolumeName string
-	Connected, Stopped                                  bool
-	BehindBytes                                         int64
-	SafeUntil                                           *time.Time
-	CreatedAt                                           time.Time
-	holdsPrimary                                        bool
+	ID, NodeID, NodeName, Status, LastError, SwitchError, VolumeName string
+	Connected, Stopped                                               bool
+	BehindBytes                                                      int64
+	SafeUntil                                                        *time.Time
+	CreatedAt                                                        time.Time
+	holdsPrimary                                                     bool
 }
 
 // DesiredReplication is what a node has to be for a database with a replica.
@@ -83,10 +83,10 @@ func newReplicaSecret() (secret replicaSecret, err error) {
 	}, nil
 }
 
-const replicaColumns = `r.id::text, r.node_id::text, n.name, r.status, r.last_error, r.volume_name, r.connected, r.stopped, r.behind_bytes, r.safe_until, r.created_at, r.holds_primary`
+const replicaColumns = `r.id::text, r.node_id::text, n.name, r.status, r.last_error, r.volume_name, r.connected, r.stopped, r.behind_bytes, r.safe_until, r.created_at, r.holds_primary, r.switch_error`
 
 func scanReplica(row pgx.CollectableRow) (r ManagedReplica, err error) {
-	return r, row.Scan(&r.ID, &r.NodeID, &r.NodeName, &r.Status, &r.LastError, &r.VolumeName, &r.Connected, &r.Stopped, &r.BehindBytes, &r.SafeUntil, &r.CreatedAt, &r.holdsPrimary)
+	return r, row.Scan(&r.ID, &r.NodeID, &r.NodeName, &r.Status, &r.LastError, &r.VolumeName, &r.Connected, &r.Stopped, &r.BehindBytes, &r.SafeUntil, &r.CreatedAt, &r.holdsPrimary, &r.SwitchError)
 }
 
 func managedReplicas(ctx context.Context, tx pgx.Tx, databaseID string) ([]ManagedReplica, error) {
@@ -340,11 +340,11 @@ func PromoteManagedReplica(ctx context.Context, pool *pgxpool.Pool, tenantID, da
 		if !online {
 			status = "promoting"
 		}
-		if _, err := tx.Exec(ctx, `UPDATE managed_database_replicas SET status = $2, forced = $3, required_lsn = 0, last_error = '' WHERE id = $1::uuid`,
+		if _, err := tx.Exec(ctx, `UPDATE managed_database_replicas SET status = $2, forced = $3, required_lsn = 0, last_error = '', switch_error = '' WHERE id = $1::uuid`,
 			replica.ID, status, primaryIsLost); err != nil {
 			return err
 		}
-		replica.Status, replica.LastError = status, ""
+		replica.Status, replica.LastError, replica.SwitchError = status, "", ""
 		if err := changeRoles(ctx, tx, databaseID); err != nil {
 			return err
 		}
@@ -505,7 +505,7 @@ func applyReplication(ctx context.Context, tx pgx.Tx, tenantID, databaseID, node
 	}
 	problem := truncate(observed.Error, 500)
 	giveUp := func(reason string) error {
-		if err := update(`status = 'ready', last_error = $2`, truncate(reason, 500)); err != nil {
+		if err := update(`status = 'ready', last_error = '', switch_error = $2`, truncate(reason, 500)); err != nil {
 			return err
 		}
 		return changeRoles(ctx, tx, databaseID)
@@ -658,6 +658,24 @@ type appOfDatabase struct {
 	id, name       string
 	port           int32
 	fixed, running bool
+}
+
+// ManagedDatabaseApp is an app that uses a database. Stays: it cannot follow it to another node.
+type ManagedDatabaseApp struct {
+	ID, Name string
+	Stays    bool
+}
+
+func ListManagedDatabaseApps(ctx context.Context, pool *pgxpool.Pool, tenantID string, database ManagedDatabase) ([]ManagedDatabaseApp, error) {
+	found, err := appsWithDatabase(ctx, pool, tenantID, database.ProjectID, database.EnvironmentID, database.ID)
+	if err != nil {
+		return nil, err
+	}
+	apps := make([]ManagedDatabaseApp, len(found))
+	for i, app := range found {
+		apps[i] = ManagedDatabaseApp{ID: app.id, Name: app.name, Stays: app.fixed}
+	}
+	return apps, nil
 }
 
 // appsWithDatabase looks for the address of the database in the variables of the apps, also the shared ones.

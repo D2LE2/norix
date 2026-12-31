@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { databaseClient } from '../../../api/clients'
 import {
+  AddManagedDatabaseReplicaRequestSchema,
   BackupManagedDatabaseRequestSchema,
   CreateManagedDatabaseRequestSchema,
   DeleteManagedDatabaseBackupRequestSchema,
@@ -8,11 +9,15 @@ import {
   GetManagedDatabaseRequestSchema,
   ListManagedDatabasesRequestSchema,
   ManagedDatabaseEngine,
+  PromoteManagedDatabaseReplicaRequestSchema,
+  RemoveManagedDatabaseReplicaRequestSchema,
   RestoreManagedDatabaseRequestSchema,
   RevealManagedDatabaseUriRequestSchema,
   SetManagedDatabaseBackupsRequestSchema,
   type ManagedDatabase,
+  type ManagedDatabaseApp,
   type ManagedDatabaseOperation,
+  type ManagedDatabaseReplica,
 } from '../../../gen/v1/database_pb'
 
 export async function listManagedDatabases(projectId = ''): Promise<ManagedDatabase[]> {
@@ -24,12 +29,30 @@ export async function listManagedDatabases(projectId = ''): Promise<ManagedDatab
 
 export async function getManagedDatabase(
   id: string,
-): Promise<{ database: ManagedDatabase; operations: ManagedDatabaseOperation[] }> {
+): Promise<{ database: ManagedDatabase; operations: ManagedDatabaseOperation[]; replicas: ManagedDatabaseReplica[] }> {
   const response = await databaseClient.getManagedDatabase(
     create(GetManagedDatabaseRequestSchema, { id }),
   )
   if (!response.database) throw new Error('empty answer')
-  return { database: response.database, operations: response.operations }
+  return { database: response.database, operations: response.operations, replicas: response.replicas }
+}
+
+/** The apps with the address of the database in their variables. */
+export async function listManagedDatabaseApps(id: string): Promise<ManagedDatabaseApp[]> {
+  return (await databaseClient.getManagedDatabase(create(GetManagedDatabaseRequestSchema, { id, withApps: true }))).apps
+}
+
+export async function addManagedDatabaseReplica(id: string, nodeId: string) {
+  await databaseClient.addManagedDatabaseReplica(create(AddManagedDatabaseReplicaRequestSchema, { id, nodeId }))
+}
+
+export async function removeManagedDatabaseReplica(id: string, replicaId: string) {
+  await databaseClient.removeManagedDatabaseReplica(create(RemoveManagedDatabaseReplicaRequestSchema, { id, replicaId }))
+}
+
+/** `primaryIsLost`: a person says that what did not reach the replica can be lost. */
+export async function promoteManagedDatabaseReplica(id: string, primaryIsLost: boolean) {
+  await databaseClient.promoteManagedDatabaseReplica(create(PromoteManagedDatabaseReplicaRequestSchema, { id, primaryIsLost }))
 }
 
 /** Both only start the operation: the agent runs it, and its end is in the operations. */

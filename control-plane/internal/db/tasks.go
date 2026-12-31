@@ -19,7 +19,7 @@ import (
 type Task struct {
 	// ID is the same while the task lasts, and changes when it is done again.
 	ID   string `json:"id"`
-	Kind string `json:"kind"`   // deploy, move, delete, volume, volume_restore, database, backup, restore, compose, compose_delete, job, drain, cleanup, domain, panel_backup, panel_restore
+	Kind string `json:"kind"`   // deploy, move, delete, volume, volume_restore, database, replica, replica_switch, backup, restore, compose, compose_delete, job, drain, cleanup, domain, panel_backup, panel_restore
 	Step string `json:"step"`   // what it does now, or why it failed
 	Fail bool   `json:"failed"` // failed in the last day
 	Name string `json:"name"`
@@ -102,6 +102,15 @@ const databaseTasks = `
 	) o
 	JOIN managed_databases m ON m.id = o.database_id JOIN projects p ON p.id = m.project_id
 	WHERE o.status IN ('pending', 'running') OR (o.status = 'failed' AND o.finished_at > NOW() - INTERVAL '1 day')`
+
+// The first copy of a replica, and the change of the main database (#738).
+const replicaTasks = `
+	SELECT CASE WHEN r.status = 'creating' THEN 'replica:' ELSE 'replica_switch:' END || r.id, CASE WHEN r.status = 'creating' THEN 'replica' ELSE 'replica_switch' END,
+	       CASE WHEN r.status = 'ready' THEN 'failed' WHEN r.status = 'creating' THEN 'copying' WHEN r.status = 'promoting' THEN 'starting' ELSE 'stopping' END, r.status = 'ready',
+	       m.name, m.id::text, m.project_id::text, p.name, o.name, n.name, 0, 0, r.switch_error, r.created_at
+	FROM managed_database_replicas r JOIN managed_databases m ON m.id = r.database_id JOIN projects p ON p.id = m.project_id
+	JOIN nodes n ON n.id = r.node_id JOIN nodes o ON o.id = m.node_id
+	WHERE r.status IN ('creating', 'stopping_primary', 'promoting') OR (r.status = 'ready' AND r.switch_error <> '')`
 
 const volumeTasks = `
 	SELECT 'volume_restore:' || o.id, 'volume_restore', CASE WHEN o.status = 'failed' THEN 'failed' WHEN o.status <> 'waiting' THEN 'restoring' WHEN o.safety_id IS NULL THEN 'stopping' ELSE 'saving' END,
@@ -192,7 +201,7 @@ func ListTasks(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]Task
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, volumeTasks, composeTasks, jobTasks, domainTasks, drainTasks, cleanupTasks}, "\nUNION ALL\n")+`
+		SELECT * FROM (`+strings.Join([]string{appTasks, databaseTasks, replicaTasks, volumeTasks, composeTasks, jobTasks, domainTasks, drainTasks, cleanupTasks}, "\nUNION ALL\n")+`
 		) t(`+taskColumns+`) ORDER BY started_at DESC, id LIMIT 100`)
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)

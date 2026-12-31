@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { otherSizes } from './looks'
 import { DOORS, openDoor, openSample, PAGES } from './sample'
 
 /** The approved style, on every page (#733, web/design/NORIX_UI.md). */
-const SIZES = ['14px', '16px', '20px', '32px', '48px']
 
 async function open(page: Page, path: string, name: string) {
   await page.goto(path)
@@ -15,18 +15,6 @@ const glassOf = (page: Page, selector: string) =>
     const style = getComputedStyle(item)
     return { blur: style.backdropFilter !== 'none', opaque: !/\/ 0?\.|rgba\(.*, 0?\.\d+\)/.test(style.backgroundColor) }
   })
-
-/** Texts of the page that is open with another size. */
-const otherSizes = (page: Page) =>
-    page.evaluate((sizes) => {
-      const found = new Set<string>()
-      for (const item of document.querySelectorAll('body *')) {
-        const text = [...item.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) || item.matches('input, select, textarea')
-        const { fontSize, display } = getComputedStyle(item)
-        if (text && display !== 'none' && !sizes.includes(fontSize) && !item.closest('svg, script, style')) found.add(`${fontSize} ${item.tagName.toLowerCase()} "${(item.textContent ?? '').trim().slice(0, 40)}"`)
-      }
-      return [...found]
-    }, SIZES)
 
 test('every text has a size of the scale', async ({ page }) => {
   test.setTimeout(120_000)
