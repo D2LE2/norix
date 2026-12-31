@@ -37,6 +37,9 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		VALUES ($1::uuid, 'one', decode(md5(random()::text), 'hex'), 'online', NOW(), 1000, 500) RETURNING id::text`, f.org)
 	cleanup := insert(`INSERT INTO image_cleanups (organization_id, node_id, status) VALUES ($1::uuid, $2::uuid, 'done') RETURNING id::text`, f.org, node)
 
+	sandbox := insert(`INSERT INTO sandboxes (organization_id, project_id, name, template, state, ttl_seconds, cpu, memory_mb, egress_mode, expires_at, node_id, tier)
+		VALUES ($1::uuid, $2::uuid, 'lab', 'blank', 'running', 3600, 1, 64, 'restricted', NOW() + INTERVAL '1 hour', $3::uuid, 'gvisor') RETURNING id::text`, f.org, project, node)
+
 	for _, c := range []struct{ procedure, body, id string }{
 		{"AgentService/CleanNodeImages", `{"nodeId":"ID","listOnly":true}`, node},
 		{"AgentService/SetNodeImageCleanup", `{"nodeId":"ID","automatic":true}`, node},
@@ -51,6 +54,18 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"DatabaseService/DeleteManagedDatabaseBackup", `{"id":"ID","backupId":"` + nothing + `"}`, database},
 		{"ProjectService/TestNotificationChannel", `{"id":"ID"}`, channel},
 		{"WasmService/DeleteWasmFunction", `{"id":"ID"}`, wasm},
+		{"SandboxService/GetSandbox", `{"id":"ID"}`, sandbox},
+		{"SandboxService/ExecSandbox", `{"id":"ID","command":["true"]}`, sandbox},
+		{"SandboxService/StartSandbox", `{"id":"ID"}`, sandbox},
+		{"SandboxService/StopSandbox", `{"id":"ID"}`, sandbox},
+		{"SandboxService/ExtendSandbox", `{"id":"ID","ttlSeconds":60}`, sandbox},
+		{"SandboxService/SetSandboxEgress", `{"id":"ID","egressMode":"open"}`, sandbox},
+		{"SandboxService/StatSandboxFile", `{"id":"ID","path":"/etc"}`, sandbox},
+		{"SandboxService/MakeSandboxDir", `{"id":"ID","path":"/x"}`, sandbox},
+		{"SandboxService/DeleteSandboxFile", `{"id":"ID","path":"/x"}`, sandbox},
+		{"SandboxService/ExposeSandboxPort", `{"id":"ID","port":80}`, sandbox},
+		{"SandboxService/CloseSandboxPort", `{"id":"ID","port":80}`, sandbox},
+		{"SandboxService/DestroySandbox", `{"id":"ID"}`, sandbox},
 	} {
 		status, real := f.call(stranger, c.procedure, strings.Replace(c.body, "ID", c.id, 1))
 		missing, invented := f.call(stranger, c.procedure, strings.Replace(c.body, "ID", nothing, 1))
@@ -66,6 +81,27 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		if status, body := f.call(member, c.procedure, strings.Replace(c.body, "ID", c.id, 1)); !strings.Contains(c.procedure, "/List") && !strings.Contains(c.procedure, "/Get") && status != http.StatusForbidden {
 			t.Errorf("%s of a member: %d %s", c.procedure, status, body)
 		}
+	}
+	// Files and terminals, over HTTP.
+	sandboxes := http.NewServeMux()
+	sandboxes.HandleFunc("GET /api/sandboxes/{sandboxID}/files", SandboxFileHandler(f.app, f.system))
+	sandboxes.HandleFunc("GET /api/sandboxes/{sandboxID}/terminal", SandboxTerminalHandler(f.app, f.system))
+	for _, c := range []struct {
+		token, id string
+		want      int
+	}{{stranger, sandbox, 404}, {stranger, nothing, 404}, {member, sandbox, 403}, {"", sandbox, 401}, {owner, sandbox, 503}} { // The node is not connected.
+		for _, what := range []string{"/files?path=/etc/passwd", "/terminal"} {
+			request := httptest.NewRequest(http.MethodGet, "/api/sandboxes/"+c.id+what, nil)
+			request.Header.Set("Authorization", "Bearer "+c.token)
+			response := httptest.NewRecorder()
+			sandboxes.ServeHTTP(response, request)
+			if response.Code != c.want {
+				t.Errorf("%s: %d %s, want %d", what, response.Code, response.Body, c.want)
+			}
+		}
+	}
+	if err := db.DeleteNode(f.ctx, f.app, f.org, node, db.AuditActor{}); err == nil || !strings.Contains(err.Error(), "sandbox lab") {
+		t.Errorf("a node with a sandbox can be removed: %v", err)
 	}
 	// An environment of another organization, for an app of its own.
 	theirs, err := db.CreateProject(f.ctx, f.app, other, "theirs", db.AuditActor{})

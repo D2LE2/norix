@@ -58,6 +58,9 @@ message Node {
   bool automatic_image_cleanup = 23;
   // Unset: the agent has not measured it.
   DiskUse disk_use = 24;
+  // The isolation that its sandboxes can have: container, gvisor (#387). Empty: it cannot run them.
+  repeated string sandbox_tiers = 25;
+  string gvisor_version = 26;
 }
 
 // What fills the disk of a node, measured from time to time and approximate: images share parts (#732).
@@ -89,6 +92,9 @@ message CordonNodeResponse {
 message DrainNodeRequest {
   string node_id = 1;
   bool draining = 2;
+  // A sandbox cannot move. Without this, the ones of the node stay until their time ends; with it, they are
+  // destroyed now, with their files (#401).
+  bool destroy_sandboxes = 3;
 }
 
 message DrainNodeResponse {

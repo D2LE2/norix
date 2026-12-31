@@ -16,18 +16,19 @@ use tokio::process::Command;
 use tokio::sync::{mpsc, oneshot, Mutex};
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::handshake::{client::generate_key, derive_accept_key};
-use tokio_tungstenite::tungstenite::protocol::Role;
+use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 use tracing::{debug, info, warn};
 
 use crate::client::{AgentClient, NodeState};
 
-type Socket = WebSocketStream<reqwest::Upgraded>;
+pub(crate) type Socket = WebSocketStream<reqwest::Upgraded>;
 type Sink = Arc<Mutex<SplitSink<Socket, Message>>>;
 
+const LARGEST: usize = 128 << 20;
 /// The panel sends a ping every 30 seconds: with no news in this time, the connection is lost.
-const SILENCE: Duration = Duration::from_secs(90);
+pub(crate) const SILENCE: Duration = Duration::from_secs(90);
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -96,7 +97,7 @@ pub async fn run_bridge(client: AgentClient, state: Arc<Mutex<NodeState>>, engin
     let mut last = String::new();
     loop {
         let token = state.lock().await.node_token.clone();
-        match connect(&client, &token).await {
+        match connect(&client, "shell-ws", &token).await {
             Ok(Some(socket)) => {
                 info!("web terminal connected to the panel");
                 last.clear();
@@ -123,13 +124,17 @@ pub async fn run_bridge(client: AgentClient, state: Arc<Mutex<NodeState>>, engin
     }
 }
 
-/// `None` when the panel has the web terminal off.
-async fn connect(client: &AgentClient, token: &str) -> Result<Option<Socket>> {
+/// `None` when the panel has it off, or is older than this agent.
+pub(crate) async fn connect(
+    client: &AgentClient,
+    path: &str,
+    token: &str,
+) -> Result<Option<Socket>> {
     let key = generate_key();
-    let response = client.open_shell(token, &key).await?;
+    let response = client.open_socket(path, token, &key).await?;
     match response.status().as_u16() {
         101 => {}
-        412 => return Ok(None),
+        404 | 412 => return Ok(None),
         status => {
             let body = response.text().await.unwrap_or_default();
             bail!(
@@ -145,8 +150,12 @@ async fn connect(client: &AgentClient, token: &str) -> Result<Option<Socket>> {
         "the answer is not from a WebSocket: is there a proxy that does not let them through?"
     );
     let stream = response.upgrade().await.context("open the WebSocket")?;
+    // The list of the sandboxes of a node comes in one message, and it can be large.
+    let config = WebSocketConfig::default()
+        .max_message_size(Some(LARGEST))
+        .max_frame_size(Some(LARGEST));
     Ok(Some(
-        WebSocketStream::from_raw_socket(stream, Role::Client, None).await,
+        WebSocketStream::from_raw_socket(stream, Role::Client, Some(config)).await,
     ))
 }
 
@@ -389,7 +398,10 @@ mod tests {
                 }
             }
         });
-        let socket = connect(&client, "secret").await.unwrap().unwrap();
+        let socket = connect(&client, "shell-ws", "secret")
+            .await
+            .unwrap()
+            .unwrap();
         let bridge = tokio::spawn(serve(socket, "docker"));
         timeout(Duration::from_secs(20), panel)
             .await
@@ -414,7 +426,7 @@ mod tests {
                 let answer = format!("HTTP/1.1 {answer}\r\nContent-Length: 9\r\n\r\nbad token");
                 stream.write_all(answer.as_bytes()).await.unwrap();
             });
-            match (connect(&client, "secret").await, reason) {
+            match (connect(&client, "shell-ws", "secret").await, reason) {
                 (Ok(None), None) => {}
                 (Err(error), Some(reason)) => assert_eq!(format!("{error:#}"), reason),
                 (other, _) => panic!("{answer}: {:?}", other.map(|socket| socket.is_some())),

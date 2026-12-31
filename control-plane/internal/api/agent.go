@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -796,6 +797,8 @@ func nodeToProto(node db.Node) *paasv1.Node {
 		DiskAlert:               node.DiskAlert,
 		AutomaticImageCleanup:   node.AutomaticImageCleanup,
 		DiskUse:                 diskUse,
+		SandboxTiers:            node.SandboxTiers,
+		GvisorVersion:           node.GVisorVersion,
 		Role:                    role,
 		Cordoned:                node.Cordoned,
 		Draining:                node.Draining,
@@ -883,12 +886,20 @@ func (service AgentService) DrainNode(ctx context.Context, request *paasv1.Drain
 	if nodeID == "" {
 		return nil, invalidArgument("node_id is required")
 	}
+	if request.GetDestroySandboxes() && !request.GetDraining() {
+		return nil, invalidArgument("destroy_sandboxes needs draining")
+	}
 	warnings := make([]string, 0)
 	if request.GetDraining() {
 		if assigned, err := db.AssignedToNode(ctx, service.pool, identity.OrganizationID, nodeID); err != nil {
 			return nil, internalError("list what the node runs", err)
-		} else if len(assigned) > 0 {
-			warnings = append(warnings, "still on this node: "+strings.Join(assigned, ", "))
+		} else {
+			if request.GetDestroySandboxes() {
+				assigned = slices.DeleteFunc(assigned, func(name string) bool { return strings.HasPrefix(name, "sandbox ") })
+			}
+			if len(assigned) > 0 {
+				warnings = append(warnings, "still on this node: "+strings.Join(assigned, ", "))
+			}
 		}
 		names, err := db.ListStatefulNamesOnNode(ctx, service.pool, identity.OrganizationID, nodeID)
 		if err != nil {
@@ -898,14 +909,24 @@ func (service AgentService) DrainNode(ctx context.Context, request *paasv1.Drain
 			warnings = append(warnings, fmt.Sprintf("%q keeps its data on this node and is not moved: back it up and delete it before you remove the node", name))
 		}
 	}
-	node, err := db.SetNodeDrain(ctx, service.pool, identity.OrganizationID, nodeID, request.GetDraining(), db.AuditActor{
-		UserID: identity.UserID, Email: identity.Email,
-	})
+	actor := db.AuditActor{UserID: identity.UserID, Email: identity.Email}
+	node, err := db.SetNodeDrain(ctx, service.pool, identity.OrganizationID, nodeID, request.GetDraining(), actor)
 	if errors.Is(err, db.ErrPanelServerNode) {
 		return nil, failedPrecondition(err.Error())
 	}
 	if err != nil {
 		return nil, invalidArgument(err.Error())
+	}
+	if request.GetDestroySandboxes() {
+		// Now that no new one can arrive.
+		names, err := db.DestroySandboxesOfNode(ctx, service.pool, identity.OrganizationID, nodeID, actor)
+		if err != nil {
+			return nil, internalError("destroy the sandboxes of the node", err)
+		}
+		if len(names) > 0 {
+			tellSandboxNode(ctx, service.pool, identity.OrganizationID, nodeID)
+			warnings = append(warnings, "destroyed with their files: sandbox "+strings.Join(names, ", sandbox "))
+		}
 	}
 	return &paasv1.DrainNodeResponse{Node: nodeToProto(node), Warnings: warnings}, nil
 }

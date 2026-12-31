@@ -1,103 +1,237 @@
 # Sandboxes
 
-> **Experimental.** Un sandbox es un contenedor en el servidor del panel. No lo uses para código en el que no confías: [por qué](#aislamiento-contenedor-vs-micro-vm).
+> **Beta.** Un sandbox ejecuta comandos separados del resto. Cuánto los separa depende del nodo: [qué protege cada aislamiento](#aislamiento).
 
-Contenedores temporales para comandos puntuales (`#50`). Aplican cuotas y TTL; el panel destruye sandboxes caducados en segundo plano.
+Un sandbox es un ordenador pequeño que vive un rato: lo creas, ejecutas comandos, lees y escribes archivos, abres una terminal o un puerto, y termina solo. Sirve para el código de un asistente, una prueba o algo que no quieres en tu servidor.
 
-## CLI (`norix sandbox`)
+## Empezar
 
-Autentícate con un PAT (`norix login --token …` o `NORIX_TOKEN`).
+Necesitas un nodo con Docker cuyo agent se ejecute como un servicio del servidor ([conectar un nodo](./nodes-agents.md)). Para código en el que no confías, instala también gVisor en él:
 
 ```bash
-# One-shot: crear → ejecutar → destruir (imprime salida; el exit code es el del comando)
-norix sandbox run --project <project-id> -- echo hello
-
-# Sandbox de larga duración
-norix sandbox create --project <project-id> --name lab --ttl 1800 --template python
-norix sandbox exec --id <sandbox-id> -- python -c 'print(1+1)'
-norix sandbox list --project <project-id>
-norix sandbox destroy --id <sandbox-id>
+sudo ./scripts/install-gvisor.sh        # en una copia del repositorio, en el nodo
+sudo systemctl restart norix-agent      # el agent prueba gVisor antes de ofrecerlo
 ```
 
-Flags útiles:
+Después, con la CLI:
 
-| Flag | Se aplica a | Default | Significado |
-|---|---|---|---|
-| `--timeout` | `run`, `exec` | `60` | Tope blando de ejecución en segundos (máximo 600). |
-| `--template` | `run`, `create` | `blank` | Pista de imagen: `python`, `node`, `go`, `container` o `blank`. |
-| `--ttl` | `run`, `create` | `600` (`run`) / `3600` (`create`) | TTL de seguridad por si falla la limpieza. |
-| `--egress` | `run`, `create` | `restricted` | Modo de salida de red del sandbox. |
+```bash
+# Crear, ejecutar y destruir. El código de salida es el del comando.
+norix sandbox run --project <project-id> -- echo hello
 
-Los comandos se ejecutan siempre en un contenedor. La opción `--prefer-microvm` se sigue aceptando, pero no tiene efecto, y la salida lo indica.
+# Uno que se queda
+norix sandbox create --project <project-id> --name lab --ttl 1800 --template python
+norix sandbox exec --id lab -- python -c 'print(1+1)'
+norix sandbox shell --id lab
+norix sandbox cp data.csv lab:/root/
+norix sandbox kill --id lab
+```
 
-Salida JSON: `norix --output json sandbox run …`.
+`--template` es con qué empieza: `blank` (Alpine), `python`, `node` o `go`.
+
+## Aislamiento
+
+| Nivel | Qué hay entre el código y tu servidor | Para código en el que no confías |
+|---|---|---|
+| `gvisor` | Un kernel propio, escrito en Go. El del servidor recibe muy pocas llamadas | Sí, con los [límites de abajo](#lo-que-no-protege) |
+| `container` | El kernel del servidor, con menos permisos y el filtro de Docker | No |
+| micro-VM | Una máquina virtual | Todavía no: v1.3.0 |
+
+Lo pides al crear el sandbox (`isolation`):
+
+| Valor | Recibes |
+|---|---|
+| `best-available` (por defecto) | gVisor si un nodo lo tiene y, si no, un contenedor. En un panel [para otras personas](./hosted-mode.md), solo gVisor |
+| `require-gvisor` | gVisor, o un error que dice qué falta |
+| `allow-container` | Lo mismo que `best-available`, también en un panel para otras personas |
+| `require-microvm` | Un error, hasta la v1.3.0 |
+
+Norix nunca lo baja sin decirlo. El sandbox indica cuál tiene en `tier`, y uno que empezó con un nivel nunca vuelve a arrancar con otro.
+
+En todos los niveles: nada del servidor dentro (ni carpetas, ni dispositivos, ni el socket de Docker), ningún poder de root más allá de los normales para archivos y usuarios, y límites de memoria, procesadores, procesos, disco y tiempo.
+
+### Lo que no protege
+
+Los detalles, con la prueba de cada uno: [modelo de amenazas](../../threat-model-sandboxes.es.md).
+
+- gVisor hace una fuga mucho más difícil, no imposible. Para código de personas que quieren atacarte, usa nodos solo para sandboxes, sin nada más que importe.
+- El tiempo del procesador se comparte: un sandbox puede medir si el servidor está ocupado.
+- Lo que un sandbox puede alcanzar, también lo puede enviar. Si le das un secreto y una dirección, su código puede enviar el secreto allí.
+- Quien administra el panel, o controla el nodo, puede leer lo que hay en sus sandboxes.
+
+## La vida de un sandbox
+
+```mermaid
+stateDiagram-v2
+    [*] --> creating
+    creating --> running
+    running --> stopping: parar, o nadie lo usa
+    stopping --> stopped
+    stopped --> creating: arrancar
+    creating --> failed
+    running --> failed: demasiado disco o memoria
+    failed --> creating: arrancar
+    running --> expired: se acaba su tiempo
+    stopped --> expired
+    expired --> [*]
+    running --> deleted: destruir
+    stopped --> deleted
+    deleted --> [*]
+```
+
+- **Parado** (`stopped`): sus archivos se quedan y sus programas terminan. No usa memoria del nodo, solo disco.
+- **Caducado o borrado** (`expired`, `deleted`): sus archivos ya no existen y su nombre queda libre.
+- `ttl_seconds` cuenta desde que se crea, también mientras está parado. `ExtendSandbox` le da más tiempo, como mucho 7 días desde ahora.
+- `idle_timeout_seconds` lo para cuando nadie ha ejecutado un comando, movido un archivo, abierto una terminal o visitado un puerto durante ese tiempo.
+- Cuando el panel o el agent arrancan de nuevo, los sandboxes siguen. Si el nodo pierde el panel, siguen en marcha y cada uno termina igualmente a su hora.
+- Un sandbox no puede pasar a otro nodo. **Al vaciar un nodo**, sus sandboxes se quedan hasta que acaba su tiempo, y Norix dice cuáles son. Para no esperar, `norix nodes drain <nodo> --destroy-sandboxes` los destruye con sus archivos (`destroy_sandboxes` en la API).
+
+## Internet
+
+Un sandbox nuevo no alcanza **nada**: ni internet, ni tus redes, ni el nodo, ni otros sandboxes. Abres lo que necesita, al crearlo o después, con `egress_mode` y `egress_allow`:
+
+| `egress_mode` | Alcanza |
+|---|---|
+| `restricted` (por defecto) | Solo lo que hay en `egress_allow`. Vacío: nada |
+| `open` | Todo internet |
+| `deny` | Nada |
+
+En `egress_allow`: `example.com`, `*.example.com` (los nombres por debajo, no él mismo), `203.0.113.7` o `203.0.113.0/24`, y cualquiera de ellos con un puerto, `example.com:443`.
+
+- Las reglas están en el nodo, fuera del sandbox: sus programas no pueden cambiarlas, hagan lo que hagan dentro.
+- Su único DNS es el de Norix, que no responde a los nombres no permitidos. Así tampoco se pueden sacar datos escondidos en nombres.
+- Un nombre abre las direcciones que tiene. Donde muchos sitios comparten una dirección (una CDN), los demás de esa dirección también quedan abiertos.
+- **Las redes privadas están siempre cerradas**, también con `open`, y también cuando un nombre público apunta a ellas. La única excepción es una dirección con su puerto, como un modelo en tu oficina: `192.168.1.20:11434`. No se pueden abrir las direcciones del nodo ni los datos de la nube (`169.254.169.254`). Si añades la dirección y el puerto del panel, sigue cerrado.
+
+Si el agent no puede escribir estas reglas (se ejecuta en un contenedor, o el nodo no tiene `nftables`), sus sandboxes no tienen ninguna red, y Norix lo dice cuando pides una.
+
+## Secretos
+
+`env` son variables normales. `secrets` también son variables, pero Norix las guarda cifradas y no las vuelve a mostrar: solo sus nombres. Llegan a los programas que arrancas, y no están en la imagen, la descripción ni los registros del contenedor.
+
+## Archivos y terminal
+
+`norix sandbox cp` y `norix sandbox shell` lo hacen por ti. Sin la CLI, los archivos van por HTTP, así que pueden ser tan grandes como el disco del sandbox:
+
+```bash
+curl -H "Authorization: Bearer $NORIX_TOKEN" -T data.csv "$PANEL/api/sandboxes/<id>/files?path=/root/data.csv"
+curl -H "Authorization: Bearer $NORIX_TOKEN" -o out.csv "$PANEL/api/sandboxes/<id>/files?path=/root/out.csv"
+```
+
+Un archivo aparece completo o no aparece: una copia que se corta deja el de antes. `mode=755` fija sus permisos.
+
+La terminal es un WebSocket, `/api/sandboxes/<id>/terminal`. El primer mensaje es texto con el tamaño, `{"columns":80,"rows":24}`; envíalo otra vez cuando cambie. Las teclas y la salida son mensajes binarios. Al final llega `{"exit":0}`, o `{"error":"…","code":"…"}`.
+
+**Si se corta la conexión**, el programa sigue. La CLI se conecta otra vez sola, durante 10 minutos, y enseña lo que te perdiste. Para dejar una terminal abierta y volver, también desde otro ordenador, dale un nombre:
+
+```bash
+norix sandbox shell --id lab --session work
+```
+
+- Sin nadie, su programa sigue una hora más. No cuenta como uso para `idle_timeout_seconds`.
+- Guarda los últimos 128 KiB de lo que escribió el programa. Un sandbox tiene como mucho 8 de estas terminales.
+- Una persona cada vez: se queda con ella quien la abre en último lugar.
+- Se pierde si el sandbox se para, o si el agent del nodo arranca de nuevo, como en una actualización.
+
+En el WebSocket, pon el nombre en el primer mensaje, `{"columns":80,"rows":24,"session":"work"}`. La respuesta es texto, `{"session":"work","at":0}`: dónde empieza la salida que viene, en bytes desde que arrancó el programa. Para volver teniendo ya una parte, añade cuánto tienes, `"seen":5120`; si la terminal ha terminado, es un error y no una nueva. Sin nombre, el programa termina con la conexión.
+
+## Agentes de programación
+
+Un agente de programación ejecuta comandos sin preguntar. En un sandbox no puede tocar tu servidor, y solo alcanza su modelo y lo que permitas:
+
+```bash
+norix sandbox agents                      # Los que hay, y la clave que necesita cada uno
+export ANTHROPIC_API_KEY=…
+norix sandbox create --project <project-id> --name helper --agent freehand --secret ANTHROPIC_API_KEY --ttl 86400
+norix sandbox shell --id helper           # La primera vez instala el agente; después lo abre
+norix sandbox shell --id helper -- sh     # Una terminal normal, para mirar lo que hizo
+```
+
+- **El agente puede leer su propia clave**, y podría escribirla en lo que envía a su modelo. Usa una clave solo para esto, con un límite de gasto.
+- Mientras se instala, también alcanza los sitios de donde viene (`pypi.org`, `deb.debian.org`…), sin la clave. Después se cierran.
+- Para que pueda clonar un repositorio o instalar paquetes, añade `--allow github.com:443` al crearlo, o usa `norix sandbox egress` después.
+- Sus sesiones se quedan mientras exista el sandbox, también parado. **Destruir el sandbox borra su trabajo, sus sesiones y su clave.** Copia lo que quieras conservar.
+
+Norix no hace estos agentes ni los lleva dentro: cada sandbox instala el suyo desde sus autores. FreeHand está en fase alfa. Hemos comprobado cómo abre Norix un agente con uno de nuestras pruebas; FreeHand y Aider en sí todavía no se han probado aquí.
+
+También puede estar el tuyo: un archivo por agente en una carpeta del panel, y su ruta en `NORIX_SANDBOX_AGENTS_DIR`. [Los de Norix](../../../control-plane/internal/sandboxagents/agents) sirven de ejemplo. Si un archivo está mal, la lista dice cuál y qué campo.
+
+## Puertos
+
+Un programa del sandbox puede tener una dirección: `https://8080-<id>.<tu dominio>`. Antes, da al panel un dominio solo para esto, con un comodín:
+
+1. En tu DNS, `*.sandbox.example.com` hacia el servidor del panel.
+2. En el proxy del panel, un certificado para `*.sandbox.example.com`, y todo ello hacia el panel con su `Host`.
+3. `NORIX_SANDBOX_DOMAIN=sandbox.example.com` en el panel, y arráncalo de nuevo.
+
+No uses un nombre por debajo del dominio del panel si puedes elegir: lo que responde ahí es código que nadie ha revisado.
+
+| `access` | Quién entra |
+|---|---|
+| `token` (por defecto) | Quien tiene su token: `?norix_token=…` una vez en un navegador, o la cabecera `X-Norix-Token` |
+| `public` | Cualquiera con la dirección |
+| `private` | Un administrador, con un token de acceso del panel en `X-Norix-Token` |
+
+La dirección se cierra con el sandbox. Al cerrar un puerto, o al abrirlo otra vez con otro acceso u otro token, las visitas que hay terminan en unos segundos. El programa tiene que escuchar en todas sus direcciones (`0.0.0.0`), no solo en `127.0.0.1`.
 
 ## API
 
-Connect JSON (misma auth que el resto del panel):
+Connect JSON en `/api/v1.SandboxService/…`, con los mismos tokens de acceso que el resto del panel. [Todos los métodos y campos](../../reference/sandbox-api.md) (en inglés).
 
-- `v1.SandboxService/ListSandboxes`
-- `v1.SandboxService/CreateSandbox`
-- `v1.SandboxService/ExecSandbox` (`timeoutSeconds` opcional)
-- `v1.SandboxService/DestroySandbox`
-- `v1.SandboxService/RunSandbox` — create → exec → destroy en una llamada
+Los errores tienen el código y el mensaje habituales de Connect, y un detalle `v1.SandboxError` con un motivo que no cambia:
 
-Las cuotas blandas de equipo (`max_sandboxes`, CPU, memoria) responden `FailedPrecondition` si se superan. Los topes duros de entorno (`NORIX_MAX_*`) siguen aplicando.
-
-## Aislamiento: contenedor vs micro-VM
-
-| Runtime | Cuándo |
+| Motivo | Qué hacer |
 |---|---|
-| **container** (docker/nerdctl) | Siempre. Un contenedor por sandbox, sin red salvo con salida a internet `open` |
-| **microvm** | Todavía no disponible para sandboxes. La micro-VM arranca, pero no puede recibir tu comando ([#342](https://github.com/D2LE2/norix/issues/342)) |
+| `INVALID` | Corrige la petición |
+| `NOT_FOUND` | No existe, o es de otra organización |
+| `QUOTA` | Tu equipo está en su límite |
+| `NO_NODE` | Conecta un nodo, reanúdalo o libera memoria |
+| `ISOLATION` | Instala gVisor en un nodo, o pide menos |
+| `NODE_OFFLINE` | Prueba otra vez cuando vuelva el nodo |
+| `NOT_RUNNING` | Arráncalo, o crea otro |
+| `START` | El nodo no pudo arrancarlo: el mensaje dice por qué |
+| `FILE` | El archivo no existe, o no se puede leer o escribir |
+| `UNSUPPORTED` | No está en esta versión, o no en este nodo |
 
-Un contenedor comparte el kernel del servidor. No uses los sandboxes para código en el que no confías.
-
-### Dónde se ejecutan y qué puede salir mal
-
-Un sandbox se ejecuta en el Docker del **servidor del panel**, nunca en otro nodo. Ese servidor tiene la base de datos y las claves de Norix, así que es el que corre el riesgo:
-
-| Si | Entonces |
-|---|---|
-| Un programa sale de su contenedor | Está en el servidor del panel, con todo lo que Norix sabe |
-| El panel tiene el socket de Docker, que los sandboxes necesitan | Quien controle el panel controla también ese servidor. Por eso el instalador no se lo da: consulta [socket de Docker](./docker-socket.md) |
-| Un sandbox usa toda su CPU y su memoria | Sus límites lo paran, pero comparte el servidor con el panel |
-
-Lo que reduce el riesgo, en todos los sandboxes. La CI comprueba cada punto desde dentro del contenedor:
-
-- Nada del servidor dentro: ni carpetas, ni dispositivos, ni el socket de Docker.
-- Sin más permisos de root que los habituales para ficheros y usuarios, y sin forma de conseguir más.
-- El filtro de Docker para las llamadas peligrosas al kernel (seccomp), aunque lo hayas apagado para otros contenedores.
-- Sin red, si no la pides.
-- Límites de memoria, procesadores, procesos y disco, y un final para cada uno. El panel mira el disco cada 30 segundos y borra el sandbox que ha escrito demasiado, así que puede pasarse del límite un momento.
-- Con `NORIX_SANDBOX_READ_ONLY=1`, el sandbox solo puede escribir en `/tmp` y `/root`, en memoria. Entonces no puede instalar paquetes del sistema.
-
-Da el rol de administrador, que es el que los crea, solo a personas de confianza.
-
-Si los usas en un servidor importante: deja el panel en una máquina propia sin apps, no los actives si varios clientes comparten el panel, y mira lo que queda con `docker ps -a --filter label=norix.sandbox=1`.
-
-Los sandboxes todavía no usan **KVM** (`/dev/kvm`). Es solo para [apps en una micro-VM](./microvm-isolation.md), en el nodo donde se ejecutan.
+Solo los propietarios y administradores crean y usan sandboxes. El resto del equipo ve la lista.
 
 ## Límites
 
 | Ajuste | Por defecto | Máximo |
 |---|---|---|
-| CPU | 1 | 64 |
+| Procesadores | 1 | 64 |
 | Memoria | 512 MB | 262144 MB |
-| TTL | 1 hora | 7 días |
-| Salida de un comando | | 1 MiB; el resto se descarta |
-| Procesos | | 512 |
-| Disco | 5 GB para todo lo que escribe, y para un archivo | `NORIX_SANDBOX_DISK_MB` |
+| Tiempo | 1 hora | 7 días |
+| Disco | `NORIX_SANDBOX_DISK_MB` del panel (5120) | El mismo |
+| Procesos | 512 | 512 |
+| Puertos abiertos | | 16 |
+| Salida de `ExecSandbox` | | 1 MiB. `StreamExecSandbox` no tiene límite |
 
-- Los sandboxes se ejecutan en el servidor del panel y necesitan Docker allí. Si el panel no tiene acceso a Docker, crear un sandbox falla. Consulta [socket de Docker](./docker-socket.md).
-- El contenedor se elimina al destruir el sandbox, y termina solo cuando acaba el TTL.
-- Un comando que tarda demasiado se detiene y devuelve el código de salida 124. Los programas que deje en segundo plano pueden seguir hasta que acabe el sandbox.
-- `NORIX_SANDBOX_WARM_POOL_SIZE` mantiene algunos sandboxes arrancados por organización, para que los nuevos con los ajustes por defecto estén listos antes. Consumen memoria todo el tiempo. El valor por defecto es 0.
+- El nodo mira el disco cada 15 segundos y para el sandbox que ha escrito demasiado, así que puede pasarse un momento.
+- `ExecSandbox` termina a los 60 segundos, o a los `timeout_seconds`, como mucho 600. El código de salida es entonces 124. `StreamExecSandbox` no tiene límite si no le das uno.
+- Cuando el cliente se va, su comando termina (una [terminal con nombre](#archivos-y-terminal) no). Para dejar un programa en marcha, arráncalo en segundo plano (`nohup … &`).
+- La cuota de un equipo (sandboxes, procesadores, memoria) cuenta también los que están parados.
 
-Override de timeout en el panel: `NORIX_SANDBOX_EXEC_TIMEOUT` (segundos o duración Go, p.ej. `90s`).
+## Sin un nodo: en el servidor del panel
 
-## Panel
+Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acceso a [Docker](./docker-socket.md), se ejecuta allí, como contenedor. Solo funcionan los comandos: sin terminal, archivos, puertos, parar, ni reglas para internet (solo todo o nada). Ese servidor tiene la base de datos y las claves de Norix, así que no lo hagas con código en el que no confías. Un panel para otras personas nunca lo hace.
 
-**Sandboxes** enseña los que todavía existen y cuánto tiempo le queda a cada uno. Para crear uno, escribe un nombre y elige con qué empieza (vacío, Python, Node.js o Go) y cuándo se borra. No tiene internet, y usa 1 procesador y 512 MB; para otros valores, usa la CLI. Su página da el comando para ejecutar algo dentro.
+`NORIX_SANDBOX_WARM_POOL_SIZE`, `NORIX_SANDBOX_READ_ONLY` y `NORIX_SANDBOX_EXEC_TIMEOUT` son de estos sandboxes; el último es también el límite de `ExecSandbox` en los nodos.
 
-Si el panel no tiene acceso a Docker, la página lo dice antes de crear nada. Así empieza la instalación con Docker: consulta [socket de Docker](./docker-socket.md).
+## Ajustes
+
+| Dónde | Variable | Qué hace |
+|---|---|---|
+| Panel | `NORIX_SANDBOX_DISK_MB` | Lo que puede escribir cada sandbox |
+| Panel | `NORIX_SANDBOX_DOMAIN` | El dominio de los puertos |
+| Panel | `NORIX_SANDBOX_AGENTS_DIR` | Una carpeta con tus propios agentes de programación |
+| Agent | `NORIX_SANDBOX_DNS` | El servidor DNS al que pregunta el agent. Sin él, los del nodo |
+
+## Problemas
+
+| Ves | Entonces |
+|---|---|
+| "no node can run sandboxes now" | El agent del nodo es de la 1.0.0, o su Docker no responde. [Actualízalo](./nodes-agents.md) |
+| "no node has gVisor" después de instalarlo | Mira el registro del agent (`journalctl -u norix-agent`): dice qué no pasó su prueba |
+| "no node can limit the internet of a sandbox" | Instala `nftables` en el nodo y ejecuta el agent como servicio, no en un contenedor |
+| Un nombre no funciona, y está permitido | El programa puede tener su propio DNS (DNS sobre HTTPS). Usa el del sistema |

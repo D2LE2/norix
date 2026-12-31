@@ -1,0 +1,805 @@
+//! The network of the sandboxes (#405): closed, and opened only to what the panel says.
+//!
+//! All of them are in one bridge where Docker does not let one reach another. The rules are of the server,
+//! so nothing that runs inside can change them. A name like `example.com` works because this is also their
+//! DNS: it answers only the allowed names, and opens their addresses before it answers.
+
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result};
+use tokio::net::UdpSocket;
+use tokio::sync::{Mutex, Semaphore};
+use tracing::{debug, warn};
+
+use crate::egress::run;
+
+pub(crate) const NETWORK: &str = "norix-sandboxes";
+const BRIDGE: &str = "norix-sbx0";
+/// The first one that no other network of the server uses.
+const SUBNETS: [&str; 4] = [
+    "10.213.0.0/20",
+    "10.214.0.0/20",
+    "10.87.0.0/20",
+    "172.29.0.0/20",
+];
+/// Programs keep the address of a name for longer than its DNS says.
+const SHORTEST: u32 = 300;
+/// Each new address writes the rules of all the sandboxes again.
+const MOST_FOUND: usize = 1024;
+const MOST_QUESTIONS: usize = 16;
+/// Always closed: this server, the networks around it, and the data of the cloud. The only exception is one
+/// address with its port (`is_exception`).
+const PRIVATE: &str =
+    "{ 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, \
+     192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 }";
+
+#[derive(Debug, Clone, PartialEq)]
+enum Allowed {
+    Range(Ipv4Addr, u8, Option<u16>),
+    /// In lower case. With `true`, only the names below it.
+    Name(String, bool, Option<u16>),
+}
+
+/// `example.com`, `*.example.com`, `203.0.113.0/24`, and any of them with `:443`.
+fn parse_allowed(text: &str) -> Option<Allowed> {
+    let text = text.trim().to_ascii_lowercase();
+    let (host, port) = match text.rsplit_once(':') {
+        Some((host, port)) => (host, Some(port.parse::<u16>().ok().filter(|p| *p > 0)?)),
+        None => (text.as_str(), None),
+    };
+    let (address, prefix) = match host.split_once('/') {
+        Some((address, prefix)) => (address, prefix.parse::<u8>().ok().filter(|p| *p <= 32)?),
+        None => (host, 32),
+    };
+    if let Ok(ip) = address.parse::<Ipv4Addr>() {
+        return Some(Allowed::Range(ip, prefix, port));
+    }
+    let (name, below) = match host.strip_prefix("*.") {
+        Some(name) => (name, true),
+        None => (host, false),
+    };
+    let good = |part: &str| {
+        !part.is_empty()
+            && part.len() < 64
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    };
+    (name.contains('.') && name.len() < 254 && name.split('.').all(good))
+        .then(|| Allowed::Name(name.into(), below, port))
+}
+
+/// One address of a private network with its port, such as a model in the office. The panel lets only an
+/// administrator add it.
+fn is_exception(to: Ipv4Addr, prefix: u8, port: Option<u16>) -> bool {
+    let [a, b, ..] = to.octets();
+    prefix == 32 && port.is_some() && (to.is_private() || a == 100 && (64..128).contains(&b))
+}
+
+/// Whether an exception is the panel, in the same private network as this node.
+async fn is_panel(item: &Allowed, panel: &str) -> Result<bool> {
+    let Allowed::Range(to, prefix, port @ Some(number)) = item else {
+        return Ok(false);
+    };
+    if !is_exception(*to, *prefix, *port) {
+        return Ok(false);
+    }
+    let url = reqwest::Url::parse(panel).context("the address of the panel")?;
+    let host = url.host_str().context("the address of the panel")?;
+    let port = url.port_or_known_default().unwrap_or(443);
+    let mut found = tokio::net::lookup_host((host.trim_matches(['[', ']']), port))
+        .await
+        .context("look for the address of the panel")?;
+    Ok(found.any(|address| address == SocketAddr::from((*to, *number))))
+}
+
+#[derive(Debug, Clone)]
+struct Member {
+    ip: Ipv4Addr,
+    open: bool,
+    allowed: Vec<Allowed>,
+    /// Addresses of the names, with the port, until when.
+    found: HashMap<(Ipv4Addr, Option<u16>), Instant>,
+    /// Its questions to the DNS at the same time.
+    questions: Arc<Semaphore>,
+}
+
+impl Member {
+    /// `None`: this name is not allowed. Else, the ports that it can use.
+    fn ports_of(&self, name: &str) -> Option<Vec<Option<u16>>> {
+        if self.open {
+            return Some(Vec::new());
+        }
+        let ports: Vec<Option<u16>> = self
+            .allowed
+            .iter()
+            .filter_map(|item| match item {
+                Allowed::Name(host, below, port) => {
+                    let matches = if *below {
+                        name.strip_suffix(host.as_str())
+                            .is_some_and(|rest| rest.ends_with('.'))
+                    } else {
+                        name == host
+                    };
+                    matches.then_some(*port)
+                }
+                Allowed::Range(..) => None,
+            })
+            .collect();
+        (!ports.is_empty()).then_some(ports)
+    }
+}
+
+type Members = Arc<Mutex<HashMap<String, Member>>>;
+
+pub(crate) struct Network {
+    gateway: Ipv4Addr,
+    prefix: u8,
+    resolv: PathBuf,
+    /// The address of the panel. It is never an exception.
+    panel: String,
+    members: Members,
+}
+
+fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
+    let now = Instant::now();
+    let (mut any, mut ports) = (Vec::new(), Vec::new());
+    let (mut exceptions, mut public) = (String::new(), String::new());
+    for member in members.values() {
+        let ip = member.ip;
+        for ((to, port), until) in &member.found {
+            let left = until.saturating_duration_since(now).as_secs();
+            if left > 0 {
+                match port {
+                    Some(port) => ports.push(format!("{ip} . {to} . {port} timeout {left}s")),
+                    None => any.push(format!("{ip} . {to} timeout {left}s")),
+                }
+            }
+        }
+        for item in &member.allowed {
+            if let Allowed::Range(to, prefix, port) = item {
+                let rules = if is_exception(*to, *prefix, *port) {
+                    &mut exceptions
+                } else {
+                    &mut public
+                };
+                let port = port.map(|p| format!(" meta l4proto {{ tcp, udp }} th dport {p}"));
+                rules.push_str(&format!(
+                    "    iifname {BRIDGE} ip saddr {ip} ip daddr {to}/{prefix}{} accept\n",
+                    port.unwrap_or_default()
+                ));
+            }
+        }
+        if member.open {
+            public.push_str(&format!("    iifname {BRIDGE} ip saddr {ip} accept\n"));
+        }
+    }
+    let elements = |items: Vec<String>| match items.len() {
+        0 => String::new(),
+        _ => format!(" elements = {{ {} }}", items.join(", ")),
+    };
+    // `table` first, so that `delete` works when the table does not exist.
+    format!(
+        "table inet norix_sandbox\ndelete table inet norix_sandbox\ntable inet norix_sandbox {{
+  set names {{ type ipv4_addr . ipv4_addr; flags timeout;{} }}
+  set ports {{ type ipv4_addr . ipv4_addr . inet_service; flags timeout;{} }}
+  chain forward {{
+    type filter hook forward priority -10; policy accept;
+    iifname != {BRIDGE} oifname != {BRIDGE} accept
+    iifname {BRIDGE} oifname {BRIDGE} drop
+    ct direction reply accept
+{exceptions}    iifname {BRIDGE} ip daddr {PRIVATE} reject with icmpx type admin-prohibited
+    iifname {BRIDGE} ip saddr . ip daddr @names accept
+    iifname {BRIDGE} meta l4proto {{ tcp, udp }} ip saddr . ip daddr . th dport @ports accept
+{public}    reject with icmpx type admin-prohibited
+  }}
+  chain input {{
+    type filter hook input priority -10; policy accept;
+    iifname != {BRIDGE} accept
+    ct direction reply accept
+    ip daddr {gateway} udp dport 53 accept
+    reject with icmpx type admin-prohibited
+  }}
+}}\n",
+        elements(any),
+        elements(ports),
+    )
+}
+
+async fn write_rules(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> Result<()> {
+    run("nft", &["-f", "-"], Some(&render(members, gateway)), false).await?;
+    Ok(())
+}
+
+async fn docker(args: &[&str]) -> Result<String> {
+    Ok(run("docker", args, None, false).await?.trim().to_string())
+}
+
+impl Network {
+    pub(crate) async fn start(workdir: &Path, panel: &str) -> Result<Self> {
+        // Without the rights for this, there is no network at all.
+        run("nft", &["list", "tables"], None, false).await?;
+        let format = "{{range .IPAM.Config}}{{.Subnet}} {{.Gateway}}{{end}}";
+        let mut found = docker(&["network", "inspect", "-f", format, NETWORK]).await;
+        if found.is_err() {
+            let mut last = Ok(String::new());
+            for subnet in SUBNETS {
+                let gateway = subnet.replace(".0/20", ".1");
+                last = docker(&[
+                    "network",
+                    "create",
+                    "--subnet",
+                    subnet,
+                    "--gateway",
+                    &gateway,
+                    "-o",
+                    &format!("com.docker.network.bridge.name={BRIDGE}"),
+                    "-o",
+                    "com.docker.network.bridge.enable_icc=false",
+                    "--label",
+                    "norix.sandboxes=1",
+                    NETWORK,
+                ])
+                .await;
+                if last.is_ok() {
+                    break;
+                }
+            }
+            last.context("create the network of the sandboxes")?;
+            found = docker(&["network", "inspect", "-f", format, NETWORK]).await;
+        }
+        let text = found?;
+        let (subnet, gateway) = text
+            .split_once(' ')
+            .context("read the network of the sandboxes")?;
+        let prefix = subnet.split_once('/').and_then(|(_, p)| p.parse().ok());
+        let network = Self {
+            gateway: gateway.parse().context("the gateway of the sandboxes")?,
+            prefix: prefix.context("the size of the network of the sandboxes")?,
+            resolv: workdir.join("sandbox-resolv.conf"),
+            panel: panel.into(),
+            members: Members::default(),
+        };
+        // Closed for the ones that are running since before this agent.
+        write_rules(&HashMap::new(), network.gateway).await?;
+        std::fs::write(&network.resolv, format!("nameserver {}\n", network.gateway))?;
+        let socket = UdpSocket::bind((network.gateway, 53))
+            .await
+            .with_context(|| format!("the DNS of the sandboxes, on {}:53", network.gateway))?;
+        tokio::spawn(serve_dns(
+            Arc::new(socket),
+            Arc::clone(&network.members),
+            network.gateway,
+        ));
+        Ok(network)
+    }
+
+    /// Opens what this sandbox can reach, and says how to connect its container.
+    pub(crate) async fn allow(
+        &self,
+        id: &str,
+        mode: &str,
+        allow: &[String],
+    ) -> Result<Vec<String>> {
+        let mut allowed = Vec::new();
+        if mode == "restricted" {
+            for text in allow {
+                let item =
+                    parse_allowed(text).with_context(|| format!("\"{text}\" is not an address"))?;
+                if is_panel(&item, &self.panel).await? {
+                    warn!(id, address = %text, "a sandbox cannot reach the panel: this address stays closed");
+                    continue;
+                }
+                allowed.push(item);
+            }
+        }
+        let mut members = self.members.lock().await;
+        let ip = match members.get(id) {
+            Some(member) => member.ip,
+            None => self.choose(id, &members).await?,
+        };
+        let same = members.get(id).filter(|old| old.allowed == allowed);
+        let member = Member {
+            ip,
+            open: mode == "open",
+            found: same.map(|old| old.found.clone()).unwrap_or_default(),
+            questions: members.get(id).map_or_else(
+                || Arc::new(Semaphore::new(MOST_QUESTIONS)),
+                |old| Arc::clone(&old.questions),
+            ),
+            allowed,
+        };
+        members.insert(id.into(), member);
+        write_rules(&members, self.gateway).await?;
+        Ok([
+            "--network",
+            NETWORK,
+            "--ip",
+            &ip.to_string(),
+            "-v",
+            &format!("{}:/etc/resolv.conf:ro", self.resolv.display()),
+        ]
+        .map(String::from)
+        .into())
+    }
+
+    /// The address that the container has, or one that nobody has. Stopped ones keep theirs.
+    async fn choose(&self, id: &str, members: &HashMap<String, Member>) -> Result<Ipv4Addr> {
+        let format = "{{index .Config.Labels \"norix.sandbox_id\"}} {{range .NetworkSettings.Networks}}{{with .IPAMConfig}}{{.IPv4Address}}{{end}}{{end}}";
+        let ids = docker(&["ps", "-aq", "--filter", "label=norix.sandbox_id"]).await?;
+        let mut used: Vec<Ipv4Addr> = members.values().map(|member| member.ip).collect();
+        if !ids.is_empty() {
+            let mut args = vec!["inspect", "-f", format];
+            args.extend(ids.split_whitespace());
+            for line in run("docker", &args, None, true).await?.lines() {
+                let (owner, ip) = line.split_once(' ').unwrap_or_default();
+                if let Ok(ip) = ip.trim().parse() {
+                    if owner == id {
+                        return Ok(ip);
+                    }
+                    used.push(ip);
+                }
+            }
+        }
+        let first = u32::from(self.gateway);
+        let last = first | (u32::MAX >> self.prefix);
+        (first + 1..last)
+            .map(Ipv4Addr::from)
+            .find(|ip| !used.contains(ip))
+            .context("the network of the sandboxes is full")
+    }
+
+    /// It keeps its address, and reaches nothing.
+    pub(crate) async fn close(&self, id: &str) {
+        let mut members = self.members.lock().await;
+        if let Some(member) = members.get_mut(id) {
+            member.open = false;
+            member.allowed.clear();
+            member.found.clear();
+            self.write(&members).await;
+        }
+    }
+
+    pub(crate) async fn forget(&self, id: &str) {
+        let mut members = self.members.lock().await;
+        if members.remove(id).is_some() {
+            self.write(&members).await;
+        }
+    }
+
+    /// Whoever loads the firewall of the server again can remove the rules, and without them the sandboxes are
+    /// open.
+    pub(crate) async fn repair(&self) {
+        let table = ["list", "chain", "inet", "norix_sandbox", "input"];
+        if run("nft", &table, None, false).await.is_err() {
+            warn!("somebody removed the network rules of the sandboxes: writing them again");
+            let members = self.members.lock().await;
+            self.write(&members).await;
+        }
+    }
+
+    async fn write(&self, members: &HashMap<String, Member>) {
+        if let Err(error) = write_rules(members, self.gateway).await {
+            warn!(error = %format!("{error:#}"), "could not close the network of a sandbox");
+        }
+    }
+
+    pub(crate) async fn address(&self, id: &str) -> Result<Ipv4Addr> {
+        let members = self.members.lock().await;
+        Ok(members.get(id).context("the sandbox has no network")?.ip)
+    }
+}
+
+/// NORIX_SANDBOX_DNS, or the servers of this machine, also one on itself.
+fn upstream() -> Vec<SocketAddr> {
+    if let Ok(ip) = std::env::var("NORIX_SANDBOX_DNS")
+        .unwrap_or_default()
+        .parse::<IpAddr>()
+    {
+        return vec![SocketAddr::new(ip, 53)];
+    }
+    let text = std::fs::read_to_string("/etc/resolv.conf").unwrap_or_default();
+    text.lines()
+        .filter_map(|line| line.trim().strip_prefix("nameserver"))
+        .filter_map(|ip| ip.trim().parse::<IpAddr>().ok())
+        .map(|ip| SocketAddr::new(ip, 53))
+        .collect()
+}
+
+async fn serve_dns(socket: Arc<UdpSocket>, members: Members, gateway: Ipv4Addr) {
+    let mut buffer = [0u8; 1500];
+    loop {
+        let (count, from) = match socket.recv_from(&mut buffer).await {
+            Ok(received) => received,
+            Err(error) => {
+                debug!(%error, "the DNS of the sandboxes");
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                continue;
+            }
+        };
+        // A sandbox that asks without end does not stop the others.
+        let slot = members
+            .lock()
+            .await
+            .values()
+            .find(|member| IpAddr::V4(member.ip) == from.ip())
+            .and_then(|member| Arc::clone(&member.questions).try_acquire_owned().ok());
+        let Some(slot) = slot else {
+            continue;
+        };
+        let (socket, members, question) = (
+            Arc::clone(&socket),
+            Arc::clone(&members),
+            buffer[..count].to_vec(),
+        );
+        tokio::spawn(async move {
+            let _slot = slot;
+            if let Some(answer) = answer(&question, from.ip(), &members, gateway).await {
+                let _ = socket.send_to(&answer, from).await;
+            }
+        });
+    }
+}
+
+const NO_NAME: u8 = 3;
+const FAILED: u8 = 2;
+
+/// The same question with a result and no records.
+fn refuse(question: &[u8], end: usize, code: u8) -> Vec<u8> {
+    let mut out = question[..end].to_vec();
+    out[2] = 0x80 | (question[2] & 0x01);
+    out[3] = 0x80 | code;
+    out[6..12].fill(0);
+    out
+}
+
+/// The name in lower case, its type, and where the question ends.
+fn parse_question(packet: &[u8]) -> Option<(String, u16, usize)> {
+    if packet.len() < 17 || packet[2] & 0xf8 != 0 || packet[4..6] != [0, 1] {
+        return None;
+    }
+    let (mut at, mut name) = (12, Vec::new());
+    loop {
+        let size = *packet.get(at)? as usize;
+        at += 1;
+        match size {
+            0 => break,
+            1..=63 => {
+                name.push(String::from_utf8_lossy(packet.get(at..at + size)?).to_ascii_lowercase())
+            }
+            _ => return None,
+        }
+        at += size;
+    }
+    let kind = u16::from_be_bytes(packet.get(at..at + 2)?.try_into().ok()?);
+    packet.get(at + 2..at + 4)?;
+    Some((name.join("."), kind, at + 4))
+}
+
+/// The IPv4 addresses of an answer, and how long they are valid.
+fn parse_addresses(packet: &[u8], question_end: usize) -> Option<Vec<(Ipv4Addr, u32)>> {
+    let count = u16::from_be_bytes(packet.get(6..8)?.try_into().ok()?);
+    let (mut at, mut out) = (question_end, Vec::new());
+    for _ in 0..count {
+        loop {
+            let size = *packet.get(at)? as usize;
+            at += 1;
+            if size >= 0xc0 {
+                at += 1;
+                break;
+            }
+            if size == 0 {
+                break;
+            }
+            at += size;
+        }
+        let head = packet.get(at..at + 10)?;
+        let kind = u16::from_be_bytes([head[0], head[1]]);
+        let ttl = u32::from_be_bytes([head[4], head[5], head[6], head[7]]);
+        let size = u16::from_be_bytes([head[8], head[9]]) as usize;
+        let data = packet.get(at + 10..at + 10 + size)?;
+        if let (1, Ok(ip)) = (kind, <[u8; 4]>::try_from(data)) {
+            out.push((Ipv4Addr::from(ip), ttl));
+        }
+        at += 10 + size;
+    }
+    Some(out)
+}
+
+async fn answer(
+    question: &[u8],
+    from: IpAddr,
+    members: &Members,
+    gateway: Ipv4Addr,
+) -> Option<Vec<u8>> {
+    let (name, kind, end) = parse_question(question)?;
+    let (id, ports) = {
+        let members = members.lock().await;
+        let (id, member) = members
+            .iter()
+            .find(|(_, member)| IpAddr::V4(member.ip) == from)?;
+        match member.ports_of(&name) {
+            Some(ports) => (id.clone(), ports),
+            None => return Some(refuse(question, end, NO_NAME)),
+        }
+    };
+    // There is no IPv6 in this network.
+    if kind == 28 {
+        return Some(refuse(question, end, 0));
+    }
+    let Some(reply) = ask(question, end, upstream()).await else {
+        return Some(refuse(question, end, FAILED));
+    };
+    if ports.is_empty() {
+        return Some(reply); // Everything is open.
+    }
+    let found = parse_addresses(&reply, end)?;
+    let mut members = members.lock().await;
+    let member = members.get_mut(&id)?;
+    // The permission can be another one since the question.
+    member.ports_of(&name)?;
+    member.found.retain(|_, until| *until > Instant::now());
+    if member.found.len() + found.len() * ports.len() > MOST_FOUND {
+        return Some(refuse(question, end, FAILED));
+    }
+    let mut new = false;
+    for (ip, ttl) in found {
+        let until = Instant::now() + Duration::from_secs(ttl.clamp(SHORTEST, 86400).into());
+        for port in &ports {
+            new |= member
+                .found
+                .insert((ip, *port), until)
+                .is_none_or(|old| old < Instant::now() + Duration::from_secs(60));
+        }
+    }
+    if new {
+        if let Err(error) = write_rules(&members, gateway).await {
+            warn!(error = %format!("{error:#}"), %name, "could not open the address of a name");
+            return Some(refuse(question, end, FAILED));
+        }
+    }
+    Some(reply)
+}
+
+/// Each server has two seconds.
+async fn ask(question: &[u8], end: usize, servers: Vec<SocketAddr>) -> Option<Vec<u8>> {
+    // Another number than the one that the sandbox chose: who knows it can send a false answer first.
+    let mut sent = question.to_vec();
+    sent[..2].copy_from_slice(&crate::compose_model::random_bytes(2).ok()?);
+    for server in servers {
+        let asked = async {
+            let local: SocketAddr = if server.is_ipv4() {
+                ([0, 0, 0, 0], 0).into()
+            } else {
+                ([0u16; 8], 0).into()
+            };
+            let socket = UdpSocket::bind(local).await?;
+            socket.connect(server).await?;
+            socket.send(&sent).await?;
+            let mut buffer = vec![0u8; 4096];
+            loop {
+                let count = socket.recv(&mut buffer).await?;
+                if count >= end
+                    && buffer[..2] == sent[..2]
+                    && buffer[12..end].eq_ignore_ascii_case(&sent[12..end])
+                {
+                    buffer.truncate(count);
+                    buffer[..2].copy_from_slice(&question[..2]);
+                    return Ok::<_, std::io::Error>(buffer);
+                }
+            }
+        };
+        if let Ok(Ok(reply)) = tokio::time::timeout(Duration::from_secs(2), asked).await {
+            return Some(reply);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn question(name: &str, kind: u16) -> Vec<u8> {
+        let mut out = vec![7, 7, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+        for part in name.split('.') {
+            out.push(part.len() as u8);
+            out.extend(part.as_bytes());
+        }
+        out.push(0);
+        out.extend(kind.to_be_bytes());
+        out.extend([0, 1]);
+        out
+    }
+
+    #[test]
+    fn what_can_be_allowed() {
+        let name = |text: &str, below, port| Some(Allowed::Name(text.into(), below, port));
+        assert_eq!(
+            parse_allowed("Example.com"),
+            name("example.com", false, None)
+        );
+        assert_eq!(
+            parse_allowed("*.pypi.org:443"),
+            name("pypi.org", true, Some(443))
+        );
+        assert_eq!(
+            parse_allowed("203.0.113.0/24:80"),
+            Some(Allowed::Range(Ipv4Addr::new(203, 0, 113, 0), 24, Some(80)))
+        );
+        for bad in [
+            "",
+            "localhost",
+            "a b.com",
+            "a.com:0",
+            "1.2.3.4/40",
+            "x;drop.com",
+            "*",
+            "a..com",
+            "::1",
+        ] {
+            assert_eq!(parse_allowed(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_the_allowed_names() {
+        let allowed = ["example.com", "*.pypi.org:443"]
+            .iter()
+            .map(|t| parse_allowed(t).unwrap());
+        let member = Member {
+            ip: Ipv4Addr::new(10, 213, 0, 2),
+            open: false,
+            allowed: allowed.collect(),
+            found: HashMap::new(),
+            questions: Arc::new(Semaphore::new(1)),
+        };
+        assert_eq!(member.ports_of("example.com"), Some(vec![None]));
+        assert_eq!(member.ports_of("files.pypi.org"), Some(vec![Some(443)]));
+        for bad in [
+            "pypi.org",
+            "evilpypi.org",
+            "a.example.com",
+            "example.com.evil.net",
+        ] {
+            assert_eq!(member.ports_of(bad), None, "{bad}");
+        }
+        let rules = render(
+            &HashMap::from([("a".into(), member)]),
+            Ipv4Addr::new(10, 213, 0, 1),
+        );
+        assert!(!rules.contains("saddr 10.213.0.2 accept"), "{rules}");
+    }
+
+    #[test]
+    fn a_private_address_opens_only_with_its_port() {
+        let ip = Ipv4Addr::new(10, 213, 0, 2);
+        let allow = [
+            "192.168.1.20:11434",
+            "192.168.1.21",
+            "10.0.0.0/8:80",
+            "169.254.169.254:80",
+            "1.1.1.1",
+        ];
+        let allowed = allow
+            .iter()
+            .map(|text| parse_allowed(text).unwrap())
+            .collect();
+        let member = Member {
+            ip,
+            open: true,
+            allowed,
+            found: HashMap::new(),
+            questions: Arc::new(Semaphore::new(1)),
+        };
+        let rules = render(
+            &HashMap::from([("a".into(), member)]),
+            Ipv4Addr::new(10, 213, 0, 1),
+        );
+        let (before, after) = rules
+            .split_once(&format!("ip daddr {PRIVATE} reject"))
+            .unwrap();
+        assert_eq!(before.matches("ip daddr").count(), 1, "{rules}");
+        assert!(before
+            .contains("ip daddr 192.168.1.20/32 meta l4proto { tcp, udp } th dport 11434 accept"));
+        assert!(
+            after.contains("ip daddr 1.1.1.1/32 accept")
+                && after.contains("saddr 10.213.0.2 accept")
+        );
+    }
+
+    #[test]
+    fn reads_the_packets() {
+        let asked = question("API.Example.com", 1);
+        let (name, kind, end) = parse_question(&asked).unwrap();
+        assert_eq!(
+            (name.as_str(), kind, end),
+            ("api.example.com", 1, asked.len())
+        );
+        let mut reply = asked.clone();
+        reply[7] = 2;
+        // An alias, and an address with a name that points to the one of before.
+        reply.extend([0xc0, 12, 0, 5, 0, 1, 0, 0, 0, 9, 0, 2, 0xc0, 12]);
+        reply.extend([0xc0, 12, 0, 1, 0, 1, 0, 0, 1, 0, 0, 4, 203, 0, 113, 9]);
+        assert_eq!(
+            parse_addresses(&reply, end),
+            Some(vec![(Ipv4Addr::new(203, 0, 113, 9), 256)])
+        );
+        for size in 0..reply.len() {
+            let _ = parse_question(&reply[..size]);
+            assert_eq!(parse_addresses(&reply[..size], end), None);
+        }
+        let no = refuse(&asked, end, NO_NAME);
+        assert_eq!((no[3] & 15, no.len()), (NO_NAME, end));
+    }
+
+    #[tokio::test]
+    async fn the_sandbox_does_not_choose_the_number_of_a_question() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let address = server.local_addr().unwrap();
+        let asked = question("example.com", 1);
+        let end = asked.len();
+        let numbers = tokio::spawn(async move {
+            let (mut numbers, mut buffer) = (Vec::new(), [0u8; 512]);
+            for _ in 0..4 {
+                let (count, from) = server.recv_from(&mut buffer).await.unwrap();
+                numbers.push([buffer[0], buffer[1]]);
+                let mut reply = buffer[..count].to_vec();
+                reply[0] ^= 1; // The number of another question.
+                server.send_to(&reply, from).await.unwrap();
+                reply[0] ^= 1;
+                reply[13] = b'x'; // Another name.
+                server.send_to(&reply, from).await.unwrap();
+                reply[13] = b'e';
+                reply[3] = 9; // The good one.
+                server.send_to(&reply, from).await.unwrap();
+            }
+            numbers
+        });
+        for _ in 0..4 {
+            let reply = ask(&asked, end, vec![address]).await.unwrap();
+            assert_eq!((&reply[..2], reply[3]), (&asked[..2], 9));
+            assert_eq!(reply[12..], asked[12..]);
+        }
+        let numbers = numbers.await.unwrap();
+        assert!(numbers.iter().any(|number| number != &asked[..2]));
+        assert!(numbers.iter().any(|number| *number != numbers[0]));
+    }
+
+    #[tokio::test]
+    async fn the_panel_is_never_an_exception() {
+        let panel = "http://192.168.1.5:8080/api";
+        for (text, expected) in [
+            ("192.168.1.5:8080", true),
+            ("192.168.1.5:11434", false),
+            ("192.168.1.6:8080", false),
+            ("example.com:8080", false),
+        ] {
+            let item = parse_allowed(text).unwrap();
+            assert_eq!(is_panel(&item, panel).await.unwrap(), expected, "{text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_name_that_is_not_allowed_is_never_asked() {
+        let ip = Ipv4Addr::new(10, 213, 0, 2);
+        let member = Member {
+            ip,
+            open: false,
+            allowed: Vec::new(),
+            found: HashMap::new(),
+            questions: Arc::new(Semaphore::new(1)),
+        };
+        let members = Members::default();
+        members.lock().await.insert("a".into(), member);
+        let asked = question("secret-data.evil.net", 1);
+        let reply = answer(&asked, ip.into(), &members, ip).await.unwrap();
+        assert_eq!(reply[3] & 15, NO_NAME);
+        let stranger = Ipv4Addr::new(10, 213, 0, 9);
+        assert_eq!(answer(&asked, stranger.into(), &members, ip).await, None);
+    }
+}

@@ -1,6 +1,7 @@
 use anyhow::{bail, Context, Result};
-use reqwest::blocking::Client;
+use reqwest::blocking::{Client, RequestBuilder, Response};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
+use reqwest::Method;
 use serde::Serialize;
 use serde_json::Value;
 use std::time::Duration;
@@ -54,41 +55,51 @@ impl ApiClient {
         body: &T,
         timeout: Option<Duration>,
     ) -> Result<Value> {
-        let path = if procedure.starts_with('/') {
-            procedure.to_string()
-        } else {
-            format!("/{procedure}")
-        };
-        let url = format!("{}{}{path}", self.api_base, "/api");
         let mut req = self
-            .http
-            .post(url)
+            .request(
+                Method::POST,
+                &format!("/api/{}", procedure.trim_start_matches('/')),
+            )
             .header(CONTENT_TYPE, "application/json")
             .header("Connect-Protocol-Version", "1")
             .json(body);
-        if let Some(token) = &self.token {
-            if !token.is_empty() {
-                req = req.header(AUTHORIZATION, format!("Bearer {token}"));
-            }
-        }
         if let Some(timeout) = timeout {
             req = req.timeout(timeout);
         }
-        let resp = req.send().with_context(|| format!("POST {procedure}"))?;
-        let status = resp.status();
-        let text = resp.text().unwrap_or_default();
-        if !status.is_success() {
-            // Connect answers {"code": "...", "message": "..."}. A proxy in the way answers something else.
-            let error: Value = serde_json::from_str(&text).unwrap_or_default();
-            if let (Some(code), Some(message)) = (error["code"].as_str(), error["message"].as_str())
-            {
-                bail!("{message} ({code})");
-            }
-            bail!("{procedure}: HTTP {status}: {}", text.trim());
-        }
+        let text = self.send(req)?.text().unwrap_or_default();
         if text.trim().is_empty() {
             return Ok(Value::Object(Default::default()));
         }
         serde_json::from_str(&text).with_context(|| format!("decode {procedure} response"))
+    }
+
+    pub fn url(&self, path: &str) -> String {
+        format!("{}{path}", self.api_base)
+    }
+
+    pub fn request(&self, method: Method, path: &str) -> RequestBuilder {
+        let request = self.http.request(method, self.url(path));
+        match self.token.as_deref() {
+            Some(token) if !token.is_empty() => {
+                request.header(AUTHORIZATION, format!("Bearer {token}"))
+            }
+            _ => request,
+        }
+    }
+
+    /// Sends it, and says what the panel answers when it refuses.
+    pub fn send(&self, request: RequestBuilder) -> Result<Response> {
+        let response = request.send().context("the panel does not answer")?;
+        let status = response.status();
+        if status.is_success() {
+            return Ok(response);
+        }
+        let text = response.text().unwrap_or_default();
+        // Connect answers {"code": "...", "message": "..."}. A proxy in the way answers something else.
+        let error: Value = serde_json::from_str(&text).unwrap_or_default();
+        if let (Some(code), Some(message)) = (error["code"].as_str(), error["message"].as_str()) {
+            bail!("{message} ({code})");
+        }
+        bail!("HTTP {status}: {}", text.trim())
     }
 }

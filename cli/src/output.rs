@@ -27,7 +27,16 @@ pub fn print_value(fmt: OutputFormat, value: &Value) -> Result<()> {
 /// The text of an app, ready for a terminal: a program could write there an order for it, for example to
 /// change the clipboard (#678). A file or another program gets the text as it is.
 pub fn for_screen(text: &str) -> Cow<'_, str> {
-    if std::io::stdout().is_terminal() {
+    ready_for(std::io::stdout().is_terminal(), text)
+}
+
+/// The same for what goes to stderr, which can be a terminal when stdout is a file.
+pub fn for_errors(text: &str) -> Cow<'_, str> {
+    ready_for(std::io::stderr().is_terminal(), text)
+}
+
+pub fn ready_for(terminal: bool, text: &str) -> Cow<'_, str> {
+    if terminal {
         Cow::Owned(without_orders(text))
     } else {
         Cow::Borrowed(text)

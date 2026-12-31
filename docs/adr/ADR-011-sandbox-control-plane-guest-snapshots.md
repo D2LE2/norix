@@ -61,12 +61,49 @@ Prefer **Connect streaming** (same family as the rest of the control plane) for 
 - Snapshot hygiene and secrets handling become **security-critical** review areas (extend [`docs/threat-model-s19.md`](../threat-model-s19.md) when implementing).
 - Depends on honesty work in [#340](https://github.com/D2LE2/norix/issues/340) / [#342](https://github.com/D2LE2/norix/issues/342) before advertising micro-VM tiers as Beta.
 
+## Update of 2026-12-29: the channel and the proxy in v1.1.0
+
+Proposed, like the rest of this ADR, until the owner confirms it.
+
+### The channel ([#398](https://github.com/D2LE2/norix/issues/398))
+
+One WebSocket for each node, **opened by the agent** to the panel (`/api/agent/sandbox-ws`), with many streams inside. It is not Connect streaming, which point 5 preferred:
+
+- A bidirectional stream of Connect needs HTTP/2 from end to end. The agent speaks HTTP/1.1, and many people have a proxy in front of the panel that does the same. A WebSocket goes through all of them, and the web terminal ([ADR-006](./ADR-006-node-web-shell.md)) already proves it on every installation.
+- The node opens it, so it works behind a NAT and no port is open on the node.
+- It is not a second RPC stack: the public API is still protobuf over Connect. Only the inside of this channel is new.
+
+Rules of the channel:
+
+- Create, start, stop and destroy are not orders: they change the state in PostgreSQL, and the list has it. A lost message is repaired by the next list. A command that lost its connection ends, and the client knows it.
+- After a cut, the panel sends the complete list of what must exist, and the agent says what does exist. Both sides compare; neither one replays old messages.
+- Each stream has its own window. A client that does not read stops its own stream, and not the others.
+- The state is in PostgreSQL, and the reconciler decides. Without the channel nothing changes on the node, and each sandbox still ends at its time.
+
+### The proxy ([#462](https://github.com/D2LE2/norix/issues/462))
+
+**In the control plane.** Commands, files, terminals and ports go client → panel → node, by the id of the sandbox.
+
+| | In the control plane | In a separate service or in the edge |
+|---|---|---|
+| Who can do what | The same check as the rest of the API | It has to be repeated, or trusted |
+| To install | Nothing | One more program, with its certificate and its updates |
+| Memory | No more process: the limit of 500 MiB counts | One more process |
+| If it fails | The panel fails too; the sandboxes keep running | The data stops, the panel works |
+| Traffic | Passes through the server of the panel | Can go directly to the node |
+
+The cost is that the traffic of all the sandboxes passes through one server. [Measured](../user/load-tests.md#sandboxes): 139 commands in a second and 257 MiB/s on one machine, with 10 MiB more of memory for 100 open commands. If it stops being enough, the proxy can move: the clients only know the address of the panel, and the node only knows who it connects to. No measure asks for it today, so there is no prototype of the other option.
+
+With several panels ([HA](../runbooks/POSTGRES_HA_FAILOVER.md)), a node is connected to one of them. In v1.1.0 only that one can reach its sandboxes; [#446](https://github.com/D2LE2/norix/issues/446) (v1.4.0) solves it.
+
 ## Open questions
 
-- Stream protocol details (Connect streaming vs gRPC bidi) and reverse-proxy / Caddy compatibility.
-- Snapshot storage format and dedupe strategy.
-- Limits for concurrent PTY/exec streams per node.
-- Whether `norix-guest` shares a crate with the node agent or is a separate binary repo path under `agent/` / `guest/`.
+| Question | Where it is decided |
+|---|---|
+| Protocol of the channel, and proxies in front of the panel | Answered above, [#398](https://github.com/D2LE2/norix/issues/398) |
+| Format of the snapshots, and how to not save the same twice | [#427](https://github.com/D2LE2/norix/issues/427) (v1.4.0) |
+| How many terminals and commands at once on each node | 8 terminals with a name in each sandbox and 128 in each node, with 128 KiB of output each ([#392](https://github.com/D2LE2/norix/issues/392)). For the rest, [#410](https://github.com/D2LE2/norix/issues/410) (v1.1.0) |
+| Where the code of `norix-guest` is | [#391](https://github.com/D2LE2/norix/issues/391) (v1.3.0) |
 
 ## References
 

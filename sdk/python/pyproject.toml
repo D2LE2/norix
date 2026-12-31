@@ -5,13 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "norix"
 version = "0.0.0"
-description = "Minimal Norix control-plane client (health, status, list projects)"
+description = "Norix SDK: sandboxes to run code apart from the rest"
+license = { text = "Apache-2.0" }
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
-[project.optional-dependencies]
-dev = ["pytest>=7"]
+[project.urls]
+Repository = "https://github.com/D2LE2/norix"
 
 [tool.setuptools.packages.find]
 where = ["src"]

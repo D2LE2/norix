@@ -114,6 +114,23 @@ On 2026-12-25, against a real panel and PostgreSQL on the same machine as k6: AM
 
 The 2 failed checks are one app that was not created: the script creates and deploys, 120 changes in 30 seconds, and Norix accepts 120 changes per minute from one session. The panel used 39 MiB of memory at the end.
 
+## Sandboxes
+
+`test/load/sandboxes.py` creates sandboxes on a node, runs commands and moves files through the panel, as the SDKs do. On 2026-12-29, with the panel, PostgreSQL, the agent and the client on the same machine: 4 processors of an Intel Xeon at 2.30 GHz, 16 GB of memory, gVisor 20261229.0, 20 sandboxes.
+
+| Measure | Result |
+|---|---:|
+| Create one, with its image already there, median and p95 | 393 and 712 ms |
+| A command, one after another, median and p95 | 17 and 19 ms |
+| A command, 20 at the same time, median and p95 | 136 and 218 ms |
+| Commands in a second | 139 |
+| Write and read a file of 200 MiB | 257 and 310 MiB/s |
+| Memory of the panel: before, with 20 sandboxes, with 100 commands open | 33, 36 and 43 MiB |
+| Memory of the agent, in the same moments | 6, 6 and 10 MiB |
+| Memory of a sandbox in gVisor that does nothing | about 25 MiB |
+
+Between two real servers, the time of the network is added to each command, and the files go at the speed of the slower one.
+
 ## Related
 
 - Playwright E2E: [`web/e2e/`](../../web/e2e/) · [web/README.md](../../web/README.md)

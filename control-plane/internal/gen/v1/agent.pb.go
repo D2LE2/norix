@@ -216,7 +216,10 @@ type Node struct {
 	// This node removes the images that nobody needs on its own. Off until somebody turns it on (#732).
 	AutomaticImageCleanup bool `protobuf:"varint,23,opt,name=automatic_image_cleanup,json=automaticImageCleanup,proto3" json:"automatic_image_cleanup,omitempty"`
 	// Unset: the agent has not measured it.
-	DiskUse       *DiskUse `protobuf:"bytes,24,opt,name=disk_use,json=diskUse,proto3" json:"disk_use,omitempty"`
+	DiskUse *DiskUse `protobuf:"bytes,24,opt,name=disk_use,json=diskUse,proto3" json:"disk_use,omitempty"`
+	// The isolation that its sandboxes can have: container, gvisor (#387). Empty: it cannot run them.
+	SandboxTiers  []string `protobuf:"bytes,25,rep,name=sandbox_tiers,json=sandboxTiers,proto3" json:"sandbox_tiers,omitempty"`
+	GvisorVersion string   `protobuf:"bytes,26,opt,name=gvisor_version,json=gvisorVersion,proto3" json:"gvisor_version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -417,6 +420,20 @@ func (x *Node) GetDiskUse() *DiskUse {
 		return x.DiskUse
 	}
 	return nil
+}
+
+func (x *Node) GetSandboxTiers() []string {
+	if x != nil {
+		return x.SandboxTiers
+	}
+	return nil
+}
+
+func (x *Node) GetGvisorVersion() string {
+	if x != nil {
+		return x.GvisorVersion
+	}
+	return ""
 }
 
 // What fills the disk of a node, measured from time to time and approximate: images share parts (#732).
@@ -661,11 +678,14 @@ func (x *CordonNodeResponse) GetNode() *Node {
 }
 
 type DrainNodeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	Draining      bool                   `protobuf:"varint,2,opt,name=draining,proto3" json:"draining,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	NodeId   string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Draining bool                   `protobuf:"varint,2,opt,name=draining,proto3" json:"draining,omitempty"`
+	// A sandbox cannot move. Without this, the ones of the node stay until their time ends; with it, they are
+	// destroyed now, with their files (#401).
+	DestroySandboxes bool `protobuf:"varint,3,opt,name=destroy_sandboxes,json=destroySandboxes,proto3" json:"destroy_sandboxes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DrainNodeRequest) Reset() {
@@ -708,6 +728,13 @@ func (x *DrainNodeRequest) GetNodeId() string {
 func (x *DrainNodeRequest) GetDraining() bool {
 	if x != nil {
 		return x.Draining
+	}
+	return false
+}
+
+func (x *DrainNodeRequest) GetDestroySandboxes() bool {
+	if x != nil {
+		return x.DestroySandboxes
 	}
 	return false
 }
@@ -7868,7 +7895,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12*\n" +
 	"\x11cpu_usage_percent\x18\x02 \x01(\x01R\x0fcpuUsagePercent\x12$\n" +
 	"\x0ememory_free_mb\x18\x03 \x01(\x03R\fmemoryFreeMb\x12\x1b\n" +
-	"\tkvm_level\x18\x04 \x01(\rR\bkvmLevel\"\xc1\a\n" +
+	"\tkvm_level\x18\x04 \x01(\rR\bkvmLevel\"\x8d\b\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x12\n" +
@@ -7897,7 +7924,9 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"disk_alert\x18\x16 \x01(\tR\tdiskAlert\x126\n" +
 	"\x17automatic_image_cleanup\x18\x17 \x01(\bR\x15automaticImageCleanup\x12&\n" +
-	"\bdisk_use\x18\x18 \x01(\v2\v.v1.DiskUseR\adiskUse\x1a9\n" +
+	"\bdisk_use\x18\x18 \x01(\v2\v.v1.DiskUseR\adiskUse\x12#\n" +
+	"\rsandbox_tiers\x18\x19 \x03(\tR\fsandboxTiers\x12%\n" +
+	"\x0egvisor_version\x18\x1a \x01(\tR\rgvisorVersion\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"b\n" +
@@ -7912,10 +7941,11 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
 	"\bcordoned\x18\x02 \x01(\bR\bcordoned\"2\n" +
 	"\x12CordonNodeResponse\x12\x1c\n" +
-	"\x04node\x18\x01 \x01(\v2\b.v1.NodeR\x04node\"G\n" +
+	"\x04node\x18\x01 \x01(\v2\b.v1.NodeR\x04node\"t\n" +
 	"\x10DrainNodeRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
-	"\bdraining\x18\x02 \x01(\bR\bdraining\"M\n" +
+	"\bdraining\x18\x02 \x01(\bR\bdraining\x12+\n" +
+	"\x11destroy_sandboxes\x18\x03 \x01(\bR\x10destroySandboxes\"M\n" +
 	"\x11DrainNodeResponse\x12\x1c\n" +
 	"\x04node\x18\x01 \x01(\v2\b.v1.NodeR\x04node\x12\x1a\n" +
 	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xda\x01\n" +

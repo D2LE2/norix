@@ -739,6 +739,10 @@ pub struct AgentClient {
 }
 
 impl AgentClient {
+    pub(crate) fn api_base(&self) -> &str {
+        &self.api_base
+    }
+
     pub fn new(api_base: String) -> Result<Self> {
         let mut builder = Client::builder()
             .user_agent(format!("norix-agent/{}", env!("CARGO_PKG_VERSION")))
@@ -770,9 +774,14 @@ impl AgentClient {
     }
 
     /// Asks the panel for the WebSocket of the web terminal (#196), with the certificates of the others.
-    pub async fn open_shell(&self, token: &str, key: &str) -> Result<reqwest::Response> {
+    pub async fn open_socket(
+        &self,
+        path: &str,
+        token: &str,
+        key: &str,
+    ) -> Result<reqwest::Response> {
         self.http
-            .get(format!("{}/agent/shell-ws", self.api_base))
+            .get(format!("{}/agent/{path}", self.api_base))
             .bearer_auth(token)
             .header("Connection", "Upgrade")
             .header("Upgrade", "websocket")

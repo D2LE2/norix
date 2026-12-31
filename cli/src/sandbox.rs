@@ -1,0 +1,985 @@
+//! `norix sandbox` (#414).
+
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::{self, IsTerminal, Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anyhow::{bail, ensure, Context, Result};
+use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use clap::{Args, Subcommand};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use tokio::io::AsyncReadExt;
+use tokio_tungstenite::tungstenite::handshake::client::generate_key;
+use tokio_tungstenite::tungstenite::protocol::Role;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::WebSocketStream;
+
+use crate::client::ApiClient;
+use crate::output::{for_screen, print_value, ready_for, OutputFormat};
+
+/// What a sandbox can live. A command can take as long.
+const LONGEST: Duration = Duration::from_secs(7 * 86400);
+/// Its first image has to be downloaded.
+const START: Duration = Duration::from_secs(150);
+
+#[derive(Debug, Args)]
+pub struct Shape {
+    #[arg(long)]
+    project: String,
+    /// What it starts with: blank, python, node or go
+    #[arg(long, default_value = "blank")]
+    template: String,
+    #[arg(long, default_value_t = 1)]
+    cpu: i32,
+    #[arg(long, default_value_t = 512)]
+    memory_mb: i32,
+    /// Internet: restricted (only what --allow says), open or deny
+    #[arg(long, default_value = "restricted")]
+    egress: String,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SandboxCmd {
+    /// List the sandboxes of a project
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long)]
+        project: String,
+    },
+    /// List the coding agents that can open in a sandbox
+    Agents,
+    /// Create a sandbox that stays until its time ends
+    Create {
+        #[command(flatten)]
+        shape: Shape,
+        #[arg(long)]
+        name: String,
+        /// A coding agent that opens with `norix sandbox shell`: `norix sandbox agents` has them. Needs --secret
+        #[arg(long)]
+        agent: Option<String>,
+        /// Seconds that it lives
+        #[arg(long, default_value_t = 3600)]
+        ttl: i32,
+        /// best-available, require-gvisor or allow-container
+        #[arg(long)]
+        isolation: Option<String>,
+        /// Seconds without use until it stops
+        #[arg(long)]
+        idle: Option<i32>,
+        #[arg(long)]
+        disk_mb: Option<i32>,
+        /// An address that it can reach, such as example.com or *.example.com:443. It can be repeated
+        #[arg(long)]
+        allow: Vec<String>,
+        /// NAME=value. It can be repeated
+        #[arg(long)]
+        env: Vec<String>,
+        /// The name of a variable of this terminal, whose value is a secret. It can be repeated
+        #[arg(long)]
+        secret: Vec<String>,
+    },
+    /// Run a command in a sandbox and show its output while it runs
+    Exec {
+        /// Its id or its name
+        #[arg(long)]
+        id: String,
+        /// Seconds, or 0 for no limit
+        #[arg(long, default_value_t = 60)]
+        timeout: i32,
+        #[arg(long)]
+        env: Vec<String>,
+        #[arg(long, default_value = "")]
+        cwd: String,
+        /// Send what this command receives, up to 1 MiB
+        #[arg(short = 'i', long)]
+        stdin: bool,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
+        command: Vec<String>,
+    },
+    /// Open a terminal in a sandbox, or its coding agent
+    Shell {
+        #[arg(long)]
+        id: String,
+        /// A name for the terminal, to come back to it from here or from another computer. Its program runs
+        /// for one hour more without anybody
+        #[arg(long)]
+        session: Option<String>,
+        /// Instead of the shell
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        command: Vec<String>,
+    },
+    /// Copy a file, to or from a sandbox: `cp data.csv lab:/root/` or `cp lab:/root/out.csv .`
+    Cp { from: String, to: String },
+    /// List the files of a directory of a sandbox
+    Files {
+        #[arg(long)]
+        id: String,
+        #[arg(default_value = "/root")]
+        path: String,
+    },
+    /// Stop a sandbox. Its files stay
+    Stop {
+        #[arg(long)]
+        id: String,
+    },
+    /// Start a sandbox that is stopped
+    Start {
+        #[arg(long)]
+        id: String,
+    },
+    /// Give it that many seconds more, from now
+    Extend {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        ttl: i32,
+    },
+    /// Change what it can reach
+    Egress {
+        #[arg(long)]
+        id: String,
+        #[arg(long, default_value = "restricted")]
+        mode: String,
+        #[arg(long)]
+        allow: Vec<String>,
+    },
+    /// Show, open or close the addresses of its ports
+    Ports {
+        #[arg(long)]
+        id: String,
+        #[arg(long, conflicts_with = "close")]
+        open: Option<i32>,
+        /// token, public or private
+        #[arg(long, default_value = "token")]
+        access: String,
+        #[arg(long)]
+        close: Option<i32>,
+    },
+    /// Destroy a sandbox, with its files
+    #[command(visible_alias = "kill")]
+    Destroy {
+        #[arg(long)]
+        id: String,
+    },
+    /// Create, run a command and destroy. The exit code is the one of the command
+    Run {
+        #[command(flatten)]
+        shape: Shape,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, default_value_t = 600)]
+        ttl: i32,
+        #[arg(long, default_value_t = 60)]
+        timeout: i32,
+        /// Not available yet (#342)
+        #[arg(long, hide = true)]
+        prefer_microvm: bool,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
+        command: Vec<String>,
+    },
+}
+
+fn call(client: &ApiClient, method: &str, body: &Value, timeout: Duration) -> Result<Value> {
+    client.connect_json_timeout(&format!("/v1.SandboxService/{method}"), body, Some(timeout))
+}
+
+/// The id of a sandbox, from its id or its name.
+fn find(client: &ApiClient, text: &str) -> Result<String> {
+    if text.len() == 36 && text.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+        return Ok(text.into());
+    }
+    let list = call(client, "ListSandboxes", &json!({}), START)?;
+    let all = list["sandboxes"].as_array().cloned().unwrap_or_default();
+    // Another project can have the same name.
+    let ids: Vec<&str> = all
+        .iter()
+        .filter(|item| item["name"] == text || item["id"] == text)
+        .filter(|item| {
+            !["destroyed", "expired"].contains(&item["status"].as_str().unwrap_or_default())
+        })
+        .filter_map(|item| item["id"].as_str())
+        .collect();
+    match ids[..] {
+        [id] => Ok(id.into()),
+        [] => bail!("there is no sandbox \"{text}\""),
+        _ => bail!(
+            "there are {} sandboxes \"{text}\": use the id of one of them",
+            ids.len()
+        ),
+    }
+}
+
+fn variables(items: &[String]) -> Result<BTreeMap<&str, &str>> {
+    items
+        .iter()
+        .map(|item| {
+            item.split_once('=')
+                .with_context(|| format!("\"{item}\" is not NAME=value"))
+        })
+        .collect()
+}
+
+pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Result<()> {
+    client.require_token()?;
+    let simple = |method: &str, id: &str, mut body: Value| -> Result<()> {
+        body["id"] = find(client, id)?.into();
+        print_value(output, &call(client, method, &body, START)?)
+    };
+    match command {
+        SandboxCmd::List { project } => {
+            let body = json!({ "projectId": project });
+            print_value(output, &call(client, "ListSandboxes", &body, START)?)
+        }
+        SandboxCmd::Agents => {
+            let answer = call(client, "ListSandboxAgents", &json!({}), START)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &answer);
+            }
+            for agent in answer["agents"].as_array().into_iter().flatten() {
+                let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+                let secrets: Vec<String> = agent["providers"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|provider| text(&provider["secret"]))
+                    .collect();
+                println!(
+                    "{}\t{} {}\t{}\t{}",
+                    text(&agent["id"]),
+                    text(&agent["name"]),
+                    text(&agent["version"]),
+                    secrets.join(" or "),
+                    text(&agent["about"]["en"]),
+                );
+            }
+            Ok(())
+        }
+        SandboxCmd::Create {
+            shape,
+            name,
+            agent,
+            ttl,
+            isolation,
+            idle,
+            disk_mb,
+            allow,
+            env,
+            secret,
+        } => {
+            let secrets: BTreeMap<&String, String> = secret
+                .iter()
+                .map(|name| {
+                    let value = std::env::var(name);
+                    Ok((
+                        name,
+                        value.with_context(|| {
+                            format!("the variable {name} is not set in this terminal")
+                        })?,
+                    ))
+                })
+                .collect::<Result<_>>()?;
+            let mut body = json!({
+                "projectId": shape.project, "name": name, "template": shape.template, "ttlSeconds": ttl,
+                "cpu": shape.cpu, "memoryMb": shape.memory_mb, "egressMode": shape.egress,
+            });
+            // A panel of 1.0.0 does not know the rest.
+            for (key, value) in [
+                ("agent", json!(agent)),
+                ("isolation", json!(isolation)),
+                ("idleTimeoutSeconds", json!(idle)),
+                ("diskMb", json!(disk_mb)),
+                ("egressAllow", json!(allow)),
+                ("env", json!(variables(&env)?)),
+                ("secrets", json!(secrets)),
+            ] {
+                if !matches!(&value, Value::Null) && value != json!([]) && value != json!({}) {
+                    body[key] = value;
+                }
+            }
+            print_value(output, &call(client, "CreateSandbox", &body, START)?)
+        }
+        SandboxCmd::Exec {
+            id,
+            timeout,
+            env,
+            cwd,
+            stdin,
+            command,
+        } => {
+            let mut body =
+                json!({"id": find(client, &id)?, "command": command, "timeoutSeconds": timeout});
+            // On the server of the panel, and in 1.0.0, the output comes all together at the end.
+            let here = json!({ "id": body["id"] });
+            let on_node = call(client, "GetSandbox", &here, START).is_ok_and(|answer| {
+                answer["sandbox"]["nodeId"]
+                    .as_str()
+                    .is_some_and(|id| !id.is_empty())
+            });
+            if output == OutputFormat::Json || !on_node {
+                ensure!(
+                    env.is_empty() && cwd.is_empty() && !stdin,
+                    "--env, --cwd and --stdin need a sandbox on a node, and do not work with --output json"
+                );
+                let limit = Duration::from_secs(timeout.max(1) as u64 + 150);
+                let answer = call(client, "ExecSandbox", &body, limit)?;
+                if output == OutputFormat::Json {
+                    print_value(output, &answer)?;
+                } else {
+                    print!(
+                        "{}",
+                        for_screen(answer["output"].as_str().unwrap_or_default())
+                    );
+                }
+                leave_with(answer["exitCode"].as_i64().unwrap_or(0));
+                return Ok(());
+            }
+            body["env"] = json!(variables(&env)?);
+            body["cwd"] = cwd.into();
+            if stdin {
+                let mut data = Vec::new();
+                io::stdin().take((1 << 20) + 1).read_to_end(&mut data)?;
+                body["stdin"] = B64.encode(data).into();
+            }
+            leave_with(stream(
+                client,
+                &body,
+                &mut Screen::new(io::stdout()),
+                &mut Screen::new(io::stderr()),
+            )?);
+            Ok(())
+        }
+        SandboxCmd::Shell {
+            id,
+            session,
+            command,
+        } => {
+            let id = find(client, &id)?;
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            let code = runtime.block_on(terminal(client, &id, session, &command));
+            // A thread of it is still waiting for a key.
+            runtime.shutdown_background();
+            let code = code?;
+            std::process::exit(code.clamp(0, 255) as i32)
+        }
+        SandboxCmd::Cp { from, to } => copy(client, &from, &to),
+        SandboxCmd::Files { id, path } => {
+            let body = json!({"id": find(client, &id)?, "path": path});
+            let answer = call(client, "ListSandboxFiles", &body, START)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &answer);
+            }
+            for file in answer["files"].as_array().into_iter().flatten() {
+                let name = file["path"].as_str().unwrap_or_default().replace('\n', "?");
+                let slash = if file["directory"] == true { "/" } else { "" };
+                let size = file["sizeBytes"].as_str().unwrap_or("0");
+                println!("{size:>12}  {}{slash}", for_screen(&name));
+            }
+            if answer["cut"] == true {
+                eprintln!("norix: there are more files");
+            }
+            Ok(())
+        }
+        SandboxCmd::Stop { id } => simple("StopSandbox", &id, json!({})),
+        SandboxCmd::Start { id } => simple("StartSandbox", &id, json!({})),
+        SandboxCmd::Extend { id, ttl } => {
+            simple("ExtendSandbox", &id, json!({ "ttlSeconds": ttl }))
+        }
+        SandboxCmd::Egress { id, mode, allow } => simple(
+            "SetSandboxEgress",
+            &id,
+            json!({"egressMode": mode, "egressAllow": allow}),
+        ),
+        SandboxCmd::Ports {
+            id,
+            open,
+            access,
+            close,
+        } => match (open, close) {
+            (Some(port), _) => simple(
+                "ExposeSandboxPort",
+                &id,
+                json!({"port": port, "access": access}),
+            ),
+            (_, Some(port)) => simple("CloseSandboxPort", &id, json!({ "port": port })),
+            _ => {
+                let answer = call(
+                    client,
+                    "GetSandbox",
+                    &json!({"id": find(client, &id)?}),
+                    START,
+                )?;
+                let ports = answer["sandbox"]["ports"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                if output == OutputFormat::Json {
+                    return print_value(output, &json!({ "ports": ports }));
+                }
+                for port in ports {
+                    let text = |key: &str| port[key].as_str().unwrap_or_default().to_string();
+                    println!("{}\t{}\t{}", port["port"], text("access"), text("url"));
+                }
+                Ok(())
+            }
+        },
+        SandboxCmd::Destroy { id } => simple("DestroySandbox", &id, json!({})),
+        SandboxCmd::Run {
+            shape,
+            name,
+            ttl,
+            timeout,
+            prefer_microvm,
+            command,
+        } => {
+            let mut body = json!({
+                "projectId": shape.project, "template": shape.template, "ttlSeconds": ttl, "cpu": shape.cpu,
+                "memoryMb": shape.memory_mb, "egressMode": shape.egress, "command": command,
+                "timeoutSeconds": timeout, "preferMicrovm": prefer_microvm,
+            });
+            if let Some(name) = name {
+                body["name"] = name.into();
+            }
+            let limit = Duration::from_secs(timeout.max(1) as u64) + START;
+            let answer = call(client, "RunSandbox", &body, limit)?;
+            let code = answer["exitCode"].as_i64().unwrap_or(0);
+            if output == OutputFormat::Json {
+                print_value(output, &answer)?;
+            } else {
+                print!(
+                    "{}",
+                    for_screen(answer["output"].as_str().unwrap_or_default())
+                );
+                if let Some(runtime) = answer["runtime"].as_str() {
+                    eprintln!("norix: sandbox runtime={runtime} exit={code}");
+                }
+            }
+            leave_with(code);
+            Ok(())
+        }
+    }
+}
+
+fn leave_with(code: i64) {
+    let _ = io::stdout().flush();
+    if code != 0 {
+        std::process::exit(code.clamp(1, 255) as i32);
+    }
+}
+
+/// The output of a program, without orders for this terminal. A file gets it as it is.
+/// It keeps the first bytes of a letter whose other ones have not come.
+struct Screen<W> {
+    to: W,
+    terminal: bool,
+    rest: Vec<u8>,
+}
+
+impl<W: Write + IsTerminal> Screen<W> {
+    fn new(to: W) -> Self {
+        let terminal = to.is_terminal();
+        Self {
+            to,
+            terminal,
+            rest: Vec::new(),
+        }
+    }
+}
+
+impl<W: Write> Write for Screen<W> {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        if self.terminal {
+            self.rest.extend(data);
+            let whole = match std::str::from_utf8(&self.rest) {
+                Err(error) if error.error_len().is_none() => error.valid_up_to(),
+                _ => self.rest.len(),
+            };
+            let rest = self.rest.split_off(whole);
+            let text = String::from_utf8_lossy(&self.rest);
+            self.to.write_all(ready_for(true, &text).as_bytes())?;
+            self.rest = rest;
+        } else {
+            self.to.write_all(data)?;
+        }
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.to.flush()
+    }
+}
+
+/// Runs a command and writes its output as it comes. Returns its exit code.
+fn stream(
+    client: &ApiClient,
+    body: &Value,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> Result<i64> {
+    let text = serde_json::to_vec(body)?;
+    let mut frame = vec![0];
+    frame.extend((text.len() as u32).to_be_bytes());
+    frame.extend(text);
+    let request = client
+        .request(
+            reqwest::Method::POST,
+            "/api/v1.SandboxService/StreamExecSandbox",
+        )
+        .header("Content-Type", "application/connect+json")
+        .timeout(LONGEST)
+        .body(frame);
+    let mut answer = client.send(request)?;
+    let mut code = None;
+    loop {
+        // One byte says if it is the end, and four the size.
+        let mut head = [0; 5];
+        answer
+            .read_exact(&mut head)
+            .context("the panel closed the connection before the command ended")?;
+        let mut message =
+            vec![0; u32::from_be_bytes([head[1], head[2], head[3], head[4]]) as usize];
+        answer.read_exact(&mut message)?;
+        let message: Value = serde_json::from_slice(&message).context("decode the output")?;
+        if head[0] & 2 != 0 {
+            if let Some(problem) = message["error"]["message"].as_str() {
+                bail!("{problem}");
+            }
+            return code.context("the command has no exit code");
+        }
+        for (key, to) in [
+            ("stdout", &mut *out as &mut dyn Write),
+            ("stderr", &mut *err),
+        ] {
+            if let Some(data) = message[key].as_str() {
+                to.write_all(&B64.decode(data)?)?;
+                to.flush()?;
+            }
+        }
+        if message["exit"].is_object() {
+            code = Some(message["exit"]["code"].as_i64().unwrap_or(0));
+            if message["exit"]["timedOut"] == true {
+                writeln!(
+                    err,
+                    "norix: the command reached its limit of time (--timeout)"
+                )?;
+            }
+        }
+    }
+}
+
+/// `lab:/root/file` is in the sandbox "lab". On Windows, `C:\file` is not.
+fn remote(text: &str) -> Option<(&str, &str)> {
+    text.split_once(':')
+        .filter(|(_, path)| path.starts_with('/'))
+}
+
+fn copy(client: &ApiClient, from: &str, to: &str) -> Result<()> {
+    let name = |path: &str| {
+        path.rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let request = |method, id: &str, path: &str| -> Result<_> {
+        let url = format!("/api/sandboxes/{}/files", find(client, id)?);
+        Ok(client
+            .request(method, &url)
+            .query(&[("path", path)])
+            .timeout(LONGEST))
+    };
+    match (remote(from), remote(to)) {
+        (None, Some((id, path))) => {
+            let file = File::open(from).with_context(|| format!("open {from}"))?;
+            ensure!(
+                !file.metadata()?.is_dir(),
+                "{from} is a directory: copy a file, such as a .tar"
+            );
+            let path = if path.ends_with('/') {
+                format!("{path}{}", name(from))
+            } else {
+                path.into()
+            };
+            client.send(request(reqwest::Method::PUT, id, &path)?.body(file))?;
+        }
+        (Some((id, path)), None) => {
+            let mut target = PathBuf::from(to);
+            if target.is_dir() {
+                target.push(name(path));
+            }
+            ensure!(!name(path).is_empty(), "{path} has no name of a file");
+            let mut answer = client.send(request(reqwest::Method::GET, id, path)?)?;
+            // The file of before stays if this one does not arrive complete.
+            let part = part_of(&target);
+            let done = File::create(&part)
+                .with_context(|| format!("write {}", part.display()))
+                .and_then(|mut file| {
+                    answer
+                        .copy_to(&mut file)
+                        .context("the file did not arrive complete")
+                })
+                .and_then(|_| std::fs::rename(&part, &target).context("save the file"));
+            if done.is_err() {
+                let _ = std::fs::remove_file(&part);
+            }
+            done?;
+        }
+        _ => bail!("one of the two must be in a sandbox, such as lab:/root/file"),
+    }
+    Ok(())
+}
+
+fn part_of(target: &Path) -> PathBuf {
+    let mut name = target.as_os_str().to_owned();
+    name.push(".norix-part");
+    name.into()
+}
+
+/// Gives the terminal back as it was, also after an error.
+struct RawTerminal;
+
+impl Drop for RawTerminal {
+    fn drop(&mut self) {
+        let _ = crossterm::terminal::disable_raw_mode();
+    }
+}
+
+/// The panel sends a ping every 30 seconds.
+const SILENCE: Duration = Duration::from_secs(75);
+/// How long it tries to come back.
+const BACK: Duration = Duration::from_secs(600);
+
+enum Visit {
+    Exit(i64),
+    /// The connection ended and the program did not.
+    Cut,
+}
+
+fn terminal_size() -> (u16, u16) {
+    crossterm::terminal::size().unwrap_or((80, 24))
+}
+
+async fn terminal(
+    client: &ApiClient,
+    id: &str,
+    session: Option<String>,
+    command: &[String],
+) -> Result<i64> {
+    let session = session.unwrap_or_else(|| {
+        let random = generate_key();
+        random.chars().filter(char::is_ascii_alphanumeric).collect()
+    });
+    let mut socket = open_terminal(client, id).await?;
+    let raw = crossterm::terminal::enable_raw_mode()
+        .ok()
+        .map(|()| RawTerminal);
+    let mut input = tokio::io::stdin();
+    let mut open = true;
+    // How much of the output is here, when the panel says it.
+    let mut seen = None;
+    loop {
+        let size = terminal_size();
+        let first = json!({"columns": size.0, "rows": size.1, "command": command, "session": session, "seen": seen});
+        let visit = visit(
+            socket,
+            first,
+            size,
+            &mut seen,
+            &mut input,
+            &mut open,
+            raw.is_some(),
+        );
+        if let Visit::Exit(code) = visit.await? {
+            return Ok(code);
+        }
+        ensure!(seen.is_some(), "the panel closed the terminal");
+        eprint!("\r\n[norix] The connection was lost. Trying again; Ctrl+C to leave.\r\n");
+        let back = tokio::select! {
+            back = tokio::time::timeout(BACK, come_back(client, id)) => back.ok().transpose()?,
+            () = asked_to_leave(&mut input), if raw.is_some() && open => None,
+        };
+        socket = back.with_context(|| {
+            format!("the program is still running for one hour: norix sandbox shell --id {id} --session {session}")
+        })?;
+        eprint!("[norix] Connected again.\r\n");
+    }
+}
+
+async fn asked_to_leave(input: &mut tokio::io::Stdin) {
+    let mut buffer = [0; 256];
+    loop {
+        match input.read(&mut buffer).await {
+            Ok(count @ 1..) if !buffer[..count].contains(&3) => {}
+            _ => return,
+        }
+    }
+}
+
+type Socket = WebSocketStream<reqwest::Upgraded>;
+
+async fn come_back(client: &ApiClient, id: &str) -> Result<Socket> {
+    loop {
+        match open_terminal(client, id).await {
+            // No answer, or the panel or the node are starting.
+            Err(error) if error.is::<reqwest::Error>() || error.is::<io::Error>() => {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+            }
+            other => return other,
+        }
+    }
+}
+
+async fn open_terminal(client: &ApiClient, id: &str) -> Result<Socket> {
+    let answer = reqwest::Client::new()
+        .get(client.url(&format!("/api/sandboxes/{id}/terminal")))
+        .bearer_auth(client.require_token()?)
+        .header("Connection", "Upgrade")
+        .header("Upgrade", "websocket")
+        .header("Sec-WebSocket-Version", "13")
+        .header("Sec-WebSocket-Key", generate_key())
+        .send()
+        .await
+        .context("connect with the panel")?;
+    let status = answer.status();
+    if status.as_u16() != 101 {
+        let body: Value = answer.json().await.unwrap_or_default();
+        let message = body["message"]
+            .as_str()
+            .unwrap_or("the panel did not open the terminal");
+        let message = format!("{message} ({status})");
+        if matches!(status.as_u16(), 502..=504) {
+            return Err(io::Error::other(message).into());
+        }
+        bail!(message);
+    }
+    let stream = answer.upgrade().await?;
+    Ok(WebSocketStream::from_raw_socket(stream, Role::Client, None).await)
+}
+
+async fn visit(
+    socket: Socket,
+    first: Value,
+    mut last: (u16, u16),
+    seen: &mut Option<u64>,
+    input: &mut tokio::io::Stdin,
+    open: &mut bool,
+    raw: bool,
+) -> Result<Visit> {
+    let (mut keys, mut screen) = socket.split();
+    let mut buffer = [0; 4096];
+    let mut look = tokio::time::interval(Duration::from_millis(300));
+    let mut send = Some(Message::Text(first.to_string().into()));
+    let silence = tokio::time::sleep(SILENCE);
+    tokio::pin!(silence);
+    loop {
+        if let Some(message) = send.take() {
+            if keys.send(message).await.is_err() {
+                return Ok(Visit::Cut);
+            }
+        }
+        tokio::select! {
+            count = input.read(&mut buffer), if *open => match count? {
+                0 => {
+                    *open = false;
+                    // The end of a file is Ctrl+D for the shell.
+                    send = (!raw).then(|| Message::Binary(vec![4].into()));
+                }
+                count => send = Some(Message::Binary(buffer[..count].to_vec().into())),
+            },
+            _ = look.tick() => if terminal_size() != last {
+                last = terminal_size();
+                let text = json!({"columns": last.0, "rows": last.1}).to_string();
+                send = Some(Message::Text(text.into()));
+            },
+            () = &mut silence => return Ok(Visit::Cut),
+            message = screen.next() => {
+                silence.as_mut().reset(tokio::time::Instant::now() + SILENCE);
+                match message {
+                    Some(Ok(Message::Binary(data))) => {
+                        let mut out = io::stdout();
+                        out.write_all(&data)?;
+                        out.flush()?;
+                        if let Some(seen) = seen {
+                            *seen += data.len() as u64;
+                        }
+                    }
+                    Some(Ok(Message::Text(text))) => {
+                        let said: Value = serde_json::from_str(&text)?;
+                        if let Some(at) = said["at"].as_u64() {
+                            *seen = Some(at);
+                        } else if let Some(problem) = said["error"].as_str() {
+                            if said["code"] == "unavailable" && seen.is_some() {
+                                return Ok(Visit::Cut);
+                            }
+                            bail!("{problem}");
+                        } else {
+                            return Ok(Visit::Exit(said["exit"].as_i64().unwrap_or(0)));
+                        }
+                    }
+                    Some(Ok(Message::Ping(_))) => if keys.flush().await.is_err() {
+                        return Ok(Visit::Cut);
+                    },
+                    Some(Ok(Message::Close(_)) | Err(_)) | None => return Ok(Visit::Cut),
+                    Some(Ok(_)) => {}
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use httpmock::prelude::*;
+
+    const ID: &str = "11111111-2222-3333-4444-555555555555";
+
+    fn frame(end: bool, text: &str) -> Vec<u8> {
+        let mut out = vec![if end { 2 } else { 0 }];
+        out.extend((text.len() as u32).to_be_bytes());
+        out.extend(text.as_bytes());
+        out
+    }
+
+    fn api(server: &MockServer) -> ApiClient {
+        ApiClient::new(&server.base_url(), Some("t".into())).unwrap()
+    }
+
+    #[test]
+    fn a_name_is_as_good_as_an_id() {
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST).path("/api/v1.SandboxService/ListSandboxes");
+            then.status(200).body(
+                r#"{"sandboxes":[{"id":"1","name":"lab","status":"destroyed"},{"id":"2","name":"lab","status":"ready"},
+                    {"id":"3","name":"two","status":"ready"},{"id":"4","name":"two","status":"stopped"}]}"#,
+            );
+        });
+        let client = api(&server);
+        assert_eq!(find(&client, ID).unwrap(), ID);
+        assert_eq!(find(&client, "lab").unwrap(), "2");
+        assert!(find(&client, "two")
+            .unwrap_err()
+            .to_string()
+            .contains("2 sandboxes"));
+        assert!(find(&client, "none").is_err());
+    }
+
+    #[test]
+    fn shows_the_output_while_it_comes() {
+        let server = MockServer::start();
+        let ok = [
+            frame(false, r#"{"stdout":"aGkK"}"#),
+            frame(false, r#"{"stderr":"YmFkCg=="}"#),
+            frame(false, r#"{"exit":{"code":7}}"#),
+            frame(true, "{}"),
+        ];
+        let mut mock = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/v1.SandboxService/StreamExecSandbox")
+                .header("content-type", "application/connect+json");
+            then.status(200).body(ok.concat());
+        });
+        let client = api(&server);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_eq!(stream(&client, &json!({}), &mut out, &mut err).unwrap(), 7);
+        assert_eq!((out, err), (b"hi\n".to_vec(), b"bad\n".to_vec()));
+        mock.delete();
+        // An error, and a connection that ends in the middle.
+        let bodies = [
+            frame(true, r#"{"error":{"code":"x","message":"it is stopped"}}"#),
+            ok[..2].concat(),
+        ];
+        for (body, want) in bodies
+            .iter()
+            .zip(["it is stopped", "before the command ended"])
+        {
+            let mut mock = server.mock(|when, then| {
+                when.method(POST);
+                then.status(200).body(body);
+            });
+            let problem =
+                stream(&client, &json!({}), &mut io::sink(), &mut io::sink()).unwrap_err();
+            assert!(problem.to_string().contains(want), "{problem}");
+            mock.delete();
+        }
+    }
+
+    #[test]
+    fn each_output_is_filtered_for_its_own_terminal() {
+        let text = "\x1b]52;c;eA==\x07ñ".as_bytes();
+        let (first, last) = text.split_at(text.len() - 1);
+        for (terminal, want) in [(true, "]52;c;eA==ñ".as_bytes()), (false, text)] {
+            let mut screen = Screen {
+                to: Vec::new(),
+                terminal,
+                rest: Vec::new(),
+            };
+            screen.write_all(first).unwrap();
+            screen.write_all(last).unwrap();
+            assert_eq!(screen.to, want);
+        }
+    }
+
+    #[test]
+    fn copies_files() {
+        let server = MockServer::start();
+        let folder = std::env::temp_dir().join(format!("norix-cp-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let local = folder.join("a.txt");
+        std::fs::write(&local, "hello").unwrap();
+        let url = format!("/api/sandboxes/{ID}/files");
+        let put = server.mock(|when, then| {
+            when.method(PUT)
+                .path(&url)
+                .query_param("path", "/root/a.txt")
+                .body("hello");
+            then.status(204);
+        });
+        server.mock(|when, then| {
+            when.method(GET)
+                .path(&url)
+                .query_param("path", "/root/b.txt");
+            then.status(200).body("back");
+        });
+        server.mock(|when, then| {
+            when.method(GET).path(&url).query_param("path", "/no");
+            then.status(409).body(
+                r#"{"code":"failed_precondition","message":"/no does not exist in the sandbox"}"#,
+            );
+        });
+        let client = api(&server);
+        let (here, there) = (folder.to_str().unwrap(), format!("{ID}:/root/"));
+        copy(&client, local.to_str().unwrap(), &there).unwrap();
+        put.assert();
+        copy(&client, &format!("{there}b.txt"), here).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(folder.join("b.txt")).unwrap(),
+            "back"
+        );
+        let problem = copy(&client, &format!("{ID}:/no"), here)
+            .unwrap_err()
+            .to_string();
+        assert!(problem.contains("does not exist"), "{problem}");
+        assert!(copy(&client, here, &there)
+            .unwrap_err()
+            .to_string()
+            .contains("is a directory"));
+        assert!(copy(&client, "a", "b").is_err());
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn what_is_in_a_sandbox() {
+        assert_eq!(remote("lab:/root/a"), Some(("lab", "/root/a")));
+        for local in ["a.txt", "./a:b", r"C:\a", "/tmp/a"] {
+            assert_eq!(remote(local), None, "{local}");
+        }
+        assert!(variables(&["A".into()]).is_err());
+        assert_eq!(variables(&["A=b=c".into()]).unwrap()["A"], "b=c");
+    }
+}

@@ -23,6 +23,10 @@ mod proto_num;
 mod runtime;
 #[cfg(test)]
 mod runtime_adopt_test;
+mod sandbox;
+mod sandbox_channel;
+mod sandbox_net;
+mod sandbox_terminal;
 mod shell;
 mod ssh_key;
 mod update;
@@ -261,6 +265,8 @@ async fn main() -> Result<()> {
     // Only with Docker: nerdctl does not say as clearly which images a container has.
     if runtime.as_ref().is_some_and(|rt| rt.bin() == "docker") {
         images::start(&config.workdir, client.clone(), Arc::clone(&state));
+        let (client, state, workdir) = (client.clone(), Arc::clone(&state), config.workdir.clone());
+        tokio::spawn(async move { sandbox_channel::run(client, state, &workdir).await });
     }
 
     let mut backoff = Duration::from_secs(1);
