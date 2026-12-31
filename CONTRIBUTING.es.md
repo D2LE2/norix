@@ -181,6 +181,7 @@ No mezcles un PR antes de que pasen estos trabajos de [`.github/workflows/ci.yml
 | Footprint and benchmark (#43) |
 | Install and app domains smoke (#518) |
 | k6 health smoke (#40) |
+| Logs, secrets, audit, identity and replica with real programs |
 | Managed databases smoke (#511, |
 | Micro-VM rootfs + smoke (#46) |
 | Multi-node E2E (#37) |
@@ -188,6 +189,7 @@ No mezcles un PR antes de que pasen estos trabajos de [`.github/workflows/ci.yml
 | PostgreSQL migrations and RLS |
 | Railpack example builds (#18) |
 | Screenshots of every page (#601) |
+| SDKs of the sandboxes (#416) |
 | Security vulnerability scans |
 | Upgrade smoke (N-1 → N) |
 | Validate Protobuf Contracts |
