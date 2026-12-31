@@ -389,7 +389,8 @@ func TouchSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID s
 func StopIdleSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string) (count int64, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			UPDATE sandboxes SET state = CASE idle_action WHEN 'pause' THEN 'pausing' ELSE 'stopping' END, state_message = 'nobody used it', pool_ready = FALSE, updated_at = NOW()
+			UPDATE sandboxes SET state = CASE idle_action WHEN 'pause' THEN 'pausing' ELSE 'stopping' END, state_message = 'nobody used it', pool_ready = FALSE, updated_at = NOW(),
+				generation = generation + CASE idle_action WHEN 'pause' THEN 1 ELSE 0 END
 			WHERE state = 'running' AND node_id IS NOT NULL AND idle_timeout_seconds > 0
 			  AND last_active_at < NOW() - idle_timeout_seconds * INTERVAL '1 second'`)
 		count = tag.RowsAffected()
