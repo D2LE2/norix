@@ -24,7 +24,7 @@ Point Norix at a Git repo or a container image. It builds, schedules replicas ac
 
 Norix started from two needs of its author. The first was a control plane that runs on any VPS, with its database, in less than 500 MB of memory, so that the server is left for the applications. The second was a safe place to run the code that AI agents write. The agent is in Rust for the same reason: it is always running on every server, so it has to be small.
 
-The first need is met and [measured](docs/user/footprint.md). The second is in beta: a [sandbox](docs/user/sandboxes.md) runs in gVisor, with a kernel of its own, on the nodes that have it. Micro-VMs come with [v1.3.0](https://github.com/D2LE2/norix/milestone/6).
+The first need is met and [measured](docs/user/footprint.md). The second is in beta: a [sandbox](docs/user/sandboxes.md) runs in a micro-VM or in gVisor, with a kernel of its own, on the nodes that have them.
 
 ## 2. Why Norix is different
 
@@ -90,9 +90,9 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
 | High availability | Beta | Leases between control planes; the Patroni failover recipe is tested in CI (#52) |
-| Sandboxes | Beta | On the nodes, isolated with gVisor, with hostile code in CI. In a node without gVisor they are containers with limits, and **a container is not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)). No external review yet. What they will be: [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) |
+| Sandboxes | Beta | On the nodes, in a micro-VM, in gVisor or in a container, with hostile code in CI in the three. **A container is not safe for code you do not trust** ([sandboxes](docs/user/sandboxes.md)). Micro-VMs were tried in CI and not on real servers. No external review yet. The design: [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md), [ADR-010](docs/adr/ADR-010-sandbox-isolation-tiers.md), [ADR-011](docs/adr/ADR-011-sandbox-control-plane-guest-snapshots.md) |
 | Wasm (Wasmtime) | Experimental | A process that stops starts again, tested in CI with a real Wasmtime (#341). A function can reach the network of its server |
-| Micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest does not run the command of the image yet (#342) |
+| Apps in a micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest runs the program of the image (#342), without the variables of the app and with a network that you connect by hand |
 | SDKs (TypeScript, Python, Go) | Experimental | Minimal clients in `sdk/` |
 | Serverless functions | Planned | [#355](https://github.com/D2LE2/norix/issues/355) |
 

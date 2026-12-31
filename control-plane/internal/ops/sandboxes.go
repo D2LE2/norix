@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/D2LE2/norix/control-plane/internal/db"
+	"github.com/D2LE2/norix/control-plane/internal/sandboxhub"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -22,8 +23,18 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 				} else if count > 0 {
 					logger.Info("expired sandboxes", "org", orgID, "count", count)
 				}
+				if _, err := db.EndOldSnapshots(ctx, pool, orgID); err != nil {
+					logger.Warn("copies of sandboxes", "org", orgID, "error", err)
+				}
 				if _, err := db.StopIdleSandboxes(ctx, pool, orgID); err != nil {
 					logger.Warn("idle sandboxes", "org", orgID, "error", err)
+				}
+				moved, err := db.MoveLostSandboxes(ctx, pool, orgID, sandboxhub.Default.Nodes())
+				if err != nil {
+					logger.Warn("sandboxes of a lost node", "org", orgID, "error", err)
+				}
+				for _, item := range moved {
+					logger.Warn("a sandbox starts again in another node, without its files", "sandbox", item.Name, "node", item.NodeName)
 				}
 				if count > 0 || tick%20 == 0 { // Each search starts a process: not every 30 seconds.
 					if _, err := db.RemoveSandboxLeftovers(ctx, pool, orgID); err != nil {

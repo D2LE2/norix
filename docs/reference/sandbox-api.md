@@ -42,6 +42,8 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 | `disk_mb` | `int32` |  |
 | `agent` | `string` | The id of one of ListSandboxAgents, instead of a template. It needs the key of a model in `secrets`. |
 | `identity_audience` | `string` | For whom its token is, such as sts.amazonaws.com (#491). Empty: it has no token. |
+| `snapshot_id` | `string` | Start from this copy, and not from a template. The size is the one of the copy when it is not here. |
+| `idle_action` | `string` | stop (when it is empty), or pause: with its programs, and only in a micro-VM. |
 
 **You get**
 
@@ -144,6 +146,8 @@ Where a sandbox would start now, before creating it. When none can take it, the 
 ### StartSandbox
 
 **You send**
+
+Also after a pause: it goes on where it was.
 
 | Field | Type | |
 |---|---|---|
@@ -396,18 +400,85 @@ Nothing.
 
 **You send**
 
-Planned for 1.3.0: until then it answers "unimplemented".
+A copy to start other sandboxes from. The sandbox goes on.
 
 | Field | Type | |
 |---|---|---|
 | `id` | `string` |  |
 | `name` | `string` |  |
+| `memory` | `bool` | With its programs where they are. Only in a micro-VM without secrets. |
+| `ttl_seconds` | `int32` | When it is deleted. 0: in 30 days. At most 365 days. |
 
 **You get**
 
 | Field | Type | |
 |---|---|---|
 | `snapshot_id` | `string` |  |
+| `snapshot` | `SandboxSnapshot` |  |
+
+### ListSandboxSnapshots
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `snapshots` | `repeated SandboxSnapshot` |  |
+
+### DeleteSandboxSnapshot
+
+**You send**
+
+The sandboxes that started from it do not change.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
+### PauseSandbox
+
+**You send**
+
+Its programs stop where they are, and the node has its memory back. Only in a micro-VM.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `sandbox` | `Sandbox` |  |
+
+### ForkSandbox
+
+**You send**
+
+More sandboxes like this one, that start where it is. It goes on.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `count` | `int32` | At most 10. 0: one. |
+| `name` | `string` | The new ones are name-1, name-2... Empty: the name of the sandbox. |
+| `files_only` | `bool` | Only its files, without its programs. The only way for one with secrets, or outside of a micro-VM. |
+| `ttl_seconds` | `int32` | Of the new ones. 0: 1 hour. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `sandboxes` | `repeated Sandbox` |  |
 
 ## Types
 
@@ -443,6 +514,30 @@ Planned for 1.3.0: until then it answers "unimplemented".
 | `identity_audience` | `string` |  |
 | `identity_subject` | `string` | Who it is, in the policies of a cloud. |
 | `agent_pending` | `bool` | It is not installed yet: the first terminal does it. |
+| `snapshot_id` | `string` | The copy that it started from, or empty. |
+| `idle_action` | `string` | What happens after idle_timeout_seconds: stop, or pause. |
+
+### SandboxSnapshot
+
+A copy of a sandbox. It is in the node where the sandbox was.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `sandbox_id` | `string` | The sandbox that was copied. It may not exist any more. |
+| `node_name` | `string` |  |
+| `memory` | `bool` | With its programs where they were, and not only its files. |
+| `state` | `string` | creating, ready or failed. |
+| `message` | `string` | Why it failed. |
+| `size_bytes` | `int64` |  |
+| `tier` | `string` | What a sandbox from this copy has. |
+| `cpu` | `int32` |  |
+| `memory_mb` | `int32` |  |
+| `disk_mb` | `int32` |  |
+| `expires_at` | `int64` | It is deleted then. |
+| `created_at` | `int64` |  |
 
 ### SandboxState
 
@@ -451,12 +546,13 @@ Planned for 1.3.0: until then it answers "unimplemented".
 | `SANDBOX_STATE_UNSPECIFIED` |  |
 | `SANDBOX_STATE_CREATING` |  |
 | `SANDBOX_STATE_RUNNING` |  |
-| `SANDBOX_STATE_PAUSED` | Reserved for the versions with snapshots. |
+| `SANDBOX_STATE_PAUSED` | Its programs are where they were, and use no memory of the node. StartSandbox goes on. |
 | `SANDBOX_STATE_STOPPING` |  |
 | `SANDBOX_STATE_STOPPED` |  |
 | `SANDBOX_STATE_FAILED` |  |
 | `SANDBOX_STATE_EXPIRED` |  |
 | `SANDBOX_STATE_DELETED` |  |
+| `SANDBOX_STATE_PAUSING` |  |
 
 ### SandboxPort
 

@@ -44,19 +44,49 @@ message Sandbox {
   string identity_subject = 28;
   // It is not installed yet: the first terminal does it.
   bool agent_pending = 26;
+  // The copy that it started from, or empty.
+  string snapshot_id = 29;
+  // What happens after idle_timeout_seconds: stop, or pause.
+  string idle_action = 30;
+}
+
+// A copy of a sandbox. It is in the node where the sandbox was.
+message SandboxSnapshot {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  // The sandbox that was copied. It may not exist any more.
+  string sandbox_id = 4;
+  string node_name = 5;
+  // With its programs where they were, and not only its files.
+  bool memory = 6;
+  // creating, ready or failed.
+  string state = 7;
+  // Why it failed.
+  string message = 8;
+  int64 size_bytes = 9;
+  // What a sandbox from this copy has.
+  string tier = 10;
+  int32 cpu = 11;
+  int32 memory_mb = 12;
+  int32 disk_mb = 13;
+  // It is deleted then.
+  int64 expires_at = 14;
+  int64 created_at = 15;
 }
 
 enum SandboxState {
   SANDBOX_STATE_UNSPECIFIED = 0;
   SANDBOX_STATE_CREATING = 1;
   SANDBOX_STATE_RUNNING = 2;
-  // Reserved for the versions with snapshots.
+  // Its programs are where they were, and use no memory of the node. StartSandbox goes on.
   SANDBOX_STATE_PAUSED = 3;
   SANDBOX_STATE_STOPPING = 4;
   SANDBOX_STATE_STOPPED = 5;
   SANDBOX_STATE_FAILED = 6;
   SANDBOX_STATE_EXPIRED = 7;
   SANDBOX_STATE_DELETED = 8;
+  SANDBOX_STATE_PAUSING = 9;
 }
 
 message SandboxPort {
@@ -120,6 +150,10 @@ message CreateSandboxRequest {
   string agent = 14;
   // For whom its token is, such as sts.amazonaws.com (#491). Empty: it has no token.
   string identity_audience = 15;
+  // Start from this copy, and not from a template. The size is the one of the copy when it is not here.
+  string snapshot_id = 16;
+  // stop (when it is empty), or pause: with its programs, and only in a micro-VM.
+  string idle_action = 17;
 }
 
 message CreateSandboxResponse {
@@ -177,6 +211,33 @@ message GetSandboxPlaceResponse {
   string tier = 2;
 }
 
+// Its programs stop where they are, and the node has its memory back. Only in a micro-VM.
+message PauseSandboxRequest {
+  string id = 1;
+}
+
+message PauseSandboxResponse {
+  Sandbox sandbox = 1;
+}
+
+// More sandboxes like this one, that start where it is. It goes on.
+message ForkSandboxRequest {
+  string id = 1;
+  // At most 10. 0: one.
+  int32 count = 2;
+  // The new ones are name-1, name-2... Empty: the name of the sandbox.
+  string name = 3;
+  // Only its files, without its programs. The only way for one with secrets, or outside of a micro-VM.
+  bool files_only = 4;
+  // Of the new ones. 0: 1 hour.
+  int32 ttl_seconds = 5;
+}
+
+message ForkSandboxResponse {
+  repeated Sandbox sandboxes = 1;
+}
+
+// Also after a pause: it goes on where it was.
 message StartSandboxRequest {
   string id = 1;
 }
@@ -363,15 +424,36 @@ message CloseSandboxPortRequest {
 
 message CloseSandboxPortResponse {}
 
-// Planned for 1.3.0: until then it answers "unimplemented".
+// A copy to start other sandboxes from. The sandbox goes on.
 message SnapshotSandboxRequest {
   string id = 1;
   string name = 2;
+  // With its programs where they are. Only in a micro-VM without secrets.
+  bool memory = 3;
+  // When it is deleted. 0: in 30 days. At most 365 days.
+  int32 ttl_seconds = 4;
 }
 
 message SnapshotSandboxResponse {
   string snapshot_id = 1;
+  SandboxSnapshot snapshot = 2;
 }
+
+message ListSandboxSnapshotsRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxSnapshotsResponse {
+  repeated SandboxSnapshot snapshots = 1;
+}
+
+// The sandboxes that started from it do not change.
+message DeleteSandboxSnapshotRequest {
+  string id = 1;
+}
+
+message DeleteSandboxSnapshotResponse {}
 
 message DestroySandboxRequest {
   string id = 1;
@@ -440,4 +522,8 @@ service SandboxService {
   rpc CloseSandboxPort(CloseSandboxPortRequest) returns (CloseSandboxPortResponse);
   rpc ListSandboxAgents(ListSandboxAgentsRequest) returns (ListSandboxAgentsResponse);
   rpc SnapshotSandbox(SnapshotSandboxRequest) returns (SnapshotSandboxResponse);
+  rpc ListSandboxSnapshots(ListSandboxSnapshotsRequest) returns (ListSandboxSnapshotsResponse);
+  rpc DeleteSandboxSnapshot(DeleteSandboxSnapshotRequest) returns (DeleteSandboxSnapshotResponse);
+  rpc PauseSandbox(PauseSandboxRequest) returns (PauseSandboxResponse);
+  rpc ForkSandbox(ForkSandboxRequest) returns (ForkSandboxResponse);
 }

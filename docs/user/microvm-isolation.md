@@ -1,6 +1,6 @@
 # Micro-VM isolation model (#46)
 
-> **Experimental.** The guest starts, but it does not run the command of your image yet ([#342](https://github.com/D2LE2/norix/issues/342)), so it is not useful for a real app. It is planned for [v1.3.0](https://github.com/D2LE2/norix/milestone/6).
+> **Experimental.** This page is about apps. The guest runs the program of the image, with the variables of the image (#342). It does not get the variables of the app yet, and you connect its network by hand, so use it only to try. To run code that you do not trust, use a [sandbox](./sandboxes.md#micro-vms), which has all of that in a micro-VM.
 
 Norix can place apps in a **Cloud Hypervisor** guest when the agent has KVM and boot assets. Containers remain the default runtime; micro-VM is opt-in via app `runtime=microvm` / isolation mode.
 
@@ -32,7 +32,7 @@ sudo ./scripts/microvm/fetch.sh
 ./scripts/microvm/oci-to-rootfs.sh alpine:3.20 /var/lib/norix/rootfs.ext4 512
 ```
 
-Requires docker/nerdctl + e2fsprogs + loop-mount (root/sudo). The script injects `/sbin/init` when the image has no PID 1 so the guest stays up for reconcile/logs.
+Requires docker/nerdctl + e2fsprogs + loop-mount (root/sudo). The script adds `/sbin/norix-init`, which starts the `ENTRYPOINT` and `CMD` of the image, in its folder and with its variables. The guest ends when its program ends, and the agent starts it again.
 
 At runtime, if `NORIX_MICROVM_ROOTFS` is unset, the agent runs the same conversion for the app’s OCI image into `workdir/microvm/<id>/rootfs.ext4`.
 
@@ -53,7 +53,7 @@ Without TAP privileges the guest still boots; the agent records that `host_port`
 
 ## Scheduler
 
-`isolation_mode=microvm_required` / `require_kvm` rejects nodes without KVM (see Sprint 11). Soft preference can fall back to containers at the platform layer. Sandboxes always run in a container.
+`isolation_mode=microvm_required` / `require_kvm` rejects nodes without KVM (see Sprint 11). Soft preference can fall back to containers at the platform layer.
 
 ## Smoke / CI
 

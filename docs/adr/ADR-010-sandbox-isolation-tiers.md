@@ -66,6 +66,10 @@ Proposed, like the rest of this ADR, until the owner confirms it.
 - **What an agent announces ([#387](https://github.com/D2LE2/norix/issues/387)):** the names of its tiers (`container`, `gvisor`) and the version of `runsc`. A tier is announced only after it has run a container of test, because an installed program is not a program that works.
 - **The network of gVisor ([#389](https://github.com/D2LE2/norix/issues/389)):** its own network stack (`netstack`, the default). `--network=host` would give the sandbox the network stack of the kernel, which is what gVisor is there to hide. It is slower for many small packages; [#420](https://github.com/D2LE2/norix/issues/420) has the numbers.
 
+## Update of 2026-12-31: T3 is there
+
+`microvm` is offered by a node with KVM, systemd and the hypervisor of `scripts/microvm/fetch.sh`, after it started one and ran a program in it. `best-available` takes it first, then gVisor, then a container (not in hosted mode). `require-microvm` gets it or an error; `require-gvisor` gets gVisor and nothing else. It is **Beta**: it was tried in CI and not on real servers.
+
 ## Open questions
 
 | Question | Where it is decided |

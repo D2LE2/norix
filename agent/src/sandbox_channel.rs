@@ -71,7 +71,7 @@ impl Wire {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct Operation {
-    /// `exec`, `port`, `egress`, `programs`, `signal`, or empty for the new size of a terminal.
+    /// `exec`, `port`, `egress`, `programs`, `signal`, `copy`, or empty for the new size of a terminal.
     pub(crate) op: String,
     pub(crate) sandbox: String,
     pub(crate) command: Vec<String>,
@@ -92,6 +92,9 @@ pub(crate) struct Operation {
     pub(crate) id: String,
     #[serde(skip)]
     pub(crate) again: bool,
+    /// The name of a new copy, and if it has the memory too.
+    pub(crate) snapshot: String,
+    pub(crate) memory: bool,
     /// The person comes back, and has this much of its output.
     pub(crate) seen: Option<u64>,
     pub(crate) port: u16,
@@ -210,6 +213,8 @@ impl Sink<'_> {
     }
 }
 
+type Lists = (Vec<Wanted>, Option<Vec<String>>);
+
 /// Reconnects for as long as the agent runs. The sandboxes stay when the panel is not there.
 pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workdir: &Path) {
     let docker = match reqwest::Client::builder()
@@ -223,13 +228,18 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
     let (reports, mut news) = mpsc::channel(256);
     let sandboxes = Sandboxes::new(node_id, workdir, client.api_base(), reports).await;
     let terminals = Arc::new(Terminals::default());
-    let (lists, mut newest) = watch::channel(Vec::<Wanted>::new());
+    let (lists, mut newest) = watch::channel(Lists::default());
     let all = Arc::clone(&sandboxes);
     tokio::spawn(async move {
         while newest.changed().await.is_ok() {
-            let list = newest.borrow_and_update().clone();
+            let (list, copies) = newest.borrow_and_update().clone();
             if let Err(error) = all.sync(list).await {
                 warn!(error = %format!("{error:#}"), "could not look at the sandboxes");
+            }
+            if let Some(copies) = copies {
+                if let Err(error) = all.keep_copies(&copies).await {
+                    warn!(error = %format!("{error:#}"), "could not look at the copies of the sandboxes");
+                }
             }
         }
     });
@@ -264,7 +274,7 @@ async fn serve(
     sandboxes: &Arc<Sandboxes>,
     terminals: &Arc<Terminals>,
     docker: &reqwest::Client,
-    lists: &watch::Sender<Vec<Wanted>>,
+    lists: &watch::Sender<Lists>,
     news: &mut mpsc::Receiver<Report>,
 ) -> Result<()> {
     let (sink, mut incoming) = socket.split();
@@ -300,11 +310,13 @@ async fn serve(
                 #[derive(Deserialize)]
                 struct List {
                     sandboxes: Vec<Wanted>,
+                    /// The copies that stay. A panel that does not send them has none, and does not know.
+                    snapshots: Option<Vec<String>>,
                 }
                 match serde_json::from_slice::<List>(body) {
                     Ok(list) => {
                         terminals.retain(|id| list.sandboxes.iter().any(|it| it.id == id));
-                        drop(lists.send(list.sandboxes));
+                        drop(lists.send((list.sandboxes, list.snapshots)));
                         // What failed when the agent started can work now.
                         let now = sandboxes.hello().await;
                         if now != said {
@@ -418,7 +430,7 @@ async fn serve(
 }
 
 async fn run_operation(
-    sandboxes: &Sandboxes,
+    sandboxes: &Arc<Sandboxes>,
     docker: &reqwest::Client,
     operation: Operation,
     keys: mpsc::UnboundedReceiver<Input>,
@@ -456,6 +468,16 @@ async fn run_operation(
                 () = write_input(write, keys, &sink, |_, _| async {}) => Ok(Outcome::default()),
                 _ = closed => Ok(Outcome::default()),
             }
+        }
+        "copy" => {
+            let (id, name) = (&operation.sandbox, &operation.snapshot);
+            ensure!(
+                !name.is_empty() && name.chars().all(|c| c.is_ascii_hexdigit() || c == '-'),
+                "a wrong name for a copy"
+            );
+            let copied = sandboxes.copy(id, name, operation.memory).await?;
+            output.data(STDOUT, &serde_json::to_vec(&copied)?).await?;
+            Ok(Outcome::default())
         }
         "egress" => {
             sandboxes

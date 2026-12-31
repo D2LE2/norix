@@ -32,9 +32,11 @@ pub struct Shape {
     /// What it starts with: blank, python, node or go
     #[arg(long, default_value = "blank")]
     template: String,
-    #[arg(long, default_value_t = 1)]
+    /// 0: one, or the ones of the copy
+    #[arg(long, default_value_t = 0)]
     cpu: i32,
-    #[arg(long, default_value_t = 512)]
+    /// 0: 512, or the one of the copy
+    #[arg(long, default_value_t = 0)]
     memory_mb: i32,
     /// Internet: restricted (only what --allow says), open or deny
     #[arg(long, default_value = "restricted")]
@@ -63,12 +65,18 @@ pub enum SandboxCmd {
         /// Seconds that it lives
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
-        /// best-available, require-gvisor or allow-container
+        /// Start from this copy, by its name or its id, and not from a template: `norix sandbox snapshot ls`
+        #[arg(long)]
+        snapshot: Option<String>,
+        /// best-available, require-microvm, require-gvisor or allow-container
         #[arg(long)]
         isolation: Option<String>,
         /// Seconds without use until it stops
         #[arg(long)]
         idle: Option<i32>,
+        /// What it does then: stop, or pause with its programs (only with require-microvm)
+        #[arg(long)]
+        idle_action: Option<String>,
         #[arg(long)]
         disk_mb: Option<i32>,
         /// An address that it can reach, such as example.com or *.example.com:443. It can be repeated
@@ -157,7 +165,32 @@ pub enum SandboxCmd {
         #[arg(long)]
         id: String,
     },
-    /// Start a sandbox that is stopped
+    /// Pause a sandbox in a micro-VM: its programs stay where they are, and use no memory
+    Pause {
+        #[arg(long)]
+        id: String,
+    },
+    /// More sandboxes like this one, that start where it is now
+    Fork {
+        #[arg(long)]
+        id: String,
+        #[arg(long, default_value_t = 1)]
+        count: i32,
+        /// The new ones are name-1, name-2...
+        #[arg(long, default_value = "")]
+        name: String,
+        /// Only its files. The only way for one with secrets, or outside of a micro-VM
+        #[arg(long)]
+        files_only: bool,
+        /// Seconds that they live
+        #[arg(long, default_value_t = 3600)]
+        ttl: i32,
+    },
+    /// Copies of a sandbox, to start others from them
+    #[command(subcommand)]
+    Snapshot(SnapshotCmd),
+    /// Start a sandbox that is stopped, or go on with one that is paused
+    #[command(visible_alias = "resume")]
     Start {
         #[arg(long)]
         id: String,
@@ -254,6 +287,51 @@ fn variables(items: &[String]) -> Result<BTreeMap<&str, &str>> {
         .collect()
 }
 
+#[derive(Debug, Subcommand)]
+pub enum SnapshotCmd {
+    /// Copy a sandbox. It goes on
+    Create {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: String,
+        /// With its programs where they are now. Only in a micro-VM without secrets
+        #[arg(long)]
+        memory: bool,
+        /// When it is deleted
+        #[arg(long, default_value_t = 30)]
+        days: i32,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+    /// Delete a copy. The sandboxes that started from it do not change
+    Rm {
+        /// Its name or its id
+        snapshot: String,
+    },
+}
+
+fn find_snapshot(client: &ApiClient, text: &str) -> Result<String> {
+    let answer = call(client, "ListSandboxSnapshots", &json!({}), START)?;
+    let all = answer["snapshots"].as_array().cloned().unwrap_or_default();
+    let ids: Vec<&str> = all
+        .iter()
+        .filter(|it| it["id"] == text || it["name"] == text && it["state"] != "failed")
+        .filter_map(|it| it["id"].as_str())
+        .collect();
+    match ids[..] {
+        [id] => Ok(id.into()),
+        [] => bail!("there is no copy \"{text}\""),
+        _ => bail!(
+            "there are {} copies \"{text}\": use the id of one of them",
+            ids.len()
+        ),
+    }
+}
+
 pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Result<()> {
     client.require_token()?;
     let simple = |method: &str, id: &str, mut body: Value| -> Result<()> {
@@ -294,8 +372,10 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             name,
             agent,
             ttl,
+            snapshot,
             isolation,
             idle,
+            idle_action,
             disk_mb,
             allow,
             env,
@@ -318,10 +398,15 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 "projectId": shape.project, "name": name, "template": shape.template, "ttlSeconds": ttl,
                 "cpu": shape.cpu, "memoryMb": shape.memory_mb, "egressMode": shape.egress,
             });
+            let snapshot = snapshot
+                .map(|text| find_snapshot(client, &text))
+                .transpose()?;
             // A panel of 1.0.0 does not know the rest.
             for (key, value) in [
                 ("agent", json!(agent)),
                 ("isolation", json!(isolation)),
+                ("idleAction", json!(idle_action)),
+                ("snapshotId", json!(snapshot)),
                 ("idleTimeoutSeconds", json!(idle)),
                 ("diskMb", json!(disk_mb)),
                 ("egressAllow", json!(allow)),
@@ -487,6 +572,60 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             Ok(())
         }
         SandboxCmd::Stop { id } => simple("StopSandbox", &id, json!({})),
+        SandboxCmd::Pause { id } => simple("PauseSandbox", &id, json!({})),
+        SandboxCmd::Fork {
+            id,
+            count,
+            name,
+            files_only,
+            ttl,
+        } => simple(
+            "ForkSandbox",
+            &id,
+            json!({"count": count, "name": name, "filesOnly": files_only, "ttlSeconds": ttl}),
+        ),
+        SandboxCmd::Snapshot(SnapshotCmd::Create {
+            id,
+            name,
+            memory,
+            days,
+        }) => {
+            let seconds = days.saturating_mul(86400);
+            let body = json!({"id": find(client, &id)?, "name": name, "memory": memory, "ttlSeconds": seconds});
+            let limit = Duration::from_secs(16 * 60);
+            print_value(output, &call(client, "SnapshotSandbox", &body, limit)?)
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxSnapshots", &body, START)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &answer);
+            }
+            for it in answer["snapshots"].as_array().into_iter().flatten() {
+                let text = |key: &str| it[key].as_str().unwrap_or_default().to_string();
+                let size = text("sizeBytes").parse::<u64>().unwrap_or(0) >> 20;
+                let what = if it["memory"] == true {
+                    "memory"
+                } else {
+                    "files"
+                };
+                println!(
+                    "{}\t{}\t{}\t{what}\t{size} MB\t{}",
+                    text("id"),
+                    for_screen(&text("name")),
+                    text("state"),
+                    text("nodeName")
+                );
+            }
+            Ok(())
+        }
+        SandboxCmd::Snapshot(SnapshotCmd::Rm { snapshot }) => {
+            let body = json!({ "id": find_snapshot(client, &snapshot)? });
+            print_value(
+                output,
+                &call(client, "DeleteSandboxSnapshot", &body, START)?,
+            )
+        }
         SandboxCmd::Start { id } => simple("StartSandbox", &id, json!({})),
         SandboxCmd::Extend { id, ttl } => {
             simple("ExtendSandbox", &id, json!({ "ttlSeconds": ttl }))

@@ -40,6 +40,9 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 	sandbox := insert(`INSERT INTO sandboxes (organization_id, project_id, name, template, state, ttl_seconds, cpu, memory_mb, egress_mode, expires_at, node_id, tier)
 		VALUES ($1::uuid, $2::uuid, 'lab', 'blank', 'running', 3600, 1, 64, 'restricted', NOW() + INTERVAL '1 hour', $3::uuid, 'gvisor') RETURNING id::text`, f.org, project, node)
 
+	snapshot := insert(`INSERT INTO sandbox_snapshots (organization_id, project_id, name, sandbox_id, node_id, state, tier, template, cpu, memory_mb, disk_mb, expires_at)
+		VALUES ($1::uuid, $2::uuid, 'copy', $3::uuid, $4::uuid, 'ready', 'gvisor', 'blank', 1, 64, 64, NOW() + INTERVAL '1 hour') RETURNING id::text`, f.org, project, sandbox, node)
+
 	for _, c := range []struct{ procedure, body, id string }{
 		{"AgentService/CleanNodeImages", `{"nodeId":"ID","listOnly":true}`, node},
 		{"AgentService/SetNodeImageCleanup", `{"nodeId":"ID","automatic":true}`, node},
@@ -65,6 +68,14 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/DeleteSandboxFile", `{"id":"ID","path":"/x"}`, sandbox},
 		{"SandboxService/ExposeSandboxPort", `{"id":"ID","port":80}`, sandbox},
 		{"SandboxService/CloseSandboxPort", `{"id":"ID","port":80}`, sandbox},
+		{"SandboxService/SnapshotSandbox", `{"id":"ID","name":"mine"}`, sandbox},
+		{"SandboxService/PauseSandbox", `{"id":"ID"}`, sandbox},
+		{"SandboxService/ForkSandbox", `{"id":"ID"}`, sandbox},
+		{"SandboxService/DeleteSandboxSnapshot", `{"id":"ID"}`, snapshot},
+		{"SandboxService/CreateSandbox", `{"projectId":"` + project + `","name":"x","snapshotId":"ID"}`, snapshot},
+		{"SandboxService/StartSandboxProcess", `{"id":"ID","command":["true"]}`, sandbox},
+		{"SandboxService/SignalSandboxProcess", `{"id":"ID","processId":"x"}`, sandbox},
+		{"SandboxService/ListSandboxProcesses", `{"id":"ID"}`, sandbox},
 		{"SandboxService/DestroySandbox", `{"id":"ID"}`, sandbox},
 	} {
 		status, real := f.call(stranger, c.procedure, strings.Replace(c.body, "ID", c.id, 1))

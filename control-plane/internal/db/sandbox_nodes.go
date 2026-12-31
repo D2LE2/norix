@@ -174,6 +174,11 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		if err != nil {
 			return err
 		}
+		if sandbox.SnapshotID != "" {
+			if nodes, err = nodesOfSnapshot(ctx, tx, nodes, &sandbox); err != nil {
+				return err
+			}
+		}
 		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
 		if err != nil {
 			return err
@@ -207,6 +212,7 @@ type WantedSandbox struct {
 	EgressAllow []string          `json:"egress_allow"`
 	ExpiresAt   int64             `json:"expires_at"`
 	Identity    bool              `json:"identity"`
+	Snapshot    string            `json:"snapshot,omitempty"`
 }
 
 // WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
@@ -229,10 +235,15 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 				}
 				item.Env["NORIX_IDENTITY_TOKEN_FILE"] = IdentityFile
 			}
+			image, snapshot := sandboxImageForTemplate(item.Template), item.SnapshotID
+			if snapshot != "" && item.Tier != SandboxTierMicroVM {
+				image, snapshot = "norix-snapshot:"+snapshot, "" // agent/src/sandbox.rs makes it.
+			}
 			wanted = append(wanted, WantedSandbox{
+				Snapshot: snapshot,
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
-				Want: SandboxWanted(item.State), Tier: item.Tier, Image: sandboxImageForTemplate(item.Template),
+				Want: SandboxWanted(item.State), Tier: item.Tier, Image: image,
 				CPU: item.CPU, MemoryMB: item.MemoryMB, DiskMB: item.DiskMB, Env: item.Env, Secrets: secrets,
 				EgressMode: item.EgressMode, EgressAllow: item.EgressAllow, ExpiresAt: item.ExpiresAt.Unix(),
 			})
@@ -245,7 +256,7 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 // ReportSandbox saves what a node says of one of its sandboxes. A report of a start before the last one does not
 // count, and one that the state does not expect changes nothing.
 func ReportSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID, sandboxID string, generation int64, state, message string) error {
-	if !slices.Contains([]string{SandboxRunning, SandboxStopped, SandboxFailed}, state) {
+	if !slices.Contains([]string{SandboxRunning, SandboxPaused, SandboxStopped, SandboxFailed}, state) {
 		return nil
 	}
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
@@ -286,7 +297,7 @@ func TouchSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID s
 func StopIdleSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string) (count int64, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			UPDATE sandboxes SET state = 'stopping', state_message = 'nobody used it', pool_ready = FALSE, updated_at = NOW()
+			UPDATE sandboxes SET state = CASE idle_action WHEN 'pause' THEN 'pausing' ELSE 'stopping' END, state_message = 'nobody used it', pool_ready = FALSE, updated_at = NOW()
 			WHERE state = 'running' AND node_id IS NOT NULL AND idle_timeout_seconds > 0
 			  AND last_active_at < NOW() - idle_timeout_seconds * INTERVAL '1 second'`)
 		count = tag.RowsAffected()
@@ -421,6 +432,19 @@ func normalizeOnNode(sandbox Sandbox) (Sandbox, error) {
 	case SandboxBestAvailable, SandboxRequireGVisor, SandboxRequireMicroVM, SandboxAllowContainer:
 	default:
 		return Sandbox{}, fmt.Errorf("%w: isolation must be best-available, require-gvisor, require-microvm or allow-container", ErrInvalidSandbox)
+	}
+	switch sandbox.IdleAction {
+	case "", "stop":
+		sandbox.IdleAction = "stop"
+	case "pause":
+		if sandbox.IdleSeconds == 0 {
+			return Sandbox{}, fmt.Errorf("%w: idle_action needs an idle_timeout_seconds", ErrInvalidSandbox)
+		}
+		if sandbox.Isolation != SandboxRequireMicroVM {
+			return Sandbox{}, fmt.Errorf("%w: only a micro-VM can pause with its programs: ask for the isolation require-microvm", ErrInvalidSandbox)
+		}
+	default:
+		return Sandbox{}, fmt.Errorf("%w: idle_action must be stop or pause", ErrInvalidSandbox)
 	}
 	if sandbox.IdleSeconds != 0 && (sandbox.IdleSeconds < 60 || sandbox.IdleSeconds > maxSandboxTTLSeconds) {
 		return Sandbox{}, fmt.Errorf("%w: idle_timeout_seconds must be 0, or between 60 and %d", ErrInvalidSandbox, maxSandboxTTLSeconds)
