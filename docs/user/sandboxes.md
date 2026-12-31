@@ -115,7 +115,7 @@ stateDiagram-v2
 | What | What happens |
 |---|---|
 | The agent of the node starts again | The sandboxes go on, and it finds them. In a micro-VM the programs in the background and the terminals with a name go on too |
-| The server of the node starts again | Its sandboxes start again with their files. Their programs do not |
+| The server of the node starts again | Its sandboxes start again with their files. Their programs do not. If it lost its power, what was written in the last seconds can be lost, as in any computer |
 | The panel starts again | Nothing changes in the sandboxes |
 | The node does not answer | The sandbox says so and may be alive there. When the node is back, it goes on |
 | The node does not come back | Its sandboxes end at their time. If you prefer that they start again in another node, **without their files**, set `NORIX_SANDBOX_NODE_LOSS_MINUTES` in the panel. They only move to a node with the same isolation, and the ones with volumes wait for their node, and the old node removes its copy when it comes back |
