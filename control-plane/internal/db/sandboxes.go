@@ -47,7 +47,9 @@ type Sandbox struct {
 
 	IdentityAudience string // For whom its token is (#491). Empty: it has none.
 
-	secrets string // Encrypted.
+	Credentials []SandboxCredential // Without their values, unless somebody just wrote them.
+
+	secrets, credentialValues string // Encrypted.
 }
 
 // SandboxPort is an address for a port of a sandbox. TokenHash is of the one for access "token".
@@ -61,14 +63,14 @@ const sandboxColumns = `s.id::text, s.organization_id::text, s.project_id::text,
 	CASE WHEN s.state = 'running' AND EXISTS (SELECT 1 FROM nodes n WHERE n.id = s.node_id AND n.status = 'offline') THEN 'its node does not answer' ELSE s.state_message END, s.generation,
 	COALESCE(s.node_id::text, ''), COALESCE((SELECT n.name FROM nodes n WHERE n.id = s.node_id), ''), s.isolation, s.tier,
 	s.ttl_seconds, s.cpu, s.memory_mb, s.egress_mode, s.egress_allow, s.expires_at, s.pool_ready, s.idle_timeout_seconds,
-	s.last_active_at, s.created_at, s.disk_mb, s.env_vars, COALESCE(s.snapshot_id::text, ''), s.idle_action, s.volumes, s.ports, s.agent_allow, s.identity_audience, s.secrets::text,
+	s.last_active_at, s.created_at, s.disk_mb, s.env_vars, COALESCE(s.snapshot_id::text, ''), s.idle_action, s.volumes, s.ports, s.agent_allow, s.identity_audience, s.credentials, s.credential_values::text, s.secrets::text,
 	COALESCE((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(COALESCE(s.secrets->'entries', '{}'::jsonb)) k), '{}')`
 
 func scanSandbox(row pgx.CollectableRow) (item Sandbox, err error) {
 	err = row.Scan(&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.State, &item.StateMessage, &item.Generation,
 		&item.NodeID, &item.NodeName, &item.Isolation, &item.Tier,
 		&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.EgressAllow, &item.ExpiresAt, &item.PoolReady, &item.IdleSeconds,
-		&item.LastActiveAt, &item.CreatedAt, &item.DiskMB, &item.Env, &item.SnapshotID, &item.IdleAction, &item.Volumes, &item.Ports, &item.AgentAllow, &item.IdentityAudience, &item.secrets, &item.SecretNames)
+		&item.LastActiveAt, &item.CreatedAt, &item.DiskMB, &item.Env, &item.SnapshotID, &item.IdleAction, &item.Volumes, &item.Ports, &item.AgentAllow, &item.IdentityAudience, &item.Credentials, &item.credentialValues, &item.secrets, &item.SecretNames)
 	return item, err
 }
 
@@ -190,12 +192,13 @@ func insertSandbox(ctx context.Context, tx pgx.Tx, tenantID string, sandbox Sand
 	var id string
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO sandboxes (organization_id, project_id, name, template, ttl_seconds, cpu, memory_mb, egress_mode, egress_allow, expires_at,
-			node_id, isolation, tier, idle_timeout_seconds, disk_mb, env_vars, secrets, agent_allow, identity_audience, snapshot_id, idle_action, volumes, prepared_for)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, '')::uuid, $12, $13, $14, $15, $16, $17::jsonb, $18, $19, NULLIF($20, '')::uuid, $21, COALESCE($22::jsonb, '[]'::jsonb), NULLIF($23, '')::uuid)
+			node_id, isolation, tier, idle_timeout_seconds, disk_mb, env_vars, secrets, agent_allow, identity_audience, snapshot_id, idle_action, volumes, prepared_for, credentials, credential_values)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, '')::uuid, $12, $13, $14, $15, $16, $17::jsonb, $18, $19, NULLIF($20, '')::uuid, $21, COALESCE($22::jsonb, '[]'::jsonb), NULLIF($23, '')::uuid, COALESCE($24::jsonb, '[]'::jsonb), $25::jsonb)
 		RETURNING id::text`,
 		tenantID, sandbox.ProjectID, sandbox.Name, sandbox.Template, sandbox.TTLSeconds, sandbox.CPU, sandbox.MemoryMB, sandbox.EgressMode,
 		nonNil(sandbox.EgressAllow), expires, sandbox.NodeID, sandbox.Isolation, sandbox.Tier, sandbox.IdleSeconds, sandbox.DiskMB,
-		nonNilMap(sandbox.Env), secrets, sandbox.AgentAllow, sandbox.IdentityAudience, sandbox.SnapshotID, firstNonEmpty(sandbox.IdleAction, "stop"), sandbox.Volumes, sandbox.PreparedFor).Scan(&id); err != nil {
+		nonNilMap(sandbox.Env), secrets, sandbox.AgentAllow, sandbox.IdentityAudience, sandbox.SnapshotID, firstNonEmpty(sandbox.IdleAction, "stop"), sandbox.Volumes, sandbox.PreparedFor, sandbox.Credentials,
+		firstNonEmpty(sandbox.credentialValues, "{}")).Scan(&id); err != nil {
 		return Sandbox{}, nameTaken(err, sandbox.Name)
 	}
 	return oneSandbox(ctx, tx, id)
@@ -269,7 +272,7 @@ func DestroySandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID
 func DestroySandboxesOfNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, actor AuditActor) (names []string, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			UPDATE sandboxes SET state = 'deleted', secrets = '{}', state_message = '', pool_ready = FALSE, updated_at = NOW()
+			UPDATE sandboxes SET state = 'deleted', secrets = '{}', credential_values = '{}', state_message = '', pool_ready = FALSE, updated_at = NOW()
 			WHERE node_id = $1::uuid AND state = ANY($2) RETURNING id::text, name`, nodeID, sandboxesThatMove(SandboxDeleted))
 		if err != nil {
 			return err
@@ -294,6 +297,7 @@ func MoveSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, t
 		if _, err := tx.Exec(ctx, `
 			UPDATE sandboxes SET state = $2, state_message = '', pool_ready = FALSE, updated_at = NOW(), last_active_at = NOW(),
 				generation = generation + CASE WHEN $2 = 'creating' THEN 1 ELSE 0 END,
+				credential_values = CASE WHEN $2 = 'deleted' THEN '{}' ELSE credential_values END,
 				secrets = CASE WHEN $2 = 'deleted' THEN '{}' ELSE secrets END -- it does not come back
 			WHERE id::text = $1 AND state = ANY($3)`, sandboxID, to, sandboxesThatMove(to)); err != nil {
 			return err
@@ -308,7 +312,7 @@ func MoveSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, t
 func GCExpiredSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string) (count int64, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			UPDATE sandboxes SET state = 'expired', secrets = '{}', pool_ready = FALSE, updated_at = NOW()
+			UPDATE sandboxes SET state = 'expired', secrets = '{}', credential_values = '{}', pool_ready = FALSE, updated_at = NOW()
 			WHERE state = ANY($1) AND expires_at < NOW()`, sandboxesThatMove(SandboxExpired))
 		count = tag.RowsAffected()
 		return err

@@ -164,12 +164,26 @@ Built in [#403](https://github.com/D2LE2/norix/issues/403), [#423](https://githu
 
 A guest says which versions it speaks (`oldest` to `version`), and the agent uses the newest that both know, or says which side is old. A new field does not change the number; a change that an old side would not notice does. This matters because a guest that comes back from a copy of its memory is the program of the day of the copy.
 
+### Templates, ready sandboxes and copies outside
+
+Built in [#424](https://github.com/D2LE2/norix/issues/424), [#425](https://github.com/D2LE2/norix/issues/425), [#427](https://github.com/D2LE2/norix/issues/427) and [#428](https://github.com/D2LE2/norix/issues/428).
+
+- **A template is a sandbox that ran some commands and was copied.** In a micro-VM the copy has its memory. A version never changes, so what starts from `name@2` today and in a month is the same.
+- **A pool is made of ordinary sandboxes** that nobody sees until somebody asks for one like them. Nobody ran anything in them, so there is nothing to forget. They leave their place when a person needs the memory.
+- **A copy outside is one encrypted file**, with the disk of its image inside. That repeats the image in each copy: in exchange, a copy is complete, and deleting it cannot break another one. In the node, the image and the memory are shared.
+- **A key for each copy, and not one for each organization**: a key that leaks opens one copy. AES-256-GCM in blocks, and the seal of each one has its number and if it is the last. That is also what point 3 called a signature: only who has the key can make a file that opens.
+- **A memory goes only to a node with the same version of the hypervisor and the same processor.** Cloud Hypervisor permits one or two newer versions; the processor is what makes a restored kernel fail in ways that nobody understands, so Norix looks at both.
+
+### Credentials without interception ([#435](https://github.com/D2LE2/norix/issues/435))
+
+Point 4 allowed opening the TLS of some hosts, with a certificate of Norix that the sandbox trusts. **What was built does not do it.** The programs ask another address, `http://<host>.norix:4180`, that is the node, and the node asks the API with HTTPS and adds the key. The result is the same, the key is never inside, without a certificate authority on each node and without changing what each language trusts. A program that cannot change its address cannot use it: if somebody needs that, the interception can come later, for each host.
+
 ## Open questions
 
 | Question | Where it is decided |
 |---|---|
 | Protocol of the channel, and proxies in front of the panel | Answered above, [#398](https://github.com/D2LE2/norix/issues/398) |
-| Format of the snapshots, and how to not save the same twice | [#427](https://github.com/D2LE2/norix/issues/427) (v1.4.0) |
+| Format of the snapshots, and how to not save the same twice | Answered above, [#427](https://github.com/D2LE2/norix/issues/427) |
 | How many terminals and commands at once on each node | 8 terminals with a name in each sandbox and 128 in each node, with 128 KiB of output each ([#392](https://github.com/D2LE2/norix/issues/392)). For the rest, [#410](https://github.com/D2LE2/norix/issues/410) (v1.1.0) |
 | Where the code of `norix-guest` is | Answered above: `guest/`, and inside the agent |
 

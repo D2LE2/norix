@@ -145,6 +145,27 @@ Si el agent no puede escribir estas reglas (se ejecuta en un contenedor, o el no
 
 Un secreto también puede venir [de Vault o AWS](./external-secrets.md). Y para entrar en una nube sin ninguna clave, da al sandbox [un token propio](./workload-identity.md) con `--identity`.
 
+### Claves que el sandbox nunca tiene
+
+Un secreto está dentro del sandbox, así que lo que se ejecuta ahí puede leerlo y enviarlo fuera. Para la clave de una API, deja que la ponga el nodo:
+
+```bash
+export OPENAI_API_KEY=…        # en tu terminal
+norix sandbox create --project <project-id> --name lab \
+  --credential api.openai.com=OPENAI_API_KEY \
+  --credential-allow "api.openai.com POST /v1/chat/*"
+norix sandbox exec --id lab -- wget -q -O - http://api.openai.com.norix:4180/v1/models
+```
+
+- Dentro, la dirección de la API es `http://<host>.norix:4180`, sin clave. La mayoría de los programas tienen una variable para eso, como `OPENAI_BASE_URL=http://api.openai.com.norix:4180/v1`. El nodo pone la clave y pregunta a la API de verdad con HTTPS. El tramo sin cifrar no sale del servidor.
+- `api.example.com=VARIABLE` envía `Authorization: Bearer …`. Para otra cabecera: `api.example.com=x-api-key:VARIABLE`.
+- `--credential-allow` dice para qué métodos y rutas; sin él, para todo. Una ruta con `..` o con dos barras seguidas se rechaza cuando hay reglas.
+- **La clave no está dentro en ningún sitio**: ni en las variables, ni en los archivos, ni en la memoria, así que se puede hacer una [copia con su memoria](#copias) de este sandbox, y no lleva la clave. Dásela al nuevo. Los otros sandboxes no pueden usarla.
+- Lo que hay dentro sí puede **usarla** mientras está en marcha: las reglas, y los límites de la clave en la API, son lo que frena un abuso. Si una API repite en su respuesta las cabeceras que recibe, la clave vuelve: no lo uses con una así.
+- `norix sandbox credentials --id lab`, con las mismas opciones, las cambia al momento, sin parar nada. Las que no pongas desaparecen.
+- Funciona con cualquier regla de internet, también con `deny`, y las llamadas están en sus [destinos](#qué-ha-pasado-y-cuánto-usa). Solo para un nombre público; con `http://` delante del host, el nodo pregunta sin cifrar.
+- Norix no abre el HTTPS de tus programas, así que no hay ningún certificado en el que confiar. El precio es la otra dirección.
+
 ## Archivos y terminal
 
 `norix sandbox cp` y `norix sandbox shell` lo hacen por ti. Sin la CLI, los archivos van por HTTP, así que pueden ser tan grandes como el disco del sandbox:

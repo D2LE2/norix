@@ -68,6 +68,14 @@ pub enum SandboxCmd {
         /// Start from this copy, by its name or its id, and not from a template: `norix sandbox snapshot ls`
         #[arg(long)]
         snapshot: Option<String>,
+        /// A key that the sandbox never has: api.example.com=VARIABLE sends "Bearer" and the variable of this
+        /// terminal, and api.example.com=x-api-key:VARIABLE sends another header. Its programs ask
+        /// http://api.example.com.norix:4180
+        #[arg(long = "credential")]
+        credentials: Vec<String>,
+        /// What the credentials are for: "api.example.com POST /v1/chat/*". Without it, everything
+        #[arg(long = "credential-allow")]
+        credential_rules: Vec<String>,
         /// A volume and its folder: data:/data. It stays when the sandbox ends: `norix sandbox volume ls`
         #[arg(long = "volume")]
         volumes: Vec<String>,
@@ -240,6 +248,17 @@ pub enum SandboxCmd {
         cpu: i32,
         #[arg(long, default_value_t = 0)]
         memory_mb: i32,
+    },
+    /// Change the keys that the node adds to its calls. The ones that are not here go away
+    Credentials {
+        #[arg(long)]
+        id: String,
+        /// api.example.com=VARIABLE, or api.example.com=x-api-key:VARIABLE. With only the host, it keeps its value
+        #[arg(long = "credential")]
+        credentials: Vec<String>,
+        /// What they are for: "api.example.com POST /v1/chat/*". Without it, everything
+        #[arg(long = "credential-allow")]
+        credential_rules: Vec<String>,
     },
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
@@ -512,6 +531,36 @@ fn one_id(all: &Value, what: &str, text: &str) -> Result<String> {
     }
 }
 
+/// The values come from this terminal, and not from the command, that others can see.
+fn read_credentials(texts: &[String], rules: &[String]) -> Result<Vec<Value>> {
+    let mut out: Vec<Value> = Vec::new();
+    for text in texts {
+        let (host, from) = text.split_once('=').unwrap_or((text, ""));
+        if from.is_empty() {
+            out.push(json!({ "host": host }));
+            continue;
+        }
+        let (header, name) = from.split_once(':').unwrap_or(("", from));
+        let value = std::env::var(name);
+        let value =
+            value.with_context(|| format!("the variable {name} is not set in this terminal"))?;
+        out.push(match header {
+            "" => json!({"host": host, "value": format!("Bearer {value}")}),
+            _ => json!({"host": host, "header": header, "value": value}),
+        });
+    }
+    for rule in rules {
+        let (host, rule) = rule.split_once(' ').unwrap_or((rule, ""));
+        let one = out.iter_mut().find(|it| it["host"] == host);
+        let one = one.with_context(|| format!("there is no --credential for {host}"))?;
+        match one["allow"].as_array_mut() {
+            Some(all) => all.push(rule.into()),
+            None => one["allow"] = json!([rule]),
+        }
+    }
+    Ok(out)
+}
+
 pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Result<()> {
     client.require_token()?;
     let simple = |method: &str, id: &str, mut body: Value| -> Result<()> {
@@ -553,6 +602,8 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             agent,
             ttl,
             snapshot,
+            credentials,
+            credential_rules,
             volumes,
             isolation,
             idle,
@@ -597,6 +648,10 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 ("idleAction", json!(idle_action)),
                 ("snapshotId", json!(snapshot)),
                 ("volumes", json!(volumes)),
+                (
+                    "credentials",
+                    json!(read_credentials(&credentials, &credential_rules)?),
+                ),
                 ("idleTimeoutSeconds", json!(idle)),
                 ("diskMb", json!(disk_mb)),
                 ("egressAllow", json!(allow)),
@@ -848,6 +903,15 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             }
             Ok(())
         }
+        SandboxCmd::Credentials {
+            id,
+            credentials,
+            credential_rules,
+        } => simple(
+            "SetSandboxCredentials",
+            &id,
+            json!({ "credentials": read_credentials(&credentials, &credential_rules)? }),
+        ),
         SandboxCmd::Template(TemplateCmd::Build {
             project,
             name,
@@ -1664,5 +1728,32 @@ mod tests {
         }
         assert!(variables(&["A".into()]).is_err());
         assert_eq!(variables(&["A=b=c".into()]).unwrap()["A"], "b=c");
+    }
+
+    #[test]
+    fn credentials_from_the_terminal() {
+        std::env::set_var("NORIX_TEST_KEY", "k1");
+        let read = |all: &[&str], rules: &[&str]| {
+            let own = |all: &[&str]| all.iter().map(|text| text.to_string()).collect::<Vec<_>>();
+            read_credentials(&own(all), &own(rules))
+        };
+        let all = read(
+            &[
+                "a.test=NORIX_TEST_KEY",
+                "b.test=x-api-key:NORIX_TEST_KEY",
+                "c.test",
+            ],
+            &["b.test GET /v1/*", "b.test POST /v2"],
+        );
+        assert_eq!(
+            json!(all.unwrap()),
+            json!([
+                {"host": "a.test", "value": "Bearer k1"},
+                {"host": "b.test", "header": "x-api-key", "value": "k1", "allow": ["GET /v1/*", "POST /v2"]},
+                {"host": "c.test"},
+            ])
+        );
+        assert!(read(&["a.test=NORIX_NO_KEY"], &[]).is_err());
+        assert!(read(&[], &["a.test GET /"]).is_err());
     }
 }

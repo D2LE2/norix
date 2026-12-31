@@ -219,6 +219,8 @@ type sandboxOperation struct {
 	Port           int32             `json:"port,omitempty"`
 	EgressMode     string            `json:"egressMode,omitempty"`
 	EgressAllow    []string          `json:"egressAllow,omitempty"`
+
+	Credentials *[]db.NodeCredential `json:"credentials,omitempty"`
 }
 
 type sandboxOutcome struct {

@@ -49,6 +49,21 @@ message Sandbox {
   // What happens after idle_timeout_seconds: stop, or pause.
   string idle_action = 30;
   repeated SandboxMount volumes = 31;
+  // Without their values.
+  repeated SandboxCredential credentials = 32;
+}
+
+// A key for an API that the sandbox never has. Its programs ask http://<host>.norix:4180, without a key, and the
+// node adds it and asks the API with HTTPS.
+message SandboxCredential {
+  // api.example.com. With "http://" the node asks without encryption.
+  string host = 1;
+  // Empty: Authorization.
+  string header = 2;
+  // All of the header, such as "Bearer …". It never comes back. In SetSandboxCredentials, empty: the one that it has.
+  string value = 3;
+  // What it is for: "POST /v1/chat/*", "* /v1/*". Empty: everything.
+  repeated string allow = 4;
 }
 
 // A volume in a folder of a sandbox.
@@ -186,6 +201,7 @@ message CreateSandboxRequest {
   string idle_action = 17;
   // They have to be in the same node, without another sandbox that has them.
   repeated SandboxMount volumes = 18;
+  repeated SandboxCredential credentials = 19;
 }
 
 message CreateSandboxResponse {
@@ -326,6 +342,16 @@ message SetSandboxEgressRequest {
 }
 
 message SetSandboxEgressResponse {
+  Sandbox sandbox = 1;
+}
+
+// All of them: the ones that are not here go away. It works at once, also for the programs that are running.
+message SetSandboxCredentialsRequest {
+  string id = 1;
+  repeated SandboxCredential credentials = 2;
+}
+
+message SetSandboxCredentialsResponse {
   Sandbox sandbox = 1;
 }
 
@@ -836,6 +862,7 @@ service SandboxService {
   rpc StopSandbox(StopSandboxRequest) returns (StopSandboxResponse);
   rpc ExtendSandbox(ExtendSandboxRequest) returns (ExtendSandboxResponse);
   rpc SetSandboxEgress(SetSandboxEgressRequest) returns (SetSandboxEgressResponse);
+  rpc SetSandboxCredentials(SetSandboxCredentialsRequest) returns (SetSandboxCredentialsResponse);
   rpc StreamExecSandbox(StreamExecSandboxRequest) returns (stream StreamExecSandboxResponse);
   rpc StartSandboxProcess(StartSandboxProcessRequest) returns (StartSandboxProcessResponse);
   rpc ListSandboxProcesses(ListSandboxProcessesRequest) returns (ListSandboxProcessesResponse);
