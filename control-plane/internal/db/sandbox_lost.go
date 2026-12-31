@@ -33,6 +33,7 @@ func MoveLostSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 		lost, err := querySandboxes(ctx, tx, `JOIN nodes lost ON lost.id = s.node_id
 			WHERE s.state IN ('creating', 'running') AND s.expires_at > NOW() AND lost.status = 'offline'
 			  AND lost.last_seen_at < NOW() - make_interval(secs => $1) AND NOT lost.id::text = ANY($2)
+			  AND s.volumes = '[]' -- They are in the lost node.
 			ORDER BY s.created_at LIMIT 100`, loss.Seconds(), connected)
 		if err != nil || len(lost) == 0 {
 			return err

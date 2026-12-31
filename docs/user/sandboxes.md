@@ -118,7 +118,7 @@ stateDiagram-v2
 | The server of the node starts again | Its sandboxes start again with their files. Their programs do not |
 | The panel starts again | Nothing changes in the sandboxes |
 | The node does not answer | The sandbox says so and may be alive there. When the node is back, it goes on |
-| The node does not come back | Its sandboxes end at their time. If you prefer that they start again in another node, **without their files**, set `NORIX_SANDBOX_NODE_LOSS_MINUTES` in the panel. They only move to a node with the same isolation, and the old node removes its copy when it comes back |
+| The node does not come back | Its sandboxes end at their time. If you prefer that they start again in another node, **without their files**, set `NORIX_SANDBOX_NODE_LOSS_MINUTES` in the panel. They only move to a node with the same isolation, and the ones with volumes wait for their node, and the old node removes its copy when it comes back |
 
 ## Internet
 
@@ -251,7 +251,7 @@ norix sandbox place --isolation require-microvm --memory-mb 2048   # where it wo
 - The node counts from outside, every 15 seconds, so nothing inside a sandbox can change it. It sees names, addresses, ports and sizes. **It does not see what they say**, and the events have the name of each program, never its arguments: a secret can be there.
 - A destination is a name when the sandbox asked for it to the DNS of Norix, and an address when it did not. At most 2000 for each sandbox; many at once are one line.
 - Events and destinations stay 30 days (`NORIX_SANDBOX_HISTORY_DAYS`), also after the sandbox. The usage stays 400 days.
-- `/metrics` has the sandboxes by state and isolation, how long they take to start, and what they use together, without names.
+- `/metrics` has the sandboxes by state and isolation, and what each running one uses, with its id and without its name.
 - What a sandbox uses needs a node with cgroup v2, as any current Linux has. Without it, only the destinations are counted.
 
 ### Limits of the network
