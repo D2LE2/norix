@@ -297,7 +297,8 @@ func MoveSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, t
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
 			UPDATE sandboxes SET state = $2, state_message = '', pool_ready = FALSE, updated_at = NOW(), last_active_at = NOW(),
-				generation = generation + CASE WHEN $2 = 'creating' THEN 1 ELSE 0 END,
+				-- What the node said of it before does not count.
+				generation = generation + CASE WHEN $2 IN ('creating', 'pausing') THEN 1 ELSE 0 END,
 				credential_values = CASE WHEN $2 = 'deleted' THEN '{}' ELSE credential_values END,
 				secrets = CASE WHEN $2 = 'deleted' THEN '{}' ELSE secrets END -- it does not come back
 			WHERE id::text = $1 AND state = ANY($3)`, sandboxID, to, sandboxesThatMove(to)); err != nil {
