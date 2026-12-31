@@ -23,11 +23,7 @@ case "${NORIX_ARCH:-$(uname -m)}" in
 esac
 
 fetch() { # url sha256 file
-<<<<<<< HEAD
-  if echo "$2  $3" | sha256sum -c --status 2>/dev/null; then
-=======
   if [[ -f "$3" ]] && echo "$2  $3" | sha256sum -c --status; then
->>>>>>> feat/391-microvm-sandboxes
     return
   fi
   local new
