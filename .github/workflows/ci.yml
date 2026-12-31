@@ -469,6 +469,9 @@ jobs:
         run: |
           pip install .
           python3 -m unittest discover tests
+      - name: Go
+        working-directory: sdk/go
+        run: go vet ./... && go test ./...
       - name: TypeScript, and its package in Node
         working-directory: sdk/typescript
         run: |

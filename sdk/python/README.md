@@ -38,6 +38,20 @@ except NorixError as error:
         print("No node has gVisor:", error)
 ```
 
+What takes time to prepare, once:
+
+```python
+client.build_template("<project-id>", "tools", base="python", steps=["pip install requests"])
+with client.sandbox("<project-id>", template="tools", volumes={"data": "/data"},
+                    credentials=[{"host": "api.example.com", "value": "Bearer …"}]) as box:
+    server = box.start_process("python -m http.server 8000")   # In the background: follow() and signal().
+    copy = box.snapshot("ready")                               # client.sandbox(project, snapshot_id=copy["id"])
+    tries = box.fork(3)                                        # In a micro-VM, with their programs where they are.
+    box.pause(); box.resume()
+```
+
+For the rest, `client.sandbox_api("ListSandboxUsage", projectId="…")` calls any method of the [reference](../../docs/reference/sandbox-api.md).
+
 Also `stop`, `start`, `extend`, `set_egress`, `files`, `make_dir`, `remove`, `close_port`, and `client.sandboxes()` and `client.get_sandbox(id)`.
 
 Tests: `PYTHONPATH=src python3 -m unittest discover tests`.

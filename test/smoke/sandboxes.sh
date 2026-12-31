@@ -260,6 +260,7 @@ log "the CLI does the same"
 # The SDKs (#416).
 (cd "$ROOT/sdk/python" && NORIX_API="$NORIX_CP_URL" PYTHONPATH=src python3 -m unittest discover tests) >"$WORK/python.log" 2>&1 || fail "Python: $(cat "$WORK/python.log")"
 (cd "$ROOT/sdk/typescript" && NORIX_API="$NORIX_CP_URL" bun test) >"$WORK/typescript.log" 2>&1 || fail "TypeScript: $(cat "$WORK/typescript.log")"
+(cd "$ROOT/sdk/go" && NORIX_API="$NORIX_CP_URL" go test -count=1 ./...) >"$WORK/go.log" 2>&1 || fail "Go: $(cat "$WORK/go.log")"
 until_is 0 there
 log "the SDKs do the same"
 
@@ -317,7 +318,7 @@ on_second() { env NORIX_API="http://127.0.0.1:$SECOND_PORT" "$NORIX_CLI_BIN" san
 created() { on_second create --project "$NORIX_SANDBOX_PROJECT" --name both --memory-mb 128 >/dev/null 2>&1 && echo yes; }
 until_is yes created
 on_second exec --id both -- sh -c 'echo kept >/root/file; sync'
-on_second cp "$WORK/big" both:/root/big
+on_second cp "$WORK/big" both:/root/big || fail "send a file through the second panel"
 on_second cp both:/root/big "$WORK/back2"
 cmp "$WORK/big" "$WORK/back2" || fail "the file came back different through the second panel"
 [[ "$(cli exec --id both -- cat /root/file)" == kept ]] || fail "through the first panel"
