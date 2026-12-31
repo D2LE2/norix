@@ -234,6 +234,10 @@ if [[ "$NORIX_SANDBOX_TIERS" == *microvm* ]]; then
   code=0; seen="$(cli logs --id stays --process "$PROCESS" -f)" || code=$?
   [[ "$code" == 5 && "$seen" == "before"$'\n'"after" ]] || fail "a program in the background after the agent started again: $code $seen"
   log "a program in the background goes on without the agent"
+  # As when the server starts again: the hypervisor is gone.
+  systemctl kill -s KILL "norix-vm-$ID"
+  until_is kept run 'cat /root/file'
+  log "a micro-VM that was lost starts again with its files"
 fi
 # The firewall of the server starts again, and takes the rules away.
 nft delete table inet norix_sandbox

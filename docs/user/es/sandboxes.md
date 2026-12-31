@@ -106,6 +106,16 @@ stateDiagram-v2
 - Cuando el panel o el agent arrancan de nuevo, los sandboxes siguen. Si el nodo pierde el panel, siguen en marcha y cada uno termina igualmente a su hora.
 - Un sandbox no puede pasar a otro nodo. **Al vaciar un nodo**, sus sandboxes se quedan hasta que acaba su tiempo, y Norix dice cuáles son. Para no esperar, `norix nodes drain <nodo> --destroy-sandboxes` los destruye con sus archivos (`destroy_sandboxes` en la API).
 
+### Cuando algo falla
+
+| Qué | Qué pasa |
+|---|---|
+| El agent del nodo arranca de nuevo | Los sandboxes siguen, y él los encuentra. En una micro-VM siguen también los programas en segundo plano y las terminales con nombre |
+| El servidor del nodo arranca de nuevo | Sus sandboxes arrancan otra vez con sus archivos. Sus programas, no |
+| El panel arranca de nuevo | En los sandboxes no cambia nada |
+| El nodo no responde | El sandbox lo dice, y puede seguir vivo allí. Cuando el nodo vuelve, sigue |
+| El nodo no vuelve | Sus sandboxes terminan a su hora. Si prefieres que empiecen de nuevo en otro nodo, **sin sus archivos**, pon `NORIX_SANDBOX_NODE_LOSS_MINUTES` en el panel. Solo se mueven a un nodo con el mismo aislamiento, y el nodo viejo elimina su copia cuando vuelve |
+
 ## Internet
 
 Un sandbox nuevo no alcanza **nada**: ni internet, ni tus redes, ni el nodo, ni otros sandboxes. Abres lo que necesita, al crearlo o después, con `egress_mode` y `egress_allow`:
@@ -266,6 +276,7 @@ Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acce
 | Dónde | Variable | Qué hace |
 |---|---|---|
 | Panel | `NORIX_SANDBOX_DISK_MB` | Lo que puede escribir cada sandbox |
+| Panel | `NORIX_SANDBOX_NODE_LOSS_MINUTES` | Cuánto tarda un sandbox de un nodo perdido en empezar de nuevo en otro, sin sus archivos. 0, por defecto: nunca |
 | Panel | `NORIX_SANDBOX_DOMAIN` | El dominio de los puertos |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | Una carpeta con tus propios agentes de programación |
 | Agent | `NORIX_SANDBOX_DNS` | El servidor DNS al que pregunta el agent. Sin él, los del nodo |

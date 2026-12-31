@@ -225,6 +225,7 @@ export const es: Record<keyof typeof en, string> = {
   'audit.did.sandbox.creating': 'Arrancó el sandbox {name}',
   'audit.did.sandbox.stopping': 'Paró el sandbox {name}',
   'audit.did.sandbox.egress': 'Cambió el internet del sandbox {name}',
+  'audit.did.sandbox.moved': 'El sandbox {name} empezó de nuevo en {to}, sin sus archivos: {from} no responde',
   'audit.did.sandbox.destroyed': 'Eliminó el sandbox {name}',
   'audit.did.sandbox.extended': 'Dio más tiempo al sandbox {name}',
   'audit.did.sandbox.port_opened': 'Abrió un puerto del sandbox {name}',

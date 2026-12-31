@@ -106,6 +106,16 @@ stateDiagram-v2
 - When the panel or the agent start again, the sandboxes stay. If the node loses the panel, they keep running, and each one still ends at its time.
 - A sandbox cannot move to another node. **When you empty a node**, its sandboxes stay until their time ends, and Norix says which ones. To not wait, `norix nodes drain <node> --destroy-sandboxes` destroys them with their files (`destroy_sandboxes` in the API).
 
+### When something fails
+
+| What | What happens |
+|---|---|
+| The agent of the node starts again | The sandboxes go on, and it finds them. In a micro-VM the programs in the background and the terminals with a name go on too |
+| The server of the node starts again | Its sandboxes start again with their files. Their programs do not |
+| The panel starts again | Nothing changes in the sandboxes |
+| The node does not answer | The sandbox says so and may be alive there. When the node is back, it goes on |
+| The node does not come back | Its sandboxes end at their time. If you prefer that they start again in another node, **without their files**, set `NORIX_SANDBOX_NODE_LOSS_MINUTES` in the panel. They only move to a node with the same isolation, and the old node removes its copy when it comes back |
+
 ## Internet
 
 A new sandbox reaches **nothing**: neither the internet, nor your networks, nor the node, nor other sandboxes. You open what it needs, when you create it or later, with `egress_mode` and `egress_allow`:
@@ -266,6 +276,7 @@ As in 1.0.0, when no node can take a sandbox and the panel has access to [Docker
 | Where | Variable | What it does |
 |---|---|---|
 | Panel | `NORIX_SANDBOX_DISK_MB` | What each sandbox can write |
+| Panel | `NORIX_SANDBOX_NODE_LOSS_MINUTES` | After how long a sandbox of a lost node starts again in another one, without its files. 0, the default: never |
 | Panel | `NORIX_SANDBOX_DOMAIN` | The domain of the ports |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | A folder with your own coding agents |
 | Agent | `NORIX_SANDBOX_DNS` | The DNS server that the agent asks. Without it, the ones of the node |
