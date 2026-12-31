@@ -66,6 +66,15 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 	report(first, "ready", nil)
 	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, "", actor)
 	refused(err, "another server")
+	// Without another server, the network of the only one is not what is missing.
+	network := func(status string) {
+		_, err := f.admin.Exec(f.ctx, `UPDATE nodes SET network_status = $2 WHERE id = $1::uuid`, first, status)
+		f.must(err)
+	}
+	network("pending")
+	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, "", actor)
+	refused(err, "another server")
+	network("ready")
 	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, first, actor)
 	refused(err, "on another server")
 
@@ -77,6 +86,10 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 	refused(err, "does not exist")
 
 	second := node(f.org, "second")
+	network("pending")
+	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, "", actor)
+	refused(err, "private network")
+	network("ready")
 	_, err = db.AddManagedReplica(f.ctx, f.app, f.org, database.ID, "", actor)
 	f.must(err)
 	if _, err := db.PromoteManagedReplica(f.ctx, f.app, other, database.ID, true, actor); err == nil {

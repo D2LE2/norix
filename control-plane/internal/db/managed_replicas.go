@@ -221,6 +221,7 @@ func nodeForReplica(ctx context.Context, tx pgx.Tx, primary, chosen string) (str
 		return "", err
 	}
 	const outside = "%s is not in the private network of the servers, and the copy goes through it. Networks says what is missing"
+	var primaryOutside error
 	picked, problem := "", managedOperationError("a replica needs another server, and this organization has only one that can run it. Connect another one first")
 	if chosen != "" {
 		problem = managedOperationError("that server does not exist")
@@ -228,7 +229,7 @@ func nodeForReplica(ctx context.Context, tx pgx.Tx, primary, chosen string) (str
 	for _, node := range nodes {
 		switch {
 		case node.id == primary && !node.joined:
-			return "", managedOperationError(outside, node.name)
+			primaryOutside = managedOperationError(outside, node.name)
 		case node.id == primary || picked != "":
 		case !node.usable:
 			if chosen != "" {
@@ -247,7 +248,7 @@ func nodeForReplica(ctx context.Context, tx pgx.Tx, primary, chosen string) (str
 	if picked == "" {
 		return "", problem
 	}
-	return picked, nil
+	return picked, primaryOutside
 }
 
 // RemoveManagedReplica also gives up a change of primary that did not end: the main database starts again. If
