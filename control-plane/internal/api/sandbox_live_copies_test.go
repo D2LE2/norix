@@ -204,7 +204,7 @@ func TestLiveSandboxFork(t *testing.T) {
 func TestLiveSandboxFromMemory(t *testing.T) {
 	eachTier(t, func(s *liveSandbox) {
 		if s.tier != "microvm" {
-			t.Skip("only a micro-VM has a memory to copy")
+			s.Skip("only a micro-VM has a memory to copy")
 		}
 		s.create(nil)
 		s.do("StartSandboxProcess", object{"command": []string{"sh", "-c", "echo ready > /dev/shm/ready; exec sleep 3600"}})
