@@ -318,7 +318,9 @@ func (service SandboxService) DestroySandbox(ctx context.Context, request *paasv
 	if err := service.destroy(ctx, identity.OrganizationID, request.GetId()); err != nil {
 		return nil, sandboxError("destroy sandbox", err)
 	}
-	service.audit(ctx, identity, "destroyed", db.Sandbox{ID: request.GetId()}, nil)
+	item, _ := db.GetSandbox(ctx, service.pool, identity.OrganizationID, request.GetId()) // its name
+	item.ID = request.GetId()
+	service.audit(ctx, identity, "destroyed", item, nil)
 	return &paasv1.DestroySandboxResponse{}, nil
 }
 
