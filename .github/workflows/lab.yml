@@ -29,17 +29,3 @@ jobs:
           wait; ls -la bin
       - run: sudo ./scripts/microvm/fetch.sh
       - run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=container microvm" ./test/smoke/sandboxes.sh
-  measure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/require-kvm
-      - run: |
-          mkdir bin; cd bin
-          for v in v53.1 v54.2 v55.0; do curl -fsSL -o cloud-hypervisor-$v https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/$v/cloud-hypervisor-static; done
-          curl -fsSL https://github.com/firecracker-microvm/firecracker/releases/download/v1.19.0/firecracker-v1.19.0-x86_64.tgz | tar xz
-          mv release-*/firecracker-v1.19.0-x86_64 firecracker; chmod +x cloud* firecracker
-          cd ..; ./scripts/microvm/fetch.sh $PWD/assets
-          ./scripts/microvm/fetch-firecracker-kernel.sh $PWD/assets/fc
-          sudo python3 -u test/microvm/measure.py bin assets/vmlinux $PWD/bin/firecracker $PWD/assets/fc | tee -a $GITHUB_STEP_SUMMARY
