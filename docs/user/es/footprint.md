@@ -6,22 +6,22 @@ Cuánta memoria, procesador y disco necesita Norix, medido en una máquina real 
 
 | Medida | Sin apps | 10 apps |
 |---|---:|---:|
-| panel, memoria | 30,5 MiB | 33,7 MiB |
-| Agent, memoria | 6,8 MiB | 7,7 MiB |
-| PostgreSQL, memoria | 37,8 MiB | 55,3 MiB |
-| **Todo Norix, memoria** | **75,1 MiB** | **96,7 MiB** |
-| panel, procesador | 0,7 % de un núcleo | 2,3 % de un núcleo |
-| Agent, procesador | 0,1 % de un núcleo | 0,2 % de un núcleo |
+| panel, memoria | 34,6 MiB | 37,8 MiB |
+| Agent, memoria | 8,4 MiB | 9,4 MiB |
+| PostgreSQL, memoria | 47,6 MiB | 70,8 MiB |
+| **Todo Norix, memoria** | **90,6 MiB** | **118,0 MiB** |
+| panel, procesador | 0,4 % de un núcleo | 0,7 % de un núcleo |
+| Agent, procesador | 0,1 % de un núcleo | 0,1 % de un núcleo |
 
 | Medida | Resultado |
 |---|---:|
-| Binario del panel (incluye el panel web) | 31,2 MiB |
-| Binario del agent | 5,8 MiB |
-| Del despliegue al primer HTTP 200, mediana de 10 | 3,6 s |
-| API, listar 10 apps, p50 / p95 | 3,6 / 6,7 ms |
-| Peticiones fallidas a una app mientras se mata Norix 6 veces | 0 de 927 |
+| Binario del panel (incluye el panel web) | 36,6 MiB |
+| Binario del agent | 7,6 MiB |
+| Del despliegue al primer HTTP 200, mediana de 10 | 2,8 s |
+| API, listar 10 apps, p50 / p95 | 2,4 / 3,4 ms |
+| Peticiones fallidas a una app mientras se mata Norix 6 veces | 0 de 903 |
 
-Máquina: AMD A9-9410 (2 núcleos, 2016), 7,2 GiB de memoria, Debian 13, Docker 29.7, el 2026-12-25. Un servidor más nuevo da mejores tiempos.
+Máquina: un servidor de la CI de GitHub con un AMD EPYC 7763 (4 núcleos, virtual), 15,6 GiB de memoria, Docker 29.4, el 2026-12-31, con todo lo de la 1.0.0. Antes de los sandboxes y de las funciones para equipos, el 2026-12-25 y en un AMD A9-9410 de 2016 con 2 núcleos, Norix usaba 96,7 MiB con 10 apps, y un despliegue tardaba 3,6 s.
 
 No se incluye la memoria de tus apps, del proxy Caddy ni de los builds. Un build puede usar mucho más que Norix: consulta [Límites de escala](./scale-limits.md).
 
@@ -31,22 +31,22 @@ Los [límites de escala](./scale-limits.md) que soporta Norix, con nodos simulad
 
 | Medida | 10 minutos | Una hora |
 |---|---:|---:|
-| Panel, memoria máxima | 61,9 MiB | 62,8 MiB |
-| PostgreSQL, memoria máxima | 229,4 MiB | 226,3 MiB |
-| Memoria del panel, último tercio frente al primero | +2,9 % | -0,7 % |
-| Panel, procesador | 12,4 % de un núcleo | 13,3 % de un núcleo |
-| PostgreSQL, procesador | 20,2 % de un núcleo | 22,9 % de un núcleo |
-| Conexiones a PostgreSQL, como máximo | 19 | 19 |
-| Inicio, p50 / p95 / p99 | 5,0 / 7,2 / 7,9 ms | 5,0 / 13,7 / 25,7 ms |
-| Proyectos | 1,7 / 2,5 / 4,4 ms | 2,2 / 6,2 / 10,8 ms |
-| Un proyecto con sus 100 apps | 9,1 / 12,1 / 14,6 ms | 10,2 / 24,0 / 37,0 ms |
-| Una app | 9,7 / 14,5 / 20,6 ms | 12,0 / 32,8 / 53,4 ms |
-| Nodos | 4,0 / 8,8 / 14,8 ms | 5,1 / 14,1 / 26,3 ms |
-| Señal de un nodo | 19,7 / 32,7 / 44,5 ms | 25,5 / 59,8 / 101,1 ms |
-| Todos los nodos de vuelta tras reiniciar el panel | 9,9 s | 9,4 s |
+| Panel, memoria máxima | 63,8 MiB | 65,6 MiB |
+| PostgreSQL, memoria máxima | 240,5 MiB | 254,6 MiB |
+| Memoria del panel, último tercio frente al primero | +2,4 % | +0,3 % |
+| Panel, procesador | 17,3 % de un núcleo | 17,0 % de un núcleo |
+| PostgreSQL, procesador | 27,9 % de un núcleo | 27,9 % de un núcleo |
+| Conexiones a PostgreSQL, como máximo | 19 | 20 |
+| Inicio, p50 / p95 / p99 | 6,6 / 10,3 / 13,7 ms | 6,5 / 9,8 / 12,3 ms |
+| Proyectos | 2,8 / 4,5 / 7,0 ms | 2,6 / 3,8 / 5,8 ms |
+| Un proyecto con sus 100 apps | 10,5 / 14,9 / 17,3 ms | 10,2 / 14,6 / 18,5 ms |
+| Una app | 12,3 / 17,8 / 24,1 ms | 11,6 / 18,8 / 24,3 ms |
+| Nodos | 6,1 / 9,6 / 16,6 ms | 5,8 / 10,4 / 16,0 ms |
+| Señal de un nodo | 27,7 / 50,7 / 61,4 ms | 27,4 / 49,0 / 61,5 ms |
+| Todos los nodos de vuelta tras reiniciar el panel | 10,0 s | 10,0 s |
 | Apps reiniciadas, y errores | 0 | 0 |
 
-Máquina: Intel Xeon a 2,3 GHz, 4 núcleos, virtual, el 2026-12-29. Durante la hora, la máquina también compilaba otras cosas, así que sus tiempos son los peores. El tiempo es de la API, sin la red ni el navegador. [Cómo repetirlo](./load-tests.md#100-apps-y-32-nodos).
+Máquina: Intel Xeon a 2,1 GHz, 4 núcleos, virtual, el 2026-12-31. El código tenía todo lo de la 1.0.0, pero las aplicaciones simuladas no usan las funciones nuevas. El 2026-12-29, antes de esas funciones y en otra máquina a 2,3 GHz, el panel usaba 62,8 MiB y PostgreSQL 229,4 MiB como máximo. El tiempo es el de la API, sin la red ni el navegador. [Cómo repetirlo](./load-tests.md#100-apps-y-32-nodos).
 
 ## Memoria mientras alguien inicia sesión
 

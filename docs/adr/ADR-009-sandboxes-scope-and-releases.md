@@ -8,6 +8,10 @@ Companion ADRs: [ADR-010](./ADR-010-sandbox-isolation-tiers.md) (isolation) · [
 
 > **Numbering note:** [ADR-008](https://github.com/D2LE2/norix/issues/356) is reserved for Serverless Functions (issue #356 / plan Fase 10). Sandbox ADRs start at **009**.
 
+## Update of 2026-12-30: the gVisor part ships in v1.0.0
+
+Everything that the table below gives to **v1.1.0**, and all of v1.2.0 (teams, integrations and Terraform), is now part of **v1.0.0**. Read `v1.0.0` where this page and ADR-010 and ADR-011 say v1.1.0 for that work. It is still beta, and gVisor is still its isolation. v1.3.0 and later do not change.
+
 ## Update of 2026-12-27: new distribution of the versions
 
 The sandboxes are now spread over more, smaller versions. **Where the text below names v1.1.0 or v1.2.0, this table is the valid one**, and the milestone of each issue decides. The rest of the decision does not change.

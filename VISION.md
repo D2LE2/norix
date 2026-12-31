@@ -3,7 +3,7 @@
 > The self-hosted PaaS with a real scheduler and hard multi-tenant isolation.
 > Not "Docker on one server with a nice UI" — a control plane that places, isolates and reconciles workloads across many nodes.
 
-Status: **1.0.0-rc.1** · Maturity table checked against the code: 2026-12-25 ([#354](https://github.com/D2LE2/norix/issues/354)) · License: Apache-2.0
+Status: **1.0.0-rc.1** · Maturity table checked against the code: 2026-12-31 ([#354](https://github.com/D2LE2/norix/issues/354)) · License: Apache-2.0
 Living docs: this file (vision) · [`ISSUES.md`](ISSUES.md) (how to find work in GitHub Issues) · [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md) (sprint detail)
 
 ---
@@ -31,19 +31,19 @@ The first need is met and [measured](docs/user/footprint.md). The second is in b
 Most self-hosted PaaS tools are Compose-centric: one server (or SSH to several), containers sharing a kernel, a UI on top. Norix is built around different bets:
 
 1. **A real scheduler, not just "deploy to server X".** Spread / binpack, zones, affinity / anti-affinity, `require-KVM`, cordon / drain and orphan reclaim — in the control plane, with tests.
-2. **Multi-tenancy as a database property.** Postgres Row-Level Security (`FORCE`, 51 tables, cross-tenant isolation test in CI; requests run as a role that cannot skip it), plus RBAC, OIDC and TOTP. Tenancy is enforced below the application code.
+2. **Multi-tenancy as a database property.** Postgres Row-Level Security (`FORCE`, 69 tables, cross-tenant isolation test in CI; requests run as a role that cannot skip it), plus RBAC, OIDC and TOTP. Tenancy is enforced below the application code.
 3. **Isolation beyond containers (in progress).** Sandboxes run in gVisor (beta), so the code of a person or of an AI agent does not share the kernel of the node. Cloud Hypervisor / Firecracker micro-VMs and Wasmtime (both experimental) are wired into the agent.
-4. **Tiny footprint.** Rust agent (6 MiB binary, 8 MiB of memory) and a single Go control-plane binary (31 MiB, UI embedded). With 10 apps, Norix and its PostgreSQL use 97 MiB of memory ([measured](docs/user/footprint.md)). No Swarm, no Kubernetes.
+4. **Tiny footprint.** Rust agent (8 MiB binary, 9 MiB of memory) and a single Go control-plane binary (37 MiB, UI embedded). With 10 apps, Norix and its PostgreSQL use 118 MiB of memory ([measured](docs/user/footprint.md)). No Swarm, no Kubernetes.
 5. **One typed API for everything.** The dashboard, agent, CLI and SDKs speak the same protobuf contracts, so integrations and automation are first-class, not an afterthought.
 6. **Built-in HA and mesh primitives.** Control-plane leases, WireGuard mesh planning, and a Patroni deployment recipe for Postgres.
 
 **Who it's for:** teams and platform builders who need to run many apps (or other people's apps) across several machines they control, with tenants separated by the database and control over where each app runs — internal developer platforms, hosting providers, agencies running client workloads. Running code that you do not trust is in beta, only in [sandboxes with gVisor](docs/user/sandboxes.md#isolation).
 
-**Who it's not for (yet):** someone who wants one-click WordPress on a single VPS today. Coolify and Dokploy are excellent at that.
+**Who it's not for (yet):** someone who wants hundreds of ready-made apps on a single VPS. Norix has 25, WordPress among them; Coolify and Dokploy have far more.
 
 ## 3. Honest status (feature maturity)
 
-We label every capability so nobody has to guess. Source: review of the code and of the CI jobs of 2026-12-25. "In CI" means that a job runs it on every pull request.
+We label every capability so nobody has to guess. Source: review of the code and of the CI jobs of 2026-12-31. "In CI" means that a job runs it on every pull request.
 
 | Maturity | Meaning |
 |---|---|
@@ -69,6 +69,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Accounts of GitHub, GitLab and Gitea | Beta | Repositories from a list, deploy on push and previews (#327). In CI with a real Gitea; GitHub and GitLab only simulated |
 | Push webhooks | Beta | Own secret, HMAC, only the branch of the app (#367) |
 | Managed databases | Beta | PostgreSQL, MySQL, MariaDB and Redis, private network (#512), checked backup and restore (#511), scheduled backups (#522), and the whole cycle until deletion in CI (#347). MongoDB is not planned: run it as an application or in a Compose stack |
+| Live replica of PostgreSQL | Beta | On another node, encrypted, with a manual change of primary that loses nothing when both answer. In CI with two separate servers, and one of them killed (#738, [ADR-013](docs/adr/ADR-013-postgres-replica.md)). Only with the CLI and the API for now, and not tried on servers of different providers |
 | Scheduled jobs | Beta | From the panel, the API and the CLI, with history and retries (#482). In CI, the control plane in charge dies at the time of a run, and each time runs once |
 | Persistent volumes | Beta | Named volumes; the app stays on its server (#16). Backups outside or on the node, automatic ones and restore, from the panel and the terminal; in CI, a lost server and another one with its data (#484) |
 | Variables (organization, team, project, environment, app) | Beta | Secrets encrypted with AES-GCM (#353) |
@@ -79,9 +80,9 @@ We label every capability so nobody has to guess. Source: review of the code and
 | CLI | Beta | Deploy, logs, variables, domains, nodes, rollback, update (#351) |
 | Personal access tokens | Stable | For the CLI, MCP and Terraform. A token can only look, or do the same as its user (#352). Shown once, revoked and expired in CI (#344) |
 | MCP server for AI clients | Beta | In the panel, at `/mcp`: apps by name, status, logs, deploy, rollback, scale (#352, #603) |
-| Terraform provider | Beta | Creates, imports, changes and destroys projects, apps with their variables and domains, in CI (#335, #336). Not in the Registry yet |
-| App catalog | Beta | 7 templates, started every night in CI |
-| Notifications | Beta | Webhook, Slack, Discord, email |
+| Terraform provider | Beta | Creates, imports, changes and destroys projects, apps with their variables, domains, databases, shared variables and nodes, in CI (#335, #336, #337). Not in the Registry yet |
+| App catalog | Beta | 25 services, each with a fixed version; Norix creates the database of the ones that need it (#329). All of them start every night in CI, and the ones that change in each pull request |
+| Notifications | Beta | Webhook, Slack, Discord, Telegram, email |
 | Workload identity (OIDC) | Beta | A signed token for each app and sandbox, checked in CI by a real Vault (#491). Not tried yet with a real account of AWS or Google Cloud. No page in the panel yet |
 | Audit export | Beta | Signed webhook, syslog with TLS and S3, at least once and in order, in CI (#485). No page in the panel yet, and not tried with a paid SIEM |
 | External secrets | Beta | Vault and OpenBao with AppRole, and AWS Secrets Manager with an access key. In CI with a real Vault and a server that works like AWS (#483). No page in the panel yet |
@@ -107,7 +108,7 @@ Competitor data comes from their public docs and third-party reviews (Coolify's 
 | Build without a Dockerfile | ✅ Railpack | ✅ Nixpacks / Railpack | ✅ Nixpacks, Railpack, buildpacks | ◐ | ✅ buildpacks | ❌ |
 | Rollbacks | ✅ | ✅ | ✅ | ✅ | ◐ | ✅ |
 | Preview deployments | ◐ beta | ✅ | ✅ | — | ◐ | — |
-| One-click catalog | ◐ 7 templates | ✅ 360+ | ✅ | ✅ | ❌ | ❌ |
+| One-click catalog | ◐ 25 services | ✅ 360+ | ✅ | ✅ | ❌ | ❌ |
 | Multi-node | ✅ agents | ◐ SSH, no scheduling | ✅ Swarm + remote servers | ✅ Swarm | ❌ | ◐ SSH hosts |
 | Placement control (spread / binpack / zones / affinity) | ✅ | ❌ | ◐ via Swarm | ◐ via Swarm | ❌ | ❌ |
 | Cordon / drain | ✅ | ❌ | ◐ via Swarm | ◐ via Swarm | ❌ | ❌ |
@@ -145,10 +146,11 @@ Stages are ordered by dependency and impact. Each stage has an **exit criterion*
 - Real CLI ([#28](https://github.com/D2LE2/norix/issues/28)). Typed SDKs moved out of this repo ([#29](https://github.com/D2LE2/norix/issues/29)).
 - **Exit:** the 10-minute walkthrough (install → deploy → domain → HTTPS → rollback) works on a fresh VPS with no manual Caddy / ACME assembly.
 
-### Stage 2 — Production confidence (→ 1.0.0 GA)
+### Stage 2 — Production confidence (→ 1.0.0)
 *Goal: we can prove it works across nodes and across upgrades.*
 - Multi-node E2E ([#37](https://github.com/D2LE2/norix/issues/37)), upgrade N-1 → N ([#38](https://github.com/D2LE2/norix/issues/38)), agent coverage ([#39](https://github.com/D2LE2/norix/issues/39)), load/chaos ([#40](https://github.com/D2LE2/norix/issues/40), [#41](https://github.com/D2LE2/norix/issues/41)), Playwright ([#42](https://github.com/D2LE2/norix/issues/42)).
 - Footprint / scale limits ([#43](https://github.com/D2LE2/norix/issues/43), [#45](https://github.com/D2LE2/norix/issues/45)), faster reconcile ([#44](https://github.com/D2LE2/norix/issues/44)).
+- Since 2026-12-30, 1.0.0 also has what was planned for 1.1.0 and 1.2.0: sandboxes with gVisor (beta), log drains, external secrets, audit export, workload identity, a live replica of PostgreSQL, MariaDB and the Terraform provider.
 - **Exit:** CI runs a 3-node scenario (deploy, drain, kill agent, upgrade) green; published numbers for memory, nodes and workloads supported.
 
 ### Stage 3 — Differentiation (1.x)
