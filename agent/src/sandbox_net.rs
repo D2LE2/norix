@@ -320,6 +320,10 @@ impl Network {
             NETWORK,
             "--ip",
             &ip.to_string(),
+            // Docker has a DNS of its own in each container, at 127.0.0.11, also without resolv.conf. With a
+            // local resolver in the node it would ask outside of these rules.
+            "--dns",
+            &self.gateway.to_string(),
             "-v",
             &format!("{}:/etc/resolv.conf:ro", self.resolv.display()),
         ]
