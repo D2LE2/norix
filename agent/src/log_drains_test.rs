@@ -126,6 +126,23 @@ fn the_logs_of_docker() {
 }
 
 #[test]
+fn a_huge_line_does_not_stop_the_rest() {
+    let time = 1_709_210_096_000_000_000;
+    let mut body = Vec::new();
+    while body.len() < READ_BYTES {
+        body.extend(frame(
+            1,
+            &format!("2024-02-29T12:34:56Z {}", "x".repeat(16 * 1024)),
+        ));
+    }
+    let (lines, reached) = parse_logs(&body, time);
+    assert!(lines.is_empty());
+    assert_eq!(past_a_wall(reached, time, body.len()), time + 1);
+    // Without a full read, there is only nothing new.
+    assert_eq!(past_a_wall(time, time, 100), time);
+}
+
+#[test]
 fn the_measures_of_docker() {
     let stats = serde_json::json!({
         "cpu_stats": { "cpu_usage": { "total_usage": 7 } },
