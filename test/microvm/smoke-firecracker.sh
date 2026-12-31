@@ -1,81 +1,38 @@
 #!/usr/bin/env bash
-# Firecracker smoke (#51). Builds rootfs always; boots when KVM + firecracker exist.
+# Boots a micro-VM with Firecracker (#51), after smoke.sh, with the same kernel and disk. It is frozen: this only says that it still starts.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-cd "$ROOT"
+cd "$(dirname "$0")/../.."
 
-SKIP="${SKIP_MICROVM_E2E:-0}"
-if [[ "$SKIP" == "1" ]]; then
-  echo "SKIP_MICROVM_E2E=1 — skipping"
-  exit 0
+OUT="${NORIX_MICROVM_SMOKE_DIR:-/tmp/norix-microvm-smoke}"
+if ! [[ -r /dev/kvm && -w /dev/kvm ]] || ! command -v firecracker >/dev/null; then
+  echo "it needs KVM and firecracker in the PATH: no micro-VM was started" >&2
+  [[ "${NORIX_REQUIRE_KVM:-0}" != 1 ]]
+  exit
 fi
 
-chmod +x scripts/microvm/*.sh
-
-OUT_DIR="${NORIX_MICROVM_SMOKE_DIR:-/tmp/norix-firecracker-smoke}"
-mkdir -p "$OUT_DIR"
-ROOTFS="$OUT_DIR/demo.ext4"
-KERNEL="$OUT_DIR/vmlinux"
-
-echo "==> OCI → rootfs"
-docker pull -q alpine:3.20
-./scripts/microvm/oci-to-rootfs.sh alpine:3.20 "$ROOTFS" 256
-[[ -s "$ROOTFS" ]]
-
-echo "==> fetch Firecracker kernel"
-./scripts/microvm/fetch-firecracker-kernel.sh "$KERNEL"
-[[ -s "$KERNEL" ]]
-
-if [[ ! -e /dev/kvm ]]; then
-  echo "No /dev/kvm — rootfs+kernel OK; Firecracker boot skipped"
-  exit 0
-fi
-
-if ! command -v firecracker >/dev/null 2>&1; then
-  echo "firecracker not on PATH — rootfs+kernel OK; boot skipped"
-  exit 0
-fi
-
-CFG="$OUT_DIR/vm.json"
-SOCK="$OUT_DIR/fc.sock"
-LOG="$OUT_DIR/fc.log"
-rm -f "$SOCK"
-cat >"$CFG" <<EOF
+LOG="$OUT/fc.log"
+cat >"$OUT/fc.json" <<JSON
 {
   "boot-source": {
-    "kernel_image_path": "$KERNEL",
+    "kernel_image_path": "$OUT/vmlinux",
     "boot_args": "console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw init=/sbin/norix-init"
   },
-  "drives": [{
-    "drive_id": "rootfs",
-    "path_on_host": "$ROOTFS",
-    "is_root_device": true,
-    "is_read_only": false
-  }],
-  "machine-config": {
-    "vcpu_count": 1,
-    "mem_size_mib": 256,
-    "smt": false
-  }
+  "drives": [{"drive_id": "rootfs", "path_on_host": "$OUT/demo.ext4", "is_root_device": true, "is_read_only": false}],
+  "machine-config": {"vcpu_count": 1, "mem_size_mib": 256, "smt": false}
 }
-EOF
-
-echo "==> boot firecracker (10s timeout)"
-set +e
-timeout 10s firecracker --api-sock "$SOCK" --config-file "$CFG" >"$LOG" 2>&1
-rc=$?
-set -e
-echo "--- fc.log (tail) ---"
-tail -n 60 "$LOG" || true
-if rg -q 'error|Error|panic' "$LOG" && ! rg -qi 'norix micro-VM guest ready|Run /sbin/norix-init|Mounted root' "$LOG"; then
-  # Soft: some FC builds log non-fatal "error" strings; only fail if no boot progress.
-  if ! rg -qi 'guest|boot|vda|ext4|norix' "$LOG"; then
-    echo "firecracker boot produced no guest progress (see fc.log)" >&2
-    exit 1
+JSON
+firecracker --version | head -1
+rm -f "$OUT/fc.sock"
+firecracker --api-sock "$OUT/fc.sock" --config-file "$OUT/fc.json" >"$LOG" 2>&1 </dev/null &
+trap 'kill %1 2>/dev/null || true' EXIT
+for _ in $(seq 100); do
+  if grep -q "norix micro-VM guest ready" "$LOG"; then
+    echo "the guest is ready"
+    exit
   fi
-fi
-if [[ "$rc" -eq 139 || "$rc" -eq 132 ]]; then
-  echo "firecracker crashed (rc=$rc)" >&2
-  exit 1
-fi
-echo "firecracker smoke OK (rc=$rc)"
+  jobs -r | grep -q . || break
+  sleep 0.2
+done
+tail -60 "$LOG" >&2
+echo "the guest did not start" >&2
+exit 1

@@ -497,8 +497,8 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 | `test/smoke/install-domains.sh` | Smoke (CI) | Instala Norix y abre el panel y una app en sus dominios por HTTPS (#518). |
 | `test/smoke/browser.sh` | Smoke (CI) | Pruebas de Playwright con un control plane, su web y un agent reales (#314). |
 | `test/smoke/installers.sh` | Smoke | Comprueba los instaladores sin red: checksums, firmas, `agent.env` y actualización. |
-| `scripts/microvm/fetch-kernel.sh` | Micro-VM | Descarga kernel + initramfs para Cloud Hypervisor. |
-| `scripts/microvm/fetch-firecracker-kernel.sh` | Micro-VM | Descarga `vmlinux` para Firecracker. |
+| `scripts/microvm/fetch.sh` | Micro-VM | Descarga y comprueba Cloud Hypervisor y su kernel, en versiones fijas (#461). |
+| `test/microvm/measure.py` | Micro-VM | Mide versiones del hipervisor: arranque, copias de la memoria y compatibilidad (#461). |
 | `scripts/microvm/oci-to-rootfs.sh` | Micro-VM | Convierte una imagen OCI en rootfs ext4. |
 
 ### 3.11 `test/` (pruebas de sistema)

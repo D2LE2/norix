@@ -54,14 +54,14 @@ Micro-VM settings (Experimental):
 
 | Variable | Purpose |
 |----------|---------|
-| `NORIX_MICROVM_KERNEL` | Kernel path for Cloud Hypervisor (or `scripts/microvm/fetch-kernel.sh`) |
+| `NORIX_MICROVM_KERNEL` | Kernel of the guests (default: the one of `scripts/microvm/fetch.sh`, in `/opt/norix/microvm`) |
 | `NORIX_MICROVM_ROOTFS` | Optional shared rootfs; if unset, agent converts workload OCI → ext4 |
 | `NORIX_MICROVM_ROOTFS_SIZE_MB` | Size for generated ext4 (default `512`) |
 | `NORIX_MICROVM_GUEST_IP` / `GUEST_PORT` | DNAT target when publishing `host_port` (default `192.168.249.2:80`) |
-| `NORIX_MICROVM_HYPERVISOR` | `cloud-hypervisor` (default), `firecracker`, or `auto` (#51) |
+| `NORIX_MICROVM_HYPERVISOR` | `cloud-hypervisor` (default), `firecracker`, or `auto`: Cloud Hypervisor, and Firecracker only when it is the only one installed (#723) |
 | `NORIX_FIRECRACKER` | Firecracker binary (default `firecracker`) |
 | `NORIX_FIRECRACKER_JAILER` | Set `1` to launch via `jailer` |
-| `NORIX_CLOUD_HYPERVISOR` | Cloud Hypervisor binary (default `cloud-hypervisor`) |
+| `NORIX_CLOUD_HYPERVISOR` | Cloud Hypervisor binary (default: the one of `scripts/microvm/fetch.sh`, or the one in the `PATH`) |
 
 > **Note:** `NORIX_APPLY_WIREGUARD` is a **control-plane** setting, not an agent one. It defaults to on (apply); set `0`/`false`/`dry-run` on the control plane to write mesh configs only. Agents still skip the live apply if `wg-quick` or `nft` is missing, and failures roll back (#48). See [`docs/user/network.md`](../docs/user/network.md).
 
@@ -96,5 +96,5 @@ Run the installer from the **repository root**, not from `agent/`. The script pa
 ## Honest v1 limits
 
 - Wasm (experimental) stages real `.wasm` and serves when wasmtime is installed; OCI images must contain a `.wasm` blob.
-- Micro-VM is **Experimental** (#46; open work in #340 / #342): needs KVM + `cloud-hypervisor`; kernel via fetch script; rootfs via OCI conversion or `NORIX_MICROVM_ROOTFS`. See `docs/user/microvm-isolation.md`.
+- Micro-VM is **Experimental** (#46; open work in #340 / #342): needs KVM; hypervisor and kernel with `scripts/microvm/fetch.sh`; rootfs via OCI conversion or `NORIX_MICROVM_ROOTFS`. See `docs/user/microvm-isolation.md`.
 - Mesh apply defaults on; opt out with `NORIX_APPLY_WIREGUARD=0` (see `docs/user/network.md`, #48).
