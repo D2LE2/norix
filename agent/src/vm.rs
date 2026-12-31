@@ -696,9 +696,14 @@ impl Vms {
             identity.mac = mac(address);
             (identity.gateway, identity.prefix) = network.way_out();
         }
-        if !self.paused(id) {
+        // One that goes on where it was has its volumes. The memory of a copy does not know about them.
+        if saved.copy || !self.paused(id) {
             identity.volumes = item.volumes.iter().map(|v| v.path.clone()).collect();
-        } else {
+        }
+        if self.paused(id) {
+            if saved.copy {
+                self.plug_volumes(id, item.volumes.len()).await?;
+            }
             // Its disk is as it was in the copy, without writes: the next request needs them.
             ask(&folder, &Request::Thaw, Duration::from_secs(10)).await?;
         }
