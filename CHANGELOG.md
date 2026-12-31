@@ -85,6 +85,7 @@
 ### Fixed
 
 - The agent no longer opens the metadata address of a cloud provider when `NORIX_GIT_SSRF_ALLOWLIST` has a range that contains it (#481). The panel already did this. Only the address itself opens it.
+- **The security review of the sandboxes** (#771): in a container without gVisor, the DNS of Docker is also closed; deleted files that are still open count for the disk; the answers of a port cannot fill the memory of the panel; and a full node with gVisor no longer means less isolation. No published version had these faults.
 - Terraform no longer removes the labels of a node, nor changes its role, when it only had to change its zone (#337).
 - What a program writes cannot give orders to your terminal through the errors of `norix` either (#740). `norix sandbox exec` with its output in a file still sent the errors of the program to the terminal as they were.
 - On a phone, the section that is open is in the middle of its strip also when the font arrives late (#764).
