@@ -229,7 +229,8 @@ func WantedSnapshots(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 func EndOldSnapshots(ctx context.Context, pool *pgxpool.Pool, tenantID string) (count int64, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			DELETE FROM sandbox_snapshots c WHERE NOT c.for_template AND (c.expires_at < NOW()
+			DELETE FROM sandbox_snapshots c WHERE NOT c.for_template AND NOT EXISTS (SELECT 1 FROM sandbox_templates t JOIN sandboxes b ON b.prepared_for = t.id WHERE b.id = c.sandbox_id AND t.state = 'building')
+			  AND (c.expires_at < NOW()
 				OR c.state <> 'ready' AND c.created_at < NOW() - make_interval(secs => $1)
 				OR c.node_id IS NULL AND c.stored_key = ''
 				OR c.internal AND c.created_at < NOW() - make_interval(secs => $1))

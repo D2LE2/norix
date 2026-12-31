@@ -471,6 +471,9 @@ fn set_address(address: Ipv4Addr, prefix: u8, gateway: Ipv4Addr, mac: &str) -> i
 }
 
 pub fn freeze(on: bool) -> io::Result<()> {
+    // A thaw waits for a freeze that is slow. If not, the disk would freeze after it, for ever.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|broken| broken.into_inner());
     const FIFREEZE: u32 = 0xc004_5877;
     const FITHAW: u32 = 0xc004_5878;
     let disk = DISK.get().ok_or(io::ErrorKind::NotFound)?.as_raw_fd();

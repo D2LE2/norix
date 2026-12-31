@@ -268,6 +268,8 @@ func (service SandboxService) DeleteSandboxTemplate(ctx context.Context, request
 
 // fillPools makes what is missing in the pools of an organization. The panel also does it every 30 seconds.
 func (service SandboxService) fillPools(ctx context.Context, org string) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
 	nodes, err := db.FillSandboxPools(ctx, service.pool, org, sandboxhub.Default.Nodes())
 	if err != nil {
 		slog.Warn("the sandboxes that are kept ready", "org", org, "error", err)

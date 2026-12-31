@@ -47,6 +47,7 @@ We trust: the administrators of the organization, who can run what they want on 
 - **Channels through the hardware** (Spectre and others), and to measure what the neighbours do.
 - **The number of files.** Norix limits the bytes and not how many files there are: many empty ones can use all the inodes of the disk of the node.
 - **Cookies between sandboxes.** A page can leave a cookie for the whole domain of the ports with its own code, and the browser sends it to the other sandboxes. It does not see the cookies of the others and does not stop the access of Norix, but the app of another sandbox must not trust a cookie only for being there.
+- **Destinations that nobody sees.** A sandbox that tries thousands of addresses can fill the list of its node for ten minutes, and the new ones of the others are not written down. The rules work the same.
 - **What was allowed.** A sandbox can send anything to an address that you opened, and a CDN has many sites in one address. A key for an API does not have to be inside: the node can add it (#435). What is inside can still use it, for the methods and paths that you allowed.
 - **The agent is root on its node** and talks with Docker. Who controls the panel controls the nodes ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **No review by somebody from outside yet** (#476).

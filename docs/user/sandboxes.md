@@ -227,6 +227,7 @@ norix sandbox snapshot rm ready
 ```
 
 - It has **the files**, without the programs. With `--memory`, in a micro-VM, it also has the programs where they are at that moment: the new sandbox goes on from there, in less time than a start.
+- Some images, such as the ones of databases, keep a folder in a volume of their own, which Docker leaves out of a copy. If there are files in it, Norix says so and makes no copy. A micro-VM does not have this limit.
 - **It never has secrets.** They are not in the files that Norix writes; what your programs wrote is in the copy. One with secrets or with an identity cannot be copied with its memory, because they could be in it. Give each new sandbox its own.
 - Every sandbox from a copy is another computer: another name, address, card, clock and random numbers, also when they come from the same memory. In a micro-VM it also gets another `machine-id`, and loses the keys of its SSH server. A program that keeps random numbers in its own memory still has the same ones: start it after the copy.
 - It starts in the node where the copy is, with the same isolation and disk, and with `--memory` also with the same size.
@@ -337,7 +338,7 @@ norix sandbox place --isolation require-microvm --memory-mb 2048   # where it wo
 
 - The node counts from outside, every 15 seconds, so nothing inside a sandbox can change it. It sees names, addresses, ports and sizes. **It does not see what they say**, and the events have the name of each program, never its arguments: a secret can be there.
 - A destination is a name when the sandbox asked for it to the DNS of Norix, and an address when it did not. At most 2000 for each sandbox; many at once are one line.
-- Events and destinations stay 30 days (`NORIX_SANDBOX_HISTORY_DAYS`), also after the sandbox. The usage stays 400 days.
+- Events and destinations stay 30 days (`NORIX_SANDBOX_HISTORY_DAYS`), also after the sandbox, which leaves the list after the same time. The usage stays 400 days. In ten minutes a node writes down 16,384 different destinations of all of its sandboxes, and not the new ones after that.
 - `/metrics` has the sandboxes by state and isolation, and what each running one uses, with its id and without its name.
 - What a sandbox uses needs a node with cgroup v2, as any current Linux has. Without it, only the destinations are counted.
 
@@ -366,7 +367,7 @@ norix sandbox policy requests
 norix sandbox policy approve <request>
 ```
 
-- Each option is a limit: the least isolation, the templates (`python`, one of yours, `image:…*`, `agent:*`), the most of internet (`open`, `restricted` or `deny`) and the only addresses that can be opened, also with a [credential](#keys-that-the-sandbox-never-has). `policy set` writes all of them again; without options there are no rules.
+- Each option is a limit: the least isolation, the templates (`python`, one of yours, `image:…*`, `agent:*`), the most of internet (`open`, `restricted` or `deny`) and the only addresses that can be opened, also with a [credential](#keys-that-the-sandbox-never-has). `policy set` writes all of them again; without options there are no rules. With `restricted` and no address, people choose theirs, but not a range that is most of the internet (wider than `/8`).
 - One that does not say its isolation gets the one of the rules. One that asks for less gets an error that says which rule.
 - `--project` adds rules for one project. The ones of the organization still count there.
 - With `--approvals`, what is not permitted becomes a request for the owners. A yes is for that person and that same thing, for a day; then the person asks for the sandbox again. If one of the rules has no `--approvals`, nobody can ask.
@@ -405,7 +406,7 @@ A program of the sandbox can have an address: `https://8080-<id>.<your domain>`.
 
 The proxy that Norix installs gets a certificate for each address in its first visit, so that one takes some seconds. The public authority gives 50 new ones in a week for each domain: with more, use a proxy of yours with a certificate for `*.sandbox.example.com`.
 
-**With a name of yours**: point the DNS of `demo.example.com` to the server of the panel, and `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. It does not need the domain with the wildcard, and it has the same access as the other address. The name is free again when the port closes or the sandbox ends.
+**With a name of yours**: point the DNS of `demo.example.com` to the server of the panel, and `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. It does not need the domain with the wildcard, and it has the same access as the other address. When you close the port, the name is free again. When the sandbox ends, it stays with your organization for 30 days: until you take away the DNS, what answers there would look like yours. Take it away when you stop using the name.
 
 If the proxy is yours, send all of those names to the panel with their `Host`. With Caddy, `on_demand_tls` can ask `http://<panel>/api/sandbox-domains/ask` before it makes a certificate: the panel says yes only for a port that is open.
 

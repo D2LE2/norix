@@ -43,7 +43,7 @@ const OVERHEAD_MB: i64 = 128;
 const START_TIME: Duration = Duration::from_secs(30);
 const STOP_TIME: Duration = Duration::from_secs(5);
 /// To write what it had only in memory. A disk can be slow, also because of NORIX_SANDBOX_DISK_MBPS.
-const WRITE_TIME: Duration = Duration::from_secs(120);
+pub(crate) const WRITE_TIME: Duration = Duration::from_secs(120);
 /// The only folder that the hypervisor can change. Root never trusts what is there.
 pub(crate) const RUN: &str = "run";
 /// In the folder of one that got its volumes, its network and its identity.
@@ -221,6 +221,29 @@ fn version_of(text: &str) -> Option<u32> {
     version.split('.').next()?.parse().ok()
 }
 
+/// A socket of the hypervisor. Its folder is of the hypervisor, and somebody who controls it can leave a link there
+/// to the socket of another sandbox: this one is only its own. The path works while the file is open.
+pub(crate) fn socket(dir: &Path, name: &str) -> Result<(std::fs::File, PathBuf)> {
+    use std::os::fd::AsRawFd;
+    use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
+    let open = |path: &Path, flags| {
+        let mut how = std::fs::OpenOptions::new();
+        how.read(true)
+            .custom_flags(libc::O_PATH | libc::O_NOFOLLOW | flags);
+        let file = how.open(path)?;
+        let path = format!("/proc/self/fd/{}", file.as_raw_fd());
+        std::io::Result::Ok((file, PathBuf::from(path)))
+    };
+    let (folder, path) = open(&dir.join(RUN), libc::O_DIRECTORY)?;
+    let (file, path) = open(&path.join(name), 0)?;
+    let about = file.metadata()?;
+    ensure!(
+        about.file_type().is_socket() && about.uid() == folder.metadata()?.uid(),
+        "the socket of the micro-VM is not its own"
+    );
+    Ok((file, path))
+}
+
 /// One request, and what comes back. Dropping it ends its program, if it was not one that stays.
 struct Call {
     read: BufReader<OwnedReadHalf>,
@@ -230,7 +253,8 @@ struct Call {
 impl Call {
     async fn start(dir: &Path, request: &Request) -> Result<Self> {
         let connect = async {
-            let mut socket = UnixStream::connect(dir.join(RUN).join("vsock")).await?;
+            let (_open, path) = socket(dir, "vsock")?;
+            let mut socket = UnixStream::connect(path).await?;
             let hello = format!("CONNECT {}\n", norix_guest::PORT);
             socket.write_all(hello.as_bytes()).await?;
             let (read, write) = socket.into_split();
@@ -517,6 +541,10 @@ impl Vms {
             })
             .filter_map(|entry| entry.file_name().into_string().ok())
             .collect()
+    }
+
+    pub(crate) fn has_card(&self, id: &str) -> bool {
+        self.saved(id).is_ok_and(|saved| saved.address.is_some())
     }
 
     pub(crate) fn exists(&self, id: &str) -> bool {
@@ -921,6 +949,11 @@ impl Vms {
         std::fs::metadata(self.folder(id).join("disk")).map_or(0, |file| file.blocks() * 512)
     }
 
+    /// What the hypervisor left in its folder, where it can write without end.
+    pub(crate) fn left(&self, id: &str) -> u64 {
+        crate::vm_copies::size_of_all(&self.folder(id).join(RUN))
+    }
+
     /// At once.
     pub(crate) async fn halt(&self, id: &str) {
         let _ = run("systemctl", &["kill", "-s", "KILL", &unit(id)], None, true).await;
@@ -1215,6 +1248,26 @@ mod tests {
         assert_eq!(version_of("cloud-hypervisor v55.0"), Some(55));
         assert_eq!(version_of("cloud-hypervisor v54.2-dirty"), Some(54));
         assert_eq!(version_of("something"), None);
+    }
+
+    #[tokio::test]
+    async fn a_link_to_the_socket_of_another_sandbox_goes_nowhere() {
+        let all = std::env::temp_dir().join(format!("norix-sockets-{}", std::process::id()));
+        let (one, other) = (all.join("one"), all.join("other"));
+        for folder in [&one, &other] {
+            std::fs::create_dir_all(folder.join(RUN)).unwrap();
+        }
+        let listen = tokio::net::UnixListener::bind(other.join(RUN).join("vsock")).unwrap();
+        std::os::unix::fs::symlink("../../other/run/vsock", one.join(RUN).join("vsock")).unwrap();
+        assert!(socket(&one, "vsock").is_err());
+        let short = Duration::from_millis(200);
+        assert!(ask(&one, &Request::Hello, short).await.is_err());
+        assert!(timeout(short, listen.accept()).await.is_err());
+        // Its own one works, by the path of the file that is open.
+        let (_open, path) = socket(&other, "vsock").unwrap();
+        let (gone, came) = tokio::join!(UnixStream::connect(path), listen.accept());
+        assert!(gone.is_ok() && came.is_ok());
+        std::fs::remove_dir_all(all).unwrap();
     }
 
     #[test]

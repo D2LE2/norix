@@ -285,15 +285,5 @@ func TeamIDForProject(ctx context.Context, pool *pgxpool.Pool, organizationID, p
 	if err := WithTenant(ctx, tx, organizationID); err != nil {
 		return "", err
 	}
-	var teamID *string
-	err = tx.QueryRow(ctx, `
-		SELECT team_id::text FROM projects WHERE organization_id = $1::uuid AND id = $2::uuid`,
-		organizationID, projectID).Scan(&teamID)
-	if err != nil {
-		return "", fmt.Errorf("team for project: %w", err)
-	}
-	if teamID != nil && *teamID != "" {
-		return *teamID, nil
-	}
-	return DefaultTeamID(ctx, pool, organizationID)
+	return TeamIDForProjectTx(ctx, tx, organizationID, projectID)
 }

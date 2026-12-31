@@ -28,6 +28,7 @@ import (
 const (
 	// SandboxRelayPath is only for the other panels.
 	SandboxRelayPath = "/api/internal/sandbox-relay"
+	peerHeader       = "X-Norix-Panel"
 	peersEvery       = 5 * time.Second
 	// A panel that stopped does not say it.
 	peerForgotten = 3 * sandboxListEvery
@@ -123,7 +124,7 @@ func (p *sandboxPeers) Dial(ctx context.Context, nodeID string) (sandboxhub.Sock
 		return nil, err
 	}
 	conn, _, err := websocket.Dial(ctx, panel+SandboxRelayPath+"?node="+nodeID, &websocket.DialOptions{
-		HTTPHeader: http.Header{"X-Norix-Panel": {strconv.FormatInt(at, 10) + "." + mark}},
+		HTTPHeader: http.Header{peerHeader: {strconv.FormatInt(at, 10) + "." + mark}},
 	})
 	if err != nil {
 		slog.Warn("the panel of a node does not answer", "panel", panel, "node_id", nodeID, "error", err)
@@ -141,7 +142,7 @@ func (s peerSocket) CloseNow() error { return s.conn.CloseNow() }
 func SandboxRelayHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		nodeID := r.URL.Query().Get("node")
-		text, mark, _ := strings.Cut(r.Header.Get("X-Norix-Panel"), ".")
+		text, mark, _ := strings.Cut(r.Header.Get(peerHeader), ".")
 		at, err := strconv.ParseInt(text, 10, 64)
 		age := time.Since(time.Unix(at, 0))
 		good, markErr := relayMark(nodeID, at)
