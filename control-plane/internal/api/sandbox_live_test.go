@@ -157,6 +157,14 @@ func (s *liveSandbox) create(more object) {
 	maps.Copy(body, more)
 	sandbox := s.do("CreateSandbox", body)["sandbox"].(object)
 	s.id = sandbox["id"].(string)
+	s.destroyAtTheEnd()
+	if sandbox["state"] != "SANDBOX_STATE_RUNNING" || s.tier != "container" && sandbox["tier"] != s.tier {
+		s.Fatalf("created: %v", sandbox)
+	}
+	s.tier = sandbox["tier"].(string)
+}
+
+func (s *liveSandbox) destroyAtTheEnd() {
 	id := s.id
 	s.Cleanup(func() {
 		data, _ := json.Marshal(object{"id": id})
@@ -167,10 +175,6 @@ func (s *liveSandbox) create(more object) {
 			response.Body.Close()
 		}
 	})
-	if sandbox["state"] != "SANDBOX_STATE_RUNNING" || s.tier != "container" && sandbox["tier"] != s.tier {
-		s.Fatalf("created: %v", sandbox)
-	}
-	s.tier = sandbox["tier"].(string)
 }
 
 // eachTier runs a test in every isolation of the node.

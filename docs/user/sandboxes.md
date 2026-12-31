@@ -86,6 +86,9 @@ stateDiagram-v2
     [*] --> creating
     creating --> running
     running --> stopping: stop, or nobody uses it
+    running --> pausing: pause
+    pausing --> paused
+    paused --> creating: start
     stopping --> stopped
     stopped --> creating: start
     creating --> failed
@@ -100,6 +103,7 @@ stateDiagram-v2
 ```
 
 - **Stopped**: its files stay and its programs end. It uses no memory of the node, only disk.
+- **Paused** (only in a micro-VM): its programs are where they were, and use no memory of the node, only disk. [Pause](#pause).
 - **Expired or deleted**: its files are gone, and its name is free.
 - `ttl_seconds` counts from its creation, also while it is stopped. `ExtendSandbox` gives it more time, at most 7 days from now.
 - `idle_timeout_seconds` stops it when nobody ran a command, moved a file, opened a terminal or visited a port for that time.
@@ -184,6 +188,36 @@ norix sandbox signal --id lab --process 3f2a                              # TERM
 - A program in the background does not count as use for `idle_timeout_seconds`.
 
 In the API: `StartSandboxProcess`, `ListSandboxProcesses`, `FollowSandboxProcess` and `SignalSandboxProcess`. To go on after a cut, `FollowSandboxProcess` takes how many bytes you have, in `from`.
+
+## Copies
+
+A copy (snapshot) lets you prepare a sandbox once and start many from it. The sandbox goes on:
+
+```bash
+norix sandbox snapshot create --id lab --name ready
+norix sandbox snapshot ls
+norix sandbox create --project <project-id> --name test-1 --snapshot ready
+norix sandbox snapshot rm ready
+```
+
+- It has **the files**, without the programs. With `--memory`, in a micro-VM, it also has the programs where they are at that moment: the new sandbox goes on from there, in less time than a start.
+- **It never has secrets.** They are not in the files that Norix writes; what your programs wrote is in the copy. One with secrets or with an identity cannot be copied with its memory, because they could be in it. Give each new sandbox its own.
+- Every sandbox from a copy is another computer: another name, address, card, clock and random numbers, also when they come from the same memory. In a micro-VM it also gets another `machine-id`, and loses the keys of its SSH server. A program that keeps random numbers in its own memory still has the same ones: start it after the copy.
+- It starts in the node where the copy is, with the same isolation and disk, and with `--memory` also with the same size.
+- A copy is deleted after 30 days, or `--days`, at most 365. The sandboxes that started from it do not change. An organization has at most 100 copies, and 50 GB (`NORIX_SANDBOX_SNAPSHOT_GB`); they also count in the disk of the quota of the team.
+- **They are not encrypted** in the disk of the node, as the files of the sandboxes are not.
+
+### Pause
+
+`norix sandbox pause --id lab` saves its memory in the disk and frees the memory of the node. `norix sandbox resume --id lab` goes on where it was, with its programs in the background, its terminals with a name and its address. Commands that somebody was waiting for, and connections with the outside, end.
+
+- Its time (`ttl_seconds`) goes on. When it ends, the sandbox is deleted.
+- To pause when nobody uses it: `--idle 600 --idle-action pause --isolation require-microvm`.
+- If it cannot be paused, it goes on, and the error says why. If it cannot go on after a pause, it fails, and the next start goes on with only its files.
+
+### Fork
+
+`norix sandbox fork --id lab --count 3` makes three sandboxes like this one, with its programs where they are, to try several ways at once. At most 10. If one cannot start, none stays. One with secrets, or in another isolation, needs `--files-only`.
 
 ## Coding agents
 
@@ -276,6 +310,7 @@ As in 1.0.0, when no node can take a sandbox and the panel has access to [Docker
 | Where | Variable | What it does |
 |---|---|---|
 | Panel | `NORIX_SANDBOX_DISK_MB` | What each sandbox can write |
+| Panel | `NORIX_SANDBOX_SNAPSHOT_GB` | What the copies of an organization can take together (50) |
 | Panel | `NORIX_SANDBOX_NODE_LOSS_MINUTES` | After how long a sandbox of a lost node starts again in another one, without its files. 0, the default: never |
 | Panel | `NORIX_SANDBOX_DOMAIN` | The domain of the ports |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | A folder with your own coding agents |

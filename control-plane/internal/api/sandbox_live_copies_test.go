@@ -26,7 +26,7 @@ func (s *liveSandbox) from(copy string, more object) *liveSandbox {
 func (s *liveSandbox) adopt(sandbox object) *liveSandbox {
 	s.Helper()
 	other := &liveSandbox{T: s.T, url: s.url, token: s.token, tier: s.tier, id: sandbox["id"].(string)}
-	s.Cleanup(func() { other.call("DestroySandbox", object{}) })
+	other.destroyAtTheEnd()
 	if sandbox["state"] != "SANDBOX_STATE_RUNNING" || sandbox["tier"] != s.tier {
 		s.Fatalf("made: %v", sandbox)
 	}
