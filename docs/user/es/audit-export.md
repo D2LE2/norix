@@ -1,8 +1,8 @@
 # Enviar la auditoría a otro sistema
 
-> **Beta.** Con la CLI y la API. La página del panel todavía no está hecha ([#485](https://github.com/D2LE2/norix/issues/485)).
+> **Beta.** En el panel, la CLI y la API.
 
-Norix escribe quién hizo qué: despliegues, personas, claves, nodos. Puede enviar cada suceso a tu SIEM o a un bucket **según pasa**, de toda la organización: apps, bases de datos, [sandboxes](./sandboxes.md) y personas.
+Norix escribe quién hizo qué: despliegues, personas, claves, nodos. Los propietarios y administradores la leen en **Auditoría**, en el menú del panel. Puede enviar cada suceso a tu SIEM o a un bucket **según pasa**, de toda la organización: apps, bases de datos, [sandboxes](./sandboxes.md) y personas.
 
 | Tipo | Qué envía | Cuándo |
 |---|---|---|
@@ -12,7 +12,7 @@ Norix escribe quién hizo qué: despliegues, personas, claves, nodos. Puede envi
 
 ## Añadir uno
 
-Pueden hacerlo los propietarios y administradores. Empieza con lo que pasa desde ese momento:
+Pueden hacerlo los propietarios y administradores. Empieza con lo que pasa desde ese momento. En el panel: **Auditoría → Enviar fuera → Añadir destino**. La página dice si cada destino está al día, o cuántos sucesos faltan y por qué, con **Probar otra vez**. Con la CLI:
 
 ```bash
 norix audit add --name siem --kind webhook --address https://siem.example.com/norix

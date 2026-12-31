@@ -13,6 +13,7 @@ import { es as platform } from './modules/es/platform'
 import { es as access } from './modules/es/access'
 import { es as settings } from './modules/es/settings'
 import { es as auth } from './modules/es/auth'
+import { es as outside } from './modules/es/outside'
 
 /** The Spanish texts. They have their own file, so that nobody downloads the ones of the other language. */
 const coreEs: Record<keyof typeof coreEn, string> = {
@@ -48,6 +49,8 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'nav.sandboxes': 'Sandboxes',
   'nav.previews': 'Vistas previas',
   'nav.observability': 'Métricas',
+  'nav.audit': 'Auditoría',
+  'nav.outside': 'Fuera',
   'nav.access': 'Acceso',
   'nav.settings': 'Ajustes',
 
@@ -413,4 +416,5 @@ export const es: Record<MessageKey, string> = {
   ...access,
   ...settings,
   ...auth,
+  ...outside,
 }

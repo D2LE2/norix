@@ -90,7 +90,19 @@ const REST: Record<string, unknown> = {
   status: { status: 'ok', version: '1.0.0', public_url: 'https://panel.example.com' },
 }
 const volumeOp = (id: string, minutes: number, more = {}) => ({ id, kind: 'backup', volumeName: 'files', status: 'done', sizeBytes: '7340032', sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', scheduled: true, nodeName: 'fra-1', createdAt: ago(minutes), finishedAt: ago(minutes - 1), ...more })
+const drainNode = (nodeName: string, sent: number, more = {}) => ({ nodeId: nodeName, nodeName, sent: String(sent), ...more })
+const DRAINS = [
+  { id: 'dr1', name: 'grafana', kind: 'otlp', target: 'https://otlp.example.com', logs: true, metrics: true, enabled: true, nodes: [drainNode('fra-1', 1204331), drainNode(NODES[1].name, 840020)] },
+  { id: 'dr2', name: 'siem', projectId: 'p1', workloadId: 'a1', kind: 'syslog', target: 'logs.example.com:6514', logs: true, enabled: true, nodes: [drainNode('fra-1', 52000), drainNode(NODES[1].name, 31000, { dropped: '140', waitingBytes: String(12 * 1048576), lastError: 'the destination does not answer' })] },
+]
+const audit = (id: number, minutes: number, actorName: string, action: string, resourceName = '') => ({ id: String(id), at: String(seconds(-minutes)), actorName, actorEmail: actorName ? `${actorName.toLowerCase()}@example.com` : '', action, resourceName })
 const RPC: Record<string, unknown> = {
+  'MetricsService/ListLogDrains': { drains: DRAINS },
+  'AuditService/ListAuditEvents': { more: true, events: [audit(9, 2, 'Ana', 'workload.deployed', 'web'), audit(8, 40, 'Luis', 'application_variable.upsert', 'mailer'), audit(7, 95, '', 'edge.active'), audit(6, 300, 'Ana', 'user.invited', 'eva@example.com'), audit(5, 400, 'Ana', 'something.new', 'orders')] },
+  'AuditService/ListAuditSinks': { sinks: [
+    { id: 'si1', name: 'siem', kind: 'webhook', target: 'https://siem.example.com', enabled: true, sent: '4100', lastSentAt: String(seconds(0)) },
+    { id: 'si2', name: 'archive', kind: 's3', target: 'https://s3.example.com/my-audit', enabled: true, waiting: '340', lastError: 'the bucket "my-audit" does not exist there' },
+  ] },
   'AuthService/GetBootstrapStatus': { configured: true },
   'AuthService/ListPersonalAccessTokens': { tokens: [{ id: 'k1', name: 'laptop', tokenPrefix: 'norix_pat_ab12', scopes: ['read'], createdAt: ago(5000), expiresAt: ago(-90_000), lastUsedAt: ago(60) }, { id: 'k2', name: 'Claude Code', tokenPrefix: 'norix_pat_cd34', scopes: ['read', 'assistant'], createdAt: ago(5000), lastUsedAt: ago(60) }] },
   'ProjectService/ListProjects': { projects: PROJECTS },
@@ -139,7 +151,7 @@ export const PAGES = {
   job: '/projects/p1/jobs/j1', 'job-runs': '/projects/p1/jobs/j1/runs', 'job-variables': '/projects/p1/jobs/j1/variables', 'job-settings': '/projects/p1/jobs/j1/settings',
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
-  network: '/network', metrics: '/observability', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', team: '/teams/t1',
+  network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', team: '/teams/t1',
   sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 

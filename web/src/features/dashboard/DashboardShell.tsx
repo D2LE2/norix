@@ -65,6 +65,8 @@ const CRUMB_KEYS: Record<string, MessageKey> = {
   repositories: 'nav.repositories',
   wasm: 'nav.runtimes',
   observability: 'nav.observability',
+  outside: 'nav.outside',
+  audit: 'nav.audit',
   teams: 'shell.teamAccess',
   access: 'shell.teamAccess',
   settings: 'nav.settings',

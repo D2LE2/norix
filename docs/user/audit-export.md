@@ -1,8 +1,8 @@
 # Send the audit log to another system
 
-> **Beta.** With the CLI and the API. The page of the panel is not made yet ([#485](https://github.com/D2LE2/norix/issues/485)).
+> **Beta.** In the panel, the CLI and the API.
 
-Norix writes who did what: deployments, people, keys, nodes. It can send each event to your SIEM or to a bucket **as it happens**, for the whole organization: apps, databases, [sandboxes](./sandboxes.md) and people.
+Norix writes who did what: deployments, people, keys, nodes. Owners and admins read it in **Audit log**, in the menu of the panel. It can send each event to your SIEM or to a bucket **as it happens**, for the whole organization: apps, databases, [sandboxes](./sandboxes.md) and people.
 
 | Kind | What it sends | When |
 |---|---|---|
@@ -12,7 +12,7 @@ Norix writes who did what: deployments, people, keys, nodes. It can send each ev
 
 ## Add one
 
-Owners and admins can do it. It starts with what happens from that moment:
+Owners and admins can do it. It starts with what happens from that moment. In the panel: **Audit log → Send outside → Add a destination**. The page says if each destination is up to date or how many events are missing and why, with **Try again**. With the CLI:
 
 ```bash
 norix audit add --name siem --kind webhook --address https://siem.example.com/norix

@@ -12,6 +12,7 @@ import { en as platform } from './modules/platform'
 import { en as access } from './modules/access'
 import { en as settings } from './modules/settings'
 import { en as auth } from './modules/auth'
+import type { en as outside } from './modules/outside'
 
 export type Locale = 'en' | 'es'
 
@@ -50,6 +51,8 @@ export const coreEn = {
   'nav.sandboxes': 'Sandboxes',
   'nav.previews': 'Previews',
   'nav.observability': 'Metrics',
+  'nav.audit': 'Audit log',
+  'nav.outside': 'Outside',
   'nav.access': 'Access',
   'nav.settings': 'Settings',
 
@@ -417,13 +420,19 @@ const en = {
   ...auth,
 } as const
 
-export type MessageKey = keyof typeof en
+export type MessageKey = keyof typeof en | keyof typeof outside
 
 /** English is always there: it is also what a text shows until the other language arrives. */
-export const messages: { en: Record<MessageKey, string>; es?: Record<MessageKey, string> } = { en }
+export const messages: { en: Partial<Record<MessageKey, string>>; es?: Record<MessageKey, string> } = { en }
 
 export async function loadMessages(locale: Locale) {
   if (locale === 'es') messages.es ??= (await import('./es')).es
+}
+
+/** For the texts that only some pages need: they import them, and the first page does not download them. */
+export function addTexts(en: Partial<Record<MessageKey, string>>, errors: [RegExp, MessageKey][] = []) {
+  Object.assign(messages.en, en)
+  KNOWN_ERRORS.unshift(...errors)
 }
 
 export function readStoredLocale(): Locale {
