@@ -69,13 +69,12 @@ La CI usa el segundo: un job en verde arrancó un guest. [Cómo consigue KVM](..
 Congelado: sigue arrancando, y no recibe nada nuevo. `NORIX_MICROVM_HYPERVISOR=firecracker` lo elige. Con `auto`, el agent usa Cloud Hypervisor, y Firecracker solo si es el único instalado.
 
 ```bash
-./scripts/microvm/fetch-firecracker-kernel.sh
-export NORIX_MICROVM_KERNEL=$PWD/images/kernel/firecracker/vmlinux
+sudo ./scripts/microvm/fetch.sh
 export NORIX_MICROVM_HYPERVISOR=firecracker
 ./test/microvm/smoke-firecracker.sh
 ```
 
-Firecracker usa un `vmlinux` ELF propio, no el de Cloud Hypervisor. El agente escribe `firecracker.json` y arranca con `--config-file`, con el mismo ciclo OCI→rootfs / TAP / logs que CH.
+Usa el mismo kernel que Cloud Hypervisor, probado con Firecracker v1.19.0. El agente escribe `firecracker.json` y arranca con `--config-file`, con el mismo ciclo OCI→rootfs / TAP / logs que CH.
 
 ## Relacionado
 

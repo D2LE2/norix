@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the versions of the hypervisor can do, measured on this machine (#461). Needs /dev/kvm and Docker.
 
-    sudo test/microvm/measure.py <folder with cloud-hypervisor-vNN files> <vmlinux> [firecracker] [its kernel]
+    sudo test/microvm/measure.py <folder with cloud-hypervisor-vNN files> <vmlinux> [firecracker]
 
 It prints Markdown tables. The guest writes one line each 5 ms, so a restored one is alive when a new line comes.
 """
@@ -196,8 +196,8 @@ def main():
             times.append(rounds(f"{name(binary)}-{mode}", again) if took else "no")
             sizes.append(ten(f"{name(binary)}-{mode}", again) if took else "no")
         print("| " + " | ".join(cells + times + sizes) + " |", flush=True)
-    if len(sys.argv) > 4:
-        binary, its_kernel = Path(sys.argv[3]), Path(sys.argv[4])
+    if len(sys.argv) > 3:
+        binary, its_kernel = Path(sys.argv[3]), kernel
         cold = rounds("fc-cold", lambda f: fire(binary, f, its_kernel, disk))
         one, _, serial, start = fire(binary, WORK / "fc-one", its_kernel, disk)
         wait_for(serial, b"tick", start)

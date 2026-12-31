@@ -112,6 +112,8 @@ Measured in the CI of GitHub (4 processors, KVM inside a virtual machine) with [
 | v54.2 | 118 / 134 ms | 164 ms | 51 / 67 ms | 51 / 92 ms | 34 / 44 ms | 2573 MiB | 47 MiB |
 | v55.0 | 124 / 201 ms | 164 ms | 57 / 75 ms | 74 / 131 ms | 49 / 58 ms | 2575 MiB | 50 MiB |
 
+Firecracker v1.19.0 starts in CI, but this script could not time it: its guest wrote nothing on the console. So these numbers do not compare the two hypervisors.
+
 | Saved with | Restored in v53.1 | in v54.2 | in v55.0 |
 |---|---|---|---|
 | v53.1 | yes | yes | yes |
