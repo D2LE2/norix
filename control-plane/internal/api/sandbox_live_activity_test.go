@@ -25,7 +25,7 @@ func TestLiveSandboxActivity(t *testing.T) {
 				}
 				time.Sleep(time.Second)
 			}
-			t.Errorf("%s did not come", what)
+			t.Errorf("%s did not come: %s", what, s.do("ListSandboxDestinations", object{}))
 		}
 		destinations := func() string {
 			lines := []string{}

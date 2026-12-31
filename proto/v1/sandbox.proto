@@ -48,6 +48,31 @@ message Sandbox {
   string snapshot_id = 29;
   // What happens after idle_timeout_seconds: stop, or pause.
   string idle_action = 30;
+  repeated SandboxMount volumes = 31;
+}
+
+// A volume in a folder of a sandbox.
+message SandboxMount {
+  // Its name or its id.
+  string volume = 1;
+  // Such as /data.
+  string path = 2;
+}
+
+// Files that stay when their sandbox ends. It is in one node, and one sandbox at a time has it.
+message SandboxVolume {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string node_name = 4;
+  // microvm, or container, which is for gVisor too. A sandbox with another isolation cannot have it.
+  string tier = 5;
+  int32 size_mb = 6;
+  // creating, ready or deleting.
+  string state = 7;
+  // The name of the sandbox that has it, or empty.
+  string used_by = 8;
+  int64 created_at = 9;
 }
 
 // A copy of a sandbox. It is in the node where the sandbox was.
@@ -154,6 +179,8 @@ message CreateSandboxRequest {
   string snapshot_id = 16;
   // stop (when it is empty), or pause: with its programs, and only in a micro-VM.
   string idle_action = 17;
+  // They have to be in the same node, without another sandbox that has them.
+  repeated SandboxMount volumes = 18;
 }
 
 message CreateSandboxResponse {
@@ -477,6 +504,39 @@ message DeleteSandboxSnapshotRequest {
 
 message DeleteSandboxSnapshotResponse {}
 
+message CreateSandboxVolumeRequest {
+  string project_id = 1;
+  // Small letters, numbers and dashes.
+  string name = 2;
+  // 0: 1024.
+  int32 size_mb = 3;
+  // For the sandboxes with this isolation, as in CreateSandboxRequest.
+  string isolation = 4;
+  // Start with the files of this volume (its name or its id), that no sandbox has now. It is the way to make a
+  // backup. The size and the isolation are the same.
+  string from = 5;
+}
+
+message CreateSandboxVolumeResponse {
+  SandboxVolume volume = 1;
+}
+
+message ListSandboxVolumesRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxVolumesResponse {
+  repeated SandboxVolume volumes = 1;
+}
+
+// It deletes the files, for ever.
+message DeleteSandboxVolumeRequest {
+  string id = 1;
+}
+
+message DeleteSandboxVolumeResponse {}
+
 // What happened to a sandbox. It can be read for 30 days, also after its end.
 message SandboxEvent {
   int64 id = 1;
@@ -666,6 +726,9 @@ service SandboxService {
   rpc SnapshotSandbox(SnapshotSandboxRequest) returns (SnapshotSandboxResponse);
   rpc ListSandboxSnapshots(ListSandboxSnapshotsRequest) returns (ListSandboxSnapshotsResponse);
   rpc DeleteSandboxSnapshot(DeleteSandboxSnapshotRequest) returns (DeleteSandboxSnapshotResponse);
+  rpc CreateSandboxVolume(CreateSandboxVolumeRequest) returns (CreateSandboxVolumeResponse);
+  rpc ListSandboxVolumes(ListSandboxVolumesRequest) returns (ListSandboxVolumesResponse);
+  rpc DeleteSandboxVolume(DeleteSandboxVolumeRequest) returns (DeleteSandboxVolumeResponse);
   rpc ListSandboxEvents(ListSandboxEventsRequest) returns (ListSandboxEventsResponse);
   rpc ListSandboxDestinations(ListSandboxDestinationsRequest) returns (ListSandboxDestinationsResponse);
   rpc GetSandboxLimits(GetSandboxLimitsRequest) returns (GetSandboxLimitsResponse);

@@ -425,9 +425,12 @@ impl Network {
             all.collect()
         };
         let mut watch = self.watch.lock().await;
-        watch.prepare(limits).await?;
+        if !watch.there().await {
+            watch.start(limits).await?;
+        }
         let (reached, signals) = watch.look(&members).await?;
         let (sent, received) = traffic().await?;
+        watch.prepare(limits).await?;
         watch.forget(|id| members.values().any(|it| it == id));
         Ok(Looked {
             members,

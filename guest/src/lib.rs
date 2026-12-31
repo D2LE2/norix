@@ -75,6 +75,8 @@ pub struct Identity {
     pub mac: String,
     /// It is a copy of another sandbox, that may be running: nothing of that one can stay.
     pub copy: bool,
+    /// Where the disks after the first two go, in their order. Only when it starts: after a pause they are there.
+    pub volumes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

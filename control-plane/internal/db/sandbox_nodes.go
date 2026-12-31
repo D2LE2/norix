@@ -241,6 +241,11 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 				return err
 			}
 		}
+		if len(sandbox.Volumes) > 0 {
+			if nodes, err = nodesOfVolumes(ctx, tx, nodes, &sandbox); err != nil {
+				return err
+			}
+		}
 		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
 		if err != nil {
 			return err
@@ -275,6 +280,7 @@ type WantedSandbox struct {
 	ExpiresAt   int64             `json:"expires_at"`
 	Identity    bool              `json:"identity"`
 	Snapshot    string            `json:"snapshot,omitempty"`
+	Volumes     []SandboxMount    `json:"volumes,omitempty"`
 }
 
 // WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
@@ -302,7 +308,7 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 				image, snapshot = "norix-snapshot:"+snapshot, "" // agent/src/sandbox.rs makes it.
 			}
 			wanted = append(wanted, WantedSandbox{
-				Snapshot: snapshot,
+				Snapshot: snapshot, Volumes: item.Volumes,
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
 				Want: SandboxWanted(item.State), Tier: item.Tier, Image: image,
@@ -521,6 +527,11 @@ func normalizeOnNode(sandbox Sandbox) (Sandbox, error) {
 	if len(sandbox.EgressAllow) > 0 && sandbox.EgressMode != "restricted" {
 		return Sandbox{}, fmt.Errorf("%w: egress_allow needs the egress_mode restricted", ErrInvalidSandbox)
 	}
+	mounts, err := normalizeMounts(sandbox.Volumes)
+	if err != nil {
+		return Sandbox{}, err
+	}
+	sandbox.Volumes = mounts
 	allow, _, err := NormalizeSandboxEgress(sandbox.EgressAllow)
 	sandbox.EgressAllow = allow
 	return sandbox, err

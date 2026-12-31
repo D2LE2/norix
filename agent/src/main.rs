@@ -31,6 +31,7 @@ mod sandbox;
 mod sandbox_channel;
 mod sandbox_net;
 mod sandbox_terminal;
+mod sandbox_volumes;
 mod sandbox_watch;
 mod shell;
 mod ssh_key;

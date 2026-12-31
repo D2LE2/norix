@@ -21,6 +21,8 @@ export const es: Record<keyof typeof en, string> = {
   'sandboxes.state.creating': 'Creando',
   'sandboxes.state.running': 'En marcha',
   'sandboxes.state.stopping': 'Parando',
+  'sandboxes.state.pausing': 'Pausando',
+  'sandboxes.state.paused': 'En pausa',
   'sandboxes.state.stopped': 'Parado',
   'sandboxes.state.failed': 'Ha fallado',
   'sandboxes.tier.gvisor': 'gVisor',

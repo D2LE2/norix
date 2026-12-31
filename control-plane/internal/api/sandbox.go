@@ -59,6 +59,7 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		IdentityAudience:   item.IdentityAudience,
 		IdentitySubject:    db.SandboxSubject(item),
 		SnapshotId:         item.SnapshotID,
+		Volumes:            mountsToProto(item.Volumes),
 		IdleAction:         item.IdleAction,
 	}
 	out.Agent, _ = strings.CutPrefix(item.Template, db.SandboxAgentPrefix)
@@ -237,6 +238,7 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 
 		IdentityAudience: request.GetIdentityAudience(),
 		SnapshotID:       request.GetSnapshotId(),
+		Volumes:          mountsFromProto(request.GetVolumes()),
 		IdleAction:       request.GetIdleAction(),
 	}, request.GetSecrets())
 	if err != nil {
@@ -279,7 +281,7 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 	}
 	item, err := db.CreateSandboxOnNode(ctx, service.pool, org, wanted, secrets, sandboxhub.Default.Nodes())
 	var problem *db.SandboxProblem
-	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != ""
+	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes) > 0
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && !onlyNode && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		item, err = db.CreateSandbox(ctx, service.pool, org, wanted)
 	}

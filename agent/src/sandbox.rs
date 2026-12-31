@@ -16,6 +16,7 @@ use tokio::sync::{mpsc, Mutex};
 use tracing::{debug, info, warn};
 
 use crate::sandbox_net::{Looked, Network, NETWORK};
+use crate::sandbox_volumes::{Attached, Volumes};
 use crate::sandbox_watch::{group, group_of, shorten, Limits, Sample};
 use crate::vm::{Shared, Vms};
 use crate::vm_copies::Copied;
@@ -45,6 +46,8 @@ pub(crate) struct Wanted {
     /// The copy that it starts from, and not its image.
     #[serde(default)]
     pub snapshot: String,
+    #[serde(default)]
+    pub volumes: Vec<Attached>,
     pub tier: String,
     pub image: String,
     pub cpu: i32,
@@ -76,6 +79,7 @@ pub(crate) struct Sandboxes {
     workdir: std::path::PathBuf,
     panel: String,
     vms: Shared,
+    volumes: Volumes,
     /// Empty while its rules cannot be written: `keep_network` tries again.
     network: Mutex<Option<Arc<Network>>>,
     list: Mutex<HashMap<String, Wanted>>,
@@ -240,6 +244,7 @@ impl Sandboxes {
             workdir: workdir.into(),
             panel: panel.into(),
             vms: Arc::new(Vms::new(workdir)),
+            volumes: Volumes::new(workdir),
             network: Mutex::default(),
             list: Mutex::default(),
             busy: Mutex::default(),
@@ -277,8 +282,17 @@ impl Sandboxes {
         if let Err(error) = network.guard_again().await {
             warn!(error = %format!("{error:#}"), "could not write the rules of the micro-VMs");
         }
+        // Before the first sandbox: its first connections count too.
+        let limits = self.limits.lock().await.clone();
+        if let Err(error) = network.look(&limits).await {
+            warn!(error = %format!("{error:#}"), "could not look at what the sandboxes reach");
+        }
         *self.network.lock().await = Some(Arc::new(network));
         Ok(())
+    }
+
+    pub(crate) fn volumes(&self) -> &Volumes {
+        &self.volumes
     }
 
     pub(crate) fn vms(&self) -> &Vms {
@@ -573,7 +587,7 @@ impl Sandboxes {
                 bail!("this node cannot run the isolation \"{}\"", item.tier);
             }
         }
-        let connected = match self.network().await {
+        let mut connected = match self.network().await {
             Some(network) => {
                 let allowed = network
                     .allow(&item.id, &item.egress_mode, &item.egress_allow)
@@ -597,6 +611,14 @@ impl Sandboxes {
                 Vec::new()
             }
         };
+        let mut folders = Vec::new();
+        if !running {
+            // Also before one that was stopped: the server can be another start.
+            for volume in &item.volumes {
+                let files = self.volumes.mount(&volume.id).await?;
+                folders.extend(["-v".into(), format!("{}:{}", files.display(), volume.path)]);
+            }
+        }
         match found {
             Ok(text) if text.starts_with("true") => {}
             Ok(_) => drop(engine(&["start", &name], START_TIME).await?),
@@ -608,6 +630,7 @@ impl Sandboxes {
                 if item.identity {
                     (crate::identity::prepare(&item.id).await).context("its identity")?;
                 }
+                connected.extend(folders);
                 let args = self.run_args(item, &name, connected);
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
                 if let Err(error) = engine(&args, START_TIME).await {
@@ -674,7 +697,12 @@ impl Sandboxes {
                 Some(network) => Some((network.as_ref(), network.address(&item.id).await?)),
                 None => None,
             };
-            self.vms.start(item, place).await?;
+            let mut disks = Vec::new();
+            for volume in &item.volumes {
+                let alive = |other: &str| !other.is_empty() && self.vms.exists(other);
+                disks.push(self.volumes.disk(&volume.id, &item.id, alive).await?);
+            }
+            self.vms.start(item, place, &disks).await?;
         }
         if item.identity {
             self.vms
@@ -740,7 +768,7 @@ impl Sandboxes {
             let more = ["--security-opt", "seccomp=builtin", "--cgroupns", "private"];
             args.extend(more.map(String::from));
         }
-        if network.is_empty() {
+        if !network.iter().any(|arg| arg == "--network") {
             args.extend(["--network".into(), "none".into()]);
         }
         args.extend(network);

@@ -144,16 +144,11 @@ func (s *liveSandbox) file(method, path string, body io.Reader) (int, []byte) {
 	return response.StatusCode, data
 }
 
+var tierIsolation = map[string]string{"container": "allow-container", "gvisor": "require-gvisor", "microvm": "require-microvm"}
+
 func (s *liveSandbox) create(more object) {
 	s.Helper()
-	isolation := "require-gvisor"
-	switch s.tier {
-	case "container":
-		isolation = "allow-container"
-	case "microvm":
-		isolation = "require-microvm"
-	}
-	body := object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": fmt.Sprint("live-", time.Now().UnixNano()), "memoryMb": 256, "isolation": isolation}
+	body := object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": fmt.Sprint("live-", time.Now().UnixNano()), "memoryMb": 256, "isolation": tierIsolation[s.tier]}
 	maps.Copy(body, more)
 	sandbox := s.do("CreateSandbox", body)["sandbox"].(object)
 	s.id = sandbox["id"].(string)

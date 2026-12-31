@@ -44,6 +44,7 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 | `identity_audience` | `string` | For whom its token is, such as sts.amazonaws.com (#491). Empty: it has no token. |
 | `snapshot_id` | `string` | Start from this copy, and not from a template. The size is the one of the copy when it is not here. |
 | `idle_action` | `string` | stop (when it is empty), or pause: with its programs, and only in a micro-VM. |
+| `volumes` | `repeated SandboxMount` | They have to be in the same node, without another sandbox that has them. |
 
 **You get**
 
@@ -449,6 +450,52 @@ The sandboxes that started from it do not change.
 
 Nothing.
 
+### CreateSandboxVolume
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` |  |
+| `name` | `string` | Small letters, numbers and dashes. |
+| `size_mb` | `int32` | 0: 1024. |
+| `isolation` | `string` | For the sandboxes with this isolation, as in CreateSandboxRequest. |
+| `from` | `string` | Start with the files of this volume (its name or its id), that no sandbox has now. It is the way to make a backup. The size and the isolation are the same. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `volume` | `SandboxVolume` |  |
+
+### ListSandboxVolumes
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `volumes` | `repeated SandboxVolume` |  |
+
+### DeleteSandboxVolume
+
+**You send**
+
+It deletes the files, for ever.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
 ### ListSandboxEvents
 
 **You send**
@@ -609,6 +656,32 @@ More sandboxes like this one, that start where it is. It goes on.
 | `agent_pending` | `bool` | It is not installed yet: the first terminal does it. |
 | `snapshot_id` | `string` | The copy that it started from, or empty. |
 | `idle_action` | `string` | What happens after idle_timeout_seconds: stop, or pause. |
+| `volumes` | `repeated SandboxMount` |  |
+
+### SandboxMount
+
+A volume in a folder of a sandbox.
+
+| Field | Type | |
+|---|---|---|
+| `volume` | `string` | Its name or its id. |
+| `path` | `string` | Such as /data. |
+
+### SandboxVolume
+
+Files that stay when their sandbox ends. It is in one node, and one sandbox at a time has it.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `node_name` | `string` |  |
+| `tier` | `string` | microvm, or container, which is for gVisor too. A sandbox with another isolation cannot have it. |
+| `size_mb` | `int32` |  |
+| `state` | `string` | creating, ready or deleting. |
+| `used_by` | `string` | The name of the sandbox that has it, or empty. |
+| `created_at` | `int64` |  |
 
 ### SandboxSnapshot
 

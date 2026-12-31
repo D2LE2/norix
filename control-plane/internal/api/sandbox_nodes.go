@@ -209,6 +209,11 @@ type sandboxOperation struct {
 	Signal         int32             `json:"signal,omitempty"`
 	Snapshot       string            `json:"snapshot,omitempty"`
 	Memory         bool              `json:"memory,omitempty"`
+	Volume         string            `json:"volume,omitempty"`
+	Action         string            `json:"action,omitempty"`
+	SizeMB         int32             `json:"sizeMb,omitempty"`
+	Container      bool              `json:"container,omitempty"`
+	From           string            `json:"from,omitempty"`
 	Port           int32             `json:"port,omitempty"`
 	EgressMode     string            `json:"egressMode,omitempty"`
 	EgressAllow    []string          `json:"egressAllow,omitempty"`

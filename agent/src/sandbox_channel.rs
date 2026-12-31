@@ -96,6 +96,12 @@ pub(crate) struct Operation {
     /// The name of a new copy, and if it has the memory too.
     pub(crate) snapshot: String,
     pub(crate) memory: bool,
+    /// `create` or `delete` this volume. A new one can have the files of another.
+    pub(crate) volume: String,
+    pub(crate) action: String,
+    pub(crate) size_mb: u64,
+    pub(crate) container: bool,
+    pub(crate) from: String,
     /// The person comes back, and has this much of its output.
     pub(crate) seen: Option<u64>,
     pub(crate) port: u16,
@@ -477,6 +483,19 @@ async fn run_operation(
                 () = write_input(write, keys, &sink, |_, _| async {}) => Ok(Outcome::default()),
                 _ = closed => Ok(Outcome::default()),
             }
+        }
+        "volume" => {
+            let volumes = sandboxes.volumes();
+            let id = &operation.volume;
+            match operation.action.as_str() {
+                "create" => {
+                    let (mb, from) = (operation.size_mb, &operation.from);
+                    volumes.create(id, mb, operation.container, from).await?
+                }
+                "delete" => volumes.delete(id).await?,
+                other => anyhow::bail!("this agent does not know how to \"{other}\" a volume"),
+            }
+            Ok(Outcome::default())
         }
         "copy" => {
             let (id, name) = (&operation.sandbox, &operation.snapshot);

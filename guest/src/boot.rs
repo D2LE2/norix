@@ -8,7 +8,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::net::Ipv4Addr;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
-use std::os::unix::fs::{symlink, FileExt, OpenOptionsExt};
+use std::os::unix::fs::{symlink, FileExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -22,6 +22,8 @@ use crate::programs::{c_string, Confine, CONFINE};
 static DISK: OnceLock<File> = OnceLock::new();
 /// What the programs read as the id of this start of the kernel. A copy of the memory has the same kernel.
 static BOOT_ID: OnceLock<File> = OnceLock::new();
+/// All the devices. The programs have a /dev with a few.
+static DEVICES: OnceLock<File> = OnceLock::new();
 /// The random numbers of the kernel. The programs have another /dev.
 static RANDOM: OnceLock<File> = OnceLock::new();
 
@@ -108,6 +110,7 @@ pub fn start() -> io::Result<Listener> {
     let layers = "lowerdir=/image,upperdir=/disk/changes,workdir=/disk/work";
     mount("overlay", "/new", "overlay", libc::MS_NOATIME, layers)?;
     let _ = DISK.set(File::open("/disk")?);
+    let _ = DEVICES.set(File::open("/dev")?);
     let _ = RANDOM.set(OpenOptions::new().write(true).open("/dev/random")?);
 
     mount("cgroup", "/sys", "cgroup2", SAFE, "")?;
@@ -257,7 +260,21 @@ pub fn configure(identity: &Identity) -> io::Result<()> {
         set_address(address, identity.prefix.min(32), gateway, &identity.mac)?;
         write_new("/etc/resolv.conf", &format!("nameserver {gateway}\n"))?;
     }
+    for (letter, path) in ('c'..='z').zip(&identity.volumes) {
+        attach(letter, path)?;
+    }
     Ok(())
+}
+
+fn attach(letter: char, path: &str) -> io::Result<()> {
+    let devices = DEVICES.get().ok_or(io::ErrorKind::NotFound)?.as_raw_fd();
+    let device = format!("/proc/self/fd/{devices}/vd{letter}");
+    wait_for(&device)?;
+    fs::create_dir_all(path)?;
+    let flags = libc::MS_NOSUID | libc::MS_NODEV | libc::MS_NOATIME;
+    mount(&device, path, "ext4", flags, "discard")?;
+    // The programs of an image can be of any user.
+    fs::set_permissions(path, fs::Permissions::from_mode(0o777))
 }
 
 /// After `stir`, so the new numbers are not the ones of another copy.

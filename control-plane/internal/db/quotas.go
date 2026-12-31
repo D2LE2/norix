@@ -181,6 +181,14 @@ func ComputeTeamUsage(ctx context.Context, pool *pgxpool.Pool, organizationID, t
 	}
 	usage.DiskGBUsed += copies
 
+	var volumes int64
+	if err := tx.QueryRow(ctx, `
+		SELECT CEIL(COALESCE(SUM(v.size_mb), 0) / 1024.0)::bigint FROM sandbox_volumes v JOIN projects p ON p.id = v.project_id
+		WHERE v.organization_id = $1::uuid AND p.team_id = $2::uuid`, organizationID, teamID).Scan(&volumes); err != nil {
+		return TeamUsageSnapshot{}, fmt.Errorf("volumes of sandboxes: %w", err)
+	}
+	usage.DiskGBUsed += volumes
+
 	return usage, nil
 }
 

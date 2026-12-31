@@ -212,12 +212,20 @@ fn grown(now: (u64, u64), before: Option<&(u64, u64)>) -> (u64, u64) {
 }
 
 impl Watch {
-    /// Writes the table when it is not there, or with other limits.
-    pub(crate) async fn prepare(&mut self, limits: &Limits) -> Result<()> {
+    pub(crate) async fn there(&self) -> bool {
         let table = ["list", "chain", "inet", "norix_sandbox_watch", "after"];
-        if self.limits.as_ref() == Some(limits) && run("nft", &table, None, false).await.is_ok() {
-            return Ok(());
+        self.limits.is_some() && run("nft", &table, None, false).await.is_ok()
+    }
+
+    /// With other limits the counters start again, so whoever asks looks at them before.
+    pub(crate) async fn prepare(&mut self, limits: &Limits) -> Result<()> {
+        match self.limits.as_ref() == Some(limits) {
+            true => Ok(()),
+            false => self.start(limits).await,
         }
+    }
+
+    pub(crate) async fn start(&mut self, limits: &Limits) -> Result<()> {
         run("nft", &["-f", "-"], Some(&render(limits)), false).await?;
         self.limits = Some(limits.clone());
         self.tried.clear();

@@ -68,6 +68,9 @@ pub enum SandboxCmd {
         /// Start from this copy, by its name or its id, and not from a template: `norix sandbox snapshot ls`
         #[arg(long)]
         snapshot: Option<String>,
+        /// A volume and its folder: data:/data. It stays when the sandbox ends: `norix sandbox volume ls`
+        #[arg(long = "volume")]
+        volumes: Vec<String>,
         /// best-available, require-microvm, require-gvisor or allow-container
         #[arg(long)]
         isolation: Option<String>,
@@ -241,6 +244,9 @@ pub enum SandboxCmd {
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// Files that stay when a sandbox ends
+    #[command(subcommand)]
+    Volume(VolumeCmd),
     /// Start a sandbox that is stopped, or go on with one that is paused
     #[command(visible_alias = "resume")]
     Start {
@@ -340,6 +346,36 @@ fn variables(items: &[String]) -> Result<BTreeMap<&str, &str>> {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum VolumeCmd {
+    /// Make a volume: files that stay when their sandbox ends
+    Create {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        name: String,
+        /// 0: 1024, or the one of --from
+        #[arg(long, default_value_t = 0)]
+        size_mb: i32,
+        /// The isolation of the sandboxes that will have it
+        #[arg(long, default_value = "")]
+        isolation: String,
+        /// With the files of this volume, that no sandbox has now. It is how you make a backup
+        #[arg(long, default_value = "")]
+        from: String,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+    /// Delete a volume and its files, for ever
+    Rm {
+        /// Its name or its id
+        volume: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum SnapshotCmd {
     /// Copy a sandbox. It goes on
     Create {
@@ -368,7 +404,12 @@ pub enum SnapshotCmd {
 
 fn find_snapshot(client: &ApiClient, text: &str) -> Result<String> {
     let answer = call(client, "ListSandboxSnapshots", &json!({}), START)?;
-    let all = answer["snapshots"].as_array().cloned().unwrap_or_default();
+    one_id(&answer["snapshots"], "copy", text)
+}
+
+/// By its name or its id.
+fn one_id(all: &Value, what: &str, text: &str) -> Result<String> {
+    let all = all.as_array().cloned().unwrap_or_default();
     let ids: Vec<&str> = all
         .iter()
         .filter(|it| it["id"] == text || it["name"] == text && it["state"] != "failed")
@@ -376,9 +417,9 @@ fn find_snapshot(client: &ApiClient, text: &str) -> Result<String> {
         .collect();
     match ids[..] {
         [id] => Ok(id.into()),
-        [] => bail!("there is no copy \"{text}\""),
+        [] => bail!("there is no {what} \"{text}\""),
         _ => bail!(
-            "there are {} copies \"{text}\": use the id of one of them",
+            "{} have the name \"{text}\": use the id of the {what}",
             ids.len()
         ),
     }
@@ -425,6 +466,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             agent,
             ttl,
             snapshot,
+            volumes,
             isolation,
             idle,
             idle_action,
@@ -453,12 +495,21 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             let snapshot = snapshot
                 .map(|text| find_snapshot(client, &text))
                 .transpose()?;
+            let volumes: Vec<Value> = volumes
+                .iter()
+                .map(|text| {
+                    let parts = text.split_once(':');
+                    let (volume, path) = parts.context("a volume is written like data:/data")?;
+                    Ok(json!({"volume": volume, "path": path}))
+                })
+                .collect::<Result<_>>()?;
             // A panel of 1.0.0 does not know the rest.
             for (key, value) in [
                 ("agent", json!(agent)),
                 ("isolation", json!(isolation)),
                 ("idleAction", json!(idle_action)),
                 ("snapshotId", json!(snapshot)),
+                ("volumes", json!(volumes)),
                 ("idleTimeoutSeconds", json!(idle)),
                 ("diskMb", json!(disk_mb)),
                 ("egressAllow", json!(allow)),
@@ -709,6 +760,34 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 bail!("{problem}");
             }
             Ok(())
+        }
+        SandboxCmd::Volume(VolumeCmd::Create {
+            project,
+            name,
+            size_mb,
+            isolation,
+            from,
+        }) => {
+            let body = json!({"projectId": project, "name": name, "sizeMb": size_mb, "isolation": isolation, "from": from});
+            let limit = Duration::from_secs(16 * 60);
+            print_value(output, &call(client, "CreateSandboxVolume", &body, limit)?)
+        }
+        SandboxCmd::Volume(VolumeCmd::List { project }) => {
+            let body = json!({ "projectId": project });
+            let answer = call(client, "ListSandboxVolumes", &body, START)?;
+            table(
+                output,
+                &answer,
+                "volumes",
+                &[
+                    "id", "name", "state", "sizeMb", "tier", "nodeName", "usedBy",
+                ],
+            )
+        }
+        SandboxCmd::Volume(VolumeCmd::Rm { volume }) => {
+            let answer = call(client, "ListSandboxVolumes", &json!({}), START)?;
+            let body = json!({ "id": one_id(&answer["volumes"], "volume", &volume)? });
+            print_value(output, &call(client, "DeleteSandboxVolume", &body, START)?)
         }
         SandboxCmd::Snapshot(SnapshotCmd::Create {
             id,
