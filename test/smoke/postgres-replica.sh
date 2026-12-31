@@ -75,7 +75,7 @@ FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libgcc-s1 iptables iproute2 kmod nftables procps wireguard-go wireguard-tools
 COPY --from=docker /usr/local/bin/ /usr/local/bin/
 VOLUME /var/lib/docker
-ENTRYPOINT ["sh", "-c", "rm -f /var/run/docker.pid; dockerd >/var/log/dockerd.log 2>&1 & until docker info >/dev/null 2>&1; do sleep 1; done; exec norix-agent"]
+ENTRYPOINT ["dind", "sh", "-c", "rm -f /var/run/docker.pid; dockerd >/var/log/dockerd.log 2>&1 & until docker info >/dev/null 2>&1; do sleep 1; done; exec norix-agent"]
 DOCKERFILE
 # An app that writes one row each half second.
 docker build -q -t "$WRITER" - >/dev/null <<'DOCKERFILE'
